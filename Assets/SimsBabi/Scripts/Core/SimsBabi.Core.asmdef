@@ -1,0 +1,7 @@
+{
+    "name": "SimsBabi.Core",
+    "rootNamespace": "SimsBabi.Core",
+    "references": [],
+    "autoReferenced": true,
+    "noEngineReferences": true
+}
