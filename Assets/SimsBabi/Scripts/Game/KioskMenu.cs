@@ -24,6 +24,7 @@ namespace SimsBabi.Game
         readonly Image pillIcon;
         Kiosk near, open;
         int tab, planDays = 1;
+        const int DeskTab = 2;
         string drawn = "";
 
         public bool IsOpen => panel.gameObject.activeSelf;
@@ -78,7 +79,7 @@ namespace SimsBabi.Game
 
         public void Tick(Camera view, float labelScale)
         {
-            if (client.Me == null || world.Law.IsJailed)
+            if (client.Me == null || world.Law.IsJailed || client.IsDeskOpen)
             {
                 Show(pill.gameObject, false);
                 Close();
@@ -121,7 +122,8 @@ namespace SimsBabi.Game
             Ui.Label(panel, new Rect(92f, 6f, 360f, 50f), open.Name, Ui.Heading);
             Ui.Label(panel, new Rect(92f, 50f, 500f, 40f), open.IsWaveAgent ? Wave.Slogan : open.Operator.Slogan, Ui.Small);
             Ui.CloseButton(panel, Width, Close);
-            if (open.IsWaveAgent) ShowAgent();
+            if (open.IsWaveAgent && tab == DeskTab) ShowDesk();
+            else if (open.IsWaveAgent) ShowAgent();
             else ShowAgency(open.Operator);
         }
 
@@ -160,6 +162,29 @@ namespace SimsBabi.Game
                 ? $"Gratuit. Plafond du mois : il reste {Ui.Money(wave.CeilingLeft)}."
                     + (world.DirtyMoney > 0 ? $"\nTu ne peux pas justifier {Ui.Money(world.DirtyMoney)} : au-delà de {Ui.Money(Wave.SmallDeposit)} par jour, l'agent pose des questions." : "")
                 : "Gratuit, et tout de suite en liquide.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
+            Ui.Button(panel, new Rect(Pad, Height - Ui.Touch - 16f, Inside, Ui.Touch), "Travailler ici", Ui.Card, () => Choose(DeskTab), Ui.Body, "travail");
+        }
+
+        /// <summary>Devenir agent, puis ouvrir son guichet.</summary>
+        void ShowDesk()
+        {
+            WaveDesk desk = world.Wave.Desk;
+            string problem = desk.WhyCannotOpen;
+            Ui.Label(panel, new Rect(Pad + 8f, Header + 8f, Inside, 52f), desk.IsOwned ? WaveDesk.Grades[desk.Grade] : "Deviens agent La Vague", Ui.Heading);
+            void Fact(int index, string icon, string text)
+            {
+                float y = Header + 76f + index * 92f;
+                Ui.Icon(panel, new Rect(Pad + 12f, y + 18f, 40f, 40f), icon, Ui.GoldEdge);
+                Ui.Label(panel, new Rect(Pad + 72f, y, Inside - 80f, 78f), text, Ui.Small);
+            }
+            Fact(0, "argent", $"Une commission sur chaque client : de 1 à 2 %, au moins {Ui.Money(100)}");
+            Fact(1, "crabe", "Un dépôt vide ton solde, un retrait vide ta caisse : garde des deux");
+            Fact(2, "alerte", "Billets manquants, faux billets : tes erreurs sont pour ta poche");
+            if (desk.IsOwned) Fact(3, "etoile", $"{desk.Served} clients bien servis, {desk.Trust} % de confiance");
+            string label = desk.IsOwned ? "Ouvrir mon guichet" : $"Acheter le guichet, {Ui.Money(WaveDesk.Price)}";
+            Action act = () => client.Do(desk.IsOwned ? ActionKind.SetDesk : ActionKind.BuyDesk, "", 1);
+            Ui.Button(panel, new Rect(Pad, Height - 2f * Ui.Touch - 28f, Inside, Ui.Touch), problem ?? label, problem == null ? Ui.Accent : Ui.Disabled, problem == null ? act : null, Ui.Body);
+            Ui.Button(panel, new Rect(Pad, Height - Ui.Touch - 16f, Inside, Ui.Touch), "Retour au comptoir", Ui.Card, () => Choose(0), Ui.Body);
         }
 
         void Choose(int index)

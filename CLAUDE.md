@@ -65,6 +65,9 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - Livreurs joueurs d'abord (20 secondes), livreur du jeu ensuite. Il prend la commande au maquis, puis s'arrête à la porte. Il n'entre jamais.
   - Livreur joueur : en ligne et sur sa moto, il reçoit des livraisons ; en voiture, des courses UriGo. Il a 90 secondes pour livrer, puis perd un quart de sa course ; après trois minutes de plus, un autre s'en charge.
   - Moto : Yamadja Cryptonne, une place et un coffre, à acheter (750 000 F neuve, 350 000 d'occasion) ou à louer 3 000 F par jour de jeu. Il faut le permis.
+- Tontine et agent La Vague (étape 10) : réglages proposés, que le créateur peut changer.
+  - Tontine entre amis : 3 à 8 membres, 10 000 à 100 000 F par mois, ordre tiré au sort. Le jeu ne paie jamais à la place d'un membre.
+  - Guichet : 150 000 F. Commission de 1 à 2 %, erreurs de caisse à sa charge.
 
 # VISION
 Jeu mobile Android en 3D, en ligne, toujours en paysage, sous Unity 6. Une simulation de vie à Abidjan : créer son personnage, se loger, travailler, conduire, se faire des amis. Référence de style et de profondeur : Les Sims 3 sur mobile. Personnages, objets, logos et noms originaux, aucune marque réelle.

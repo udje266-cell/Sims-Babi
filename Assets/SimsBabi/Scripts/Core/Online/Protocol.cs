@@ -190,6 +190,10 @@ namespace SimsBabi.Core.Online
         StartLine,
         /// <summary>UrImmobilier. Text = commune, Number = type de maison ; puis payer l'étape suivante, revendre, emménager.</summary>
         BuyLand, Build, SellLand, MoveIn,
+        /// <summary>La tontine du quartier, puis celles entre amis. Number = cotisation ; Text = ami ; Number = 1 pour accepter l'invitation.</summary>
+        JoinTontine, CreateCircle, InviteToCircle, AnswerCircle, LaunchCircle, LeaveCircle,
+        /// <summary>Chez un agent La Vague : acheter son guichet, l'ouvrir (Number = 1) ou le fermer, servir (Number = somme remise pour un retrait), refuser.</summary>
+        BuyDesk, SetDesk, ServeCustomer, RefuseCustomer,
     }
 
     /// <summary>Du serveur vers le téléphone.</summary>
@@ -199,7 +203,11 @@ namespace SimsBabi.Core.Online
         /// <summary>Sa course en cours, et une course proposée à un chauffeur.</summary>
         Trip, Offer,
         /// <summary>La façade d'un voisin sur sa parcelle ; sans nom, la parcelle se libère.</summary>
-        Facade }
+        Facade,
+        /// <summary>Sa tontine entre amis, et celle où on l'invite.</summary>
+        Circle,
+        /// <summary>Le guichet La Vague du joueur : ouvert ou non, et le client devant lui.</summary>
+        Desk }
 
     /// <summary>Blocked n'est pas un ami : c'est un joueur que l'on a bloqué.</summary>
     public enum FriendState : byte { Offline, Online, AskedMe, Blocked }
@@ -419,7 +427,8 @@ namespace SimsBabi.Core.Online
             Add((byte)data.activeSim).Add(data.freeDay);
             foreach (int used in data.freeUsed) Add((byte)used);
             SaveData.WaveState wave = data.wave;
-            Add((byte)((wave.isOpen ? 1 : 0) | (wave.isVerified ? 2 : 0) | (wave.getsSalary ? 4 : 0) | (wave.hasFront ? 8 : 0)));
+            Add((byte)((wave.isOpen ? 1 : 0) | (wave.isVerified ? 2 : 0) | (wave.getsSalary ? 4 : 0) | (wave.hasFront ? 8 : 0) | (wave.hasDesk ? 16 : 0)));
+            Add(wave.deskServed).Add((byte)wave.deskTrust).Add(wave.deskEarned);
             Add(wave.balance).Add(wave.moved).Add(wave.frontDay).Add(wave.frontAmount).Add(wave.middlemanDay);
             writer.Write(wave.openedAt);
             writer.Write(wave.blockedUntil);
@@ -440,6 +449,24 @@ namespace SimsBabi.Core.Online
             if (pose.Id.Length > 0) Add(pose.Look);
             return Add((byte)pose.State).Add((byte)(pose.Level + 1)).Add(pose.Activity).Add(pose.Furniture).Add((byte)(pose.Other + 1))
                 .Add((byte)pose.Queued).Add(Protocol.Encode(pose.Facing)).Add(pose.Walk);
+        }
+
+        /// <summary>Une tontine, ou null.</summary>
+        public PacketWriter Add(Circle circle)
+        {
+            if (circle == null) return Add((byte)0);
+            Add((byte)circle.Members.Count).Add(circle.OrganizerId).Add(circle.Amount).Add((byte)(circle.IsRunning ? 1 : 0)).Add((byte)circle.RoundsDone).Add((long)circle.NextRoundAt);
+            foreach (CircleMember member in circle.Members) Add(member.Id).Add(member.Name).Add((byte)member.Missed);
+            return this;
+        }
+
+        /// <summary>Un client du guichet, ou null.</summary>
+        public PacketWriter Add(DeskCustomer customer)
+        {
+            if (customer == null) return Add("");
+            Add(customer.Name).Add((byte)(customer.IsDeposit ? 1 : 0)).Add(customer.Amount).Add((byte)(customer.Fake + 1)).Add((byte)customer.Notes.Count);
+            foreach (int note in customer.Notes) Add((byte)Array.IndexOf(WaveDesk.Notes, note));
+            return this;
         }
 
         public PacketWriter Add(Facade facade)
@@ -631,7 +658,8 @@ namespace SimsBabi.Core.Online
             int flags = Byte();
             data.wave = new SaveData.WaveState
             {
-                isOpen = (flags & 1) != 0, isVerified = (flags & 2) != 0, getsSalary = (flags & 4) != 0, hasFront = (flags & 8) != 0,
+                isOpen = (flags & 1) != 0, isVerified = (flags & 2) != 0, getsSalary = (flags & 4) != 0, hasFront = (flags & 8) != 0, hasDesk = (flags & 16) != 0,
+                deskServed = Int(), deskTrust = Byte(), deskEarned = Int(),
                 balance = Int(), moved = Int(), frontDay = Int(), frontAmount = Int(), middlemanDay = Int(), openedAt = reader.ReadDouble(), blockedUntil = reader.ReadDouble()
             };
             for (int count = Byte(); count > 0; count--)
@@ -657,6 +685,24 @@ namespace SimsBabi.Core.Online
             pose.Facing = Protocol.DecodeCell(Int());
             pose.Walk = Walk();
             return pose;
+        }
+
+        public DeskCustomer Customer()
+        {
+            string name = Text();
+            if (name.Length == 0) return null;
+            var customer = new DeskCustomer { Name = name, IsDeposit = Byte() == 1, Amount = Int(), Fake = Byte() - 1 };
+            for (int count = Byte(); count > 0; count--) customer.Notes.Add(WaveDesk.Notes[Byte()]);
+            return customer;
+        }
+
+        public Circle Circle()
+        {
+            int count = Byte();
+            if (count == 0) return null;
+            var circle = new Circle { OrganizerId = Text(), Amount = Int(), IsRunning = Byte() == 1, RoundsDone = Byte(), NextRoundAt = Long() };
+            for (; count > 0; count--) circle.Members.Add(new CircleMember { Id = Text(), Name = Text(), Missed = Byte() });
+            return circle;
         }
 
         public Facade Facade()

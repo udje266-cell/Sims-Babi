@@ -54,7 +54,8 @@ namespace SimsBabi.Core
         [Serializable]
         public sealed class WaveState
         {
-            public bool isOpen, isVerified, getsSalary, hasFront;
+            public bool isOpen, isVerified, getsSalary, hasFront, hasDesk;
+            public int deskServed, deskTrust = 50, deskEarned;
             public int balance, nextId = 1, moved, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
             public double openedAt, blockedUntil;
             public List<WaveEntry> history = new List<WaveEntry>();

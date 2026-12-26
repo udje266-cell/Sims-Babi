@@ -117,6 +117,18 @@ namespace SimsBabi.Core.Online
         /// <summary>Augmente quand l'un des trois change.</summary>
         public int TripVersion { get; private set; }
 
+        /// <summary>Sa tontine entre amis, ou null ; et celle où un ami l'invite : son nom, ou vide, et la cotisation.</summary>
+        public Circle Circle { get; private set; }
+        public string CircleHost { get; private set; } = "";
+        public int CircleOffer { get; private set; }
+        public int CircleVersion { get; private set; }
+
+        /// <summary>Son guichet La Vague est ouvert ; le client devant lui, ou null ; et l'heure où ce client s'en ira.</summary>
+        public bool IsDeskOpen { get; private set; }
+        public DeskCustomer Customer { get; private set; }
+        public long CustomerLeavesAt { get; private set; }
+        public int DeskVersion { get; private set; }
+
         /// <summary>Amis et demandes reçues.</summary>
         public IReadOnlyList<Friend> Friends { get; private set; } = Array.Empty<Friend>();
         public IReadOnlyList<Friend> BlockedPlayers { get; private set; } = Array.Empty<Friend>();
@@ -317,6 +329,18 @@ namespace SimsBabi.Core.Online
                     break;
                 case ServerMessage.PlayerGone:
                     players.Remove(packet.Text());
+                    break;
+                case ServerMessage.Desk:
+                    IsDeskOpen = packet.Byte() == 1;
+                    CustomerLeavesAt = packet.Long();
+                    Customer = packet.Customer();
+                    DeskVersion++;
+                    break;
+                case ServerMessage.Circle:
+                    CircleHost = packet.Text();
+                    CircleOffer = packet.Int();
+                    Circle = packet.Circle();
+                    CircleVersion++;
                     break;
                 case ServerMessage.Facade:
                     Facade facade = packet.Facade();

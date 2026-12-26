@@ -488,19 +488,29 @@ namespace SimsBabi.Core
             }
         }
 
-        internal void JoinTontine() =>
+        /// <summary>La tontine du quartier : cinq voisins gérés par le jeu, payée avec La Vague quand le solde le permet.</summary>
+        public void JoinTontine()
+        {
+            if (Tontine.IsActive) return;
             Tontine = new Tontine { IsActive = true, MyRound = Random.Next(1, Tontine.Members + 1) };
+        }
+
+        void ReceiveTontine(int amount)
+        {
+            if (Wave.IsOpen) Wave.ReceivePot(amount, "Tontine du quartier");
+            else Money += amount;
+        }
 
         void UpdateTontine()
         {
             if (!Tontine.IsActive) return;
-            if (!TryPay(Tontine.Contribution, "Tontine"))
+            if (!TryPay(Tontine.Contribution, "Tontine du quartier"))
             {
                 // Exclu avec remboursement s'il n'a pas encore reçu le pot ; sinon il doit toujours les tours restants.
                 bool received = Tontine.RoundsDone >= Tontine.MyRound;
                 int remaining = (Tontine.Members - Tontine.RoundsDone) * Tontine.Contribution;
                 if (received) Debt += remaining;
-                else Money += Tontine.RoundsDone * Tontine.Contribution;
+                else if (Tontine.RoundsDone > 0) ReceiveTontine(Tontine.RoundsDone * Tontine.Contribution);
                 Tontine = new Tontine();
                 Player.Needs[NeedType.Social] -= 30f;
                 Notify("Tu n'as pas pu cotiser : tu quittes la tontine.");
@@ -510,7 +520,7 @@ namespace SimsBabi.Core
             Tontine.RoundsDone++;
             if (Tontine.RoundsDone == Tontine.MyRound)
             {
-                Money += Tontine.Pot;
+                ReceiveTontine(Tontine.Pot);
                 Notify($"C'est ton tour : la tontine te verse {Tontine.Pot} F !");
             }
             if (Tontine.RoundsDone >= Tontine.Members) Tontine = new Tontine();

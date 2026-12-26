@@ -56,6 +56,12 @@ D'après une simulation de six mois, un métier illégal rapporte presque rien u
 
 Le protocole passe à la version 8 : les anciennes versions du jeu ne peuvent plus se connecter.
 
+## Tontines et guichet
+
+- **Tontine entre amis** (`Circle`, `Serveur/Tontines.cs`) : 3 à 8 amis, une cotisation fixe, un membre servi à chaque fin de mois dans un ordre tiré au sort. Tout passe par La Vague, même pour ceux qui sont hors ligne. L'argent va toujours d'un joueur à un autre : le jeu n'avance rien, sinon deux comptes complices en fabriqueraient. Qui manque une cotisation la doit ; elle part au mois suivant s'il a l'argent, et ses retards se voient. Elle est rangée dans le compte de l'organisateur et n'avance que si un membre est connecté.
+- **Tontine du quartier** (`Tontine`) : cinq voisins du jeu, 25 000 F par mois.
+- **Guichet d'agent** (`WaveDesk`, `Serveur/Desks.cs`) : 150 000 F, compte vérifié et casier vierge. Le serveur invente les clients ; le téléphone montre leurs billets. Il en manque dans environ un dépôt sur sept, et un sur huit cache un faux billet, sans bande argentée. Commission de 1, 1,5 puis 2 % selon le grade. Un vrai joueur rapporte une commission par jour au plus. L'argent sale ne sort pas par ce guichet. S'éloigner du kiosque le ferme.
+
 ## Visites entre amis
 - L'habitant d'une maison et ses visiteurs vivent dans la même partie (`World`) : celle de l'hôte, sur le serveur. Un visiteur est un `SimAgent` de plus, relié à sa propre partie (`Own`) pour ses besoins, son argent et ses messages (`Core/Visits.cs`).
 - Le plan et les meubles ne partent que vers ceux qui sont dans la maison (`Serveur/Visits.cs`). Un inconnu reçoit la rue et le nom de la commune, rien d'autre.
