@@ -43,6 +43,7 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
 - UriMotor (demandé le 26 décembre 2026) : application du téléphone pour commander ou louer des véhicules de luxe et de sport. Ces véhicules ne s'obtiennent que là.
   - Elle n'apparaît que lorsque le joueur atteint 100 000 000 F sur son compte La Vague. Avant, rien ne l'annonce, même pas « Bientôt disponible ».
   - Le serveur décide de l'ouverture. Proposé : une fois ouverte, elle le reste, même si le solde redescend.
+  - Huit voitures, avec leurs noms et leurs prix, validées le 26 décembre 2026 : liste dans `Docs/VEHICULES.md`.
 - Écran de création : prénom et nom de famille.
 - Magasins (demandé le 26 décembre 2026) : pour chaque commerce, rechercher à quoi il ressemble et ce qu'il vend vraiment.
   - Les vêtements s'achètent, rejoignent la garde-robe et se portent : mode courante, luxe et friperie. Puis bijoux, télévisions, téléphones et le reste.
