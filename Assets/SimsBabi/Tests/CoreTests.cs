@@ -363,14 +363,14 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void Circle_NeverCreatesMoney_AndRepaysThoseWhoWaited()
         {
-            var circle = new Circle { OrganizerId = "a", Amount = 25000 };
+            var circle = new Online.Circle { OrganizerId = "a", Amount = 25000 };
             var purse = new Dictionary<string, int> { { "a", 100000 }, { "b", 100000 }, { "c", 0 } };
-            foreach (string id in purse.Keys) circle.Members.Add(new CircleMember { Id = id, Name = id });
+            foreach (string id in purse.Keys) circle.Members.Add(new Online.CircleMember { Id = id, Name = id });
             circle.Launch(3 * GameClock.MinutesPerDay, new Random(4));
             Assert.AreEqual(7 * GameClock.MinutesPerDay, circle.NextRoundAt);
             circle.Members.Sort((x, y) => string.CompareOrdinal(x.Id, y.Id));
 
-            bool Pay(CircleMember member)
+            bool Pay(Online.CircleMember member)
             {
                 if (purse[member.Id] < circle.Amount) return false;
                 purse[member.Id] -= circle.Amount;
@@ -406,8 +406,8 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void Circle_WhoDidNotPayForYou_GetsNothingFromYou()
         {
-            var circle = new Circle { Amount = 10000, IsRunning = true };
-            foreach (string id in new[] { "a", "b", "c" }) circle.Members.Add(new CircleMember { Id = id });
+            var circle = new Online.Circle { Amount = 10000, IsRunning = true };
+            foreach (string id in new[] { "a", "b", "c" }) circle.Members.Add(new Online.CircleMember { Id = id });
             circle.PlayRound(member => member.Id != "b", (late, waiting) => { });
             Assert.AreEqual(10000, circle.PlayRound(member => member.Id != "b", (late, waiting) => { }), "« a » ne verse rien à « b »");
             Assert.IsFalse(circle.Owes("b", "a"), "ils sont quittes");
@@ -1312,7 +1312,7 @@ namespace SimsBabi.Core.Tests
 
             // Trois mètres à plat, puis les quatre de l'escalier.
             Cell foot = HomeTemplate.StairFoot(0), head = HomeTemplate.StairHead(1);
-            var walk = new Online.Walk(new[] { new Online.MapPoint(foot.X, foot.Y - 3), new Online.MapPoint(foot.X, foot.Y), new Online.MapPoint(head.X, head.Y) }, 0);
+            var walk = new Online.Walk(new[] { new MapPoint(foot.X, foot.Y - 3), new MapPoint(foot.X, foot.Y), new MapPoint(head.X, head.Y) }, 0);
             Assert.AreEqual(0f, walk.LastStep(1000, out float length));
             Assert.AreEqual(4f, length, 0.01f);
             Assert.AreEqual((1.6f * 3f - 3f) / 4f, walk.LastStep(3000, out _), 0.01f);
@@ -1835,7 +1835,7 @@ namespace SimsBabi.Core.Tests
                     foreach (Online.RoadExit exit in roads.Exits)
                     {
                         Online.CarState car = roads.ParkNear(Online.StreetMap.Of(commune.Id).Spawn, model);
-                        Online.MapPoint[] way = roads.RouteOut(car.Place, roads.ExitTo(exit.To, car.Place));
+                        MapPoint[] way = roads.RouteOut(car.Place, roads.ExitTo(exit.To, car.Place));
                         var pilot = new Online.Pilot(roads.KeepRight(way, model, true));
                         long now = 100000;
                         int steps = 0;
