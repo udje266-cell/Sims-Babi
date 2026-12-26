@@ -27,6 +27,9 @@ namespace SimsBabi.Server
 
         public string Id => Owner.Account.Id;
         public Garage Garage => Owner.Account.World.Garage;
+
+        /// <summary>Gardé ici : la banque peut reprendre la voiture pendant qu'elle est dehors.</summary>
+        public CarModel Model;
         public Player Driver => Riders[0];
         public bool IsEmpty => Array.TrueForAll(Riders, rider => rider == null);
     }
@@ -52,8 +55,13 @@ namespace SimsBabi.Server
                     if (model != null) garage.Buy(model, action.Value);
                     return true;
                 case ActionKind.SellCar:
-                    if (player.OwnCar != null) PutAway(player.OwnCar, "La voiture est vendue.");
-                    garage.Sell();
+                    if (garage.Sell() && player.OwnCar != null) PutAway(player.OwnCar, "La voiture est vendue.");
+                    return true;
+                case ActionKind.RepayCar: garage.Repay(); return true;
+                case ActionKind.RentCar: garage.Rent(); return true;
+                case ActionKind.ReturnCar:
+                    if (garage.IsRented && player.OwnCar != null) PutAway(player.OwnCar, "La voiture louée est rendue.");
+                    garage.ReturnRental();
                     return true;
                 case ActionKind.Refuel: garage.Refuel(IsAtStation(player.OwnCar)); return true;
                 case ActionKind.RepairCar: garage.Repair(); return true;
@@ -100,7 +108,8 @@ namespace SimsBabi.Server
             player.Walk.At(Now, out MapPoint position, out _);
             var car = new Car
             {
-                Owner = player, Instance = player.Instance, District = player.District, Riders = new Player[player.Account.World.Garage.Car.Seats],
+                Owner = player, Model = player.Account.World.Garage.Car, Instance = player.Instance, District = player.District,
+                Riders = new Player[player.Account.World.Garage.Car.Seats],
                 State = Roads.Of(player.District.Commune.Id).ParkNear(position), Time = Now, HeardAt = Now
             };
             player.OwnCar = car;
@@ -133,7 +142,7 @@ namespace SimsBabi.Server
 
         /// <summary>La voiture telle qu'un joueur la voit ; le nom d'un propriétaire bloqué reste caché.</summary>
         static PacketWriter Here(Car car, Player viewer) => new PacketWriter(ServerMessage.CarHere).Add(car.Id)
-            .Add(viewer == car.Owner || CanSee(viewer, car.Owner) ? car.Owner.Account.Name : "").Add(car.Garage.Car.Id).Add((byte)car.Garage.Color)
+            .Add(viewer == car.Owner || CanSee(viewer, car.Owner) ? car.Owner.Account.Name : "").Add(car.Model.Id).Add((byte)car.Garage.Color)
             .Add((byte)(car.Garage.IsLent ? 1 : 0)).Add(car.LastStep).Add(car.Time).Add(car.State);
 
         static void ShowCar(Car car)
@@ -266,7 +275,7 @@ namespace SimsBabi.Server
             car.CreditAt = car.HeardAt = now;
             // Le téléphone se tait à l'arrêt : l'heure des pas reprend avec le premier geste.
             if (first > car.LastStep + 1) car.Time = Math.Max(car.Time, now - count * Drive.StepMilliseconds);
-            CarModel model = car.Garage.Car;
+            CarModel model = car.Model;
             Roads roads = Roads.Of(car.District.Commune.Id);
             var people = new List<MapPoint>();
             foreach (Player other in car.Instance.Players)
@@ -362,6 +371,16 @@ namespace SimsBabi.Server
                     if (player.Instance != null && StreetMap.Distance(PlaceOf(player.Walk), player.Boarding.State.Place) <= BoardMeters * 2f) Board(player);
                     else player.Boarding = null;
                 }
+            foreach (Player player in players.Values)
+            {
+                Garage garage = player.Account.World.Garage;
+                // Saisie par la banque : elle disparaît, même avec quelqu'un dedans.
+                if (garage.Car == null && player.OwnCar != null) PutAway(player.OwnCar, "La banque a repris la voiture.");
+                if (!garage.IsRentOver || player.OwnCar != null && !player.OwnCar.IsEmpty) continue;
+                if (player.OwnCar != null) PutAway(player.OwnCar, "");
+                garage.ReturnRental();
+                SendLife(player);
+            }
             foreach (Player player in players.Values)
                 if (player.OwnCar != null && player.OwnCar.State.Speed != 0f && now - player.OwnCar.HeardAt > SilentMilliseconds) Halt(player.OwnCar);
         }

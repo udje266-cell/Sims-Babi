@@ -415,7 +415,10 @@ namespace SimsBabi.Core
         // ---------------------------------------------------------------- Fin de mois
 
         /// <summary>Total estimé des charges de fin de mois, hors dettes.</summary>
-        public int MonthlyCharges => Rent + UtilityBill + (Tontine.IsActive ? Tontine.Contribution : 0);
+        public int MonthlyCharges => Rent + UtilityBill + Garage.LoanPayment + (Tontine.IsActive ? Tontine.Contribution : 0);
+
+        /// <summary>Salaire d'un mois plein ; 0 sans travail déclaré.</summary>
+        public int Salary => Job == null || Job.IsIllegal ? 0 : PayFor(Job, JobLevel);
 
         public int UtilityBill
         {
@@ -461,6 +464,7 @@ namespace SimsBabi.Core
                     : IsPowerCutForDebt ? $"Impayé : {due} F. Le courant est coupé jusqu'au paiement." : $"Impayé : {due} F. Le mois prochain, le courant sera coupé.");
             }
 
+            Garage.CloseMonth(isOnline);
             UpdateTontine();
 
             if (isOnline && !IsOwner && UnpaidMonths >= MaxUnpaidMonths)
@@ -928,6 +932,23 @@ namespace SimsBabi.Core
             RemoveGuest();
             Player.Teleport(HomeTemplate.Entrance);
             return seized;
+        }
+
+        /// <summary>Vrai si le joueur a de quoi payer de cette façon.</summary>
+        public bool CanPay(int amount, bool withWave) => withWave ? Wave.CanPay(amount) : amount <= Money;
+
+        /// <summary>Règle une course déjà faite ; ce qui manque s'ajoute aux factures.</summary>
+        public void PayRide(int amount, bool withWave, string label)
+        {
+            if (withWave ? Wave.TryPay(amount, label) : TrySpend(amount)) return;
+            if (!TryPay(amount, label) && HasHome) Debt += amount;
+        }
+
+        /// <summary>Recette d'une course, là où le client a payé.</summary>
+        public void EarnRide(int amount, bool withWave, string label)
+        {
+            if (withWave && Wave.CanPay(0)) Wave.EarnRide(amount, label);
+            else Money += amount;
         }
 
         /// <summary>Une amende : payée si possible, sinon ajoutée aux factures en retard.</summary>

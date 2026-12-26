@@ -38,7 +38,9 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - Acheter un terrain et construire reste à faire.
 - Conduite (étape 6) : prix et réglages proposés, que le créateur peut changer.
   - Permis : cinq questions, une erreur permise, 25 000 F l'essai.
-  - En attendant les concessionnaires, trois voitures d'occasion s'achètent depuis la rue : Expresso 750 000 F, Désiré 1 200 000 F, Karité 2 000 000 F. Une seule voiture par joueur, reprise à 70 % moins l'usure.
+  - Les véhicules se vendent aux vrais prix d'Abidjan (demandé par le créateur), neufs ou d'occasion : Expresso 8,5 et 4,5 millions, Désiré 10 et 5, Karité 16,5 et 6,5. Sources et reste de la gamme dans `Docs/PRIX_VEHICULES.md`. Une seule voiture par joueur, reprise à 70 % moins l'usure. En attendant les concessionnaires, on achète depuis la rue.
+  - Crédit auto (validé) : apport de 20 ou 40 %, 24 à 60 mois de jeu, 11 % par an, mensualité au plus un tiers du salaire. Deux mois impayés de suite : la banque reprend la voiture. On peut tout rembourser ou vendre avant la fin.
+  - Location : 10 000 F par journée de jeu, essence à la charge du joueur.
   - Essence : 820 F le litre à la station, 1 000 F en bidon ailleurs. Réparation 1 200 F par point d'usure, peinture 25 000 F.
   - Seuls les amis du propriétaire montent. Il choisit de leur laisser le volant ou non, et reprend sa voiture quand il veut.
   - La route qui sort d'une commune mène à la commune voisine, avec tous les passagers.

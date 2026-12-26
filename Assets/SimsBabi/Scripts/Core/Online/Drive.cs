@@ -185,7 +185,15 @@ namespace SimsBabi.Core.Online
             float reach = Math.Min(bend, 3f + car.Speed * 0.45f);
             CarState goal = On(best, reach);
             double toGoal = Math.Atan2(goal.X - car.X, goal.Y - car.Y) * 180.0 / Math.PI;
-            double angle = Math.Atan(2.0 * WheelBase * Math.Sin(Between(car.Heading, (float)toGoal) * Math.PI / 180.0) / reach) * 180.0 / Math.PI;
+            return WheelToward(car, model, Between(car.Heading, (float)toGoal), reach);
+        }
+
+        /// <summary>Position du volant qui mène à un point.</summary>
+        /// <param name="gap">Angle entre le cap et ce point, en degrés.</param>
+        internal static sbyte WheelToward(CarState car, CarModel model, float gap, float distance)
+        {
+            if (Math.Abs(gap) >= 90f) return (sbyte)(gap < 0f ? -100 : 100);
+            double angle = Math.Atan(2.0 * WheelBase * Math.Sin(gap * Math.PI / 180.0) / distance) * 180.0 / Math.PI;
             return (sbyte)Math.Round(Math.Max(-100.0, Math.Min(100.0, angle / WheelAngle(car.Speed, model) * 100.0)));
         }
 

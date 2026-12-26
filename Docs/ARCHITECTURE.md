@@ -79,7 +79,7 @@ Le protocole passe à la version 9.
 - Sans nouvelles du conducteur pendant une seconde, la voiture s'arrête. Un propriétaire déconnecté récupère sa voiture au garage.
 - Les pièces des modèles sont retrouvées par leur nom : `roue_*`, `volant`, `place_*`, et les matériaux `Peinture` et `Feu`.
 
-Le protocole passe à la version 10. L'autre branche utilise aussi ce numéro : après la réunion, il faudra au moins 11.
+Le protocole passe à la version 11 avec le crédit auto. L'autre branche en est à 10 : après la réunion, il faudra au moins 12.
 
 ## Comptes
 

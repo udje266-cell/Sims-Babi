@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 10;
+        public const int Version = 11;
         public const int MaxPacketBytes = 16 * 1024;
         public const int MaxNameLength = 14;
         public const int MaxChatLength = 120;
@@ -150,9 +150,11 @@ namespace SimsBabi.Core.Online
 
         /// <summary>L'examen du permis. Number = question fois 4, plus la réponse.</summary>
         StartExam, AnswerExam,
-        /// <summary>Text = modèle, Number = couleur.</summary>
+        /// <summary>Text = modèle, Number = l'achat (CarLoan.Encode).</summary>
         BuyCar,
         SellCar, Refuel, RepairCar,
+        /// <summary>Solde le crédit auto. Loue une voiture pour un jour de jeu, ou un de plus ; puis la rend.</summary>
+        RepayCar, RentCar, ReturnCar,
         /// <summary>Number = couleur.</summary>
         PaintCar,
         /// <summary>Number = 1 pour laisser le volant à ses amis.</summary>
@@ -332,8 +334,11 @@ namespace SimsBabi.Core.Online
             Add(data.friendship).Add(data.persona).Add(data.pendingEventId);
             writer.Write(data.powerBackAt);
             SaveData.GarageState garage = data.garage;
-            Add((byte)((garage.hasLicence ? 1 : 0) | (garage.isLent ? 2 : 0))).Add((byte)garage.examStep).Add((byte)garage.mistakes).Add(garage.examSeed);
+            Add((byte)((garage.hasLicence ? 1 : 0) | (garage.isLent ? 2 : 0) | (garage.isUsed ? 4 : 0))).Add((byte)garage.examStep).Add((byte)garage.mistakes).Add(garage.examSeed);
             Add(garage.car).Add((byte)garage.color).Add(garage.fuel).Add(garage.wear).Add(garage.kilometers);
+            Add(garage.loanLeft).Add(garage.loanPayment).Add((byte)garage.loanMonths).Add((byte)garage.loanMissed);
+            writer.Write(garage.rentedUntil);
+            Add(garage.rides).Add(garage.stars).Add(garage.rated);
             foreach (float need in data.needs) Add((byte)Math.Round(need));
             Add((byte)data.wishes.Count);
             foreach (SaveData.WishState wish in data.wishes) Add(wish.id).Add(wish.done);
@@ -445,8 +450,9 @@ namespace SimsBabi.Core.Online
             int flags = Byte();
             return new SaveData.GarageState
             {
-                hasLicence = (flags & 1) != 0, isLent = (flags & 2) != 0, examStep = Byte(), mistakes = Byte(), examSeed = Int(),
-                car = Text(), color = Byte(), fuel = Float(), wear = Float(), kilometers = Float()
+                hasLicence = (flags & 1) != 0, isLent = (flags & 2) != 0, isUsed = (flags & 4) != 0, examStep = Byte(), mistakes = Byte(), examSeed = Int(),
+                car = Text(), color = Byte(), fuel = Float(), wear = Float(), kilometers = Float(),
+                loanLeft = Int(), loanPayment = Int(), loanMonths = Byte(), loanMissed = Byte(), rentedUntil = reader.ReadDouble(), rides = Int(), stars = Int(), rated = Int()
             };
         }
 

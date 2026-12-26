@@ -927,13 +927,29 @@ namespace SimsBabi.Server.Tests
 
         // ---------------------------------------------------------------- Voitures
 
+        [Test]
+        public void SeizedOrReturnedCar_LeavesTheStreet()
+        {
+            Phone aya = JoinStreet("Aya");
+            GetLicence(aya);
+            aya.World.Earn(Garage.RentPrice);
+            Do(aya, ActionKind.RentCar);
+            Do(aya, ActionKind.TakeCar);
+            Assert.That(aya.Player.OwnCar, Is.Not.Null);
+            Do(aya, ActionKind.ReturnCar);
+            Assert.That(aya.Player.OwnCar, Is.Null);
+            Assert.That(aya.World.Garage.Car, Is.Null);
+            Do(aya, ActionKind.TakeCar);
+            Assert.That(aya.Player.OwnCar, Is.Null, "plus rien à sortir");
+        }
+
         /// <summary>Permis en poche et voiture achetée, garée dans la rue.</summary>
         void GetCar(Phone phone)
         {
             Garage garage = phone.World.Garage;
-            phone.World.Earn(2000000);
+            phone.World.Earn(6000000);
             GetLicence(phone);
-            Do(phone, ActionKind.BuyCar, "expresso", 3);
+            Do(phone, ActionKind.BuyCar, "expresso", CarLoan.Encode(3, true, 0, 0));
             Assert.That(garage.Car, Is.Not.Null);
             Do(phone, ActionKind.TakeCar);
             Assert.That(phone.Player.OwnCar, Is.Not.Null);

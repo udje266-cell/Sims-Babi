@@ -21,14 +21,16 @@ namespace SimsBabi.Game
             new Color(0.47f, 0.055f, 0.075f), new Color(0.11f, 0.31f, 0.53f), new Color(0.85f, 0.64f, 0.11f),
         };
 
-        enum Page { Garage, Paint, Sell, Door }
+        enum Page { Garage, Paint, Sell, Door, Deal, Loan }
 
         readonly OnlineClient client;
         readonly RectTransform panel, pill;
         readonly Text pillText;
         Page page;
         RemoteCar door, near;
-        int color;
+        int color, deposit, duration;
+        bool isNewCar;
+        CarModel wanted;
         string drawn = "";
 
         public bool IsOpen => panel.gameObject.activeSelf;
@@ -114,7 +116,7 @@ namespace SimsBabi.Game
             get
             {
                 if (page == Page.Door) return $"{door.Id} {door.IsLent} {DriverOf(door)} {Garage.HasLicence}";
-                return $"{page} {color} {Garage.ExamStep} {Garage.Mistakes} {Garage.HasLicence} {Garage.Car?.Id} {Garage.Color} {Garage.Fuel:0} {Garage.Wear:0} "
+                return $"{page} {color} {isNewCar} {deposit} {duration} {client.World.Salary} {Garage.LoanLeft} {Garage.LoanMissed} {Garage.RentLeft / 60.0:0} {Garage.ExamStep} {Garage.Mistakes} {Garage.HasLicence} {Garage.Car?.Id} {Garage.Color} {Garage.Fuel:0} {Garage.Wear:0} "
                     + $"{Garage.IsLent} {IsOutside} {client.World.Funds} {client.World.DirtyMoney}";
             }
         }
@@ -135,7 +137,9 @@ namespace SimsBabi.Game
             if (page == Page.Door) DrawDoor();
             else if (Garage.ExamStep > 0) DrawQuestion();
             else if (!Garage.HasLicence) DrawSchool();
+            else if (Garage.Car == null && page == Page.Deal) DrawDeal();
             else if (Garage.Car == null) DrawShop();
+            else if (page == Page.Loan && Garage.LoanLeft > 0) DrawLoan();
             else if (page == Page.Paint) DrawPaint();
             else if (page == Page.Sell) DrawSale();
             else DrawGarage();
@@ -180,19 +184,101 @@ namespace SimsBabi.Game
 
         void DrawShop()
         {
-            const float row = 148f, swatches = 96f;
-            Frame("Voitures d'occasion", swatches + CarModel.All.Count * row);
-            DrawSwatches(0f, color, pick => color = pick);
+            Frame("Une voiture", (CarModel.All.Count + 2) * Row);
+            for (int i = 0; i < 2; i++)
+            {
+                bool isNew = i == 1;
+                Ui.Tab(panel, new Rect(Pad + i * (Half + 12f), Header, Half, Ui.Touch), isNew ? "Neuve" : "Occasion", isNewCar == isNew, () => isNewCar = isNew);
+            }
             for (int i = 0; i < CarModel.All.Count; i++)
             {
                 CarModel model = CarModel.All[i];
-                float y = swatches + i * row;
-                Line(y, model.Name, 46f, false);
-                Ui.Label(panel, new Rect(Width - 266f, Header + y, 240f, 46f), $"{model.KilometersPerHour} km/h", Ui.Small, Ui.Muted, TextAnchor.UpperRight);
-                string problem = Garage.WhyCannotBuy(model);
-                Wide(y + 48f, problem ?? $"Acheter, {Ui.Money(model.Price)}", problem == null ? Ui.Accent : Ui.Disabled,
-                    () => client.Do(ActionKind.BuyCar, model.Id, color), "voiture");
+                Image row = Ui.Box(panel, new Rect(Pad, Header + (i + 1) * Row, Width - 2f * Pad, Ui.Touch), Ui.Card);
+                Ui.MakeClickable(row, () =>
+                {
+                    wanted = model;
+                    deposit = client.World.Funds >= model.PriceOf(!isNewCar) ? 0 : 1;
+                    duration = CarLoan.Durations.Length - 1;
+                    Open(Page.Deal);
+                });
+                Ui.Icon(row.transform, new Rect(20f, 26f, 40f, 40f), "voiture");
+                Ui.Label(row.transform, new Rect(78f, 6f, 320f, 44f), model.Name, Ui.Small);
+                Ui.Label(row.transform, new Rect(78f, 46f, 320f, 38f), $"{model.KilometersPerHour} km/h, {model.Seats} places", Ui.Small, Ui.Muted);
+                Ui.Label(row.transform, new Rect(Width - 2f * Pad - 250f, 0f, 230f, Ui.Touch), Ui.Money(model.PriceOf(!isNewCar)), Ui.Small, Ui.GoldEdge, TextAnchor.MiddleRight);
             }
+            string problem = Garage.WhyCannotRent();
+            Wide((CarModel.All.Count + 1) * Row, problem ?? $"Louer une journée, {Ui.Money(Garage.RentPrice)}", problem == null ? Ui.Accent : Ui.Disabled,
+                () => client.Do(ActionKind.RentCar), "horloge");
+        }
+
+        /// <summary>L'offre complète avant de signer : couleur, apport, durée, mensualité.</summary>
+        void DrawDeal()
+        {
+            const float swatches = 96f, line = 40f;
+            int deal = CarLoan.Encode(color, !isNewCar, deposit, duration);
+            CarLoan loan = CarLoan.Of(wanted, deal);
+            float height = swatches + Row + (loan.IsLoan ? Row + 3f * line : line) + 10f + Row;
+            Frame($"{wanted.Name}", height);
+            float y = 0f;
+            DrawSwatches(y, color, pick => color = pick);
+            y += swatches;
+            const float third = (Width - 2f * Pad - 24f) / 3f, quarter = (Width - 2f * Pad - 36f) / 4f;
+            for (int i = 0; i < CarLoan.Deposits.Length; i++)
+            {
+                int pick = i;
+                Ui.Tab(panel, new Rect(Pad + i * (third + 12f), Header + y, third, Ui.Touch), i == 0 ? "Comptant" : $"Apport {CarLoan.Deposits[i]} %", deposit == i, () => deposit = pick);
+            }
+            y += Row;
+            void Fact(string label, string value, Color? tint = null)
+            {
+                Ui.Label(panel, new Rect(26f, Header + y, Width - 52f, line), label, Ui.Small, Ui.Muted);
+                Ui.Label(panel, new Rect(26f, Header + y, Width - 52f, line), value, Ui.Small, tint, TextAnchor.MiddleRight);
+                y += line;
+            }
+            if (loan.IsLoan)
+            {
+                for (int i = 0; i < CarLoan.Durations.Length; i++)
+                {
+                    int pick = i;
+                    Ui.Tab(panel, new Rect(Pad + i * (quarter + 12f), Header + y, quarter, Ui.Touch), $"{CarLoan.Durations[i]} mois", duration == i, () => duration = pick);
+                }
+                y += Row;
+                Fact("Aujourd'hui", Ui.Money(loan.Deposit));
+                Fact("Chaque mois de jeu", Ui.Money(loan.Payment), Ui.GoldEdge);
+                Fact($"Coût du crédit à {CarLoan.RatePercent} % par an", Ui.Money(loan.Cost));
+            }
+            else Fact(isNewCar ? "Neuve" : "D'occasion", Ui.Money(loan.Deposit), Ui.GoldEdge);
+            y += 10f;
+            string problem = Garage.WhyCannotBuy(wanted, deal);
+            if (problem != null)
+            {
+                Button(0f, y, 150f, "Retour", Ui.Card, () => Open(Page.Garage));
+                Button(162f, y, Width - 2f * Pad - 162f, problem, Ui.Disabled, () => { });
+                return;
+            }
+            Button(0f, y, Half, "Retour", Ui.Card, () => Open(Page.Garage));
+            Button(Half + 12f, y, Half, loan.IsLoan ? "Signer le crédit" : "Acheter", Ui.Accent, () =>
+            {
+                client.Do(ActionKind.BuyCar, wanted.Id, deal);
+                Open(Page.Garage);
+            }, "ok");
+        }
+
+        void DrawLoan()
+        {
+            Frame("Crédit auto", 180f + 2f * Row);
+            Line(0f, $"{Ui.Money(Garage.LoanPayment)} par mois de jeu, encore {Garage.LoanMonths} mois.", 44f);
+            Line(44f, $"Reste dû : {Ui.Money(Garage.LoanLeft)}", 48f, false);
+            Line(96f, Garage.LoanMissed > 0 ? "Un mois impayé. Au prochain, la banque reprend la voiture." : "Après deux mois impayés de suite, la banque reprend la voiture.", 80f);
+            Wide(180f, "Vendre la voiture", Ui.Card, () => Open(Page.Sell), "vendre");
+            bool canRepay = client.World.Funds >= Garage.LoanLeft;
+            Button(0f, 180f + Row, Half, "Retour", Ui.Card, () => Open(Page.Garage));
+            Button(Half + 12f, 180f + Row, Half, canRepay ? "Tout rembourser" : "Pas assez d'argent", canRepay ? Ui.Accent : Ui.Disabled, () =>
+            {
+                if (!canRepay) return;
+                client.Do(ActionKind.RepayCar);
+                Open(Page.Garage);
+            });
         }
 
         void DrawSwatches(float y, int current, Action<int> onPick)
@@ -210,8 +296,10 @@ namespace SimsBabi.Game
         void DrawGarage()
         {
             const float gauges = 168f;
+            bool hasLoan = Garage.LoanLeft > 0, isRented = Garage.IsRented;
             Frame(Garage.Car.Name, gauges + 3f * Row);
-            Line(-22f, $"{Garage.Kilometers:0} km avec toi", 40f);
+            int hours = (int)Math.Ceiling(Garage.RentLeft / 60.0);
+            Line(-22f, isRented ? $"Louée, à rendre dans {hours} h de jeu" : $"{Garage.Kilometers:0} km avec toi", 40f);
             Gauge(26f, "Essence", Garage.Fuel / Garage.Car.Tank, $"{Garage.Fuel:0} sur {Garage.Car.Tank:0} litres");
             float state = 1f - Garage.Wear / Garage.MaxWear;
             Gauge(92f, "État", state, Garage.IsBroken ? "En panne" : state < 0.3f ? "À réparer" : state < 0.7f ? "Correct" : "Bon");
@@ -226,13 +314,20 @@ namespace SimsBabi.Game
             int can = Garage.RefuelPrice(false);
             Cell(1, can > 0 ? $"Plein, {Ui.Money(can)}" : "Plein fait", can > 0, Ui.Card, () => client.Do(ActionKind.Refuel), "gaz");
             Cell(2, Garage.Wear >= 1f ? $"Réparer, {Ui.Money(Garage.RepairCost)}" : "Rien à réparer", Garage.Wear >= 1f, Ui.Card, () => client.Do(ActionKind.RepairCar), "ok");
+            if (isRented)
+            {
+                Cell(3, $"Un jour, {Ui.Money(Garage.RentPrice)}", client.World.Funds >= Garage.RentPrice, Ui.Card, () => client.Do(ActionKind.RentCar), "horloge");
+                Cell(4, "Rendre la voiture", true, Ui.Card, () => client.Do(ActionKind.ReturnCar), "fermer");
+                return;
+            }
             Cell(3, "Repeindre", true, Ui.Card, () =>
             {
                 color = Garage.Color;
                 Open(Page.Paint);
             }, "etoile");
             Cell(4, Garage.IsLent ? "Prêtée aux amis" : "Prêter aux amis", true, Garage.IsLent ? Ui.Accent : Ui.Card, () => client.Do(ActionKind.LendCar, "", Garage.IsLent ? 0 : 1), "groupe");
-            Cell(5, "Vendre", true, Ui.Card, () => Open(Page.Sell), "vendre");
+            if (hasLoan) Cell(5, "Crédit auto", true, Garage.LoanMissed > 0 ? Ui.Red : Ui.Card, () => Open(Page.Loan), "argent");
+            else Cell(5, "Vendre", true, Ui.Card, () => Open(Page.Sell), "vendre");
         }
 
         void Gauge(float y, string label, float part, string detail)
@@ -258,10 +353,13 @@ namespace SimsBabi.Game
         void DrawSale()
         {
             Frame("Vendre ta voiture ?", 100f + Row);
-            Line(0f, $"Le garage t'en donne {Ui.Money(Garage.Resale)}, payés en liquide. Le permis reste à toi.", 88f);
+            string problem = Garage.WhyCannotSell();
+            Line(0f, Garage.LoanLeft > 0 ? $"Reprise {Ui.Money(Garage.Resale)}, moins {Ui.Money(Garage.LoanLeft)} de crédit. {problem}"
+                : $"Le garage t'en donne {Ui.Money(Garage.Resale)}, payés en liquide. Le permis reste à toi.", 88f);
             Button(0f, 100f, Half, "Non, garder", Ui.Card, () => Open(Page.Garage));
-            Button(Half + 12f, 100f, Half, "Vendre", Ui.Red, () =>
+            Button(Half + 12f, 100f, Half, "Vendre", problem == null ? Ui.Red : Ui.Disabled, () =>
             {
+                if (problem != null) return;
                 client.Do(ActionKind.SellCar);
                 Open(Page.Garage);
             });

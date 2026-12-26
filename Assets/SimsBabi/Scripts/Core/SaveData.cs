@@ -57,6 +57,22 @@ namespace SimsBabi.Core
             public int examStep, mistakes, examSeed, color;
             public string car = "";
             public float fuel, wear, kilometers;
+
+            /// <summary>Achetée d'occasion, puis le crédit : reste dû, mensualité, mois restants et mois impayés.</summary>
+            public bool isUsed;
+            public int loanLeft, loanPayment, loanMonths, loanMissed;
+
+            /// <summary>Fin de la location, en minutes de jeu, ou 0 pour une voiture à soi.</summary>
+            public double rentedUntil;
+
+            /// <summary>Courses faites, somme des étoiles et nombre de notes.</summary>
+            public int rides, stars, rated;
+
+            /// <summary>Fin de la location, en minutes de jeu, ou 0 pour une voiture à soi.</summary>
+            public double rentedUntil;
+
+            /// <summary>Courses faites, et somme des étoiles reçues.</summary>
+            public int rides, stars, rated;
         }
 
         /// <summary>À augmenter si le format change de façon incompatible.</summary>

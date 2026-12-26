@@ -812,7 +812,7 @@ namespace SimsBabi.Core.Tests
         public void Licence_NeedsFourRightAnswers()
         {
             World world = Homeless(200000);
-            Assert.IsFalse(world.Garage.Buy(CarModel.All[0], 0), "pas de voiture sans permis");
+            Assert.IsFalse(world.Garage.Buy(CarModel.All[0], Used), "pas de voiture sans permis");
             Assert.IsTrue(world.Garage.StartExam());
             Assert.AreEqual(200000 - Garage.ExamPrice, world.Money);
             int wrong = RoadQuestion.IsRight(0, world.Garage.Shuffle) ? 1 : 0;
@@ -827,13 +827,17 @@ namespace SimsBabi.Core.Tests
             Assert.IsTrue(world.Garage.HasLicence);
         }
 
+        /// <summary>Une voiture d'occasion payée comptant.</summary>
+        static readonly int Used = CarLoan.Encode(4, true, 0, 0);
+
         [Test]
         public void Car_IsBoughtWithCleanMoney_AndIsSaved()
         {
-            World world = NewWorld(2000000);
+            World world = NewWorld(6000000);
             PassExam(world);
-            Assert.IsTrue(world.Garage.Buy(CarModel.All[0], 4));
-            Assert.IsFalse(world.Garage.Buy(CarModel.All[1], 4), "une seule voiture");
+            Assert.IsNotNull(world.Garage.WhyCannotBuy(CarModel.All[0], CarLoan.Encode(4, false, 0, 0)), "trop chère neuve");
+            Assert.IsTrue(world.Garage.Buy(CarModel.All[0], Used));
+            Assert.IsFalse(world.Garage.Buy(CarModel.All[1], Used), "une seule voiture");
             world.Garage.Lend(true);
             world.Garage.Roll(4000f, 0f);
             World again = World.Load(Abidjan.City, world.Save(), 1);
@@ -842,7 +846,7 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual(world.Garage.Fuel, again.Garage.Fuel);
             Assert.IsTrue(again.Garage.IsLent);
             int before = world.Money, resale = world.Garage.Resale;
-            Assert.Less(resale, CarModel.All[0].Price);
+            Assert.Less(resale, CarModel.All[0].UsedPrice);
             Assert.IsTrue(world.Garage.Sell());
             Assert.AreEqual(before + resale, world.Money);
             Assert.IsNull(world.Garage.Car);
@@ -851,9 +855,9 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void Car_BurnsFuelWearsOutAndIsRepaired()
         {
-            World world = NewWorld(2000000);
+            World world = NewWorld(6000000);
             PassExam(world);
-            world.Garage.Buy(CarModel.All[0], 0);
+            world.Garage.Buy(CarModel.All[0], Used);
             float fuel = world.Garage.Fuel;
             world.Garage.Roll(2000f, 0f);
             Assert.AreEqual(fuel - 1f, world.Garage.Fuel, 0.01f);
@@ -866,6 +870,92 @@ namespace SimsBabi.Core.Tests
             Assert.IsTrue(world.Garage.IsBroken, "trop de chocs");
             Assert.IsTrue(world.Garage.Repair());
             Assert.IsTrue(world.Garage.CanRun);
+        }
+
+        [Test]
+        public void CarLoan_IsPaidMonthByMonth_LikeAtTheBank()
+        {
+            var loan = new CarLoan(4500000, 20, 60);
+            Assert.AreEqual(900000, loan.Deposit);
+            Assert.AreEqual(3600000, loan.Borrowed);
+            Assert.AreEqual(78300, loan.Payment, 100);
+            double left = loan.Borrowed;
+            for (int month = 0; month < loan.Months; month++) left = left * (1.0 + CarLoan.RatePercent / 1200.0) - loan.Payment;
+            Assert.LessOrEqual(left, 0.0, "la dernière mensualité solde le crédit");
+            Assert.Greater(left, -loan.Payment);
+            Assert.IsFalse(new CarLoan(4500000, 100, 60).IsLoan);
+        }
+
+        [Test]
+        public void CarLoan_NeedsASalary_AndTheBankTakesTheCarBack()
+        {
+            World world = NewWorld(1200000);
+            PassExam(world);
+            int deal = CarLoan.Encode(2, true, 1, 3);
+            CarModel model = CarModel.All[0];
+            world.QuitJob();
+            StringAssert.Contains("salaire", world.Garage.WhyCannotBuy(model, deal));
+            SaveData data = world.Save();
+            data.jobId = "comptable";
+            data.jobLevel = 3;
+            world = World.Load(Abidjan.City, data, 1);
+            Assert.GreaterOrEqual(world.Salary, CarLoan.Of(model, deal).SalaryNeeded);
+            Assert.IsNull(world.Garage.WhyCannotBuy(model, deal));
+            int before = world.Funds;
+            Assert.IsTrue(world.Garage.Buy(model, deal));
+            Assert.AreEqual(before - 900000, world.Funds, "seul l'apport est payé");
+            Assert.AreEqual(3600000, world.Garage.LoanLeft);
+
+            world = World.Load(Abidjan.City, data, 1);
+            world.Earn(500000);
+            world.Garage.Buy(model, deal);
+            int payment = world.Garage.LoanPayment, funds = world.Funds;
+            world.Garage.CloseMonth(true);
+            Assert.AreEqual(funds - payment, world.Funds);
+            Assert.AreEqual(59, world.Garage.LoanMonths);
+            Assert.Less(world.Garage.LoanLeft, 3600000);
+
+            world.TrySpend(world.Money);
+            world.Garage.CloseMonth(true);
+            Assert.AreEqual(1, world.Garage.LoanMissed);
+            Assert.IsNotNull(world.Garage.Car, "un mois de retard ne suffit pas");
+            world.Garage.CloseMonth(false);
+            Assert.IsNotNull(world.Garage.Car, "pas de saisie en son absence");
+            world.Garage.CloseMonth(true);
+            Assert.IsNull(world.Garage.Car);
+            Assert.AreEqual(0, world.Garage.LoanLeft);
+        }
+
+        [Test]
+        public void RentedCar_GoesBackAfterADay()
+        {
+            World world = Homeless(200000);
+            PassExam(world);
+            Assert.IsTrue(world.Garage.Rent());
+            Assert.IsTrue(world.Garage.IsRented);
+            Assert.AreEqual(0, world.Garage.Resale);
+            Assert.IsFalse(world.Garage.Sell(), "elle n'est pas à lui");
+            Assert.IsFalse(world.Garage.Paint(3));
+            world = World.Load(Abidjan.City, world.Save(), 1);
+            Assert.IsFalse(world.Garage.IsRentOver);
+            Assert.AreEqual(GameClock.MinutesPerDay, world.Garage.RentLeft, 1.0);
+            world.AdvanceTo(world.Clock.TotalMinutes + GameClock.MinutesPerDay + 5, true);
+            Assert.IsTrue(world.Garage.IsRentOver);
+            world.Garage.ReturnRental();
+            Assert.IsNull(world.Garage.Car);
+        }
+
+        [Test]
+        public void Fares_AreCheaperWithoutAPhone()
+        {
+            for (int steps = 1; steps < 6; steps++)
+            {
+                Assert.Less(Fares.Street(Service.Gbaka, steps), Fares.Street(Service.WoroWoro, steps));
+                Assert.Less(Fares.Street(Service.WoroWoro, steps), Fares.Street(Service.Taxi, steps));
+                Assert.Less(Fares.Street(Service.Taxi, steps), Fares.UriGo(steps, 12f, false));
+                Assert.Less(Fares.UriGo(steps, 12f, false), Fares.UriGo(steps, 18f, false), "bouchons du soir");
+                Assert.Less(Fares.Gain(Fares.UriGo(steps, 12f, false)), Fares.UriGo(steps, 12f, false));
+            }
         }
 
         [Test]

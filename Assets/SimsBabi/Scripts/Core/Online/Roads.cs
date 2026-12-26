@@ -54,6 +54,9 @@ namespace SimsBabi.Core.Online
         readonly List<MapPoint> parkings = new List<MapPoint>();
         readonly List<float> parkingHeadings = new List<float>();
 
+        /// <summary>Rang dans parkings de chaque case du plan, ou -1.</summary>
+        int[] parkingAt;
+
         public IReadOnlyList<RoadExit> Exits => exits;
 
         public static Roads Of(string communeId) => Known.GetOrAdd(communeId, id => new Roads(StreetMap.Of(id)));
@@ -221,8 +224,11 @@ namespace SimsBabi.Core.Online
                     }
                 if (group.Count > best.Count) best = group;
             }
+            parkingAt = new int[map.Width * map.Depth];
+            for (int i = 0; i < parkingAt.Length; i++) parkingAt[i] = -1;
             foreach (Cell cell in best)
             {
+                parkingAt[cell.X + cell.Y * map.Width] = parkings.Count;
                 float heading = Fits(cell.X, cell.Y, 90f) && RoadLength(cell, true) >= RoadLength(cell, false) || !Fits(cell.X, cell.Y, 0f) ? 90f : 0f;
                 parkings.Add(new MapPoint(cell.X + 0.5f, cell.Y + 0.5f));
                 parkingHeadings.Add(heading);
@@ -259,6 +265,108 @@ namespace SimsBabi.Core.Online
                 best = i;
             }
             return best < 0 ? new CarState { X = point.X, Y = point.Y } : new CarState { X = parkings[best].X, Y = parkings[best].Y, Heading = parkingHeadings[best] };
+        }
+
+        /// <summary>Une place au hasard, à plus de tant de mètres d'un point si possible.</summary>
+        public CarState AnySpot(Random random, MapPoint away, float meters)
+        {
+            int spot = 0;
+            for (int attempt = 0; attempt < 20 && parkings.Count > 0; attempt++)
+            {
+                spot = random.Next(parkings.Count);
+                if (StreetMap.Distance(parkings[spot], away) >= meters) break;
+            }
+            return parkings.Count == 0 ? new CarState { X = away.X, Y = away.Y } : new CarState { X = parkings[spot].X, Y = parkings[spot].Y, Heading = parkingHeadings[spot] };
+        }
+
+        // ---------------------------------------------------------------- Trajets
+
+        /// <summary>Coûts entiers, pour que deux trajets égaux se départagent toujours pareil. Longer un bord coûte plus.</summary>
+        const int StraightCost = 100, SlantCost = 141, EdgePercent = 40;
+
+        /// <summary>
+        /// Chemin d'une voiture entre deux points, de mètre en mètre, par les places reliées entre elles.
+        /// Il finit à la place la plus proche de l'arrivée.
+        /// </summary>
+        public MapPoint[] Route(MapPoint from, MapPoint to)
+        {
+            if (parkings.Count == 0) return new[] { from, to };
+            int start = CellOf(ParkNear(from).Place), end = CellOf(ParkNear(to).Place);
+            var costs = new Dictionary<int, int> { [start] = 0 };
+            var previous = new Dictionary<int, int>();
+            // Le coût, puis la case, dans un seul nombre : le plus petit sort en premier.
+            var open = new SortedSet<long> { start };
+            while (open.Count > 0)
+            {
+                long first = open.Min;
+                open.Remove(first);
+                int cost = (int)(first >> 32), cell = (int)(first & int.MaxValue);
+                if (cell == end) break;
+                int x = cell % map.Width, y = cell / map.Width;
+                for (int stepX = -1; stepX <= 1; stepX++)
+                    for (int stepY = -1; stepY <= 1; stepY++)
+                    {
+                        if (stepX == 0 && stepY == 0 || !IsParking(x + stepX, y + stepY)) continue;
+                        bool isSlant = stepX != 0 && stepY != 0;
+                        if (isSlant && (!IsParking(x + stepX, y) || !IsParking(x, y + stepY))) continue;
+                        int next = x + stepX + (y + stepY) * map.Width;
+                        int total = cost + (isSlant ? SlantCost : StraightCost) * (100 + EdgePercent * EdgesOf(x + stepX, y + stepY)) / 100;
+                        if (costs.TryGetValue(next, out int known))
+                        {
+                            if (known <= total) continue;
+                            open.Remove((long)known << 32 | (uint)next);
+                        }
+                        costs[next] = total;
+                        previous[next] = cell;
+                        open.Add((long)total << 32 | (uint)next);
+                    }
+            }
+            var path = new List<MapPoint>();
+            for (int cell = end; ; cell = previous[cell])
+            {
+                path.Add(new MapPoint(cell % map.Width + 0.5f, cell / map.Width + 0.5f));
+                if (cell == start || !previous.ContainsKey(cell)) break;
+            }
+            path.Reverse();
+            return path.ToArray();
+        }
+
+        /// <summary>Chemin jusqu'à une sortie, prolongé hors du plan pour la franchir.</summary>
+        public MapPoint[] RouteOut(MapPoint from, RoadExit exit)
+        {
+            var path = new List<MapPoint>(Route(from, exit.Place));
+            MapPoint last = path[path.Count - 1];
+            float x = exit.Side == Side.West ? -1f : exit.Side == Side.East ? 1f : 0f, y = exit.Side == Side.South ? -1f : exit.Side == Side.North ? 1f : 0f;
+            for (int i = 1; i <= 8; i++) path.Add(new MapPoint(last.X + x * i, last.Y + y * i));
+            return path.ToArray();
+        }
+
+        int CellOf(MapPoint place) => (int)place.X + (int)place.Y * map.Width;
+        bool IsParking(int x, int y) => x >= 0 && y >= 0 && x < map.Width && y < map.Depth && parkingAt[x + y * map.Width] >= 0;
+        int EdgesOf(int x, int y) => (IsParking(x + 1, y) ? 0 : 1) + (IsParking(x - 1, y) ? 0 : 1) + (IsParking(x, y + 1) ? 0 : 1) + (IsParking(x, y - 1) ? 0 : 1);
+
+        /// <summary>Communes à traverser pour aller de l'une à l'autre, l'arrivée comprise ; vide si on y est déjà.</summary>
+        public static IReadOnlyList<string> Between(string from, string to)
+        {
+            var previous = new Dictionary<string, string> { [from] = null };
+            var waiting = new Queue<string>();
+            waiting.Enqueue(from);
+            while (waiting.Count > 0 && !previous.ContainsKey(to))
+            {
+                string here = waiting.Dequeue();
+                if (!Neighbours.TryGetValue(here, out string[] sides)) continue;
+                foreach (string side in sides)
+                    foreach (string next in side.Split('|'))
+                    {
+                        if (next.Length == 0 || previous.ContainsKey(next)) continue;
+                        previous.Add(next, here);
+                        waiting.Enqueue(next);
+                    }
+            }
+            var path = new List<string>();
+            if (!previous.ContainsKey(to)) return path;
+            for (string step = to; step != from; step = previous[step]) path.Insert(0, step);
+            return path;
         }
 
         /// <summary>Un endroit libre à côté d'une voiture, pour y descendre.</summary>

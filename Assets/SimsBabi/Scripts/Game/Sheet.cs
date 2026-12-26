@@ -322,6 +322,7 @@ namespace SimsBabi.Game
             }
             Line("Loyer", world.Rent > 0 ? Ui.Money(world.Rent) : "Hébergé");
             Line("Eau et électricité", Ui.Money(world.UtilityBill));
+            if (world.Garage.LoanPayment > 0) Line($"Crédit auto, encore {world.Garage.LoanMonths} mois", Ui.Money(world.Garage.LoanPayment));
             if (world.Tontine.IsActive) Line($"Tontine, tour {world.Tontine.RoundsDone + 1} sur {Tontine.Members}", Ui.Money(Tontine.Contribution));
             if (world.Debt > 0) Line("Impayés", Ui.Money(world.Debt), Ui.Warning);
             int total = world.MonthlyCharges + world.Debt;
