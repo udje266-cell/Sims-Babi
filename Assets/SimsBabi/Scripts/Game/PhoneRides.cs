@@ -11,7 +11,6 @@ namespace SimsBabi.Game
     public sealed partial class PhoneScreen
     {
         static readonly Color RideColor = new Color(0.2f, 0.21f, 0.26f);
-        static readonly Color RoadColor = new Color(0.62f, 0.64f, 0.7f), WaterColor = new Color(0.24f, 0.45f, 0.62f), LandColor = new Color(0.27f, 0.29f, 0.33f);
         const float MapHeight = 236f, DotSize = 26f;
 
         bool isDriverTab, ridesWithWave, wantsComfort;
@@ -21,7 +20,7 @@ namespace SimsBabi.Game
         /// <summary>Repères du plan, déplacés à chaque image ; null quand il n'est pas affiché.</summary>
         RectTransform myDot, carDot;
         Text rideWait;
-        float mapScale;
+        StreetPlan plan;
 
         float Bottom => Height - 2f * Edge - StatusHeight - Ui.Touch - 14f;
 
@@ -177,37 +176,16 @@ namespace SimsBabi.Game
         /// <summary>Le plan de la rue : les routes, l'eau, moi et la voiture.</summary>
         void DrawMap(RemoteTrip ride, float y)
         {
-            Image frameBox = Ui.Box(page, new Rect(Pad, y, Column, MapHeight), LandColor);
+            Image frameBox = Ui.Box(page, new Rect(Pad, y, Column, MapHeight), StreetPlan.Land);
             frameBox.gameObject.AddComponent<RectMask2D>();
             myDot = carDot = null;
             if (!client.IsInStreet) return;
-            StreetMap street = StreetMap.Of(client.StreetCommuneId);
-            mapScale = Mathf.Min((Column - 24f) / street.Width, (MapHeight - 24f) / street.Depth);
-            float left = (Column - street.Width * mapScale) / 2f, top = (MapHeight - street.Depth * mapScale) / 2f;
-            RectTransform plan = Ui.Place(Ui.Rect(frameBox.transform, "Plan"), new Rect(left, top, street.Width * mapScale, street.Depth * mapScale));
-            foreach (StreetZone zone in street.Zones)
-            {
-                bool isRoad = zone.Ground == Ground.Tarmac;
-                if (!isRoad && !StreetMap.IsWet(zone.Ground)) continue;
-                float minX = Mathf.Max(0f, zone.MinX), minY = Mathf.Max(0f, zone.MinY), maxX = Mathf.Min(street.Width, zone.MaxX), maxY = Mathf.Min(street.Depth, zone.MaxY);
-                if (maxX <= minX || maxY <= minY) continue;
-                Image area = Ui.Box(plan, new Rect(minX * mapScale, (street.Depth - maxY) * mapScale, (maxX - minX) * mapScale, (maxY - minY) * mapScale), isRoad ? RoadColor : WaterColor);
-                area.sprite = null;
-            }
-            RectTransform Dot(Color color, string icon)
-            {
-                Image dot = Ui.Box(plan, new Rect(0f, 0f, DotSize, DotSize), color, "_rond");
-                if (icon != null) Ui.Icon(dot.transform, new Rect(4f, 4f, DotSize - 8f, DotSize - 8f), icon, Ui.Ink);
-                return dot.rectTransform;
-            }
-            if (ride.TargetCommuneId == street.CommuneId) PlaceDot(Dot(Ui.GoldEdge, null), street, ride.Target);
-            carDot = Dot(Ui.Accent, "voiture");
-            myDot = Dot(Color.white, null);
+            plan = new StreetPlan(frameBox.transform, new Vector2(Column, MapHeight), StreetMap.Of(client.StreetCommuneId));
+            if (ride.TargetCommuneId == plan.CommuneId) plan.Move(plan.AddDot(DotSize, Ui.GoldEdge), ride.Target);
+            carDot = plan.AddDot(DotSize, Ui.Accent, "voiture");
+            myDot = plan.AddDot(DotSize, Color.white);
             TickRide();
         }
-
-        void PlaceDot(RectTransform dot, StreetMap street, MapPoint place) =>
-            dot.anchoredPosition = new Vector2(place.X * mapScale - DotSize / 2f, -(street.Depth - place.Y) * mapScale + DotSize / 2f);
 
         /// <summary>À chaque image : les repères bougent, et le compte à rebours avance.</summary>
         void TickRide()
@@ -215,16 +193,15 @@ namespace SimsBabi.Game
             RemoteTrip ride = Ride;
             if (ride == null || path[path.Count - 1] != ShowRides || isDriverTab) return;
             if (rideWait != null) rideWait.text = TripHud.Detail(client);
-            if (myDot == null || !client.IsInStreet) return;
-            StreetMap street = StreetMap.Of(client.StreetCommuneId);
+            if (myDot == null || !client.IsInStreet || plan.CommuneId != client.StreetCommuneId) return;
             bool isHere = client.Cars.TryGetValue(ride.CarId, out RemoteCar car);
             if (carDot.gameObject.activeSelf != isHere) carDot.gameObject.SetActive(isHere);
-            if (isHere) PlaceDot(carDot, street, car.At(client.Now).Place);
+            if (isHere) plan.Move(carDot, car.At(client.Now).Place);
             if (client.Me == null) return;
             bool isAboard = client.MyCar != null;
             if (myDot.gameObject.activeSelf == isAboard) myDot.gameObject.SetActive(!isAboard);
             client.Me.Walk.At(client.Now, out MapPoint mine, out _);
-            PlaceDot(myDot, street, mine);
+            plan.Move(myDot, mine);
         }
 
         // ---------------------------------------------------------------- Noter

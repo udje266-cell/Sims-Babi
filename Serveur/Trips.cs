@@ -59,7 +59,7 @@ namespace SimsBabi.Server
         const int SearchMilliseconds = 20000, QuickSearchMilliseconds = 2500, WaitMilliseconds = 60000, RateMilliseconds = 60000;
         const int ComeMilliseconds = 180000, LostMilliseconds = 8000, LookMilliseconds = 3000, SendMilliseconds = 200;
         const int FirstGuestSeconds = 8, NextGuestSeconds = 14, OfferSteps = 2, MaxGuestSteps = 3;
-        const float SlowRideMilliseconds = 150000f, HarmlessShockSpeed = 2.5f;
+        const float SlowRideMilliseconds = 150000f, TooLongFactor = 2f, HarmlessShockSpeed = 2.5f;
 
         static readonly string[] NpcNames =
         {
@@ -473,7 +473,8 @@ namespace SimsBabi.Server
                 if (!trips.Contains(trip)) continue;
                 if (trip.Client != null && trip.Phase != TripPhase.Rating && !trip.Client.IsConnected && now - trip.Client.LostAt > LostMilliseconds)
                 {
-                    End(trip, "", "Le client a perdu le réseau. Course annulée.");
+                    if (trip.Phase == TripPhase.Riding) Finish(trip, true);
+                    else End(trip, "", "Le client a perdu le réseau. Course annulée.");
                     continue;
                 }
                 if (trip.Driver != null && !StillDrives(trip, now)) continue;
@@ -655,16 +656,25 @@ namespace SimsBabi.Server
             Car car = trip.Car;
             if (!IsAboard(trip))
             {
-                End(trip, "Course arrêtée avant l'arrivée. Tu ne paies rien.", "Le client a quitté la voiture avant l'arrivée. La course n'est pas payée.");
+                Finish(trip, true);
                 return;
             }
             if (car.District.Commune.Id != trip.To || Math.Abs(car.State.Speed) > 0.5f) return;
             if (car.Chauffeur != null ? car.Pilot == null : Near(car, trip.Drop, ArriveMeters)) Finish(trip);
         }
 
-        /// <summary>Arrivé : le client paie, le chauffeur touche sa part, puis vient la note.</summary>
-        void Finish(Trip trip)
+        /// <summary>
+        /// Arrivé : le client paie, le chauffeur touche sa part, puis vient la note. Une fois monté, le client paie toute la course,
+        /// même s'il descend avant ou quitte le jeu : sinon, tout le monde voyagerait gratuitement.
+        /// </summary>
+        void Finish(Trip trip, bool isCutShort = false)
         {
+            // Un chauffeur qui traîne exprès ne retient pas son client : passé ce délai, on descend sans payer.
+            if (isCutShort && trip.Driver != null && Now - trip.StartedAt > TooLongFactor * SlowRideMilliseconds * Roads.Between(trip.From, trip.To).Count)
+            {
+                End(trip, "Trajet trop long : tu ne paies pas.", "Trajet trop long : le client est parti sans payer.");
+                return;
+            }
             Player client = trip.Client, driver = trip.Driver;
             Car car = trip.Car;
             if (car.Chauffeur != null)
@@ -679,7 +689,7 @@ namespace SimsBabi.Server
                         ShowToAll(rider);
                     }
             }
-            else if (client != null)
+            else if (client?.Car != null && client.Car == car)
             {
                 StepOut(client);
                 ShowToAll(client);
@@ -687,8 +697,9 @@ namespace SimsBabi.Server
             if (client != null)
             {
                 client.Account.World.PayRide(trip.Price, trip.WithWave, "UriGo");
-                client.Notify($"Arrivé. {trip.Price} F payés {(trip.WithWave ? "avec La Vague" : "en liquide")}.");
+                client.Notify($"{(isCutShort ? "Course arrêtée avant l'arrivée" : "Tu es à destination")}. {trip.Price} F payés {(trip.WithWave ? "avec La Vague" : "en liquide")}.");
             }
+            if (driver != null && isCutShort) driver.Notify("Ton client est parti avant l'arrivée, mais il a payé.");
             if (driver != null) PayDriver(trip);
             trip.Rated = driver;
             Release(trip);
@@ -746,6 +757,7 @@ namespace SimsBabi.Server
             Withdraw(player);
             foreach (Trip trip in trips.ToArray())
                 if (trip.Driver == player) Replace(trip, "Ton chauffeur a abandonné. Un autre arrive.");
+                else if (trip.Client == player && trip.Phase == TripPhase.Riding) Finish(trip, true);
                 else if (trip.Client == player && trip.Phase != TripPhase.Rating) End(trip, "", "Le client est parti. Course annulée.");
         }
 

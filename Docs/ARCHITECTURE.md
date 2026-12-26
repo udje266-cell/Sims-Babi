@@ -127,7 +127,7 @@ Le serveur tient chaque course (`Serveur/Trips.cs`) : recherche, approche, atten
 
 - La voiture du jeu suit un chemin calculé sur les cases de route (`Roads.Route`) et tient son volant avec `Pilot`, sur la même physique que les joueurs. Elle change de commune comme eux.
 - Les personnages du jeu (chauffeurs et clients) ont un identifiant qui commence par `pnj-` : pas de fiche, d'ami ni de blocage.
-- Fin payée seulement si la voiture s'arrête à l'arrivée avec le client à bord. Toute autre fin ne coûte rien et ne rapporte rien.
+- Fin payée : la voiture s'arrête à l'arrivée avec le client à bord, ou le client déjà monté descend ou quitte le jeu avant. Si c'est le chauffeur qui lâche, le client ne paie rien et le chauffeur ne touche rien.
 - Ni les offres, ni les courses en cours ne sont sauvegardées : si le serveur redémarre, elles s'arrêtent sans paiement.
 
 ## Pourquoi un serveur .NET

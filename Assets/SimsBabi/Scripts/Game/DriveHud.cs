@@ -20,6 +20,7 @@ namespace SimsBabi.Game
         readonly Hold gas, brake;
         readonly Text speed, signText, help;
         readonly Image fuel;
+        readonly Gps gps;
         string prepared = "";
         bool isHelped = PlayerPrefs.GetInt(HelpKey, 1) == 1;
 
@@ -73,6 +74,7 @@ namespace SimsBabi.Game
             RectTransform side = Ui.Fill(parent, "Passager");
             passenger = side.gameObject;
             AddExit(side, new Vector2(-Ui.Margin, 144f));
+            gps = new Gps(parent, client);
             driver.SetActive(false);
             passenger.SetActive(false);
         }
@@ -90,6 +92,7 @@ namespace SimsBabi.Game
             bool isDriver = client.IsDriving, isPassenger = car != null && !isDriver;
             if (driver.activeSelf != isDriver) driver.SetActive(isDriver);
             if (passenger.activeSelf != isPassenger) passenger.SetActive(isPassenger);
+            gps.Tick();
             if (!isDriver) return;
 
             // La jauge n'est connue que du propriétaire ; pour un ami, le serveur coupe le moteur.

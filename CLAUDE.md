@@ -49,7 +49,8 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
 - UriGo (étape 7) : réglages proposés, que le créateur peut changer.
   - Prix : 400 F de base et 400 F par commune traversée ; bouchons (7 h à 9 h 30 et 17 h à 20 h) +30 %, nuit +20 %, Confort +40 %. Commission de 20 %.
   - On commande dans la rue, avec un téléphone à applications et une puce. Les chauffeurs joueurs en ligne, à deux communes au plus, ont 20 secondes pour accepter ; sinon le jeu envoie sa voiture. Elle attend le client 60 secondes. On paie à l'arrivée, puis on note et on laisse 0, 200 ou 500 F.
-  - Passer le trajet : seulement avec un chauffeur du jeu. Le chauffeur du client perd le réseau ou abandonne : une autre voiture vient, rien n'est payé.
+  - Passer le trajet : seulement avec un chauffeur du jeu. Le chauffeur du client perd le réseau ou abandonne : une autre voiture vient, rien n'est payé. Le passager descend avant l'arrivée ou quitte le jeu : il paie toute la course (décidé par le créateur, contre les abus). Seule exception : un chauffeur joueur qui met plus de cinq minutes par commune.
+  - Au volant, un GPS montre la rue et trace le trajet jusqu'à l'arrivée ou jusqu'à la route à prendre (demandé par le créateur). Hors course, on touche la carte pour choisir une commune.
   - Chauffeur joueur : au volant de sa voiture, il reçoit aussi des clients du jeu, qui notent la vitesse, les chocs et les amendes. Confort après 10 courses et 4,6 de note. La même paire de joueurs gagne deux fois moins à chaque nouvelle course du jour.
   - Sans téléphone, bouton « Trajet » dans la rue : gbaka (100 F + 100 F par commune, départ en 15 s), woro-woro (150 + 150, 9 s), taxi (300 + 300, 4 s), en liquide. Le gbaka fait perdre la trace à la police ; le taxi et le woro-woro ne s'arrêtent pas pour un joueur poursuivi.
 

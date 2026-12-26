@@ -1260,6 +1260,27 @@ namespace SimsBabi.Server.Tests
             Assert.That(koffi.World.Money, Is.EqualTo(his));
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Ride_IsPaidInFull_WhenTheClientLeavesEarly(bool stepsOut)
+        {
+            Phone koffi = JoinDriver("Koffi"), aya = Equip(JoinStreet("Aya"));
+            Do(aya, ActionKind.OrderRide, "attecoube");
+            RemoteOffer offer = OfferOf(koffi);
+            Do(koffi, ActionKind.AcceptRide, "", offer.Id);
+            ParkAt(koffi, TripOf(koffi).Target);
+            Do(aya, ActionKind.Board, koffi.Id);
+            WaitFor(() => TripOf(aya).Phase == TripPhase.Riding, 60, "Aya monte");
+            int hers = aya.World.Money, his = koffi.World.Money;
+            World world = aya.World;
+            if (stepsOut) Do(aya, ActionKind.LeaveCar);
+            else server.Disconnect(aya.Player, aya);
+            WaitFor(() => koffi.World.Money > his, 15, "la course est payée quand même");
+            Assert.That(world.Money, Is.EqualTo(hers - offer.Price));
+            Assert.That(koffi.World.Money, Is.EqualTo(his + offer.Gain));
+            Assert.That(TripOf(koffi), Is.Null, "le chauffeur est libre");
+        }
+
         [Test]
         public void Ride_IsNeverOfferedToSomeoneBlocked()
         {
@@ -1298,7 +1319,9 @@ namespace SimsBabi.Server.Tests
             int money = aya.World.Money;
             Do(aya, ActionKind.OrderRide, "attecoube");
             Assert.That(aya.All(ServerMessage.Trip).Count == 0 || TripOf(aya) == null, "UriGo demande un téléphone");
+            // Pas de patrouille dans cette rue : un policier tout près empêcherait le départ.
             aya.Player.Instance.Officers.Clear();
+            aya.Player.Instance.NextPolice = long.MaxValue;
             aya.Player.ChasedUntil = new DateTimeOffset(now).ToUnixTimeMilliseconds() + 60000;
             Do(aya, ActionKind.TakeTransport, "attecoube", (int)Service.Taxi);
             Wait(5);
@@ -1306,7 +1329,6 @@ namespace SimsBabi.Server.Tests
 
             Do(aya, ActionKind.TakeTransport, "attecoube", (int)Service.Gbaka);
             Assert.That(TripOf(aya).Phase, Is.EqualTo(TripPhase.Queue));
-            aya.Player.Instance.Officers.Clear();
             Wait(Fares.Wait(Service.Gbaka) + 1);
             Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("attecoube"));
             Assert.That(aya.Player.ChasedUntil, Is.Zero);
