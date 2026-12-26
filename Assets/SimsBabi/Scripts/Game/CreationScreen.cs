@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 namespace SimsBabi.Game
 {
-    /// <summary>Création du personnage : identité, visage, cheveux, corps, tenue et persona.</summary>
+    /// <summary>Création du personnage : identité, visage, cheveux, corps, tenue, persona et traits.</summary>
     public sealed class CreationScreen
     {
         enum Page { You, Face, Hair, Body, Clothes, Persona }
@@ -16,7 +16,7 @@ namespace SimsBabi.Game
         static readonly string[][] SectionNames =
         {
             null, new[] { "Forme", "Regard", "Nez et bouche" }, new[] { "Coiffure", "Barbe", "Sourcils" }, new[] { "Corps" },
-            new[] { "Haut", "Bas", "Chaussures" }, null
+            new[] { "Haut", "Bas", "Chaussures" }, new[] { "Persona", "Traits" }
         };
         static readonly string[] SexNames = { "Femme", "Homme" };
         static readonly string[][] Names =
@@ -39,7 +39,8 @@ namespace SimsBabi.Game
         readonly RectTransform panel;
         readonly Action<PlayerLook> lookChanged;
         readonly Action<bool> faceShown;
-        readonly Action<string, PlayerLook, Persona> done;
+        readonly Action<string, PlayerLook, Persona, string> done;
+        readonly TraitPicker traits;
         readonly Action recover;
         readonly System.Random random = new System.Random();
         Persona persona = Persona.All[0];
@@ -50,9 +51,11 @@ namespace SimsBabi.Game
         int section;
 
         /// <param name="onFaceShown">Vrai quand la page parle du visage : la caméra s'en approche.</param>
+        /// <param name="onDone">Nom, apparence, persona et identifiants des trois traits.</param>
         public CreationScreen(RectTransform parent, Action<PlayerLook> onLookChanged, Action<bool> onFaceShown,
-            Action<string, PlayerLook, Persona> onDone, Action onRecover)
+            Action<string, PlayerLook, Persona, string> onDone, Action onRecover)
         {
+            traits = new TraitPicker(Rebuild);
             lookChanged = onLookChanged;
             faceShown = onFaceShown;
             done = onDone;
@@ -109,17 +112,34 @@ namespace SimsBabi.Game
                 case Page.Hair: BuildHair(); break;
                 case Page.Body: BuildBody(); break;
                 case Page.Clothes: BuildClothes(); break;
-                case Page.Persona: BuildPersona(); break;
+                case Page.Persona:
+                    if (section == 0) BuildPersona();
+                    else traits.Draw(panel, new Rect(Side, Top + 100f, Inside, Bottom - Top - 104f), look.Sex == 0);
+                    break;
             }
 
             if (page == Page.You) Ui.Button(panel, new Rect(Side, Bottom, 382f, 96f), "J'ai déjà un compte", Ui.Card, recover);
-            else Ui.Button(panel, new Rect(Side, Bottom, 382f, 96f), "Au hasard", Ui.Card, () => Reshuffle(look.Sex), Ui.Body, "hasard");
-            bool isLast = page == Page.Persona;
-            Ui.Button(panel, new Rect(414f, Bottom, 382f, 96f), isLast ? "Choisir mon quartier" : "Continuer", Ui.Accent, () =>
+            else Ui.Button(panel, new Rect(Side, Bottom, 382f, 96f), "Au hasard", Ui.Card, Draw, Ui.Body, "hasard");
+            bool isLast = page == Page.Persona && section == 1, isWaiting = isLast && !traits.IsDone;
+            Action next = () =>
             {
                 if (isLast) Finish();
+                else if (page == Page.Persona) Show(page, 1);
                 else Show(page + 1);
-            }, isLast ? Ui.Body : 32);
+            };
+            Ui.Button(panel, new Rect(414f, Bottom, 382f, 96f), isWaiting ? traits.Missing : isLast ? "Choisir mon quartier" : "Continuer", isWaiting ? Ui.Disabled : Ui.Accent, isWaiting ? null : next, isLast ? Ui.Body : 32);
+        }
+
+        /// <summary>« Au hasard » : le caractère sur sa page, l'apparence sur les autres.</summary>
+        void Draw()
+        {
+            if (page != Page.Persona) Reshuffle(look.Sex);
+            else if (section == 1) traits.Shuffle(random);
+            else
+            {
+                persona = Persona.All[random.Next(Persona.All.Count)];
+                Rebuild();
+            }
         }
 
         void BuildYou()
@@ -243,14 +263,14 @@ namespace SimsBabi.Game
             for (int i = 0; i < Persona.All.Count; i++)
             {
                 Persona option = Persona.All[i];
-                var area = new Rect(Side + i % 2 * 390f, Top + i / 2 * 178f, 382f, 168f);
+                var area = new Rect(Side + i % 2 * 390f, Top + 98f + i / 2 * 152f, 382f, 144f);
                 Image card = Ui.Box(panel, area, Ui.Card);
                 Ui.MakeClickable(card, () => { persona = option; Rebuild(); });
-                Ui.Label(card.transform, new Rect(24f, 12f, 334f, 46f), option.Name, 32);
-                Ui.Label(card.transform, new Rect(24f, 60f, 334f, 96f), option.Description, Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
+                Ui.Label(card.transform, new Rect(24f, 8f, 334f, 46f), option.Name, 32);
+                Ui.Label(card.transform, new Rect(24f, 56f, 334f, 84f), option.Description, Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
                 if (option == persona) Ui.Outline(panel, area, Ui.Accent);
             }
-            Ui.Label(panel, new Rect(Side, 664f, Inside, 70f), $"Ton persona décide de tes souhaits.\nTout le monde commence avec {Ui.Money(StartPoint.Default.Money)} et le bac.", Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
+            Ui.Label(panel, new Rect(Side, 676f, Inside, 68f), $"Ton persona décide de tes souhaits.\nTout le monde commence avec {Ui.Money(StartPoint.Default.Money)} et le bac.", Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
         }
 
         // ---------------------------------------------------------------- Choix
@@ -329,7 +349,7 @@ namespace SimsBabi.Game
         {
             string cleaned = firstName.Trim();
             Dispose();
-            done(Protocol.FullName(cleaned.Length > 0 ? cleaned : Names[look.Sex][0], familyName), look, persona);
+            done(Protocol.FullName(cleaned.Length > 0 ? cleaned : Names[look.Sex][0], familyName), look, persona, traits.Ids);
         }
 
         public void Dispose() => UnityEngine.Object.Destroy(root);

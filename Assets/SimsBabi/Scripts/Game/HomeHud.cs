@@ -40,6 +40,8 @@ namespace SimsBabi.Game
         readonly RectTransform live, build, tabs, strip, pages;
         readonly Text hint, buildMoney;
         readonly LifeCard life;
+        readonly CharacterPanel character;
+        readonly Sheet sheet;
         readonly WishList wishes;
         readonly Purse purse;
         readonly WantedStars stars;
@@ -68,12 +70,13 @@ namespace SimsBabi.Game
             this.client = client;
             world = client.World;
             this.builder = builder;
+            this.sheet = sheet;
             RectTransform root = Ui.Fill(parent, "Maison");
             Root = root.gameObject;
             live = Ui.Fill(root, "Vie");
             build = Ui.Fill(root, "Aménagement");
 
-            life = new LifeCard(live, Protocol.FirstName(world.Player.Name), face, isCompact, () => friends.Toggle(), () => client.Do(ActionKind.CancelOrders));
+            life = new LifeCard(live, Protocol.FirstName(world.Player.Name), face, isCompact, () => friends.Toggle(), ShowCharacter, () => client.Do(ActionKind.CancelOrders));
             purse = new Purse(live, sheet.ShowBudget);
             stars = new WantedStars(live, new Vector2(0.5f, 1f), new Vector2(0f, -16f));
             wishes = new WishList(live, world, id => client.Do(ActionKind.DropWish, id));
@@ -83,7 +86,7 @@ namespace SimsBabi.Game
             unread = StreetHud.AddUnread(Ui.DockButton(dock, 1, "Mobile", "telephone", onPhone));
             Ui.DockButton(dock, 2, "Sorties", "sortie", sheet.ShowActivities);
             Ui.DockButton(dock, 3, "Meubler", "meuble", () => builder.SetActive(true));
-            Ui.DockButton(dock, 4, "Sac", "courses", () => { closet.Close(); bag.Toggle(); });
+            Ui.DockButton(dock, 4, "Sac", "courses", () => { closet.Close(); character.Close(); bag.Toggle(); });
             if (!isNarrow) Ui.DockButton(dock, 5, "Tenue", "garderobe", OpenCloset);
             Ui.DockButton(dock, isNarrow ? 5 : 6, "Rue", "carte", () => client.Do(ActionKind.GoOut));
 
@@ -116,6 +119,7 @@ namespace SimsBabi.Game
             cooking = new CookScreen(live, client);
             repair = new RepairScreen(live, client);
             garden = new GardenScreen(live, client);
+            character = new CharacterPanel(live, client);
 
             // Aménagement : outils en haut, catalogue en bas, le terrain reste libre au milieu.
             RectTransform tools = Ui.Anchored(build, new Vector2(0f, 1f), new Vector2(Ui.Margin, -16f), new Vector2(780f, 124f), Ui.Panel);
@@ -150,8 +154,18 @@ namespace SimsBabi.Game
             Ui.Button(actions, new Rect(300f, 14f, 128f, Ui.Touch), null, Ui.Accent, () => builder.Confirm(), Ui.Body, "ok");
         }
 
+        /// <summary>« Mon caractère » prend la place du sac et de la garde-robe.</summary>
+        void ShowCharacter()
+        {
+            bag.Close();
+            closet.Close();
+            chat.Root.SetActive(false);
+            character.Toggle();
+        }
+
         void OpenCloset()
         {
+            character.Close();
             bag.Close();
             closet.Toggle();
         }
@@ -319,6 +333,8 @@ namespace SimsBabi.Game
             purse.Tick(world, now);
             stars.Tick(world.Law);
             life.Tick(world.Player, friends.HasRequest);
+            life.ShowFeeling(world, client.Look.Sex == 0);
+            character.Tick(!builder.Active && !sheet.IsOpen && world.PendingEvent == null);
             friends.Tick();
             bag.Tick();
             closet.Tick();

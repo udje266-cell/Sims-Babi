@@ -1873,5 +1873,152 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual(0, Online.Roads.Toll("yopougon", "abobo"));
             Assert.AreEqual(Fares.UriGo(1, 12f, false) + Online.Roads.TollPrice, Fares.UriGo(1, 12f, false, Online.Roads.TollPrice));
         }
+
+        // ---------------------------------------------------------------- Caractère et émotions
+
+        /// <summary>Un personnage qui a choisi ses trois traits, bien installé et comblé.</summary>
+        static World WithTraits(string ids)
+        {
+            World world = NewWorld();
+            Assert.IsTrue(world.ChooseTraits(ids));
+            foreach (NeedType need in Enum.GetValues(typeof(NeedType))) world.Player.Needs[need] = 90f;
+            return world;
+        }
+
+        [Test]
+        public void Traits_AreThree_GoTogether_AndAreChosenOnce()
+        {
+            World world = NewWorld();
+            Assert.IsFalse(world.Traits.AreChosen);
+            Assert.IsFalse(world.ChooseTraits("drole,tetu"), "il en faut trois");
+            Assert.IsFalse(world.ChooseTraits("drole,drole,tetu"), "trois différents");
+            Assert.IsFalse(world.ChooseTraits("drole,zen,nerveux"), "deux contraires");
+            Assert.IsFalse(world.ChooseTraits("drole,tetu,inconnu"));
+            Assert.IsFalse(world.ChooseTraits(""));
+            Assert.IsTrue(world.ChooseTraits("drole,tetu,melomane"));
+            Assert.IsTrue(world.Traits.Has("tetu"));
+            Assert.IsFalse(world.ChooseTraits("zen,sociable,sportif"), "on ne change pas de caractère");
+            Assert.IsFalse(world.Traits.Has("zen"));
+        }
+
+        [Test]
+        public void EveryTrait_HasAHabitAndAnIcon()
+        {
+            var seen = new List<string>();
+            foreach (Trait trait in Trait.All)
+            {
+                Assert.IsFalse(seen.Contains(trait.Id), trait.Id);
+                seen.Add(trait.Id);
+                Assert.IsTrue(trait.Habit.IsHabit && !trait.Habit.Outside && trait.Habit.Cost == 0, trait.Id);
+                Assert.AreSame(trait.Habit, Activity.Find(trait.Habit.Id), "le téléphone doit pouvoir la montrer");
+                Assert.IsNotNull(trait.Icon);
+                foreach (string id in trait.Likes) Assert.IsNotNull(FurnitureCatalog.Get(id));
+                Assert.IsFalse(trait.IsOpposite(trait));
+            }
+            foreach (Activity activity in Activity.All) Assert.IsFalse(activity.IsHabit, "une habitude ne se commande pas");
+            foreach (Emotion emotion in Emotion.All)
+            {
+                Assert.AreEqual(emotion.While == null, emotion.Minutes > 0, emotion.Id);
+                Assert.AreNotEqual(0, emotion.Points, emotion.Id);
+            }
+        }
+
+        [Test]
+        public void Emotions_ChangeTheMood_ThenFade()
+        {
+            World world = WithTraits("drole,tetu,bricoleur");
+            float before = world.Player.Mood;
+            world.Report("augmentation");
+            Assert.AreEqual("promu", world.Feelings.Now[0].Emotion.Id);
+            Assert.Greater(world.Player.Mood, before);
+            float left = world.Feelings.Now[0].Left;
+            world.Tick(60f);
+            Assert.AreEqual(left - 60f, world.Feelings.Now.Find(f => f.Emotion.Id == "promu").Left, 1f);
+            for (int hour = 0; hour < 9; hour++) world.Tick(60f);
+            Assert.IsFalse(world.Feelings.Now.Exists(f => f.Emotion.Id == "promu"), "elle finit par passer");
+        }
+
+        [Test]
+        public void Emotions_WaitForThePlayer()
+        {
+            World world = WithTraits("optimiste,tetu,bricoleur");
+            world.Report("augmentation");
+            float left = world.Feelings.Now[0].Left;
+            Assert.AreEqual(Emotion.Find("promu").Minutes * 1.5f, left, 0.01f, "un optimiste en profite plus longtemps");
+            world.AdvanceTo(world.Clock.TotalMinutes + Day, false);
+            Assert.AreEqual(0, world.Feelings.Now.Count);
+            Assert.AreEqual(0f, world.Feelings.Points);
+            world.AdvanceTo(world.Clock.TotalMinutes, true);
+            Assert.AreEqual(left, world.Feelings.Now.Find(f => f.Emotion.Id == "promu").Left, 0.01f, "rien ne s'use en son absence");
+        }
+
+        [Test]
+        public void Emotions_FollowTheTraits()
+        {
+            World clean = WithTraits("maniaque,tetu,bricoleur"), careless = WithTraits("neglige,tetu,bricoleur");
+            foreach (World world in new[] { clean, careless }) world.Player.Needs[NeedType.Hygiene] = 20f;
+            Assert.IsTrue(clean.Feelings.Now.Exists(f => f.Emotion.Id == "sale"));
+            Assert.IsFalse(careless.Feelings.Now.Exists(f => f.Emotion.Id == "sale"), "ça ne le gêne pas");
+
+            World calm = WithTraits("zen,tetu,bricoleur"), edgy = WithTraits("nerveux,tetu,bricoleur");
+            foreach (World world in new[] { calm, edgy }) world.Law.Robbed(10000);
+            Assert.AreEqual(-6f, calm.Feelings.Points, 0.01f);
+            Assert.Less(edgy.Feelings.Points, -16f);
+
+            World none = NewWorld();
+            none.Law.Robbed(10000);
+            Assert.AreEqual(0f, none.Feelings.Points, "pas d'émotion avant d'avoir choisi son caractère");
+        }
+
+        [Test]
+        public void GoodMood_TeachesFaster_AndPaysMore()
+        {
+            World happy = WithTraits("drole,travailleur,cordon_bleu"), sad = WithTraits("drole,optimiste,zen"), stubborn = WithTraits("drole,tetu,zen");
+            Assert.AreEqual(Spirit.High, happy.Feelings.Spirit);
+            Assert.AreEqual(1.25f, happy.Feelings.LearningOf(Skill.Repair), 0.001f);
+            Assert.AreEqual(1.25f * 1.5f, happy.Feelings.LearningOf(Skill.Cooking), 0.001f, "un cordon-bleu apprend plus vite en cuisine");
+            Assert.AreEqual(15, happy.Feelings.WorkBonus);
+            foreach (World world in new[] { sad, stubborn })
+                foreach (NeedType need in Enum.GetValues(typeof(NeedType))) world.Player.Needs[need] = 22f;
+            Assert.AreEqual(Spirit.Low, sad.Feelings.Spirit);
+            Assert.AreEqual(0.75f, sad.Feelings.LearningOf(Skill.Repair), 0.001f);
+            Assert.AreEqual(1f, stubborn.Feelings.LearningOf(Skill.Repair), 0.001f, "un têtu ne se laisse pas ralentir");
+            Assert.AreEqual(1f, NewWorld().Feelings.LearningOf(Skill.Repair));
+        }
+
+        [Test]
+        public void Character_ActsOnItsTraits_OnlyWhenFree()
+        {
+            World free = WithTraits("melomane,zen,sportif"), held = WithTraits("melomane,zen,sportif");
+            held.SetFree(false);
+            Assert.IsTrue(HasHabit(free), "il se laisse aller à ses habitudes");
+            Assert.IsFalse(HasHabit(held), "il attend ce qu'on lui demande");
+
+            bool HasHabit(World world)
+            {
+                for (int i = 0; i < 180; i++)
+                {
+                    world.Tick(1f);
+                    if (world.Player.Current?.Activity != null && world.Player.Current.Activity.IsHabit) return true;
+                }
+                return false;
+            }
+        }
+
+        [Test]
+        public void Character_SurvivesASave()
+        {
+            World world = WithTraits("melomane,zen,sportif");
+            world.Report("diplome");
+            world.SetFree(false);
+            World copy = World.Load(Abidjan.City, world.Save(), 1);
+            Assert.IsTrue(copy.Traits.AreChosen && copy.Traits.Has("zen"));
+            Assert.IsFalse(copy.IsFree);
+            Assert.AreEqual("diplome", copy.Feelings.Now[0].Emotion.Id);
+            Assert.AreEqual(world.Feelings.Points, copy.Feelings.Points, 0.01f);
+
+            var old = new SaveData { cityId = Abidjan.City.Id, playerName = "Awa" };
+            Assert.IsFalse(World.Load(Abidjan.City, old, 1).Traits.AreChosen, "un ancien personnage choisira à sa connexion");
+        }
     }
 }

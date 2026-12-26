@@ -39,8 +39,12 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - Un propriétaire ne paie que l'eau et le courant. Après deux mois impayés, on lui coupe le courant ; on ne l'expulse pas.
   - Résidences à la nuit, une nuit = une journée de jeu. Remise de 10 % dès 3 nuits, 20 % dès 7, 14 nuits au plus. Partir plus tôt n'est pas remboursé.
   - Terrain et construction par étapes (terrain, fondations, murs, toit, finitions) : 90 % du prix du logement vide, payés étape par étape, avec un délai à chaque fois. Règles et écrans écrits ; l'éditeur complet sur grille est écrit (murs, portes, fenêtres, sols, peinture, toit, annuler et refaire), à compiler. Les maisons des joueurs se voient dans la rue, sur des parcelles, avec leur façade seulement ; à compiler aussi.
-- Argent (26 décembre 2026) : La Vague n'a pas de plafond ; la vérification d'identité en agence n'a donc plus de raison d'être et disparaît. En liquide, on porte 1 000 000 F au plus.
-  - Proposé : un gain honnête qui dépasse va sur La Vague, ou attend si le joueur n'a pas de compte. De l'argent illégal qui dépasse est perdu. Un retrait qui dépasse est refusé.
+- Argent (26 décembre 2026) : La Vague n'a pas de plafond ; la vérification d'identité en agence n'a donc plus de raison d'être et disparaît. En espèces, on porte 1 000 000 F au plus. La Vague est le compte bancaire du jeu : elle reste.
+  - Décidé le 26 décembre 2026 : au-delà de 1 000 000 F, les espèces reçues sont perdues, et le jeu le dit. Rien ne part tout seul sur La Vague : on va déposer dans une « agence La Vague ». Un retrait qui dépasse est refusé.
+  - Proposé : une vente ou un remboursement trop gros pour être porté (logement, terrain, voiture, meuble) est payé en entier sur La Vague, ou attend l'ouverture d'un compte.
+- Vie des personnages (demandé le 26 décembre 2026) : le jeu revient à l'esprit des Sims 3, en huit étapes. On garde tout ce qui existe déjà.
+  - Étape 1, acceptée : trois traits par personnage, des émotions avec leur cause et leur durée, et un personnage qui suit son caractère quand on ne lui demande rien. Écrite, à compiler. Les étapes suivantes attendent son accord.
+  - Couples : avec un habitant du jeu, ou entre deux joueurs si les deux sont d'accord. À régler avant de coder l'amour : adultes seulement, avec une vérification d'âge, car des mineurs joueront.
 - Pas de fin (26 décembre 2026) : comme dans Les Sims, le jeu ne se termine pas et ne se « complète » pas. On y devient riche, et la vie continue.
 - UriMotor (demandé le 26 décembre 2026) : application du téléphone pour commander ou louer des véhicules de luxe et de sport. Ces véhicules ne s'obtiennent que là.
   - Elle n'apparaît que lorsque le joueur atteint 100 000 000 F sur son compte La Vague. Avant, rien ne l'annonce, même pas « Bientôt disponible ».
@@ -166,7 +170,7 @@ Jeu mobile Android en 3D, en ligne, toujours en paysage, sous Unity 6. Une simul
 # LA VAGUE
 - Application de paiement, parodie originale : nom, logo, couleurs et mascotte différents de la vraie marque. Slogan : « Ton argent va et vient. »
 - Marche avec les trois opérateurs, sans supplément entre réseaux. Compte gratuit, ouvert dès l'achat d'une puce.
-- Dépôt et retrait gratuits chez un agent. Réception gratuite. Envoi à un ami : 1 % de frais, affichés avant de valider.
+- Dépôt et retrait gratuits dans une agence La Vague. Réception gratuite. Envoi à un ami : 1 % de frais, affichés avant de valider.
 - Paiement sans frais par QR code dans les commerces et maquis.
 - Paie aussi : loyer, courant, eau, télé, crédit et forfaits, UriGo, UriDeliver, UrImmobilier. Fournisseurs aux noms fictifs. Salaires reçus au choix en liquide ou sur La Vague.
 - Gbaka, woro-woro et petits étals : liquide seulement.

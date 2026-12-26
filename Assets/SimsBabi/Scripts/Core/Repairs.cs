@@ -64,6 +64,8 @@ namespace SimsBabi.Core
             bool isFixed = score >= Good;
             world.Skills.Gain(Skill.Repair, isFixed ? Points * score / 100 + 15 : FailPoints);
             world.Player.Needs[NeedType.Energy] -= isFixed ? FixEnergy : ShockEnergy;
+            if (isFixed) world.Feelings.Feel("repare");
+            else world.Feelings.Fail("jus");
             if (isFixed) Fix(item);
             else world.Notify("Court-circuit ! Tu as pris le jus, et la panne est toujours là.");
         }

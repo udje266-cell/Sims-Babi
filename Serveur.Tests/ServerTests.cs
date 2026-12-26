@@ -234,6 +234,28 @@ namespace SimsBabi.Server.Tests
         }
 
         [Test]
+        public void Character_IsChosenOnce_AndShownToThePlayer()
+        {
+            Phone aya = Join("Aya");
+            Do(aya, ActionKind.MoveHome, "abobo", (int)HousingType.Studio);
+            Do(aya, ActionKind.ChooseTraits, "zen,nerveux,drole");
+            Assert.That(aya.World.Traits.AreChosen, Is.False, "deux contraires");
+            Do(aya, ActionKind.ChooseTraits, "zen,melomane,drole");
+            Assert.That(aya.World.Traits.Has("melomane"));
+            Do(aya, ActionKind.ChooseTraits, "tetu,sportif,sociable");
+            Assert.That(aya.World.Traits.Has("tetu"), Is.False, "on ne change pas de caractère");
+
+            aya.World.Report(Wish.MadeFriend);
+            Do(aya, ActionKind.SetAutonomy);
+            Wait(1);
+            World shown = Mirror(aya);
+            Assert.That(shown.Traits.Has("zen") && shown.Traits.Has("melomane") && shown.Traits.Has("drole"));
+            Assert.That(shown.IsFree, Is.False);
+            Assert.That(shown.Feelings.Now.Exists(feeling => feeling.Emotion.Id == "ami" && feeling.Left > 0f));
+            Assert.That(shown.Player.Mood, Is.EqualTo(aya.World.Player.Mood).Within(1f));
+        }
+
+        [Test]
         public void Phone_ShowsTheSameHomeAsTheServer()
         {
             Phone aya = Join("Aya");
@@ -682,7 +704,7 @@ namespace SimsBabi.Server.Tests
             Assert.That(aya.World.Phone.HasSim);
             Assert.That(aya.World.Money, Is.EqualTo(money - Handset.Find("brique").Price - agency.Operator.SimPrice));
             Do(aya, ActionKind.Deposit, "", 10000);
-            Assert.That(aya.World.Wave.Balance, Is.Zero, "le dépôt se fait chez l'agent La Vague");
+            Assert.That(aya.World.Wave.Balance, Is.Zero, "le dépôt se fait à l'agence La Vague");
         }
 
         [Test]
@@ -1784,7 +1806,7 @@ namespace SimsBabi.Server.Tests
             Assert.That(aya.Player.OwnCar, Is.Null, "plus rien à sortir");
         }
 
-        /// <summary>Un téléphone et une puce : La Vague garde ce qu'on ne peut pas porter.</summary>
+        /// <summary>Un téléphone et une puce : les grosses sommes sont payées sur La Vague.</summary>
         static void BuyPhone(Phone phone)
         {
             if (phone.World.Wave.IsOpen) return;

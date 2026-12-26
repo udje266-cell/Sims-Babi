@@ -128,10 +128,11 @@ namespace SimsBabi.Game
             previewStage.transform.localRotation = Quaternion.Euler(0f, 195f, 0f);
             ShowFace(false);
             SetDaylight(10f);
-            creation = new CreationScreen(screens, ShowLook, ShowFace, (playerName, look, persona) =>
+            creation = new CreationScreen(screens, ShowLook, ShowFace, (playerName, look, persona, traits) =>
             {
                 EndCreation();
                 Connect("", playerName, look, persona.Id);
+                client.Do(ActionKind.ChooseTraits, traits);
             }, () => new AccountScreen(screens, serverAddress, "", false, token =>
             {
                 creation.Dispose();

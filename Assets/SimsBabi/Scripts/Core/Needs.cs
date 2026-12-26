@@ -26,9 +26,10 @@ namespace SimsBabi.Core
             set => values[(int)need] = Clamp(value);
         }
 
-        public void Decay(float hours)
+        /// <param name="traits">Certains traits usent un besoin plus ou moins vite ; null = comme tout le monde.</param>
+        public void Decay(float hours, Traits traits = null)
         {
-            for (int i = 0; i < Count; i++) values[i] = Clamp(values[i] - DecayPerHour[i] * hours);
+            for (int i = 0; i < Count; i++) values[i] = Clamp(values[i] - DecayPerHour[i] * hours * (traits != null ? traits.DrainOf(i) : 1f));
         }
 
         public NeedType Lowest

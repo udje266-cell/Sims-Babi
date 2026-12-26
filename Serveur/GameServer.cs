@@ -539,6 +539,10 @@ namespace SimsBabi.Server
                 case ActionKind.GoOut: GoOut(player); break;
                 case ActionKind.GoHome: GoHome(player); break;
                 case ActionKind.DropWish: world.DropWish(action.Text); break;
+                case ActionKind.ChooseTraits:
+                    if (!world.ChooseTraits(action.Text)) player.Notify(world.Traits.AreChosen ? "Ton caractère est déjà choisi." : "Choisis trois traits qui vont ensemble.");
+                    break;
+                case ActionKind.SetAutonomy: world.SetFree(action.Value == 1); break;
                 case ActionKind.Sit: Sit(player, action.Value); break;
                 case ActionKind.StandUp: StandUp(player); break;
                 case ActionKind.OrderDish: OrderDish(player, Dish.Find(action.Text), action.Value == 1); break;

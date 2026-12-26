@@ -27,8 +27,21 @@ Les morceaux sont préparés par `Outils/Uma` (voir son LISEZMOI).
 
 ## Souhaits
 
-Le persona choisi à la création pèse sur le tirage : ses deux thèmes reviennent cinq et trois fois plus souvent (`Wishes.cs`).
+Le persona choisi à la création pèse sur le tirage : ses deux thèmes reviennent cinq et trois fois plus souvent, et ceux des traits un peu plus (`Wishes.cs`).
 Le serveur tire les souhaits, compte ce qui est fait (`World.Report`) et verse la récompense. Le téléphone affiche et peut demander à en changer un.
+
+## Caractère et émotions
+
+`Core/Trait.cs` : 21 traits, dont huit couples de contraires. Le joueur en choisit trois, une seule fois (`World.ChooseTraits`, `ActionKind.ChooseTraits`) : à la création, ou à la première connexion pour un personnage d'avant. Un trait peut changer la vitesse d'un besoin, l'apprentissage, la durée ou la force des émotions, et le tirage des souhaits. Chacun a une habitude, une `Activity` que le joueur ne peut pas commander.
+
+`Core/Emotion.cs` : une émotion a une cause, des points d'humeur et une durée. Celles sans durée (`While`) tiennent tant que leur condition est vraie ; le téléphone les recalcule lui-même. Les autres naissent dans `World.Report`, à la fin d'un meuble, d'une discussion ou d'un mini-jeu. Quatre au plus à la fois.
+
+- Rien n'existe avant le choix des traits : un ancien personnage vit comme avant.
+- Les émotions n'avancent et ne comptent que lorsque le joueur est connecté.
+- Humeur d'au moins 80 : compétences une fois et quart plus vite, et 10 % de plus sur la journée de travail, fixés au départ. Moins de 40 : compétences plus lentes d'un quart.
+- `AutonomyPlanner` : les besoins d'abord, puis les meubles aimés et les habitudes, une toutes les deux heures de jeu au plus. Autonomie coupée (`World.IsFree`) : seulement les besoins sous 30, tant que le joueur est là.
+
+Dans les paquets, traits et émotions voyagent par leur rang : on ajoute à la fin des listes, on ne change pas leur ordre. Côté jeu : `TraitPicker` (le choix), `CharacterPanel` (« Mon caractère ») et la pastille au-dessus de `LifeCard`.
 
 ## Études et métiers
 
@@ -62,11 +75,11 @@ D'après une simulation de six mois, un métier illégal rapporte presque rien u
 ## Téléphone et La Vague
 `Core/Telecom.cs` contient les données : trois opérateurs, trois appareils et les forfaits. `Core/Phone.cs` tient l'appareil, les puces, le quota gratuit du jour, le forfait et le crédit. `Core/Wave.cs` tient le solde (sans plafond), les frais, l'annulation et le blanchiment. Ces règles tournent sur le serveur ; le téléphone du joueur ne fait que les afficher.
 
-`Core/Online/Kiosks.cs` place dans chaque commune trois agences et un agent La Vague. Acheter un appareil, une puce, déposer ou retirer exige d'être à moins de 4,5 mètres du comptoir. Un forfait et du crédit s'achètent aussi à distance, avec La Vague.
+`Core/Online/Kiosks.cs` place dans chaque commune trois agences d'opérateur et une agence La Vague. Acheter un appareil, une puce, déposer ou retirer exige d'être à moins de 4,5 mètres du comptoir. Un forfait et du crédit s'achètent aussi à distance, avec La Vague.
 
 `Serveur/Phones.cs` relie deux joueurs : messages privés gardés pour un ami hors ligne (40 par conversation), appels en texte facturés à la minute, envois d'argent. Un envoi écrit les deux comptes dans la foulée, refuse la même somme au même ami pendant dix secondes et s'annule pendant cinq minutes si l'ami n'a pas dépensé l'argent. La voix viendra remplacer le texte des appels quand un service sera choisi.
 
-Le liquide porté sur soi s'arrête à 1 000 000 F (`World.CashLimit`). Tout gain passe par `World.Earn` : ce qui dépasse va sur La Vague, ou attend dans `waitingCash` si le joueur n'a pas de compte. Pendant un déménagement, la limite est levée le temps de payer l'entrée avec la caution rendue.
+Le liquide porté sur soi s'arrête à 1 000 000 F (`World.CashLimit`). Des espèces reçues passent par `World.Earn` : ce qui dépasse est perdu, et le joueur en est averti une fois par heure de jeu au plus. Une vente ou un remboursement passe par `World.EarnSale` : en espèces si la somme tient sur soi, sinon payée en entier sur La Vague, ou gardée dans `waitingCash` tant que le joueur n'a pas de compte. Pendant un déménagement, la limite est levée le temps de payer l'entrée avec la caution rendue.
 
 ## Magasins
 

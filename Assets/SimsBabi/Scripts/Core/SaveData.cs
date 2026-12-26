@@ -51,6 +51,15 @@ namespace SimsBabi.Core
             public int done;
         }
 
+        [Serializable]
+        public sealed class FeelingState
+        {
+            public string id;
+
+            /// <summary>Minutes de jeu qui restent.</summary>
+            public float minutes;
+        }
+
         /// <summary>Compte La Vague (voir Wave).</summary>
         [Serializable]
         public sealed class WaveState
@@ -100,6 +109,13 @@ namespace SimsBabi.Core
 
         /// <summary>Part du liquide gagnée illégalement.</summary>
         public int dirtyMoney;
+
+        /// <summary>Les trois traits, séparés par des virgules, ou vide tant qu'ils ne sont pas choisis (voir Traits).</summary>
+        public string traits = "";
+        /// <summary>Le personnage ne fait rien de lui-même, sauf en cas de besoin pressant.</summary>
+        public bool isPassive;
+        public List<FeelingState> feelings = new List<FeelingState>();
+        public int workBonus;
 
         /// <summary>Reste d'une vente, sans place pour le porter ni compte La Vague.</summary>
         public int waitingCash;

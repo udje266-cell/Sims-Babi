@@ -9,6 +9,12 @@ namespace SimsBabi.Core
         const float SleepAtNightBelow = 85f;
         const float StarvingBelow = 25f;
 
+        // Sans autonomie, il ne s'occupe que de ce qui presse vraiment.
+        const float PressingBelow = 30f;
+        const float ChattyBelow = 85f, QuietBelow = 25f;
+        const float LikesBelow = 85f, LikesChance = 0.35f;
+        const float LateBedtime = 1f;
+
         public static SimOrder Choose(World world, SimAgent sim)
         {
             // Un ami en visite attend ce que son joueur demande.
@@ -43,17 +49,44 @@ namespace SimsBabi.Core
             foreach (KeyValuePair<float, SimOrder> option in options)
                 if (option.Value.Furniture == null || IsReachable(world, sim, option.Value.Furniture)) return option.Value;
 
-            return CallFamily(world, sim) ?? Wander(world, sim);
+            if (!sim.IsGuest && IsHeld(world)) return null;
+            return CallFamily(world, sim) ?? FollowTraits(world, sim) ?? Wander(world, sim);
         }
 
         /// <summary>0 si le besoin peut attendre, sinon de plus en plus grand quand il baisse.</summary>
         static float Urgency(World world, SimAgent sim, NeedType need)
         {
-            float threshold = need == NeedType.Energy && world.Clock.IsNight ? SleepAtNightBelow : ActBelow;
+            float threshold = sim.IsGuest ? ActBelow : ThresholdOf(world, need);
             float value = sim.Needs[need];
             if (value >= threshold) return 0f;
             float missing = Needs.Max - value;
             return 20f + missing * missing / Needs.Max;
+        }
+
+        /// <summary>Le joueur a coupé l'autonomie, et il est là pour décider.</summary>
+        static bool IsHeld(World world) => !world.IsFree && world.IsPlaying;
+
+        static float ThresholdOf(World world, NeedType need)
+        {
+            if (IsHeld(world)) return PressingBelow;
+            if (need == NeedType.Social) return world.Traits.Has("sociable") ? ChattyBelow : world.Traits.Has("solitaire") ? QuietBelow : ActBelow;
+            if (need != NeedType.Energy || !world.Clock.IsNight) return ActBelow;
+            float hour = world.Clock.HourOfDay;
+            bool staysUp = world.Traits.Has("couche_tard") && (hour > 12f || hour < LateBedtime);
+            return staysUp ? ActBelow : SleepAtNightBelow;
+        }
+
+        /// <summary>Rien ne presse : il va vers ce qu'il aime, ou se laisse aller à une habitude. Seulement quand le joueur est là pour le voir.</summary>
+        static SimOrder FollowTraits(World world, SimAgent sim)
+        {
+            if (sim.IsGuest || !world.IsPlaying || !world.Traits.AreChosen) return null;
+            Trait trait = world.Traits.Chosen[world.Random.Next(Trait.PerPerson)];
+            if (sim.Needs[NeedType.Fun] < LikesBelow && world.Random.NextDouble() < LikesChance)
+                foreach (Furniture item in world.Furniture)
+                    if (System.Array.IndexOf(trait.Likes, item.Definition.Id) >= 0 && !item.IsFull && world.WhyCannotUse(item) == null && IsReachable(world, sim, item))
+                        return SimOrder.Use(item, true);
+            if (trait.HabitNeeds != null && !world.Owns(trait.HabitNeeds) || !world.Feelings.TryStartHabit()) return null;
+            return SimOrder.Do(trait.Habit, true);
         }
 
         static bool IsReachable(World world, SimAgent sim, Furniture furniture) =>

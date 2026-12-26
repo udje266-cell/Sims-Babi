@@ -111,7 +111,11 @@ namespace SimsBabi.Core
         // ---------------------------------------------------------------- Plaintes
 
         /// <summary>On vient de voler ou d'arnaquer le joueur : l'argent est déjà parti.</summary>
-        public void Robbed(int amount) => Stolen = amount;
+        public void Robbed(int amount)
+        {
+            Stolen = amount;
+            world.Feelings.Feel("vole");
+        }
 
         /// <summary>Plainte contre X pour le dernier vol. C'est gratuit ; la réponse tombe le lendemain.</summary>
         public bool ReportTheft()

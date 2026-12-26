@@ -77,6 +77,7 @@ namespace SimsBabi.Core
         const int LunchPrice = 500;
         const float FullEnough = 99f;
         const int MaxTalkChases = 6;
+        const float FeltGain = 25f, GoodTalkMinutes = 20f, LaughFun = 15f;
 
         readonly World world;
         readonly Queue<SimOrder> queue = new Queue<SimOrder>();
@@ -133,8 +134,13 @@ namespace SimsBabi.Core
 
         internal int LastWorkDay { get; set; }
 
-        /// <summary>Humeur de 0 à 100, déco de la maison comprise.</summary>
-        public float Mood => Math.Min(100f, Needs.Mood + world.DecorBonus);
+        /// <summary>Humeur de 0 à 100, déco de la maison et émotions de l'habitant comprises.</summary>
+        public float Mood => Math.Max(0f, Math.Min(100f, Needs.Mood + world.DecorBonus + (IsResident ? world.Feelings.Points : 0f)));
+
+        bool IsResident => !IsGuest && !IsVisitor;
+
+        /// <summary>Les émotions de celui qui joue ce personnage ; null pour un voisin du jeu.</summary>
+        Feelings Feelings => IsGuest ? null : (Own ?? world).Feelings;
 
         /// <summary>Case vers laquelle il fait un pas, ou sa case actuelle.</summary>
         public Cell NextCell => State == SimState.Walking && pathIndex < path.Count ? path[pathIndex] : Cell;
@@ -231,7 +237,7 @@ namespace SimsBabi.Core
         internal void Tick(float minutes)
         {
             // Les besoins d'un visiteur baissent déjà dans sa propre partie.
-            if (!IsGuest && !IsVisitor) Needs.Decay(minutes / 60f * (IsHome ? 1f : AwayDecay));
+            if (IsResident) Needs.Decay(minutes / 60f * (IsHome ? 1f : AwayDecay), world.Traits);
 
             switch (State)
             {
@@ -514,7 +520,9 @@ namespace SimsBabi.Core
             {
                 done = activityMinutes >= DeskShiftMinutes || Needs[Needs.Lowest] < 20f;
             }
-            if (done) StopCurrent();
+            if (!done) return;
+            StopCurrent();
+            if (needGained >= FeltGain) Feelings?.OnUsed(definition);
         }
 
         void Talk(float minutes)
@@ -528,12 +536,28 @@ namespace SimsBabi.Core
             other.HoldStill();
             if (other.State == SimState.Idle) other.FaceTowards(this);
 
+            bool wasShort = activityMinutes < GoodTalkMinutes;
+            activityMinutes += minutes;
+            if (wasShort && activityMinutes >= GoodTalkMinutes) EnjoyTalk(other);
+
             float gain = TalkGainPerHour * minutes / 60f;
             Needs[NeedType.Social] += gain;
             other.Needs[NeedType.Social] += gain;
             if (IsGuest || other.IsGuest) world.Friendship = Math.Min(100f, world.Friendship + FriendshipPerHour * minutes / 60f);
             if (Needs[NeedType.Social] >= FullEnough || Needs[Needs.Lowest] < 10f) StopCurrent();
         }
+
+        /// <summary>La discussion a duré : chacun en garde quelque chose, et on rit avec quelqu'un de drôle.</summary>
+        void EnjoyTalk(SimAgent other)
+        {
+            Feelings?.Feel("entoure");
+            other.Feelings?.Feel("entoure");
+            if (!IsFunny && !other.IsFunny) return;
+            Needs[NeedType.Fun] += LaughFun;
+            other.Needs[NeedType.Fun] += LaughFun;
+        }
+
+        bool IsFunny => !IsGuest && (Own ?? world).Traits.Has("drole");
 
         void HoldStill()
         {

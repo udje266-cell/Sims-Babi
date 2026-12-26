@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 20;
+        public const int Version = 21;
         public const int MaxPacketBytes = 16 * 1024;
         /// <summary>Longueur du prénom, et du nom de famille.</summary>
         public const int MaxNameLength = 14;
@@ -253,6 +253,10 @@ namespace SimsBabi.Core.Online
         PlantCrop, WaterGarden, Harvest,
         /// <summary>Laissez-passer pour la voix. Text = « login » ou « join », une espace, l'adresse du joueur, une espace, celle du salon ; Number = le ticket.</summary>
         AskVoice,
+        /// <summary>Text = les trois traits, séparés par des virgules. Une seule fois.</summary>
+        ChooseTraits,
+        /// <summary>Number = 1 si le personnage suit ses goûts quand on ne lui demande rien, 0 sinon.</summary>
+        SetAutonomy,
     }
 
     /// <summary>Du serveur vers le téléphone.</summary>
@@ -473,6 +477,18 @@ namespace SimsBabi.Core.Online
             foreach (SaveData.Item item in broken) Add(Protocol.Encode(item.At()));
             Add((byte)data.wishes.Count);
             foreach (SaveData.WishState wish in data.wishes) Add(wish.id).Add(wish.done);
+            return AddFeelings(data);
+        }
+
+        /// <summary>Traits et émotions, en peu d'octets : la vie part quatre fois par seconde.</summary>
+        PacketWriter AddFeelings(SaveData data)
+        {
+            List<Trait> traits = Traits.Parse(data.traits);
+            Add((byte)((traits != null ? 1 : 0) | (data.isPassive ? 2 : 0)));
+            if (traits != null)
+                foreach (Trait trait in traits) Add((byte)Trait.IndexOf(trait));
+            Add((byte)data.feelings.Count);
+            foreach (SaveData.FeelingState feeling in data.feelings) Add((byte)Emotion.IndexOf(Emotion.Find(feeling.id))).Add((short)Math.Ceiling(feeling.minutes));
             return this;
         }
 
@@ -709,7 +725,21 @@ namespace SimsBabi.Core.Online
                 data.furniture.Add(new SaveData.Item { x = cell.X, y = cell.Y, level = cell.Level, broken = true });
             }
             for (int count = Byte(); count > 0; count--) data.wishes.Add(new SaveData.WishState { id = Text(), done = Int() });
+            ReadFeelings(data);
             return data;
+        }
+
+        void ReadFeelings(SaveData data)
+        {
+            int state = Byte();
+            data.isPassive = (state & 2) != 0;
+            if ((state & 1) != 0)
+            {
+                var traits = new List<Trait>();
+                for (int i = 0; i < Trait.PerPerson; i++) traits.Add(Trait.All[Byte()]);
+                data.traits = Traits.Join(traits);
+            }
+            for (int count = Byte(); count > 0; count--) data.feelings.Add(new SaveData.FeelingState { id = Emotion.All[Byte()].Id, minutes = reader.ReadInt16() });
         }
 
         public SaveData Home()

@@ -9,6 +9,7 @@ namespace SimsBabi.Core
     public sealed class Pastimes
     {
         public const int RodPrice = 8000, Caught = 50;
+        const int Delicious = 85;
         const float CastEnergy = 4f, FightEnergy = 6f, Tired = 12f;
         /// <summary>Même brûlé, un plat nourrit un peu.</summary>
         const float WorstMeal = 0.45f;
@@ -75,7 +76,10 @@ namespace SimsBabi.Core
                 if (world.Sims.Count > 1) sim.Needs[NeedType.Social] += GuestSocial * quality;
             }
             world.Skills.Gain(Skill.Cooking, (RecipePoints + PointsPerRecipeLevel * recipe.Level) * Math.Max(20, score) / 100);
-            world.Notify(score >= 85 ? $"{recipe.Name} : un délice !" : score >= Caught ? $"{recipe.Name} : c'est bon." : $"{recipe.Name} : un peu brûlé, mais ça se mange.");
+            if (score >= Delicious) world.Feelings.Feel("delice");
+            else if (score >= Caught) world.Feelings.Feel("regale");
+            else world.Feelings.Fail("rate");
+            world.Notify(score >= Delicious ? $"{recipe.Name} : un délice !" : score >= Caught ? $"{recipe.Name} : c'est bon." : $"{recipe.Name} : un peu brûlé, mais ça se mange.");
         }
 
         // ---------------------------------------------------------------- Pêche
@@ -126,6 +130,7 @@ namespace SimsBabi.Core
             Catch = fish;
             world.Player.Needs[NeedType.Energy] -= FightEnergy;
             world.Player.Needs[NeedType.Fun] += 8f;
+            world.Feelings.Feel("prise");
         }
 
         /// <summary>Vend la prise sur place, en liquide, ou la garde pour la cuisine.</summary>

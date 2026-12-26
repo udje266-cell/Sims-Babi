@@ -120,6 +120,19 @@ namespace SimsBabi.Core
         /// <summary>Caractère choisi à la création.</summary>
         public Persona Persona { get; private set; }
 
+        /// <summary>Trois traits choisis une fois pour toutes, et ce que le personnage ressent.</summary>
+        public Traits Traits { get; } = new Traits();
+        public Feelings Feelings { get; }
+
+        /// <summary>Vrai s'il suit ses goûts quand le joueur ne demande rien. Sinon, il ne s'occupe que des besoins pressants.</summary>
+        public bool IsFree { get; private set; } = true;
+
+        /// <summary>Vrai tant que le joueur est connecté.</summary>
+        internal bool IsPlaying => isOnline;
+
+        /// <summary>Prime de bonne humeur de la journée de travail en cours, en pour cent.</summary>
+        int workBonus;
+
         /// <summary>Souhaits en cours, quatre au plus.</summary>
         public IReadOnlyList<ActiveWish> Wishes => wishes;
 
@@ -162,6 +175,7 @@ namespace SimsBabi.Core
             City = city;
             Clock = new GameClock(now);
             Random = new Random(seed);
+            Feelings = new Feelings(this);
             Phone = new Phone(this);
             Wave = new Wave(this);
             Bag = new Bag(this);
@@ -202,6 +216,7 @@ namespace SimsBabi.Core
                 double before = Clock.TotalMinutes;
                 Clock.Advance(step);
                 Law.Tick(before);
+                Feelings.Tick(step);
                 UpdateWorks();
                 Garage.CheckMotor();
                 if (HasHome) Live(step);
@@ -252,6 +267,7 @@ namespace SimsBabi.Core
                 gone = wish.Id;
                 Earn(wish.Reward);
                 Player.Needs[NeedType.Fun] += Wish.MoralGain;
+                Feelings.Feel("reve");
                 Notify($"Souhait réalisé : {wish.Text}. +{wish.Reward} F et du moral !");
             }
             FillWishes(gone);
@@ -267,9 +283,10 @@ namespace SimsBabi.Core
             }
         }
 
-        /// <summary>Annonce une action qui peut faire avancer un souhait.</summary>
+        /// <summary>Annonce une action qui peut faire avancer un souhait ou donner une émotion.</summary>
         public void Report(string deed, int amount = 1)
         {
+            Feelings.OnDeed(deed);
             foreach (ActiveWish active in wishes)
                 if (active.Wish.Deed == deed) active.Done = Math.Min(active.Wish.Target, active.Done + amount);
         }
@@ -282,6 +299,20 @@ namespace SimsBabi.Core
             wishes.RemoveAt(index);
             FillWishes(id);
         }
+
+        // ---------------------------------------------------------------- Caractère
+
+        /// <summary>Choisit les trois traits, une seule fois. Faux si la liste ne va pas ou s'ils sont déjà choisis.</summary>
+        /// <param name="ids">Identifiants séparés par des virgules.</param>
+        public bool ChooseTraits(string ids)
+        {
+            List<Trait> traits = Traits.AreChosen ? null : Traits.Parse(ids);
+            if (traits == null) return false;
+            Traits.Set(traits);
+            return true;
+        }
+
+        public void SetFree(bool isFree) => IsFree = isFree;
 
         void ScheduleNextEvent() =>
             nextEventAt = Clock.TotalMinutes + GameClock.MinutesPerDay * (0.8 + Random.NextDouble());
@@ -578,6 +609,7 @@ namespace SimsBabi.Core
             TryPay(job.ExamFee, "Concours");
             lastExamDay = Clock.Day;
             if (Random.NextDouble() < ExamChance) return true;
+            Feelings.Fail("concours");
             Notify("Concours raté. Retente demain ; un diplôme plus élevé aide.");
             return false;
         }
@@ -645,13 +677,16 @@ namespace SimsBabi.Core
                 Notify("Trop de fatigue pour aller travailler aujourd'hui.");
                 return;
             }
+            workBonus = Job.IsIllegal ? 0 : Feelings.WorkBonus;
             Player.LeaveForWork((Job.EndHour - hour) * 60f + CommuteMinutes);
         }
 
         internal void OnWorkDayDone()
         {
             if (Job == null) return;
-            int pay = PayFor(Job, JobLevel) / Job.WorkDaysPerMonth;
+            int pay = PayFor(Job, JobLevel) / Job.WorkDaysPerMonth, bonus = pay / 100 * workBonus;
+            workBonus = 0;
+            pay += bonus;
             if (Job.IsIllegal) EarnDirty(pay);
             else if (Job.PaidDaily) ReceivePay(pay);
             else unpaidPay += pay;
@@ -666,7 +701,8 @@ namespace SimsBabi.Core
                 Report(Wish.Deeds.GotRaise);
                 Notify($"Augmentation ! {PayFor(Job, JobLevel)} F par mois");
             }
-            else if (Job.PaidDaily) Notify($"Journée finie : +{pay} F");
+            else if (Job.PaidDaily) Notify($"Journée finie : +{pay} F" + (bonus > 0 ? $", dont {bonus} F parce que tu as bien travaillé." : ""));
+            else if (bonus > 0) Notify($"Tu as bien travaillé : +{bonus} F sur ton salaire.");
 
             if (Job.IsIllegal) Law.Commit(Job);
             Law.CheckAtWork(isOnline);
@@ -698,6 +734,7 @@ namespace SimsBabi.Core
         internal void OnActivityDone(Activity activity)
         {
             activity.ApplyTo(Player.Needs);
+            if (activity.IsHabit) Feelings.Feel("habitude");
             Report(activity.Id);
             Provisions += activity.Provisions;
             if (!activity.IsLesson || Study == null || ++LessonsDone < Study.Lessons) return;
@@ -1112,6 +1149,10 @@ namespace SimsBabi.Core
             Skills.SaveTo(data);
             Pastimes.SaveTo(data);
             Garden.SaveTo(data);
+            Feelings.SaveTo(data);
+            data.traits = Traits.Ids;
+            data.isPassive = !IsFree;
+            data.workBonus = workBonus;
             data.dirtyMoney = DirtyMoney;
             data.waitingCash = waitingCash;
             data.homeOpen = IsHomeOpen;
@@ -1158,6 +1199,7 @@ namespace SimsBabi.Core
             world.ShowLife(data);
             world.ShowPhone(data);
             world.waitingCash = data.waitingCash;
+            world.workBonus = data.workBonus;
             world.ShowBag(data);
             world.ShowHome(data);
             world.ForgetEdits();
@@ -1196,6 +1238,9 @@ namespace SimsBabi.Core
             Tontine = data.tontine ?? new Tontine();
             Friendship = data.friendship;
             Persona = Persona.Find(data.persona);
+            Traits.Set(Traits.Parse(data.traits));
+            IsFree = !data.isPassive;
+            Feelings.LoadFrom(data);
             Law.LoadFrom(data);
             Garage.LoadFrom(data);
             Skills.LoadFrom(data);

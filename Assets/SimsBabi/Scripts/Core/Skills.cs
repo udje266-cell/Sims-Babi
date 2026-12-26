@@ -37,6 +37,7 @@ namespace SimsBabi.Core
         internal void Gain(Skill skill, int amount)
         {
             int before = Level(skill);
+            amount = (int)Math.Round(amount * world.Feelings.LearningOf(skill));
             points[(int)skill] = Math.Min(points[(int)skill] + amount, PointsFor(MaxLevel));
             if (Level(skill) > before) world.Notify($"{NameOf(skill)} : niveau {Level(skill)} !");
         }

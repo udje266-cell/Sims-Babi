@@ -100,7 +100,7 @@ namespace SimsBabi.Core
             return null;
         }
 
-        /// <summary>Tire un souhait qui a un sens maintenant, plus souvent dans les thèmes du persona.</summary>
+        /// <summary>Tire un souhait qui a un sens maintenant, plus souvent dans les thèmes du persona et des traits.</summary>
         /// <param name="avoid">Souhait qui vient de partir, pour ne pas le revoir aussitôt.</param>
         public static Wish Pick(World world, string avoid)
         {
@@ -129,7 +129,13 @@ namespace SimsBabi.Core
                 return true;
             }
 
-            int WeightOf(Wish wish) => wish.Theme == world.Persona.First ? 5 : wish.Theme == world.Persona.Second ? 3 : 1;
+            int WeightOf(Wish wish)
+            {
+                int weight = wish.Theme == world.Persona.First ? 5 : wish.Theme == world.Persona.Second ? 3 : 1;
+                foreach (Trait trait in world.Traits.Chosen)
+                    if (trait.Theme == wish.Theme) weight += 2;
+                return weight;
+            }
         }
     }
 
