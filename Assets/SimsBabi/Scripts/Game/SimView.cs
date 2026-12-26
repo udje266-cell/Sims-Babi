@@ -1,4 +1,5 @@
 using SimsBabi.Core;
+using SimsBabi.Core.Online;
 using UnityEngine;
 
 namespace SimsBabi.Game
@@ -15,12 +16,12 @@ namespace SimsBabi.Game
 
         public SimAgent Sim { get; private set; }
 
-        public void Initialize(SimAgent sim, Look look, Shapes shapes)
+        public void Initialize(SimAgent sim, PlayerLook look, Shapes shapes)
         {
             Sim = sim;
             body = new GameObject("Corps").transform;
             body.SetParent(transform, false);
-            player = look.Create(body, shapes);
+            player = Look.Create(look, body, shapes);
             Refresh(1f);
         }
 

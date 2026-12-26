@@ -81,7 +81,7 @@ namespace SimsBabi.Game
             RectTransform panel = Open(new Vector2(WindowWidth, WindowHeight));
             Ui.Tab(panel, new Rect(Pad, 14f, 204f, 88f), "Sorties", tab == 0, ShowActivities, "sortie");
             Ui.Tab(panel, new Rect(Pad + 214f, 14f, 204f, 88f), "Travail", tab == 1, ShowJobs, "travail");
-            Ui.Tab(panel, new Rect(Pad + 428f, 14f, 204f, 88f), "Budget", tab == 2, ShowBudget, "maison");
+            Ui.Tab(panel, new Rect(Pad + 428f, 14f, 204f, 88f), "Budget", tab == 2, ShowBudget, "argent");
             Ui.Label(panel, new Rect(670f, 14f, WindowWidth - 804f, 88f), subtitle, Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
             Ui.CloseButton(panel, WindowWidth, Close);
             return panel;

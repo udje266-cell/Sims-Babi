@@ -7,13 +7,13 @@ using UnityEngine.UI;
 
 namespace SimsBabi.Game
 {
-    /// <summary>Interface de la maison : portrait, besoins à surveiller, argent, menus et catalogue.</summary>
+    /// <summary>Interface de la maison : joueur et besoins, argent, souhaits, menus et catalogue.</summary>
     public sealed class HomeHud
     {
         static readonly string[] Categories = { "Tout", "Cuisine", "Chambre", "Salle d'eau", "Salon", "Bureau, déco" };
 
-        // En dessous de cette largeur (tablette), l'objectif passe sous la première ligne.
-        const float CompactWidth = 1570f;
+        // En dessous de cette largeur (tablette), les besoins se serrent pour laisser place aux menus.
+        const float CompactWidth = 1450f;
 
         /// <summary>Carte du catalogue, dont le prix et le contour changent en direct.</summary>
         sealed class CatalogCard
@@ -26,17 +26,18 @@ namespace SimsBabi.Game
         readonly World world;
         readonly BuildMode builder;
         readonly RectTransform live, build, tabs, strip;
-        readonly Text activity, goal, hint, buildMoney;
-        readonly Image mood;
-        readonly NeedChips needs;
+        readonly Text hint, buildMoney;
+        readonly LifeCard life;
+        readonly WishList wishes;
         readonly Purse purse;
-        readonly GameObject placing, cancel, goalPanel, wallTool, sellTool;
+        readonly GameObject placing, wallTool, sellTool;
         readonly List<CatalogCard> cards = new List<CatalogCard>();
         readonly bool isCompact = Ui.Width < CompactWidth;
 
         public GameObject Root { get; }
 
-        public HomeHud(RectTransform parent, OnlineClient client, BuildMode builder, Sheet sheet, Action openAccount)
+        /// <param name="face">Photo du visage, pour le portrait.</param>
+        public HomeHud(RectTransform parent, OnlineClient client, BuildMode builder, Sheet sheet, Texture face, Action openAccount)
         {
             world = client.World;
             this.builder = builder;
@@ -45,34 +46,16 @@ namespace SimsBabi.Game
             live = Ui.Fill(root, "Vie");
             build = Ui.Fill(root, "Aménagement");
 
-            // Portrait : le toucher montre ou cache tous les besoins.
-            RectTransform portrait = Ui.Capsule(live, new Vector2(0f, 1f), new Vector2(Ui.Margin, -16f), new Vector2(424f, 96f), "Portrait");
-            Ui.MakeClickable(portrait.GetComponent<Image>(), () => needs.Toggle());
-            mood = Ui.Ring(portrait, new Rect(8f, 8f, 80f, 80f), "humeur");
-            Ui.Label(portrait, new Rect(104f, 8f, 210f, 46f), world.Player.Name, Ui.Heading);
-            activity = Ui.Label(portrait, new Rect(104f, 50f, 300f, 36f), "", Ui.Small, Ui.Muted);
-            cancel = Ui.Button(portrait, new Rect(328f, 4f, 88f, 88f), null, Ui.Card, () => client.Do(ActionKind.CancelOrders), Ui.Body, "fermer").gameObject;
-            cancel.GetComponent<Image>().pixelsPerUnitMultiplier = 96f / 88f;
-            needs = new NeedChips(live, 122f, isCompact ? 2 : 3);
-
-            RectTransform goalRect = Ui.Capsule(live, new Vector2(0.5f, 1f), isCompact ? new Vector2(60f, -122f) : new Vector2(-56f, -32f), new Vector2(GoalWidth, 64f), "Objectif");
-            goalRect.GetComponent<Image>().raycastTarget = false;
-            goalPanel = goalRect.gameObject;
-            Ui.Icon(goalRect, new Rect(24f, 16f, 32f, 32f), "drapeau", Ui.Accent);
-            goal = Ui.Label(goalRect, new Rect(68f, 0f, GoalWidth - 84f, 64f), "", Ui.Small);
-
+            life = new LifeCard(live, world.Player.Name, face, isCompact, openAccount, () => client.Do(ActionKind.CancelOrders));
             purse = new Purse(live);
-            RectTransform account = Ui.Capsule(live, Vector2.one, new Vector2(-Ui.Margin, -122f), new Vector2(210f, Ui.Touch), "Compte");
-            Ui.MakeClickable(account.GetComponent<Image>(), openAccount);
-            Ui.Icon(account, new Rect(28f, 28f, 36f, 36f), "cadenas");
-            Ui.Label(account, new Rect(78f, 0f, 124f, Ui.Touch), "Compte", Ui.Small);
+            wishes = new WishList(live, world, id => client.Do(ActionKind.DropWish, id));
 
-            RectTransform dock = Ui.Dock(live, 0.5f, 0f, 5);
-            Ui.DockButton(dock, 0, "Sorties", "sortie", sheet.ShowActivities);
-            Ui.DockButton(dock, 1, "Travail", "travail", sheet.ShowJobs);
-            Ui.DockButton(dock, 2, "Budget", "maison", sheet.ShowBudget);
-            Ui.DockButton(dock, 3, "Meubles", "meuble", () => builder.SetActive(true));
-            Ui.DockButton(dock, 4, "Rue", "groupe", () => client.Do(ActionKind.GoOut));
+            RectTransform dock = Ui.Dock(live, 1f, -Ui.Margin, 5);
+            Ui.DockButton(dock, 0, "Travail", "travail", sheet.ShowJobs);
+            Ui.DockButton(dock, 1, "Budget", "argent", sheet.ShowBudget);
+            Ui.DockButton(dock, 2, "Sorties", "sortie", sheet.ShowActivities);
+            Ui.DockButton(dock, 3, "Meubler", "meuble", () => builder.SetActive(true));
+            Ui.DockButton(dock, 4, "Rue", "carte", () => client.Do(ActionKind.GoOut));
 
             // Aménagement : outils en haut, catalogue en bas, le terrain reste libre au milieu.
             RectTransform tools = Ui.Anchored(build, new Vector2(0f, 1f), new Vector2(Ui.Margin, -16f), new Vector2(660f, 124f), Ui.Panel);
@@ -90,7 +73,7 @@ namespace SimsBabi.Game
             ShowCategory(0);
 
             RectTransform advice = Ui.Anchored(build, new Vector2(0.5f, 0f), new Vector2(0f, 312f), new Vector2(760f, 64f), Ui.Panel);
-            advice.GetComponent<Image>().raycastTarget = false;
+            advice.GetComponent<Graphic>().raycastTarget = false;
             hint = Ui.Label(advice, new Rect(16f, 0f, 728f, 64f), "", Ui.Small, null, TextAnchor.MiddleCenter);
             RectTransform actions = Ui.Anchored(build, new Vector2(0.5f, 0f), new Vector2(0f, 388f), new Vector2(444f, 124f), Ui.Panel);
             placing = actions.gameObject;
@@ -100,8 +83,6 @@ namespace SimsBabi.Game
         }
 
         static float CatalogWidth => Ui.Width - 2f * Ui.Margin;
-
-        const float GoalWidth = 520f;
 
         /// <summary>Outil d'aménagement ; renvoie son contour, montré quand il est en main.</summary>
         GameObject AddTool(RectTransform parent, Rect area, string label, string icon, BuildTool tool)
@@ -174,17 +155,9 @@ namespace SimsBabi.Game
                 }
             }
 
-            SimAgent player = world.Player;
             purse.Tick(world, now);
-            needs.Tick(player.Needs);
-            activity.text = player.QueuedCount > 0 ? $"{player.ActivityLabel} (+{player.QueuedCount})" : player.ActivityLabel;
-            mood.color = Ui.Level(player.Mood);
-            mood.fillAmount = player.Mood / Needs.Max;
-            bool canCancel = player.State != SimState.Idle && player.State != SimState.Away;
-            Show(cancel, canCancel);
-            activity.rectTransform.sizeDelta = new Vector2(canCancel ? 216f : 300f, 36f);
-            Show(goalPanel, world.CurrentGoal != null);
-            if (world.CurrentGoal != null) goal.text = world.CurrentGoal.Text;
+            life.Tick(world.Player);
+            wishes.Tick();
         }
 
         static void Show(GameObject target, bool visible)

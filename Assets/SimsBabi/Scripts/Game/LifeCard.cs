@@ -1,0 +1,112 @@
+using System;
+using SimsBabi.Core;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace SimsBabi.Game
+{
+    /// <summary>
+    /// Carte du joueur, en bas à gauche : son visage, son humeur et ses cinq besoins.
+    /// La vessie ne s'ajoute que quand elle presse ; au-dessus, ce que le joueur fait ou ce qui lui manque.
+    /// </summary>
+    public sealed class LifeCard
+    {
+        public const float Height = 172f;
+        const float Face = 170f, Urgent = 40f;
+
+        static readonly NeedType[] Shown = { NeedType.Hunger, NeedType.Energy, NeedType.Hygiene, NeedType.Social, NeedType.Fun };
+        static readonly string[] Icons = { "faim", "lit", "douche", "vessie", "humeur", "groupe" };
+
+        readonly Image[] rings = new Image[Shown.Length];
+        readonly Text[] names = new Text[Shown.Length];
+        readonly Glass portrait;
+        readonly Image smile;
+        readonly Text activity;
+        readonly RectTransform doing;
+        readonly GameObject cancel, bladder, thought;
+        readonly Image thoughtIcon;
+
+        /// <param name="onFace">Touche du portrait.</param>
+        public LifeCard(Transform parent, string playerName, Texture face, bool isCompact, Action onFace, Action onCancel)
+        {
+            // Sur tablette, les menus prennent la place des noms : les icônes suffisent.
+            float step = isCompact ? 68f : 108f, ring = isCompact ? 62f : 76f, width = Face + Shown.Length * step + 26f;
+            RectTransform card = Ui.Anchored(parent, Vector2.zero, new Vector2(Ui.Margin, 16f), new Vector2(width, Height), Ui.Panel, "Joueur");
+
+            portrait = Ui.Pane(card, new Rect(0f, 0f, Face, Height), Ui.Accent, 40f, Color.white);
+            Ui.MakeClickable(portrait, onFace);
+            RectTransform picture = Ui.Place(Ui.Rect(portrait.transform, "Visage"), new Rect(6f, 3f, Face - 12f, Face - 12f));
+            if (face != null)
+            {
+                var image = picture.gameObject.AddComponent<RawImage>();
+                image.texture = face;
+                image.raycastTarget = false;
+            }
+            Ui.Pane(portrait.transform, new Rect(14f, Height - 48f, Face - 28f, 40f), new Color(0.12f, 0.27f, 0.07f, 0.96f), 20f, Color.clear);
+            Ui.Label(portrait.transform, new Rect(56f, Height - 48f, Face - 74f, 40f), Shorten(playerName), Ui.Small, null, TextAnchor.MiddleCenter);
+            Ui.Icon(portrait.transform, new Rect(2f, Height - 54f, 52f, 52f), "_rond");
+            smile = Ui.Icon(portrait.transform, new Rect(4f, Height - 52f, 48f, 48f), "humeur");
+
+            for (int i = 0; i < Shown.Length; i++)
+            {
+                float x = Face + 14f + i * step;
+                rings[i] = Ui.Ring(card, new Rect(x + (step - ring) / 2f, isCompact ? (Height - ring) / 2f : 24f, ring, ring), Icons[(int)Shown[i]]);
+                names[i] = Ui.Label(card, new Rect(x - 6f, 110f, step + 12f, 38f), isCompact ? "" : Needs.Label(Shown[i]), Ui.Small, null, TextAnchor.MiddleCenter);
+            }
+
+            // La vessie, en pastille au bord de la carte.
+            RectTransform alert = Ui.Capsule(parent, Vector2.zero, new Vector2(Ui.Margin + width - 176f, Height + 26f), new Vector2(176f, 54f), "Vessie");
+            alert.GetComponent<Glass>().color = Ui.Red;
+            Ui.Icon(alert, new Rect(20f, 10f, 34f, 34f), Icons[(int)NeedType.Bladder]);
+            Ui.Label(alert, new Rect(64f, 0f, 104f, 54f), Needs.Label(NeedType.Bladder), Ui.Small);
+            bladder = alert.gameObject;
+
+            doing = Ui.Capsule(parent, Vector2.zero, new Vector2(Ui.Margin, Height + 26f), new Vector2(360f, 76f), "Occupation");
+            activity = Ui.Label(doing, new Rect(28f, 0f, 250f, 76f), "", Ui.Small);
+            // Croix dans une zone à toucher plus haute que la pastille.
+            Image stop = Ui.Box(doing, new Rect(276f, -8f, Ui.Touch, Ui.Touch), Color.clear);
+            Ui.Icon(stop.transform, new Rect(26f, 26f, 40f, 40f), "fermer");
+            Ui.MakeClickable(stop, onCancel);
+            cancel = stop.gameObject;
+
+            RectTransform bubble = Ui.Place(Ui.Rect(card, "Envie"), new Rect(Face - 26f, -66f, 62f, 62f));
+            Ui.Icon(bubble, new Rect(0f, 46f, 16f, 16f), "_rond");
+            Ui.Icon(bubble, new Rect(0f, 0f, 62f, 62f), "_rond");
+            thoughtIcon = Ui.Icon(bubble, new Rect(12f, 12f, 38f, 38f), Icons[0], new Color(0.29f, 0.23f, 0.42f));
+            thought = bubble.gameObject;
+        }
+
+        static string Shorten(string name) => name.Length > 9 ? name.Substring(0, 8) + "…" : name;
+
+        public void Tick(SimAgent player)
+        {
+            for (int i = 0; i < Shown.Length; i++)
+            {
+                float value = player.Needs[Shown[i]];
+                rings[i].fillAmount = value / Needs.Max;
+                rings[i].color = Ui.Level(value);
+                names[i].color = value < Urgent ? Ui.Level(value) : Color.white;
+            }
+            smile.color = portrait.color = Ui.Level(player.Mood);
+
+            bool isBusy = player.State != SimState.Idle;
+            Show(doing.gameObject, isBusy);
+            if (isBusy)
+            {
+                activity.text = player.QueuedCount > 0 ? $"{player.ActivityLabel} (+{player.QueuedCount})" : player.ActivityLabel;
+                Show(cancel, player.State != SimState.Away);
+            }
+            Show(bladder, player.Needs[NeedType.Bladder] < Urgent);
+
+            NeedType lowest = player.Needs.Lowest;
+            bool isLacking = !isBusy && player.Needs[lowest] < Urgent;
+            Show(thought, isLacking);
+            if (isLacking) thoughtIcon.sprite = Ui.Sprite(Icons[(int)lowest]);
+        }
+
+        static void Show(GameObject target, bool isVisible)
+        {
+            if (target.activeSelf != isVisible) target.SetActive(isVisible);
+        }
+    }
+}

@@ -57,6 +57,8 @@ namespace SimsBabi.Server
 
             string token = hello.Text(), name = hello.Text(), profileId = hello.Text();
             PlayerLook look = hello.Look();
+            BodyMeasures.Clamp(look);
+            string personaId = hello.Text();
             string newToken = "";
             Account account;
             if (token.Length > 0)
@@ -67,7 +69,7 @@ namespace SimsBabi.Server
             else
             {
                 newToken = NewToken();
-                account = CreateAccount(name, profileId, look, Hash(newToken));
+                account = CreateAccount(name, profileId, look, personaId, Hash(newToken));
             }
 
             if (players.TryGetValue(account.Id, out Player player))
@@ -104,7 +106,7 @@ namespace SimsBabi.Server
 
         static string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
-        Account CreateAccount(string name, string profileId, PlayerLook look, string tokenHash)
+        Account CreateAccount(string name, string profileId, PlayerLook look, string personaId, string tokenHash)
         {
             name = filter.Clean(name);
             if (name.Length > Protocol.MaxNameLength) name = name[..Protocol.MaxNameLength];
@@ -116,7 +118,7 @@ namespace SimsBabi.Server
                 Id = Convert.ToHexString(RandomNumberGenerator.GetBytes(6)).ToLowerInvariant(),
                 Name = name, TokenHash = tokenHash, CreatedAt = utcNow(), Look = look,
             };
-            account.World = new World(Abidjan.City, profile, name, NewSeed(), SharedTime.At(utcNow()));
+            account.World = new World(Abidjan.City, profile, name, NewSeed(), SharedTime.At(utcNow()), personaId);
             Listen(account);
             Save(account);
             return account;
@@ -346,6 +348,7 @@ namespace SimsBabi.Server
                     break;
                 case ActionKind.GoOut: GoOut(player); break;
                 case ActionKind.GoHome: GoHome(player); break;
+                case ActionKind.DropWish: world.DropWish(action.Text); break;
             }
             SendLife(player);
         }
@@ -374,6 +377,7 @@ namespace SimsBabi.Server
             string clean = filter.Clean(text);
             if (clean.Length == 0) return;
             player.RecentMessages.Enqueue(now);
+            player.Account.World.Report(Wish.SaidSomething);
 
             PacketWriter packet = new PacketWriter(ServerMessage.Chat).Add(player.Account.Id).Add(clean);
             player.Send(packet);
@@ -419,7 +423,9 @@ namespace SimsBabi.Server
             other.FriendRequests.Remove(me.Id);
             Save(other);
             player.Notify($"{other.Name} et toi êtes amis !");
+            me.World.Report(Wish.MadeFriend);
             Player online = players.GetValueOrDefault(id);
+            online?.Account.World.Report(Wish.MadeFriend);
             online?.Notify($"{me.Name} et toi êtes amis !");
             SendFriends(player);
             SendFriends(online);

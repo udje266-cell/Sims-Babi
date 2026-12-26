@@ -328,5 +328,64 @@ namespace SimsBabi.Core.Tests
                 world.Tick(1f);
             }
         }
+
+        [Test]
+        public void Wishes_AreFour_AndTheJobComesFirst()
+        {
+            World world = NewWorld();
+            world.Tick(0.25f);
+            Assert.AreEqual(Wish.MaxActive, world.Wishes.Count);
+            Assert.AreEqual("emploi", world.Wishes[0].Wish.Id);
+            world.DropWish("emploi");
+            Assert.AreEqual("emploi", world.Wishes[0].Wish.Id, "sans travail, ce souhait reste");
+
+            string dropped = world.Wishes[1].Wish.Id;
+            world.DropWish(dropped);
+            Assert.AreEqual(Wish.MaxActive, world.Wishes.Count);
+            foreach (ActiveWish wish in world.Wishes) Assert.AreNotEqual(dropped, wish.Wish.Id);
+        }
+
+        [Test]
+        public void Wish_GivesItsReward_WhenItComesTrue()
+        {
+            World world = NewWorld();
+            world.Tick(0.25f);
+            Job job = Job.Find("livreur");
+            Assert.IsTrue(world.TakeJob(job));
+            string news = "";
+            world.Message += text => news += text;
+            world.Tick(0.25f);
+            StringAssert.Contains("Souhait réalisé : Trouver un travail", news);
+            foreach (ActiveWish wish in world.Wishes) Assert.AreNotEqual("emploi", wish.Wish.Id);
+        }
+
+        [Test]
+        public void Wishes_SurviveASave()
+        {
+            World world = NewWorld();
+            world.Tick(0.25f);
+            world.Report(world.Wishes[1].Wish.Deed);
+            World copy = World.Load(Abidjan.City, world.Save(), 2);
+            Assert.AreEqual(world.Wishes.Count, copy.Wishes.Count);
+            for (int i = 0; i < copy.Wishes.Count; i++)
+            {
+                Assert.AreEqual(world.Wishes[i].Wish.Id, copy.Wishes[i].Wish.Id);
+                Assert.AreEqual(world.Wishes[i].Done, copy.Wishes[i].Done);
+            }
+        }
+
+        [Test]
+        public void Body_WeighsWhatWasAsked()
+        {
+            var look = new Online.PlayerLook { Sex = 1, Height = 186, Weight = 75 };
+            BodyMeasures.Clamp(look);
+            Assert.AreEqual(75, look.Weight);
+            Assert.AreEqual(0.5f, BodyMeasures.FatnessOf(look), 0.05f, "corps moyen");
+            look.Height = 250;
+            look.Weight = 255;
+            BodyMeasures.Clamp(look);
+            Assert.AreEqual(BodyMeasures.MaxHeight, look.Height);
+            Assert.AreEqual(1f, BodyMeasures.FatnessOf(look), 0.02f);
+        }
     }
 }

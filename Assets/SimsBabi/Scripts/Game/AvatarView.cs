@@ -20,19 +20,19 @@ namespace SimsBabi.Game
 
         public void Initialize(RemotePlayer remote, bool isMe, Shapes shapes, RectTransform labels)
         {
-            player = Look.From(remote.Look).Create(transform, shapes);
+            player = Look.Create(remote.Look, transform, shapes);
 
             nameTag = Ui.Rect(labels, remote.Name);
             nameTag.anchorMin = nameTag.anchorMax = Vector2.zero;
             nameTag.sizeDelta = Vector2.zero;
             RectTransform plate = Ui.Anchored(nameTag, Vector2.one * 0.5f, Vector2.zero, new Vector2(40f + remote.Name.Length * 15f, 38f),
                 isMe ? Ui.Accent : Ui.Panel);
-            plate.GetComponent<Image>().raycastTarget = false;
+            plate.GetComponent<Graphic>().raycastTarget = false;
             Ui.Label(plate, new Rect(0f, 0f, plate.sizeDelta.x, 38f), remote.Name, Ui.Small, isMe ? Ui.Ink : Color.white, TextAnchor.MiddleCenter);
 
             bubble = Ui.Anchored(nameTag, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(380f, 90f), Ui.Selected);
             bubble.anchoredPosition = new Vector2(0f, 26f);
-            bubble.GetComponent<Image>().raycastTarget = false;
+            bubble.GetComponent<Graphic>().raycastTarget = false;
             bubbleText = Ui.Label(bubble, new Rect(18f, 0f, 344f, 90f), "", Ui.Small, Ui.Ink, TextAnchor.MiddleCenter);
             bubble.gameObject.SetActive(false);
             Refresh(remote);

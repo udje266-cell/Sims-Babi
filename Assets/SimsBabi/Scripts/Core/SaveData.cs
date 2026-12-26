@@ -22,6 +22,13 @@ namespace SimsBabi.Core
             public bool vertical;
         }
 
+        [Serializable]
+        public sealed class WishState
+        {
+            public string id;
+            public int done;
+        }
+
         /// <summary>À augmenter si le format change de façon incompatible.</summary>
         public const int CurrentVersion = 1;
 
@@ -41,7 +48,8 @@ namespace SimsBabi.Core
         public int jobLevel, daysWorked, unpaidPay, lastWorkDay, lastGuestDay;
         public Tontine tontine;
         public float friendship;
-        public int goalIndex;
+        public string persona;
+        public List<WishState> wishes = new List<WishState>();
         public string lastEventId, pendingEventId;
         public double nextEventAt, powerBackAt, eventExpiresAt;
         public float[] needs = new float[Needs.Count];

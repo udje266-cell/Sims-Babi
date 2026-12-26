@@ -23,7 +23,7 @@ namespace SimsBabi.Game
             this.client = client;
             RectTransform root = Ui.Fill(parent, "Messages");
             RectTransform panel = Ui.Anchored(root, new Vector2(0.5f, 1f), new Vector2(0f, -226f), new Vector2(800f, 76f), Ui.Selected);
-            panel.GetComponent<Image>().raycastTarget = false;
+            panel.GetComponent<Graphic>().raycastTarget = false;
             message = Ui.Label(panel, new Rect(20f, 0f, 760f, 76f), "", 27, Ui.Ink, TextAnchor.MiddleCenter);
             toast = panel.gameObject;
             toast.SetActive(false);

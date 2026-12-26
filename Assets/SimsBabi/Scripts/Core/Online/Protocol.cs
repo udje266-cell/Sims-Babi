@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 4;
+        public const int Version = 5;
         public const int MaxPacketBytes = 16 * 1024;
         public const int MaxNameLength = 14;
         public const int MaxChatLength = 120;
@@ -62,6 +62,8 @@ namespace SimsBabi.Core.Online
         StayWithFamily,
         /// <summary>Passer de la maison à la rue de sa commune, et retour.</summary>
         GoOut, GoHome,
+        /// <summary>Text = souhait à remplacer par un autre.</summary>
+        DropWish,
     }
 
     /// <summary>Du serveur vers le téléphone.</summary>
@@ -69,9 +71,30 @@ namespace SimsBabi.Core.Online
 
     public enum FriendState : byte { Offline, Online, AskedMe }
 
+    /// <summary>Apparence d'un personnage : des numéros dans les listes de l'affichage, qui ramène les valeurs inconnues dans ses listes.</summary>
     public sealed class PlayerLook
     {
-        public byte Outfit, Skin, Hair, Shirt;
+        /// <summary>Nombre de curseurs du visage et du corps.</summary>
+        public const int ShapeCount = 19;
+        public const byte NeutralShape = 128;
+
+        /// <summary>0 = femme, 1 = homme.</summary>
+        public byte Sex;
+        public byte Skin, Eyes, Brows, Hair, HairColor, Beard;
+        public byte Top, TopColor, Bottom, BottomColor, Shoes, ShoesColor;
+
+        /// <summary>Taille en centimètres et poids en kilos.</summary>
+        public byte Height = 170, Weight = 65;
+
+        /// <summary>Un curseur par octet, de 0 à 255.</summary>
+        public byte[] Shape = NewShape();
+
+        static byte[] NewShape()
+        {
+            var shape = new byte[ShapeCount];
+            for (int i = 0; i < shape.Length; i++) shape[i] = NeutralShape;
+            return shape;
+        }
     }
 
     public sealed class ClientAction
@@ -118,7 +141,13 @@ namespace SimsBabi.Core.Online
         public PacketWriter Add(float value) { writer.Write(value); return this; }
         public PacketWriter Add(string value) { writer.Write(value ?? ""); return this; }
 
-        public PacketWriter Add(PlayerLook look) => Add(look.Outfit).Add(look.Skin).Add(look.Hair).Add(look.Shirt);
+        public PacketWriter Add(PlayerLook look)
+        {
+            Add(look.Sex).Add(look.Skin).Add(look.Eyes).Add(look.Brows).Add(look.Hair).Add(look.HairColor).Add(look.Beard);
+            Add(look.Top).Add(look.TopColor).Add(look.Bottom).Add(look.BottomColor).Add(look.Shoes).Add(look.ShoesColor).Add(look.Height).Add(look.Weight);
+            for (int i = 0; i < PlayerLook.ShapeCount; i++) Add(look.Shape[i]);
+            return this;
+        }
 
         public PacketWriter Add(Walk walk)
         {
@@ -137,9 +166,11 @@ namespace SimsBabi.Core.Online
             Add(data.rent).Add(data.deposit).Add(data.debt).Add((byte)data.unpaidMonths);
             Add(data.jobId).Add(data.jobLevel);
             Add((byte)(data.tontine.IsActive ? 1 : 0)).Add((byte)data.tontine.RoundsDone);
-            Add(data.friendship).Add((byte)data.goalIndex).Add(data.pendingEventId);
+            Add(data.friendship).Add(data.persona).Add(data.pendingEventId);
             writer.Write(data.powerBackAt);
             foreach (float need in data.needs) Add((byte)Math.Round(need));
+            Add((byte)data.wishes.Count);
+            foreach (SaveData.WishState wish in data.wishes) Add(wish.id).Add(wish.done);
             return this;
         }
 
@@ -176,7 +207,17 @@ namespace SimsBabi.Core.Online
         public float Float() => reader.ReadSingle();
         public string Text() => reader.ReadString();
 
-        public PlayerLook Look() => new PlayerLook { Outfit = Byte(), Skin = Byte(), Hair = Byte(), Shirt = Byte() };
+        public PlayerLook Look()
+        {
+            // L'ordre est celui de PacketWriter.
+            var look = new PlayerLook
+            {
+                Sex = Byte(), Skin = Byte(), Eyes = Byte(), Brows = Byte(), Hair = Byte(), HairColor = Byte(), Beard = Byte(),
+                Top = Byte(), TopColor = Byte(), Bottom = Byte(), BottomColor = Byte(), Shoes = Byte(), ShoesColor = Byte(), Height = Byte(), Weight = Byte()
+            };
+            for (int i = 0; i < PlayerLook.ShapeCount; i++) look.Shape[i] = Byte();
+            return look;
+        }
 
         public Walk Walk()
         {
@@ -195,9 +236,10 @@ namespace SimsBabi.Core.Online
                 totalMinutes = reader.ReadDouble(), money = Int(), provisions = Int(), gas = Float(), education = Byte(),
                 rent = Int(), deposit = Int(), debt = Int(), unpaidMonths = Byte(), jobId = Text(), jobLevel = Int(),
                 tontine = new Tontine { IsActive = Byte() == 1, RoundsDone = Byte() },
-                friendship = Float(), goalIndex = Byte(), pendingEventId = Text(), powerBackAt = reader.ReadDouble()
+                friendship = Float(), persona = Text(), pendingEventId = Text(), powerBackAt = reader.ReadDouble()
             };
             for (int i = 0; i < data.needs.Length; i++) data.needs[i] = Byte();
+            for (int count = Byte(); count > 0; count--) data.wishes.Add(new SaveData.WishState { id = Text(), done = Int() });
             return data;
         }
 

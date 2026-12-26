@@ -25,6 +25,7 @@ namespace SimsBabi.Core
 
         readonly List<Furniture> furniture = new List<Furniture>();
         readonly List<SimAgent> sims = new List<SimAgent>();
+        readonly List<ActiveWish> wishes = new List<ActiveWish>();
         string lastEventId;
         double nextEventAt;
         double eventExpiresAt;
@@ -62,7 +63,12 @@ namespace SimsBabi.Core
         public int DaysWorked { get; private set; }
         public Tontine Tontine { get; private set; } = new Tontine();
         public float Friendship { get; internal set; }
-        public int GoalIndex { get; private set; }
+
+        /// <summary>Caractère choisi à la création.</summary>
+        public Persona Persona { get; private set; }
+
+        /// <summary>Souhaits en cours, quatre au plus.</summary>
+        public IReadOnlyList<ActiveWish> Wishes => wishes;
 
         /// <summary>Événement qui attend une réponse ; sans réponse, le choix gratuit s'applique.</summary>
         public LifeEvent PendingEvent { get; private set; }
@@ -78,7 +84,6 @@ namespace SimsBabi.Core
 
         public bool HasHome => Commune != null;
         public bool HasPower => Clock.TotalMinutes >= powerBackAt;
-        public Goal CurrentGoal => GoalIndex < Goal.All.Count ? Goal.All[GoalIndex] : null;
         public IReadOnlyList<Furniture> Furniture => furniture;
         public IReadOnlyList<SimAgent> Sims => sims;
 
@@ -90,8 +95,9 @@ namespace SimsBabi.Core
         public event Action<string> Message;
 
         /// <param name="now">Heure commune du jeu, en minutes (voir SharedTime).</param>
-        public World(City city, StartProfile profile, string playerName, int seed, double now = 9 * 60)
+        public World(City city, StartProfile profile, string playerName, int seed, double now = 9 * 60, string personaId = "")
         {
+            Persona = Persona.Find(personaId);
             City = city;
             Clock = new GameClock(now);
             Random = new Random(seed);
@@ -134,7 +140,7 @@ namespace SimsBabi.Core
             for (int i = sims.Count - 1; i >= 0; i--) sims[i].Tick(step);
             UpdateWork();
             UpdateGuest();
-            UpdateGoal();
+            UpdateWishes();
             if (Clock.Day != lastDay)
             {
                 lastDay = Clock.Day;
@@ -149,11 +155,50 @@ namespace SimsBabi.Core
             else if (isOnline && Clock.TotalMinutes >= nextEventAt) TryStartEvent();
         }
 
-        void UpdateGoal()
+        // ---------------------------------------------------------------- Souhaits
+
+        void UpdateWishes()
         {
-            if (CurrentGoal == null || !CurrentGoal.IsDone(this)) return;
-            Notify($"Objectif atteint : {CurrentGoal.Text}");
-            GoalIndex++;
+            string gone = null;
+            for (int i = wishes.Count - 1; i >= 0; i--)
+            {
+                ActiveWish active = wishes[i];
+                Wish wish = active.Wish;
+                if (wish.Measure != null) active.Done = Math.Min(wish.Target, wish.Measure(this));
+                if (active.Done < wish.Target) continue;
+                wishes.RemoveAt(i);
+                gone = wish.Id;
+                Money += wish.Reward;
+                Player.Needs[NeedType.Fun] += Wish.MoralGain;
+                Notify($"Souhait réalisé : {wish.Text}. +{wish.Reward} F et du moral !");
+            }
+            FillWishes(gone);
+        }
+
+        void FillWishes(string avoid)
+        {
+            while (wishes.Count < Wish.MaxActive)
+            {
+                Wish next = Wish.Pick(this, avoid);
+                if (next == null) return;
+                wishes.Add(new ActiveWish { Wish = next });
+            }
+        }
+
+        /// <summary>Annonce une action qui peut faire avancer un souhait.</summary>
+        public void Report(string deed, int amount = 1)
+        {
+            foreach (ActiveWish active in wishes)
+                if (active.Wish.Deed == deed) active.Done = Math.Min(active.Wish.Target, active.Done + amount);
+        }
+
+        /// <summary>Abandonne un souhait ; un autre prend sa place. « Trouver un travail » reste tant qu'il n'y a pas de travail.</summary>
+        public void DropWish(string id)
+        {
+            int index = wishes.FindIndex(active => active.Wish.Id == id && !active.Wish.ComesFirst);
+            if (index < 0) return;
+            wishes.RemoveAt(index);
+            FillWishes(id);
         }
 
         void ScheduleNextEvent() =>
@@ -217,9 +262,11 @@ namespace SimsBabi.Core
         public bool MoveTo(Commune commune, HousingType type)
         {
             if (!CanAfford(commune, type) || LivesIn(commune, type)) return false;
+            bool isBigger = HasHome && type > Housing;
             LeaveHome();
             Money -= commune.EntryCost(type);
             Enter(commune, type, commune.Rent(type), commune.Rent(type) * Core.Housing.DepositMonths);
+            if (isBigger) Report(Wish.Deeds.MovedUp);
             Notify($"Bienvenue à {commune.Name} !");
             return true;
         }
@@ -309,7 +356,11 @@ namespace SimsBabi.Core
             if (!isOnline && UnpaidMonths >= MaxUnpaidMonths) due = Debt;
             if (TrySpend(due))
             {
-                if (Rent > 0) MonthsPaid++;
+                if (Rent > 0)
+                {
+                    MonthsPaid++;
+                    Report(Wish.Deeds.RentPaid);
+                }
                 Debt = UnpaidMonths = 0;
                 if (due > 0) Notify($"Loyer et factures payés : {due} F");
             }
@@ -412,10 +463,13 @@ namespace SimsBabi.Core
             if (Job.PaidDaily) Money += pay;
             else unpaidPay += pay;
 
+            Report(Wish.Deeds.Earned, pay);
+            Report(Wish.Deeds.DayWorked);
             DaysWorked++;
             if (DaysWorked % WorkDaysPerRaise == 0 && JobLevel < Job.MaxLevel)
             {
                 JobLevel++;
+                Report(Wish.Deeds.GotRaise);
                 Notify($"Augmentation ! {Job.PayAtLevel(JobLevel)} F par mois");
             }
             else if (Job.PaidDaily) Notify($"Journée finie : +{pay} F");
@@ -446,6 +500,7 @@ namespace SimsBabi.Core
         internal void OnActivityDone(Activity activity)
         {
             activity.ApplyTo(Player.Needs);
+            Report(activity.Id);
             Provisions += activity.Provisions;
             studyPoints += activity.StudyPoints;
             if (studyPoints >= StudyPointsPerLevel && Education < Education.Master)
@@ -460,6 +515,7 @@ namespace SimsBabi.Core
         {
             if (!TrySpend(GasPrice)) return false;
             gas = 1f;
+            Report(Wish.Deeds.GasBought);
             Notify("Nouvelle bouteille de gaz installée.");
             return true;
         }
@@ -477,7 +533,9 @@ namespace SimsBabi.Core
         internal void Consume(FurnitureDefinition definition)
         {
             if (definition.UsesProvision) Provisions--;
-            if (definition.UsesGas) gas = Math.Max(0f, gas - 1f / MealsPerGasBottle);
+            if (!definition.UsesGas) return;
+            gas = Math.Max(0f, gas - 1f / MealsPerGasBottle);
+            Report(Wish.Deeds.Cooked);
         }
 
         // ---------------------------------------------------------------- Voisins
@@ -558,6 +616,7 @@ namespace SimsBabi.Core
                 return false;
             }
             Place(definition, origin, rotation);
+            Report(Wish.Deeds.FurnitureBought);
             return true;
         }
 
@@ -667,12 +726,13 @@ namespace SimsBabi.Core
                 communeId = HasHome ? Commune.Id : "", housing = (int)Housing, rent = Rent, deposit = Deposit,
                 debt = Debt, unpaidMonths = UnpaidMonths, monthsPaid = MonthsPaid,
                 jobId = Job != null ? Job.Id : "", jobLevel = JobLevel, daysWorked = DaysWorked, unpaidPay = unpaidPay,
-                tontine = Tontine, friendship = Friendship, goalIndex = GoalIndex,
+                tontine = Tontine, friendship = Friendship, persona = Persona.Id,
                 lastEventId = lastEventId ?? "", nextEventAt = nextEventAt, powerBackAt = powerBackAt,
                 pendingEventId = PendingEvent != null ? PendingEvent.Id : "",
                 lastWorkDay = Player.LastWorkDay, lastGuestDay = lastGuestDay, eventExpiresAt = eventExpiresAt
             };
             Player.SaveTo(data);
+            foreach (ActiveWish active in wishes) data.wishes.Add(new SaveData.WishState { id = active.Wish.Id, done = active.Done });
             for (int i = 0; i < Needs.Count; i++) data.needs[i] = Player.Needs[(NeedType)i];
             foreach (Furniture item in furniture)
                 data.furniture.Add(new SaveData.Item
@@ -719,7 +779,13 @@ namespace SimsBabi.Core
             JobLevel = data.jobLevel;
             Tontine = data.tontine ?? new Tontine();
             Friendship = data.friendship;
-            GoalIndex = data.goalIndex;
+            Persona = Persona.Find(data.persona);
+            wishes.Clear();
+            foreach (SaveData.WishState saved in data.wishes)
+            {
+                Wish wish = Wish.Find(saved.id);
+                if (wish != null) wishes.Add(new ActiveWish { Wish = wish, Done = saved.done });
+            }
             powerBackAt = data.powerBackAt;
             PendingEvent = LifeEvents.Find(data.pendingEventId);
             for (int i = 0; i < Needs.Count; i++) Player.Needs[(NeedType)i] = data.needs[i];

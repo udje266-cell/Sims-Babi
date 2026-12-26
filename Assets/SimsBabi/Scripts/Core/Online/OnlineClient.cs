@@ -91,10 +91,11 @@ namespace SimsBabi.Core.Online
         public event Action<RemotePlayer, string> ChatReceived;
         public event Action<string> NoticeReceived;
 
-        public OnlineClient(string address, string token, string playerName, string profileId, PlayerLook look)
+        public OnlineClient(string address, string token, string playerName, string profileId, PlayerLook look, string personaId = "")
         {
             this.address = new Uri(address);
             this.profileId = profileId;
+            this.personaId = personaId;
             Look = look;
             Token = token ?? "";
             PlayerName = playerName;
@@ -260,7 +261,7 @@ namespace SimsBabi.Core.Online
 
                 var box = new Outbox(closing);
                 box.Add(new PacketWriter(ClientMessage.Hello).Add(Protocol.Version).Add(Token).Add(PlayerName)
-                    .Add(profileId).Add(Look).ToArray());
+                    .Add(profileId).Add(Look).Add(personaId).ToArray());
                 outbox = box;
                 Task sending = SendAsync(socket, box);
                 bool heard = false;

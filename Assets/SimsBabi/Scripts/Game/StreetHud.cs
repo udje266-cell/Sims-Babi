@@ -39,11 +39,12 @@ namespace SimsBabi.Game
             Labels = Ui.Fill(root, "Prénoms");
 
             // Le lieu ; le toucher montre ou cache tous les besoins.
-            RectTransform where = Ui.Capsule(root, new Vector2(0f, 1f), new Vector2(Ui.Margin, -16f), new Vector2(424f, 96f), "Lieu");
-            Ui.MakeClickable(where.GetComponent<Image>(), () => needs.Toggle());
-            Ui.Icon(where, new Rect(28f, 28f, 40f, 40f), "carte", Ui.Accent);
-            place = Ui.Label(where, new Rect(84f, 0f, 326f, 96f), "", 30);
-            needs = new NeedChips(root, 122f, Ui.Width < 1500f ? 2 : 3);
+            RectTransform where = Ui.Capsule(root, new Vector2(0f, 1f), new Vector2(Ui.Margin + Purse.Width + 12f, -16f), new Vector2(400f, Purse.Height), "Lieu");
+            Ui.Icon(where, new Rect(22f, 13f, 38f, 38f), "carte", Ui.GoldEdge);
+            place = Ui.Label(where, new Rect(72f, 0f, 316f, Purse.Height), "", Ui.Body);
+            // Zone à toucher plus haute que la pastille.
+            Ui.MakeClickable(Ui.Box(where, new Rect(0f, -14f, 400f, Ui.Touch), Color.clear), () => needs.Toggle());
+            needs = new NeedChips(root, 152f, Ui.Width < 1500f ? 2 : 3);
             purse = new Purse(root);
 
             BuildChat();

@@ -33,6 +33,7 @@ namespace SimsBabi.Game
         StreetHud streetHud;
         HomeScene home;
         HomeHud homeHud;
+        Texture face;
         Sheet sheet;
         MapScreen map;
         CreationScreen creation;
@@ -40,6 +41,8 @@ namespace SimsBabi.Game
         LifeEvent shownEvent;
         OnlineClient client;
         ClipPlayer preview;
+        byte previewSex, previewHeight = 170;
+        bool isFaceShown;
         GameObject previewStage;
         bool isInStreet;
 
@@ -65,7 +68,7 @@ namespace SimsBabi.Game
                 new GameObject("EventSystem", typeof(EventSystem)).AddComponent<InputSystemUIInputModule>().AssignDefaultActions();
 
             string token = PlayerPrefs.GetString(TokenKey, "");
-            if (token.Length > 0) Connect(token, "", "", new Look());
+            if (token.Length > 0) Connect(token, "", "", new PlayerLook());
             else ShowCreation();
         }
 
@@ -99,18 +102,18 @@ namespace SimsBabi.Game
             previewStage.transform.SetParent(transform, false);
             previewStage.transform.localPosition = place;
             previewStage.transform.localRotation = Quaternion.Euler(0f, 195f, 0f);
-            cameraRig.LookAt(place + new Vector3(1.05f, -0.3f, 0f), 6f, 7f, 3.9f);
+            ShowFace(false);
             SetDaylight(10f);
-            creation = new CreationScreen(screens, ShowLook, (playerName, profile, look) =>
+            creation = new CreationScreen(screens, ShowLook, ShowFace, (playerName, profile, look, persona) =>
             {
                 EndCreation();
-                Connect("", playerName, profile.Id, look);
+                Connect("", playerName, profile.Id, look, persona.Id);
             }, () => new AccountScreen(screens, serverAddress, "", false, token =>
             {
                 creation.Dispose();
                 EndCreation();
                 SaveToken(token);
-                Connect(token, "", "", new Look());
+                Connect(token, "", "", new PlayerLook());
             }));
         }
 
@@ -121,19 +124,41 @@ namespace SimsBabi.Game
             Destroy(previewStage);
         }
 
-        void ShowLook(Look look)
+        void ShowLook(PlayerLook look)
         {
+            if (previewHeight != look.Height)
+            {
+                previewHeight = look.Height;
+                if (isFaceShown) ShowFace(true);
+            }
+            // Le même squelette est rhabillé tant que le sexe ne change pas : l'animation ne saute pas.
+            if (preview != null && previewSex == look.Sex)
+            {
+                preview.Body.GetComponent<Person>().Show(look);
+                return;
+            }
             if (preview != null)
             {
                 preview.Dispose();
                 Destroy(preview.Body.gameObject);
             }
-            preview = look.Create(previewStage.transform, shapes);
+            previewSex = look.Sex;
+            preview = Look.Create(look, previewStage.transform, shapes, true);
         }
 
-        void Connect(string token, string playerName, string profileId, Look look)
+        /// <summary>Cadre le visage ou le corps entier, à gauche du panneau de création.</summary>
+        void ShowFace(bool isFace)
         {
-            client = new OnlineClient(serverAddress, token, playerName, profileId, look.ToNetwork());
+            isFaceShown = isFace;
+            Vector3 place = previewStage.transform.localPosition;
+            // Le milieu du visage est à 91 % de la taille ; la caméra vise 1,20 m au-dessus du point donné.
+            if (isFace) cameraRig.LookAt(place + new Vector3(0.29f, previewHeight * 0.0091f - 1.2f, 0f), 6f, 3f, 1.1f);
+            else cameraRig.LookAt(place + new Vector3(1.1f, -0.22f, 0f), 6f, 7f, 4.1f);
+        }
+
+        void Connect(string token, string playerName, string profileId, PlayerLook look, string personaId = "")
+        {
+            client = new OnlineClient(serverAddress, token, playerName, profileId, look, personaId);
             client.TokenReceived += SaveToken;
             overlay = new Overlay(messages, client, Restart);
             client.ChatReceived += (author, text) =>
@@ -164,6 +189,7 @@ namespace SimsBabi.Game
             avatars.Clear();
             home = null;
             homeHud = null;
+            Destroy(face);
             map = null;
             shownEvent = null;
             isInStreet = false;
@@ -179,7 +205,8 @@ namespace SimsBabi.Game
             home = CreateChild<HomeScene>("Maison");
             home.Initialize(client, shapes, cameraRig, gameCamera);
             sheet = new Sheet(screens, client, ShowMap);
-            homeHud = new HomeHud(screens, client, home.Build, sheet, () =>
+            face = FacePicture.Take(client.Look, shapes);
+            homeHud = new HomeHud(screens, client, home.Build, sheet, face, () =>
                 new AccountScreen(screens, serverAddress, client.Token, client.IsLinked, _ =>
                 {
                     client.IsLinked = true;

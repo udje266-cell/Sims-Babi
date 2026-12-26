@@ -64,7 +64,7 @@ namespace SimsBabi.Server.Tests
         {
             var phone = new Phone();
             phone.Player = (on ?? server).Connect(phone, Read(new PacketWriter(ClientMessage.Hello).Add(Protocol.Version).Add(token)
-                .Add(name).Add("diplome").Add(new PlayerLook())));
+                .Add(name).Add("diplome").Add(new PlayerLook()).Add("gourmand")));
             if (phone.Player == null) return phone;
             PacketReader welcome = phone.All(ServerMessage.Welcome)[0];
             welcome.Text();

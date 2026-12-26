@@ -18,6 +18,18 @@ Ponts et échangeurs sont des tabliers (`StreetDeck`) dessinés par `LandmarksRo
 
 Les enseignes viennent d'une planche produite par `Outils/enseignes.py`. Les noms sont des clins d'œil : ni vraie marque, ni logo.
 
+## Personnages
+
+Une apparence tient en 34 octets : des numéros dans des listes, la taille en centimètres, le poids en kilos et 19 curseurs (`PlayerLook`).
+`Person` assemble le corps, les cheveux et les vêtements en un seul maillage, sans la peau cachée sous le tissu, puis passe à une version légère au-delà de 9 m.
+`BodyMeasures` traduit le poids en corpulence ; le serveur ramène taille et poids dans les limites.
+Les morceaux sont préparés par `Outils/Uma` (voir son LISEZMOI).
+
+## Souhaits
+
+Le persona choisi à la création pèse sur le tirage : ses deux thèmes reviennent cinq et trois fois plus souvent (`Wishes.cs`).
+Le serveur tire les souhaits, compte ce qui est fait (`World.Report`) et verse la récompense. Le téléphone affiche et peut demander à en changer un.
+
 ## Comptes
 
 Le téléphone garde un secret, dont le serveur ne connaît que l'empreinte. Pour ne pas tout perdre avec le téléphone, le joueur lie son compte à Google :

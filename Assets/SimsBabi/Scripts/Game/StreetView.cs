@@ -257,18 +257,12 @@ namespace SimsBabi.Game
             if (!isWoman && prop.Model != "passant" && prop.Model != "vendeur" && prop.Model != "assis" && prop.Model != "danseur") return false;
 
             int seed = Mathf.RoundToInt(prop.X * 7f + prop.Y * 3f);
-            var look = new Look
-            {
-                Outfit = prop.Model == "vendeuse" ? 0 : (isWoman ? 0 : 3) + seed % 3,
-                Skin = seed % 4, Shirt = seed % Look.Shirts.Length
-            };
             var person = new GameObject(prop.Model);
             person.transform.SetParent(transform, false);
             person.transform.localPosition = new Vector3(prop.X, 0f, prop.Y);
             // Les personnages regardent vers +Z, les objets vers -Z.
             person.transform.localRotation = Quaternion.Euler(0f, prop.Yaw + 180f, 0f);
-            ClipPlayer player = look.Create(person.transform, shapes);
-            Shapes.HideBeyond(person, 45f);
+            ClipPlayer player = Look.Create(Look.ForPasser(seed, isWoman), person.transform, shapes, false, 45f);
             player.Play(prop.Model.StartsWith("assis") ? "Sit" : prop.Model.StartsWith("danse") ? "Clap" : "Idle");
             people.Add(player);
             return true;
