@@ -36,7 +36,7 @@ namespace SimsBabi.Server
             headers.ContentType = name.EndsWith(".wasm") ? "application/wasm" : name.EndsWith(".js") ? "text/javascript"
                 : name.EndsWith(".html") ? "text/html; charset=utf-8" : "application/octet-stream";
             // Le nom de ces fichiers change avec leur contenu ; la page, elle, se redemande à chaque fois.
-            headers.CacheControl = name.EndsWith(".html") ? "no-cache" : "public, max-age=31536000, immutable";
+            headers.CacheControl = name.EndsWith(".html") || name.EndsWith(".txt") ? "no-cache" : "public, max-age=31536000, immutable";
         }
     }
 }

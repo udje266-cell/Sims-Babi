@@ -32,17 +32,36 @@ namespace SimsBabi.Game
             return material;
         }
 
-        /// <summary>Instancie un modèle de Resources/Modeles, ou un cube s'il n'est pas importé.</summary>
-        public GameObject AddModel(Transform parent, string model, Vector3 position, float yaw = 0f)
+        /// <summary>Pose un modèle, ou un cube s'il n'existe pas. Dans le navigateur, il peut arriver un peu plus tard.</summary>
+        /// <param name="placed">Appelé une fois le modèle là, tout de suite ou après son téléchargement.</param>
+        public GameObject AddModel(Transform parent, string model, Vector3 position, float yaw = 0f, System.Action<GameObject> placed = null)
         {
             Color? paint = Fleet.Resolve(ref model, position);
-            GameObject source = Resources.Load<GameObject>("Modeles/" + model);
-            GameObject instance;
+            bool isReady = ModelStore.IsReady(model);
+            GameObject item = isReady ? Create(model, parent, paint) : new GameObject(model);
+            if (!isReady) item.transform.SetParent(parent, false);
+            item.transform.localPosition += position;
+            item.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            if (isReady) placed?.Invoke(item);
+            else ModelStore.Want(model, () =>
+            {
+                // L'objet a pu être retiré entre-temps.
+                if (item == null) return;
+                Create(model, item.transform, paint);
+                placed?.Invoke(item);
+            });
+            return item;
+        }
+
+        GameObject Create(string model, Transform parent, Color? paint)
+        {
+            GameObject source = ModelStore.Model(model), instance;
+            Vector3 lift = Vector3.zero;
             if (source != null)
             {
                 Material skin = SkinOf(model);
-                GameObject distant = Resources.Load<GameObject>("Modeles/" + model + "_loin");
-                instance = distant == null ? Object.Instantiate(source, parent, false) : AddWithDistantVersion(source, Resources.Load<GameObject>("Modeles/" + model + "_moyen"), distant, parent);
+                GameObject distant = ModelStore.Model(model + "_loin");
+                instance = distant == null ? Object.Instantiate(source, parent, false) : AddWithDistantVersion(source, ModelStore.Model(model + "_moyen"), distant, parent);
                 if (skin != null)
                     foreach (Renderer part in instance.GetComponentsInChildren<Renderer>()) part.sharedMaterial = skin;
                 if (paint.HasValue) Paint(instance, paint.Value);
@@ -52,11 +71,11 @@ namespace SimsBabi.Game
                 instance = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 instance.transform.SetParent(parent, false);
                 instance.GetComponent<Renderer>().sharedMaterial = GetMaterial(Color.gray);
-                position.y += 0.5f;
+                lift.y = 0.5f;
             }
             instance.name = model;
-            instance.transform.localPosition = position;
-            instance.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            instance.transform.localPosition = lift;
+            instance.transform.localRotation = Quaternion.identity;
             return instance;
         }
 
@@ -96,7 +115,6 @@ namespace SimsBabi.Game
         public static Color LetteringOn(Color paint) =>
             paint.r * 0.30f + paint.g * 0.59f + paint.b * 0.11f < 0.4f ? new Color(0.84f, 0.85f, 0.87f) : new Color(0.05f, 0.05f, 0.06f);
 
-        /// <summary>Texture des modèles faits dans Blender, compressée par Unity à part du .glb. Null pour les autres modèles.</summary>
         /// <summary>
         /// Repeint la carrosserie. Un seul matériau par couleur, partagé entre tous les véhicules.
         /// Le nom à l'arrière suit : clair sur une teinte foncée, foncé sur une teinte claire.
@@ -130,7 +148,7 @@ namespace SimsBabi.Game
         {
             if (!skins.TryGetValue(model, out Material skin))
             {
-                var texture = Resources.Load<Texture2D>("Textures/Modeles/" + model);
+                var texture = ModelStore.Skin(model);
                 if (texture != null) skin = new Material(baseMaterial) { color = Color.white, mainTexture = texture };
                 skins.Add(model, skin);
             }

@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Reflection;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
@@ -31,7 +32,13 @@ namespace SimsBabi.EditorTools
             // Les textures des téléphones ; un ordinateur les décompresse.
             EditorUserBuildSettings.webGLBuildSubtarget = WebGLTextureSubtarget.ASTC;
 
-            BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            // Ce réglage vit dans le module web : l'éditeur qui ne l'a pas doit quand même compiler ce fichier.
+            PropertyInfo speed = Type.GetType("UnityEditor.WebGL.UserBuildSettings, UnityEditor.WebGL.Extensions")?.GetProperty("codeOptimization");
+            if (speed == null) throw new BuildFailedException("Il manque le module Web Build Support.");
+            speed.SetValue(null, Enum.Parse(speed.PropertyType, "RuntimeSpeed"));
+
+            BuildReport report;
+            using (new WebModels()) report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path).ToArray(),
                 locationPathName = at >= 0 ? args[at + 1] : "Builds/Web", target = BuildTarget.WebGL

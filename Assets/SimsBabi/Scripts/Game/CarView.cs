@@ -62,23 +62,36 @@ namespace SimsBabi.Game
             {
                 if (body != null) Destroy(body.gameObject);
                 // Les objets du jeu regardent vers -Z, la voiture avance vers +Z.
-                body = shapes.AddModel(transform, file, Vector3.zero, 180f).transform;
+                body = null;
                 shownModel = file;
-                shownColor = -1;
                 wheels.Clear();
                 steering.Clear();
                 System.Array.Clear(seats, 0, seats.Length);
-                FindParts(body);
-                siren = car.Model.IsPolice ? new GameObject("Sirène").AddComponent<SirenView>() : null;
-                if (siren != null) siren.Initialize(body, shapes);
+                tail = null;
+                siren = null;
+                body = shapes.AddModel(transform, file, Vector3.zero, 180f, model =>
+                {
+                    body = model.transform;
+                    shownColor = -1;
+                    FindParts(body);
+                    siren = Car.Model.IsPolice ? new GameObject("Sirène").AddComponent<SirenView>() : null;
+                    if (siren != null) siren.Initialize(body, shapes);
+                    ShowColor();
+                }).transform;
+                return;
             }
-            if (car.Color == shownColor) return;
+            ShowColor();
+        }
+
+        void ShowColor()
+        {
+            if (Car.Color == shownColor) return;
             // La couleur d'une voiture de police ne dit que l'état de sa sirène.
-            bool isPainted = shownColor >= 0 && car.Model.IsPolice;
-            shownColor = car.Color;
+            bool isPainted = shownColor >= 0 && Car.Model.IsPolice;
+            shownColor = Car.Color;
             if (isPainted) return;
             // Un taxi, un gbaka et un woro-woro gardent la livrée de leur modèle.
-            Paint(car.Model.IsPolice ? Color.white : car.Model.IsPassing || car.Model.IsWork ? (Color?)null : CarMenu.PaintOf(car.Model, car.Color));
+            Paint(Car.Model.IsPolice ? Color.white : Car.Model.IsPassing || Car.Model.IsWork ? (Color?)null : CarMenu.PaintOf(Car.Model, Car.Color));
         }
 
         /// <summary>Repeint la carrosserie, et garde les feux à part pour les allumer au freinage.</summary>

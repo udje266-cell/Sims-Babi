@@ -11,14 +11,17 @@ namespace SimsBabi.Editor
     public sealed class TextureSettings : AssetPostprocessor
     {
         const string Root = "Assets/SimsBabi/Resources/";
+        // Où Editor/WebModels.cs range les textures des modèles le temps de fabriquer le jeu web.
+        const string WebSkins = "Assets/SimsBabi/AuDemande/Textures_Modeles/";
 
         // À augmenter après un changement de réglage, pour qu'Unity réimporte les images.
-        public override uint GetVersion() => 1;
+        public override uint GetVersion() => 3;
 
         void OnPreprocessTexture()
         {
-            if (!assetPath.StartsWith(Root, StringComparison.Ordinal)) return;
-            string path = assetPath.Substring(Root.Length);
+            bool isAside = assetPath.StartsWith(WebSkins, StringComparison.Ordinal);
+            if (!isAside && !assetPath.StartsWith(Root, StringComparison.Ordinal)) return;
+            string path = isAside ? "Textures/Modeles/" + assetPath.Substring(WebSkins.Length) : assetPath.Substring(Root.Length);
             bool isUi = path.StartsWith("Icones/", StringComparison.Ordinal) || path.StartsWith("Objets/", StringComparison.Ordinal);
             // Des carrés de couleur unie côte à côte : la moindre réduction les ferait baver l'un sur l'autre.
             bool isPalette = path == "Textures/palette.png";
@@ -38,6 +41,14 @@ namespace SimsBabi.Editor
             importer.npotScale = isUi ? TextureImporterNPOTScale.None : TextureImporterNPOTScale.ToNearest;
             importer.maxTextureSize = 2048;
             importer.textureCompression = isPalette ? TextureImporterCompression.Uncompressed : TextureImporterCompression.Compressed;
+            if (isPalette) return;
+            // Le jeu web se télécharge : des images plus légères, à la limite de ce qui se voit sur un téléphone.
+            bool isSkin = path.StartsWith("Textures/Modeles/", StringComparison.Ordinal);
+            importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings
+            {
+                name = "WebGL", overridden = true, maxTextureSize = isTiled || isSkin ? 1024 : 2048,
+                format = isUi || path.StartsWith("Textures/Personnage/", StringComparison.Ordinal) ? TextureImporterFormat.ASTC_6x6 : TextureImporterFormat.ASTC_8x8
+            });
         }
     }
 }

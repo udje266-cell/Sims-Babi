@@ -1,0 +1,132 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+#if UNITY_WEBGL && !UNITY_EDITOR
+using System.Linq;
+using UnityEngine.Networking;
+#endif
+
+namespace SimsBabi.Game
+{
+    /// <summary>
+    /// D'où viennent les modèles. Dans le navigateur, chacun se télécharge la première fois qu'on en a besoin
+    /// (paquets faits par Editor/WebModels.cs) : la page s'ouvre sans attendre toute la ville. Ailleurs, ils sont dans Resources.
+    /// </summary>
+    public static class ModelStore
+    {
+        /// <summary>Un modèle, sa version moyenne, sa version de loin et sa texture forment un seul paquet.</summary>
+        public static string FamilyOf(string model)
+        {
+            foreach (string ending in new[] { "_loin", "_moyen" })
+                if (model.EndsWith(ending, StringComparison.Ordinal)) return model.Substring(0, model.Length - ending.Length);
+            return model;
+        }
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+        /// <summary>Les effets communs à tous les modèles.</summary>
+        const string Shared = "communs";
+        const int Tries = 4;
+
+        /// <summary>Paquet et version : la version change l'adresse, le navigateur peut donc garder le fichier pour toujours.</summary>
+        static Dictionary<string, string> versions;
+        static readonly Dictionary<string, AssetBundle> bundles = new Dictionary<string, AssetBundle>();
+        static readonly Dictionary<string, Action> waiting = new Dictionary<string, Action>();
+
+        static string Folder => Application.streamingAssetsPath + "/Modeles/";
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void Open() => Fetch(() => UnityWebRequest.Get(Folder + "liste.txt"), 0, request =>
+        {
+            versions = request == null
+                ? new Dictionary<string, string>()
+                : request.downloadHandler.text.Split('\n').Select(line => line.Split(' ')).Where(cells => cells.Length == 2).ToDictionary(cells => cells[0], cells => cells[1]);
+            Download(Shared, () =>
+            {
+                foreach (string family in waiting.Keys.ToArray()) Download(family, () => Finish(family));
+            });
+        });
+
+        /// <summary>Un modèle inconnu est « prêt » : l'affichage met alors un cube à sa place.</summary>
+        public static bool IsReady(string model)
+        {
+            string family = FamilyOf(model);
+            return bundles.ContainsKey(family) || bundles.ContainsKey(Shared) && !versions.ContainsKey(family);
+        }
+
+        public static void Want(string model, Action ready)
+        {
+            string family = FamilyOf(model);
+            if (waiting.TryGetValue(family, out Action others))
+            {
+                waiting[family] = others + ready;
+                return;
+            }
+            waiting.Add(family, ready);
+            if (bundles.ContainsKey(Shared)) Download(family, () => Finish(family));
+        }
+
+        static void Finish(string family)
+        {
+            Action ready = waiting[family];
+            waiting.Remove(family);
+            // Un objet qui échoue ne doit pas priver les autres du modèle.
+            foreach (Action one in ready.GetInvocationList().Cast<Action>())
+            {
+                try { one(); }
+                catch (Exception error) { Debug.LogException(error); }
+            }
+        }
+
+        static void Download(string family, Action done)
+        {
+            versions.TryGetValue(family, out string version);
+            if (version == null) { bundles[family] = null; done(); return; }
+            Fetch(() => UnityWebRequestAssetBundle.GetAssetBundle($"{Folder}{family}.{version}.br"), 0, request =>
+            {
+                bundles[family] = request == null ? null : DownloadHandlerAssetBundle.GetContent(request);
+                done();
+            });
+        }
+
+        /// <summary>Réessaie quand le réseau coupe. Rend null si rien n'y fait.</summary>
+        static void Fetch(Func<UnityWebRequest> open, int tried, Action<UnityWebRequest> done)
+        {
+            UnityWebRequest request = open();
+            request.SendWebRequest().completed += async _ =>
+            {
+                bool isFine = request.result == UnityWebRequest.Result.Success;
+                if (!isFine && tried + 1 < Tries)
+                {
+                    request.Dispose();
+                    await Awaitable.WaitForSecondsAsync(1 << tried);
+                    Fetch(open, tried + 1, done);
+                    return;
+                }
+                if (!isFine) Debug.LogWarning($"Non téléchargé : {request.url} ({request.error})");
+                done(isFine ? request : null);
+                request.Dispose();
+            };
+        }
+
+        static T Load<T>(string model, string name) where T : UnityEngine.Object
+        {
+            bundles.TryGetValue(FamilyOf(model), out AssetBundle bundle);
+            return bundle == null ? null : bundle.LoadAsset<T>(name);
+        }
+
+        public static GameObject Model(string model) => Load<GameObject>(model, model);
+
+        public static Texture2D Skin(string model) => Load<Texture2D>(model, model + "_image");
+#else
+        public static bool IsReady(string model) => true;
+
+        /// <summary>Appelle ready quand le modèle est là.</summary>
+        public static void Want(string model, Action ready) => ready();
+
+        public static GameObject Model(string model) => Resources.Load<GameObject>("Modeles/" + model);
+
+        /// <summary>Texture faite dans Blender, compressée par Unity à part du .glb. Null pour les modèles sans texture.</summary>
+        public static Texture2D Skin(string model) => Resources.Load<Texture2D>("Textures/Modeles/" + model);
+#endif
+    }
+}

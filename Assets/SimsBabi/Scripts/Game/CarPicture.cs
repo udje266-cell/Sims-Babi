@@ -45,6 +45,15 @@ namespace SimsBabi.Game
 
         void Take(string model, int color, RenderTexture picture)
         {
+            if (!ModelStore.IsReady(model))
+            {
+                ModelStore.Want(model, () =>
+                {
+                    // Une autre voiture a pu prendre la grande photo pendant le téléchargement.
+                    if (picture != null && (picture != large || shown == model + color)) Take(model, color, picture);
+                });
+                return;
+            }
             var stage = new GameObject("Photo");
             stage.transform.position = Studio;
             GameObject car = shapes.AddModel(stage.transform, model, Vector3.zero, 35f);

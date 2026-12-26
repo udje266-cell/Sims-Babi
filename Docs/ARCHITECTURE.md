@@ -183,7 +183,20 @@ Après une coupure, la place est gardée 45 secondes. Le téléphone réessaie s
 Filtre d'insultes (variantes comprises), liens et numéros de téléphone retirés, cinq messages par dix secondes.
 Un message n'est entendu qu'à 15 mètres. Le blocage vaut dans les deux sens, jusqu'à ce que le joueur débloque. Un joueur ne peut signaler le même joueur qu'une fois. Un signalement garde les 20 derniers messages reçus, pour un modérateur humain.
 
+## Jeu web
+
+« Le téléphone », dans ce document, désigne le jeu ouvert dans le navigateur du joueur.
+
+- Une seule adresse : le serveur sert la page (`Serveur/WebPage.cs`) et la partie (`/jeu`). Le jeu déduit l'adresse de la page.
+- Un navigateur n'a ni `ClientWebSocket`, ni `Task.Run`, ni `Task.Delay`. `OnlineClient` y passe par `IWire`, interrogée à chaque image (`WebWire.cs` et `Plugins/Web/Liaison.jslib`) ; les longs calculs passent par `Background.Run`.
+- Les modèles 3D se téléchargent un par un, quand on en a besoin (`ModelStore.cs`). `Editor/WebModels.cs` en fait des paquets compressés, avec des points deux fois plus légers. `Shapes.AddModel` rend tout de suite un objet, et le modèle s'y pose à son arrivée : ce qui doit fouiller le modèle passe par `placed`.
+- Un nouveau réglage d'image se fait dans `Editor/TextureSettings.cs`, qui a une version web plus légère.
+- Le nom de chaque fichier change avec son contenu : le navigateur garde tout, et ne redemande que la page et la liste des modèles.
+
 ## Mesures
+
+Jeu web, 26 décembre 2026 : 34 Mo au premier lancement, puis environ 12 Mo de modèles pour l'écran de création, la maison et la rue de Yopougon ; 52 Mo de modèles en tout. Ensuite le navigateur garde tout.
+Essayé dans Chromium à la taille d'un téléphone, avec deux joueurs et une coupure du serveur. Pas encore mesuré : les images par seconde sur un vrai téléphone, l'iPhone, la voix dans le navigateur.
 
 Avec `Outils/Robots`, 1 000 joueurs simulés (la moitié dans la rue, l'autre à la maison) sur la même machine que le serveur : environ 10 % d'un cœur et 270 Mo de mémoire,
 0,5 Ko/s par joueur dans les deux sens. Une seule mesure, sur un réseau local parfait : à refaire sur le serveur loué, en 4G.

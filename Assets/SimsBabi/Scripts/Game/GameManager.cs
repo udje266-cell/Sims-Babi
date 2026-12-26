@@ -62,8 +62,11 @@ namespace SimsBabi.Game
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
             serverAddress = WebWire.Address;
-#endif
+            // Le navigateur rythme lui-même les images ; lui imposer un nombre les rend irrégulières.
+            Application.targetFrameRate = -1;
+#else
             Application.targetFrameRate = 60;
+#endif
             Application.runInBackground = true;
             Screen.orientation = ScreenOrientation.AutoRotation;
             Screen.autorotateToPortrait = Screen.autorotateToPortraitUpsideDown = false;

@@ -90,7 +90,7 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - Guichet : 150 000 F. Commission de 1 à 2 %, erreurs de caisse à sa charge.
 
 # VISION
-Jeu mobile Android en 3D, en ligne, toujours en paysage, sous Unity 6. Une simulation de vie à Abidjan : créer son personnage, se loger, travailler, conduire, se faire des amis. Référence de style et de profondeur : Les Sims 3 sur mobile. Personnages, objets, logos et noms originaux, aucune marque réelle.
+Jeu web en 3D, pensé pour le téléphone, en ligne, toujours en paysage, sous Unity 6. Une simulation de vie à Abidjan : créer son personnage, se loger, travailler, conduire, se faire des amis. Référence de style et de profondeur : Les Sims 3 sur mobile. Personnages, objets, logos et noms originaux, aucune marque réelle.
 
 # INTERFACE
 - Style « Verre » : menus sombres et transparents, y compris dans le téléphone du jeu.
@@ -223,7 +223,7 @@ Plus tard : appels vocaux, colocation, mariage, enfants.
 
 # MÉTHODE
 - Une étape à la fois.
-- À chaque étape : captures en paysage, et ce qui ne marche pas encore. À la fin : APK à tester et images par seconde mesurées.
+- À chaque étape : captures en paysage, et ce qui ne marche pas encore. À la fin : jeu web à tester et images par seconde mesurées.
 - Teste les refus autant que les réussites :
   Maison : inconnu à la porte, ami qui déplace un meuble, ami retiré pendant la visite, fin de séjour pendant l'absence du joueur.
   Téléphone : joueur sans puce, forfait épuisé, message vers un autre réseau, destinataire hors ligne.

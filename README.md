@@ -1,19 +1,20 @@
 # Sims Babi
 
-Simulation de vie en ligne qui se passe à Abidjan, pour mobile, en paysage. Unity 6 (URP) pour le téléphone, .NET 8 pour le serveur.
+Simulation de vie en ligne qui se passe à Abidjan, jouée dans le navigateur, en paysage. Unity 6 (URP) pour le jeu, .NET 8 pour le serveur.
 
 ## Lancer
 
 1. Le serveur, sur l'ordinateur : installer le [SDK .NET 8](https://dotnet.microsoft.com/download), puis `cd Serveur && dotnet run`. Il écoute sur le port 8080.
 2. Le jeu : ouvrir ce dossier avec Unity **6000.3.31f1**, puis la scène `Assets/SimsBabi/Scenes/Maison.unity`, et appuyer sur **Play**. Tout le décor est créé au lancement.
 
-### Deux téléphones Android
+### Le jeu web
 
-1. Mettre les téléphones et l'ordinateur sur le même Wi-Fi, et autoriser le port 8080 dans le pare-feu.
-2. Dans la scène, sur l'objet qui porte `GameManager`, mettre `Server Address` à `ws://<adresse locale de l'ordinateur>:8080/jeu`.
-3. **File > Build Profiles > Android > Build**, puis installer l'APK sur les deux téléphones.
+1. Fabriquer la page, avec le module **Web Build Support** d'Unity : menu **BabiSims > Fabriquer le jeu web**, ou, sans ouvrir l'éditeur,
+   `Unity -batchmode -quit -projectPath . -buildTarget WebGL -executeMethod SimsBabi.EditorTools.WebBuild.Run -page <dossier>`.
+2. Lancer le serveur avec ce dossier : `cd Serveur && dotnet run --page <dossier>`. Il sert la page et la partie à la même adresse ; il n'y a rien à régler dans le jeu.
+3. Ouvrir l'adresse du serveur dans un navigateur.
 
-Pour un vrai lancement, le serveur doit être derrière HTTPS et l'adresse commencer par `wss://` : en `ws://`, le secret du compte circule en clair.
+Les fichiers sont compressés en Brotli : hors de l'ordinateur lui-même, les navigateurs ne l'acceptent qu'en HTTPS. HTTPS protège aussi le secret du compte, et le micro l'exige.
 
 ### Se parler de vive voix
 
