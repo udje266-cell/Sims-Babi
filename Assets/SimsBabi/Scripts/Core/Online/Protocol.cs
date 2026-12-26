@@ -151,10 +151,21 @@ namespace SimsBabi.Core.Online
         EndStay,
         /// <summary>Règle les factures en retard.</summary>
         PayDebt,
+
+        /// <summary>Entrer dans un centre commercial devant sa porte, en ressortir.</summary>
+        EnterShop, LeaveShop,
+        /// <summary>À la caisse. Text = panier (Basket.Write), Number = 1 pour payer avec La Vague.</summary>
+        BuyBasket,
+        /// <summary>À la caisse. Text = article, Number = reçu.</summary>
+        ReturnGood,
+        /// <summary>Text = article du sac.</summary>
+        UseGood,
+        /// <summary>Range chez soi tous les ingrédients du sac.</summary>
+        UnpackBag,
     }
 
     /// <summary>Du serveur vers le téléphone.</summary>
-    public enum ServerMessage : byte { Welcome, Refused, Pong, PlayerHere, PlayerGone, PlayerWalks, Chat, Life, Friends, Notice, ActionDone, Place, Home, Sims, Chase, Phone, Talk, Text, Call, CallText, HomeChat }
+    public enum ServerMessage : byte { Welcome, Refused, Pong, PlayerHere, PlayerGone, PlayerWalks, Chat, Life, Friends, Notice, ActionDone, Place, Home, Sims, Chase, Phone, Talk, Text, Call, CallText, HomeChat, Bag, Shelves }
 
     /// <summary>Blocked n'est pas un ami : c'est un joueur que l'on a bloqué.</summary>
     public enum FriendState : byte { Offline, Online, AskedMe, Blocked, Jailed }
@@ -221,8 +232,8 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Un policier ou un détenu géré par le serveur, pas un joueur.</summary>
         public bool IsOfficer => Id.StartsWith(OfficerPrefix, StringComparison.Ordinal);
-        public bool IsExtra => IsOfficer || Id.StartsWith(InmatePrefix, StringComparison.Ordinal);
-        public const string OfficerPrefix = "police-", InmatePrefix = "detenu-";
+        public bool IsExtra => IsOfficer || Id.StartsWith(InmatePrefix, StringComparison.Ordinal) || Id.StartsWith(ClerkPrefix, StringComparison.Ordinal);
+        public const string OfficerPrefix = "police-", InmatePrefix = "detenu-", ClerkPrefix = "vendeur-";
     }
 
     public sealed class Friend
@@ -357,6 +368,22 @@ namespace SimsBabi.Core.Online
             return this;
         }
 
+        /// <summary>Sac et reçus, pour World.ShowBag.</summary>
+        public PacketWriter AddBag(SaveData data)
+        {
+            Add((byte)data.bag.Count);
+            foreach (BagItem item in data.bag) Add(item.id).Add((byte)item.uses).Add(item.ticket);
+            Add((byte)data.receipts.Count);
+            foreach (Receipt receipt in data.receipts)
+            {
+                Add(receipt.ticket).Add(receipt.total).Add(receipt.shopId).Add((byte)(receipt.withWave ? 1 : 0));
+                writer.Write(receipt.at);
+                Add((byte)receipt.lines.Count);
+                foreach (ReceiptLine line in receipt.lines) Add(line.id).Add((byte)line.count).Add(line.price).Add((byte)line.returned);
+            }
+            return this;
+        }
+
         public PacketWriter Add(PrivateMessage message) => Add((byte)(message.IsMine ? 1 : 0)).Add(message.Text).Add(message.At).Add(message.Amount);
 
         public PacketWriter Add(SimPose pose)
@@ -481,6 +508,19 @@ namespace SimsBabi.Core.Online
                 {
                     id = Int(), kind = Byte(), label = Text(), amount = Int(), fee = Int(), friendId = Text(), isCanceled = Byte() == 1, at = reader.ReadDouble()
                 });
+            return data;
+        }
+
+        public SaveData Bag()
+        {
+            var data = new SaveData();
+            for (int count = Byte(); count > 0; count--) data.bag.Add(new BagItem { id = Text(), uses = Byte(), ticket = Int() });
+            for (int count = Byte(); count > 0; count--)
+            {
+                var receipt = new Receipt { ticket = Int(), total = Int(), shopId = Text(), withWave = Byte() == 1, at = reader.ReadDouble() };
+                for (int lines = Byte(); lines > 0; lines--) receipt.lines.Add(new ReceiptLine { id = Text(), count = Byte(), price = Int(), returned = Byte() });
+                data.receipts.Add(receipt);
+            }
             return data;
         }
 

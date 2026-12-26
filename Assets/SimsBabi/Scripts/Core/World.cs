@@ -64,6 +64,9 @@ namespace SimsBabi.Core
         /// <summary>Tout ce que le joueur peut dépenser là où La Vague est acceptée.</summary>
         public int Funds => Money + (Wave.IsBlocked ? 0 : Wave.Balance);
         public int Provisions { get; private set; }
+
+        /// <summary>Ce que le joueur porte sur lui.</summary>
+        public Bag Bag { get; }
         public int GasPercent => (int)Math.Ceiling(gas * 100f);
 
         /// <summary>Le plus haut diplôme, toutes filières confondues.</summary>
@@ -152,6 +155,7 @@ namespace SimsBabi.Core
             Random = new Random(seed);
             Phone = new Phone(this);
             Wave = new Wave(this);
+            Bag = new Bag(this);
             Money = start.Money;
             for (int i = 0; i < levels.Length; i++) levels[i] = start.Education;
             Grid = new HouseGrid(HomeTemplate.LotWidth, HomeTemplate.LotHeight);
@@ -901,6 +905,15 @@ namespace SimsBabi.Core
 
         public void Earn(int amount) => Money += amount;
 
+        internal void Store(int meals) => Provisions += meals;
+
+        /// <summary>Liquide rendu par un commerçant ; la part illégale le reste.</summary>
+        internal void TakeBack(int amount, int dirty)
+        {
+            Money += amount;
+            DirtyMoney += dirty;
+        }
+
         /// <summary>Le salaire arrive là où le joueur l'a choisi.</summary>
         void ReceivePay(int amount)
         {
@@ -951,6 +964,7 @@ namespace SimsBabi.Core
             Law.SaveTo(data);
             Phone.SaveTo(data);
             Wave.SaveTo(data);
+            Bag.SaveTo(data);
             data.dirtyMoney = DirtyMoney;
             data.homeOpen = IsHomeOpen;
             data.lendsBedAndShower = LendsBedAndShower;
@@ -982,6 +996,7 @@ namespace SimsBabi.Core
             };
             world.ShowLife(data);
             world.ShowPhone(data);
+            world.ShowBag(data);
             world.ShowHome(data);
             world.lastDay = world.Clock.Day;
             world.Player.LastWorkDay = data.lastWorkDay;
@@ -1035,6 +1050,9 @@ namespace SimsBabi.Core
             Phone.LoadFrom(data);
             Wave.LoadFrom(data);
         }
+
+        /// <summary>Reprend le sac et les reçus.</summary>
+        public void ShowBag(SaveData data) => Bag.LoadFrom(data);
 
         /// <summary>
         /// Reprend le logement, les murs et les meubles. Seul ce qui a changé est annoncé :

@@ -1,0 +1,31 @@
+# Magasins, rayons et articles. Modifiable sans toucher au code ; le serveur lit ce fichier au démarrage.
+# magasin ; identifiant ; nom ; commune ; lieu dans la rue ; plan intérieur ; ouverture ; fermeture
+magasin;tombola;Tombola;yopougon;Galaxie Yop;galaxie_yop;8;22
+# rayon ; identifiant ; nom ; magasin ; icône
+rayon;epicerie;Épicerie;tombola;courses
+rayon;frais;Produits frais;tombola;frigo
+rayon;boissons;Boissons;tombola;eau
+rayon;hygiene;Hygiène;tombola;hygiene
+rayon;menage;Ménage;tombola;menage
+# article ; identifiant ; rayon ; nom ; prix ; stock du jour ; place dans le sac ; usages ; maison (1 = seulement chez soi) ; repas ; faim ; sommeil ; hygiène ; moral ; social ; description
+article;riz;epicerie;Riz local, 5 kg;3500;40;3;1;1;6;0;0;0;0;0;Le sac qui sauve la fin du mois.
+article;pates;epicerie;Pâtes;600;60;1;1;1;1;0;0;0;0;0;Prêtes en dix minutes.
+article;huile;epicerie;Huile, 1,5 litre;1900;40;1;1;1;3;0;0;0;0;0;Pour l'alloco et tout le reste.
+article;tomate;epicerie;Tomate concentrée;500;60;1;1;1;1;0;0;0;0;0;La base de la sauce.
+article;biscuits;epicerie;Biscuits;400;60;1;2;0;0;12;0;0;4;0;À grignoter n'importe où.
+article;attieke;frais;Attiéké, 1 kg;1000;40;1;1;1;2;0;0;0;0;0;Bien aéré, à réchauffer.
+article;oeufs;frais;Plateau d'œufs;3000;25;2;1;1;5;0;0;0;0;0;Trente œufs, à porter à plat.
+article;poulet;frais;Poulet entier;3300;20;2;1;1;5;0;0;0;0;0;Prêt à braiser.
+article;poisson;frais;Poisson frais;2500;20;2;1;1;4;0;0;0;0;0;Arrivé ce matin de Port-Bouët.
+article;banane;frais;Banane plantain;1000;40;1;1;1;2;0;0;0;0;0;Mûre à point pour l'alloco.
+article;mangue;frais;Mangues;700;40;1;2;0;0;15;0;0;5;0;Deux belles, juteuses.
+article;eau;boissons;Eau, 1,5 litre;400;80;1;3;0;0;2;5;0;1;0;Trois bonnes gorgées de courage.
+article;bissap;boissons;Bissap en bouteille;800;50;1;2;0;0;5;0;0;7;0;Fleur d'hibiscus, bien frais.
+article;cafe;boissons;Café glacé;900;50;1;1;0;0;4;16;0;2;0;Pour tenir jusqu'au soir.
+article;savon;hygiene;Savon;500;60;1;5;1;0;0;0;18;0;0;Une toilette au seau, même sans eau courante.
+article;dentifrice;hygiene;Dentifrice;1000;50;1;6;1;0;0;0;8;2;0;Sourire de candidat.
+article;shampoing;hygiene;Shampoing;1800;30;1;4;1;0;0;0;22;3;0;Mousse comme dans la publicité.
+article;deodorant;hygiene;Déodorant;1500;40;1;8;0;0;0;0;10;0;2;Tes voisins de gbaka te remercient.
+article;javel;menage;Eau de Javel, 2 litres;1100;30;2;3;1;0;0;0;4;10;0;La maison sent le propre.
+article;eponges;menage;Éponges;600;40;1;2;1;0;0;0;2;8;0;Vaisselle faite, esprit léger.
+article;lessive;menage;Lessive, 1 kg;1500;30;2;4;1;0;0;-2;14;5;0;Des habits propres pour la semaine.

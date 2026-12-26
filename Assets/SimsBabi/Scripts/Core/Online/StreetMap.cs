@@ -57,7 +57,7 @@ namespace SimsBabi.Core.Online
     }
 
     /// <summary>Ce que l'on peut faire à un lieu, une fois devant.</summary>
-    public enum PlaceUse : byte { None, EnterStation, LeaveStation, Complain, VisitPrison, PrisonActivity }
+    public enum PlaceUse : byte { None, EnterStation, LeaveStation, Complain, VisitPrison, PrisonActivity, EnterShop, LeaveShop, Shelf, Checkout, Closed }
 
     /// <summary>Un lieu connu de la commune, et l'endroit où l'on se tient pour y être.</summary>
     public sealed class StreetPlace
@@ -69,6 +69,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Occupation proposée en prison, sinon null, et ce que l'on regarde en la faisant.</summary>
         public PrisonActivity Activity;
         public MapPoint Facing;
+
+        /// <summary>Rayon d'un magasin (Aisle.Id), sinon null.</summary>
+        public string AisleId;
     }
 
     /// <summary>Une chaise libre à une table de maquis.</summary>

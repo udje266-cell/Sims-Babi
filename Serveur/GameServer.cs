@@ -49,7 +49,7 @@ namespace SimsBabi.Server
         {
             if (!districts.TryGetValue(communeId, out District district))
                 districts.Add(communeId, district = new District(communeId == StreetMap.PrisonId ? Prison
-                    : StreetMap.IsStation(communeId) ? StationOf(communeId) : Abidjan.City.Find(communeId)));
+                    : StreetMap.IsStation(communeId) ? StationOf(communeId) : Shop.InPlan(communeId) is { } shop ? MallOf(shop) : Abidjan.City.Find(communeId)));
             return district;
         }
 
@@ -96,7 +96,7 @@ namespace SimsBabi.Server
                 };
                 players.Add(account.Id, player);
             }
-            player.SentHome = player.SentPoses = player.SentPhone = -1;
+            player.SentHome = player.SentPoses = player.SentPhone = player.SentBag = -1;
 
             // Hors ligne jusqu'ici : la vie a continué sans lui.
             account.World.AdvanceTo(SharedTime.At(utcNow()), false);
@@ -173,6 +173,8 @@ namespace SimsBabi.Server
                 if (other != player && CanSee(player, other)) player.Send(Here(other));
             foreach (Officer officer in player.Instance.Officers) player.Send(Here(officer));
             foreach (Inmate inmate in player.Instance.Inmates) player.Send(Here(inmate));
+            foreach (RemotePlayer clerk in player.Instance.Clerks) player.Send(Here(clerk));
+            if (ShopOf(player) is { } shop) player.Send(ShelvesPacket(shop));
             SendChase(player);
         }
 
@@ -211,6 +213,7 @@ namespace SimsBabi.Server
             player.Walk = Walk.Standing(at ?? StreetMap.Of(district.Commune.Id).FreeSpot(NewSeed()), Now);
             player.Account.World.SetOutside(true);
             instance.Players.Add(player);
+            if (instance.Clerks.Count == 0 && ShopOf(player) != null) HireClerks(instance, StreetMap.Of(district.Commune.Id));
             Broadcast(player, Here(player));
         }
 
@@ -516,6 +519,12 @@ namespace SimsBabi.Server
                 case ActionKind.DoInPrison: DoInPrison(player, PrisonActivity.Find(action.Text)); break;
                 case ActionKind.EnterStation: EnterStation(player); break;
                 case ActionKind.LeaveStation: LeaveStation(player); break;
+                case ActionKind.EnterShop: EnterShop(player); break;
+                case ActionKind.LeaveShop: LeaveShop(player); break;
+                case ActionKind.BuyBasket: BuyBasket(player, action.Text, action.Value == 1); break;
+                case ActionKind.ReturnGood: ReturnGood(player, action.Text, action.Value); break;
+                case ActionKind.UseGood: UseGood(player, action.Text); break;
+                case ActionKind.UnpackBag: UnpackBag(player); break;
                 case ActionKind.ReportTheft:
                     if (IsAt(player, PlaceUse.Complain)) world.Law.ReportTheft();
                     break;
@@ -739,6 +748,11 @@ namespace SimsBabi.Server
                 player.SentPhone = world.Phone.Version;
                 player.Send(new PacketWriter(ServerMessage.Phone).AddPhone(world.Save()));
             }
+            if (player.SentBag != world.Bag.Version)
+            {
+                player.SentBag = world.Bag.Version;
+                player.Send(new PacketWriter(ServerMessage.Bag).AddBag(world.Save()));
+            }
             if (player.SentPoses == house.PoseVersion) return;
             player.SentPoses = house.PoseVersion;
             var poses = house.Poses(Now);
@@ -755,6 +769,7 @@ namespace SimsBabi.Server
             TickPolice(now);
             TickCalls(now);
             TickVisits();
+            TickShops(now);
             foreach (Player player in players.Values.ToArray())
             {
                 if (!player.IsConnected)

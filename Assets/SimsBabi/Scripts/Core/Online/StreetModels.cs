@@ -140,6 +140,20 @@ namespace SimsBabi.Core.Online
             Solid("cantine", 4.4f, 2f, 2.6f);
             Solid("douches", 4f, 1.1f, 3f);
 
+            // Galerie marchande et supermarché.
+            Solid("mur_magasin", 4f, 0.3f, 3.6f);
+            Open("porte_galerie", 8f, 0.6f, 3.6f);
+            foreach (string store in new[] { "burger", "kebab", "cinema", "jeux", "mode", "clinique" }) Solid("vitrine_" + store, 6f, 1f, 4.2f);
+            Solid("bac_plante", 1f, 1f, 1.7f);
+            Solid("totem_tombola", 1f, 0.5f, 3f);
+            Solid("caddies", 2.8f, 0.8f, 1.1f);
+            Solid("caisse", 2f, 3f, 1.8f);
+            Solid("caisse_fermee", 2f, 3f, 1.8f);
+            foreach (string aisle in new[] { "epicerie", "hygiene", "menage", "boissons" }) Solid("rayon_" + aisle, 6f, 1.1f, 1.9f);
+            Solid("etal_frais", 6f, 1.5f, 1.3f);
+            Solid("frigo_mural", 6f, 0.9f, 2.3f);
+            Solid("enseigne_tombola", 7f, 0.4f, 4.4f);
+
             // Silhouettes simplifiées pour l'horizon.
             Solid("loin_immeuble", 12f, 8f, 14f);
             Solid("loin_cour", 10f, 7f, 3.6f);

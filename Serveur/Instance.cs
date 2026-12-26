@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using SimsBabi.Core;
+using SimsBabi.Core.Online;
 
 namespace SimsBabi.Server
 {
@@ -11,7 +12,8 @@ namespace SimsBabi.Server
         public readonly List<Player> Players = new List<Player>();
         public readonly List<Officer> Officers = new List<Officer>();
         public readonly List<Inmate> Inmates = new List<Inmate>();
-        public long NextPolice;
+        public readonly List<RemotePlayer> Clerks = new List<RemotePlayer>();
+        public long NextPolice, NextClerk;
     }
 
     /// <summary>

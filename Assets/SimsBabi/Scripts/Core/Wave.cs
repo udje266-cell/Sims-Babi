@@ -180,6 +180,9 @@ namespace SimsBabi.Core
             return true;
         }
 
+        /// <summary>Un commerçant rend l'argent d'un achat.</summary>
+        internal void Refund(int amount, string label) => Add(WaveKind.Refund, label, amount);
+
         public string WhyCannotSend(int amount)
         {
             if (!IsOpen) return "Achète d'abord une puce";

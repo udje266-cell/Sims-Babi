@@ -17,7 +17,7 @@ namespace SimsBabi.Core.Online
         {
             foreach (StreetMap map in new[]
             {
-                Yopougon(), Abobo(), Adjame(), Attecoube(), Cocody(), Plateau(), Treichville(), Marcory(), Koumassi(), PortBouet(), Bingerville(), Prison(), Station()
+                Yopougon(), Abobo(), Adjame(), Attecoube(), Cocody(), Plateau(), Treichville(), Marcory(), Koumassi(), PortBouet(), Bingerville(), Prison(), Station(), GalaxieYop()
             }) Maps.Add(map.CommuneId, map);
         }
 
@@ -49,7 +49,7 @@ namespace SimsBabi.Core.Online
             .Put("passage_pieton", 41, 14.5f, 0).Lamps(3, 20.2f, 21, 0, 3).Poles(5, 9.4f, 24, 4)
             .Put("vendeuse", 23, 8.5f, 0).Put("passant", 40, 20.6f, 150).Put("danseuse", 29, 26, 160).Put("danseur", 31.3f, 25.5f, 200)
             .Seated(12, 22).Seated(31, 22).Put("vendeur", 43.5f, 23, 0).Put("passante", 62, 24, 120)
-            .Place("Rue Duchesse", 30, 19).Place("Galaxie Yop", 74, 25).Place("Garba 50 Degrés", 41, 22).Place("Pont de l'autoroute", 55, 56).Place("Mairie", 78, 63).Build();
+            .Place("Rue Duchesse", 30, 19).Place("Galaxie Yop", 74, 25, PlaceUse.EnterShop).Place("Garba 50 Degrés", 41, 22).Place("Pont de l'autoroute", 55, 56).Place("Mairie", 78, 63).Build();
 
         /// <summary>Le grand rond-point : gare des gbakas d'un côté, marché de l'autre, la mairie en face.</summary>
         static StreetMap Abobo() => new Plan("abobo", 80, 72, 27, 25, Laterite)
@@ -323,6 +323,28 @@ namespace SimsBabi.Core.Online
             .Place("Accueil", 11, 12.4f, PlaceUse.Complain).Place("Sortie", 15, 4, PlaceUse.LeaveStation).Build();
 
         /// <summary>
+        /// L'intérieur de Galaxie Yop : une galerie, et le supermarché Tombola au fond. Les autres boutiques ont leur rideau baissé.
+        /// Sans toit ni bandeau au-dessus de l'entrée, pour que la caméra y voie.
+        /// </summary>
+        static StreetMap GalaxieYop() => new Plan("galaxie_yop", 44, 36, 22, 6.5f, Paving)
+            .Zone(Tiles, 2, 2, 42, 34)
+            .Row("mur_magasin", 4, 2, 4, 0, 4, 180).Row("mur_magasin", 28, 2, 4, 0, 4, 180).Put("porte_galerie", 22, 2, 0)
+            .Row("mur_magasin", 2, 4, 0, 4, 8, -90).Row("mur_magasin", 42, 4, 0, 4, 8, 90).Row("mur_magasin", 4, 34, 4, 0, 10, 0)
+            .Shut("vitrine_burger", "Burger Roitelet", 3, 6, -90).Shut("vitrine_kebab", "Irréel Kebab", 3, 12, -90)
+            .Shut("vitrine_cinema", "Modestic", 41, 6, 90).Shut("vitrine_jeux", "Paradis Pixel", 41, 12, 90)
+            .Shut("vitrine_mode", "Kiabien", 6, 16.5f, 0).Shut("vitrine_clinique", "Clinique Ça Va Aller", 38, 16.5f, 0)
+            .Put("banc", 14, 10, 0).Put("banc", 30, 10, 0).Put("bac_plante", 17, 10, 0).Put("bac_plante", 27, 10, 0).Put("bac_plante", 11, 10, 0).Put("bac_plante", 33, 10, 0)
+            .Put("assise", 14.4f, 10, 0).Put("passant", 34.5f, 7, 60)
+            // Le supermarché.
+            .Put("totem_tombola", 10.2f, 16, 0).Put("totem_tombola", 33.8f, 16, 0).Put("caddies", 28, 17.5f, 0)
+            .Till(13, 19.5f).Till(18, 19.5f).Put("caisse_fermee", 31, 19.5f, 0)
+            .Shelf("rayon_epicerie", "epicerie", 8, 24).Shelf("rayon_epicerie", "epicerie", 17, 24).Shelf("rayon_hygiene", "hygiene", 27, 24).Shelf("rayon_menage", "menage", 36, 24)
+            .Shelf("etal_frais", "frais", 8, 28.3f).Shelf("etal_frais", "frais", 17, 28.3f).Shelf("rayon_boissons", "boissons", 27, 28.3f).Shelf("rayon_boissons", "boissons", 36, 28.3f)
+            .Shelf("frigo_mural", "frais", 8, 33.1f).Shelf("frigo_mural", "frais", 15, 33.1f).Shelf("frigo_mural", "boissons", 29, 33.1f).Shelf("frigo_mural", "boissons", 36, 33.1f)
+            .Put("enseigne_tombola", 22, 33.6f, 0).Put("passante", 23.6f, 28.6f, 100).Put("passant", 32, 26.3f, 0)
+            .Place("Sortie", 22, 3.6f, PlaceUse.LeaveShop).Build();
+
+        /// <summary>
         /// La prison : deux blocs de cellules autour d'une cour. Jardin, couture, cuisine et gilets orange viennent d'articles
         /// (Docs/RECHERCHES.md) ; la menuiserie, le terrain de football et les cours sont plausibles. On n'y habite pas.
         /// </summary>
@@ -465,6 +487,25 @@ namespace SimsBabi.Core.Online
                 const float step = 5.2f;
                 return Put(model, x, y, yaw).Place(name, x - step * (float)Math.Sin(angle), y - step * (float)Math.Cos(angle), use);
             }
+
+            /// <summary>Une boutique au rideau baissé, qui dit qu'elle ouvrira plus tard.</summary>
+            public Plan Shut(string model, string name, float x, float y, float yaw)
+            {
+                double angle = yaw * Math.PI / 180;
+                const float step = 1.6f;
+                return Put(model, x, y, yaw).Place(name, x - step * (float)Math.Sin(angle), y - step * (float)Math.Cos(angle), PlaceUse.Closed);
+            }
+
+            /// <summary>Un rayon, servi par devant.</summary>
+            public Plan Shelf(string model, string aisle, float x, float y)
+            {
+                Put(model, x, y, 0).Place("Rayon", x, y - 1.7f, PlaceUse.Shelf);
+                places[places.Count - 1].AisleId = aisle;
+                return this;
+            }
+
+            /// <summary>Une caisse : le client à gauche du tapis, le vendeur à droite.</summary>
+            public Plan Till(float x, float y) => Put("caisse", x, y, 0).Place("Caisse", x - 1.6f, y, PlaceUse.Checkout);
 
             public Plan Police(string commune, float x, float y, float yaw) =>
                 Entry("commissariat", StreetMap.StationName(commune), PlaceUse.EnterStation, x, y, yaw);

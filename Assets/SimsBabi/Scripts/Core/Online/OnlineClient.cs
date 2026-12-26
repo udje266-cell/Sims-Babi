@@ -125,6 +125,20 @@ namespace SimsBabi.Core.Online
         public IReadOnlyList<PrivateMessage> CallLines => callLines;
         public int CallVersion { get; private set; }
 
+        /// <summary>Prix et stock d'un article, tels que le serveur les donne dans le magasin.</summary>
+        public sealed class Shelf
+        {
+            public int Price, Stock;
+        }
+
+        static readonly Shelf Empty = new Shelf();
+        readonly Dictionary<string, Shelf> shelves = new Dictionary<string, Shelf>();
+        public Shelf ShelfOf(Good good) => shelves.TryGetValue(good.Id, out Shelf shelf) ? shelf : Empty;
+        public int ShelvesVersion { get; private set; }
+
+        /// <summary>Vrai tant que le serveur n'a pas confirmé une action de ce genre.</summary>
+        public bool IsWaitingFor(ActionKind kind) => unconfirmed.Exists(action => action.Kind == kind);
+
         /// <summary>Messages privés pas encore lus, tous amis confondus.</summary>
         public int Unread
         {
@@ -314,6 +328,14 @@ namespace SimsBabi.Core.Online
                     break;
                 case ServerMessage.Phone:
                     World.ShowPhone(packet.Phone());
+                    break;
+                case ServerMessage.Bag:
+                    World.ShowBag(packet.Bag());
+                    break;
+                case ServerMessage.Shelves:
+                    shelves.Clear();
+                    for (int count = packet.Byte(); count > 0; count--) shelves[packet.Text()] = new Shelf { Price = packet.Int(), Stock = packet.Int() };
+                    ShelvesVersion++;
                     break;
                 case ServerMessage.Talk:
                     string talker = packet.Text();

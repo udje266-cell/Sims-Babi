@@ -55,7 +55,7 @@ Le jeu lit marques, noms et couleurs dans `Resources/vehicules.txt` : on y ajout
 | Yamadja | Cryptonne | moto | 6 : rouge bissap, bleu lagune, noir, vert palmier, jaune mangue, blanc |
 | Yamadja | Au Max | scooter | 6 : bleu nuit, blanc, rouge bissap, gris bitume, turquoise, orange |
 
-Noms proposés, à valider : tous ceux de Yundemain, Kiadi, Repneau, Peujo, Mitsoubliée, Mercidès, BMV et Yamadja. Le cahier des charges ne donnait que la marque.
+Noms validés par le créateur le 26 décembre 2026 : tous ceux de Yundemain, Kiadi, Repneau, Peujo, Mitsoubliée, Mercidès, BMV et Yamadja. Le cahier des charges ne donnait que la marque.
 
 Dans la rue, « voiture » tire au sort un modèle et une couleur, les mêmes sur tous les téléphones. Taxi compteur orange et woro-woro jaune, bleu ou vert : une Désiré avec lanterne.
 

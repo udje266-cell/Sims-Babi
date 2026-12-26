@@ -77,6 +77,10 @@ namespace SimsBabi.Core
         public int[] freeUsed = new int[3];
         public WaveState wave = new WaveState();
 
+        /// <summary>Courses pas encore rangées et derniers reçus (voir Bag).</summary>
+        public List<BagItem> bag = new List<BagItem>();
+        public List<Receipt> receipts = new List<Receipt>();
+
         /// <summary>Niveau (Education) dans chaque filière, puis la filière en cours, ou -1.</summary>
         public int[] diplomas = new int[StudyField.All.Count];
         public int studyField = -1, lessonsDone;

@@ -836,5 +836,46 @@ namespace SimsBabi.Core.Tests
             foreach (PrisonActivity activity in PrisonActivity.All)
                 Assert.IsNotNull(StreetMap.Of(StreetMap.PrisonId).NearestUse(new MapPoint(0f, 0f), float.MaxValue, place => place.Activity == activity), activity.Id);
         }
+
+        [Test]
+        public void Shops_EveryGoodIsUseful()
+        {
+            Shop.Load(MapText.Shops());
+            Shop shop = Shop.At("yopougon", "Galaxie Yop");
+            Assert.IsNotNull(shop);
+            StreetMap plan = StreetMap.Of(shop.PlanId);
+            foreach (Aisle aisle in shop.Aisles)
+            {
+                Assert.IsNotNull(plan.NearestUse(plan.Spawn, float.MaxValue, place => place.AisleId == aisle.Id), aisle.Id);
+                foreach (Good good in aisle.Goods)
+                {
+                    Assert.Greater(good.Meals + good.Hunger + good.Energy + good.Hygiene + good.Fun + good.Social, 0f, good.Id);
+                    Assert.LessOrEqual(good.Size, Bag.Capacity);
+                    Assert.Greater(good.Price * good.Stock * good.Uses, 0, good.Id);
+                    // Un repas du magasin coûte à peu près celui du marché (625 F).
+                    if (good.Meals > 0) Assert.That(good.Price / good.Meals, Is.InRange(450, 700), good.Id);
+                }
+            }
+            foreach (StreetPlace place in plan.Places)
+                if (place.AisleId != null) Assert.IsNotNull(shop.FindAisle(place.AisleId), place.AisleId);
+        }
+
+        [Test]
+        public void Returns_NeverLaunderMoney()
+        {
+            Shop.Load(MapText.Shops());
+            World world = NewWorld();
+            SaveData data = world.Save();
+            data.money = 10000;
+            data.dirtyMoney = 10000;
+            world.ShowLife(data);
+            var basket = new Basket { Ticket = 1, Total = 3500 };
+            basket.Lines.Add(Shop.FindGood("riz"), 1);
+            Assert.IsNull(world.Bag.Buy(Shop.All[0], basket, good => good.Price, false));
+            Assert.AreEqual(6500, world.DirtyMoney);
+            Assert.IsNull(world.Bag.Return(1, "riz"));
+            Assert.AreEqual(10000, world.Money);
+            Assert.AreEqual(10000, world.DirtyMoney);
+        }
     }
 }
