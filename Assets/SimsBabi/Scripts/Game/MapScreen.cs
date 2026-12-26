@@ -15,7 +15,8 @@ namespace SimsBabi.Game
         static readonly Color TooExpensive = new Color(0.46f, 0.37f, 0.42f);
         static readonly Color Chosen = new Color(0.27f, 0.49f, 0.85f);
         static readonly Color Outside = new Color(0.27f, 0.34f, 0.43f);
-        static readonly string[] FloodLabels = { "Rarement inondé", "Peu d'inondations", "Inondations en saison des pluies", "Très exposé aux inondations" };
+        static readonly string[] FloodLabels = { "Jamais inondé", "Peu inondé", "Inondable", "Très inondé" };
+        static readonly string[] PowerLabels = { "Courant stable", "Coupures rares", "Des coupures", "Délestages" };
 
         const float DetailWidth = 580f, DetailHeight = 860f;
 
@@ -131,8 +132,8 @@ namespace SimsBabi.Game
             AddHeader();
             Ui.Label(detail, new Rect(36f, 118f, 510f, 56f), selected.Name, Ui.Title);
             Ui.Label(detail, new Rect(36f, 176f, 510f, 72f), selected.Description, Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
-            Ui.Icon(detail, new Rect(36f, 257f, 34f, 34f), "pluie", selected.FloodRisk >= 2 ? Ui.Warning : Ui.Muted);
-            Ui.Label(detail, new Rect(82f, 252f, 470f, 44f), FloodLabels[selected.FloodRisk], Ui.Small, selected.FloodRisk >= 2 ? Ui.Warning : Ui.Muted);
+            AddRisk(36f, "pluie", FloodLabels[selected.FloodRisk], selected.FloodRisk);
+            AddRisk(300f, "energie", PowerLabels[selected.PowerCuts], selected.PowerCuts);
 
             float y = 304f;
             if (world.WhyCannotMove != null)
@@ -159,6 +160,13 @@ namespace SimsBabi.Game
                 if (isHome) Ui.Outline(detail, area, Ui.Accent);
                 y += 136f;
             }
+        }
+
+        void AddRisk(float x, string icon, string label, int risk)
+        {
+            Color color = risk >= 2 ? Ui.Warning : Ui.Muted;
+            Ui.Icon(detail, new Rect(x, 257f, 34f, 34f), icon, color);
+            Ui.Label(detail, new Rect(x + 46f, 252f, 210f, 44f), label, Ui.Small, color);
         }
 
         void AddHeader()

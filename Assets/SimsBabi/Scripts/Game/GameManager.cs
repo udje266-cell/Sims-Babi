@@ -34,6 +34,7 @@ namespace SimsBabi.Game
         StreetView street;
         StreetHouses houses;
         LightsView lights;
+        StreetCrowd crowd;
         StreetHud streetHud;
         HomeScene home, visit, tour;
         GameObject tourBar;
@@ -100,6 +101,9 @@ namespace SimsBabi.Game
             lights = CreateChild<LightsView>("Feux");
             lights.transform.SetParent(street.transform, false);
             lights.Initialize(communeId, shapes);
+            crowd = CreateChild<StreetCrowd>("Passants");
+            crowd.transform.SetParent(street.transform, false);
+            crowd.Initialize(communeId, shapes);
             houses = CreateChild<StreetHouses>("Maisons");
             houses.transform.SetParent(street.transform, false);
             houses.Initialize(street, shapes);
@@ -407,6 +411,7 @@ namespace SimsBabi.Game
             street.Tick(gameCamera.transform.position, cameraRig.Target);
             lights.Tick(client.Now);
             houses.Tick(client);
+            crowd.Tick(client.Now, clock.HourOfDay, cameraRig.Target);
             streetHud.Tick(clock);
             foreach (CarView car in cars.Values) car.Tick(client.Now, IsDark(clock.HourOfDay));
             Vector3 follow = avatars.TryGetValue(client.PlayerId, out AvatarView me) ? me.transform.position : cameraRig.Target;

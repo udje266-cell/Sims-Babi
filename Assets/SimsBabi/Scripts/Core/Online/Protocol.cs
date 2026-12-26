@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 14;
+        public const int Version = 15;
         public const int MaxPacketBytes = 16 * 1024;
         public const int MaxNameLength = 14;
         public const int MaxChatLength = 120;
@@ -379,7 +379,7 @@ namespace SimsBabi.Core.Online
             writer.Write(data.jailUntil);
             Add((byte)(data.tontine.IsActive ? 1 : 0)).Add((byte)data.tontine.RoundsDone);
             Add(data.friendship).Add(data.persona).Add(data.pendingEventId);
-            writer.Write(data.powerBackAt);
+            writer.Write(data.blackoutDay);
             SaveData.GarageState garage = data.garage;
             Add((byte)((garage.hasLicence ? 1 : 0) | (garage.isLent ? 2 : 0) | (garage.isUsed ? 4 : 0))).Add((byte)garage.examStep).Add((byte)garage.mistakes).Add(garage.examSeed);
             Add(garage.car).Add(garage.lineCommuneId ?? "").Add((byte)garage.color).Add(garage.fuel).Add(garage.wear).Add(garage.kilometers);
@@ -573,7 +573,7 @@ namespace SimsBabi.Core.Online
                 main = new SaveData.Place { communeId = Text(), housing = Byte(), bill = Int() }, jobId = Text(), jobLevel = Int(), daysWorked = Int(),
                 wanted = Byte(), arrests = Byte(), recordUntilDay = Int(), clues = Float(), jailUntil = reader.ReadDouble(),
                 tontine = new Tontine { IsActive = Byte() == 1, RoundsDone = Byte() },
-                friendship = Float(), persona = Text(), pendingEventId = Text(), powerBackAt = reader.ReadDouble(), garage = Garage()
+                friendship = Float(), persona = Text(), pendingEventId = Text(), blackoutDay = reader.ReadInt32(), garage = Garage()
             };
             for (int i = 0; i < data.needs.Length; i++) data.needs[i] = Byte();
             for (int count = Byte(); count > 0; count--) data.wishes.Add(new SaveData.WishState { id = Text(), done = Int() });

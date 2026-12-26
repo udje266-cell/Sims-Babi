@@ -250,16 +250,52 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void PowerCut_StopsElectricFurniture()
         {
-            World world = NewWorld();
+            Commune abobo = Abidjan.City.Find("abobo");
+            double start = 9 * 60;
+            while (!PowerGrid.IsCut(abobo, start)) start++;
+            var world = new World(Abidjan.City, "Aya", 1, start - 20, start: new StartPoint { Money = 700000 });
+            world.MoveTo(abobo, HousingType.Studio);
             world.TryBuy(Def("tv"), new Cell(4, 7), 0);
             world.Player.Needs[NeedType.Fun] = 10f;
             world.Player.Command(SimOrder.Use(world.FurnitureAt(new Cell(4, 7))));
             world.Tick(6f);
             Assert.AreEqual(SimState.Using, world.Player.State);
-            world.CutPower(60f);
-            world.Tick(1f);
+            world.AdvanceTo(start + 1, true);
             Assert.AreNotEqual(SimState.Using, world.Player.State);
-            Assert.AreEqual("Pas de courant.", world.WhyCannotUse(Def("tv")));
+            StringAssert.StartsWith("Délestage", world.WhyCannotUse(Def("tv")));
+            Assert.AreEqual("delestage", world.PendingEvent.Id);
+
+            // Une seule annonce par coupure.
+            Assert.IsTrue(world.Answer(world.PendingEvent.Choices[0]));
+            world.Tick(5f);
+            Assert.IsNull(world.PendingEvent);
+            world.AdvanceTo(PowerGrid.EndOfCut(abobo, world.Clock.TotalMinutes) + 1, true);
+            Assert.IsTrue(world.HasPower);
+        }
+
+        [Test]
+        public void PowerCuts_DependOnTheCommune()
+        {
+            int CutsIn(string communeId)
+            {
+                Commune commune = Abidjan.City.Find(communeId);
+                int cuts = 0;
+                for (int day = 0; day < 200; day++)
+                    for (int minute = 0; minute < 24 * 60; minute += 30)
+                    {
+                        double end = PowerGrid.EndOfCut(commune, day * GameClock.MinutesPerDay + minute);
+                        if (end == 0) continue;
+                        Assert.LessOrEqual(end, (day + 1) * GameClock.MinutesPerDay);
+                        cuts++;
+                        break;
+                    }
+                return cuts;
+            }
+
+            Assert.AreEqual(0, CutsIn("plateau"));
+            Assert.Greater(CutsIn("treichville"), 5);
+            Assert.Greater(CutsIn("yopougon"), CutsIn("treichville"));
+            Assert.Greater(CutsIn("abobo"), CutsIn("yopougon"));
         }
 
         [Test]

@@ -127,6 +127,15 @@ Un joueur absent peut s'endetter jusqu'à un plafond, mais n'est jamais expulsé
 Un trajet est envoyé une seule fois : « départ de A vers B à telle heure ». Chaque téléphone calcule la position à partir de l'heure commune.
 Une coupure brève ne fige donc personne, et le débit reste faible.
 
+## Délestages et passants
+
+Les deux sont calculés, jamais envoyés : l'heure commune et la commune suffisent, donc tout le monde voit la même chose.
+
+- **Délestages** (`PowerGrid`) : une coupure au plus par soirée, entre 17 h et minuit, de 1 h 15 à 3 h 15 de jeu. Aucune au Plateau, environ une soirée sur dix à Cocody, Marcory et Treichville, une sur trois à Abobo et Attécoubé (`Commune.PowerCuts`). Une seule annonce par coupure, à ceux qui sont chez eux et réveillés.
+- **Passants** (`Passers`, `StreetCrowd`) : 6 à 14 par commune (`Commune.Crowd`). Chacun va et vient entre deux portes ou lieux, hors de la chaussée. La nuit, `Commune.NightLife` dit la part qui reste dehors : tous à Yopougon, presque personne au Plateau. Un passant n'apparaît ou ne disparaît qu'à un bout de son chemin. Au-delà de 45 m, il n'est ni dessiné ni animé.
+
+Ce sont des réglages de jeu, pas des mesures.
+
 ## Quartiers
 
 Une instance accueille 30 joueurs ; 6 places de plus sont gardées pour rejoindre un ami.

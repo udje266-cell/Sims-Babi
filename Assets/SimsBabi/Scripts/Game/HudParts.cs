@@ -92,8 +92,9 @@ namespace SimsBabi.Game
             time.text = now.TimeLabel;
             day.text = now.DayLabel;
             bool isDay = now.HourOfDay >= 6f && now.HourOfDay < 18.5f;
-            sky.sprite = Ui.Sprite(isDay ? "soleil" : "lune");
-            sky.color = isDay ? Ui.GoldEdge : Color.white;
+            bool isCut = world != null && world.IsBlackout;
+            sky.sprite = Ui.Sprite(isCut ? "coupure" : isDay ? "soleil" : "lune");
+            sky.color = isCut ? Ui.Warning : isDay ? Ui.GoldEdge : Color.white;
             if (world == null) return;
             money.text = Ui.Money(world.Money);
             money.fontSize = world.Money >= 10000000 ? Ui.Small : Ui.Body + 2;

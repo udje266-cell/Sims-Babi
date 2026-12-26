@@ -32,7 +32,7 @@ namespace SimsBabi.Core
         double nextEventAt;
         double eventExpiresAt;
         bool isOnline = true;
-        double powerBackAt;
+        int blackoutDay = -1;
         float gas = 1f;
         int unpaidPay;
         int lastDay;
@@ -128,7 +128,10 @@ namespace SimsBabi.Core
         public int PoseVersion { get; internal set; }
 
         public bool HasHome => Commune != null;
-        public bool HasPower => Clock.TotalMinutes >= powerBackAt && !IsPowerCutForDebt;
+        public bool HasPower => !IsPowerCutForDebt && !IsBlackout;
+
+        /// <summary>Délestage dans toute la commune.</summary>
+        public bool IsBlackout => HasHome && PowerGrid.IsCut(Commune, Clock.TotalMinutes);
 
         /// <summary>On n'expulse pas un propriétaire : on lui coupe le courant jusqu'au paiement.</summary>
         public bool IsPowerCutForDebt => IsOwner && !IsStaying && UnpaidMonths >= MaxUnpaidMonths;
@@ -214,6 +217,7 @@ namespace SimsBabi.Core
                 if (Clock.TotalMinutes >= eventExpiresAt)
                     Answer(Array.Find(PendingEvent.Choices, choice => choice.Cost == 0));
             }
+            else if (isOnline && !Law.IsJailed && IsBlackout && blackoutDay != Clock.Day) TellBlackout();
             else if (isOnline && !Law.IsJailed && Clock.TotalMinutes >= nextEventAt) TryStartEvent();
         }
 
@@ -273,6 +277,14 @@ namespace SimsBabi.Core
             StartEvent(LifeEvents.Pick(this, lastEventId));
         }
 
+        /// <summary>Une fois par coupure, à ceux qui sont chez eux et réveillés.</summary>
+        void TellBlackout()
+        {
+            if (Player.State == SimState.Away || Player.IsAsleep || IsOutside) return;
+            blackoutDay = Clock.Day;
+            StartEvent(LifeEvents.Find("delestage"));
+        }
+
         internal void StartEvent(LifeEvent lifeEvent)
         {
             PendingEvent = lifeEvent;
@@ -309,7 +321,6 @@ namespace SimsBabi.Core
             Player.Teleport(HomeTemplate.Entrance);
         }
 
-        public void CutPower(float minutes) => powerBackAt = Clock.TotalMinutes + minutes;
 
         // ---------------------------------------------------------------- Logement
 
@@ -701,7 +712,7 @@ namespace SimsBabi.Core
         {
             if (!definition.IsUsable) return $"{definition.Name} : c'est pour l'ambiance.";
             if (visitor != null && definition.IsPrivate && !LendsBedAndShower) return $"{Player.Name} n'a pas prêté son lit ni sa douche.";
-            if (definition.NeedsPower && !HasPower) return "Pas de courant.";
+            if (definition.NeedsPower && !HasPower) return IsBlackout ? $"Délestage : le courant revient vers {new GameClock(PowerGrid.EndOfCut(Commune, Clock.TotalMinutes)).TimeLabel}." : "Pas de courant.";
             if (definition.UsesProvision && visitor != null && visitor.Own.Funds < IngredientPrice) return $"Il faut {Francs.Of(IngredientPrice)} pour les ingrédients.";
             if (definition.UsesProvision && visitor == null && Provisions == 0) return "Plus de provisions : direction le marché.";
             if (definition.UsesGas && GasPercent < GasLowPercent) return "La bouteille de gaz est vide.";
@@ -948,7 +959,7 @@ namespace SimsBabi.Core
                 debt = Debt, unpaidMonths = UnpaidMonths, monthsPaid = MonthsPaid,
                 jobId = Job != null ? Job.Id : "", jobLevel = JobLevel, daysWorked = DaysWorked, unpaidPay = unpaidPay,
                 tontine = Tontine, friendship = Friendship, persona = Persona.Id,
-                lastEventId = lastEventId ?? "", nextEventAt = nextEventAt, powerBackAt = powerBackAt,
+                lastEventId = lastEventId ?? "", nextEventAt = nextEventAt, blackoutDay = blackoutDay,
                 pendingEventId = PendingEvent != null ? PendingEvent.Id : "",
                 lastWorkDay = Player.LastWorkDay, lastGuestDay = lastGuestDay, eventExpiresAt = eventExpiresAt
             };
@@ -1047,7 +1058,7 @@ namespace SimsBabi.Core
                 Wish wish = Wish.Find(saved.id);
                 if (wish != null) wishes.Add(new ActiveWish { Wish = wish, Done = saved.done });
             }
-            powerBackAt = data.powerBackAt;
+            blackoutDay = data.blackoutDay;
             PendingEvent = LifeEvents.Find(data.pendingEventId);
             for (int i = 0; i < Needs.Count; i++) Player.Needs[(NeedType)i] = data.needs[i];
         }

@@ -41,6 +41,13 @@ namespace SimsBabi.Core
         /// <summary>De 0 (épargnée) à 3 (très exposée).</summary>
         public int FloodRisk;
 
+        /// <summary>Délestages, de 0 (jamais) à 3 (souvent). Voir PowerGrid.</summary>
+        public int PowerCuts;
+
+        /// <summary>Passants dans la rue en pleine journée, et la part qui reste dehors le soir. Voir Passers.</summary>
+        public int Crowd;
+        public float NightLife;
+
         /// <summary>Position réelle, en kilomètres.</summary>
         public float X, Y;
 

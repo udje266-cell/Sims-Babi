@@ -751,6 +751,27 @@ namespace SimsBabi.Server.Tests
         }
 
         [Test]
+        public void EveryCommune_HasTablesAndPassers()
+        {
+            foreach (Commune commune in Abidjan.City.Communes)
+            {
+                StreetMap street = StreetMap.Of(commune.Id);
+                Assert.That(street.Seats, Is.Not.Empty, commune.Name);
+                Assert.That(Passers.Of(commune).Count, Is.GreaterThanOrEqualTo(commune.Crowd - 2), commune.Name);
+                foreach (Passer passer in Passers.Of(commune))
+                    for (long now = 0; now < 120000; now += 250)
+                    {
+                        passer.At(now, out MapPoint here, out MapPoint direction);
+                        passer.At(now + 250, out MapPoint next, out _);
+                        Assert.That(street.IsFree(here), commune.Name);
+                        Assert.That(street.GroundAt(here.X, here.Y), Is.Not.EqualTo(Ground.Tarmac), commune.Name);
+                        Assert.That(StreetMap.Distance(here, next), Is.LessThan(0.5f), commune.Name);
+                        Assert.That(Math.Abs(direction.X) + Math.Abs(direction.Y), Is.GreaterThan(0.9f), commune.Name);
+                    }
+            }
+        }
+
+        [Test]
         public void Visit_IsForFriendsOnly_AndHidesTheInsideFromStrangers()
         {
             (Phone aya, Phone koffi) = Neighbours();

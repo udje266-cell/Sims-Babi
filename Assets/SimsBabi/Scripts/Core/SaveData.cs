@@ -134,7 +134,10 @@ namespace SimsBabi.Core
         public string persona;
         public List<WishState> wishes = new List<WishState>();
         public string lastEventId, pendingEventId;
-        public double nextEventAt, powerBackAt, eventExpiresAt;
+        public double nextEventAt, eventExpiresAt;
+
+        /// <summary>Dernier jour où un délestage a été annoncé.</summary>
+        public int blackoutDay = -1;
         public float[] needs = new float[Needs.Count];
 
         public int cellX, cellY, cellLevel;
