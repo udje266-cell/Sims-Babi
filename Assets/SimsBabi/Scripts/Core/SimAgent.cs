@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SimsBabi.Core.Online;
 
 namespace SimsBabi.Core
 {
@@ -33,12 +34,30 @@ namespace SimsBabi.Core
         internal static SimOrder Work() => new SimOrder { Kind = OrderKind.Work };
     }
 
+    /// <summary>Ce qu'un habitant est en train de faire, tel que le serveur l'envoie au téléphone.</summary>
+    public sealed class SimPose
+    {
+        public string Name;
+        public bool IsGuest;
+        public SimState State;
+
+        /// <summary>Activité en cours ; vide pour le travail.</summary>
+        public string Activity = "";
+
+        /// <summary>Rang du meuble utilisé, ou -1.</summary>
+        public int Furniture = -1;
+        public int Queued;
+        public Cell Facing;
+        public Walk Walk;
+    }
+
     /// <summary>Un habitant : besoins, file d'ordres et déplacement case par case.</summary>
     public sealed class SimAgent
     {
         public const int MaxQueue = 6;
 
-        const float CellsPerMinute = 3.5f;
+        // La même allure que dans la rue : le téléphone rejoue les deux trajets de la même façon.
+        const float CellsPerMinute = (float)(Walk.MetersPerSecond / SharedTime.GameMinutesPerSecond);
         const float TalkGainPerHour = 60f;
         const float FriendshipPerHour = 12f;
         const float DeskShiftMinutes = 240f;
@@ -60,6 +79,9 @@ namespace SimsBabi.Core
         float unpaidIncome;
         float awayMinutes;
         float needGained;
+        SimState state;
+        Walk shownWalk;
+        int shownQueue;
 
         public string Name { get; }
         public Needs Needs { get; }
@@ -70,9 +92,23 @@ namespace SimsBabi.Core
         public float Y { get; private set; }
 
         public Cell Facing { get; private set; } = new Cell(0, -1);
-        public SimState State { get; private set; }
+        public SimState State
+        {
+            get => state;
+            private set
+            {
+                state = value;
+                world.PoseVersion++;
+            }
+        }
         public SimOrder Current { get; private set; }
-        public int QueuedCount => queue.Count;
+        public int QueuedCount => shownWalk != null ? shownQueue : queue.Count;
+
+        /// <summary>Sur le téléphone seulement : vrai pendant qu'il marche à l'écran.</summary>
+        public bool IsMoving { get; private set; }
+
+        /// <summary>Présent dans la maison.</summary>
+        public bool IsHome => State != SimState.Away && (IsGuest || !world.IsOutside);
 
         /// <summary>Voisin de passage : il discute et se promène, mais ne se sert pas des meubles.</summary>
         public bool IsGuest { get; }
@@ -109,7 +145,7 @@ namespace SimsBabi.Core
                     case SimState.Talking: return $"Discute avec {Current.Other.Name}";
                     case SimState.Busy: return Current.Activity.Name;
                     case SimState.Away: return Current.Kind == OrderKind.Work ? "Au travail" : Current.Activity.Name;
-                    default: return "Ne fait rien";
+                    default: return world.IsOutside ? "Dans la rue" : "Ne fait rien";
                 }
             }
         }
@@ -119,6 +155,7 @@ namespace SimsBabi.Core
         {
             if (queue.Count >= MaxQueue || State == SimState.Away) return false;
             queue.Enqueue(order);
+            world.PoseVersion++;
             if (Current != null && Current.Autonomous) StopCurrent();
             return true;
         }
@@ -126,6 +163,7 @@ namespace SimsBabi.Core
         public void CancelAll()
         {
             queue.Clear();
+            world.PoseVersion++;
             // On ne rentre pas au milieu d'une journée de travail ou d'une sortie.
             if (State != SimState.Away) StopCurrent();
         }
@@ -173,11 +211,11 @@ namespace SimsBabi.Core
 
         internal void Tick(float minutes)
         {
-            if (!IsGuest) Needs.Decay(minutes / 60f * (State == SimState.Away ? AwayDecay : 1f));
+            if (!IsGuest) Needs.Decay(minutes / 60f * (IsHome ? 1f : AwayDecay));
 
             switch (State)
             {
-                case SimState.Walking: Walk(minutes); break;
+                case SimState.Walking: KeepWalking(minutes); break;
                 case SimState.Using: UseFurniture(minutes); break;
                 case SimState.Talking: Talk(minutes); break;
                 case SimState.Busy:
@@ -188,6 +226,13 @@ namespace SimsBabi.Core
 
         void Idle(float minutes)
         {
+            if (!IsHome)
+            {
+                KeepGoingOutside();
+                if (queue.Count > 0) Begin(queue.Dequeue());
+                return;
+            }
+
             // Interrompu entre deux cases : on finit d'abord le pas en cours.
             if (!MoveTowards(Cell, ref minutes)) return;
 
@@ -275,7 +320,7 @@ namespace SimsBabi.Core
             return cells;
         }
 
-        void Walk(float minutes)
+        void KeepWalking(float minutes)
         {
             if (Current.Kind == OrderKind.Talk) Current.Other.HoldStill();
 
@@ -357,15 +402,17 @@ namespace SimsBabi.Core
             }
         }
 
+        /// <summary>Dehors, on trouve toujours de quoi se dépanner.</summary>
+        void KeepGoingOutside()
+        {
+            Needs[NeedType.Hunger] = Math.Max(Needs[NeedType.Hunger], AwayFloor);
+            Needs[NeedType.Bladder] = Math.Max(Needs[NeedType.Bladder], AwayFloor);
+        }
+
         void Wait(float minutes)
         {
             awayMinutes -= minutes;
-            if (State == SimState.Away)
-            {
-                // Dehors, on trouve toujours de quoi se dépanner.
-                Needs[NeedType.Hunger] = Math.Max(Needs[NeedType.Hunger], AwayFloor);
-                Needs[NeedType.Bladder] = Math.Max(Needs[NeedType.Bladder], AwayFloor);
-            }
+            if (State == SimState.Away) KeepGoingOutside();
             if (awayMinutes > 0f) return;
 
             SimOrder done = Current;
@@ -459,6 +506,52 @@ namespace SimsBabi.Core
             bool tellPlayer = !Current.Autonomous;
             StopCurrent();
             if (tellPlayer) world.Notify(message);
+        }
+
+        // ---------------------------------------------------------------- Copie sur le téléphone
+
+        internal SimPose Pose(long now)
+        {
+            var points = new List<MapPoint> { new MapPoint(X, Y) };
+            if (State == SimState.Walking)
+                for (int i = pathIndex; i < path.Count; i++) points.Add(new MapPoint(path[i].X, path[i].Y));
+            else if (X != Cell.X || Y != Cell.Y) points.Add(new MapPoint(Cell.X, Cell.Y));
+
+            var pose = new SimPose
+            {
+                Name = Name, IsGuest = IsGuest, State = State, Queued = queue.Count, Facing = Facing, Walk = new Walk(points.ToArray(), now)
+            };
+            if (Current?.Activity != null) pose.Activity = Current.Activity.Id;
+            for (int i = 0; i < world.Furniture.Count; i++)
+                if (Current?.Furniture == world.Furniture[i]) pose.Furniture = i;
+            return pose;
+        }
+
+        internal void Show(SimPose pose)
+        {
+            Activity activity = Activity.Find(pose.Activity);
+            bool hasFurniture = pose.Furniture >= 0 && pose.Furniture < world.Furniture.Count;
+            Current = hasFurniture ? SimOrder.Use(world.Furniture[pose.Furniture])
+                : pose.State == SimState.Talking ? SimOrder.TalkTo(IsGuest ? world.Player : world.Guest)
+                : activity != null ? SimOrder.Do(activity) : SimOrder.Work();
+            // Une occupation sans son meuble ou son interlocuteur ne peut pas être montrée.
+            bool incomplete = (pose.State == SimState.Using && !hasFurniture) || (pose.State == SimState.Talking && Current.Other == null)
+                || (pose.State == SimState.Busy && activity == null);
+            State = incomplete ? SimState.Idle : pose.State;
+            Facing = pose.Facing;
+            shownWalk = pose.Walk;
+            shownQueue = pose.Queued;
+        }
+
+        /// <summary>Place l'habitant là où il est à l'heure du serveur.</summary>
+        public void Follow(long now)
+        {
+            if (shownWalk == null) return;
+            IsMoving = shownWalk.At(now, out MapPoint position, out MapPoint direction);
+            X = position.X;
+            Y = position.Y;
+            Cell = new Cell((int)Math.Round(X), (int)Math.Round(Y));
+            if (IsMoving) Facing = new Cell(Math.Sign(Math.Round(direction.X)), Math.Sign(Math.Round(direction.Y)));
         }
 
         internal void SaveTo(SaveData data)

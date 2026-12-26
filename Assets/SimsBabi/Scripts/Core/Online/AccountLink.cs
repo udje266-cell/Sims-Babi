@@ -1,0 +1,65 @@
+using System;
+using System.Net.Http;
+using System.Threading.Tasks;
+
+namespace SimsBabi.Core.Online
+{
+    /// <summary>
+    /// Côté téléphone : lier son compte à Google, ou le retrouver sur un nouvel appareil.
+    /// Le joueur s'identifie dans son navigateur, puis recopie dans le jeu le code affiché.
+    /// </summary>
+    public sealed class AccountLink
+    {
+        public const string StartPath = "/compte/google/demande", FinishPath = "/compte/google/code";
+
+        static readonly HttpClient Http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+
+        readonly Uri server;
+        readonly string token;
+        string secret;
+
+        /// <param name="gameAddress">Adresse du jeu, en ws:// ou wss://.</param>
+        /// <param name="token">Secret du compte à lier ; vide pour retrouver un compte.</param>
+        public AccountLink(string gameAddress, string token)
+        {
+            var address = new UriBuilder(gameAddress);
+            address.Scheme = address.Scheme == "wss" ? "https" : "http";
+            server = address.Uri;
+            this.token = token;
+        }
+
+        /// <summary>Renvoie la page à ouvrir dans le navigateur. Une AccountException porte un message pour le joueur.</summary>
+        public async Task<string> StartAsync()
+        {
+            string[] lines = (await PostAsync(StartPath, token)).Split('\n');
+            secret = lines[0];
+            return lines[1];
+        }
+
+        /// <summary>Renvoie le nouveau secret du compte retrouvé, ou un texte vide après une liaison.</summary>
+        public Task<string> FinishAsync(string code) => PostAsync(FinishPath, $"{secret}\n{code}");
+
+        async Task<string> PostAsync(string path, string body)
+        {
+            try
+            {
+                using (var content = new StringContent(body))
+                using (HttpResponseMessage response = await Http.PostAsync(new Uri(server, path), content))
+                {
+                    string text = await response.Content.ReadAsStringAsync();
+                    if (response.IsSuccessStatusCode) return text;
+                    throw new AccountException(text.Length > 0 && text.Length < 200 ? text : "Le serveur ne répond pas correctement.");
+                }
+            }
+            catch (Exception error) when (error is HttpRequestException || error is TaskCanceledException)
+            {
+                throw new AccountException("Pas de réseau. Réessaie.");
+            }
+        }
+    }
+
+    public sealed class AccountException : Exception
+    {
+        public AccountException(string message) : base(message) { }
+    }
+}

@@ -28,6 +28,15 @@ namespace SimsBabi.Game
             new Color(0.8f, 0.17f, 0.25f), new Color(0.95f, 0.77f, 0.2f), new Color(0.5f, 0.24f, 0.55f),
         };
 
+        /// <summary>Apparence stable pour un voisin, d'après son prénom.</summary>
+        public static Look ForNeighbour(string name)
+        {
+            bool woman = name == "Aya" || name == "Adjoua" || name == "Fatou";
+            int seed = 0;
+            foreach (char c in name) seed += c;
+            return new Look { Outfit = (woman ? 0 : 3) + seed % 3, Skin = seed % 4, Hair = 0, Shirt = seed % Shirts.Length };
+        }
+
         public PlayerLook ToNetwork() =>
             new PlayerLook { Outfit = (byte)Outfit, Skin = (byte)Skin, Hair = (byte)Hair, Shirt = (byte)Shirt };
 

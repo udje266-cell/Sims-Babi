@@ -17,6 +17,10 @@
 .vscode/
 .idea/
 *.csproj
+# Ceux du serveur et des outils sont écrits à la main, pas générés par Unity.
+!/Serveur/*.csproj
+!/Serveur.Tests/*.csproj
+!/Outils/*/*.csproj
 *.sln
 *.slnx
 *.user

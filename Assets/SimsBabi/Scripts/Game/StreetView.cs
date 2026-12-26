@@ -11,18 +11,22 @@ namespace SimsBabi.Game
 
         readonly List<GameObject> hideable = new List<GameObject>();
 
-        public void Initialize(StreetMap street, Shapes shapes)
+        public string CommuneId { get; private set; }
+
+        public void Initialize(StreetMap street, string communeId, Shapes shapes)
         {
-            BuildGround(shapes);
+            CommuneId = communeId;
+            Decor decor = Decor.Of(communeId);
+            BuildGround(shapes, decor.Ground);
             foreach (StreetProp prop in street.Props)
                 shapes.AddModel(transform, prop.Model, new Vector3(prop.X, 0f, prop.Y), prop.Yaw);
-            BuildSurroundings(shapes);
+            BuildSurroundings(shapes, decor.Buildings, decor.Skyline);
         }
 
-        void BuildGround(Shapes shapes)
+        void BuildGround(Shapes shapes, string ground)
         {
             var builder = new MeshBuilder();
-            builder.Floor(shapes.GetMaterial(Color.white, "laterite"), MinX, -60f, MaxX, 80f, -0.02f, 0.25f);
+            builder.Floor(shapes.GetMaterial(Color.white, ground), MinX, -60f, MaxX, 80f, -0.02f, 0.25f);
             builder.Floor(shapes.GetMaterial(Color.white, "bitume"), MinX, StreetMap.RoadMinY, MaxX, StreetMap.RoadMaxY, 0f, 0.25f);
             Material curb = shapes.GetMaterial(Color.white, "trottoir");
             foreach (float z in new[] { StreetMap.RoadMinY - 0.15f, StreetMap.RoadMaxY + 0.15f })
@@ -55,12 +59,11 @@ namespace SimsBabi.Game
                     new Vector3(x - 1.375f + i * 0.55f, 2.2f, z - 1.45f), new Vector3(0.55f, 0.06f, 1f));
         }
 
-        void BuildSurroundings(Shapes shapes)
+        void BuildSurroundings(Shapes shapes, string[] buildings, string[] skyline)
         {
             void Add(string model, float x, float z, float yaw) =>
                 hideable.Add(shapes.AddModel(transform, model, new Vector3(x, 0f, z), yaw));
 
-            string[] buildings = { "maison_h", "immeuble_c", "maison_k", "immeuble_e", "maison_h", "immeuble_a" };
             for (int i = 0; i < 13; i++)
             {
                 float x = -45f + i * 12.5f;
@@ -68,6 +71,8 @@ namespace SimsBabi.Game
                 Add(buildings[(i * 2 + 1) % buildings.Length], x + 5f, -5.5f, 180f);
                 if (i % 2 == 0) Add("palmier_a", x + 6f, 31f, i * 50f);
             }
+            if (skyline != null)
+                for (int i = 0; i < 6; i++) Add(skyline[i % skyline.Length], -30f + i * 24f, 48f, 0f);
             for (int i = 0; i < 9; i++) Add("poteau", -30f + i * 15f, 16.4f, 0f);
         }
 

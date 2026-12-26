@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 
@@ -7,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 1;
+        public const int Version = 2;
         public const int MaxPacketBytes = 16 * 1024;
         public const int MaxNameLength = 14;
         public const int MaxChatLength = 120;
@@ -15,6 +16,12 @@ namespace SimsBabi.Core.Online
         /// <summary>Le téléphone parle au moins toutes les 3 s ; après 10 s de silence, la connexion est jugée perdue.</summary>
         public const int PingMilliseconds = 3000;
         public const int SilenceMilliseconds = 10000;
+
+        /// <summary>Une case, un mur ou un meuble tournent dans un seul nombre.</summary>
+        public static int Encode(Cell cell, int extra = 0) => cell.X + 1 + (cell.Y + 1) * 100 + extra * 10000;
+
+        public static Cell DecodeCell(int value) => new Cell(value % 100 - 1, value / 100 % 100 - 1);
+        public static int DecodeExtra(int value) => value / 10000;
     }
 
     /// <summary>Du téléphone vers le serveur.</summary>
@@ -38,15 +45,27 @@ namespace SimsBabi.Core.Online
         TakeJob,
         /// <summary>Text = activité.</summary>
         DoActivity,
-        /// <summary>Text = meuble, Number = x + 100 y + 10000 rotation.</summary>
+        /// <summary>Text = meuble, Number = case et rotation (Protocol.Encode).</summary>
         BuyFurniture,
         BuyGas,
-        /// <summary>Number = numéro du choix.</summary>
+        /// <summary>Text = événement, Number = numéro du choix.</summary>
         AnswerEvent,
+        /// <summary>Number = une case du meuble, pour les deux actions suivantes.</summary>
+        SellFurniture, UseFurniture,
+        /// <summary>Number = case, et 1 en plus pour un mur vertical. Construit ou démolit.</summary>
+        ToggleWall,
+        /// <summary>Number = case de la maison.</summary>
+        WalkHome,
+        TalkToGuest,
+        /// <summary>Arrête ce que l'habitant fait.</summary>
+        CancelOrders,
+        StayWithFamily,
+        /// <summary>Passer de la maison à la rue de sa commune, et retour.</summary>
+        GoOut, GoHome,
     }
 
     /// <summary>Du serveur vers le téléphone.</summary>
-    public enum ServerMessage : byte { Welcome, Refused, Pong, PlayerHere, PlayerGone, PlayerWalks, Chat, Life, Friends, Notice, ActionDone }
+    public enum ServerMessage : byte { Welcome, Refused, Pong, PlayerHere, PlayerGone, PlayerWalks, Chat, Life, Friends, Notice, ActionDone, Place, Home, Sims }
 
     public enum FriendState : byte { Offline, Online, AskedMe }
 
@@ -76,14 +95,6 @@ namespace SimsBabi.Core.Online
         public string Id;
         public string Name;
         public FriendState State;
-    }
-
-    /// <summary>Ce que le serveur dit de la vie du joueur. Le téléphone l'affiche et ne calcule rien.</summary>
-    public sealed class LifeState
-    {
-        public int Money, Charges, Debt, Provisions;
-        public float[] Needs = new float[Core.Needs.Count];
-        public string Activity = "", CommuneId = "", JobId = "", EventId = "";
     }
 
     /// <summary>Écriture et lecture compactes des messages.</summary>
@@ -118,12 +129,34 @@ namespace SimsBabi.Core.Online
 
         public PacketWriter Add(RemotePlayer player) => Add(player.Id).Add(player.Name).Add(player.Look).Add(player.Walk);
 
-        public PacketWriter Add(LifeState life)
+        /// <summary>Situation du joueur, pour World.ShowLife. Les prochains événements restent secrets.</summary>
+        public PacketWriter AddLife(SaveData data)
         {
-            Add(life.Money).Add(life.Charges).Add(life.Debt).Add(life.Provisions);
-            foreach (float need in life.Needs) Add((byte)Math.Round(need));
-            return Add(life.Activity).Add(life.CommuneId).Add(life.JobId).Add(life.EventId);
+            writer.Write(data.totalMinutes);
+            Add(data.money).Add(data.provisions).Add(data.gas).Add((byte)data.education);
+            Add(data.rent).Add(data.deposit).Add(data.debt).Add((byte)data.unpaidMonths);
+            Add(data.jobId).Add(data.jobLevel);
+            Add((byte)(data.tontine.IsActive ? 1 : 0)).Add((byte)data.tontine.RoundsDone);
+            Add(data.friendship).Add((byte)data.goalIndex).Add(data.pendingEventId);
+            writer.Write(data.powerBackAt);
+            foreach (float need in data.needs) Add((byte)Math.Round(need));
+            return this;
         }
+
+        /// <summary>Logement, murs et meubles, pour World.ShowHome.</summary>
+        public PacketWriter AddHome(SaveData data)
+        {
+            Add(data.communeId).Add((byte)data.housing).Add(data.furniture.Count);
+            foreach (SaveData.Item item in data.furniture)
+                Add(item.id).Add(Protocol.Encode(new Cell(item.x, item.y), item.rotation)).Add((byte)(item.included ? 1 : 0));
+            Add(data.walls.Count);
+            foreach (SaveData.Wall wall in data.walls) Add(Protocol.Encode(new Cell(wall.x, wall.y), wall.vertical ? 1 : 0));
+            return this;
+        }
+
+        public PacketWriter Add(SimPose pose) =>
+            Add(pose.Name).Add((byte)(pose.IsGuest ? 1 : 0)).Add((byte)pose.State).Add(pose.Activity).Add(pose.Furniture)
+                .Add((byte)pose.Queued).Add(Protocol.Encode(pose.Facing)).Add(pose.Walk);
 
         public byte[] ToArray() => stream.ToArray();
     }
@@ -155,15 +188,52 @@ namespace SimsBabi.Core.Online
 
         public RemotePlayer Player() => new RemotePlayer { Id = Text(), Name = Text(), Look = Look(), Walk = Walk() };
 
-        public LifeState Life()
+        public SaveData Life()
         {
-            var life = new LifeState { Money = Int(), Charges = Int(), Debt = Int(), Provisions = Int() };
-            for (int i = 0; i < life.Needs.Length; i++) life.Needs[i] = Byte();
-            life.Activity = Text();
-            life.CommuneId = Text();
-            life.JobId = Text();
-            life.EventId = Text();
-            return life;
+            var data = new SaveData
+            {
+                totalMinutes = reader.ReadDouble(), money = Int(), provisions = Int(), gas = Float(), education = Byte(),
+                rent = Int(), deposit = Int(), debt = Int(), unpaidMonths = Byte(), jobId = Text(), jobLevel = Int(),
+                tontine = new Tontine { IsActive = Byte() == 1, RoundsDone = Byte() },
+                friendship = Float(), goalIndex = Byte(), pendingEventId = Text(), powerBackAt = reader.ReadDouble()
+            };
+            for (int i = 0; i < data.needs.Length; i++) data.needs[i] = Byte();
+            return data;
+        }
+
+        public SaveData Home()
+        {
+            var data = new SaveData { communeId = Text(), housing = Byte() };
+            for (int count = Int(); count > 0; count--)
+            {
+                string id = Text();
+                int place = Int();
+                Cell cell = Protocol.DecodeCell(place);
+                data.furniture.Add(new SaveData.Item
+                {
+                    id = id, x = cell.X, y = cell.Y, rotation = Protocol.DecodeExtra(place), included = Byte() == 1
+                });
+            }
+            for (int count = Int(); count > 0; count--)
+            {
+                int place = Int();
+                Cell cell = Protocol.DecodeCell(place);
+                data.walls.Add(new SaveData.Wall { x = cell.X, y = cell.Y, vertical = Protocol.DecodeExtra(place) == 1 });
+            }
+            return data;
+        }
+
+        public SimPose Pose() => new SimPose
+        {
+            Name = Text(), IsGuest = Byte() == 1, State = (SimState)Byte(), Activity = Text(), Furniture = Int(),
+            Queued = Byte(), Facing = Protocol.DecodeCell(Int()), Walk = Walk()
+        };
+
+        public List<SimPose> Poses()
+        {
+            var poses = new List<SimPose>();
+            for (int count = Byte(); count > 0; count--) poses.Add(Pose());
+            return poses;
         }
     }
 }

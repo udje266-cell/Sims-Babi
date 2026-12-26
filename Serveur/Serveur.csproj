@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>SimsBabi.Server</RootNamespace>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Serveur.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Les règles du jeu sont celles du projet Unity : un seul code pour les deux. -->
+    <Compile Include="../Assets/SimsBabi/Scripts/Core/**/*.cs" LinkBase="Core" />
+    <Content Include="mots_interdits.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

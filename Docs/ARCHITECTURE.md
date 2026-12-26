@@ -5,6 +5,20 @@
 Le téléphone affiche et demande. Le serveur décide de l'argent, des besoins, des loyers, des achats, des positions et des messages.
 Chaque action porte un numéro : renvoyée après une coupure, elle n'est appliquée qu'une fois.
 
+## Maison et rue
+
+Le serveur fait vivre chaque logement. Il envoie au téléphone la situation du joueur toutes les 2 secondes,
+le logement et les gestes des habitants seulement quand ils changent. Le téléphone en garde une copie, qui sert à l'affichage et jamais à décider.
+Sans logement, la carte s'ouvre. L'hébergement gratuit chez un parent n'est proposé qu'à ceux qui ne peuvent plus rien payer.
+Le joueur est soit chez lui, soit dans la rue de sa commune. Les communes ont le même plan de rue, avec un décor différent.
+
+## Comptes
+
+Le téléphone garde un secret, dont le serveur ne connaît que l'empreinte. Pour ne pas tout perdre avec le téléphone, le joueur lie son compte à Google :
+il s'identifie dans son navigateur, qui affiche un code à 6 chiffres à recopier dans le jeu. Ce code évite qu'un lien piégé ouvre le compte à quelqu'un d'autre.
+Il expire au bout de 10 minutes ou de 5 erreurs. Le serveur ne garde que l'identifiant Google, ni l'adresse ni le nom.
+Retrouver son compte crée un nouveau secret : l'ancien téléphone est déconnecté.
+
 ## Temps commun
 
 Une journée de jeu dure une heure réelle, un mois de jeu sept heures. L'heure vient du serveur, sans pause ni accéléré.
@@ -28,21 +42,21 @@ Le blocage vaut dans les deux sens. Un signalement garde les 20 derniers message
 
 ## Mesures
 
-Avec `Outils/Robots`, 1 000 joueurs simulés sur la même machine que le serveur : environ 11 % d'un cœur et 290 Mo de mémoire,
-0,7 Ko/s par joueur dans les deux sens. Une seule mesure, sur un réseau local parfait : à refaire sur le serveur loué, en 4G.
+Avec `Outils/Robots`, 1 000 joueurs simulés (la moitié dans la rue, l'autre à la maison) sur la même machine que le serveur : environ 10 % d'un cœur et 270 Mo de mémoire,
+0,5 Ko/s par joueur dans les deux sens. Une seule mesure, sur un réseau local parfait : à refaire sur le serveur loué, en 4G.
 
 ## Reste à faire avant le public
 
-- Comptes : aujourd'hui, un secret gardé par le téléphone. Téléphone perdu, compte perdu : il faudra le lier à un numéro, Google ou Apple.
+- Comptes : créer les identifiants Google (voir le README). Pour iPhone, vérifier les règles d'Apple sur la connexion : elles peuvent imposer une autre option à côté de Google.
+- Suppression du compte depuis le jeu, exigée par les magasins d'applications.
 - Stockage : des fichiers aujourd'hui, PostgreSQL ensuite. Plusieurs serveurs exigeront aussi un annuaire des quartiers.
 - HTTPS (`wss`), limite de créations de comptes par adresse, outil de modération.
-- Logement, carte et aménagement : ces écrans existaient en solo (commit `4e6ea63`) et doivent être raccordés au serveur.
 
-## Netcode for GameObjects ou Photon Fusion
+## Pourquoi un serveur .NET
 
-En attente du choix. Coût mensuel estimé, au tarif de décembre 2026, hors taxes et hors modération :
+Choix fait : on garde le serveur .NET, plutôt que Netcode for GameObjects ou Photon Fusion. Coût mensuel estimé, au tarif de décembre 2026, hors taxes et hors modération :
 
-| Joueurs connectés en même temps | Netcode | Fusion | Serveur .NET du prototype |
+| Joueurs connectés en même temps | Netcode | Fusion | Serveur .NET (retenu) |
 | --- | --- | --- | --- |
 | 100 | ≈ 90 € | ≈ 90 € + 8 $ | ≈ 36 € |
 | 1 000 | ≈ 520 € | ≈ 520 € + 250 $ | ≈ 36 à 90 € |

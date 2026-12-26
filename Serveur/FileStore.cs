@@ -12,6 +12,8 @@ namespace SimsBabi.Server
         readonly string folder;
         readonly Dictionary<string, Account> byId = new Dictionary<string, Account>();
         readonly Dictionary<string, Account> byToken = new Dictionary<string, Account>();
+        readonly Dictionary<string, Account> byGoogle = new Dictionary<string, Account>();
+        readonly Dictionary<string, string> tokens = new Dictionary<string, string>();
 
         public FileStore(string folder)
         {
@@ -24,10 +26,15 @@ namespace SimsBabi.Server
         void Index(Account account)
         {
             byId[account.Id] = account;
+            // Après une récupération, l'ancien secret ne doit plus ouvrir le compte.
+            if (tokens.TryGetValue(account.Id, out string old) && old != account.TokenHash) byToken.Remove(old);
+            tokens[account.Id] = account.TokenHash;
             byToken[account.TokenHash] = account;
+            if (account.GoogleId != null) byGoogle[account.GoogleId] = account;
         }
 
         public Account FindByToken(string tokenHash) => byToken.GetValueOrDefault(tokenHash);
+        public Account FindByGoogle(string googleId) => byGoogle.GetValueOrDefault(googleId);
         public Account Find(string id) => byId.GetValueOrDefault(id);
 
         public void Save(Account account)

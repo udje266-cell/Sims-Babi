@@ -16,10 +16,16 @@ namespace SimsBabi.Server
     {
         public Account Account;
         public IConnection Connection;
+
+        /// <summary>Rue où il se trouve, ou null s'il est chez lui.</summary>
         public Instance Instance;
+        public District District;
         public Walk Walk;
         public long LostAt;
-        public long NextLife;
+        public long NextLife, NextFullLife;
+
+        /// <summary>Dernières versions envoyées au téléphone ; -1 pour tout renvoyer.</summary>
+        public int SentHome = -1, SentPoses = -1;
         public readonly Queue<long> RecentMessages = new Queue<long>();
         public readonly Queue<string> HeardMessages = new Queue<string>();
 

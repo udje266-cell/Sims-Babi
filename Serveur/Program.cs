@@ -31,6 +31,18 @@ namespace SimsBabi.Server
 
         public void Post(Action action) => work.Add(action);
 
+        /// <summary>Pose une question au jeu depuis un autre fil.</summary>
+        public Task<T> Ask<T>(Func<T> question)
+        {
+            var answer = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Post(() =>
+            {
+                try { answer.SetResult(question()); }
+                catch (Exception error) { answer.SetException(error); }
+            });
+            return answer.Task;
+        }
+
         public void Run(CancellationToken stopping)
         {
             long nextTick = 0, nextSave = Environment.TickCount64 + SaveMilliseconds;
@@ -109,6 +121,7 @@ namespace SimsBabi.Server
 
             app.UseWebSockets();
             app.MapGet("/", () => $"Sims Babi : {game.ConnectedCount} joueur(s) en ligne.");
+            new GoogleAccounts(loop, GoogleOptions.From(builder.Configuration), () => DateTime.UtcNow).Map(app);
             app.Map("/jeu", context => Serve(context, loop, app.Lifetime.ApplicationStopping));
             app.Lifetime.ApplicationStarted.Register(() => Console.WriteLine($"Serveur prêt : {string.Join(", ", app.Urls)}"));
             app.Run();

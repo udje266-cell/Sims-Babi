@@ -15,15 +15,17 @@ namespace SimsBabi.Game
         readonly RectTransform panel;
         readonly Action<Look> lookChanged;
         readonly Action<string, StartProfile, Look> done;
+        readonly Action recover;
         InputField nameField;
         StartProfile profile = StartProfile.All[1];
         Look look = new Look { Shirt = 0 };
         string playerName = "Aya";
 
-        public CreationScreen(RectTransform parent, Action<Look> onLookChanged, Action<string, StartProfile, Look> onDone)
+        public CreationScreen(RectTransform parent, Action<Look> onLookChanged, Action<string, StartProfile, Look> onDone, Action onRecover)
         {
             lookChanged = onLookChanged;
             done = onDone;
+            recover = onRecover;
             RectTransform screen = Ui.Fill(parent, "Création");
             root = screen.gameObject;
             Ui.Label(screen, new Rect(40f, 18f, 700f, 70f), "Ta nouvelle vie à Abidjan", 50).gameObject
@@ -64,7 +66,8 @@ namespace SimsBabi.Game
                     option == profile ? Color.white : new Color(0.55f, 0.92f, 0.68f));
                 Ui.Label(card.transform, new Rect(20f, 80f, 345f, 70f), option.Description, 19, option == profile ? Color.white : Ui.Muted, TextAnchor.UpperLeft);
             }
-            Ui.Button(panel, new Rect(24f, 768f, 772f, 74f), "Entrer dans Yopougon", Ui.Green, Finish, 30);
+            Ui.Button(panel, new Rect(24f, 768f, 450f, 74f), "Choisir mon quartier", Ui.Green, Finish, 30);
+            Ui.Button(panel, new Rect(486f, 768f, 310f, 74f), "J'ai déjà un compte", Ui.Card, recover, 25);
         }
 
         void Choice(float y, string title, string label, Color[] swatches, int count, int current, Action<int> set)
@@ -102,8 +105,10 @@ namespace SimsBabi.Game
         void Finish()
         {
             string cleaned = playerName.Trim();
-            UnityEngine.Object.Destroy(root);
+            Dispose();
             done(cleaned.Length > 0 ? cleaned : Names[0], profile, look);
         }
+
+        public void Dispose() => UnityEngine.Object.Destroy(root);
     }
 }

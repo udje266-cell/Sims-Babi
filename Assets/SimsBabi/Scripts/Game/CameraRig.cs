@@ -2,18 +2,25 @@ using UnityEngine;
 
 namespace SimsBabi.Game
 {
-    /// <summary>Caméra à la troisième personne : un doigt pour tourner autour du personnage, deux pour zoomer.</summary>
+    /// <summary>
+    /// Dans la rue, un doigt tourne autour du personnage. À la maison, un doigt déplace la vue et deux la tournent.
+    /// Deux doigts zooment partout.
+    /// </summary>
     [RequireComponent(typeof(Camera))]
     public sealed class CameraRig : MonoBehaviour
     {
         const float MinDistance = 3f, MaxDistance = 18f;
         const float MinPitch = 12f, MaxPitch = 60f;
         const float DegreesPerScreen = 180f;
+        const float HomeMinDistance = 4.5f, HomeMaxDistance = 27f;
+        // Plus on s'approche, plus on descend à hauteur d'habitant.
+        const float HomeMinPitch = 24f, HomeMaxPitch = 52f;
 
         float yaw = 12f, pitch = 22f, distance = 8.5f;
         Vector3 target;
 
         public Vector3 Target => target;
+        public Vector3 Forward => Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
 
         public void LookAt(Vector3 newTarget, float newYaw, float newPitch, float newDistance)
         {
@@ -30,6 +37,24 @@ namespace SimsBabi.Game
             yaw += gestures.Drag.x / Screen.height * DegreesPerScreen + gestures.Twist;
             pitch = Mathf.Clamp(pitch - gestures.Drag.y / Screen.height * DegreesPerScreen * 0.5f, MinPitch, MaxPitch);
             distance = Mathf.Clamp(distance / gestures.Pinch, MinDistance, MaxDistance);
+            Apply();
+        }
+
+        /// <param name="limits">Coin opposé du terrain ; l'autre est à l'origine.</param>
+        /// <param name="canPan">Faux pendant qu'on déplace un meuble au doigt.</param>
+        public void Pan(Gestures gestures, Vector2 limits, bool canPan)
+        {
+            if (canPan)
+            {
+                // Le sol suit le doigt : largeur visible à cette distance, rapportée aux pixels.
+                float metersPerPixel = 2f * distance * Mathf.Tan(GetComponent<Camera>().fieldOfView * 0.5f * Mathf.Deg2Rad) / Screen.height;
+                var move = new Vector3(-gestures.Drag.x, 0f, -gestures.Drag.y / Mathf.Sin(pitch * Mathf.Deg2Rad));
+                target += Quaternion.Euler(0f, yaw, 0f) * move * metersPerPixel;
+            }
+            target = new Vector3(Mathf.Clamp(target.x, -1f, limits.x + 1f), 0f, Mathf.Clamp(target.z, -3f, limits.y + 1f));
+            yaw += gestures.Twist;
+            distance = Mathf.Clamp(distance / gestures.Pinch, HomeMinDistance, HomeMaxDistance);
+            pitch = Mathf.Lerp(HomeMinPitch, HomeMaxPitch, Mathf.InverseLerp(HomeMinDistance, HomeMaxDistance * 0.8f, distance));
             Apply();
         }
 

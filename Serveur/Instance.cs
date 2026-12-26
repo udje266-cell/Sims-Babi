@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using SimsBabi.Core;
 
 namespace SimsBabi.Server
 {
@@ -19,9 +20,9 @@ namespace SimsBabi.Server
         public const int Capacity = 30, CapacityForFriends = 36;
 
         public readonly List<Instance> Instances = new List<Instance>();
-        public string Name { get; }
+        public Commune Commune { get; }
 
-        public District(string name) => Name = name;
+        public District(Commune commune) => Commune = commune;
 
         public Instance Choose(Account account)
         {

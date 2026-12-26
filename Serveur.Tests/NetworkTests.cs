@@ -2,7 +2,13 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using SimsBabi.Core;
 using SimsBabi.Core.Online;
@@ -12,7 +18,7 @@ namespace SimsBabi.Server.Tests
     /// <summary>Le vrai serveur et le vrai client du jeu, par le réseau.</summary>
     public class NetworkTests
     {
-        const string Address = "127.0.0.1:18080";
+        const string Address = "127.0.0.1:18080", FakeGoogle = "127.0.0.1:18081";
         string folder;
         Process server;
 
@@ -31,7 +37,8 @@ namespace SimsBabi.Server.Tests
         }
 
         void Start() => server = Process.Start(new ProcessStartInfo("dotnet",
-            $"\"{Path.Combine(AppContext.BaseDirectory, "Serveur.dll")}\" --urls http://{Address} --donnees \"{folder}\"") { RedirectStandardOutput = true });
+            $"\"{Path.Combine(AppContext.BaseDirectory, "Serveur.dll")}\" --urls http://{Address} --donnees \"{folder}\" --Google:ClientId jeu --Google:ClientSecret secret "
+            + $"--Google:AdressePublique http://{Address} --Google:AuthorizeUrl http://{FakeGoogle}/auth --Google:TokenUrl http://{FakeGoogle}/token") { RedirectStandardOutput = true });
 
         void Stop()
         {
@@ -57,6 +64,11 @@ namespace SimsBabi.Server.Tests
         public void TwoClients_WalkTalk_AndRecoverFromCuts()
         {
             using OnlineClient aya = NewClient("Aya"), koffi = NewClient("Koffi");
+            foreach (OnlineClient client in new[] { aya, koffi })
+            {
+                client.Do(ActionKind.MoveHome, "yopougon", (int)HousingType.Studio);
+                client.Do(ActionKind.GoOut);
+            }
             Until(() => aya.Players.Count == 2 && koffi.Players.Count == 2, "se voir", aya, koffi);
             string token = aya.Token, id = aya.PlayerId;
 
@@ -67,15 +79,15 @@ namespace SimsBabi.Server.Tests
             Assert.That(StreetMap.Distance(seen, own), Is.LessThan(0.5f), "même position sur les deux téléphones");
 
             // Coupure : les actions faites hors réseau partent au retour, une seule fois.
-            int money = aya.Life.Money;
+            int money = aya.World.Money;
             aya.DropConnection();
             Until(() => !aya.IsConnected, "coupure", aya, koffi);
             aya.Do(ActionKind.BuyGas);
             string heard = null;
             koffi.ChatReceived += (_, text) => heard = text;
             aya.Do(ActionKind.Say, "je suis revenue");
-            Until(() => heard == "je suis revenue" && aya.Life.Money < money, "reprise", aya, koffi);
-            Assert.That(aya.Life.Money, Is.EqualTo(money - World.GasPrice));
+            Until(() => heard == "je suis revenue" && aya.World.Money < money, "reprise", aya, koffi);
+            Assert.That(aya.World.Money, Is.EqualTo(money - World.GasPrice));
 
             // Panne du serveur : tout le monde revient seul, avec le même compte.
             aya.Do(ActionKind.AskFriend, koffi.PlayerId);
@@ -88,6 +100,75 @@ namespace SimsBabi.Server.Tests
             Assert.That(aya.Token, Is.EqualTo(token));
             Assert.That(aya.PlayerId, Is.EqualTo(id));
             Assert.That(aya.Friends.Single().Name, Is.EqualTo("Koffi"));
+        }
+
+        /// <summary>Joue le rôle de Google : renvoie toujours vers le jeu, puis donne un jeton pour le joueur « 42 ».</summary>
+        static async Task ServeFakeGoogle(HttpListener listener, string audience)
+        {
+            string nonce = null, challenge = null;
+            while (listener.IsListening)
+            {
+                HttpListenerContext context;
+                try { context = await listener.GetContextAsync(); }
+                catch (Exception) { return; }
+                if (context.Request.Url.AbsolutePath == "/auth")
+                {
+                    nonce = context.Request.QueryString["nonce"];
+                    challenge = context.Request.QueryString["code_challenge"];
+                    context.Response.Redirect($"{context.Request.QueryString["redirect_uri"]}?code=abc&state={context.Request.QueryString["state"]}");
+                }
+                else
+                {
+                    string body = await new StreamReader(context.Request.InputStream).ReadToEndAsync();
+                    string verifier = Regex.Match(body, "code_verifier=([^&]+)").Groups[1].Value;
+                    Assert.That(Convert.ToBase64String(SHA256.HashData(Encoding.ASCII.GetBytes(verifier))).TrimEnd('=').Replace('+', '-').Replace('/', '_'),
+                        Is.EqualTo(challenge));
+                    string claims = $"{{\"iss\":\"https://accounts.google.com\",\"aud\":\"{audience}\",\"sub\":\"42\",\"nonce\":\"{nonce}\",\"exp\":4102444800}}";
+                    byte[] answer = Encoding.UTF8.GetBytes($"{{\"id_token\":\"x.{Convert.ToBase64String(Encoding.UTF8.GetBytes(claims)).TrimEnd('=')}.x\"}}");
+                    context.Response.OutputStream.Write(answer);
+                }
+                context.Response.Close();
+            }
+        }
+
+        static string Try(Func<Task<string>> action)
+        {
+            try { return action().GetAwaiter().GetResult(); }
+            catch (AccountException error) { return "refus : " + error.Message; }
+        }
+
+        [TestCase("jeu")]
+        [TestCase("autre-application")]
+        public void Google_LinksThenRecoversOnANewPhone(string audience)
+        {
+            using var google = new HttpListener();
+            google.Prefixes.Add($"http://{FakeGoogle}/");
+            google.Start();
+            _ = ServeFakeGoogle(google, audience);
+            using var browser = new HttpClient();
+            string ReadCode(string page) => Regex.Match(browser.GetStringAsync(page).Result, @"<h1[^>]*>(\d{6})</h1>").Groups[1].Value;
+
+            using OnlineClient aya = NewClient("Aya");
+            Until(() => aya.IsConnected, "connexion", aya);
+            var link = new AccountLink($"ws://{Address}/jeu", aya.Token);
+            string code = ReadCode(link.StartAsync().Result);
+            if (audience != "jeu")
+            {
+                Assert.That(code, Is.Empty, "jeton destiné à une autre application");
+                return;
+            }
+            Assert.That(Try(() => link.FinishAsync(code == "000000" ? "000001" : "000000")), Does.StartWith("refus"));
+            Assert.That(Try(() => link.FinishAsync(code)), Is.Empty);
+            Assert.That(Try(() => link.FinishAsync(code)), Does.StartWith("refus"), "un code ne sert qu'une fois");
+
+            var recovery = new AccountLink($"ws://{Address}/jeu", "");
+            string address = recovery.StartAsync().Result;
+            Assert.That(Try(() => recovery.FinishAsync("123456")), Does.StartWith("refus"), "pas encore passé par Google");
+            string token = Try(() => recovery.FinishAsync(ReadCode(address)));
+            using var phone = new OnlineClient($"ws://{Address}/jeu", token, "", "", new PlayerLook());
+            Until(() => phone.IsConnected && aya.Refusal != null, "nouveau téléphone", phone, aya);
+            Assert.That(phone.PlayerId, Is.EqualTo(aya.PlayerId));
+            Assert.That(phone.IsLinked);
         }
     }
 }

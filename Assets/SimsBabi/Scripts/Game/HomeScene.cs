@@ -1,0 +1,136 @@
+using System.Collections.Generic;
+using SimsBabi.Core;
+using SimsBabi.Core.Online;
+using UnityEngine;
+
+namespace SimsBabi.Game
+{
+    /// <summary>La maison en 3D : décor, habitants et gestes. Tout ordre part au serveur, l'affichage suit sa réponse.</summary>
+    public sealed class HomeScene : MonoBehaviour
+    {
+        static readonly Vector2 Lot = new Vector2(HomeTemplate.LotWidth - 1, HomeTemplate.LotHeight - 1);
+
+        readonly List<SimView> simViews = new List<SimView>();
+        OnlineClient client;
+        World world;
+        Shapes shapes;
+        CameraRig cameraRig;
+        Camera view;
+        HouseView house;
+        Neighbourhood neighbourhood;
+
+        public BuildMode Build { get; private set; }
+
+        public void Initialize(OnlineClient newClient, Shapes newShapes, CameraRig rig, Camera newView)
+        {
+            client = newClient;
+            world = client.World;
+            shapes = newShapes;
+            cameraRig = rig;
+            view = newView;
+            Build = CreateChild<BuildMode>("Construction");
+            Build.Initialize(client, shapes, rig);
+            world.HomeChanged += Rebuild;
+            Rebuild();
+        }
+
+        void OnDestroy()
+        {
+            if (world != null) world.HomeChanged -= Rebuild;
+        }
+
+        T CreateChild<T>(string childName) where T : Component
+        {
+            var child = new GameObject(childName);
+            child.transform.SetParent(transform, false);
+            return child.AddComponent<T>();
+        }
+
+        void Rebuild()
+        {
+            Build.SetActive(false);
+            if (house != null) Remove(house.gameObject);
+            if (neighbourhood != null) Remove(neighbourhood.gameObject);
+            house = null;
+            neighbourhood = null;
+            if (!world.HasHome) return;
+            neighbourhood = CreateChild<Neighbourhood>("Quartier");
+            neighbourhood.Initialize(world.Commune, shapes);
+            house = CreateChild<HouseView>("Murs et meubles");
+            house.Initialize(world, shapes);
+        }
+
+        static void Remove(GameObject group)
+        {
+            group.SetActive(false);
+            MeshBuilder.Clear(group);
+        }
+
+        /// <summary>Entre dans la maison, ou en sort.</summary>
+        public void Show(bool visible)
+        {
+            Build.SetActive(false);
+            gameObject.SetActive(visible);
+            if (visible) cameraRig.LookAt(new Vector3(6.5f, 0f, 5f), 28f, 44f, 14f);
+        }
+
+        void RefreshSims()
+        {
+            for (int i = simViews.Count - 1; i >= 0; i--)
+            {
+                bool present = false;
+                foreach (SimAgent sim in world.Sims) present |= sim == simViews[i].Sim;
+                if (present) continue;
+                Destroy(simViews[i].gameObject);
+                simViews.RemoveAt(i);
+            }
+            foreach (SimAgent sim in world.Sims)
+            {
+                if (simViews.Exists(existing => existing.Sim == sim)) continue;
+                SimView added = CreateChild<SimView>(sim.Name);
+                added.Initialize(sim, sim.IsGuest ? Look.ForNeighbour(sim.Name) : Look.From(client.Look), shapes);
+                simViews.Add(added);
+            }
+        }
+
+        public void Tick(Gestures gestures)
+        {
+            if (house == null) return;
+            RefreshSims();
+            Vector3? point = gestures.Held || gestures.Tapped ? GroundPoint(gestures.Position) : null;
+            if (Build.Active) Build.Tick(gestures, point);
+            cameraRig.Pan(gestures, Lot, !Build.IsMovingPreview);
+            if (!Build.Active && gestures.Tapped) Tap(view.ScreenPointToRay(gestures.Position), point);
+
+            house.SetViewDirection(cameraRig.Forward);
+            neighbourhood.Reveal(view.transform.position, cameraRig.Target);
+            foreach (SimView sim in simViews) sim.Tick(client.Now);
+        }
+
+        void Tap(Ray ray, Vector3? point)
+        {
+            Furniture furniture = house.Pick(ray, out float nearest);
+            SimView touched = null;
+            foreach (SimView sim in simViews)
+            {
+                if (!sim.IsHit(ray, out float distance) || distance >= nearest) continue;
+                nearest = distance;
+                touched = sim;
+            }
+
+            if (touched != null)
+            {
+                if (touched.Sim.IsGuest) client.Do(ActionKind.TalkToGuest);
+            }
+            else if (furniture != null) client.Do(ActionKind.UseFurniture, "", Protocol.Encode(furniture.Origin));
+            else if (point != null && world.Grid.IsFree(Shapes.ToCell(point.Value)))
+                client.Do(ActionKind.WalkHome, "", Protocol.Encode(Shapes.ToCell(point.Value)));
+        }
+
+        Vector3? GroundPoint(Vector2 screen)
+        {
+            Ray ray = view.ScreenPointToRay(screen);
+            return new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float distance) ? ray.GetPoint(distance) : (Vector3?)null;
+        }
+    }
+}

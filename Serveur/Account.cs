@@ -13,6 +13,9 @@ namespace SimsBabi.Server
 
         /// <summary>Empreinte du secret gardé par le téléphone ; le secret lui-même n'est jamais écrit.</summary>
         public string TokenHash { get; set; }
+
+        /// <summary>Identifiant Google qui permet de retrouver le compte ; ni adresse ni nom ne sont gardés.</summary>
+        public string GoogleId { get; set; }
         public DateTime CreatedAt { get; set; }
         public PlayerLook Look { get; set; }
         public int LastAction { get; set; }
@@ -41,6 +44,7 @@ namespace SimsBabi.Server
     {
         Account FindByToken(string tokenHash);
         Account Find(string id);
+        Account FindByGoogle(string googleId);
         void Save(Account account);
         void Add(Report report);
     }

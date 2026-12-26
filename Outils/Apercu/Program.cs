@@ -1,5 +1,5 @@
 // Exécute un « téléphone » d'après un petit script lu sur l'entrée standard, une commande par ligne :
-//   toucher <texte d'un bouton> | nom <prénom> | marcher <x> <z> | joueur <prénom> | dire <texte> | attendre <s> | tourner <pixels> | point <x> <y> | image <fichier>
+//   toucher <texte d'un bouton> | nom <prénom> | code <6 chiffres> | maison <x> <z> [hauteur] | marcher <x> <z> | joueur <prénom> | dire <texte> | attendre <s> | tourner <pixels> | point <x> <y> | image <fichier>
 // Usage : dotnet run -- <dossier Resources> <adresse du serveur>
 using System;
 using System.Collections.Generic;
@@ -30,6 +30,10 @@ MethodInfo Method(string name) => typeof(GameManager).GetMethod(name, BindingFla
 Method("Awake").Invoke(manager, null);
 MethodInfo update = Method("Update");
 
+// Comme dans Unity, la suite d'un « await » revient sur le fil du jeu.
+var main = new MainThread();
+SynchronizationContext.SetSynchronizationContext(main);
+
 const float Step = 1f / 60f;
 var watch = Stopwatch.StartNew();
 void Frame()
@@ -37,6 +41,7 @@ void Frame()
     while (watch.Elapsed.TotalSeconds < Time.unscaledTime + Step) Thread.Sleep(1);
     Time.deltaTime = Time.unscaledDeltaTime = (float)watch.Elapsed.TotalSeconds - Time.unscaledTime;
     Time.unscaledTime = (float)watch.Elapsed.TotalSeconds;
+    main.Run();
     update.Invoke(manager, null);
 }
 void Wait(float seconds)
@@ -70,8 +75,15 @@ void Tap(Vector2 screen)
             if (button.interactable) button.onClick.Handlers();
             break;
         }
+        else if (t.gameObject.Components.OfType<IPointerClickHandler>().FirstOrDefault() is { } clickable)
+        {
+            clickable.OnPointerClick(new PointerEventData(EventSystem.current) { position = screen });
+            break;
+        }
     Frame();
 }
+
+IEnumerable<InputField> Fields() => Ordered(host.transform).Select(g => g.GetComponent<InputField>()).Where(f => f != null);
 
 void TapButton(string label)
 {
@@ -113,10 +125,17 @@ void Save(string file)
         UnityEngine.Rect r = graphic.rectTransform.World;
         var image = graphic as Image;
         var text = graphic as Text;
+        VertexHelper shape = (graphic as MaskableGraphic)?.Draw();
+        Vector2 origin = r.center;
+        Transform mask = go.transform.parent;
+        while (mask is not null && mask.GetComponent<RectMask2D>() is null) mask = mask.parent;
+        UnityEngine.Rect? clip = (mask as RectTransform)?.World;
         ui.Add(new
         {
             x = r.x, y = 900f - r.y - r.height, w = r.width, h = r.height, color = graphic.color.Array, sprite = image?.sprite?.name,
-            fill = image?.type == Image.Type.Filled ? image.fillAmount : 1f, text = text?.text, size = text?.fontSize, align = text?.alignment.ToString()
+            fill = image?.type == Image.Type.Filled ? image.fillAmount : 1f, text = text?.text, size = text?.fontSize, align = text?.alignment.ToString(),
+            clip = clip is { } c ? new[] { c.x, 900f - c.yMax, c.width, c.height } : null,
+            points = shape?.Points.SelectMany(p => new[] { origin.x + p.x, 900f - origin.y - p.y }), tints = shape?.Colors.Select(c => c.Array), triangles = shape?.Triangles
         });
     }
     Vector3 eye = camera.transform.position, look = camera.transform.forward, light = sun.transform.forward;
@@ -137,7 +156,9 @@ for (string line = Console.ReadLine(); line != null; line = Console.ReadLine())
     switch (parts[0])
     {
         case "toucher": TapButton(rest); break;
-        case "nom": Ordered(host.transform).Select(g => g.GetComponent<InputField>()).First(f => f != null).text = rest; break;
+        case "maison": TapWorld(new Vector3(Numbers()[0], Numbers().ElementAtOrDefault(2), Numbers()[1])); break;
+        case "nom": Fields().First().text = rest; break;
+        case "code": Fields().Last().text = rest; break;
         case "marcher": TapWorld(new Vector3(Numbers()[0], 0f, Numbers()[1])); break;
         case "joueur": TapWorld(host.transform.Children.Select(c => c.GetComponent<AvatarView>()).First(a => a?.Player.Name == rest).transform.position + Vector3.up); break;
         case "dire":
@@ -163,3 +184,10 @@ for (string line = Console.ReadLine(); line != null; line = Console.ReadLine())
     Console.WriteLine("ok " + line);
 }
 Environment.Exit(0);
+
+sealed class MainThread : SynchronizationContext
+{
+    readonly System.Collections.Concurrent.ConcurrentQueue<Action> work = new();
+    public override void Post(SendOrPostCallback callback, object state) => work.Enqueue(() => callback(state));
+    public void Run() { while (work.TryDequeue(out Action action)) action(); }
+}

@@ -18,7 +18,6 @@ namespace SimsBabi.Core.Online
 
         readonly Uri address;
         readonly string profileId;
-        readonly PlayerLook look;
         readonly CancellationTokenSource stopping = new CancellationTokenSource();
         readonly ConcurrentQueue<byte[]> received = new ConcurrentQueue<byte[]>();
         readonly Stopwatch watch = Stopwatch.StartNew();
@@ -31,7 +30,7 @@ namespace SimsBabi.Core.Online
         long bestRoundTrip = long.MaxValue;
         long nextPing;
         int lastAction;
-        bool isNumbered;
+        bool isNumbered, wasInStreet;
 
         /// <summary>File d'envoi d'une connexion. WebSocket n'accepte qu'un envoi à la fois.</summary>
         sealed class Outbox
@@ -58,14 +57,33 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Secret du compte, reçu à la première connexion et à conserver sur l'appareil.</summary>
         public string Token { get; private set; }
+
+        /// <summary>Vrai si le compte peut être retrouvé depuis un autre téléphone.</summary>
+        public bool IsLinked { get; set; }
         public string PlayerId { get; private set; }
         public string PlayerName { get; private set; }
+        public PlayerLook Look { get; private set; }
+
+        /// <summary>Nom de la rue où l'on est ; vide à la maison.</summary>
         public string InstanceName { get; private set; } = "";
+        public string StreetCommuneId { get; private set; } = "";
+        public bool IsInStreet => InstanceName.Length > 0;
         public bool IsConnected { get; private set; }
 
         /// <summary>Refus définitif (version trop ancienne, compte inconnu) : inutile de réessayer.</summary>
         public string Refusal { get; private set; }
-        public LifeState Life { get; private set; }
+
+        /// <summary>Vrai si créer ou retrouver un compte permet de sortir de ce refus.</summary>
+        public bool CanRestart { get; private set; }
+
+        /// <summary>Vrai tant que le serveur n'a pas répondu à toutes les actions.</summary>
+        public bool IsWaiting => unconfirmed.Count > 0;
+
+        /// <summary>
+        /// Copie de la vie du joueur, à lire seulement : tout changement passe par Do().
+        /// Nulle avant la première réponse du serveur, puis toujours le même objet.
+        /// </summary>
+        public World World { get; private set; }
         public IReadOnlyDictionary<string, RemotePlayer> Players => players;
         public IReadOnlyList<Friend> Friends { get; private set; } = Array.Empty<Friend>();
 
@@ -77,7 +95,7 @@ namespace SimsBabi.Core.Online
         {
             this.address = new Uri(address);
             this.profileId = profileId;
-            this.look = look;
+            Look = look;
             Token = token ?? "";
             PlayerName = playerName;
             Task.Run(RunAsync);
@@ -124,10 +142,11 @@ namespace SimsBabi.Core.Online
                     PlayerId = packet.Text();
                     PlayerName = packet.Text();
                     string token = packet.Text();
-                    InstanceName = packet.Text();
+                    Look = packet.Look();
                     SetClock(packet.Long() - watch.ElapsedMilliseconds, long.MaxValue - 1);
                     int confirmed = packet.Int();
-                    players.Clear();
+                    IsLinked = packet.Byte() == 1;
+                    wasInStreet = IsInStreet;
                     IsConnected = true;
                     nextPing = 0;
                     if (token.Length > 0)
@@ -147,6 +166,7 @@ namespace SimsBabi.Core.Online
                     break;
                 case ServerMessage.Refused:
                     Refusal = packet.Text();
+                    CanRestart = packet.Byte() == 1;
                     stopping.Cancel();
                     break;
                 case ServerMessage.Pong:
@@ -171,7 +191,23 @@ namespace SimsBabi.Core.Online
                     if (players.TryGetValue(speaker, out RemotePlayer author)) ChatReceived?.Invoke(author, message);
                     break;
                 case ServerMessage.Life:
-                    Life = packet.Life();
+                    if (World == null) World = new World(Abidjan.City, StartProfile.All[0], PlayerName, 0);
+                    World.ShowLife(packet.Life());
+                    break;
+                case ServerMessage.Home:
+                    World.ShowHome(packet.Home());
+                    break;
+                case ServerMessage.Sims:
+                    bool outside = packet.Byte() == 1;
+                    World.ShowPoses(outside, packet.Poses());
+                    break;
+                case ServerMessage.Place:
+                    InstanceName = packet.Text();
+                    StreetCommuneId = packet.Text();
+                    players.Clear();
+                    // Coupure trop longue, ou serveur relancé : on nous a ramenés à la maison, on ressort.
+                    if (wasInStreet && !IsInStreet) Do(ActionKind.GoOut);
+                    wasInStreet = false;
                     break;
                 case ServerMessage.Friends:
                     var friends = new Friend[packet.Int()];
@@ -224,7 +260,7 @@ namespace SimsBabi.Core.Online
 
                 var box = new Outbox(closing);
                 box.Add(new PacketWriter(ClientMessage.Hello).Add(Protocol.Version).Add(Token).Add(PlayerName)
-                    .Add(profileId).Add(look).ToArray());
+                    .Add(profileId).Add(Look).ToArray());
                 outbox = box;
                 Task sending = SendAsync(socket, box);
                 bool heard = false;

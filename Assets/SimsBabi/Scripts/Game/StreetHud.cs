@@ -7,26 +7,25 @@ using UnityEngine.UI;
 
 namespace SimsBabi.Game
 {
-    /// <summary>Interface de la rue : vie du joueur, discussion, amis et fiche d'un joueur.</summary>
+    /// <summary>Interface de la rue : besoins du joueur, discussion, amis et fiche d'un joueur.</summary>
     public sealed class StreetHud
     {
         const int ChatLines = 5;
-        const float NoticeSeconds = 4f;
         static readonly string[] NeedIcons = { "faim", "energie", "hygiene", "vessie", "loisirs", "social" };
         static readonly string[] ReportReasons = { "Insultes", "Arnaque", "Harcèlement", "Autre" };
         static readonly Color Money = new Color(0.55f, 0.92f, 0.68f);
 
         readonly OnlineClient client;
         readonly RectTransform root;
-        readonly Text place, clock, money, notice;
+        readonly Text place, clock, money;
         readonly Text[] chat = new Text[ChatLines];
         readonly List<string> lines = new List<string>();
         readonly Image[] needRings = new Image[Needs.Count];
-        readonly GameObject offline, noticePanel, requestBadge;
-        readonly Queue<string> notices = new Queue<string>();
+        readonly GameObject requestBadge;
         InputField input;
         RectTransform card;
-        float noticeUntil;
+
+        public GameObject Root { get; }
 
         /// <summary>Prénoms et bulles, sous le reste de l'interface.</summary>
         public RectTransform Labels { get; }
@@ -34,8 +33,9 @@ namespace SimsBabi.Game
         public StreetHud(RectTransform parent, OnlineClient client)
         {
             this.client = client;
-            Labels = Ui.Fill(parent, "Prénoms");
             root = Ui.Fill(parent, "Rue");
+            Root = root.gameObject;
+            Labels = Ui.Fill(root, "Prénoms");
 
             RectTransform where = Ui.Anchored(root, new Vector2(0f, 1f), new Vector2(20f, -16f), new Vector2(330f, 68f), Ui.Panel);
             Ui.Icon(where, new Rect(18f, 16f, 36f, 36f), "carte", Ui.Accent);
@@ -66,23 +66,14 @@ namespace SimsBabi.Game
             Ui.MakeClickable(friends.GetComponent<Image>(), ToggleFriends);
             Ui.Icon(friends, new Rect(37f, 18f, 50f, 50f), "groupe");
             Ui.Label(friends, new Rect(0f, 78f, 124f, 36f), "Amis", 23, null, TextAnchor.MiddleCenter);
+            RectTransform home = Ui.Anchored(root, new Vector2(1f, 0f), new Vector2(-154f, 16f), new Vector2(124f, 124f), Ui.Panel);
+            Ui.MakeClickable(home.GetComponent<Image>(), () => client.Do(ActionKind.GoHome));
+            Ui.Icon(home, new Rect(37f, 18f, 50f, 50f), "maison");
+            Ui.Label(home, new Rect(0f, 78f, 124f, 36f), "Rentrer", 23, null, TextAnchor.MiddleCenter);
             requestBadge = Ui.Box(friends, new Rect(88f, 8f, 26f, 26f), Ui.Red, "_rond").gameObject;
 
-            RectTransform toast = Ui.Anchored(root, new Vector2(0.5f, 1f), new Vector2(0f, -96f), new Vector2(620f, 58f), new Color(0.98f, 0.97f, 0.93f, 0.97f));
-            toast.GetComponent<Image>().raycastTarget = false;
-            notice = Ui.Label(toast, new Rect(14f, 0f, 592f, 58f), "", 24, new Color(0.1f, 0.18f, 0.25f), TextAnchor.MiddleCenter);
-            noticePanel = toast.gameObject;
-            noticePanel.SetActive(false);
-
-            RectTransform lostPanel = Ui.Anchored(root, Vector2.one * 0.5f, Vector2.zero, new Vector2(620f, 110f), Ui.Panel);
-            offlineText = Ui.Label(lostPanel, new Rect(20f, 0f, 580f, 110f), "", 28, null, TextAnchor.MiddleCenter);
-            offline = lostPanel.gameObject;
-
             client.ChatReceived += AddChat;
-            client.NoticeReceived += notices.Enqueue;
         }
-
-        readonly Text offlineText;
 
         void BuildChat()
         {
@@ -118,7 +109,7 @@ namespace SimsBabi.Game
         RectTransform OpenCard(Vector2 size)
         {
             CloseCard();
-            card = Ui.Anchored(root, new Vector2(1f, 0f), new Vector2(-160f, 16f), size, Ui.Panel, "Fiche");
+            card = Ui.Anchored(root, new Vector2(1f, 0f), new Vector2(-294f, 16f), size, Ui.Panel, "Fiche");
             Ui.Button(card, new Rect(size.x - 70f, 12f, 58f, 52f), null, Ui.Card, CloseCard, 24, "fermer");
             return card;
         }
@@ -199,31 +190,20 @@ namespace SimsBabi.Game
         {
             place.text = client.InstanceName;
             clock.text = $"{now.DateLabel}   {now.TimeLabel}";
-            LifeState life = client.Life;
+            World life = client.World;
             if (life != null)
             {
                 money.text = Ui.Money(life.Money);
                 for (int i = 0; i < needRings.Length; i++)
                 {
-                    needRings[i].fillAmount = life.Needs[i] / Needs.Max;
-                    needRings[i].color = life.Needs[i] < 25f ? Ui.Red : life.Needs[i] < 55f ? Ui.Accent : new Color(0.3f, 0.82f, 0.45f);
+                    needRings[i].fillAmount = life.Player.Needs[(NeedType)i] / Needs.Max;
+                    needRings[i].color = life.Player.Needs[(NeedType)i] < 25f ? Ui.Red : life.Player.Needs[(NeedType)i] < 55f ? Ui.Accent : new Color(0.3f, 0.82f, 0.45f);
                 }
             }
 
             bool asked = false;
             foreach (Friend friend in client.Friends) asked |= friend.State == FriendState.AskedMe;
             if (requestBadge.activeSelf != asked) requestBadge.SetActive(asked);
-
-            if (offline.activeSelf == client.IsConnected) offline.SetActive(!client.IsConnected);
-            if (!client.IsConnected) offlineText.text = client.Refusal ?? "Connexion au quartier…";
-
-            if (notices.Count > 0 && Time.unscaledTime > noticeUntil - NoticeSeconds + 1.2f)
-            {
-                notice.text = notices.Dequeue();
-                noticeUntil = Time.unscaledTime + NoticeSeconds;
-            }
-            bool show = Time.unscaledTime < noticeUntil;
-            if (noticePanel.activeSelf != show) noticePanel.SetActive(show);
         }
     }
 }

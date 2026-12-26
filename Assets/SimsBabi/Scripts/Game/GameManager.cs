@@ -10,7 +10,7 @@ using UnityEngine.Rendering;
 namespace SimsBabi.Game
 {
     /// <summary>
-    /// Point d'entrée : création du personnage, puis la rue partagée.
+    /// Point d'entrée : création du personnage, choix du logement, puis la maison et la rue partagée.
     /// Le téléphone montre et demande ; c'est le serveur qui décide.
     /// </summary>
     public sealed class GameManager : MonoBehaviour
@@ -28,12 +28,20 @@ namespace SimsBabi.Game
         readonly List<string> gone = new List<string>();
         Shapes shapes;
         CameraRig cameraRig;
-        RectTransform ui;
+        RectTransform screens, messages;
         StreetView street;
-        StreetHud hud;
+        StreetHud streetHud;
+        HomeScene home;
+        HomeHud homeHud;
+        Sheet sheet;
+        MapScreen map;
+        CreationScreen creation;
+        Overlay overlay;
+        LifeEvent shownEvent;
         OnlineClient client;
         ClipPlayer preview;
         GameObject previewStage;
+        bool isInStreet;
 
         public OnlineClient Client => client;
 
@@ -50,12 +58,11 @@ namespace SimsBabi.Game
             cameraRig = gameCamera.gameObject.AddComponent<CameraRig>();
             var canvas = new GameObject("Interface");
             canvas.transform.SetParent(transform, false);
-            ui = Ui.CreateRoot(canvas);
+            RectTransform ui = Ui.CreateRoot(canvas);
+            screens = Ui.Fill(ui, "Écrans");
+            messages = Ui.Fill(ui, "Par-dessus");
             if (EventSystem.current == null)
                 new GameObject("EventSystem", typeof(EventSystem)).AddComponent<InputSystemUIInputModule>().AssignDefaultActions();
-
-            street = CreateChild<StreetView>("Rue");
-            street.Initialize(StreetMap.Yopougon, shapes);
 
             string token = PlayerPrefs.GetString(TokenKey, "");
             if (token.Length > 0) Connect(token, "", "", new Look());
@@ -69,8 +76,23 @@ namespace SimsBabi.Game
             return child.AddComponent<T>();
         }
 
+        void ShowStreet(string communeId)
+        {
+            if (street != null)
+            {
+                if (street.CommuneId == communeId) return;
+                street.gameObject.SetActive(false);
+                MeshBuilder.Clear(street.gameObject);
+            }
+            street = CreateChild<StreetView>("Rue");
+            street.Initialize(StreetMap.Yopougon, communeId, shapes);
+        }
+
+        // ---------------------------------------------------------------- Écrans
+
         void ShowCreation()
         {
+            ShowStreet("yopougon");
             var place = new Vector3(StreetMap.Spawn.X, 0f, StreetMap.Spawn.Y);
             previewStage = new GameObject("Personnage");
             previewStage.transform.SetParent(transform, false);
@@ -78,13 +100,24 @@ namespace SimsBabi.Game
             previewStage.transform.localRotation = Quaternion.Euler(0f, 195f, 0f);
             cameraRig.LookAt(place + new Vector3(1.05f, -0.3f, 0f), 6f, 7f, 3.9f);
             SetDaylight(10f);
-            new CreationScreen(ui, ShowLook, (playerName, profile, look) =>
+            creation = new CreationScreen(screens, ShowLook, (playerName, profile, look) =>
             {
-                preview.Dispose();
-                preview = null;
-                Destroy(previewStage);
+                EndCreation();
                 Connect("", playerName, profile.Id, look);
-            });
+            }, () => new AccountScreen(screens, serverAddress, "", false, token =>
+            {
+                creation.Dispose();
+                EndCreation();
+                SaveToken(token);
+                Connect(token, "", "", new Look());
+            }));
+        }
+
+        void EndCreation()
+        {
+            preview.Dispose();
+            preview = null;
+            Destroy(previewStage);
         }
 
         void ShowLook(Look look)
@@ -100,39 +133,147 @@ namespace SimsBabi.Game
         void Connect(string token, string playerName, string profileId, Look look)
         {
             client = new OnlineClient(serverAddress, token, playerName, profileId, look.ToNetwork());
-            client.TokenReceived += received =>
-            {
-                PlayerPrefs.SetString(TokenKey, received);
-                PlayerPrefs.Save();
-            };
-            hud = new StreetHud(ui, client);
+            client.TokenReceived += SaveToken;
+            overlay = new Overlay(messages, client, Restart);
             client.ChatReceived += (author, text) =>
             {
                 if (avatars.TryGetValue(author.Id, out AvatarView avatar)) avatar.Say(text);
             };
-            cameraRig.LookAt(new Vector3(StreetMap.Spawn.X, 0f, StreetMap.Spawn.Y), 8f, 20f, 8.5f);
         }
+
+        static void SaveToken(string token)
+        {
+            PlayerPrefs.SetString(TokenKey, token);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>Le compte ne s'ouvre plus ici : retour à la création, d'où l'on peut aussi le récupérer.</summary>
+        void Restart()
+        {
+            client.Dispose();
+            client = null;
+            Ui.Clear(screens);
+            Ui.Clear(messages);
+            if (home != null)
+            {
+                home.gameObject.SetActive(false);
+                MeshBuilder.Clear(home.gameObject);
+            }
+            foreach (AvatarView avatar in avatars.Values) Destroy(avatar.gameObject);
+            avatars.Clear();
+            home = null;
+            homeHud = null;
+            map = null;
+            shownEvent = null;
+            isInStreet = false;
+            ShowCreation();
+            street.gameObject.SetActive(true);
+        }
+
+        /// <summary>Le serveur vient d'envoyer la vie du joueur : on peut construire les écrans.</summary>
+        void StartLife()
+        {
+            streetHud = new StreetHud(screens, client);
+            streetHud.Root.SetActive(false);
+            home = CreateChild<HomeScene>("Maison");
+            home.Initialize(client, shapes, cameraRig, gameCamera);
+            sheet = new Sheet(screens, client, ShowMap);
+            homeHud = new HomeHud(screens, client, home.Build, sheet, () =>
+                new AccountScreen(screens, serverAddress, client.Token, client.IsLinked, _ =>
+                {
+                    client.IsLinked = true;
+                    overlay.Say("Ton compte est lié à Google.");
+                }));
+            client.World.HomeChanged += CloseMap;
+            isInStreet = false;
+            home.Show(true);
+            if (street != null) street.gameObject.SetActive(false);
+        }
+
+        void ShowMap()
+        {
+            if (map == null) map = new MapScreen(screens, client, () => map = null);
+        }
+
+        void CloseMap()
+        {
+            map?.Dispose();
+            map = null;
+        }
+
+        /// <summary>Passe de la maison à la rue, et retour, quand le serveur l'a décidé.</summary>
+        void SyncPlace()
+        {
+            if (client.IsInStreet) ShowStreet(client.StreetCommuneId);
+            if (client.IsInStreet == isInStreet) return;
+            isInStreet = client.IsInStreet;
+            sheet.Close();
+            street.gameObject.SetActive(isInStreet);
+            home.Show(!isInStreet);
+            streetHud.Root.SetActive(isInStreet);
+            if (isInStreet && client.PlayerId != null && client.Players.TryGetValue(client.PlayerId, out RemotePlayer me))
+            {
+                me.Walk.At(client.Now, out MapPoint start, out _);
+                cameraRig.LookAt(new Vector3(start.X, 0f, start.Y), 8f, 20f, 8.5f);
+            }
+        }
+
+        // ---------------------------------------------------------------- Boucle
 
         void OnDestroy() => client?.Dispose();
 
         void Update()
         {
-            street.Reveal(gameCamera.transform.position, cameraRig.Target);
             if (client == null)
             {
+                street.Reveal(gameCamera.transform.position, cameraRig.Target);
                 preview.Tick(Time.deltaTime);
                 return;
             }
 
             client.Poll();
+            overlay.Tick();
+            gestures.Tick();
             var clock = new GameClock(SharedTime.At(ServerTime));
             SetDaylight(clock.HourOfDay);
-            hud.Tick(clock);
+            if (client.World == null) return;
+            if (home == null) StartLife();
+            SyncPlace();
             SyncAvatars();
+            ShowEvents();
+            if (isInStreet) TickStreet(clock);
+            else TickHome(clock);
+        }
 
-            gestures.Tick();
-            Vector3 follow = client.PlayerId != null && avatars.TryGetValue(client.PlayerId, out AvatarView me)
-                ? me.transform.position : cameraRig.Target;
+        void ShowEvents()
+        {
+            LifeEvent current = client.World.PendingEvent;
+            // Trop tard pour répondre : le serveur a tranché.
+            if (sheet.Event != null && sheet.Event != current) sheet.Close();
+            if (current == shownEvent || sheet.IsOpen || home.Build.Active || map != null) return;
+            shownEvent = current;
+            if (current != null) sheet.ShowEvent(current);
+        }
+
+        void TickHome(GameClock clock)
+        {
+            if (!client.World.HasHome) ShowMap();
+            if (homeHud.Root.activeSelf != (map == null)) homeHud.Root.SetActive(map == null);
+            if (map != null)
+            {
+                map.Tick();
+                return;
+            }
+            homeHud.Tick(clock);
+            home.Tick(gestures);
+        }
+
+        void TickStreet(GameClock clock)
+        {
+            if (homeHud.Root.activeSelf) homeHud.Root.SetActive(false);
+            street.Reveal(gameCamera.transform.position, cameraRig.Target);
+            streetHud.Tick(clock);
+            Vector3 follow = avatars.TryGetValue(client.PlayerId, out AvatarView me) ? me.transform.position : cameraRig.Target;
             cameraRig.Follow(follow, gestures);
             if (gestures.Tapped) Tap(gameCamera.ScreenPointToRay(gestures.Position));
 
@@ -149,7 +290,7 @@ namespace SimsBabi.Game
                 if (!avatars.TryGetValue(entry.Key, out AvatarView avatar))
                 {
                     avatar = CreateChild<AvatarView>(entry.Value.Name);
-                    avatar.Initialize(entry.Value, entry.Key == client.PlayerId, shapes, hud.Labels);
+                    avatar.Initialize(entry.Value, entry.Key == client.PlayerId, shapes, streetHud.Labels);
                     entry.Value.Walk.At(client.Now, out MapPoint start, out _);
                     avatar.transform.localPosition = new Vector3(start.X, 0f, start.Y);
                     avatars.Add(entry.Key, avatar);
@@ -180,7 +321,7 @@ namespace SimsBabi.Game
             }
             if (touched != null)
             {
-                hud.ShowPlayer(touched.Player.Id, touched.Player.Name);
+                streetHud.ShowPlayer(touched.Player.Id, touched.Player.Name);
                 return;
             }
             if (new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float ground))

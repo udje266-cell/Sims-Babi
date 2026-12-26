@@ -49,6 +49,8 @@ namespace SimsBabi.Server.Tests
         [TearDown]
         public void TearDown() => Directory.Delete(folder, true);
 
+        District Yopougon => server.DistrictOf("yopougon");
+
         GameServer NewServer() => new GameServer(new FileStore(folder), ChatFilter.FromFile(
             Path.Combine(AppContext.BaseDirectory, "mots_interdits.txt")), () => now);
 
@@ -73,8 +75,18 @@ namespace SimsBabi.Server.Tests
             return phone;
         }
 
-        void Do(Phone phone, ActionKind kind, string text = "", int value = 0, int? number = null) =>
-            server.Receive(phone.Player, Read(new PacketWriter(ClientMessage.Action).Add(number ?? ++phone.Actions).Add((byte)kind).Add(text).Add(value)));
+        /// <summary>Emménage à Yopougon si besoin, puis sort dans la rue.</summary>
+        Phone JoinStreet(string name, string token = "", GameServer on = null)
+        {
+            Phone phone = Join(name, token, on);
+            if (phone.Player == null) return phone;
+            if (!phone.World.HasHome) Do(phone, ActionKind.MoveHome, "yopougon", (int)HousingType.Studio, on: on);
+            Do(phone, ActionKind.GoOut, on: on);
+            return phone;
+        }
+
+        void Do(Phone phone, ActionKind kind, string text = "", int value = 0, int? number = null, GameServer on = null) =>
+            (on ?? server).Receive(phone.Player, Read(new PacketWriter(ClientMessage.Action).Add(number ?? ++phone.Actions).Add((byte)kind).Add(text).Add(value)));
 
         void Befriend(Phone a, Phone b)
         {
@@ -91,7 +103,7 @@ namespace SimsBabi.Server.Tests
         [Test]
         public void TwoPlayers_SeeEachOtherWalk()
         {
-            Phone aya = Join("Aya"), koffi = Join("Koffi");
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
             Assert.That(aya.All(ServerMessage.PlayerHere), Has.Count.EqualTo(2));
             Assert.That(koffi.All(ServerMessage.PlayerHere), Has.Count.EqualTo(2));
 
@@ -104,7 +116,7 @@ namespace SimsBabi.Server.Tests
         [Test]
         public void Walk_IsLimitedInSpace_AndSpeed()
         {
-            Phone aya = Join("Aya");
+            Phone aya = JoinStreet("Aya");
             Walk before = aya.Player.Walk;
             foreach ((float x, float y) in new[] { (-5f, 3f), (1000f, 3f), (float.NaN, 3f), (24f, 13.6f) })
                 server.Receive(aya.Player, Read(new PacketWriter(ClientMessage.Move).Add(x).Add(y)));
@@ -144,48 +156,172 @@ namespace SimsBabi.Server.Tests
         {
             Phone aya = Join("Aya");
             int money = aya.World.Money;
-            Do(aya, ActionKind.BuyGas, number: 1);
-            Do(aya, ActionKind.BuyGas, number: 1);
+            Do(aya, ActionKind.MoveHome, "cocody", (int)HousingType.Villa);
+            Assert.That(aya.World.HasHome, Is.False, "villa trop chère");
+            Do(aya, ActionKind.MoveHome, "yopougon", (int)HousingType.Studio);
+            Do(aya, ActionKind.MoveHome, "yopougon", (int)HousingType.Studio);
+            Assert.That(aya.World.Money, Is.EqualTo(money - 5 * 40000), "on n'emménage pas deux fois au même endroit");
+
+            money = aya.World.Money;
+            Do(aya, ActionKind.BuyGas);
+            Do(aya, ActionKind.BuyGas, number: aya.Actions);
             Assert.That(aya.World.Money, Is.EqualTo(money - World.GasPrice));
 
-            Do(aya, ActionKind.MoveHome, "cocody", (int)HousingType.Villa, 2);
-            Assert.That(aya.World.Commune.Id, Is.EqualTo("abobo"), "villa trop chère");
-            Do(aya, ActionKind.MoveHome, "yopougon", (int)HousingType.Studio, 3);
+            Do(aya, ActionKind.MoveHome, "yopougon", 99);
+            Do(aya, ActionKind.BuyFurniture, "tv", -1);
+            Do(aya, ActionKind.ToggleWall, "", -1);
+            Do(aya, ActionKind.ToggleWall, "", int.MaxValue);
+            Do(aya, ActionKind.SellFurniture, "", int.MinValue);
+            Do(aya, ActionKind.UseFurniture, "", -7);
+            Do(aya, ActionKind.WalkHome, "", int.MaxValue);
+            Do(aya, ActionKind.AnswerEvent, "", 3);
+            Do(aya, ActionKind.StayWithFamily);
             Assert.That(aya.World.Commune.Id, Is.EqualTo("yopougon"));
-            Assert.That(aya.World.Money, Is.EqualTo(money - World.GasPrice - 5 * 40000));
-            Do(aya, ActionKind.MoveHome, "yopougon", 99, 4);
-            Do(aya, ActionKind.BuyFurniture, "tv", -1, 5);
-            Do(aya, ActionKind.AnswerEvent, "", 3, 6);
+            Assert.That(aya.World.Money, Is.EqualTo(money - World.GasPrice));
+        }
+
+        /// <summary>Rejoue sur une copie tout ce que le téléphone a reçu, comme le fait OnlineClient.</summary>
+        static World Mirror(Phone phone)
+        {
+            var world = new World(Abidjan.City, StartProfile.All[0], "copie", 0);
+            foreach (byte[] packet in phone.Packets)
+            {
+                var reader = new PacketReader(packet, packet.Length);
+                switch ((ServerMessage)reader.Byte())
+                {
+                    case ServerMessage.Life: world.ShowLife(reader.Life()); break;
+                    case ServerMessage.Home: world.ShowHome(reader.Home()); break;
+                    case ServerMessage.Sims:
+                        bool outside = reader.Byte() == 1;
+                        world.ShowPoses(outside, reader.Poses());
+                        break;
+                }
+            }
+            return world;
+        }
+
+        [Test]
+        public void Phone_ShowsTheSameHomeAsTheServer()
+        {
+            Phone aya = Join("Aya");
+            Do(aya, ActionKind.MoveHome, "abobo", (int)HousingType.TwoRooms);
+            Do(aya, ActionKind.BuyFurniture, "radio", Protocol.Encode(new Cell(5, 6), 0));
+            Do(aya, ActionKind.BuyFurniture, "plant", Protocol.Encode(new Cell(3, 3), 2));
+            Do(aya, ActionKind.ToggleWall, "", Protocol.Encode(new Cell(5, 4), 1));
+            Do(aya, ActionKind.SellFurniture, "", Protocol.Encode(new Cell(3, 3)));
+            Do(aya, ActionKind.UseFurniture, "", Protocol.Encode(new Cell(5, 6)));
+
+            // On suit l'habitant pas à pas : sa position à l'écran doit être celle du serveur.
+            bool danced = false;
+            for (int i = 0; i < 400; i++)
+            {
+                Wait(0.25);
+                World shown = Mirror(aya);
+                shown.Player.Follow(new DateTimeOffset(now).ToUnixTimeMilliseconds());
+                Assert.That(shown.Player.X, Is.EqualTo(aya.World.Player.X).Within(0.5f), $"X, pas {i}");
+                Assert.That(shown.Player.Y, Is.EqualTo(aya.World.Player.Y).Within(0.5f), $"Y, pas {i}");
+                Assert.That(shown.Player.ActivityLabel, Is.EqualTo(aya.World.Player.ActivityLabel));
+                danced |= shown.Player.State == SimState.Using && shown.Player.Current.Furniture.Definition.Id == "radio";
+            }
+            Assert.That(danced);
+
+            World copy = Mirror(aya);
+            Assert.That(copy.Money, Is.EqualTo(aya.World.Money));
+            Assert.That(copy.MonthlyCharges, Is.EqualTo(aya.World.MonthlyCharges));
+            Assert.That(copy.Furniture.Select(f => f.Definition.Id + f.Origin), Is.EqualTo(aya.World.Furniture.Select(f => f.Definition.Id + f.Origin)));
+            Assert.That(copy.Grid.Walls, Is.EquivalentTo(aya.World.Grid.Walls));
+        }
+
+        [Test]
+        public void MovingOut_WorksWhereverTheSimStands()
+        {
+            Phone aya = Join("Aya");
+            foreach (HousingType type in new[] { HousingType.Studio, HousingType.TwoRooms })
+                for (int x = 0; x < HomeTemplate.LotWidth; x++)
+                    for (int y = 0; y < HomeTemplate.LotHeight; y++)
+                    {
+                        var world = new World(Abidjan.City, StartProfile.All[3], "Aya", 1);
+                        world.MoveTo(Abidjan.City.Find("abobo"), HousingType.Studio);
+                        SaveData data = world.Save();
+                        (data.cellX, data.cellY) = (x, y);
+                        world = World.Load(Abidjan.City, data, 1);
+                        Assert.DoesNotThrow(() => world.MoveTo(Abidjan.City.Find("yopougon"), type), $"{x} {y}");
+                    }
+        }
+
+        [Test]
+        public void HomeAndStreet_AreSeparate()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = Join("Koffi");
+            Do(koffi, ActionKind.GoOut);
+            Assert.That(koffi.Player.Instance, Is.Null, "pas de rue sans logement");
+            Do(koffi, ActionKind.MoveHome, "abobo", (int)HousingType.Studio);
+            Do(koffi, ActionKind.Say, "vous m'entendez ?");
+            Assert.That(aya.Chats, Is.Empty);
+
+            // Chaque commune a sa rue, mais on peut rejoindre un ami dans la sienne.
+            Do(koffi, ActionKind.GoOut);
+            Assert.That(koffi.Player.District.Commune.Id, Is.EqualTo("abobo"));
+            Befriend(aya, koffi);
+            Do(koffi, ActionKind.JoinFriend, aya.Id);
+            Assert.That(koffi.Player.Instance, Is.SameAs(aya.Player.Instance));
+
+            // Dans la rue, l'habitant ne dort pas à la maison en même temps.
+            Do(aya, ActionKind.UseFurniture, "", Protocol.Encode(new Cell(3, 6)));
+            for (int i = 0; i < 200; i++)
+            {
+                Wait(0.5);
+                Assert.That(aya.World.Player.State, Is.EqualTo(SimState.Idle).Or.EqualTo(SimState.Away));
+            }
+            Do(aya, ActionKind.GoHome);
+            Assert.That(koffi.All(ServerMessage.PlayerGone), Has.Count.EqualTo(1));
+            Assert.That(aya.World.Player.IsHome);
+        }
+
+        [Test]
+        public void Google_RecoversTheAccount_AndClosesTheOldPhone()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
+            Assert.That(server.LinkGoogle(aya.Id, "g1"), Is.Null);
+            Assert.That(server.LinkGoogle(koffi.Id, "g1"), Is.Not.Null);
+            Assert.That(server.Recover("inconnu"), Is.Null);
+
+            string token = server.Recover("g1");
+            Assert.That(aya.Closed);
+            Assert.That(Join("", aya.Token).Closed, "l'ancien secret ne vaut plus rien");
+            Phone back = Join("", token);
+            Assert.That(back.Id, Is.EqualTo(aya.Id));
+            Assert.That(Join("", token, NewServer()).Id, Is.EqualTo(aya.Id), "aussi après un redémarrage");
         }
 
         [Test]
         public void OfflineLife_ContinuesAndSurvivesARestart()
         {
-            Phone aya = Join("Aya");
+            Phone aya = JoinStreet("Aya");
             Do(aya, ActionKind.TakeJob, "banque");
             int money = aya.World.Money;
             server.Disconnect(aya.Player, aya);
             Wait(60);
-            Assert.That(server.District.Instances, Is.Empty);
+            Assert.That(Yopougon.Instances, Is.Empty);
 
             now = now.AddHours(14);
             GameServer restarted = NewServer();
-            Phone back = Join("", aya.Token, restarted);
+            Phone back = JoinStreet("", aya.Token, restarted);
             Assert.That(back.Player.Account.Name, Is.EqualTo("Aya"));
             Assert.That(back.World.DaysWorked, Is.InRange(8, 11));
-            Assert.That(back.World.Money, Is.GreaterThan(money + 300000));
+            Assert.That(back.World.Money, Is.GreaterThan(money + 200000), "deux salaires, moins deux mois de loyer");
             Assert.That(back.World.Clock.TotalMinutes, Is.EqualTo(SharedTime.At(now)).Within(0.01));
         }
 
         [Test]
         public void ShortDisconnection_KeepsThePlaceAndThePosition()
         {
-            Phone aya = Join("Aya"), koffi = Join("Koffi");
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
             Player before = aya.Player;
             server.Disconnect(aya.Player, aya);
             Wait(20);
             Assert.That(koffi.All(ServerMessage.PlayerGone), Is.Empty);
-            Phone back = Join("", aya.Token);
+            Phone back = JoinStreet("", aya.Token);
             Assert.That(back.Player, Is.SameAs(before));
             server.Disconnect(back.Player, aya);
             Assert.That(back.Player.IsConnected, "la vieille connexion ne coupe pas la nouvelle");
@@ -198,22 +334,22 @@ namespace SimsBabi.Server.Tests
         [Test]
         public void Instances_HoldThirty_AndGatherFriends()
         {
-            Phone aya = Join("Aya"), koffi = Join("Koffi");
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
             Befriend(aya, koffi);
             server.Disconnect(koffi.Player, koffi);
             Wait(60);
-            for (int i = 0; i < 60; i++) Join("Voisin" + i);
-            Assert.That(server.District.Instances, Has.Count.EqualTo(3));
-            Assert.That(server.District.Instances.Max(i => i.Players.Count), Is.EqualTo(30));
+            for (int i = 0; i < 60; i++) JoinStreet("Voisin" + i);
+            Assert.That(Yopougon.Instances, Has.Count.EqualTo(3));
+            Assert.That(Yopougon.Instances.Max(i => i.Players.Count), Is.EqualTo(30));
 
-            Phone back = Join("", koffi.Token);
+            Phone back = JoinStreet("", koffi.Token);
             Assert.That(back.Player.Instance, Is.SameAs(aya.Player.Instance), "place gardée pour un ami");
         }
 
         [Test]
         public void Block_HidesBothWays()
         {
-            Phone aya = Join("Aya"), lourd = Join("Lourd");
+            Phone aya = JoinStreet("Aya"), lourd = JoinStreet("Lourd");
             Befriend(aya, lourd);
             Do(aya, ActionKind.Block, lourd.Id);
             Assert.That(aya.Player.Account.Friends, Is.Empty);
@@ -229,7 +365,7 @@ namespace SimsBabi.Server.Tests
         [Test]
         public void Chat_IsFiltered_Limited_AndReported()
         {
-            Phone aya = Join("Aya"), koffi = Join("Koffi");
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
             Do(koffi, ActionKind.Say, "espèce de C0nnaaard, appelle le 07 08 09 10 11 ou va sur gagne-argent.com/x");
             Assert.That(aya.Chats[0], Is.EqualTo("espèce de •••, appelle le [numéro retiré] ou va sur [lien retiré]"));
             Do(koffi, ActionKind.Say, "le loyer est à 45 000 F, on se voit à 18h30 ?");
@@ -248,7 +384,7 @@ namespace SimsBabi.Server.Tests
         [Test]
         public void WrongTokenOrVersion_IsRefused()
         {
-            Assert.That(Join("Aya", "faux").Closed);
+            Assert.That(JoinStreet("Aya", "faux").Closed);
             var old = new Phone();
             Assert.That(server.Connect(old, Read(new PacketWriter(ClientMessage.Hello).Add(0))), Is.Null);
             Assert.That(old.All(ServerMessage.Refused), Has.Count.EqualTo(1));

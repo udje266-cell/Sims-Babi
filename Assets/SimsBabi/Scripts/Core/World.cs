@@ -67,6 +67,15 @@ namespace SimsBabi.Core
         /// <summary>Événement qui attend une réponse ; sans réponse, le choix gratuit s'applique.</summary>
         public LifeEvent PendingEvent { get; private set; }
 
+        /// <summary>Vrai quand le joueur est dans la rue : son habitant n'agit plus dans la maison.</summary>
+        public bool IsOutside { get; private set; }
+
+        /// <summary>Augmente quand le logement, un meuble ou un mur change.</summary>
+        public int HomeVersion { get; private set; }
+
+        /// <summary>Augmente quand un habitant change d'occupation ou de trajet.</summary>
+        public int PoseVersion { get; internal set; }
+
         public bool HasHome => Commune != null;
         public bool HasPower => Clock.TotalMinutes >= powerBackAt;
         public Goal CurrentGoal => GoalIndex < Goal.All.Count ? Goal.All[GoalIndex] : null;
@@ -183,6 +192,16 @@ namespace SimsBabi.Core
             return true;
         }
 
+        public void SetOutside(bool outside)
+        {
+            if (IsOutside == outside) return;
+            IsOutside = outside;
+            PoseVersion++;
+            if (outside) RemoveGuest();
+            if (Player.State == SimState.Away) return;
+            Player.Teleport(HomeTemplate.Entrance);
+        }
+
         public void CutPower(float minutes) => powerBackAt = Clock.TotalMinutes + minutes;
 
         // ---------------------------------------------------------------- Logement
@@ -193,14 +212,29 @@ namespace SimsBabi.Core
         public bool CanAfford(Commune commune, HousingType type) =>
             commune.Offers(type) && commune.EntryCost(type) <= MovingBudget;
 
+        public bool LivesIn(Commune commune, HousingType type) => Commune == commune && Housing == type && Rent > 0;
+
         public bool MoveTo(Commune commune, HousingType type)
         {
-            if (!CanAfford(commune, type)) return false;
+            if (!CanAfford(commune, type) || LivesIn(commune, type)) return false;
             LeaveHome();
             Money -= commune.EntryCost(type);
             Enter(commune, type, commune.Rent(type), commune.Rent(type) * Core.Housing.DepositMonths);
             Notify($"Bienvenue à {commune.Name} !");
             return true;
+        }
+
+        /// <summary>La famille n'héberge que ceux qui n'ont plus rien à leur portée.</summary>
+        public bool CanStayWithFamily
+        {
+            get
+            {
+                if (HasHome) return false;
+                foreach (Commune commune in City.Communes)
+                    for (int i = 0; i < Core.Housing.Count; i++)
+                        if (CanAfford(commune, (HousingType)i)) return false;
+                return true;
+            }
         }
 
         /// <summary>Solution de repli gratuite : une chambre chez un parent.</summary>
@@ -221,6 +255,7 @@ namespace SimsBabi.Core
             Money += Math.Max(0, Deposit - Debt);
             Debt = Deposit = UnpaidMonths = 0;
             Commune = null;
+            HomeVersion++;
         }
 
         void Enter(Commune commune, HousingType type, int rent, int deposit)
@@ -229,8 +264,10 @@ namespace SimsBabi.Core
             Housing = type;
             Rent = rent;
             Deposit = deposit;
-            BuildLot(type);
+            // D'abord devant la porte : personne ne doit se trouver là où un meuble va être posé.
             Player.Teleport(HomeTemplate.Entrance);
+            BuildLot(type);
+            HomeVersion++;
             HomeChanged?.Invoke();
         }
 
@@ -450,11 +487,11 @@ namespace SimsBabi.Core
             float hour = Clock.HourOfDay;
             if (Guest != null)
             {
-                if (hour >= GuestLeaves || hour < GuestArrives || Player.State == SimState.Away) RemoveGuest();
+                if (hour >= GuestLeaves || hour < GuestArrives || !Player.IsHome) RemoveGuest();
                 return;
             }
             if (lastGuestDay == Clock.Day || hour < GuestArrives || hour >= GuestLeaves - 1f) return;
-            if (Player.State == SimState.Away || Player.IsAsleep) return;
+            if (!Player.IsHome || Player.IsAsleep) return;
             lastGuestDay = Clock.Day;
             if (Random.NextDouble() < 0.4) return;
 
@@ -462,6 +499,7 @@ namespace SimsBabi.Core
             if (name == Player.Name || !Grid.IsFree(HomeTemplate.Entrance)) return;
             Guest = new SimAgent(this, name, HomeTemplate.Entrance, true);
             sims.Add(Guest);
+            PoseVersion++;
             SimsChanged?.Invoke();
             Notify($"{name} passe te saluer.");
         }
@@ -472,6 +510,7 @@ namespace SimsBabi.Core
             Player.OnSimRemoved(Guest);
             Guest.CancelAll();
             sims.Remove(Guest);
+            PoseVersion++;
             Guest = null;
             SimsChanged?.Invoke();
         }
@@ -488,7 +527,7 @@ namespace SimsBabi.Core
                 if (!Grid.IsFree(c)) return "Emplacement occupé.";
                 if (c == HomeTemplate.Entrance) return "Ça bloquerait l'entrée.";
                 foreach (SimAgent sim in sims)
-                    if (sim.State != SimState.Away && (sim.Cell == c || sim.NextCell == c)) return $"{sim.Name} est là.";
+                    if (sim.IsHome && (sim.Cell == c || sim.NextCell == c)) return $"{sim.Name} est là.";
                 foreach (Cell direction in HouseGrid.Directions)
                     if (candidate.Covers(c + direction) && Grid.HasWallBetween(c, c + direction))
                         return "Un mur gêne.";
@@ -504,6 +543,7 @@ namespace SimsBabi.Core
             var item = new Furniture(definition, origin, rotation, included);
             foreach (Cell c in item.Cells) Grid.SetBlocked(c, true);
             furniture.Add(item);
+            HomeVersion++;
             FurnitureAdded?.Invoke(item);
             return item;
         }
@@ -532,6 +572,7 @@ namespace SimsBabi.Core
             foreach (SimAgent sim in sims) sim.OnFurnitureRemoved(item);
             foreach (Cell c in item.Cells) Grid.SetBlocked(c, false);
             Money += item.Definition.ResaleValue;
+            HomeVersion++;
             FurnitureRemoved?.Invoke(item);
             return true;
         }
@@ -568,6 +609,7 @@ namespace SimsBabi.Core
             if (Grid.HasWall(edge))
             {
                 Grid.SetWall(edge, false);
+                HomeVersion++;
                 WallsChanged?.Invoke();
                 return true;
             }
@@ -596,6 +638,7 @@ namespace SimsBabi.Core
                 return false;
             }
             Grid.SetWall(edge, true);
+            HomeVersion++;
             WallsChanged?.Invoke();
             return true;
         }
@@ -646,41 +689,108 @@ namespace SimsBabi.Core
         {
             var world = new World(city, StartProfile.All[0], data.playerName, seed)
             {
-                Clock = new GameClock(data.totalMinutes),
-                Money = data.money, Provisions = data.provisions, gas = data.gas,
-                Education = (Education)data.education, studyPoints = data.studyPoints,
-                Commune = city.Find(data.communeId), Housing = (HousingType)data.housing,
-                Rent = data.rent, Deposit = data.deposit, Debt = data.debt,
-                UnpaidMonths = data.unpaidMonths, MonthsPaid = data.monthsPaid,
-                Job = Job.Find(data.jobId), JobLevel = data.jobLevel, DaysWorked = data.daysWorked, unpaidPay = data.unpaidPay,
-                Tontine = data.tontine ?? new Tontine(), Friendship = data.friendship, GoalIndex = data.goalIndex,
-                lastEventId = data.lastEventId, nextEventAt = data.nextEventAt, powerBackAt = data.powerBackAt,
-                PendingEvent = LifeEvents.Find(data.pendingEventId), lastGuestDay = data.lastGuestDay,
-                eventExpiresAt = data.eventExpiresAt
+                studyPoints = data.studyPoints, MonthsPaid = data.monthsPaid, unpaidPay = data.unpaidPay,
+                DaysWorked = data.daysWorked, lastEventId = data.lastEventId, nextEventAt = data.nextEventAt,
+                eventExpiresAt = data.eventExpiresAt, lastGuestDay = data.lastGuestDay
             };
+            world.ShowLife(data);
+            world.ShowHome(data);
             world.lastDay = world.Clock.Day;
-            for (int i = 0; i < Needs.Count; i++) world.Player.Needs[(NeedType)i] = data.needs[i];
             world.Player.LastWorkDay = data.lastWorkDay;
-
-            if (world.HasHome)
-            {
-                // Le plan redonne les pièces ; murs et meubles viennent de la sauvegarde.
-                world.BuildLot(world.Housing);
-                foreach (Furniture item in world.furniture)
-                    foreach (Cell c in item.Cells) world.Grid.SetBlocked(c, false);
-                world.furniture.Clear();
-                foreach (WallEdge wall in new List<WallEdge>(world.Grid.Walls)) world.Grid.SetWall(wall, false);
-                foreach (SaveData.Wall wall in data.walls)
-                    world.Grid.SetWall(new WallEdge(wall.x, wall.y, wall.vertical), true);
-                foreach (SaveData.Item item in data.furniture)
-                {
-                    var restored = new Furniture(FurnitureCatalog.Get(item.id), new Cell(item.x, item.y), item.rotation, item.included);
-                    foreach (Cell c in restored.Cells) world.Grid.SetBlocked(c, true);
-                    world.furniture.Add(restored);
-                }
-            }
             world.Player.LoadFrom(data);
             return world;
+        }
+
+        // ---------------------------------------------------------------- Copie sur le téléphone
+
+        /// <summary>Reprend l'argent, les besoins et la situation envoyés par le serveur.</summary>
+        public void ShowLife(SaveData data)
+        {
+            Clock = new GameClock(data.totalMinutes);
+            Money = data.money;
+            Provisions = data.provisions;
+            gas = data.gas;
+            Education = (Education)data.education;
+            Rent = data.rent;
+            Deposit = data.deposit;
+            Debt = data.debt;
+            UnpaidMonths = data.unpaidMonths;
+            Job = Job.Find(data.jobId);
+            JobLevel = data.jobLevel;
+            Tontine = data.tontine ?? new Tontine();
+            Friendship = data.friendship;
+            GoalIndex = data.goalIndex;
+            powerBackAt = data.powerBackAt;
+            PendingEvent = LifeEvents.Find(data.pendingEventId);
+            for (int i = 0; i < Needs.Count; i++) Player.Needs[(NeedType)i] = data.needs[i];
+        }
+
+        /// <summary>
+        /// Reprend le logement, les murs et les meubles. Seul ce qui a changé est annoncé :
+        /// l'affichage n'est refait en entier qu'à un déménagement.
+        /// </summary>
+        public void ShowHome(SaveData data)
+        {
+            Commune commune = City.Find(data.communeId);
+            var type = (HousingType)data.housing;
+            bool moved = commune != Commune || type != Housing;
+            Commune = commune;
+            Housing = type;
+
+            var before = new List<Furniture>(furniture);
+            var added = new List<Furniture>();
+            furniture.Clear();
+            Grid = new HouseGrid(HomeTemplate.LotWidth, HomeTemplate.LotHeight);
+            if (HasHome)
+            {
+                // Le plan redonne les pièces ; murs et meubles viennent des données.
+                var plan = new World(City, StartProfile.All[0], "", 0);
+                plan.BuildLot(type);
+                for (int x = 0; x < Grid.Width; x++)
+                    for (int y = 0; y < Grid.Height; y++)
+                        if (plan.Grid.IsIndoor(new Cell(x, y))) Grid.SetIndoor(new Cell(x, y));
+            }
+            foreach (SaveData.Wall wall in data.walls) Grid.SetWall(new WallEdge(wall.x, wall.y, wall.vertical), true);
+            foreach (SaveData.Item saved in data.furniture)
+            {
+                var origin = new Cell(saved.x, saved.y);
+                Furniture item = before.Find(f => f.Definition.Id == saved.id && f.Origin == origin
+                    && f.Rotation == saved.rotation && f.Included == saved.included);
+                if (item != null) before.Remove(item);
+                else added.Add(item = new Furniture(FurnitureCatalog.Get(saved.id), origin, saved.rotation, saved.included));
+                foreach (Cell c in item.Cells) Grid.SetBlocked(c, true);
+                furniture.Add(item);
+            }
+
+            if (moved)
+            {
+                HomeChanged?.Invoke();
+                return;
+            }
+            foreach (Furniture item in before) FurnitureRemoved?.Invoke(item);
+            foreach (Furniture item in added) FurnitureAdded?.Invoke(item);
+            WallsChanged?.Invoke();
+        }
+
+        public List<SimPose> Poses(long now)
+        {
+            var poses = new List<SimPose>();
+            foreach (SimAgent sim in sims) poses.Add(sim.Pose(now));
+            return poses;
+        }
+
+        public void ShowPoses(bool outside, List<SimPose> poses)
+        {
+            IsOutside = outside;
+            SimPose visitor = poses.Find(pose => pose.IsGuest);
+            if (Guest?.Name != visitor?.Name)
+            {
+                sims.Remove(Guest);
+                Guest = visitor != null ? new SimAgent(this, visitor.Name, HomeTemplate.Entrance, true) : null;
+                if (Guest != null) sims.Add(Guest);
+            }
+            foreach (SimPose pose in poses) (pose.IsGuest ? Guest : Player).Show(pose);
+            SimsChanged?.Invoke();
         }
     }
 }

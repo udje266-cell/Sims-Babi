@@ -23,6 +23,8 @@ namespace UnityEngine
         public static float Exp(float v) => MathF.Exp(v);
         public static float Ceil(float v) => MathF.Ceiling(v);
         public static float Tan(float v) => MathF.Tan(v);
+        public static float Sin(float v) => MathF.Sin(v);
+        public static int RoundToInt(float v) => (int)MathF.Round(v);
     }
 
     public struct Vector2
@@ -31,6 +33,10 @@ namespace UnityEngine
         public Vector2(float x, float y) { this.x = x; this.y = y; }
         public static Vector2 zero => default;
         public static Vector2 one => new(1, 1);
+        public Vector2 normalized => magnitude > 1e-6f ? this / magnitude : zero;
+        public static Vector2 Min(Vector2 a, Vector2 b) => new(MathF.Min(a.x, b.x), MathF.Min(a.y, b.y));
+        public static Vector2 Max(Vector2 a, Vector2 b) => new(MathF.Max(a.x, b.x), MathF.Max(a.y, b.y));
+        public static Vector2 operator -(Vector2 a) => new(-a.x, -a.y);
         public float magnitude => MathF.Sqrt(x * x + y * y);
         public static Vector2 operator +(Vector2 a, Vector2 b) => new(a.x + b.x, a.y + b.y);
         public static Vector2 operator -(Vector2 a, Vector2 b) => new(a.x - b.x, a.y - b.y);
@@ -123,6 +129,7 @@ namespace UnityEngine
         public Rect(float x, float y, float width, float height) { this.x = x; this.y = y; this.width = width; this.height = height; }
         public Rect(Vector2 position, Vector2 size) : this(position.x, position.y, size.x, size.y) { }
         public Vector2 size => new(width, height);
+        public Vector2 center => new(x + width / 2f, y + height / 2f);
         public float xMin => x; public float yMin => y; public float xMax => x + width; public float yMax => y + height;
         public bool Contains(Vector2 p) => p.x >= x && p.x <= xMax && p.y >= y && p.y <= yMax;
     }
@@ -196,6 +203,7 @@ namespace UnityEngine
         public GameObject gameObject;
         public Transform transform => gameObject.transform;
         public T GetComponent<T>() => gameObject.GetComponent<T>();
+        public T[] GetComponentsInChildren<T>(bool includeInactive) => gameObject.GetComponentsInChildren<T>();
         public string tag;
     }
 
@@ -237,6 +245,7 @@ namespace UnityEngine
         public T GetComponent<T>() => typeof(T) == typeof(RectTransform) ? (T)(object)transform : Components.OfType<T>().FirstOrDefault();
         public T[] GetComponentsInChildren<T>() => Components.OfType<T>().Concat(transform.Children.SelectMany(c => c.gameObject.GetComponentsInChildren<T>())).ToArray();
         public static GameObject CreatePrimitive(PrimitiveType type) => throw new NotSupportedException("Modèle manquant");
+        public T[] GetComponentsInChildren<T>(bool includeInactive) => GetComponentsInChildren<T>();
         public void Remove()
         {
             foreach (Transform child in transform.Children.ToArray()) child.gameObject.Remove();
@@ -341,6 +350,7 @@ namespace UnityEngine
         public static Sprite Create(Texture2D t, Rect r, Vector2 pivot, float ppu, uint extrude, SpriteMeshType type, Vector4 border) => new() { name = t.name };
     }
     public class Font : Object { }
+    public class TextAsset : Object { public string text; }
 
     public class Camera : Behaviour
     {
@@ -379,7 +389,7 @@ namespace UnityEngine
         public static ScreenOrientation orientation;
         public static bool autorotateToPortrait, autorotateToPortraitUpsideDown, autorotateToLandscapeLeft, autorotateToLandscapeRight;
     }
-    public static class Application { public static int targetFrameRate; public static bool runInBackground; }
+    public static class Application { public static int targetFrameRate; public static bool runInBackground; public static void OpenURL(string url) => Console.WriteLine("page " + url); }
     public static class Time { public static float deltaTime, unscaledDeltaTime, unscaledTime; }
     public static class PlayerPrefs
     {
@@ -409,6 +419,7 @@ namespace UnityEngine
                 loaded = go;
             }
             else if (File.Exists($"{Folder}/{path}.png")) loaded = new Texture2D();
+            else if (File.Exists($"{Folder}/{path}.txt")) loaded = new TextAsset { text = File.ReadAllText($"{Folder}/{path}.txt") };
             else if (File.Exists($"{Folder}/{path}.ttf")) loaded = new Font();
             if (loaded is null) throw new FileNotFoundException(path);
             loaded.name = Path.GetFileName(path);
@@ -424,6 +435,15 @@ namespace UnityEngine
     public enum RenderMode { ScreenSpaceOverlay }
     public class Canvas : Behaviour { public RenderMode renderMode; }
     public enum TextAnchor { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter, MiddleRight }
+    public static class RectTransformUtility
+    {
+        public static bool ScreenPointToLocalPointInRectangle(RectTransform rect, Vector2 screen, Camera camera, out Vector2 local)
+        {
+            Rect w = rect.World;
+            local = screen * (900f / Screen.height) - new Vector2(w.x + w.width * rect.pivot.x, w.y + w.height * rect.pivot.y);
+            return true;
+        }
+    }
     public enum VerticalWrapMode { Truncate, Overflow }
 }
 
@@ -461,6 +481,8 @@ namespace UnityEngine.UI
     public class ChangeEvent { public Action<string> Handlers; public void AddListener(Action<string> a) => Handlers += a; }
     public class InputField : Behaviour
     {
+        public enum ContentType { Standard, IntegerNumber }
+        public ContentType contentType;
         string value = "";
         public Text textComponent; public Graphic placeholder; public int characterLimit; public ChangeEvent onValueChanged = new();
         public string text
@@ -477,7 +499,22 @@ namespace UnityEngine.UI
     }
     public class ScrollRect : Behaviour { public RectTransform viewport, content; public bool horizontal, vertical; public float scrollSensitivity; }
     public class RectMask2D : Behaviour { }
-    public class Shadow : Behaviour { public Color effectColor; }
+    public class Shadow : Behaviour { public Color effectColor; public Vector2 effectDistance; }
+    public class Outline : Shadow { }
+    public class VertexHelper
+    {
+        public readonly List<Vector2> Points = new(); public readonly List<Color> Colors = new(); public readonly List<int> Triangles = new();
+        public int currentVertCount => Points.Count;
+        public void Clear() { Points.Clear(); Colors.Clear(); Triangles.Clear(); }
+        public void AddVert(Vector2 position, Color color, Vector2 uv) { Points.Add(position); Colors.Add(color); }
+        public void AddTriangle(int a, int b, int c) { Triangles.Add(a); Triangles.Add(b); Triangles.Add(c); }
+    }
+    public class MaskableGraphic : Graphic
+    {
+        protected virtual void OnPopulateMesh(VertexHelper mesh) { }
+        public void SetVerticesDirty() { }
+        public VertexHelper Draw() { var mesh = new VertexHelper(); OnPopulateMesh(mesh); return mesh; }
+    }
 }
 
 namespace UnityEngine.EventSystems
@@ -494,7 +531,8 @@ namespace UnityEngine.EventSystems
                     results.Add(new RaycastResult { gameObject = go });
         }
     }
-    public class PointerEventData { public Vector2 position; public PointerEventData(EventSystem system) { } }
+    public interface IPointerClickHandler { void OnPointerClick(PointerEventData eventData); }
+    public class PointerEventData { public Camera pressEventCamera; public Vector2 position; public PointerEventData(EventSystem system) { } }
     public struct RaycastResult { public GameObject gameObject; }
 }
 

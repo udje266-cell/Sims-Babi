@@ -5,7 +5,7 @@ Simulation de vie en ligne qui se passe à Abidjan, pour mobile, en paysage. Uni
 ## Lancer
 
 1. Le serveur, sur l'ordinateur : installer le [SDK .NET 8](https://dotnet.microsoft.com/download), puis `cd Serveur && dotnet run`. Il écoute sur le port 8080.
-2. Le jeu : ouvrir ce dossier avec Unity **6000.3.31f1**, puis la scène `Assets/SimsBabi/Scenes/Maison.unity`, et appuyer sur **Play**. La rue est créée au lancement.
+2. Le jeu : ouvrir ce dossier avec Unity **6000.3.31f1**, puis la scène `Assets/SimsBabi/Scenes/Maison.unity`, et appuyer sur **Play**. Tout le décor est créé au lancement.
 
 ### Deux téléphones Android
 
@@ -14,6 +14,14 @@ Simulation de vie en ligne qui se passe à Abidjan, pour mobile, en paysage. Uni
 3. **File > Build Profiles > Android > Build**, puis installer l'APK sur les deux téléphones.
 
 Pour un vrai lancement, le serveur doit être derrière HTTPS et l'adresse commencer par `wss://` : en `ws://`, le secret du compte circule en clair.
+
+### Retrouver son compte avec Google
+
+La liaison est désactivée tant que le serveur n'a pas ses identifiants Google :
+
+1. Avoir une adresse publique en HTTPS pour le serveur. Google refuse les adresses locales du type `192.168.…`.
+2. Dans la [console Google Cloud](https://console.cloud.google.com/apis/credentials), créer un identifiant OAuth de type **Application Web**, avec l'URI de redirection `https://<adresse du serveur>/compte/google/retour`.
+3. Lancer le serveur avec les variables d'environnement `Google__ClientId`, `Google__ClientSecret` et `Google__AdressePublique` (`https://<adresse du serveur>`). Le secret ne va jamais dans le dépôt ni dans le jeu.
 
 ## Organisation
 
