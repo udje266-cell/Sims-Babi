@@ -33,6 +33,15 @@ namespace SimsBabi.Core.Online
         /// <summary>Fin de cette attente, à l'heure du serveur, ou 0.</summary>
         public long Until;
 
+        /// <summary>UriDeliver : le nom du maquis, les plats commandés et leur prix ; Price est alors celui de la livraison.</summary>
+        public string Kitchen = "", Meal = "";
+        public int Food;
+
+        /// <summary>Où est le livreur, pour qui n'est pas dans la rue.</summary>
+        public MapPoint Place;
+        public bool IsDelivery => Service == Service.UriDeliver;
+        public int Total => Price + Food;
+
         /// <summary>Ce que le chauffeur touche, commission retirée.</summary>
         public int Gain => Fares.Gain(Price);
     }
@@ -43,6 +52,9 @@ namespace SimsBabi.Core.Online
         public int Id;
         public Service Service;
         public string ClientName = "", From = "", To = "";
+
+        /// <summary>UriDeliver : où prendre la commande.</summary>
+        public string Kitchen = "";
         public int Price;
         public bool WithWave;
         public long Until;

@@ -81,11 +81,11 @@ namespace SimsBabi.Game
                 Ui.Label(row.transform, new Rect(94f, 46f, 400f, 38f), Lines[i], Ui.Small, Ui.Muted);
                 Ui.Label(row.transform, new Rect(Width - 2f * Pad - 210f, 6f, 190f, 44f), $"dès {Ui.Money(Fares.Street(service, 1))}", Ui.Small, Ui.GoldEdge, TextAnchor.MiddleRight);
             }
-            Ui.Button(panel, new Rect(Pad, Header + Services.Length * Row, Width - 2f * Pad, Ui.Touch), client.World.Garage.Car != null ? "Ma voiture" : "Avoir ma voiture", Ui.Accent, () =>
+            Ui.Button(panel, new Rect(Pad, Header + Services.Length * Row, Width - 2f * Pad, Ui.Touch), client.World.Garage.Car != null ? $"Ma {client.World.Garage.Car.Noun}" : "Avoir ma voiture ou ma moto", Ui.Accent, () =>
             {
                 Close();
                 cars.Toggle();
-            }, Ui.Small, "voiture");
+            }, Ui.Small, client.World.Garage.Car?.IsMoto == true ? "moto" : "voiture");
         }
 
         void DrawPlaces(Service service)

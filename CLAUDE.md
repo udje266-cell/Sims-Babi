@@ -45,7 +45,8 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - Seuls les amis du propriétaire montent. Il choisit de leur laisser le volant ou non, et reprend sa voiture quand il veut.
   - La route qui sort d'une commune mène à la commune voisine, avec tous les passagers.
   - Limite de 40 km/h, tolérance de 5. Un policier à moins de 20 mètres met 10 000 F d'amende, une fois par minute au plus.
-  - Reste à faire : feux, bouchons, péage, moto, gbaka et woro-woro, police en voiture.
+  - Conduite automatique (demandée par le créateur) : le bouton « Auto » suit le trajet du GPS d'une commune à l'autre, et un doigt sur le volant ou une pédale rend la main. Elle roule à 29 km/h au plus, comme les chauffeurs du jeu, pour que conduire soi-même rapporte plus. Elle marche pendant une course, mais accepter une course reste un geste du joueur.
+  - Reste à faire : feux, bouchons, péage, gbaka et woro-woro, police en voiture.
 - UriGo (étape 7) : réglages proposés, que le créateur peut changer.
   - Prix : 400 F de base et 400 F par commune traversée ; bouchons (7 h à 9 h 30 et 17 h à 20 h) +30 %, nuit +20 %, Confort +40 %. Commission de 20 %.
   - On commande dans la rue, avec un téléphone à applications et une puce. Les chauffeurs joueurs en ligne, à deux communes au plus, ont 20 secondes pour accepter ; sinon le jeu envoie sa voiture. Elle attend le client 60 secondes. On paie à l'arrivée, puis on note et on laisse 0, 200 ou 500 F.
@@ -53,6 +54,11 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - Au volant, un GPS montre la rue et trace le trajet jusqu'à l'arrivée ou jusqu'à la route à prendre (demandé par le créateur). Hors course, on touche la carte pour choisir une commune.
   - Chauffeur joueur : au volant de sa voiture, il reçoit aussi des clients du jeu, qui notent la vitesse, les chocs et les amendes. Confort après 10 courses et 4,6 de note. La même paire de joueurs gagne deux fois moins à chaque nouvelle course du jour.
   - Sans téléphone, bouton « Trajet » dans la rue : gbaka (100 F + 100 F par commune, départ en 15 s), woro-woro (150 + 150, 9 s), taxi (300 + 300, 4 s), en liquide. Le gbaka fait perdre la trace à la police ; le taxi et le woro-woro ne s'arrêtent pas pour un joueur poursuivi.
+- UriDeliver (étape 7) : réglages proposés, que le créateur peut changer.
+  - On commande de chez soi ou dans la rue, trois plats au plus, dans les maquis et garbadromes de la commune. Livraison : 500 F et 10 F par mètre, plus chère aux bouchons et la nuit. On paie les plats et la livraison à la réception, en liquide ou avec La Vague.
+  - Livreurs joueurs d'abord (20 secondes), livreur du jeu ensuite. Il prend la commande au maquis, puis s'arrête à la porte. Il n'entre jamais.
+  - Livreur joueur : en ligne et sur sa moto, il reçoit des livraisons ; en voiture, des courses UriGo. Il a 90 secondes pour livrer, puis perd un quart de sa course ; après trois minutes de plus, un autre s'en charge.
+  - Moto : Yamadja Cryptonne, une place et un coffre, à acheter (750 000 F neuve, 350 000 d'occasion) ou à louer 3 000 F par jour de jeu. Il faut le permis.
 
 # VISION
 Jeu mobile Android en 3D, en ligne, toujours en paysage, sous Unity 6. Une simulation de vie à Abidjan : créer son personnage, se loger, travailler, conduire, se faire des amis. Référence de style et de profondeur : Les Sims 3 sur mobile. Personnages, objets, logos et noms originaux, aucune marque réelle.

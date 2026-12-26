@@ -16,6 +16,9 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Commune où elle mène.</summary>
         public string To;
+
+        /// <summary>Faux si un obstacle coupe la chaussée avant elle.</summary>
+        internal bool IsOnRoad;
     }
 
     /// <summary>Ce qu'une voiture peut faire d'une rue : où elle roule, où elle se gare, et par où elle en sort.</summary>
@@ -80,6 +83,7 @@ namespace SimsBabi.Core.Online
                 foreach (Side side in new[] { Side.West, Side.East, Side.South, Side.North })
                     if (neighbours[(int)side].Length > 0) FindExits(side, neighbours[(int)side].Split('|'));
             FindParkings();
+            foreach (RoadExit exit in exits) exit.IsOnRoad = StreetMap.Distance(ParkNear(exit.Place).Place, exit.Place) < NearRoadMeters;
         }
 
         // ---------------------------------------------------------------- Sol
@@ -329,13 +333,33 @@ namespace SimsBabi.Core.Online
             return path.ToArray();
         }
 
+        /// <summary>La sortie la plus proche vers une commune voisine, ou vers n'importe laquelle si aucune n'est donnée. Une sortie que la chaussée n'atteint pas passe en dernier.</summary>
+        public RoadExit ExitTo(string communeId, MapPoint from)
+        {
+            RoadExit best = null;
+            float nearest = float.MaxValue;
+            foreach (RoadExit exit in exits)
+            {
+                if (communeId != null && exit.To != communeId) continue;
+                float distance = StreetMap.Distance(exit.Place, from) + (exit.IsOnRoad ? 0f : OffRoadMeters);
+                if (distance >= nearest) continue;
+                nearest = distance;
+                best = exit;
+            }
+            return best;
+        }
+
+        /// <summary>Mètres ajoutés au bout d'un chemin pour franchir la sortie.</summary>
+        public const int BeyondExit = 8;
+        const float NearRoadMeters = 3f, OffRoadMeters = 1000f;
+
         /// <summary>Chemin jusqu'à une sortie, prolongé hors du plan pour la franchir.</summary>
         public MapPoint[] RouteOut(MapPoint from, RoadExit exit)
         {
             var path = new List<MapPoint>(Route(from, exit.Place));
             MapPoint last = path[path.Count - 1];
             float x = exit.Side == Side.West ? -1f : exit.Side == Side.East ? 1f : 0f, y = exit.Side == Side.South ? -1f : exit.Side == Side.North ? 1f : 0f;
-            for (int i = 1; i <= 8; i++) path.Add(new MapPoint(last.X + x * i, last.Y + y * i));
+            for (int i = 1; i <= BeyondExit; i++) path.Add(new MapPoint(last.X + x * i, last.Y + y * i));
             return path.ToArray();
         }
 

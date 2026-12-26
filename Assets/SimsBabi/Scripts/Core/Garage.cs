@@ -12,6 +12,13 @@ namespace SimsBabi.Core
         public string File;
         /// <summary>Prix neuve, puis d'occasion, relevés à Abidjan (voir Docs/PRIX_VEHICULES.md).</summary>
         public int Price, UsedPrice, Seats;
+
+        /// <summary>Une moto : pour deux, et pour livrer avec UriDeliver.</summary>
+        public bool IsMoto;
+        public string Noun => IsMoto ? "moto" : "voiture";
+
+        /// <summary>Location pour une journée de jeu, ou 0 si personne ne la loue.</summary>
+        public int RentPrice;
         public int PriceOf(bool isUsed) => isUsed ? UsedPrice : Price;
 
         /// <summary>En mètres par seconde, puis en mètres par seconde carrée.</summary>
@@ -25,6 +32,7 @@ namespace SimsBabi.Core
 
         public int KilometersPerHour => (int)Math.Round(TopSpeed * 3.6f);
 
+        /// <summary>Les motos en dernier : le jeu prend les premières voitures pour ses chauffeurs.</summary>
         public static readonly IReadOnlyList<CarModel> All = new[]
         {
             new CarModel
@@ -34,13 +42,18 @@ namespace SimsBabi.Core
             },
             new CarModel
             {
-                Id = "desire", Name = "Soussouki Désiré", File = "desire", Price = 10000000, UsedPrice = 5000000, Seats = 4, TopSpeed = 15f, Acceleration = 3.8f,
+                Id = "desire", Name = "Soussouki Désiré", File = "desire", Price = 10000000, UsedPrice = 5000000, RentPrice = 10000, Seats = 4, TopSpeed = 15f, Acceleration = 3.8f,
                 Tank = 37f, KilometersPerLitre = 1.9f, HalfWidth = 0.87f, HalfLength = 1.99f
             },
             new CarModel
             {
                 Id = "karite", Name = "Tontonya Karité", File = "karite", Price = 16500000, UsedPrice = 6500000, Seats = 4, TopSpeed = 17f, Acceleration = 4.6f,
                 Tank = 50f, KilometersPerLitre = 1.6f, HalfWidth = 0.89f, HalfLength = 2.28f
+            },
+            new CarModel
+            {
+                Id = "cryptonne", Name = "Yamadja Cryptonne", File = "cryptonne", Price = 750000, UsedPrice = 350000, RentPrice = 3000, IsMoto = true, Seats = 1,
+                TopSpeed = 14f, Acceleration = 4.2f, Tank = 4f, KilometersPerLitre = 5f, HalfWidth = 0.37f, HalfLength = 0.98f
             },
         };
 
@@ -131,14 +144,13 @@ namespace SimsBabi.Core
         public const int PaintPrice = 25000, ResalePercent = 70, ColorCount = 6;
         /// <summary>Prix du litre à la pompe, puis en bidon au bord de la route.</summary>
         public const int FuelPrice = 820, CanPrice = 1000;
-        public const int RepairPrice = 1200;
+        public const int RepairPrice = 1200, MotoRepairPrice = 200;
 
         /// <summary>Limite en ville, et l'amende de celui qui la dépasse devant un policier.</summary>
         public const int SpeedLimit = 40, SpeedingFine = 10000;
 
-        /// <summary>Voiture louée à un propriétaire contre une recette par jour, et mensualités manquées avant la saisie.</summary>
-        public const int RentPrice = 10000, MaxMissed = 2;
-        public const string RentedModel = "desire";
+        /// <summary>Mensualités manquées avant la saisie.</summary>
+        public const int MaxMissed = 2;
         const float UsedWear = 30f;
 
         public const float MaxWear = 100f, WornOut = 70f;
@@ -187,6 +199,7 @@ namespace SimsBabi.Core
 
         /// <summary>Courses faites, et la note moyenne laissée par les clients ; 5 pour un débutant.</summary>
         public int Rides { get; private set; }
+        public int Deliveries { get; private set; }
         int stars, rated;
         public float Rating => rated == 0 ? 5f : stars / (float)rated;
         public bool HasComfort => Rides >= Fares.ComfortRides && Rating >= Fares.ComfortRating;
@@ -239,7 +252,7 @@ namespace SimsBabi.Core
         public string WhyCannotBuy(CarModel model, int deal)
         {
             if (!HasLicence) return "Il faut le permis";
-            if (Car != null) return IsRented ? "Rends d'abord la voiture louée" : "Vends d'abord ta voiture";
+            if (Car != null) return IsRented ? $"Rends d'abord la {Car.Noun} louée" : $"Vends d'abord ta {Car.Noun}";
             CarLoan loan = CarLoan.Of(model, deal);
             if (loan.IsLoan && world.Salary < loan.SalaryNeeded) return $"La banque demande un salaire de {Francs.Of(loan.SalaryNeeded)}";
             int missing = loan.Deposit - (world.Funds - world.DirtyMoney);
@@ -264,7 +277,7 @@ namespace SimsBabi.Core
             LoanPayment = loan.Payment;
             LoanMonths = loan.Months;
             LoanMissed = 0;
-            world.Notify(loan.IsLoan ? $"La voiture est à toi ! {Francs.Of(loan.Payment)} par mois, {loan.Months} mois." : "La voiture est à toi ! Elle t'attend dans la rue.");
+            world.Notify(loan.IsLoan ? $"La {model.Noun} est à toi ! {Francs.Of(loan.Payment)} par mois, {loan.Months} mois." : $"La {model.Noun} est à toi ! Elle t'attend dans la rue.");
             return true;
         }
 
@@ -290,7 +303,7 @@ namespace SimsBabi.Core
 
         public string WhyCannotSell()
         {
-            if (Car == null) return "Tu n'as pas de voiture";
+            if (Car == null) return "Tu n'as rien à vendre";
             if (IsRented) return "Elle n'est pas à toi";
             int missing = LoanLeft - Resale - world.Funds;
             return missing > 0 ? $"Il manque {Francs.Of(missing)} pour solder le crédit" : null;
@@ -307,7 +320,7 @@ namespace SimsBabi.Core
             int left = Resale - LoanLeft;
             if (left >= 0) world.Earn(left);
             else world.TryPay(-left, "Solde du crédit auto");
-            world.Notify(LoanLeft > 0 ? $"Voiture vendue et crédit soldé : {(left >= 0 ? "+" : "−")}{Francs.Of(Math.Abs(left))}." : $"Voiture vendue : {Francs.Of(left)}.");
+            world.Notify(LoanLeft > 0 ? $"Vente faite et crédit soldé : {(left >= 0 ? "+" : "−")}{Francs.Of(Math.Abs(left))}." : $"Vente faite : {Francs.Of(left)}.");
             Lose();
             return true;
         }
@@ -324,7 +337,7 @@ namespace SimsBabi.Core
                 return false;
             }
             LoanLeft = LoanPayment = LoanMonths = LoanMissed = 0;
-            world.Notify("Crédit soldé. La voiture est toute à toi.");
+            world.Notify($"Crédit soldé. La {Car.Noun} est toute à toi.");
             return true;
         }
 
@@ -340,58 +353,61 @@ namespace SimsBabi.Core
                 LoanMonths = LoanLeft == 0 ? 0 : Math.Max(1, LoanMonths - LoanMissed - 1);
                 LoanMissed = 0;
                 if (LoanLeft == 0) LoanPayment = 0;
-                world.Notify(LoanLeft == 0 ? "Dernière mensualité payée : la voiture est toute à toi." : $"Crédit auto payé : {Francs.Of(due)}");
+                world.Notify(LoanLeft == 0 ? $"Dernière mensualité payée : la {Car.Noun} est toute à toi." : $"Crédit auto payé : {Francs.Of(due)}");
                 return;
             }
             if (LoanMissed + 1 < MaxMissed || !canSeize)
             {
                 LoanMissed = Math.Min(MaxMissed - 1, LoanMissed + 1);
-                world.Notify($"Crédit auto impayé : {Francs.Of(due)}. Encore un mois et la banque reprend la voiture.");
+                world.Notify($"Crédit auto impayé : {Francs.Of(due)}. Encore un mois et la banque reprend la {Car.Noun}.");
                 return;
             }
+            world.Notify($"La banque a repris ta {Car.Noun} : deux mensualités impayées.");
             Lose();
-            world.Notify("La banque a repris ta voiture : deux mensualités impayées.");
         }
 
         /// <summary>Somme due après tant de mois d'intérêts.</summary>
         int Owed(int months) => (int)Math.Round(LoanLeft * Math.Pow(1.0 + CarLoan.RatePercent / 1200.0, months));
 
-        public string WhyCannotRent()
+        /// <summary>Renvoie null si la location est possible, sinon la raison. Garder le même véhicule un jour de plus l'est aussi.</summary>
+        public string WhyCannotRent(CarModel model)
         {
             if (!HasLicence) return "Il faut le permis";
-            if (Car != null) return IsRented ? null : "Tu as déjà ta voiture";
-            return world.Funds < RentPrice ? $"Il faut {Francs.Of(RentPrice)}" : null;
+            if (Car != null && (!IsRented || Car != model)) return IsRented ? $"Rends d'abord la {Car.Noun} louée" : $"Tu as déjà ta {Car.Noun}";
+            return world.Funds < model.RentPrice ? $"Il faut {Francs.Of(model.RentPrice)}" : null;
         }
 
-        /// <summary>Loue une voiture pour une journée de jeu, ou garde celle que l'on a un jour de plus.</summary>
-        public bool Rent()
+        /// <summary>Loue un véhicule pour une journée de jeu, ou garde celui que l'on a un jour de plus.</summary>
+        public bool Rent(CarModel model)
         {
-            string problem = WhyCannotRent() ?? (world.Funds < RentPrice ? $"Il faut {Francs.Of(RentPrice)}" : null);
+            if (model.RentPrice == 0) return false;
+            string problem = WhyCannotRent(model);
             if (problem != null)
             {
                 world.Notify(problem + ".");
                 return false;
             }
-            world.TryPay(RentPrice, "Location de voiture");
+            world.TryPay(model.RentPrice, $"Location de {model.Noun}");
             if (!IsRented)
             {
-                Receive(CarModel.Find(RentedModel), 0);
+                Receive(model, 0);
                 IsUsed = true;
                 Wear = UsedWear;
                 rentedUntil = world.Clock.TotalMinutes;
             }
             rentedUntil += GameClock.MinutesPerDay;
-            world.Notify("Voiture louée pour une journée de jeu. L'essence est à ta charge.");
+            world.Notify($"La {model.Noun} est louée pour une journée de jeu. L'essence est à ta charge.");
             return true;
         }
 
         public void ReturnRental()
         {
             if (!IsRented) return;
+            world.Notify($"La {Car.Noun} louée est rendue.");
             Lose();
-            world.Notify("La voiture louée est rendue.");
         }
 
+        public void AddDelivery() => Deliveries++;
         public void AddRide() => Rides++;
 
         /// <summary>Note d'un client, de 1 à 5 ; 0 s'il n'en a pas laissé.</summary>
@@ -421,7 +437,7 @@ namespace SimsBabi.Core
             return true;
         }
 
-        public int RepairCost => (int)Math.Ceiling(Wear) * RepairPrice;
+        public int RepairCost => (int)Math.Ceiling(Wear) * (Car != null && Car.IsMoto ? MotoRepairPrice : RepairPrice);
 
         public bool Repair()
         {
@@ -432,7 +448,7 @@ namespace SimsBabi.Core
                 return false;
             }
             Wear = 0f;
-            world.Notify("Voiture réparée, elle tourne comme une neuve.");
+            world.Notify("C'est réparé, elle tourne comme une neuve.");
             return true;
         }
 
@@ -464,8 +480,8 @@ namespace SimsBabi.Core
             Kilometers += kilometers;
             Fuel = Math.Max(0f, Fuel - kilometers / Car.KilometersPerLitre);
             Wear = Math.Min(MaxWear, Wear + kilometers / KilometersPerWear + Math.Max(0f, shock - HarmlessShock) * WearPerShock);
-            if (wasRunning && !CanRun) world.Notify(IsBroken ? "Panne ! Fais réparer la voiture." : "Panne sèche ! Achète un bidon d'essence.");
-            else if (!wasTired && Wear >= WornOut) world.Notify("La voiture fatigue. Passe au garage avant la panne.");
+            if (wasRunning && !CanRun) world.Notify(IsBroken ? $"Panne ! Fais réparer la {Car.Noun}." : "Panne sèche ! Achète un bidon d'essence.");
+            else if (!wasTired && Wear >= WornOut) world.Notify($"La {Car.Noun} fatigue. Passe au garage avant la panne.");
         }
 
         /// <summary>L'amende se paie tout de suite, ou s'ajoute aux factures.</summary>
@@ -479,7 +495,7 @@ namespace SimsBabi.Core
         {
             hasLicence = HasLicence, examStep = ExamStep, mistakes = Mistakes, examSeed = examSeed, car = Car?.Id ?? "", color = Color, fuel = Fuel, wear = Wear,
             kilometers = Kilometers, isLent = IsLent, isUsed = IsUsed, loanLeft = LoanLeft, loanPayment = LoanPayment, loanMonths = LoanMonths, loanMissed = LoanMissed,
-            rentedUntil = rentedUntil, rides = Rides, stars = stars, rated = rated
+            rentedUntil = rentedUntil, rides = Rides, deliveries = Deliveries, stars = stars, rated = rated
         };
 
         internal void LoadFrom(SaveData data)
@@ -502,6 +518,7 @@ namespace SimsBabi.Core
             LoanMissed = saved.loanMissed;
             rentedUntil = saved.rentedUntil;
             Rides = saved.rides;
+            Deliveries = saved.deliveries;
             stars = saved.stars;
             rated = saved.rated;
         }

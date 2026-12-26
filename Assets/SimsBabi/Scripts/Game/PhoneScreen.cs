@@ -142,7 +142,7 @@ namespace SimsBabi.Game
 
         /// <summary>Ce qui fait refaire la page. Une conversation ne refait que ses lignes, pour garder ce que l'on tape.</summary>
         string State => $"{Phone.Version} {client.FriendsVersion} {world.Money} {world.DirtyMoney} {world.StayUntil} {world.Debt} {world.IsOwner} {world.Commune?.Id} "
-            + $"{client.TripVersion} {client.StreetCommuneId} {client.IsDriving} {world.Garage.HasLicence} {world.Garage.Car?.Id} {world.Garage.Rides}";
+            + $"{client.TripVersion} {client.StreetCommuneId} {client.IsDriving} {world.Garage.HasLicence} {world.Garage.Car?.Id} {world.Garage.Rides} {world.Garage.Deliveries} {kitchens?.IsCompleted}";
 
         public void Tick(GameClock now)
         {
@@ -243,16 +243,9 @@ namespace SimsBabi.Game
             App("La Vague", "crabe", ColorOf("vague"), ShowWave);
             App("Réseau", "reseau", ColorOf(Phone.Sim?.operatorId), ShowNetwork);
             if (!hasSim) return;
-            App("UriGo", "voiture", new Color(0.2f, 0.21f, 0.26f), ShowRides, true, client.Trip != null ? 1 : 0);
-            App("UriDeliver", "colis", new Color(0.62f, 0.42f, 0.16f), () => ShowSoon("UriDeliver", "Ton plat livré à la porte."), true);
+            App("UriGo", "voiture", RideColor, ShowRides, true, client.Trip != null && client.Trip.Service == Service.UriGo ? 1 : 0);
+            App("UriDeliver", "colis", MealColor, ShowMeals, true, client.Trip != null && client.Trip.IsDelivery ? 1 : 0);
             App("Immo", "maison", EstateColor, ShowEstate, true);
-        }
-
-        void ShowSoon(string name, string line)
-        {
-            Head(name, new Color(0.3f, 0.31f, 0.36f));
-            Ui.Label(page, new Rect(30f, TitleHeight + 160f, Inside - 60f, 60f), "Bientôt disponible", Ui.Heading, Ui.GoldEdge, TextAnchor.MiddleCenter);
-            Ui.Label(page, new Rect(30f, TitleHeight + 226f, Inside - 60f, 90f), line, Ui.Body, Ui.Muted, TextAnchor.UpperCenter);
         }
 
         // ---------------------------------------------------------------- Contacts et appels

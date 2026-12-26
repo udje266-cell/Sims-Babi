@@ -13,6 +13,8 @@ namespace SimsBabi.Game
         static readonly Color RideColor = new Color(0.2f, 0.21f, 0.26f);
         const float MapHeight = 236f, DotSize = 26f;
 
+        /// <summary>L'application ouverte : UriGo ou UriDeliver.</summary>
+        Service app;
         bool isDriverTab, ridesWithWave, wantsComfort;
         Commune rideTo;
         int stars = 5, tip;
@@ -24,22 +26,31 @@ namespace SimsBabi.Game
 
         float Bottom => Height - 2f * Edge - StatusHeight - Ui.Touch - 14f;
 
-        /// <summary>Ouvre UriGo depuis la rue, sans passer par l'accueil.</summary>
+        /// <summary>Ouvre la course ou la commande en cours depuis la rue, sans passer par l'accueil.</summary>
         public void OpenRides()
         {
             if (Phone.Handset == null) return;
             Open(ShowHome);
-            if (Phone.HasSim && Phone.IsSmart) Go(ShowRides);
+            if (Phone.HasSim && Phone.IsSmart) Go(client.Trip != null && client.Trip.IsDelivery ? ShowMeals : (Action)ShowRides);
         }
 
-        /// <summary>Course commandée avec l'application ; le gbaka et le taxi n'en font pas partie.</summary>
-        RemoteTrip Ride => client.Trip != null && !Fares.IsStreet(client.Trip.Service) ? client.Trip : null;
+        /// <summary>La course ou la livraison en cours dans l'application ouverte.</summary>
+        RemoteTrip Ride => client.Trip != null && client.Trip.Service == app ? client.Trip : null;
 
         void ShowRides()
         {
+            app = Service.UriGo;
             Head("UriGo", RideColor);
-            RemoteTrip ride = Ride;
-            if (ride != null) isDriverTab = ride.IsDriver;
+            float y = ShowTripTabs("Conduire");
+            if (isDriverTab) ShowDriving(y);
+            else if (Ride != null) ShowMyTrip(y);
+            else ShowDestinations(y);
+        }
+
+        /// <summary>Client à gauche, travailleur à droite. Renvoie le haut de la page.</summary>
+        float ShowTripTabs(string work)
+        {
+            if (Ride != null) isDriverTab = Ride.IsDriver;
             float half = (Column - 10f) / 2f;
             void Side(int column, string label, bool isDriver) => Ui.Tab(page, new Rect(Pad + column * (half + 10f), TitleHeight, half, Ui.Touch), label, isDriverTab == isDriver, () =>
             {
@@ -47,12 +58,14 @@ namespace SimsBabi.Game
                 Draw();
             });
             Side(0, "Commander", false);
-            Side(1, "Conduire", true);
-            float y = TitleHeight + 102f;
-            if (isDriverTab) ShowDriving(y);
-            else if (ride != null && ride.Phase == TripPhase.Rating) ShowRating(ride, y);
-            else if (ride != null) ShowRide(ride, y);
-            else ShowDestinations(y);
+            Side(1, work, true);
+            return TitleHeight + 102f;
+        }
+
+        void ShowMyTrip(float y)
+        {
+            if (Ride.Phase == TripPhase.Rating) ShowRating(Ride, y);
+            else ShowRide(Ride, y);
         }
 
         // ---------------------------------------------------------------- Commander
@@ -148,19 +161,20 @@ namespace SimsBabi.Game
             Ui.Label(page, new Rect(Pad + 6f, y, Column - 12f, 46f), Headline(ride), Ui.Body);
             rideWait = Ui.Label(page, new Rect(Pad + 6f, y + 44f, Column - 12f, 40f), "", Ui.Small, Ui.Muted);
             y += 92f;
-            if (ride.CarId.Length > 0)
+            if (ride.PartnerName.Length > 0)
             {
                 Image card = Ui.Box(page, new Rect(Pad, y, Column, 104f), Ui.Card);
                 Ui.Box(card.transform, new Rect(18f, 22f, 60f, 60f), CarMenu.Paints[ride.Color % CarMenu.Paints.Length], "_rond");
-                Ui.Icon(card.transform, new Rect(32f, 36f, 32f, 32f), "voiture", ride.Color == 0 || ride.Color == 1 || ride.Color == 5 ? Ui.Ink : Color.white);
+                Ui.Icon(card.transform, new Rect(32f, 36f, 32f, 32f), ride.IsDelivery ? "moto" : "voiture", ride.Color == 0 || ride.Color == 1 || ride.Color == 5 ? Ui.Ink : Color.white);
                 Ui.Label(card.transform, new Rect(94f, 10f, Column - 190f, 44f), ride.PartnerName, Ui.Body);
-                Ui.Label(card.transform, new Rect(94f, 52f, Column - 110f, 40f), CarModel.Find(ride.ModelId)?.Name ?? "", Ui.Small, Ui.Muted);
+                Ui.Label(card.transform, new Rect(94f, 52f, Column - 110f, 40f), ride.IsDelivery ? "Livreur à moto" : CarModel.Find(ride.ModelId)?.Name ?? "", Ui.Small, Ui.Muted);
                 Ui.Icon(card.transform, new Rect(Column - 104f, 18f, 30f, 30f), "etoile", Ui.GoldEdge);
                 Ui.Label(card.transform, new Rect(Column - 68f, 10f, 60f, 44f), ride.Rating.ToString("0.0").Replace('.', ','), Ui.Small);
                 y += 114f;
             }
-            PriceLine(ref y, $"Vers {world.City.Find(ride.To).Name}", $"{Ui.Money(ride.Price)}, {(ride.WithWave ? "La Vague" : "liquide")}", Ui.GoldEdge);
-            if (ride.Phase == TripPhase.Waiting) Ui.Button(page, new Rect(Pad, Bottom, Column, Ui.Touch), "Monter", Ui.Accent, () => GetIn(ride), Ui.Body, "voiture");
+            PriceLine(ref y, ride.IsDelivery ? ride.Kitchen : $"Vers {world.City.Find(ride.To).Name}", $"{Ui.Money(ride.Total)}, {(ride.WithWave ? "La Vague" : "liquide")}", Ui.GoldEdge);
+            if (ride.IsDelivery && ride.Phase == TripPhase.Riding) Ui.Label(page, new Rect(Pad + 6f, Bottom, Column - 12f, Ui.Touch), MealText(ride.Meal), Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
+            else if (ride.Phase == TripPhase.Waiting) Ui.Button(page, new Rect(Pad, Bottom, Column, Ui.Touch), "Monter", Ui.Accent, () => GetIn(ride), Ui.Body, "voiture");
             else if (ride.CanSkip) Ui.Button(page, new Rect(Pad, Bottom, Column, Ui.Touch), "Passer le trajet", Ui.Accent, () => client.Do(ActionKind.SkipRide), Ui.Body, "rapide");
             else if (ride.Phase != TripPhase.Riding) Ui.Button(page, new Rect(Pad, Bottom, Column, Ui.Touch), "Annuler, c'est gratuit", Ui.Card, () => client.Do(ActionKind.CancelRide), Ui.Body);
         }
@@ -179,10 +193,10 @@ namespace SimsBabi.Game
             Image frameBox = Ui.Box(page, new Rect(Pad, y, Column, MapHeight), StreetPlan.Land);
             frameBox.gameObject.AddComponent<RectMask2D>();
             myDot = carDot = null;
-            if (!client.IsInStreet) return;
-            plan = new StreetPlan(frameBox.transform, new Vector2(Column, MapHeight), StreetMap.Of(client.StreetCommuneId));
+            if (!client.IsInStreet && !ride.IsDelivery) return;
+            plan = new StreetPlan(frameBox.transform, new Vector2(Column, MapHeight), StreetMap.Of(ride.IsDelivery ? ride.To : client.StreetCommuneId));
             if (ride.TargetCommuneId == plan.CommuneId) plan.Move(plan.AddDot(DotSize, Ui.GoldEdge), ride.Target);
-            carDot = plan.AddDot(DotSize, Ui.Accent, "voiture");
+            carDot = plan.AddDot(ride.IsDelivery ? DotSize + 8f : DotSize, Ui.Accent, ride.IsDelivery ? "moto" : "voiture");
             myDot = plan.AddDot(DotSize, Color.white);
             TickRide();
         }
@@ -191,15 +205,18 @@ namespace SimsBabi.Game
         void TickRide()
         {
             RemoteTrip ride = Ride;
-            if (ride == null || path[path.Count - 1] != ShowRides || isDriverTab) return;
+            if (ride == null || isDriverTab || path[path.Count - 1] != ShowRides && path[path.Count - 1] != ShowMeals) return;
             if (rideWait != null) rideWait.text = TripHud.Detail(client);
-            if (myDot == null || !client.IsInStreet || plan.CommuneId != client.StreetCommuneId) return;
-            bool isHere = client.Cars.TryGetValue(ride.CarId, out RemoteCar car);
-            if (carDot.gameObject.activeSelf != isHere) carDot.gameObject.SetActive(isHere);
+            if (myDot == null) return;
+            bool isInPlan = client.IsInStreet && plan.CommuneId == client.StreetCommuneId;
+            bool isHere = client.Cars.TryGetValue(ride.CarId, out RemoteCar car) && isInPlan;
+            bool isCarShown = isHere || ride.IsDelivery && ride.Phase != TripPhase.Searching;
+            if (carDot.gameObject.activeSelf != isCarShown) carDot.gameObject.SetActive(isCarShown);
             if (isHere) plan.Move(carDot, car.At(client.Now).Place);
-            if (client.Me == null) return;
-            bool isAboard = client.MyCar != null;
-            if (myDot.gameObject.activeSelf == isAboard) myDot.gameObject.SetActive(!isAboard);
+            else if (isCarShown) plan.Move(carDot, ride.Place);
+            bool isWalking = isInPlan && client.Me != null && client.MyCar == null;
+            if (myDot.gameObject.activeSelf != isWalking) myDot.gameObject.SetActive(isWalking);
+            if (!isWalking) return;
             client.Me.Walk.At(client.Now, out MapPoint mine, out _);
             plan.Move(myDot, mine);
         }
@@ -208,7 +225,7 @@ namespace SimsBabi.Game
 
         void ShowRating(RemoteTrip ride, float y)
         {
-            Ui.Label(page, new Rect(30f, y + 6f, Inside - 60f, 50f), $"Te voilà à {world.City.Find(ride.To).Name} !", Ui.Body, null, TextAnchor.MiddleCenter);
+            Ui.Label(page, new Rect(30f, y + 6f, Inside - 60f, 50f), ride.IsDelivery ? "Bon appétit !" : $"Te voilà à {world.City.Find(ride.To).Name} !", Ui.Body, null, TextAnchor.MiddleCenter);
             Ui.Label(page, new Rect(30f, y + 58f, Inside - 60f, 44f), $"Comment était {ride.PartnerName} ?", Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
             y += 116f;
             float step = Inside / 5f;
@@ -236,7 +253,7 @@ namespace SimsBabi.Game
                 });
             }
             y += Ui.Touch + 12f;
-            Ui.Label(page, new Rect(Pad + 6f, y, Column - 12f, 80f), $"Payé {(ride.WithWave ? "avec La Vague" : "en liquide")}, comme la course.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
+            Ui.Label(page, new Rect(Pad + 6f, y, Column - 12f, 80f), $"Payé {(ride.WithWave ? "avec La Vague" : "en liquide")}, comme la {(ride.IsDelivery ? "commande" : "course")}.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
             Ui.Button(page, new Rect(Pad, Bottom, Column, Ui.Touch), "Envoyer la note", Ui.Accent, () =>
             {
                 client.Do(ActionKind.RateRide, "", stars + tip * 8);
@@ -250,8 +267,10 @@ namespace SimsBabi.Game
         void ShowDriving(float y)
         {
             Garage garage = world.Garage;
+            bool isMeals = app == Service.UriDeliver, hasRightOne = garage.Car != null && garage.Car.IsMoto == isMeals;
             string problem = !garage.HasLicence ? "Passe d'abord le permis : bouton Trajet, dans la rue."
-                : garage.Car == null ? "Il te faut une voiture. Achète-la, prends un crédit ou loue-la à la journée : bouton Trajet, dans la rue." : null;
+                : hasRightOne ? null : isMeals ? "Il te faut une moto. Achète-la ou loue-la à la journée : bouton Trajet, dans la rue."
+                : "Il te faut une voiture. Achète-la, prends un crédit ou loue-la à la journée : bouton Trajet, dans la rue.";
             float third = (Column - 20f) / 3f;
             void Fact(int column, string value, string label)
             {
@@ -259,16 +278,19 @@ namespace SimsBabi.Game
                 Ui.Label(box.transform, new Rect(0f, 12f, third, 50f), value, Ui.Heading, null, TextAnchor.MiddleCenter);
                 Ui.Label(box.transform, new Rect(0f, 62f, third, 38f), label, Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
             }
-            Fact(0, garage.Rides.ToString(), "courses");
+            Fact(0, (isMeals ? garage.Deliveries : garage.Rides).ToString(), isMeals ? "livraisons" : "courses");
             Fact(1, garage.Rating.ToString("0.0").Replace('.', ','), "note");
-            Fact(2, garage.HasComfort ? "Oui" : "Non", "Confort");
+            Fact(2, isMeals ? $"{100 - Fares.CommissionPercent} %" : garage.HasComfort ? "Oui" : "Non", isMeals ? "pour toi" : "Confort");
             y += 126f;
-            Ui.Label(page, new Rect(Pad + 6f, y, Column - 12f, 120f), garage.HasComfort ? "Tu reçois aussi les courses Confort, payées 40 % de plus."
+            Ui.Label(page, new Rect(Pad + 6f, y, Column - 12f, 120f), isMeals ? "Prends la commande au maquis, puis arrête-toi à la porte du client. En retard, tu perds un quart de la course."
+                : garage.HasComfort ? "Tu reçois aussi les courses Confort, payées 40 % de plus."
                 : $"Confort s'ouvre après {Fares.ComfortRides} courses, avec une note de {Fares.ComfortRating.ToString("0.0").Replace('.', ',')} au moins. Il paie 40 % de plus.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
             y += 126f;
-            Ui.Label(page, new Rect(Pad + 6f, y, Column - 12f, 80f), $"UriGo garde {Fares.CommissionPercent} %. L'essence et l'entretien sont pour toi.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
+            Ui.Label(page, new Rect(Pad + 6f, y, Column - 12f, 80f), $"{(isMeals ? "UriDeliver" : "UriGo")} garde {Fares.CommissionPercent} %. L'essence et l'entretien sont pour toi.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
             y += 92f;
-            string state = problem ?? (!client.IsWorking ? "Tu es hors ligne." : client.IsDriving ? "En ligne. Une course peut arriver à tout moment." : "En ligne. Monte au volant de ta voiture pour recevoir des courses.");
+            string state = problem ?? (!client.IsWorking ? "Tu es hors ligne." : client.IsDriving ? "En ligne. Une commande peut arriver à tout moment."
+                : "En ligne. Monte sur ta moto pour recevoir des commandes.");
+            if (!isMeals && problem == null && client.IsWorking) state = client.IsDriving ? "En ligne. Une course peut arriver à tout moment." : "En ligne. Monte au volant de ta voiture pour recevoir des courses.";
             Ui.Label(page, new Rect(Pad + 6f, y, Column - 12f, 124f), state, Ui.Body, problem != null ? Ui.Warning : client.IsWorking ? Ui.Gain : Color.white, TextAnchor.UpperLeft);
             if (problem != null) return;
             Ui.Button(page, new Rect(Pad, Bottom, Column, Ui.Touch), client.IsWorking ? "Se mettre hors ligne" : "Se mettre en ligne", client.IsWorking ? Ui.Card : Ui.Accent,

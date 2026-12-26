@@ -944,6 +944,17 @@ namespace SimsBabi.Core
             if (!TryPay(amount, label) && HasHome) Debt += amount;
         }
 
+        /// <summary>Le repas est livré : on paie, puis on mange.</summary>
+        public void EatDelivered(IEnumerable<Dish> dishes, int total, bool withWave)
+        {
+            PayRide(total, withWave, "UriDeliver");
+            foreach (Dish dish in dishes)
+            {
+                dish.ApplyTo(Player.Needs);
+                Report(dish.Id);
+            }
+        }
+
         /// <summary>Recette d'une course, là où le client a payé.</summary>
         public void EarnRide(int amount, bool withWave, string label)
         {

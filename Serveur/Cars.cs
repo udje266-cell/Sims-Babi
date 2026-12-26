@@ -70,7 +70,10 @@ namespace SimsBabi.Server
                     if (garage.Sell() && player.OwnCar != null) PutAway(player.OwnCar, "La voiture est vendue.");
                     return true;
                 case ActionKind.RepayCar: garage.Repay(); return true;
-                case ActionKind.RentCar: garage.Rent(); return true;
+                case ActionKind.RentCar:
+                    CarModel rented = CarModel.Find(action.Text) ?? garage.Car;
+                    if (rented != null) garage.Rent(rented);
+                    return true;
                 case ActionKind.ReturnCar:
                     if (garage.IsRented && player.OwnCar != null) PutAway(player.OwnCar, "La voiture louée est rendue.");
                     garage.ReturnRental();
@@ -190,13 +193,13 @@ namespace SimsBabi.Server
 
         static string WhyCannotBoard(Player player, Car car, bool wantsToDrive)
         {
-            bool isOwner = player == car.Owner, isClient = car.Trip != null && car.Trip.Client == player && !wantsToDrive;
+            bool isOwner = player == car.Owner, isDelivery = car.Trip != null && car.Trip.IsDelivery, isClient = car.Trip != null && !isDelivery && car.Trip.Client == player && !wantsToDrive;
             if (isClient && car.Trip.Phase == TripPhase.Coming) return "Attends qu'elle s'arrête près de toi";
             if (car.Chauffeur != null)
             {
                 if (wantsToDrive) return "Le chauffeur garde le volant";
                 // Un client peut emmener ses amis.
-                if (!isClient && (car.Trip == null || car.Trip.Phase != TripPhase.Waiting && car.Trip.Phase != TripPhase.Riding || !car.Trip.Client.Account.Friends.Contains(player.Account.Id)))
+                if (!isClient && (car.Trip == null || isDelivery || car.Trip.Phase != TripPhase.Waiting && car.Trip.Phase != TripPhase.Riding || !car.Trip.Client.Account.Friends.Contains(player.Account.Id)))
                     return "Cette voiture attend quelqu'un d'autre";
             }
             else if (!isOwner && !isClient && !car.Owner.Account.Friends.Contains(player.Account.Id)) return "Seuls ses amis peuvent monter";

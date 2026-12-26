@@ -42,6 +42,7 @@ namespace SimsBabi.Game
         const float Reach = 0.8f, DeadZone = 0.06f;
 
         RectTransform zone, knob;
+        Image icon;
 
         /// <summary>De -1, à gauche, à 1, à droite.</summary>
         public float Value { get; private set; }
@@ -55,10 +56,13 @@ namespace SimsBabi.Game
             Ui.Icon(zone, Side(26f), "precedent", Ui.Muted);
             Ui.Icon(zone, Side(zone.sizeDelta.x - 78f), "suivant", Ui.Muted);
             pad.knob = Ui.Box(zone, new Rect(0f, (zone.sizeDelta.y - Knob) / 2f, Knob, Knob), Color.white, "_rond").rectTransform;
-            Ui.Icon(pad.knob, new Rect(26f, 26f, 64f, 64f), "voiture", Ui.Ink);
+            pad.icon = Ui.Icon(pad.knob, new Rect(26f, 26f, 64f, 64f), "voiture", Ui.Ink);
             pad.Set(0f);
             return pad;
         }
+
+        /// <summary>Montre une moto ou une voiture au milieu du volant.</summary>
+        public void Show(string name) => icon.sprite = Ui.Sprite(name);
 
         public void OnPointerDown(PointerEventData finger)
         {

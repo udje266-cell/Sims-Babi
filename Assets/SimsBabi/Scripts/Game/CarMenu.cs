@@ -22,6 +22,7 @@ namespace SimsBabi.Game
         };
 
         enum Page { Garage, Paint, Sell, Door, Deal, Loan }
+        enum ShopTab { Used, New, Rent }
 
         readonly OnlineClient client;
         readonly RectTransform panel, pill;
@@ -29,7 +30,8 @@ namespace SimsBabi.Game
         Page page;
         RemoteCar door, near;
         int color, deposit, duration;
-        bool isNewCar;
+        ShopTab tab;
+        bool IsNew => tab == ShopTab.New;
         CarModel wanted;
         string drawn = "";
 
@@ -107,7 +109,7 @@ namespace SimsBabi.Game
         bool IsMine(RemoteCar car) => car.Id == client.PlayerId;
         bool IsFriend(RemoteCar car) => client.FindFriend(car.Id) is Friend friend && friend.State != FriendState.AskedMe;
         static bool IsPiloted(RemoteCar car) => car.Id.StartsWith(RemotePlayer.NpcPrefix, StringComparison.Ordinal);
-        string NameOf(RemoteCar car) => IsMine(car) ? "Ta voiture" : $"Voiture de {car.OwnerName}";
+        string NameOf(RemoteCar car) => IsMine(car) ? $"Ta {car.Model.Noun}" : $"{(car.Model.IsMoto ? "Moto" : "Voiture")} de {car.OwnerName}";
 
         bool IsOutside => client.Cars.ContainsKey(client.PlayerId);
 
@@ -117,7 +119,7 @@ namespace SimsBabi.Game
             get
             {
                 if (page == Page.Door) return $"{door.Id} {door.IsLent} {DriverOf(door)} {Garage.HasLicence}";
-                return $"{page} {color} {isNewCar} {deposit} {duration} {client.World.Salary} {Garage.LoanLeft} {Garage.LoanMissed} {Garage.RentLeft / 60.0:0} {Garage.ExamStep} {Garage.Mistakes} {Garage.HasLicence} {Garage.Car?.Id} {Garage.Color} {Garage.Fuel:0} {Garage.Wear:0} "
+                return $"{page} {color} {tab} {deposit} {duration} {client.World.Salary} {Garage.LoanLeft} {Garage.LoanMissed} {Garage.RentLeft / 60.0:0} {Garage.ExamStep} {Garage.Mistakes} {Garage.HasLicence} {Garage.Car?.Id} {Garage.Color} {Garage.Fuel:0} {Garage.Wear:0} "
                     + $"{Garage.IsLent} {IsOutside} {client.World.Funds} {client.World.DirtyMoney}";
             }
         }
@@ -185,38 +187,49 @@ namespace SimsBabi.Game
 
         void DrawShop()
         {
-            Frame("Une voiture", (CarModel.All.Count + 2) * Row);
-            for (int i = 0; i < 2; i++)
+            Frame("Voiture ou moto", 5f * Row);
+            const float third = (Width - 2f * Pad - 24f) / 3f;
+            string[] labels = { "Occasion", "Neuf", "Louer" };
+            for (int i = 0; i < labels.Length; i++)
             {
-                bool isNew = i == 1;
-                Ui.Tab(panel, new Rect(Pad + i * (Half + 12f), Header, Half, Ui.Touch), isNew ? "Neuve" : "Occasion", isNewCar == isNew, () => isNewCar = isNew);
+                var pick = (ShopTab)i;
+                Ui.Tab(panel, new Rect(Pad + i * (third + 12f), Header, third, Ui.Touch), labels[i], tab == pick, () => tab = pick);
             }
-            for (int i = 0; i < CarModel.All.Count; i++)
+            float y = Header + Row;
+            foreach (CarModel model in CarModel.All)
             {
-                CarModel model = CarModel.All[i];
-                Image row = Ui.Box(panel, new Rect(Pad, Header + (i + 1) * Row, Width - 2f * Pad, Ui.Touch), Ui.Card);
+                bool isRent = tab == ShopTab.Rent;
+                if (isRent && model.RentPrice == 0) continue;
+                string problem = isRent ? Garage.WhyCannotRent(model) : null;
+                Image row = Ui.Box(panel, new Rect(Pad, y, Width - 2f * Pad, Ui.Touch), Ui.Card);
                 Ui.MakeClickable(row, () =>
                 {
+                    if (isRent)
+                    {
+                        if (problem == null) client.Do(ActionKind.RentCar, model.Id);
+                        return;
+                    }
                     wanted = model;
-                    deposit = client.World.Funds >= model.PriceOf(!isNewCar) ? 0 : 1;
+                    deposit = client.World.Funds >= model.PriceOf(!IsNew) ? 0 : 1;
                     duration = CarLoan.Durations.Length - 1;
                     Open(Page.Deal);
                 });
-                Ui.Icon(row.transform, new Rect(20f, 26f, 40f, 40f), "voiture");
+                Ui.Icon(row.transform, new Rect(20f, 26f, 40f, 40f), model.IsMoto ? "moto" : "voiture");
                 Ui.Label(row.transform, new Rect(78f, 6f, 320f, 44f), model.Name, Ui.Small);
-                Ui.Label(row.transform, new Rect(78f, 46f, 320f, 38f), $"{model.KilometersPerHour} km/h, {model.Seats} places", Ui.Small, Ui.Muted);
-                Ui.Label(row.transform, new Rect(Width - 2f * Pad - 250f, 0f, 230f, Ui.Touch), Ui.Money(model.PriceOf(!isNewCar)), Ui.Small, Ui.GoldEdge, TextAnchor.MiddleRight);
+                Ui.Label(row.transform, new Rect(78f, 46f, 420f, 38f), problem ?? $"{model.KilometersPerHour} km/h, {(model.IsMoto ? "coffre pour livrer" : $"{model.Seats} places")}", Ui.Small, problem != null ? Ui.Warning : Ui.Muted);
+                Ui.Label(row.transform, new Rect(Width - 2f * Pad - 250f, 0f, 230f, Ui.Touch), isRent ? $"{Ui.Money(model.RentPrice)} / jour" : Ui.Money(model.PriceOf(!IsNew)), Ui.Small, Ui.GoldEdge,
+                    TextAnchor.MiddleRight);
+                y += Row;
             }
-            string problem = Garage.WhyCannotRent();
-            Wide((CarModel.All.Count + 1) * Row, problem ?? $"Louer une journée, {Ui.Money(Garage.RentPrice)}", problem == null ? Ui.Accent : Ui.Disabled,
-                () => client.Do(ActionKind.RentCar), "horloge");
+            if (tab != ShopTab.Rent) return;
+            Line(y - Header + 8f, "Une journée de jeu dure une heure. L'essence est à ta charge. Une moto sert aussi à livrer avec UriDeliver.", 130f);
         }
 
         /// <summary>L'offre complète avant de signer : couleur, apport, durée, mensualité.</summary>
         void DrawDeal()
         {
             const float swatches = 96f, line = 40f;
-            int deal = CarLoan.Encode(color, !isNewCar, deposit, duration);
+            int deal = CarLoan.Encode(color, !IsNew, deposit, duration);
             CarLoan loan = CarLoan.Of(wanted, deal);
             float height = swatches + Row + (loan.IsLoan ? Row + 3f * line : line) + 10f + Row;
             Frame($"{wanted.Name}", height);
@@ -248,7 +261,7 @@ namespace SimsBabi.Game
                 Fact("Chaque mois de jeu", Ui.Money(loan.Payment), Ui.GoldEdge);
                 Fact($"Coût du crédit à {CarLoan.RatePercent} % par an", Ui.Money(loan.Cost));
             }
-            else Fact(isNewCar ? "Neuve" : "D'occasion", Ui.Money(loan.Deposit), Ui.GoldEdge);
+            else Fact(IsNew ? "Neuf" : "D'occasion", Ui.Money(loan.Deposit), Ui.GoldEdge);
             y += 10f;
             string problem = Garage.WhyCannotBuy(wanted, deal);
             if (problem != null)
@@ -270,8 +283,8 @@ namespace SimsBabi.Game
             Frame("Crédit auto", 180f + 2f * Row);
             Line(0f, $"{Ui.Money(Garage.LoanPayment)} par mois de jeu, encore {Garage.LoanMonths} mois.", 44f);
             Line(44f, $"Reste dû : {Ui.Money(Garage.LoanLeft)}", 48f, false);
-            Line(96f, Garage.LoanMissed > 0 ? "Un mois impayé. Au prochain, la banque reprend la voiture." : "Après deux mois impayés de suite, la banque reprend la voiture.", 80f);
-            Wide(180f, "Vendre la voiture", Ui.Card, () => Open(Page.Sell), "vendre");
+            Line(96f, Garage.LoanMissed > 0 ? $"Un mois impayé. Au prochain, la banque reprend la {Garage.Car.Noun}." : $"Après deux mois impayés de suite, la banque reprend la {Garage.Car.Noun}.", 80f);
+            Wide(180f, $"Vendre la {Garage.Car.Noun}", Ui.Card, () => Open(Page.Sell), "vendre");
             bool canRepay = client.World.Funds >= Garage.LoanLeft;
             Button(0f, 180f + Row, Half, "Retour", Ui.Card, () => Open(Page.Garage));
             Button(Half + 12f, 180f + Row, Half, canRepay ? "Tout rembourser" : "Pas assez d'argent", canRepay ? Ui.Accent : Ui.Disabled, () =>
@@ -310,15 +323,15 @@ namespace SimsBabi.Game
 
             bool isJailed = client.World.Law.IsJailed;
             if (IsOutside) Cell(0, "Ranger", true, Ui.Card, () => client.Do(ActionKind.StoreCar), "maison");
-            else Cell(0, "Faire venir", client.IsInStreet && !isJailed, Ui.Accent, () => client.Do(ActionKind.TakeCar), "voiture");
+            else Cell(0, "Faire venir", client.IsInStreet && !isJailed, Ui.Accent, () => client.Do(ActionKind.TakeCar), Garage.Car.IsMoto ? "moto" : "voiture");
             // La pompe est moins chère que le bidon, mais le téléphone ne sait pas s'il y a une station ici.
             int can = Garage.RefuelPrice(false);
             Cell(1, can > 0 ? $"Plein, {Ui.Money(can)}" : "Plein fait", can > 0, Ui.Card, () => client.Do(ActionKind.Refuel), "gaz");
             Cell(2, Garage.Wear >= 1f ? $"Réparer, {Ui.Money(Garage.RepairCost)}" : "Rien à réparer", Garage.Wear >= 1f, Ui.Card, () => client.Do(ActionKind.RepairCar), "ok");
             if (isRented)
             {
-                Cell(3, $"Un jour, {Ui.Money(Garage.RentPrice)}", client.World.Funds >= Garage.RentPrice, Ui.Card, () => client.Do(ActionKind.RentCar), "horloge");
-                Cell(4, "Rendre la voiture", true, Ui.Card, () => client.Do(ActionKind.ReturnCar), "fermer");
+                Cell(3, $"Un jour, {Ui.Money(Garage.Car.RentPrice)}", client.World.Funds >= Garage.Car.RentPrice, Ui.Card, () => client.Do(ActionKind.RentCar, Garage.Car.Id), "horloge");
+                Cell(4, $"Rendre la {Garage.Car.Noun}", true, Ui.Card, () => client.Do(ActionKind.ReturnCar), "fermer");
                 return;
             }
             Cell(3, "Repeindre", true, Ui.Card, () =>
@@ -353,7 +366,7 @@ namespace SimsBabi.Game
 
         void DrawSale()
         {
-            Frame("Vendre ta voiture ?", 100f + Row);
+            Frame($"Vendre ta {Garage.Car.Noun} ?", 100f + Row);
             string problem = Garage.WhyCannotSell();
             Line(0f, Garage.LoanLeft > 0 ? $"Reprise {Ui.Money(Garage.Resale)}, moins {Ui.Money(Garage.LoanLeft)} de crédit. {problem}"
                 : $"Le garage t'en donne {Ui.Money(Garage.Resale)}, payés en liquide. Le permis reste à toi.", 88f);
@@ -373,7 +386,7 @@ namespace SimsBabi.Game
             Frame(NameOf(door), isFriend ? 60f + 2f * Row : 100f);
             if (!isFriend)
             {
-                Line(0f, IsPiloted(door) ? "Un chauffeur UriGo. Il attend son client." : "Seuls ses amis peuvent monter.", 88f);
+                Line(0f, IsPiloted(door) ? door.Model.IsMoto ? "Un livreur UriDeliver, avec une commande." : "Un chauffeur UriGo, avec son client." : "Seuls ses amis peuvent monter.", 88f);
                 return;
             }
             Line(0f, driver != null ? $"{driver} est au volant." : isMine ? "Personne au volant." : door.IsLent ? "Tu peux conduire, ton ami te la prête." : "Ton ami garde le volant.", 48f);

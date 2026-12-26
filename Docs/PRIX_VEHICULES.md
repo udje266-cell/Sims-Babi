@@ -9,6 +9,9 @@ Le créateur veut les vrais prix (26 décembre 2026). Relevés le 26 décembre 2
 | Soussouki Expresso | 8 500 000 | 4 500 000 | neuf : [koto.ci](https://koto.ci/guide-auto/voitures-neuves/marque/suzuki/19) ; occasion : annonces de 3,85 à 5,8 millions sur [CoinAfrique](https://ci.coinafrique.com/categorie/voitures/suzuki) |
 | Soussouki Désiré | 10 000 000 | 5 000 000 | mêmes sources ; annonces 2022 à 2024 de 3,85 à 6,8 millions |
 | Tontonya Karité | 16 500 000 | 6 500 000 | berline de même taille : neuve sur [auto.ci](https://www.auto.ci/voiture-toyota-corolla-d-4-t-neuf-abidjan-108544), annonces de 2017 de 5,7 à 6,8 millions sur [CoinAfrique](https://ci.coinafrique.com/categorie/voitures/toyota) |
+| Yamadja Cryptonne (moto) | 750 000 | 350 000 | neuf : 745 000 pour la Crypton chez le concessionnaire du Burkina, même franc CFA ([Banabaana](https://www.banabaana.com/ann_vendeur.php?id=41017)), faute de prix neuf ivoirien ; occasion : motos de 300 000 à 460 000 sur [CoinAfrique](https://ci.coinafrique.com/categorie/motos-et-scooters/yamaha), de 300 000 à 800 000 d'après [Beezy](https://blog.iambeezy.app/fr/devenir-livreur-abidjan-2026/) |
+
+Location de moto : 60 000 à 85 000 F par mois à Abidjan d'après la même page de Beezy, soit 2 000 à 2 800 F par jour ; le jeu prend 3 000 F par jour.
 
 Une autre source donne des prix neufs plus hauts ([Wilyz](https://wilyz.com/blog/acheter-suzuki-2026-cote-divoire-guide-complet)). Les prix d'annonce se négocient.
 
@@ -16,7 +19,7 @@ Une autre source donne des prix neufs plus hauts ([Wilyz](https://wilyz.com/blog
 Fourchettes neuves en millions, d'après [Erooamba](https://erooamba.com/posts/catalogue-marques-voitures-cote-divoire-2026) ; à croiser avec des annonces avant de les mettre dans le jeu.
 
 Ravi 22 à 32 ; Hiluxe 25 à 35 ; Croisé 40 à 70 ; Souple 8 à 11 ; Élantard 12 à 18 ; Toussotte 18 à 26 ; Cératée 12 à 18 ; Sportagé 17 à 25 ; Klaxio 9 à 13 ; Kangourou 11 à 16 ; 2-Sans-Huile 10 à 14 ; Partenerf 10 à 15 ; Elle-Deux-Sans 22 à 30 ; Pasjéro 35 à 55 ; Classe Eh 55 à 95 ; Série Noire 42 à 72.
-Motos : aucun prix ivoirien trouvé pour les deux modèles qui ont inspiré la Cryptonne et l'Au Max.
+Moto Au Max : seulement une occasion de 2018 à 1 200 000 à Cocody ; elle ne se vend pas encore dans le jeu.
 
 ## Crédit auto
 - Taux de 8 à 14 % par an selon la banque ([Erooamba](https://erooamba.com/simulateurs/credit-auto)) : le jeu prend 11 %.

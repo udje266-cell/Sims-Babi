@@ -2,7 +2,7 @@ using System;
 
 namespace SimsBabi.Core.Online
 {
-    /// <summary>Un chauffeur géré par le serveur : il suit un chemin avec les mêmes pédales et le même volant qu'un joueur.</summary>
+    /// <summary>Un chauffeur qui suit un chemin avec les mêmes pédales et le même volant qu'un joueur : ceux du serveur, et la conduite automatique.</summary>
     public sealed class Pilot
     {
         const float CruiseSpeed = 8f, BendSpeed = 5f, TightSpeed = 3f, Braking = 3f;
@@ -13,6 +13,9 @@ namespace SimsBabi.Core.Online
         int index, still;
 
         public Pilot(MapPoint[] route) => path = route;
+
+        /// <summary>Le point du chemin où il en est, tant de mètres plus loin.</summary>
+        internal MapPoint Ahead(int meters) => path[Math.Min(path.Length - 1, index + meters)];
 
         /// <summary>Arrivé au bout du chemin, ou presque et à l'arrêt.</summary>
         public bool IsDone(CarState car) => index >= path.Length - 2 && Math.Abs(car.Speed) < 1.2f;
@@ -28,7 +31,7 @@ namespace SimsBabi.Core.Online
             Unstick(ref car, model, roads);
         }
 
-        CarInput Next(CarState car, CarModel model)
+        internal CarInput Next(CarState car, CarModel model)
         {
             MapPoint place = car.Place;
             while (index + 1 < path.Length && StreetMap.Distance(path[index + 1], place) <= StreetMap.Distance(path[index], place) + 0.01f) index++;
@@ -62,7 +65,7 @@ namespace SimsBabi.Core.Online
             }
         }
 
-        static float Heading(MapPoint from, MapPoint to, float otherwise) =>
+        internal static float Heading(MapPoint from, MapPoint to, float otherwise) =>
             from.X == to.X && from.Y == to.Y ? otherwise : (float)(Math.Atan2(to.X - from.X, to.Y - from.Y) * 180.0 / Math.PI);
     }
 }

@@ -932,8 +932,8 @@ namespace SimsBabi.Server.Tests
         {
             Phone aya = JoinStreet("Aya");
             GetLicence(aya);
-            aya.World.Earn(Garage.RentPrice);
-            Do(aya, ActionKind.RentCar);
+            aya.World.Earn(CarModel.Find("desire").RentPrice);
+            Do(aya, ActionKind.RentCar, "desire");
             Do(aya, ActionKind.TakeCar);
             Assert.That(aya.Player.OwnCar, Is.Not.Null);
             Do(aya, ActionKind.ReturnCar);
@@ -1310,6 +1310,129 @@ namespace SimsBabi.Server.Tests
             Assert.That(koffi.World.Money + koffi.World.Wave.Balance, Is.GreaterThanOrEqualTo(before + offer.Gain));
             Assert.That(koffi.Player.Instance.Npcs, Is.Empty);
             Assert.That(koffi.World.Garage.Rides, Is.EqualTo(1));
+        }
+
+        /// <summary>Un livreur en ligne, sur une moto louée.</summary>
+        Phone JoinCourier(string name)
+        {
+            Phone courier = JoinStreet(name);
+            courier.World.Earn(50000);
+            GetLicence(courier);
+            Do(courier, ActionKind.RentCar, "cryptonne");
+            Assert.That(courier.World.Garage.Car.IsMoto);
+            Do(courier, ActionKind.TakeCar);
+            Equip(courier);
+            Board(courier, courier, true);
+            Do(courier, ActionKind.SetWorking, "", 1);
+            Assert.That(courier.Player.IsWorking);
+            return courier;
+        }
+
+        static string MealAt(Kitchen kitchen) => $"{kitchen.Id}|{Kitchen.Write(kitchen.Menu.Take(2))}";
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Meal_IsBroughtByAGameCourier(bool isHome)
+        {
+            Phone aya = Equip(JoinStreet("Aya"));
+            if (isHome) Do(aya, ActionKind.GoHome);
+            Assert.That(aya.Player.Instance == null, Is.EqualTo(isHome));
+            Kitchen kitchen = Kitchen.Of("yopougon")[0];
+            Do(aya, ActionKind.OrderMeal, MealAt(kitchen));
+            Assert.That(TripOf(aya).Phase, Is.EqualTo(TripPhase.Searching));
+            Assert.That(TripOf(aya).IsDelivery);
+            WaitFor(() => TripOf(aya).Phase == TripPhase.Riding, 40, "le plat part du maquis");
+            RemoteTrip trip = TripOf(aya);
+            Assert.That(trip.Kitchen, Is.EqualTo(kitchen.Name));
+            Assert.That(trip.Food, Is.EqualTo(Kitchen.PriceOf(kitchen.Menu.Take(2))));
+            Assert.That(trip.CarId.Length > 0, Is.Not.EqualTo(isHome), "de chez soi, on suit seulement le plan");
+            int spent = 0;
+            WaitFor(() =>
+            {
+                if (TripOf(aya).Phase == TripPhase.Rating) return true;
+                spent = aya.World.Money;
+                return false;
+            }, 280, "le plat arrive");
+            Assert.That(aya.World.Money, Is.EqualTo(spent - trip.Total));
+            Do(aya, ActionKind.RateRide, "", 5);
+            Assert.That(TripOf(aya), Is.Null);
+        }
+
+        [Test]
+        public void Meal_NeedsARealOrder_AndCanBeCancelled()
+        {
+            Phone aya = JoinStreet("Aya");
+            Kitchen kitchen = Kitchen.Of("yopougon")[0];
+            Do(aya, ActionKind.OrderMeal, MealAt(kitchen));
+            Assert.That(aya.All(ServerMessage.Trip).Count == 0 || TripOf(aya) == null, "il faut un téléphone");
+            Equip(aya);
+            foreach (string bad in new[] { "", "|", kitchen.Id, kitchen.Id + "|", kitchen.Id + "|villa", kitchen.Id + "|garba,garba,garba,garba", "nulle part|garba" })
+            {
+                Do(aya, ActionKind.OrderMeal, bad);
+                Assert.That(aya.All(ServerMessage.Trip).Count == 0 || TripOf(aya) == null, bad);
+            }
+            int money = aya.World.Money;
+            Do(aya, ActionKind.OrderMeal, MealAt(kitchen));
+            WaitFor(() => TripOf(aya).Phase == TripPhase.Coming, 25, "un livreur du jeu");
+            Do(aya, ActionKind.CancelRide);
+            Assert.That(TripOf(aya), Is.Null);
+            Assert.That(aya.World.Money, Is.EqualTo(money));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Meal_BetweenPlayers_PaysTheCourier_LessWhenLate(bool isLate)
+        {
+            Phone koffi = JoinCourier("Koffi"), aya = Equip(JoinStreet("Aya"));
+            Do(aya, ActionKind.GoHome);
+            Kitchen kitchen = Kitchen.Of("yopougon")[0];
+            Do(aya, ActionKind.OrderMeal, MealAt(kitchen));
+            RemoteOffer offer = OfferOf(koffi);
+            Assert.That(offer, Is.Not.Null, "le joueur proche passe avant le jeu");
+            Assert.That(offer.Kitchen, Is.EqualTo(kitchen.Name));
+            Do(koffi, ActionKind.AcceptRide, "", offer.Id);
+            Assert.That(TripOf(aya).PartnerName, Is.EqualTo("Koffi"));
+
+            // On écarte d'abord la moto : la commande se prend au maquis, pas de loin.
+            ParkAt(koffi, TripOf(koffi).Target);
+            WaitFor(() => TripOf(aya).Phase == TripPhase.Riding, 3, "commande prise");
+            koffi.Player.OwnCar.State = Roads.Of("yopougon").ParkNear(kitchen.Stop);
+            if (isLate) Wait(100);
+            int paid = koffi.World.Money;
+            ParkAt(koffi, TripOf(koffi).Target);
+            Assert.That(TripOf(aya).Phase, Is.EqualTo(TripPhase.Rating), "livré à la porte");
+            Assert.That(koffi.World.Money, Is.EqualTo(paid + (isLate ? Fares.Late(offer.Gain) : offer.Gain)));
+            Assert.That(koffi.World.Garage.Deliveries, Is.EqualTo(1));
+            Assert.That(koffi.World.Garage.Rides, Is.Zero);
+            Assert.That(koffi.Player.Host, Is.Null, "il n'entre pas");
+        }
+
+        [Test]
+        public void Meal_GoesOnlyToCouriers_AndNeverToSomeoneBlocked()
+        {
+            Phone driver = JoinDriver("Moussa"), koffi = JoinCourier("Koffi"), aya = Equip(JoinStreet("Aya"));
+            Do(aya, ActionKind.Block, koffi.Id);
+            Do(aya, ActionKind.OrderMeal, MealAt(Kitchen.Of("yopougon")[0]));
+            Assert.That(OfferOf(driver), Is.Null, "en voiture, on fait des courses");
+            Assert.That(OfferOf(koffi), Is.Null);
+            WaitFor(() => TripOf(aya).Phase == TripPhase.Coming, 5, "le jeu prend le relais tout de suite");
+        }
+
+        [Test]
+        public void Courier_ReceivesOrdersFromTheGame()
+        {
+            Phone koffi = JoinCourier("Koffi");
+            WaitFor(() => OfferOf(koffi) != null, 12, "quelqu'un a faim");
+            RemoteOffer offer = OfferOf(koffi);
+            Assert.That(offer.Service, Is.EqualTo(Service.UriDeliver));
+            Do(koffi, ActionKind.AcceptRide, "", offer.Id);
+            ParkAt(koffi, TripOf(koffi).Target);
+            WaitFor(() => TripOf(koffi).Phase == TripPhase.Riding, 3, "commande prise");
+            int before = koffi.World.Money + koffi.World.Wave.Balance;
+            ParkAt(koffi, TripOf(koffi).Target);
+            Assert.That(TripOf(koffi), Is.Null);
+            Assert.That(koffi.World.Money + koffi.World.Wave.Balance, Is.GreaterThanOrEqualTo(before + offer.Gain));
+            Assert.That(koffi.World.Garage.Deliveries, Is.EqualTo(1));
         }
 
         [Test]

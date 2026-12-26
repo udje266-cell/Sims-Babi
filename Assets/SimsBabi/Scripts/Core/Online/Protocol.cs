@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 11;
+        public const int Version = 12;
         public const int MaxPacketBytes = 16 * 1024;
         public const int MaxNameLength = 14;
         public const int MaxChatLength = 120;
@@ -153,7 +153,7 @@ namespace SimsBabi.Core.Online
         /// <summary>Text = modèle, Number = l'achat (CarLoan.Encode).</summary>
         BuyCar,
         SellCar, Refuel, RepairCar,
-        /// <summary>Solde le crédit auto. Loue une voiture pour un jour de jeu, ou un de plus ; puis la rend.</summary>
+        /// <summary>Solde le crédit auto. Loue un véhicule (Text = modèle) pour un jour de jeu, ou un de plus ; puis le rend.</summary>
         RepayCar, RentCar, ReturnCar,
         /// <summary>Number = couleur.</summary>
         PaintCar,
@@ -178,6 +178,8 @@ namespace SimsBabi.Core.Online
         AcceptRide, RefuseRide,
         /// <summary>Gbaka, woro-woro ou taxi. Text = commune, Number = rang dans Service.</summary>
         TakeTransport,
+        /// <summary>UriDeliver. Text = le maquis, une barre, puis les plats ; Number = 1 pour La Vague.</summary>
+        OrderMeal,
     }
 
     /// <summary>Du serveur vers le téléphone.</summary>
@@ -340,7 +342,8 @@ namespace SimsBabi.Core.Online
             if (trip.Phase == TripPhase.None) return this;
             Add((byte)trip.Service).Add((byte)((trip.IsDriver ? 1 : 0) | (trip.WithWave ? 2 : 0) | (trip.CanSkip ? 4 : 0))).Add(trip.PartnerName).Add(trip.Rating);
             Add(trip.CarId).Add(trip.ModelId).Add(trip.CarCommuneId).Add(trip.Color).Add(trip.From).Add(trip.To).Add(trip.Price);
-            return Add(trip.TargetCommuneId).Add(trip.Target.X).Add(trip.Target.Y).Add(trip.Until);
+            Add(trip.TargetCommuneId).Add(trip.Target.X).Add(trip.Target.Y).Add(trip.Until);
+            return trip.IsDelivery ? Add(trip.Kitchen).Add(trip.Meal).Add(trip.Food).Add(trip.Place.X).Add(trip.Place.Y) : this;
         }
 
         public PacketWriter Add(CarState car) => Add(car.X).Add(car.Y).Add(car.Heading).Add(car.Speed);
@@ -367,7 +370,7 @@ namespace SimsBabi.Core.Online
             Add(garage.car).Add((byte)garage.color).Add(garage.fuel).Add(garage.wear).Add(garage.kilometers);
             Add(garage.loanLeft).Add(garage.loanPayment).Add((byte)garage.loanMonths).Add((byte)garage.loanMissed);
             writer.Write(garage.rentedUntil);
-            Add(garage.rides).Add(garage.stars).Add(garage.rated);
+            Add(garage.rides).Add(garage.deliveries).Add(garage.stars).Add(garage.rated);
             foreach (float need in data.needs) Add((byte)Math.Round(need));
             Add((byte)data.wishes.Count);
             foreach (SaveData.WishState wish in data.wishes) Add(wish.id).Add(wish.done);
@@ -472,12 +475,18 @@ namespace SimsBabi.Core.Online
             if (phase == TripPhase.None) return null;
             var service = (Service)Byte();
             int flags = Byte();
-            return new RemoteTrip
+            var trip = new RemoteTrip
             {
                 Phase = phase, Service = service, IsDriver = (flags & 1) != 0, WithWave = (flags & 2) != 0, CanSkip = (flags & 4) != 0, PartnerName = Text(), Rating = Float(),
                 CarId = Text(), ModelId = Text(), CarCommuneId = Text(), Color = Byte(), From = Text(), To = Text(), Price = Int(),
                 TargetCommuneId = Text(), Target = new MapPoint(Float(), Float()), Until = Long()
             };
+            if (!trip.IsDelivery) return trip;
+            trip.Kitchen = Text();
+            trip.Meal = Text();
+            trip.Food = Int();
+            trip.Place = new MapPoint(Float(), Float());
+            return trip;
         }
 
         /// <summary>Une course proposée, ou null quand elle est retirée.</summary>
@@ -486,7 +495,7 @@ namespace SimsBabi.Core.Online
             int id = Int();
             return id == 0 ? null : new RemoteOffer
             {
-                Id = id, Service = (Service)Byte(), ClientName = Text(), From = Text(), To = Text(), Price = Int(), WithWave = Byte() == 1, Until = Long()
+                Id = id, Service = (Service)Byte(), ClientName = Text(), From = Text(), To = Text(), Price = Int(), WithWave = Byte() == 1, Until = Long(), Kitchen = Text()
             };
         }
 
@@ -506,7 +515,7 @@ namespace SimsBabi.Core.Online
             {
                 hasLicence = (flags & 1) != 0, isLent = (flags & 2) != 0, isUsed = (flags & 4) != 0, examStep = Byte(), mistakes = Byte(), examSeed = Int(),
                 car = Text(), color = Byte(), fuel = Float(), wear = Float(), kilometers = Float(),
-                loanLeft = Int(), loanPayment = Int(), loanMonths = Byte(), loanMissed = Byte(), rentedUntil = reader.ReadDouble(), rides = Int(), stars = Int(), rated = Int()
+                loanLeft = Int(), loanPayment = Int(), loanMonths = Byte(), loanMissed = Byte(), rentedUntil = reader.ReadDouble(), rides = Int(), deliveries = Int(), stars = Int(), rated = Int()
             };
         }
 

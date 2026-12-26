@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using SimsBabi.Core;
 using SimsBabi.Core.Online;
@@ -6,22 +7,29 @@ using UnityEngine.UI;
 
 namespace SimsBabi.Game
 {
-    /// <summary>Au volant : direction à gauche, pédales à droite, vitesse et essence au milieu. Le passager n'a que la porte.</summary>
+    /// <summary>Au volant : direction à gauche, pédales à droite, vitesse et essence au milieu, ou la conduite automatique jusqu'à l'arrivée du GPS. Le passager n'a que la porte.</summary>
     public sealed class DriveHud
     {
         const float PadWidth = 440f, PadHeight = 172f, PedalWidth = 176f, PedalHeight = 208f, Bottom = 16f, Gap = 14f, ExitWidth = 210f;
-        const float DialWidth = 340f, DialHeight = 128f, BarWidth = 160f;
-        const float SignMeters = 32f;
+        const float DialWidth = 340f, DialHeight = 128f, BarWidth = 160f, SwitchWidth = 212f;
+        const float SignMeters = 32f, MovedMeters = 2f;
         const string HelpKey = "aide_conduite";
 
         readonly OnlineClient client;
         readonly GameObject driver, passenger, sign;
         readonly SteeringPad wheel;
         readonly Hold gas, brake;
-        readonly Text speed, signText, help;
+        readonly Text speed, signText, help, autoText;
         readonly Image fuel;
+        readonly Graphic autoButton;
         readonly Gps gps;
         string prepared = "";
+        CarModel shown;
+        readonly AutoDrive auto = new AutoDrive();
+
+        /// <summary>Le trajet du GPS que suit la conduite automatique.</summary>
+        MapPoint[] followed;
+        bool isAuto;
         bool isHelped = PlayerPrefs.GetInt(HelpKey, 1) == 1;
 
         public DriveHud(RectTransform parent, OnlineClient client)
@@ -56,9 +64,16 @@ namespace SimsBabi.Game
             Ui.Box(dial, bar, new Color(1f, 1f, 1f, 0.2f), "_rond");
             fuel = Ui.Box(dial, bar, Color.white, "_rond");
 
-            RectTransform aid = Ui.Anchored(root, Vector2.zero, new Vector2(Ui.Margin, Bottom + PadHeight + Gap), new Vector2(260f, Ui.Touch), Ui.Panel, "Aide");
-            help = Ui.Label(aid, new Rect(0f, 0f, 260f, Ui.Touch), "", Ui.Small, Color.white, TextAnchor.MiddleCenter);
-            Ui.MakeClickable(aid.GetComponent<Graphic>(), () =>
+            Graphic Switch(float x, string name, out Text label, Action onClick)
+            {
+                RectTransform box = Ui.Anchored(root, Vector2.zero, new Vector2(Ui.Margin + x, Bottom + PadHeight + Gap), new Vector2(SwitchWidth, Ui.Touch), Ui.Panel, name);
+                label = Ui.Label(box, new Rect(0f, 0f, SwitchWidth, Ui.Touch), "", Ui.Small, Color.white, TextAnchor.MiddleCenter);
+                var button = box.GetComponent<Graphic>();
+                Ui.MakeClickable(button, onClick);
+                return button;
+            }
+            autoButton = Switch(SwitchWidth + Gap, "Auto", out autoText, () => SetAuto(!isAuto));
+            Switch(0f, "Aide", out help, () =>
             {
                 isHelped = !isHelped;
                 PlayerPrefs.SetInt(HelpKey, isHelped ? 1 : 0);
@@ -75,6 +90,7 @@ namespace SimsBabi.Game
             passenger = side.gameObject;
             AddExit(side, new Vector2(-Ui.Margin, 144f));
             gps = new Gps(parent, client);
+            SetAuto(false);
             driver.SetActive(false);
             passenger.SetActive(false);
         }
@@ -85,6 +101,36 @@ namespace SimsBabi.Game
 
         void ShowHelp() => help.text = isHelped ? "Aide : oui" : "Aide : non";
 
+        void SetAuto(bool isOn)
+        {
+            isAuto = isOn;
+            followed = null;
+            auto.Forget();
+            autoButton.color = isOn ? Ui.Accent : Ui.Panel;
+            autoText.color = isOn ? Ui.On(Ui.Accent) : Color.white;
+            autoText.text = isOn ? "Auto : oui" : "Auto : non";
+            // Sans destination, elle ne sait pas où aller.
+            if (isOn && !gps.HasGoal) gps.Open();
+        }
+
+        /// <summary>Le geste de la conduite automatique, qui suit le trajet du GPS.</summary>
+        CarInput Steer(CarState state, CarModel model, Roads roads, bool canRun)
+        {
+            MapPoint[] path = gps.Path;
+            // Le GPS refait son trajet chaque seconde ; on n'en change que si l'arrivée a bougé.
+            if (path == null || path.Length == 0)
+            {
+                followed = null;
+                auto.Forget();
+            }
+            else if (!auto.HasPath || followed == null || StreetMap.Distance(path[path.Length - 1], followed[followed.Length - 1]) > MovedMeters)
+            {
+                followed = path;
+                auto.Follow(path);
+            }
+            return auto.Next(state, model, roads, client.Now, client.IsHeldUp || !canRun);
+        }
+
         /// <summary>Lit les gestes, fait avancer la voiture et met le compteur à jour.</summary>
         public void Tick()
         {
@@ -93,15 +139,26 @@ namespace SimsBabi.Game
             if (driver.activeSelf != isDriver) driver.SetActive(isDriver);
             if (passenger.activeSelf != isPassenger) passenger.SetActive(isPassenger);
             gps.Tick();
-            if (!isDriver) return;
+            if (!isDriver)
+            {
+                if (isAuto) SetAuto(false);
+                return;
+            }
 
             // La jauge n'est connue que du propriétaire ; pour un ami, le serveur coupe le moteur.
             Garage garage = car.Id == client.PlayerId ? client.World.Garage : null;
             bool canRun = garage == null || garage.CanRun;
+            if (shown != car.Model)
+            {
+                shown = car.Model;
+                wheel.Show(shown.IsMoto ? "moto" : "voiture");
+            }
             CarState state = car.At(client.Now);
             Roads roads = Roads.Of(client.StreetCommuneId);
+            // Un doigt sur le volant ou une pédale, ou l'arrivée, et le joueur reprend la main.
+            if (isAuto && (wheel.IsHeld || gas.IsHeld || brake.IsHeld || gps.IsArrived)) SetAuto(false);
             float turn = wheel.Value;
-            var input = new CarInput
+            CarInput input = isAuto ? Steer(state, car.Model, roads, canRun) : new CarInput
             {
                 Pedals = (sbyte)(brake.IsHeld ? -100 : gas.IsHeld ? 100 : 0),
                 // Au milieu du volant, le geste est plus fin qu'aux bouts.

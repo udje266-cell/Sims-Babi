@@ -75,11 +75,13 @@ namespace SimsBabi.Game
                 if (cushion != null)
                 {
                     // Un peu plus petit et plus bas que debout, pour que les têtes passent sous le toit.
-                    float fit = Mathf.Min(1f, CabinHeight / Player.Look.Height);
+                    bool isMoto = car.Car.Model.IsMoto;
+                    float fit = isMoto ? 1f : Mathf.Min(1f, CabinHeight / Player.Look.Height);
                     transform.localScale = Vector3.one * fit;
-                    transform.position = cushion.position - Vector3.up * (CushionHeight * fit + (Player.CarSeat > 1 ? RearDrop : 0f));
-                    transform.rotation = car.transform.rotation;
-                    player.Play("Sit");
+                    // Sur une moto, on penche avec elle ; le modèle, lui, regarde vers l'arrière.
+                    transform.rotation = isMoto ? cushion.rotation * Quaternion.Euler(0f, 180f, 0f) : car.transform.rotation;
+                    transform.position = cushion.position - transform.up * (CushionHeight * fit + (Player.CarSeat > 1 ? RearDrop : 0f));
+                    player.Play(isMoto ? "Ride" : "Sit");
                     player.Tick(Time.deltaTime);
                 }
                 ShowDish(0);

@@ -7,12 +7,13 @@ namespace SimsBabi.Game
     /// <summary>Une voiture de la rue, à la couleur de son propriétaire. Elle s'incline dans les virages et au freinage.</summary>
     public sealed class CarView : MonoBehaviour
     {
-        const float LeanDegrees = 2.2f, PitchDegrees = 1.6f, Softness = 7f, HornSeconds = 0.5f;
+        const float MotoLeanDegrees = 22f, LeanDegrees = 2.2f, PitchDegrees = 1.6f, Softness = 7f, HornSeconds = 0.5f;
         const float WheelBase = 2.5f, MaxSteer = 32f, WheelTurns = 5f, BrakingRate = -2.5f;
         const float LampRange = 22f, LampAngle = 62f;
 
         /// <summary>Places du modèle, dans l'ordre de RemotePlayer.CarSeat.</summary>
         static readonly string[] SeatNames = { "place_conducteur", "place_avant", "place_arriere_gauche", "place_arriere_droite" };
+        const string PillionName = "place_arriere", HandlebarName = "guidon";
         static readonly Color TailOff = new Color(0.35f, 0.02f, 0.02f), TailOn = new Color(1f, 0.12f, 0.08f);
 
         readonly List<Material> paints = new List<Material>();
@@ -36,7 +37,7 @@ namespace SimsBabi.Game
             shapes = sharedShapes;
             var lights = new GameObject("Phares");
             lights.transform.SetParent(transform, false);
-            lights.transform.localPosition = new Vector3(0f, 0.8f, 1.9f);
+            lights.transform.localPosition = new Vector3(0f, 0.8f, car.Model.HalfLength);
             lights.transform.localRotation = Quaternion.Euler(12f, 0f, 0f);
             lamp = lights.AddComponent<Light>();
             lamp.type = LightType.Spot;
@@ -120,8 +121,8 @@ namespace SimsBabi.Game
                 Transform part = parent.GetChild(i);
                 string partName = part.name;
                 if (partName.StartsWith("roue_")) wheels.Add(part);
-                else if (partName == "volant") steering.Add(part);
-                int seat = System.Array.IndexOf(SeatNames, partName);
+                else if (partName == "volant" || partName == HandlebarName) steering.Add(part);
+                int seat = partName == PillionName ? 1 : System.Array.IndexOf(SeatNames, partName);
                 if (seat >= 0 && seats[seat] == null) seats[seat] = part;
                 FindParts(part);
             }
@@ -144,7 +145,9 @@ namespace SimsBabi.Game
             pitch = Mathf.Lerp(pitch, Mathf.Clamp(-pushing / 8f, -1f, 1f), ease);
             lastHeading = State.Heading;
             lastSpeed = State.Speed;
-            body.localRotation = Quaternion.Euler(pitch * PitchDegrees, 0f, lean * LeanDegrees) * Quaternion.Euler(0f, 180f, 0f);
+            // Une voiture penche vers l'extérieur du virage, une moto vers l'intérieur.
+            float roll = Car.Model.IsMoto ? -lean * MotoLeanDegrees : lean * LeanDegrees;
+            body.localRotation = Quaternion.Euler(pitch * PitchDegrees, 0f, roll) * Quaternion.Euler(0f, 180f, 0f);
 
             TurnWheels(turning, seconds, ease);
             bool brakes = pushing < BrakingRate || isBraking && pushing < 0f;
@@ -169,7 +172,8 @@ namespace SimsBabi.Game
                 float radius = Mathf.Max(0.2f, wheel.localPosition.y), angle = -rolled / radius * Mathf.Rad2Deg % 360f;
                 wheel.localRotation = Quaternion.Euler(0f, wheel.name.StartsWith("roue_avant") ? steer : 0f, 0f) * Quaternion.Euler(angle, 0f, 0f);
             }
-            foreach (Transform rim in steering) rim.localRotation = Quaternion.AngleAxis(steer * WheelTurns, new Vector3(0f, 0.42f, 0.91f));
+            foreach (Transform rim in steering)
+                rim.localRotation = Car.Model.IsMoto ? Quaternion.Euler(0f, steer, 0f) : Quaternion.AngleAxis(steer * WheelTurns, new Vector3(0f, 0.42f, 0.91f));
         }
 
         /// <summary>Un klaxon à deux notes, fabriqué une fois.</summary>

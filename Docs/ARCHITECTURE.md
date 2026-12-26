@@ -79,7 +79,7 @@ Le protocole passe à la version 9.
 - Sans nouvelles du conducteur pendant une seconde, la voiture s'arrête. Un propriétaire déconnecté récupère sa voiture au garage.
 - Les pièces des modèles sont retrouvées par leur nom : `roue_*`, `volant`, `place_*`, et les matériaux `Peinture` et `Feu`.
 
-Le protocole passe à la version 11 avec le crédit auto. L'autre branche en est à 10 : après la réunion, il faudra au moins 12.
+Le protocole passe à la version 11 avec le crédit auto. L'autre branche en est à 10 : après la réunion, il faudra davantage que la plus haute des deux.
 
 ## Comptes
 
@@ -129,6 +129,20 @@ Le serveur tient chaque course (`Serveur/Trips.cs`) : recherche, approche, atten
 - Les personnages du jeu (chauffeurs et clients) ont un identifiant qui commence par `pnj-` : pas de fiche, d'ami ni de blocage.
 - Fin payée : la voiture s'arrête à l'arrivée avec le client à bord, ou le client déjà monté descend ou quitte le jeu avant. Si c'est le chauffeur qui lâche, le client ne paie rien et le chauffeur ne touche rien.
 - Ni les offres, ni les courses en cours ne sont sauvegardées : si le serveur redémarre, elles s'arrêtent sans paiement.
+
+## UriDeliver
+
+Une livraison est une course (`Trip`) avec un maquis et des plats : recherche, annulation, note et partage des gains sont ceux d'UriGo. Le reste est dans `Serveur/Deliveries.cs`.
+
+- `Kitchen` trouve les maquis d'une commune d'après leurs enseignes, et vérifie la commande reçue du téléphone.
+- Client dans la rue : la moto du jeu roule vraiment devant lui. Client chez lui : personne ne la voit, sa place se calcule sur le chemin et le plan du téléphone la montre.
+- Le geste « Ride » des personnages est ajouté par `Outils/moto.py`, à relancer après `Outils/Uma/fabrique.py`.
+
+Le protocole passe à la version 12 : après la réunion des deux branches, il faudra au moins 13.
+
+## Conduite automatique
+
+Elle se passe sur le téléphone (`AutoDrive`) : elle produit les mêmes gestes qu'un doigt, que le serveur rejoue comme d'habitude. Elle suit le trajet du GPS avec `Pilot`, essaie chaque geste 0,7 seconde d'avance pour éviter les murs, et cherche une marche arrière quand elle est coincée. Le serveur ne la distingue pas d'un joueur.
 
 ## Pourquoi un serveur .NET
 

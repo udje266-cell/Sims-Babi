@@ -194,6 +194,7 @@ namespace SimsBabi.Server
             if (player.IsChased) player.Account.World.Law.Arrest("Tu as disparu en pleine poursuite.");
             foreach (Player visitor in VisitorsOf(player).ToArray()) PutOutside(visitor, $"{player.Account.Name} n'est plus là, sa porte se ferme.");
             if (player.OwnCar != null) PutAway(player.OwnCar, $"{player.Account.Name} n'est plus là, sa voiture rentre au garage.");
+            ForgetMeals(player);
             Leave(player);
             player.Account.World.SetOutside(player.Account.World.Law.IsJailed);
             players.Remove(player.Account.Id);

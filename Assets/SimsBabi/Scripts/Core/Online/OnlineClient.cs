@@ -192,6 +192,9 @@ namespace SimsBabi.Core.Online
 
         public void MoveTo(MapPoint point) => Send(new PacketWriter(ClientMessage.Move).Add(point.X).Add(point.Y));
 
+        /// <summary>Vrai si quelqu'un est juste devant la voiture que l'on conduit, ou si la rue suivante s'ouvre.</summary>
+        public bool IsHeldUp { get; private set; }
+
         /// <summary>Conduit pendant une image. Renvoie la vitesse d'un choc, ou 0.</summary>
         /// <param name="canRun">Faux en panne ou sans essence.</param>
         public float DriveCar(CarInput input, bool canRun)
@@ -204,6 +207,8 @@ namespace SimsBabi.Core.Online
                 player.Walk.At(Now, out MapPoint place, out _);
                 walkers.Add(place);
             }
+            CarState state = MyCar.At(Now);
+            IsHeldUp = Drive.IsBlockedBy(state, MyCar.Model, walkers) || Roads.Of(StreetCommuneId).ExitAt(state.X, state.Y) != null;
             PacketWriter packet = MyCar.Tick(Now, input, canRun, StreetCommuneId, walkers, out float shock);
             if (packet != null) Send(packet);
             return shock;

@@ -34,6 +34,16 @@ namespace SimsBabi.Core
         /// <summary>Raison du prix, montrée au client ; vide aux heures normales.</summary>
         public static string Reason(float hour) => IsJam(hour) ? "Bouchons : +30 %" : IsNight(hour) ? "Nuit : +20 %" : "";
 
+        /// <summary>Livraison d'un repas dans la commune : une base, puis la distance.</summary>
+        public static int Delivery(float meters, float hour)
+        {
+            int price = 500 + (int)(meters * 10f);
+            return Round(IsJam(hour) ? price * JamPercent / 100 : IsNight(hour) ? price * NightPercent / 100 : price);
+        }
+
+        /// <summary>Un livreur en retard perd un quart de sa course.</summary>
+        public static int Late(int gain) => gain * 3 / 4;
+
         public static int Gain(int price) => Round(price * (100 - CommissionPercent) / 100);
 
         // ---------------------------------------------------------------- Sans téléphone

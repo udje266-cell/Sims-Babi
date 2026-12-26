@@ -931,7 +931,7 @@ namespace SimsBabi.Core.Tests
         {
             World world = Homeless(200000);
             PassExam(world);
-            Assert.IsTrue(world.Garage.Rent());
+            Assert.IsTrue(world.Garage.Rent(CarModel.Find("desire")));
             Assert.IsTrue(world.Garage.IsRented);
             Assert.AreEqual(0, world.Garage.Resale);
             Assert.IsFalse(world.Garage.Sell(), "elle n'est pas à lui");
@@ -956,6 +956,52 @@ namespace SimsBabi.Core.Tests
                 Assert.Less(Fares.UriGo(steps, 12f, false), Fares.UriGo(steps, 18f, false), "bouchons du soir");
                 Assert.Less(Fares.Gain(Fares.UriGo(steps, 12f, false)), Fares.UriGo(steps, 12f, false));
             }
+        }
+
+        [Test]
+        public void Delivery_CostsMoreWhenFarOrLate()
+        {
+            Assert.Less(Fares.Delivery(20f, 12f), Fares.Delivery(80f, 12f));
+            Assert.Less(Fares.Delivery(50f, 12f), Fares.Delivery(50f, 18f), "bouchons du soir");
+            int gain = Fares.Gain(Fares.Delivery(50f, 12f));
+            Assert.Less(Fares.Late(gain), gain);
+            Assert.Greater(Fares.Late(gain), 0);
+        }
+
+        [Test]
+        public void Kitchens_AreInEveryCommune_AndReadTheirMenu()
+        {
+            foreach (Commune commune in Abidjan.City.Communes)
+            {
+                IReadOnlyList<Online.Kitchen> kitchens = Online.Kitchen.Of(commune.Id);
+                Assert.Greater(kitchens.Count, 0, commune.Id);
+                foreach (Online.Kitchen kitchen in kitchens)
+                {
+                    var menu = new List<Dish>(kitchen.Menu);
+                    CollectionAssert.AllItemsAreNotNull(menu, kitchen.Name);
+                    string meal = Online.Kitchen.Write(menu.GetRange(0, Online.Kitchen.MaxDishes));
+                    Assert.AreEqual(Online.Kitchen.PriceOf(menu.GetRange(0, Online.Kitchen.MaxDishes)), Online.Kitchen.PriceOf(kitchen.Read(meal)));
+                    Assert.IsNull(kitchen.Read(Online.Kitchen.Write(menu.GetRange(0, Online.Kitchen.MaxDishes + 1))), "trois plats au plus");
+                    Assert.IsNull(kitchen.Read("villa"));
+                    Assert.IsTrue(Online.Roads.Of(commune.Id).IsTarmac(kitchen.Stop.X, kitchen.Stop.Y), $"{commune.Id}, {kitchen.Name}");
+                }
+            }
+        }
+
+        [Test]
+        public void RentedMoto_IsForDeliveries()
+        {
+            World world = Homeless(60000);
+            CarModel moto = CarModel.Find("cryptonne");
+            Assert.IsTrue(moto.IsMoto);
+            Assert.IsFalse(world.Garage.Rent(moto), "il faut le permis");
+            PassExam(world);
+            Assert.IsTrue(world.Garage.Rent(moto));
+            Assert.IsFalse(world.Garage.Rent(CarModel.Find("desire")), "un seul véhicule à la fois");
+            world.Garage.AddDelivery();
+            world = World.Load(Abidjan.City, world.Save(), 1);
+            Assert.AreEqual(1, world.Garage.Deliveries);
+            Assert.AreEqual("cryptonne", world.Garage.Car.Id);
         }
 
         [Test]
@@ -1036,6 +1082,32 @@ namespace SimsBabi.Core.Tests
                     Assert.Less(steps, 2400, $"{commune.Id}, depuis {exit.To}");
                     Assert.Less(Online.StreetMap.Distance(car.Place, roads.ParkNear(place).Place), 6f, $"{commune.Id}, depuis {exit.To}");
                 }
+            }
+        }
+
+        [Test]
+        public void AutoDrive_CrossesEveryCommune_ToEveryExit()
+        {
+            foreach (Commune commune in Abidjan.City.Communes)
+            {
+                Online.Roads roads = Online.Roads.Of(commune.Id);
+                foreach (CarModel model in new[] { CarModel.Find("desire"), CarModel.Find("cryptonne") })
+                    foreach (Online.RoadExit exit in roads.Exits)
+                    {
+                        Online.CarState car = roads.ParkNear(Online.StreetMap.Of(commune.Id).Spawn);
+                        var auto = new Online.AutoDrive();
+                        long now = 100000;
+                        int steps = 0;
+                        // Trois minutes au plus, à vingt pas par seconde.
+                        while (roads.ExitAt(car.X, car.Y) == null && steps++ < 3600)
+                        {
+                            now += Online.Drive.StepMilliseconds;
+                            if (!auto.HasPath) auto.Follow(roads.RouteOut(car.Place, roads.ExitTo(exit.To, car.Place)));
+                            Online.Drive.Advance(ref car, auto.Next(car, model, roads, now, false), model, roads, false);
+                        }
+                        Assert.Less(steps, 3600, $"{commune.Id}, vers {exit.To}, {model.Name}");
+                        Assert.AreEqual(exit.To, roads.ExitAt(car.X, car.Y).To, $"{commune.Id}, {model.Name}");
+                    }
             }
         }
     }

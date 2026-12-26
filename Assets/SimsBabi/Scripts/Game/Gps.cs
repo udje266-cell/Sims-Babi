@@ -9,14 +9,14 @@ namespace SimsBabi.Game
 {
     /// <summary>
     /// Le GPS de la voiture : la rue vue de dessus et le trajet tracé jusqu'à l'arrivée. Pendant une course, il connaît la destination ;
-    /// sinon, on touche la carte pour en choisir une.
+    /// sinon, on touche la carte pour en choisir une. La conduite automatique suit le même trajet.
     /// </summary>
     public sealed class Gps
     {
         public const float Width = 336f;
         const float Height = 288f, Caption = 52f, Top = -218f;
         const float ListWidth = 420f, ListHeight = 470f, Row = 98f;
-        const float CarSize = 34f, GoalSize = 26f, StepSize = 8f, RefreshSeconds = 1f;
+        const float CarSize = 34f, GoalSize = 26f, StepSize = 8f, RefreshSeconds = 1f, ArriveMeters = 9f;
         const int MetersPerStep = 3, MaxSteps = 90;
 
         readonly OnlineClient client;
@@ -26,10 +26,18 @@ namespace SimsBabi.Game
         StreetPlan plan;
         RectTransform car, arrow, goal;
         Task<MapPoint[]> search;
+        Task<MapPoint> arrival;
         float nextSearch;
 
         /// <summary>Commune choisie sur la carte, ou vide.</summary>
         string chosen = "";
+
+        /// <summary>Le trajet tracé, prolongé jusque dans la commune suivante s'il le faut ; null sans destination.</summary>
+        public MapPoint[] Path { get; private set; }
+        public bool HasGoal { get; private set; }
+
+        /// <summary>Vrai une fois arrivé, jusqu'au prochain choix de destination.</summary>
+        public bool IsArrived { get; private set; }
 
         public Gps(RectTransform parent, OnlineClient client)
         {
@@ -47,18 +55,24 @@ namespace SimsBabi.Game
 
         void ToggleList()
         {
+            if (list.gameObject.activeSelf) list.gameObject.SetActive(false);
+            else Open();
+        }
+
+        /// <summary>Demande où aller.</summary>
+        public void Open()
+        {
+            IsArrived = false;
             // Pendant une course, c'est le client qui a choisi.
             if (client.Trip != null) return;
-            bool isOpening = !list.gameObject.activeSelf;
-            list.gameObject.SetActive(isOpening);
-            if (!isOpening) return;
+            list.gameObject.SetActive(true);
             list.SetAsLastSibling();
             Ui.Clear(list);
             Ui.Label(list, new Rect(24f, 10f, ListWidth - 130f, 86f), "Aller à", Ui.Heading);
             Ui.CloseButton(list, ListWidth, () => list.gameObject.SetActive(false));
             var places = new List<Commune>();
             foreach (Commune commune in client.World.City.Communes)
-                if (commune.Id != client.StreetCommuneId) places.Add(commune);
+                if (commune.Id != client.StreetCommuneId || commune == client.World.Commune) places.Add(commune);
             int Steps(Commune commune) => Roads.Between(client.StreetCommuneId, commune.Id).Count;
             places.Sort((a, b) => Steps(a) != Steps(b) ? Steps(a).CompareTo(Steps(b)) : string.CompareOrdinal(a.Name, b.Name));
             RectTransform rows = Ui.Scroll(list, new Rect(14f, 106f, ListWidth - 28f, ListHeight - 120f), new Vector2(ListWidth - 28f, (places.Count + 1) * Row));
@@ -69,6 +83,7 @@ namespace SimsBabi.Game
                 {
                     chosen = id;
                     nextSearch = 0f;
+                    Path = null;
                     list.gameObject.SetActive(false);
                 });
                 Color ink = id == chosen ? Ui.Ink : Color.white;
@@ -91,23 +106,30 @@ namespace SimsBabi.Game
 
             string here = client.StreetCommuneId;
             if (plan == null || plan.CommuneId != here) DrawPlan(here);
-            if (chosen == here) chosen = "";
             CarState state = mine.At(client.Now);
             plan.Move(car, state.Place);
             // L'icône regarde vers la droite, le cap 90 aussi.
             arrow.localRotation = Quaternion.Euler(0f, 0f, 90f - state.Heading);
 
-            string to = FindGoal(here, out MapPoint place);
-            bool hasGoal = to.Length > 0;
+            string to = FindGoal(here, out MapPoint place, out RoadExit exit);
+            if (client.Trip == null && to == here && StreetMap.Distance(state.Place, place) < ArriveMeters && Mathf.Abs(state.Speed) < 1.2f)
+            {
+                chosen = to = "";
+                IsArrived = true;
+                client.World.Notify("Tu es à destination.");
+            }
+            bool hasGoal = HasGoal = to.Length > 0;
+            if (hasGoal) IsArrived = false;
             if (goal.gameObject.activeSelf != hasGoal) goal.gameObject.SetActive(hasGoal);
             if (hasGoal) plan.Move(goal, place);
             if (search != null && search.IsCompleted)
             {
-                ShowPath(search.Result, hasGoal);
+                if (hasGoal) ShowPath(search.Result, exit);
                 search = null;
             }
             if (!hasGoal)
             {
+                Path = null;
                 HideSteps(0);
                 caption.text = client.Trip == null ? "Touche pour choisir" : client.World.City.Find(here).Name;
                 return;
@@ -117,7 +139,7 @@ namespace SimsBabi.Game
             {
                 nextSearch = Time.unscaledTime + RefreshSeconds;
                 MapPoint from = state.Place;
-                search = Task.Run(() => Roads.Of(here).Route(from, place));
+                search = Task.Run(() => exit != null ? Roads.Of(here).RouteOut(from, exit) : Roads.Of(here).Route(from, place));
             }
         }
 
@@ -126,6 +148,8 @@ namespace SimsBabi.Game
             Ui.Clear(ground);
             steps.Clear();
             search = null;
+            arrival = null;
+            Path = null;
             nextSearch = 0f;
             plan = new StreetPlan(ground, ground.sizeDelta, StreetMap.Of(communeId));
             for (int i = 0; i < MaxSteps; i++)
@@ -142,41 +166,44 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Le point à rejoindre dans cette rue : l'arrivée, ou la route qui y mène. Renvoie la commune visée, ou un texte vide.</summary>
-        string FindGoal(string here, out MapPoint place)
+        string FindGoal(string here, out MapPoint place, out RoadExit way)
         {
+            way = null;
             RemoteTrip trip = client.Trip;
             bool isRide = trip != null && trip.TargetCommuneId.Length > 0 && (trip.Phase == TripPhase.Coming || trip.Phase == TripPhase.Waiting || trip.Phase == TripPhase.Riding);
             place = isRide ? trip.Target : default;
             string to = isRide ? trip.TargetCommuneId : trip == null ? chosen : "";
-            if (to.Length == 0 || to == here) return to;
-            IReadOnlyList<string> way = Roads.Between(here, to);
-            if (way.Count == 0) return "";
-            float nearest = float.MaxValue;
-            MapPoint from = client.MyCar.At(client.Now).Place;
-            foreach (RoadExit exit in Roads.Of(here).Exits)
+            if (to == here && !isRide)
             {
-                float distance = StreetMap.Distance(from, exit.Place);
-                if (exit.To != way[0] || distance >= nearest) continue;
-                nearest = distance;
-                place = exit.Place;
+                // La première recherche des portes d'une commune est longue : elle se fait à côté.
+                bool isHome = client.World.Commune?.Id == here;
+                string me = client.PlayerId;
+                if (arrival == null) arrival = Task.Run(() => Roads.Of(here).ParkNear(isHome ? Doors.Of(StreetMap.Of(here), me) : StreetMap.Of(here).Spawn).Place);
+                if (!arrival.IsCompleted) return "";
+                place = arrival.Result;
             }
-            return nearest < float.MaxValue ? to : "";
+            if (to.Length == 0 || to == here) return to;
+            IReadOnlyList<string> communes = Roads.Between(here, to);
+            if (communes.Count == 0) return "";
+            way = Roads.Of(here).ExitTo(communes[0], client.MyCar.At(client.Now).Place);
+            if (way == null) return "";
+            place = way.Place;
+            return to;
         }
 
-        void ShowPath(MapPoint[] path, bool hasGoal)
+        void ShowPath(MapPoint[] path, RoadExit exit)
         {
-            if (!hasGoal) return;
-            int count = Mathf.Min(MaxSteps, (path.Length + MetersPerStep - 1) / MetersPerStep);
+            Path = path;
+            int length = exit != null ? path.Length - Roads.BeyondExit : path.Length;
+            int count = Mathf.Min(MaxSteps, (length + MetersPerStep - 1) / MetersPerStep);
             for (int i = 0; i < count; i++)
             {
                 if (!steps[i].gameObject.activeSelf) steps[i].gameObject.SetActive(true);
                 plan.Move(steps[i], path[i * MetersPerStep]);
             }
             HideSteps(count);
-            string here = client.StreetCommuneId, to = client.Trip != null ? client.Trip.TargetCommuneId : chosen;
-            IReadOnlyList<string> way = to.Length > 0 && to != here ? Roads.Between(here, to) : null;
             // On annonce la prochaine commune, comme un panneau, puis la distance jusque-là.
-            caption.text = $"{(way != null && way.Count > 0 ? $"Vers {client.World.City.Find(way[0]).Name}" : "Arrivée")}, {path.Length} m";
+            caption.text = $"{(exit != null ? $"Vers {client.World.City.Find(exit.To).Name}" : "Arrivée")}, {length} m";
         }
 
         void HideSteps(int from)

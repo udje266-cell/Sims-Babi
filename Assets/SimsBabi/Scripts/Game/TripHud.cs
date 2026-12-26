@@ -48,6 +48,14 @@ namespace SimsBabi.Game
         public static string Headline(RemoteTrip trip, World world)
         {
             string to = world.City.Find(trip.To).Name;
+            if (trip.IsDelivery && trip.Phase != TripPhase.Queue)
+                switch (trip.Phase)
+                {
+                    case TripPhase.Searching: return "On cherche un livreur";
+                    case TripPhase.Coming: return trip.IsDriver ? "Va chercher la commande" : $"{trip.Kitchen} prépare";
+                    case TripPhase.Riding: return trip.IsDriver ? $"Livre {trip.PartnerName}" : $"{trip.PartnerName} t'apporte ton plat";
+                    default: return "Bon appétit !";
+                }
             switch (trip.Phase)
             {
                 case TripPhase.Queue: return $"{Fares.Name(trip.Service)} pour {to}";
@@ -66,13 +74,16 @@ namespace SimsBabi.Game
             switch (trip.Phase)
             {
                 case TripPhase.Queue: return $"{Ui.Money(trip.Price)} en liquide, départ dans {seconds} s";
-                case TripPhase.Searching: return "Les chauffeurs proches répondent d'abord";
+                case TripPhase.Searching: return trip.IsDelivery ? "Les livreurs proches répondent d'abord" : "Les chauffeurs proches répondent d'abord";
                 case TripPhase.Waiting: return trip.IsDriver ? "Attends que ton client soit assis" : $"La voiture repart dans {seconds} s";
                 case TripPhase.Rating: return $"Note {trip.PartnerName}, ou laisse un pourboire";
             }
+            if (trip.IsDelivery && !trip.IsDriver)
+                return trip.Phase == TripPhase.Coming ? "Le livreur attend ta commande" : client.Cars.ContainsKey(trip.CarId) ? $"À {Meters(client)} m, {Ui.Money(trip.Total)} à la livraison" : $"{Ui.Money(trip.Total)} à la livraison";
             if (trip.IsDriver)
             {
-                string gain = $"+{Ui.Money(trip.Gain)}";
+                string gain = trip.IsDelivery && trip.Phase == TripPhase.Riding ? seconds > 0 ? $"encore {seconds} s" : "en retard" : $"+{Ui.Money(trip.Gain)}";
+                if (trip.IsDelivery && trip.Phase == TripPhase.Coming) return $"{trip.Kitchen}, {Meters(client)} m, {gain}";
                 return trip.TargetCommuneId == client.StreetCommuneId ? $"{Meters(client)} m, {gain}" : $"Prends la route vers {NextTo(client)}, {gain}";
             }
             if (trip.Phase == TripPhase.Riding) return $"{Ui.Money(trip.Price)} à l'arrivée";
@@ -111,9 +122,10 @@ namespace SimsBabi.Game
         {
             City city = client.World.City;
             int seconds = Mathf.Max(0, Mathf.CeilToInt((offer.Until - client.Now) / 1000f));
-            icon.sprite = Ui.Sprite("voiture");
-            title.text = $"Course, +{Ui.Money(offer.Gain)}";
-            detail.text = $"Vers {city.Find(offer.To).Name}, {seconds} s";
+            bool isMeal = offer.Service == Service.UriDeliver;
+            icon.sprite = Ui.Sprite(isMeal ? "moto" : "voiture");
+            title.text = $"{(isMeal ? "Livraison" : "Course")}, +{Ui.Money(offer.Gain)}";
+            detail.text = $"{(isMeal ? offer.Kitchen : $"Vers {city.Find(offer.To).Name}")}, {seconds} s";
             Set(main, mainText, "Accepter", true, () => client.Do(ActionKind.AcceptRide, "", offer.Id), ref onMain);
             Set(other, otherText, "Refuser", false, () => client.Do(ActionKind.RefuseRide, "", offer.Id), ref onOther);
         }
@@ -121,7 +133,7 @@ namespace SimsBabi.Game
         void ShowTrip(RemoteTrip trip)
         {
             bool isRating = trip.Phase == TripPhase.Rating, isWaiting = trip.Phase == TripPhase.Waiting && !trip.IsDriver;
-            icon.sprite = Ui.Sprite(isRating ? "etoile" : "voiture");
+            icon.sprite = Ui.Sprite(isRating ? "etoile" : trip.IsDelivery ? "moto" : "voiture");
             title.text = Headline(trip, client.World);
             detail.text = Detail(client);
             void Cancel() => client.Do(ActionKind.CancelRide);
@@ -151,7 +163,7 @@ namespace SimsBabi.Game
             MapPoint goal = default;
             if (trip != null && trip.TargetCommuneId.Length > 0 && (trip.Phase == TripPhase.Coming || trip.Phase == TripPhase.Riding || trip.Phase == TripPhase.Waiting))
             {
-                isShown = trip.IsDriver || trip.Phase == TripPhase.Waiting;
+                isShown = trip.IsDriver || trip.Phase == TripPhase.Waiting || trip.IsDelivery && trip.Phase == TripPhase.Riding;
                 goal = trip.Target;
                 if (!trip.IsDriver)
                 {
@@ -186,15 +198,9 @@ namespace SimsBabi.Game
             var way = Roads.Between(client.StreetCommuneId, trip.TargetCommuneId);
             if (way.Count == 0 || client.MyCar == null) return false;
             MapPoint here = client.MyCar.At(client.Now).Place;
-            float nearest = float.MaxValue;
-            foreach (RoadExit exit in Roads.Of(client.StreetCommuneId).Exits)
-            {
-                float distance = StreetMap.Distance(here, exit.Place);
-                if (exit.To != way[0] || distance >= nearest) continue;
-                nearest = distance;
-                goal = exit.Place;
-            }
-            return nearest < float.MaxValue;
+            RoadExit exit = Roads.Of(client.StreetCommuneId).ExitTo(way[0], here);
+            if (exit != null) goal = exit.Place;
+            return exit != null;
         }
     }
 }
