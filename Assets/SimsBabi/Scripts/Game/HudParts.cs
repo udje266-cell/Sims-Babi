@@ -13,7 +13,7 @@ namespace SimsBabi.Game
     {
         const float WatchedNeed = 50f, UrgentNeed = 25f;
         const float ChipWidth = 184f, ChipHeight = 60f, Gap = 8f, BarWidth = 136f;
-        static readonly string[] Icons = { "faim", "energie", "hygiene", "vessie", "loisirs", "social" };
+        static readonly string[] Icons = { "faim", "lit", "douche", "vessie", "humeur", "groupe" };
 
         readonly RectTransform[] chips = new RectTransform[Needs.Count];
         readonly Image[] icons = new Image[Needs.Count];
@@ -29,7 +29,7 @@ namespace SimsBabi.Game
             for (int i = 0; i < Needs.Count; i++)
             {
                 chips[i] = Ui.Capsule(parent, new Vector2(0f, 1f), Vector2.zero, new Vector2(ChipWidth, ChipHeight), "Besoin");
-                chips[i].GetComponent<Image>().raycastTarget = false;
+                chips[i].GetComponent<Graphic>().raycastTarget = false;
                 icons[i] = Ui.Icon(chips[i], new Rect(20f, 11f, 32f, 32f), Icons[i]);
                 Ui.Label(chips[i], new Rect(60f, 4f, ChipWidth - 68f, 44f), Needs.Label((NeedType)i), Ui.Small);
                 Ui.Box(chips[i], new Rect(24f, 49f, BarWidth, 5f), new Color(1f, 1f, 1f, 0.2f), "_rond");
@@ -58,28 +58,45 @@ namespace SimsBabi.Game
         }
     }
 
-    /// <summary>Argent et heure, en haut à droite de la maison et de la rue.</summary>
+    /// <summary>Argent en haut à gauche, heure en haut à droite, dans la maison et dans la rue.</summary>
     public sealed class Purse
     {
-        const float Width = 560f, Height = 96f;
-        readonly Text money, charges, time, date;
+        public const float Width = 268f, Height = 64f;
+        const float ClockWidth = 262f;
+
+        readonly Text money, bill, time, day;
+        readonly GameObject billPanel;
+        readonly Image sky;
 
         public Purse(Transform parent)
         {
-            RectTransform capsule = Ui.Capsule(parent, Vector2.one, new Vector2(-Ui.Margin, -16f), new Vector2(Width, Height), "Argent");
-            money = Ui.Label(capsule, new Rect(34f, 8f, 300f, 46f), "", Ui.Heading);
-            charges = Ui.Label(capsule, new Rect(34f, 50f, 264f, 36f), "", Ui.Small, Ui.Muted);
-            time = Ui.Label(capsule, new Rect(Width - 214f, 8f, 180f, 46f), "", Ui.Heading, null, TextAnchor.MiddleRight);
-            date = Ui.Label(capsule, new Rect(Width - 262f, 50f, 228f, 36f), "", Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
+            RectTransform cash = Ui.Capsule(parent, new Vector2(0f, 1f), new Vector2(Ui.Margin, -16f), new Vector2(Width, Height), "Argent");
+            Ui.Icon(cash, new Rect(22f, 11f, 42f, 42f), "argent", Ui.Accent);
+            money = Ui.Label(cash, new Rect(76f, 0f, Width - 86f, Height), "", Ui.Body + 2);
+
+            RectTransform due = Ui.Anchored(parent, new Vector2(0f, 1f), new Vector2(Ui.Margin, -90f), new Vector2(360f, 54f), Ui.Red, "À payer");
+            billPanel = due.gameObject;
+            bill = Ui.Label(due, new Rect(24f, 0f, 326f, 54f), "", Ui.Small);
+
+            RectTransform clock = Ui.Capsule(parent, Vector2.one, new Vector2(-Ui.Margin, -16f), new Vector2(ClockWidth, Height), "Heure");
+            sky = Ui.Icon(clock, new Rect(20f, 11f, 42f, 42f), "soleil");
+            time = Ui.Label(clock, new Rect(74f, 0f, 110f, Height), "", Ui.Heading);
+            day = Ui.Label(clock, new Rect(ClockWidth - 88f, 0f, 66f, Height), "", Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
         }
 
         public void Tick(World world, GameClock now)
         {
             time.text = now.TimeLabel;
-            date.text = now.DateLabel;
+            day.text = now.DayLabel;
+            bool isDay = now.HourOfDay >= 6f && now.HourOfDay < 18.5f;
+            sky.sprite = Ui.Sprite(isDay ? "soleil" : "lune");
+            sky.color = isDay ? Ui.GoldEdge : Color.white;
             if (world == null) return;
             money.text = Ui.Money(world.Money);
-            charges.text = $"À payer : {Ui.Money(world.MonthlyCharges + world.Debt)}";
+            // La somme à payer ne se montre que quand elle presse : la veille de la fin du mois, ou en retard.
+            bool isLate = world.Debt > 0, isTomorrow = world.HasHome && world.MonthlyCharges > 0 && now.DayOfWeek == GameClock.DaysPerMonth - 1;
+            if (billPanel.activeSelf != (isLate || isTomorrow)) billPanel.SetActive(isLate || isTomorrow);
+            bill.text = $"{(isLate ? "En retard" : "Demain")} : {Ui.Money(isLate ? world.Debt : world.MonthlyCharges)}";
         }
     }
 }

@@ -49,6 +49,8 @@ namespace SimsBabi.Core
             TotalMinutes += minutes;
         }
 
+        public string DayLabel => $"{DayNames[DayOfWeek]}.";
+
         public string DateLabel => $"{DayNames[DayOfWeek]} · {MonthNames[Month - 1]}";
 
         public string TimeLabel

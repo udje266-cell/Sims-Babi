@@ -138,7 +138,22 @@ namespace SimsBabi.Core
                 Choices = new[]
                 {
                     new EventChoice { Label = "Bloquer le numéro", Result = "Bien vu : personne ne paie pour recevoir un gain." },
-                    new EventChoice { Label = "Envoyer les 20 000 F", Cost = 20000, Fun = -25, Result = "Le numéro ne répond plus. C'était une arnaque." },
+                    new EventChoice { Label = "Envoyer les 20 000 F", Cost = 20000, Fun = -25, Effect = world => world.Law.Robbed(20000),
+                        Result = "C'était une arnaque. Tu peux porter plainte au commissariat." },
+                }
+            },
+            new LifeEvent
+            {
+                Id = "sac", Title = "Au voleur !", Weight = 6, Condition = world => world.Money >= 15000,
+                Text = "Dans la bousculade du gbaka, une main est passée dans ta poche. 15 000 F ont disparu.",
+                OnStart = world =>
+                {
+                    if (world.TrySpend(15000)) world.Law.Robbed(15000);
+                },
+                Choices = new[]
+                {
+                    new EventChoice { Label = "Garder son calme", Fun = -10, Result = "Tu peux porter plainte au commissariat, c'est gratuit." },
+                    new EventChoice { Label = "Tout raconter à la voisine", Fun = -5, Social = 10, Result = "Elle te conseille d'aller au commissariat." },
                 }
             },
             new LifeEvent

@@ -18,6 +18,47 @@ Ponts et échangeurs sont des tabliers (`StreetDeck`) dessinés par `LandmarksRo
 
 Les enseignes viennent d'une planche produite par `Outils/enseignes.py`. Les noms sont des clins d'œil : ni vraie marque, ni logo.
 
+## Personnages
+
+Une apparence tient en 34 octets : des numéros dans des listes, la taille en centimètres, le poids en kilos et 19 curseurs (`PlayerLook`).
+`Person` assemble le corps, les cheveux et les vêtements en un seul maillage, sans la peau cachée sous le tissu, puis passe à une version légère au-delà de 9 m.
+`BodyMeasures` traduit le poids en corpulence ; le serveur ramène taille et poids dans les limites.
+Les morceaux sont préparés par `Outils/Uma` (voir son LISEZMOI).
+
+## Souhaits
+
+Le persona choisi à la création pèse sur le tirage : ses deux thèmes reviennent cinq et trois fois plus souvent (`Wishes.cs`).
+Le serveur tire les souhaits, compte ce qui est fait (`World.Report`) et verse la récompense. Le téléphone affiche et peut demander à en changer un.
+
+## Études et métiers
+
+Tout le monde commence avec `StartPoint.Default` : 300 000 F et le bac. Les diplômes, leurs prix et leurs hausses de salaire sont dans `Degrees.cs`, les métiers dans `Careers.cs`.
+Le joueur a un niveau par filière : changer de filière ne retire rien, mais oblige à repartir du BTS. Le serveur encaisse l'inscription et compte les cours.
+
+## Maquis
+
+Les places viennent des tables du plan (`StreetMap.Seats`) ; leur numéro est le même sur tous les téléphones. Le serveur refuse une place prise, encaisse une seule fois et sert six secondes.
+Offrir à boire ne coûte qu'à celui qui offre. La carte est dans `Dishes.cs`, sans alcool.
+
+## Police et prison
+
+Les règles (indices, étoiles, peines, casier) sont dans `Law.cs`, calculées par le serveur. Chaque journée de métier illégal laisse des indices ; un témoin ou trop d'indices donnent une étoile, qui s'efface par journée tranquille.
+`Serveur/Police.cs` fait patrouiller un policier par rue, plus un par étoile du joueur le plus recherché. Ils voient à 20 mètres, arrêtent en trois secondes à portée de main, et n'arrêtent que quelqu'un que le serveur a déclaré recherché.
+Les policiers passent par les mêmes messages que les joueurs (`RemotePlayer.IsOfficer`). La prison est un plan de plus, `StreetMap.PrisonId`.
+
+### Commissariats et prison
+
+Chaque commune a son commissariat. Le bâtiment est dans la rue ; l'intérieur est un plan commun (`StreetPlans.Station`), avec un quartier par commune (« commissariat-yopougon »). `StreetPlace.Use` dit ce qu'un lieu permet : le téléphone affiche une pastille (`PlaceMenu`), le serveur vérifie la distance (`Serveur/Justice.cs`).
+
+- Plainte pour vol : gratuite, réponse le lendemain, 45 % de chances de retrouver l'argent. Elle suit l'arnaque et le vol à la tire (`LifeEvents`).
+- Plainte contre un joueur croisé récemment : une par jour. Elle ajoute des indices seulement s'il y en a déjà contre lui ; un innocent ne risque rien et n'est pas prévenu. Le plaignant reçoit toujours la même réponse.
+- Une personne recherchée peut se rendre à l'accueil. On n'entre ni ne sort en pleine poursuite.
+- En prison (`PrisonActivity`) : menuiserie, couture et potager enlèvent une minute de peine, avec une pause commune ; football, cantine, douche, lecture et causerie entretiennent les besoins. Neuf détenus gérés par le serveur font de même.
+- Visite d'un ami détenu : devant la maison d'arrêt, à Yopougon, avec un repas à 2 000 F.
+
+Pas encore fait : caution, avocat, plainte par téléphone, animations propres à chaque occupation (un travail reprend le geste des mains existant).
+D'après une simulation de six mois, un métier illégal rapporte presque rien une fois comptées les arrestations.
+
 ## Comptes
 
 Le téléphone garde un secret, dont le serveur ne connaît que l'empreinte. Pour ne pas tout perdre avec le téléphone, le joueur lie son compte à Google :
@@ -44,7 +85,7 @@ Après une coupure, la place est gardée 45 secondes. Le téléphone réessaie s
 ## Sécurité entre joueurs
 
 Filtre d'insultes (variantes comprises), liens et numéros de téléphone retirés, cinq messages par dix secondes.
-Le blocage vaut dans les deux sens. Un signalement garde les 20 derniers messages reçus, pour un modérateur humain.
+Un message n'est entendu qu'à 15 mètres. Le blocage vaut dans les deux sens, jusqu'à ce que le joueur débloque. Un joueur ne peut signaler le même joueur qu'une fois. Un signalement garde les 20 derniers messages reçus, pour un modérateur humain.
 
 ## Mesures
 

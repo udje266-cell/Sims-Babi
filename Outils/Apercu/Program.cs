@@ -77,6 +77,11 @@ void Tap(Vector2 screen)
             if (button.interactable) button.onClick.Handlers();
             break;
         }
+        else if (t.gameObject.Components.OfType<IPointerDownHandler>().FirstOrDefault() is { } slider)
+        {
+            slider.OnPointerDown(new PointerEventData(EventSystem.current) { position = screen });
+            break;
+        }
         else if (t.gameObject.Components.OfType<IPointerClickHandler>().FirstOrDefault() is { } clickable)
         {
             clickable.OnPointerClick(new PointerEventData(EventSystem.current) { position = screen });
@@ -101,6 +106,21 @@ void TapWorld(Vector3 point)
     Tap(new Vector2(s.x, s.y));
 }
 
+// Un personnage, dans la pose de repos de son squelette : une pièce par matériau.
+void AddBody(List<object> objects, SkinnedMeshRenderer body)
+{
+    (Vector3[] vertices, Vector3[] normals) = body.Bake();
+    Material[] materials = body.sharedMaterials;
+    for (int i = 0; i < materials.Length; i++)
+        objects.Add(new
+        {
+            model = (string)null, skin = materials[i].mainTexture?.Skin, position = new float[3], rotation = new[] { 0f, 0f, 0f, 1f },
+            vertices = vertices.SelectMany(v => new[] { v.x, v.y, v.z }), normals = normals.SelectMany(v => new[] { v.x, v.y, v.z }),
+            uvs = body.sharedMesh.U.SelectMany(v => new[] { v.x, v.y }), triangles = body.sharedMesh.Parts[i],
+            color = materials[i].color.Array, texture = materials[i].mainTexture?.name
+        });
+}
+
 void Save(string file)
 {
     var objects = new List<object>();
@@ -112,6 +132,7 @@ void Save(string file)
     }
     foreach (GameObject go in Ordered(host.transform))
     {
+        if (go.GetComponent<SkinnedMeshRenderer>() is { } body && !hidden.Contains(body)) AddBody(objects, body);
         if (go.GetComponent<MeshRenderer>() is not { } renderer || hidden.Contains(renderer)) continue;
         Vector3 p = go.transform.position;
         Quaternion q = go.transform.rotation;
@@ -129,12 +150,14 @@ void Save(string file)
     var ui = new List<object>();
     foreach (GameObject go in Ordered(host.transform))
     {
-        if (go.GetComponent<Graphic>() is not { } graphic) continue;
+        // Le portrait est une photo prise dans le jeu : l'aperçu ne sait pas la prendre.
+        if (go.GetComponent<Graphic>() is not { } graphic || graphic is RawImage) continue;
         UnityEngine.Rect r = graphic.rectTransform.World;
         var image = graphic as Image;
         var text = graphic as Text;
         VertexHelper shape = (graphic as MaskableGraphic)?.Draw();
-        Vector2 origin = r.center;
+        // Une forme se dessine autour du pivot de son cadre.
+        Vector2 pivot = graphic.rectTransform.pivot, origin = new Vector2(r.x + r.width * pivot.x, r.y + r.height * pivot.y);
         Transform mask = go.transform.parent;
         while (mask is not null && mask.GetComponent<RectMask2D>() is null) mask = mask.parent;
         UnityEngine.Rect? clip = (mask as RectTransform)?.World;

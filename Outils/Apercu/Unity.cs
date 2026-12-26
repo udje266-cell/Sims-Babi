@@ -14,6 +14,7 @@ namespace UnityEngine
         public static float Abs(float v) => MathF.Abs(v);
         public static float Min(float a, float b) => MathF.Min(a, b);
         public static float Max(float a, float b) => MathF.Max(a, b);
+        public static int Min(int a, int b) => Math.Min(a, b);
         public static int Max(int a, int b) => Math.Max(a, b);
         public static float Clamp(float v, float a, float b) => v < a ? a : v > b ? b : v;
         public static int Clamp(int v, int a, int b) => v < a ? a : v > b ? b : v;
@@ -64,6 +65,7 @@ namespace UnityEngine
         public float x, y, z;
         public Vector3(float x, float y, float z) { this.x = x; this.y = y; this.z = z; }
         public static Vector3 zero => default;
+        public static Vector3 one => new(1, 1, 1);
         public static Vector3 up => new(0, 1, 0);
         public static Vector3 right => new(1, 0, 0);
         public static Vector3 forward => new(0, 0, 1);
@@ -83,7 +85,10 @@ namespace UnityEngine
     public struct Quaternion
     {
         public float x, y, z, w;
+        public Quaternion(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; }
         public static Quaternion identity => new() { w = 1 };
+        public static Quaternion AngleAxis(float degrees, Vector3 axis) => Axis(axis, degrees);
+        public static Quaternion LerpUnclamped(Quaternion a, Quaternion b, float t) => Slerp(a, b, t);
         static Quaternion Axis(Vector3 a, float degrees)
         {
             float h = degrees * Mathf.Deg2Rad / 2f, s = MathF.Sin(h);
@@ -114,6 +119,37 @@ namespace UnityEngine
             return v + t * q.w + Vector3.Cross(u, t);
         }
         public Quaternion Inverse => new() { x = -x, y = -y, z = -z, w = w };
+    }
+
+    /// <summary>Matrice de transformation : trois axes et une origine.</summary>
+    public struct Matrix4x4
+    {
+        Vector3 x, y, z, origin;
+        public static Matrix4x4 TRS(Vector3 position, Quaternion rotation, Vector3 scale) => new()
+        {
+            x = rotation * new Vector3(scale.x, 0, 0), y = rotation * new Vector3(0, scale.y, 0), z = rotation * new Vector3(0, 0, scale.z), origin = position
+        };
+        public static Matrix4x4 identity => TRS(Vector3.zero, Quaternion.identity, Vector3.one);
+        public Vector3 MultiplyVector(Vector3 v) => x * v.x + y * v.y + z * v.z;
+        public Vector3 MultiplyPoint3x4(Vector3 p) => MultiplyVector(p) + origin;
+        public static Matrix4x4 operator *(Matrix4x4 a, Matrix4x4 b) => new()
+        {
+            x = a.MultiplyVector(b.x), y = a.MultiplyVector(b.y), z = a.MultiplyVector(b.z), origin = a.MultiplyPoint3x4(b.origin)
+        };
+        public Matrix4x4 inverse
+        {
+            get
+            {
+                Vector3 a = Vector3.Cross(y, z), b = Vector3.Cross(z, x), c = Vector3.Cross(x, y);
+                float d = Vector3.Dot(x, a);
+                a /= d; b /= d; c /= d;
+                return new Matrix4x4
+                {
+                    x = new Vector3(a.x, b.x, c.x), y = new Vector3(a.y, b.y, c.y), z = new Vector3(a.z, b.z, c.z),
+                    origin = new Vector3(-Vector3.Dot(a, origin), -Vector3.Dot(b, origin), -Vector3.Dot(c, origin))
+                };
+            }
+        }
     }
 
     public struct Color
@@ -180,7 +216,9 @@ namespace UnityEngine
 
     public class Object
     {
-        public string name = "";
+        string ownName = "";
+        /// <summary>Comme dans Unity, un composant porte le nom de son objet.</summary>
+        public string name { get => this is Component { gameObject: not null } c ? c.gameObject.name : ownName; set => ownName = value; }
         public bool Destroyed;
         public static bool operator ==(Object a, Object b) => ReferenceEquals(a, b) || (IsNull(a) && IsNull(b));
         public static bool operator !=(Object a, Object b) => !(a == b);
@@ -191,14 +229,18 @@ namespace UnityEngine
         public static void Destroy(Object o)
         {
             if (o is GameObject go) go.Remove();
-            else o.Destroyed = true;
+            else if (o is not null) o.Destroyed = true;
         }
 
         public static GameObject Instantiate(GameObject source, Transform parent, bool worldPositionStays)
         {
             var copy = new GameObject(source.name) { Model = source.Model, Size = source.Size };
             copy.transform.SetParent(parent, false);
-            copy.AddComponent<MeshRenderer>().sharedMaterials = source.GetComponent<MeshRenderer>().sharedMaterials;
+            copy.transform.localPosition = source.transform.localPosition;
+            copy.transform.localRotation = source.transform.localRotation;
+            copy.transform.localScale = source.transform.localScale;
+            if (source.GetComponent<MeshRenderer>() is { } renderer) copy.AddComponent<MeshRenderer>().sharedMaterials = renderer.sharedMaterials;
+            foreach (Transform child in source.transform.Children) Instantiate(child.gameObject, copy.transform, false);
             return copy;
         }
     }
@@ -212,7 +254,7 @@ namespace UnityEngine
         public string tag;
     }
 
-    public class Behaviour : Component { }
+    public class Behaviour : Component { public bool enabled = true; }
     public class MonoBehaviour : Behaviour { }
 
     public class GameObject : Object
@@ -249,7 +291,8 @@ namespace UnityEngine
         }
         public T AddComponent<T>() where T : Component => (T)Add(Activator.CreateInstance<T>());
         public T GetComponent<T>() => typeof(T) == typeof(RectTransform) ? (T)(object)transform : Components.OfType<T>().FirstOrDefault();
-        public T[] GetComponentsInChildren<T>() => Components.OfType<T>().Concat(transform.Children.SelectMany(c => c.gameObject.GetComponentsInChildren<T>())).ToArray();
+        IEnumerable<T> Own<T>() => transform is T own ? Components.OfType<T>().Prepend(own) : Components.OfType<T>();
+        public T[] GetComponentsInChildren<T>() => Own<T>().Concat(transform.Children.SelectMany(c => c.gameObject.GetComponentsInChildren<T>())).ToArray();
         public static GameObject CreatePrimitive(PrimitiveType type) => throw new NotSupportedException("Modèle manquant");
         public T[] GetComponentsInChildren<T>(bool includeInactive) => GetComponentsInChildren<T>();
         public void Remove()
@@ -272,6 +315,18 @@ namespace UnityEngine
         public Transform parent;
         public Vector3 localPosition;
         public Quaternion localRotation = Quaternion.identity;
+        public Vector3 localScale = Vector3.one;
+        public Matrix4x4 localToWorldMatrix
+        {
+            get
+            {
+                Matrix4x4 own = Matrix4x4.TRS(localPosition, localRotation, localScale);
+                return parent is null ? own : parent.localToWorldMatrix * own;
+            }
+        }
+        public Matrix4x4 worldToLocalMatrix => localToWorldMatrix.inverse;
+        public Vector3 InverseTransformPoint(Vector3 world) => worldToLocalMatrix.MultiplyPoint3x4(world);
+        public void LookAt(Vector3 target) => rotation = Quaternion.LookRotation(target - position);
         public int childCount => Children.Count;
         public Transform GetChild(int i) => Children[i];
         public void SetParent(Transform newParent, bool stays)
@@ -286,7 +341,11 @@ namespace UnityEngine
             get => parent is null ? localRotation : parent.rotation * localRotation;
             set => localRotation = parent is null ? value : parent.rotation.Inverse * value;
         }
-        public Vector3 position => parent is null ? localPosition : parent.position + parent.rotation * localPosition;
+        public Vector3 position
+        {
+            get => parent is null ? localPosition : parent.localToWorldMatrix.MultiplyPoint3x4(localPosition);
+            set => localPosition = parent is null ? value : parent.InverseTransformPoint(value);
+        }
         public Vector3 forward => rotation * Vector3.forward;
         public void SetPositionAndRotation(Vector3 p, Quaternion r) { localPosition = p; localRotation = r; }
     }
@@ -324,31 +383,65 @@ namespace UnityEngine
     public class Material : Object
     {
         public Color color = Color.white;
-        public Texture2D mainTexture;
+        public Texture mainTexture;
         public bool Changed;
         public Material() { }
+        public void SetFloat(string property, float value) { }
         public Material(Material source) { name = source.name; color = source.color; mainTexture = source.mainTexture; Changed = true; }
     }
 
     public class Mesh : Object
     {
-        public List<Vector3> V, N; public List<Vector2> U; public List<int> T;
+        public List<Vector3> V, N; public List<Vector2> U;
+        /// <summary>Triangles de chaque partie ; une partie par matériau.</summary>
+        public readonly List<List<int>> Parts = new();
+        public List<int> T => Parts[0];
         public Rendering.IndexFormat indexFormat;
+        public BoneWeight[] boneWeights;
+        public Matrix4x4[] bindposes;
+        public int subMeshCount { get => Parts.Count; set { while (Parts.Count < value) Parts.Add(new List<int>()); } }
         public void SetVertices(List<Vector3> v) => V = v;
         public void SetNormals(List<Vector3> v) => N = v;
         public void SetUVs(int channel, List<Vector2> v) => U = v;
-        public void SetTriangles(List<int> v, int sub) => T = v;
+        public void SetTriangles(List<int> v, int sub) { if (Parts.Count == 0) subMeshCount = 1; Parts[sub] = v; }
         public void RecalculateBounds() { }
     }
+    public struct BoneWeight { public int boneIndex0, boneIndex1, boneIndex2, boneIndex3; public float weight0, weight1, weight2, weight3; }
 
     public class MeshFilter : Component { public Mesh sharedMesh; }
     public class Renderer : Component
     {
         Material[] materials = new Material[1];
+        public Rendering.ShadowCastingMode shadowCastingMode;
         public Material sharedMaterial { get => materials[0]; set => materials[0] = value; }
         public Material[] sharedMaterials { get => (Material[])materials.Clone(); set => materials = value; }
     }
     public class MeshRenderer : Renderer { }
+    public class SkinnedMeshRenderer : Renderer
+    {
+        public Mesh sharedMesh;
+        public Transform[] bones;
+        public Bounds localBounds;
+
+        /// <summary>Sommets et normales dans la pose du squelette, en coordonnées du monde.</summary>
+        public (Vector3[] vertices, Vector3[] normals) Bake()
+        {
+            Matrix4x4[] moves = bones.Select((bone, i) => bone.localToWorldMatrix * sharedMesh.bindposes[i]).ToArray();
+            var vertices = new Vector3[sharedMesh.V.Count];
+            var normals = new Vector3[vertices.Length];
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                BoneWeight w = sharedMesh.boneWeights[i];
+                foreach ((int bone, float weight) in new[] { (w.boneIndex0, w.weight0), (w.boneIndex1, w.weight1), (w.boneIndex2, w.weight2), (w.boneIndex3, w.weight3) })
+                {
+                    vertices[i] += moves[bone].MultiplyPoint3x4(sharedMesh.V[i]) * weight;
+                    normals[i] += moves[bone].MultiplyVector(sharedMesh.N[i]) * weight;
+                }
+                normals[i] = normals[i].normalized;
+            }
+            return (vertices, normals);
+        }
+    }
     public struct LOD
     {
         public float screenRelativeTransitionHeight;
@@ -369,18 +462,22 @@ namespace UnityEngine
             return Array.Empty<Renderer>();
         }
     }
-    public class Texture2D : Object { public int width = 128, height = 128; public string Skin; }
+    public class Texture : Object { public int width = 128, height = 128; public string Skin; }
+    public class Texture2D : Texture { }
+    public class RenderTexture : Texture { public RenderTexture(int width, int height, int depth) { this.width = width; this.height = height; } }
     public enum SpriteMeshType { FullRect }
     public class Sprite : Object
     {
         public static Sprite Create(Texture2D t, Rect r, Vector2 pivot, float ppu, uint extrude, SpriteMeshType type, Vector4 border) => new() { name = t.name };
     }
     public class Font : Object { }
-    public class TextAsset : Object { public string text; }
+    public class TextAsset : Object { public string text; public byte[] bytes; }
 
     public class Camera : Behaviour
     {
-        public float fieldOfView = 60f;
+        public float fieldOfView = 60f, nearClipPlane, farClipPlane;
+        public RenderTexture targetTexture;
+        public void Render() { }
         public CameraClearFlags clearFlags;
         public Color backgroundColor;
         float Tan => MathF.Tan(fieldOfView * Mathf.Deg2Rad / 2f);
@@ -443,19 +540,44 @@ namespace UnityEngine
                 foreach (JsonElement accessor in json.RootElement.GetProperty("accessors").EnumerateArray())
                     if (accessor.TryGetProperty("max", out JsonElement max) && max.GetArrayLength() == 3)
                         for (int i = 0; i < 3; i++) go.Size = MathF.Max(go.Size, max[i].GetSingle() - accessor.GetProperty("min")[i].GetSingle());
-                go.AddComponent<MeshRenderer>().sharedMaterials = json.RootElement.GetProperty("materials").EnumerateArray()
-                    .Select(m => new Material { name = m.GetProperty("name").GetString() }).ToArray();
+                if (json.RootElement.TryGetProperty("materials", out JsonElement materials))
+                    go.AddComponent<MeshRenderer>().sharedMaterials = materials.EnumerateArray().Select(m => new Material { name = m.GetProperty("name").GetString() }).ToArray();
+                else AddBones(json.RootElement, go.transform);
                 loaded = go;
             }
+            else if (typeof(T) == typeof(Material)) loaded = new Material();
+            else if (File.Exists($"{Folder}/{path}.bytes")) loaded = new TextAsset { bytes = File.ReadAllBytes($"{Folder}/{path}.bytes") };
             else if (File.Exists($"{Folder}/{path}.jpg")) loaded = new Texture2D { Skin = path + ".jpg" };
             else if (path.StartsWith("Textures/Modeles/") || path.EndsWith("_loin")) return null;
-            else if (File.Exists($"{Folder}/{path}.png")) loaded = new Texture2D();
+            else if (File.Exists($"{Folder}/{path}.png")) loaded = new Texture2D { Skin = path.StartsWith("Textures/Personnage/") ? path + ".png" : null };
             else if (File.Exists($"{Folder}/{path}.txt")) loaded = new TextAsset { text = File.ReadAllText($"{Folder}/{path}.txt") };
             else if (File.Exists($"{Folder}/{path}.ttf") || File.Exists($"{Folder}/{path}.otf")) loaded = new Font();
             if (loaded is null) throw new FileNotFoundException(path);
             loaded.name = path.StartsWith("Objets/") ? path : Path.GetFileName(path);
             Cache[path] = loaded;
             return (T)loaded;
+        }
+
+        /// <summary>Un .glb sans matériau est un squelette. Comme glTFast, on passe au repère de Unity en inversant X.</summary>
+        static void AddBones(JsonElement root, Transform parent)
+        {
+            JsonElement nodes = root.GetProperty("nodes");
+            float[] Read(JsonElement node, string name, params float[] neutral) =>
+                node.TryGetProperty(name, out JsonElement list) ? list.EnumerateArray().Select(v => v.GetSingle()).ToArray() : neutral;
+            void Add(int index, Transform under)
+            {
+                JsonElement node = nodes[index];
+                var bone = new GameObject(node.GetProperty("name").GetString());
+                GameObject.All.Remove(bone);
+                bone.transform.SetParent(under, false);
+                float[] p = Read(node, "translation", 0, 0, 0), r = Read(node, "rotation", 0, 0, 0, 1), s = Read(node, "scale", 1, 1, 1);
+                bone.transform.localPosition = new Vector3(-p[0], p[1], p[2]);
+                bone.transform.localRotation = new Quaternion(r[0], -r[1], -r[2], r[3]);
+                bone.transform.localScale = new Vector3(s[0], s[1], s[2]);
+                if (node.TryGetProperty("children", out JsonElement children))
+                    foreach (JsonElement child in children.EnumerateArray()) Add(child.GetInt32(), bone.transform);
+            }
+            foreach (JsonElement top in root.GetProperty("scenes")[0].GetProperty("nodes").EnumerateArray()) Add(top.GetInt32(), parent);
         }
     }
 
@@ -476,12 +598,14 @@ namespace UnityEngine
         }
     }
     public enum VerticalWrapMode { Truncate, Overflow }
+    public class CanvasRenderer : Component { }
 }
 
 namespace UnityEngine.Rendering
 {
     public enum IndexFormat { UInt16, UInt32 }
     public enum AmbientMode { Trilight }
+    public enum ShadowCastingMode { Off, On }
 }
 
 namespace UnityEngine.UI
@@ -515,7 +639,7 @@ namespace UnityEngine.UI
         public enum ContentType { Standard, IntegerNumber }
         public ContentType contentType;
         string value = "";
-        public Text textComponent; public Graphic placeholder; public int characterLimit; public ChangeEvent onValueChanged = new();
+        public Text textComponent; public Graphic placeholder; public int characterLimit; public ChangeEvent onValueChanged = new(), onEndEdit = new();
         public string text
         {
             get => value;
@@ -528,6 +652,7 @@ namespace UnityEngine.UI
             }
         }
     }
+    public class RawImage : Graphic { public Texture texture; }
     public class ScrollRect : Behaviour { public RectTransform viewport, content; public bool horizontal, vertical; public float scrollSensitivity; }
     public class RectMask2D : Behaviour { }
     public class Shadow : Behaviour { public Color effectColor; public Vector2 effectDistance; }
@@ -563,6 +688,8 @@ namespace UnityEngine.EventSystems
         }
     }
     public interface IPointerClickHandler { void OnPointerClick(PointerEventData eventData); }
+    public interface IPointerDownHandler { void OnPointerDown(PointerEventData eventData); }
+    public interface IDragHandler { void OnDrag(PointerEventData eventData); }
     public class PointerEventData { public Camera pressEventCamera; public Vector2 position; public PointerEventData(EventSystem system) { } }
     public struct RaycastResult { public GameObject gameObject; }
 }

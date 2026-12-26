@@ -19,17 +19,20 @@ namespace SimsBabi.Game
         /// <summary>Tailles de texte ; rien en dessous de Small.</summary>
         public const int Small = 25, Body = 28, Heading = 34, Title = 44;
 
-        // Style « Verre » : des vitres sombres posées sur le décor, et une seule couleur vive pour agir.
-        public static readonly Color Panel = new Color(0.05f, 0.075f, 0.12f, 0.74f);
+        // Panneaux gris foncé, plus clairs en haut et cerclés de gris perle ; le vert vif sert à agir, l'or aux souhaits.
+        public static readonly Color Panel = new Color(0.245f, 0.245f, 0.285f, 0.94f);
         /// <summary>Fond des fenêtres : presque opaque, le texte du dessous ne doit pas gêner la lecture.</summary>
-        public static readonly Color Window = new Color(0.06f, 0.08f, 0.125f, 0.98f);
+        public static readonly Color Window = new Color(0.165f, 0.165f, 0.2f, 0.98f);
         /// <summary>Carte ou bouton secondaire, posé sur une vitre.</summary>
         public static readonly Color Card = new Color(1f, 1f, 1f, 0.1f);
         public static readonly Color Disabled = new Color(1f, 1f, 1f, 0.05f);
         /// <summary>Onglet ou choix en cours.</summary>
         public static readonly Color Selected = new Color(1f, 1f, 1f, 0.95f);
         /// <summary>Le bouton qui fait avancer ; un seul par écran si possible.</summary>
-        public static readonly Color Accent = new Color(0.435f, 0.89f, 0.77f);
+        public static readonly Color Accent = new Color(0.43f, 0.86f, 0.2f);
+        /// <summary>Souhaits.</summary>
+        public static readonly Color Gold = new Color(0.46f, 0.36f, 0.13f, 0.97f), GoldEdge = new Color(1f, 0.86f, 0.38f);
+        static readonly Color Edge = new Color(0.835f, 0.835f, 0.89f);
         public static readonly Color Red = new Color(0.8f, 0.25f, 0.24f);
         public static readonly Color Muted = new Color(0.765f, 0.8f, 0.855f);
         /// <summary>Textes d'argent et de refus, clairs sur fond sombre.</summary>
@@ -38,8 +41,6 @@ namespace SimsBabi.Game
         public static readonly Color Ink = new Color(0.06f, 0.09f, 0.13f);
         /// <summary>Assombrit le jeu derrière une fenêtre.</summary>
         public static readonly Color Veil = new Color(0.02f, 0.04f, 0.07f, 0.45f);
-
-        const string LineName = "Filet";
 
         static readonly NumberFormatInfo Numbers = new NumberFormatInfo { NumberGroupSeparator = " ", NumberDecimalDigits = 0 };
         static readonly Dictionary<string, Sprite> Sprites = new Dictionary<string, Sprite>();
@@ -90,8 +91,7 @@ namespace SimsBabi.Game
         public static RectTransform Capsule(Transform parent, Vector2 anchor, Vector2 offset, Vector2 size, string name = "Capsule")
         {
             RectTransform rect = Anchored(parent, anchor, offset, size, Panel, name);
-            // Les coins du cadre (48 pixels) sont ramenés à la moitié de la hauteur.
-            foreach (Image image in rect.gameObject.GetComponentsInChildren<Image>()) image.pixelsPerUnitMultiplier = 96f / size.y;
+            rect.GetComponent<Glass>().Shape(size.y / 2f, Line, Edge);
             return rect;
         }
 
@@ -102,13 +102,26 @@ namespace SimsBabi.Game
             rect.anchorMin = rect.anchorMax = rect.pivot = anchor;
             rect.anchoredPosition = offset;
             rect.sizeDelta = size;
-            if (color.a > 0f)
-            {
-                Paint(rect, "_cadre", color);
-                Image line = Paint(Fill(rect, LineName), "_filet", new Color(1f, 1f, 1f, 0.24f));
-                line.raycastTarget = false;
-            }
+            if (color.a > 0f) AddGlass(rect, color, Corner, Edge);
             return rect;
+        }
+
+        const float Corner = 40f, Line = 2.5f;
+
+        /// <summary>Panneau cerclé, posé dans un autre.</summary>
+        public static Glass Pane(Transform parent, Rect area, Color color, float corner, Color edge)
+        {
+            Glass glass = AddGlass(Place(Rect(parent, "Panneau"), area), color, corner, edge);
+            glass.raycastTarget = false;
+            return glass;
+        }
+
+        static Glass AddGlass(RectTransform rect, Color color, float corner, Color edge)
+        {
+            var glass = rect.gameObject.AddComponent<Glass>();
+            glass.color = color;
+            glass.Shape(corner, Line, edge);
+            return glass;
         }
 
         public static Image Box(Transform parent, Rect area, Color color, string sprite = "_cadre")
@@ -136,7 +149,7 @@ namespace SimsBabi.Game
             return image;
         }
 
-        static bool IsSliced(string sprite) => sprite == "_cadre" || sprite == "_contour" || sprite == "_filet";
+        static bool IsSliced(string sprite) => sprite == "_cadre" || sprite == "_contour";
 
         public static Image Icon(Transform parent, Rect area, string name, Color? color = null) =>
             Box(parent, area, color ?? Color.white, name);
@@ -190,20 +203,22 @@ namespace SimsBabi.Game
 
         /// <summary>Croix de fermeture, en haut à droite d'une fenêtre.</summary>
         public static void CloseButton(Transform parent, float parentWidth, Action onClick) =>
-            Button(parent, new Rect(parentWidth - Touch - 16f, 14f, Touch, Touch - 6f), null, Card, onClick, Body, "fermer");
+            Button(parent, new Rect(parentWidth - Touch - 16f, 14f, Touch, Touch - 4f), null, Card, onClick, Body, "fermer");
 
-        const float DockStep = 128f, DockHeight = 112f;
+        const float DockStep = 116f, DockHeight = 116f;
+
+        public static float DockWidth(int count) => count * DockStep + 24f;
 
         /// <summary>Barre de menus en bas de l'écran, à remplir avec DockButton.</summary>
         public static RectTransform Dock(Transform parent, float anchorX, float x, int count) =>
-            Anchored(parent, new Vector2(anchorX, 0f), new Vector2(x, 16f), new Vector2(count * DockStep + 24f, DockHeight), Panel, "Menus");
+            Anchored(parent, new Vector2(anchorX, 0f), new Vector2(x, 16f), new Vector2(DockWidth(count), DockHeight), Panel, "Menus");
 
         /// <summary>Renvoie la zone du bouton, pour y poser une pastille.</summary>
         public static Transform DockButton(RectTransform dock, int index, string label, string icon, Action onClick)
         {
             Image area = Box(dock, new Rect(12f + index * DockStep, 0f, DockStep, DockHeight), Color.clear);
-            Image picture = Icon(area.transform, new Rect((DockStep - 46f) / 2f, 14f, 46f, 46f), icon);
-            Label(area.transform, new Rect(0f, 64f, DockStep, 38f), label, Small, null, TextAnchor.MiddleCenter);
+            Image picture = Icon(area.transform, new Rect((DockStep - 48f) / 2f, 15f, 48f, 48f), icon);
+            Label(area.transform, new Rect(0f, 67f, DockStep, 38f), label, Small, null, TextAnchor.MiddleCenter);
             MakeClickable(area, onClick);
             // La zone est invisible : c'est l'icône qui réagit au doigt.
             area.GetComponent<Button>().targetGraphic = picture;
@@ -248,25 +263,24 @@ namespace SimsBabi.Game
         /// <summary>Anneau de l'humeur ; renvoie la partie à remplir.</summary>
         public static Image Ring(Transform parent, Rect area, string icon)
         {
-            Box(parent, area, new Color(1f, 1f, 1f, 0.12f), "_anneau");
+            Box(parent, area, new Color(0.09f, 0.09f, 0.115f), "_anneau");
             Image ring = Box(parent, area, Color.white, "_anneau");
             ring.type = Image.Type.Filled;
             ring.fillMethod = Image.FillMethod.Radial360;
             ring.fillOrigin = (int)Image.Origin360.Top;
-            float side = area.width * 0.46f;
+            float side = area.width * 0.5f;
             Icon(parent, new Rect(area.x + (area.width - side) / 2f, area.y + (area.height - side) / 2f, side, side), icon);
             return ring;
         }
 
-        /// <summary>Rouge quand c'est urgent, jaune, puis vert d'eau.</summary>
+        /// <summary>Rouge quand c'est urgent, jaune, puis vert.</summary>
         public static Color Level(float value)
         {
-            var red = new Color(1f, 0.45f, 0.4f);
-            var orange = new Color(1f, 0.8f, 0.42f);
-            return value < 50f ? Color.Lerp(red, orange, value / 50f) : Color.Lerp(orange, Accent, (value - 50f) / 50f);
+            if (value >= 50f) return Accent;
+            return value >= 25f ? new Color(0.965f, 0.79f, 0.21f) : new Color(1f, 0.42f, 0.32f);
         }
 
-        public static void MakeClickable(Image image, Action onClick)
+        public static void MakeClickable(Graphic image, Action onClick)
         {
             image.raycastTarget = true;
             var button = image.gameObject.AddComponent<Button>();
@@ -314,13 +328,12 @@ namespace SimsBabi.Game
             return sprite;
         }
 
-        /// <summary>Vide un panneau, mais garde son filet.</summary>
+        /// <summary>Vide un panneau.</summary>
         public static void Clear(Transform parent)
         {
             for (int i = parent.childCount - 1; i >= 0; i--)
             {
                 GameObject child = parent.GetChild(i).gameObject;
-                if (child.name == LineName) continue;
                 child.SetActive(false);
                 UnityEngine.Object.Destroy(child);
             }

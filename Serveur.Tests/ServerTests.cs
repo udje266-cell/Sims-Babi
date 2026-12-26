@@ -52,7 +52,7 @@ namespace SimsBabi.Server.Tests
         District Yopougon => server.DistrictOf("yopougon");
 
         GameServer NewServer() => new GameServer(new FileStore(folder), ChatFilter.FromFile(
-            Path.Combine(AppContext.BaseDirectory, "mots_interdits.txt")), () => now);
+            Path.Combine(AppContext.BaseDirectory, "mots_interdits.txt")), () => now, new StartPoint { Money = 700000, Education = Education.Master });
 
         static PacketReader Read(PacketWriter packet)
         {
@@ -64,7 +64,7 @@ namespace SimsBabi.Server.Tests
         {
             var phone = new Phone();
             phone.Player = (on ?? server).Connect(phone, Read(new PacketWriter(ClientMessage.Hello).Add(Protocol.Version).Add(token)
-                .Add(name).Add("diplome").Add(new PlayerLook())));
+                .Add(name).Add(new PlayerLook()).Add("gourmand")));
             if (phone.Player == null) return phone;
             PacketReader welcome = phone.All(ServerMessage.Welcome)[0];
             welcome.Text();
@@ -216,7 +216,7 @@ namespace SimsBabi.Server.Tests
         /// <summary>Rejoue sur une copie tout ce que le téléphone a reçu, comme le fait OnlineClient.</summary>
         static World Mirror(Phone phone)
         {
-            var world = new World(Abidjan.City, StartProfile.All[0], "copie", 0);
+            var world = new World(Abidjan.City, "copie", 0);
             foreach (byte[] packet in phone.Packets)
             {
                 var reader = new PacketReader(packet, packet.Length);
@@ -273,7 +273,7 @@ namespace SimsBabi.Server.Tests
                 for (int x = 0; x < HomeTemplate.LotWidth; x++)
                     for (int y = 0; y < HomeTemplate.LotHeight; y++)
                     {
-                        var world = new World(Abidjan.City, StartProfile.All[3], "Aya", 1);
+                        var world = new World(Abidjan.City, "Aya", 1, start: new StartPoint { Money = 4000000 });
                         world.MoveTo(Abidjan.City.Find("abobo"), HousingType.Studio);
                         SaveData data = world.Save();
                         (data.cellX, data.cellY) = (x, y);
@@ -412,6 +412,242 @@ namespace SimsBabi.Server.Tests
             Do(aya, ActionKind.Report, koffi.Id, 1);
             string report = File.ReadAllText(Path.Combine(folder, "signalements.jsonl"));
             Assert.That(report, Does.Contain("C0nnaaard").And.Contain(koffi.Id));
+        }
+
+        [Test]
+        public void Chat_IsHeardOnlyNearby()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
+            Do(aya, ActionKind.Say, "On dit quoi ?");
+            Assert.That(koffi.Chats, Has.Count.EqualTo(1), "côte à côte");
+
+            StreetMap street = StreetMap.Of("yopougon");
+            koffi.Player.Walk.At(0, out MapPoint start, out _);
+            StreetPlace far = street.Places.OrderByDescending(place => StreetMap.Distance(place.Entrance, start)).First();
+            Assert.That(StreetMap.Distance(far.Entrance, start), Is.GreaterThan(Protocol.HearingMeters));
+            Go(koffi, far.Entrance.X, far.Entrance.Y);
+            Wait(300);
+            Do(aya, ActionKind.Say, "Tu m'entends ?");
+            Assert.That(koffi.Chats, Has.Count.EqualTo(1), "trop loin");
+        }
+
+        [Test]
+        public void Unblock_ShowsBothPlayersAgain()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
+            Do(aya, ActionKind.Block, koffi.Id);
+            int seenByAya = aya.All(ServerMessage.PlayerHere).Count, seenByKoffi = koffi.All(ServerMessage.PlayerHere).Count;
+            Do(aya, ActionKind.Unblock, koffi.Id);
+            Assert.That(aya.All(ServerMessage.PlayerHere), Has.Count.EqualTo(seenByAya + 1));
+            Assert.That(koffi.All(ServerMessage.PlayerHere), Has.Count.EqualTo(seenByKoffi + 1));
+        }
+
+        [TestCaseSource(nameof(CommuneIds))]
+        public void Seats_FitInOneByte_AndCanBeReached(string communeId)
+        {
+            StreetMap street = StreetMap.Of(communeId);
+            Assert.That(street.Seats.Count, Is.LessThan(RemotePlayer.NoSeat));
+            foreach (StreetSeat seat in street.Seats)
+                Assert.That(street.FindPath(street.Spawn, seat.Access), Is.Not.Null, $"{communeId}, table {seat.Table}");
+        }
+
+        /// <summary>Deux joueurs assis à la même table de Yopougon.</summary>
+        (Phone, Phone) SitTogether()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
+            var seats = StreetMap.Of("yopougon").Seats;
+            int first = 0;
+            while (seats[first].Table != seats[first + 1].Table) first++;
+            Do(aya, ActionKind.Sit, "", first);
+            Do(koffi, ActionKind.Sit, "", first);
+            Assert.That(koffi.Player.Seat, Is.EqualTo(RemotePlayer.NoSeat), "la chaise est prise");
+            Do(koffi, ActionKind.Sit, "", first + 1);
+            Wait(300);
+            return (aya, koffi);
+        }
+
+        [Test]
+        public void Maquis_ServesOnlySeatedPlayers_AndOnce()
+        {
+            Phone alone = JoinStreet("Mariam");
+            int before = alone.World.Money;
+            Do(alone, ActionKind.OrderDish, "garba");
+            Assert.That(alone.World.Money, Is.EqualTo(before), "debout, on ne commande pas");
+
+            (Phone aya, _) = SitTogether();
+            int money = aya.World.Money;
+            Do(aya, ActionKind.OrderDish, "garba");
+            Do(aya, ActionKind.OrderDish, "garba", number: aya.Actions);
+            Do(aya, ActionKind.OrderDish, "poulet");
+            Assert.That(aya.World.Money, Is.EqualTo(money - 500), "ni action renvoyée, ni second plat pendant le premier");
+            Assert.That(aya.Player.Dish, Is.Not.Zero);
+
+            Do(aya, ActionKind.StandUp);
+            Assert.That(aya.Player.Seat, Is.EqualTo(RemotePlayer.NoSeat));
+            Assert.That(aya.Player.Dish, Is.Zero);
+        }
+
+        [Test]
+        public void Maquis_TreatingTheTable_CostsOnlyTheHost()
+        {
+            (Phone aya, Phone koffi) = SitTogether();
+            int host = aya.World.Money, guest = koffi.World.Money;
+            Do(aya, ActionKind.TreatTable, "garba");
+            Assert.That(aya.World.Money, Is.EqualTo(host), "on n'offre que des boissons");
+            Do(aya, ActionKind.TreatTable, "bissap");
+            Assert.That(aya.World.Money, Is.EqualTo(host - 500));
+            Assert.That(koffi.World.Money, Is.EqualTo(guest));
+            Assert.That(koffi.Player.Dish, Is.Not.Zero);
+        }
+
+        /// <summary>Travaille dans l'illégal jusqu'à être recherché, sans sortir de chez soi.</summary>
+        void BecomeWanted(Phone phone)
+        {
+            Do(phone, ActionKind.TakeJob, "essence");
+            for (int day = 0; day < 40 && phone.World.Law.Wanted == 0; day++)
+            {
+                // Une arrestation au travail peut tomber avant : on attend la sortie et on recommence.
+                if (phone.World.Job == null) Do(phone, ActionKind.TakeJob, "essence");
+                Wait(1800);
+                Wait(1800);
+            }
+            Assert.That(phone.World.Law.Wanted, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void Prison_TakesTheCash_ClosesTheStreet_AndEnds()
+        {
+            Phone aya = Join("Aya");
+            Do(aya, ActionKind.MoveHome, "yopougon", (int)HousingType.Studio);
+            Do(aya, ActionKind.Surrender);
+            Assert.That(aya.World.Law.IsJailed, Is.False, "on n'arrête que les joueurs recherchés");
+
+            BecomeWanted(aya);
+            Do(aya, ActionKind.Surrender);
+            Assert.That(aya.World.Law.IsJailed);
+            Assert.That(aya.World.Money, Is.Zero);
+            Assert.That(aya.World.Job, Is.Null);
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo(StreetMap.PrisonId));
+
+            Do(aya, ActionKind.GoHome);
+            Assert.That(aya.Player.Instance, Is.Not.Null, "on ne sort pas en touchant Rentrer");
+            Wait(3601);
+            Assert.That(aya.World.Law.IsJailed, Is.False);
+            Assert.That(aya.Player.Instance, Is.Null, "libre, et chez soi");
+            Do(aya, ActionKind.TakeJob, Job.PoliceId);
+            Assert.That(aya.World.Job, Is.Null, "casier judiciaire");
+        }
+
+        void PutAt(Phone phone, PlaceUse use, string activity = null)
+        {
+            StreetMap street = StreetMap.Of(phone.Player.District.Commune.Id);
+            StreetPlace place = street.NearestUse(street.Spawn, float.MaxValue, p => p.Use == use && (activity == null || p.Activity.Id == activity));
+            phone.Player.Walk = Walk.Standing(place.Entrance, new DateTimeOffset(now).ToUnixTimeMilliseconds());
+        }
+
+        [Test]
+        public void Station_IsEnteredByItsDoor_AndTakesComplaints()
+        {
+            Phone aya = Join("Aya"), koffi = Join("Koffi");
+            Do(koffi, ActionKind.MoveHome, "yopougon", (int)HousingType.Studio);
+            BecomeWanted(koffi);
+            float clues = koffi.World.Law.Clues;
+            Do(aya, ActionKind.MoveHome, "yopougon", (int)HousingType.Studio);
+            Do(aya, ActionKind.GoOut);
+            aya.Player.Walk = Walk.Standing(StreetMap.Of("yopougon").Spawn, new DateTimeOffset(now).ToUnixTimeMilliseconds());
+            Do(aya, ActionKind.EnterStation);
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("yopougon"), "trop loin de la porte");
+            PutAt(aya, PlaceUse.EnterStation);
+            Do(aya, ActionKind.EnterStation);
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo(StreetMap.StationOf("yopougon")));
+            Wait(1);
+            Assert.That(aya.Player.Instance.Officers.Count, Is.EqualTo(2));
+
+            aya.World.Law.Robbed(20000);
+            Do(aya, ActionKind.ReportTheft);
+            Assert.That(aya.World.Law.ComplaintDay, Is.Zero, "il faut être à l'accueil");
+            PutAt(aya, PlaceUse.Complain);
+            Do(aya, ActionKind.ReportTheft);
+            Assert.That(aya.World.Law.ComplaintDay, Is.GreaterThan(0));
+            Do(aya, ActionKind.Accuse, koffi.Player.Account.Id);
+            Assert.That(koffi.World.Law.Clues, Is.GreaterThan(clues).Or.EqualTo(100f));
+            clues = koffi.World.Law.Clues;
+            Do(aya, ActionKind.Accuse, koffi.Player.Account.Id);
+            Assert.That(koffi.World.Law.Clues, Is.EqualTo(clues), "une plainte par jour");
+
+            PutAt(aya, PlaceUse.LeaveStation);
+            Do(aya, ActionKind.LeaveStation);
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("yopougon"));
+        }
+
+        [Test]
+        public void Accusing_AnInnocent_ChangesNothing()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
+            PutAt(aya, PlaceUse.EnterStation);
+            Do(aya, ActionKind.EnterStation);
+            PutAt(aya, PlaceUse.Complain);
+            Do(aya, ActionKind.Accuse, koffi.Player.Account.Id);
+            Assert.That(koffi.World.Law.Clues, Is.Zero);
+            Assert.That(koffi.World.Law.Wanted, Is.Zero);
+        }
+
+        [Test]
+        public void Prison_HasInmates_Work_AndVisits()
+        {
+            Phone aya = Join("Aya"), koffi = JoinStreet("Koffi");
+            Do(aya, ActionKind.AskFriend, koffi.Player.Account.Id);
+            Do(koffi, ActionKind.AcceptFriend, aya.Player.Account.Id);
+            Do(aya, ActionKind.MoveHome, "yopougon", (int)HousingType.Studio);
+            BecomeWanted(aya);
+            Do(aya, ActionKind.Surrender);
+            Wait(1);
+            Assert.That(aya.Player.Instance.Inmates.Count, Is.EqualTo(9));
+            for (int i = 0; i < 120; i++) Wait(0.5);
+            Assert.That(aya.Player.Instance.Inmates.Exists(inmate => inmate.Doing != 0), "ils s'occupent");
+
+            double until = aya.World.Law.JailUntil;
+            Do(aya, ActionKind.DoInPrison, "couture");
+            Assert.That(aya.World.Law.JailUntil, Is.EqualTo(until), "trop loin de l'atelier");
+            PutAt(aya, PlaceUse.PrisonActivity, "couture");
+            Do(aya, ActionKind.DoInPrison, "couture");
+            Assert.That(aya.World.Law.JailUntil, Is.LessThan(until));
+            Assert.That(aya.Player.Doing, Is.Not.Zero);
+            Do(aya, ActionKind.EnterStation);
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo(StreetMap.PrisonId), "on ne s'évade pas par le menu");
+
+            int money = koffi.World.Money;
+            PutAt(koffi, PlaceUse.VisitPrison);
+            Do(koffi, ActionKind.VisitPrisoner, aya.Player.Account.Id);
+            Assert.That(koffi.World.Money, Is.EqualTo(money - GameServer.VisitPrice));
+            Do(koffi, ActionKind.VisitPrisoner, aya.Player.Account.Id);
+            Assert.That(koffi.World.Money, Is.EqualTo(money - GameServer.VisitPrice), "double appui");
+        }
+
+        [Test]
+        public void Police_CatchesAWantedPlayerWhoStandsStill()
+        {
+            Phone aya = Join("Aya");
+            Do(aya, ActionKind.MoveHome, "yopougon", (int)HousingType.Studio);
+            BecomeWanted(aya);
+            Do(aya, ActionKind.GoOut);
+            StreetMap street = StreetMap.Of("yopougon");
+            aya.Player.Walk = Walk.Standing(street.Spawn, new DateTimeOffset(now).ToUnixTimeMilliseconds());
+            for (int i = 0; i < 2400 && !aya.World.Law.IsJailed && aya.World.Law.Wanted > 0; i++) Wait(0.5);
+            Assert.That(aya.World.Law.IsJailed || aya.World.Law.Wanted == 0);
+            Assert.That(aya.All(ServerMessage.PlayerHere).Count, Is.GreaterThan(1), "les policiers sont visibles");
+        }
+
+        [Test]
+        public void HonestPlayers_AreNeverSearchedNorArrested()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
+            int money = aya.World.Money;
+            for (int i = 0; i < 600; i++) Wait(0.5);
+            Do(koffi, ActionKind.Arrest, aya.Id);
+            Do(koffi, ActionKind.CallPolice, aya.Id);
+            Assert.That(aya.World.Money, Is.EqualTo(money));
+            Assert.That(aya.World.Law.IsJailed, Is.False);
         }
 
         [Test]

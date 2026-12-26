@@ -103,6 +103,23 @@ namespace SimsBabi.Core.Online
             Open("peage", 26f, 7f, 8f);
             Solid("grue", 3f, 3f, 26f);
 
+            // Commissariat et prison.
+            Solid("commissariat", 12f, 8f, 7f);
+            Solid("prison_porte", 12f, 8f, 6.4f);
+            Solid("mur_prison", 10f, 0.6f, 4.6f);
+            Solid("mirador", 3.6f, 3.6f, 8.1f);
+            Solid("bloc_cellules", 20f, 7.6f, 7.1f);
+            Solid("mur_interieur", 4f, 0.25f, 2.6f);
+            Solid("cellule", 4f, 3f, 2.6f);
+            Solid("guichet", 4.2f, 1f, 2.55f);
+            Solid("bureau_plaintes", 1.8f, 0.9f, 1.2f);
+            Solid("etabli", 2.4f, 0.9f, 1.3f);
+            Solid("table_couture", 1.3f, 0.7f, 1.1f);
+            Solid("but", 3.2f, 1f, 2f);
+            Solid("potager", 6f, 2.6f, 0.8f);
+            Solid("cantine", 4.4f, 2f, 2.6f);
+            Solid("douches", 4f, 1.1f, 3f);
+
             // Silhouettes simplifiées pour l'horizon.
             Solid("loin_immeuble", 12f, 8f, 14f);
             Solid("loin_cour", 10f, 7f, 3.6f);

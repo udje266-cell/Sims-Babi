@@ -58,10 +58,10 @@ namespace SimsBabi.Core
             switch (need)
             {
                 case NeedType.Hunger: return "Faim";
-                case NeedType.Energy: return "Énergie";
+                case NeedType.Energy: return "Sommeil";
                 case NeedType.Hygiene: return "Hygiène";
                 case NeedType.Bladder: return "Vessie";
-                case NeedType.Fun: return "Loisirs";
+                case NeedType.Fun: return "Moral";
                 case NeedType.Social: return "Social";
                 default: throw new ArgumentOutOfRangeException(nameof(need));
             }

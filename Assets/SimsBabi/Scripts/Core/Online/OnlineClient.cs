@@ -17,7 +17,7 @@ namespace SimsBabi.Core.Online
         const int FirstRetryMilliseconds = 500, MaxRetryMilliseconds = 8000, ConnectMilliseconds = 8000;
 
         readonly Uri address;
-        readonly string profileId;
+        readonly string personaId;
         readonly CancellationTokenSource stopping = new CancellationTokenSource();
         readonly ConcurrentQueue<byte[]> received = new ConcurrentQueue<byte[]>();
         readonly Stopwatch watch = Stopwatch.StartNew();
@@ -85,16 +85,32 @@ namespace SimsBabi.Core.Online
         /// </summary>
         public World World { get; private set; }
         public IReadOnlyDictionary<string, RemotePlayer> Players => players;
+        /// <summary>Amis et demandes reçues.</summary>
         public IReadOnlyList<Friend> Friends { get; private set; } = Array.Empty<Friend>();
+        public IReadOnlyList<Friend> BlockedPlayers { get; private set; } = Array.Empty<Friend>();
+
+        /// <summary>Derniers joueurs croisés, du plus récent au plus ancien : on peut porter plainte contre eux.</summary>
+        public IReadOnlyList<RemotePlayer> Met => met;
+        readonly List<RemotePlayer> met = new List<RemotePlayer>();
+        const int MaxMet = 8;
+
+        /// <summary>Augmente quand l'une de ces deux listes change.</summary>
+        public int FriendsVersion { get; private set; }
+
+        /// <summary>Le joueur lui-même, tel que les autres le voient dans la rue ; null à la maison.</summary>
+        public RemotePlayer Me => PlayerId != null && players.TryGetValue(PlayerId, out RemotePlayer me) ? me : null;
+
+        /// <summary>Vrai quand un policier a vu le joueur et le poursuit.</summary>
+        public bool IsChased { get; private set; }
 
         public event Action<string> TokenReceived;
         public event Action<RemotePlayer, string> ChatReceived;
         public event Action<string> NoticeReceived;
 
-        public OnlineClient(string address, string token, string playerName, string profileId, PlayerLook look)
+        public OnlineClient(string address, string token, string playerName, PlayerLook look, string personaId = "")
         {
             this.address = new Uri(address);
-            this.profileId = profileId;
+            this.personaId = personaId;
             Look = look;
             Token = token ?? "";
             PlayerName = playerName;
@@ -177,6 +193,10 @@ namespace SimsBabi.Core.Online
                 case ServerMessage.PlayerHere:
                     RemotePlayer player = packet.Player();
                     players[player.Id] = player;
+                    if (player.Id == PlayerId || player.IsExtra) break;
+                    met.RemoveAll(other => other.Id == player.Id);
+                    met.Insert(0, player);
+                    if (met.Count > MaxMet) met.RemoveAt(MaxMet);
                     break;
                 case ServerMessage.PlayerGone:
                     players.Remove(packet.Text());
@@ -191,7 +211,7 @@ namespace SimsBabi.Core.Online
                     if (players.TryGetValue(speaker, out RemotePlayer author)) ChatReceived?.Invoke(author, message);
                     break;
                 case ServerMessage.Life:
-                    if (World == null) World = new World(Abidjan.City, StartProfile.All[0], PlayerName, 0);
+                    if (World == null) World = new World(Abidjan.City, PlayerName, 0);
                     World.ShowLife(packet.Life());
                     break;
                 case ServerMessage.Home:
@@ -205,15 +225,25 @@ namespace SimsBabi.Core.Online
                     InstanceName = packet.Text();
                     StreetCommuneId = packet.Text();
                     players.Clear();
+                    IsChased = false;
                     // Coupure trop longue, ou serveur relancé : on nous a ramenés à la maison, on ressort.
                     if (wasInStreet && !IsInStreet) Do(ActionKind.GoOut);
                     wasInStreet = false;
                     break;
                 case ServerMessage.Friends:
-                    var friends = new Friend[packet.Int()];
-                    for (int i = 0; i < friends.Length; i++)
-                        friends[i] = new Friend { Id = packet.Text(), Name = packet.Text(), State = (FriendState)packet.Byte() };
+                    var friends = new List<Friend>();
+                    var blocked = new List<Friend>();
+                    for (int count = packet.Int(); count > 0; count--)
+                    {
+                        var friend = new Friend { Id = packet.Text(), Name = packet.Text(), State = (FriendState)packet.Byte() };
+                        (friend.State == FriendState.Blocked ? blocked : friends).Add(friend);
+                    }
                     Friends = friends;
+                    BlockedPlayers = blocked;
+                    FriendsVersion++;
+                    break;
+                case ServerMessage.Chase:
+                    IsChased = packet.Byte() == 1;
                     break;
                 case ServerMessage.Notice:
                     NoticeReceived?.Invoke(packet.Text());
@@ -260,7 +290,7 @@ namespace SimsBabi.Core.Online
 
                 var box = new Outbox(closing);
                 box.Add(new PacketWriter(ClientMessage.Hello).Add(Protocol.Version).Add(Token).Add(PlayerName)
-                    .Add(profileId).Add(Look).ToArray());
+                    .Add(Look).Add(personaId).ToArray());
                 outbox = box;
                 Task sending = SendAsync(socket, box);
                 bool heard = false;

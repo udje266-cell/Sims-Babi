@@ -48,3 +48,18 @@ Longueurs et rampes sont raccourcies ; le nombre de niveaux et ce qui passe au-d
 | Bingerville | aucun ouvrage trouvé | OpenStreetMap |
 
 À vérifier avec des Abidjanais : la couleur du phare et du palais, les ateliers d'artisans de Koumassi (aucune source trouvée), les plaisanteries des enseignes.
+
+## Police et prison
+
+| Élément du jeu | Ce qui a été trouvé | Source |
+|---|---|---|
+| Plainte gratuite | dépôt et retrait gratuits, au commissariat comme à la gendarmerie (2019) | koaci.com, article 136746 |
+| Plainte pour arnaque | la plateforme de lutte contre la cybercriminalité reçoit les victimes avec leurs preuves (2022) | koaci.com, article 164509 |
+| Prison à Yopougon | la MACA, devenue Pôle pénitentiaire d'Abidjan en 2023 | koaci.com, article 174026 |
+| Surpeuplement, corvées, jour de visite | témoignages de 2009 | news.abidjan.net/articles/324014 |
+| Cuisine, légumes cultivés par des détenues | reportage de 2010 | news.abidjan.net/articles/358696 |
+| Hauts orange | des gilets orange signalent les détenus de confiance (2010) | news.abidjan.net/articles/357069 |
+| Couture | formation de 30 détenues, juin 2026 | koaci.com, article 197461 |
+| Travail de la terre | ferme pénitentiaire de Saliakro (2014) | ipsnews.net |
+
+Sans source fiable, donc inventé : la couleur et le plan des commissariats, l'intérieur, la menuiserie, le football organisé, les cours de lecture. La liste officielle des commissariats n'a pas pu être lue : les emplacements sont ceux du plan du jeu, pas les vrais. « Maison d'Arrêt et de Réflexion » est un nom parodique.

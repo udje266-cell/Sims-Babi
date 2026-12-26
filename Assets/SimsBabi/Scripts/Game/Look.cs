@@ -1,85 +1,63 @@
+using System;
+using System.Collections.Generic;
+using SimsBabi.Core;
 using SimsBabi.Core.Online;
 using UnityEngine;
 
 namespace SimsBabi.Game
 {
-    /// <summary>Apparence d'un habitant : quatre indices dans les listes ci-dessous.</summary>
-    public struct Look
+    /// <summary>Apparences toutes faites, et passage d'une apparence à un personnage animé.</summary>
+    public static class Look
     {
-        public int Outfit, Skin, Hair, Shirt;
-
-        public static readonly string[] Outfits =
-            { "femme_robe", "femme_jean", "femme_debardeur", "homme_tshirt", "homme_chemise", "homme_manches" };
-        public static readonly string[] OutfitNames =
-            { "Robe", "Jean et tee-shirt", "Débardeur", "Tee-shirt et short", "Chemise ouverte", "Manches longues" };
-
-        public static readonly Color[] Skins =
-        {
-            new Color(0.36f, 0.22f, 0.15f), new Color(0.27f, 0.16f, 0.11f), new Color(0.46f, 0.3f, 0.2f),
-            new Color(0.57f, 0.38f, 0.26f), new Color(0.7f, 0.5f, 0.36f),
-        };
-        public static readonly Color[] Hairs =
-        {
-            new Color(0.07f, 0.055f, 0.05f), new Color(0.2f, 0.12f, 0.08f), new Color(0.42f, 0.17f, 0.1f), new Color(0.55f, 0.53f, 0.52f),
-        };
-        public static readonly Color[] Shirts =
-        {
-            new Color(0.93f, 0.47f, 0.1f), new Color(0.1f, 0.5f, 0.38f), new Color(0.95f, 0.93f, 0.88f), new Color(0.15f, 0.35f, 0.7f),
-            new Color(0.8f, 0.17f, 0.25f), new Color(0.95f, 0.77f, 0.2f), new Color(0.5f, 0.24f, 0.55f),
-        };
+        /// <summary>Coiffures les plus vues en ville, par numéro dans Wardrobe.Hairs ; les plus courantes reviennent plusieurs fois.</summary>
+        static readonly int[][] CommonHairs = { new[] { 3, 4, 5, 6, 6, 6, 7, 7, 8, 8, 9, 10, 11, 13, 14 }, new[] { 0, 1, 1, 1, 2, 2, 3, 8, 9 } };
+        static readonly int[] ShortestAtRandom = { 150, 162 };
+        static readonly string[] Skeletons = { "personnage_f", "personnage_h" };
 
         /// <summary>Apparence stable pour un voisin, d'après son prénom.</summary>
-        public static Look ForNeighbour(string name)
+        public static PlayerLook ForNeighbour(string name)
         {
-            bool woman = name == "Aya" || name == "Adjoua" || name == "Fatou";
             int seed = 0;
-            foreach (char c in name) seed += c;
-            return new Look { Outfit = (woman ? 0 : 3) + seed % 3, Skin = seed % 4, Hair = 0, Shirt = seed % Shirts.Length };
+            foreach (char c in name) seed = seed * 31 + c;
+            return AtRandom(name == "Aya" || name == "Adjoua" || name == "Fatou" ? 0 : 1, new System.Random(seed));
         }
 
-        public PlayerLook ToNetwork() =>
-            new PlayerLook { Outfit = (byte)Outfit, Skin = (byte)Skin, Hair = (byte)Hair, Shirt = (byte)Shirt };
+        /// <summary>Passant de la rue, toujours le même pour une place donnée.</summary>
+        public static PlayerLook ForPasser(int seed, bool isWoman) => AtRandom(isWoman ? 0 : 1, new System.Random(seed));
 
-        /// <summary>Les valeurs viennent d'un autre joueur : on les ramène dans les listes connues.</summary>
-        public static Look From(PlayerLook look) => new Look
+        public static PlayerLook AtRandom(int sex, System.Random random)
         {
-            Outfit = look.Outfit % Outfits.Length, Skin = look.Skin % Skins.Length,
-            Hair = look.Hair % Hairs.Length, Shirt = look.Shirt % Shirts.Length
-        };
+            var look = new PlayerLook
+            {
+                Sex = (byte)sex, Skin = Any(Wardrobe.Skins, random), Eyes = (byte)random.Next(3), Brows = Any(Wardrobe.Brows, random),
+                Hair = HairFor(sex, random), HairColor = (byte)(random.Next(4) == 0 ? random.Next(3) : 0),
+                Beard = (byte)(sex == 1 && random.Next(2) == 0 ? random.Next(Wardrobe.Beards.Count) : 0),
+                Top = Any(Wardrobe.Tops(sex), random), TopColor = Any(Wardrobe.Fabrics, random),
+                Bottom = Any(Wardrobe.Bottoms(sex), random), BottomColor = Any(Wardrobe.Fabrics, random),
+                Shoes = (byte)(1 + random.Next(Wardrobe.Shoes(sex).Count - 1)), ShoesColor = (byte)random.Next(4)
+            };
+            // Deux tirages additionnés : les visages restent proches de la moyenne.
+            for (int i = 0; i < look.Shape.Length; i++) look.Shape[i] = (byte)(64 + random.Next(65) + random.Next(64));
+            look.Height = (byte)(ShortestAtRandom[sex] + random.Next(15) + random.Next(15));
+            // Entre 19 et 29 kilos par mètre carré, le plus souvent 24.
+            look.Weight = (byte)Mathf.RoundToInt((19 + random.Next(6) + random.Next(6)) * look.Height * look.Height / 10000f);
+            BodyMeasures.Clamp(look);
+            return look;
+        }
+
+        static byte HairFor(int sex, System.Random random) => (byte)CommonHairs[sex][random.Next(CommonHairs[sex].Length)];
+
+        static byte Any<T>(List<T> list, System.Random random) => (byte)random.Next(list.Count);
 
         /// <summary>Crée le personnage, l'habille et le renvoie avec son lecteur d'animations.</summary>
-        public ClipPlayer Create(Transform parent, Shapes shapes)
+        public static ClipPlayer Create(PlayerLook look, Transform parent, Shapes shapes, bool isPortrait = false, float hideBeyond = 0f)
         {
-            string model = Outfits[Outfit];
-            GameObject body = shapes.AddModel(parent, model, Vector3.zero);
-            foreach (Renderer part in body.GetComponentsInChildren<Renderer>())
-            {
-                Material[] materials = part.sharedMaterials;
-                for (int i = 0; i < materials.Length; i++)
-                {
-                    Color? color = ColorOf(materials[i].name);
-                    if (color.HasValue) materials[i] = new Material(materials[i]) { color = color.Value };
-                }
-                part.sharedMaterials = materials;
-            }
-            return new ClipPlayer(body, "Modeles/" + model);
-        }
-
-        Color? ColorOf(string material)
-        {
-            switch (material)
-            {
-                case "Skin": return Skins[Skin];
-                case "Hair":
-                case "Hair2":
-                case "HairBase":
-                case "Eyebrows": return Hairs[Hair];
-                case "Shirt":
-                case "Dress": return Shirts[Shirt];
-                case "Shirt2": return new Color(0.94f, 0.93f, 0.9f);
-                case "Pants": return new Color(0.2f, 0.26f, 0.4f);
-                default: return null;
-            }
+            int sex = look.Sex % 2;
+            string model = "Modeles/" + Skeletons[sex];
+            GameObject body = UnityEngine.Object.Instantiate(Resources.Load<GameObject>(model), parent, false);
+            body.name = Skeletons[sex];
+            body.AddComponent<Person>().Initialize(look, shapes, isPortrait, hideBeyond);
+            return new ClipPlayer(body, model);
         }
     }
 }

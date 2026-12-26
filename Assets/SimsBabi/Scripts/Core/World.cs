@@ -17,14 +17,17 @@ namespace SimsBabi.Core
         const int WaterBill = 4000;
         const int PowerBaseBill = 4000;
         const int PowerBillPerDevice = 2500;
-        const int StudyPointsPerLevel = 5;
         const int WorkDaysPerRaise = 10;
         const float GuestArrives = 18f, GuestLeaves = 20.5f;
+        const float TableSocialPerHour = 60f, TableFunPerHour = 25f;
 
         static readonly string[] NeighbourNames = { "Koffi", "Aya", "Moussa", "Adjoua", "Fatou", "Yao" };
 
         readonly List<Furniture> furniture = new List<Furniture>();
         readonly List<SimAgent> sims = new List<SimAgent>();
+        readonly List<ActiveWish> wishes = new List<ActiveWish>();
+        /// <summary>Diplôme obtenu dans chaque filière, dans l'ordre de StudyField.All.</summary>
+        readonly Education[] levels = new Education[StudyField.All.Count];
         string lastEventId;
         double nextEventAt;
         double eventExpiresAt;
@@ -32,9 +35,9 @@ namespace SimsBabi.Core
         double powerBackAt;
         float gas = 1f;
         int unpaidPay;
-        int studyPoints;
         int lastDay;
         int lastGuestDay;
+        int lastExamDay = -1;
 
         public City City { get; }
         public GameClock Clock { get; private set; } = new GameClock();
@@ -46,7 +49,27 @@ namespace SimsBabi.Core
         public int Money { get; private set; }
         public int Provisions { get; private set; }
         public int GasPercent => (int)Math.Ceiling(gas * 100f);
-        public Education Education { get; private set; }
+
+        /// <summary>Le plus haut diplôme, toutes filières confondues.</summary>
+        public Education Education
+        {
+            get
+            {
+                Education best = Education.Bac;
+                foreach (Education level in levels)
+                    if (level > best) best = level;
+                return best;
+            }
+        }
+
+        public Education LevelIn(StudyField field) => levels[field.Index];
+
+        /// <summary>Diplôme en préparation, ou null si le joueur n'est pas inscrit à l'université.</summary>
+        public Degree Study { get; private set; }
+        public StudyField StudyField { get; private set; }
+
+        /// <summary>Cours déjà suivis pour ce diplôme.</summary>
+        public int LessonsDone { get; private set; }
         public Commune Commune { get; private set; }
         public HousingType Housing { get; private set; }
 
@@ -60,9 +83,16 @@ namespace SimsBabi.Core
         public Job Job { get; private set; }
         public int JobLevel { get; private set; } = 1;
         public int DaysWorked { get; private set; }
+        /// <summary>Recherche, prison et casier.</summary>
+        public Law Law { get; }
         public Tontine Tontine { get; private set; } = new Tontine();
         public float Friendship { get; internal set; }
-        public int GoalIndex { get; private set; }
+
+        /// <summary>Caractère choisi à la création.</summary>
+        public Persona Persona { get; private set; }
+
+        /// <summary>Souhaits en cours, quatre au plus.</summary>
+        public IReadOnlyList<ActiveWish> Wishes => wishes;
 
         /// <summary>Événement qui attend une réponse ; sans réponse, le choix gratuit s'applique.</summary>
         public LifeEvent PendingEvent { get; private set; }
@@ -78,7 +108,6 @@ namespace SimsBabi.Core
 
         public bool HasHome => Commune != null;
         public bool HasPower => Clock.TotalMinutes >= powerBackAt;
-        public Goal CurrentGoal => GoalIndex < Goal.All.Count ? Goal.All[GoalIndex] : null;
         public IReadOnlyList<Furniture> Furniture => furniture;
         public IReadOnlyList<SimAgent> Sims => sims;
 
@@ -90,15 +119,19 @@ namespace SimsBabi.Core
         public event Action<string> Message;
 
         /// <param name="now">Heure commune du jeu, en minutes (voir SharedTime).</param>
-        public World(City city, StartProfile profile, string playerName, int seed, double now = 9 * 60)
+        /// <param name="start">Autre point de départ, pour les tests.</param>
+        public World(City city, string playerName, int seed, double now = 9 * 60, string personaId = "", StartPoint start = null)
         {
+            start = start ?? StartPoint.Default;
+            Persona = Persona.Find(personaId);
             City = city;
             Clock = new GameClock(now);
             Random = new Random(seed);
-            Money = profile.Money;
-            Education = profile.Education;
+            Money = start.Money;
+            for (int i = 0; i < levels.Length; i++) levels[i] = start.Education;
             Grid = new HouseGrid(HomeTemplate.LotWidth, HomeTemplate.LotHeight);
             Player = new SimAgent(this, playerName, HomeTemplate.Entrance, false);
+            Law = new Law(this);
             sims.Add(Player);
             lastDay = Clock.Day;
             ScheduleNextEvent();
@@ -123,7 +156,9 @@ namespace SimsBabi.Core
             {
                 float step = Math.Min(minutes, MaxStepMinutes);
                 minutes -= step;
+                double before = Clock.TotalMinutes;
                 Clock.Advance(step);
+                Law.Tick(before);
                 if (HasHome) Live(step);
                 else lastDay = Clock.Day;
             }
@@ -134,10 +169,11 @@ namespace SimsBabi.Core
             for (int i = sims.Count - 1; i >= 0; i--) sims[i].Tick(step);
             UpdateWork();
             UpdateGuest();
-            UpdateGoal();
+            UpdateWishes();
             if (Clock.Day != lastDay)
             {
                 lastDay = Clock.Day;
+                Law.NewDay(isOnline);
                 if (Clock.DayOfWeek == 0) CloseMonth();
             }
             if (PendingEvent != null)
@@ -146,14 +182,53 @@ namespace SimsBabi.Core
                 if (Clock.TotalMinutes >= eventExpiresAt)
                     Answer(Array.Find(PendingEvent.Choices, choice => choice.Cost == 0));
             }
-            else if (isOnline && Clock.TotalMinutes >= nextEventAt) TryStartEvent();
+            else if (isOnline && !Law.IsJailed && Clock.TotalMinutes >= nextEventAt) TryStartEvent();
         }
 
-        void UpdateGoal()
+        // ---------------------------------------------------------------- Souhaits
+
+        void UpdateWishes()
         {
-            if (CurrentGoal == null || !CurrentGoal.IsDone(this)) return;
-            Notify($"Objectif atteint : {CurrentGoal.Text}");
-            GoalIndex++;
+            string gone = null;
+            for (int i = wishes.Count - 1; i >= 0; i--)
+            {
+                ActiveWish active = wishes[i];
+                Wish wish = active.Wish;
+                if (wish.Measure != null) active.Done = Math.Min(wish.Target, wish.Measure(this));
+                if (active.Done < wish.Target) continue;
+                wishes.RemoveAt(i);
+                gone = wish.Id;
+                Money += wish.Reward;
+                Player.Needs[NeedType.Fun] += Wish.MoralGain;
+                Notify($"Souhait réalisé : {wish.Text}. +{wish.Reward} F et du moral !");
+            }
+            FillWishes(gone);
+        }
+
+        void FillWishes(string avoid)
+        {
+            while (wishes.Count < Wish.MaxActive)
+            {
+                Wish next = Wish.Pick(this, avoid);
+                if (next == null) return;
+                wishes.Add(new ActiveWish { Wish = next });
+            }
+        }
+
+        /// <summary>Annonce une action qui peut faire avancer un souhait.</summary>
+        public void Report(string deed, int amount = 1)
+        {
+            foreach (ActiveWish active in wishes)
+                if (active.Wish.Deed == deed) active.Done = Math.Min(active.Wish.Target, active.Done + amount);
+        }
+
+        /// <summary>Abandonne un souhait ; un autre prend sa place. « Trouver un travail » reste tant qu'il n'y a pas de travail.</summary>
+        public void DropWish(string id)
+        {
+            int index = wishes.FindIndex(active => active.Wish.Id == id && !active.Wish.ComesFirst);
+            if (index < 0) return;
+            wishes.RemoveAt(index);
+            FillWishes(id);
         }
 
         void ScheduleNextEvent() =>
@@ -210,16 +285,22 @@ namespace SimsBabi.Core
         public int MovingBudget => Money + Math.Max(0, Deposit - Debt);
 
         public bool CanAfford(Commune commune, HousingType type) =>
-            commune.Offers(type) && commune.EntryCost(type) <= MovingBudget;
+            !Law.IsJailed && commune.Offers(type) && EntryCost(commune, type) <= MovingBudget;
+
+        /// <summary>Ce qu'il faut verser à l'entrée ; un propriétaire demande un mois de plus à qui a un casier.</summary>
+        public int EntryCost(Commune commune, HousingType type) => commune.EntryCost(type) + (Law.RecordDaysLeft > 0 ? commune.Rent(type) : 0);
 
         public bool LivesIn(Commune commune, HousingType type) => Commune == commune && Housing == type && Rent > 0;
 
         public bool MoveTo(Commune commune, HousingType type)
         {
             if (!CanAfford(commune, type) || LivesIn(commune, type)) return false;
+            bool isBigger = HasHome && type > Housing;
+            int cost = EntryCost(commune, type);
             LeaveHome();
-            Money -= commune.EntryCost(type);
-            Enter(commune, type, commune.Rent(type), commune.Rent(type) * Core.Housing.DepositMonths);
+            Money -= cost;
+            Enter(commune, type, commune.Rent(type), commune.Rent(type) * Core.Housing.DepositMonths + cost - commune.EntryCost(type));
+            if (isBigger) Report(Wish.Deeds.MovedUp);
             Notify($"Bienvenue à {commune.Name} !");
             return true;
         }
@@ -309,7 +390,11 @@ namespace SimsBabi.Core
             if (!isOnline && UnpaidMonths >= MaxUnpaidMonths) due = Debt;
             if (TrySpend(due))
             {
-                if (Rent > 0) MonthsPaid++;
+                if (Rent > 0)
+                {
+                    MonthsPaid++;
+                    Report(Wish.Deeds.RentPaid);
+                }
                 Debt = UnpaidMonths = 0;
                 if (due > 0) Notify($"Loyer et factures payés : {due} F");
             }
@@ -363,7 +448,11 @@ namespace SimsBabi.Core
         /// <summary>Renvoie null si le poste est accessible, sinon la raison du refus.</summary>
         public string WhyCannotTake(Job job)
         {
-            if (Education < job.Required) return $"Demande le niveau {StartProfile.Label(job.Required)}";
+            if (Law.IsJailed) return "Tu es en prison";
+            if (job.NeedsCleanRecord && Law.RecordDaysLeft > 0) return $"Casier judiciaire : encore {Law.RecordDaysLeft} jours";
+            if (job.ExamFee > 0 && lastExamDay == Clock.Day) return "Le concours reprend demain";
+            if (Money < job.ExamFee) return $"Le concours coûte {job.ExamFee} F";
+            if (job.Field != null && LevelIn(job.Field) < job.Required) return $"Demande : {Degree.Of(job.Required).Name}, {job.Field.Name}";
             if (Money < job.Investment) return $"Il faut {job.Investment} F pour se lancer";
             return null;
         }
@@ -371,12 +460,25 @@ namespace SimsBabi.Core
         public bool TakeJob(Job job)
         {
             if (WhyCannotTake(job) != null) return false;
+            if (job.ExamFee > 0 && !PassExam(job)) return false;
             QuitJob();
             Money -= job.Investment;
             Job = job;
             Notify($"Nouveau travail : {job.Name}");
             return true;
         }
+
+        /// <summary>Un concours payant par jour ; chaque diplôme augmente les chances.</summary>
+        bool PassExam(Job job)
+        {
+            Money -= job.ExamFee;
+            lastExamDay = Clock.Day;
+            if (Random.NextDouble() < ExamChance) return true;
+            Notify("Concours raté. Retente demain ; un diplôme plus élevé aide.");
+            return false;
+        }
+
+        public double ExamChance => 0.4 + 0.12 * (int)Education;
 
         public void QuitJob()
         {
@@ -386,12 +488,47 @@ namespace SimsBabi.Core
             DaysWorked = 0;
         }
 
+        /// <summary>Salaire mensuel d'un métier : l'échelon, puis le plus haut diplôme du joueur, ou celui que le métier demande.</summary>
+        public int PayFor(Job job, int level)
+        {
+            Education diploma = Education > job.Required ? Education : job.Required;
+            return job.PayAtLevel(level) / 100 * (100 + Degree.Of(diploma).Bonus);
+        }
+
+        /// <summary>Renvoie null si l'on peut s'inscrire au diplôme suivant de cette filière, sinon la raison du refus.</summary>
+        public string WhyCannotEnroll(StudyField field)
+        {
+            Degree next = Degree.After(LevelIn(field));
+            if (next == null) return "Tu as déjà le doctorat";
+            if (Study != null) return $"Termine d'abord : {Study.Name}, {StudyField.Name}";
+            if (Money < next.Price) return $"Il te manque {next.Price - Money} F";
+            return null;
+        }
+
+        /// <summary>Paie l'inscription au diplôme suivant et ouvre les cours.</summary>
+        public bool Enroll(StudyField field)
+        {
+            string problem = WhyCannotEnroll(field);
+            if (problem != null)
+            {
+                Notify(problem);
+                return false;
+            }
+            Study = Degree.After(LevelIn(field));
+            StudyField = field;
+            LessonsDone = 0;
+            Money -= Study.Price;
+            Report(Wish.Deeds.Enrolled);
+            Notify($"Inscription faite : {Study.Name}, {field.Name}. {Study.Lessons} cours à suivre.");
+            return true;
+        }
+
         public float CommuteMinutes => City.CommuteMinutes(Commune.Id, Job.CommuneId);
         public int CommuteCost => 2 * City.Fare(Commune.Id, Job.CommuneId);
 
         void UpdateWork()
         {
-            if (Job == null || !HasHome || !Clock.IsWorkDay || Player.LastWorkDay == Clock.Day) return;
+            if (Job == null || !HasHome || Law.IsJailed || !Clock.IsWorkDay || Player.LastWorkDay == Clock.Day) return;
             float departure = Job.StartHour - CommuteMinutes / 60f;
             float hour = Clock.HourOfDay;
             if (hour < departure || hour >= Job.StartHour + 1) return;
@@ -408,17 +545,23 @@ namespace SimsBabi.Core
         internal void OnWorkDayDone()
         {
             if (Job == null) return;
-            int pay = Job.PayAtLevel(JobLevel) / Job.WorkDaysPerMonth;
+            int pay = PayFor(Job, JobLevel) / Job.WorkDaysPerMonth;
             if (Job.PaidDaily) Money += pay;
             else unpaidPay += pay;
 
+            Report(Wish.Deeds.Earned, pay);
+            Report(Wish.Deeds.DayWorked);
             DaysWorked++;
             if (DaysWorked % WorkDaysPerRaise == 0 && JobLevel < Job.MaxLevel)
             {
                 JobLevel++;
-                Notify($"Augmentation ! {Job.PayAtLevel(JobLevel)} F par mois");
+                Report(Wish.Deeds.GotRaise);
+                Notify($"Augmentation ! {PayFor(Job, JobLevel)} F par mois");
             }
             else if (Job.PaidDaily) Notify($"Journée finie : +{pay} F");
+
+            if (Job.IsIllegal) Law.Commit(Job);
+            Law.CheckAtWork(isOnline);
         }
 
         // ---------------------------------------------------------------- Sorties
@@ -426,9 +569,10 @@ namespace SimsBabi.Core
         /// <summary>Renvoie null si l'activité est possible, sinon la raison du refus.</summary>
         public string WhyCannotDo(Activity activity)
         {
+            if (Law.IsJailed) return "Tu es en prison";
             if (Player.State == SimState.Away) return $"{Player.Name} n'est pas à la maison";
             if (Money < activity.Cost) return "Pas assez d'argent";
-            if (activity.StudyPoints > 0 && Education == Education.Master) return "Tu as déjà un Master";
+            if (activity.IsLesson && Study == null) return "Inscris-toi d'abord à l'université";
             return null;
         }
 
@@ -446,20 +590,39 @@ namespace SimsBabi.Core
         internal void OnActivityDone(Activity activity)
         {
             activity.ApplyTo(Player.Needs);
+            Report(activity.Id);
             Provisions += activity.Provisions;
-            studyPoints += activity.StudyPoints;
-            if (studyPoints >= StudyPointsPerLevel && Education < Education.Master)
-            {
-                studyPoints = 0;
-                Education++;
-                Notify($"Diplôme obtenu : {StartProfile.Label(Education)} !");
-            }
+            if (!activity.IsLesson || Study == null || ++LessonsDone < Study.Lessons) return;
+            string diploma = $"{Study.Name}, {StudyField.Name}";
+            levels[StudyField.Index] = Study.Level;
+            Study = null;
+            LessonsDone = 0;
+            Report(Wish.Deeds.Graduated);
+            Notify($"Diplôme obtenu : {diploma} !" + (Job != null ? $" Ton salaire passe à {PayFor(Job, JobLevel)} F." : ""));
+        }
+
+        /// <summary>Paie et mange à table, dans un maquis. Faux si l'argent manque.</summary>
+        public bool Eat(Dish dish)
+        {
+            if (!TrySpend(dish.Price)) return false;
+            dish.ApplyTo(Player.Needs);
+            Report(dish.Id);
+            if (!dish.IsDrink) Report("maquis");
+            return true;
+        }
+
+        /// <summary>Le temps passé à la même table que quelqu'un.</summary>
+        public void ShareTable(float minutes)
+        {
+            Player.Needs[NeedType.Social] += TableSocialPerHour * minutes / 60f;
+            Player.Needs[NeedType.Fun] += TableFunPerHour * minutes / 60f;
         }
 
         public bool BuyGas()
         {
             if (!TrySpend(GasPrice)) return false;
             gas = 1f;
+            Report(Wish.Deeds.GasBought);
             Notify("Nouvelle bouteille de gaz installée.");
             return true;
         }
@@ -477,7 +640,9 @@ namespace SimsBabi.Core
         internal void Consume(FurnitureDefinition definition)
         {
             if (definition.UsesProvision) Provisions--;
-            if (definition.UsesGas) gas = Math.Max(0f, gas - 1f / MealsPerGasBottle);
+            if (!definition.UsesGas) return;
+            gas = Math.Max(0f, gas - 1f / MealsPerGasBottle);
+            Report(Wish.Deeds.Cooked);
         }
 
         // ---------------------------------------------------------------- Voisins
@@ -558,6 +723,7 @@ namespace SimsBabi.Core
                 return false;
             }
             Place(definition, origin, rotation);
+            Report(Wish.Deeds.FurnitureBought);
             return true;
         }
 
@@ -652,7 +818,19 @@ namespace SimsBabi.Core
             return true;
         }
 
-        internal void Earn(int amount) => Money += amount;
+        public void Earn(int amount) => Money += amount;
+
+        /// <summary>L'arrestation : tout le liquide part, l'amende s'ajoute aux dettes et le travail est perdu.</summary>
+        internal int SeizeAll(int fine)
+        {
+            int seized = Money;
+            Money = 0;
+            if (HasHome) Debt += fine;
+            QuitJob();
+            RemoveGuest();
+            Player.Teleport(HomeTemplate.Entrance);
+            return seized;
+        }
 
         public void Notify(string message) => Message?.Invoke(message);
 
@@ -663,16 +841,20 @@ namespace SimsBabi.Core
             var data = new SaveData
             {
                 cityId = City.Id, playerName = Player.Name, totalMinutes = Clock.TotalMinutes,
-                money = Money, provisions = Provisions, gas = gas, education = (int)Education, studyPoints = studyPoints,
+                money = Money, provisions = Provisions, gas = gas, studyField = Study != null ? StudyField.Index : -1, lessonsDone = LessonsDone,
                 communeId = HasHome ? Commune.Id : "", housing = (int)Housing, rent = Rent, deposit = Deposit,
                 debt = Debt, unpaidMonths = UnpaidMonths, monthsPaid = MonthsPaid,
                 jobId = Job != null ? Job.Id : "", jobLevel = JobLevel, daysWorked = DaysWorked, unpaidPay = unpaidPay,
-                tontine = Tontine, friendship = Friendship, goalIndex = GoalIndex,
+                tontine = Tontine, friendship = Friendship, persona = Persona.Id,
                 lastEventId = lastEventId ?? "", nextEventAt = nextEventAt, powerBackAt = powerBackAt,
                 pendingEventId = PendingEvent != null ? PendingEvent.Id : "",
                 lastWorkDay = Player.LastWorkDay, lastGuestDay = lastGuestDay, eventExpiresAt = eventExpiresAt
             };
+            for (int i = 0; i < levels.Length; i++) data.diplomas[i] = (int)levels[i];
             Player.SaveTo(data);
+            Law.SaveTo(data);
+            data.lastExamDay = lastExamDay;
+            foreach (ActiveWish active in wishes) data.wishes.Add(new SaveData.WishState { id = active.Wish.Id, done = active.Done });
             for (int i = 0; i < Needs.Count; i++) data.needs[i] = Player.Needs[(NeedType)i];
             foreach (Furniture item in furniture)
                 data.furniture.Add(new SaveData.Item
@@ -687,11 +869,11 @@ namespace SimsBabi.Core
 
         public static World Load(City city, SaveData data, int seed)
         {
-            var world = new World(city, StartProfile.All[0], data.playerName, seed)
+            var world = new World(city, data.playerName, seed)
             {
-                studyPoints = data.studyPoints, MonthsPaid = data.monthsPaid, unpaidPay = data.unpaidPay,
+                MonthsPaid = data.monthsPaid, unpaidPay = data.unpaidPay,
                 DaysWorked = data.daysWorked, lastEventId = data.lastEventId, nextEventAt = data.nextEventAt,
-                eventExpiresAt = data.eventExpiresAt, lastGuestDay = data.lastGuestDay
+                eventExpiresAt = data.eventExpiresAt, lastGuestDay = data.lastGuestDay, lastExamDay = data.lastExamDay
             };
             world.ShowLife(data);
             world.ShowHome(data);
@@ -710,7 +892,10 @@ namespace SimsBabi.Core
             Money = data.money;
             Provisions = data.provisions;
             gas = data.gas;
-            Education = (Education)data.education;
+            for (int i = 0; i < levels.Length; i++) levels[i] = (Education)data.diplomas[i];
+            StudyField = data.studyField >= 0 ? StudyField.All[data.studyField] : null;
+            Study = StudyField != null ? Degree.After(LevelIn(StudyField)) : null;
+            LessonsDone = data.lessonsDone;
             Rent = data.rent;
             Deposit = data.deposit;
             Debt = data.debt;
@@ -719,7 +904,14 @@ namespace SimsBabi.Core
             JobLevel = data.jobLevel;
             Tontine = data.tontine ?? new Tontine();
             Friendship = data.friendship;
-            GoalIndex = data.goalIndex;
+            Persona = Persona.Find(data.persona);
+            Law.LoadFrom(data);
+            wishes.Clear();
+            foreach (SaveData.WishState saved in data.wishes)
+            {
+                Wish wish = Wish.Find(saved.id);
+                if (wish != null) wishes.Add(new ActiveWish { Wish = wish, Done = saved.done });
+            }
             powerBackAt = data.powerBackAt;
             PendingEvent = LifeEvents.Find(data.pendingEventId);
             for (int i = 0; i < Needs.Count; i++) Player.Needs[(NeedType)i] = data.needs[i];
@@ -744,7 +936,7 @@ namespace SimsBabi.Core
             if (HasHome)
             {
                 // Le plan redonne les pièces ; murs et meubles viennent des données.
-                var plan = new World(City, StartProfile.All[0], "", 0);
+                var plan = new World(City, "", 0);
                 plan.BuildLot(type);
                 for (int x = 0; x < Grid.Width; x++)
                     for (int y = 0; y < Grid.Height; y++)

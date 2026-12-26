@@ -21,6 +21,12 @@ namespace SimsBabi.Server
         public Instance Instance;
         public District District;
         public Walk Walk;
+
+        /// <summary>Chaise de maquis (rang dans StreetMap.Seats), ou RemotePlayer.NoSeat.</summary>
+        public byte Seat = RemotePlayer.NoSeat;
+        /// <summary>Plat posé devant lui : rang dans Dish.All plus un, ou 0.</summary>
+        public byte Dish;
+        public long EatsUntil;
         public long LostAt;
         public long NextLife, NextFullLife;
 
@@ -28,6 +34,21 @@ namespace SimsBabi.Server
         public int SentHome = -1, SentPoses = -1;
         public readonly Queue<long> RecentMessages = new Queue<long>();
         public readonly Queue<string> HeardMessages = new Queue<string>();
+
+        /// <summary>Joueurs déjà signalés depuis la connexion : un seul signalement chacun.</summary>
+        public readonly HashSet<string> Reported = new HashSet<string>();
+
+        /// <summary>Un policier l'a vu : la poursuite dure jusqu'à cette heure, repoussée tant qu'il reste en vue. 0 sinon.</summary>
+        public long ChasedUntil;
+        public bool IsChased => ChasedUntil > 0;
+
+        /// <summary>Niveau de recherche connu des autres téléphones.</summary>
+        public byte ShownWanted;
+        public long NextSearch, NextCall, NextVisit;
+
+        /// <summary>Occupation en prison (PrisonActivity.Number), jusqu'à cette heure.</summary>
+        public byte Doing;
+        public long DoingUntil;
 
         public bool IsConnected => Connection != null;
 

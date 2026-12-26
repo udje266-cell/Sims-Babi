@@ -1,0 +1,303 @@
+using System.Collections.Generic;
+using SimsBabi.Core;
+using SimsBabi.Core.Online;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace SimsBabi.Game
+{
+    /// <summary>
+    /// Habille un squelette animé : assemble en un seul maillage le corps, les cheveux et les vêtements choisis,
+    /// sans la peau cachée sous le tissu. Une version allégée prend le relais de loin.
+    /// </summary>
+    public sealed class Person : MonoBehaviour
+    {
+        public const int Portrait = 0, Near = 1, Far = 2;
+
+        // En mètres.
+        const float Height = 1.9f;
+        const float NearDistance = 9f;
+        const float SkinPush = 0.02f, ClothPush = 0.012f;
+        const float FarHairCutoff = 0.2f;
+        const string HairSheet = "Personnage/poils";
+        static readonly Color BrowColor = new Color(0.1f, 0.08f, 0.075f);
+
+        static readonly Dictionary<string, Material> HairMaterials = new Dictionary<string, Material>();
+
+        /// <summary>Morceau porté, et la matière qui le couvre.</summary>
+        struct Worn
+        {
+            public BodyPart Part;
+            public Color Color;
+            public string Texture;
+            public bool IsHair;
+        }
+
+        struct Rest
+        {
+            public Vector3 Position, Scale;
+            public Quaternion Rotation;
+        }
+
+        readonly Dictionary<string, Transform> bones = new Dictionary<string, Transform>();
+        readonly Dictionary<string, Matrix4x4> bindPoses = new Dictionary<string, Matrix4x4>();
+        readonly Dictionary<Transform, Rest> rest = new Dictionary<Transform, Rest>();
+        readonly List<SkinnedMeshRenderer> renderers = new List<SkinnedMeshRenderer>();
+        Shapes shapes;
+        float restFoot;
+
+        /// <summary>À appeler une fois, juste après la création : le squelette est encore au repos.</summary>
+        /// <param name="isPortrait">Vrai pour l'écran de création : tous les détails, sans version allégée.</param>
+        /// <param name="hideBeyond">Distance où le personnage disparaît ; 0 = jamais.</param>
+        public void Initialize(PlayerLook look, Shapes newShapes, bool isPortrait, float hideBeyond)
+        {
+            shapes = newShapes;
+            foreach (Transform bone in GetComponentsInChildren<Transform>(true))
+            {
+                if (bone == transform) continue;
+                bones[bone.name] = bone;
+                bindPoses[bone.name] = bone.worldToLocalMatrix * transform.localToWorldMatrix;
+                rest[bone] = new Rest { Position = bone.localPosition, Rotation = bone.localRotation, Scale = bone.localScale };
+            }
+            restFoot = FootHeight();
+
+            if (isPortrait) AddRenderer("Portrait", true);
+            else
+            {
+                SkinnedMeshRenderer near = AddRenderer("Près", true), far = AddRenderer("Loin", false);
+                var group = gameObject.AddComponent<LODGroup>();
+                group.SetLODs(new[]
+                {
+                    new LOD(ScreenShare(NearDistance), new Renderer[] { near }),
+                    new LOD(hideBeyond > 0f ? ScreenShare(hideBeyond) : 0f, new Renderer[] { far })
+                });
+                group.size = Height;
+            }
+            Show(look);
+        }
+
+        /// <summary>Change l'apparence sans arrêter l'animation. Le sexe, lui, demande un autre squelette.</summary>
+        public void Show(PlayerLook look)
+        {
+            transform.localScale = Vector3.one * (look.Height / BodyMeasures.ModelHeight);
+            List<Worn> outfit = OutfitOf(look);
+            Pose(look, outfit);
+            Dictionary<int, float> strengths = BodyTuning.ShapesOf(look.Shape);
+            for (int i = 0; i < renderers.Count; i++)
+            {
+                Destroy(renderers[i].sharedMesh);
+                Dress(renderers[i], outfit, strengths, renderers.Count == 1 ? Portrait : i == 0 ? Near : Far);
+            }
+        }
+
+        void OnDestroy()
+        {
+            foreach (SkinnedMeshRenderer part in renderers) Destroy(part.sharedMesh);
+        }
+
+        // Part de la hauteur d'écran occupée par une personne à cette distance, avec la caméra du jeu (42°).
+        static float ScreenShare(float distance) => Height / (2f * distance * Mathf.Tan(21f * Mathf.Deg2Rad));
+
+        SkinnedMeshRenderer AddRenderer(string childName, bool castsShadow)
+        {
+            var child = new GameObject(childName);
+            child.transform.SetParent(transform, false);
+            var part = child.AddComponent<SkinnedMeshRenderer>();
+            part.shadowCastingMode = castsShadow ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            // Assez large pour tous les gestes, afin de ne pas le recalculer à chaque image.
+            part.localBounds = new Bounds(new Vector3(0f, 1f, 0f), new Vector3(2.4f, 2.6f, 2.4f));
+            renderers.Add(part);
+            return part;
+        }
+
+        float FootHeight() => Mathf.Min(transform.InverseTransformPoint(bones["LeftFoot"].position).y, transform.InverseTransformPoint(bones["RightFoot"].position).y);
+
+        /// <summary>Règle les os, puis repose les semelles au sol.</summary>
+        void Pose(PlayerLook look, List<Worn> outfit)
+        {
+            foreach (KeyValuePair<Transform, Rest> bone in rest)
+            {
+                bone.Key.localPosition = bone.Value.Position;
+                bone.Key.localRotation = bone.Value.Rotation;
+                bone.Key.localScale = bone.Value.Scale;
+            }
+            BodyTuning.Apply(look.Shape, BodyMeasures.FatnessOf(look), bones);
+            float sole = float.MaxValue;
+            foreach (Worn worn in outfit) sole = Mathf.Min(sole, worn.Part.Bottom);
+            Transform root = bones["Position"];
+            root.localPosition += Vector3.up * ((restFoot - sole) * root.localScale.y - FootHeight());
+        }
+
+        static List<Worn> OutfitOf(PlayerLook look)
+        {
+            int sex = look.Sex % 2;
+            string folder = sex == 0 ? "f/" : "h/";
+            var outfit = new List<Worn>
+            {
+                new Worn { Part = BodyPart.Load(folder + "corps"), Color = Pick(Wardrobe.Skins, look.Skin), Texture = "Personnage/peau" },
+                new Worn { Part = BodyPart.Load(folder + "yeux"), Color = Color.white, Texture = Pick(Wardrobe.Eyes, look.Eyes).Texture }
+            };
+            Wardrobe.Item top = Pick(Wardrobe.Tops(sex), look.Top);
+            AddCloth(outfit, folder, top, look.TopColor);
+            if (!top.CoversLegs) AddCloth(outfit, folder, Pick(Wardrobe.Bottoms(sex), look.Bottom), look.BottomColor);
+            AddCloth(outfit, folder, Pick(Wardrobe.Shoes(sex), look.Shoes), look.ShoesColor);
+            Color hair = Pick(Wardrobe.HairColors, look.HairColor);
+            AddHair(outfit, Pick(Wardrobe.Hairs, look.Hair), hair);
+            AddHair(outfit, Pick(Wardrobe.Beards, look.Beard), hair);
+            AddHair(outfit, Pick(Wardrobe.Brows, look.Brows), BrowColor);
+            return outfit;
+        }
+
+        /// <summary>Le numéro vient d'un autre joueur : on le ramène dans la liste.</summary>
+        static T Pick<T>(List<T> list, byte index) => list[index % list.Count];
+
+        static void AddCloth(List<Worn> outfit, string folder, Wardrobe.Item item, byte color)
+        {
+            foreach (string part in item.Parts)
+                outfit.Add(new Worn
+                {
+                    Part = BodyPart.Load(folder + part), Color = item.CanTint ? Pick(Wardrobe.Fabrics, color) : Color.white, Texture = item.Texture
+                });
+        }
+
+        static void AddHair(List<Worn> outfit, Wardrobe.Item item, Color color)
+        {
+            foreach (string part in item.Parts) outfit.Add(new Worn { Part = BodyPart.Load("tete/" + part), Color = color, Texture = HairSheet, IsHair = true });
+        }
+
+        void Dress(SkinnedMeshRenderer target, List<Worn> outfit, Dictionary<int, float> strengths, int level)
+        {
+            var vertices = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var weights = new List<BoneWeight>();
+            var usedBones = new List<string>();
+            var materials = new List<Material>();
+            var triangles = new List<List<int>>();
+
+            foreach (Worn worn in outfit)
+            {
+                BodyPart part = worn.Part;
+                bool isSkin = part.Name == "corps";
+                byte[] covered = CoveredBy(part, outfit, isSkin);
+                Vector3[] positions = part.Vertices;
+                if (part.Shapes.Count > 0) positions = Deform(part, strengths);
+
+                Material material = worn.IsHair ? HairMaterial(worn.Color, level == Far) : shapes.GetMaterial(worn.Color, worn.Texture);
+                int slot = materials.IndexOf(material);
+                if (slot < 0)
+                {
+                    slot = materials.Count;
+                    materials.Add(material);
+                    triangles.Add(new List<int>());
+                }
+
+                var boneOf = new int[part.Bones.Length];
+                for (int i = 0; i < boneOf.Length; i++)
+                {
+                    boneOf[i] = usedBones.IndexOf(part.Bones[i]);
+                    if (boneOf[i] >= 0) continue;
+                    boneOf[i] = usedBones.Count;
+                    usedBones.Add(part.Bones[i]);
+                }
+
+                // Numéro du sommet dans le maillage final, plus un ; 0 = pas encore copié.
+                var copied = new int[part.Vertices.Length];
+                int[] source = part.Triangles[level];
+                for (int i = 0; i < source.Length; i += 3)
+                {
+                    if (IsCovered(covered, source[i]) && IsCovered(covered, source[i + 1]) && IsCovered(covered, source[i + 2])) continue;
+                    for (int corner = i; corner < i + 3; corner++)
+                    {
+                        int v = source[corner];
+                        if (copied[v] == 0)
+                        {
+                            // Au bord du tissu, la peau rentre un peu pour ne pas le traverser.
+                            float push = IsCovered(covered, v) ? isSkin ? SkinPush : ClothPush : 0f;
+                            vertices.Add(positions[v] - part.Normals[v] * push);
+                            normals.Add(part.Normals[v]);
+                            uvs.Add(part.Uvs[v]);
+                            weights.Add(WeightOf(part, v, boneOf));
+                            copied[v] = vertices.Count;
+                        }
+                        triangles[slot].Add(copied[v] - 1);
+                    }
+                }
+            }
+
+            var mesh = new Mesh { name = "Personnage", indexFormat = IndexFormat.UInt16 };
+            mesh.SetVertices(vertices);
+            mesh.SetNormals(normals);
+            mesh.SetUVs(0, uvs);
+            mesh.boneWeights = weights.ToArray();
+            mesh.subMeshCount = triangles.Count;
+            for (int i = 0; i < triangles.Count; i++) mesh.SetTriangles(triangles[i], i);
+
+            var skeleton = new Transform[usedBones.Count];
+            var poses = new Matrix4x4[usedBones.Count];
+            for (int i = 0; i < skeleton.Length; i++)
+            {
+                skeleton[i] = bones[usedBones[i]];
+                poses[i] = bindPoses[usedBones[i]];
+            }
+            mesh.bindposes = poses;
+            mesh.RecalculateBounds();
+            target.bones = skeleton;
+            target.sharedMesh = mesh;
+            target.sharedMaterials = materials.ToArray();
+        }
+
+        static byte[] CoveredBy(BodyPart part, List<Worn> outfit, bool isSkin)
+        {
+            byte[] all = null;
+            foreach (Worn other in outfit)
+            {
+                byte[] some;
+                if (other.Part.Name == "corps") continue;
+                if (isSkin ? !other.Part.Covered.TryGetValue("corps", out some) : !part.Covered.TryGetValue(other.Part.Name, out some)) continue;
+                if (all == null) all = (byte[])some.Clone();
+                else
+                    for (int i = 0; i < all.Length && i < some.Length; i++) all[i] |= some[i];
+            }
+            return all;
+        }
+
+        static bool IsCovered(byte[] covered, int vertex) => covered != null && (covered[vertex >> 3] & (1 << (vertex & 7))) != 0;
+
+        static Vector3[] Deform(BodyPart part, Dictionary<int, float> strengths)
+        {
+            var positions = (Vector3[])part.Vertices.Clone();
+            foreach (KeyValuePair<int, BodyPart.Shape> entry in part.Shapes)
+            {
+                if (!strengths.TryGetValue(entry.Key, out float strength)) continue;
+                BodyPart.Shape shape = entry.Value;
+                for (int i = 0; i < shape.Vertices.Length; i++) positions[shape.Vertices[i]] += shape.Offsets[i] * strength;
+            }
+            return positions;
+        }
+
+        static BoneWeight WeightOf(BodyPart part, int vertex, int[] boneOf)
+        {
+            int i = vertex * 4;
+            byte[] bones = part.BoneIndices, weights = part.BoneWeights;
+            return new BoneWeight
+            {
+                boneIndex0 = boneOf[bones[i]], boneIndex1 = boneOf[bones[i + 1]], boneIndex2 = boneOf[bones[i + 2]], boneIndex3 = boneOf[bones[i + 3]],
+                weight0 = weights[i] / 255f, weight1 = weights[i + 1] / 255f, weight2 = weights[i + 2] / 255f, weight3 = weights[i + 3] / 255f
+            };
+        }
+
+        /// <summary>De loin, la texture réduite devient floue : le seuil baisse pour que les cheveux ne disparaissent pas.</summary>
+        static Material HairMaterial(Color color, bool isFar)
+        {
+            string key = $"{color}{isFar}";
+            if (!HairMaterials.TryGetValue(key, out Material material))
+            {
+                material = new Material(Resources.Load<Material>("Materiaux/Cheveux")) { color = color, mainTexture = Resources.Load<Texture2D>("Textures/" + HairSheet) };
+                if (isFar) material.SetFloat("_Cutoff", FarHairCutoff);
+                HairMaterials.Add(key, material);
+            }
+            return material;
+        }
+    }
+}
