@@ -204,7 +204,9 @@ Le protocole passe à la version 12.
 
 - `StreetPlan` pose dessus les lieux (`Spots`), les sorties, le trajet et la voiture. De près, c'est la carte qui tourne et les icônes restent droites ; en entier, le nord est en haut.
 - `Spots` ne lit que le plan : un maquis ou un kiosque ajouté dans `StreetPlans.cs` ou `Kiosks.cs` apparaît seul sur la carte et dans la liste « Où veux-tu aller ? ».
-- `Gps` calcule le trajet à côté de l'image, puis montre le même dans la voie de droite (`Roads.KeepRight`). `GpsMap` est la carte en plein écran.
+- `Gps` calcule le trajet à côté de l'image, puis montre son trait (`RouteLine`). `GpsMap` est la carte en plein écran.
+
+Le trait bleu vient de `Core/Online/RouteLine.cs` : droit au milieu de la voie de droite, virages nets. La voiture, elle, suit `Roads.KeepRight`, qui contourne ce qui est garé ; ces écarts ne sont pas dessinés.
 
 ## Conduite automatique
 

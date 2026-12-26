@@ -1497,6 +1497,32 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
+        public void RouteLine_StaysOnTheRoad_AndIsStraightOnAStraightRoad()
+        {
+            foreach (Commune commune in Abidjan.City.Communes)
+            {
+                Online.StreetMap street = Online.StreetMap.Of(commune.Id);
+                Online.Roads roads = Online.Roads.Of(commune.Id);
+                foreach (Online.RoadExit exit in roads.Exits)
+                {
+                    string name = $"{commune.Id} vers {exit.To}";
+                    MapPoint[] path = roads.RouteOut(street.Spawn, exit);
+                    MapPoint[] line = Online.RouteLine.Of(street, roads, path, roads.KeepRight(path, CarModel.All[0], true));
+                    Assert.Greater(line.Length, 1, name);
+                    for (int i = 0; i < line.Length; i++)
+                    {
+                        bool isInside = line[i].X >= 0f && line[i].X < street.Width && line[i].Y >= 0f && line[i].Y < street.Depth;
+                        Assert.IsTrue(!isInside || roads.IsTarmac(line[i].X, line[i].Y), name);
+                        if (i > 0) Assert.Less(Online.StreetMap.Distance(line[i - 1], line[i]), 2.1f, name);
+                    }
+                    // Une fois sur la route de sortie, plus aucun écart.
+                    MapPoint end = line[line.Length - 1], before = line[line.Length - 5];
+                    Assert.Less(System.Math.Min(System.Math.Abs(end.X - before.X), System.Math.Abs(end.Y - before.Y)), 0.01f, name);
+                }
+            }
+        }
+
+        [Test]
         public void Kitchens_AreInEveryCommune_AndReadTheirMenu()
         {
             foreach (Commune commune in Abidjan.City.Communes)

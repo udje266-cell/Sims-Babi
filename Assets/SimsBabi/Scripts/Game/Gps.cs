@@ -22,9 +22,9 @@ namespace SimsBabi.Game
         readonly GpsMap map;
         StreetPlan plan;
         RectTransform car;
-        /// <summary>Le chemin le plus court, et le même dans la voie de droite : c'est lui que la carte montre.</summary>
+        /// <summary>Le chemin le plus court, et son trait dans la voie de droite : c'est lui que la carte montre.</summary>
         Task<MapPoint[][]> search;
-        MapPoint[] lane;
+        MapPoint[] line;
         Task<MapPoint> arrival, home;
         float nextSearch;
 
@@ -158,7 +158,7 @@ namespace SimsBabi.Game
                 {
                     Roads roads = Roads.Of(here);
                     MapPoint[] path = exit != null ? roads.RouteOut(from, exit) : roads.Route(from, place);
-                    return new[] { path, path == null || path.Length == 0 ? path : roads.KeepRight(path, model, exit != null) };
+                    return new[] { path, RouteLine.Of(StreetMap.Of(here), roads, path, roads.KeepRight(path, model, exit != null)) };
                 });
             }
             if (hasGoal && Path != null)
@@ -168,7 +168,7 @@ namespace SimsBabi.Game
                 caption.text = $"{(exit != null ? $"Vers {client.World.City.Find(exit.To).Name}" : chosenSpot != null && client.Trip == null ? chosenSpot.Name : "Arrivée")}, {length} m";
             }
             // Au bout de la route, c'est le nom de la commune voisine qui sert d'arrivée.
-            map.Tick(state, hasGoal && exit == null, place, lane);
+            map.Tick(state, hasGoal && exit == null, place, line);
         }
 
         bool isHomeShown;
@@ -179,7 +179,7 @@ namespace SimsBabi.Game
             search = null;
             arrival = home = null;
             isHomeShown = false;
-            Path = lane = null;
+            Path = line = null;
             nextSearch = 0f;
             StreetMap street = StreetMap.Of(communeId);
             plan = StreetPlan.Close(ground, ground.sizeDelta, street, MetersAcross);
@@ -220,11 +220,11 @@ namespace SimsBabi.Game
             return to;
         }
 
-        void ShowPath(MapPoint[] path, MapPoint[] onTheRight)
+        void ShowPath(MapPoint[] path, MapPoint[] newLine)
         {
             Path = path;
-            lane = onTheRight;
-            plan?.ShowPath(lane);
+            line = newLine;
+            plan?.ShowPath(line);
         }
     }
 }

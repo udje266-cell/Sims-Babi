@@ -15,6 +15,8 @@ namespace SimsBabi.Game
     {
         public static readonly Color Land = new Color(0.87f, 0.77f, 0.65f);
         static readonly Color Pill = new Color(0.1f, 0.11f, 0.15f, 0.92f), ExitPill = new Color(0.08f, 0.35f, 0.24f, 0.96f);
+        /// <summary>Points du trait entre la voiture et l'endroit où il la rejoint.</summary>
+        const int JoinPoints = 3;
         const float RouteWidth = 9f, LabelHeight = 32f, LetterWidth = 13.6f, LabelPad = 11f;
 
         /// <summary>Place laissée au drapeau d'arrivée, au bout de la route.</summary>
@@ -119,9 +121,8 @@ namespace SimsBabi.Game
             if (best == passed) return;
             passed = best;
             var points = new List<Vector2> { At(car) };
-            // Un point sur deux : les petites marches du chemin disparaissent.
-            for (int i = best + 2; i < path.Length; i += 2) points.Add(At(path[i]));
-            points.Add(At(path[path.Length - 1]));
+            // La voiture n'est pas toujours au milieu de sa voie : le trait la rejoint quelques mètres plus loin.
+            for (int i = Mathf.Min(best + JoinPoints, path.Length - 1); i < path.Length; i++) points.Add(At(path[i]));
             route.Show(points, isClose ? RouteWidth : RouteWidth - 2f);
         }
 
