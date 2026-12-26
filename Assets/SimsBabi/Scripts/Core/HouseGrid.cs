@@ -130,7 +130,10 @@ namespace SimsBabi.Core
         public bool HasLevel(int level) => level >= LowestLevel && level <= HighestLevel;
 
         /// <summary>Une case où l'on peut marcher. Aux autres niveaux, il n'y a rien autour des pièces.</summary>
-        public bool IsFree(Cell c) => Contains(c) && !blocked.Contains(c) && !wells.Contains(c) && (c.Level == 0 || IsIndoor(c));
+        public bool IsFree(Cell c) => IsOpen(c) && !blocked.Contains(c);
+
+        /// <summary>Une case du plan, meublée ou non, sans la trémie de l'escalier.</summary>
+        public bool IsOpen(Cell c) => Contains(c) && !wells.Contains(c) && (c.Level == 0 || IsIndoor(c));
         public bool IsIndoor(Cell c) => floors.ContainsKey(c);
         public byte FloorOf(Cell c) => floors.TryGetValue(c, out byte style) ? style : (byte)0;
 

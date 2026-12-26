@@ -810,17 +810,17 @@ namespace SimsBabi.Core
             foreach (Cell c in candidate.Cells)
             {
                 if (!Grid.Contains(c)) return "Hors du terrain.";
-                if (!Grid.IsFree(c)) return "Emplacement occupé.";
+                if (definition.IsFlat ? !Grid.IsOpen(c) || RugAt(c) != null : !Grid.IsFree(c)) return "Emplacement occupé.";
                 if (c == HomeTemplate.Entrance) return "Ça bloquerait l'entrée.";
                 if (Grid.IsPassage(c)) return "Il faut laisser passer ici.";
                 if (Extension != HomeParts.None && Mansions.Footprint(Extension, Parts).Contains(c)) return "C'est réservé aux travaux.";
                 foreach (SimAgent sim in sims)
-                    if (sim.IsHome && (sim.Cell == c || sim.NextCell == c)) return $"{sim.Name} est là.";
+                    if (!definition.IsFlat && sim.IsHome && (sim.Cell == c || sim.NextCell == c)) return $"{sim.Name} est là.";
                 foreach (Cell direction in HouseGrid.Directions)
                     if (candidate.Covers(c + direction) && Grid.HasWallBetween(c, c + direction))
                         return "Un mur gêne.";
             }
-            return candidate.AccessCells(Grid).Count == 0 ? "L'avant du meuble est bloqué." : null;
+            return !definition.IsFlat && candidate.AccessCells(Grid).Count == 0 ? "L'avant du meuble est bloqué." : null;
         }
 
         /// <summary>Pose un meuble gratuitement.</summary>
@@ -829,7 +829,7 @@ namespace SimsBabi.Core
             string problem = WhyCannotPlace(definition, origin, rotation);
             if (problem != null) throw new InvalidOperationException($"{definition.Name} {origin} : {problem}");
             var item = new Furniture(definition, origin, rotation, included);
-            foreach (Cell c in item.Cells) Grid.SetBlocked(c, true);
+            Block(item, true);
             furniture.Add(item);
             HomeVersion++;
             FurnitureAdded?.Invoke(item);
@@ -871,22 +871,38 @@ namespace SimsBabi.Core
         {
             furniture.Remove(item);
             foreach (SimAgent sim in sims) sim.OnFurnitureRemoved(item);
-            foreach (Cell c in item.Cells) Grid.SetBlocked(c, false);
+            Block(item, false);
             HomeVersion++;
             FurnitureRemoved?.Invoke(item);
         }
 
-        public bool Owns(string definitionId)
+        /// <summary>Un tapis ne bouche pas le passage.</summary>
+        void Block(Furniture item, bool value)
+        {
+            if (item.Definition.IsFlat) return;
+            foreach (Cell c in item.Cells) Grid.SetBlocked(c, value);
+        }
+
+        /// <summary>« stove » vaut pour toutes les cuisinières.</summary>
+        public bool Owns(string kind)
         {
             foreach (Furniture item in furniture)
-                if (item.Definition.Id == definitionId) return true;
+                if (item.Definition.Kind == kind) return true;
             return false;
         }
 
+        /// <summary>Le meuble posé là, sinon le tapis.</summary>
         public Furniture FurnitureAt(Cell cell)
         {
             foreach (Furniture item in furniture)
-                if (item.Covers(cell)) return item;
+                if (!item.Definition.IsFlat && item.Covers(cell)) return item;
+            return RugAt(cell);
+        }
+
+        Furniture RugAt(Cell cell)
+        {
+            foreach (Furniture item in furniture)
+                if (item.Definition.IsFlat && item.Covers(cell)) return item;
             return null;
         }
 
@@ -1151,7 +1167,7 @@ namespace SimsBabi.Core
                     && f.Rotation == saved.rotation && f.Included == saved.included);
                 if (item != null) before.Remove(item);
                 else added.Add(item = new Furniture(FurnitureCatalog.Get(saved.id), origin, saved.rotation, saved.included));
-                foreach (Cell c in item.Cells) Grid.SetBlocked(c, true);
+                Block(item, true);
                 furniture.Add(item);
             }
 

@@ -35,6 +35,7 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - Le notaire refuse l'argent d'origine illégale.
   - Un propriétaire ne paie que l'eau et le courant. Après deux mois impayés, on lui coupe le courant ; on ne l'expulse pas.
   - Maisons de luxe (détails et sources : `Docs/PRIX_MAISONS.md`) : villas basses, duplex et triplex, avec ou sans piscine, dans 4 communes, de 50 à 750 millions. Au début aucune n'est ouverte : chacune se débloque quand le compte La Vague a atteint une fois le quart de son prix, et le reste.
+  - Gamme de luxe (onglet Luxe du catalogue, `IsLuxury`) : écran 98 pouces, jacuzzi, cuisine équipée… dessinée par `Outils/meubles_luxe.py`. `Kind` dit quel meuble de base elle remplace ; `IsFlat` = tapis, on marche dessus. Les maisons de luxe n'ont jamais les meubles de base.
   - Chacune a déjà une partie des équipements (sous-sol, ascenseur, grande piscine), jamais tous. Son propriétaire l'agrandit depuis « Chez moi » : étage, deuxième étage avec terrasse, sous-sol, piscine, ascenseur. Il y habite pendant les travaux, un seul chantier à la fois. L'éditeur sert ensuite à déplacer les murs, à chaque niveau.
   - L'ascenseur s'arrête pendant les délestages : il reste l'escalier.
   - Résidences à la nuit, une nuit = une journée de jeu. Remise de 10 % dès 3 nuits, 20 % dès 7, 14 nuits au plus. Partir plus tôt n'est pas remboursé.

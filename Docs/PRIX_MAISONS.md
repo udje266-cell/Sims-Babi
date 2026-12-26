@@ -48,6 +48,22 @@ Une maison s'ouvre quand le solde La Vague a atteint une fois **le quart de son 
 
 L'agence reprend 85 % de ces travaux avec la maison. Une piscine coûte 40 000 F par mois à entretenir, une grande 60 000 F.
 
+## La gamme de luxe
+
+Demande d'Uriel (26 déc.) : des équipements de luxe, « pas les mêmes que les basiques ». 34 meubles à part dans le catalogue, onglet Luxe ; toute maison de luxe meublée en est équipée, et la salle d'eau aussi quand elle est vide. Le supplément « meublée » est la somme des prix : 31 M pour une villa basse, jusqu'à 100 M pour le plus grand triplex.
+
+Relevés sur Jumia Côte d'Ivoire le 26 déc. 2026 (canapé : page gardée du 23 oct.) :
+
+| Meuble | Prix du jeu | Annonce |
+|---|---|---|
+| Écran plat 98 pouces | 1 400 000 | aucun 98 pouces en ligne ; les 100 pouces vont de 1 390 000 à 1 500 000 ([page](https://www.jumia.ci/mlp-tv-100-pouces/)) |
+| Panoramique en cuir | 3 500 000 | 3 501 625 ([page](https://www.jumia.ci/mlp-canape-d-angle/)) |
+| Frigo américain | 1 575 000 | 1 574 100, quatre portes noir inox ([page](https://www.jumia.ci/mlp-refrigerateur-americain/)) |
+| Climatiseur armoire | 1 220 000 | 1 219 000, 4 CV ([page](https://www.jumia.ci/mlp-armoire-clim/)) |
+| Tapis de course | 1 180 000 | 1 177 200 ([page](https://www.jumia.ci/tapis-de-course/)) |
+
+**Tous les autres prix sont des estimations** : jacuzzi, billard, baignoire îlot, cuisine équipée, piano, dressing… n'ont pas d'annonce fiable en ligne à Abidjan.
+
 ## D'où ça vient
 
 | Maison | Annonces trouvées | Source |

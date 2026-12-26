@@ -163,6 +163,7 @@ namespace SimsBabi.Game
             foreach (Furniture item in world.Furniture)
             {
                 if (!IsShown(item.Origin)) continue;
+                if (item.Definition.IsFlat) continue;
                 var bounds = new Bounds(CenterOf(item) + Vector3.up * 0.5f, new Vector3(item.SizeX * 0.9f, 1f, item.SizeY * 0.9f));
                 if (!bounds.IntersectRay(ray, out float d) || d >= distance) continue;
                 distance = d;

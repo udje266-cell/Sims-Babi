@@ -89,6 +89,18 @@ def parquet():
     return image + grain(3, 1)
 
 
+def marbre():
+    """Une dalle blanche d'un mètre, veinée de gris, avec un joint fin."""
+    y, x = np.mgrid[0:Z, 0:Z] / Z
+    image = np.full((Z, Z, 3), (240, 238, 234.0)) + grain(3, 14)
+    trouble = grain(1, 9)[..., 0]
+    for pente, decalage, force in ((1, 0.12, 34), (1, 0.58, 20), (2, 0.35, 15)):
+        distance = np.abs((x + pente * y + decalage + 0.05 * trouble) % 1 - 0.5)
+        image -= (np.exp(-(distance / 0.012) ** 2) * force + np.exp(-(distance / 0.07) ** 2) * force * 0.3)[..., None] * (0.9, 0.95, 1.0)
+    image[:2] = image[:, :2] = (206, 203, 198)
+    return image
+
+
 def tole():
     """Les ondes montent le long de la pente ; un recouvrement tous les mètres."""
     onde = np.sin(2 * np.pi * 9 * np.arange(Z) / Z)
@@ -112,5 +124,5 @@ def tuiles():
 
 
 if __name__ == '__main__':
-    for dessin in (granito, carreaux_bleus, terre_cuite, parquet, tole, tuiles):
+    for dessin in (granito, carreaux_bleus, terre_cuite, parquet, tole, tuiles, marbre):
         enregistre(dessin.__name__, dessin())

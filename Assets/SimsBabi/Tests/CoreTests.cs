@@ -1064,6 +1064,24 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
+        public void Luxury_ReplacesTheBasics_AndRugsStayWalkable()
+        {
+            World world = World.Plan(HousingType.LowVilla, Fitting.Furnished);
+            foreach (string kind in new[] { "tv", "stove", "fridge", "shower", "toilet", "sofa", "bigbed" }) Assert.IsTrue(world.Owns(kind), kind);
+            foreach (Furniture item in world.Furniture) Assert.IsTrue(item.Definition.IsLuxury, item.Definition.Name);
+
+            World home = NewWorld(3000000);
+            var place = new Cell(4, 4);
+            Assert.IsTrue(home.TryBuy(Def("big_rug"), place, 0));
+            Assert.IsTrue(home.Grid.IsFree(place), "on marche sur le tapis");
+            Assert.IsFalse(home.TryBuy(Def("soft_rug"), place, 0), "un seul tapis");
+            Assert.IsTrue(home.TryBuy(Def("plant"), place, 0));
+            Assert.AreEqual("plant", home.FurnitureAt(place).Definition.Id, "le meuble passe avant le tapis");
+            Assert.IsTrue(home.Sell(home.FurnitureAt(place)));
+            Assert.AreEqual("big_rug", home.FurnitureAt(place).Definition.Id);
+        }
+
+        [Test]
         public void Mansion_OpensWithTheWave()
         {
             Commune bingerville = Abidjan.City.Find("bingerville");
@@ -1099,7 +1117,7 @@ namespace SimsBabi.Core.Tests
             copy.AdvanceTo(world.Clock.TotalMinutes + storey.Days * Day + 1, false);
             Assert.AreEqual(HomeParts.Storey, copy.Parts);
             Assert.AreEqual("Duplex", copy.MainLabel);
-            Assert.AreEqual(count + 2, copy.Furniture.Count, "les meubles restent, une salle d'eau arrive");
+            Assert.AreEqual(count + 4, copy.Furniture.Count, "les meubles restent, une salle d'eau arrive");
             CheckReachable(copy);
             Assert.IsNull(copy.WhyCannotExtend(Mansions.OfferOf(HomeParts.Lift)));
         }

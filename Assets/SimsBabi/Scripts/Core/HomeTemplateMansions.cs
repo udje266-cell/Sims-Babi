@@ -73,10 +73,12 @@ namespace SimsBabi.Core
                 }
         }
 
-        /// <summary>Façade blanche ; de grandes baies sur la rue et le jardin, des fenêtres derrière. Rien au sous-sol.</summary>
+        /// <summary>Tout en blanc ; de grandes baies sur la rue et le jardin, des fenêtres derrière. Rien au sous-sol.</summary>
         static void FinishFacade(HouseGrid grid)
         {
             const byte white = 1, bay = 2;
+            foreach (WallEdge edge in new List<WallEdge>(grid.Walls))
+                if (grid.LookOf(edge).Kind != WallKind.Rail) grid.SetWall(edge, new WallLook(grid.LookOf(edge).Kind, grid.LookOf(edge).Style, white, white));
             foreach (WallEdge edge in new List<WallEdge>(grid.Walls))
             {
                 bool isRoomA = grid.IsRoom(edge.SideA), isRoomB = grid.IsRoom(edge.SideB);
@@ -85,43 +87,50 @@ namespace SimsBabi.Core
                 int rank = edge.Vertical ? edge.Y : edge.X;
                 bool isFront = edge.Vertical ? isRoomA : isRoomB;
                 if (look.Kind == WallKind.Plain && (isFront ? rank % 3 != 0 : rank % 3 == 1)) look = look.With(WallKind.Window, isFront ? bay : (byte)1);
-                grid.SetWall(edge, new WallLook(look.Kind, look.Style, isRoomA ? (byte)0 : white, isRoomB ? (byte)0 : white));
+                grid.SetWall(edge, new WallLook(look.Kind, look.Style, white, white));
             }
         }
 
         static void BuildLevel(World world, int level)
         {
-            void Room(int minX, int minY, int maxX, int maxY) => HomeTemplate.Room(world, minX, minY, maxX, maxY, level);
+            void Room(int minX, int minY, int maxX, int maxY, byte floor = Finish.Marble)
+            {
+                HomeTemplate.Room(world, minX, minY, maxX, maxY, level);
+                for (int x = minX; x <= maxX; x++)
+                    for (int y = minY; y <= maxY; y++) world.Grid.SetFloor(new Cell(x, y, level), floor);
+            }
             void Door(int x1, int y1, int x2, int y2, byte style = 0) => HomeTemplate.Door(world, x1, y1, x2, y2, level, style);
             void Open(int x1, int y1, int x2, int y2) => world.Grid.SetWall(WallEdge.Between(new Cell(x1, y1, level), new Cell(x2, y2, level)), false);
             switch (level)
             {
+                // Séjour ouvert sur la cuisine et la salle à manger, deux suites.
                 case 0:
                     Room(2, 3, 9, 8);
                     Room(8, 9, 9, 11);
-                    Room(2, 9, 5, 11);
-                    Room(6, 9, 7, 11);
+                    Room(2, 9, 5, 11, Finish.Granito);
+                    Room(6, 9, 7, 11, Finish.Granito);
                     Room(10, 3, 15, 5);
-                    Room(10, 6, 15, 8);
-                    Room(10, 9, 15, 11);
+                    Room(10, 6, 15, 8, Finish.Parquet);
+                    Room(10, 9, 15, 11, Finish.Parquet);
                     Open(8, 8, 8, 9);
                     Open(9, 8, 9, 9);
-                    Door(4, 8, 4, 9);
+                    Open(2, 8, 2, 9);
+                    Open(3, 8, 3, 9);
+                    for (int y = 3; y <= 5; y++) Open(9, y, 10, y);
                     Door(7, 8, 7, 9);
-                    Door(9, 4, 10, 4);
                     Door(9, 6, 10, 6);
-                    Door(9, 11, 10, 11);
+                    Door(9, 10, 10, 10);
                     break;
 
                 case 1:
                     Room(8, 3, 9, 11);
-                    Room(2, 3, 7, 7);
-                    Room(2, 8, 4, 11);
-                    Room(5, 8, 7, 11);
-                    Room(10, 3, 15, 7);
-                    Room(10, 8, 15, 11);
+                    Room(2, 3, 7, 7, Finish.Parquet);
+                    Room(2, 8, 4, 11, Finish.Parquet);
+                    Room(5, 8, 7, 11, Finish.Granito);
+                    Room(10, 3, 15, 7, Finish.Parquet);
+                    Room(10, 8, 15, 11, Finish.Parquet);
                     Door(7, 5, 8, 5);
-                    Door(3, 7, 3, 8);
+                    Door(2, 7, 2, 8);
                     Door(7, 10, 8, 10);
                     Door(9, 4, 10, 4);
                     Door(9, 11, 10, 11);
@@ -129,7 +138,7 @@ namespace SimsBabi.Core
 
                 case 2:
                     Room(8, 3, 9, 11);
-                    Room(2, 3, 7, 11);
+                    Room(2, 3, 7, 11, Finish.Parquet);
                     Door(7, 5, 8, 5);
                     Door(7, 6, 8, 6);
                     Terrace(world, 10, 3, 15, 11, 2);
@@ -137,8 +146,8 @@ namespace SimsBabi.Core
                     break;
 
                 case -1:
-                    Room(2, 3, 9, 11);
-                    Room(10, 3, 15, 6);
+                    Room(2, 3, 9, 11, Finish.Parquet);
+                    Room(10, 3, 15, 6, Finish.Granito);
                     Room(10, 7, 15, 11);
                     Door(9, 5, 10, 5);
                     Door(9, 11, 10, 11);
@@ -159,10 +168,23 @@ namespace SimsBabi.Core
             for (int y = minY; y <= maxY; y++) world.Grid.SetWall(new WallEdge(maxX, y, true, level), rail);
         }
 
+        /// <summary>Fournie avec la maison, même vide.</summary>
         static void PutBathroom(World world, int level)
         {
-            if (level == 0) Bathroom(world, 7, 11, 6, 11);
-            else if (level == 1) Bathroom(world, 6, 11, 5, 11, 1);
+            void Add(string id, int x, int y, int rotation = 0) => Put(world, id, x, y, rotation, true, level);
+            if (level == 0)
+            {
+                Add("rain_shower", 7, 11);
+                Add("smart_toilet", 6, 9, 3);
+                Add("double_basin", 6, 10, 3);
+            }
+            else if (level == 1)
+            {
+                Add("island_bath", 5, 11);
+                Add("rain_shower", 7, 11);
+                Add("smart_toilet", 5, 8, 3);
+                Add("double_basin", 5, 9, 3);
+            }
         }
 
         static void FurnishLevel(World world, int level, bool isIncluded)
@@ -171,59 +193,114 @@ namespace SimsBabi.Core
             switch (level)
             {
                 case 0:
-                    Add("stove", 2, 11);
-                    Add("fridge", 3, 11);
-                    Add("table", 4, 11);
-                    Add("tv", 2, 8);
-                    Add("sofa", 2, 5, 2);
-                    Add("table", 5, 5);
-                    Add("fan", 6, 8);
-                    Add("lamp", 2, 3, 2);
-                    Add("plant", 8, 3, 2);
-                    Add("bed", 15, 4);
-                    Add("lamp", 10, 5);
-                    Add("bed", 15, 7);
-                    Add("plant", 10, 8);
-                    Add("bigbed", 13, 10);
-                    Add("lamp", 15, 11);
+                    // Séjour
+                    Add("giant_tv", 4, 8);
+                    Add("leather_sofa", 4, 4, 2);
+                    Add("big_rug", 4, 6);
+                    Add("marble_table", 4, 6, 2);
+                    Add("lounge_chair", 7, 5, 2);
+                    Add("arc_lamp", 7, 4);
+                    Add("library", 2, 4, 3);
+                    Add("big_plant", 2, 3, 3);
+                    Add("sculpture", 9, 3, 2);
+                    // Cuisine
+                    Add("fitted_kitchen", 2, 11);
+                    Add("smart_fridge", 5, 11);
+                    Add("pro_range", 5, 9, 1);
+                    // Salle à manger
+                    Add("dining_table", 13, 4);
+                    Add("aquarium", 10, 5);
+                    Add("big_plant", 15, 3, 1);
+                    Add("tower_ac", 12, 5);
+                    // Suites
+                    Add("king_bed", 13, 7);
+                    Add("soft_rug", 13, 6);
+                    Add("dressing", 10, 8);
+                    Add("vanity", 15, 6, 1);
+                    Add("king_bed", 13, 10);
+                    Add("soft_rug", 13, 9);
+                    Add("dressing", 10, 11);
+                    Add("vanity", 15, 9, 1);
+                    // Jardin
+                    Add("garden_lounge", 18, 1);
+                    Add("summer_kitchen", 18, 11);
                     break;
 
                 case 1:
-                    Add("bigbed", 5, 6);
-                    Add("tv", 5, 3, 2);
-                    Add("lamp", 7, 7);
-                    Add("plant", 2, 3, 2);
-                    Add("desk", 2, 11);
-                    Add("bed", 15, 6);
-                    Add("desk", 12, 7);
-                    Add("bed", 15, 10);
-                    Add("lamp", 13, 11);
-                    Add("plant", 8, 3, 2);
+                    // Suite parentale et son dressing
+                    Add("king_bed", 4, 6);
+                    Add("soft_rug", 4, 5);
+                    Add("vanity", 7, 7);
+                    Add("lounge_chair", 3, 3, 2);
+                    Add("arc_lamp", 4, 3, 2);
+                    Add("lounge_chair", 5, 3, 2);
+                    Add("big_plant", 2, 3, 2);
+                    Add("tower_ac", 7, 3, 1);
+                    Add("dressing", 2, 11);
+                    Add("vanity", 4, 9, 1);
+                    // Palier
+                    Add("sculpture", 8, 3, 2);
+                    Add("big_plant", 9, 3, 2);
+                    // Chambre bureau
+                    Add("king_bed", 13, 6);
+                    Add("soft_rug", 13, 5);
+                    Add("dressing", 10, 7);
+                    Add("pro_desk", 15, 3, 1);
+                    Add("tower_ac", 15, 5, 1);
+                    // Chambre d'amis
+                    Add("king_bed", 13, 10);
+                    Add("soft_rug", 13, 9);
+                    Add("library", 11, 11);
+                    Add("vanity", 15, 8, 1);
+                    Add("big_plant", 10, 8, 2);
                     break;
 
                 case 2:
-                    Add("tv", 3, 11);
-                    Add("sofa", 3, 8, 2);
-                    Add("table", 3, 4);
-                    Add("radio", 6, 11);
-                    Add("lamp", 2, 11);
-                    Add("plant", 7, 11);
-                    Add("table", 12, 7);
-                    Add("sofa", 12, 11);
-                    Add("plant", 15, 3, 2);
-                    Add("plant", 15, 11);
+                    // Grand salon
+                    Add("giant_tv", 3, 11);
+                    Add("leather_sofa", 3, 7, 2);
+                    Add("big_rug", 3, 9);
+                    Add("marble_table", 3, 9, 2);
+                    Add("hifi", 6, 11);
+                    Add("lounge_chair", 7, 9, 1);
+                    Add("arc_lamp", 2, 7);
+                    Add("tower_ac", 2, 11);
+                    Add("grand_piano", 3, 4, 3);
+                    Add("soft_rug", 3, 4);
+                    Add("big_plant", 7, 3, 2);
+                    Add("sculpture", 2, 3, 2);
+                    // Toit-terrasse
+                    Add("jacuzzi", 14, 10);
+                    Add("summer_kitchen", 10, 11);
+                    Add("garden_lounge", 11, 7);
+                    Add("sun_lounger", 15, 4);
+                    Add("sun_lounger", 13, 4);
+                    Add("big_plant", 11, 3, 2);
+                    Add("big_plant", 15, 8);
                     break;
 
                 case -1:
-                    Add("tv", 3, 11);
-                    Add("sofa", 3, 8, 2);
-                    Add("radio", 6, 11);
-                    Add("lamp", 2, 11);
-                    Add("table", 4, 4);
-                    Add("desk", 12, 6);
-                    Add("lamp", 14, 6);
-                    Add("bed", 15, 10);
-                    Add("plant", 11, 11);
+                    // Cinéma et jeux
+                    Add("giant_tv", 3, 11);
+                    Add("leather_sofa", 3, 8, 2);
+                    Add("big_rug", 3, 10);
+                    Add("hifi", 6, 11);
+                    Add("lounge_chair", 7, 9, 1);
+                    Add("arc_lamp", 2, 8);
+                    Add("pool_table", 4, 4);
+                    Add("aquarium", 2, 4, 3);
+                    Add("tower_ac", 9, 3, 1);
+                    // Salle de sport
+                    Add("home_gym", 10, 6);
+                    Add("treadmill", 13, 5);
+                    Add("treadmill", 15, 5);
+                    Add("tower_ac", 12, 6);
+                    Add("big_plant", 15, 3, 1);
+                    // Spa et chambre
+                    Add("king_bed", 13, 10);
+                    Add("jacuzzi", 14, 7, 1);
+                    Add("library", 11, 11);
+                    Add("big_plant", 10, 7, 2);
                     break;
             }
         }

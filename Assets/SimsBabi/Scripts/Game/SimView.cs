@@ -76,17 +76,60 @@ namespace SimsBabi.Game
                         position = onItem + itemRotation * new Vector3(-0.35f + 0.7f * Sim.Seat, SitDrop, -0.1f);
                         rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
                         break;
+                    case "leather_sofa":
+                    case "garden_lounge":
+                        clip = "Sit";
+                        position = onItem + itemRotation * new Vector3(-0.9f + 0.9f * Sim.Seat, SitDrop, 0.25f);
+                        rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
+                        break;
+                    case "lounge_chair":
+                        clip = "Sit";
+                        position = onItem + itemRotation * new Vector3(0f, SitDrop, -0.1f);
+                        rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
+                        break;
+                    case "king_bed":
+                        position = onItem + itemRotation * new Vector3(-0.5f, MattressHeight, -0.82f);
+                        rotation = itemRotation * Quaternion.Euler(-90f, 180f, 0f);
+                        break;
+                    case "sun_lounger":
+                        position = onItem + itemRotation * new Vector3(0f, 0.42f, -0.82f);
+                        rotation = itemRotation * Quaternion.Euler(-80f, 180f, 0f);
+                        break;
+                    case "grand_piano":
+                        clip = "Sit";
+                        position = onItem + itemRotation * new Vector3(0f, SitDrop, -0.82f);
+                        rotation = itemRotation;
+                        break;
+                    case "island_bath":
+                        clip = "Sit";
+                        position = onItem + itemRotation * new Vector3(-0.3f, SitDrop, 0f);
+                        rotation = itemRotation * Quaternion.Euler(0f, 90f, 0f);
+                        break;
+                    case "jacuzzi":
+                        // Dans l'eau jusqu'à la poitrine.
+                        position = onItem + itemRotation * new Vector3(-0.4f + 0.8f * Sim.Seat, -0.45f, 0.2f);
+                        rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
+                        break;
+                    case "treadmill":
+                        clip = "Walk";
+                        speed = 1.8f;
+                        position = onItem + itemRotation * new Vector3(0f, 0.2f, 0f);
+                        rotation = itemRotation;
+                        break;
                     case "toilet":
+                    case "smart_toilet":
                         clip = "Sit";
                         position = onItem + itemRotation * new Vector3(0f, SitDrop, -0.1f);
                         rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
                         break;
                     case "desk":
+                    case "pro_desk":
                         clip = "Sit";
                         position = onItem + itemRotation * new Vector3(0f, SitDrop, -0.3f);
                         rotation = itemRotation;
                         break;
                     case "shower":
+                    case "rain_shower":
                         position = onItem;
                         rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
                         break;
@@ -97,6 +140,7 @@ namespace SimsBabi.Game
                         rotation = Quaternion.Euler(0f, 205f, 0f);
                         break;
                     case "radio":
+                    case "hifi":
                         clip = "Clap";
                         rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
                         break;

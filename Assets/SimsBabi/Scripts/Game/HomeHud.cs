@@ -10,8 +10,8 @@ namespace SimsBabi.Game
     /// <summary>Interface de la maison : joueur et besoins, argent, souhaits, menus, catalogue de meubles et outils de construction.</summary>
     public sealed class HomeHud
     {
-        static readonly string[] Categories = { "Tout", "Cuisine", "Chambre", "Salle d'eau", "Salon", "Déco", "Vendre" };
-        const int Selling = 6;
+        static readonly string[] Categories = { "Tout", "Cuisine", "Chambre", "Salle d'eau", "Salon", "Déco", "Luxe", "Vendre" };
+        const int Luxury = 6, Selling = 7;
 
         /// <summary>Outils de construction, dans l'ordre de EditTool.</summary>
         static readonly string[] Tools = { "Pièce", "Mur", "Casser", "Porte", "Fenêtre", "Sol", "Peinture", "Toit" };
@@ -211,6 +211,7 @@ namespace SimsBabi.Game
 
         static int CategoryOf(FurnitureDefinition item)
         {
+            if (item.IsLuxury) return Luxury;
             switch (item.Need)
             {
                 case NeedType.Hunger: return 1;

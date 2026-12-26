@@ -10,7 +10,7 @@ namespace SimsBabi.Game
         public const float FullHeight = 2.5f, LowHeight = 0.3f;
         const float Thickness = 0.12f, DoorWidth = 0.86f, DoorHeight = 2.08f, Eave = 0.35f, Parapet = 0.35f;
 
-        static readonly string[] FloorTextures = { "carrelage", "crepi", "granito", "carreaux_bleus", "terre_cuite", "parquet", "parquet" };
+        static readonly string[] FloorTextures = { "carrelage", "crepi", "granito", "carreaux_bleus", "terre_cuite", "parquet", "parquet", "marbre" };
 
         /// <summary>Couleurs de Finish.Paints, à partir du rang 1 : le rang 0 est la couleur d'origine.</summary>
         public static readonly Color[] Paints =

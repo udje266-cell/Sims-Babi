@@ -141,7 +141,7 @@ namespace SimsBabi.Core
         public static int Area(HomeParts parts) => StoreyArea * (1 + (Has(parts, HomeParts.Storey) ? 1 : 0) + (Has(parts, HomeParts.Basement) ? 1 : 0))
             + (Has(parts, HomeParts.SecondStorey) ? SecondStoreyArea : 0);
 
-        /// <summary>Séjour et trois chambres ; l'étage et le sous-sol ajoutent trois pièces chacun, le deuxième étage une.</summary>
+        /// <summary>Séjour, salle à manger et deux suites ; l'étage et le sous-sol ajoutent trois pièces chacun, le deuxième étage une.</summary>
         public static int Rooms(HomeParts parts) => 4 + (Has(parts, HomeParts.Storey) ? 3 : 0) + (Has(parts, HomeParts.SecondStorey) ? 1 : 0) + (Has(parts, HomeParts.Basement) ? 3 : 0);
 
         /// <summary>Cases à laisser vides pour ces travaux : l'escalier, la gaine de l'ascenseur ou le bassin.</summary>

@@ -66,11 +66,12 @@ namespace SimsBabi.Core
         public static readonly Finish[] Windows = { new Finish("Antivol", 20000), new Finish("Simple", 15000), new Finish("Baie vitrée", 45000) };
         public static readonly Finish[] Floors =
         {
-            new Finish("Carrelage", 3000), new Finish("Ciment", 1000), new Finish("Granito", 4000), new Finish("Carreaux bleus", 4500), new Finish("Terre cuite", 3500), new Finish("Parquet", 7000), new Finish("Terrasse", 5000)
+            new Finish("Carrelage", 3000), new Finish("Ciment", 1000), new Finish("Granito", 4000), new Finish("Carreaux bleus", 4500), new Finish("Terre cuite", 3500), new Finish("Parquet", 7000), new Finish("Terrasse", 5000), new Finish("Marbre", 25000)
         };
 
         /// <summary>Rang du sol de terrasse : on ne met pas de toit dessus.</summary>
         public const byte Deck = 6;
+        public const byte Granito = 2, Parquet = 5, Marble = 7;
 
         /// <summary>La première peinture est celle de la commune.</summary>
         public static readonly Finish[] Paints =
