@@ -18,7 +18,7 @@ namespace SimsBabi.Core.Online
         public string To;
 
         /// <summary>Faux si un obstacle coupe la chaussée avant elle.</summary>
-        internal bool IsOnRoad;
+        public bool IsOnRoad { get; internal set; }
     }
 
     /// <summary>Ce qu'une voiture peut faire d'une rue : où elle roule, où elle se gare, et par où elle en sort.</summary>

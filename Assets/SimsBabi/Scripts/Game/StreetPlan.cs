@@ -238,6 +238,8 @@ namespace SimsBabi.Game
             for (int i = 0; i < exits.Count; i++)
             {
                 RoadExit exit = exits[i];
+                // On n'annonce pas une route coupée.
+                if (!exit.IsOnRoad) continue;
                 // Les deux chaussées d'un boulevard : un seul nom, comme sur un panneau.
                 if (i > 0 && exits[i - 1].To == exit.To && exits[i - 1].Side == exit.Side && StreetMap.Distance(exits[i - 1].Place, exit.Place) < SameRoad) continue;
                 string name = "Vers " + nameOf(exit.To);

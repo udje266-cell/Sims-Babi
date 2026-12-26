@@ -1505,6 +1505,8 @@ namespace SimsBabi.Core.Tests
                 Online.Roads roads = Online.Roads.Of(commune.Id);
                 foreach (Online.RoadExit exit in roads.Exits)
                 {
+                    // Le GPS ne choisit jamais une sortie que la chaussée n'atteint pas.
+                    if (!exit.IsOnRoad) continue;
                     string name = $"{commune.Id} vers {exit.To}";
                     MapPoint[] path = roads.RouteOut(street.Spawn, exit);
                     MapPoint[] line = Online.RouteLine.Of(street, roads, path, roads.KeepRight(path, CarModel.All[0], true));
