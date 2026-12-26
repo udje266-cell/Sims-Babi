@@ -42,6 +42,7 @@ namespace SimsBabi.Game
         readonly WantedStars stars;
         readonly FriendsPanel friends;
         readonly ChatBox chat;
+        readonly CookScreen cooking;
         readonly Text visitors;
         readonly GameObject visitorPill, heard;
         readonly GameObject unread, placing;
@@ -98,6 +99,8 @@ namespace SimsBabi.Game
                 heard.SetActive(!chat.Root.activeSelf);
             };
 
+            cooking = new CookScreen(live, client);
+
             // Aménagement : outils en haut, catalogue en bas, le terrain reste libre au milieu.
             RectTransform tools = Ui.Anchored(build, new Vector2(0f, 1f), new Vector2(Ui.Margin, -16f), new Vector2(780f, 124f), Ui.Panel);
             Ui.Button(tools, new Rect(16f, 14f, 180f, Ui.Touch), "Fini", Ui.Accent, () => builder.SetActive(false), Ui.Body, "ok");
@@ -144,6 +147,9 @@ namespace SimsBabi.Game
             if (isBuilding) ShowTool(EditTool.Room);
             else ShowCategory(0);
         }
+
+        /// <summary>Le joueur touche sa cuisinière.</summary>
+        public void OpenKitchen(int place) => cooking.Open(place);
 
         void DrawTabs(string[] names, int current, Action<int> onTap)
         {
@@ -266,6 +272,7 @@ namespace SimsBabi.Game
             life.Tick(world.Player, friends.HasRequest);
             friends.Tick();
             wishes.Tick();
+            cooking.Tick();
             Show(unread, client.Unread > 0);
 
             int company = world.VisitorCount;

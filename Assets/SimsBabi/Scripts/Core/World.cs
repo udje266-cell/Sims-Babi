@@ -32,7 +32,7 @@ namespace SimsBabi.Core
         double nextEventAt;
         double eventExpiresAt;
         bool isOnline = true;
-        double powerBackAt;
+        int blackoutDay = -1;
         float gas = 1f;
         int unpaidPay;
         int lastDay;
@@ -105,6 +105,8 @@ namespace SimsBabi.Core
         /// <summary>Recherche, prison et casier.</summary>
         public Law Law { get; }
         public Garage Garage { get; }
+        public Skills Skills { get; }
+        public Pastimes Pastimes { get; }
         public Phone Phone { get; }
 
         /// <summary>Compte de paiement, ouvert avec la première puce.</summary>
@@ -131,7 +133,10 @@ namespace SimsBabi.Core
         public int PoseVersion { get; internal set; }
 
         public bool HasHome => Commune != null;
-        public bool HasPower => Clock.TotalMinutes >= powerBackAt && !IsPowerCutForDebt;
+        public bool HasPower => !IsPowerCutForDebt && !IsBlackout;
+
+        /// <summary>Délestage dans toute la commune.</summary>
+        public bool IsBlackout => HasHome && PowerGrid.IsCut(Commune, Clock.TotalMinutes);
 
         /// <summary>On n'expulse pas un propriétaire : on lui coupe le courant jusqu'au paiement.</summary>
         public bool IsPowerCutForDebt => IsOwner && !IsStaying && UnpaidMonths >= MaxUnpaidMonths;
@@ -162,6 +167,8 @@ namespace SimsBabi.Core
             Player = new SimAgent(this, playerName, HomeTemplate.Entrance, false);
             Law = new Law(this);
             Garage = new Garage(this);
+            Skills = new Skills(this);
+            Pastimes = new Pastimes(this);
             sims.Add(Player);
             lastDay = Clock.Day;
             ScheduleNextEvent();
@@ -218,6 +225,7 @@ namespace SimsBabi.Core
                 if (Clock.TotalMinutes >= eventExpiresAt)
                     Answer(Array.Find(PendingEvent.Choices, choice => choice.Cost == 0));
             }
+            else if (isOnline && !Law.IsJailed && IsBlackout && blackoutDay != Clock.Day) TellBlackout();
             else if (isOnline && !Law.IsJailed && Clock.TotalMinutes >= nextEventAt) TryStartEvent();
         }
 
@@ -277,6 +285,14 @@ namespace SimsBabi.Core
             StartEvent(LifeEvents.Pick(this, lastEventId));
         }
 
+        /// <summary>Une fois par coupure, à ceux qui sont chez eux et réveillés.</summary>
+        void TellBlackout()
+        {
+            if (Player.State == SimState.Away || Player.IsAsleep || IsOutside) return;
+            blackoutDay = Clock.Day;
+            StartEvent(LifeEvents.Find("delestage"));
+        }
+
         internal void StartEvent(LifeEvent lifeEvent)
         {
             PendingEvent = lifeEvent;
@@ -313,7 +329,6 @@ namespace SimsBabi.Core
             Player.Teleport(HomeTemplate.Entrance);
         }
 
-        public void CutPower(float minutes) => powerBackAt = Clock.TotalMinutes + minutes;
 
         // ---------------------------------------------------------------- Logement
 
@@ -486,19 +501,29 @@ namespace SimsBabi.Core
             }
         }
 
-        internal void JoinTontine() =>
+        /// <summary>La tontine du quartier : cinq voisins gérés par le jeu, payée avec La Vague quand le solde le permet.</summary>
+        public void JoinTontine()
+        {
+            if (Tontine.IsActive) return;
             Tontine = new Tontine { IsActive = true, MyRound = Random.Next(1, Tontine.Members + 1) };
+        }
+
+        void ReceiveTontine(int amount)
+        {
+            if (Wave.IsOpen) Wave.ReceivePot(amount, "Tontine du quartier");
+            else Money += amount;
+        }
 
         void UpdateTontine()
         {
             if (!Tontine.IsActive) return;
-            if (!TryPay(Tontine.Contribution, "Tontine"))
+            if (!TryPay(Tontine.Contribution, "Tontine du quartier"))
             {
                 // Exclu avec remboursement s'il n'a pas encore reçu le pot ; sinon il doit toujours les tours restants.
                 bool received = Tontine.RoundsDone >= Tontine.MyRound;
                 int remaining = (Tontine.Members - Tontine.RoundsDone) * Tontine.Contribution;
                 if (received) Debt += remaining;
-                else Money += Tontine.RoundsDone * Tontine.Contribution;
+                else if (Tontine.RoundsDone > 0) ReceiveTontine(Tontine.RoundsDone * Tontine.Contribution);
                 Tontine = new Tontine();
                 Player.Needs[NeedType.Social] -= 30f;
                 Notify("Tu n'as pas pu cotiser : tu quittes la tontine.");
@@ -508,7 +533,7 @@ namespace SimsBabi.Core
             Tontine.RoundsDone++;
             if (Tontine.RoundsDone == Tontine.MyRound)
             {
-                Money += Tontine.Pot;
+                ReceiveTontine(Tontine.Pot);
                 Notify($"C'est ton tour : la tontine te verse {Tontine.Pot} F !");
             }
             if (Tontine.RoundsDone >= Tontine.Members) Tontine = new Tontine();
@@ -710,7 +735,7 @@ namespace SimsBabi.Core
         {
             if (!definition.IsUsable) return $"{definition.Name} : c'est pour l'ambiance.";
             if (visitor != null && definition.IsPrivate && !LendsBedAndShower) return $"{Player.Name} n'a pas prêté son lit ni sa douche.";
-            if (definition.NeedsPower && !HasPower) return "Pas de courant.";
+            if (definition.NeedsPower && !HasPower) return IsBlackout ? $"Délestage : le courant revient vers {new GameClock(PowerGrid.EndOfCut(Commune, Clock.TotalMinutes)).TimeLabel}." : "Pas de courant.";
             if (definition.UsesProvision && visitor != null && visitor.Own.Funds < IngredientPrice) return $"Il faut {Francs.Of(IngredientPrice)} pour les ingrédients.";
             if (definition.UsesProvision && visitor == null && Provisions == 0) return "Plus de provisions : direction le marché.";
             if (definition.UsesGas && GasPercent < GasLowPercent) return "La bouteille de gaz est vide.";
@@ -721,10 +746,22 @@ namespace SimsBabi.Core
         {
             if (definition.UsesProvision && visitor != null) visitor.Own.TryPay(IngredientPrice, $"Ingrédients, chez {Player.Name}");
             else if (definition.UsesProvision) Provisions--;
-            if (!definition.UsesGas) return;
-            gas = Math.Max(0f, gas - 1f / MealsPerGasBottle);
-            (visitor != null ? visitor.Own : this).Report(Wish.Deeds.Cooked);
+            if (definition.UsesGas) BurnGas(visitor != null ? visitor.Own : this);
         }
+
+        void BurnGas(World cook)
+        {
+            gas = Math.Max(0f, gas - 1f / MealsPerGasBottle);
+            cook.Report(Wish.Deeds.Cooked);
+        }
+
+        internal void TakeIngredients(int provisions)
+        {
+            Provisions -= provisions;
+            BurnGas(this);
+        }
+
+        internal void AddProvisions(int meals) => Provisions += meals;
 
         // ---------------------------------------------------------------- Voisins
 
@@ -968,7 +1005,7 @@ namespace SimsBabi.Core
                 debt = Debt, unpaidMonths = UnpaidMonths, monthsPaid = MonthsPaid,
                 jobId = Job != null ? Job.Id : "", jobLevel = JobLevel, daysWorked = DaysWorked, unpaidPay = unpaidPay,
                 tontine = Tontine, friendship = Friendship, persona = Persona.Id,
-                lastEventId = lastEventId ?? "", nextEventAt = nextEventAt, powerBackAt = powerBackAt,
+                lastEventId = lastEventId ?? "", nextEventAt = nextEventAt, blackoutDay = blackoutDay,
                 pendingEventId = PendingEvent != null ? PendingEvent.Id : "",
                 lastWorkDay = Player.LastWorkDay, lastGuestDay = lastGuestDay, eventExpiresAt = eventExpiresAt
             };
@@ -978,6 +1015,8 @@ namespace SimsBabi.Core
             Phone.SaveTo(data);
             Wave.SaveTo(data);
             Garage.SaveTo(data);
+            Skills.SaveTo(data);
+            Pastimes.SaveTo(data);
             data.dirtyMoney = DirtyMoney;
             data.homeOpen = IsHomeOpen;
             data.lendsBedAndShower = LendsBedAndShower;
@@ -1058,13 +1097,15 @@ namespace SimsBabi.Core
             Persona = Persona.Find(data.persona);
             Law.LoadFrom(data);
             Garage.LoadFrom(data);
+            Skills.LoadFrom(data);
+            Pastimes.LoadFrom(data);
             wishes.Clear();
             foreach (SaveData.WishState saved in data.wishes)
             {
                 Wish wish = Wish.Find(saved.id);
                 if (wish != null) wishes.Add(new ActiveWish { Wish = wish, Done = saved.done });
             }
-            powerBackAt = data.powerBackAt;
+            blackoutDay = data.blackoutDay;
             PendingEvent = LifeEvents.Find(data.pendingEventId);
             for (int i = 0; i < Needs.Count; i++) Player.Needs[(NeedType)i] = data.needs[i];
         }

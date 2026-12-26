@@ -251,16 +251,225 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void PowerCut_StopsElectricFurniture()
         {
-            World world = NewWorld();
+            Commune abobo = Abidjan.City.Find("abobo");
+            double start = 9 * 60;
+            while (!PowerGrid.IsCut(abobo, start)) start++;
+            var world = new World(Abidjan.City, "Aya", 1, start - 20, start: new StartPoint { Money = 700000 });
+            world.MoveTo(abobo, HousingType.Studio);
             world.TryBuy(Def("tv"), new Cell(4, 7), 0);
             world.Player.Needs[NeedType.Fun] = 10f;
             world.Player.Command(SimOrder.Use(world.FurnitureAt(new Cell(4, 7))));
             world.Tick(6f);
             Assert.AreEqual(SimState.Using, world.Player.State);
-            world.CutPower(60f);
-            world.Tick(1f);
+            world.AdvanceTo(start + 1, true);
             Assert.AreNotEqual(SimState.Using, world.Player.State);
-            Assert.AreEqual("Pas de courant.", world.WhyCannotUse(Def("tv")));
+            StringAssert.StartsWith("Délestage", world.WhyCannotUse(Def("tv")));
+            Assert.AreEqual("delestage", world.PendingEvent.Id);
+
+            // Une seule annonce par coupure.
+            Assert.IsTrue(world.Answer(world.PendingEvent.Choices[0]));
+            world.Tick(5f);
+            Assert.IsNull(world.PendingEvent);
+            world.AdvanceTo(PowerGrid.EndOfCut(abobo, world.Clock.TotalMinutes) + 1, true);
+            Assert.IsTrue(world.HasPower);
+        }
+
+        [Test]
+        public void Circle_NeverCreatesMoney_AndRepaysThoseWhoWaited()
+        {
+            var circle = new Circle { OrganizerId = "a", Amount = 25000 };
+            var purse = new Dictionary<string, int> { { "a", 100000 }, { "b", 100000 }, { "c", 0 } };
+            foreach (string id in purse.Keys) circle.Members.Add(new CircleMember { Id = id, Name = id });
+            circle.Launch(3 * GameClock.MinutesPerDay, new Random(4));
+            Assert.AreEqual(7 * GameClock.MinutesPerDay, circle.NextRoundAt);
+            circle.Members.Sort((x, y) => string.CompareOrdinal(x.Id, y.Id));
+
+            bool Pay(CircleMember member)
+            {
+                if (purse[member.Id] < circle.Amount) return false;
+                purse[member.Id] -= circle.Amount;
+                return true;
+            }
+
+            void Round()
+            {
+                string winner = circle.Winner.Id;
+                int collected = circle.PlayRound(Pay, (late, waiting) => purse[waiting.Id] += circle.Amount);
+                purse[winner] += collected;
+                Assert.AreEqual(200000, purse["a"] + purse["b"] + purse["c"]);
+            }
+
+            // « c » n'a rien : « a » ne reçoit que la part de « b ».
+            Round();
+            Assert.AreEqual(125000, purse["a"]);
+            Assert.AreEqual(1, circle.Find("c").Missed);
+            Assert.IsTrue(circle.Owes("c", "a"));
+
+            // Il se rattrape le mois suivant, et cotise aussi pour « b ».
+            purse["c"] = 50000;
+            purse["a"] -= 50000;
+            Round();
+            Assert.IsFalse(circle.Owes("c", "a"));
+            Assert.AreEqual(125000, purse["b"]);
+
+            Round();
+            Assert.AreEqual(50000, purse["c"]);
+            Assert.IsNull(circle.Winner);
+        }
+
+        [Test]
+        public void Circle_WhoDidNotPayForYou_GetsNothingFromYou()
+        {
+            var circle = new Circle { Amount = 10000, IsRunning = true };
+            foreach (string id in new[] { "a", "b", "c" }) circle.Members.Add(new CircleMember { Id = id });
+            circle.PlayRound(member => member.Id != "b", (late, waiting) => { });
+            Assert.AreEqual(10000, circle.PlayRound(member => member.Id != "b", (late, waiting) => { }), "« a » ne verse rien à « b »");
+            Assert.IsFalse(circle.Owes("b", "a"), "ils sont quittes");
+        }
+
+        static World Agent()
+        {
+            World world = NewWorld();
+            world.Phone.BuyHandset(Handset.All[0]);
+            world.Phone.BuySim(Operator.All[0]);
+            world.Wave.Verify();
+            Assert.IsTrue(world.Wave.Desk.Buy());
+            Assert.IsTrue(world.Wave.Deposit(200000));
+            return world;
+        }
+
+        [Test]
+        public void Cooking_BetterGesturesMakeBetterMeals()
+        {
+            World world = NewWorld();
+            world.Do(Activity.Find("marche"));
+            Live(world, 120);
+            Recipe omelette = Recipe.Find("omelette"), kedjenou = Recipe.Find("kedjenou");
+            int provisions = world.Provisions;
+            Assert.IsFalse(world.Pastimes.StartCooking(kedjenou), "pas encore le niveau");
+            Assert.AreEqual(provisions, world.Provisions);
+
+            float Eat(int score)
+            {
+                world.Player.Needs[NeedType.Hunger] = 10f;
+                Assert.IsTrue(world.Pastimes.StartCooking(omelette));
+                Assert.IsFalse(world.Pastimes.StartCooking(omelette), "un seul plat à la fois");
+                world.Pastimes.FinishCooking(score);
+                return world.Player.Needs[NeedType.Hunger];
+            }
+            float burnt = Eat(0), perfect = Eat(100);
+            Assert.Greater(burnt, 10f);
+            Assert.Greater(perfect, burnt);
+            Assert.AreEqual(provisions - 2, world.Provisions);
+            for (int i = 0; i < 6; i++) world.Skills.Gain(Skill.Cooking, 40);
+            Assert.AreEqual(1, world.Skills.Level(Skill.Cooking));
+        }
+
+        [Test]
+        public void Fishing_NeedsARod_AndPaysInCashOrFood()
+        {
+            World world = NewWorld();
+            Assert.IsFalse(world.Pastimes.Cast(false));
+            int money = world.Money;
+            Assert.IsTrue(world.Pastimes.BuyRod());
+            Assert.AreEqual(money - Pastimes.RodPrice, world.Money);
+
+            Assert.IsTrue(world.Pastimes.Cast(false));
+            Assert.AreEqual(0, world.Pastimes.Hooked.Level, "un débutant ne ferre pas un capitaine");
+            world.Pastimes.Reel(0);
+            Assert.IsNull(world.Pastimes.Catch);
+
+            Assert.IsTrue(world.Pastimes.Cast(true));
+            Fish fish = world.Pastimes.Hooked;
+            Assert.IsTrue(fish.InSea);
+            world.Pastimes.Reel(100);
+            money = world.Money;
+            world.Pastimes.Take(true);
+            world.Pastimes.Take(true);
+            Assert.AreEqual(money + fish.Price, world.Money, "vendu une seule fois");
+
+            world.Player.Needs[NeedType.Energy] = 5f;
+            Assert.IsFalse(world.Pastimes.Cast(true), "trop fatigué");
+        }
+
+        [Test]
+        public void Desk_KeepsTheMoney_AndMakesMistakesCostly()
+        {
+            World world = Agent();
+            WaveDesk desk = world.Wave.Desk;
+            int before = world.Money + world.Wave.Balance;
+
+            var honest = new DeskCustomer { Name = "Awa", IsDeposit = true, Amount = 15000 };
+            honest.Notes.AddRange(new[] { 10000, 5000 });
+            Assert.IsTrue(desk.Serve(honest, 0));
+            Assert.AreEqual(before, world.Money + world.Wave.Balance, "un dépôt ne crée pas d'argent");
+            Assert.AreEqual(150, desk.Earned);
+
+            var trap = new DeskCustomer { Name = "Yao", IsDeposit = true, Amount = 15000, Fake = 0 };
+            trap.Notes.AddRange(new[] { 10000, 5000 });
+            int trust = desk.Trust;
+            desk.Refuse(trap);
+            Assert.Greater(desk.Trust, trust);
+            Assert.IsTrue(desk.Serve(trap, 0));
+            Assert.AreEqual(before - 10000, world.Money + world.Wave.Balance, "le faux billet est perdu");
+
+            var withdrawal = new DeskCustomer { Name = "Serge", Amount = 20000 };
+            Assert.IsFalse(desk.Serve(withdrawal, 15000), "il recompte");
+            Assert.IsTrue(desk.Serve(withdrawal, 20000));
+            Assert.AreEqual(before - 10000, world.Money + world.Wave.Balance);
+            trust = desk.Trust;
+            desk.Refuse(honest);
+            Assert.Less(desk.Trust, trust);
+
+            int earned = desk.Earned, balance = world.Wave.Balance;
+            desk.Close();
+            Assert.AreEqual(balance + earned, world.Wave.Balance);
+            Assert.AreEqual(0, desk.Earned);
+        }
+
+        [Test]
+        public void Desk_CustomersBringTheRightNotes_MostOfTheTime()
+        {
+            WaveDesk desk = Agent().Wave.Desk;
+            int deposits = 0, traps = 0;
+            for (int i = 0; i < 400; i++)
+            {
+                DeskCustomer customer = desk.NextCustomer();
+                Assert.AreEqual(0, customer.Amount % 500);
+                Assert.LessOrEqual(customer.Notes.Count, 20);
+                if (!customer.IsDeposit) continue;
+                deposits++;
+                if (!customer.IsHonest) traps++;
+                Assert.LessOrEqual(customer.RealSum, customer.Amount);
+            }
+            Assert.Greater(deposits, 150);
+            Assert.Greater(traps, deposits / 8);
+            Assert.Less(traps, deposits / 2);
+        }
+
+        [Test]
+        public void PowerCuts_DependOnTheCommune()
+        {
+            int CutsIn(string communeId)
+            {
+                Commune commune = Abidjan.City.Find(communeId);
+                int cuts = 0;
+                for (int day = 0; day < 200; day++)
+                    for (int minute = 0; minute < 24 * 60; minute += 30)
+                    {
+                        double end = PowerGrid.EndOfCut(commune, day * GameClock.MinutesPerDay + minute);
+                        if (end == 0) continue;
+                        Assert.LessOrEqual(end, (day + 1) * GameClock.MinutesPerDay);
+                        cuts++;
+                        break;
+                    }
+                return cuts;
+            }
+
+            Assert.AreEqual(0, CutsIn("plateau"));
+            Assert.Greater(CutsIn("treichville"), 5);
+            Assert.Greater(CutsIn("yopougon"), CutsIn("treichville"));
+            Assert.Greater(CutsIn("abobo"), CutsIn("yopougon"));
         }
 
         [Test]

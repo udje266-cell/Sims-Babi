@@ -34,6 +34,8 @@ namespace SimsBabi.Game
         public TripHud Trips { get; }
         readonly DriveHud driving;
         readonly TravelMenu travel;
+        readonly DeskScreen desk;
+        readonly FishScreen fishing;
 
         /// <summary>Prénoms et bulles, sous le reste de l'interface.</summary>
         public RectTransform Labels { get; }
@@ -92,6 +94,8 @@ namespace SimsBabi.Game
             driving = new DriveHud(outside, client);
             travel = new TravelMenu(outside, client, Cars);
             Trips = new TripHud(outside, client, openRides);
+            desk = new DeskScreen(outside, client);
+            fishing = new FishScreen(outside, client);
             friends = new FriendsPanel(root, client, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 144f), friend => ShowPlayer(friend.Id, friend.Name), null);
             client.ChatReceived += (author, text) => chat.Add(author.Name, text);
             client.HomeChatReceived += (author, text) =>
@@ -189,12 +193,14 @@ namespace SimsBabi.Game
             purse.Tick(life, now);
             law.Tick(life);
             driving.Tick();
-            // Au volant, ni téléphone ni clavier : les pédales prennent leur place.
-            bool isDriver = client.IsDriving, isFree = life == null || !life.Law.IsJailed;
-            if (freeDock.activeSelf != (isFree && !isDriver)) freeDock.SetActive(isFree && !isDriver);
-            if (carDock.activeSelf != (isFree && client.IsInStreet && client.MyCar == null)) carDock.SetActive(!carDock.activeSelf);
-            if (chat.Root.activeSelf == isDriver) chat.Root.SetActive(!isDriver);
-            if (isDriver) friends.Close();
+            desk.Tick();
+            fishing.Tick();
+            // Au volant, ni téléphone ni clavier : les pédales prennent leur place. Au guichet et à la pêche non plus.
+            bool isBusy = client.IsDriving || client.IsDeskOpen || fishing.IsBusy, isFree = life == null || !life.Law.IsJailed;
+            if (freeDock.activeSelf != (isFree && !isBusy)) freeDock.SetActive(isFree && !isBusy);
+            if (carDock.activeSelf != (isFree && client.IsInStreet && client.MyCar == null && !isBusy)) carDock.SetActive(!carDock.activeSelf);
+            if (chat.Root.activeSelf == isBusy) chat.Root.SetActive(!isBusy);
+            if (isBusy) friends.Close();
             if (leaveDock.activeSelf != client.IsVisiting) leaveDock.SetActive(client.IsVisiting);
             if (life != null) needs.Tick(life.Player.Needs);
 

@@ -751,6 +751,135 @@ namespace SimsBabi.Server.Tests
         }
 
         [Test]
+        public void Tontine_PaysWithWave_EvenThoseWhoAreAway()
+        {
+            Phone[] members = { JoinStreet("Aya"), JoinStreet("Koffi"), JoinStreet("Mariam") };
+            foreach (Phone member in members)
+            {
+                member.World.Phone.BuyHandset(Handset.All[0]);
+                member.World.Phone.BuySim(Operator.All[0]);
+                Assert.That(member.World.Wave.Deposit(200000));
+            }
+            Phone aya = members[0], koffi = members[1], mariam = members[2];
+            Befriend(aya, koffi);
+            Befriend(aya, mariam);
+            Do(aya, ActionKind.CreateCircle, "", 12345);
+            Assert.That(aya.Player.Account.Circle, Is.Null, "cotisation inconnue");
+            Do(aya, ActionKind.CreateCircle, "", 25000);
+            Do(aya, ActionKind.InviteToCircle, koffi.Id);
+            Do(koffi, ActionKind.AnswerCircle, "", 1);
+            Do(aya, ActionKind.LaunchCircle);
+            Circle circle = aya.Player.Account.Circle;
+            Assert.That(circle.IsRunning, Is.False, "à deux, on ne commence pas");
+            Do(aya, ActionKind.InviteToCircle, mariam.Id);
+            Do(mariam, ActionKind.AnswerCircle, "", 1);
+            Do(aya, ActionKind.LaunchCircle);
+            Assert.That(circle.IsRunning);
+            Do(koffi, ActionKind.LeaveCircle);
+            Assert.That(circle.Members, Has.Count.EqualTo(3), "on ne quitte plus une tontine lancée");
+
+            Account away = mariam.Player.Account;
+            server.Disconnect(mariam.Player, mariam);
+            Account winner = members.Select(member => member.Player.Account).First(account => account.Id == circle.Winner.Id);
+            Account[] payers = members.Select(member => member.Player.Account).Where(account => account != winner).ToArray();
+            for (int minute = 0; minute < 8 * 60 && circle.RoundsDone == 0; minute++) Wait(60);
+            Assert.That(circle.RoundsDone, Is.EqualTo(1));
+            Assert.That(away.World, Is.Null, "hors ligne");
+            List<WaveEntry> HistoryOf(Account account) => (account.World?.Save() ?? account.Life).wave.history;
+            Assert.That(HistoryOf(winner).Exists(entry => entry.label == "Tontine, ton tour" && entry.amount == 50000));
+            foreach (Account payer in payers) Assert.That(HistoryOf(payer).Exists(entry => entry.label == "Tontine" && entry.amount == -25000));
+        }
+
+        [Test]
+        public void Desk_ServesCustomers_UntilTheAgentWalksAway()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
+            StreetMap street = StreetMap.Of("yopougon");
+            Kiosk kiosk = Kiosk.Of(street).First(k => k.IsWaveAgent);
+            foreach (Phone phone in new[] { aya, koffi })
+            {
+                phone.World.Phone.BuyHandset(Handset.All[0]);
+                phone.World.Phone.BuySim(Operator.All[0]);
+                phone.World.Wave.Verify();
+                phone.Player.Walk = Walk.Standing(kiosk.Counter, 0);
+                Do(phone, ActionKind.BuyDesk);
+                Do(phone, ActionKind.Deposit, "", 100000);
+            }
+            Do(aya, ActionKind.SetDesk, "", 1);
+            Assert.That(aya.Player.Desk, Is.SameAs(kiosk));
+            Do(koffi, ActionKind.SetDesk, "", 1);
+            Assert.That(koffi.Player.Desk, Is.Null, "un seul agent par guichet");
+
+            Do(koffi, ActionKind.Deposit, "", 10000);
+            Do(koffi, ActionKind.Deposit, "", 10000);
+            Assert.That(aya.World.Wave.Desk.Earned, Is.EqualTo(100), "une commission par client et par jour");
+            Wait(4);
+            DeskCustomer first = aya.Player.Customer;
+            Assert.That(first, Is.Not.Null);
+            Do(aya, ActionKind.ServeCustomer, "", first.Amount);
+            Assert.That(aya.Player.Customer, Is.Not.SameAs(first));
+
+            aya.Player.Walk = Walk.Standing(street.Spawn, 0);
+            Wait(1);
+            Assert.That(aya.Player.Desk, Is.Null);
+            Assert.That(aya.World.Wave.Desk.Earned, Is.Zero, "la commission est versée");
+        }
+
+        [Test]
+        public void Cooking_RefusesAScoreGivenTooSoon()
+        {
+            Phone aya = JoinStreet("Aya");
+            aya.World.AddProvisions(2);
+            Do(aya, ActionKind.GoHome);
+            Do(aya, ActionKind.StartCooking, "omelette");
+            Assert.That(aya.World.Pastimes.Cooking, Is.Not.Null);
+            Do(aya, ActionKind.FinishCooking, "", 100);
+            int hurried = 40 * 20 / 100;
+            Assert.That(aya.World.Pastimes.Cooking, Is.Null);
+            Assert.That(aya.World.Skills.Progress(Skill.Cooking), Is.EqualTo(hurried / 100f).Within(0.001f), "note ramenée à zéro");
+        }
+
+        [Test]
+        public void Fishing_OnlyByTheWater()
+        {
+            Phone aya = JoinStreet("Aya");
+            Do(aya, ActionKind.BuyRod);
+            Do(aya, ActionKind.CastLine);
+            Assert.That(aya.World.Pastimes.Hooked, Is.Null, "pas d'eau à Yopougon");
+            Assert.That(Abidjan.City.Communes.Count(c => HasShore(StreetMap.Of(c.Id))), Is.GreaterThanOrEqualTo(5));
+        }
+
+        /// <summary>Un bord de l'eau où l'on peut se tenir à pied.</summary>
+        static bool HasShore(StreetMap street)
+        {
+            for (int x = 1; x < street.Width; x += 2)
+                for (int y = 1; y < street.Depth; y += 2)
+                    if (street.IsFree(new MapPoint(x, y)) && Shore.IsNear(street, new MapPoint(x, y))) return true;
+            return false;
+        }
+
+        [Test]
+        public void EveryCommune_HasTablesAndPassers()
+        {
+            foreach (Commune commune in Abidjan.City.Communes)
+            {
+                StreetMap street = StreetMap.Of(commune.Id);
+                Assert.That(street.Seats, Is.Not.Empty, commune.Name);
+                Assert.That(Passers.Of(commune).Count, Is.GreaterThanOrEqualTo(commune.Crowd - 2), commune.Name);
+                foreach (Passer passer in Passers.Of(commune))
+                    for (long now = 0; now < 120000; now += 250)
+                    {
+                        passer.At(now, out MapPoint here, out MapPoint direction);
+                        passer.At(now + 250, out MapPoint next, out _);
+                        Assert.That(street.IsFree(here), commune.Name);
+                        Assert.That(street.GroundAt(here.X, here.Y), Is.Not.EqualTo(Ground.Tarmac), commune.Name);
+                        Assert.That(StreetMap.Distance(here, next), Is.LessThan(0.5f), commune.Name);
+                        Assert.That(Math.Abs(direction.X) + Math.Abs(direction.Y), Is.GreaterThan(0.9f), commune.Name);
+                    }
+            }
+        }
+
+        [Test]
         public void Visit_IsForFriendsOnly_AndHidesTheInsideFromStrangers()
         {
             (Phone aya, Phone koffi) = Neighbours();

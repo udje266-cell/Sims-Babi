@@ -100,6 +100,7 @@ namespace SimsBabi.Core.Online
             .Put("gbaka", 52.5f, 12, 180).Put("taxi", 56.5f, 45, 0).Put("gbaka", 52.5f, 34, 180).Put("woro", 56.5f, 58, 0)
             .Put("affiche", 61, 50, 0, "pub_choko").Poles(49.5f, 4, 0, 3, 24)
             .Put("passage_pieton", 54.5f, 25, 90).Put("passage_pieton", 54.5f, 43, 90)
+            .Put("tablee", 65.5f, 5, 0).Put("tablee", 74.5f, 5, 0)
             .Put("vendeuse", 7, 11, 0).Put("vendeur", 19, 16, 180).Put("vendeuse", 30, 21, 0).Put("vendeuse", 40, 31, 180).Put("passant", 13, 23, 90)
             .Put("passante", 25, 40, 200).Put("passant", 66, 28.5f, 170).Put("passante", 76.5f, 14.5f, 20)
             .Place("Foroum des Marchés", 23, 46).Place("Gare routière", 72, 30).Place("Grande mosquée", 74, 49).Place("Sous le viaduc", 66, 39).Build();
@@ -168,6 +169,7 @@ namespace SimsBabi.Core.Online
             .Put("arbre", 8, 26, 0).Put("arbre", 24, 26, 45).Put("arbre", 56, 26, 0).Put("arbre", 74, 26, 10).Put("arbre", 91, 26, 99)
             .Put("banc", 13, 41.5f, 0).Put("banc", 29, 41.5f, 0).Put("banc", 12, 21, 0).Put("banc", 28, 22, 0).Put("banc", 60, 50, 90)
             .Put("kiosque", 54.5f, 38.5f, 0, "cafe").Put("garbadrome", 39, 40.5f, 90, "garba_deluxe").Put("kiosque", 34, 18, 0, "journaux").Put("panneau", 76, 41, 0, "cathedrale")
+            .Put("tablee", 33, 42, 0).Put("tablee", 25, 42, 0)
             .Put("affiche", 54.5f, 24, 0, "pub_vague").Put("monument", 20, 19, 0)
             .Put("taxi", 14, 29.4f, -90).Put("voiture", 27, 34.6f, 90).Put("taxi", 64, 34.6f, 90).Put("voiture", 80, 29.4f, -90).Put("taxi", 44.5f, 58, 180).Put("voiture", 49.5f, 12, 0).Put("voiture", 44.5f, 66, 180)
             .Put("passage_pieton", 40.5f, 32, 0).Put("passage_pieton", 53.5f, 32, 0).Put("passage_pieton", 47, 25.5f, 90).Put("passage_pieton", 47, 38.5f, 90)

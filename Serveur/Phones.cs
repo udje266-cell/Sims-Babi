@@ -87,10 +87,10 @@ namespace SimsBabi.Server
                     if (IsAtAgency(player)) world.Wave.Verify();
                     return true;
                 case ActionKind.Deposit:
-                    if (IsAtAgent(player)) world.Wave.Deposit(action.Value);
+                    if (IsAtAgent(player) && world.Wave.Deposit(action.Value)) PayAgent(player, action.Value);
                     return true;
                 case ActionKind.Withdraw:
-                    if (IsAtAgent(player)) world.Wave.Withdraw(action.Value);
+                    if (IsAtAgent(player) && world.Wave.Withdraw(action.Value)) PayAgent(player, action.Value);
                     return true;
                 case ActionKind.SendMoney: SendMoney(player, action.Text, action.Value); return true;
                 case ActionKind.CancelSend: CancelSend(player, action.Value); return true;

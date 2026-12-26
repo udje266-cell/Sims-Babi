@@ -56,6 +56,19 @@ D'après une simulation de six mois, un métier illégal rapporte presque rien u
 
 Le protocole passe à la version 8 : les anciennes versions du jeu ne peuvent plus se connecter.
 
+## Tontines et guichet
+
+- **Tontine entre amis** (`Circle`, `Serveur/Tontines.cs`) : 3 à 8 amis, une cotisation fixe, un membre servi à chaque fin de mois dans un ordre tiré au sort. Tout passe par La Vague, même pour ceux qui sont hors ligne. L'argent va toujours d'un joueur à un autre : le jeu n'avance rien, sinon deux comptes complices en fabriqueraient. Qui manque une cotisation la doit ; elle part au mois suivant s'il a l'argent, et ses retards se voient. Elle est rangée dans le compte de l'organisateur et n'avance que si un membre est connecté.
+- **Tontine du quartier** (`Tontine`) : cinq voisins du jeu, 25 000 F par mois.
+- **Guichet d'agent** (`WaveDesk`, `Serveur/Desks.cs`) : 150 000 F, compte vérifié et casier vierge. Le serveur invente les clients ; le téléphone montre leurs billets. Il en manque dans environ un dépôt sur sept, et un sur huit cache un faux billet, sans bande argentée. Commission de 1, 1,5 puis 2 % selon le grade. Un vrai joueur rapporte une commission par jour au plus. L'argent sale ne sort pas par ce guichet. S'éloigner du kiosque le ferme.
+
+## Compétences et mini-jeux
+
+- **Compétences** (`Skills`) : cuisine, pêche, réparation, jardinage, de 0 à 10. Elles montent en pratiquant, plus vite quand on réussit.
+- **Le partage** (`Pastimes`, `Serveur/Pastimes.cs`) : le mini-jeu tourne sur le téléphone et rend une note de 0 à 100. Le serveur prend les provisions, choisit le poisson, décide des gains, et compte zéro pour une note rendue trop vite. Un client modifié peut donc avoir toujours la meilleure note, jamais plus.
+- **Cuisine** (`Recipes`, `CookScreen`) : toucher sa cuisinière ouvre six recettes. Chaque geste est un trait à arrêter dans le vert. « Cuisiner sans jouer » garde l'ancien plat rapide.
+- **Pêche** (`Fish`, `Shore`, `FishScreen`) : au bord de l'eau, dans sept communes. Le thon et le barracuda ne sont qu'à Port-Bouët. Une prise coûte 10 points d'énergie : c'est ce qui limite les gains d'une journée.
+
 ## Visites entre amis
 - L'habitant d'une maison et ses visiteurs vivent dans la même partie (`World`) : celle de l'hôte, sur le serveur. Un visiteur est un `SimAgent` de plus, relié à sa propre partie (`Own`) pour ses besoins, son argent et ses messages (`Core/Visits.cs`).
 - Le plan et les meubles ne partent que vers ceux qui sont dans la maison (`Serveur/Visits.cs`). Un inconnu reçoit la rue et le nom de la commune, rien d'autre.
@@ -98,7 +111,7 @@ Chaque commune a de 10 à une vingtaine de parcelles (`Core/Online/Plots.cs`), c
 - Le serveur n'envoie que le dehors (`Facade.Of`) : forme, murs extérieurs, ouvertures, peinture de la façade et toit. Cloisons, sols, meubles et sous-sol ne partent pas. Un joueur bloqué ne voit pas la maison.
 - Sur le téléphone, `StreetHouses` construit la maison avec `HouseShell`, comme chez soi, et la met à la place du bâtiment du décor. Une maison trop grande pour sa parcelle est montrée plus petite.
 
-Le protocole passe à la version 14, puis 15 avec les maisons de luxe. La façade garde les étages, les terrasses et les garde-corps ; la piscine et le sous-sol ne se voient pas de la rue.
+Le protocole passe à la version 14, puis 17 avec les maisons de luxe. La façade garde les étages, les terrasses et les garde-corps ; la piscine et le sous-sol ne se voient pas de la rue.
 
 ## Conduite
 - `Drive` fait avancer une voiture par pas de 50 ms. Le téléphone du conducteur et le serveur font le même calcul : la voiture répond tout de suite, le serveur garde le dernier mot.
@@ -128,6 +141,15 @@ Un joueur absent peut s'endetter jusqu'à un plafond, mais n'est jamais expulsé
 
 Un trajet est envoyé une seule fois : « départ de A vers B à telle heure ». Chaque téléphone calcule la position à partir de l'heure commune.
 Une coupure brève ne fige donc personne, et le débit reste faible.
+
+## Délestages et passants
+
+Les deux sont calculés, jamais envoyés : l'heure commune et la commune suffisent, donc tout le monde voit la même chose.
+
+- **Délestages** (`PowerGrid`) : une coupure au plus par soirée, entre 17 h et minuit, de 1 h 15 à 3 h 15 de jeu. Aucune au Plateau, environ une soirée sur dix à Cocody, Marcory et Treichville, une sur trois à Abobo et Attécoubé (`Commune.PowerCuts`). Une seule annonce par coupure, à ceux qui sont chez eux et réveillés.
+- **Passants** (`Passers`, `StreetCrowd`) : 6 à 14 par commune (`Commune.Crowd`). Chacun va et vient entre deux portes ou lieux, hors de la chaussée. La nuit, `Commune.NightLife` dit la part qui reste dehors : tous à Yopougon, presque personne au Plateau. Un passant n'apparaît ou ne disparaît qu'à un bout de son chemin. Au-delà de 45 m, il n'est ni dessiné ni animé.
+
+Ce sont des réglages de jeu, pas des mesures.
 
 ## Quartiers
 

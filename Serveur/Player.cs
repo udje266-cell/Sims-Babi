@@ -75,6 +75,17 @@ namespace SimsBabi.Server
         public byte ShownWanted;
         public long NextSearch, NextCall;
 
+        /// <summary>Kiosque La Vague qu'il tient, ou null ; le client devant lui ; puis l'heure où ce client part, ou celle du prochain.</summary>
+        public Kiosk Desk;
+        public DeskCustomer Customer;
+        public long CustomerAt;
+
+        /// <summary>Départ du mini-jeu en cours, ou heure où le poisson mord.</summary>
+        public long PastimeAt;
+
+        /// <summary>Dernier jour où un agent a touché une commission sur lui.</summary>
+        public int AgentPaidDay;
+
         /// <summary>Appel en cours ou qui sonne, ou null.</summary>
         public Call Call;
 
