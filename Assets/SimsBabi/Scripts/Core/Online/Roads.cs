@@ -202,8 +202,6 @@ namespace SimsBabi.Core.Online
 
         void FindParkings()
         {
-            int start = -1;
-            float nearest = float.MaxValue;
             var spots = new Dictionary<Cell, bool>();
             for (int x = 0; x < map.Width; x++)
                 for (int y = 0; y < map.Depth; y++)
