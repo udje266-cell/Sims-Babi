@@ -102,6 +102,8 @@ namespace SimsBabi.Core
         /// <summary>Recherche, prison et casier.</summary>
         public Law Law { get; }
         public Garage Garage { get; }
+        public Skills Skills { get; }
+        public Pastimes Pastimes { get; }
         public Phone Phone { get; }
 
         /// <summary>Compte de paiement, ouvert avec la première puce.</summary>
@@ -162,6 +164,8 @@ namespace SimsBabi.Core
             Player = new SimAgent(this, playerName, HomeTemplate.Entrance, false);
             Law = new Law(this);
             Garage = new Garage(this);
+            Skills = new Skills(this);
+            Pastimes = new Pastimes(this);
             sims.Add(Player);
             lastDay = Clock.Day;
             ScheduleNextEvent();
@@ -733,10 +737,22 @@ namespace SimsBabi.Core
         {
             if (definition.UsesProvision && visitor != null) visitor.Own.TryPay(IngredientPrice, $"Ingrédients, chez {Player.Name}");
             else if (definition.UsesProvision) Provisions--;
-            if (!definition.UsesGas) return;
-            gas = Math.Max(0f, gas - 1f / MealsPerGasBottle);
-            (visitor != null ? visitor.Own : this).Report(Wish.Deeds.Cooked);
+            if (definition.UsesGas) BurnGas(visitor != null ? visitor.Own : this);
         }
+
+        void BurnGas(World cook)
+        {
+            gas = Math.Max(0f, gas - 1f / MealsPerGasBottle);
+            cook.Report(Wish.Deeds.Cooked);
+        }
+
+        internal void TakeIngredients(int provisions)
+        {
+            Provisions -= provisions;
+            BurnGas(this);
+        }
+
+        internal void AddProvisions(int meals) => Provisions += meals;
 
         // ---------------------------------------------------------------- Voisins
 
@@ -979,6 +995,8 @@ namespace SimsBabi.Core
             Phone.SaveTo(data);
             Wave.SaveTo(data);
             Garage.SaveTo(data);
+            Skills.SaveTo(data);
+            Pastimes.SaveTo(data);
             data.dirtyMoney = DirtyMoney;
             data.homeOpen = IsHomeOpen;
             data.lendsBedAndShower = LendsBedAndShower;
@@ -1062,6 +1080,8 @@ namespace SimsBabi.Core
             Persona = Persona.Find(data.persona);
             Law.LoadFrom(data);
             Garage.LoadFrom(data);
+            Skills.LoadFrom(data);
+            Pastimes.LoadFrom(data);
             wishes.Clear();
             foreach (SaveData.WishState saved in data.wishes)
             {

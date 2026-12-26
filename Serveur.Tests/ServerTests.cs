@@ -826,6 +826,39 @@ namespace SimsBabi.Server.Tests
         }
 
         [Test]
+        public void Cooking_RefusesAScoreGivenTooSoon()
+        {
+            Phone aya = JoinStreet("Aya");
+            aya.World.AddProvisions(2);
+            Do(aya, ActionKind.GoHome);
+            Do(aya, ActionKind.StartCooking, "omelette");
+            Assert.That(aya.World.Pastimes.Cooking, Is.Not.Null);
+            Do(aya, ActionKind.FinishCooking, "", 100);
+            int hurried = 40 * 20 / 100;
+            Assert.That(aya.World.Pastimes.Cooking, Is.Null);
+            Assert.That(aya.World.Skills.Progress(Skill.Cooking), Is.EqualTo(hurried / 100f).Within(0.001f), "note ramenée à zéro");
+        }
+
+        [Test]
+        public void Fishing_OnlyByTheWater()
+        {
+            Phone aya = JoinStreet("Aya");
+            Do(aya, ActionKind.BuyRod);
+            Do(aya, ActionKind.CastLine);
+            Assert.That(aya.World.Pastimes.Hooked, Is.Null, "pas d'eau à Yopougon");
+            Assert.That(Abidjan.City.Communes.Count(c => HasShore(StreetMap.Of(c.Id))), Is.GreaterThanOrEqualTo(5));
+        }
+
+        /// <summary>Un bord de l'eau où l'on peut se tenir à pied.</summary>
+        static bool HasShore(StreetMap street)
+        {
+            for (int x = 1; x < street.Width; x += 2)
+                for (int y = 1; y < street.Depth; y += 2)
+                    if (street.IsFree(new MapPoint(x, y)) && Shore.IsNear(street, new MapPoint(x, y))) return true;
+            return false;
+        }
+
+        [Test]
         public void EveryCommune_HasTablesAndPassers()
         {
             foreach (Commune commune in Abidjan.City.Communes)

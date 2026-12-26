@@ -80,6 +80,9 @@ namespace SimsBabi.Server
         public DeskCustomer Customer;
         public long CustomerAt;
 
+        /// <summary>Départ du mini-jeu en cours, ou heure où le poisson mord.</summary>
+        public long PastimeAt;
+
         /// <summary>Dernier jour où un agent a touché une commission sur lui.</summary>
         public int AgentPaidDay;
 

@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 15;
+        public const int Version = 16;
         public const int MaxPacketBytes = 16 * 1024;
         public const int MaxNameLength = 14;
         public const int MaxChatLength = 120;
@@ -194,6 +194,10 @@ namespace SimsBabi.Core.Online
         JoinTontine, CreateCircle, InviteToCircle, AnswerCircle, LaunchCircle, LeaveCircle,
         /// <summary>Chez un agent La Vague : acheter son guichet, l'ouvrir (Number = 1) ou le fermer, servir (Number = somme remise pour un retrait), refuser.</summary>
         BuyDesk, SetDesk, ServeCustomer, RefuseCustomer,
+        /// <summary>Cuisiner soi-même : Text = recette, puis Number = la note du mini-jeu, de 0 à 100.</summary>
+        StartCooking, FinishCooking,
+        /// <summary>Pêcher au bord de l'eau : acheter la canne, lancer, rendre la note, puis Number = 1 pour vendre la prise, 0 pour la garder.</summary>
+        BuyRod, CastLine, ReelIn, TakeCatch,
     }
 
     /// <summary>Du serveur vers le téléphone.</summary>
@@ -207,7 +211,11 @@ namespace SimsBabi.Core.Online
         /// <summary>Sa tontine entre amis, et celle où on l'invite.</summary>
         Circle,
         /// <summary>Le guichet La Vague du joueur : ouvert ou non, et le client devant lui.</summary>
-        Desk }
+        Desk,
+        /// <summary>Mini-jeu en cours : son genre, la recette ou le poisson, et l'heure où il commence.</summary>
+        Pastime }
+
+    public enum PastimeKind : byte { None, Cooking, Fishing, Catch }
 
     /// <summary>Blocked n'est pas un ami : c'est un joueur que l'on a bloqué.</summary>
     public enum FriendState : byte { Offline, Online, AskedMe, Blocked }
@@ -333,6 +341,7 @@ namespace SimsBabi.Core.Online
         }
 
         public PacketWriter Add(byte value) { writer.Write(value); return this; }
+        public PacketWriter Add(short value) { writer.Write(value); return this; }
         public PacketWriter Add(int value) { writer.Write(value); return this; }
         public PacketWriter Add(long value) { writer.Write(value); return this; }
         public PacketWriter Add(float value) { writer.Write(value); return this; }
@@ -395,6 +404,8 @@ namespace SimsBabi.Core.Online
             writer.Write(garage.rentedUntil);
             Add(garage.rides).Add(garage.deliveries).Add(garage.stars).Add(garage.rated);
             foreach (float need in data.needs) Add((byte)Math.Round(need));
+            foreach (int points in data.skills) Add((short)points);
+            Add((byte)(data.hasRod ? 1 : 0));
             Add((byte)data.wishes.Count);
             foreach (SaveData.WishState wish in data.wishes) Add(wish.id).Add(wish.done);
             return this;
@@ -603,6 +614,8 @@ namespace SimsBabi.Core.Online
                 friendship = Float(), persona = Text(), pendingEventId = Text(), blackoutDay = reader.ReadInt32(), garage = Garage()
             };
             for (int i = 0; i < data.needs.Length; i++) data.needs[i] = Byte();
+            for (int i = 0; i < data.skills.Length; i++) data.skills[i] = reader.ReadInt16();
+            data.hasRod = Byte() == 1;
             for (int count = Byte(); count > 0; count--) data.wishes.Add(new SaveData.WishState { id = Text(), done = Int() });
             return data;
         }

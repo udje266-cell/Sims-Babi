@@ -35,6 +35,7 @@ namespace SimsBabi.Game
         readonly DriveHud driving;
         readonly TravelMenu travel;
         readonly DeskScreen desk;
+        readonly FishScreen fishing;
 
         /// <summary>Prénoms et bulles, sous le reste de l'interface.</summary>
         public RectTransform Labels { get; }
@@ -94,6 +95,7 @@ namespace SimsBabi.Game
             travel = new TravelMenu(outside, client, Cars);
             Trips = new TripHud(outside, client, openRides);
             desk = new DeskScreen(outside, client);
+            fishing = new FishScreen(outside, client);
             friends = new FriendsPanel(root, client, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 144f), friend => ShowPlayer(friend.Id, friend.Name), null);
             client.ChatReceived += (author, text) => chat.Add(author.Name, text);
             client.HomeChatReceived += (author, text) =>
@@ -192,11 +194,11 @@ namespace SimsBabi.Game
             law.Tick(life);
             driving.Tick();
             desk.Tick();
-            // Au volant, ni téléphone ni clavier : les pédales prennent leur place.
-            // Au guichet non plus.
-            bool isBusy = client.IsDriving || client.IsDeskOpen, isFree = life == null || !life.Law.IsJailed;
+            fishing.Tick();
+            // Au volant, ni téléphone ni clavier : les pédales prennent leur place. Au guichet et à la pêche non plus.
+            bool isBusy = client.IsDriving || client.IsDeskOpen || fishing.IsBusy, isFree = life == null || !life.Law.IsJailed;
             if (freeDock.activeSelf != (isFree && !isBusy)) freeDock.SetActive(isFree && !isBusy);
-            if (carDock.activeSelf != (isFree && client.IsInStreet && client.MyCar == null && !client.IsDeskOpen)) carDock.SetActive(!carDock.activeSelf);
+            if (carDock.activeSelf != (isFree && client.IsInStreet && client.MyCar == null && !isBusy)) carDock.SetActive(!carDock.activeSelf);
             if (chat.Root.activeSelf == isBusy) chat.Root.SetActive(!isBusy);
             if (isBusy) friends.Close();
             if (leaveDock.activeSelf != client.IsVisiting) leaveDock.SetActive(client.IsVisiting);

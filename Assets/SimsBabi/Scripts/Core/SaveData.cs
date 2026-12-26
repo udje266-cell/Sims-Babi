@@ -141,6 +141,10 @@ namespace SimsBabi.Core
         public int blackoutDay = -1;
         public float[] needs = new float[Needs.Count];
 
+        /// <summary>Points de chaque compétence (voir Skills), et la canne à pêche.</summary>
+        public int[] skills = new int[Skills.Count];
+        public bool hasRod;
+
         public int cellX, cellY, cellLevel;
         /// <summary>Absence en cours : "", "travail" ou l'identifiant d'une activité.</summary>
         public string away = "";

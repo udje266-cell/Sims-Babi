@@ -338,6 +338,60 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
+        public void Cooking_BetterGesturesMakeBetterMeals()
+        {
+            World world = NewWorld();
+            world.Do(Activity.Find("marche"));
+            Live(world, 120);
+            Recipe omelette = Recipe.Find("omelette"), kedjenou = Recipe.Find("kedjenou");
+            int provisions = world.Provisions;
+            Assert.IsFalse(world.Pastimes.StartCooking(kedjenou), "pas encore le niveau");
+            Assert.AreEqual(provisions, world.Provisions);
+
+            float Eat(int score)
+            {
+                world.Player.Needs[NeedType.Hunger] = 10f;
+                Assert.IsTrue(world.Pastimes.StartCooking(omelette));
+                Assert.IsFalse(world.Pastimes.StartCooking(omelette), "un seul plat à la fois");
+                world.Pastimes.FinishCooking(score);
+                return world.Player.Needs[NeedType.Hunger];
+            }
+            float burnt = Eat(0), perfect = Eat(100);
+            Assert.Greater(burnt, 10f);
+            Assert.Greater(perfect, burnt);
+            Assert.AreEqual(provisions - 2, world.Provisions);
+            for (int i = 0; i < 6; i++) world.Skills.Gain(Skill.Cooking, 40);
+            Assert.AreEqual(1, world.Skills.Level(Skill.Cooking));
+        }
+
+        [Test]
+        public void Fishing_NeedsARod_AndPaysInCashOrFood()
+        {
+            World world = NewWorld();
+            Assert.IsFalse(world.Pastimes.Cast(false));
+            int money = world.Money;
+            Assert.IsTrue(world.Pastimes.BuyRod());
+            Assert.AreEqual(money - Pastimes.RodPrice, world.Money);
+
+            Assert.IsTrue(world.Pastimes.Cast(false));
+            Assert.AreEqual(0, world.Pastimes.Hooked.Level, "un débutant ne ferre pas un capitaine");
+            world.Pastimes.Reel(0);
+            Assert.IsNull(world.Pastimes.Catch);
+
+            Assert.IsTrue(world.Pastimes.Cast(true));
+            Fish fish = world.Pastimes.Hooked;
+            Assert.IsTrue(fish.InSea);
+            world.Pastimes.Reel(100);
+            money = world.Money;
+            world.Pastimes.Take(true);
+            world.Pastimes.Take(true);
+            Assert.AreEqual(money + fish.Price, world.Money, "vendu une seule fois");
+
+            world.Player.Needs[NeedType.Energy] = 5f;
+            Assert.IsFalse(world.Pastimes.Cast(true), "trop fatigué");
+        }
+
+        [Test]
         public void Desk_KeepsTheMoney_AndMakesMistakesCostly()
         {
             World world = Agent();

@@ -155,6 +155,7 @@ namespace SimsBabi.Server
             SendLife(player);
             SendCircle(player);
             SendDesk(player);
+            DropPastime(player);
         }
 
         /// <summary>Dit au téléphone où est son joueur, et qui est là.</summary>
@@ -226,6 +227,7 @@ namespace SimsBabi.Server
         {
             ForgetTrips(player);
             CloseDesk(player);
+            DropPastime(player);
             LeaveHost(player);
             if (player.Instance == null) return;
             StepOut(player);
@@ -442,7 +444,8 @@ namespace SimsBabi.Server
                 SendLife(player);
                 return;
             }
-            if (ApplyPhone(player, action) || ApplyCircle(player, action) || ApplyDesk(player, action) || ApplyHousing(player, action) || ApplyCar(player, action) || ApplyTrip(player, action))
+            if (ApplyPhone(player, action) || ApplyCircle(player, action) || ApplyDesk(player, action) || ApplyPastime(player, action)
+                || ApplyHousing(player, action) || ApplyCar(player, action) || ApplyTrip(player, action))
             {
                 SendLife(player);
                 return;

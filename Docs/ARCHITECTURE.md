@@ -62,6 +62,13 @@ Le protocole passe à la version 8 : les anciennes versions du jeu ne peuvent pl
 - **Tontine du quartier** (`Tontine`) : cinq voisins du jeu, 25 000 F par mois.
 - **Guichet d'agent** (`WaveDesk`, `Serveur/Desks.cs`) : 150 000 F, compte vérifié et casier vierge. Le serveur invente les clients ; le téléphone montre leurs billets. Il en manque dans environ un dépôt sur sept, et un sur huit cache un faux billet, sans bande argentée. Commission de 1, 1,5 puis 2 % selon le grade. Un vrai joueur rapporte une commission par jour au plus. L'argent sale ne sort pas par ce guichet. S'éloigner du kiosque le ferme.
 
+## Compétences et mini-jeux
+
+- **Compétences** (`Skills`) : cuisine, pêche, réparation, jardinage, de 0 à 10. Elles montent en pratiquant, plus vite quand on réussit.
+- **Le partage** (`Pastimes`, `Serveur/Pastimes.cs`) : le mini-jeu tourne sur le téléphone et rend une note de 0 à 100. Le serveur prend les provisions, choisit le poisson, décide des gains, et compte zéro pour une note rendue trop vite. Un client modifié peut donc avoir toujours la meilleure note, jamais plus.
+- **Cuisine** (`Recipes`, `CookScreen`) : toucher sa cuisinière ouvre six recettes. Chaque geste est un trait à arrêter dans le vert. « Cuisiner sans jouer » garde l'ancien plat rapide.
+- **Pêche** (`Fish`, `Shore`, `FishScreen`) : au bord de l'eau, dans sept communes. Le thon et le barracuda ne sont qu'à Port-Bouët. Une prise coûte 10 points d'énergie : c'est ce qui limite les gains d'une journée.
+
 ## Visites entre amis
 - L'habitant d'une maison et ses visiteurs vivent dans la même partie (`World`) : celle de l'hôte, sur le serveur. Un visiteur est un `SimAgent` de plus, relié à sa propre partie (`Own`) pour ses besoins, son argent et ses messages (`Core/Visits.cs`).
 - Le plan et les meubles ne partent que vers ceux qui sont dans la maison (`Serveur/Visits.cs`). Un inconnu reçoit la rue et le nom de la commune, rien d'autre.
