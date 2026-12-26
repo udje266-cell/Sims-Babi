@@ -13,8 +13,11 @@ namespace SimsBabi.Core
         /// <summary>Prix neuve, puis d'occasion, relevés à Abidjan (voir Docs/PRIX_VEHICULES.md).</summary>
         public int Price, UsedPrice, Seats;
 
-        /// <summary>Une moto : pour deux, et pour livrer avec UriDeliver.</summary>
+        /// <summary>Une moto : une seule place, et un coffre pour livrer avec UriDeliver.</summary>
         public bool IsMoto;
+        /// <summary>Une voiture de la circulation, qui ne se vend pas.</summary>
+        public bool IsPassing => Price == 0;
+        public bool IsPolice => this == Police;
         public string Noun => IsMoto ? "moto" : "voiture";
 
         /// <summary>Location pour une journée de jeu, ou 0 si personne ne la loue.</summary>
@@ -57,11 +60,26 @@ namespace SimsBabi.Core
             },
         };
 
+        /// <summary>La circulation, qui ne se vend pas.</summary>
+        public static readonly CarModel[] Street =
+        {
+            Passing("gbaka", "Gbaka", 1.22f, 2.77f), Passing("gbaka_b", "Gbaka", 1.22f, 2.77f), Passing("taxi", "Taxi", 1f, 2.19f),
+            Passing("woro", "Woro-woro", 1f, 2.19f), Passing("woro_vert", "Woro-woro", 1f, 2.19f), Passing("woro_bleu", "Woro-woro", 1f, 2.19f),
+        };
+
+        /// <summary>La voiture de police.</summary>
+        public static readonly CarModel Police = Passing("pasjero", "Patrouille de police", 0.95f, 2.4f);
+
+        static CarModel Passing(string file, string name, float halfWidth, float halfLength) =>
+            new CarModel { Id = file, Name = name, File = file, TopSpeed = 13f, Acceleration = 3f, HalfWidth = halfWidth, HalfLength = halfLength };
+
         public static CarModel Find(string id)
         {
             foreach (CarModel model in All)
                 if (model.Id == id) return model;
-            return null;
+            foreach (CarModel model in Street)
+                if (model.Id == id) return model;
+            return Police.Id == id ? Police : null;
         }
     }
 
@@ -251,6 +269,7 @@ namespace SimsBabi.Core
         /// <param name="deal">Voir CarLoan.Encode.</param>
         public string WhyCannotBuy(CarModel model, int deal)
         {
+            if (model.IsPassing) return "Elle ne se vend pas";
             if (!HasLicence) return "Il faut le permis";
             if (Car != null) return IsRented ? $"Rends d'abord la {Car.Noun} louée" : $"Vends d'abord ta {Car.Noun}";
             CarLoan loan = CarLoan.Of(model, deal);
@@ -485,10 +504,10 @@ namespace SimsBabi.Core
         }
 
         /// <summary>L'amende se paie tout de suite, ou s'ajoute aux factures.</summary>
-        public void Fine()
+        public void Fine(string reason)
         {
             world.PayFine(SpeedingFine);
-            world.Notify($"Contrôle de vitesse : plus de {SpeedLimit} km/h. {Francs.Of(SpeedingFine)} d'amende.");
+            world.Notify($"{reason}. {Francs.Of(SpeedingFine)} d'amende.");
         }
 
         internal void SaveTo(SaveData data) => data.garage = new SaveData.GarageState

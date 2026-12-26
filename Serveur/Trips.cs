@@ -122,7 +122,7 @@ namespace SimsBabi.Server
                 return;
             }
             string from = player.District.Commune.Id;
-            int steps = Roads.Between(from, to).Count, price = Fares.UriGo(steps, world.Clock.HourOfDay, isComfort);
+            int steps = Roads.Between(from, to).Count, price = Fares.UriGo(steps, world.Clock.HourOfDay, isComfort, Roads.Toll(from, to));
             string problem = !world.Phone.IsSmart || !world.Phone.HasSim ? "Il faut un téléphone à applications et une puce" : steps == 0 ? "Tu es déjà là-bas" : player.Car != null ? "Descends d'abord de voiture"
                 : player.IsChased ? "Aucun chauffeur ne vient : la police te suit" : !world.CanPay(price, withWave) ? withWave ? "Solde La Vague insuffisant" : "Pas assez de liquide" : null;
             if (problem != null)
@@ -182,8 +182,8 @@ namespace SimsBabi.Server
         {
             Trip trip = TripOf(player);
             if (trip == null || trip.Client != player || trip.IsDelivery || trip.Phase != TripPhase.Riding || trip.Car?.Chauffeur == null) return;
-            if (trip.Car.District.Commune.Id != trip.To) MoveCar(trip.Car, trip.To, Roads.Of(trip.To).ParkNear(trip.Drop));
-            else trip.Car.State = Roads.Of(trip.To).ParkNear(trip.Drop);
+            if (trip.Car.District.Commune.Id != trip.To) MoveCar(trip.Car, trip.To, Roads.Of(trip.To).ParkNear(trip.Drop, trip.Car.Model));
+            else trip.Car.State = Roads.Of(trip.To).ParkNear(trip.Drop, trip.Car.Model);
             Finish(trip);
         }
 
@@ -326,7 +326,7 @@ namespace SimsBabi.Server
             var trip = new Trip
             {
                 Id = ++lastTrip, Guest = guest, From = from, To = to, Pickup = PlaceOf(guest.Walk), Drop = there.AnySpot(dice, StreetMap.Of(to).Spawn, 0f).Place, IsComfort = isComfort,
-                Price = Fares.UriGo(Roads.Between(from, to).Count, driver.Account.World.Clock.HourOfDay, isComfort), WithWave = dice.Next(5) < 2, Until = Now + SearchMilliseconds
+                Price = Fares.UriGo(Roads.Between(from, to).Count, driver.Account.World.Clock.HourOfDay, isComfort, Roads.Toll(from, to)), WithWave = dice.Next(5) < 2, Until = Now + SearchMilliseconds
             };
             trips.Add(trip);
             // Ce client-là n'appelle que lui : les autres auront le leur.
@@ -383,7 +383,7 @@ namespace SimsBabi.Server
             var car = new Car
             {
                 Chauffeur = chauffeur, Model = model, PilotColor = (byte)dice.Next(Garage.ColorCount), Instance = client.Instance, District = client.District,
-                Riders = new Player[model.Seats], State = start, Time = Now, HeardAt = Now, Trip = trip, Pilot = new Pilot(roads.Route(start.Place, trip.Pickup))
+                Riders = new Player[model.Seats], State = start, Time = Now, HeardAt = Now, Trip = trip, Pilot = PilotTo(start.Place, trip.From, trip.Pickup, model)
             };
             chauffeur.Car = car;
             pilots.Add(car);
@@ -422,7 +422,8 @@ namespace SimsBabi.Server
                 for (; car.Time + Drive.StepMilliseconds <= now; car.Time += Drive.StepMilliseconds)
                 {
                     bool mustBrake = Drive.IsBlockedBy(car.State, car.Model, people);
-                    car.Pilot.Advance(ref car.State, car.Model, roads, mustBrake);
+                    float room = RoomAhead(car, out bool isLight);
+                    car.Pilot.Advance(ref car.State, car.Model, roads, car.Time, mustBrake, room, isLight);
                     isRolling = true;
                     // Son client est juste devant : inutile d'aller plus loin.
                     if (car.Trip != null && (car.Trip.Phase == TripPhase.Coming || car.Trip.IsDelivery) && mustBrake && car.State.Speed == 0f && StreetMap.Distance(car.State.Place, PlaceOf(car.Trip.Client.Walk)) < MeetMeters) Stop(car);
@@ -448,6 +449,12 @@ namespace SimsBabi.Server
                 }
                 foreach (Player rider in car.Riders)
                     if (rider != null) rider.Walk = Walk.Standing(car.State.Place, now);
+                // Bloquée avant sa sortie, une voiture de la circulation s'efface.
+                if (car.IsTraffic && car.Suspect == null && car.Pilot == null && pilots.Contains(car))
+                {
+                    RemovePilot(car);
+                    continue;
+                }
                 if (!isRolling || now < car.NextSend && car.Pilot != null) continue;
                 car.NextSend = now + SendMilliseconds;
                 SendMove(car);
@@ -468,12 +475,18 @@ namespace SimsBabi.Server
             Trip trip = car.Trip;
             if (trip != null && here == trip.To)
             {
-                car.Pilot = new Pilot(roads.Route(car.State.Place, trip.Drop));
+                car.Pilot = PilotTo(car.State.Place, here, trip.Drop, car.Model);
                 return;
             }
             string next = trip != null ? Roads.Between(here, trip.To)[0] : null;
             RoadExit way = roads.ExitTo(next, car.State.Place);
-            car.Pilot = new Pilot(roads.RouteOut(car.State.Place, way));
+            car.Pilot = new Pilot(roads.KeepRight(roads.RouteOut(car.State.Place, way), car.Model, true));
+        }
+
+        static Pilot PilotTo(MapPoint from, string communeId, MapPoint to, CarModel model)
+        {
+            Roads roads = Roads.Of(communeId);
+            return new Pilot(roads.KeepRight(roads.Route(from, to), model, false));
         }
 
         void RemovePilot(Car car)
@@ -644,7 +657,7 @@ namespace SimsBabi.Server
                 if (StreetMap.Distance(place, trip.Pickup) > MovedMeters)
                 {
                     trip.Pickup = place;
-                    if (car.Chauffeur != null) car.Pilot = new Pilot(Roads.Of(trip.From).Route(car.State.Place, place));
+                    if (car.Chauffeur != null) car.Pilot = PilotTo(car.State.Place, trip.From, place, car.Model);
                     SendTrip(trip);
                 }
             }

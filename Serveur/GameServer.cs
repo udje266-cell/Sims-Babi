@@ -759,6 +759,7 @@ namespace SimsBabi.Server
             TickPolice(now);
             TickCalls(now);
             TickCars(now);
+            TickTraffic(now);
             TickTrips(now);
             TickVisits();
             foreach (Player player in players.Values.ToArray())

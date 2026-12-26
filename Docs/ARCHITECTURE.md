@@ -142,7 +142,7 @@ Le protocole passe à la version 12 : après la réunion des deux branches, il f
 
 ## Conduite automatique
 
-Elle se passe sur le téléphone (`AutoDrive`) : elle produit les mêmes gestes qu'un doigt, que le serveur rejoue comme d'habitude. Elle suit le trajet du GPS avec `Pilot`, essaie chaque geste 0,7 seconde d'avance pour éviter les murs, et cherche une marche arrière quand elle est coincée. Le serveur ne la distingue pas d'un joueur.
+Elle se passe sur le téléphone : elle produit les mêmes gestes qu'un doigt, que le serveur rejoue comme d'habitude. Elle suit le trajet du GPS avec `Pilot`, le même code que les voitures du jeu : il garde sa droite, s'arrête aux feux, essaie chaque geste 0,7 seconde d'avance pour éviter les murs, et cherche une marche arrière quand elle est coincée. Le serveur ne la distingue pas d'un joueur.
 
 ## Pourquoi un serveur .NET
 
@@ -169,3 +169,11 @@ Pas encore choisi. Prix lus sur les sites des services le 26 décembre 2026, en 
 | LiveKit | 5 000 minutes par mois, 100 connexions | 50 $ par mois pour 150 000 minutes et 1 000 connexions |
 
 Vivox convient le mieux au lancement : gratuit jusqu'à 5 000 joueurs connectés, et prévu pour Unity. Il n'a pas de plafond automatique : une alerte est nécessaire avant d'atteindre la limite.
+
+## Feux, circulation et patrouilles
+
+- `Crossing` trouve les carrefours sur le plan de la commune (au moins trois routes assez longues, pas de rond-point). La couleur ne dépend que de l'heure du serveur : le téléphone et le serveur la calculent chacun de leur côté, sans message.
+- `Serveur/Traffic.cs` fait entrer des voitures du jeu dans les rues où il y a un joueur, et seulement là. `Pilot` les conduit, sur le côté droit de la chaussée (`Roads.KeepRight`). Bloquée quatre fois au même endroit, une voiture repart un peu plus loin.
+- `Drive.RoomBehind` mesure la place derrière une autre voiture, `Pilot.SafeSpeed` en déduit l'allure. Les voitures des joueurs se traversent toujours.
+- `Serveur/Patrols.cs` fait suivre un joueur recherché par un 4x4 de police. Il voit à 26 mètres. Sa sirène voyage dans l'octet de couleur, puisque la voiture est toujours blanche.
+- Les essais du serveur coupent la circulation avec `HasTraffic`.

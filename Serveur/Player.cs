@@ -61,6 +61,10 @@ namespace SimsBabi.Server
         public long ChasedUntil;
         public bool IsChased => ChasedUntil > 0;
 
+        /// <summary>Au volant : quand une patrouille le rejoint, et la commune d'où il vient.</summary>
+        public long PatrolAt;
+        public string CameFrom = "";
+
         /// <summary>Niveau de recherche connu des autres téléphones.</summary>
         public byte ShownWanted;
         public long NextSearch, NextCall;

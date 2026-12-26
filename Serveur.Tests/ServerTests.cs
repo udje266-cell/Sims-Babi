@@ -52,7 +52,7 @@ namespace SimsBabi.Server.Tests
         District Yopougon => server.DistrictOf("yopougon");
 
         GameServer NewServer() => new GameServer(new FileStore(folder), ChatFilter.FromFile(
-            Path.Combine(AppContext.BaseDirectory, "mots_interdits.txt")), () => now, new StartPoint { Money = 700000, Education = Education.Master });
+            Path.Combine(AppContext.BaseDirectory, "mots_interdits.txt")), () => now, new StartPoint { Money = 700000, Education = Education.Master }) { HasTraffic = false };
 
         static PacketReader Read(PacketWriter packet)
         {
@@ -1456,6 +1456,119 @@ namespace SimsBabi.Server.Tests
             Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("attecoube"));
             Assert.That(aya.Player.ChasedUntil, Is.Zero);
             Assert.That(aya.World.Money, Is.EqualTo(money - Fares.Street(Service.Gbaka, 1)));
+        }
+
+        /// <summary>Une rue ne se vide jamais, mais personne ne monte dans un taxi qui passe.</summary>
+        [Test]
+        public void Traffic_CrossesTheStreet()
+        {
+            Phone aya = JoinStreet("Aya");
+            server.HasTraffic = true;
+            Instance street = aya.Player.Instance;
+            var seen = new HashSet<string>();
+            for (int i = 0; i < 2000; i++)
+            {
+                Wait(0.2);
+                foreach (Car car in street.Cars) seen.Add(car.Id);
+                Assert.That(street.Cars, Has.Count.LessThanOrEqualTo(15));
+            }
+            Assert.That(seen, Has.Count.GreaterThan(3), "elles arrivent et repartent");
+            Assert.That(seen, Has.Count.GreaterThan(street.Cars.Count));
+            Assert.That(aya.All(ServerMessage.CarHere), Is.Not.Empty);
+            Assert.That(aya.All(ServerMessage.CarMoves), Is.Not.Empty);
+            foreach (Car car in street.Cars.ToArray())
+            {
+                Assert.That(car.Driver, Is.Null);
+                Do(aya, ActionKind.Board, car.Id);
+            }
+            Assert.That(aya.Player.Car, Is.Null);
+            Do(aya, ActionKind.GoHome);
+            Wait(1);
+            Assert.That(street.Cars, Is.Empty, "plus personne pour les voir");
+        }
+
+        [Test]
+        public void RedLight_IsFinedOnlyInFrontOfThePolice()
+        {
+            Phone aya = JoinStreet("Aya");
+            GetCar(aya);
+            Board(aya, aya, true);
+            Crossing crossing = Crossing.Of("yopougon").First();
+            Side side = new[] { Side.West, Side.East, Side.South, Side.North }.First(crossing.HasArm);
+            bool isAlongX = side == Side.West || side == Side.East;
+            float heading = side == Side.West ? 90f : side == Side.East ? 270f : side == Side.South ? 0f : 180f;
+            MapPoint ahead = CarState.Direction(heading);
+            float deep = (isAlongX ? crossing.MaxX - crossing.MinX : crossing.MaxY - crossing.MinY) / 2f + Crossing.LineMeters + aya.Player.Car.Model.HalfLength + 0.6f;
+            float aside = (isAlongX ? crossing.MaxY - crossing.MinY : crossing.MaxX - crossing.MinX) / 4f;
+            var before = new CarState
+            {
+                X = (crossing.MinX + crossing.MaxX) / 2f - ahead.X * deep + ahead.Y * aside, Y = (crossing.MinY + crossing.MaxY) / 2f - ahead.Y * deep - ahead.X * aside, Heading = heading, Speed = 4f
+            };
+            int step = 0;
+            foreach (bool isSeen in new[] { false, true })
+            {
+                while (crossing.LightFor(isAlongX, new DateTimeOffset(now).ToUnixTimeMilliseconds()) != LightColor.Red) now = now.AddSeconds(0.5);
+                aya.Player.Car.State = before;
+                aya.Player.Car.Time = new DateTimeOffset(now).ToUnixTimeMilliseconds();
+                aya.Player.Instance.Officers.Clear();
+                if (isSeen) aya.Player.Instance.Officers.Add(new Officer { Id = "essai", Look = new PlayerLook(), Walk = Walk.Standing(new MapPoint(before.X + ahead.Y * 8f, before.Y - ahead.X * 8f), 0) });
+                int money = aya.World.Money;
+                for (int packets = 0; packets < 5; packets++)
+                {
+                    var packet = new PacketWriter(ClientMessage.Drive).Add(step + 1).Add((byte)4);
+                    for (int i = 0; i < 4; i++) packet.Add((byte)100).Add((byte)0);
+                    step += 4;
+                    now = now.AddSeconds(0.2);
+                    server.Receive(aya.Player, Read(packet));
+                }
+                Assert.That(aya.World.Money < money, Is.EqualTo(isSeen), isSeen ? "l'amende" : "personne n'a vu");
+            }
+        }
+
+        [Test]
+        public void Toll_IsPaidOnTheBridge()
+        {
+            Phone aya = Join("Aya");
+            aya.World.Earn(3000000);
+            Do(aya, ActionKind.MoveHome, "cocody", (int)HousingType.Studio);
+            Do(aya, ActionKind.GoOut);
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("cocody"));
+            GetCar(aya);
+            Board(aya, aya, true);
+            RoadExit exit = Roads.Of("cocody").Exits.First(way => way.To == "marcory");
+            float heading = exit.Side == Side.West ? 270f : exit.Side == Side.East ? 90f : exit.Side == Side.South ? 180f : 0f;
+            MapPoint ahead = CarState.Direction(heading);
+            aya.Player.Car.State = new CarState { X = exit.Place.X - ahead.X * 3f, Y = exit.Place.Y - ahead.Y * 3f, Heading = heading, Speed = 8f };
+            int money = aya.World.Money, step = 0;
+            DriveFor(aya, 1f, 100, ref step);
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("marcory"));
+            Assert.That(aya.World.Money, Is.EqualTo(money - Roads.TollPrice));
+        }
+
+        [Test]
+        public void PolicePatrol_BlocksADriverWhoStops()
+        {
+            Phone aya = Join("Aya");
+            Do(aya, ActionKind.MoveHome, "yopougon", (int)HousingType.Studio);
+            BecomeWanted(aya);
+            Do(aya, ActionKind.GoOut);
+            GetCar(aya);
+            Board(aya, aya, true);
+            Instance street = aya.Player.Instance;
+            bool hasSiren = false;
+            for (int i = 0; i < 1200 && !aya.World.Law.IsJailed && aya.World.Law.Wanted > 0; i++)
+            {
+                aya.Player.ChasedUntil = new DateTimeOffset(now).ToUnixTimeMilliseconds() + 10000;
+                // Personne à pied : c'est la voiture qui l'arrête.
+                foreach (Officer officer in street.Officers) officer.Walk = Walk.Standing(new MapPoint(-500f, -500f), 0);
+                Wait(0.2);
+                hasSiren |= street.Cars.Exists(car => car.Suspect == aya.Player && car.Model.IsPolice && car.Color == RemoteCar.SirenOn);
+            }
+            Assert.That(hasSiren, "une patrouille le suit");
+            Assert.That(aya.World.Law.IsJailed || aya.World.Law.Wanted == 0);
+            Assert.That(aya.Player.Car, Is.Null);
+            for (int i = 0; i < 5; i++) Wait(0.2);
+            Assert.That(street.Cars.Exists(car => car.Suspect != null), Is.False);
         }
     }
 }

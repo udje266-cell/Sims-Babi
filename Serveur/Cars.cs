@@ -31,10 +31,19 @@ namespace SimsBabi.Server
         public byte PilotColor;
         public long NextSend;
 
+        /// <summary>Voiture de la circulation : ni propriétaire ni chauffeur visible. Vide pour les autres.</summary>
+        public string StreetId = "";
+        public bool IsTraffic => StreetId.Length > 0;
+
+        /// <summary>Voiture de police : le joueur qu'elle suit, et depuis quand elle le bloque.</summary>
+        public Player Suspect;
+        public long CloseSince, NextPath;
+        public MapPoint Aim;
+
         /// <summary>La course UriGo en cours, ou null.</summary>
         public Trip Trip;
 
-        public string Id => Owner != null ? Owner.Account.Id : Chauffeur.Id;
+        public string Id => Owner != null ? Owner.Account.Id : IsTraffic ? StreetId : Chauffeur.Id;
 
         /// <summary>Null pour une voiture du jeu.</summary>
         public Garage Garage => Owner?.Account.World.Garage;
@@ -42,7 +51,7 @@ namespace SimsBabi.Server
 
         /// <summary>Gardé ici : la banque peut reprendre la voiture pendant qu'elle est dehors.</summary>
         public CarModel Model;
-        public Player Driver => Riders[0];
+        public Player Driver => Riders.Length > 0 ? Riders[0] : null;
         public bool IsEmpty => Array.TrueForAll(Riders, rider => rider == null);
     }
 
@@ -125,7 +134,7 @@ namespace SimsBabi.Server
             {
                 Owner = player, Model = player.Account.World.Garage.Car, Instance = player.Instance, District = player.District,
                 Riders = new Player[player.Account.World.Garage.Car.Seats],
-                State = Roads.Of(player.District.Commune.Id).ParkNear(position), Time = Now, HeardAt = Now
+                State = Roads.Of(player.District.Commune.Id).ParkNear(position, player.Account.World.Garage.Car), Time = Now, HeardAt = Now
             };
             player.OwnCar = car;
             player.Instance.Cars.Add(car);
@@ -158,7 +167,7 @@ namespace SimsBabi.Server
 
         /// <summary>La voiture telle qu'un joueur la voit ; le nom d'un propriétaire bloqué reste caché.</summary>
         static PacketWriter Here(Car car, Player viewer) => new PacketWriter(ServerMessage.CarHere).Add(car.Id)
-            .Add(car.Owner == null ? car.Chauffeur.Name : viewer == car.Owner || CanSee(viewer, car.Owner) ? car.Owner.Account.Name : "").Add(car.Model.Id).Add(car.Color)
+            .Add(car.IsTraffic ? "" : car.Owner == null ? car.Chauffeur.Name : viewer == car.Owner || CanSee(viewer, car.Owner) ? car.Owner.Account.Name : "").Add(car.Model.Id).Add(car.Color)
             .Add((byte)(car.Owner != null && car.Garage.IsLent ? 1 : 0)).Add(car.LastStep).Add(car.Time).Add(car.State);
 
         static void ShowCar(Car car)
@@ -193,6 +202,7 @@ namespace SimsBabi.Server
 
         static string WhyCannotBoard(Player player, Car car, bool wantsToDrive)
         {
+            if (car.IsTraffic) return "Il ne s'arrête pas ici : passe par Trajet";
             bool isOwner = player == car.Owner, isDelivery = car.Trip != null && car.Trip.IsDelivery, isClient = car.Trip != null && !isDelivery && car.Trip.Client == player && !wantsToDrive;
             if (isClient && car.Trip.Phase == TripPhase.Coming) return "Attends qu'elle s'arrête près de toi";
             if (car.Chauffeur != null)
@@ -321,7 +331,9 @@ namespace SimsBabi.Server
                 CarInput input = inputs[i];
                 if (!car.Garage.CanRun) input.Pedals = Math.Min(input.Pedals, (sbyte)0);
                 if (!car.Garage.CanRun && car.State.Speed <= 0f) input.Pedals = 0;
+                CarState before = car.State;
                 float shock = Drive.Advance(ref car.State, input, model, roads, Drive.IsBlockedBy(car.State, model, people));
+                if (Crossing.IsRunningRed(car.District.Commune.Id, before, car.State, model, car.Time)) RunRed(car, now);
                 car.Garage.Roll(Math.Abs(car.State.Speed) * Drive.StepMilliseconds / 1000f, shock);
                 if (shock > HarmlessShockSpeed && car.Trip != null) car.Trip.Shocks++;
                 RoadExit exit = roads.ExitAt(car.State.X, car.State.Y);
@@ -360,21 +372,30 @@ namespace SimsBabi.Server
 
         void CheckSpeed(Car car, long now)
         {
-            if (car.State.Speed < SpeedingSpeed || now < car.NextFine) return;
-            if (!car.Instance.Officers.Exists(officer => StreetMap.Distance(PlaceOf(officer.Walk), car.State.Place) < SightMeters)) return;
+            if (car.State.Speed >= SpeedingSpeed) FineIfSeen(car, now, $"Contrôle de vitesse : plus de {Garage.SpeedLimit} km/h");
+        }
+
+        void FineIfSeen(Car car, long now, string reason)
+        {
+            if (now < car.NextFine) return;
+            if (!IsPoliceNear(car.Instance, car.State.Place)) return;
             car.NextFine = now + FineMilliseconds;
-            car.Driver.Account.World.Garage.Fine();
+            car.Driver.Account.World.Garage.Fine(reason);
             if (car.Trip != null) car.Trip.Fines++;
             SendLife(car.Driver);
         }
 
         /// <summary>La voiture passe dans la commune voisine, avec tous ceux qui sont dedans.</summary>
-        void Cross(Car car, RoadExit exit) =>
+        void Cross(Car car, RoadExit exit)
+        {
+            PayToll(car, car.District.Commune.Id, exit.To);
             MoveCar(car, exit.To, Roads.Of(exit.To).ArriveFrom(car.District.Commune.Id, Math.Min(car.State.Speed, SpeedingSpeed)));
+        }
 
         void MoveCar(Car car, string to, CarState arrived)
         {
             Instance left = car.Instance;
+            string from = car.District.Commune.Id;
             Player[] riders = car.Riders.Where(rider => rider != null).ToArray();
             left.Cars.Remove(car);
             SendAll(left, new PacketWriter(ServerMessage.CarGone).Add(car.Id));
@@ -395,6 +416,8 @@ namespace SimsBabi.Server
             car.Instance.Cars.Add(car);
             foreach (Player rider in riders)
             {
+                rider.CameFrom = from;
+                rider.PatrolAt = 0;
                 rider.District = car.District;
                 rider.Instance = car.Instance;
                 rider.Walk = Walk.Standing(car.State.Place, Now);

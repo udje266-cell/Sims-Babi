@@ -24,6 +24,8 @@ namespace SimsBabi.Game
         Transform body;
         Light lamp;
         AudioSource horn;
+        /// <summary>Rampe et sirène, ou null si ce n'est pas la police.</summary>
+        SirenView siren;
         string shownModel = "";
         int shownColor = -1;
         float lean, pitch, lastHeading, lastSpeed, rolled, steer;
@@ -66,16 +68,21 @@ namespace SimsBabi.Game
                 steering.Clear();
                 System.Array.Clear(seats, 0, seats.Length);
                 FindParts(body);
+                siren = car.Model.IsPolice ? new GameObject("Sirène").AddComponent<SirenView>() : null;
+                if (siren != null) siren.Initialize(body, shapes);
             }
             if (car.Color == shownColor) return;
+            // La couleur d'une voiture de police ne dit que l'état de sa sirène.
+            bool isPainted = shownColor >= 0 && car.Model.IsPolice;
             shownColor = car.Color;
-            Paint(CarMenu.Paints[car.Color % CarMenu.Paints.Length]);
+            if (isPainted) return;
+            Paint(car.Model.IsPolice ? Color.white : CarMenu.Paints[car.Color % CarMenu.Paints.Length]);
         }
 
         /// <summary>Repeint la carrosserie, et garde les feux à part pour les allumer au freinage.</summary>
         void Paint(Color color)
         {
-            Material coat = null;
+            Material coat = null, doors = null;
             tail = null;
             ClearPaint();
             foreach (Renderer part in body.gameObject.GetComponentsInChildren<Renderer>())
@@ -84,7 +91,8 @@ namespace SimsBabi.Game
                 for (int i = 0; i < skins.Length; i++)
                 {
                     if (skins[i] == null) continue;
-                    if (skins[i].name.StartsWith("Peinture")) skins[i] = coat = coat != null ? coat : Copy(skins[i], color);
+                    if (Car.Model.IsPolice && part.name.StartsWith("porte_") && skins[i].name.StartsWith("Peinture")) skins[i] = doors = doors != null ? doors : Copy(skins[i], SirenView.Doors);
+                    else if (skins[i].name.StartsWith("Peinture")) skins[i] = coat = coat != null ? coat : Copy(skins[i], color);
                     else if (skins[i].name.StartsWith("Feu")) skins[i] = tail = tail != null ? tail : Copy(skins[i], TailOff);
                 }
                 part.sharedMaterials = skins;
@@ -150,6 +158,7 @@ namespace SimsBabi.Game
             body.localRotation = Quaternion.Euler(pitch * PitchDegrees, 0f, roll) * Quaternion.Euler(0f, 180f, 0f);
 
             TurnWheels(turning, seconds, ease);
+            if (siren != null) siren.Tick(Car.IsChasing);
             bool brakes = pushing < BrakingRate || isBraking && pushing < 0f;
             if (brakes != isBraking && tail != null) Tint(tail, brakes ? TailOn : TailOff);
             isBraking = brakes;

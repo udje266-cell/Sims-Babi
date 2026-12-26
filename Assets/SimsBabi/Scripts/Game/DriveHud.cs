@@ -16,16 +16,17 @@ namespace SimsBabi.Game
         const string HelpKey = "aide_conduite";
 
         readonly OnlineClient client;
-        readonly GameObject driver, passenger, sign;
+        readonly GameObject driver, passenger, sign, light;
         readonly SteeringPad wheel;
         readonly Hold gas, brake;
-        readonly Text speed, signText, help, autoText;
-        readonly Image fuel;
+        readonly Text speed, signText, help, autoText, lightText;
+        readonly Image fuel, lightLamp;
         readonly Graphic autoButton;
         readonly Gps gps;
         string prepared = "";
         CarModel shown;
-        readonly AutoDrive auto = new AutoDrive();
+        /// <summary>La conduite automatique, ou null sans trajet.</summary>
+        Pilot auto;
 
         /// <summary>Le trajet du GPS que suit la conduite automatique.</summary>
         MapPoint[] followed;
@@ -63,6 +64,12 @@ namespace SimsBabi.Game
             var bar = new Rect(DialWidth - BarWidth - 22f, 72f, BarWidth, 12f);
             Ui.Box(dial, bar, new Color(1f, 1f, 1f, 0.2f), "_rond");
             fuel = Ui.Box(dial, bar, Color.white, "_rond");
+
+            RectTransform lamp = Ui.Capsule(root, new Vector2(0.5f, 0f), new Vector2((PadWidth - 2f * PedalWidth - Gap) / 2f, Bottom + DialHeight + Gap), new Vector2(230f, 60f), "Feu");
+            light = lamp.gameObject;
+            lightLamp = Ui.Box(lamp, new Rect(20f, 15f, 30f, 30f), Color.white, "_rond");
+            lightText = Ui.Label(lamp, new Rect(64f, 0f, 156f, 60f), "", Ui.Small);
+            light.SetActive(false);
 
             Graphic Switch(float x, string name, out Text label, Action onClick)
             {
@@ -105,7 +112,7 @@ namespace SimsBabi.Game
         {
             isAuto = isOn;
             followed = null;
-            auto.Forget();
+            auto = null;
             autoButton.color = isOn ? Ui.Accent : Ui.Panel;
             autoText.color = isOn ? Ui.On(Ui.Accent) : Color.white;
             autoText.text = isOn ? "Auto : oui" : "Auto : non";
@@ -121,14 +128,15 @@ namespace SimsBabi.Game
             if (path == null || path.Length == 0)
             {
                 followed = null;
-                auto.Forget();
+                auto = null;
+                return Pilot.Brake(state);
             }
-            else if (!auto.HasPath || followed == null || StreetMap.Distance(path[path.Length - 1], followed[followed.Length - 1]) > MovedMeters)
+            if (auto == null || StreetMap.Distance(path[path.Length - 1], followed[followed.Length - 1]) > MovedMeters)
             {
                 followed = path;
-                auto.Follow(path);
+                auto = new Pilot(roads.KeepRight(path, model, gps.IsLeaving));
             }
-            return auto.Next(state, model, roads, client.Now, client.IsHeldUp || !canRun);
+            return auto.Next(state, model, roads, client.Now, client.IsHeldUp || !canRun, client.RoomAhead(true));
         }
 
         /// <summary>Lit les gestes, fait avancer la voiture et met le compteur à jour.</summary>
@@ -164,6 +172,7 @@ namespace SimsBabi.Game
                 // Au milieu du volant, le geste est plus fin qu'aux bouts.
                 Wheel = isHelped && !wheel.IsHeld ? Drive.Help(state, car.Model, roads) : (sbyte)Mathf.RoundToInt(turn * (0.4f + 0.6f * Mathf.Abs(turn)) * 100f)
             };
+            if (!isAuto) KeepDistance(ref input, state);
             client.DriveCar(input, canRun);
 
             int kilometers = Mathf.RoundToInt(Mathf.Abs(state.Speed) * 3.6f);
@@ -173,6 +182,25 @@ namespace SimsBabi.Game
             fuel.color = Ui.Level(left * 100f);
             fuel.rectTransform.sizeDelta = new Vector2(BarWidth * left, 12f);
             ShowSign(roads, state);
+            ShowLight(state, car.Model);
+        }
+
+        /// <summary>Derrière une voiture du jeu, la voiture freine seule : à lui de doubler ou d'attendre.</summary>
+        void KeepDistance(ref CarInput input, CarState state)
+        {
+            float safe = Pilot.SafeSpeed(client.RoomAhead(false));
+            if (state.Speed > safe + 0.3f) input.Pedals = -100;
+            else if (safe < 0.5f && input.Pedals > 0) input.Pedals = 0;
+        }
+
+        /// <summary>Le prochain feu, écrit en clair : sur un petit écran, on le voit mal de loin.</summary>
+        void ShowLight(CarState state, CarModel model)
+        {
+            bool isNear = Crossing.TryLightAhead(client.StreetCommuneId, state, model, client.Now, out LightColor color);
+            if (light.activeSelf != isNear) light.SetActive(isNear);
+            if (!isNear) return;
+            lightText.text = color == LightColor.Green ? "Feu vert" : color == LightColor.Orange ? "Feu orange" : "Feu rouge";
+            lightLamp.color = color == LightColor.Green ? Ui.Accent : color == LightColor.Orange ? Ui.Warning : Ui.Red;
         }
 
         /// <summary>Annonce la commune où mène la route, assez tôt pour freiner ou tourner.</summary>

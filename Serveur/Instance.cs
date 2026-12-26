@@ -14,7 +14,7 @@ namespace SimsBabi.Server
 
         /// <summary>Chauffeurs et clients gérés par le jeu.</summary>
         public readonly List<Npc> Npcs = new List<Npc>();
-        public long NextPolice;
+        public long NextPolice, NextTraffic;
     }
 
     /// <summary>

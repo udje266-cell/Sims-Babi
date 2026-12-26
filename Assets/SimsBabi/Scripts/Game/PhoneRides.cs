@@ -97,13 +97,13 @@ namespace SimsBabi.Game
             {
                 Commune commune = places[i];
                 bool isHome = world.HasHome && commune == world.Commune;
-                int steps = Steps(commune);
+                int steps = Steps(commune), price = Fares.UriGo(steps, hour, false, Roads.Toll(client.StreetCommuneId, commune.Id));
                 AddRow(list, i * Row, isHome ? "maison" : "carte", RideColor, isHome ? "Chez moi" : commune.Name, isHome ? commune.Name : steps == 1 ? "Commune voisine" : $"À {steps} communes", () =>
                 {
                     rideTo = commune;
-                    ridesWithWave = world.CanPay(Fares.UriGo(steps, hour, false), true);
+                    ridesWithWave = world.CanPay(price, true);
                     Go(ShowRideOrder);
-                }, Ui.Money(Fares.UriGo(steps, hour, false)), Ui.GoldEdge);
+                }, Ui.Money(price), Ui.GoldEdge);
             }
         }
 
@@ -117,6 +117,7 @@ namespace SimsBabi.Game
             }
             Head(world.HasHome && rideTo == world.Commune ? "Chez moi" : rideTo.Name, RideColor);
             int steps = Roads.Between(client.StreetCommuneId, rideTo.Id).Count;
+            int toll = Roads.Toll(client.StreetCommuneId, rideTo.Id);
             float hour = world.Clock.HourOfDay, half = (Column - 10f) / 2f, y = TitleHeight + 4f;
             void Choice(int column, float top, string label, int price, bool isComfort)
             {
@@ -132,10 +133,10 @@ namespace SimsBabi.Game
                 Ui.Label(box.transform, new Rect(0f, 62f, half, 40f), label, Ui.Small, ink, TextAnchor.MiddleCenter);
                 Ui.Label(box.transform, new Rect(0f, 100f, half, 42f), Ui.Money(price), Ui.Body, ink, TextAnchor.MiddleCenter);
             }
-            Choice(0, y, "Simple", Fares.UriGo(steps, hour, false), false);
-            Choice(1, y, "Confort", Fares.UriGo(steps, hour, true), true);
+            Choice(0, y, "Simple", Fares.UriGo(steps, hour, false, toll), false);
+            Choice(1, y, "Confort", Fares.UriGo(steps, hour, true, toll), true);
             y += 162f;
-            int total = Fares.UriGo(steps, hour, wantsComfort);
+            int total = Fares.UriGo(steps, hour, wantsComfort, toll);
             Ui.Tab(page, new Rect(Pad, y, half, Ui.Touch), "La Vague", ridesWithWave, () => { ridesWithWave = true; Draw(); });
             Ui.Tab(page, new Rect(Pad + half + 10f, y, half, Ui.Touch), "Liquide", !ridesWithWave, () => { ridesWithWave = false; Draw(); });
             y += Ui.Touch + 14f;

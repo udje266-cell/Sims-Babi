@@ -255,7 +255,7 @@ namespace SimsBabi.Core.Online
         }
 
         /// <summary>La place de stationnement la plus proche d'un point.</summary>
-        public CarState ParkNear(MapPoint point)
+        public CarState ParkNear(MapPoint point, CarModel model = null)
         {
             int best = -1;
             float nearest = float.MaxValue;
@@ -263,6 +263,8 @@ namespace SimsBabi.Core.Online
             {
                 float distance = StreetMap.Distance(point, parkings[i]);
                 if (distance >= nearest) continue;
+                // Un gbaka est plus long qu'une voiture.
+                if (model != null && !IsClear(new CarState { X = parkings[i].X, Y = parkings[i].Y, Heading = parkingHeadings[i] }, model.HalfWidth, model.HalfLength)) continue;
                 nearest = distance;
                 best = i;
             }
@@ -333,6 +335,53 @@ namespace SimsBabi.Core.Online
             return path.ToArray();
         }
 
+        /// <summary>Le même chemin, dans la voie de droite partout où elle est libre. Le départ et l'arrivée ne bougent pas.</summary>
+        /// <param name="isLeaving">Le chemin sort du plan : il garde sa droite jusqu'au bout.</param>
+        public MapPoint[] KeepRight(MapPoint[] path, CarModel model, bool isLeaving)
+        {
+            int count = path.Length;
+            float halfWidth = model.HalfWidth + LaneSpare;
+            var free = new float[count];
+            for (int i = 0; i < count; i++)
+                foreach (float shift in LaneShifts)
+                {
+                    CarState there = Beside(path, i, shift);
+                    if (!IsClear(there, halfWidth, model.HalfLength)) continue;
+                    // Rester sur le goudron, le trottoir est aux piétons.
+                    CarState edge = Beside(path, i, shift + halfWidth);
+                    if (!IsTarmac(edge.X, edge.Y)) continue;
+                    free[i] = shift;
+                    break;
+                }
+            // Jamais plus à droite que là où c'est le plus étroit autour, puis une moyenne : la voiture ne zigzague pas.
+            var tight = new float[count];
+            for (int i = 0; i < count; i++)
+            {
+                tight[i] = free[i];
+                for (int j = Math.Max(0, i - LaneSmooth); j <= Math.Min(count - 1, i + LaneSmooth); j++) tight[i] = Math.Min(tight[i], free[j]);
+            }
+            var lane = new MapPoint[count];
+            for (int i = 0; i < count; i++)
+            {
+                float sum = 0f;
+                int first = Math.Max(0, i - LaneSmooth), last = Math.Min(count - 1, i + LaneSmooth);
+                for (int j = first; j <= last; j++) sum += tight[j];
+                float shift = sum / (last - first + 1) * Math.Min(1f, i / 6f);
+                if (!isLeaving) shift *= Math.Min(1f, (count - 1 - i) / 4f);
+                lane[i] = Beside(path, i, shift).Place;
+            }
+            return lane;
+        }
+
+        /// <summary>Un point du chemin, décalé vers la droite, dans l'axe de la route.</summary>
+        static CarState Beside(MapPoint[] path, int index, float shift)
+        {
+            MapPoint from = path[Math.Max(0, index - 2)], to = path[Math.Min(path.Length - 1, index + 2)];
+            float heading = Pilot.Heading(from, to, 0f);
+            MapPoint ahead = CarState.Direction(heading);
+            return new CarState { X = path[index].X + ahead.Y * shift, Y = path[index].Y - ahead.X * shift, Heading = heading };
+        }
+
         /// <summary>La sortie la plus proche vers une commune voisine, ou vers n'importe laquelle si aucune n'est donnée. Une sortie que la chaussée n'atteint pas passe en dernier.</summary>
         public RoadExit ExitTo(string communeId, MapPoint from)
         {
@@ -351,6 +400,9 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Mètres ajoutés au bout d'un chemin pour franchir la sortie.</summary>
         public const int BeyondExit = 8;
+        const int LaneSmooth = 3;
+        const float LaneSpare = 0.1f;
+        static readonly float[] LaneShifts = { 2f, 1.5f, 1f, 0.5f };
         const float NearRoadMeters = 3f, OffRoadMeters = 1000f;
 
         /// <summary>Chemin jusqu'à une sortie, prolongé hors du plan pour la franchir.</summary>
@@ -366,6 +418,21 @@ namespace SimsBabi.Core.Online
         int CellOf(MapPoint place) => (int)place.X + (int)place.Y * map.Width;
         bool IsParking(int x, int y) => x >= 0 && y >= 0 && x < map.Width && y < map.Depth && parkingAt[x + y * map.Width] >= 0;
         int EdgesOf(int x, int y) => (IsParking(x + 1, y) ? 0 : 1) + (IsParking(x - 1, y) ? 0 : 1) + (IsParking(x, y + 1) ? 0 : 1) + (IsParking(x, y - 1) ? 0 : 1);
+
+        /// <summary>Prix du pont à péage, dans les deux sens (500 F, comme le vrai), ou 0 si le trajet ne le prend pas.</summary>
+        public static int Toll(string from, string to)
+        {
+            string here = from;
+            int price = 0;
+            foreach (string next in Between(from, to))
+            {
+                if (here == "cocody" && next == "marcory" || here == "marcory" && next == "cocody") price += TollPrice;
+                here = next;
+            }
+            return price;
+        }
+
+        public const int TollPrice = 500;
 
         /// <summary>Communes à traverser pour aller de l'une à l'autre, l'arrivée comprise ; vide si on y est déjà.</summary>
         public static IReadOnlyList<string> Between(string from, string to)

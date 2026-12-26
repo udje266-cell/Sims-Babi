@@ -35,7 +35,7 @@ namespace SimsBabi.Game
         readonly OnlineClient client;
         readonly WantedStars stars;
         readonly GameObject chase, prison;
-        readonly Text timeLeft, bail;
+        readonly Text timeLeft, bail, advice;
 
         public LawHud(RectTransform root, OnlineClient client)
         {
@@ -46,7 +46,7 @@ namespace SimsBabi.Game
             chase = alert.gameObject;
             Ui.Icon(alert, new Rect(24f, 30f, 56f, 56f), "police", Color.white);
             Ui.Label(alert, new Rect(98f, 12f, 300f, 48f), "La police te suit !", Ui.Body);
-            Ui.Label(alert, new Rect(98f, 58f, 300f, 42f), "Cours ou cache-toi", Ui.Small);
+            advice = Ui.Label(alert, new Rect(98f, 58f, 300f, 42f), "", Ui.Small);
             Ui.Button(alert, new Rect(418f, 14f, 206f, Ui.Touch), "Me rendre", Ui.Selected, () => client.Do(ActionKind.Surrender), Ui.Body);
 
             RectTransform cell = Ui.Anchored(root, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 16f), new Vector2(620f, 228f), Ui.Panel, "Peine");
@@ -68,6 +68,7 @@ namespace SimsBabi.Game
             stars.Tick(life.Law);
             bool isJailed = life.Law.IsJailed;
             Show(chase, client.IsChased && !isJailed);
+            if (chase.activeSelf) advice.text = client.MyCar == null ? "Cours ou cache-toi" : client.IsDriving ? "Sème-la, sans t'arrêter" : "Au chauffeur de la semer";
             Show(prison, isJailed);
             int seconds = life.Law.JailSeconds;
             timeLeft.text = $"{seconds / 60}:{seconds % 60:00}";

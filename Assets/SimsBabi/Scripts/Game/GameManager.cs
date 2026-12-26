@@ -32,6 +32,7 @@ namespace SimsBabi.Game
         CameraRig cameraRig;
         RectTransform screens, handheld, messages;
         StreetView street;
+        LightsView lights;
         StreetHud streetHud;
         HomeScene home, visit, tour;
         GameObject tourBar;
@@ -95,6 +96,9 @@ namespace SimsBabi.Game
             }
             street = CreateChild<StreetView>("Rue");
             street.Initialize(StreetMap.Of(communeId), shapes);
+            lights = CreateChild<LightsView>("Feux");
+            lights.transform.SetParent(street.transform, false);
+            lights.Initialize(communeId, shapes);
         }
 
         // ---------------------------------------------------------------- Écrans
@@ -397,6 +401,7 @@ namespace SimsBabi.Game
         {
             if (homeHud.Root.activeSelf) homeHud.Root.SetActive(false);
             street.Tick(gameCamera.transform.position, cameraRig.Target);
+            lights.Tick(client.Now);
             streetHud.Tick(clock);
             foreach (CarView car in cars.Values) car.Tick(client.Now, IsDark(clock.HourOfDay));
             Vector3 follow = avatars.TryGetValue(client.PlayerId, out AvatarView me) ? me.transform.position : cameraRig.Target;

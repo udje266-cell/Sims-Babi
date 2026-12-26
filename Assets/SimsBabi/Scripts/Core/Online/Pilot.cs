@@ -2,36 +2,86 @@ using System;
 
 namespace SimsBabi.Core.Online
 {
-    /// <summary>Un chauffeur qui suit un chemin avec les mêmes pédales et le même volant qu'un joueur : ceux du serveur, et la conduite automatique.</summary>
+    /// <summary>
+    /// Suit un chemin avec les mêmes pédales et le même volant qu'un joueur : les voitures du jeu sur le serveur, et la conduite
+    /// automatique sur le téléphone. Il roule moins vite qu'un bon conducteur, s'arrête aux feux et derrière les autres, regarde un peu
+    /// devant pour éviter les murs, et manœuvre en marche arrière quand la rue est trop étroite pour tourner.
+    /// </summary>
     public sealed class Pilot
     {
-        const float CruiseSpeed = 8f, BendSpeed = 5f, TightSpeed = 3f, Braking = 3f;
+        const float BendSpeed = 5f, TightSpeed = 3f, Braking = 3f;
         const float SteerDegrees = 12f, SharpDegrees = 20f, TightDegrees = 50f;
-        const int StillSteps = 30, PatientSteps = 200;
+
+        /// <summary>Au-delà de FarRoom, rien ne presse ; arrêté, il reste RoomLeft devant.</summary>
+        const float FarRoom = 40f, RoomLeft = 0.4f, WaitingRoom = 3f;
+
+        /// <summary>Patience avant de manœuvrer : contre un mur, puis dans une file qui n'avance plus.</summary>
+        const long StillMilliseconds = 1500, QueueMilliseconds = 30000;
+
+        /// <summary>Pas regardés d'avance : 0,7 seconde en avant, jusqu'à trois secondes pour choisir une marche arrière.</summary>
+        const int LookSteps = 14, LeaveSteps = 30, BackSteps = 60, BackEvery = 8;
+        const int MaxTries = 4, StepsBack = 8;
+        const float Touch = 0.001f, SameSpotMeters = 8f;
+
+        static readonly sbyte[] Wheels = { -100, -70, -40, -15, 0, 15, 40, 70, 100 };
+        static readonly sbyte[] BackWheels = { -100, 0, 100 };
 
         readonly MapPoint[] path;
-        int index, still;
+        int index, tries;
+        long movedAt, queuedAt, backUntil;
+        sbyte backWheel;
+        MapPoint stuckAt;
+
+        /// <summary>Allure en ligne droite, en mètres par seconde.</summary>
+        public float Cruise = 8f;
 
         public Pilot(MapPoint[] route) => path = route;
-
-        /// <summary>Le point du chemin où il en est, tant de mètres plus loin.</summary>
-        internal MapPoint Ahead(int meters) => path[Math.Min(path.Length - 1, index + meters)];
 
         /// <summary>Arrivé au bout du chemin, ou presque et à l'arrêt.</summary>
         public bool IsDone(CarState car) => index >= path.Length - 2 && Math.Abs(car.Speed) < 1.2f;
 
-        /// <summary>Avance d'un pas.</summary>
-        public void Advance(ref CarState car, CarModel model, Roads roads, bool mustBrake)
+        /// <summary>Avance une voiture du jeu d'un pas. Si rien ne la débloque, elle finit par repartir un peu plus loin.</summary>
+        /// <param name="now">L'heure de ce pas.</param>
+        public void Advance(ref CarState car, CarModel model, Roads roads, long now, bool mustBrake, float room = float.PositiveInfinity, bool isLight = false)
         {
-            Drive.Advance(ref car, Next(car, model), model, roads, mustBrake);
-            still = Math.Abs(car.Speed) < 0.2f ? still + 1 : 0;
-            // Coincé contre un trottoir, ou quelqu'un reste planté devant : il finit par passer.
-            if (still < (mustBrake ? PatientSteps : StillSteps)) return;
-            still = 0;
-            Unstick(ref car, model, roads);
+            CarInput input = Next(car, model, roads, now, mustBrake || isLight, room);
+            if (tries >= MaxTries)
+            {
+                tries = 0;
+                backUntil = 0;
+                Unstick(ref car, model, roads);
+                return;
+            }
+            Drive.Advance(ref car, input, model, roads, mustBrake);
         }
 
-        internal CarInput Next(CarState car, CarModel model)
+        /// <summary>Le geste du moment.</summary>
+        /// <param name="isHeldUp">Quelqu'un traverse, ou un feu est rouge : on attend sans perdre patience.</param>
+        /// <param name="room">Mètres libres devant : feu, ou voiture qui précède.</param>
+        public CarInput Next(CarState car, CarModel model, Roads roads, long now, bool isHeldUp, float room = float.PositiveInfinity)
+        {
+            if (now < backUntil) return new CarInput { Pedals = -100, Wheel = backWheel };
+            if (backUntil > 0)
+            {
+                backUntil = 0;
+                index = Math.Max(0, index - StepsBack);
+                movedAt = queuedAt = now;
+            }
+            CarInput input = Follow(car, model, room);
+            if (IsDone(car)) return Brake(car);
+
+            bool isMoving = Math.Abs(car.Speed) > 0.2f;
+            if (isMoving || isHeldUp || room < WaitingRoom || movedAt == 0) movedAt = now;
+            if (isMoving || isHeldUp || queuedAt == 0) queuedAt = now;
+            if (now - movedAt > StillMilliseconds || now - queuedAt > QueueMilliseconds) PlanBack(car, model, roads, now);
+            return input.Pedals > 0 ? Avoid(car, input, model, roads) : input;
+        }
+
+        /// <summary>La vitesse qui permet encore de s'arrêter dans cette place.</summary>
+        public static float SafeSpeed(float room) => room >= FarRoom ? float.PositiveInfinity : (float)Math.Sqrt(2f * Braking * Math.Max(0f, room - RoomLeft));
+
+        /// <summary>Vise le chemin un peu devant, et règle l'allure sur ce qui vient.</summary>
+        CarInput Follow(CarState car, CarModel model, float room)
         {
             MapPoint place = car.Place;
             while (index + 1 < path.Length && StreetMap.Distance(path[index + 1], place) <= StreetMap.Distance(path[index], place) + 0.01f) index++;
@@ -44,10 +94,74 @@ namespace SimsBabi.Core.Online
             // Il ralentit pour le virage qui vient, pas dans le virage.
             int far = Math.Min(path.Length - 1, index + 4 + (int)(speed * speed / 8f)), farther = Math.Min(path.Length - 1, far + 3);
             float bend = farther > far ? Math.Abs(Drive.Between(car.Heading, Heading(path[far], path[farther], car.Heading))) : 0f;
-            float wanted = bend < SharpDegrees ? CruiseSpeed : bend < TightDegrees ? BendSpeed : TightSpeed;
+            float wanted = bend < SharpDegrees ? Cruise : bend < TightDegrees ? BendSpeed : TightSpeed;
             if (Math.Abs(gap) > SteerDegrees) wanted = Math.Min(wanted, Math.Abs(gap) < SharpDegrees ? BendSpeed : TightSpeed);
             wanted = Math.Min(wanted, (float)Math.Sqrt(2f * Braking * Math.Max(0f, path.Length - 1.5f - index)) + 0.3f);
+            wanted = Math.Min(wanted, SafeSpeed(room));
             return new CarInput { Pedals = (sbyte)(speed < wanted - 0.3f ? 100 : speed > wanted + 0.7f ? -60 : 0), Wheel = wheel };
+        }
+
+        /// <summary>Change le coup de volant si le geste prévu mène dans un mur.</summary>
+        CarInput Avoid(CarState car, CarInput input, CarModel model, Roads roads)
+        {
+            if (Try(car, input, model, roads, LookSteps, out _) == LookSteps) return input;
+            MapPoint goal = Ahead(6);
+            int longest = -1;
+            float nearest = 0f;
+            CarInput best = input;
+            foreach (sbyte wheel in Wheels)
+            {
+                var other = new CarInput { Pedals = input.Pedals, Wheel = wheel };
+                int steps = Try(car, other, model, roads, LookSteps, out CarState end);
+                float distance = StreetMap.Distance(end.Place, goal) + Math.Abs(wheel - input.Wheel) * 0.004f;
+                if (steps < longest || steps == longest && distance >= nearest) continue;
+                longest = steps;
+                nearest = distance;
+                best = other;
+            }
+            if (longest < LookSteps && car.Speed >= 1.5f) best.Pedals = -60;
+            return best;
+        }
+
+        /// <summary>Cherche la marche arrière après laquelle la voiture repartira le mieux vers son chemin.</summary>
+        void PlanBack(CarState car, CarModel model, Roads roads, long now)
+        {
+            // Coincée plusieurs fois au même endroit : elle recule plus loin.
+            tries = StreetMap.Distance(stuckAt, car.Place) < SameSpotMeters ? tries + 1 : 0;
+            stuckAt = car.Place;
+            MapPoint goal = Ahead(5);
+            float best = float.MinValue;
+            int length = BackEvery * 2;
+            backWheel = 0;
+            foreach (sbyte wheel in BackWheels)
+            {
+                CarState back = car;
+                for (int step = 1; step <= BackSteps; step++)
+                {
+                    if (Drive.Advance(ref back, new CarInput { Pedals = -100, Wheel = wheel }, model, roads, false) > Touch) break;
+                    if (step % BackEvery != 0) continue;
+                    float gap = Drive.Between(back.Heading, Heading(back.Place, goal, back.Heading));
+                    CarState start = back;
+                    start.Speed = 0f;
+                    var leave = new CarInput { Pedals = 100, Wheel = (sbyte)Math.Max(-100f, Math.Min(100f, gap * 3f)) };
+                    float value = Try(start, leave, model, roads, LeaveSteps, out _) * 2f - Math.Abs(gap) * 0.6f - step * (0.2f - 0.4f * tries);
+                    if (value <= best) continue;
+                    best = value;
+                    backWheel = wheel;
+                    // Le temps de s'arrêter d'abord.
+                    length = step + 4;
+                }
+            }
+            backUntil = now + length * Drive.StepMilliseconds;
+        }
+
+        /// <summary>Joue un geste d'avance. Renvoie le nombre de pas avant un choc, ou tous.</summary>
+        static int Try(CarState car, CarInput input, CarModel model, Roads roads, int steps, out CarState end)
+        {
+            end = car;
+            for (int step = 0; step < steps; step++)
+                if (Drive.Advance(ref end, input, model, roads, false) > Touch) return step;
+            return steps;
         }
 
         /// <summary>Repart deux mètres plus loin, dans l'axe du chemin.</summary>
@@ -64,6 +178,12 @@ namespace SimsBabi.Core.Online
                 return;
             }
         }
+
+        /// <summary>Freine, sans repartir en arrière.</summary>
+        public static CarInput Brake(CarState car) => new CarInput { Pedals = (sbyte)(car.Speed > 0.4f ? -100 : 0) };
+
+        /// <summary>Le point du chemin où il en est, tant de mètres plus loin.</summary>
+        MapPoint Ahead(int meters) => path[Math.Min(path.Length - 1, index + meters)];
 
         internal static float Heading(MapPoint from, MapPoint to, float otherwise) =>
             from.X == to.X && from.Y == to.Y ? otherwise : (float)(Math.Atan2(to.X - from.X, to.Y - from.Y) * 180.0 / Math.PI);

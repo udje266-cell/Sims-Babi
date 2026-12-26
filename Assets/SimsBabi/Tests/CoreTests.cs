@@ -1078,7 +1078,7 @@ namespace SimsBabi.Core.Tests
                     var pilot = new Online.Pilot(roads.Route(car.Place, place));
                     int steps = 0;
                     // Deux minutes au plus, à vingt pas par seconde.
-                    while (!pilot.IsDone(car) && steps++ < 2400) pilot.Advance(ref car, model, roads, false);
+                    while (!pilot.IsDone(car) && steps++ < 2400) pilot.Advance(ref car, model, roads, 100000 + steps * Online.Drive.StepMilliseconds, false);
                     Assert.Less(steps, 2400, $"{commune.Id}, depuis {exit.To}");
                     Assert.Less(Online.StreetMap.Distance(car.Place, roads.ParkNear(place).Place), 6f, $"{commune.Id}, depuis {exit.To}");
                 }
@@ -1091,24 +1091,65 @@ namespace SimsBabi.Core.Tests
             foreach (Commune commune in Abidjan.City.Communes)
             {
                 Online.Roads roads = Online.Roads.Of(commune.Id);
-                foreach (CarModel model in new[] { CarModel.Find("desire"), CarModel.Find("cryptonne") })
+                foreach (CarModel model in new[] { CarModel.Find("desire"), CarModel.Find("cryptonne"), CarModel.Find("gbaka") })
                     foreach (Online.RoadExit exit in roads.Exits)
                     {
-                        Online.CarState car = roads.ParkNear(Online.StreetMap.Of(commune.Id).Spawn);
-                        var auto = new Online.AutoDrive();
+                        Online.CarState car = roads.ParkNear(Online.StreetMap.Of(commune.Id).Spawn, model);
+                        Online.MapPoint[] way = roads.RouteOut(car.Place, roads.ExitTo(exit.To, car.Place));
+                        var pilot = new Online.Pilot(roads.KeepRight(way, model, true));
                         long now = 100000;
                         int steps = 0;
-                        // Trois minutes au plus, à vingt pas par seconde.
-                        while (roads.ExitAt(car.X, car.Y) == null && steps++ < 3600)
+                        // Quatre minutes au plus, à vingt pas par seconde, avec les feux.
+                        while (roads.ExitAt(car.X, car.Y) == null && steps++ < 4800)
                         {
                             now += Online.Drive.StepMilliseconds;
-                            if (!auto.HasPath) auto.Follow(roads.RouteOut(car.Place, roads.ExitTo(exit.To, car.Place)));
-                            Online.Drive.Advance(ref car, auto.Next(car, model, roads, now, false), model, roads, false);
+                            Online.CarState before = car;
+                            float room = Online.Crossing.RoomBefore(commune.Id, car, model, now);
+                            Online.Drive.Advance(ref car, pilot.Next(car, model, roads, now, false, room), model, roads, false);
+                            Assert.IsFalse(Online.Crossing.IsRunningRed(commune.Id, before, car, model, now), $"{commune.Id}, vers {exit.To}, {model.Name} : feu grillé");
                         }
-                        Assert.Less(steps, 3600, $"{commune.Id}, vers {exit.To}, {model.Name}");
+                        Assert.Less(steps, 4800, $"{commune.Id}, vers {exit.To}, {model.Name}");
                         Assert.AreEqual(exit.To, roads.ExitAt(car.X, car.Y).To, $"{commune.Id}, {model.Name}");
                     }
             }
+        }
+
+        [Test]
+        public void Lights_NeverLetBothRoadsGo()
+        {
+            int count = 0;
+            foreach (Commune commune in Abidjan.City.Communes)
+                foreach (Online.Crossing crossing in Online.Crossing.Of(commune.Id))
+                {
+                    count++;
+                    for (long now = 0; now < 60000; now += 250)
+                        Assert.IsTrue(crossing.LightFor(true, now) == Online.LightColor.Red ^ crossing.LightFor(false, now) == Online.LightColor.Red, commune.Id);
+                }
+            Assert.Greater(count, 10);
+        }
+
+        [Test]
+        public void Cars_KeepTheirDistance()
+        {
+            CarModel model = CarModel.Find("desire");
+            var mine = new Online.CarState { X = 10f, Y = 10f, Heading = 90f, Speed = 8f };
+            var ahead = new Online.CarState { X = 20f, Y = 10.3f, Heading = 85f };
+            float room = Online.Drive.RoomBehind(mine, model, ahead, model);
+            Assert.Greater(room, 3f);
+            Assert.Less(room, 10f);
+            Assert.Less(Online.Pilot.SafeSpeed(room), 8f);
+            Assert.IsTrue(float.IsPositiveInfinity(Online.Drive.RoomBehind(mine, model, new Online.CarState { X = 20f, Y = 13f, Heading = 90f }, model)), "dans l'autre voie");
+            Assert.IsTrue(float.IsPositiveInfinity(Online.Drive.RoomBehind(mine, model, new Online.CarState { X = 20f, Y = 10f, Heading = 270f }, model)), "en face");
+            Assert.IsTrue(float.IsPositiveInfinity(Online.Drive.RoomBehind(ahead, model, mine, model)), "derrière");
+        }
+
+        [Test]
+        public void Toll_IsOnlyOnTheBridge()
+        {
+            Assert.AreEqual(Online.Roads.TollPrice, Online.Roads.Toll("cocody", "marcory"));
+            Assert.AreEqual(Online.Roads.TollPrice, Online.Roads.Toll("marcory", "cocody"));
+            Assert.AreEqual(0, Online.Roads.Toll("yopougon", "abobo"));
+            Assert.AreEqual(Fares.UriGo(1, 12f, false) + Online.Roads.TollPrice, Fares.UriGo(1, 12f, false, Online.Roads.TollPrice));
         }
     }
 }

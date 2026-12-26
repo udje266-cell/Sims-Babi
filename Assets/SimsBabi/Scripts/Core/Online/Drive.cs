@@ -44,7 +44,7 @@ namespace SimsBabi.Core.Online
         const float RubbingLoss = 0.8f;
 
         /// <summary>Écart de part et d'autre de la voiture où un piéton la fait freiner.</summary>
-        const float PersonSide = 0.7f, PersonAhead = 1.2f;
+        const float PersonSide = 0.7f, PersonAhead = 1.2f, SameWayDegrees = 50f, BumperMeters = 0.8f;
 
         /// <summary>Avance d'un pas.</summary>
         /// <param name="mustBrake">Quelqu'un est devant : la voiture s'arrête seule.</param>
@@ -133,6 +133,16 @@ namespace SimsBabi.Core.Online
                 if (forward > 0f && forward < reach && Math.Abs(side) < model.HalfWidth + PersonSide) return true;
             }
             return false;
+        }
+
+        /// <summary>La place libre jusqu'à une voiture qui roule devant dans le même sens, ou l'infini.</summary>
+        public static float RoomBehind(CarState car, CarModel model, CarState other, CarModel otherModel)
+        {
+            if (Math.Abs(Between(car.Heading, other.Heading)) > SameWayDegrees) return float.PositiveInfinity;
+            MapPoint ahead = CarState.Direction(car.Heading);
+            float x = other.X - car.X, y = other.Y - car.Y, forward = x * ahead.X + y * ahead.Y, side = x * ahead.Y - y * ahead.X;
+            if (forward <= 0.5f || Math.Abs(side) > model.HalfWidth + otherModel.HalfWidth) return float.PositiveInfinity;
+            return Math.Max(0f, forward - model.HalfLength - otherModel.HalfLength - BumperMeters);
         }
 
         /// <summary>Écarts essayés par l'aide, du plus simple au plus grand, en mètres vers la droite.</summary>

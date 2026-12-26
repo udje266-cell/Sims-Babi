@@ -195,6 +195,20 @@ namespace SimsBabi.Core.Online
         /// <summary>Vrai si quelqu'un est juste devant la voiture que l'on conduit, ou si la rue suivante s'ouvre.</summary>
         public bool IsHeldUp { get; private set; }
 
+        /// <summary>
+        /// Mètres libres devant la voiture que l'on conduit. Les voitures du jeu ne se traversent pas ; celles des joueurs, si.
+        /// </summary>
+        /// <param name="isAuto">La conduite automatique s'arrête aussi aux feux, et derrière tout le monde.</param>
+        public float RoomAhead(bool isAuto)
+        {
+            CarState state = MyCar.At(Now);
+            float room = isAuto ? Crossing.RoomBefore(StreetCommuneId, state, MyCar.Model, Now) : float.PositiveInfinity;
+            foreach (RemoteCar car in cars.Values)
+                if (car != MyCar && (isAuto || car.Id.StartsWith(RemotePlayer.NpcPrefix, StringComparison.Ordinal)))
+                    room = Math.Min(room, Drive.RoomBehind(state, MyCar.Model, car.At(Now), car.Model));
+            return room;
+        }
+
         /// <summary>Conduit pendant une image. Renvoie la vitesse d'un choc, ou 0.</summary>
         /// <param name="canRun">Faux en panne ou sans essence.</param>
         public float DriveCar(CarInput input, bool canRun)

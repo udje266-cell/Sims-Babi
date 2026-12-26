@@ -36,6 +36,9 @@ namespace SimsBabi.Game
         public MapPoint[] Path { get; private set; }
         public bool HasGoal { get; private set; }
 
+        /// <summary>Le trajet sort de la commune.</summary>
+        public bool IsLeaving { get; private set; }
+
         /// <summary>Vrai une fois arrivé, jusqu'au prochain choix de destination.</summary>
         public bool IsArrived { get; private set; }
 
@@ -194,6 +197,7 @@ namespace SimsBabi.Game
         void ShowPath(MapPoint[] path, RoadExit exit)
         {
             Path = path;
+            IsLeaving = exit != null;
             int length = exit != null ? path.Length - Roads.BeyondExit : path.Length;
             int count = Mathf.Min(MaxSteps, (length + MetersPerStep - 1) / MetersPerStep);
             for (int i = 0; i < count; i++)

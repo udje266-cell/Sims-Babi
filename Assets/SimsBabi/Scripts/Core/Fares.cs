@@ -22,13 +22,14 @@ namespace SimsBabi.Core
 
         /// <summary>Ce que le client voit avant de commander.</summary>
         /// <param name="steps">Communes traversées, au moins une.</param>
-        public static int UriGo(int steps, float hour, bool isComfort)
+        /// <param name="toll">Péage du pont, payé par le chauffeur en route.</param>
+        public static int UriGo(int steps, float hour, bool isComfort, int toll = 0)
         {
             int price = 400 + 400 * Math.Max(1, steps);
             if (IsJam(hour)) price = price * JamPercent / 100;
             else if (IsNight(hour)) price = price * NightPercent / 100;
             if (isComfort) price = price * ComfortPercent / 100;
-            return Round(price);
+            return Round(price) + toll;
         }
 
         /// <summary>Raison du prix, montrée au client ; vide aux heures normales.</summary>

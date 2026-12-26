@@ -510,7 +510,7 @@ namespace UnityEngine
         public static AudioClip Create(string name, int samples, int channels, int frequency, bool stream) => new() { name = name };
         public bool SetData(float[] data, int offset) => true;
     }
-    public class AudioSource : Behaviour { public float spatialBlend, maxDistance; public AudioClip clip; public void Play() { } }
+    public class AudioSource : Behaviour { public float spatialBlend, maxDistance, volume; public bool loop; public AudioClip clip; public void Play() { } public void Stop() { } }
     public enum FogMode { Linear }
     public static class RenderSettings
     {
@@ -529,7 +529,7 @@ namespace UnityEngine
         public static bool autorotateToPortrait, autorotateToPortraitUpsideDown, autorotateToLandscapeLeft, autorotateToLandscapeRight;
     }
     public static class Application { public static int targetFrameRate; public static bool runInBackground; public static void OpenURL(string url) => Console.WriteLine("page " + url); }
-    public static class Time { public static float deltaTime, unscaledDeltaTime, unscaledTime; }
+    public static class Time { public static float time; public static float deltaTime, unscaledDeltaTime, unscaledTime; }
     public static class PlayerPrefs
     {
         static readonly Dictionary<string, string> Values = new();
@@ -599,7 +599,7 @@ namespace UnityEngine
         }
     }
 
-    public enum PrimitiveType { Cube }
+    public enum PrimitiveType { Sphere, Cube }
     public class SerializeField : Attribute { }
     public class TooltipAttribute : Attribute { public TooltipAttribute(string text) { } }
     public class RequireComponent : Attribute { public RequireComponent(Type type) { } }

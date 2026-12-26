@@ -109,7 +109,7 @@ namespace SimsBabi.Game
         bool IsMine(RemoteCar car) => car.Id == client.PlayerId;
         bool IsFriend(RemoteCar car) => client.FindFriend(car.Id) is Friend friend && friend.State != FriendState.AskedMe;
         static bool IsPiloted(RemoteCar car) => car.Id.StartsWith(RemotePlayer.NpcPrefix, StringComparison.Ordinal);
-        string NameOf(RemoteCar car) => IsMine(car) ? $"Ta {car.Model.Noun}" : $"{(car.Model.IsMoto ? "Moto" : "Voiture")} de {car.OwnerName}";
+        string NameOf(RemoteCar car) => car.Model.IsPassing ? car.Model.Name : IsMine(car) ? $"Ta {car.Model.Noun}" : $"{(car.Model.IsMoto ? "Moto" : "Voiture")} de {car.OwnerName}";
 
         bool IsOutside => client.Cars.ContainsKey(client.PlayerId);
 
@@ -386,7 +386,7 @@ namespace SimsBabi.Game
             Frame(NameOf(door), isFriend ? 60f + 2f * Row : 100f);
             if (!isFriend)
             {
-                Line(0f, IsPiloted(door) ? door.Model.IsMoto ? "Un livreur UriDeliver, avec une commande." : "Un chauffeur UriGo, avec son client." : "Seuls ses amis peuvent monter.", 88f);
+                Line(0f, door.Model.IsPolice ? "La police. Si tu es recherché, éloigne-toi." : door.Model.IsPassing ? "Il ne s'arrête pas ici. Pour en prendre un, touche Trajet." : IsPiloted(door) ? door.Model.IsMoto ? "Un livreur UriDeliver, avec une commande." : "Un chauffeur UriGo, avec son client." : "Seuls ses amis peuvent monter.", 88f);
                 return;
             }
             Line(0f, driver != null ? $"{driver} est au volant." : isMine ? "Personne au volant." : door.IsLent ? "Tu peux conduire, ton ami te la prête." : "Ton ami garde le volant.", 48f);
