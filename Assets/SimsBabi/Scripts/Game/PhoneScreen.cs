@@ -131,6 +131,8 @@ namespace SimsBabi.Game
         {
             drawn = State;
             lines = null;
+            myDot = carDot = null;
+            rideWait = null;
             input = null;
             Action current = path[path.Count - 1];
             if (client.TalkId.Length > 0 && current != ShowTalk) client.OpenTalk("");
@@ -139,7 +141,8 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Ce qui fait refaire la page. Une conversation ne refait que ses lignes, pour garder ce que l'on tape.</summary>
-        string State => $"{Phone.Version} {client.FriendsVersion} {world.Money} {world.DirtyMoney} {world.StayUntil} {world.Debt} {world.IsOwner} {world.Commune?.Id}";
+        string State => $"{Phone.Version} {client.FriendsVersion} {world.Money} {world.DirtyMoney} {world.StayUntil} {world.Debt} {world.IsOwner} {world.Commune?.Id} "
+            + $"{client.TripVersion} {client.StreetCommuneId} {client.IsDriving} {world.Garage.HasLicence} {world.Garage.Car?.Id} {world.Garage.Rides}";
 
         public void Tick(GameClock now)
         {
@@ -157,6 +160,7 @@ namespace SimsBabi.Game
             for (int i = 0; i < bars.Length; i++) bars[i].color = i < Phone.Signal ? Color.white : Ui.Disabled;
             if (lines != null) TickLines();
             else if (drawn != State) Draw();
+            TickRide();
         }
 
         // ---------------------------------------------------------------- Briques des pages
@@ -239,7 +243,7 @@ namespace SimsBabi.Game
             App("La Vague", "crabe", ColorOf("vague"), ShowWave);
             App("Réseau", "reseau", ColorOf(Phone.Sim?.operatorId), ShowNetwork);
             if (!hasSim) return;
-            App("UriGo", "voiture", new Color(0.2f, 0.21f, 0.26f), () => ShowSoon("UriGo", "Un chauffeur, où que tu sois."), true);
+            App("UriGo", "voiture", new Color(0.2f, 0.21f, 0.26f), ShowRides, true, client.Trip != null ? 1 : 0);
             App("UriDeliver", "colis", new Color(0.62f, 0.42f, 0.16f), () => ShowSoon("UriDeliver", "Ton plat livré à la porte."), true);
             App("Immo", "maison", EstateColor, ShowEstate, true);
         }

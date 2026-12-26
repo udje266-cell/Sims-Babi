@@ -164,12 +164,28 @@ namespace SimsBabi.Core.Online
         /// <summary>Text = propriétaire de la voiture, Number = 1 pour conduire, 0 pour monter en passager.</summary>
         Board,
         LeaveCar, Honk,
+
+        /// <summary>UriGo, côté client. Text = commune, Number = 1 pour La Vague, plus 2 pour une voiture Confort.</summary>
+        OrderRide,
+        CancelRide,
+        /// <summary>Passer le trajet, avec un chauffeur géré par le jeu.</summary>
+        SkipRide,
+        /// <summary>Number = étoiles, plus 8 fois le pourboire.</summary>
+        RateRide,
+        /// <summary>UriGo, côté chauffeur. Number = 1 pour se mettre en ligne.</summary>
+        SetWorking,
+        /// <summary>Number = course proposée, pour les deux actions suivantes.</summary>
+        AcceptRide, RefuseRide,
+        /// <summary>Gbaka, woro-woro ou taxi. Text = commune, Number = rang dans Service.</summary>
+        TakeTransport,
     }
 
     /// <summary>Du serveur vers le téléphone.</summary>
     public enum ServerMessage : byte { Welcome, Refused, Pong, PlayerHere, PlayerGone, PlayerWalks, Chat, Life, Friends, Notice, ActionDone, Place, Home, Sims, Chase, Phone, Talk, Text, Call, CallText, HomeChat,
         /// <summary>Une voiture dans la rue, sa disparition, son mouvement et son klaxon.</summary>
-        CarHere, CarGone, CarMoves, Honk }
+        CarHere, CarGone, CarMoves, Honk,
+        /// <summary>Sa course en cours, et une course proposée à un chauffeur.</summary>
+        Trip, Offer }
 
     /// <summary>Blocked n'est pas un ami : c'est un joueur que l'on a bloqué.</summary>
     public enum FriendState : byte { Offline, Online, AskedMe, Blocked }
@@ -239,6 +255,10 @@ namespace SimsBabi.Core.Online
         /// <summary>Un policier géré par le serveur, pas un joueur.</summary>
         public bool IsOfficer => Id.StartsWith(OfficerPrefix, StringComparison.Ordinal);
         public const string OfficerPrefix = "police-";
+
+        /// <summary>Un chauffeur ou un client géré par le serveur : il ne se demande pas en ami.</summary>
+        public bool IsNpc => IsOfficer || Id.StartsWith(NpcPrefix, StringComparison.Ordinal);
+        public const string NpcPrefix = "pnj-";
     }
 
     public sealed class Friend
@@ -313,6 +333,15 @@ namespace SimsBabi.Core.Online
 
         public PacketWriter Add(RemotePlayer player) => 
             Add(player.Id).Add(player.Name).Add(player.Look).Add(player.PersonaId).Add(player.JobId).Add(player.Walk).Add(player.Seat).Add(player.Dish).Add(player.Wanted).Add(player.HomeId).Add(player.CarId).Add(player.CarSeat);
+
+        public PacketWriter Add(RemoteTrip trip)
+        {
+            Add((byte)trip.Phase);
+            if (trip.Phase == TripPhase.None) return this;
+            Add((byte)trip.Service).Add((byte)((trip.IsDriver ? 1 : 0) | (trip.WithWave ? 2 : 0) | (trip.CanSkip ? 4 : 0))).Add(trip.PartnerName).Add(trip.Rating);
+            Add(trip.CarId).Add(trip.ModelId).Add(trip.CarCommuneId).Add(trip.Color).Add(trip.From).Add(trip.To).Add(trip.Price);
+            return Add(trip.TargetCommuneId).Add(trip.Target.X).Add(trip.Target.Y).Add(trip.Until);
+        }
 
         public PacketWriter Add(CarState car) => Add(car.X).Add(car.Y).Add(car.Heading).Add(car.Speed);
 
@@ -435,6 +464,31 @@ namespace SimsBabi.Core.Online
             Id = Text(), Name = Text(), Look = Look(), PersonaId = Text(), JobId = Text(), Walk = Walk(), Seat = Byte(), Dish = Byte(), Wanted = Byte(), HomeId = Text(),
             CarId = Text(), CarSeat = Byte()
         };
+
+        /// <summary>La course en cours, ou null.</summary>
+        public RemoteTrip Trip()
+        {
+            var phase = (TripPhase)Byte();
+            if (phase == TripPhase.None) return null;
+            var service = (Service)Byte();
+            int flags = Byte();
+            return new RemoteTrip
+            {
+                Phase = phase, Service = service, IsDriver = (flags & 1) != 0, WithWave = (flags & 2) != 0, CanSkip = (flags & 4) != 0, PartnerName = Text(), Rating = Float(),
+                CarId = Text(), ModelId = Text(), CarCommuneId = Text(), Color = Byte(), From = Text(), To = Text(), Price = Int(),
+                TargetCommuneId = Text(), Target = new MapPoint(Float(), Float()), Until = Long()
+            };
+        }
+
+        /// <summary>Une course proposée, ou null quand elle est retirée.</summary>
+        public RemoteOffer Offer()
+        {
+            int id = Int();
+            return id == 0 ? null : new RemoteOffer
+            {
+                Id = id, Service = (Service)Byte(), ClientName = Text(), From = Text(), To = Text(), Price = Int(), WithWave = Byte() == 1, Until = Long()
+            };
+        }
 
         public CarState Car() => new CarState { X = Float(), Y = Float(), Heading = Float(), Speed = Float() };
 

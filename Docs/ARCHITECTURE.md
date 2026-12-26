@@ -121,6 +121,15 @@ Avec `Outils/Robots`, 1 000 joueurs simulés (la moitié dans la rue, l'autre à
 - Stockage : des fichiers aujourd'hui, PostgreSQL ensuite. Plusieurs serveurs exigeront aussi un annuaire des quartiers.
 - HTTPS (`wss`), limite de créations de comptes par adresse, outil de modération.
 
+## UriGo
+
+Le serveur tient chaque course (`Serveur/Trips.cs`) : recherche, approche, attente, trajet, note. Le téléphone ne fait que demander, puis afficher ce qu'il reçoit (messages `Trip` et `Offer`).
+
+- La voiture du jeu suit un chemin calculé sur les cases de route (`Roads.Route`) et tient son volant avec `Pilot`, sur la même physique que les joueurs. Elle change de commune comme eux.
+- Les personnages du jeu (chauffeurs et clients) ont un identifiant qui commence par `pnj-` : pas de fiche, d'ami ni de blocage.
+- Fin payée seulement si la voiture s'arrête à l'arrivée avec le client à bord. Toute autre fin ne coûte rien et ne rapporte rien.
+- Ni les offres, ni les courses en cours ne sont sauvegardées : si le serveur redémarre, elles s'arrêtent sans paiement.
+
 ## Pourquoi un serveur .NET
 
 Choix fait : on garde le serveur .NET, plutôt que Netcode for GameObjects ou Photon Fusion. Coût mensuel estimé, au tarif de décembre 2026, hors taxes et hors modération :

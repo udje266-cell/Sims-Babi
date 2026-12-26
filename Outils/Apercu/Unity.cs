@@ -34,6 +34,8 @@ namespace UnityEngine
         public static float Atan2(float y, float x) => MathF.Atan2(y, x);
         public static float Cos(float v) => MathF.Cos(v);
         public static int RoundToInt(float v) => (int)MathF.Round(v);
+        public static int CeilToInt(float v) => (int)MathF.Ceiling(v);
+        public static int FloorToInt(float v) => (int)MathF.Floor(v);
     }
 
     public struct Vector2
@@ -254,6 +256,7 @@ namespace UnityEngine
         public Transform transform => gameObject.transform;
         public T GetComponent<T>() => gameObject.GetComponent<T>();
         public T[] GetComponentsInChildren<T>(bool includeInactive) => gameObject.GetComponentsInChildren<T>();
+        public T GetComponentInChildren<T>() => gameObject.GetComponentsInChildren<T>().FirstOrDefault();
         public string tag;
     }
 

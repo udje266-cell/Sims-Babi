@@ -392,10 +392,11 @@ namespace SimsBabi.Core
             world.Notify("La voiture louée est rendue.");
         }
 
-        /// <summary>Une course de plus ; 0 étoile si le client n'a pas noté.</summary>
-        public void AddRide(int given)
+        public void AddRide() => Rides++;
+
+        /// <summary>Note d'un client, de 1 à 5 ; 0 s'il n'en a pas laissé.</summary>
+        public void Rate(int given)
         {
-            Rides++;
             if (given <= 0) return;
             stars += Math.Min(5, given);
             rated++;

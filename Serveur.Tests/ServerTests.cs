@@ -1107,5 +1107,210 @@ namespace SimsBabi.Server.Tests
             Wait(120);
             Assert.That(car.Instance.Cars, Is.Empty, "la voiture d'une absente rentre au garage");
         }
+
+        // ---------------------------------------------------------------- UriGo, gbaka et taxi
+
+        static RemoteTrip TripOf(Phone phone)
+        {
+            PacketReader reader = phone.All(ServerMessage.Trip).Last();
+            reader.Byte();
+            return reader.Trip();
+        }
+
+        static RemoteOffer OfferOf(Phone phone) => phone.All(ServerMessage.Offer).LastOrDefault()?.Offer();
+
+        /// <summary>Laisse tourner le serveur, comme en vrai, jusqu'à ce que la condition soit vraie.</summary>
+        void WaitFor(Func<bool> isTrue, double seconds, string what)
+        {
+            for (double passed = 0; !isTrue(); passed += 0.25)
+            {
+                Assert.That(passed, Is.LessThan(seconds), what);
+                Wait(0.25);
+            }
+        }
+
+        /// <summary>Un chauffeur en ligne, au volant de sa voiture.</summary>
+        Phone JoinDriver(string name)
+        {
+            Phone driver = JoinStreet(name);
+            GetCar(driver);
+            Equip(driver);
+            Board(driver, driver, true);
+            Do(driver, ActionKind.SetWorking, "", 1);
+            Assert.That(driver.Player.IsWorking);
+            return driver;
+        }
+
+        /// <summary>Amène la voiture d'un joueur au bord de la route, à l'arrêt, sans conduire tout le chemin.</summary>
+        void ParkAt(Phone driver, MapPoint place)
+        {
+            Car car = driver.Player.OwnCar;
+            car.State = Roads.Of(car.District.Commune.Id).ParkNear(place);
+            Wait(0.25);
+        }
+
+        /// <summary>Passe dans la commune voisine en roulant vraiment sur la route de sortie.</summary>
+        void CrossTo(Phone driver, string to, ref int step)
+        {
+            Car car = driver.Player.OwnCar;
+            string from = car.District.Commune.Id;
+            StreetMap street = StreetMap.Of(from);
+            MapPoint place = Roads.Of(from).Exits.First(way => way.To == to).Place;
+            float heading = place.X < 2f ? 270f : place.X > street.Width - 2f ? 90f : place.Y < 2f ? 180f : 0f;
+            MapPoint ahead = CarState.Direction(heading);
+            car.State = new CarState { X = place.X - ahead.X * 3f, Y = place.Y - ahead.Y * 3f, Heading = heading, Speed = 8f };
+            DriveFor(driver, 1f, 100, ref step);
+            Assert.That(car.District.Commune.Id, Is.EqualTo(to));
+        }
+
+        [Test]
+        public void Ride_WithAGameDriver_FromTheOrderToTheTip()
+        {
+            Phone aya = Equip(JoinStreet("Aya"));
+            Do(aya, ActionKind.OrderRide, "attecoube");
+            Assert.That(TripOf(aya).Phase, Is.EqualTo(TripPhase.Searching));
+            WaitFor(() => TripOf(aya).Phase == TripPhase.Coming, 25, "le jeu envoie une voiture");
+            RemoteTrip trip = TripOf(aya);
+            Assert.That(trip.CarId, Does.StartWith(RemotePlayer.NpcPrefix));
+            Do(aya, ActionKind.Board, trip.CarId);
+            Assert.That(aya.Player.Boarding, Is.Null, "on attend qu'elle soit là");
+
+            WaitFor(() => TripOf(aya).Phase == TripPhase.Waiting, 185, "la voiture arrive");
+            int money = aya.World.Money;
+            Do(aya, ActionKind.Board, trip.CarId);
+            WaitFor(() => TripOf(aya).Phase == TripPhase.Riding, 60, "Aya monte");
+            Assert.That(TripOf(aya).CanSkip);
+            WaitFor(() => TripOf(aya).Phase == TripPhase.Rating, 240, "on arrive");
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("attecoube"));
+            Assert.That(aya.Player.Car, Is.Null);
+            Assert.That(aya.World.Money, Is.EqualTo(money - trip.Price));
+
+            Do(aya, ActionKind.RateRide, "", 5 + 8 * Fares.Tips[1]);
+            Assert.That(aya.World.Money, Is.EqualTo(money - trip.Price - Fares.Tips[1]));
+            Assert.That(TripOf(aya), Is.Null);
+        }
+
+        [Test]
+        public void Ride_CanBeSkipped_OrCancelledForFree()
+        {
+            Phone aya = Equip(JoinStreet("Aya"));
+            int money = aya.World.Money;
+            Do(aya, ActionKind.OrderRide, "attecoube");
+            WaitFor(() => TripOf(aya).Phase == TripPhase.Coming, 25, "une voiture vient");
+            Do(aya, ActionKind.CancelRide);
+            Assert.That(TripOf(aya), Is.Null);
+            Assert.That(aya.World.Money, Is.EqualTo(money));
+
+            Do(aya, ActionKind.OrderRide, "cocody");
+            WaitFor(() => TripOf(aya).Phase == TripPhase.Waiting, 210, "la voiture arrive");
+            Do(aya, ActionKind.SkipRide);
+            Assert.That(TripOf(aya).Phase, Is.EqualTo(TripPhase.Waiting), "pas avant de monter");
+            Do(aya, ActionKind.Board, TripOf(aya).CarId);
+            WaitFor(() => TripOf(aya).Phase == TripPhase.Riding, 60, "Aya monte");
+            Do(aya, ActionKind.SkipRide);
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("cocody"));
+            Assert.That(TripOf(aya).Phase, Is.EqualTo(TripPhase.Rating));
+            Assert.That(aya.World.Money, Is.EqualTo(money - TripOf(aya).Price));
+        }
+
+        [Test]
+        public void Ride_BetweenPlayers_PaysLessWhenThePairRepeats()
+        {
+            Phone koffi = JoinDriver("Koffi"), aya = Equip(JoinStreet("Aya"));
+            string[] ends = { "attecoube", "yopougon" };
+            int step = 0;
+            for (int turn = 0; turn < 2; turn++)
+            {
+                Do(aya, ActionKind.OrderRide, ends[turn]);
+                RemoteOffer offer = OfferOf(koffi);
+                Assert.That(offer, Is.Not.Null, "le joueur proche passe avant le jeu");
+                Do(koffi, ActionKind.AcceptRide, "", offer.Id);
+                Assert.That(TripOf(aya).PartnerName, Is.EqualTo("Koffi"));
+                ParkAt(koffi, TripOf(koffi).Target);
+                Do(aya, ActionKind.Board, koffi.Id);
+                WaitFor(() => TripOf(aya).Phase == TripPhase.Riding, 60, "Aya monte");
+                Assert.That(TripOf(aya).CanSkip, Is.False, "avec un joueur, on fait vraiment le trajet");
+                int before = koffi.World.Money, paid = aya.World.Money;
+                CrossTo(koffi, ends[turn], ref step);
+                Assert.That(koffi.World.Money, Is.EqualTo(before), "rien avant l'arrivée");
+                ParkAt(koffi, TripOf(koffi).Target);
+                Assert.That(TripOf(aya).Phase, Is.EqualTo(TripPhase.Rating));
+                Assert.That(aya.World.Money, Is.EqualTo(paid - offer.Price));
+                Assert.That(koffi.World.Money, Is.EqualTo(before + (offer.Gain >> turn)));
+                Do(aya, ActionKind.RateRide, "", 4);
+            }
+            Assert.That(koffi.World.Garage.Rides, Is.EqualTo(2));
+            Assert.That(koffi.World.Garage.Rating, Is.LessThan(5f));
+        }
+
+        [Test]
+        public void Ride_GoesOnWithAnotherDriver_WhenTheFirstIsCutOff()
+        {
+            Phone koffi = JoinDriver("Koffi"), aya = Equip(JoinStreet("Aya"));
+            Do(aya, ActionKind.OrderRide, "attecoube");
+            Do(koffi, ActionKind.AcceptRide, "", OfferOf(koffi).Id);
+            ParkAt(koffi, TripOf(koffi).Target);
+            Do(aya, ActionKind.Board, koffi.Id);
+            WaitFor(() => TripOf(aya).Phase == TripPhase.Riding, 60, "Aya monte");
+            int hers = aya.World.Money, his = koffi.World.Money;
+            server.Disconnect(koffi.Player, koffi);
+            WaitFor(() => TripOf(aya).CarId.StartsWith(RemotePlayer.NpcPrefix), 15, "une autre voiture prend le relais");
+            Assert.That(aya.Player.Car, Is.Null);
+            Assert.That(aya.World.Money, Is.EqualTo(hers), "elle ne paie pas la course perdue");
+            Assert.That(koffi.World.Money, Is.EqualTo(his));
+        }
+
+        [Test]
+        public void Ride_IsNeverOfferedToSomeoneBlocked()
+        {
+            Phone koffi = JoinDriver("Koffi"), aya = Equip(JoinStreet("Aya"));
+            Do(aya, ActionKind.Block, koffi.Id);
+            Do(aya, ActionKind.OrderRide, "attecoube");
+            Assert.That(OfferOf(koffi), Is.Null);
+            WaitFor(() => TripOf(aya).Phase == TripPhase.Coming, 5, "le jeu prend le relais tout de suite");
+        }
+
+        [Test]
+        public void Driver_ReceivesClientsFromTheGame()
+        {
+            Phone koffi = JoinDriver("Koffi");
+            WaitFor(() => OfferOf(koffi) != null, 12, "un client appelle");
+            RemoteOffer offer = OfferOf(koffi);
+            Do(koffi, ActionKind.AcceptRide, "", offer.Id);
+            Assert.That(TripOf(koffi).IsDriver);
+            Assert.That(koffi.Player.Instance.Npcs, Has.Count.EqualTo(1), "le client attend au bord de la route");
+            ParkAt(koffi, TripOf(koffi).Target);
+            WaitFor(() => TripOf(koffi).Phase == TripPhase.Riding, 3, "le client monte");
+            int before = koffi.World.Money + koffi.World.Wave.Balance, step = 0;
+            foreach (string next in Roads.Between("yopougon", offer.To)) CrossTo(koffi, next, ref step);
+            Assert.That(koffi.Player.Instance.Npcs, Has.Count.EqualTo(1), "le client suit d'une commune à l'autre");
+            ParkAt(koffi, TripOf(koffi).Target);
+            Assert.That(TripOf(koffi), Is.Null);
+            Assert.That(koffi.World.Money + koffi.World.Wave.Balance, Is.GreaterThanOrEqualTo(before + offer.Gain));
+            Assert.That(koffi.Player.Instance.Npcs, Is.Empty);
+            Assert.That(koffi.World.Garage.Rides, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Gbaka_NeedsNoPhone_AndLosesThePolice()
+        {
+            Phone aya = JoinStreet("Aya");
+            int money = aya.World.Money;
+            Do(aya, ActionKind.OrderRide, "attecoube");
+            Assert.That(aya.All(ServerMessage.Trip).Count == 0 || TripOf(aya) == null, "UriGo demande un téléphone");
+            aya.Player.Instance.Officers.Clear();
+            aya.Player.ChasedUntil = new DateTimeOffset(now).ToUnixTimeMilliseconds() + 60000;
+            Do(aya, ActionKind.TakeTransport, "attecoube", (int)Service.Taxi);
+            Wait(5);
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("yopougon"), "le taxi ne s'arrête pas");
+
+            Do(aya, ActionKind.TakeTransport, "attecoube", (int)Service.Gbaka);
+            Assert.That(TripOf(aya).Phase, Is.EqualTo(TripPhase.Queue));
+            aya.Player.Instance.Officers.Clear();
+            Wait(Fares.Wait(Service.Gbaka) + 1);
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("attecoube"));
+            Assert.That(aya.Player.ChasedUntil, Is.Zero);
+            Assert.That(aya.World.Money, Is.EqualTo(money - Fares.Street(Service.Gbaka, 1)));
+        }
     }
 }

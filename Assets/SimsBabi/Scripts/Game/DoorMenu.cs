@@ -95,7 +95,7 @@ namespace SimsBabi.Game
             foreach (Friend friend in client.Friends)
                 if (friend.HomeId == street.CommuneId) Add(friend.Id, friend.Name, friend, false);
             foreach (RemotePlayer player in client.Players.Values)
-                if (!player.IsOfficer && player.HomeId == street.CommuneId) Add(player.Id, player.Name, client.FindFriend(player.Id), false);
+                if (!player.IsNpc && player.HomeId == street.CommuneId) Add(player.Id, player.Name, client.FindFriend(player.Id), false);
             return nearest;
         }
 

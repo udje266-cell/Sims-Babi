@@ -164,6 +164,7 @@ namespace SimsBabi.Server
                 if (player.Host == null) home.Add("");
                 else home.Add(player.Host.Account.Id).Add(player.Host.Account.Name).Add(player.Host.Account.Look);
                 player.Send(home);
+                SendTrip(player);
                 return;
             }
             player.Send(new PacketWriter(ServerMessage.Place).Add($"{player.District.Commune.Name} {player.Instance.Number}").Add(player.District.Commune.Id).Add(""));
@@ -172,7 +173,9 @@ namespace SimsBabi.Server
             foreach (Player other in player.Instance.Players)
                 if (other != player && CanSee(player, other)) player.Send(Here(other));
             foreach (Officer officer in player.Instance.Officers) player.Send(Here(officer));
+            foreach (Npc npc in player.Instance.Npcs) player.Send(Here(npc));
             SendChase(player);
+            SendTrip(player);
         }
 
         public void Disconnect(Player player, IConnection connection)
@@ -215,6 +218,7 @@ namespace SimsBabi.Server
 
         void Leave(Player player)
         {
+            ForgetTrips(player);
             LeaveHost(player);
             if (player.Instance == null) return;
             StepOut(player);
@@ -431,7 +435,7 @@ namespace SimsBabi.Server
                 SendLife(player);
                 return;
             }
-            if (ApplyPhone(player, action) || ApplyHousing(player, action) || ApplyCar(player, action))
+            if (ApplyPhone(player, action) || ApplyHousing(player, action) || ApplyCar(player, action) || ApplyTrip(player, action))
             {
                 SendLife(player);
                 return;
@@ -754,6 +758,7 @@ namespace SimsBabi.Server
             TickPolice(now);
             TickCalls(now);
             TickCars(now);
+            TickTrips(now);
             TickVisits();
             foreach (Player player in players.Values.ToArray())
             {

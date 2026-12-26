@@ -102,6 +102,16 @@ namespace SimsBabi.Core.Online
         public RemoteCar MyCar => Me != null && Me.IsInCar && cars.TryGetValue(Me.CarId, out RemoteCar car) ? car : null;
         public bool IsDriving => MyCar != null && Me.CarSeat == 0;
 
+        /// <summary>Course en cours, comme client ou chauffeur, et course proposée ; null sinon.</summary>
+        public RemoteTrip Trip { get; private set; }
+        public RemoteOffer Offer { get; private set; }
+
+        /// <summary>Chauffeur UriGo en ligne.</summary>
+        public bool IsWorking { get; private set; }
+
+        /// <summary>Augmente quand l'un des trois change.</summary>
+        public int TripVersion { get; private set; }
+
         /// <summary>Amis et demandes reçues.</summary>
         public IReadOnlyList<Friend> Friends { get; private set; } = Array.Empty<Friend>();
         public IReadOnlyList<Friend> BlockedPlayers { get; private set; } = Array.Empty<Friend>();
@@ -303,6 +313,15 @@ namespace SimsBabi.Core.Online
                 case ServerMessage.CarMoves:
                     if (cars.TryGetValue(packet.Text(), out RemoteCar rolling))
                         rolling.Show(packet.Int(), packet.Long(), packet.Car(), StreetMap.Of(StreetCommuneId), false);
+                    break;
+                case ServerMessage.Trip:
+                    IsWorking = packet.Byte() == 1;
+                    Trip = packet.Trip();
+                    TripVersion++;
+                    break;
+                case ServerMessage.Offer:
+                    Offer = packet.Offer();
+                    TripVersion++;
                     break;
                 case ServerMessage.Honk:
                     if (cars.TryGetValue(packet.Text(), out RemoteCar honking)) HonkReceived?.Invoke(honking);

@@ -128,7 +128,9 @@ namespace SimsBabi.Game
                 nearest = distance;
                 next = exit;
             }
-            if (sign.activeSelf != (next != null)) sign.SetActive(next != null);
+            // Pendant une course, le bandeau du haut dit déjà où aller.
+            bool isShown = next != null && client.Trip == null && client.Offer == null;
+            if (sign.activeSelf != isShown) sign.SetActive(isShown);
             if (next == null) return;
             signText.text = $"Vers {client.World.City.Find(next.To).Name}";
             if (next.To == prepared) return;

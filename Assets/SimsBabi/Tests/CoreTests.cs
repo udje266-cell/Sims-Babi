@@ -1017,5 +1017,26 @@ namespace SimsBabi.Core.Tests
                 }
             }
         }
+
+        [Test]
+        public void GameDriver_ReachesItsClient_InEveryCommune()
+        {
+            CarModel model = CarModel.All[0];
+            foreach (Commune commune in Abidjan.City.Communes)
+            {
+                Online.Roads roads = Online.Roads.Of(commune.Id);
+                foreach (Online.RoadExit exit in roads.Exits)
+                {
+                    MapPoint place = Online.StreetMap.Of(commune.Id).Spawn;
+                    Online.CarState car = roads.ArriveFrom(exit.To, 0f);
+                    var pilot = new Online.Pilot(roads.Route(car.Place, place));
+                    int steps = 0;
+                    // Deux minutes au plus, à vingt pas par seconde.
+                    while (!pilot.IsDone(car) && steps++ < 2400) pilot.Advance(ref car, model, roads, false);
+                    Assert.Less(steps, 2400, $"{commune.Id}, depuis {exit.To}");
+                    Assert.Less(Online.StreetMap.Distance(car.Place, roads.ParkNear(place).Place), 6f, $"{commune.Id}, depuis {exit.To}");
+                }
+            }
+        }
     }
 }

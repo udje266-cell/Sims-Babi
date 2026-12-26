@@ -31,13 +31,16 @@ namespace SimsBabi.Game
         public KioskMenu Kiosks { get; }
         public DoorMenu Doors { get; }
         public CarMenu Cars { get; }
+        public TripHud Trips { get; }
         readonly DriveHud driving;
+        readonly TravelMenu travel;
 
         /// <summary>Prénoms et bulles, sous le reste de l'interface.</summary>
         public RectTransform Labels { get; }
 
         /// <param name="onPhone">Sort ou range le téléphone.</param>
-        public StreetHud(RectTransform parent, OnlineClient client, Action onPhone)
+        /// <param name="openRides">Ouvre UriGo sur le téléphone.</param>
+        public StreetHud(RectTransform parent, OnlineClient client, Action onPhone, Action openRides)
         {
             this.client = client;
             root = Ui.Fill(parent, "Rue");
@@ -73,11 +76,11 @@ namespace SimsBabi.Game
 
             RectTransform auto = Ui.Dock(root, 1f, -Ui.Margin - Ui.DockWidth(3) - 12f, 1);
             carDock = auto.gameObject;
-            Ui.DockButton(auto, 0, "Voiture", "voiture", () =>
+            Ui.DockButton(auto, 0, "Trajet", "voiture", () =>
             {
                 CloseCard();
                 friends.Close();
-                Cars.Toggle();
+                travel.Toggle();
             });
 
             law = new LawHud(root, client);
@@ -87,6 +90,8 @@ namespace SimsBabi.Game
             Doors = new DoorMenu(outside, client);
             Cars = new CarMenu(outside, client);
             driving = new DriveHud(outside, client);
+            travel = new TravelMenu(outside, client, Cars);
+            Trips = new TripHud(outside, client, openRides);
             friends = new FriendsPanel(root, client, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 144f), friend => ShowPlayer(friend.Id, friend.Name), null);
             client.ChatReceived += (author, text) => chat.Add(author.Name, text);
             client.HomeChatReceived += (author, text) =>
@@ -117,7 +122,7 @@ namespace SimsBabi.Game
         {
             // Un ami qui n'est pas dans cette rue n'a que son prénom.
             bool isHere = client.Players.TryGetValue(id, out RemotePlayer player);
-            if (isHere && player.IsOfficer) return;
+            if (isHere && player.IsNpc) return;
             bool isWanted = isHere && player.Wanted > 0;
             // Dans une maison, on se parle ; dans la rue, la discussion suffit.
             int first = client.IsVisiting ? 1 : 0;
@@ -176,6 +181,7 @@ namespace SimsBabi.Game
                 chat.Clear();
                 CloseCard();
                 Cars.Close();
+                travel.Close();
                 friends.Close();
             }
             if (outside.gameObject.activeSelf == client.IsVisiting) outside.gameObject.SetActive(!client.IsVisiting);

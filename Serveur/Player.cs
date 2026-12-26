@@ -36,6 +36,16 @@ namespace SimsBabi.Server
         /// <summary>Sa voiture, si elle est dans une rue ; puis celle où il est assis, et celle vers laquelle il marche.</summary>
         public Car OwnCar, Car, Boarding;
         public bool WantsToDrive;
+
+        /// <summary>Chauffeur UriGo en ligne, la course qu'on lui propose, et l'heure du prochain client du jeu.</summary>
+        public bool IsWorking;
+        public Trip Offered;
+        public long NextGuest;
+
+        /// <summary>Gbaka, woro-woro ou taxi attendu, sa destination, et l'heure du départ ou 0.</summary>
+        public Service Transport;
+        public string TransportTo = "";
+        public long LeavesAt;
         public long LostAt;
         public long NextLife, NextFullLife;
 

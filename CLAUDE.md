@@ -46,6 +46,12 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - La route qui sort d'une commune mène à la commune voisine, avec tous les passagers.
   - Limite de 40 km/h, tolérance de 5. Un policier à moins de 20 mètres met 10 000 F d'amende, une fois par minute au plus.
   - Reste à faire : feux, bouchons, péage, moto, gbaka et woro-woro, police en voiture.
+- UriGo (étape 7) : réglages proposés, que le créateur peut changer.
+  - Prix : 400 F de base et 400 F par commune traversée ; bouchons (7 h à 9 h 30 et 17 h à 20 h) +30 %, nuit +20 %, Confort +40 %. Commission de 20 %.
+  - On commande dans la rue, avec un téléphone à applications et une puce. Les chauffeurs joueurs en ligne, à deux communes au plus, ont 20 secondes pour accepter ; sinon le jeu envoie sa voiture. Elle attend le client 60 secondes. On paie à l'arrivée, puis on note et on laisse 0, 200 ou 500 F.
+  - Passer le trajet : seulement avec un chauffeur du jeu. Le chauffeur du client perd le réseau ou abandonne : une autre voiture vient, rien n'est payé.
+  - Chauffeur joueur : au volant de sa voiture, il reçoit aussi des clients du jeu, qui notent la vitesse, les chocs et les amendes. Confort après 10 courses et 4,6 de note. La même paire de joueurs gagne deux fois moins à chaque nouvelle course du jour.
+  - Sans téléphone, bouton « Trajet » dans la rue : gbaka (100 F + 100 F par commune, départ en 15 s), woro-woro (150 + 150, 9 s), taxi (300 + 300, 4 s), en liquide. Le gbaka fait perdre la trace à la police ; le taxi et le woro-woro ne s'arrêtent pas pour un joueur poursuivi.
 
 # VISION
 Jeu mobile Android en 3D, en ligne, toujours en paysage, sous Unity 6. Une simulation de vie à Abidjan : créer son personnage, se loger, travailler, conduire, se faire des amis. Référence de style et de profondeur : Les Sims 3 sur mobile. Personnages, objets, logos et noms originaux, aucune marque réelle.

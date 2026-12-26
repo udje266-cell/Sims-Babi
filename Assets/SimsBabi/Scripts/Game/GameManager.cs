@@ -217,7 +217,7 @@ namespace SimsBabi.Game
         void StartLife()
         {
             phone = new PhoneScreen(handheld, client, StartTour);
-            streetHud = new StreetHud(screens, client, phone.Toggle);
+            streetHud = new StreetHud(screens, client, phone.Toggle, phone.OpenRides);
             streetHud.Root.SetActive(false);
             home = CreateChild<HomeScene>("Maison");
             home.Initialize(client, client.World, shapes, cameraRig, gameCamera);
@@ -412,6 +412,7 @@ namespace SimsBabi.Game
             streetHud.Kiosks.Tick(gameCamera, labelScale);
             streetHud.Doors.Tick(gameCamera, labelScale);
             streetHud.Cars.Tick(gameCamera, labelScale);
+            streetHud.Trips.Tick(gameCamera, labelScale);
         }
 
         static bool IsDark(float hour) => hour < 6.2f || hour > 18.6f;

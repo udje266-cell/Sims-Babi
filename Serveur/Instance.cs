@@ -11,6 +11,9 @@ namespace SimsBabi.Server
         public readonly List<Player> Players = new List<Player>();
         public readonly List<Officer> Officers = new List<Officer>();
         public readonly List<Car> Cars = new List<Car>();
+
+        /// <summary>Chauffeurs et clients gérés par le jeu.</summary>
+        public readonly List<Npc> Npcs = new List<Npc>();
         public long NextPolice;
     }
 
