@@ -194,11 +194,12 @@ namespace SimsBabi.Core.Online
         public bool IsClear(CarState state, float halfWidth, float halfLength)
         {
             MapPoint ahead = CarState.Direction(state.Heading);
-            // Moins d'un mètre entre deux points : un poteau ne passe pas au travers.
+            // Moins d'un mètre entre deux points, même pour un gbaka : un poteau ne passe pas au travers.
+            int sides = halfWidth > 1f ? 3 : 2;
             for (int along = -LengthPoints; along <= LengthPoints; along++)
-                for (int across = -1; across <= 1; across++)
+                for (int across = 0; across <= sides; across++)
                 {
-                    float forward = along * halfLength / LengthPoints, right = across * halfWidth;
+                    float forward = along * halfLength / LengthPoints, right = (across * 2f / sides - 1f) * halfWidth;
                     if (!CanRoll(state.X + ahead.X * forward + ahead.Y * right, state.Y + ahead.Y * forward - ahead.X * right)) return false;
                 }
             return true;

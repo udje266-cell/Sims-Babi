@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace SimsBabi.Core.Online
 {
@@ -23,14 +24,33 @@ namespace SimsBabi.Core.Online
         const int MaxTries = 4, StubbornTries = 2, StepsBack = 8;
         const float Touch = 0.001f, SameSpotMeters = 8f;
 
+        /// <summary>Pour sortir d'une impasse : des gestes d'une demi-seconde, essayés d'avance en nombre limité.</summary>
+        const int MoveSteps = 10, MostMoves = 3000, PathBehind = 4, PathAhead = 14, GoalAhead = 6;
+        const int RankBits = 20, RankMask = (1 << RankBits) - 1;
+        const float BackOnPathMeters = 1.2f, BackOnPathDegrees = 25f, TurnBackCost = 1.5f, RubCost = 0.3f;
+
         static readonly sbyte[] Wheels = { -100, -70, -40, -15, 0, 15, 40, 70, 100 };
         static readonly sbyte[] BackWheels = { -100, 100, 0 };
+
+        /// <summary>Un geste essayé d'avance, et celui qu'il prolonge.</summary>
+        struct Move
+        {
+            public CarState Car;
+            public CarInput Input;
+            public int After;
+            public float Cost;
+        }
 
         readonly MapPoint[] path;
         int index, tries;
         long movedAt, queuedAt, backUntil;
         sbyte backWheel;
         MapPoint stuckAt;
+
+        /// <summary>La manœuvre en cours, et l'endroit du chemin où elle ramène la voiture.</summary>
+        CarInput[] escape;
+        int escapeTo;
+        long escapeAt;
 
         /// <summary>Allure en ligne droite, en mètres par seconde.</summary>
         public float Cruise = 8f;
@@ -60,6 +80,14 @@ namespace SimsBabi.Core.Online
         /// <param name="room">Mètres libres devant : feu, ou voiture qui précède.</param>
         public CarInput Next(CarState car, CarModel model, Roads roads, long now, bool isHeldUp, float room = float.PositiveInfinity)
         {
+            if (escape != null)
+            {
+                int turn = (int)((now - escapeAt) / (MoveSteps * Drive.StepMilliseconds));
+                if (turn < escape.Length && (escape[turn].Pedals < 0 || !isHeldUp && car.Speed <= SafeSpeed(room))) return escape[turn];
+                if (turn >= escape.Length) index = escapeTo;
+                escape = null;
+                movedAt = queuedAt = now;
+            }
             if (now < backUntil) return new CarInput { Pedals = -100, Wheel = backWheel };
             if (backUntil > 0)
             {
@@ -73,7 +101,11 @@ namespace SimsBabi.Core.Online
             bool isMoving = Math.Abs(car.Speed) > 0.2f;
             if (isMoving || isHeldUp || room < WaitingRoom || movedAt == 0) movedAt = now;
             if (isMoving || isHeldUp || queuedAt == 0) queuedAt = now;
-            if (now - movedAt > StillMilliseconds || now - queuedAt > QueueMilliseconds) PlanBack(car, model, roads, now);
+            if (now - movedAt > StillMilliseconds || now - queuedAt > QueueMilliseconds)
+            {
+                PlanBack(car, model, roads, now);
+                if (escape != null) return Brake(car);
+            }
             return input.Pedals > 0 ? Avoid(car, input, model, roads) : input;
         }
 
@@ -129,6 +161,8 @@ namespace SimsBabi.Core.Online
             // Coincée plusieurs fois au même endroit : elle recule plus loin.
             tries = StreetMap.Distance(stuckAt, car.Place) < SameSpotMeters ? tries + 1 : 0;
             stuckAt = car.Place;
+            // Une fois sur deux, une vraie manœuvre, en plusieurs temps : elle demande plus de calcul.
+            if (tries % 2 == 1 && PlanEscape(car, model, roads, now)) return;
             MapPoint goal = Ahead(5);
             float best = float.MinValue;
             int length = BackEvery * 2;
@@ -159,6 +193,77 @@ namespace SimsBabi.Core.Online
             }
             backUntil = now + length * Drive.StepMilliseconds;
         }
+
+        /// <summary>
+        /// Cherche une suite de marches avant et arrière qui remet la voiture sur son chemin, dans le bon sens. Le calcul est le même que
+        /// celui de la conduite : il suffit de rejouer les gestes trouvés.
+        /// </summary>
+        bool PlanEscape(CarState car, CarModel model, Roads roads, long now)
+        {
+            int first = Math.Max(0, index - PathBehind), last = Math.Min(path.Length - 2, index + PathAhead);
+            if (last < first) return false;
+            MapPoint goal = Ahead(GoalAhead);
+            float axis = Along(Math.Min(path.Length - 2, index + GoalAhead), car.Heading);
+            var moves = new List<Move> { new Move { Car = car, After = -1 } };
+            // L'espoir, puis le rang du geste, dans un seul nombre : le plus prometteur sort en premier.
+            var queue = new SortedSet<long> { 0 };
+            var seen = new HashSet<long>();
+            for (int looked = 0; looked < MostMoves && queue.Count > 0; looked++)
+            {
+                long best = queue.Min;
+                queue.Remove(best);
+                int at = (int)(best & RankMask);
+                Move move = moves[at];
+                if (at > 0 && Rejoins(move.Car, first, last, model, roads, out escapeTo))
+                {
+                    var gestures = new List<CarInput>();
+                    for (; moves[at].After >= 0; at = moves[at].After) gestures.Add(moves[at].Input);
+                    gestures.Reverse();
+                    escape = gestures.ToArray();
+                    // Les gestes commencent au pas suivant.
+                    escapeAt = now + Drive.StepMilliseconds;
+                    return true;
+                }
+                for (int gear = 1; gear >= -1; gear -= 2)
+                    foreach (sbyte wheel in BackWheels)
+                    {
+                        var next = new Move { Car = move.Car, Input = new CarInput { Pedals = (sbyte)(gear * 100), Wheel = wheel }, After = at, Cost = move.Cost + 1f };
+                        if (at > 0 && next.Input.Pedals != move.Input.Pedals) next.Cost += TurnBackCost;
+                        for (int step = 0; step < MoveSteps; step++)
+                            if (Drive.Advance(ref next.Car, next.Input, model, roads, false) > Touch) next.Cost += RubCost;
+                        if (!seen.Add(PlaceOf(next.Car)) || roads.ExitAt(next.Car.X, next.Car.Y) != null) continue;
+                        float hope = StreetMap.Distance(next.Car.Place, goal) * 1.2f + Math.Abs(Drive.Between(next.Car.Heading, axis)) / 45f;
+                        queue.Add((long)((next.Cost + hope) * 1000f) << RankBits | (uint)moves.Count);
+                        moves.Add(next);
+                    }
+            }
+            return false;
+        }
+
+        /// <summary>Deux gestes qui mènent presque au même endroit, dans le même sens, ne comptent qu'une fois.</summary>
+        static long PlaceOf(CarState car) =>
+            (((long)Math.Round(car.X * 2f) + 100L) * 10000L + (long)Math.Round(car.Y * 2f) + 100L) * 100L + (long)Math.Round(car.Heading / 15f) % 24L * 2L + (car.Speed < 0f ? 1L : 0L);
+
+        /// <summary>Vrai si la voiture est revenue sur son chemin et peut le suivre un moment sans rien toucher.</summary>
+        bool Rejoins(CarState car, int first, int last, CarModel model, Roads roads, out int at)
+        {
+            for (at = last; at >= first; at--)
+            {
+                if (car.Speed < 0f || StreetMap.Distance(path[at], car.Place) >= BackOnPathMeters || Math.Abs(Drive.Between(car.Heading, Along(at, car.Heading))) >= BackOnPathDegrees) continue;
+                MapPoint aim = path[Math.Min(path.Length - 1, at + PathBehind)];
+                CarState end = car;
+                for (int step = 0; step < LookSteps; step++)
+                {
+                    float gap = Drive.Between(end.Heading, Heading(end.Place, aim, end.Heading));
+                    if (Drive.Advance(ref end, new CarInput { Pedals = 100, Wheel = (sbyte)Math.Max(-100f, Math.Min(100f, gap * 3f)) }, model, roads, false) > Touch) return false;
+                }
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>Le sens du chemin à cet endroit.</summary>
+        float Along(int at, float otherwise) => Heading(path[at], path[at + 1], otherwise);
 
         /// <summary>Joue un geste d'avance. Renvoie le nombre de pas avant un choc, ou tous.</summary>
         static int Try(CarState car, CarInput input, CarModel model, Roads roads, int steps, out CarState end)

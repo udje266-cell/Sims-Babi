@@ -1628,7 +1628,8 @@ namespace SimsBabi.Server.Tests
             Assert.That(koffi.Player.Instance.Npcs, Has.Count.EqualTo(1), "le client suit d'une commune à l'autre");
             ParkAt(koffi, TripOf(koffi).Target);
             Assert.That(TripOf(koffi), Is.Null);
-            Assert.That(koffi.World.Money + koffi.World.Wave.Balance, Is.GreaterThanOrEqualTo(before + offer.Gain));
+            // Le jeu tire la destination : par le pont, le chauffeur avance le péage, compris dans le prix du client.
+            Assert.That(koffi.World.Money + koffi.World.Wave.Balance, Is.GreaterThanOrEqualTo(before + offer.Gain - Roads.Toll("yopougon", offer.To)));
             Assert.That(koffi.Player.Instance.Npcs, Is.Empty);
             Assert.That(koffi.World.Garage.Rides, Is.EqualTo(1));
         }

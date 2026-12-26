@@ -196,7 +196,7 @@ Le protocole passe à la version 12.
 
 ## Conduite automatique
 
-Elle se passe sur le téléphone : elle produit les mêmes gestes qu'un doigt, que le serveur rejoue comme d'habitude. Elle suit le trajet du GPS avec `Pilot`, le même code que les voitures du jeu : il garde sa droite, s'arrête aux feux, essaie chaque geste 0,7 seconde d'avance pour éviter les murs, et cherche une marche arrière quand elle est coincée. Le serveur ne la distingue pas d'un joueur.
+Elle se passe sur le téléphone : elle produit les mêmes gestes qu'un doigt, que le serveur rejoue comme d'habitude. Elle suit le trajet du GPS avec `Pilot`, le même code que les voitures du jeu : il garde sa droite, s'arrête aux feux, essaie chaque geste 0,7 seconde d'avance pour éviter les murs, et cherche une marche arrière quand elle est coincée. Si cela ne suffit pas, il essaie d'avance des suites de marches avant et arrière (`PlanEscape`) jusqu'à en trouver une qui le remet sur son chemin. Le serveur ne la distingue pas d'un joueur.
 
 ## Pourquoi un serveur .NET
 

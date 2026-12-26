@@ -1586,6 +1586,16 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
+        public void WideVan_NeverStandsAcrossAPost()
+        {
+            // À Adjamé, un étal d'un mètre de large : un gbaka se glissait par-dessus et y restait coincé.
+            CarModel van = CarModel.Find("gbaka");
+            Online.Roads roads = Online.Roads.Of("adjame");
+            for (float x = 49f; x <= 51f; x += 0.05f)
+                Assert.IsFalse(roads.IsClear(new Online.CarState { X = x, Y = 4f, Heading = 180f }, van.HalfWidth, van.HalfLength), $"x = {x}");
+        }
+
+        [Test]
         public void AutoDrive_CrossesEveryCommune_ToEveryExit()
         {
             foreach (Commune commune in Abidjan.City.Communes)
