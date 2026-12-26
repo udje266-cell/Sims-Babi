@@ -19,3 +19,11 @@ python3 fabrique.py squelettes          # squelettes et gestes : Resources/Model
 - Les gestes (marcher, s'asseoir, applaudir…) viennent des anciens personnages du jeu.
 - Les vêtements d'UMA portent le logo d'une vraie marque : `garde.py` l'efface. À vérifier pour chaque vêtement ajouté.
 - Les animations « Challenger » d'UMA ne sont pas sous licence MIT : ne pas les reprendre.
+
+## Corps, vêtements et cheveux
+- `formes.py` : la corpulence, le ventre, les muscles et les hanches sont des déplacements continus de la peau, et non des os étirés. Vêtements et cheveux reprennent le déplacement et les attaches de la peau qu'ils couvrent.
+- `jupes.py` : la jupe est construite autour des hanches, d'une seule pièce ; le bas des robes reprend le même tour. Une doublure ferme l'intérieur.
+- `anim.py` : la pose debout et la marche sont écrites ici. S'asseoir, applaudir et sauter viennent toujours des gestes d'origine.
+- `garderobe.py` : `CURSEURS` donne pour chaque curseur la part de sa course qui reste propre. `OS_FIXES`, `VISAGE_FIXE` et `FORMES_FIXES` distinguent la femme et l'homme.
+- Refaire une partie seulement : `fabrique.py habits`, `tetes`, `corps`, `visage`, `mailles`, `textures` ou `squelettes`.
+- Après un changement de corpulence, remesurer les tables de `Core/BodyMeasures.cs`.

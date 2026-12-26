@@ -97,8 +97,8 @@ haut_f|Sweat à capuche|Hoodie_turquoise|Personnage/f_haut_7|1|0|f_haut_7
 haut_f|Veste zippée|jacket_hive.001|Personnage/f_haut_8|1|0|f_haut_8
 bas_f|Jean|sportwear_pants_granit|Personnage/f_bas_0|0|0|f_bas_0
 bas_f|Pantalon|sportwear_pants_granit|Personnage/f_bas_1|1|0|f_bas_1
-bas_f|Jupe|skirt_turquoise|Personnage/f_bas_2|1|0|f_bas_2
-bas_f|Jupe en pagne|skirt_turquoise|Personnage/f_bas_3|0|0|f_bas_3
+bas_f|Jupe|jupe|Personnage/f_bas_2|1|0|f_bas_2
+bas_f|Jupe en pagne|jupe|Personnage/f_bas_3|0|0|f_bas_3
 bas_f|Legging|tights_gray|Personnage/f_bas_4|1|0|f_bas_4
 bas_f|Short|shorts_turquoise|Personnage/f_bas_5|1|0|f_bas_5
 chaussures_f|Pieds nus||Personnage/f_chaussures_0|0|0|f_chaussures_0

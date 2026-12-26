@@ -63,3 +63,38 @@ def poser(K,src,clip,t):
     for h in list(K.b): go(h)
     e=(X['Head'][1])/src.haut;d=(P['Body'][1]-src.lie['Body'][1])*e;hb=K.b[K.i['Hips']];gp=W0[hb['parent']][:3,:3] if hb['parent'] in W0 else np.eye(3);hb['p']=hb['p']+np.linalg.inv(gp)@d;out['Hips_p']=hb['p']
     return out
+def os_vers(K,n,enfant,d):
+    """Tourne l'os n pour que son enfant parte dans la direction d (repère du corps : x à gauche de l'écran, z devant)."""
+    W=K.monde();h=K.i[n];a=W[K.i[enfant]][:3,3]-W[h][:3,3];R=entre(a,np.array(d,float));p=K.b[h]['parent'];gp=rn(W[p][:3,:3]);K.b[h]['r']=mq(gp.T@R@rn(W[h][:3,:3]))
+def tourne(K,n,axe,angle):
+    """Ajoute une petite rotation autour d'un axe du monde."""
+    W=K.monde();h=K.i[n];a=np.array(axe,float);a/=np.linalg.norm(a);c,s=np.cos(angle),np.sin(angle);x=np.array([[0,-a[2],a[1]],[a[2],0,-a[0]],[-a[1],a[0],0]]);R=np.eye(3)+s*x+(1-c)*x@x;gp=rn(W[K.b[h]['parent']][:3,:3]);K.b[h]['r']=mq(gp.T@R@rn(W[h][:3,:3]))
+DUREE_REPOS=5.
+def repos(K,t):
+    """Debout, détendu : jambes droites, bras le long du corps, un souffle et un léger balancement."""
+    a=2*np.pi*t/DUREE_REPOS;souffle=np.sin(a);bal=np.sin(a+.8)
+    pied={c:rn(K.monde()[K.i[c+'Foot']][:3,:3]) for c in('Left','Right')}
+    tourne(K,'Spine',(1,0,0),-.012*souffle);tourne(K,'Spine1',(1,0,0),-.012*souffle);tourne(K,'Head',(1,0,0),.018*souffle);tourne(K,'Head',(0,1,0),.05*bal)
+    for c,s in(('Left',-1),('Right',1)):
+        os_vers(K,c+'UpLeg',c+'Leg',(s*.045,-1,.012));os_vers(K,c+'Leg',c+'Foot',(s*.035,-1,-.035))
+        # le pied reste à plat
+        h=K.i[c+'Foot'];gp=rn(K.monde()[K.b[h]['parent']][:3,:3]);K.b[h]['r']=mq(gp.T@pied[c])
+        os_vers(K,c+'Arm',c+'ForeArm',(s*(.20+.008*souffle),-1,.015));os_vers(K,c+'ForeArm',c+'Hand',(s*.075,-1,.20+.02*bal))
+        W=K.monde();d=W[K.i[c+'HandFinger03_01']][:3,3]-W[K.i[c+'Hand']][:3,3];os_vers(K,c+'Hand',c+'HandFinger03_01',(s*.02,-1,.16))
+    return {n:K.b[K.i[n]]['r'] for n in MAP if n in K.i}
+DUREE_MARCHE=1.04
+def marche(K,t):
+    """Pas naturel : talon posé, pied qui se déroule, genou qui plie juste assez, bras opposés aux jambes."""
+    W0=K.monde();pied={c:rn(W0[K.i[c+'Foot']][:3,:3]) for c in('Left','Right')};sol={c:[W0[K.i[c+n]][1,3] for n in('Foot','ToeBase')] for c in('Left','Right')};rad=np.radians;f=t/DUREE_MARCHE;cos=lambda p:np.cos(2*np.pi*p)
+    bosse=lambda p,c,l:np.exp(-(((p-c+.5)%1-.5)/l)**2)
+    tourne(K,'Hips',(0,1,0),rad(4)*cos(f));tourne(K,'Spine',(0,1,0),-rad(4)*cos(f));tourne(K,'Spine1',(0,1,0),-rad(5)*cos(f));tourne(K,'Spine',(1,0,0),rad(2.5));tourne(K,'Neck',(0,1,0),rad(4)*cos(f));tourne(K,'Hips',(0,0,1),rad(1.6)*np.sin(2*np.pi*f))
+    for c,s,d in(('Left',-1,0),('Right',1,.5)):
+        p=(f+d)%1;cuisse=rad(22*cos(p)+2);genou=rad(5+13*bosse(p,.13,.09)+54*bosse(p,.74,.125))
+        os_vers(K,c+'UpLeg',c+'Leg',(s*.03,-np.cos(cuisse),np.sin(cuisse)));os_vers(K,c+'Leg',c+'Foot',(s*.02,-np.cos(cuisse-genou),np.sin(cuisse-genou)))
+        # pointe du pied : levée au contact, à plat, puis poussée
+        a=rad(-14*bosse(p,0,.07)+38*bosse(p,.61,.10)+8*bosse(p,.80,.10));x=np.array([[1,0,0],[0,np.cos(a),-np.sin(a)],[0,np.sin(a),np.cos(a)]]);h=K.i[c+'Foot'];gp=rn(K.monde()[K.b[h]['parent']][:3,:3]);K.b[h]['r']=mq(gp.T@x@pied[c])
+        o=rad(-19*cos(p)+1);b=rad(16+9*max(0,-cos(p)))
+        os_vers(K,c+'Arm',c+'ForeArm',(s*.20,-np.cos(o),np.sin(o)));os_vers(K,c+'ForeArm',c+'Hand',(s*.05,-np.cos(o+b),np.sin(o+b)));os_vers(K,c+'Hand',c+'HandFinger03_01',(s*.01,-np.cos(o+b),np.sin(o+b)+.04))
+    # le pied le plus bas touche toujours le sol
+    W=K.monde();bas=min(W[K.i[c+n]][1,3]-sol[c][i] for c in('Left','Right') for i,n in enumerate(('Foot','ToeBase')))
+    h=K.b[K.i['Hips']];gp=rn(W[h['parent']][:3,:3]);h['p']=h['p']+gp.T@np.array([0,-bas,0]);r={n:K.b[K.i[n]]['r'] for n in MAP if n in K.i};r['Hips_p']=h['p'];return r

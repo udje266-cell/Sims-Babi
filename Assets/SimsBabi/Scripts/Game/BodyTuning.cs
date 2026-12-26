@@ -6,15 +6,16 @@ using UnityEngine;
 namespace SimsBabi.Game
 {
     /// <summary>
-    /// Curseurs du visage et du corps, repris d'UMA : chacun agrandit, déplace ou tourne des os.
-    /// Lu dans Personnage/reglages, dans le même ordre que Wardrobe.Sliders, puis la corpulence.
+    /// Curseurs du visage et du corps : chacun agrandit, déplace ou tourne des os, ou pousse une forme du maillage.
+    /// Lu dans Personnage/reglages, dans le même ordre que Wardrobe.Sliders, puis la corpulence,
+    /// puis ce qui distingue toujours une femme et un homme.
     /// </summary>
     public static class BodyTuning
     {
         const int CurvePoints = 9;
         const int NoShape = 255;
 
-        enum EffectKind : byte { Scale, Move, Turn, Pose }
+        enum EffectKind : byte { Scale, Move, Turn, Pose, Shape }
 
         sealed class BonePose
         {
@@ -27,6 +28,8 @@ namespace SimsBabi.Game
         {
             public EffectKind Kind;
             public string Bone;
+            /// <summary>Numéro de la forme du maillage, pour EffectKind.Shape.</summary>
+            public int Shape;
             /// <summary>Échelle ou déplacement ; pour une rotation, l'axe multiplié par l'angle en radians.</summary>
             public Vector3 Vector;
             public float[] Curve;
@@ -50,33 +53,55 @@ namespace SimsBabi.Game
 
         /// <summary>Change les os du squelette. Il doit être au repos.</summary>
         /// <param name="values">Un curseur par octet ; 128 est la position neutre.</param>
-        /// <param name="fatness">Corpulence de 0 à 1, tirée du poids : le dernier réglage du fichier.</param>
-        public static void Apply(byte[] values, float fatness, Dictionary<string, Transform> bones)
+        /// <param name="fatness">Corpulence de 0 à 1, tirée du poids.</param>
+        /// <param name="sex">0 = femme, 1 = homme.</param>
+        public static void Apply(byte[] values, float fatness, int sex, Dictionary<string, Transform> bones)
         {
-            int last = Sliders.Length - 1;
-            for (int i = 0; i < last && i < values.Length; i++)
-                foreach (Effect effect in Sliders[i].Effects) Apply(effect, effect.At(Share(values[i])), bones);
-            foreach (Effect effect in Sliders[last].Effects) Apply(effect, effect.At(fatness), bones);
+            for (int i = 0; i < Sliders.Length; i++)
+            {
+                float position = PositionOf(i, values, fatness, sex);
+                if (position < 0f) continue;
+                foreach (Effect effect in Sliders[i].Effects) Apply(effect, effect.At(position), bones);
+            }
         }
 
-        /// <summary>Force de chaque déformation du visage, par numéro de forme.</summary>
-        public static Dictionary<int, float> ShapesOf(byte[] values)
+        /// <summary>Force de chaque déformation du maillage, par numéro de forme.</summary>
+        public static Dictionary<int, float> ShapesOf(byte[] values, float fatness, int sex)
         {
             var strengths = new Dictionary<int, float>();
-            for (int i = 0; i < Sliders.Length && i < values.Length; i++)
+            for (int i = 0; i < Sliders.Length; i++)
             {
-                float side = (Share(values[i]) - 0.5f) * 2f;
-                int shape = side < 0f ? Sliders[i].LowShape : Sliders[i].HighShape;
-                if (shape != NoShape && side != 0f) strengths[shape] = Mathf.Abs(side);
+                float position = PositionOf(i, values, fatness, sex);
+                if (position < 0f) continue;
+                float side = (position - 0.5f) * 2f;
+                Push(strengths, side < 0f ? Sliders[i].LowShape : Sliders[i].HighShape, Mathf.Abs(side));
+                foreach (Effect effect in Sliders[i].Effects)
+                    if (effect.Kind == EffectKind.Shape) Push(strengths, effect.Shape, effect.At(position));
             }
             return strengths;
+        }
+
+        static void Push(Dictionary<int, float> strengths, int shape, float amount)
+        {
+            if (shape == NoShape || Mathf.Abs(amount) < 0.0001f) return;
+            strengths.TryGetValue(shape, out float before);
+            strengths[shape] = before + amount;
+        }
+
+        /// <summary>Position d'un réglage, de 0 à 1 ; négative s'il ne concerne pas ce personnage.</summary>
+        static float PositionOf(int slider, byte[] values, float fatness, int sex)
+        {
+            int fatnessPlace = Sliders.Length - 3;
+            if (slider == fatnessPlace) return fatness;
+            if (slider > fatnessPlace) return slider - fatnessPlace - 1 == sex ? 0.5f : -1f;
+            return slider < values.Length ? Share(values[slider]) : 0.5f;
         }
 
         static float Share(byte value) => value <= 128 ? value / 256f : 0.5f + (value - 128) / 254f;
 
         static void Apply(Effect effect, float amount, Dictionary<string, Transform> bones)
         {
-            if (Mathf.Abs(amount) < 0.0001f) return;
+            if (effect.Kind == EffectKind.Shape || Mathf.Abs(amount) < 0.0001f) return;
             if (effect.Kind == EffectKind.Pose)
             {
                 foreach (BonePose pose in effect.Poses)
@@ -116,7 +141,12 @@ namespace SimsBabi.Game
 
         static Effect ReadEffect(BinaryReader reader, string[] bones)
         {
-            var effect = new Effect { Kind = (EffectKind)reader.ReadByte(), Bone = bones[reader.ReadByte()], Vector = ReadVector(reader), Curve = new float[CurvePoints] };
+            var kind = (EffectKind)reader.ReadByte();
+            int target = reader.ReadByte();
+            var effect = new Effect
+            {
+                Kind = kind, Shape = target, Bone = kind == EffectKind.Shape ? null : bones[target], Vector = ReadVector(reader), Curve = new float[CurvePoints]
+            };
             for (int i = 0; i < CurvePoints; i++) effect.Curve[i] = reader.ReadSingle();
             effect.Poses = new BonePose[reader.ReadByte()];
             for (int i = 0; i < effect.Poses.Length; i++)
