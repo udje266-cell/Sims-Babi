@@ -9,6 +9,7 @@ using SimsBabi.Core.Online;
 string address = args[0];
 int count = int.Parse(args[1]), seconds = int.Parse(args[2]);
 var random = new Random(1);
+StreetMap street = StreetMap.Of("yopougon");
 var bots = new OnlineClient[count];
 for (int i = 0; i < count; i++)
 {
@@ -33,7 +34,7 @@ while (watch.Elapsed.TotalSeconds < seconds)
             bots[i].Do(ActionKind.WalkHome, "", Protocol.Encode(new Cell(random.Next(3, 7), random.Next(3, 6))));
             continue;
         }
-        bots[i].MoveTo(new MapPoint((float)random.NextDouble() * 60f, (float)random.NextDouble() * 16f));
+        bots[i].MoveTo(new MapPoint((float)random.NextDouble() * street.Width, (float)random.NextDouble() * street.Depth));
         if (random.Next(5) == 0) bots[i].Do(ActionKind.Say, "On dit quoi ?");
     }
     Thread.Sleep(20);

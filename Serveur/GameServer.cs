@@ -29,8 +29,6 @@ namespace SimsBabi.Server
         readonly Func<DateTime> utcNow;
         readonly Dictionary<string, Player> players = new Dictionary<string, Player>();
         readonly Dictionary<string, District> districts = new Dictionary<string, District>();
-        // Le même plan de rue sert à toutes les communes ; seul le décor change.
-        readonly StreetMap street = StreetMap.Yopougon;
 
         public GameServer(IStore store, ChatFilter filter, Func<DateTime> utcNow)
         {
@@ -138,16 +136,6 @@ namespace SimsBabi.Server
 
         static int NewSeed() => RandomNumberGenerator.GetInt32(int.MaxValue);
 
-        MapPoint FreeSpawn()
-        {
-            for (int i = 0; i < 20; i++)
-            {
-                var point = new MapPoint(StreetMap.Spawn.X + NewSeed() % 80 / 10f - 4f, StreetMap.Spawn.Y + NewSeed() % 14 / 10f);
-                if (street.IsFree(point)) return point;
-            }
-            return StreetMap.Spawn;
-        }
-
         void SendWelcome(Player player, string newToken)
         {
             player.Send(new PacketWriter(ServerMessage.Welcome).Add(player.Account.Id).Add(player.Account.Name).Add(newToken)
@@ -196,7 +184,7 @@ namespace SimsBabi.Server
         {
             player.District = district;
             player.Instance = instance;
-            player.Walk = Walk.Standing(FreeSpawn(), Now);
+            player.Walk = Walk.Standing(StreetMap.Of(district.Commune.Id).FreeSpot(NewSeed()), Now);
             player.Account.World.SetOutside(true);
             instance.Players.Add(player);
             Broadcast(player, Here(player));
@@ -280,7 +268,7 @@ namespace SimsBabi.Server
         {
             if (player.Instance == null) return;
             player.Walk.At(Now, out MapPoint position, out _);
-            MapPoint[] path = street.FindPath(position, target);
+            MapPoint[] path = StreetMap.Of(player.District.Commune.Id).FindPath(position, target);
             if (path == null) return;
             player.Walk = new Walk(path, Now);
             PacketWriter packet = new PacketWriter(ServerMessage.PlayerWalks).Add(player.Account.Id).Add(player.Walk);

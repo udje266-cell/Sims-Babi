@@ -10,7 +10,9 @@ Chaque action porte un numéro : renvoyée après une coupure, elle n'est appliq
 Le serveur fait vivre chaque logement. Il envoie au téléphone la situation du joueur toutes les 2 secondes,
 le logement et les gestes des habitants seulement quand ils changent. Le téléphone en garde une copie, qui sert à l'affichage et jamais à décider.
 Sans logement, la carte s'ouvre. L'hébergement gratuit chez un parent n'est proposé qu'à ceux qui ne peuvent plus rien payer.
-Le joueur est soit chez lui, soit dans la rue de sa commune. Les communes ont le même plan de rue, avec un décor différent.
+Le joueur est soit chez lui, soit dans la rue de sa commune. Chaque commune a son propre plan (`StreetPlans`) : sols, objets et lieux nommés. Le serveur et le téléphone lisent le même fichier : le premier pour les trajets, le second pour le dessin. **Modifier un plan impose d'augmenter `Protocol.Version`**, sinon un ancien téléphone verrait des murs ailleurs.
+
+Les lieux connus sont dessinés par code (`Landmarks`, `LandmarksPlaces`) avec une palette et une planche d'enseignes produites par `Outils/enseignes.py`. Les noms sont des clins d'œil : ni vraie marque, ni logo.
 
 ## Comptes
 

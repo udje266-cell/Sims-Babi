@@ -107,49 +107,82 @@ namespace SimsBabi.Server.Tests
             Assert.That(aya.All(ServerMessage.PlayerHere), Has.Count.EqualTo(2));
             Assert.That(koffi.All(ServerMessage.PlayerHere), Has.Count.EqualTo(2));
 
-            server.Receive(aya.Player, Read(new PacketWriter(ClientMessage.Move).Add(45f).Add(8f)));
+            StreetPlace bar = StreetMap.Of("yopougon").Places[0];
+            Go(aya, bar.Entrance.X, bar.Entrance.Y);
             PacketReader walk = koffi.All(ServerMessage.PlayerWalks).Single();
             Assert.That(walk.Text(), Is.EqualTo(aya.Id));
-            Assert.That(walk.Walk().End.X, Is.EqualTo(45f));
+            Assert.That(StreetMap.Distance(walk.Walk().End, bar.Entrance), Is.LessThan(0.6f));
         }
+
+        void Go(Phone phone, float x, float y) => server.Receive(phone.Player, Read(new PacketWriter(ClientMessage.Move).Add(x).Add(y)));
 
         [Test]
         public void Walk_IsLimitedInSpace_AndSpeed()
         {
             Phone aya = JoinStreet("Aya");
             Walk before = aya.Player.Walk;
-            foreach ((float x, float y) in new[] { (-5f, 3f), (1000f, 3f), (float.NaN, 3f), (24f, 13.6f) })
-                server.Receive(aya.Player, Read(new PacketWriter(ClientMessage.Move).Add(x).Add(y)));
-            Assert.That(aya.Player.Walk, Is.SameAs(before), "hors de la rue ou dans un parasol");
+            StreetMap street = StreetMap.Of("yopougon");
+            StreetProp mall = street.Props.Single(prop => prop.Model == "centre_commercial");
+            foreach ((float x, float y) in new[] { (-5f, 3f), (1000f, 3f), (float.NaN, 3f), (mall.X, mall.Y) }) Go(aya, x, y);
+            Assert.That(aya.Player.Walk, Is.SameAs(before), "hors de la rue ou dans un bâtiment");
 
-            server.Receive(aya.Player, Read(new PacketWriter(ClientMessage.Move).Add(55f).Add(8f)));
+            Go(aya, street.Places[1].Entrance.X, street.Places[1].Entrance.Y);
+            Assert.That(aya.Player.Walk, Is.Not.SameAs(before));
             now = now.AddSeconds(1);
             long time = new DateTimeOffset(now).ToUnixTimeMilliseconds();
             Assert.That(aya.Player.Walk.At(time, out MapPoint position, out _), Is.True);
             Assert.That(StreetMap.Distance(before.End, position), Is.LessThanOrEqualTo(Walk.MetersPerSecond + 0.01f));
         }
 
-        [Test]
-        public void Street_PathsAvoidObstacles()
+        static IEnumerable<string> CommuneIds => Abidjan.City.Communes.Select(commune => commune.Id);
+
+        [TestCaseSource(nameof(CommuneIds))]
+        public void Street_PathsAvoidObstacles(string communeId)
         {
             var random = new Random(3);
-            StreetMap street = StreetMap.Yopougon;
+            StreetMap street = StreetMap.Of(communeId);
             int found = 0;
-            for (int i = 0; i < 500; i++)
+            for (int i = 0; i < 200; i++)
             {
-                var a = new MapPoint((float)random.NextDouble() * 60f, (float)random.NextDouble() * 16f);
-                var b = new MapPoint((float)random.NextDouble() * 60f, (float)random.NextDouble() * 16f);
-                if (!street.IsFree(a) || !street.IsFree(b)) continue;
-                var walk = new Walk(street.FindPath(a, b), 0);
+                MapPoint a = street.FreeSpot(random.Next());
+                var b = new MapPoint((float)random.NextDouble() * street.Width, (float)random.NextDouble() * street.Depth);
+                if (!street.IsFree(b)) continue;
+                MapPoint[] path = street.FindPath(a, b);
+                if (path == null) continue;
+                var walk = new Walk(path, 0);
                 found++;
-                for (long t = 0; walk.At(t, out MapPoint p, out _); t += 100) Assert.That(IsNearFree(p), $"{p.X} {p.Y}");
+                for (long t = 0; walk.At(t, out MapPoint p, out _); t += 100) Assert.That(IsNearFree(street, p), $"{p.X} {p.Y}");
             }
-            Assert.That(found, Is.GreaterThan(200));
+            Assert.That(found, Is.GreaterThan(60));
         }
 
         /// <summary>Tolère de frôler un coin de quelques centimètres.</summary>
-        static bool IsNearFree(MapPoint p) => new[] { -0.05f, 0f, 0.05f }.Any(dx => new[] { -0.05f, 0f, 0.05f }.Any(
-            dy => StreetMap.Yopougon.IsFree(new MapPoint(p.X + dx, p.Y + dy))));
+        static bool IsNearFree(StreetMap street, MapPoint p) => new[] { -0.05f, 0f, 0.05f }.Any(dx => new[] { -0.05f, 0f, 0.05f }.Any(
+            dy => street.IsFree(new MapPoint(p.X + dx, p.Y + dy))));
+
+        [TestCaseSource(nameof(CommuneIds))]
+        public void Street_EveryPlaceIsReachable_FromEveryArrivalPoint(string communeId)
+        {
+            StreetMap street = StreetMap.Of(communeId);
+            Assert.That(street.CommuneId, Is.EqualTo(communeId));
+            Assert.That(street.Places, Has.Count.GreaterThanOrEqualTo(3));
+            for (int seed = 0; seed < 20; seed++)
+            {
+                MapPoint start = street.FreeSpot(seed);
+                Assert.That(street.IsFree(start), $"arrivée {start.X} {start.Y}");
+                foreach (StreetPlace place in street.Places) Assert.That(street.FindPath(start, place.Entrance), Is.Not.Null, place.Name);
+            }
+            foreach (StreetProp pole in street.Props.Where(prop => prop.Model == "poteau_bois" || prop.Model == "lampadaire"))
+                Assert.That(street.GroundAt(pole.X, pole.Y), Is.Not.EqualTo(Ground.Tarmac).And.Not.EqualTo(Ground.Water), $"{pole.Model} {pole.X} {pole.Y}");
+        }
+
+        [Test]
+        public void Street_EachCommuneHasItsOwnPlan()
+        {
+            string[] plans = CommuneIds.Select(StreetMap.Of).Select(street => string.Join(";", street.Zones.Select(zone => $"{zone.Ground} {zone.MinX} {zone.MinY} {zone.MaxX} {zone.MaxY}"))).ToArray();
+            Assert.That(plans, Is.Unique);
+            Assert.That(CommuneIds.SelectMany(id => StreetMap.Of(id).Places.Select(place => id + place.Name)), Is.Unique);
+        }
 
         [Test]
         public void Money_IsDecidedByTheServer_AndResentActionsCountOnce()

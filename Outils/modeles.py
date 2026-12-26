@@ -286,6 +286,9 @@ def main():
 
     Model().add('car-kit__taxi', 1.45, recolor=hue(.08, .2, (.035, 1.1, 1))).save('taxi')
     Model().add('car-kit__taxi', 1.45).save('woro')
+    # Couleur des taxis communaux selon la commune.
+    Model().add('car-kit__taxi', 1.45, recolor=hue(.08, .2, (.58, 1.05, .85))).save('woro_bleu')
+    Model().add('car-kit__taxi', 1.45, recolor=hue(.08, .2, (.36, .9, .7))).save('woro_vert')
     Model().add('car-kit__van', 1.6, recolor=hue(.5, .75, (.11, .22, 1.25))).save('gbaka')
     Model().add('car-kit__suv', 1.45).save('voiture')
 

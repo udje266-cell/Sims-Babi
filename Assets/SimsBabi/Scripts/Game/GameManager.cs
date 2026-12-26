@@ -85,7 +85,7 @@ namespace SimsBabi.Game
                 MeshBuilder.Clear(street.gameObject);
             }
             street = CreateChild<StreetView>("Rue");
-            street.Initialize(StreetMap.Yopougon, communeId, shapes);
+            street.Initialize(StreetMap.Of(communeId), shapes);
         }
 
         // ---------------------------------------------------------------- Écrans
@@ -93,7 +93,8 @@ namespace SimsBabi.Game
         void ShowCreation()
         {
             ShowStreet("yopougon");
-            var place = new Vector3(StreetMap.Spawn.X, 0f, StreetMap.Spawn.Y);
+            MapPoint spawn = StreetMap.Of("yopougon").Spawn;
+            var place = new Vector3(spawn.X, 0f, spawn.Y);
             previewStage = new GameObject("Personnage");
             previewStage.transform.SetParent(transform, false);
             previewStage.transform.localPosition = place;
@@ -226,7 +227,7 @@ namespace SimsBabi.Game
         {
             if (client == null)
             {
-                street.Reveal(gameCamera.transform.position, cameraRig.Target);
+                street.Tick(gameCamera.transform.position, cameraRig.Target);
                 preview.Tick(Time.deltaTime);
                 return;
             }
@@ -271,7 +272,7 @@ namespace SimsBabi.Game
         void TickStreet(GameClock clock)
         {
             if (homeHud.Root.activeSelf) homeHud.Root.SetActive(false);
-            street.Reveal(gameCamera.transform.position, cameraRig.Target);
+            street.Tick(gameCamera.transform.position, cameraRig.Target);
             streetHud.Tick(clock);
             Vector3 follow = avatars.TryGetValue(client.PlayerId, out AvatarView me) ? me.transform.position : cameraRig.Target;
             cameraRig.Follow(follow, gestures);
@@ -348,8 +349,9 @@ namespace SimsBabi.Game
             RenderSettings.ambientGroundColor = Color.Lerp(new Color(0.3f, 0.28f, 0.36f), new Color(0.42f, 0.36f, 0.3f), daylight);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogStartDistance = 30f;
-            RenderSettings.fogEndDistance = 85f;
+            // Dans la rue, on doit voir de loin les tours et les ponts.
+            RenderSettings.fogStartDistance = isInStreet || client == null ? 50f : 30f;
+            RenderSettings.fogEndDistance = isInStreet || client == null ? 150f : 85f;
             RenderSettings.fogColor = sky;
             gameCamera.clearFlags = CameraClearFlags.SolidColor;
             gameCamera.backgroundColor = sky;

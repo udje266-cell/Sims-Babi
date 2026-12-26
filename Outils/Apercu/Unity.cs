@@ -24,6 +24,8 @@ namespace UnityEngine
         public static float Ceil(float v) => MathF.Ceiling(v);
         public static float Tan(float v) => MathF.Tan(v);
         public static float Sin(float v) => MathF.Sin(v);
+        public const float PI = MathF.PI;
+        public static float Cos(float v) => MathF.Cos(v);
         public static int RoundToInt(float v) => (int)MathF.Round(v);
     }
 

@@ -10,7 +10,9 @@ namespace SimsBabi.Game
     public sealed class CameraRig : MonoBehaviour
     {
         const float MinDistance = 3f, MaxDistance = 18f;
-        const float MinPitch = 12f, MaxPitch = 60f;
+        // En dessous de zéro, on lève les yeux vers les tours : la caméra reste au ras du sol.
+        const float MinPitch = -25f, MaxPitch = 60f;
+        const float LowestCamera = 0.5f;
         const float DegreesPerScreen = 180f;
         const float HomeMinDistance = 4.5f, HomeMaxDistance = 27f;
         // Plus on s'approche, plus on descend à hauteur d'habitant.
@@ -61,7 +63,9 @@ namespace SimsBabi.Game
         void Apply()
         {
             Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
-            transform.SetPositionAndRotation(target + Vector3.up * 1.2f - rotation * Vector3.forward * distance, rotation);
+            Vector3 position = target + Vector3.up * 1.2f - rotation * Vector3.forward * distance;
+            position.y = Mathf.Max(position.y, LowestCamera);
+            transform.SetPositionAndRotation(position, rotation);
         }
     }
 }

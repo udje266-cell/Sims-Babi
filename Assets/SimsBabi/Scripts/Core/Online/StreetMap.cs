@@ -3,55 +3,138 @@ using System.Collections.Generic;
 
 namespace SimsBabi.Core.Online
 {
+    /// <summary>Un objet posé dans la rue. X et Y donnent son centre ; à 0° sa façade regarde le bas du plan.</summary>
     public sealed class StreetProp
     {
         public string Model;
         public float X, Y, Yaw;
-        /// <summary>Demi-taille de l'emprise au sol ; 0 = on passe au travers.</summary>
-        public float HalfX, HalfY;
+
+        /// <summary>Enseigne à afficher (voir Resources/Textures/enseignes.txt), ou null.</summary>
+        public string Sign;
+
+        public PropSize Size => StreetModels.SizeOf(Model);
+
+        /// <summary>Position d'un point du plan, vue depuis l'objet.</summary>
+        public MapPoint ToLocal(float x, float y)
+        {
+            double angle = Yaw * Math.PI / 180;
+            float cos = (float)Math.Cos(angle), sin = (float)Math.Sin(angle);
+            x -= X;
+            y -= Y;
+            return new MapPoint(x * cos - y * sin, x * sin + y * cos);
+        }
+    }
+
+    public enum Ground : byte { Laterite, Tarmac, Paving, Grass, Sand, Water, Tiles, Wood, Pool }
+
+    /// <summary>Rectangle de sol. S'il touche le bord du plan, le décor le prolonge au loin.</summary>
+    public sealed class StreetZone
+    {
+        public Ground Ground;
+        public float MinX, MinY, MaxX, MaxY;
+
+        /// <summary>Chaussée avec une ligne médiane pointillée.</summary>
+        public bool HasLine;
+
+        public bool Contains(float x, float y) => x >= MinX && x < MaxX && y >= MinY && y < MaxY;
+    }
+
+    /// <summary>Un lieu connu de la commune, et l'endroit où l'on se tient pour y être.</summary>
+    public sealed class StreetPlace
+    {
+        public string Name;
+        public MapPoint Entrance;
     }
 
     /// <summary>
-    /// Une rue où l'on se promène. Le serveur et le téléphone partagent ce plan :
-    /// l'un vérifie les trajets, l'autre dessine le décor. X suit la rue, Y la traverse, en mètres.
+    /// Le plan d'une commune. Le serveur et le téléphone le partagent : l'un vérifie les trajets,
+    /// l'autre dessine le décor. Coordonnées en mètres. Les plans eux-mêmes sont dans StreetPlans.
     /// </summary>
     public sealed class StreetMap
     {
-        public const float Length = 60f, Width = 16f;
-        /// <summary>Limites de la chaussée ; le reste est du trottoir en terre.</summary>
-        public const float RoadMinY = 5f, RoadMaxY = 11f;
+        /// <summary>On se tient à cette distance des obstacles.</summary>
+        const float Margin = 0.3f;
 
-        public static readonly MapPoint Spawn = new MapPoint(30f, 3f);
-
-        public readonly string DistrictId;
+        public readonly string CommuneId;
+        public readonly int Width, Depth;
+        public readonly MapPoint Spawn;
+        public readonly Ground BaseGround;
+        public readonly IReadOnlyList<StreetZone> Zones;
         public readonly IReadOnlyList<StreetProp> Props;
-        readonly HouseGrid grid = new HouseGrid((int)Length, (int)Width);
+        public readonly IReadOnlyList<StreetPlace> Places;
 
-        StreetMap(string districtId, StreetProp[] props)
+        readonly HouseGrid grid;
+        // Le même contenu que grid, en tableau : la recherche de ligne droite l'interroge des milliers de fois.
+        readonly bool[] blocked;
+
+        internal StreetMap(string communeId, int width, int depth, MapPoint spawn, Ground baseGround,
+            IReadOnlyList<StreetZone> zones, IReadOnlyList<StreetProp> props, IReadOnlyList<StreetPlace> places)
         {
-            DistrictId = districtId;
+            CommuneId = communeId;
+            Width = width;
+            Depth = depth;
+            Spawn = spawn;
+            BaseGround = baseGround;
+            Zones = zones;
             Props = props;
-            foreach (StreetProp prop in props)
-                for (int x = 0; x < grid.Width; x++)
-                    for (int y = 0; y < grid.Height; y++)
-                        if (Math.Abs(x + 0.5f - prop.X) < prop.HalfX + 0.3f && Math.Abs(y + 0.5f - prop.Y) < prop.HalfY + 0.3f && prop.HalfX > 0f)
-                            grid.SetBlocked(new Cell(x, y), true);
+            Places = places;
+            grid = new HouseGrid(width, depth);
+            blocked = new bool[width * depth];
+            for (int x = 0; x < width; x++)
+                for (int y = 0; y < depth; y++)
+                    if (IsWet(GroundAt(x + 0.5f, y + 0.5f))) Block(x, y);
+            foreach (StreetProp prop in props) Block(prop);
         }
 
-        /// <summary>Rue de maquis à Yopougon : tables sous les parasols, gbaka et taxis garés.</summary>
-        public static readonly StreetMap Yopougon = new StreetMap("yopougon", new[]
+        public static bool IsWet(Ground ground) => ground == Ground.Water || ground == Ground.Pool;
+
+        public static StreetMap Of(string communeId) => StreetPlans.Of(communeId);
+
+        void Block(StreetProp prop)
         {
-            Prop("parasol", 24f, 13.6f, 0f, 1f, 1f), Prop("parasol", 28f, 14f, 30f, 1f, 1f), Prop("parasol", 36f, 13.7f, 60f, 1f, 1f),
-            Prop("parasol", 40f, 14.1f, 10f, 1f, 1f), Prop("gbaka", 15f, 10f, 90f, 2.3f, 1.2f), Prop("taxi", 46f, 10f, 90f, 2.1f, 1.1f),
-            Prop("woro", 9f, 6f, -90f, 2.1f, 1.1f), Prop("palmier_a", 5f, 13.5f, 20f, 0.4f, 0.4f), Prop("palmier_b", 33f, 14.6f, 200f, 0.4f, 0.4f),
-            Prop("palmier_a", 54f, 13.6f, 90f, 0.4f, 0.4f), Prop("palmier_b", 20f, 1.4f, 40f, 0.4f, 0.4f), Prop("palmier_a", 44f, 1.5f, 130f, 0.4f, 0.4f),
-            Prop("table", 24f, 2f, 0f, 1f, 0.5f), Prop("table", 38f, 2f, 0f, 1f, 0.5f), Prop("radio", 32f, 15.2f, 0f, 0.4f, 0.3f),
-        });
+            PropSize size = prop.Size;
+            if (size.BlockX <= 0f) return;
+            int reach = (int)Math.Ceiling(size.BlockX + size.BlockY + 1f);
+            for (int x = Math.Max(0, (int)prop.X - reach); x < Math.Min(Width, prop.X + reach); x++)
+                for (int y = Math.Max(0, (int)prop.Y - reach); y < Math.Min(Depth, prop.Y + reach); y++)
+                {
+                    MapPoint local = prop.ToLocal(x + 0.5f, y + 0.5f);
+                    if (Math.Abs(local.X) < size.BlockX / 2f + Margin && Math.Abs(local.Y) < size.BlockY / 2f + Margin) Block(x, y);
+                }
+        }
 
-        static StreetProp Prop(string model, float x, float y, float yaw, float halfX, float halfY) =>
-            new StreetProp { Model = model, X = x, Y = y, Yaw = yaw, HalfX = halfX, HalfY = halfY };
+        void Block(int x, int y)
+        {
+            grid.SetBlocked(new Cell(x, y), true);
+            blocked[x + y * Width] = true;
+        }
 
-        public bool IsFree(MapPoint p) => grid.IsFree(CellOf(p));
+        /// <summary>Le sol en un point, y compris hors du plan. La dernière zone posée l'emporte.</summary>
+        public Ground GroundAt(float x, float y)
+        {
+            x = Math.Max(0f, Math.Min(Width - 0.001f, x));
+            y = Math.Max(0f, Math.Min(Depth - 0.001f, y));
+            for (int i = Zones.Count - 1; i >= 0; i--)
+                if (Zones[i].Contains(x, y)) return Zones[i].Ground;
+            return BaseGround;
+        }
+
+        public bool IsFree(MapPoint p)
+        {
+            int x = (int)Math.Floor(p.X), y = (int)Math.Floor(p.Y);
+            return x >= 0 && y >= 0 && x < Width && y < Depth && !blocked[x + y * Width];
+        }
+
+        /// <summary>Une place libre près de l'arrivée, pour ne pas empiler les joueurs.</summary>
+        public MapPoint FreeSpot(int seed)
+        {
+            for (int i = 0; i < 20; i++, seed = (seed * 31 + 7) & int.MaxValue)
+            {
+                var point = new MapPoint(Spawn.X + seed % 60 / 10f - 3f, Spawn.Y + seed / 60 % 30 / 10f - 1.5f);
+                if (IsFree(point) && FindPath(point, Spawn) != null) return point;
+            }
+            return Spawn;
+        }
 
         static Cell CellOf(MapPoint p) => new Cell((int)Math.Floor(p.X), (int)Math.Floor(p.Y));
         static MapPoint CenterOf(Cell c) => new MapPoint(c.X + 0.5f, c.Y + 0.5f);
