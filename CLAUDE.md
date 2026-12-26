@@ -40,6 +40,7 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - Acheter un terrain et construire reste à faire.
 - Argent (26 décembre 2026) : La Vague n'a pas de plafond ; la vérification d'identité en agence n'a donc plus de raison d'être et disparaît. En liquide, on porte 1 000 000 F au plus.
   - Proposé : un gain honnête qui dépasse va sur La Vague, ou attend si le joueur n'a pas de compte. De l'argent illégal qui dépasse est perdu. Un retrait qui dépasse est refusé.
+- Pas de fin (26 décembre 2026) : comme dans Les Sims, le jeu ne se termine pas et ne se « complète » pas. On y devient riche, et la vie continue.
 - UriMotor (demandé le 26 décembre 2026) : application du téléphone pour commander ou louer des véhicules de luxe et de sport. Ces véhicules ne s'obtiennent que là.
   - Elle n'apparaît que lorsque le joueur atteint 100 000 000 F sur son compte La Vague. Avant, rien ne l'annonce, même pas « Bientôt disponible ».
   - Le serveur décide de l'ouverture. Proposé : une fois ouverte, elle le reste, même si le solde redescend.

@@ -60,7 +60,7 @@ Noms validés par le créateur le 26 décembre 2026 : tous ceux de Yundemain, Ki
 Dans la rue, « voiture » tire au sort un modèle et une couleur, les mêmes sur tous les téléphones. Taxi compteur orange et woro-woro jaune, bleu ou vert : une Désiré avec lanterne.
 
 ## Voitures de prestige
-Demandées par le créateur le 26 décembre 2026. Elles ne s'obtiendront que dans UriMotor, ouverte à 100 000 000 F sur La Vague. L'application n'est pas codée et aucun prix n'est dans le jeu. Marques et noms, sauf Mercidès, sont proposés et attendent son accord.
+Demandées par le créateur le 26 décembre 2026. Elles ne s'obtiendront que dans UriMotor, ouverte à 100 000 000 F sur La Vague. L'application n'est pas codée et aucun prix n'est dans le jeu. Marques et noms validés par le créateur le 26 décembre 2026.
 
 | Marque | Modèle | Genre | Longueur × largeur sans rétroviseurs × hauteur (m) | Triangles | Couleurs |
 |---|---|---|---|---|---|
@@ -81,10 +81,10 @@ Le nom à l'arrière est clair sur une teinte foncée et foncé sur une teinte c
 
 Dessins et emblèmes originaux : écrou, botte de pluie, larmes, porche, éclat, couronne, escargot, et la main de Mercidès. L'atelier `prestige.py` ajoute à `voiture.py` les carrosseries de coupé, prises d'air, ailerons, échappements et sièges baquets ; `gamme.py` garde les réglages. Les autres voitures n'ont pas changé.
 
-### Prix proposés
-Le créateur peut tout changer.
+### Prix
+Validés par le créateur le 26 décembre 2026, avec les noms.
 
-| Modèle | Achat proposé | Location proposée, par journée de jeu |
+| Modèle | Achat | Location, par journée de jeu |
 |---|---|---|
 | Neuf-Sans-Onze | 85 000 000 F | 250 000 F |
 | Classe Gbê | 110 000 000 F | 350 000 F |
