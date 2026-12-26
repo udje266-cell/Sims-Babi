@@ -1,3 +1,160 @@
+# CAHIER DES CHARGES DE BABISIMS
+
+Donné par le créateur du jeu le 26 décembre 2026. À relire avant chaque étape.
+En cas d'écart, les « Décisions prises depuis » passent avant le reste.
+
+# DÉCISIONS PRISES DEPUIS
+- Une journée de jeu dure une heure réelle (validé le 26 décembre 2026).
+- Pas d'APK avant que tout le jeu soit construit. L'essai sur téléphone vient donc à la fin, et non après chaque étape. Pas d'ordinateur disponible : l'APK sera fabriqué en ligne.
+- Serveur .NET gardé, plutôt que Netcode for GameObjects ou Photon Fusion. Comparaison et coûts dans `Docs/ARCHITECTURE.md`.
+- Création de personnage : UMA, lu et préparé par `Outils/Uma`.
+
+# VISION
+Jeu mobile Android en 3D, en ligne, toujours en paysage, sous Unity 6. Une simulation de vie à Abidjan : créer son personnage, se loger, travailler, conduire, se faire des amis. Référence de style et de profondeur : Les Sims 3 sur mobile. Personnages, objets, logos et noms originaux, aucune marque réelle.
+
+# INTERFACE
+- Style « Verre » : menus sombres et transparents, y compris dans le téléphone du jeu.
+- Pas de motifs ni de décor africains forcés dans les menus : Abidjan se voit dans la ville, les lieux et la vie du jeu.
+- Utilisable aux pouces en paysage, textes lisibles sur un petit écran, même en plein soleil.
+
+# RÈGLES TECHNIQUES
+- Le serveur décide de tout : argent, besoins, achats, loyers, salaires, forfaits, paiements, courses, livraisons et droits. Jamais le téléphone du joueur.
+- Chaque paiement est traité une seule fois, même si la connexion coupe.
+- Temps commun à tous, sans pause ni accéléré. Sommeil et travail continuent hors ligne.
+- Chaque quartier a plusieurs instances d'environ 30 joueurs, en regroupant les amis.
+- Fluide sur un Android moyen et avec une 4G instable. Reconnexion automatique.
+- Prix, loyers, métiers, meubles, véhicules et forfaits dans des fichiers de données modifiables sans toucher au code.
+
+# LA VILLE
+- Tout Abidjan : les 10 communes, la lagune, les ponts et les grands axes, générés depuis OpenStreetMap, à échelle réduite. OpenStreetMap crédité dans le jeu.
+- Zones chargées autour du joueur, bâtiments simplifiés au loin.
+- Chaque commune a ses règles : hauteur, densité, couleurs, végétation, commerces. Là où OpenStreetMap n'a pas les bâtiments, remplis avec ces règles.
+- Monuments faits à la main. Intérieurs seulement pour les lieux utiles.
+- Modèles Kenney et Quaternius unifiés : même palette, matériau, échelle et éclairage. À créer exprès : gbaka, woro-woro, taxi, maquis, étals, agences téléphoniques, kiosques La Vague.
+- Des habitants gérés par le jeu, pour que la ville vive même avec peu de joueurs.
+
+# PERSONNAGE
+- Création complète, basée sur UMA : visage, corps, teint, coiffure, tenue et persona (débrouillard, ambianceur, ambitieux...). Vérifie la fluidité avec 30 personnages à l'écran.
+- Besoins : faim, sommeil, hygiène, social, moral.
+- Le persona influence les souhaits. Quatre souhaits actifs au maximum, avec récompenses.
+- Compétences améliorées par la pratique et par des mini-jeux : cuisine et pêche d'abord, réparation et jardinage ensuite.
+
+# ARGENT ET COMMUNES
+- Le joueur choisit sa commune, mais seulement parmi celles que sa somme de départ permet. Il voit le loyer, l'entrée à payer et ce qui lui restera. Les autres sont verrouillées jusqu'à ce qu'il ait les moyens.
+- Loyers et prix fondés sur tes recherches réelles, puis équilibrés pour le jeu.
+- La commune change aussi les trajets, les délestages et l'ambiance.
+- Deux soldes séparés : argent liquide et solde La Vague.
+- Cinq métiers au départ, avec grades, dont chauffeur UriGo et livreur UriDeliver.
+- Vie locale : tontine, famille qui demande de l'aide, délestages, maquis.
+
+# LOGEMENT
+- Quatre options : louer, acheter meublé, acheter vide et équiper, ou acheter un terrain et construire. Le premier logement se choisit à la création, sans téléphone.
+- Construction payable par étapes : terrain, fondations, murs, toit, finitions.
+- Un seul éditeur sur grille : meubles, murs, portes, fenêtres, sols, toit et peinture, au doigt, avec annuler et refaire. Les maisons vendues sont des plans enregistrés avec cet éditeur.
+- Chaque joueur a sa parcelle. Sa façade s'affiche pour les joueurs présents dans la même instance de la rue.
+
+# VISITES
+- Seuls les amis peuvent entrer. Deux réglages : ouverte aux amis ou fermée. Fermée par défaut quand le propriétaire est hors ligne.
+- Un inconnu ne voit que la façade, et le serveur ne lui envoie pas l'intérieur. S'il touche la porte : « Demander en ami ».
+- Le propriétaire peut faire sortir un visiteur. Un ami retiré ou bloqué est remis dans la rue immédiatement.
+- Un ami visite et utilise. Il ne peut ni déplacer, ni vendre, ni prendre, ni modifier. Lit et douche sur autorisation. S'il cuisine, il paie ses ingrédients.
+- Un objet à plusieurs places se partage. Sinon, il est réservé à celui qui l'utilise.
+
+# SOCIAL ET SÉCURITÉ
+- Les joueurs connectés se voient, discutent à proximité et deviennent amis. Lieux de rencontre : maquis, marché, plage, travail.
+- Comptes et profils. Blocage, signalement et filtre de messages dès la première version en ligne, toujours accessibles hors du téléphone du jeu, car des mineurs joueront.
+
+# TÉLÉPHONE
+- Un vrai téléphone à l'écran : Contacts, Téléphone, Messages, La Vague, UriGo, UriDeliver, UrImmobilier, Mon réseau (crédit, forfait, conso).
+- Toutes ces applications sont verrouillées tant que le joueur n'a pas acheté une puce dans une agence, payée en liquide. Une agence proche du premier logement, indiquée par un objectif.
+- Sans puce, il peut quand même parler aux gens autour de lui et les demander en ami.
+- Appels et messages privés entre amis seulement. Messages reçus aussi hors ligne.
+- Appels vocaux : compare les services possibles et leur coût mensuel, puis attends mon choix. En attendant, l'appel est un échange de texte en direct.
+- Une application pas encore prête s'affiche « Bientôt disponible ».
+
+# RÉSEAUX ET FORFAITS
+- Trois opérateurs fictifs, avec agences, logos et couleurs différents des vraies marques :
+  Mandarine, « Pressé jusqu'à la dernière unité » : meilleure couverture, le plus cher.
+  ATN (Attends Toujours Network), « Restez en ligne. Longtemps. » : gros forfaits, saturé le soir.
+  Bouj, « On bouge. Le réseau aussi. » : le moins cher, couverture faible par endroits.
+- Chaque puce donne un numéro fictif, impossible à confondre avec un vrai. Deux puces au maximum.
+- Forfaits jour, semaine et mois : messages, appels, internet ou mixte, payés en argent du jeu uniquement, en agence ou avec La Vague.
+- Vers un autre réseau, c'est plus cher, et le prix s'affiche avant l'envoi ou l'appel. Recevoir est gratuit.
+- Les applications consomment de l'internet. Un petit quota gratuit par jour évite de bloquer un joueur sans argent. Recevoir de l'argent et consulter son solde ne consomment rien.
+- Ne jamais perdre un message ni débiter un appel échoué.
+
+# LA VAGUE
+- Application de paiement, parodie originale : nom, logo, couleurs et mascotte différents de la vraie marque. Slogan : « Ton argent va et vient. »
+- Marche avec les trois opérateurs, sans supplément entre réseaux. Compte gratuit, ouvert dès l'achat d'une puce.
+- Dépôt et retrait gratuits chez un agent. Réception gratuite. Envoi à un ami : 1 % de frais, affichés avant de valider.
+- Paiement sans frais par QR code dans les commerces et maquis.
+- Paie aussi : loyer, courant, eau, télé, crédit et forfaits, UriGo, UriDeliver, UrImmobilier. Fournisseurs aux noms fictifs. Salaires reçus au choix en liquide ou sur La Vague.
+- Gbaka, woro-woro et petits étals : liquide seulement.
+- Historique, reçus et demande d'argent à un ami.
+- Plafond mensuel bas au départ, relevé après une vérification d'identité fictive en agence. Aucun vrai document demandé.
+- Aucun lien avec un vrai compte. Ne jamais demander un vrai code secret ni un vrai numéro.
+- Envois entre amis seulement, nom du destinataire affiché avant de valider. Annulation possible pendant 5 minutes si l'argent n'est pas dépensé.
+- Pas d'envoi pour un compte tout neuf, et alerte sur les transferts répétés vers le même joueur.
+- Métier plus tard : agent La Vague, avec son kiosque et une commission.
+
+# URIMMOBILIER
+- Acheter : photos, commune, prix, surface, pièces, équipé ou non. Filtres et visite avant achat.
+- Résidences meublées pour un temps limité : prix par nuit selon la commune et le standing, multiplié par la durée choisie, avec une remise pour les longs séjours. Total affiché avant de payer.
+- Le locataire utilise la résidence et y reçoit ses amis, mais ne modifie rien. Rappel avant la fin, prolongation possible. À la fin, il retourne à son logement et ses affaires sont conservées.
+
+# CONDUITE
+- Tout joueur avec le permis (mini-jeu) et un véhicule conduit librement dans la ville.
+- Direction à gauche, accélérateur et frein à droite, klaxon. Conduite arcade, aide réglable, caméra derrière le véhicule.
+- Les amis montent selon les places. Le propriétaire peut prêter sa voiture et la récupérer.
+- Moto, citadine d'occasion, berline, 4x4, puis gbaka et woro-woro comme outils de travail.
+- Carburant, usure, panne, garage, peinture. Bouchons, feux, péage, contrôles et amendes.
+- Les voitures des joueurs se traversent. Impossible de renverser un piéton : la voiture freine seule.
+- Quartiers préchargés dans la direction du véhicule, vitesse limitée si le téléphone ne suit pas.
+
+# RÈGLES COMMUNES À URIGO ET URIDELIVER
+- Une demande va d'abord aux joueurs proches qui font ce métier, puis à un travailleur géré par le jeu après 20 secondes. Les joueurs reçoivent aussi des clients gérés par le jeu.
+- Le travailleur se met en ligne ou hors ligne quand il veut, accepte ou refuse. Note et pourboire à la fin.
+- Paiement en liquide ou avec La Vague.
+- Anti-triche : gains réduits si les deux mêmes joueurs enchaînent, pas de paiement si le trajet n'est pas fait.
+- En cas de déconnexion, le client n'est pas débité et un autre prend le relais. Deux joueurs dont l'un a bloqué l'autre ne sont jamais mis ensemble.
+
+# URIGO
+- Client : destination, prix affiché avant de commander, voiture suivie sur la carte, trajet à bord. Il peut passer le trajet seulement avec un chauffeur géré par le jeu.
+- Chauffeur : permis et voiture achetée, ou louée contre une recette journalière. Gains moins commission, carburant et entretien. Une bonne note débloque UriGo Confort.
+- Prix selon la distance, l'heure et les bouchons.
+- Gbaka, woro-woro et taxi restent disponibles sans téléphone : moins chers, moins pratiques.
+
+# URIDELIVER
+- Client : choisit un maquis ou un restaurant, commande et suit le livreur sur la carte.
+- Livreur : métier à moto, permis obligatoire. Il récupère la commande et la livre à la porte, sans entrer s'il n'est pas ami. Gains selon la distance et le délai.
+
+# ORDRE DE TRAVAIL
+1. Un studio à Yopougon : personnage UMA animé, lit, cuisine, douche, besoins.
+2. Deux téléphones réels qui se voient marcher dans la même rue.
+3. Comptes, amis, discussion de proximité, blocage, signalement, maquis.
+4. Téléphone du jeu : agence, puce, contacts, messages, appels en texte, forfaits. La Vague : dépôt, retrait, envoi, crédit, QR code au maquis.
+5. Location, placement des meubles, visites entre amis, puis UrImmobilier : achat meublé ou vide, et résidences. Loyer et factures avec La Vague.
+6. Conduite : une voiture sur une route, puis un ami passager.
+7. UriGo, puis UriDeliver : travailleur géré par le jeu d'abord, puis entre deux joueurs.
+8. Murs, terrain et construction par étapes.
+9. Les autres communes, avec le même outil que Yopougon.
+10. Tontine payée avec La Vague, agent La Vague, autres métiers et mini-jeux, plusieurs voitures à louer.
+Plus tard : appels vocaux, colocation, mariage, enfants.
+
+# MÉTHODE
+- Une étape à la fois.
+- À chaque étape : captures en paysage, et ce qui ne marche pas encore. À la fin : APK à tester et images par seconde mesurées.
+- Teste les refus autant que les réussites :
+  Maison : inconnu à la porte, ami qui déplace un meuble, ami retiré pendant la visite, fin de séjour pendant l'absence du joueur.
+  Téléphone : joueur sans puce, forfait épuisé, message vers un autre réseau, destinataire hors ligne.
+  La Vague : solde insuffisant, plafond atteint, envoi annulé, coupure pendant un paiement, double appui sur Payer.
+  Métiers : chauffeur ou livreur déconnecté.
+- Demande-lui avant toute dépense, tout abonnement ou tout choix difficile à annuler.
+
+---
+
+Ce qui suit est son cahier des charges des commerces et des véhicules, à faire à sa place dans l'ordre ci-dessus.
+
 # COMMERCES ACCESSIBLES : À FAIRE D'ABORD
 - Liste tous les centres commerciaux et boutiques déjà présents dans le jeu : nom, commune, position, intérieur existant ou non.
 - Pour chacun, recherche ce qu'il propose vraiment (types de magasins, restauration, loisirs, services) et donne-moi un tableau avec tes sources. Si tu ne trouves rien de fiable, dis-le et propose un contenu plausible.
