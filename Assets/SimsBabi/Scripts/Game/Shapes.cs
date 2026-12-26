@@ -8,7 +8,7 @@ namespace SimsBabi.Game
     public sealed class Shapes
     {
         // En mètres. La seconde valeur est la tangente du demi-angle de la caméra (42°).
-        const float DetailDistance = 24f, HalfFieldOfView = 0.384f;
+        const float DetailDistance = 24f, CabinDistance = 9f, HalfFieldOfView = 0.384f;
 
         readonly Material baseMaterial;
         readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
@@ -40,8 +40,8 @@ namespace SimsBabi.Game
             if (source != null)
             {
                 Material skin = SkinOf(model);
-                GameObject distant = skin == null ? null : Resources.Load<GameObject>("Modeles/" + model + "_loin");
-                instance = distant == null ? Object.Instantiate(source, parent, false) : AddWithDistantVersion(source, distant, parent);
+                GameObject distant = Resources.Load<GameObject>("Modeles/" + model + "_loin");
+                instance = distant == null ? Object.Instantiate(source, parent, false) : AddWithDistantVersion(source, Resources.Load<GameObject>("Modeles/" + model + "_moyen"), distant, parent);
                 if (skin != null)
                     foreach (Renderer part in instance.GetComponentsInChildren<Renderer>()) part.sharedMaterial = skin;
             }
@@ -58,14 +58,21 @@ namespace SimsBabi.Game
             return instance;
         }
 
-        /// <summary>Affiche le modèle détaillé de près et sa version allégée au-delà de DetailDistance.</summary>
-        static GameObject AddWithDistantVersion(GameObject detailed, GameObject distant, Transform parent)
+        /// <summary>Affiche le modèle détaillé de près et sa version allégée au-delà de DetailDistance.
+        /// Avec une version moyenne (véhicules à habitacle), le détail complet s'arrête à CabinDistance.</summary>
+        static GameObject AddWithDistantVersion(GameObject detailed, GameObject medium, GameObject distant, Transform parent)
         {
             var root = new GameObject(detailed.name);
             root.transform.SetParent(parent, false);
             GameObject near = Object.Instantiate(detailed, root.transform, false), far = Object.Instantiate(distant, root.transform, false);
             var group = root.AddComponent<LODGroup>();
-            SetLevels(group, DetailDistance, new LOD(0.5f, near.GetComponentsInChildren<Renderer>()), new LOD(0f, far.GetComponentsInChildren<Renderer>()));
+            var last = new LOD(0f, far.GetComponentsInChildren<Renderer>());
+            if (medium == null) SetLevels(group, DetailDistance, new LOD(0.5f, near.GetComponentsInChildren<Renderer>()), last);
+            else
+            {
+                GameObject middle = Object.Instantiate(medium, root.transform, false);
+                SetLevels(group, CabinDistance, new LOD(0.6f, near.GetComponentsInChildren<Renderer>()), new LOD(0.3f, middle.GetComponentsInChildren<Renderer>()), last);
+            }
             return root;
         }
 
@@ -79,6 +86,7 @@ namespace SimsBabi.Game
             group.SetLODs(levels);
             group.RecalculateBounds();
             levels[0].screenRelativeTransitionHeight = Mathf.Clamp(group.size / (2f * distance * HalfFieldOfView), 0.02f, 0.95f);
+            if (levels.Length > 2) levels[1].screenRelativeTransitionHeight = levels[0].screenRelativeTransitionHeight * distance / DetailDistance;
             group.SetLODs(levels);
         }
 

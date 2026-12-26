@@ -52,7 +52,7 @@ Les maquis, garbadromes, kiosques, ateliers, la station et les commerces de la Z
 
 Fixés par le cahier des charges : Rond-Point, Tombola, Burger Roitelet, Hugo Stagiaire, La Longue Récré, Fracas, Baleine Déco, Modestic.
 
-Proposés, à valider :
+Validés par le créateur le 26 décembre 2026 :
 
 | Rôle | Nom | Lieu |
 |---|---|---|

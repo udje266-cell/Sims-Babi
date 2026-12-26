@@ -11,6 +11,7 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
 - Interface « allégée », choisie le 26 décembre 2026 d'après une image du créateur : panneaux gris foncé cerclés, icônes pleines, portrait et besoins en bas à gauche, une seule barre de menus en bas à droite, un seul souhait affiché. Un menu ne s'ajoute que quand il marche.
 - Besoins affichés : faim, sommeil, hygiène, social, moral. La vessie n'apparaît que quand elle presse.
 - Des captures à chaque étape.
+- Noms parodiques des commerces (`Docs/COMMERCES.md`) et « Maison d'Arrêt et de Réflexion » : validés le 26 décembre 2026.
 - Même départ pour tous : 300 000 F et le bac. Rien à choisir.
 - Université : on s'inscrit dans une filière (finance, santé, informatique, droit, enseignement) et on suit des cours. BTS 300 000 F, licence 750 000 F, master 1 500 000 F, doctorat 2 500 000 F. Salaires : +20 %, +35 %, +60 %, doublé. Chaque diplôme ouvre un métier de sa filière. Changer de filière oblige à repartir du BTS et à repayer.
 - Crime et police, à faire juste après l'étape 3 :

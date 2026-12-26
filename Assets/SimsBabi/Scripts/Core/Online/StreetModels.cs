@@ -31,6 +31,7 @@ namespace SimsBabi.Core.Online
             Solid("gbaka", 2.3f, 5.5f, 3f);
             foreach (string car in new[] { "taxi", "woro", "woro_bleu", "woro_vert" }) Solid(car, 2f, 4.3f, 1.7f);
             Solid("voiture", 2.2f, 4.5f, 2f);
+            Solid("karite", 2f, 4.6f, 1.5f);
             foreach (string palm in new[] { "palmier_a", "palmier_b" }) Trunk(palm, 5f, 6f);
             Trunk("arbre", 5f, 7f);
             Trunk("poteau_bois", 1f, 7f);
