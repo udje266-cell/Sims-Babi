@@ -65,6 +65,8 @@ namespace SimsBabi.Game
             lens.targetTexture = picture;
 
             panel = Ui.Anchored(root, new Vector2(1f, 0f), new Vector2(-2f * Ui.Margin - menuWidth, 144f), new Vector2(Width, Height), Ui.Window, "Essayage");
+            // Sinon le mannequin reste dans le studio et se mélange au suivant.
+            panel.gameObject.AddComponent<PanelLife>().Gone = Hide;
             Ui.Label(panel, new Rect(28f, 8f, 250f, 76f), title, Ui.Body);
             var image = Ui.Place(Ui.Rect(panel, "Personnage"), new Rect(0f, 0f, Width, Height)).gameObject.AddComponent<RawImage>();
             image.texture = picture;
@@ -86,13 +88,14 @@ namespace SimsBabi.Game
         public void Hide()
         {
             if (panel == null) return;
+            RectTransform closing = panel;
+            panel = null;
+            shown = null;
             lens.targetTexture = null;
             model.Dispose();
             Object.Destroy(stage);
             Object.Destroy(picture);
-            Object.Destroy(panel.gameObject);
-            panel = null;
-            shown = null;
+            Object.Destroy(closing.gameObject);
         }
     }
 }

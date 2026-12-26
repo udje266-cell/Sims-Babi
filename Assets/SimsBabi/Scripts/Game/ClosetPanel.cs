@@ -37,8 +37,9 @@ namespace SimsBabi.Game
 
         public void Close()
         {
-            if (panel != null) Object.Destroy(panel.gameObject);
+            RectTransform old = panel;
             panel = null;
+            if (old != null) Object.Destroy(old.gameObject);
             fitting.Hide();
         }
 
@@ -54,10 +55,15 @@ namespace SimsBabi.Game
         void Draw()
         {
             float scrolled = panel != null && panel.name == slot.ToString() ? panel.GetComponentInChildren<ScrollRect>().content.anchoredPosition.y : 0f;
-            if (panel != null) Object.Destroy(panel.gameObject);
+            RectTransform old = panel;
+            panel = null;
+            if (old != null) Object.Destroy(old.gameObject);
             drawn = State();
             PlayerLook look = client.Look;
             panel = Ui.Anchored(root, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 144f), new Vector2(Width, Height), Ui.Window, slot.ToString());
+            RectTransform opened = panel;
+            // Quitter la maison ferme aussi la garde-robe.
+            panel.gameObject.AddComponent<PanelLife>().Gone = () => { if (panel == opened) Close(); };
             Ui.Icon(panel, new Rect(28f, 30f, 48f, 48f), "garderobe", Ui.GoldEdge);
             Ui.Label(panel, new Rect(92f, 8f, 320f, 92f), "Garde-robe", Ui.Heading);
             int owned = client.World.Closet.Garments.Count;

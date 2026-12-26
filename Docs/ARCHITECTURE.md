@@ -72,6 +72,8 @@ Le liquide porté sur soi s'arrête à 1 000 000 F (`World.CashLimit`). Tout gai
 
 `Resources/commerces.txt` décrit magasins, rayons et articles ; le jeu et le serveur lisent le même fichier. Le serveur (`Serveur/Shops.cs`) tient un stock commun à tous les exemplaires du magasin, vérifie sac, stock, prix et solde, puis encaisse. Le panier reste sur le téléphone ; il porte un numéro tiré au moment de payer, si bien qu'un double appui ou une coupure ne le fait pas payer deux fois. Côté jeu : `ShopMenu` (rayon, caisse, retours) et `BagPanel` (le sac, 12 places).
 
+Les vêtements (lignes `habit`) sont des articles comme les autres, écrits « emplacement.modèle.couleur » (`Garment`). `Closet` retient ce que le joueur possède ; le serveur refuse de porter autre chose (`ActionKind.Wear`) et envoie la nouvelle tenue à ceux qui sont autour. En friperie, il tire le stock du jour et le prix secret du vendeur, et compte les offres (`ActionKind.Haggle`). Côté jeu : `Outfit` (photos teintes), `FittingRoom` (essayage) et `ClosetPanel` (garde-robe, à la maison).
+
 Le protocole est à la version 12 : les anciennes versions du jeu ne peuvent plus se connecter.
 
 ## Visites entre amis

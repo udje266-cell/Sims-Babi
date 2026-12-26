@@ -68,6 +68,7 @@ namespace SimsBabi.Game
             {
                 CloseCard();
                 friends.Close();
+                Places.CloseShop();
                 bag.Toggle();
             });
             unread = AddUnread(Ui.DockButton(dock, 3, "Mobile", "telephone", onPhone));

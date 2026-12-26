@@ -114,6 +114,9 @@ namespace SimsBabi.Game
             }
         }
 
+        /// <summary>Le sac s'ouvre à la même place que les rayons et la caisse.</summary>
+        public void CloseShop() => shopping.Close();
+
         void Close()
         {
             if (panel != null) UnityEngine.Object.Destroy(panel.gameObject);
