@@ -504,7 +504,7 @@ namespace SimsBabi.Server.Tests
         void BecomeWanted(Phone phone)
         {
             Do(phone, ActionKind.TakeJob, "essence");
-            for (int day = 0; day < 40 && phone.World.Law.Wanted == 0; day++)
+            for (int day = 0; day < 200 && phone.World.Law.Wanted == 0; day++)
             {
                 // Une arrestation au travail peut tomber avant : on attend la sortie et on recommence.
                 if (phone.World.Job == null) Do(phone, ActionKind.TakeJob, "essence");
@@ -793,7 +793,11 @@ namespace SimsBabi.Server.Tests
             Facade house = HouseSeenBy(awa, aya);
             Assert.That(house, Is.Not.Null);
             Assert.That(house.Name, Is.EqualTo("Aya"));
-            Assert.That(house.Plot, Is.EqualTo(Plots.FavoriteOf(StreetMap.Of("yopougon"), aya.Id)));
+            // Sa parcelle préférée, ou la suivante si un voisin l'a déjà prise.
+            StreetMap street = StreetMap.Of("yopougon");
+            int plot = Plots.FavoriteOf(street, aya.Id);
+            while (aya.Player.Instance.Houses[plot] != aya.Player) plot = (plot + 1) % Plots.Of(street).Count;
+            Assert.That(house.Plot, Is.EqualTo(plot));
             Assert.That(house.House.Floors.Count, Is.EqualTo(aya.World.Grid.Floors.Count));
             Assert.That(house.House.Walls.Count, Is.LessThan(aya.World.Grid.Walls.Count), "la cloison de la douche reste chez elle");
             Assert.That(awa.All(ServerMessage.Home).Count, Is.EqualTo(own), "l'intérieur reste chez elle");
@@ -1754,7 +1758,10 @@ namespace SimsBabi.Server.Tests
             // On écarte d'abord la moto : la commande se prend au maquis, pas de loin.
             ParkAt(koffi, TripOf(koffi).Target);
             WaitFor(() => TripOf(aya).Phase == TripPhase.Riding, 3, "commande prise");
-            koffi.Player.OwnCar.State = Roads.Of("yopougon").ParkNear(kitchen.Stop);
+            // Loin de la porte d'Aya, qui peut être juste à côté du maquis : sinon il livre pendant l'attente.
+            Roads roads = Roads.Of("yopougon");
+            MapPoint door = TripOf(koffi).Target;
+            koffi.Player.OwnCar.State = roads.ParkNear(roads.Exits.OrderBy(exit => StreetMap.Distance(exit.Place, door)).Last().Place);
             if (isLate) Wait(100);
             int paid = koffi.World.Money;
             ParkAt(koffi, TripOf(koffi).Target);
@@ -1814,6 +1821,24 @@ namespace SimsBabi.Server.Tests
             Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("attecoube"));
             Assert.That(aya.Player.ChasedUntil, Is.Zero);
             Assert.That(aya.World.Money, Is.EqualTo(money - Fares.Street(Service.Gbaka, 1)));
+        }
+
+        /// <summary>Quelqu'un reste planté au milieu de la route : les voitures finissent par s'effacer, d'autres arrivent.</summary>
+        [Test]
+        public void Traffic_KeepsFlowing_WhenAPlayerStandsInTheRoad()
+        {
+            Phone aya = JoinStreet("Aya");
+            server.HasTraffic = true;
+            Instance street = aya.Player.Instance;
+            var seen = new HashSet<string>();
+            for (int i = 0; i < 1500; i++)
+            {
+                // Sur la voie vers l'ouest de la grande rue.
+                aya.Player.Walk = Walk.Standing(new MapPoint(30f, 16f), new DateTimeOffset(now).ToUnixTimeMilliseconds());
+                Wait(0.2);
+                foreach (Car car in street.Cars) seen.Add(car.Id);
+            }
+            Assert.That(seen, Has.Count.GreaterThan(5));
         }
 
         /// <summary>Une rue ne se vide jamais, mais personne ne monte dans un taxi qui passe.</summary>

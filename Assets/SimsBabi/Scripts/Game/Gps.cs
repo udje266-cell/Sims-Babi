@@ -13,7 +13,8 @@ namespace SimsBabi.Game
     /// </summary>
     public sealed class Gps
     {
-        const float Width = 400f, Height = 336f, Caption = 52f, Top = -204f, MetersAcross = 58f;
+        public const float Width = 400f;
+        const float Height = 336f, Caption = 52f, Top = -204f, MetersAcross = 58f;
         const float CarSize = 44f, GoalSize = 40f, SpotSize = 34f, RefreshSeconds = 1f, ArriveMeters = 9f;
 
         readonly OnlineClient client;

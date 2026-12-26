@@ -408,6 +408,8 @@ namespace SimsBabi.Server
             SendTrip(trip);
         }
 
+        const int HeldMilliseconds = 12000;
+
         /// <summary>Fait rouler les voitures du jeu, au rythme de l'horloge.</summary>
         void DrivePilots(long now)
         {
@@ -435,6 +437,8 @@ namespace SimsBabi.Server
                     CarState before = car.State;
                     car.Pilot.Advance(ref car.State, car.Model, roads, car.Time, mustBrake, room, isLight);
                     WoroWoro.Hold(ref car.State, before, car.Model, roads);
+                    if (!mustBrake || car.State.Speed != 0f) car.HeldSince = 0;
+                    else if (car.HeldSince == 0) car.HeldSince = car.Time;
                     isRolling = true;
                     // Son client est juste devant : inutile d'aller plus loin.
                     if (car.Trip != null && (car.Trip.Phase == TripPhase.Coming || car.Trip.IsDelivery) && mustBrake && car.State.Speed == 0f && StreetMap.Distance(car.State.Place, PlaceOf(car.Trip.Client.Walk)) < MeetMeters) Stop(car);
@@ -460,8 +464,9 @@ namespace SimsBabi.Server
                 }
                 foreach (Player rider in car.Riders)
                     if (rider != null) rider.Walk = Walk.Standing(car.State.Place, now);
-                // Bloquée avant sa sortie, une voiture de la circulation s'efface.
-                if (car.IsTraffic && car.Suspect == null && car.Pilot == null && pilots.Contains(car))
+                // Bloquée avant sa sortie, une voiture de la circulation s'efface. Un joueur immobile sur la chaussée n'arrête pas toute la rue.
+                bool isHeld = car.HeldSince > 0 && now - car.HeldSince > HeldMilliseconds;
+                if (car.IsTraffic && car.Suspect == null && (car.Pilot == null || isHeld) && pilots.Contains(car))
                 {
                     RemovePilot(car);
                     continue;

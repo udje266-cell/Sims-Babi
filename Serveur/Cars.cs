@@ -41,6 +41,9 @@ namespace SimsBabi.Server
         /// <summary>Gbaka ou woro-woro en ligne, ou null.</summary>
         public Line Line;
         public long CloseSince, NextPath;
+
+        /// <summary>Voiture du jeu : depuis quand quelqu'un sur la chaussée l'arrête, ou 0.</summary>
+        public long HeldSince;
         public MapPoint Aim;
 
         /// <summary>La course UriGo en cours, ou null.</summary>
