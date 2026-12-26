@@ -9,7 +9,7 @@ import sys
 
 from atelier import Model, ROOT
 
-SIDES = 9
+SIDES = 6
 
 
 def bottle(m, paint, cap, label, r, h, neck=.4, sides=None):

@@ -187,15 +187,15 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void Degrees_ArePaid_RaiseTheSalary_AndOpenOnlyTheirField()
         {
-            World world = NewWorld(1600000, Education.Bac);
+            World world = Rich(1600000, Education.Bac);
             Job accountant = Job.Find("comptable"), controller = Job.Find("controleur"), nurse = Job.Find("infirmier"), cashier = Job.Find("caisse");
             Assert.IsFalse(world.TakeJob(accountant), "sans BTS");
             Assert.IsFalse(world.Do(Activity.Find(Activity.Course)), "pas encore inscrit");
             Assert.AreEqual(110000, world.PayFor(cashier, 1));
 
-            int before = world.Money;
+            int before = world.Funds;
             Assert.IsTrue(world.Enroll(StudyField.Finance));
-            Assert.AreEqual(before - 300000, world.Money);
+            Assert.AreEqual(before - 300000, world.Funds);
             Assert.IsFalse(world.Enroll(StudyField.Health), "une seule inscription à la fois");
             Study(world);
             Assert.AreEqual(Education.Bts, world.LevelIn(StudyField.Finance));
@@ -447,12 +447,20 @@ namespace SimsBabi.Core.Tests
         const int Day = 24 * 60;
 
         /// <summary>Un joueur équipé : téléphone, puce Mandarine et compte La Vague.</summary>
-        static World WithPhone(int money = 700000)
+        static World WithPhone(int money = 700000, Education education = Education.Master)
         {
-            World world = NewWorld(money);
+            World world = NewWorld(money, education);
             Assert.IsTrue(world.Phone.BuyHandset(Handset.Find("brique")));
             Assert.IsTrue(world.Phone.BuySim(Operator.Find("mandarine")));
             return world;
+        }
+
+        /// <summary>Un joueur aisé : l'essentiel est sur La Vague, puisqu'on ne porte qu'un million.</summary>
+        static World Rich(int onWave, Education education = Education.Master)
+        {
+            SaveData data = WithPhone(700000, education).Save();
+            data.wave.balance = onWave;
+            return World.Load(Abidjan.City, data, 1);
         }
 
         [Test]
@@ -500,11 +508,10 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
-        public void Wave_HasACeiling_AndSendingCostsOnePercent()
+        public void Wave_SendingCostsOnePercent()
         {
             World world = WithPhone();
             Wave wave = world.Wave;
-            Assert.IsFalse(wave.Deposit(Wave.StartCeiling + 1), "plafond du mois");
             Assert.IsTrue(wave.Deposit(200000));
             Assert.AreEqual(200000, wave.Balance);
             Assert.IsNotNull(wave.WhyCannotSend(1000), "un compte neuf attend une journée");
@@ -520,11 +527,46 @@ namespace SimsBabi.Core.Tests
             wave.Cancel(sent);
             Assert.AreEqual(200000, wave.Balance);
             Assert.IsNull(wave.Cancelable(sent.id), "une seule annulation");
-            Live(world, 10);
+        }
 
-            Assert.IsNotNull(wave.WhyCannotDeposit(100000), "le plafond compte ce qui est déjà passé");
-            wave.Verify();
-            Assert.IsNull(wave.WhyCannotDeposit(100000));
+        [Test]
+        public void Cash_StopsAtOneMillion_AndTheRestGoesToTheWave()
+        {
+            World world = WithPhone();
+            int before = world.Money + world.Wave.Balance;
+            world.Earn(150000000);
+            Assert.AreEqual(World.CashLimit, world.Money);
+            Assert.AreEqual(before + 150000000, world.Money + world.Wave.Balance, "rien ne se perd, et La Vague n'a pas de plafond");
+            Assert.IsFalse(world.Wave.Withdraw(1), "plus de place en liquide");
+            Assert.IsTrue(world.TrySpend(200000));
+            Assert.IsFalse(world.Wave.Withdraw(200001));
+            Assert.IsTrue(world.Wave.Withdraw(200000));
+            Assert.IsNotNull(world.Wave.WhyCannotSend(int.MaxValue));
+
+            World without = NewWorld();
+            int start = without.Money;
+            without.Earn(World.CashLimit);
+            Assert.AreEqual(World.CashLimit, without.Money);
+            Assert.IsTrue(without.TrySpend(100000));
+            Assert.AreEqual(World.CashLimit, without.Money, "ce qui attendait reprend la place");
+            Assert.IsTrue(without.TrySpend(World.CashLimit));
+            Assert.AreEqual(start - 100000, without.Money);
+        }
+
+        [Test]
+        public void Moving_WithFullPockets_UsesTheDeposit_AndNeverGoesBelowZero()
+        {
+            World world = NewWorld();
+            world.Earn(World.CashLimit);
+            int before = world.MovingBudget;
+            Commune cocody = Abidjan.City.Find("cocody");
+            HousingType type = HousingType.Studio;
+            foreach (HousingType other in System.Enum.GetValues(typeof(HousingType)))
+                if (world.CanAfford(cocody, other)) type = other;
+            int cost = world.EntryCost(cocody, type);
+            Assert.IsTrue(world.MoveTo(cocody, type));
+            Assert.LessOrEqual(world.Money, World.CashLimit);
+            Assert.GreaterOrEqual(world.Money, Math.Min(World.CashLimit, before - cost), "l'entrée est payée une fois, le reste est rendu");
         }
 
         [Test]
@@ -664,7 +706,7 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void Moving_SendsVisitorsAway()
         {
-            World world = NewWorld(2000000);
+            World world = Rich(1500000);
             Visitor(world, out _);
             Assert.IsTrue(world.MoveTo(Abidjan.City.Find("yopougon"), HousingType.Studio));
             Assert.AreEqual(0, world.VisitorCount);
@@ -688,7 +730,7 @@ namespace SimsBabi.Core.Tests
         public void Owner_PaysNoRent_AndCanResell()
         {
             Commune abobo = Abidjan.City.Find("abobo");
-            World world = NewWorld(5000000);
+            World world = Rich(4500000);
             int budget = world.BuyingBudget, price = Estate.Price(abobo, HousingType.TwoRooms, true);
             Assert.IsTrue(world.BuyHome(abobo, HousingType.TwoRooms, true));
             Assert.AreEqual(budget - price, world.Funds, "caution rendue, prix payé");
@@ -707,7 +749,7 @@ namespace SimsBabi.Core.Tests
         {
             Commune yop = Abidjan.City.Find("yopougon");
             Assert.Less(Estate.Price(yop, HousingType.Studio, false), Estate.Price(yop, HousingType.Studio, true));
-            World world = NewWorld(5000000);
+            World world = Rich(4500000);
             Assert.IsTrue(world.BuyHome(yop, HousingType.Studio, false));
             Assert.IsFalse(world.Owns("bed"));
             Assert.IsTrue(world.Owns("toilet"));
@@ -728,13 +770,13 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void OwnerInDebt_LosesPower_NotTheHome()
         {
-            World world = NewWorld(5000000);
+            World world = Rich(4500000);
             Assert.IsTrue(world.BuyHome(Abidjan.City.Find("abobo"), HousingType.Studio, true));
-            world.TrySpend(world.Money);
+            world.TryPay(world.Funds, "Test");
             for (int i = 0; i < World.MaxUnpaidMonths; i++)
             {
                 world.Tick(7 * Day);
-                world.TrySpend(world.Money);
+                world.TryPay(world.Funds, "Test");
             }
             Assert.IsTrue(world.HasHome);
             Assert.IsFalse(world.HasPower);
@@ -746,7 +788,7 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void Stay_KeepsTheHomeAsItWas()
         {
-            World world = NewWorld(2000000);
+            World world = Rich(1500000);
             Assert.IsTrue(world.TryBuy(Def("tv"), new Cell(4, 7), 0));
             int count = world.Furniture.Count, rent = world.Rent, bill = world.UtilityBill;
             Commune cocody = Abidjan.City.Find("cocody");
@@ -773,7 +815,7 @@ namespace SimsBabi.Core.Tests
         {
             Commune yop = Abidjan.City.Find("yopougon");
             Assert.Less(Estate.StayPrice(yop, HousingType.Studio, 7), 7 * Estate.NightPrice(yop, HousingType.Studio));
-            World world = NewWorld(2000000);
+            World world = Rich(1500000);
             Assert.IsTrue(world.BookStay(yop, HousingType.Studio, 1));
             double until = world.StayUntil;
             int before = world.Funds;

@@ -60,13 +60,19 @@ Pas encore fait : caution, avocat, plainte par téléphone, animations propres �
 D'après une simulation de six mois, un métier illégal rapporte presque rien une fois comptées les arrestations.
 
 ## Téléphone et La Vague
-`Core/Telecom.cs` contient les données : trois opérateurs, trois appareils et les forfaits. `Core/Phone.cs` tient l'appareil, les puces, le quota gratuit du jour, le forfait et le crédit. `Core/Wave.cs` tient le solde, le plafond du mois, les frais, l'annulation et le blanchiment. Ces règles tournent sur le serveur ; le téléphone du joueur ne fait que les afficher.
+`Core/Telecom.cs` contient les données : trois opérateurs, trois appareils et les forfaits. `Core/Phone.cs` tient l'appareil, les puces, le quota gratuit du jour, le forfait et le crédit. `Core/Wave.cs` tient le solde (sans plafond), les frais, l'annulation et le blanchiment. Ces règles tournent sur le serveur ; le téléphone du joueur ne fait que les afficher.
 
 `Core/Online/Kiosks.cs` place dans chaque commune trois agences et un agent La Vague. Acheter un appareil, une puce, déposer ou retirer exige d'être à moins de 4,5 mètres du comptoir. Un forfait et du crédit s'achètent aussi à distance, avec La Vague.
 
 `Serveur/Phones.cs` relie deux joueurs : messages privés gardés pour un ami hors ligne (40 par conversation), appels en texte facturés à la minute, envois d'argent. Un envoi écrit les deux comptes dans la foulée, refuse la même somme au même ami pendant dix secondes et s'annule pendant cinq minutes si l'ami n'a pas dépensé l'argent. La voix viendra remplacer le texte des appels quand un service sera choisi.
 
-Le protocole passe à la version 8 : les anciennes versions du jeu ne peuvent plus se connecter.
+Le liquide porté sur soi s'arrête à 1 000 000 F (`World.CashLimit`). Tout gain passe par `World.Earn` : ce qui dépasse va sur La Vague, ou attend dans `waitingCash` si le joueur n'a pas de compte. Pendant un déménagement, la limite est levée le temps de payer l'entrée avec la caution rendue.
+
+## Magasins
+
+`Resources/commerces.txt` décrit magasins, rayons et articles ; le jeu et le serveur lisent le même fichier. Le serveur (`Serveur/Shops.cs`) tient un stock commun à tous les exemplaires du magasin, vérifie sac, stock, prix et solde, puis encaisse. Le panier reste sur le téléphone ; il porte un numéro tiré au moment de payer, si bien qu'un double appui ou une coupure ne le fait pas payer deux fois. Côté jeu : `ShopMenu` (rayon, caisse, retours) et `BagPanel` (le sac, 12 places).
+
+Le protocole est à la version 12 : les anciennes versions du jeu ne peuvent plus se connecter.
 
 ## Visites entre amis
 - L'habitant d'une maison et ses visiteurs vivent dans la même partie (`World`) : celle de l'hôte, sur le serveur. Un visiteur est un `SimAgent` de plus, relié à sa propre partie (`Own`) pour ses besoins, son argent et ses messages (`Core/Visits.cs`).

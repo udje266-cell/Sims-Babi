@@ -118,8 +118,10 @@ namespace SimsBabi.Core
                 return false;
             }
             bool isBigger = HasHome && type > Housing;
+            isInDeal = true;
             LeaveHome();
             PayClean(Estate.Price(commune, type, isFurnished), $"Achat, {commune.Name}");
+            EndDeal();
             IsOwner = true;
             HomePrice = Estate.Price(commune, type, false);
             Enter(commune, type, 0, 0, isFurnished ? Fitting.Furnished : Fitting.Empty);
@@ -258,7 +260,7 @@ namespace SimsBabi.Core
         void LoseMainHome()
         {
             foreach (SaveData.Item item in main.furniture)
-                if (!item.included) Money += FurnitureCatalog.Get(item.id).ResaleValue;
+                if (!item.included) Earn(FurnitureCatalog.Get(item.id).ResaleValue);
             main = new SaveData.Place();
         }
     }

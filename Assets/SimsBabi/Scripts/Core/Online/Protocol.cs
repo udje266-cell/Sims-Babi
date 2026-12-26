@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 11;
+        public const int Version = 12;
         public const int MaxPacketBytes = 16 * 1024;
         /// <summary>Longueur du prénom, et du nom de famille.</summary>
         public const int MaxNameLength = 14;
@@ -136,8 +136,6 @@ namespace SimsBabi.Core.Online
         BuyPlan,
         /// <summary>Text = « vague » ou vide (liquide, en agence), Number = montant.</summary>
         BuyCredit,
-        /// <summary>Vérification fictive du compte, en agence.</summary>
-        VerifyWave,
         /// <summary>Number = montant, chez un agent La Vague, pour les deux actions suivantes.</summary>
         Deposit, Withdraw,
         /// <summary>Text = ami, Number = montant, pour les deux actions suivantes.</summary>
@@ -383,8 +381,8 @@ namespace SimsBabi.Core.Online
             Add((byte)data.activeSim).Add(data.freeDay);
             foreach (int used in data.freeUsed) Add((byte)used);
             SaveData.WaveState wave = data.wave;
-            Add((byte)((wave.isOpen ? 1 : 0) | (wave.isVerified ? 2 : 0) | (wave.getsSalary ? 4 : 0) | (wave.hasFront ? 8 : 0)));
-            Add(wave.balance).Add(wave.moved).Add(wave.frontDay).Add(wave.frontAmount).Add(wave.middlemanDay);
+            Add((byte)((wave.isOpen ? 1 : 0) | (wave.getsSalary ? 2 : 0) | (wave.hasFront ? 4 : 0)));
+            Add(wave.balance).Add(wave.frontDay).Add(wave.frontAmount).Add(wave.middlemanDay);
             writer.Write(wave.openedAt);
             writer.Write(wave.blockedUntil);
             Add((byte)wave.history.Count);
@@ -528,8 +526,8 @@ namespace SimsBabi.Core.Online
             int flags = Byte();
             data.wave = new SaveData.WaveState
             {
-                isOpen = (flags & 1) != 0, isVerified = (flags & 2) != 0, getsSalary = (flags & 4) != 0, hasFront = (flags & 8) != 0,
-                balance = Int(), moved = Int(), frontDay = Int(), frontAmount = Int(), middlemanDay = Int(), openedAt = reader.ReadDouble(), blockedUntil = reader.ReadDouble()
+                isOpen = (flags & 1) != 0, getsSalary = (flags & 2) != 0, hasFront = (flags & 4) != 0,
+                balance = Int(), frontDay = Int(), frontAmount = Int(), middlemanDay = Int(), openedAt = reader.ReadDouble(), blockedUntil = reader.ReadDouble()
             };
             for (int count = Byte(); count > 0; count--)
                 data.wave.history.Add(new WaveEntry

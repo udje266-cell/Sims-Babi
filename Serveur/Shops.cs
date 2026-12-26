@@ -200,7 +200,7 @@ namespace SimsBabi.Server
                     Look = new PlayerLook
                     {
                         Sex = (byte)(isMan ? 1 : 0), Skin = (byte)(1 + number % 3), Hair = (byte)(1 + number), Top = (byte)(isMan ? 0 : 1), TopColor = 3, Bottom = 1, BottomColor = 1,
-                        Shoes = 0, ShoesColor = 1, Height = (byte)(isMan ? 176 : 165), Weight = (byte)(isMan ? 72 : 60)
+                        Shoes = 1, ShoesColor = 1, Height = (byte)(isMan ? 176 : 165), Weight = (byte)(isMan ? 72 : 60)
                     }
                 });
             }

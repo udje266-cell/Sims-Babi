@@ -147,7 +147,7 @@ namespace SimsBabi.Game
                 Ui.Tab(panel, new Rect(Side + i * width, Top + 480f, width - 6f, 88f), Wardrobe.Eyes[i].Name, look.Eyes == i, () => Change(() => look.Eyes = eyes));
             }
             // Des mineurs joueront : personne ne doit donner son identité.
-            Ui.Label(panel, new Rect(Side, Top + 576f, Inside, 40f), "Invente un nom : ne donne pas le tien.", Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
+            Ui.Label(panel, new Rect(Side, Top + 576f, Inside, 40f), "Invente un nom.", Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
         }
 
         void AddName(float y, string label, string value, Action<string> changed, Action draw)

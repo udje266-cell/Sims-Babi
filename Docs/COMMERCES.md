@@ -48,6 +48,10 @@ L'aspect des façades et ses sources sont dans `RECHERCHES.md`, « Bâtiments à
 
 Les maquis, garbadromes, kiosques, ateliers, la station et les commerces de la Zone 4 sont inventés ou génériques : je n'ai pas cherché de lieu réel. Contenu plausible : repas (faim, social), coiffure, transfert d'argent, meubles sur commande à la menuiserie et à la tapisserie.
 
+## Tombola, à Galaxie Yop
+
+Ouvert de 8 h à 22 h (heures du jeu, proposées). 21 articles dans cinq rayons : épicerie, frais, boissons, hygiène, ménage. Prix rapprochés de deux relevés : [denrées au marché, Fraternité Matin](https://www.fratmat.info/article/2641036/economie/abidjan-le-prix-des-denrees-alimentaires-sur-le-marche) et [eau de Javel, Jumia](https://www.jumia.ci/epicerie-eau-javel/). Les articles que ces pages ne couvrent pas (hygiène, boissons, biscuits) ont un prix plausible, à corriger dans `commerces.txt`.
+
 ## Noms
 
 Fixés par le cahier des charges : Rond-Point, Tombola, Burger Roitelet, Hugo Stagiaire, La Longue Récré, Fracas, Baleine Déco, Modestic.

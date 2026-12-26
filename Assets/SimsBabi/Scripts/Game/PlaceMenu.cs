@@ -9,7 +9,7 @@ namespace SimsBabi.Game
 {
     /// <summary>
     /// Devant un lieu utile, une pastille dit ce que l'on peut y faire : entrer au commissariat, porter plainte,
-    /// visiter un détenu, travailler en prison. Le serveur vérifie que le joueur est bien là.
+    /// visiter un détenu, travailler en prison, faire ses courses. Le serveur vérifie que le joueur est bien là.
     /// </summary>
     public sealed class PlaceMenu
     {
@@ -18,24 +18,35 @@ namespace SimsBabi.Game
         readonly OnlineClient client;
         readonly RectTransform root, hint;
         readonly Text label;
+        readonly RectTransform touch;
         readonly Image icon;
+        readonly ShopMenu shopping;
         StreetPlace near;
+        string street = "";
         RectTransform panel;
 
         public PlaceMenu(RectTransform parent, OnlineClient client)
         {
             this.client = client;
             root = parent;
+            shopping = new ShopMenu(parent, client);
             hint = Ui.Capsule(parent, Vector2.zero, Vector2.zero, new Vector2(330f, 72f), "Lieu utile");
             hint.pivot = new Vector2(0.5f, 0f);
             icon = Ui.Icon(hint, new Rect(24f, 16f, 40f, 40f), "police", Ui.GoldEdge);
             label = Ui.Label(hint, new Rect(76f, 0f, 246f, 72f), "", Ui.Small);
-            Ui.MakeClickable(Ui.Box(hint, new Rect(0f, -10f, 330f, Ui.Touch), Color.clear), Use);
+            Image zone = Ui.Box(hint, new Rect(0f, -10f, 330f, Ui.Touch), Color.clear);
+            Ui.MakeClickable(zone, Use);
+            touch = zone.rectTransform;
             hint.gameObject.SetActive(false);
         }
 
         public void Tick(Camera view, float labelScale)
         {
+            if (street != client.StreetCommuneId)
+            {
+                street = client.StreetCommuneId;
+                shopping.Forget();
+            }
             StreetPlace found = null;
             RemotePlayer me = client.Me;
             if (me != null && me.Seat == RemotePlayer.NoSeat && me.Doing == 0 && !me.Walk.At(client.Now, out MapPoint position, out _))
@@ -44,12 +55,14 @@ namespace SimsBabi.Game
             {
                 near = found;
                 Close();
+                shopping.Close();
                 if (near != null) Describe();
             }
-            bool isShown = near != null && panel == null;
+            shopping.Tick();
+            bool isShown = near != null && panel == null && !shopping.IsOpen;
             if (hint.gameObject.activeSelf != isShown) hint.gameObject.SetActive(isShown);
             if (!isShown) return;
-            Vector3 screen = view.WorldToScreenPoint(new Vector3(near.Entrance.X, 2.35f, near.Entrance.Y));
+            Vector3 screen = view.WorldToScreenPoint(new Vector3(near.Entrance.X, 2.6f, near.Entrance.Y));
             hint.anchoredPosition = new Vector2(screen.x, screen.y) * labelScale;
         }
 
@@ -62,12 +75,25 @@ namespace SimsBabi.Game
                 case PlaceUse.Complain: Describe("Parler à l'agent", "police"); break;
                 case PlaceUse.VisitPrison: Describe("Visiter un détenu", "cadenas"); break;
                 case PlaceUse.PrisonActivity: Describe(near.Activity.Name, near.Activity.Icon); break;
+                case PlaceUse.EnterShop: Describe($"Entrer · {near.Name}", "courses"); break;
+                case PlaceUse.LeaveShop: Describe("Sortir", "sortie"); break;
+                case PlaceUse.Shelf: Describe(Here.FindAisle(near.AisleId).Name, Here.FindAisle(near.AisleId).Icon); break;
+                case PlaceUse.Checkout: Describe("Passer en caisse", "argent"); break;
+                case PlaceUse.Closed: Describe($"{near.Name} : bientôt", "cadenas"); break;
             }
         }
+
+        /// <summary>Le magasin où l'on se trouve.</summary>
+        Shop Here => Shop.InPlan(client.StreetCommuneId);
 
         void Describe(string text, string picture)
         {
             label.text = text;
+            Ui.Fit(label);
+            // La pastille épouse son texte.
+            float width = Mathf.Clamp(label.preferredWidth + 104f, 190f, 330f);
+            hint.sizeDelta = new Vector2(width, hint.sizeDelta.y);
+            touch.sizeDelta = new Vector2(width, touch.sizeDelta.y);
             icon.sprite = Ui.Sprite("Icones/" + picture);
         }
 
@@ -81,6 +107,10 @@ namespace SimsBabi.Game
                 case PlaceUse.PrisonActivity: client.Do(ActionKind.DoInPrison, near.Activity.Id); break;
                 case PlaceUse.Complain: ShowDesk(); break;
                 case PlaceUse.VisitPrison: ShowVisits(); break;
+                case PlaceUse.EnterShop: client.Do(ActionKind.EnterShop); break;
+                case PlaceUse.LeaveShop: client.Do(ActionKind.LeaveShop); break;
+                case PlaceUse.Shelf: shopping.ShowShelf(Here, near.AisleId); break;
+                case PlaceUse.Checkout: shopping.ShowTill(Here); break;
             }
         }
 

@@ -33,6 +33,7 @@ namespace SimsBabi.Game
         readonly Purse purse;
         readonly WantedStars stars;
         readonly FriendsPanel friends;
+        readonly BagPanel bag;
         readonly ChatBox chat;
         readonly Text visitors;
         readonly GameObject visitorPill, heard;
@@ -59,12 +60,13 @@ namespace SimsBabi.Game
             stars = new WantedStars(live, new Vector2(0.5f, 1f), new Vector2(0f, -16f));
             wishes = new WishList(live, world, id => client.Do(ActionKind.DropWish, id));
 
-            RectTransform dock = Ui.Dock(live, 1f, -Ui.Margin, 5);
+            RectTransform dock = Ui.Dock(live, 1f, -Ui.Margin, 6);
             Ui.DockButton(dock, 0, "Travail", "travail", sheet.ShowJobs);
             unread = StreetHud.AddUnread(Ui.DockButton(dock, 1, "Mobile", "telephone", onPhone));
             Ui.DockButton(dock, 2, "Sorties", "sortie", sheet.ShowActivities);
             Ui.DockButton(dock, 3, "Meubler", "meuble", () => builder.SetActive(true));
-            Ui.DockButton(dock, 4, "Rue", "carte", () => client.Do(ActionKind.GoOut));
+            Ui.DockButton(dock, 4, "Sac", "courses", () => bag.Toggle());
+            Ui.DockButton(dock, 5, "Rue", "carte", () => client.Do(ActionKind.GoOut));
 
             friends = new FriendsPanel(live, client, Vector2.zero, new Vector2(Ui.Margin, LifeCard.Height + 30f), null, openAccount);
 
@@ -88,6 +90,8 @@ namespace SimsBabi.Game
                 chat.Add(author, text);
                 heard.SetActive(!chat.Root.activeSelf);
             };
+
+            bag = new BagPanel(live, client);
 
             // Aménagement : outils en haut, catalogue en bas, le terrain reste libre au milieu.
             RectTransform tools = Ui.Anchored(build, new Vector2(0f, 1f), new Vector2(Ui.Margin, -16f), new Vector2(660f, 124f), Ui.Panel);
@@ -191,6 +195,7 @@ namespace SimsBabi.Game
             stars.Tick(world.Law);
             life.Tick(world.Player, friends.HasRequest);
             friends.Tick();
+            bag.Tick();
             wishes.Tick();
             Show(unread, client.Unread > 0);
 

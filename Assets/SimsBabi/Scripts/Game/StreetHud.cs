@@ -23,6 +23,7 @@ namespace SimsBabi.Game
         readonly GameObject requestBadge, unread, freeDock, leaveDock;
         readonly LawHud law;
         readonly FriendsPanel friends;
+        readonly BagPanel bag;
         RectTransform card;
         string lastPlace = "";
 
@@ -54,19 +55,26 @@ namespace SimsBabi.Game
 
             chat = new ChatBox(root, client, Vector2.zero, new Vector2(Ui.Margin, 16f), "Parle aux gens autour…");
 
-            RectTransform dock = Ui.Dock(root, 1f, -Ui.Margin, 3);
+            RectTransform dock = Ui.Dock(root, 1f, -Ui.Margin, 4);
             freeDock = dock.gameObject;
             Ui.DockButton(dock, 0, "Rentrer", "maison", () => client.Do(ActionKind.GoHome));
             Transform button = Ui.DockButton(dock, 1, "Amis", "groupe", () =>
             {
                 CloseCard();
+                bag.Close();
                 friends.Toggle();
             });
-            unread = AddUnread(Ui.DockButton(dock, 2, "Mobile", "telephone", onPhone));
+            Ui.DockButton(dock, 2, "Sac", "courses", () =>
+            {
+                CloseCard();
+                friends.Close();
+                bag.Toggle();
+            });
+            unread = AddUnread(Ui.DockButton(dock, 3, "Mobile", "telephone", onPhone));
             requestBadge = Ui.Box(button, new Rect(82f, 8f, 28f, 28f), Ui.Accent, "_rond").gameObject;
 
             // En visite, un bouton de plus : sortir dans la rue de son ami.
-            RectTransform leave = Ui.Dock(root, 1f, -Ui.Margin - Ui.DockWidth(3) - 12f, 1);
+            RectTransform leave = Ui.Dock(root, 1f, -Ui.Margin - Ui.DockWidth(4) - 12f, 1);
             leaveDock = leave.gameObject;
             Ui.DockButton(leave, 0, "Rue", "carte", () => client.Do(ActionKind.GoOut));
 
@@ -77,6 +85,7 @@ namespace SimsBabi.Game
             Doors = new DoorMenu(outside, client);
             Places = new PlaceMenu(outside, client);
             friends = new FriendsPanel(root, client, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 144f), friend => ShowPlayer(friend.Id, friend.Name), null);
+            bag = new BagPanel(root, client);
             client.ChatReceived += (author, text) => chat.Add(Protocol.FirstName(author.Name), text);
             client.HomeChatReceived += (author, text) =>
             {
@@ -111,6 +120,7 @@ namespace SimsBabi.Game
             // Dans une maison, on se parle ; dans la rue, la discussion suffit.
             int first = client.IsVisiting ? 1 : 0;
             friends.Close();
+            bag.Close();
             RectTransform panel = OpenCard(new Vector2(480f, PlayerHeader + (first + (isWanted ? 4f : 3f)) * RowHeight + 8f));
             Job job = isHere ? Job.Find(player.JobId) : null;
             Ui.Fit(Ui.Label(panel, new Rect(26f, 14f, 340f, isHere ? 50f : 86f), name, Ui.Heading));
@@ -165,6 +175,7 @@ namespace SimsBabi.Game
                 chat.Clear();
                 CloseCard();
                 friends.Close();
+                bag.Close();
             }
             if (outside.gameObject.activeSelf == client.IsVisiting) outside.gameObject.SetActive(!client.IsVisiting);
             World life = client.World;
@@ -176,6 +187,7 @@ namespace SimsBabi.Game
             if (life != null) needs.Tick(life.Player.Needs);
 
             friends.Tick();
+            bag.Tick();
             bool asked = friends.HasRequest;
             if (requestBadge.activeSelf != asked) requestBadge.SetActive(asked);
             if (unread.activeSelf != client.Unread > 0) unread.SetActive(client.Unread > 0);

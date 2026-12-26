@@ -60,6 +60,7 @@ namespace SimsBabi.Game
             Screen.autorotateToPortrait = Screen.autorotateToPortraitUpsideDown = false;
             Screen.autorotateToLandscapeLeft = Screen.autorotateToLandscapeRight = true;
 
+            Shop.Load(Resources.Load<TextAsset>("commerces").text);
             shapes = new Shapes(baseMaterial);
             gameCamera.fieldOfView = 42f;
             cameraRig = gameCamera.gameObject.AddComponent<CameraRig>();
@@ -341,7 +342,8 @@ namespace SimsBabi.Game
             overlay.Tick();
             gestures.Tick();
             var clock = new GameClock(SharedTime.At(ServerTime));
-            SetDaylight(clock.HourOfDay);
+            // Un magasin est éclairé, même la nuit.
+            SetDaylight(client.IsInStreet && Shop.InPlan(client.StreetCommuneId) != null ? 13f : clock.HourOfDay);
             if (client.World == null) return;
             if (home == null) StartLife();
             SyncPlace();
