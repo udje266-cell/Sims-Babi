@@ -17,15 +17,17 @@ namespace SimsBabi.Core
         const int WaterBill = 4000;
         const int PowerBaseBill = 4000;
         const int PowerBillPerDevice = 2500;
-        const int StudyPointsPerLevel = 5;
         const int WorkDaysPerRaise = 10;
         const float GuestArrives = 18f, GuestLeaves = 20.5f;
+        const float TableSocialPerHour = 60f, TableFunPerHour = 25f;
 
         static readonly string[] NeighbourNames = { "Koffi", "Aya", "Moussa", "Adjoua", "Fatou", "Yao" };
 
         readonly List<Furniture> furniture = new List<Furniture>();
         readonly List<SimAgent> sims = new List<SimAgent>();
         readonly List<ActiveWish> wishes = new List<ActiveWish>();
+        /// <summary>Diplôme obtenu dans chaque filière, dans l'ordre de StudyField.All.</summary>
+        readonly Education[] levels = new Education[StudyField.All.Count];
         string lastEventId;
         double nextEventAt;
         double eventExpiresAt;
@@ -33,7 +35,6 @@ namespace SimsBabi.Core
         double powerBackAt;
         float gas = 1f;
         int unpaidPay;
-        int studyPoints;
         int lastDay;
         int lastGuestDay;
 
@@ -47,7 +48,27 @@ namespace SimsBabi.Core
         public int Money { get; private set; }
         public int Provisions { get; private set; }
         public int GasPercent => (int)Math.Ceiling(gas * 100f);
-        public Education Education { get; private set; }
+
+        /// <summary>Le plus haut diplôme, toutes filières confondues.</summary>
+        public Education Education
+        {
+            get
+            {
+                Education best = Education.Bac;
+                foreach (Education level in levels)
+                    if (level > best) best = level;
+                return best;
+            }
+        }
+
+        public Education LevelIn(StudyField field) => levels[field.Index];
+
+        /// <summary>Diplôme en préparation, ou null si le joueur n'est pas inscrit à l'université.</summary>
+        public Degree Study { get; private set; }
+        public StudyField StudyField { get; private set; }
+
+        /// <summary>Cours déjà suivis pour ce diplôme.</summary>
+        public int LessonsDone { get; private set; }
         public Commune Commune { get; private set; }
         public HousingType Housing { get; private set; }
 
@@ -95,14 +116,16 @@ namespace SimsBabi.Core
         public event Action<string> Message;
 
         /// <param name="now">Heure commune du jeu, en minutes (voir SharedTime).</param>
-        public World(City city, StartProfile profile, string playerName, int seed, double now = 9 * 60, string personaId = "")
+        /// <param name="start">Autre point de départ, pour les tests.</param>
+        public World(City city, string playerName, int seed, double now = 9 * 60, string personaId = "", StartPoint start = null)
         {
+            start = start ?? StartPoint.Default;
             Persona = Persona.Find(personaId);
             City = city;
             Clock = new GameClock(now);
             Random = new Random(seed);
-            Money = profile.Money;
-            Education = profile.Education;
+            Money = start.Money;
+            for (int i = 0; i < levels.Length; i++) levels[i] = start.Education;
             Grid = new HouseGrid(HomeTemplate.LotWidth, HomeTemplate.LotHeight);
             Player = new SimAgent(this, playerName, HomeTemplate.Entrance, false);
             sims.Add(Player);
@@ -414,7 +437,7 @@ namespace SimsBabi.Core
         /// <summary>Renvoie null si le poste est accessible, sinon la raison du refus.</summary>
         public string WhyCannotTake(Job job)
         {
-            if (Education < job.Required) return $"Demande le niveau {StartProfile.Label(job.Required)}";
+            if (job.Field != null && LevelIn(job.Field) < job.Required) return $"Demande : {Degree.Of(job.Required).Name}, {job.Field.Name}";
             if (Money < job.Investment) return $"Il faut {job.Investment} F pour se lancer";
             return null;
         }
@@ -435,6 +458,41 @@ namespace SimsBabi.Core
             Job = null;
             JobLevel = 1;
             DaysWorked = 0;
+        }
+
+        /// <summary>Salaire mensuel d'un métier : l'échelon, puis le plus haut diplôme du joueur, ou celui que le métier demande.</summary>
+        public int PayFor(Job job, int level)
+        {
+            Education diploma = Education > job.Required ? Education : job.Required;
+            return job.PayAtLevel(level) / 100 * (100 + Degree.Of(diploma).Bonus);
+        }
+
+        /// <summary>Renvoie null si l'on peut s'inscrire au diplôme suivant de cette filière, sinon la raison du refus.</summary>
+        public string WhyCannotEnroll(StudyField field)
+        {
+            Degree next = Degree.After(LevelIn(field));
+            if (next == null) return "Tu as déjà le doctorat";
+            if (Study != null) return $"Termine d'abord : {Study.Name}, {StudyField.Name}";
+            if (Money < next.Price) return $"Il te manque {next.Price - Money} F";
+            return null;
+        }
+
+        /// <summary>Paie l'inscription au diplôme suivant et ouvre les cours.</summary>
+        public bool Enroll(StudyField field)
+        {
+            string problem = WhyCannotEnroll(field);
+            if (problem != null)
+            {
+                Notify(problem);
+                return false;
+            }
+            Study = Degree.After(LevelIn(field));
+            StudyField = field;
+            LessonsDone = 0;
+            Money -= Study.Price;
+            Report(Wish.Deeds.Enrolled);
+            Notify($"Inscription faite : {Study.Name}, {field.Name}. {Study.Lessons} cours à suivre.");
+            return true;
         }
 
         public float CommuteMinutes => City.CommuteMinutes(Commune.Id, Job.CommuneId);
@@ -459,7 +517,7 @@ namespace SimsBabi.Core
         internal void OnWorkDayDone()
         {
             if (Job == null) return;
-            int pay = Job.PayAtLevel(JobLevel) / Job.WorkDaysPerMonth;
+            int pay = PayFor(Job, JobLevel) / Job.WorkDaysPerMonth;
             if (Job.PaidDaily) Money += pay;
             else unpaidPay += pay;
 
@@ -470,7 +528,7 @@ namespace SimsBabi.Core
             {
                 JobLevel++;
                 Report(Wish.Deeds.GotRaise);
-                Notify($"Augmentation ! {Job.PayAtLevel(JobLevel)} F par mois");
+                Notify($"Augmentation ! {PayFor(Job, JobLevel)} F par mois");
             }
             else if (Job.PaidDaily) Notify($"Journée finie : +{pay} F");
         }
@@ -482,7 +540,7 @@ namespace SimsBabi.Core
         {
             if (Player.State == SimState.Away) return $"{Player.Name} n'est pas à la maison";
             if (Money < activity.Cost) return "Pas assez d'argent";
-            if (activity.StudyPoints > 0 && Education == Education.Master) return "Tu as déjà un Master";
+            if (activity.IsLesson && Study == null) return "Inscris-toi d'abord à l'université";
             return null;
         }
 
@@ -502,13 +560,30 @@ namespace SimsBabi.Core
             activity.ApplyTo(Player.Needs);
             Report(activity.Id);
             Provisions += activity.Provisions;
-            studyPoints += activity.StudyPoints;
-            if (studyPoints >= StudyPointsPerLevel && Education < Education.Master)
-            {
-                studyPoints = 0;
-                Education++;
-                Notify($"Diplôme obtenu : {StartProfile.Label(Education)} !");
-            }
+            if (!activity.IsLesson || Study == null || ++LessonsDone < Study.Lessons) return;
+            string diploma = $"{Study.Name}, {StudyField.Name}";
+            levels[StudyField.Index] = Study.Level;
+            Study = null;
+            LessonsDone = 0;
+            Report(Wish.Deeds.Graduated);
+            Notify($"Diplôme obtenu : {diploma} !" + (Job != null ? $" Ton salaire passe à {PayFor(Job, JobLevel)} F." : ""));
+        }
+
+        /// <summary>Paie et mange à table, dans un maquis. Faux si l'argent manque.</summary>
+        public bool Eat(Dish dish)
+        {
+            if (!TrySpend(dish.Price)) return false;
+            dish.ApplyTo(Player.Needs);
+            Report(dish.Id);
+            if (!dish.IsDrink) Report("maquis");
+            return true;
+        }
+
+        /// <summary>Le temps passé à la même table que quelqu'un.</summary>
+        public void ShareTable(float minutes)
+        {
+            Player.Needs[NeedType.Social] += TableSocialPerHour * minutes / 60f;
+            Player.Needs[NeedType.Fun] += TableFunPerHour * minutes / 60f;
         }
 
         public bool BuyGas()
@@ -722,7 +797,7 @@ namespace SimsBabi.Core
             var data = new SaveData
             {
                 cityId = City.Id, playerName = Player.Name, totalMinutes = Clock.TotalMinutes,
-                money = Money, provisions = Provisions, gas = gas, education = (int)Education, studyPoints = studyPoints,
+                money = Money, provisions = Provisions, gas = gas, studyField = Study != null ? StudyField.Index : -1, lessonsDone = LessonsDone,
                 communeId = HasHome ? Commune.Id : "", housing = (int)Housing, rent = Rent, deposit = Deposit,
                 debt = Debt, unpaidMonths = UnpaidMonths, monthsPaid = MonthsPaid,
                 jobId = Job != null ? Job.Id : "", jobLevel = JobLevel, daysWorked = DaysWorked, unpaidPay = unpaidPay,
@@ -731,6 +806,7 @@ namespace SimsBabi.Core
                 pendingEventId = PendingEvent != null ? PendingEvent.Id : "",
                 lastWorkDay = Player.LastWorkDay, lastGuestDay = lastGuestDay, eventExpiresAt = eventExpiresAt
             };
+            for (int i = 0; i < levels.Length; i++) data.diplomas[i] = (int)levels[i];
             Player.SaveTo(data);
             foreach (ActiveWish active in wishes) data.wishes.Add(new SaveData.WishState { id = active.Wish.Id, done = active.Done });
             for (int i = 0; i < Needs.Count; i++) data.needs[i] = Player.Needs[(NeedType)i];
@@ -747,9 +823,9 @@ namespace SimsBabi.Core
 
         public static World Load(City city, SaveData data, int seed)
         {
-            var world = new World(city, StartProfile.All[0], data.playerName, seed)
+            var world = new World(city, data.playerName, seed)
             {
-                studyPoints = data.studyPoints, MonthsPaid = data.monthsPaid, unpaidPay = data.unpaidPay,
+                MonthsPaid = data.monthsPaid, unpaidPay = data.unpaidPay,
                 DaysWorked = data.daysWorked, lastEventId = data.lastEventId, nextEventAt = data.nextEventAt,
                 eventExpiresAt = data.eventExpiresAt, lastGuestDay = data.lastGuestDay
             };
@@ -770,7 +846,10 @@ namespace SimsBabi.Core
             Money = data.money;
             Provisions = data.provisions;
             gas = data.gas;
-            Education = (Education)data.education;
+            for (int i = 0; i < levels.Length; i++) levels[i] = (Education)data.diplomas[i];
+            StudyField = data.studyField >= 0 ? StudyField.All[data.studyField] : null;
+            Study = StudyField != null ? Degree.After(LevelIn(StudyField)) : null;
+            LessonsDone = data.lessonsDone;
             Rent = data.rent;
             Deposit = data.deposit;
             Debt = data.debt;
@@ -810,7 +889,7 @@ namespace SimsBabi.Core
             if (HasHome)
             {
                 // Le plan redonne les pièces ; murs et meubles viennent des données.
-                var plan = new World(City, StartProfile.All[0], "", 0);
+                var plan = new World(City, "", 0);
                 plan.BuildLot(type);
                 for (int x = 0; x < Grid.Width; x++)
                     for (int y = 0; y < Grid.Height; y++)

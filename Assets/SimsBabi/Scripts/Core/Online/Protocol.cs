@@ -8,10 +8,13 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 5;
+        public const int Version = 6;
         public const int MaxPacketBytes = 16 * 1024;
         public const int MaxNameLength = 14;
         public const int MaxChatLength = 120;
+
+        /// <summary>Au-delà de cette distance, on n'entend plus quelqu'un parler dans la rue.</summary>
+        public const float HearingMeters = 15f;
 
         /// <summary>Le téléphone parle au moins toutes les 3 s ; après 10 s de silence, la connexion est jugée perdue.</summary>
         public const int PingMilliseconds = 3000;
@@ -64,12 +67,22 @@ namespace SimsBabi.Core.Online
         GoOut, GoHome,
         /// <summary>Text = souhait à remplacer par un autre.</summary>
         DropWish,
+        /// <summary>Number = chaise (rang dans StreetMap.Seats).</summary>
+        Sit,
+        StandUp,
+        /// <summary>Text = plat.</summary>
+        OrderDish,
+        /// <summary>Text = boisson, offerte aux autres joueurs de la table.</summary>
+        TreatTable,
+        /// <summary>S'inscrire au diplôme suivant d'une filière. Number = rang dans StudyField.All.</summary>
+        Enroll,
     }
 
     /// <summary>Du serveur vers le téléphone.</summary>
     public enum ServerMessage : byte { Welcome, Refused, Pong, PlayerHere, PlayerGone, PlayerWalks, Chat, Life, Friends, Notice, ActionDone, Place, Home, Sims }
 
-    public enum FriendState : byte { Offline, Online, AskedMe }
+    /// <summary>Blocked n'est pas un ami : c'est un joueur que l'on a bloqué.</summary>
+    public enum FriendState : byte { Offline, Online, AskedMe, Blocked }
 
     /// <summary>Apparence d'un personnage : des numéros dans les listes de l'affichage, qui ramène les valeurs inconnues dans ses listes.</summary>
     public sealed class PlayerLook
@@ -110,7 +123,17 @@ namespace SimsBabi.Core.Online
         public string Id;
         public string Name;
         public PlayerLook Look;
+
+        /// <summary>Persona et métier, montrés sur sa fiche ; le métier peut être vide.</summary>
+        public string PersonaId = "", JobId = "";
         public Walk Walk;
+
+        /// <summary>Chaise occupée, ou NoSeat. Il s'assoit une fois arrivé au bout de son trajet.</summary>
+        public byte Seat = NoSeat;
+        public const byte NoSeat = 255;
+
+        /// <summary>Plat sur sa table : rang dans Dish.All plus un, ou 0.</summary>
+        public byte Dish;
     }
 
     public sealed class Friend
@@ -156,13 +179,15 @@ namespace SimsBabi.Core.Online
             return this;
         }
 
-        public PacketWriter Add(RemotePlayer player) => Add(player.Id).Add(player.Name).Add(player.Look).Add(player.Walk);
+        public PacketWriter Add(RemotePlayer player) => 
+            Add(player.Id).Add(player.Name).Add(player.Look).Add(player.PersonaId).Add(player.JobId).Add(player.Walk).Add(player.Seat).Add(player.Dish);
 
         /// <summary>Situation du joueur, pour World.ShowLife. Les prochains événements restent secrets.</summary>
         public PacketWriter AddLife(SaveData data)
         {
             writer.Write(data.totalMinutes);
-            Add(data.money).Add(data.provisions).Add(data.gas).Add((byte)data.education);
+            Add(data.money).Add(data.provisions).Add(data.gas).Add((byte)(data.studyField + 1)).Add((byte)data.lessonsDone);
+            foreach (int diploma in data.diplomas) Add((byte)diploma);
             Add(data.rent).Add(data.deposit).Add(data.debt).Add((byte)data.unpaidMonths);
             Add(data.jobId).Add(data.jobLevel);
             Add((byte)(data.tontine.IsActive ? 1 : 0)).Add((byte)data.tontine.RoundsDone);
@@ -227,13 +252,23 @@ namespace SimsBabi.Core.Online
             return new Walk(points, startedAt);
         }
 
-        public RemotePlayer Player() => new RemotePlayer { Id = Text(), Name = Text(), Look = Look(), Walk = Walk() };
+        public RemotePlayer Player() => new RemotePlayer
+        {
+            Id = Text(), Name = Text(), Look = Look(), PersonaId = Text(), JobId = Text(), Walk = Walk(), Seat = Byte(), Dish = Byte()
+        };
+
+        int[] Diplomas()
+        {
+            var diplomas = new int[StudyField.All.Count];
+            for (int i = 0; i < diplomas.Length; i++) diplomas[i] = Byte();
+            return diplomas;
+        }
 
         public SaveData Life()
         {
             var data = new SaveData
             {
-                totalMinutes = reader.ReadDouble(), money = Int(), provisions = Int(), gas = Float(), education = Byte(),
+                totalMinutes = reader.ReadDouble(), money = Int(), provisions = Int(), gas = Float(), studyField = Byte() - 1, lessonsDone = Byte(), diplomas = Diplomas(),
                 rent = Int(), deposit = Int(), debt = Int(), unpaidMonths = Byte(), jobId = Text(), jobLevel = Int(),
                 tontine = new Tontine { IsActive = Byte() == 1, RoundsDone = Byte() },
                 friendship = Float(), persona = Text(), pendingEventId = Text(), powerBackAt = reader.ReadDouble()

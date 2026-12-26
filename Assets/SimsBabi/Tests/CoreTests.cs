@@ -8,19 +8,15 @@ namespace SimsBabi.Core.Tests
     {
         static FurnitureDefinition Def(string id) => FurnitureCatalog.Get(id);
 
-        static World NewWorld(string profile = "diplome", string commune = "abobo", HousingType type = HousingType.Studio)
+        static World NewWorld(int money = 700000, Education education = Education.Master, string commune = "abobo", HousingType type = HousingType.Studio)
         {
-            var world = new World(Abidjan.City, Profile(profile), "Aya", 1);
+            World world = Homeless(money, education);
             Assert.IsTrue(world.MoveTo(Abidjan.City.Find(commune), type));
             return world;
         }
 
-        static StartProfile Profile(string id)
-        {
-            foreach (StartProfile p in StartProfile.All)
-                if (p.Id == id) return p;
-            throw new ArgumentException(id);
-        }
+        static World Homeless(int money, Education education = Education.Bac, int seed = 1) =>
+            new World(Abidjan.City, "Aya", seed, start: new StartPoint { Money = money, Education = education });
 
         [Test]
         public void Clock_MonthLastsSevenDays()
@@ -73,7 +69,7 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void Budget_LimitsCommunes()
         {
-            var world = new World(Abidjan.City, Profile("village"), "Aya", 1);
+            var world = Homeless(200000);
             Assert.IsTrue(world.CanAfford(Abidjan.City.Find("abobo"), HousingType.Studio));
             Assert.IsFalse(world.CanAfford(Abidjan.City.Find("cocody"), HousingType.Studio));
             Assert.IsFalse(world.MoveTo(Abidjan.City.Find("cocody"), HousingType.Studio));
@@ -83,7 +79,7 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void EveryHome_IsFullyReachable([Values] HousingType type)
         {
-            var world = new World(Abidjan.City, Profile("binguiste"), "Aya", 1);
+            var world = Homeless(4000000);
             Assert.IsTrue(world.MoveTo(Abidjan.City.Find("abobo"), type));
             foreach (Furniture item in world.Furniture)
                 Assert.IsNotNull(Pathfinder.Find(world.Grid, HomeTemplate.Entrance, item.AccessCells(world.Grid)),
@@ -177,24 +173,64 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
-        public void Job_RequiresDiploma_AndStudyUnlocksIt()
+        public void Everyone_StartsWithTheSameMoneyAndLevel()
         {
-            World world = NewWorld("etudiant");
-            Job teacher = Job.Find("enseignant");
-            Assert.IsFalse(world.TakeJob(teacher));
-            for (int i = 0; i < 5; i++)
+            var world = new World(Abidjan.City, "Aya", 1);
+            Assert.AreEqual(300000, world.Money);
+            Assert.AreEqual(Education.Bac, world.Education);
+        }
+
+        [Test]
+        public void Degrees_ArePaid_RaiseTheSalary_AndOpenOnlyTheirField()
+        {
+            World world = NewWorld(1600000, Education.Bac);
+            Job accountant = Job.Find("comptable"), controller = Job.Find("controleur"), nurse = Job.Find("infirmier"), cashier = Job.Find("caisse");
+            Assert.IsFalse(world.TakeJob(accountant), "sans BTS");
+            Assert.IsFalse(world.Do(Activity.Find(Activity.Course)), "pas encore inscrit");
+            Assert.AreEqual(110000, world.PayFor(cashier, 1));
+
+            int before = world.Money;
+            Assert.IsTrue(world.Enroll(StudyField.Finance));
+            Assert.AreEqual(before - 300000, world.Money);
+            Assert.IsFalse(world.Enroll(StudyField.Health), "une seule inscription à la fois");
+            Study(world);
+            Assert.AreEqual(Education.Bts, world.LevelIn(StudyField.Finance));
+            Assert.IsNull(world.WhyCannotTake(accountant));
+            Assert.IsNotNull(world.WhyCannotTake(controller), "la licence manque");
+
+            Assert.IsTrue(world.Enroll(StudyField.Finance));
+            Study(world);
+            Assert.IsNull(world.WhyCannotTake(controller));
+            Assert.IsNotNull(world.WhyCannotTake(nurse), "autre filière");
+            Assert.AreEqual(110000 * 135 / 100, world.PayFor(cashier, 1), "même poste, meilleur salaire");
+
+            World copy = World.Load(Abidjan.City, world.Save(), 1);
+            Assert.AreEqual(Education.Licence, copy.LevelIn(StudyField.Finance));
+            Assert.AreEqual(Education.Bac, copy.LevelIn(StudyField.Health));
+        }
+
+        [Test]
+        public void EveryField_OpensOneJobPerDegree()
+        {
+            foreach (StudyField field in StudyField.All)
+                foreach (Degree degree in Degree.All)
+                    if (degree.Price > 0) Assert.IsNotNull(Job.For(field, degree.Level), $"{field.Name} {degree.Name}");
+        }
+
+        static void Study(World world)
+        {
+            for (int i = world.Study.Lessons; i > 0; i--)
             {
-                Assert.IsTrue(world.Do(Activity.Find("cours")));
+                Assert.IsTrue(world.Do(Activity.Find(Activity.Course)));
                 Live(world, 200);
             }
-            Assert.AreEqual(Education.Bac2, world.Education);
-            Assert.IsTrue(world.TakeJob(teacher));
+            Assert.IsNull(world.Study);
         }
 
         [Test]
         public void TwoUnpaidMonths_LoseTheHome()
         {
-            var world = new World(Abidjan.City, Profile("village"), "Aya", 1);
+            var world = Homeless(200000);
             world.MoveTo(Abidjan.City.Find("abobo"), HousingType.Studio);
             Live(world, 15 * 24 * 60);
             Assert.IsFalse(world.HasHome);
@@ -215,7 +251,7 @@ namespace SimsBabi.Core.Tests
             Assert.Greater(worker.Money, before);
             Assert.IsNull(worker.PendingEvent);
 
-            var idle = new World(Abidjan.City, Profile("village"), "Aya", 1);
+            var idle = Homeless(200000);
             idle.MoveTo(Abidjan.City.Find("abobo"), HousingType.Studio);
             idle.AdvanceTo(idle.Clock.TotalMinutes + 100 * GameClock.MinutesPerDay, false);
             Assert.IsTrue(idle.HasHome);
@@ -280,10 +316,9 @@ namespace SimsBabi.Core.Tests
 
         // Un joueur raisonnable : le logement le moins cher, le meilleur emploi accessible, des provisions.
         [Test]
-        public void SixMonths_AreLivableForEveryProfile(
-            [Values("village", "etudiant", "diplome", "binguiste")] string profile, [Values(1, 2, 3)] int seed)
+        public void SixMonths_AreLivable([Values(200000, 300000)] int money, [Values(1, 2, 3)] int seed)
         {
-            var world = new World(Abidjan.City, Profile(profile), "Aya", seed);
+            var world = Homeless(money, Education.Bac, seed);
             Assert.IsTrue(world.MoveTo(Abidjan.City.Find("abobo"), HousingType.Studio));
             var lowest = new float[Needs.Count];
             for (int i = 0; i < lowest.Length; i++) lowest[i] = 100f;
@@ -312,7 +347,7 @@ namespace SimsBabi.Core.Tests
                 for (int i = 0; i < lowest.Length; i++) lowest[i] = Math.Min(lowest[i], world.Player.Needs[(NeedType)i]);
                 mood += world.Player.Mood / minutes;
             }
-            TestContext.WriteLine($"{profile} {seed} : argent {world.Money}, impayés max {unpaid}, humeur {mood:0}, événements {events}, échelon {world.JobLevel}, " +
+            TestContext.WriteLine($"{money} {seed} : argent {world.Money}, impayés max {unpaid}, humeur {mood:0}, événements {events}, échelon {world.JobLevel}, " +
                 $"mini faim {lowest[0]:0} énergie {lowest[1]:0} hygiène {lowest[2]:0} vessie {lowest[3]:0} loisirs {lowest[4]:0} social {lowest[5]:0}");
             Assert.Greater(lowest[(int)NeedType.Hunger], 0f, "affamé");
             Assert.Greater(mood, 45.0);

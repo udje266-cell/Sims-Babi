@@ -13,7 +13,7 @@ namespace SimsBabi.Game
         // Une ligne plus longue passerait sur la suivante.
         const int ChatLines = 5, MaxLine = 44;
         static readonly string[] ReportReasons = { "Insultes", "Arnaque", "Harcèlement", "Autre" };
-        const float RowHeight = 104f, HeaderHeight = 116f;
+        const float RowHeight = 104f, HeaderHeight = 116f, PlayerHeader = 156f;
 
         readonly OnlineClient client;
         readonly RectTransform root;
@@ -23,10 +23,12 @@ namespace SimsBabi.Game
         readonly NeedChips needs;
         readonly Purse purse;
         readonly GameObject requestBadge;
+        readonly FriendsPanel friends;
         InputField input;
         RectTransform card;
 
         public GameObject Root { get; }
+        public MaquisMenu Maquis { get; }
 
         /// <summary>Prénoms et bulles, sous le reste de l'interface.</summary>
         public RectTransform Labels { get; }
@@ -51,9 +53,15 @@ namespace SimsBabi.Game
 
             RectTransform dock = Ui.Dock(root, 1f, -Ui.Margin, 2);
             Ui.DockButton(dock, 0, "Rentrer", "maison", () => client.Do(ActionKind.GoHome));
-            Transform friends = Ui.DockButton(dock, 1, "Amis", "groupe", ToggleFriends);
-            requestBadge = Ui.Box(friends, new Rect(82f, 8f, 28f, 28f), Ui.Accent, "_rond").gameObject;
+            Transform button = Ui.DockButton(dock, 1, "Amis", "groupe", () =>
+            {
+                CloseCard();
+                friends.Toggle();
+            });
+            requestBadge = Ui.Box(button, new Rect(82f, 8f, 28f, 28f), Ui.Accent, "_rond").gameObject;
 
+            Maquis = new MaquisMenu(root, client);
+            friends = new FriendsPanel(root, client, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 144f), friend => ShowPlayer(friend.Id, friend.Name), null);
             client.ChatReceived += AddChat;
         }
 
@@ -65,10 +73,10 @@ namespace SimsBabi.Game
             field.raycastTarget = true;
             input = field.gameObject.AddComponent<InputField>();
             input.textComponent = Ui.Label(field.transform, new Rect(24f, 0f, 460f, Ui.Touch), "", Ui.Body);
-            Text hint = Ui.Label(field.transform, new Rect(24f, 0f, 460f, Ui.Touch), "Dis quelque chose…", Ui.Body, Ui.Muted);
+            Text hint = Ui.Label(field.transform, new Rect(24f, 0f, 460f, Ui.Touch), "Parle aux gens autour…", Ui.Body, Ui.Muted);
             input.placeholder = hint;
             input.characterLimit = Protocol.MaxChatLength;
-            Ui.Button(panel, new Rect(526f, 202f, 100f, 86f), null, Ui.Accent, SendChat, Ui.Body, "suivant");
+            Ui.Button(panel, new Rect(526f, 202f, 100f, Ui.Touch), null, Ui.Accent, SendChat, Ui.Body, "suivant");
         }
 
         void SendChat()
@@ -105,24 +113,30 @@ namespace SimsBabi.Game
         /// <summary>Fiche ouverte en touchant un joueur.</summary>
         public void ShowPlayer(string id, string name)
         {
-            RectTransform panel = OpenCard(new Vector2(480f, HeaderHeight + 3f * RowHeight + 8f));
-            Ui.Label(panel, new Rect(26f, 14f, 330f, 86f), name, Ui.Heading);
+            friends.Close();
+            RectTransform panel = OpenCard(new Vector2(480f, PlayerHeader + 3f * RowHeight + 8f));
+            // Un ami qui n'est pas dans cette rue n'a que son prénom.
+            bool isHere = client.Players.TryGetValue(id, out RemotePlayer player);
+            Job job = isHere ? Job.Find(player.JobId) : null;
+            Ui.Label(panel, new Rect(26f, 14f, 340f, isHere ? 50f : 86f), name, Ui.Heading);
+            if (isHere) Ui.Label(panel, new Rect(26f, 62f, 340f, 40f), Persona.Find(player.PersonaId).Name, Ui.Small, Ui.Muted);
+            if (job != null) Ui.Label(panel, new Rect(26f, 102f, 428f, 40f), job.Name, Ui.Small, Ui.Muted);
             Friend friend = null;
             foreach (Friend f in client.Friends)
                 if (f.Id == id) friend = f;
 
             void Act(int row, string label, Color color, string icon, ActionKind kind) =>
-                AddRow(panel, row, label, color, () => { client.Do(kind, id); CloseCard(); }, icon);
+                AddRow(panel, row, label, color, () => { client.Do(kind, id); CloseCard(); }, icon, PlayerHeader);
 
             if (friend == null) Act(0, "Demander en ami", Ui.Accent, "coeur", ActionKind.AskFriend);
             else if (friend.State == FriendState.AskedMe) Act(0, "Accepter la demande", Ui.Accent, "ok", ActionKind.AcceptFriend);
             else Act(0, "Retirer de mes amis", Ui.Card, "fermer", ActionKind.RemoveFriend);
             Act(1, "Bloquer", Ui.Card, "alerte", ActionKind.Block);
-            AddRow(panel, 2, "Signaler", Ui.Red, () => ShowReport(id, name), "drapeau");
+            AddRow(panel, 2, "Signaler", Ui.Red, () => ShowReport(id, name), "drapeau", PlayerHeader);
         }
 
-        static void AddRow(RectTransform panel, int row, string label, Color color, Action onClick, string icon = null) =>
-            Ui.Button(panel, new Rect(18f, HeaderHeight + row * RowHeight, 444f, Ui.Touch), label, color, onClick, Ui.Body, icon);
+        static void AddRow(RectTransform panel, int row, string label, Color color, Action onClick, string icon = null, float header = HeaderHeight) =>
+            Ui.Button(panel, new Rect(18f, header + row * RowHeight, 444f, Ui.Touch), label, color, onClick, Ui.Body, icon);
 
         void ShowReport(string id, string name)
         {
@@ -139,39 +153,6 @@ namespace SimsBabi.Game
             }
         }
 
-        void ToggleFriends()
-        {
-            if (card != null)
-            {
-                CloseCard();
-                return;
-            }
-            RectTransform panel = OpenCard(new Vector2(620f, 640f));
-            Ui.Label(panel, new Rect(26f, 14f, 440f, 86f), "Mes amis", Ui.Title);
-            if (client.Friends.Count == 0)
-                Ui.Label(panel, new Rect(26f, 126f, 568f, 100f), "Touche un joueur dans la rue pour le demander en ami.", Ui.Body, Ui.Muted, TextAnchor.UpperLeft);
-            RectTransform list = Ui.Scroll(panel, new Rect(18f, HeaderHeight, 584f, 512f), new Vector2(584f, client.Friends.Count * 116f));
-            for (int i = 0; i < client.Friends.Count; i++)
-            {
-                Friend friend = client.Friends[i];
-                bool isOffline = friend.State == FriendState.Offline;
-                Image row = Ui.Box(list, new Rect(0f, i * 116f, 584f, 106f), Ui.Card);
-                Ui.Box(row.transform, new Rect(24f, 42f, 22f, 22f), isOffline ? Ui.Disabled : Ui.Gain, "_rond");
-                Ui.Label(row.transform, new Rect(64f, 0f, 300f, 106f), friend.Name, 30, isOffline ? Ui.Muted : Color.white);
-                if (isOffline)
-                {
-                    Ui.Label(row.transform, new Rect(372f, 0f, 190f, 106f), "Hors ligne", Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
-                    continue;
-                }
-                bool asked = friend.State == FriendState.AskedMe;
-                Ui.Button(row.transform, new Rect(376f, 6f, 194f, 88f), asked ? "Accepter" : "Rejoindre", asked ? Ui.Accent : Ui.Card, () =>
-                {
-                    client.Do(asked ? ActionKind.AcceptFriend : ActionKind.JoinFriend, friend.Id);
-                    CloseCard();
-                });
-            }
-        }
-
         public void Tick(GameClock now)
         {
             place.text = client.InstanceName;
@@ -179,8 +160,8 @@ namespace SimsBabi.Game
             purse.Tick(life, now);
             if (life != null) needs.Tick(life.Player.Needs);
 
-            bool asked = false;
-            foreach (Friend friend in client.Friends) asked |= friend.State == FriendState.AskedMe;
+            friends.Tick();
+            bool asked = friends.HasRequest;
             if (requestBadge.activeSelf != asked) requestBadge.SetActive(asked);
         }
     }

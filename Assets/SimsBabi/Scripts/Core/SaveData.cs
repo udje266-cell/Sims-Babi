@@ -40,7 +40,11 @@ namespace SimsBabi.Core
         public int outfit, skin, hair, shirt;
 
         public double totalMinutes;
-        public int money, provisions, education, studyPoints;
+        public int money, provisions;
+
+        /// <summary>Niveau (Education) dans chaque filière, puis la filière en cours, ou -1.</summary>
+        public int[] diplomas = new int[StudyField.All.Count];
+        public int studyField = -1, lessonsDone;
         public float gas;
         public string communeId;
         public int housing, rent, deposit, debt, unpaidMonths, monthsPaid;

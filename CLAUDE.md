@@ -11,6 +11,18 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
 - Interface « allégée », choisie le 26 décembre 2026 d'après une image du créateur : panneaux gris foncé cerclés, icônes pleines, portrait et besoins en bas à gauche, une seule barre de menus en bas à droite, un seul souhait affiché. Un menu ne s'ajoute que quand il marche.
 - Besoins affichés : faim, sommeil, hygiène, social, moral. La vessie n'apparaît que quand elle presse.
 - Des captures à chaque étape.
+- Même départ pour tous : 300 000 F et le bac. Rien à choisir.
+- Université : on s'inscrit dans une filière (finance, santé, informatique, droit, enseignement) et on suit des cours. BTS 300 000 F, licence 750 000 F, master 1 500 000 F, doctorat 2 500 000 F. Salaires : +20 %, +35 %, +60 %, doublé. Chaque diplôme ouvre un métier de sa filière. Changer de filière oblige à repartir du BTS et à repayer.
+- Crime et police, à faire juste après l'étape 3 :
+  - Métiers illégaux sans diplôme, mieux payés, qui font monter un niveau de recherche. Ni drogue ni armes.
+  - Policier est un métier de joueur, avec concours et grades. On n'arrête qu'un joueur que le serveur déclare recherché.
+  - Des policiers gérés par le jeu dans chaque commune : patrouilles à pied et en voiture, commissariat, prison, renforts.
+  - La prison dure 10 à 30 minutes réelles et prend tout l'argent liquide. Le solde La Vague reste. L'argent illégal est payé en liquide et ne peut pas être déposé librement sur La Vague.
+  - Poursuite (validé) : un policier voit le joueur recherché à moins de 20 mètres ; le joueur court, son énergie baisse, il se cache dans un maquis, une cour ou un marché, ou monte dans un gbaka. Perdu de vue 30 secondes, il est libre mais reste recherché. Un policier à côté de lui 3 secondes l'arrête. Se rendre divise la peine par deux. Quitter le jeu en pleine poursuite compte comme une arrestation. Chez lui, la police attend dehors et n'entre que s'il est très recherché. En voiture : à l'étape 6.
+  - Sans policier en vue : pas de poursuite. Un témoin, passant ou joueur, peut appeler la police. Chaque coup laisse des indices ; à force, le joueur devient recherché. Ils s'effacent en quelques jours de jeu.
+  - Blanchir l'argent illégal (les trois validés) : un commerce couverture (30 % de perte par jour de passage, enquête si les chiffres dépassent un vrai commerce) ; un intermédiaire géré par le jeu (40 %, peut disparaître ou dénoncer) ; de petits dépôts de 50 000 F par jour sans question, au-delà la provenance est demandée et le compte peut être bloqué. L'argent propre arrive sur le solde La Vague.
+  - La police doit être pénible, pour que le crime reste un dernier recours même quand il paie bien : contrôles au hasard des joueurs recherchés, fouilles et saisie au-delà de 100 000 F de liquide, maison et travail surveillés, peine et amende doublées à chaque arrestation, renvoi possible. Un métier illégal paie environ deux fois plus sur un coup, mais moins qu'un métier normal sur un mois. Un joueur honnête n'est presque jamais dérangé.
+  - Une caution, payée avec La Vague, fait sortir plus tôt. Le casier ferme certains métiers pendant quelques mois de jeu.
 
 # VISION
 Jeu mobile Android en 3D, en ligne, toujours en paysage, sous Unity 6. Une simulation de vie à Abidjan : créer son personnage, se loger, travailler, conduire, se faire des amis. Référence de style et de profondeur : Les Sims 3 sur mobile. Personnages, objets, logos et noms originaux, aucune marque réelle.

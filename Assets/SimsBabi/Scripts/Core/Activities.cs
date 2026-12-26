@@ -16,7 +16,9 @@ namespace SimsBabi.Core
 
         public float Hunger, Energy, Hygiene, Fun, Social;
         public int Provisions;
-        public int StudyPoints;
+
+        /// <summary>Un cours : il faut être inscrit à l'université.</summary>
+        public bool IsLesson;
 
         public void ApplyTo(Needs needs)
         {
@@ -27,6 +29,8 @@ namespace SimsBabi.Core
             needs[NeedType.Social] += Social;
             if (Outside) needs[NeedType.Bladder] += 40f;
         }
+
+        public const string Course = "cours";
 
         public static readonly IReadOnlyList<Activity> All = new[]
         {
@@ -40,8 +44,8 @@ namespace SimsBabi.Core
                 Cost = 0, Minutes = 120, Hunger = -10, Energy = -20, Hygiene = -35, Fun = 45, Social = 30 },
             new Activity { Id = "bassam", Name = "Journée à Grand-Bassam", Description = "La plage, les paillotes et le vieux quartier.",
                 Cost = 10000, Minutes = 420, Hunger = 40, Energy = -15, Hygiene = -15, Fun = 80, Social = 40 },
-            new Activity { Id = "cours", Name = "Cours du soir", Description = "Cinq séances pour décrocher le diplôme suivant.",
-                Cost = 15000, Minutes = 180, Energy = -18, Fun = -10, Social = 10, StudyPoints = 1 },
+            new Activity { Id = Course, Name = "Cours à l'université", Description = "Trois heures à Cocody. L'inscription est déjà payée.",
+                Cost = 500, Minutes = 180, Energy = -18, Fun = -10, Social = 10, IsLesson = true },
             new Activity { Id = "appel", Name = "Appeler la famille", Description = "Prendre des nouvelles du village.",
                 Cost = 200, Minutes = 25, Outside = false, Social = 30, Fun = 5 },
         };

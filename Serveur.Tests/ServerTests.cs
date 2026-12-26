@@ -52,7 +52,7 @@ namespace SimsBabi.Server.Tests
         District Yopougon => server.DistrictOf("yopougon");
 
         GameServer NewServer() => new GameServer(new FileStore(folder), ChatFilter.FromFile(
-            Path.Combine(AppContext.BaseDirectory, "mots_interdits.txt")), () => now);
+            Path.Combine(AppContext.BaseDirectory, "mots_interdits.txt")), () => now, new StartPoint { Money = 700000, Education = Education.Master });
 
         static PacketReader Read(PacketWriter packet)
         {
@@ -64,7 +64,7 @@ namespace SimsBabi.Server.Tests
         {
             var phone = new Phone();
             phone.Player = (on ?? server).Connect(phone, Read(new PacketWriter(ClientMessage.Hello).Add(Protocol.Version).Add(token)
-                .Add(name).Add("diplome").Add(new PlayerLook()).Add("gourmand")));
+                .Add(name).Add(new PlayerLook()).Add("gourmand")));
             if (phone.Player == null) return phone;
             PacketReader welcome = phone.All(ServerMessage.Welcome)[0];
             welcome.Text();
@@ -216,7 +216,7 @@ namespace SimsBabi.Server.Tests
         /// <summary>Rejoue sur une copie tout ce que le téléphone a reçu, comme le fait OnlineClient.</summary>
         static World Mirror(Phone phone)
         {
-            var world = new World(Abidjan.City, StartProfile.All[0], "copie", 0);
+            var world = new World(Abidjan.City, "copie", 0);
             foreach (byte[] packet in phone.Packets)
             {
                 var reader = new PacketReader(packet, packet.Length);
@@ -273,7 +273,7 @@ namespace SimsBabi.Server.Tests
                 for (int x = 0; x < HomeTemplate.LotWidth; x++)
                     for (int y = 0; y < HomeTemplate.LotHeight; y++)
                     {
-                        var world = new World(Abidjan.City, StartProfile.All[3], "Aya", 1);
+                        var world = new World(Abidjan.City, "Aya", 1, start: new StartPoint { Money = 4000000 });
                         world.MoveTo(Abidjan.City.Find("abobo"), HousingType.Studio);
                         SaveData data = world.Save();
                         (data.cellX, data.cellY) = (x, y);
@@ -412,6 +412,92 @@ namespace SimsBabi.Server.Tests
             Do(aya, ActionKind.Report, koffi.Id, 1);
             string report = File.ReadAllText(Path.Combine(folder, "signalements.jsonl"));
             Assert.That(report, Does.Contain("C0nnaaard").And.Contain(koffi.Id));
+        }
+
+        [Test]
+        public void Chat_IsHeardOnlyNearby()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
+            Do(aya, ActionKind.Say, "On dit quoi ?");
+            Assert.That(koffi.Chats, Has.Count.EqualTo(1), "côte à côte");
+
+            StreetMap street = StreetMap.Of("yopougon");
+            koffi.Player.Walk.At(0, out MapPoint start, out _);
+            StreetPlace far = street.Places.OrderByDescending(place => StreetMap.Distance(place.Entrance, start)).First();
+            Assert.That(StreetMap.Distance(far.Entrance, start), Is.GreaterThan(Protocol.HearingMeters));
+            Go(koffi, far.Entrance.X, far.Entrance.Y);
+            Wait(300);
+            Do(aya, ActionKind.Say, "Tu m'entends ?");
+            Assert.That(koffi.Chats, Has.Count.EqualTo(1), "trop loin");
+        }
+
+        [Test]
+        public void Unblock_ShowsBothPlayersAgain()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
+            Do(aya, ActionKind.Block, koffi.Id);
+            int seenByAya = aya.All(ServerMessage.PlayerHere).Count, seenByKoffi = koffi.All(ServerMessage.PlayerHere).Count;
+            Do(aya, ActionKind.Unblock, koffi.Id);
+            Assert.That(aya.All(ServerMessage.PlayerHere), Has.Count.EqualTo(seenByAya + 1));
+            Assert.That(koffi.All(ServerMessage.PlayerHere), Has.Count.EqualTo(seenByKoffi + 1));
+        }
+
+        [TestCaseSource(nameof(CommuneIds))]
+        public void Seats_FitInOneByte_AndCanBeReached(string communeId)
+        {
+            StreetMap street = StreetMap.Of(communeId);
+            Assert.That(street.Seats.Count, Is.LessThan(RemotePlayer.NoSeat));
+            foreach (StreetSeat seat in street.Seats)
+                Assert.That(street.FindPath(street.Spawn, seat.Access), Is.Not.Null, $"{communeId}, table {seat.Table}");
+        }
+
+        /// <summary>Deux joueurs assis à la même table de Yopougon.</summary>
+        (Phone, Phone) SitTogether()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
+            var seats = StreetMap.Of("yopougon").Seats;
+            int first = 0;
+            while (seats[first].Table != seats[first + 1].Table) first++;
+            Do(aya, ActionKind.Sit, "", first);
+            Do(koffi, ActionKind.Sit, "", first);
+            Assert.That(koffi.Player.Seat, Is.EqualTo(RemotePlayer.NoSeat), "la chaise est prise");
+            Do(koffi, ActionKind.Sit, "", first + 1);
+            Wait(300);
+            return (aya, koffi);
+        }
+
+        [Test]
+        public void Maquis_ServesOnlySeatedPlayers_AndOnce()
+        {
+            Phone alone = JoinStreet("Mariam");
+            int before = alone.World.Money;
+            Do(alone, ActionKind.OrderDish, "garba");
+            Assert.That(alone.World.Money, Is.EqualTo(before), "debout, on ne commande pas");
+
+            (Phone aya, _) = SitTogether();
+            int money = aya.World.Money;
+            Do(aya, ActionKind.OrderDish, "garba");
+            Do(aya, ActionKind.OrderDish, "garba", number: aya.Actions);
+            Do(aya, ActionKind.OrderDish, "poulet");
+            Assert.That(aya.World.Money, Is.EqualTo(money - 500), "ni action renvoyée, ni second plat pendant le premier");
+            Assert.That(aya.Player.Dish, Is.Not.Zero);
+
+            Do(aya, ActionKind.StandUp);
+            Assert.That(aya.Player.Seat, Is.EqualTo(RemotePlayer.NoSeat));
+            Assert.That(aya.Player.Dish, Is.Zero);
+        }
+
+        [Test]
+        public void Maquis_TreatingTheTable_CostsOnlyTheHost()
+        {
+            (Phone aya, Phone koffi) = SitTogether();
+            int host = aya.World.Money, guest = koffi.World.Money;
+            Do(aya, ActionKind.TreatTable, "garba");
+            Assert.That(aya.World.Money, Is.EqualTo(host), "on n'offre que des boissons");
+            Do(aya, ActionKind.TreatTable, "bissap");
+            Assert.That(aya.World.Money, Is.EqualTo(host - 500));
+            Assert.That(koffi.World.Money, Is.EqualTo(guest));
+            Assert.That(koffi.Player.Dish, Is.Not.Zero);
         }
 
         [Test]

@@ -46,7 +46,7 @@ namespace SimsBabi.Server.Tests
             server.WaitForExit();
         }
 
-        static OnlineClient NewClient(string name) => new OnlineClient($"ws://{Address}/jeu", "", name, "diplome", new PlayerLook());
+        static OnlineClient NewClient(string name) => new OnlineClient($"ws://{Address}/jeu", "", name, new PlayerLook());
 
         static void Until(Func<bool> condition, string what, params OnlineClient[] clients)
         {

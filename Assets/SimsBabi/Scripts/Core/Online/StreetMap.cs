@@ -32,6 +32,14 @@ namespace SimsBabi.Core.Online
             y -= Y;
             return new MapPoint(x * cos - y * sin, x * sin + y * cos);
         }
+
+        /// <summary>L'inverse de ToLocal, sans ajouter la position de l'objet.</summary>
+        public MapPoint ToWorld(MapPoint local)
+        {
+            double angle = Yaw * Math.PI / 180;
+            float cos = (float)Math.Cos(angle), sin = (float)Math.Sin(angle);
+            return new MapPoint(local.X * cos + local.Y * sin, local.Y * cos - local.X * sin);
+        }
     }
 
     public enum Ground : byte { Laterite, Tarmac, Paving, Grass, Sand, Water, Tiles, Wood, Pool, Trench }
@@ -55,6 +63,20 @@ namespace SimsBabi.Core.Online
         public MapPoint Entrance;
     }
 
+    /// <summary>Une chaise libre à une table de maquis.</summary>
+    public sealed class StreetSeat
+    {
+        /// <summary>Rang de la table dans StreetMap.Tables.</summary>
+        public int Table;
+        public MapPoint Place;
+
+        /// <summary>Sens du regard : vers la table.</summary>
+        public MapPoint Facing;
+
+        /// <summary>Endroit libre d'où l'on s'assoit, et où l'on se relève.</summary>
+        public MapPoint Access;
+    }
+
     /// <summary>
     /// Le plan d'une commune. Le serveur et le téléphone le partagent : l'un vérifie les trajets,
     /// l'autre dessine le décor. Coordonnées en mètres. Les plans eux-mêmes sont dans StreetPlans.
@@ -73,6 +95,29 @@ namespace SimsBabi.Core.Online
         public readonly IReadOnlyList<StreetZone> Zones;
         public readonly IReadOnlyList<StreetProp> Props;
         public readonly IReadOnlyList<StreetPlace> Places;
+
+        /// <summary>Tables où il reste une chaise, et ces chaises. Le numéro d'une chaise est son rang ici.</summary>
+        public IReadOnlyList<StreetProp> Tables
+        {
+            get
+            {
+                if (seats == null) FindSeats();
+                return tables;
+            }
+        }
+
+        public IReadOnlyList<StreetSeat> Seats
+        {
+            get
+            {
+                if (seats == null) FindSeats();
+                return seats;
+            }
+        }
+
+        // Cherchées au premier besoin : c'est trop long pour les onze communes au lancement.
+        List<StreetProp> tables;
+        List<StreetSeat> seats;
 
         readonly HouseGrid grid;
         // Le même contenu que grid, en tableau : la recherche de ligne droite l'interroge des milliers de fois.
@@ -104,6 +149,66 @@ namespace SimsBabi.Core.Online
                 }
                 Block(prop);
             }
+        }
+
+        // Position des trois chaises du modèle « tablee », vues depuis la table.
+        static readonly MapPoint[] Chairs = { new MapPoint(-0.85f, 0f), new MapPoint(0.85f, 0f), new MapPoint(0f, 0.85f) };
+
+        void FindSeats()
+        {
+            seats = new List<StreetSeat>();
+            tables = new List<StreetProp>();
+            foreach (StreetProp table in Props)
+            {
+                if (table.Model != "tablee") continue;
+                bool isUsed = false;
+                foreach (MapPoint chair in Chairs)
+                {
+                    MapPoint way = table.ToWorld(chair);
+                    var place = new MapPoint(table.X + way.X, table.Y + way.Y);
+                    if (IsTaken(place) || !FindAccess(place, way, out MapPoint access)) continue;
+                    seats.Add(new StreetSeat { Table = tables.Count, Place = place, Facing = new MapPoint(-way.X, -way.Y), Access = access });
+                    isUsed = true;
+                }
+                if (isUsed) tables.Add(table);
+            }
+        }
+
+        /// <summary>Un client du décor occupe déjà la chaise.</summary>
+        bool IsTaken(MapPoint place)
+        {
+            foreach (StreetProp prop in Props)
+                if ((prop.Model == "assis" || prop.Model == "assise") && Distance(place, new MapPoint(prop.X, prop.Y)) < 0.5f) return true;
+            return false;
+        }
+
+        /// <summary>Cherche derrière la chaise, puis un peu de chaque côté, un point relié au reste de la rue.</summary>
+        bool FindAccess(MapPoint place, MapPoint way, out MapPoint access)
+        {
+            float length = Distance(way, new MapPoint(0f, 0f));
+            float x = way.X / length, y = way.Y / length;
+            for (float back = 0.4f; back <= 2f; back += 0.4f)
+                foreach (float side in new[] { 0f, 0.8f, -0.8f, 1.6f, -1.6f })
+                {
+                    access = new MapPoint(place.X + x * back - y * side, place.Y + y * back + x * side);
+                    if (IsFree(access) && FindPath(access, Spawn) != null) return true;
+                }
+            access = place;
+            return false;
+        }
+
+        /// <summary>La chaise d'une table la plus proche d'un point, parmi celles que « isFree » accepte ; -1 s'il n'y en a pas.</summary>
+        public int NearestSeat(MapPoint point, float reach, Func<int, bool> isFree)
+        {
+            int best = -1;
+            for (int i = 0; i < Seats.Count; i++)
+            {
+                float distance = Distance(point, Seats[i].Place);
+                if (distance >= reach || !isFree(i)) continue;
+                best = i;
+                reach = distance;
+            }
+            return best;
         }
 
         public static bool IsWet(Ground ground) => ground == Ground.Water || ground == Ground.Pool;

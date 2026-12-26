@@ -7,16 +7,16 @@ using UnityEngine.UI;
 
 namespace SimsBabi.Game
 {
-    /// <summary>Création du personnage : identité, visage, cheveux, corps, tenue, persona, puis point de départ.</summary>
+    /// <summary>Création du personnage : identité, visage, cheveux, corps, tenue et persona.</summary>
     public sealed class CreationScreen
     {
-        enum Page { You, Face, Hair, Body, Clothes, Persona, Start }
+        enum Page { You, Face, Hair, Body, Clothes, Persona }
 
         static readonly string[] PageNames = { "Toi", "Visage", "Cheveux", "Corps", "Tenue", "Persona" };
         static readonly string[][] SectionNames =
         {
             null, new[] { "Forme", "Regard", "Nez et bouche" }, new[] { "Coiffure", "Barbe", "Sourcils" }, new[] { "Corps" },
-            new[] { "Haut", "Bas", "Chaussures" }, null, null
+            new[] { "Haut", "Bas", "Chaussures" }, null
         };
         static readonly string[] SexNames = { "Femme", "Homme" };
         static readonly string[][] Names =
@@ -34,10 +34,9 @@ namespace SimsBabi.Game
         readonly RectTransform panel;
         readonly Action<PlayerLook> lookChanged;
         readonly Action<bool> faceShown;
-        readonly Action<string, StartProfile, PlayerLook, Persona> done;
+        readonly Action<string, PlayerLook, Persona> done;
         readonly Action recover;
         readonly System.Random random = new System.Random();
-        StartProfile profile = StartProfile.All[1];
         Persona persona = Persona.All[0];
         PlayerLook look;
         string playerName;
@@ -47,7 +46,7 @@ namespace SimsBabi.Game
 
         /// <param name="onFaceShown">Vrai quand la page parle du visage : la caméra s'en approche.</param>
         public CreationScreen(RectTransform parent, Action<PlayerLook> onLookChanged, Action<bool> onFaceShown,
-            Action<string, StartProfile, PlayerLook, Persona> onDone, Action onRecover)
+            Action<string, PlayerLook, Persona> onDone, Action onRecover)
         {
             lookChanged = onLookChanged;
             faceShown = onFaceShown;
@@ -83,11 +82,6 @@ namespace SimsBabi.Game
 
         void Build()
         {
-            if (page == Page.Start)
-            {
-                BuildStart();
-                return;
-            }
             float width = Inside / PageNames.Length;
             for (int i = 0; i < PageNames.Length; i++)
             {
@@ -115,7 +109,12 @@ namespace SimsBabi.Game
 
             if (page == Page.You) Ui.Button(panel, new Rect(Side, Bottom, 382f, 96f), "J'ai déjà un compte", Ui.Card, recover);
             else Ui.Button(panel, new Rect(Side, Bottom, 382f, 96f), "Au hasard", Ui.Card, () => Reshuffle(look.Sex), Ui.Body, "hasard");
-            Ui.Button(panel, new Rect(414f, Bottom, 382f, 96f), "Continuer", Ui.Accent, () => Show(page + 1), 32);
+            bool isLast = page == Page.Persona;
+            Ui.Button(panel, new Rect(414f, Bottom, 382f, 96f), isLast ? "Choisir mon quartier" : "Continuer", Ui.Accent, () =>
+            {
+                if (isLast) Finish();
+                else Show(page + 1);
+            }, isLast ? Ui.Body : 32);
         }
 
         void BuildYou()
@@ -232,26 +231,7 @@ namespace SimsBabi.Game
                 Ui.Label(card.transform, new Rect(24f, 60f, 334f, 96f), option.Description, Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
                 if (option == persona) Ui.Outline(panel, area, Ui.Accent);
             }
-            Ui.Label(panel, new Rect(Side, 664f, Inside, 70f), "Ton persona décide des souhaits qui te viennent.", Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
-        }
-
-        void BuildStart()
-        {
-            Ui.Label(panel, new Rect(32f, 20f, 700f, 88f), "Ton départ", Ui.Title);
-            for (int i = 0; i < StartProfile.All.Count; i++)
-            {
-                StartProfile option = StartProfile.All[i];
-                var area = new Rect(Side, Top + 4f + i * 150f, Inside, 140f);
-                Image card = Ui.Box(panel, area, Ui.Card);
-                Ui.MakeClickable(card, () => { profile = option; Rebuild(); });
-                Ui.Label(card.transform, new Rect(26f, 8f, 480f, 46f), option.Name, 31);
-                Ui.Label(card.transform, new Rect(516f, 8f, 232f, 46f), Ui.Money(option.Money), 32, Ui.Gain, TextAnchor.MiddleRight);
-                Ui.Label(card.transform, new Rect(26f, 56f, 540f, 74f), option.Description, Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
-                Ui.Label(card.transform, new Rect(576f, 56f, 172f, 40f), StartProfile.Label(option.Education), Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
-                if (option == profile) Ui.Outline(panel, area, Ui.Accent);
-            }
-            Ui.Button(panel, new Rect(Side, Bottom, 220f, 96f), "Retour", Ui.Card, () => Show(Page.Persona), Ui.Body);
-            Ui.Button(panel, new Rect(254f, Bottom, 542f, 96f), "Choisir mon quartier", Ui.Accent, Finish, 32);
+            Ui.Label(panel, new Rect(Side, 664f, Inside, 70f), $"Ton persona décide de tes souhaits.\nTout le monde commence avec {Ui.Money(StartPoint.Default.Money)} et le bac.", Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
         }
 
         // ---------------------------------------------------------------- Choix
@@ -327,7 +307,7 @@ namespace SimsBabi.Game
         {
             string cleaned = playerName.Trim();
             Dispose();
-            done(cleaned.Length > 0 ? cleaned : Names[look.Sex][0], profile, look, persona);
+            done(cleaned.Length > 0 ? cleaned : Names[look.Sex][0], look, persona);
         }
 
         public void Dispose() => UnityEngine.Object.Destroy(root);

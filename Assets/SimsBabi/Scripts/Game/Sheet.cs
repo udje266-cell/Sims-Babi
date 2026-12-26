@@ -7,14 +7,13 @@ using UnityEngine.UI;
 
 namespace SimsBabi.Game
 {
-    /// <summary>Fenêtres centrales : sorties, travail, budget et événements.</summary>
+    /// <summary>Fenêtres centrales : sorties, travail, études, budget et événements.</summary>
     public sealed class Sheet
     {
         /// <summary>Métiers qui ont leur propre image ; les autres montrent une mallette.</summary>
         static readonly Dictionary<string, string> JobPictures = new Dictionary<string, string>
         {
-            { "apprenti", "gbaka" }, { "livreur", "colis" }, { "garba", "garba" }, { "caisse", "marche" }, { "enseignant", "cours" },
-            { "comptable", "pieces" }, { "developpeur", "desk" },
+            { "apprenti", "gbaka" }, { "livreur", "colis" }, { "garba", "garba" }, { "caisse", "marche" },
         };
         static readonly Dictionary<string, string> EventIcons = new Dictionary<string, string>
         {
@@ -79,10 +78,15 @@ namespace SimsBabi.Game
         RectTransform OpenTab(int tab, string subtitle)
         {
             RectTransform panel = Open(new Vector2(WindowWidth, WindowHeight));
-            Ui.Tab(panel, new Rect(Pad, 14f, 204f, 88f), "Sorties", tab == 0, ShowActivities, "sortie");
-            Ui.Tab(panel, new Rect(Pad + 214f, 14f, 204f, 88f), "Travail", tab == 1, ShowJobs, "travail");
-            Ui.Tab(panel, new Rect(Pad + 428f, 14f, 204f, 88f), "Budget", tab == 2, ShowBudget, "argent");
-            Ui.Label(panel, new Rect(670f, 14f, WindowWidth - 804f, 88f), subtitle, Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
+            const float step = 186f;
+            void AddTab(int index, string label, string icon, Action open) =>
+                Ui.Tab(panel, new Rect(Pad + index * step, 14f, step - 8f, 88f), label, tab == index, open, icon);
+            AddTab(0, "Sorties", "sortie", ShowActivities);
+            AddTab(1, "Travail", "travail", ShowJobs);
+            AddTab(2, "Études", "etudes", ShowStudies);
+            AddTab(3, "Budget", "argent", ShowBudget);
+            float left = Pad + 4f * step;
+            Ui.Label(panel, new Rect(left, 14f, WindowWidth - left - 124f, 88f), subtitle, Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
             Ui.CloseButton(panel, WindowWidth, Close);
             return panel;
         }
@@ -194,7 +198,6 @@ namespace SimsBabi.Game
             Effect("loisirs", "Loisirs", activity.Fun);
             Effect("social", "Social", activity.Social);
             Effect("courses", "Repas", activity.Provisions);
-            Effect("etudes", "Cours", activity.StudyPoints);
         }
 
         public void ShowJobs()
@@ -206,17 +209,17 @@ namespace SimsBabi.Game
                 bool isMine = world.Job == job;
                 if (isMine) current = entries.Count;
                 string problem = isMine ? null : world.WhyCannotTake(job);
-                if (problem != null && world.Education >= job.Required) problem = $"Il te manque {Ui.Money(job.Investment - world.Money)}";
-                int pay = isMine ? job.PayAtLevel(world.JobLevel) : job.MonthlyPay;
+                if (problem != null && world.Money < job.Investment) problem = $"Il te manque {Ui.Money(job.Investment - world.Money)}";
+                int pay = world.PayFor(job, isMine ? world.JobLevel : 1);
                 int fare = 2 * world.City.Fare(world.Commune.Id, job.CommuneId);
                 string commune = world.City.Find(job.CommuneId).Name;
-                string picture = JobPictures.TryGetValue(job.Id, out string own) ? own : "travail";
+                string picture = job.Field != null ? job.Field.Picture : JobPictures.TryGetValue(job.Id, out string own) ? own : "travail";
                 entries.Add(new Entry
                 {
-                    Picture = picture, Title = job.Name, Line = isMine ? "Ton poste" : commune, Price = Ui.Money(pay), IsLocked = problem != null, IsMine = isMine,
+                    Picture = picture, Title = job.Name, Line = isMine ? "Ton poste" : job.Field == null ? commune : $"{Degree.Of(job.Required).Name}, {job.Field.Name}", Price = Ui.Money(pay), IsLocked = problem != null, IsMine = isMine,
                     ShowDetail = (detail, width) =>
                     {
-                        string level = job.Required == Education.None ? "Aucun diplôme demandé." : $"Niveau demandé : {StartProfile.Label(job.Required)}.";
+                        string level = job.Field == null ? "Le bac suffit." : $"Diplôme demandé : {Degree.Of(job.Required).Name}, {job.Field.Name}.";
                         AddHead(detail, width, picture, job.Name, $"À {commune}. {level}" + (job.PaidDaily ? " Payé chaque soir." : ""));
                         AddTile(detail, width, 0, 2, "argent", Ui.Money(pay), "Par mois", Ui.Gain);
                         AddTile(detail, width, 1, 2, "horloge", $"{job.StartHour}h-{job.EndHour}h", "Horaires", Color.white);
@@ -235,12 +238,70 @@ namespace SimsBabi.Game
                     },
                 });
             }
-            ShowList(1, $"En poche : {Ui.Money(world.Money)}\nNiveau : {StartProfile.Label(world.Education)}", entries, current);
+            ShowList(1, $"En poche : {Ui.Money(world.Money)}\nNiveau : {Degree.Of(world.Education).Name}", entries, current);
+        }
+
+        /// <summary>L'université : une filière par ligne, et ses quatre diplômes sur la fiche.</summary>
+        public void ShowStudies()
+        {
+            var entries = new List<Entry>();
+            int current = 0;
+            foreach (StudyField field in StudyField.All)
+            {
+                Education level = world.LevelIn(field);
+                bool isMine = world.StudyField == field && world.Study != null;
+                if (isMine) current = entries.Count;
+                Degree next = Degree.After(level);
+                string line = isMine ? $"{world.Study.Name} : cours {world.LessonsDone} sur {world.Study.Lessons}"
+                    : level > Education.Bac ? $"{Degree.Of(level).Name} obtenu" : "4 diplômes, 4 métiers";
+                entries.Add(new Entry
+                {
+                    Picture = field.Picture, Title = field.Name, Line = line, IsMine = isMine,
+                    Price = isMine ? "Inscrit" : next != null ? Ui.Money(next.Price) : "Terminé",
+                    ShowDetail = (detail, width) => ShowField(detail, width, field, next, isMine),
+                });
+            }
+            ShowList(2, $"En poche : {Ui.Money(world.Money)}\nNiveau : {Degree.Of(world.Education).Name}", entries, current);
+        }
+
+        void ShowField(Transform detail, float width, StudyField field, Degree next, bool isStudying)
+        {
+            Ui.Label(detail, new Rect(28f, 16f, width - 56f, 52f), field.Name, 38);
+            Ui.Label(detail, new Rect(28f, 68f, width - 56f, 40f), field.Description, Ui.Small, Ui.Muted);
+            for (int i = 1; i < Degree.All.Count; i++)
+            {
+                Degree degree = Degree.All[i];
+                bool isDone = degree.Level <= world.LevelIn(field), isNext = degree == next;
+                Image row = Ui.Box(detail, new Rect(20f, 122f + (i - 1) * 116f, width - 40f, 106f), isNext ? new Color(1f, 1f, 1f, 0.16f) : Ui.Card);
+                Ui.Icon(row.transform, new Rect(18f, 33f, 40f, 40f), isDone ? "ok" : isNext ? "etudes" : "cadenas", isDone ? Ui.Gain : isNext ? Ui.GoldEdge : Ui.Muted);
+                Color tint = isDone || isNext ? Color.white : Ui.Muted;
+                Ui.Label(row.transform, new Rect(76f, 8f, width - 330f, 46f), degree.Name, 30, tint);
+                Ui.Label(row.transform, new Rect(76f, 54f, width - (width < 580f ? 190f : 300f), 42f), Job.For(field, degree.Level).Name, Ui.Small, Ui.Muted);
+                Ui.Label(row.transform, new Rect(width - 260f, 8f, 202f, 46f), isDone ? "Obtenu" : Ui.Money(degree.Price), Ui.Small, isDone ? Ui.Gain : tint, TextAnchor.MiddleRight);
+                Ui.Label(row.transform, new Rect(width - 260f, 54f, 202f, 42f), width < 580f ? $"+{degree.Bonus} %" : degree.Bonus == 100 ? "Salaire doublé" : $"Salaire +{degree.Bonus} %", Ui.Small, Ui.Gain, TextAnchor.MiddleRight);
+            }
+            if (isStudying)
+            {
+                Activity lesson = Activity.Find(Activity.Course);
+                AddAction(detail, width, "Aller en cours", $"{world.LessonsDone} sur {world.Study.Lessons} · {Duration(lesson.Minutes)}", world.WhyCannotDo(lesson), () =>
+                {
+                    Close();
+                    client.Do(ActionKind.DoActivity, lesson.Id);
+                });
+                return;
+            }
+            string problem = world.WhyCannotEnroll(field);
+            if (next != null && world.Study == null && next.Price > world.Money) problem = $"Il te manque {Ui.Money(next.Price - world.Money)}";
+            AddAction(detail, width, "S'inscrire", next != null ? $"{next.Name} · {next.Lessons} cours" : "", problem, () =>
+            {
+                Close();
+                client.Do(ActionKind.Enroll, "", field.Index);
+            });
         }
 
         public void ShowBudget()
         {
-            RectTransform panel = OpenTab(2, $"En poche : {Ui.Money(world.Money)}");
+            RectTransform panel = OpenTab(3, $"En poche : {Ui.Money(world.Money)}");
             float width = ContentWidth / 2f - 8f;
             const float height = ContentHeight;
 

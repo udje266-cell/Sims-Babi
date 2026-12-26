@@ -23,10 +23,10 @@ namespace SimsBabi.Game
         readonly Image smile;
         readonly Text activity;
         readonly RectTransform doing;
-        readonly GameObject cancel, bladder, thought;
+        readonly GameObject cancel, bladder, thought, request;
         readonly Image thoughtIcon;
 
-        /// <param name="onFace">Touche du portrait.</param>
+        /// <param name="onFace">Touche du portrait : amis, joueurs bloqués et compte.</param>
         public LifeCard(Transform parent, string playerName, Texture face, bool isCompact, Action onFace, Action onCancel)
         {
             // Sur tablette, les menus prennent la place des noms : les icônes suffisent.
@@ -46,6 +46,9 @@ namespace SimsBabi.Game
             Ui.Label(portrait.transform, new Rect(56f, Height - 48f, Face - 74f, 40f), Shorten(playerName), Ui.Small, null, TextAnchor.MiddleCenter);
             Ui.Icon(portrait.transform, new Rect(2f, Height - 54f, 52f, 52f), "_rond");
             smile = Ui.Icon(portrait.transform, new Rect(4f, Height - 52f, 48f, 48f), "humeur");
+            Image dot = Ui.Box(portrait.transform, new Rect(Face - 46f, 8f, 38f, 38f), Ui.Red, "_rond");
+            Ui.Icon(dot.transform, new Rect(8f, 8f, 22f, 22f), "groupe");
+            request = dot.gameObject;
 
             for (int i = 0; i < Shown.Length; i++)
             {
@@ -78,8 +81,10 @@ namespace SimsBabi.Game
 
         static string Shorten(string name) => name.Length > 9 ? name.Substring(0, 8) + "…" : name;
 
-        public void Tick(SimAgent player)
+        /// <param name="hasRequest">Quelqu'un veut devenir ami.</param>
+        public void Tick(SimAgent player, bool hasRequest)
         {
+            Show(request, hasRequest);
             for (int i = 0; i < Shown.Length; i++)
             {
                 float value = player.Needs[Shown[i]];

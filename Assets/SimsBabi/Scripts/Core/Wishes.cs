@@ -27,7 +27,7 @@ namespace SimsBabi.Core
         public bool ComesFirst;
 
         const string Work = "travail", Raise = "augmentation", Earn = "gain", Rent = "loyer", Cook = "cuisine", Gas = "gaz",
-            Buy = "achat", Bigger = "logement", Friend = "ami", Say = "discussion";
+            Buy = "achat", Bigger = "logement", Friend = "ami", Say = "discussion", Enroll = "inscription", Graduate = "diplome";
 
         public static readonly IReadOnlyList<Wish> All = new[]
         {
@@ -37,8 +37,12 @@ namespace SimsBabi.Core
                 Deed = Work, Target = 3, CanCome = w => w.Job != null },
             new Wish { Id = "augmentation", Text = "Obtenir une augmentation", Icon = "trophee", Theme = WishTheme.Career, Reward = 8000,
                 Deed = Raise, CanCome = w => w.Job != null && w.JobLevel < Job.MaxLevel },
-            new Wish { Id = "cours", Text = "Suivre 2 cours du soir", Icon = "etudes", Theme = WishTheme.Career, Reward = 5000,
-                Deed = "cours", Target = 2, CanCome = w => w.Education < Education.Master },
+            new Wish { Id = "cours", Text = "Suivre 2 cours", Icon = "etudes", Theme = WishTheme.Career, Reward = 5000,
+                Deed = Activity.Course, Target = 2, CanCome = w => w.Study != null },
+            new Wish { Id = "inscription", Text = "M'inscrire à l'université", Icon = "etudes", Theme = WishTheme.Career, Reward = 5000,
+                Deed = Enroll, CanCome = w => w.Study == null && w.Education < Education.Doctorat },
+            new Wish { Id = "diplome", Text = "Obtenir mon diplôme", Icon = "trophee", Theme = WishTheme.Career, Reward = 15000,
+                Deed = Graduate, CanCome = w => w.Study != null },
 
             new Wish { Id = "gagner", Text = "Gagner 20 000 F", Icon = "argent", Theme = WishTheme.Money, Reward = 2000,
                 Deed = Earn, Target = 20000, CanCome = w => w.Job != null },
@@ -79,7 +83,7 @@ namespace SimsBabi.Core
         internal static class Deeds
         {
             public const string DayWorked = Work, GotRaise = Raise, Earned = Earn, RentPaid = Rent, Cooked = Cook, GasBought = Gas,
-                FurnitureBought = Buy, MovedUp = Bigger;
+                FurnitureBought = Buy, MovedUp = Bigger, Enrolled = Enroll, Graduated = Graduate;
         }
 
         /// <summary>Annoncés par le serveur, qui seul connaît les autres joueurs.</summary>

@@ -9,12 +9,14 @@ namespace SimsBabi.Game
     public sealed class AvatarView : MonoBehaviour
     {
         const float BubbleSeconds = 6f;
-        const float LabelHeight = 1.95f;
+        const float LabelHeight = 1.95f, SeatedLabelHeight = 1.6f, SitDrop = 0.02f;
 
         ClipPlayer player;
         RectTransform nameTag, bubble;
         Text bubbleText;
         float bubbleUntil;
+        Image dish;
+        byte shownDish;
 
         public RemotePlayer Player { get; private set; }
 
@@ -29,6 +31,9 @@ namespace SimsBabi.Game
                 isMe ? Ui.Accent : Ui.Panel);
             plate.GetComponent<Graphic>().raycastTarget = false;
             Ui.Label(plate, new Rect(0f, 0f, plate.sizeDelta.x, 38f), remote.Name, Ui.Small, isMe ? Ui.Ink : Color.white, TextAnchor.MiddleCenter);
+
+            dish = Ui.Picture(nameTag, new Rect(-32f, -104f, 64f, 64f), MaquisMenu.PictureOf(Dish.All[0]));
+            dish.gameObject.SetActive(false);
 
             bubble = Ui.Anchored(nameTag, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(380f, 90f), Ui.Selected);
             bubble.anchoredPosition = new Vector2(0f, 26f);
@@ -52,24 +57,42 @@ namespace SimsBabi.Game
             nameTag.SetAsLastSibling();
         }
 
-        public void Tick(long now, Camera view, float labelScale)
+        /// <param name="street">Rue où l'on est : elle dit où sont les chaises.</param>
+        public void Tick(long now, StreetMap street, Camera view, float labelScale)
         {
             bool walking = Player.Walk.At(now, out MapPoint position, out MapPoint direction);
             var goal = new Vector3(position.X, 0f, position.Y);
+            bool isSeated = !walking && Player.Seat != RemotePlayer.NoSeat;
+            if (isSeated)
+            {
+                StreetSeat seat = street.Seats[Player.Seat];
+                goal = new Vector3(seat.Place.X, SitDrop, seat.Place.Y);
+                direction = seat.Facing;
+            }
+            ShowDish(isSeated ? Player.Dish : (byte)0);
             // Une correction du serveur se fait en glissant ; un vrai saut (changement d'instance) est immédiat.
             float gap = (goal - transform.localPosition).magnitude;
             transform.localPosition = gap > 4f ? goal : Vector3.Lerp(transform.localPosition, goal, 1f - Mathf.Exp(-15f * Time.deltaTime));
             if (direction.X != 0f || direction.Y != 0f)
                 transform.localRotation = Quaternion.Slerp(transform.localRotation,
                     Quaternion.LookRotation(new Vector3(direction.X, 0f, direction.Y)), 1f - Mathf.Exp(-10f * Time.deltaTime));
-            player.Play(walking ? "Walk" : "Idle", walking ? 1.25f : 1f);
+            player.Play(walking ? "Walk" : isSeated ? "Sit" : "Idle", walking ? 1.25f : 1f);
             player.Tick(Time.deltaTime);
 
-            Vector3 screen = view.WorldToScreenPoint(transform.position + Vector3.up * LabelHeight);
+            Vector3 screen = view.WorldToScreenPoint(transform.position + Vector3.up * (isSeated ? SeatedLabelHeight : LabelHeight));
             bool visible = screen.z > 0f && screen.z < 45f;
             if (nameTag.gameObject.activeSelf != visible) nameTag.gameObject.SetActive(visible);
             nameTag.anchoredPosition = new Vector2(screen.x, screen.y) * labelScale;
             if (bubble.gameObject.activeSelf && Time.unscaledTime > bubbleUntil) bubble.gameObject.SetActive(false);
+        }
+
+        /// <summary>Le plat commandé s'affiche au-dessus de son prénom.</summary>
+        void ShowDish(byte number)
+        {
+            if (number == shownDish) return;
+            shownDish = number;
+            dish.gameObject.SetActive(number > 0);
+            if (number > 0) dish.sprite = Ui.Sprite("Objets/" + MaquisMenu.PictureOf(Dish.All[number - 1]));
         }
 
         public bool IsHit(Ray ray, out float distance)

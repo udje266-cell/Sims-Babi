@@ -30,6 +30,16 @@ Les morceaux sont préparés par `Outils/Uma` (voir son LISEZMOI).
 Le persona choisi à la création pèse sur le tirage : ses deux thèmes reviennent cinq et trois fois plus souvent (`Wishes.cs`).
 Le serveur tire les souhaits, compte ce qui est fait (`World.Report`) et verse la récompense. Le téléphone affiche et peut demander à en changer un.
 
+## Études et métiers
+
+Tout le monde commence avec `StartPoint.Default` : 300 000 F et le bac. Les diplômes, leurs prix et leurs hausses de salaire sont dans `Degrees.cs`, les métiers dans `Careers.cs`.
+Le joueur a un niveau par filière : changer de filière ne retire rien, mais oblige à repartir du BTS. Le serveur encaisse l'inscription et compte les cours.
+
+## Maquis
+
+Les places viennent des tables du plan (`StreetMap.Seats`) ; leur numéro est le même sur tous les téléphones. Le serveur refuse une place prise, encaisse une seule fois et sert six secondes.
+Offrir à boire ne coûte qu'à celui qui offre. La carte est dans `Dishes.cs`, sans alcool.
+
 ## Comptes
 
 Le téléphone garde un secret, dont le serveur ne connaît que l'empreinte. Pour ne pas tout perdre avec le téléphone, le joueur lie son compte à Google :
@@ -56,7 +66,7 @@ Après une coupure, la place est gardée 45 secondes. Le téléphone réessaie s
 ## Sécurité entre joueurs
 
 Filtre d'insultes (variantes comprises), liens et numéros de téléphone retirés, cinq messages par dix secondes.
-Le blocage vaut dans les deux sens. Un signalement garde les 20 derniers messages reçus, pour un modérateur humain.
+Un message n'est entendu qu'à 15 mètres. Le blocage vaut dans les deux sens, jusqu'à ce que le joueur débloque. Un joueur ne peut signaler le même joueur qu'une fois. Un signalement garde les 20 derniers messages reçus, pour un modérateur humain.
 
 ## Mesures
 

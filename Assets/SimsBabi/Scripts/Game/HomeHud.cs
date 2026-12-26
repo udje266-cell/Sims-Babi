@@ -30,6 +30,7 @@ namespace SimsBabi.Game
         readonly LifeCard life;
         readonly WishList wishes;
         readonly Purse purse;
+        readonly FriendsPanel friends;
         readonly GameObject placing, wallTool, sellTool;
         readonly List<CatalogCard> cards = new List<CatalogCard>();
         readonly bool isCompact = Ui.Width < CompactWidth;
@@ -46,7 +47,7 @@ namespace SimsBabi.Game
             live = Ui.Fill(root, "Vie");
             build = Ui.Fill(root, "Aménagement");
 
-            life = new LifeCard(live, world.Player.Name, face, isCompact, openAccount, () => client.Do(ActionKind.CancelOrders));
+            life = new LifeCard(live, world.Player.Name, face, isCompact, () => friends.Toggle(), () => client.Do(ActionKind.CancelOrders));
             purse = new Purse(live);
             wishes = new WishList(live, world, id => client.Do(ActionKind.DropWish, id));
 
@@ -56,6 +57,8 @@ namespace SimsBabi.Game
             Ui.DockButton(dock, 2, "Sorties", "sortie", sheet.ShowActivities);
             Ui.DockButton(dock, 3, "Meubler", "meuble", () => builder.SetActive(true));
             Ui.DockButton(dock, 4, "Rue", "carte", () => client.Do(ActionKind.GoOut));
+
+            friends = new FriendsPanel(live, client, Vector2.zero, new Vector2(Ui.Margin, LifeCard.Height + 30f), null, openAccount);
 
             // Aménagement : outils en haut, catalogue en bas, le terrain reste libre au milieu.
             RectTransform tools = Ui.Anchored(build, new Vector2(0f, 1f), new Vector2(Ui.Margin, -16f), new Vector2(660f, 124f), Ui.Panel);
@@ -156,7 +159,8 @@ namespace SimsBabi.Game
             }
 
             purse.Tick(world, now);
-            life.Tick(world.Player);
+            life.Tick(world.Player, friends.HasRequest);
+            friends.Tick();
             wishes.Tick();
         }
 

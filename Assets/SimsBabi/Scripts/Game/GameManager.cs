@@ -16,6 +16,7 @@ namespace SimsBabi.Game
     public sealed class GameManager : MonoBehaviour
     {
         const string TokenKey = "compte";
+        const float TableHeight = 0.7f;
 
         [SerializeField] Material baseMaterial;
         [SerializeField] Camera gameCamera;
@@ -68,7 +69,7 @@ namespace SimsBabi.Game
                 new GameObject("EventSystem", typeof(EventSystem)).AddComponent<InputSystemUIInputModule>().AssignDefaultActions();
 
             string token = PlayerPrefs.GetString(TokenKey, "");
-            if (token.Length > 0) Connect(token, "", "", new PlayerLook());
+            if (token.Length > 0) Connect(token, "", new PlayerLook());
             else ShowCreation();
         }
 
@@ -104,16 +105,16 @@ namespace SimsBabi.Game
             previewStage.transform.localRotation = Quaternion.Euler(0f, 195f, 0f);
             ShowFace(false);
             SetDaylight(10f);
-            creation = new CreationScreen(screens, ShowLook, ShowFace, (playerName, profile, look, persona) =>
+            creation = new CreationScreen(screens, ShowLook, ShowFace, (playerName, look, persona) =>
             {
                 EndCreation();
-                Connect("", playerName, profile.Id, look, persona.Id);
+                Connect("", playerName, look, persona.Id);
             }, () => new AccountScreen(screens, serverAddress, "", false, token =>
             {
                 creation.Dispose();
                 EndCreation();
                 SaveToken(token);
-                Connect(token, "", "", new PlayerLook());
+                Connect(token, "", new PlayerLook());
             }));
         }
 
@@ -156,9 +157,9 @@ namespace SimsBabi.Game
             else cameraRig.LookAt(place + new Vector3(1.1f, -0.22f, 0f), 6f, 7f, 4.1f);
         }
 
-        void Connect(string token, string playerName, string profileId, PlayerLook look, string personaId = "")
+        void Connect(string token, string playerName, PlayerLook look, string personaId = "")
         {
-            client = new OnlineClient(serverAddress, token, playerName, profileId, look, personaId);
+            client = new OnlineClient(serverAddress, token, playerName, look, personaId);
             client.TokenReceived += SaveToken;
             overlay = new Overlay(messages, client, Restart);
             client.ChatReceived += (author, text) =>
@@ -306,7 +307,9 @@ namespace SimsBabi.Game
             if (gestures.Tapped) Tap(gameCamera.ScreenPointToRay(gestures.Position));
 
             float labelScale = Ui.Height / Screen.height;
-            foreach (AvatarView avatar in avatars.Values) avatar.Tick(client.Now, gameCamera, labelScale);
+            StreetMap plan = StreetMap.Of(client.StreetCommuneId);
+            foreach (AvatarView avatar in avatars.Values) avatar.Tick(client.Now, plan, gameCamera, labelScale);
+            streetHud.Maquis.Tick(gameCamera, labelScale);
         }
 
         DateTime ServerTime => client.PlayerId != null ? DateTimeOffset.FromUnixTimeMilliseconds(client.Now).UtcDateTime : DateTime.UtcNow;
@@ -351,6 +354,12 @@ namespace SimsBabi.Game
             {
                 streetHud.ShowPlayer(touched.Player.Id, touched.Player.Name);
                 return;
+            }
+            // On vise le plateau d'une table, pas le sol derrière elle.
+            if (new Plane(Vector3.up, Vector3.up * TableHeight).Raycast(ray, out float top))
+            {
+                Vector3 table = ray.GetPoint(top);
+                if (streetHud.Maquis.TrySit(new MapPoint(table.x, table.z))) return;
             }
             if (new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float ground))
             {

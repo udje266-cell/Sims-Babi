@@ -13,7 +13,7 @@ StreetMap street = StreetMap.Of("yopougon");
 var bots = new OnlineClient[count];
 for (int i = 0; i < count; i++)
 {
-    bots[i] = new OnlineClient(address, "", "Robot " + i, "diplome", new PlayerLook());
+    bots[i] = new OnlineClient(address, "", "Robot " + i, new PlayerLook());
     bots[i].Do(ActionKind.MoveHome, "yopougon", (int)HousingType.Studio);
     if (i % 2 == 0) bots[i].Do(ActionKind.GoOut);
     if (i % 20 == 19) Thread.Sleep(20);

@@ -17,7 +17,7 @@ namespace SimsBabi.Core.Online
         const int FirstRetryMilliseconds = 500, MaxRetryMilliseconds = 8000, ConnectMilliseconds = 8000;
 
         readonly Uri address;
-        readonly string profileId, personaId;
+        readonly string personaId;
         readonly CancellationTokenSource stopping = new CancellationTokenSource();
         readonly ConcurrentQueue<byte[]> received = new ConcurrentQueue<byte[]>();
         readonly Stopwatch watch = Stopwatch.StartNew();
@@ -85,16 +85,23 @@ namespace SimsBabi.Core.Online
         /// </summary>
         public World World { get; private set; }
         public IReadOnlyDictionary<string, RemotePlayer> Players => players;
+        /// <summary>Amis et demandes reçues.</summary>
         public IReadOnlyList<Friend> Friends { get; private set; } = Array.Empty<Friend>();
+        public IReadOnlyList<Friend> BlockedPlayers { get; private set; } = Array.Empty<Friend>();
+
+        /// <summary>Augmente quand l'une de ces deux listes change.</summary>
+        public int FriendsVersion { get; private set; }
+
+        /// <summary>Le joueur lui-même, tel que les autres le voient dans la rue ; null à la maison.</summary>
+        public RemotePlayer Me => PlayerId != null && players.TryGetValue(PlayerId, out RemotePlayer me) ? me : null;
 
         public event Action<string> TokenReceived;
         public event Action<RemotePlayer, string> ChatReceived;
         public event Action<string> NoticeReceived;
 
-        public OnlineClient(string address, string token, string playerName, string profileId, PlayerLook look, string personaId = "")
+        public OnlineClient(string address, string token, string playerName, PlayerLook look, string personaId = "")
         {
             this.address = new Uri(address);
-            this.profileId = profileId;
             this.personaId = personaId;
             Look = look;
             Token = token ?? "";
@@ -192,7 +199,7 @@ namespace SimsBabi.Core.Online
                     if (players.TryGetValue(speaker, out RemotePlayer author)) ChatReceived?.Invoke(author, message);
                     break;
                 case ServerMessage.Life:
-                    if (World == null) World = new World(Abidjan.City, StartProfile.All[0], PlayerName, 0);
+                    if (World == null) World = new World(Abidjan.City, PlayerName, 0);
                     World.ShowLife(packet.Life());
                     break;
                 case ServerMessage.Home:
@@ -211,10 +218,16 @@ namespace SimsBabi.Core.Online
                     wasInStreet = false;
                     break;
                 case ServerMessage.Friends:
-                    var friends = new Friend[packet.Int()];
-                    for (int i = 0; i < friends.Length; i++)
-                        friends[i] = new Friend { Id = packet.Text(), Name = packet.Text(), State = (FriendState)packet.Byte() };
+                    var friends = new List<Friend>();
+                    var blocked = new List<Friend>();
+                    for (int count = packet.Int(); count > 0; count--)
+                    {
+                        var friend = new Friend { Id = packet.Text(), Name = packet.Text(), State = (FriendState)packet.Byte() };
+                        (friend.State == FriendState.Blocked ? blocked : friends).Add(friend);
+                    }
                     Friends = friends;
+                    BlockedPlayers = blocked;
+                    FriendsVersion++;
                     break;
                 case ServerMessage.Notice:
                     NoticeReceived?.Invoke(packet.Text());
@@ -261,7 +274,7 @@ namespace SimsBabi.Core.Online
 
                 var box = new Outbox(closing);
                 box.Add(new PacketWriter(ClientMessage.Hello).Add(Protocol.Version).Add(Token).Add(PlayerName)
-                    .Add(profileId).Add(Look).Add(personaId).ToArray());
+                    .Add(Look).Add(personaId).ToArray());
                 outbox = box;
                 Task sending = SendAsync(socket, box);
                 bool heard = false;
