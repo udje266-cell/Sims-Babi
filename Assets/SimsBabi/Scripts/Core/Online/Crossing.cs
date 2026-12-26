@@ -1,0 +1,130 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+
+namespace SimsBabi.Core.Online
+{
+    public enum LightColor : byte { Green, Orange, Red }
+
+    /// <summary>
+    /// Un carrefour à feux. Leur couleur ne dépend que de l'heure du serveur : tous les téléphones voient la même, sans rien s'envoyer.
+    /// </summary>
+    public sealed class Crossing
+    {
+        const long GreenMilliseconds = 9000, OrangeMilliseconds = 2000, ShiftMilliseconds = 3000;
+        const long HalfTurn = GreenMilliseconds + OrangeMilliseconds;
+        const float MinWidth = 2f, MaxWidth = 12f, MinArm = 8f, Touching = 0.5f;
+
+        /// <summary>On s'arrête un peu avant le carrefour, là où est la ligne.</summary>
+        public const float LineMeters = 1.2f;
+        const float MaxTilt = 35f, LookMeters = 40f, SeenMeters = 28f, ComfortableBrake = 3f;
+
+        static readonly ConcurrentDictionary<string, List<Crossing>> Known = new ConcurrentDictionary<string, List<Crossing>>();
+
+        /// <summary>Le carré commun aux deux routes.</summary>
+        public float MinX { get; private set; }
+        public float MinY { get; private set; }
+        public float MaxX { get; private set; }
+        public float MaxY { get; private set; }
+        bool[] arms;
+        long shift;
+
+        public static IReadOnlyList<Crossing> Of(string communeId) => Known.GetOrAdd(communeId, id => Find(StreetMap.Of(id)));
+
+        /// <summary>Vrai si une route arrive de ce côté.</summary>
+        public bool HasArm(Side side) => arms[(int)side];
+
+        /// <param name="isAlongX">Pour ceux qui roulent vers l'est ou l'ouest.</param>
+        public LightColor LightFor(bool isAlongX, long now)
+        {
+            long moment = ((now + shift) % (2 * HalfTurn) + (isAlongX ? 0 : HalfTurn)) % (2 * HalfTurn);
+            return moment < GreenMilliseconds ? LightColor.Green : moment < HalfTurn ? LightColor.Orange : LightColor.Red;
+        }
+
+        static bool IsAlongX(float heading) => (int)Math.Round(heading / 90f) % 2 != 0;
+
+        /// <summary>Mètres entre l'avant de la voiture et la ligne, négatifs une fois passée ; faux si elle ne va pas vers ce carrefour.</summary>
+        bool TryMeasure(CarState car, float halfLength, out float meters)
+        {
+            meters = 0f;
+            float axis = (float)Math.Round(car.Heading / 90f) * 90f;
+            if (Math.Abs(Drive.Between(car.Heading, axis)) > MaxTilt) return false;
+            MapPoint ahead = CarState.Direction(axis);
+            bool isAlongX = IsAlongX(axis);
+            if (isAlongX ? car.Y < MinY || car.Y > MaxY : car.X < MinX || car.X > MaxX) return false;
+            float line = isAlongX ? ahead.X > 0f ? MinX - car.X : car.X - MaxX : ahead.Y > 0f ? MinY - car.Y : car.Y - MaxY;
+            meters = line - LineMeters - halfLength;
+            return true;
+        }
+
+        /// <summary>La place qu'il reste avant un feu qui n'est pas vert, ou l'infini.</summary>
+        public static float RoomBefore(string communeId, CarState car, CarModel model, long now)
+        {
+            float room = float.PositiveInfinity;
+            foreach (Crossing crossing in Of(communeId))
+            {
+                if (!crossing.TryMeasure(car, model.HalfLength, out float meters) || meters < -LineMeters || meters > LookMeters) continue;
+                LightColor light = crossing.LightFor(IsAlongX(car.Heading), now);
+                // À l'orange, on passe si l'on est trop près pour s'arrêter en douceur.
+                if (light == LightColor.Green || light == LightColor.Orange && car.Speed * car.Speed / (2f * ComfortableBrake) > meters) continue;
+                room = Math.Min(room, Math.Max(0f, meters));
+            }
+            return room;
+        }
+
+        /// <summary>La couleur du prochain feu, s'il est assez près pour que ça compte.</summary>
+        public static bool TryLightAhead(string communeId, CarState car, CarModel model, long now, out LightColor light)
+        {
+            light = LightColor.Green;
+            float nearest = SeenMeters;
+            foreach (Crossing crossing in Of(communeId))
+            {
+                if (!crossing.TryMeasure(car, model.HalfLength, out float meters) || meters < -LineMeters || meters >= nearest) continue;
+                nearest = meters;
+                light = crossing.LightFor(IsAlongX(car.Heading), now);
+            }
+            return nearest < SeenMeters;
+        }
+
+        /// <summary>Vrai si la voiture vient de franchir la ligne d'un feu rouge.</summary>
+        public static bool IsRunningRed(string communeId, CarState before, CarState after, CarModel model, long now)
+        {
+            if (after.Speed <= 0f) return false;
+            foreach (Crossing crossing in Of(communeId))
+                if (crossing.TryMeasure(before, model.HalfLength, out float was) && crossing.TryMeasure(after, model.HalfLength, out float left)
+                    && was > -LineMeters && left <= -LineMeters && crossing.LightFor(IsAlongX(after.Heading), now) == LightColor.Red) return true;
+            return false;
+        }
+
+        /// <summary>Là où deux routes se croisent, avec au moins trois côtés assez longs. Un rond-point n'a pas de feux.</summary>
+        static List<Crossing> Find(StreetMap street)
+        {
+            var found = new List<Crossing>();
+            var roads = new List<StreetZone>();
+            foreach (StreetZone zone in street.Zones)
+                if (zone.Ground == Ground.Tarmac) roads.Add(zone);
+            foreach (StreetZone across in roads)
+                foreach (StreetZone up in roads)
+                {
+                    if (across.MaxX - across.MinX < across.MaxY - across.MinY || up.MaxY - up.MinY <= up.MaxX - up.MinX) continue;
+                    var crossing = new Crossing { MinX = Math.Max(across.MinX, up.MinX), MaxX = Math.Min(across.MaxX, up.MaxX), MinY = across.MinY, MaxY = across.MaxY };
+                    // Une aire de péage ou un parking n'est pas une rue.
+                    if (crossing.MaxX - crossing.MinX < MinWidth || up.MaxX - up.MinX > MaxWidth || up.MinY > across.MaxY + Touching || up.MaxY < across.MinY - Touching) continue;
+                    if (IsRoundabout(street, crossing)) continue;
+                    crossing.arms = new[] { crossing.MinX - across.MinX > MinArm, across.MaxX - crossing.MaxX > MinArm, crossing.MinY - up.MinY > MinArm, up.MaxY - crossing.MaxY > MinArm };
+                    if (Array.FindAll(crossing.arms, arm => arm).Length < 3) continue;
+                    // Décalés l'un après l'autre, comme une petite onde verte.
+                    crossing.shift = found.Count * ShiftMilliseconds;
+                    found.Add(crossing);
+                }
+            return found;
+        }
+
+        static bool IsRoundabout(StreetMap street, Crossing crossing)
+        {
+            foreach (StreetProp prop in street.Props)
+                if (prop.Model == "rond_point" && prop.X > crossing.MinX && prop.X < crossing.MaxX && prop.Y > crossing.MinY && prop.Y < crossing.MaxY) return true;
+            return false;
+        }
+    }
+}

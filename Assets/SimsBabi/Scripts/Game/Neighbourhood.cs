@@ -30,7 +30,7 @@ namespace SimsBabi.Game
                 bool leftToRight = i % 2 == 0;
                 // On roule à droite.
                 float z = leftToRight ? RoadMinZ + 1.6f : RoadMaxZ - 1.6f;
-                GameObject model = shapes.AddModel(transform, decor.Traffic[i], new Vector3(TrafficMinX + 12f + i * 23f, 0.02f, z), leftToRight ? -90f : 90f);
+                GameObject model = shapes.AddModel(transform, WoroWoro.Repaint(commune.Id, decor.Traffic[i]), new Vector3(TrafficMinX + 12f + i * 23f, 0.02f, z), leftToRight ? -90f : 90f);
                 vehicles.Add(new Vehicle { Transform = model.transform, Speed = (leftToRight ? 1f : -1f) * (4.5f + i * 0.7f) });
             }
         }

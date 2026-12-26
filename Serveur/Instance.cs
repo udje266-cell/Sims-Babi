@@ -13,7 +13,15 @@ namespace SimsBabi.Server
         public readonly List<Officer> Officers = new List<Officer>();
         public readonly List<Inmate> Inmates = new List<Inmate>();
         public readonly List<RemotePlayer> Clerks = new List<RemotePlayer>();
-        public long NextPolice, NextClerk;
+        public long NextPolice, NextClerk, NextTraffic;
+
+        public readonly List<Car> Cars = new List<Car>();
+
+        /// <summary>Chauffeurs et clients gérés par le jeu.</summary>
+        public readonly List<Npc> Npcs = new List<Npc>();
+
+        /// <summary>Maisons montrées, par parcelle (Plots.Of). Leur habitant peut être rentré chez lui.</summary>
+        public readonly Dictionary<int, Player> Houses = new Dictionary<int, Player>();
     }
 
     /// <summary>

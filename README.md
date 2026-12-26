@@ -15,6 +15,10 @@ Simulation de vie en ligne qui se passe à Abidjan, pour mobile, en paysage. Uni
 
 Pour un vrai lancement, le serveur doit être derrière HTTPS et l'adresse commencer par `wss://` : en `ws://`, le secret du compte circule en clair.
 
+### Se parler de vive voix
+
+La voix est désactivée tant que le serveur n'a pas ses clés Vivox. Les étapes sont dans [Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md), partie « La voix ». La clé `Vivox__Key` ne va jamais dans le dépôt ni dans le jeu.
+
 ### Retrouver son compte avec Google
 
 La liaison est désactivée tant que le serveur n'a pas ses identifiants Google :

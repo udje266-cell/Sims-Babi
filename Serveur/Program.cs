@@ -115,6 +115,8 @@ namespace SimsBabi.Server
             string data = builder.Configuration["donnees"] ?? "donnees";
             var game = new GameServer(new FileStore(data),
                 ChatFilter.FromFile(Path.Combine(AppContext.BaseDirectory, "mots_interdits.txt")), () => DateTime.UtcNow);
+            VoiceKeys voice = VoiceKeys.From(builder.Configuration);
+            if (voice.IsReady) game.Voice = voice;
             var loop = new GameLoop(game, app.Logger);
             var thread = new Thread(() => loop.Run(app.Lifetime.ApplicationStopping));
             thread.Start();

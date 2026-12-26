@@ -70,7 +70,14 @@ namespace SimsBabi.Core
         /// <summary>Du plus récent au plus ancien.</summary>
         public IReadOnlyList<WaveEntry> History => history;
 
-        internal Wave(World world) => this.world = world;
+        /// <summary>Le guichet du joueur, s'il devient agent.</summary>
+        public WaveDesk Desk { get; }
+
+        internal Wave(World world)
+        {
+            this.world = world;
+            Desk = new WaveDesk(world);
+        }
 
         public bool IsBlocked => world.Clock.TotalMinutes < blockedUntil;
         public bool IsNew => world.Clock.TotalMinutes < openedAt + NewAccountMinutes;
@@ -83,6 +90,20 @@ namespace SimsBabi.Core
             IsOpen = true;
             openedAt = world.Clock.TotalMinutes;
             world.ClaimWaiting();
+        }
+
+        /// <summary>Au guichet, les échanges ne passent pas dans l'historique un par un.</summary>
+        internal void MoveForDesk(int amount)
+        {
+            Balance += amount;
+            world.Phone.Version++;
+        }
+
+        internal void CloseDesk(int net, int earned, int customers)
+        {
+            Balance -= net;
+            if (net != 0) Add(WaveKind.Payment, $"Guichet, {customers} client{(customers > 1 ? "s" : "")}", net);
+            if (earned > 0) Add(WaveKind.Received, "Commission d'agent", earned);
         }
 
         WaveEntry Add(WaveKind kind, string label, int amount, int fee = 0, string friendId = "")
@@ -253,6 +274,11 @@ namespace SimsBabi.Core
             world.Phone.Version++;
         }
 
+        internal void EarnRide(int amount, string label) => Add(WaveKind.Received, label, amount);
+
+        /// <summary>Le pot d'une tontine.</summary>
+        public void ReceivePot(int amount, string label) => Add(WaveKind.Received, label, amount);
+
         internal void PaySalary(int amount) => Add(WaveKind.Salary, "Salaire", amount);
 
         // ---------------------------------------------------------------- Blanchiment
@@ -351,6 +377,7 @@ namespace SimsBabi.Core
                 blockedUntil = blockedUntil, nextId = nextId, questionDay = questionDay, smallDeposits = smallDeposits,
                 frontDay = frontDay, frontAmount = frontAmount, middlemanDay = middlemanDay, history = new List<WaveEntry>(history)
             };
+            Desk.SaveTo(data.wave);
         }
 
         internal void LoadFrom(SaveData data)
@@ -370,6 +397,7 @@ namespace SimsBabi.Core
             middlemanDay = state.middlemanDay;
             history.Clear();
             history.AddRange(state.history);
+            Desk.LoadFrom(state);
         }
     }
 }

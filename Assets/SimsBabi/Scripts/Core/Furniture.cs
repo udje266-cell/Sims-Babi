@@ -68,6 +68,7 @@ namespace SimsBabi.Core
             new FurnitureDefinition { Id = "fan", Name = "Ventilateur", Price = 25000, NeedsPower = true, Decor = 1 },
             new FurnitureDefinition { Id = "table", Name = "Table et chaises", Price = 40000, Width = 2, Decor = 2 },
             new FurnitureDefinition { Id = "plant", Name = "Plante", Price = 8000, Decor = 1 },
+            new FurnitureDefinition { Id = Garden.FurnitureId, Name = "Bac potager", Price = 30000, Width = 2, Decor = 1 },
             new FurnitureDefinition { Id = "lamp", Name = "Lampadaire", Price = 15000, NeedsPower = true, Decor = 1 },
         };
 
@@ -97,6 +98,9 @@ namespace SimsBabi.Core
         /// <summary>Fourni avec le logement : ne peut pas être vendu.</summary>
         public bool Included { get; }
 
+        /// <summary>En panne : inutilisable jusqu'à la réparation (voir Repairs).</summary>
+        public bool IsBroken { get; internal set; }
+
         public Furniture(FurnitureDefinition definition, Cell origin, int rotation, bool included = false)
         {
             Included = included;
@@ -118,12 +122,12 @@ namespace SimsBabi.Core
             {
                 for (int x = 0; x < SizeX; x++)
                     for (int y = 0; y < SizeY; y++)
-                        yield return new Cell(Origin.X + x, Origin.Y + y);
+                        yield return new Cell(Origin.X + x, Origin.Y + y, Origin.Level);
             }
         }
 
         public bool Covers(Cell c) =>
-            c.X >= Origin.X && c.Y >= Origin.Y && c.X < Origin.X + SizeX && c.Y < Origin.Y + SizeY;
+            c.Level == Origin.Level && c.X >= Origin.X && c.Y >= Origin.Y && c.X < Origin.X + SizeX && c.Y < Origin.Y + SizeY;
 
         /// <summary>Cases libres devant le meuble, d'où un habitant peut l'utiliser.</summary>
         public List<Cell> AccessCells(HouseGrid grid)

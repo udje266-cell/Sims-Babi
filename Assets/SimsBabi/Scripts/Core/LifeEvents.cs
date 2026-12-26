@@ -38,13 +38,13 @@ namespace SimsBabi.Core
         {
             new LifeEvent
             {
-                Id = "delestage", Title = "Coupure de courant", Weight = 16,
+                // Jamais tiré au hasard : il s'ouvre quand PowerGrid coupe la commune.
+                Id = "delestage", Title = "Coupure de courant", Condition = world => false,
                 Text = "Le ventilo s'arrête, la télé s'éteint, tout le quartier crie en même temps. Délestage !",
-                OnStart = world => world.CutPower(240f),
                 Choices = new[]
                 {
                     new EventChoice { Label = "S'asseoir dehors avec les voisins", Social = 25, Fun = 5,
-                        Result = "On a parlé de tout, surtout de la CIE." },
+                        Result = "On a parlé de tout, surtout du compteur." },
                     new EventChoice { Label = "Chercher un maquis avec groupe électrogène", Cost = 2500, Fun = 25, Social = 15, Hunger = 30,
                         Result = "Là-bas, la musique n'a jamais coupé." },
                 }

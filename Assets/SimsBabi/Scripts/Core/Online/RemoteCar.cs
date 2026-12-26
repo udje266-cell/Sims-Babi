@@ -1,0 +1,153 @@
+using System;
+using System.Collections.Generic;
+
+namespace SimsBabi.Core.Online
+{
+    /// <summary>
+    /// Une voiture de la rue, vue par un téléphone. Celles des autres se montrent avec un léger retard,
+    /// ce qui les garde fluides quand le réseau hésite. Celle que l'on conduit avance tout de suite.
+    /// </summary>
+    public sealed class RemoteCar
+    {
+        const long DelayMilliseconds = 350;
+        const int StepsPerPacket = 4, MaxWaitingSteps = 60;
+
+        struct Snapshot
+        {
+            public long Time;
+            public CarState State;
+        }
+
+        struct Step
+        {
+            public int Number;
+            public CarInput Input;
+        }
+
+        readonly List<Snapshot> snapshots = new List<Snapshot>();
+        readonly List<Step> waiting = new List<Step>();
+        readonly List<Step> unsent = new List<Step>();
+        CarState mine, before;
+        int lastStep;
+        long nextStepAt;
+
+        /// <summary>Identifiant du propriétaire, et son prénom, vide s'il est bloqué.</summary>
+        public string Id, OwnerName;
+        public CarModel Model;
+        public byte Color;
+        public bool IsLent;
+
+        /// <summary>La sirène d'une voiture de police voyage dans sa couleur : elle est toujours blanche.</summary>
+        public const byte SirenOff = 0, SirenOn = 1;
+        public bool IsChasing => Model.IsPolice && Color == SirenOn;
+
+        /// <summary>Vrai si le joueur de ce téléphone est au volant.</summary>
+        public bool IsMine { get; private set; }
+
+        /// <summary>Le serveur montre ou corrige la voiture.</summary>
+        internal void Show(int step, long time, CarState state, StreetMap street, bool isReset)
+        {
+            if (isReset) snapshots.Clear();
+            if (snapshots.Count > 0 && time <= snapshots[snapshots.Count - 1].Time) time = snapshots[snapshots.Count - 1].Time + 1;
+            snapshots.Add(new Snapshot { Time = time, State = state });
+            if (snapshots.Count > 12) snapshots.RemoveAt(0);
+            if (isReset)
+            {
+                waiting.Clear();
+                unsent.Clear();
+                lastStep = step;
+                mine = before = state;
+                return;
+            }
+            if (!IsMine) return;
+
+            // On repart de la vérité du serveur, et on refait les gestes qu'il n'a pas encore vus.
+            waiting.RemoveAll(old => old.Number <= step);
+            CarState replayed = state;
+            Roads roads = Roads.Of(street.CommuneId);
+            foreach (Step old in waiting) Drive.Advance(ref replayed, old.Input, Model, roads, false);
+            foreach (Step old in unsent) Drive.Advance(ref replayed, old.Input, Model, roads, false);
+            // Un petit écart se rattrape sans à-coup ; un grand se corrige d'un coup.
+            float gap = StreetMap.Distance(replayed.Place, mine.Place);
+            if (gap < 0.05f) return;
+            if (gap > 3f) before = replayed;
+            mine = replayed;
+        }
+
+        internal void SetDriver(bool isMe)
+        {
+            if (IsMine == isMe) return;
+            IsMine = isMe;
+            nextStepAt = 0;
+            if (snapshots.Count > 0) mine = before = snapshots[snapshots.Count - 1].State;
+            waiting.Clear();
+            unsent.Clear();
+        }
+
+        /// <summary>
+        /// Fait avancer la voiture que l'on conduit, à chaque image.
+        /// </summary>
+        /// <param name="canRun">Faux en panne ou sans essence.</param>
+        /// <returns>Le paquet à envoyer, ou null.</returns>
+        internal PacketWriter Tick(long now, CarInput input, bool canRun, string communeId, IEnumerable<MapPoint> people, out float shock)
+        {
+            shock = 0f;
+            if (nextStepAt == 0 || now - nextStepAt > 1000) nextStepAt = now;
+            if (!canRun)
+            {
+                if (input.Pedals > 0 || mine.Speed <= 0f) input.Pedals = 0;
+            }
+            Roads roads = Roads.Of(communeId);
+            while (nextStepAt <= now)
+            {
+                nextStepAt += Drive.StepMilliseconds;
+                // Réseau coupé : la voiture s'arrête là où le serveur l'arrêtera aussi.
+                if (waiting.Count >= MaxWaitingSteps) return null;
+                before = mine;
+                shock = Math.Max(shock, Drive.Advance(ref mine, input, Model, roads, Drive.IsBlockedBy(mine, Model, people)));
+                // Au bord du plan, on attend que le serveur ouvre la rue suivante.
+                if (!WoroWoro.Hold(ref mine, before, Model, roads) && roads.ExitAt(mine.X, mine.Y) != null) mine.Speed = 0f;
+                unsent.Add(new Step { Number = ++lastStep, Input = input });
+            }
+            if (unsent.Count < StepsPerPacket) return null;
+            // À l'arrêt et sans geste, rien à dire au serveur.
+            bool isIdle = mine.Speed == 0f && unsent.TrueForAll(step => step.Input.Pedals == 0) && waiting.Count == 0;
+            if (isIdle)
+            {
+                unsent.Clear();
+                return null;
+            }
+            PacketWriter packet = new PacketWriter(ClientMessage.Drive).Add(unsent[0].Number).Add((byte)unsent.Count);
+            foreach (Step step in unsent) packet.Add((byte)step.Input.Pedals).Add((byte)step.Input.Wheel);
+            waiting.AddRange(unsent);
+            unsent.Clear();
+            return packet;
+        }
+
+        /// <summary>Où dessiner la voiture en ce moment.</summary>
+        public CarState At(long now)
+        {
+            if (IsMine) return Mix(before, mine, 1f - Math.Max(0f, Math.Min(1f, (nextStepAt - now) / (float)Drive.StepMilliseconds)));
+            if (snapshots.Count == 0) return mine;
+            long time = now - DelayMilliseconds;
+            Snapshot last = snapshots[snapshots.Count - 1];
+            if (time >= last.Time) return last.State;
+            for (int i = snapshots.Count - 2; i >= 0; i--)
+            {
+                Snapshot from = snapshots[i], to = snapshots[i + 1];
+                if (time < from.Time) continue;
+                // Après un long arrêt, la voiture ne repart qu'au dernier moment.
+                long start = Math.Max(from.Time, to.Time - 600);
+                return time <= start ? from.State : Mix(from.State, to.State, (time - start) / (float)(to.Time - start));
+            }
+            return snapshots[0].State;
+        }
+
+        static CarState Mix(CarState from, CarState to, float part) => new CarState
+        {
+            X = from.X + (to.X - from.X) * part, Y = from.Y + (to.Y - from.Y) * part,
+            Heading = Drive.Turn(from.Heading, Drive.Between(from.Heading, to.Heading) * part),
+            Speed = from.Speed + (to.Speed - from.Speed) * part
+        };
+    }
+}

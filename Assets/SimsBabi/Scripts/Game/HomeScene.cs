@@ -17,6 +17,10 @@ namespace SimsBabi.Game
         Shapes shapes;
         CameraRig cameraRig;
         Action<SimAgent> onPerson;
+        int myLevel;
+
+        /// <summary>Chez soi, toucher un meuble : vrai si un écran s'en charge. Null chez un ami, où l'on se sert sans jouer.</summary>
+        public Func<Furniture, bool> FurnitureTapped;
 
         /// <summary>Visite avant achat : on regarde, on ne touche à rien.</summary>
         public bool IsTour;
@@ -117,13 +121,42 @@ namespace SimsBabi.Game
             if (house == null) return;
             RefreshSims();
             Vector3? point = gestures.Held || gestures.Tapped ? GroundPoint(gestures.Position) : null;
-            if (Build.Active) Build.Tick(gestures, point);
+            FollowMyLevel();
+            house.Show(Build.Level, Build.Walls);
+            if (Build.Active) Build.Tick(gestures, view.ScreenPointToRay(gestures.Position), point, house);
             cameraRig.Pan(gestures, Lot, !Build.IsMovingPreview);
             if (!Build.Active && !IsTour && gestures.Tapped) Tap(view.ScreenPointToRay(gestures.Position), point);
 
             house.SetViewDirection(cameraRig.Forward);
             neighbourhood.Reveal(view.transform.position, cameraRig.Target);
-            foreach (SimView sim in simViews) sim.Tick(client.Now);
+            foreach (SimView sim in simViews)
+            {
+                sim.Tick(client.Now);
+                bool isHere = sim.Sim.Cell.Level == house.Level;
+                if (sim.gameObject.activeSelf != isHere) sim.gameObject.SetActive(isHere);
+            }
+        }
+
+        /// <summary>Où se tient le joueur, pour la voix ; à défaut, là où l'on regarde.</summary>
+        public Vector3 MyPlace
+        {
+            get
+            {
+                foreach (SimView sim in simViews)
+                    if (IsMe(sim.Sim)) return sim.transform.position;
+                return cameraRig.Target;
+            }
+        }
+
+        /// <summary>Quand on change d'étage, la vue suit.</summary>
+        void FollowMyLevel()
+        {
+            foreach (SimAgent sim in world.Sims)
+            {
+                if (!IsMe(sim) || sim.Cell.Level == myLevel) continue;
+                myLevel = sim.Cell.Level;
+                Build.SelectLevel(myLevel);
+            }
         }
 
         void Tap(Ray ray, Vector3? point)
@@ -132,7 +165,7 @@ namespace SimsBabi.Game
             SimView touched = null;
             foreach (SimView sim in simViews)
             {
-                if (!sim.IsHit(ray, out float distance) || distance >= nearest) continue;
+                if (sim.Sim.Cell.Level != house.Level || !sim.IsHit(ray, out float distance) || distance >= nearest) continue;
                 nearest = distance;
                 touched = sim;
             }
@@ -145,9 +178,10 @@ namespace SimsBabi.Game
                 if (person.IsGuest || onPerson == null) client.Do(ActionKind.TalkTo, person.Id);
                 else onPerson(person);
             }
+            else if (furniture != null && FurnitureTapped != null && FurnitureTapped(furniture)) return;
             else if (furniture != null) client.Do(ActionKind.UseFurniture, "", Protocol.Encode(furniture.Origin));
-            else if (point != null && world.Grid.IsFree(Shapes.ToCell(point.Value)))
-                client.Do(ActionKind.WalkHome, "", Protocol.Encode(Shapes.ToCell(point.Value)));
+            else if (point != null && world.Grid.IsFree(Shapes.ToCell(point.Value).At(house.Level)))
+                client.Do(ActionKind.WalkHome, "", Protocol.Encode(Shapes.ToCell(point.Value).At(house.Level)));
         }
 
         bool IsMe(SimAgent sim) => world == client.World ? sim == world.Player : sim.Id == client.PlayerId;

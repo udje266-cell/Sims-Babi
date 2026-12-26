@@ -10,12 +10,15 @@ namespace SimsBabi.Game
     {
         const float BubbleSeconds = 6f;
         const float LabelHeight = 1.95f, SeatedLabelHeight = 1.6f, SitDrop = 0.02f;
+        const float CushionHeight = 0.45f, CabinHeight = 150f, RearDrop = 0.07f, RoofLabelHeight = 1.9f, RoofLabelStep = 0.42f;
 
         ClipPlayer player;
+        GameObject body;
         RectTransform nameTag, bubble;
         Text bubbleText;
         float bubbleUntil;
         Image dish;
+        GameObject voice;
         byte shownDish;
         PrisonActivity shownActivity;
 
@@ -23,7 +26,9 @@ namespace SimsBabi.Game
 
         public void Initialize(RemotePlayer remote, bool isMe, Shapes shapes, RectTransform labels)
         {
-            player = Look.Create(remote.Look, transform, shapes);
+            body = new GameObject("Corps");
+            body.transform.SetParent(transform, false);
+            player = Look.Create(remote.Look, body.transform, shapes);
 
             nameTag = Ui.Rect(labels, remote.Name);
             nameTag.anchorMin = nameTag.anchorMax = Vector2.zero;
@@ -32,6 +37,12 @@ namespace SimsBabi.Game
                 isMe ? Ui.Accent : Ui.Panel);
             plate.GetComponent<Graphic>().raycastTarget = false;
             Ui.Label(plate, new Rect(0f, 0f, plate.sizeDelta.x, 38f), Protocol.FirstName(remote.Name), Ui.Small, isMe ? Ui.Ink : Color.white, TextAnchor.MiddleCenter);
+
+            // Une pastille à côté du prénom quand il parle de vive voix.
+            Image wave = Ui.Box(nameTag, new Rect(plate.sizeDelta.x / 2f + 6f, -19f, 38f, 38f), Ui.Accent, "_rond");
+            Ui.Icon(wave.transform, new Rect(7f, 7f, 24f, 24f), "micro", Ui.On(Ui.Accent));
+            voice = wave.gameObject;
+            voice.SetActive(false);
 
             dish = Ui.Picture(nameTag, new Rect(-32f, -104f, 64f, 64f), MaquisMenu.PictureOf(Dish.All[0]));
             dish.gameObject.SetActive(false);
@@ -62,9 +73,39 @@ namespace SimsBabi.Game
             nameTag.SetAsLastSibling();
         }
 
-        /// <param name="street">Rue où l'on est : elle dit où sont les chaises.</param>
-        public void Tick(long now, StreetMap street, Camera view, float labelScale)
+        public void ShowVoice(bool isTalking)
         {
+            if (voice.activeSelf != isTalking) voice.SetActive(isTalking);
+        }
+
+        /// <param name="street">Rue où l'on est : elle dit où sont les chaises.</param>
+        /// <param name="car">Voiture où il est assis, ou null.</param>
+        public void Tick(long now, StreetMap street, Camera view, float labelScale, CarView car)
+        {
+            Transform cushion = car == null ? null : car.SeatOf(Player.CarSeat);
+            // Un modèle sans habitacle cache ses passagers.
+            bool isShown = car == null || cushion != null;
+            if (body.activeSelf != isShown) body.SetActive(isShown);
+            if (car != null)
+            {
+                transform.localPosition = car.transform.localPosition;
+                if (cushion != null)
+                {
+                    // Un peu plus petit et plus bas que debout, pour que les têtes passent sous le toit.
+                    bool isMoto = car.Car.Model.IsMoto;
+                    float fit = isMoto ? 1f : Mathf.Min(1f, CabinHeight / Player.Look.Height);
+                    transform.localScale = Vector3.one * fit;
+                    // Sur une moto, on penche avec elle ; le modèle, lui, regarde vers l'arrière.
+                    transform.rotation = isMoto ? cushion.rotation * Quaternion.Euler(0f, 180f, 0f) : car.transform.rotation;
+                    transform.position = cushion.position - transform.up * (CushionHeight * fit + (Player.CarSeat > 1 ? RearDrop : 0f));
+                    player.Play(isMoto ? "Ride" : "Sit");
+                    player.Tick(Time.deltaTime);
+                }
+                ShowDish(0);
+                ShowLabels(view, labelScale, RoofLabelHeight + Player.CarSeat * RoofLabelStep - (transform.position.y - car.transform.position.y));
+                return;
+            }
+            transform.localScale = Vector3.one;
             bool walking = Player.Walk.At(now, out MapPoint position, out MapPoint direction);
             var goal = new Vector3(position.X, 0f, position.Y);
             bool isSeated = !walking && Player.Seat != RemotePlayer.NoSeat;
@@ -88,7 +129,12 @@ namespace SimsBabi.Game
             player.Play(walking ? "Walk" : isSeated ? "Sit" : activity != null && activity.IsWork ? "Clap" : "Idle", walking ? 1.25f : 1f);
             player.Tick(Time.deltaTime);
 
-            Vector3 screen = view.WorldToScreenPoint(transform.position + Vector3.up * (isSeated ? SeatedLabelHeight : LabelHeight));
+            ShowLabels(view, labelScale, isSeated ? SeatedLabelHeight : LabelHeight);
+        }
+
+        void ShowLabels(Camera view, float labelScale, float height)
+        {
+            Vector3 screen = view.WorldToScreenPoint(transform.position + Vector3.up * height);
             bool visible = screen.z > 0f && screen.z < 45f;
             if (nameTag.gameObject.activeSelf != visible) nameTag.gameObject.SetActive(visible);
             nameTag.anchoredPosition = new Vector2(screen.x, screen.y) * labelScale;

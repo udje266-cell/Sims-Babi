@@ -15,6 +15,8 @@ namespace SimsBabi.Game
         const int BuyTab = 0, StayTab = 1, MineTab = 2;
         const float PhotoRatio = 240f / 384f;
 
+        enum SaleKind { Furnished, Empty, Land }
+
         struct Offer
         {
             public Commune Commune;
@@ -27,7 +29,10 @@ namespace SimsBabi.Game
         /// <summary>Filtres ; null pour ne pas filtrer.</summary>
         Commune wantedCommune;
         HousingType? wantedType;
-        bool isFurnished = true, isInBudget;
+        SaleKind kind = SaleKind.Furnished;
+        bool isInBudget;
+        bool IsFurnished => kind == SaleKind.Furnished;
+        bool IsLand => kind == SaleKind.Land && !IsStayTab;
         Offer offer;
 
         bool IsStayTab => estateTab == StayTab;
@@ -77,9 +82,9 @@ namespace SimsBabi.Game
                     offer = shown;
                     Go(ShowOffer);
                 });
-                Ui.Picture(card.transform, new Rect(10f, 10f, photoWidth, photoWidth * PhotoRatio), PhotoOf(shown.Type, IsStayTab || isFurnished));
+                Ui.Picture(card.transform, new Rect(10f, 10f, photoWidth, photoWidth * PhotoRatio), PhotoOf(shown.Type, IsStayTab || IsFurnished));
                 float left = photoWidth + 22f, width = Column - left - 8f;
-                Ui.Label(card.transform, new Rect(left, 8f, width, 42f), ShortLabel(shown.Type), Ui.Body);
+                Ui.Label(card.transform, new Rect(left, 8f, width, 42f), IsLand ? $"Terrain, {ShortLabel(shown.Type).ToLowerInvariant()}" : ShortLabel(shown.Type), IsLand ? Ui.Small : Ui.Body);
                 Ui.Label(card.transform, new Rect(left, 48f, width, 36f), shown.Commune.Name, Ui.Small, Ui.Muted);
                 Ui.Label(card.transform, new Rect(left, 84f, width, 38f), Ui.Money(shown.Price) + (IsStayTab ? " / nuit" : ""), Ui.Small, shown.Price <= EstateBudget ? Ui.Gain : Ui.Warning);
             }
@@ -90,7 +95,7 @@ namespace SimsBabi.Game
             get
             {
                 var parts = new List<string> { wantedType.HasValue ? ShortLabel(wantedType.Value) : "Toutes tailles" };
-                if (!IsStayTab) parts.Add(isFurnished ? "meublé" : "vide");
+                if (!IsStayTab) parts.Add(kind == SaleKind.Land ? "terrain" : IsFurnished ? "meublé" : "vide");
                 if (isInBudget) parts.Add("mon budget");
                 return string.Join(", ", parts);
             }
@@ -107,7 +112,7 @@ namespace SimsBabi.Game
                 {
                     var type = (HousingType)i;
                     if (!commune.Offers(type) || wantedType.HasValue && type != wantedType.Value) continue;
-                    int price = IsStayTab ? Estate.NightPrice(commune, type) : Estate.Price(commune, type, isFurnished);
+                    int price = IsStayTab ? Estate.NightPrice(commune, type) : IsLand ? Works.Price(commune, type, BuildStage.Land) : Estate.Price(commune, type, IsFurnished);
                     if (!isInBudget || price <= EstateBudget) offers.Add(new Offer { Commune = commune, Type = type, Price = price });
                 }
             }
@@ -134,8 +139,17 @@ namespace SimsBabi.Game
             y += 294f;
             if (!IsStayTab)
             {
-                Choice(0, y, "Meublé", isFurnished, () => isFurnished = true);
-                Choice(1, y, "Vide", !isFurnished, () => isFurnished = false);
+                string[] kinds = { "Meublé", "Vide", "Terrain" };
+                float third = (Column - 20f) / 3f;
+                for (int i = 0; i < kinds.Length; i++)
+                {
+                    var pick = (SaleKind)i;
+                    Ui.Tab(page, new Rect(Pad + i * (third + 10f), y, third, Ui.Touch), kinds[i], kind == pick, () =>
+                    {
+                        kind = pick;
+                        Draw();
+                    });
+                }
                 y += 98f;
             }
             IReadOnlyList<Commune> communes = world.City.Communes;
@@ -155,18 +169,19 @@ namespace SimsBabi.Game
 
         void ShowOffer()
         {
-            bool isStay = IsStayTab, furnished = isStay || isFurnished;
+            bool isStay = IsStayTab, furnished = isStay || IsFurnished;
             Head(offer.Commune.Name, EstateColor);
             // Un séjour a une ligne de plus à montrer : la durée.
             float y = TitleHeight, photo = isStay ? 176f : Column * PhotoRatio;
             Ui.Picture(page, new Rect(Pad, y, Column, photo), PhotoOf(offer.Type, furnished));
             y += photo + 8f;
             int rooms = Estate.Rooms(offer.Type);
-            Ui.Label(page, new Rect(Pad + 6f, y, Column, 44f), $"{ShortLabel(offer.Type)}{(furnished ? ", meublé" : ", vide")}", Ui.Heading);
+            Ui.Label(page, new Rect(Pad + 6f, y, Column, 44f), IsLand ? "Terrain et plan" : $"{ShortLabel(offer.Type)}{(furnished ? ", meublé" : ", vide")}", Ui.Heading);
             Ui.Label(page, new Rect(Pad + 6f, y + 46f, Column, 38f), isStay ? $"{Estate.Area(offer.Type)} m². 1 nuit = 1 heure réelle"
                 : $"{Estate.Area(offer.Type)} m², {rooms} pièce{(rooms > 1 ? "s" : "")} et salle d'eau", Ui.Small, Ui.Muted);
             y += 92f;
             if (isStay) ShowStayPrice(y);
+            else if (IsLand) ShowLandPrice(y);
             else ShowBuyPrice(y);
         }
 
@@ -175,7 +190,7 @@ namespace SimsBabi.Game
         {
             float bottom = Height - 2f * Edge - StatusHeight - Ui.Touch - 14f, half = (Column - 10f) / 2f;
             if (problem != null) Ui.Label(page, new Rect(Pad + 6f, bottom - 80f, Column - 12f, 74f), problem, Ui.Small, Ui.Warning, TextAnchor.LowerLeft);
-            Fitting fitting = IsStayTab ? Fitting.Residence : isFurnished ? Fitting.Furnished : Fitting.Empty;
+            Fitting fitting = IsStayTab ? Fitting.Residence : IsFurnished ? Fitting.Furnished : Fitting.Empty;
             Ui.Button(page, new Rect(Pad, bottom, half, Ui.Touch), "Visiter", Ui.Card, () =>
             {
                 frame.gameObject.SetActive(false);
@@ -197,12 +212,12 @@ namespace SimsBabi.Game
             if (world.IsOwner) PriceLine(ref y, "Reprise du mien", "−" + Ui.Money(world.HomeResale), Ui.Gain);
             else PriceLine(ref y, "Loyer évité", Ui.Money(offer.Commune.Rent(offer.Type)) + " / mois", Ui.Gain);
             PriceLine(ref y, "J'ai", Ui.Money(world.BuyingBudget));
-            OfferButtons("Acheter", world.WhyCannotBuyHome(offer.Commune, offer.Type, isFurnished), () => Go(ShowBuyConfirm));
+            OfferButtons("Acheter", world.WhyCannotBuyHome(offer.Commune, offer.Type, IsFurnished), () => Go(ShowBuyConfirm));
         }
 
         void ShowBuyConfirm() => Confirm("Acheter ce logement ?", $"{ShortLabel(offer.Type)}, {offer.Commune.Name}", offer.Price,
             world.IsOwner ? $"L'agence reprend l'actuel pour {Ui.Money(world.HomeResale)}. Tes meubles y sont revendus." : "Tes meubles actuels sont revendus et ta caution t'est rendue.",
-            "Acheter", () => client.Do(ActionKind.BuyHome, offer.Commune.Id, (int)offer.Type + (isFurnished ? 4 : 0)));
+            "Acheter", () => client.Do(ActionKind.BuyHome, offer.Commune.Id, (int)offer.Type + (IsFurnished ? 4 : 0)));
 
         void ShowSellConfirm() => Confirm("Vendre mon logement ?", $"{ShortLabel(world.MainHousing)}, {world.MainCommune.Name}", world.HomeResale,
             "Tes meubles sont revendus avec. Il te faudra tout de suite un autre logement.", "Vendre", () => client.Do(ActionKind.SellHome));
@@ -274,6 +289,14 @@ namespace SimsBabi.Game
                 Ui.Button(stay.transform, new Rect(12f, 92f, half, Ui.Touch), $"+1 nuit\n{Ui.Money(world.ExtraNightPrice)}", Ui.Accent, () => client.Do(ActionKind.ExtendStay), Ui.Small);
                 Ui.Button(stay.transform, new Rect(22f + half, 92f, half, Ui.Touch), "Partir", Ui.Card, () => client.Do(ActionKind.EndStay), Ui.Body);
                 y += 206f;
+            }
+            if (world.HasSite)
+            {
+                Image site = Ui.Button(page, new Rect(Pad, y, Column, Ui.Touch), null, Ui.Card, () => Go(ShowSite));
+                Ui.Label(site.transform, new Rect(20f, 6f, Column - 90f, 42f), $"Mon chantier, {world.SiteCommune.Name}", Ui.Small);
+                Ui.Label(site.transform, new Rect(20f, 46f, Column - 90f, 38f), SiteState, Ui.Small, Ui.GoldEdge);
+                Ui.Icon(site.transform, new Rect(Column - 58f, 28f, 36f, 36f), "suivant");
+                y += Ui.Touch + 10f;
             }
             Commune commune = world.MainCommune;
             if (commune == null)

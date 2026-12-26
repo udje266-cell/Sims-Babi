@@ -23,6 +23,9 @@ namespace SimsBabi.Core.Online
         readonly Stopwatch watch = Stopwatch.StartNew();
         readonly List<ClientAction> unconfirmed = new List<ClientAction>();
         readonly Dictionary<string, RemotePlayer> players = new Dictionary<string, RemotePlayer>();
+        readonly Dictionary<int, Facade> facades = new Dictionary<int, Facade>();
+        readonly Dictionary<string, RemoteCar> cars = new Dictionary<string, RemoteCar>();
+        readonly List<MapPoint> walkers = new List<MapPoint>();
         readonly List<PrivateMessage> talk = new List<PrivateMessage>(), callLines = new List<PrivateMessage>();
 
         volatile Outbox outbox;
@@ -95,6 +98,46 @@ namespace SimsBabi.Core.Online
         /// </summary>
         public World World { get; private set; }
         public IReadOnlyDictionary<string, RemotePlayer> Players => players;
+
+        /// <summary>Maisons des voisins, par parcelle (Plots.Of), et un nombre qui augmente quand l'une change.</summary>
+        public IReadOnlyDictionary<int, Facade> Facades => facades;
+        public int FacadesVersion { get; private set; }
+
+        /// <summary>Voitures de la rue, par propriétaire.</summary>
+        public IReadOnlyDictionary<string, RemoteCar> Cars => cars;
+
+        /// <summary>La voiture où le joueur est assis, ou null ; et s'il la conduit.</summary>
+        public RemoteCar MyCar => Me != null && Me.IsInCar && cars.TryGetValue(Me.CarId, out RemoteCar car) ? car : null;
+        public bool IsDriving => MyCar != null && Me.CarSeat == 0;
+
+        /// <summary>Course en cours, comme client ou chauffeur, et course proposée ; null sinon.</summary>
+        public RemoteTrip Trip { get; private set; }
+        public RemoteOffer Offer { get; private set; }
+
+        /// <summary>Chauffeur UriGo en ligne.</summary>
+        public bool IsWorking { get; private set; }
+
+        /// <summary>Augmente quand l'un des trois change.</summary>
+        public int TripVersion { get; private set; }
+
+        /// <summary>Sa tontine entre amis, ou null ; et celle où un ami l'invite : son nom, ou vide, et la cotisation.</summary>
+        public Circle Circle { get; private set; }
+        public string CircleHost { get; private set; } = "";
+        public int CircleOffer { get; private set; }
+        public int CircleVersion { get; private set; }
+
+        /// <summary>Mini-jeu en cours : la recette ou le poisson, et l'heure du départ ou de la touche.</summary>
+        public PastimeKind Pastime { get; private set; }
+        public string PastimeId { get; private set; } = "";
+        public long PastimeAt { get; private set; }
+        public int PastimeVersion { get; private set; }
+
+        /// <summary>Son guichet La Vague est ouvert ; le client devant lui, ou null ; et l'heure où ce client s'en ira.</summary>
+        public bool IsDeskOpen { get; private set; }
+        public DeskCustomer Customer { get; private set; }
+        public long CustomerLeavesAt { get; private set; }
+        public int DeskVersion { get; private set; }
+
         /// <summary>Amis et demandes reçues.</summary>
         public IReadOnlyList<Friend> Friends { get; private set; } = Array.Empty<Friend>();
         public IReadOnlyList<Friend> BlockedPlayers { get; private set; } = Array.Empty<Friend>();
@@ -142,6 +185,16 @@ namespace SimsBabi.Core.Online
         /// <summary>Vrai tant que le serveur n'a pas confirmé une action de ce genre.</summary>
         public bool IsWaitingFor(ActionKind kind) => unconfirmed.Exists(action => action.Kind == kind);
 
+        /// <summary>Compte Vivox du jeu, le salon où l'on peut parler, et jusqu'où la voix y porte (0 pendant un appel). Sans salon, on ne fait qu'écrire.</summary>
+        public string VoiceServer { get; private set; } = "";
+        public string VoiceDomain { get; private set; } = "";
+        public string VoiceIssuer { get; private set; } = "";
+        public string VoiceRoom { get; private set; } = "";
+        public int VoiceMeters { get; private set; }
+
+        /// <summary>Laissez-passer reçu : son ticket, puis le texte, vide en cas de refus.</summary>
+        public event Action<int, string> VoicePassReceived;
+
         /// <summary>Messages privés pas encore lus, tous amis confondus.</summary>
         public int Unread
         {
@@ -173,6 +226,9 @@ namespace SimsBabi.Core.Online
         public event Action<RemotePlayer, string> ChatReceived;
         public event Action<string> NoticeReceived;
 
+        /// <summary>Une voiture klaxonne.</summary>
+        public event Action<RemoteCar> HonkReceived;
+
         /// <summary>Paroles entendues dans une maison : le prénom, puis le texte.</summary>
         public event Action<string, string> HomeChatReceived;
 
@@ -190,6 +246,48 @@ namespace SimsBabi.Core.Online
         public long Now => watch.ElapsedMilliseconds + clockOffset;
 
         public void MoveTo(MapPoint point) => Send(new PacketWriter(ClientMessage.Move).Add(point.X).Add(point.Y));
+
+        /// <summary>Vrai si quelqu'un est juste devant la voiture que l'on conduit, ou si la rue suivante s'ouvre.</summary>
+        public bool IsHeldUp { get; private set; }
+
+        /// <summary>
+        /// Mètres libres devant la voiture que l'on conduit. Les voitures du jeu ne se traversent pas ; celles des joueurs, si.
+        /// </summary>
+        /// <param name="isAuto">La conduite automatique s'arrête aussi aux feux, et derrière tout le monde.</param>
+        public float RoomAhead(bool isAuto)
+        {
+            CarState state = MyCar.At(Now);
+            float room = isAuto ? Crossing.RoomBefore(StreetCommuneId, state, MyCar.Model, Now) : float.PositiveInfinity;
+            foreach (RemoteCar car in cars.Values)
+                if (car != MyCar && (isAuto || car.Id.StartsWith(RemotePlayer.NpcPrefix, StringComparison.Ordinal)))
+                    room = Math.Min(room, Drive.RoomBehind(state, MyCar.Model, car.At(Now), car.Model));
+            return room;
+        }
+
+        /// <summary>Conduit pendant une image. Renvoie la vitesse d'un choc, ou 0.</summary>
+        /// <param name="canRun">Faux en panne ou sans essence.</param>
+        public float DriveCar(CarInput input, bool canRun)
+        {
+            if (!IsDriving) return 0f;
+            walkers.Clear();
+            foreach (RemotePlayer player in players.Values)
+            {
+                if (player.IsInCar) continue;
+                player.Walk.At(Now, out MapPoint place, out _);
+                walkers.Add(place);
+            }
+            CarState state = MyCar.At(Now);
+            IsHeldUp = Drive.IsBlockedBy(state, MyCar.Model, walkers) || Roads.Of(StreetCommuneId).ExitAt(state.X, state.Y) != null;
+            PacketWriter packet = MyCar.Tick(Now, input, canRun, StreetCommuneId, walkers, out float shock);
+            if (packet != null) Send(packet);
+            return shock;
+        }
+
+        /// <summary>Une seule voiture suit le doigt : celle dont le joueur tient le volant.</summary>
+        void SyncDriver()
+        {
+            foreach (RemoteCar car in cars.Values) car.SetDriver(IsDriving && car == MyCar);
+        }
 
         public void Do(ActionKind kind, string text = "", int value = 0)
         {
@@ -235,6 +333,7 @@ namespace SimsBabi.Core.Online
                     // Une coupure met fin à l'appel, côté serveur aussi.
                     Call = CallState.None;
                     CallVersion++;
+                    VoiceRoom = "";
                     IsConnected = true;
                     nextPing = 0;
                     if (token.Length > 0)
@@ -265,13 +364,70 @@ namespace SimsBabi.Core.Online
                 case ServerMessage.PlayerHere:
                     RemotePlayer player = packet.Player();
                     players[player.Id] = player;
-                    if (player.Id == PlayerId || player.IsExtra) break;
+                    if (player.Id == PlayerId) SyncDriver();
+                    if (player.Id == PlayerId || player.IsNpc) break;
                     met.RemoveAll(other => other.Id == player.Id);
                     met.Insert(0, player);
                     if (met.Count > MaxMet) met.RemoveAt(MaxMet);
                     break;
                 case ServerMessage.PlayerGone:
                     players.Remove(packet.Text());
+                    break;
+                case ServerMessage.Pastime:
+                    Pastime = (PastimeKind)packet.Byte();
+                    PastimeId = packet.Text();
+                    PastimeAt = packet.Long();
+                    PastimeVersion++;
+                    break;
+                case ServerMessage.Desk:
+                    IsDeskOpen = packet.Byte() == 1;
+                    CustomerLeavesAt = packet.Long();
+                    Customer = packet.Customer();
+                    DeskVersion++;
+                    break;
+                case ServerMessage.Circle:
+                    CircleHost = packet.Text();
+                    CircleOffer = packet.Int();
+                    Circle = packet.Circle();
+                    CircleVersion++;
+                    break;
+                case ServerMessage.Facade:
+                    Facade facade = packet.Facade();
+                    if (facade.Id.Length > 0) facades[facade.Plot] = facade;
+                    else facades.Remove(facade.Plot);
+                    FacadesVersion++;
+                    break;
+                case ServerMessage.CarHere:
+                    string owner = packet.Text();
+                    bool isKnown = cars.TryGetValue(owner, out RemoteCar shown);
+                    if (!isKnown) cars.Add(owner, shown = new RemoteCar { Id = owner });
+                    shown.OwnerName = packet.Text();
+                    shown.Model = CarModel.Find(packet.Text()) ?? CarModel.All[0];
+                    shown.Color = packet.Byte();
+                    shown.IsLent = packet.Byte() == 1;
+                    int step = packet.Int();
+                    // Une couleur ou un prêt changés en route ne doivent pas arrêter celui qui conduit.
+                    shown.Show(step, packet.Long(), packet.Car(), StreetMap.Of(StreetCommuneId), !isKnown || step == 0);
+                    SyncDriver();
+                    break;
+                case ServerMessage.CarGone:
+                    cars.Remove(packet.Text());
+                    break;
+                case ServerMessage.CarMoves:
+                    if (cars.TryGetValue(packet.Text(), out RemoteCar rolling))
+                        rolling.Show(packet.Int(), packet.Long(), packet.Car(), StreetMap.Of(StreetCommuneId), false);
+                    break;
+                case ServerMessage.Trip:
+                    IsWorking = packet.Byte() == 1;
+                    Trip = packet.Trip();
+                    TripVersion++;
+                    break;
+                case ServerMessage.Offer:
+                    Offer = packet.Offer();
+                    TripVersion++;
+                    break;
+                case ServerMessage.Honk:
+                    if (cars.TryGetValue(packet.Text(), out RemoteCar honking)) HonkReceived?.Invoke(honking);
                     break;
                 case ServerMessage.PlayerWalks:
                     string walker = packet.Text();
@@ -305,6 +461,9 @@ namespace SimsBabi.Core.Online
                     HostHome = HostId.Length > 0 ? new World(Abidjan.City, packet.Text(), 0) : null;
                     HostLook = IsVisiting ? packet.Look() : null;
                     players.Clear();
+                    cars.Clear();
+                    facades.Clear();
+                    FacadesVersion++;
                     IsChased = false;
                     // Coupure trop longue, ou serveur relancé : on nous a ramenés à la maison, on ressort.
                     if (wasInStreet && !IsInStreet && !IsVisiting) Do(ActionKind.GoOut);
@@ -381,6 +540,17 @@ namespace SimsBabi.Core.Online
                 case ServerMessage.CallText:
                     callLines.Add(new PrivateMessage { IsMine = packet.Byte() == 1, Text = packet.Text(), At = Now });
                     CallVersion++;
+                    break;
+                case ServerMessage.Voice:
+                    VoiceServer = packet.Text();
+                    VoiceDomain = packet.Text();
+                    VoiceIssuer = packet.Text();
+                    VoiceRoom = packet.Text();
+                    VoiceMeters = packet.Byte();
+                    break;
+                case ServerMessage.VoicePass:
+                    int ticket = packet.Int();
+                    VoicePassReceived?.Invoke(ticket, packet.Text());
                     break;
                 case ServerMessage.Notice:
                     NoticeReceived?.Invoke(packet.Text());

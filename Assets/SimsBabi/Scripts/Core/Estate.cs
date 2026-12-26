@@ -142,7 +142,7 @@ namespace SimsBabi.Core
         }
 
         /// <summary>Paie sans toucher à l'argent illégal.</summary>
-        void PayClean(int amount, string label)
+        internal void PayClean(int amount, string label)
         {
             int fromWave = Wave.CanPay(1) ? Math.Min(amount, Wave.Balance) : 0;
             Wave.TryPay(fromWave, label);
@@ -188,7 +188,8 @@ namespace SimsBabi.Core
             SaveData place = Save();
             main = new SaveData.Place
             {
-                communeId = place.communeId, housing = place.housing, bill = UtilityBill, furniture = place.furniture, walls = place.walls
+                communeId = place.communeId, housing = place.housing, bill = UtilityBill, furniture = place.furniture, walls = place.walls, floors = place.floors, roof = place.roof,
+                lowestLevel = place.lowestLevel, highestLevel = place.highestLevel
             };
             EmptyRooms();
             Settle(commune, type, Fitting.Residence);
@@ -244,7 +245,11 @@ namespace SimsBabi.Core
             main = new SaveData.Place();
             if (home.communeId.Length > 0)
             {
-                ShowHome(new SaveData { communeId = home.communeId, housing = home.housing, furniture = home.furniture, walls = home.walls });
+                ShowHome(new SaveData
+                {
+                    communeId = home.communeId, housing = home.housing, furniture = home.furniture, walls = home.walls, floors = home.floors, roof = home.roof,
+                    lowestLevel = home.lowestLevel, highestLevel = home.highestLevel
+                });
                 Notify("Ton séjour est fini : te voilà rentré à la maison.");
             }
             else

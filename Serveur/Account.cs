@@ -25,6 +25,11 @@ namespace SimsBabi.Server
         /// <summary>Messages privés, par ami, et nombre de messages pas encore lus.</summary>
         public Dictionary<string, List<PrivateMessage>> Talks { get; set; } = new Dictionary<string, List<PrivateMessage>>();
         public Dictionary<string, int> Unread { get; set; } = new Dictionary<string, int>();
+
+        /// <summary>Tontine que ce compte organise, ou null ; organisateur de celle dont il est membre, et de celle où on l'invite.</summary>
+        public Circle Circle { get; set; }
+        public string CircleId { get; set; } = "";
+        public string CircleInvite { get; set; } = "";
         public SaveData Life { get; set; }
 
         /// <summary>Partie en mémoire pendant que le joueur est connecté.</summary>

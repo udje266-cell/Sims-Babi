@@ -29,8 +29,10 @@ namespace SimsBabi.Game
             Ui.Button(page, new Rect(Pad, y, half, Ui.Touch), "Envoyer", Ui.Accent, () => Pick(false), Ui.Body);
             Ui.Button(page, new Rect(Pad + half + 10f, y, half, Ui.Touch), "Demander", Ui.Card, () => Pick(true), Ui.Body);
             y += Ui.Touch + 10f;
-            Ui.Button(page, new Rect(Pad, y, half, Ui.Touch), "Payer", Ui.Card, () => Go(ShowQrHelp), Ui.Body);
-            Ui.Button(page, new Rect(Pad + half + 10f, y, half, Ui.Touch), "Réglages", Ui.Card, () => Go(ShowWaveSettings), Ui.Body);
+            float third = (Column - 20f) / 3f;
+            Ui.Button(page, new Rect(Pad, y, third, Ui.Touch), "Payer", Ui.Card, () => Go(ShowQrHelp), Ui.Small);
+            Ui.Button(page, new Rect(Pad + third + 10f, y, third, Ui.Touch), "Tontine", client.CircleHost.Length > 0 && Mine == null ? Ui.Gold : Ui.Card, () => Go(ShowTontines), Ui.Small);
+            Ui.Button(page, new Rect(Pad + 2f * (third + 10f), y, third, Ui.Touch), "Réglages", Ui.Card, () => Go(ShowWaveSettings), Ui.Small);
             y += Ui.Touch + 8f;
 
             Ui.Label(page, new Rect(Pad + 6f, y, Column, 40f), "Historique", Ui.Small, Ui.Muted);

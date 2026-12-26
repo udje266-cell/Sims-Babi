@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 13;
+        public const int Version = 19;
         public const int MaxPacketBytes = 16 * 1024;
         /// <summary>Longueur du prénom, et du nom de famille.</summary>
         public const int MaxNameLength = 14;
@@ -44,6 +44,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Au-delà de cette distance, on n'entend plus quelqu'un parler dans la rue.</summary>
         public const float HearingMeters = 15f;
 
+        /// <summary>La voix porte moins loin que le texte : on se parle face à face.</summary>
+        public const int VoiceMeters = 5;
+
         /// <summary>On sert un client qui se tient à cette distance de l'agence ou du kiosque.</summary>
         public const float CounterMeters = 4.5f;
 
@@ -55,14 +58,22 @@ namespace SimsBabi.Core.Online
         public const int SilenceMilliseconds = 10000;
 
         /// <summary>Une case, un mur ou un meuble tournent dans un seul nombre.</summary>
-        public static int Encode(Cell cell, int extra = 0) => cell.X + 1 + (cell.Y + 1) * 100 + extra * 10000;
+        public static int Encode(Cell cell, int extra = 0) => cell.X + 1 + (cell.Y + 1) * 100 + extra * 10000 + (cell.Level + 10) % 10 * 100000;
 
-        public static Cell DecodeCell(int value) => new Cell(value % 100 - 1, value / 100 % 100 - 1);
-        public static int DecodeExtra(int value) => value / 10000;
+        public static Cell DecodeCell(int value)
+        {
+            // Le sous-sol, au niveau -1, s'écrit 9.
+            int level = value / 100000 % 10;
+            return new Cell(value % 100 - 1, value / 100 % 100 - 1, level > 5 ? level - 10 : level);
+        }
+
+        public static int DecodeExtra(int value) => value / 10000 % 10;
     }
 
     /// <summary>Du téléphone vers le serveur.</summary>
-    public enum ClientMessage : byte { Hello, Ping, Move, Action }
+    public enum ClientMessage : byte { Hello, Ping, Move, Action,
+        /// <summary>Commandes du conducteur : numéro du premier pas, nombre de pas, puis pédales et volant de chacun.</summary>
+        Drive }
 
     /// <summary>
     /// Actions numérotées : renvoyées après une coupure, elles ne s'appliquent qu'une fois.
@@ -89,8 +100,8 @@ namespace SimsBabi.Core.Online
         AnswerEvent,
         /// <summary>Number = une case du meuble, pour les deux actions suivantes.</summary>
         SellFurniture, UseFurniture,
-        /// <summary>Number = case, et 1 en plus pour un mur vertical. Construit ou démolit.</summary>
-        ToggleWall,
+        /// <summary>Text = geste de l'éditeur (Stroke), puis annuler et refaire.</summary>
+        EditHome, UndoEdit, RedoEdit,
         /// <summary>Number = case de la maison.</summary>
         WalkHome,
         /// <summary>Text = joueur présent dans la maison, ou vide pour le voisin de passage.</summary>
@@ -192,10 +203,76 @@ namespace SimsBabi.Core.Online
         Wear,
         /// <summary>Au rayon d'une friperie. Text = article, Number = prix proposé.</summary>
         Haggle,
+        /// <summary>L'examen du permis. Number = question fois 4, plus la réponse.</summary>
+        StartExam, AnswerExam,
+        /// <summary>Text = modèle, Number = l'achat (CarLoan.Encode).</summary>
+        BuyCar,
+        SellCar, Refuel, RepairCar,
+        /// <summary>Solde le crédit auto. Loue un véhicule (Text = modèle) pour un jour de jeu, ou un de plus ; puis le rend.</summary>
+        RepayCar, RentCar, ReturnCar,
+        /// <summary>Number = couleur.</summary>
+        PaintCar,
+        /// <summary>Number = 1 pour laisser le volant à ses amis.</summary>
+        LendCar,
+        /// <summary>Faire venir sa voiture dans la rue, et la renvoyer au garage, où qu'elle soit.</summary>
+        TakeCar, StoreCar,
+        /// <summary>Text = propriétaire de la voiture, Number = 1 pour conduire, 0 pour monter en passager.</summary>
+        Board,
+        LeaveCar, Honk,
+
+        /// <summary>UriGo, côté client. Text = commune, Number = 1 pour La Vague, plus 2 pour une voiture Confort.</summary>
+        OrderRide,
+        CancelRide,
+        /// <summary>Passer le trajet, avec un chauffeur géré par le jeu.</summary>
+        SkipRide,
+        /// <summary>Number = étoiles, plus 8 fois le pourboire.</summary>
+        RateRide,
+        /// <summary>UriGo, côté chauffeur. Number = 1 pour se mettre en ligne.</summary>
+        SetWorking,
+        /// <summary>Number = course proposée, pour les deux actions suivantes.</summary>
+        AcceptRide, RefuseRide,
+        /// <summary>Gbaka, woro-woro ou taxi. Text = commune, ou lieu de la commune pour un woro-woro ; Number = rang dans Service.</summary>
+        TakeTransport,
+        /// <summary>UriDeliver. Text = le maquis, une barre, puis les plats ; Number = 1 pour La Vague.</summary>
+        OrderMeal,
+        /// <summary>Au volant d'un gbaka ou d'un woro-woro. Text = commune voisine, ou lieu de la commune pour un woro-woro ; CancelRide pour finir.</summary>
+        StartLine,
+        /// <summary>UrImmobilier. Text = commune, Number = type de maison ; puis payer l'étape suivante, revendre, emménager.</summary>
+        BuyLand, Build, SellLand, MoveIn,
+        /// <summary>La tontine du quartier, puis celles entre amis. Number = cotisation ; Text = ami ; Number = 1 pour accepter l'invitation.</summary>
+        JoinTontine, CreateCircle, InviteToCircle, AnswerCircle, LaunchCircle, LeaveCircle,
+        /// <summary>Chez un agent La Vague : acheter son guichet, l'ouvrir (Number = 1) ou le fermer, servir (Number = somme remise pour un retrait), refuser.</summary>
+        BuyDesk, SetDesk, ServeCustomer, RefuseCustomer,
+        /// <summary>Cuisiner soi-même : Text = recette, puis Number = la note du mini-jeu, de 0 à 100.</summary>
+        StartCooking, FinishCooking,
+        /// <summary>Pêcher au bord de l'eau : acheter la canne, lancer, rendre la note, puis Number = 1 pour vendre la prise, 0 pour la garder.</summary>
+        BuyRod, CastLine, ReelIn, TakeCatch,
+        /// <summary>Panne d'un appareil : l'ouvrir (Number = sa case), rendre la note, ou payer le technicien (Number = sa case).</summary>
+        StartRepair, FinishRepair, CallTechnician,
+        /// <summary>Potager : semer (Text = culture), arroser (Number = la note), récolter (Number = 1 pour vendre, 0 pour garder).</summary>
+        PlantCrop, WaterGarden, Harvest,
+        /// <summary>Laissez-passer pour la voix. Text = « login » ou « join », une espace, l'adresse du joueur, une espace, celle du salon ; Number = le ticket.</summary>
+        AskVoice,
     }
 
     /// <summary>Du serveur vers le téléphone.</summary>
-    public enum ServerMessage : byte { Welcome, Refused, Pong, PlayerHere, PlayerGone, PlayerWalks, Chat, Life, Friends, Notice, ActionDone, Place, Home, Sims, Chase, Phone, Talk, Text, Call, CallText, HomeChat, Bag, Shelves }
+    public enum ServerMessage : byte { Welcome, Refused, Pong, PlayerHere, PlayerGone, PlayerWalks, Chat, Life, Friends, Notice, ActionDone, Place, Home, Sims, Chase, Phone, Talk, Text, Call, CallText, HomeChat, Bag, Shelves,
+        /// <summary>Une voiture dans la rue, sa disparition, son mouvement et son klaxon.</summary>
+        CarHere, CarGone, CarMoves, Honk,
+        /// <summary>Sa course en cours, et une course proposée à un chauffeur.</summary>
+        Trip, Offer,
+        /// <summary>La façade d'un voisin sur sa parcelle ; sans nom, la parcelle se libère.</summary>
+        Facade,
+        /// <summary>Sa tontine entre amis, et celle où on l'invite.</summary>
+        Circle,
+        /// <summary>Le guichet La Vague du joueur : ouvert ou non, et le client devant lui.</summary>
+        Desk,
+        /// <summary>Mini-jeu en cours : son genre, la recette ou le poisson, et l'heure où il commence.</summary>
+        Pastime,
+        /// <summary>Le salon où l'on peut se parler de vive voix, puis un laissez-passer demandé.</summary>
+        Voice, VoicePass }
+
+    public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 
     /// <summary>Blocked n'est pas un ami : c'est un joueur que l'on a bloqué.</summary>
     public enum FriendState : byte { Offline, Online, AskedMe, Blocked, Jailed }
@@ -260,10 +337,19 @@ namespace SimsBabi.Core.Online
         /// <summary>Occupation en prison (PrisonActivity.Number), ou 0.</summary>
         public byte Doing;
 
-        /// <summary>Un policier ou un détenu géré par le serveur, pas un joueur.</summary>
+        /// <summary>Propriétaire de la voiture où il est assis, ou vide, et sa place : 0 au volant.</summary>
+        public string CarId = "";
+        public byte CarSeat;
+        public bool IsInCar => CarId.Length > 0;
+
+        /// <summary>Un policier géré par le serveur, pas un joueur.</summary>
         public bool IsOfficer => Id.StartsWith(OfficerPrefix, StringComparison.Ordinal);
-        public bool IsExtra => IsOfficer || Id.StartsWith(InmatePrefix, StringComparison.Ordinal) || Id.StartsWith(ClerkPrefix, StringComparison.Ordinal);
         public const string OfficerPrefix = "police-", InmatePrefix = "detenu-", ClerkPrefix = "vendeur-";
+
+        /// <summary>Un chauffeur, un client, un détenu ou un vendeur géré par le serveur : il ne se demande pas en ami.</summary>
+        public bool IsNpc => IsOfficer || Id.StartsWith(NpcPrefix, StringComparison.Ordinal)
+            || Id.StartsWith(InmatePrefix, StringComparison.Ordinal) || Id.StartsWith(ClerkPrefix, StringComparison.Ordinal);
+        public const string NpcPrefix = "pnj-";
     }
 
     public sealed class Friend
@@ -316,6 +402,7 @@ namespace SimsBabi.Core.Online
         }
 
         public PacketWriter Add(byte value) { writer.Write(value); return this; }
+        public PacketWriter Add(short value) { writer.Write(value); return this; }
         public PacketWriter Add(int value) { writer.Write(value); return this; }
         public PacketWriter Add(long value) { writer.Write(value); return this; }
         public PacketWriter Add(float value) { writer.Write(value); return this; }
@@ -337,7 +424,20 @@ namespace SimsBabi.Core.Online
         }
 
         public PacketWriter Add(RemotePlayer player) => 
-            Add(player.Id).Add(player.Name).Add(player.Look).Add(player.PersonaId).Add(player.JobId).Add(player.Walk).Add(player.Seat).Add(player.Dish).Add(player.Wanted).Add(player.Doing).Add(player.HomeId);
+            Add(player.Id).Add(player.Name).Add(player.Look).Add(player.PersonaId).Add(player.JobId).Add(player.Walk).Add(player.Seat).Add(player.Dish).Add(player.Wanted).Add(player.Doing).Add(player.HomeId).Add(player.CarId).Add(player.CarSeat);
+
+        public PacketWriter Add(RemoteTrip trip)
+        {
+            Add((byte)trip.Phase);
+            if (trip.Phase == TripPhase.None) return this;
+            Add((byte)trip.Service).Add((byte)((trip.IsDriver ? 1 : 0) | (trip.WithWave ? 2 : 0) | (trip.CanSkip ? 4 : 0))).Add(trip.PartnerName).Add(trip.Rating);
+            Add(trip.CarId).Add(trip.ModelId).Add(trip.CarCommuneId).Add(trip.Color).Add(trip.From).Add(trip.To).Add(trip.Price);
+            Add(trip.TargetCommuneId).Add(trip.Target.X).Add(trip.Target.Y).Add(trip.Until);
+            if (trip.IsLine) return Add(trip.Aboard).Add(trip.Places).Add(trip.Waiting);
+            return trip.IsDelivery ? Add(trip.Kitchen).Add(trip.Meal).Add(trip.Food).Add(trip.Place.X).Add(trip.Place.Y) : this;
+        }
+
+        public PacketWriter Add(CarState car) => Add(car.X).Add(car.Y).Add(car.Heading).Add(car.Speed);
 
         /// <summary>Situation du joueur, pour World.ShowLife. Les prochains événements restent secrets.</summary>
         public PacketWriter AddLife(SaveData data)
@@ -349,27 +449,45 @@ namespace SimsBabi.Core.Online
             Add(data.rent).Add(data.deposit).Add(data.debt).Add((byte)data.unpaidMonths);
             Add((byte)(data.isOwner ? 1 : 0)).Add(data.homePrice);
             writer.Write(data.stayUntil);
+            Add(data.siteCommuneId).Add((byte)data.siteHousing).Add((byte)data.siteStage);
+            writer.Write(data.worksUntil);
             Add(data.main.communeId).Add((byte)data.main.housing).Add(data.main.bill);
-            Add(data.jobId).Add(data.jobLevel);
+            Add(data.jobId).Add(data.jobLevel).Add(data.daysWorked);
             Add((byte)data.wanted).Add((byte)data.arrests).Add(data.recordUntilDay).Add(data.clues).Add(data.stolen).Add(data.complaintDay);
             writer.Write(data.jailUntil);
             Add((byte)(data.tontine.IsActive ? 1 : 0)).Add((byte)data.tontine.RoundsDone);
             Add(data.friendship).Add(data.persona).Add(data.pendingEventId);
-            writer.Write(data.powerBackAt);
+            writer.Write(data.blackoutDay);
+            SaveData.GarageState garage = data.garage;
+            Add((byte)((garage.hasLicence ? 1 : 0) | (garage.isLent ? 2 : 0) | (garage.isUsed ? 4 : 0))).Add((byte)garage.examStep).Add((byte)garage.mistakes).Add(garage.examSeed);
+            Add(garage.car).Add(garage.lineCommuneId ?? "").Add((byte)garage.color).Add(garage.fuel).Add(garage.wear).Add(garage.kilometers);
+            Add(garage.loanLeft).Add(garage.loanPayment).Add((byte)garage.loanMonths).Add((byte)garage.loanMissed);
+            writer.Write(garage.rentedUntil);
+            Add(garage.rides).Add(garage.deliveries).Add(garage.stars).Add(garage.rated);
             foreach (float need in data.needs) Add((byte)Math.Round(need));
+            foreach (int points in data.skills) Add((short)points);
+            Add((byte)(data.hasRod ? 1 : 0));
+            Add(data.cropId ?? "").Add((byte)data.cropDays).Add((short)data.cropCare).Add(data.wateredDay);
+            List<SaveData.Item> broken = data.furniture.FindAll(item => item.broken);
+            Add((byte)broken.Count);
+            foreach (SaveData.Item item in broken) Add(Protocol.Encode(item.At()));
             Add((byte)data.wishes.Count);
             foreach (SaveData.WishState wish in data.wishes) Add(wish.id).Add(wish.done);
             return this;
         }
 
-        /// <summary>Logement, murs et meubles, pour World.ShowHome.</summary>
+        /// <summary>Logement, murs, sols et meubles, pour World.ShowHome.</summary>
         public PacketWriter AddHome(SaveData data)
         {
             Add(data.communeId).Add((byte)data.housing).Add(data.furniture.Count);
             foreach (SaveData.Item item in data.furniture)
-                Add(item.id).Add(Protocol.Encode(new Cell(item.x, item.y), item.rotation)).Add((byte)(item.included ? 1 : 0));
+                Add(item.id).Add(Protocol.Encode(new Cell(item.x, item.y, item.level), item.rotation)).Add((byte)((item.included ? 1 : 0) | (item.broken ? 2 : 0)));
             Add(data.walls.Count);
-            foreach (SaveData.Wall wall in data.walls) Add(Protocol.Encode(new Cell(wall.x, wall.y), wall.vertical ? 1 : 0));
+            foreach (SaveData.Wall wall in data.walls)
+                Add(Protocol.Encode(new Cell(wall.x, wall.y, wall.level), wall.vertical ? 1 : 0)).Add((byte)(wall.kind | wall.style << 2)).Add((byte)wall.paintA).Add((byte)wall.paintB);
+            Add(data.floors.Count);
+            foreach (SaveData.Floor floor in data.floors) Add(Protocol.Encode(new Cell(floor.x, floor.y, floor.level), floor.style));
+            Add((byte)data.roof).Add((byte)-data.lowestLevel).Add((byte)data.highestLevel).Add((byte)data.undoCount).Add((byte)data.redoCount);
             return this;
         }
 
@@ -385,7 +503,8 @@ namespace SimsBabi.Core.Online
             Add((byte)data.activeSim).Add(data.freeDay);
             foreach (int used in data.freeUsed) Add((byte)used);
             SaveData.WaveState wave = data.wave;
-            Add((byte)((wave.isOpen ? 1 : 0) | (wave.getsSalary ? 2 : 0) | (wave.hasFront ? 4 : 0)));
+            Add((byte)((wave.isOpen ? 1 : 0) | (wave.getsSalary ? 2 : 0) | (wave.hasFront ? 4 : 0) | (wave.hasDesk ? 8 : 0)));
+            Add(wave.deskServed).Add((byte)wave.deskTrust).Add(wave.deskEarned);
             Add(wave.balance).Add(wave.frontDay).Add(wave.frontAmount).Add(wave.middlemanDay);
             writer.Write(wave.openedAt);
             writer.Write(wave.blockedUntil);
@@ -422,8 +541,42 @@ namespace SimsBabi.Core.Online
         {
             Add(pose.Name).Add((byte)(pose.IsGuest ? 1 : 0)).Add(pose.Id);
             if (pose.Id.Length > 0) Add(pose.Look);
-            return Add((byte)pose.State).Add(pose.Activity).Add(pose.Furniture).Add((byte)(pose.Other + 1))
+            return Add((byte)pose.State).Add((byte)(pose.Level + 1)).Add(pose.Activity).Add(pose.Furniture).Add((byte)(pose.Other + 1))
                 .Add((byte)pose.Queued).Add(Protocol.Encode(pose.Facing)).Add(pose.Walk);
+        }
+
+        /// <summary>Une tontine, ou null.</summary>
+        public PacketWriter Add(Circle circle)
+        {
+            if (circle == null) return Add((byte)0);
+            Add((byte)circle.Members.Count).Add(circle.OrganizerId).Add(circle.Amount).Add((byte)(circle.IsRunning ? 1 : 0)).Add((byte)circle.RoundsDone).Add((long)circle.NextRoundAt);
+            foreach (CircleMember member in circle.Members) Add(member.Id).Add(member.Name).Add((byte)member.Missed);
+            return this;
+        }
+
+        /// <summary>Un client du guichet, ou null.</summary>
+        public PacketWriter Add(DeskCustomer customer)
+        {
+            if (customer == null) return Add("");
+            Add(customer.Name).Add((byte)(customer.IsDeposit ? 1 : 0)).Add(customer.Amount).Add((byte)(customer.Fake + 1)).Add((byte)customer.Notes.Count);
+            foreach (int note in customer.Notes) Add((byte)Array.IndexOf(WaveDesk.Notes, note));
+            return this;
+        }
+
+        public PacketWriter Add(Facade facade)
+        {
+            Add((byte)facade.Plot).Add(facade.Id);
+            if (facade.Id.Length == 0) return this;
+            HouseGrid house = facade.House;
+            Add(facade.Name).Add((byte)house.Width).Add((byte)house.Height).Add((byte)house.HighestLevel).Add(house.Roof).Add(house.Floors.Count);
+            foreach (Cell cell in house.Floors) Add(Protocol.Encode(cell));
+            Add(house.Walls.Count);
+            foreach (WallEdge wall in house.Walls)
+            {
+                WallLook look = house.LookOf(wall);
+                Add(Protocol.Encode(new Cell(wall.X, wall.Y, wall.Level), wall.Vertical ? 1 : 0)).Add((byte)((int)look.Kind | look.Style << 2)).Add(look.PaintA).Add(look.PaintB);
+            }
+            return this;
         }
 
         public byte[] ToArray() => stream.ToArray();
@@ -467,14 +620,65 @@ namespace SimsBabi.Core.Online
 
         public RemotePlayer Player() => new RemotePlayer
         {
-            Id = Text(), Name = Text(), Look = Look(), PersonaId = Text(), JobId = Text(), Walk = Walk(), Seat = Byte(), Dish = Byte(), Wanted = Byte(), Doing = Byte(), HomeId = Text()
+            Id = Text(), Name = Text(), Look = Look(), PersonaId = Text(), JobId = Text(), Walk = Walk(), Seat = Byte(), Dish = Byte(), Wanted = Byte(), Doing = Byte(), HomeId = Text(),
+            CarId = Text(), CarSeat = Byte()
         };
+
+        /// <summary>La course en cours, ou null.</summary>
+        public RemoteTrip Trip()
+        {
+            var phase = (TripPhase)Byte();
+            if (phase == TripPhase.None) return null;
+            var service = (Service)Byte();
+            int flags = Byte();
+            var trip = new RemoteTrip
+            {
+                Phase = phase, Service = service, IsDriver = (flags & 1) != 0, WithWave = (flags & 2) != 0, CanSkip = (flags & 4) != 0, PartnerName = Text(), Rating = Float(),
+                CarId = Text(), ModelId = Text(), CarCommuneId = Text(), Color = Byte(), From = Text(), To = Text(), Price = Int(),
+                TargetCommuneId = Text(), Target = new MapPoint(Float(), Float()), Until = Long()
+            };
+            if (trip.IsLine)
+            {
+                trip.Aboard = Byte();
+                trip.Places = Byte();
+                trip.Waiting = Byte();
+            }
+            if (!trip.IsDelivery) return trip;
+            trip.Kitchen = Text();
+            trip.Meal = Text();
+            trip.Food = Int();
+            trip.Place = new MapPoint(Float(), Float());
+            return trip;
+        }
+
+        /// <summary>Une course proposée, ou null quand elle est retirée.</summary>
+        public RemoteOffer Offer()
+        {
+            int id = Int();
+            return id == 0 ? null : new RemoteOffer
+            {
+                Id = id, Service = (Service)Byte(), ClientName = Text(), From = Text(), To = Text(), Price = Int(), WithWave = Byte() == 1, Until = Long(), Kitchen = Text()
+            };
+        }
+
+        public CarState Car() => new CarState { X = Float(), Y = Float(), Heading = Float(), Speed = Float() };
 
         int[] Diplomas()
         {
             var diplomas = new int[StudyField.All.Count];
             for (int i = 0; i < diplomas.Length; i++) diplomas[i] = Byte();
             return diplomas;
+        }
+
+        SaveData.GarageState Garage()
+        {
+            int flags = Byte();
+            return new SaveData.GarageState
+            {
+                hasLicence = (flags & 1) != 0, isLent = (flags & 2) != 0, isUsed = (flags & 4) != 0, examStep = Byte(), mistakes = Byte(), examSeed = Int(),
+                car = Text(), lineCommuneId = Text(), color = Byte(), fuel = Float(), wear = Float(), kilometers = Float(),
+                loanLeft = Int(), loanPayment = Int(), loanMonths = Byte(), loanMissed = Byte(), rentedUntil = reader.ReadDouble(), rides = Int(), deliveries = Int(), stars = Int(), rated = Int()
+            };
         }
 
         public SaveData Life()
@@ -486,12 +690,24 @@ namespace SimsBabi.Core.Online
                 totalMinutes = minutes, homeOpen = (access & 1) != 0, lendsBedAndShower = (access & 2) != 0, money = Int(), dirtyMoney = Int(), provisions = Int(), gas = Float(), studyField = Byte() - 1, lessonsDone = Byte(), diplomas = Diplomas(),
                 rent = Int(), deposit = Int(), debt = Int(), unpaidMonths = Byte(),
                 isOwner = Byte() == 1, homePrice = Int(), stayUntil = reader.ReadDouble(),
-                main = new SaveData.Place { communeId = Text(), housing = Byte(), bill = Int() }, jobId = Text(), jobLevel = Int(),
+                siteCommuneId = Text(), siteHousing = Byte(), siteStage = Byte(), worksUntil = reader.ReadDouble(),
+                main = new SaveData.Place { communeId = Text(), housing = Byte(), bill = Int() }, jobId = Text(), jobLevel = Int(), daysWorked = Int(),
                 wanted = Byte(), arrests = Byte(), recordUntilDay = Int(), clues = Float(), stolen = Int(), complaintDay = Int(), jailUntil = reader.ReadDouble(),
                 tontine = new Tontine { IsActive = Byte() == 1, RoundsDone = Byte() },
-                friendship = Float(), persona = Text(), pendingEventId = Text(), powerBackAt = reader.ReadDouble()
+                friendship = Float(), persona = Text(), pendingEventId = Text(), blackoutDay = reader.ReadInt32(), garage = Garage()
             };
             for (int i = 0; i < data.needs.Length; i++) data.needs[i] = Byte();
+            for (int i = 0; i < data.skills.Length; i++) data.skills[i] = reader.ReadInt16();
+            data.hasRod = Byte() == 1;
+            data.cropId = Text();
+            data.cropDays = Byte();
+            data.cropCare = reader.ReadInt16();
+            data.wateredDay = Int();
+            for (int count = Byte(); count > 0; count--)
+            {
+                Cell cell = Protocol.DecodeCell(Int());
+                data.furniture.Add(new SaveData.Item { x = cell.X, y = cell.Y, level = cell.Level, broken = true });
+            }
             for (int count = Byte(); count > 0; count--) data.wishes.Add(new SaveData.WishState { id = Text(), done = Int() });
             return data;
         }
@@ -502,19 +718,34 @@ namespace SimsBabi.Core.Online
             for (int count = Int(); count > 0; count--)
             {
                 string id = Text();
-                int place = Int();
+                int place = Int(), state = Byte();
                 Cell cell = Protocol.DecodeCell(place);
                 data.furniture.Add(new SaveData.Item
                 {
-                    id = id, x = cell.X, y = cell.Y, rotation = Protocol.DecodeExtra(place), included = Byte() == 1
+                    id = id, x = cell.X, y = cell.Y, level = cell.Level, rotation = Protocol.DecodeExtra(place), included = (state & 1) != 0, broken = (state & 2) != 0
                 });
             }
             for (int count = Int(); count > 0; count--)
             {
                 int place = Int();
                 Cell cell = Protocol.DecodeCell(place);
-                data.walls.Add(new SaveData.Wall { x = cell.X, y = cell.Y, vertical = Protocol.DecodeExtra(place) == 1 });
+                int opening = Byte();
+                data.walls.Add(new SaveData.Wall
+                {
+                    x = cell.X, y = cell.Y, level = cell.Level, vertical = Protocol.DecodeExtra(place) == 1, kind = opening & 3, style = opening >> 2, paintA = Byte(), paintB = Byte()
+                });
             }
+            for (int count = Int(); count > 0; count--)
+            {
+                int place = Int();
+                Cell cell = Protocol.DecodeCell(place);
+                data.floors.Add(new SaveData.Floor { x = cell.X, y = cell.Y, level = cell.Level, style = Protocol.DecodeExtra(place) });
+            }
+            data.roof = Byte();
+            data.lowestLevel = -Byte();
+            data.highestLevel = Byte();
+            data.undoCount = Byte();
+            data.redoCount = Byte();
             return data;
         }
 
@@ -532,7 +763,8 @@ namespace SimsBabi.Core.Online
             int flags = Byte();
             data.wave = new SaveData.WaveState
             {
-                isOpen = (flags & 1) != 0, getsSalary = (flags & 2) != 0, hasFront = (flags & 4) != 0,
+                isOpen = (flags & 1) != 0, getsSalary = (flags & 2) != 0, hasFront = (flags & 4) != 0, hasDesk = (flags & 8) != 0,
+                deskServed = Int(), deskTrust = Byte(), deskEarned = Int(),
                 balance = Int(), frontDay = Int(), frontAmount = Int(), middlemanDay = Int(), openedAt = reader.ReadDouble(), blockedUntil = reader.ReadDouble()
             };
             for (int count = Byte(); count > 0; count--)
@@ -564,6 +796,7 @@ namespace SimsBabi.Core.Online
             var pose = new SimPose { Name = Text(), IsGuest = Byte() == 1, Id = Text() };
             if (pose.Id.Length > 0) pose.Look = Look();
             pose.State = (SimState)Byte();
+            pose.Level = Byte() - 1;
             pose.Activity = Text();
             pose.Furniture = Int();
             pose.Other = Byte() - 1;
@@ -571,6 +804,41 @@ namespace SimsBabi.Core.Online
             pose.Facing = Protocol.DecodeCell(Int());
             pose.Walk = Walk();
             return pose;
+        }
+
+        public DeskCustomer Customer()
+        {
+            string name = Text();
+            if (name.Length == 0) return null;
+            var customer = new DeskCustomer { Name = name, IsDeposit = Byte() == 1, Amount = Int(), Fake = Byte() - 1 };
+            for (int count = Byte(); count > 0; count--) customer.Notes.Add(WaveDesk.Notes[Byte()]);
+            return customer;
+        }
+
+        public Circle Circle()
+        {
+            int count = Byte();
+            if (count == 0) return null;
+            var circle = new Circle { OrganizerId = Text(), Amount = Int(), IsRunning = Byte() == 1, RoundsDone = Byte(), NextRoundAt = Long() };
+            for (; count > 0; count--) circle.Members.Add(new CircleMember { Id = Text(), Name = Text(), Missed = Byte() });
+            return circle;
+        }
+
+        public Facade Facade()
+        {
+            var facade = new Facade { Plot = Byte(), Id = Text() };
+            if (facade.Id.Length == 0) return facade;
+            facade.Name = Text();
+            var house = new HouseGrid(Byte(), Byte()) { HighestLevel = Byte(), Roof = Byte() };
+            for (int count = Int(); count > 0; count--) house.SetFloor(Protocol.DecodeCell(Int()), 0);
+            for (int count = Int(); count > 0; count--)
+            {
+                int place = Int(), opening = Byte();
+                Cell cell = Protocol.DecodeCell(place);
+                house.SetWall(new WallEdge(cell.X, cell.Y, Protocol.DecodeExtra(place) == 1, cell.Level), new WallLook((WallKind)(opening & 3), (byte)(opening >> 2), Byte(), Byte()));
+            }
+            facade.House = house;
+            return facade;
         }
 
         public List<SimPose> Poses()

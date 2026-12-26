@@ -27,6 +27,12 @@ namespace SimsBabi.Server
         public Instance Instance;
         public District District;
 
+        /// <summary>Rue où sa maison est montrée, sa commune, la parcelle, et ce que les voisins en ont reçu. Voir Facades.cs.</summary>
+        public Instance Street;
+        public Commune StreetCommune;
+        public int Plot, HouseVersion = -1;
+        public byte[] ShownHouse;
+
         /// <summary>Ami chez qui il est en visite, et la commune de cette maison ; null sinon.</summary>
         public Player Host;
         public Commune HostCommune;
@@ -37,6 +43,20 @@ namespace SimsBabi.Server
         /// <summary>Plat posé devant lui : rang dans Dish.All plus un, ou 0.</summary>
         public byte Dish;
         public long EatsUntil;
+
+        /// <summary>Sa voiture, si elle est dans une rue ; puis celle où il est assis, et celle vers laquelle il marche.</summary>
+        public Car OwnCar, Car, Boarding;
+        public bool WantsToDrive;
+
+        /// <summary>Chauffeur UriGo en ligne, la course qu'on lui propose, et l'heure du prochain client du jeu.</summary>
+        public bool IsWorking;
+        public Trip Offered;
+        public long NextGuest;
+
+        /// <summary>Gbaka, woro-woro ou taxi attendu, sa destination, et l'heure du départ ou 0.</summary>
+        public Service Transport;
+        public string TransportTo = "";
+        public long LeavesAt;
         public long LostAt;
         public long NextLife, NextFullLife;
 
@@ -55,6 +75,10 @@ namespace SimsBabi.Server
         public long ChasedUntil;
         public bool IsChased => ChasedUntil > 0;
 
+        /// <summary>Au volant : quand une patrouille le rejoint, et la commune d'où il vient.</summary>
+        public long PatrolAt;
+        public string CameFrom = "";
+
         /// <summary>Niveau de recherche connu des autres téléphones.</summary>
         public byte ShownWanted;
         public long NextSearch, NextCall, NextVisit;
@@ -63,8 +87,22 @@ namespace SimsBabi.Server
         public byte Doing;
         public long DoingUntil;
 
+        /// <summary>Kiosque La Vague qu'il tient, ou null ; le client devant lui ; puis l'heure où ce client part, ou celle du prochain.</summary>
+        public Kiosk Desk;
+        public DeskCustomer Customer;
+        public long CustomerAt;
+
+        /// <summary>Départ du mini-jeu en cours, ou heure où le poisson mord.</summary>
+        public long PastimeAt;
+
+        /// <summary>Dernier jour où un agent a touché une commission sur lui.</summary>
+        public int AgentPaidDay;
+
         /// <summary>Appel en cours ou qui sonne, ou null.</summary>
         public Call Call;
+
+        /// <summary>Salon annoncé à son téléphone, ou null juste après la connexion.</summary>
+        public string VoiceRoom;
 
         public bool IsConnected => Connection != null;
 

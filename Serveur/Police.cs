@@ -27,7 +27,7 @@ namespace SimsBabi.Server
     /// <summary>La police et la prison. Les règles du casier et des peines sont dans Law.</summary>
     public sealed partial class GameServer
     {
-        const float SightMeters = 20f, ArrestMeters = 1.8f, HandMeters = 3f, SearchMeters = 6f, HideMeters = 5f;
+        const float SightMeters = 20f, ArrestMeters = 1.8f, CuffMeters = 3f, SearchMeters = 6f, HideMeters = 5f;
         const int PoliceMilliseconds = 500, PathMilliseconds = 1000, HoldMilliseconds = 3000, LoseMilliseconds = 30000;
         const int SearchPauseMilliseconds = 180000, CallPauseMilliseconds = 60000;
         const int MaxOfficers = 4, PrisonGuards = 2, StationOfficers = 2, ArrestReward = 20000;
@@ -67,7 +67,7 @@ namespace SimsBabi.Server
         static bool IsAllowedInPrison(ActionKind kind) => kind == ActionKind.Say || kind == ActionKind.AskFriend || kind == ActionKind.AcceptFriend
             || kind == ActionKind.RemoveFriend || kind == ActionKind.Block || kind == ActionKind.Unblock || kind == ActionKind.Report
             || kind == ActionKind.DropWish || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.DoInPrison
-            || kind == ActionKind.PayBail || kind == ActionKind.OpenTalk;
+            || kind == ActionKind.PayBail || kind == ActionKind.OpenTalk || kind == ActionKind.AskVoice;
 
         void Imprison(Player player, string reason, bool isSurrender = false)
         {
@@ -88,7 +88,7 @@ namespace SimsBabi.Server
             if (world.Job == null || !world.Job.IsPolice || target == null || target == player || player.Instance == null || target.Instance != player.Instance) return;
             if (!CanSee(player, target)) return;
             if (target.Account.World.Law.Wanted == 0) player.Notify($"{target.Account.Name} n'est pas recherché.");
-            else if (DistanceBetween(player.Walk, target.Walk) > HandMeters) player.Notify("Rapproche-toi pour l'arrêter.");
+            else if (DistanceBetween(player.Walk, target.Walk) > CuffMeters) player.Notify("Rapproche-toi pour l'arrêter.");
             else
             {
                 string name = target.Account.Name;
@@ -168,6 +168,7 @@ namespace SimsBabi.Server
                             ShowToAll(player);
                         }
                     foreach (Officer officer in instance.Officers.ToArray()) Patrol(instance, street, officer, now);
+                    TickPatrols(instance, now);
                     foreach (Player player in instance.Players) KeepRunning(player, now);
                 }
             }
@@ -274,20 +275,25 @@ namespace SimsBabi.Server
 
         /// <summary>Immobile dans un maquis, une cour ou un marché, et pas sous le nez du policier.</summary>
         static bool IsHidden(Player player, StreetMap street, MapPoint officer, long now) =>
-            !player.Walk.At(now, out MapPoint place, out _) && StreetMap.Distance(place, officer) > HideMeters && street.IsShelter(place);
+            player.Car == null && !player.Walk.At(now, out MapPoint place, out _) && StreetMap.Distance(place, officer) > HideMeters && street.IsShelter(place);
 
-        void Chase(Instance instance, Officer officer, Player suspect, long now)
+        /// <summary>La poursuite commence, ou continue.</summary>
+        void KeepChasing(Instance instance, Player suspect, long now, string warning)
         {
             bool isNew = !suspect.IsChased;
             suspect.ChasedUntil = now + LoseMilliseconds;
-            if (isNew)
-            {
-                SendChase(suspect);
-                suspect.Notify("La police t'a vu ! Cours, cache-toi, ou rends-toi.");
-                foreach (Player other in instance.Players)
-                    if (other != suspect && CanSee(other, suspect) && other.Account.World.Job != null && other.Account.World.Job.IsPolice)
-                        other.Notify($"{suspect.Account.Name} est en fuite. Aide tes collègues !");
-            }
+            if (!isNew) return;
+            suspect.PatrolAt = 0;
+            SendChase(suspect);
+            suspect.Notify(warning);
+            foreach (Player other in instance.Players)
+                if (other != suspect && CanSee(other, suspect) && other.Account.World.Job != null && other.Account.World.Job.IsPolice)
+                    other.Notify($"{suspect.Account.Name} est en fuite. Aide tes collègues !");
+        }
+
+        void Chase(Instance instance, Officer officer, Player suspect, long now)
+        {
+            KeepChasing(instance, suspect, now, "La police t'a vu ! Cours, cache-toi, ou rends-toi.");
 
             suspect.Walk.At(now, out MapPoint place, out _);
             if (DistanceBetween(officer.Walk, suspect.Walk) <= ArrestMeters)

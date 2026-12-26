@@ -20,6 +20,7 @@ namespace SimsBabi.Game
         const float PageHeight = Height - 2f * Edge - Top - 10f, Row = 104f;
 
         readonly OnlineClient client;
+        readonly VoiceLine voice;
         readonly World world;
         readonly RectTransform frame, page;
         readonly Text time, network;
@@ -38,9 +39,10 @@ namespace SimsBabi.Game
         Phone Phone => world.Phone;
 
         /// <param name="onTour">Fait visiter un logement avant l'achat : son plan, puis son titre.</param>
-        public PhoneScreen(RectTransform parent, OnlineClient client, Action<World, string> onTour)
+        public PhoneScreen(RectTransform parent, OnlineClient client, VoiceLine voice, Action<World, string> onTour)
         {
             this.client = client;
+            this.voice = voice;
             this.onTour = onTour;
             world = client.World;
             frame = Ui.Anchored(parent, new Vector2(1f, 0.5f), new Vector2(-Ui.Margin, 0f), new Vector2(Width, Height), new Color(0.05f, 0.05f, 0.07f), "Téléphone");
@@ -131,6 +133,8 @@ namespace SimsBabi.Game
         {
             drawn = State;
             lines = null;
+            myDot = carDot = null;
+            rideWait = null;
             input = null;
             Action current = path[path.Count - 1];
             if (client.TalkId.Length > 0 && current != ShowTalk) client.OpenTalk("");
@@ -139,7 +143,9 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Ce qui fait refaire la page. Une conversation ne refait que ses lignes, pour garder ce que l'on tape.</summary>
-        string State => $"{Phone.Version} {client.FriendsVersion} {world.Money} {world.DirtyMoney} {world.StayUntil} {world.Debt} {world.IsOwner} {world.Commune?.Id}";
+        string State => $"{Phone.Version} {client.FriendsVersion} {client.CircleVersion} {world.Tontine.IsActive} {world.Tontine.RoundsDone} {world.Money} {world.DirtyMoney} {world.StayUntil} {world.Debt} {world.IsOwner} {world.Commune?.Id} "
+            + $"{client.TripVersion} {client.StreetCommuneId} {client.IsDriving} {world.Garage.HasLicence} {world.Garage.Car?.Id} {world.Garage.Rides} {world.Garage.Deliveries} {kitchens?.IsCompleted} "
+            + $"{world.SiteCommune?.Id} {world.SiteStage} {world.WorksUntil}";
 
         public void Tick(GameClock now)
         {
@@ -157,6 +163,7 @@ namespace SimsBabi.Game
             for (int i = 0; i < bars.Length; i++) bars[i].color = i < Phone.Signal ? Color.white : Ui.Disabled;
             if (lines != null) TickLines();
             else if (drawn != State) Draw();
+            TickRide();
         }
 
         // ---------------------------------------------------------------- Briques des pages
@@ -239,16 +246,9 @@ namespace SimsBabi.Game
             App("La Vague", "crabe", ColorOf("vague"), ShowWave);
             App("Réseau", "reseau", ColorOf(Phone.Sim?.operatorId), ShowNetwork);
             if (!hasSim) return;
-            App("UriGo", "voiture", new Color(0.2f, 0.21f, 0.26f), () => ShowSoon("UriGo", "Un chauffeur, où que tu sois."), true);
-            App("UriDeliver", "colis", new Color(0.62f, 0.42f, 0.16f), () => ShowSoon("UriDeliver", "Ton plat livré à la porte."), true);
+            App("UriGo", "voiture", RideColor, ShowRides, true, client.Trip != null && client.Trip.Service == Service.UriGo ? 1 : 0);
+            App("UriDeliver", "colis", MealColor, ShowMeals, true, client.Trip != null && client.Trip.IsDelivery ? 1 : 0);
             App("Immo", "maison", EstateColor, ShowEstate, true);
-        }
-
-        void ShowSoon(string name, string line)
-        {
-            Head(name, new Color(0.3f, 0.31f, 0.36f));
-            Ui.Label(page, new Rect(30f, TitleHeight + 160f, Inside - 60f, 60f), "Bientôt disponible", Ui.Heading, Ui.GoldEdge, TextAnchor.MiddleCenter);
-            Ui.Label(page, new Rect(30f, TitleHeight + 226f, Inside - 60f, 90f), line, Ui.Body, Ui.Muted, TextAnchor.UpperCenter);
         }
 
         // ---------------------------------------------------------------- Contacts et appels
@@ -332,14 +332,45 @@ namespace SimsBabi.Game
 
         void ShowCallPage()
         {
-            Ui.Box(page, new Rect(0f, 0f, Inside, 150f), new Color(0.24f, 0.6f, 0.3f));
+            // Avec la voix, une ligne de plus pour le micro.
+            bool hasVoice = VivoxVoice.IsBuilt && client.VoiceServer.Length > 0;
+            float height = hasVoice ? 252f : 150f;
+            Ui.Box(page, new Rect(0f, 0f, Inside, height), new Color(0.24f, 0.6f, 0.3f));
             Ui.Label(page, new Rect(24f, 14f, Inside - 150f, 60f), client.CallName, 38);
             callTime = Ui.Label(page, new Rect(24f, 76f, Inside - 150f, 50f), "", Ui.Body);
             Ui.Button(page, new Rect(Inside - 116f, 27f, 96f, 96f), null, Ui.Red, () => client.Do(ActionKind.HangUp), Ui.Body, "fermer");
-            AddLines(156f, "Parle…", text => client.Do(ActionKind.SayInCall, text));
+            callMic = null;
+            if (hasVoice)
+            {
+                callMic = Ui.Button(page, new Rect(20f, 142f, 96f, 96f), null, Ui.Window, voice.TapMic);
+                callMicIcon = Ui.Icon(callMic.transform, new Rect(24f, 24f, 48f, 48f), "micro_coupe");
+                callVoice = Ui.Label(page, new Rect(134f, 142f, Inside - 150f, 96f), "", Ui.Body);
+            }
+            AddLines(height + 6f, hasVoice ? "Ou écris…" : "Parle…", text => client.Do(ActionKind.SayInCall, text));
         }
 
-        Text callTime;
+        Text callTime, callVoice;
+        Image callMic, callMicIcon;
+
+        void TickCallVoice()
+        {
+            if (callMic == null) return;
+            bool isOpen = voice.IsCall && voice.IsMicOpen;
+            callMic.color = isOpen ? Color.white : Ui.Window;
+            callMicIcon.sprite = Ui.Sprite(isOpen ? "Icones/micro" : "Icones/micro_coupe");
+            callMicIcon.color = isOpen ? Ui.Ink : Color.white;
+            callVoice.text = DescribeCall(isOpen);
+        }
+
+        string DescribeCall(bool isOpen)
+        {
+            if (client.Call != CallState.Talking) return "Vous parlerez dès qu'il y a une réponse";
+            if (voice.State == VoiceState.NoMicrophone) return "Micro non autorisé, écris";
+            if (voice.State == VoiceState.Failed) return "Pas de voix ici, écris";
+            if (voice.State != VoiceState.On) return "Connexion de la voix…";
+            if (voice.Speaker.Length > 0) return $"{client.CallName} parle";
+            return isOpen ? "Micro ouvert, parle" : "Micro coupé";
+        }
 
         // ---------------------------------------------------------------- Messages
 
@@ -411,6 +442,7 @@ namespace SimsBabi.Game
             {
                 long seconds = Math.Max(0L, (client.Now - client.CallStartedAt) / 1000);
                 callTime.text = client.Call == CallState.Talking ? $"{seconds / 60}:{seconds % 60:00}" : "Ça sonne…";
+                TickCallVoice();
             }
             else
             {

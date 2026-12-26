@@ -7,10 +7,14 @@ using UnityEngine.UI;
 
 namespace SimsBabi.Game
 {
-    /// <summary>Interface de la maison : joueur et besoins, argent, souhaits, menus et catalogue.</summary>
+    /// <summary>Interface de la maison : joueur et besoins, argent, souhaits, menus, catalogue de meubles et outils de construction.</summary>
     public sealed class HomeHud
     {
-        static readonly string[] Categories = { "Tout", "Cuisine", "Chambre", "Salle d'eau", "Salon", "Bureau, déco" };
+        static readonly string[] Categories = { "Tout", "Cuisine", "Chambre", "Salle d'eau", "Salon", "Déco", "Vendre" };
+        const int Selling = 6;
+
+        /// <summary>Outils de construction, dans l'ordre de EditTool.</summary>
+        static readonly string[] Tools = { "Pièce", "Mur", "Casser", "Porte", "Fenêtre", "Sol", "Peinture", "Toit" };
 
         // En dessous de cette largeur (tablette), les besoins se serrent pour laisser place aux menus.
         const float CompactWidth = 1650f;
@@ -22,6 +26,10 @@ namespace SimsBabi.Game
         sealed class CatalogCard
         {
             public FurnitureDefinition Item;
+
+            /// <summary>Sans meuble : rang dans Finish.</summary>
+            public int Style;
+            public int Cost;
             public Text Price;
             public GameObject Outline;
         }
@@ -29,7 +37,7 @@ namespace SimsBabi.Game
         readonly OnlineClient client;
         readonly World world;
         readonly BuildMode builder;
-        readonly RectTransform live, build, tabs, strip;
+        readonly RectTransform live, build, tabs, strip, pages;
         readonly Text hint, buildMoney;
         readonly LifeCard life;
         readonly WishList wishes;
@@ -38,9 +46,15 @@ namespace SimsBabi.Game
         readonly FriendsPanel friends;
         readonly BagPanel bag;
         readonly ChatBox chat;
+        readonly VoicePill voicePill;
+        readonly CookScreen cooking;
+        readonly RepairScreen repair;
+        readonly GardenScreen garden;
         readonly Text visitors;
         readonly GameObject visitorPill, heard;
-        readonly GameObject unread, placing, wallTool, sellTool;
+        readonly GameObject unread, placing, levelBar;
+        readonly Text levelName;
+        readonly Image undo, redo;
         readonly List<CatalogCard> cards = new List<CatalogCard>();
         readonly bool isCompact = Ui.Width < CompactWidth, isNarrow = Ui.Width < NarrowWidth;
         readonly ClosetPanel closet;
@@ -49,7 +63,7 @@ namespace SimsBabi.Game
 
         /// <param name="face">Photo du visage, pour le portrait.</param>
         /// <param name="onPhone">Sort ou range le téléphone.</param>
-        public HomeHud(RectTransform parent, OnlineClient client, Shapes shapes, BuildMode builder, Sheet sheet, Texture face, Action openAccount, Action onPhone)
+        public HomeHud(RectTransform parent, OnlineClient client, Shapes shapes, BuildMode builder, VoiceLine voice, Sheet sheet, Texture face, Action openAccount, Action onPhone)
         {
             this.client = client;
             world = client.World;
@@ -82,8 +96,9 @@ namespace SimsBabi.Game
             visitors = Ui.Label(company, new Rect(76f, 0f, 210f, 72f), "", Ui.Body);
             heard = Ui.Box(company, new Rect(48f, 6f, 24f, 24f), Ui.Red, "_rond").gameObject;
             heard.SetActive(false);
-            chat = new ChatBox(live, client, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 234f), "Parle à tes amis…");
+            chat = new ChatBox(live, client, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 312f), "Écris à tes amis…");
             chat.Root.SetActive(false);
+            voicePill = new VoicePill(live, voice, new Vector2(1f, 0f), new Vector2(-Ui.Margin - 312f, 148f));
             Ui.MakeClickable(Ui.Box(company, new Rect(0f, -10f, 300f, Ui.Touch), Color.clear), () =>
             {
                 heard.SetActive(false);
@@ -98,12 +113,23 @@ namespace SimsBabi.Game
 
             bag = new BagPanel(live, client, isNarrow ? OpenCloset : (Action)null);
             closet = new ClosetPanel(live, client, shapes);
+            cooking = new CookScreen(live, client);
+            repair = new RepairScreen(live, client);
+            garden = new GardenScreen(live, client);
 
             // Aménagement : outils en haut, catalogue en bas, le terrain reste libre au milieu.
-            RectTransform tools = Ui.Anchored(build, new Vector2(0f, 1f), new Vector2(Ui.Margin, -16f), new Vector2(660f, 124f), Ui.Panel);
+            RectTransform tools = Ui.Anchored(build, new Vector2(0f, 1f), new Vector2(Ui.Margin, -16f), new Vector2(780f, 124f), Ui.Panel);
             Ui.Button(tools, new Rect(16f, 14f, 180f, Ui.Touch), "Fini", Ui.Accent, () => builder.SetActive(false), Ui.Body, "ok");
-            wallTool = AddTool(tools, new Rect(212f, 14f, 204f, Ui.Touch), "Murs", "mur", BuildTool.Wall);
-            sellTool = AddTool(tools, new Rect(432f, 14f, 212f, Ui.Touch), "Vendre", "vendre", BuildTool.Sell);
+            pages = Ui.Fill(tools, "Pages");
+            undo = AddHistory(tools, 560f, "annuler", ActionKind.UndoEdit);
+            redo = AddHistory(tools, 668f, "refaire", ActionKind.RedoEdit);
+
+            // Une maison à plusieurs niveaux : on en regarde un à la fois.
+            RectTransform levels = Ui.Anchored(root, new Vector2(0f, 0.5f), new Vector2(Ui.Margin, 40f), new Vector2(124f, 268f), Ui.Panel, "Niveaux");
+            levelBar = levels.gameObject;
+            Ui.Button(levels, new Rect(14f, 14f, 96f, Ui.Touch), null, Ui.Card, () => ChangeLevel(1), Ui.Body, "monter");
+            levelName = Ui.Label(levels, new Rect(0f, 106f, 124f, 56f), "", Ui.Small, null, TextAnchor.MiddleCenter);
+            Ui.Button(levels, new Rect(14f, 162f, 96f, Ui.Touch), null, Ui.Card, () => ChangeLevel(-1), Ui.Body, "descendre");
 
             RectTransform buildPurse = Ui.Anchored(build, Vector2.one, new Vector2(-Ui.Margin, -16f), new Vector2(330f, 84f), Ui.Panel, "Argent");
             Ui.Icon(buildPurse, new Rect(22f, 19f, 46f, 46f), "argent", Ui.Gain);
@@ -112,7 +138,7 @@ namespace SimsBabi.Game
             RectTransform catalog = Ui.Anchored(build, new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(CatalogWidth, 288f), Ui.Panel);
             tabs = Ui.Fill(catalog, "Rayons");
             strip = Ui.Fill(catalog, "Meubles");
-            ShowCategory(0);
+            ShowPage(false);
 
             RectTransform advice = Ui.Anchored(build, new Vector2(0.5f, 0f), new Vector2(0f, 312f), new Vector2(760f, 64f), Ui.Panel);
             advice.GetComponent<Graphic>().raycastTarget = false;
@@ -134,11 +160,98 @@ namespace SimsBabi.Game
 
         static float CatalogWidth => Ui.Width - 2f * Ui.Margin;
 
-        /// <summary>Outil d'aménagement ; renvoie son contour, montré quand il est en main.</summary>
-        GameObject AddTool(RectTransform parent, Rect area, string label, string icon, BuildTool tool)
+        static readonly Color Faded = new Color(1f, 1f, 1f, 0.28f);
+
+        /// <summary>Annuler ou refaire ; renvoie l'icône, pâle quand il n'y a rien à reprendre.</summary>
+        Image AddHistory(RectTransform parent, float x, string icon, ActionKind action)
         {
-            Ui.Button(parent, area, label, Ui.Card, () => builder.SelectTool(builder.Tool == tool ? BuildTool.None : tool), Ui.Body, icon);
-            return Ui.Outline(parent, area, Color.white).gameObject;
+            Image button = Ui.Button(parent, new Rect(x, 14f, 96f, Ui.Touch), null, Ui.Card, () => client.Do(action));
+            return Ui.Icon(button.transform, new Rect(24f, 22f, 48f, 48f), icon);
+        }
+
+        void ShowPage(bool isBuilding)
+        {
+            builder.SelectTool(BuildTool.None);
+            Ui.Clear(pages);
+            Ui.Tab(pages, new Rect(212f, 14f, 162f, Ui.Touch), "Meubles", !isBuilding, () => ShowPage(false));
+            Ui.Tab(pages, new Rect(382f, 14f, 162f, Ui.Touch), "Construire", isBuilding, () => ShowPage(true));
+            if (isBuilding) ShowTool(EditTool.Room);
+            else ShowCategory(0);
+        }
+
+        void ChangeLevel(int step)
+        {
+            if (world.Grid.HasLevel(builder.Level + step)) builder.SelectLevel(builder.Level + step);
+        }
+
+        /// <summary>Le joueur touche un de ses meubles : vrai si un écran s'ouvre, au lieu de s'en servir tout de suite.</summary>
+        public bool Open(Furniture item)
+        {
+            if (item.IsBroken) repair.Open(item);
+            else if (item.Definition.UsesGas) cooking.Open(Protocol.Encode(item.Origin));
+            else if (item.Definition.Id == Garden.FurnitureId) garden.Open();
+            else return false;
+            return true;
+        }
+
+        static string LevelName(int level) => level == 0 ? "RDC" : level < 0 ? "Sous-sol" : $"Étage {level}";
+
+        void DrawTabs(string[] names, int current, Action<int> onTap)
+        {
+            Ui.Clear(tabs);
+            float width = (CatalogWidth - 32f) / names.Length;
+            for (int i = 0; i < names.Length; i++)
+            {
+                int index = i;
+                Ui.Tab(tabs, new Rect(16f + i * width, 12f, width - 10f, 88f), names[i], i == current, () => onTap(index));
+            }
+            Ui.Clear(strip);
+            cards.Clear();
+        }
+
+        /// <summary>Un mot dans le bandeau du bas, pour un outil qui n'a rien à choisir.</summary>
+        void Explain(string text) => Ui.Label(strip, new Rect(24f, 106f, CatalogWidth - 48f, 170f), text, Ui.Body, Ui.Muted, TextAnchor.MiddleCenter);
+
+        void ShowTool(EditTool tool)
+        {
+            DrawTabs(Tools, (int)tool, index => ShowTool((EditTool)index));
+            Finish[] styles = Finish.Of(tool);
+            builder.SelectEdit(tool, tool == EditTool.Roof ? world.Grid.Roof : 0);
+            if (tool == EditTool.Wall) Explain($"{Ui.Money(World.WallPrice)} le mètre. Une porte ou une fenêtre se pose ensuite dessus.");
+            else if (tool == EditTool.Break) Explain("Casser un mur est gratuit. Garde toujours une porte pour entrer.");
+            if (styles.Length == 0) return;
+
+            RectTransform list = Ui.Scroll(strip, new Rect(12f, 106f, CatalogWidth - 24f, 178f), new Vector2(styles.Length * CardWidth + 8f, 178f), true);
+            for (int i = 0; i < styles.Length; i++)
+            {
+                int style = i;
+                RectTransform card = AddCard(list, i, styles[i].Name, tool == EditTool.Roof ? styles[i].Price * world.Grid.Floors.Count : styles[i].Price, Units[(int)tool], () =>
+                {
+                    if (tool == EditTool.Roof) builder.SelectRoof(style);
+                    else builder.SelectEdit(tool, style);
+                });
+                cards[i].Style = style;
+                if (tool == EditTool.Paint) Ui.Box(card, new Rect(66f, 10f, 70f, 70f), style == 0 ? HouseShell.OriginalPaint(world.Commune?.Id) : HouseShell.Paints[style], "_rond");
+                else Ui.Picture(card, new Rect(56f, 6f, 90f, 78f), $"{Pictures[(int)tool]}_{style}");
+            }
+        }
+
+        /// <summary>Ce que couvre le prix d'une carte ; vide pour un prix entier.</summary>
+        static readonly string[] Units = { "/m²", "", "", "", "", "/m²", "/m", "" };
+        static readonly string[] Pictures = { "sol", "", "", "porte", "fenetre", "sol", "", "toit" };
+
+        const float CardWidth = 214f;
+
+        /// <summary>Carte du bandeau, sans son image ; son prix et son contour changent en direct.</summary>
+        RectTransform AddCard(RectTransform list, int index, string label, int price, string unit, Action onTap)
+        {
+            var area = new Rect(4f + index * CardWidth, 6f, CardWidth - 12f, 162f);
+            Image card = Ui.Box(list, area, Ui.Card);
+            Ui.MakeClickable(card, onTap);
+            Ui.Label(card.transform, new Rect(4f, 84f, area.width - 8f, 36f), label, Ui.Small, null, TextAnchor.MiddleCenter);
+            Text cost = Ui.Label(card.transform, new Rect(4f, 118f, area.width - 8f, 36f), Ui.Money(price) + unit, Ui.Small, Ui.Gain, TextAnchor.MiddleCenter);
+            cards.Add(new CatalogCard { Cost = price, Price = cost, Outline = Ui.Outline(list, area, Color.white).gameObject });
+            return card.rectTransform;
         }
 
         static int CategoryOf(FurnitureDefinition item)
@@ -156,34 +269,28 @@ namespace SimsBabi.Game
 
         void ShowCategory(int category)
         {
-            Ui.Clear(tabs);
-            float tabWidth = (CatalogWidth - 32f) / Categories.Length;
-            for (int i = 0; i < Categories.Length; i++)
+            DrawTabs(Categories, category, index =>
             {
-                int index = i;
-                Ui.Tab(tabs, new Rect(16f + i * tabWidth, 12f, tabWidth - 10f, 88f), Categories[i], i == category, () => ShowCategory(index));
+                builder.SelectTool(index == Selling ? BuildTool.Sell : BuildTool.None);
+                ShowCategory(index);
+            });
+            if (category == Selling)
+            {
+                Explain("Touche un meuble de la maison : il se revend à 70 % de son prix. Ceux du propriétaire restent.");
+                return;
             }
-
-            Ui.Clear(strip);
-            cards.Clear();
             var items = new List<FurnitureDefinition>();
             foreach (FurnitureDefinition definition in FurnitureCatalog.All)
                 if (category == 0 || CategoryOf(definition) == category) items.Add(definition);
 
-            const float cardWidth = 214f;
             // Un peu de marge en haut et à gauche, pour ne pas couper le contour du meuble choisi.
-            RectTransform list = Ui.Scroll(strip, new Rect(12f, 106f, CatalogWidth - 24f, 178f), new Vector2(items.Count * cardWidth + 8f, 178f), true);
+            RectTransform list = Ui.Scroll(strip, new Rect(12f, 106f, CatalogWidth - 24f, 178f), new Vector2(items.Count * CardWidth + 8f, 178f), true);
             for (int i = 0; i < items.Count; i++)
             {
                 FurnitureDefinition definition = items[i];
-                var area = new Rect(4f + i * cardWidth, 6f, cardWidth - 12f, 162f);
-                Image card = Ui.Box(list, area, Ui.Card);
-                Ui.MakeClickable(card, () => builder.SelectFurniture(definition));
-                Ui.Picture(card.transform, new Rect(56f, 6f, 90f, 78f), definition.Id);
-                Ui.Label(card.transform, new Rect(4f, 84f, area.width - 8f, 36f), definition.Name, Ui.Small, null, TextAnchor.MiddleCenter);
-                Text price = Ui.Label(card.transform, new Rect(4f, 118f, area.width - 8f, 36f), Ui.Money(definition.Price), Ui.Small, Ui.Gain, TextAnchor.MiddleCenter);
-                GameObject outline = Ui.Outline(list, area, Color.white).gameObject;
-                cards.Add(new CatalogCard { Item = definition, Price = price, Outline = outline });
+                RectTransform card = AddCard(list, i, definition.Name, definition.Price, "", () => builder.SelectFurniture(definition));
+                cards[i].Item = definition;
+                Ui.Picture(card, new Rect(56f, 6f, 90f, 78f), definition.Id);
             }
         }
 
@@ -196,14 +303,18 @@ namespace SimsBabi.Game
                 hint.text = builder.Hint;
                 buildMoney.text = Ui.Money(world.Funds);
                 Show(placing, builder.Tool == BuildTool.Buy);
-                Show(wallTool, builder.Tool == BuildTool.Wall);
-                Show(sellTool, builder.Tool == BuildTool.Sell);
+                undo.color = world.UndoCount > 0 ? Color.white : Faded;
+                redo.color = world.RedoCount > 0 ? Color.white : Faded;
                 foreach (CatalogCard card in cards)
                 {
-                    card.Price.color = card.Item.Price <= world.Funds ? Ui.Gain : Ui.Warning;
-                    Show(card.Outline, card.Item == builder.Selected);
+                    card.Price.color = card.Cost <= world.Funds ? Ui.Gain : Ui.Warning;
+                    Show(card.Outline, card.Item != null ? card.Item == builder.Selected : card.Style == (builder.IsRoofShown ? world.Grid.Roof : builder.Style));
                 }
             }
+
+            HouseGrid grid = world.Grid;
+            Show(levelBar, grid.HighestLevel > grid.LowestLevel);
+            levelName.text = LevelName(builder.Level);
 
             purse.Tick(world, now);
             stars.Tick(world.Law);
@@ -212,6 +323,9 @@ namespace SimsBabi.Game
             bag.Tick();
             closet.Tick();
             wishes.Tick();
+            cooking.Tick();
+            repair.Tick();
+            garden.Tick();
             Show(unread, client.Unread > 0);
 
             int company = world.VisitorCount;
@@ -219,6 +333,15 @@ namespace SimsBabi.Game
             visitors.text = company > 1 ? $"{company} amis ici" : "1 ami ici";
             // Les souhaits se déplient au même endroit.
             if (chat.Root.activeSelf && (company == 0 || wishes.IsOpen)) chat.Root.SetActive(false);
+            voicePill.Tick(company > 0 && !builder.Active);
+        }
+
+        /// <summary>L'écran de la maison disparaît : le micro se coupe avec lui.</summary>
+        public void Hide()
+        {
+            if (!Root.activeSelf) return;
+            voicePill.Tick(false);
+            Root.SetActive(false);
         }
 
         static void Show(GameObject target, bool visible)

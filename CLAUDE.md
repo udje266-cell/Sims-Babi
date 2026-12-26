@@ -7,6 +7,7 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
 - Une journée de jeu dure une heure réelle (validé le 26 décembre 2026).
 - Pas d'APK avant que tout le jeu soit construit. L'essai sur téléphone vient donc à la fin, et non après chaque étape. Pas d'ordinateur disponible : l'APK sera fabriqué en ligne.
 - Serveur .NET gardé, plutôt que Netcode for GameObjects ou Photon Fusion. Comparaison et coûts dans `Docs/ARCHITECTURE.md`.
+- Voix : Vivox. Les appels passent par le téléphone du jeu, même de loin. Entre joueurs côte à côte (rue, voiture, maison), on se parle directement, à quelques mètres, sans écrire. Détails dans `Docs/ARCHITECTURE.md`.
 - Création de personnage : UMA, lu et préparé par `Outils/Uma`. Taille et poids se tapent en vraies valeurs (186 cm, 75 kg).
 - Interface « allégée », choisie le 26 décembre 2026 d'après une image du créateur : panneaux gris foncé cerclés, icônes pleines, portrait et besoins en bas à gauche, une seule barre de menus en bas à droite, un seul souhait affiché. Un menu ne s'ajoute que quand il marche.
 - Besoins affichés : faim, sommeil, hygiène, social, moral. La vessie n'apparaît que quand elle presse.
@@ -20,7 +21,7 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - Policier est un métier de joueur, avec concours et grades. On n'arrête qu'un joueur que le serveur déclare recherché.
   - Des policiers gérés par le jeu dans chaque commune : patrouilles à pied et en voiture, commissariat, prison, renforts.
   - La prison dure 10 à 30 minutes réelles et prend tout l'argent liquide. Le solde La Vague reste. L'argent illégal est payé en liquide et ne peut pas être déposé librement sur La Vague.
-  - Poursuite (validé) : un policier voit le joueur recherché à moins de 20 mètres ; le joueur court, son énergie baisse, il se cache dans un maquis, une cour ou un marché, ou monte dans un gbaka. Perdu de vue 30 secondes, il est libre mais reste recherché. Un policier à côté de lui 3 secondes l'arrête. Se rendre divise la peine par deux. Quitter le jeu en pleine poursuite compte comme une arrestation. Chez lui, la police attend dehors et n'entre que s'il est très recherché. En voiture : à l'étape 6.
+  - Poursuite (validé) : un policier voit le joueur recherché à moins de 20 mètres ; le joueur court, son énergie baisse, il se cache dans un maquis, une cour ou un marché, ou monte dans un gbaka. Perdu de vue 30 secondes, il est libre mais reste recherché. Un policier à côté de lui 3 secondes l'arrête. Se rendre divise la peine par deux. Quitter le jeu en pleine poursuite compte comme une arrestation. Chez lui, la police attend dehors et n'entre que s'il est très recherché. En voiture : voir la conduite, plus bas.
   - Sans policier en vue : pas de poursuite. Un témoin, passant ou joueur, peut appeler la police. Chaque coup laisse des indices ; à force, le joueur devient recherché. Ils s'effacent en quelques jours de jeu.
   - Blanchir l'argent illégal (les trois validés) : un commerce couverture (30 % de perte par jour de passage, enquête si les chiffres dépassent un vrai commerce) ; un intermédiaire géré par le jeu (40 %, peut disparaître ou dénoncer) ; de petits dépôts de 50 000 F par jour sans question, au-delà la provenance est demandée et le compte peut être bloqué. L'argent propre arrive sur le solde La Vague.
   - La police doit être pénible, pour que le crime reste un dernier recours même quand il paie bien : contrôles au hasard des joueurs recherchés, fouilles et saisie au-delà de 100 000 F de liquide, maison et travail surveillés, peine et amende doublées à chaque arrestation, renvoi possible. Un métier illégal paie environ deux fois plus sur un coup, mais moins qu'un métier normal sur un mois. Un joueur honnête n'est presque jamais dérangé.
@@ -37,7 +38,7 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - Le notaire refuse l'argent d'origine illégale.
   - Un propriétaire ne paie que l'eau et le courant. Après deux mois impayés, on lui coupe le courant ; on ne l'expulse pas.
   - Résidences à la nuit, une nuit = une journée de jeu. Remise de 10 % dès 3 nuits, 20 % dès 7, 14 nuits au plus. Partir plus tôt n'est pas remboursé.
-  - Acheter un terrain et construire reste à faire.
+  - Terrain et construction par étapes (terrain, fondations, murs, toit, finitions) : 90 % du prix du logement vide, payés étape par étape, avec un délai à chaque fois. Règles et écrans écrits ; l'éditeur complet sur grille est écrit (murs, portes, fenêtres, sols, peinture, toit, annuler et refaire), à compiler. Les maisons des joueurs se voient dans la rue, sur des parcelles, avec leur façade seulement ; à compiler aussi.
 - Argent (26 décembre 2026) : La Vague n'a pas de plafond ; la vérification d'identité en agence n'a donc plus de raison d'être et disparaît. En liquide, on porte 1 000 000 F au plus.
   - Proposé : un gain honnête qui dépasse va sur La Vague, ou attend si le joueur n'a pas de compte. De l'argent illégal qui dépasse est perdu. Un retrait qui dépasse est refusé.
 - Pas de fin (26 décembre 2026) : comme dans Les Sims, le jeu ne se termine pas et ne se « complète » pas. On y devient riche, et la vie continue.
@@ -49,6 +50,42 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
 - Magasins (demandé le 26 décembre 2026) : pour chaque commerce, rechercher à quoi il ressemble et ce qu'il vend vraiment.
   - Les vêtements s'achètent, rejoignent la garde-robe et se portent : mode courante, luxe et friperie. Puis bijoux, télévisions, téléphones et le reste.
   - Tombola : 8 h à 22 h, sac de 12 places, retour pendant une journée de jeu.
+- Conduite (étape 6) : prix et réglages proposés, que le créateur peut changer.
+  - Permis : cinq questions, une erreur permise, 25 000 F l'essai.
+  - Les véhicules se vendent aux vrais prix d'Abidjan (demandé par le créateur), neufs ou d'occasion : Expresso 8,5 et 4,5 millions, Désiré 10 et 5, Karité 16,5 et 6,5. Sources et reste de la gamme dans `Docs/PRIX_VEHICULES.md`. Une seule voiture par joueur, reprise à 70 % moins l'usure. En attendant les concessionnaires, on achète depuis la rue.
+  - Crédit auto (validé) : apport de 20 ou 40 %, 24 à 60 mois de jeu, 11 % par an, mensualité au plus un tiers du salaire, et 7 journées de travail dans le même métier avant de l'obtenir. Deux mois impayés de suite : la banque reprend la voiture. On peut tout rembourser ou vendre avant la fin.
+  - Location : 10 000 F par journée de jeu, essence à la charge du joueur.
+  - Essence : 820 F le litre à la station, 1 000 F en bidon ailleurs. Réparation 1 200 F par point d'usure, peinture 25 000 F.
+  - Seuls les amis du propriétaire montent. Il choisit de leur laisser le volant ou non, et reprend sa voiture quand il veut.
+  - La route qui sort d'une commune mène à la commune voisine, avec tous les passagers.
+  - Limite de 40 km/h, tolérance de 5. Un policier à moins de 20 mètres met 10 000 F d'amende, une fois par minute au plus.
+  - Conduite automatique (demandée par le créateur) : le bouton « Auto » suit le trajet du GPS d'une commune à l'autre, et un doigt sur le volant ou une pédale rend la main. Elle roule à 29 km/h au plus, comme les chauffeurs du jeu, pour que conduire soi-même rapporte plus. Elle marche pendant une course, mais accepter une course reste un geste du joueur.
+  - Feux aux grands carrefours (aucun à Abobo, Adjamé, Attécoubé et Port-Bouët, faute de carrefour assez large) : 9 secondes de vert, 2 d'orange. Griller un feu devant la police coûte la même amende que l'excès de vitesse.
+  - Circulation du jeu : gbakas et taxis traversent les rues, et les woro-woros vont d'un coin à l'autre de leur commune, plus nombreux aux heures de bouchons, rares la nuit. Ils gardent leur droite, s'arrêtent aux feux et derrière la voiture qui précède. La voiture du joueur freine seule derrière eux ; il peut les doubler.
+  - Péage : 500 F entre Cocody et Marcory (prix réel du pont HKB, https://news.abidjan.net/articles/518956/pont-hkb-le-peage-fixe-a-500-fcfa). Les motos passent sans payer. Une course UriGo qui traverse le pont le compte dans son prix.
+  - Police en voiture : un 4x4 blanc aux portes bleues passe dans la circulation. Un joueur recherché qui fuit au volant est suivi par une patrouille, sirène allumée, puis par deux à partir de trois étoiles, d'une commune à l'autre. Arrêté trois secondes à côté d'elle, il est pris ; perdue de vue 30 secondes, elle abandonne.
+  - Gbaka et woro-woro comme outils de travail. Woro-woro : 2 000 000 F d'occasion seulement, ou 9 000 F par jour ; gbaka : 22 millions neuf, 8 d'occasion, ou 20 000 F par jour. La location est la recette due au propriétaire : le reste est pour le chauffeur. Avec un gbaka, il choisit une commune voisine ; avec un woro-woro, un lieu de la commune. Il ramasse des passagers du jeu aux arrêts (4 places dans le woro-woro, 18 dans le gbaka), et tous paient en liquide à l'arrivée : 300 F ou 200 F chacun. La ligne repart ensuite dans l'autre sens. Trop secoués, ils paient un quart de moins ; s'il quitte la ligne ou le volant, ils partent sans payer. UriGo ne prend pas ces véhicules.
+  - Reste à faire : le reste de la gamme et les concessionnaires.
+- UriGo (étape 7) : réglages proposés, que le créateur peut changer.
+  - Prix : 400 F de base et 400 F par commune traversée ; bouchons (7 h à 9 h 30 et 17 h à 20 h) +30 %, nuit +20 %, Confort +40 %. Commission de 20 %.
+  - On commande dans la rue, avec un téléphone à applications et une puce. Les chauffeurs joueurs en ligne, à deux communes au plus, ont 20 secondes pour accepter ; sinon le jeu envoie sa voiture. Elle attend le client 60 secondes. On paie à l'arrivée, puis on note et on laisse 0, 200 ou 500 F.
+  - Passer le trajet : seulement avec un chauffeur du jeu. Le chauffeur du client perd le réseau ou abandonne : une autre voiture vient, rien n'est payé. Le passager descend avant l'arrivée ou quitte le jeu : il paie toute la course (décidé par le créateur, contre les abus). Seule exception : un chauffeur joueur qui met plus de cinq minutes par commune.
+  - Au volant, un GPS montre la rue et trace le trajet jusqu'à l'arrivée ou jusqu'à la route à prendre (demandé par le créateur). Hors course, on touche la carte pour choisir une commune.
+  - Chauffeur joueur : au volant de sa voiture, il reçoit aussi des clients du jeu, qui notent la vitesse, les chocs et les amendes. Confort après 10 courses et 4,6 de note. La même paire de joueurs gagne deux fois moins à chaque nouvelle course du jour.
+  - Un woro-woro ne sort jamais de sa commune et porte sa couleur : jaune à Cocody, bleu à Yopougon et Treichville, vert à Adjamé, Attécoubé, Marcory et Koumassi, beige à deux bandes marron à Abobo, jaune au bas de caisse bleu à Port-Bouët, orange à Bingerville. Il n'y en a pas au Plateau. Celui que l'on achète ou loue appartient à la commune où l'on se trouve : il s'arrête à sa limite et ne vient pas ailleurs.
+  - Sans téléphone, bouton « Trajet » dans la rue : gbaka (100 F + 100 F par commune, départ en 15 s), woro-woro (300 F, 9 s, seulement vers un lieu de la même commune ou chez soi), taxi (300 + 300, 4 s), en liquide. Le gbaka fait perdre la trace à la police ; le taxi et le woro-woro ne s'arrêtent pas pour un joueur poursuivi.
+- UriDeliver (étape 7) : réglages proposés, que le créateur peut changer.
+  - On commande de chez soi ou dans la rue, trois plats au plus, dans les maquis et garbadromes de la commune. Livraison : 500 F et 10 F par mètre, plus chère aux bouchons et la nuit. On paie les plats et la livraison à la réception, en liquide ou avec La Vague.
+  - Livreurs joueurs d'abord (20 secondes), livreur du jeu ensuite. Il prend la commande au maquis, puis s'arrête à la porte. Il n'entre jamais.
+  - Livreur joueur : en ligne et sur sa moto, il reçoit des livraisons ; en voiture, des courses UriGo. Il a 90 secondes pour livrer, puis perd un quart de sa course ; après trois minutes de plus, un autre s'en charge.
+  - Moto : Yamadja Cryptonne, une place et un coffre, à acheter (750 000 F neuve, 350 000 d'occasion) ou à louer 3 000 F par jour de jeu. Il faut le permis.
+- Autres métiers (étape 10) : cuisine en maquis puis d'hôtel, pêche en pirogue puis vente en gros, dépannage de frigos puis atelier, jardins de villas puis planches de légumes. Ils s'ouvrent par la compétence, pas par un diplôme.
+- Location (étape 10) : Expresso 8 000 F, Désiré 10 000 F et Karité 16 000 F par journée de jeu, plus la moto, le woro-woro et le gbaka.
+- Réparation et potager (étape 10) : réglages proposés. Pannes surtout après un délestage ; bac potager à 30 000 F, gombo, tomate, piment, aubergine.
+- Cuisine et pêche (étape 10) : réglages proposés. Canne à 8 000 F, poissons de 1 000 à 8 000 F, six recettes ouvertes par le niveau.
+- Tontine et agent La Vague (étape 10) : réglages proposés, que le créateur peut changer.
+  - Tontine entre amis : 3 à 8 membres, 10 000 à 100 000 F par mois, ordre tiré au sort. Le jeu ne paie jamais à la place d'un membre.
+  - Guichet : 150 000 F. Commission de 1 à 2 %, erreurs de caisse à sa charge.
 
 # VISION
 Jeu mobile Android en 3D, en ligne, toujours en paysage, sous Unity 6. Une simulation de vie à Abidjan : créer son personnage, se loger, travailler, conduire, se faire des amis. Référence de style et de profondeur : Les Sims 3 sur mobile. Personnages, objets, logos et noms originaux, aucune marque réelle.

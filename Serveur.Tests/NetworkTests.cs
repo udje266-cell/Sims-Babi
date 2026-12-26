@@ -49,7 +49,7 @@ namespace SimsBabi.Server.Tests
         static OnlineClient NewClient(string name) => new OnlineClient($"ws://{Address}/jeu", "", name, new PlayerLook());
 
         /// <summary>Joueurs visibles, sans les policiers du serveur.</summary>
-        static int Seen(OnlineClient client) => client.Players.Values.Count(player => !player.IsExtra);
+        static int Seen(OnlineClient client) => client.Players.Values.Count(player => !player.IsNpc);
 
         static void Until(Func<bool> condition, string what, params OnlineClient[] clients)
         {

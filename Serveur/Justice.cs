@@ -65,6 +65,14 @@ namespace SimsBabi.Server
             GoTo(player, commune, StreetMap.Of(commune).Places.First(place => place.Use == PlaceUse.EnterStation).Entrance);
         }
 
+        /// <summary>Dans une rue, et non dans un magasin, un commissariat ou en prison. Prévient le joueur sinon.</summary>
+        static bool IsOutside(Player player)
+        {
+            if (Abidjan.City.Find(player.District.Commune.Id) != null) return true;
+            player.Notify("Sors d'abord dans la rue.");
+            return false;
+        }
+
         void GoTo(Player player, string districtId, MapPoint? at)
         {
             District district = DistrictOf(districtId);
