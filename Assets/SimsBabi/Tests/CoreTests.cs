@@ -336,7 +336,7 @@ namespace SimsBabi.Core.Tests
                 {
                     Job best = null;
                     foreach (Job job in Job.All)
-                        if (job.Investment == 0 && world.WhyCannotTake(job) == null && (best == null || job.MonthlyPay > best.MonthlyPay)) best = job;
+                        if (job.Investment == 0 && job.ExamFee == 0 && !job.IsIllegal && world.WhyCannotTake(job) == null && (best == null || job.MonthlyPay > best.MonthlyPay)) best = job;
                     if (world.Job == null) world.TakeJob(best);
                     if (world.GasPercent == 0) world.BuyGas();
                     if (world.Provisions < 2 && world.Clock.HourOfDay > 17f && world.Clock.HourOfDay < 20f && world.Money > 6000)
@@ -407,6 +407,35 @@ namespace SimsBabi.Core.Tests
                 Assert.AreEqual(world.Wishes[i].Wish.Id, copy.Wishes[i].Wish.Id);
                 Assert.AreEqual(world.Wishes[i].Done, copy.Wishes[i].Done);
             }
+        }
+
+        [Test]
+        public void Sentences_DoubleEachTime_AndSurrenderHalvesThem()
+        {
+            World world = NewWorld();
+            world.Law.Arrest("Test.");
+            Assert.AreEqual(600, world.Law.JailSeconds, 1);
+            Assert.AreEqual(0, world.Money);
+            world.Law.WorkInPrison();
+            Assert.AreEqual(540, world.Law.JailSeconds, 1);
+            Assert.AreEqual("Tu es en prison", world.WhyCannotTake(Job.Find("livreur")));
+            world.Tick(world.Law.JailSeconds * (float)SharedTime.GameMinutesPerSecond + 1f);
+            Assert.IsFalse(world.Law.IsJailed);
+            StringAssert.StartsWith("Casier", world.WhyCannotTake(Job.Find(Job.PoliceId)));
+            Assert.IsNull(world.WhyCannotTake(Job.Find("livreur")));
+            world.Law.Arrest("Test.", true);
+            Assert.AreEqual(600, world.Law.JailSeconds, 1, "vingt minutes, divisées par deux");
+        }
+
+        [Test]
+        public void Law_SurvivesASave()
+        {
+            World world = NewWorld();
+            world.Law.Arrest("Test.");
+            World loaded = World.Load(Abidjan.City, world.Save(), 1);
+            Assert.AreEqual(world.Law.JailUntil, loaded.Law.JailUntil);
+            Assert.AreEqual(1, loaded.Law.Arrests);
+            Assert.AreEqual(world.Law.RecordUntilDay, loaded.Law.RecordUntilDay);
         }
 
         [Test]

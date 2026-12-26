@@ -30,6 +30,7 @@ namespace SimsBabi.Game
         readonly LifeCard life;
         readonly WishList wishes;
         readonly Purse purse;
+        readonly WantedStars stars;
         readonly FriendsPanel friends;
         readonly GameObject placing, wallTool, sellTool;
         readonly List<CatalogCard> cards = new List<CatalogCard>();
@@ -49,6 +50,7 @@ namespace SimsBabi.Game
 
             life = new LifeCard(live, world.Player.Name, face, isCompact, () => friends.Toggle(), () => client.Do(ActionKind.CancelOrders));
             purse = new Purse(live);
+            stars = new WantedStars(live, new Vector2(0.5f, 1f), new Vector2(0f, -16f));
             wishes = new WishList(live, world, id => client.Do(ActionKind.DropWish, id));
 
             RectTransform dock = Ui.Dock(live, 1f, -Ui.Margin, 5);
@@ -159,6 +161,7 @@ namespace SimsBabi.Game
             }
 
             purse.Tick(world, now);
+            stars.Tick(world.Law);
             life.Tick(world.Player, friends.HasRequest);
             friends.Tick();
             wishes.Tick();

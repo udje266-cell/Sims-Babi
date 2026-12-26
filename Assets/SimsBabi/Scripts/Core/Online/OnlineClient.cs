@@ -95,6 +95,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Le joueur lui-même, tel que les autres le voient dans la rue ; null à la maison.</summary>
         public RemotePlayer Me => PlayerId != null && players.TryGetValue(PlayerId, out RemotePlayer me) ? me : null;
 
+        /// <summary>Vrai quand un policier a vu le joueur et le poursuit.</summary>
+        public bool IsChased { get; private set; }
+
         public event Action<string> TokenReceived;
         public event Action<RemotePlayer, string> ChatReceived;
         public event Action<string> NoticeReceived;
@@ -213,6 +216,7 @@ namespace SimsBabi.Core.Online
                     InstanceName = packet.Text();
                     StreetCommuneId = packet.Text();
                     players.Clear();
+                    IsChased = false;
                     // Coupure trop longue, ou serveur relancé : on nous a ramenés à la maison, on ressort.
                     if (wasInStreet && !IsInStreet) Do(ActionKind.GoOut);
                     wasInStreet = false;
@@ -228,6 +232,9 @@ namespace SimsBabi.Core.Online
                     Friends = friends;
                     BlockedPlayers = blocked;
                     FriendsVersion++;
+                    break;
+                case ServerMessage.Chase:
+                    IsChased = packet.Byte() == 1;
                     break;
                 case ServerMessage.Notice:
                     NoticeReceived?.Invoke(packet.Text());

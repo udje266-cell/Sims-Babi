@@ -15,8 +15,12 @@ namespace SimsBabi.Core.Online
         /// <summary>Départ, en millisecondes de l'heure du serveur.</summary>
         public readonly long StartedAt;
 
-        public Walk(MapPoint[] points, long startedAt)
+        /// <summary>Allure en mètres par seconde.</summary>
+        public readonly float Speed;
+
+        public Walk(MapPoint[] points, long startedAt, float speed = MetersPerSecond)
         {
+            Speed = speed;
             Points = points;
             StartedAt = startedAt;
         }
@@ -29,7 +33,7 @@ namespace SimsBabi.Core.Online
         /// <returns>Vrai tant que l'on marche.</returns>
         public bool At(long now, out MapPoint position, out MapPoint direction)
         {
-            float left = Math.Max(0L, now - StartedAt) / 1000f * MetersPerSecond;
+            float left = Math.Max(0L, now - StartedAt) / 1000f * Speed;
             direction = new MapPoint(0f, 0f);
             for (int i = 1; i < Points.Length; i++)
             {

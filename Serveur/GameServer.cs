@@ -13,7 +13,7 @@ namespace SimsBabi.Server
     /// Le jeu côté serveur. Il décide de tout : positions, argent, besoins, loyers, amis et messages.
     /// Un seul fil d'exécution l'appelle (voir GameLoop) : aucun verrou n'est nécessaire.
     /// </summary>
-    public sealed class GameServer
+    public sealed partial class GameServer
     {
         /// <summary>Après une coupure, le personnage reste visible ce temps-là et sa place est gardée.</summary>
         public const int GraceMilliseconds = 45000;
@@ -47,7 +47,7 @@ namespace SimsBabi.Server
         public District DistrictOf(string communeId)
         {
             if (!districts.TryGetValue(communeId, out District district))
-                districts.Add(communeId, district = new District(Abidjan.City.Find(communeId)));
+                districts.Add(communeId, district = new District(communeId == StreetMap.PrisonId ? Prison : Abidjan.City.Find(communeId)));
             return district;
         }
 
@@ -98,6 +98,7 @@ namespace SimsBabi.Server
 
             // Hors ligne jusqu'ici : la vie a continué sans lui.
             account.World.AdvanceTo(SharedTime.At(utcNow()), false);
+            SyncPrison(player, true);
             SendWelcome(player, newToken);
             SendFriends(player);
             foreach (string friend in account.Friends) SendFriends(players.GetValueOrDefault(friend));
@@ -165,6 +166,8 @@ namespace SimsBabi.Server
             player.Send(Here(player));
             foreach (Player other in player.Instance.Players)
                 if (other != player && CanSee(player, other)) player.Send(Here(other));
+            foreach (Officer officer in player.Instance.Officers) player.Send(Here(officer));
+            SendChase(player);
         }
 
         public void Disconnect(Player player, IConnection connection)
@@ -178,8 +181,10 @@ namespace SimsBabi.Server
 
         void Remove(Player player)
         {
+            // Quitter le jeu en pleine poursuite compte comme une arrestation.
+            if (player.IsChased) player.Account.World.Law.Arrest("Tu as disparu en pleine poursuite.");
             Leave(player);
-            player.Account.World.SetOutside(false);
+            player.Account.World.SetOutside(player.Account.World.Law.IsJailed);
             players.Remove(player.Account.Id);
             Save(player.Account);
             player.Account.World = null;
@@ -211,7 +216,8 @@ namespace SimsBabi.Server
         static PacketWriter Here(Player player) => new PacketWriter(ServerMessage.PlayerHere).Add(new RemotePlayer
         {
             Id = player.Account.Id, Name = player.Account.Name, Look = player.Account.Look, Walk = player.Walk,
-            PersonaId = player.Account.World.Persona.Id, JobId = player.Account.World.Job?.Id ?? "", Seat = player.Seat, Dish = player.Dish
+            PersonaId = player.Account.World.Persona.Id, JobId = player.Account.World.Job?.Id ?? "", Seat = player.Seat, Dish = player.Dish,
+            Wanted = player.ShownWanted
         });
 
         /// <summary>Un blocage vaut dans les deux sens.</summary>
@@ -228,7 +234,7 @@ namespace SimsBabi.Server
         void GoOut(Player player)
         {
             World world = player.Account.World;
-            if (player.Instance != null || !world.HasHome) return;
+            if (player.Instance != null || !world.HasHome || world.Law.IsJailed) return;
             District district = DistrictOf(world.Commune.Id);
             Enter(player, district, district.Choose(player.Account));
             SendPlace(player);
@@ -236,7 +242,12 @@ namespace SimsBabi.Server
 
         void GoHome(Player player)
         {
-            if (player.Instance == null) return;
+            if (player.Instance == null || player.Account.World.Law.IsJailed) return;
+            if (player.IsChased)
+            {
+                player.Notify("Pas maintenant : la police te suit. Sème-la d'abord.");
+                return;
+            }
             Leave(player);
             player.Account.World.SetOutside(false);
             SendPlace(player);
@@ -281,7 +292,7 @@ namespace SimsBabi.Server
             player.Walk.At(Now, out MapPoint position, out _);
             MapPoint[] path = StreetMap.Of(player.District.Commune.Id).FindPath(position, target);
             if (path == null) return;
-            player.Walk = new Walk(path, Now);
+            player.Walk = new Walk(path, Now, SpeedOf(player));
             if (player.Seat != RemotePlayer.NoSeat)
             {
                 player.Seat = RemotePlayer.NoSeat;
@@ -394,6 +405,12 @@ namespace SimsBabi.Server
         void Apply(Player player, ClientAction action)
         {
             World world = player.Account.World;
+            if (world.Law.IsJailed && !IsAllowedInPrison(action.Kind))
+            {
+                player.Notify("Pas depuis la prison.");
+                SendLife(player);
+                return;
+            }
             switch (action.Kind)
             {
                 case ActionKind.Say: Say(player, action.Text); break;
@@ -414,7 +431,10 @@ namespace SimsBabi.Server
                     break;
                 case ActionKind.TakeJob:
                     Job job = Job.Find(action.Text);
-                    if (job != null && job != world.Job && !world.TakeJob(job)) player.Notify(world.WhyCannotTake(job));
+                    if (job == null || job == world.Job) break;
+                    string refusal = world.WhyCannotTake(job);
+                    if (refusal != null) player.Notify(refusal);
+                    else world.TakeJob(job);
                     break;
                 case ActionKind.DoActivity:
                     Activity activity = Activity.All.FirstOrDefault(a => a.Id == action.Text);
@@ -469,6 +489,10 @@ namespace SimsBabi.Server
                 case ActionKind.StandUp: StandUp(player); break;
                 case ActionKind.OrderDish: OrderDish(player, Dish.Find(action.Text)); break;
                 case ActionKind.TreatTable: TreatTable(player, Dish.Find(action.Text)); break;
+                case ActionKind.Surrender: Surrender(player); break;
+                case ActionKind.Arrest: ArrestPlayer(player, action.Text); break;
+                case ActionKind.CallPolice: CallPolice(player, action.Text); break;
+                case ActionKind.WorkInPrison: world.Law.WorkInPrison(); break;
             }
             SendLife(player);
         }
@@ -604,6 +628,11 @@ namespace SimsBabi.Server
                 return;
             }
             if (friend.Instance == player.Instance) return;
+            if (friend.Account.World.Law.IsJailed || player.IsChased)
+            {
+                player.Notify(player.IsChased ? "Pas maintenant : la police te suit." : $"{friend.Account.Name} est en prison.");
+                return;
+            }
             if (friend.Instance.Players.Count >= District.CapacityForFriends)
             {
                 player.Notify($"Le quartier de {friend.Account.Name} est plein.");
@@ -673,6 +702,7 @@ namespace SimsBabi.Server
         {
             long now = Now;
             double gameTime = SharedTime.At(utcNow());
+            TickPolice(now);
             foreach (Player player in players.Values.ToArray())
             {
                 if (!player.IsConnected)
@@ -684,6 +714,7 @@ namespace SimsBabi.Server
                 bool isHome = player.Instance == null;
                 player.NextLife = now + (isHome ? HomeMilliseconds : LifeMilliseconds);
                 player.Account.World.AdvanceTo(gameTime, true);
+                SyncPrison(player);
                 if (IsSeated(player) && TableOf(player).Count > 0)
                     player.Account.World.ShareTable((float)(LifeMilliseconds / 1000.0 * SharedTime.GameMinutesPerSecond));
                 if (!isHome || now >= player.NextFullLife) SendLife(player);

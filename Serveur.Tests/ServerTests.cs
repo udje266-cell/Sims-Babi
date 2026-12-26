@@ -500,6 +500,70 @@ namespace SimsBabi.Server.Tests
             Assert.That(koffi.Player.Dish, Is.Not.Zero);
         }
 
+        /// <summary>Travaille dans l'illégal jusqu'à être recherché, sans sortir de chez soi.</summary>
+        void BecomeWanted(Phone phone)
+        {
+            Do(phone, ActionKind.TakeJob, "essence");
+            for (int day = 0; day < 40 && phone.World.Law.Wanted == 0; day++)
+            {
+                // Une arrestation au travail peut tomber avant : on attend la sortie et on recommence.
+                if (phone.World.Job == null) Do(phone, ActionKind.TakeJob, "essence");
+                Wait(1800);
+                Wait(1800);
+            }
+            Assert.That(phone.World.Law.Wanted, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void Prison_TakesTheCash_ClosesTheStreet_AndEnds()
+        {
+            Phone aya = Join("Aya");
+            Do(aya, ActionKind.MoveHome, "yopougon", (int)HousingType.Studio);
+            Do(aya, ActionKind.Surrender);
+            Assert.That(aya.World.Law.IsJailed, Is.False, "on n'arrête que les joueurs recherchés");
+
+            BecomeWanted(aya);
+            Do(aya, ActionKind.Surrender);
+            Assert.That(aya.World.Law.IsJailed);
+            Assert.That(aya.World.Money, Is.Zero);
+            Assert.That(aya.World.Job, Is.Null);
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo(StreetMap.PrisonId));
+
+            Do(aya, ActionKind.GoHome);
+            Assert.That(aya.Player.Instance, Is.Not.Null, "on ne sort pas en touchant Rentrer");
+            Wait(3601);
+            Assert.That(aya.World.Law.IsJailed, Is.False);
+            Assert.That(aya.Player.Instance, Is.Null, "libre, et chez soi");
+            Do(aya, ActionKind.TakeJob, Job.PoliceId);
+            Assert.That(aya.World.Job, Is.Null, "casier judiciaire");
+        }
+
+        [Test]
+        public void Police_CatchesAWantedPlayerWhoStandsStill()
+        {
+            Phone aya = Join("Aya");
+            Do(aya, ActionKind.MoveHome, "yopougon", (int)HousingType.Studio);
+            BecomeWanted(aya);
+            Do(aya, ActionKind.GoOut);
+            StreetMap street = StreetMap.Of("yopougon");
+            aya.Player.Walk = Walk.Standing(street.Spawn, new DateTimeOffset(now).ToUnixTimeMilliseconds());
+            for (int i = 0; i < 2400 && !aya.World.Law.IsJailed && aya.World.Law.Wanted > 0; i++) Wait(0.5);
+            Assert.That(aya.World.Law.IsJailed || aya.World.Law.Wanted == 0);
+            Assert.That(aya.All(ServerMessage.PlayerHere).Count, Is.GreaterThan(1), "les policiers sont visibles");
+        }
+
+        [Test]
+        public void HonestPlayers_AreNeverSearchedNorArrested()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
+            int money = aya.World.Money;
+            for (int i = 0; i < 600; i++) Wait(0.5);
+            Do(koffi, ActionKind.Arrest, aya.Id);
+            Do(koffi, ActionKind.CallPolice, aya.Id);
+            Assert.That(aya.World.Money, Is.EqualTo(money));
+            Assert.That(aya.World.Law.IsJailed, Is.False);
+        }
+
         [Test]
         public void WrongTokenOrVersion_IsRefused()
         {

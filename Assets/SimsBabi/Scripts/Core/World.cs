@@ -37,6 +37,7 @@ namespace SimsBabi.Core
         int unpaidPay;
         int lastDay;
         int lastGuestDay;
+        int lastExamDay = -1;
 
         public City City { get; }
         public GameClock Clock { get; private set; } = new GameClock();
@@ -82,6 +83,8 @@ namespace SimsBabi.Core
         public Job Job { get; private set; }
         public int JobLevel { get; private set; } = 1;
         public int DaysWorked { get; private set; }
+        /// <summary>Recherche, prison et casier.</summary>
+        public Law Law { get; }
         public Tontine Tontine { get; private set; } = new Tontine();
         public float Friendship { get; internal set; }
 
@@ -128,6 +131,7 @@ namespace SimsBabi.Core
             for (int i = 0; i < levels.Length; i++) levels[i] = start.Education;
             Grid = new HouseGrid(HomeTemplate.LotWidth, HomeTemplate.LotHeight);
             Player = new SimAgent(this, playerName, HomeTemplate.Entrance, false);
+            Law = new Law(this);
             sims.Add(Player);
             lastDay = Clock.Day;
             ScheduleNextEvent();
@@ -152,7 +156,9 @@ namespace SimsBabi.Core
             {
                 float step = Math.Min(minutes, MaxStepMinutes);
                 minutes -= step;
+                double before = Clock.TotalMinutes;
                 Clock.Advance(step);
+                Law.Tick(before);
                 if (HasHome) Live(step);
                 else lastDay = Clock.Day;
             }
@@ -167,6 +173,7 @@ namespace SimsBabi.Core
             if (Clock.Day != lastDay)
             {
                 lastDay = Clock.Day;
+                Law.NewDay(isOnline);
                 if (Clock.DayOfWeek == 0) CloseMonth();
             }
             if (PendingEvent != null)
@@ -175,7 +182,7 @@ namespace SimsBabi.Core
                 if (Clock.TotalMinutes >= eventExpiresAt)
                     Answer(Array.Find(PendingEvent.Choices, choice => choice.Cost == 0));
             }
-            else if (isOnline && Clock.TotalMinutes >= nextEventAt) TryStartEvent();
+            else if (isOnline && !Law.IsJailed && Clock.TotalMinutes >= nextEventAt) TryStartEvent();
         }
 
         // ---------------------------------------------------------------- Souhaits
@@ -278,7 +285,10 @@ namespace SimsBabi.Core
         public int MovingBudget => Money + Math.Max(0, Deposit - Debt);
 
         public bool CanAfford(Commune commune, HousingType type) =>
-            commune.Offers(type) && commune.EntryCost(type) <= MovingBudget;
+            !Law.IsJailed && commune.Offers(type) && EntryCost(commune, type) <= MovingBudget;
+
+        /// <summary>Ce qu'il faut verser à l'entrée ; un propriétaire demande un mois de plus à qui a un casier.</summary>
+        public int EntryCost(Commune commune, HousingType type) => commune.EntryCost(type) + (Law.RecordDaysLeft > 0 ? commune.Rent(type) : 0);
 
         public bool LivesIn(Commune commune, HousingType type) => Commune == commune && Housing == type && Rent > 0;
 
@@ -286,9 +296,10 @@ namespace SimsBabi.Core
         {
             if (!CanAfford(commune, type) || LivesIn(commune, type)) return false;
             bool isBigger = HasHome && type > Housing;
+            int cost = EntryCost(commune, type);
             LeaveHome();
-            Money -= commune.EntryCost(type);
-            Enter(commune, type, commune.Rent(type), commune.Rent(type) * Core.Housing.DepositMonths);
+            Money -= cost;
+            Enter(commune, type, commune.Rent(type), commune.Rent(type) * Core.Housing.DepositMonths + cost - commune.EntryCost(type));
             if (isBigger) Report(Wish.Deeds.MovedUp);
             Notify($"Bienvenue à {commune.Name} !");
             return true;
@@ -437,6 +448,10 @@ namespace SimsBabi.Core
         /// <summary>Renvoie null si le poste est accessible, sinon la raison du refus.</summary>
         public string WhyCannotTake(Job job)
         {
+            if (Law.IsJailed) return "Tu es en prison";
+            if (job.NeedsCleanRecord && Law.RecordDaysLeft > 0) return $"Casier judiciaire : encore {Law.RecordDaysLeft} jours";
+            if (job.ExamFee > 0 && lastExamDay == Clock.Day) return "Le concours reprend demain";
+            if (Money < job.ExamFee) return $"Le concours coûte {job.ExamFee} F";
             if (job.Field != null && LevelIn(job.Field) < job.Required) return $"Demande : {Degree.Of(job.Required).Name}, {job.Field.Name}";
             if (Money < job.Investment) return $"Il faut {job.Investment} F pour se lancer";
             return null;
@@ -445,12 +460,25 @@ namespace SimsBabi.Core
         public bool TakeJob(Job job)
         {
             if (WhyCannotTake(job) != null) return false;
+            if (job.ExamFee > 0 && !PassExam(job)) return false;
             QuitJob();
             Money -= job.Investment;
             Job = job;
             Notify($"Nouveau travail : {job.Name}");
             return true;
         }
+
+        /// <summary>Un concours payant par jour ; chaque diplôme augmente les chances.</summary>
+        bool PassExam(Job job)
+        {
+            Money -= job.ExamFee;
+            lastExamDay = Clock.Day;
+            if (Random.NextDouble() < ExamChance) return true;
+            Notify("Concours raté. Retente demain ; un diplôme plus élevé aide.");
+            return false;
+        }
+
+        public double ExamChance => 0.4 + 0.12 * (int)Education;
 
         public void QuitJob()
         {
@@ -500,7 +528,7 @@ namespace SimsBabi.Core
 
         void UpdateWork()
         {
-            if (Job == null || !HasHome || !Clock.IsWorkDay || Player.LastWorkDay == Clock.Day) return;
+            if (Job == null || !HasHome || Law.IsJailed || !Clock.IsWorkDay || Player.LastWorkDay == Clock.Day) return;
             float departure = Job.StartHour - CommuteMinutes / 60f;
             float hour = Clock.HourOfDay;
             if (hour < departure || hour >= Job.StartHour + 1) return;
@@ -531,6 +559,9 @@ namespace SimsBabi.Core
                 Notify($"Augmentation ! {PayFor(Job, JobLevel)} F par mois");
             }
             else if (Job.PaidDaily) Notify($"Journée finie : +{pay} F");
+
+            if (Job.IsIllegal) Law.Commit(Job);
+            Law.CheckAtWork(isOnline);
         }
 
         // ---------------------------------------------------------------- Sorties
@@ -538,6 +569,7 @@ namespace SimsBabi.Core
         /// <summary>Renvoie null si l'activité est possible, sinon la raison du refus.</summary>
         public string WhyCannotDo(Activity activity)
         {
+            if (Law.IsJailed) return "Tu es en prison";
             if (Player.State == SimState.Away) return $"{Player.Name} n'est pas à la maison";
             if (Money < activity.Cost) return "Pas assez d'argent";
             if (activity.IsLesson && Study == null) return "Inscris-toi d'abord à l'université";
@@ -786,7 +818,19 @@ namespace SimsBabi.Core
             return true;
         }
 
-        internal void Earn(int amount) => Money += amount;
+        public void Earn(int amount) => Money += amount;
+
+        /// <summary>L'arrestation : tout le liquide part, l'amende s'ajoute aux dettes et le travail est perdu.</summary>
+        internal int SeizeAll(int fine)
+        {
+            int seized = Money;
+            Money = 0;
+            if (HasHome) Debt += fine;
+            QuitJob();
+            RemoveGuest();
+            Player.Teleport(HomeTemplate.Entrance);
+            return seized;
+        }
 
         public void Notify(string message) => Message?.Invoke(message);
 
@@ -808,6 +852,8 @@ namespace SimsBabi.Core
             };
             for (int i = 0; i < levels.Length; i++) data.diplomas[i] = (int)levels[i];
             Player.SaveTo(data);
+            Law.SaveTo(data);
+            data.lastExamDay = lastExamDay;
             foreach (ActiveWish active in wishes) data.wishes.Add(new SaveData.WishState { id = active.Wish.Id, done = active.Done });
             for (int i = 0; i < Needs.Count; i++) data.needs[i] = Player.Needs[(NeedType)i];
             foreach (Furniture item in furniture)
@@ -827,7 +873,7 @@ namespace SimsBabi.Core
             {
                 MonthsPaid = data.monthsPaid, unpaidPay = data.unpaidPay,
                 DaysWorked = data.daysWorked, lastEventId = data.lastEventId, nextEventAt = data.nextEventAt,
-                eventExpiresAt = data.eventExpiresAt, lastGuestDay = data.lastGuestDay
+                eventExpiresAt = data.eventExpiresAt, lastGuestDay = data.lastGuestDay, lastExamDay = data.lastExamDay
             };
             world.ShowLife(data);
             world.ShowHome(data);
@@ -859,6 +905,7 @@ namespace SimsBabi.Core
             Tontine = data.tontine ?? new Tontine();
             Friendship = data.friendship;
             Persona = Persona.Find(data.persona);
+            Law.LoadFrom(data);
             wishes.Clear();
             foreach (SaveData.WishState saved in data.wishes)
             {

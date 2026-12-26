@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 6;
+        public const int Version = 7;
         public const int MaxPacketBytes = 16 * 1024;
         public const int MaxNameLength = 14;
         public const int MaxChatLength = 120;
@@ -76,10 +76,18 @@ namespace SimsBabi.Core.Online
         TreatTable,
         /// <summary>S'inscrire au diplôme suivant d'une filière. Number = rang dans StudyField.All.</summary>
         Enroll,
+        /// <summary>Se livrer à la police : la peine est divisée par deux.</summary>
+        Surrender,
+        /// <summary>Text = joueur recherché, à portée de main. Réservé aux policiers.</summary>
+        Arrest,
+        /// <summary>Text = joueur recherché : les policiers du quartier viennent vers lui.</summary>
+        CallPolice,
+        /// <summary>L'atelier de la prison.</summary>
+        WorkInPrison,
     }
 
     /// <summary>Du serveur vers le téléphone.</summary>
-    public enum ServerMessage : byte { Welcome, Refused, Pong, PlayerHere, PlayerGone, PlayerWalks, Chat, Life, Friends, Notice, ActionDone, Place, Home, Sims }
+    public enum ServerMessage : byte { Welcome, Refused, Pong, PlayerHere, PlayerGone, PlayerWalks, Chat, Life, Friends, Notice, ActionDone, Place, Home, Sims, Chase }
 
     /// <summary>Blocked n'est pas un ami : c'est un joueur que l'on a bloqué.</summary>
     public enum FriendState : byte { Offline, Online, AskedMe, Blocked }
@@ -134,6 +142,13 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Plat sur sa table : rang dans Dish.All plus un, ou 0.</summary>
         public byte Dish;
+
+        /// <summary>Niveau de recherche, de 0 à 3 (voir Law).</summary>
+        public byte Wanted;
+
+        /// <summary>Un policier géré par le serveur, pas un joueur.</summary>
+        public bool IsOfficer => Id.StartsWith(OfficerPrefix, StringComparison.Ordinal);
+        public const string OfficerPrefix = "police-";
     }
 
     public sealed class Friend
@@ -174,13 +189,13 @@ namespace SimsBabi.Core.Online
 
         public PacketWriter Add(Walk walk)
         {
-            Add(walk.StartedAt).Add((byte)walk.Points.Length);
+            Add(walk.StartedAt).Add((byte)Math.Round(walk.Speed * 10f)).Add((byte)walk.Points.Length);
             foreach (MapPoint p in walk.Points) Add(p.X).Add(p.Y);
             return this;
         }
 
         public PacketWriter Add(RemotePlayer player) => 
-            Add(player.Id).Add(player.Name).Add(player.Look).Add(player.PersonaId).Add(player.JobId).Add(player.Walk).Add(player.Seat).Add(player.Dish);
+            Add(player.Id).Add(player.Name).Add(player.Look).Add(player.PersonaId).Add(player.JobId).Add(player.Walk).Add(player.Seat).Add(player.Dish).Add(player.Wanted);
 
         /// <summary>Situation du joueur, pour World.ShowLife. Les prochains événements restent secrets.</summary>
         public PacketWriter AddLife(SaveData data)
@@ -190,6 +205,8 @@ namespace SimsBabi.Core.Online
             foreach (int diploma in data.diplomas) Add((byte)diploma);
             Add(data.rent).Add(data.deposit).Add(data.debt).Add((byte)data.unpaidMonths);
             Add(data.jobId).Add(data.jobLevel);
+            Add((byte)data.wanted).Add((byte)data.arrests).Add(data.recordUntilDay).Add(data.clues);
+            writer.Write(data.jailUntil);
             Add((byte)(data.tontine.IsActive ? 1 : 0)).Add((byte)data.tontine.RoundsDone);
             Add(data.friendship).Add(data.persona).Add(data.pendingEventId);
             writer.Write(data.powerBackAt);
@@ -247,14 +264,15 @@ namespace SimsBabi.Core.Online
         public Walk Walk()
         {
             long startedAt = Long();
+            float speed = Byte() / 10f;
             var points = new MapPoint[Byte()];
             for (int i = 0; i < points.Length; i++) points[i] = new MapPoint(Float(), Float());
-            return new Walk(points, startedAt);
+            return new Walk(points, startedAt, speed);
         }
 
         public RemotePlayer Player() => new RemotePlayer
         {
-            Id = Text(), Name = Text(), Look = Look(), PersonaId = Text(), JobId = Text(), Walk = Walk(), Seat = Byte(), Dish = Byte()
+            Id = Text(), Name = Text(), Look = Look(), PersonaId = Text(), JobId = Text(), Walk = Walk(), Seat = Byte(), Dish = Byte(), Wanted = Byte()
         };
 
         int[] Diplomas()
@@ -270,6 +288,7 @@ namespace SimsBabi.Core.Online
             {
                 totalMinutes = reader.ReadDouble(), money = Int(), provisions = Int(), gas = Float(), studyField = Byte() - 1, lessonsDone = Byte(), diplomas = Diplomas(),
                 rent = Int(), deposit = Int(), debt = Int(), unpaidMonths = Byte(), jobId = Text(), jobLevel = Int(),
+                wanted = Byte(), arrests = Byte(), recordUntilDay = Int(), clues = Float(), jailUntil = reader.ReadDouble(),
                 tontine = new Tontine { IsActive = Byte() == 1, RoundsDone = Byte() },
                 friendship = Float(), persona = Text(), pendingEventId = Text(), powerBackAt = reader.ReadDouble()
             };

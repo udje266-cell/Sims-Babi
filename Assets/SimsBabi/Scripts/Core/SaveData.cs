@@ -50,6 +50,11 @@ namespace SimsBabi.Core
         public int housing, rent, deposit, debt, unpaidMonths, monthsPaid;
         public string jobId;
         public int jobLevel, daysWorked, unpaidPay, lastWorkDay, lastGuestDay;
+
+        /// <summary>Recherche et prison (voir Law) ; lastExamDay = dernier concours passé.</summary>
+        public int wanted, arrests, recordUntilDay, lastCrimeDay, lastExamDay = -1;
+        public float clues;
+        public double jailUntil;
         public Tontine tontine;
         public float friendship;
         public string persona;

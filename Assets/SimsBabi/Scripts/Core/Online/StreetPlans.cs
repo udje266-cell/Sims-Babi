@@ -17,7 +17,7 @@ namespace SimsBabi.Core.Online
         {
             foreach (StreetMap map in new[]
             {
-                Yopougon(), Abobo(), Adjame(), Attecoube(), Cocody(), Plateau(), Treichville(), Marcory(), Koumassi(), PortBouet(), Bingerville()
+                Yopougon(), Abobo(), Adjame(), Attecoube(), Cocody(), Plateau(), Treichville(), Marcory(), Koumassi(), PortBouet(), Bingerville(), Prison()
             }) Maps.Add(map.CommuneId, map);
         }
 
@@ -303,6 +303,17 @@ namespace SimsBabi.Core.Online
             .Place("Palais du Gouverneur", 42, 47).Place("Jardin botanique", 16, 30).Place("Le bourg", 74, 44).Build();
 
         /// <summary>Petit vocabulaire pour écrire un plan à la suite.</summary>
+        /// <summary>La cour de la prison : des murs, des bancs, un atelier. Ce n'est pas une commune, on n'y habite pas.</summary>
+        static StreetMap Prison() => new Plan(StreetMap.PrisonId, 44, 34, 22, 15, Laterite)
+            .Zone(Paving, 2, 2, 42, 32).Zone(Tiles, 28, 20, 42, 32)
+            .Fence(2, 2, 4).Fence(2, 32, 4)
+            .Put("cloture", 2, 7, 90).Put("cloture", 2, 17, 90).Put("cloture", 2, 27, 90).Put("cloture", 42, 7, 90).Put("cloture", 42, 17, 90).Put("cloture", 42, 27, 90)
+            .Put("immeuble_balcons", 12, 38, 0).Put("immeuble_balcons", 30, 38, 0)
+            .Put("table", 10, 11, 0).Put("banc", 10, 9.4f, 180).Put("banc", 10, 12.6f, 0).Put("table", 16, 18, 0).Put("banc", 16, 16.4f, 180).Put("banc", 16, 19.6f, 0)
+            .Put("banc", 24, 6, 0).Put("banc", 32, 6, 0).Put("banc", 24, 27, 180).Put("table", 32, 26, 0).Put("table", 37, 26, 0)
+            .Lamps(5, 4.5f, 34, 0, 2).Lamps(5, 29.5f, 34, 0, 2)
+            .Place("Cour", 22, 16).Place("Atelier", 34, 23).Build();
+
         sealed class Plan
         {
             readonly string communeId;

@@ -9,6 +9,8 @@ namespace SimsBabi.Server
     {
         public int Number;
         public readonly List<Player> Players = new List<Player>();
+        public readonly List<Officer> Officers = new List<Officer>();
+        public long NextPolice;
     }
 
     /// <summary>

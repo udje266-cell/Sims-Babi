@@ -33,6 +33,22 @@ namespace SimsBabi.Core
         /// <summary>Payé chaque soir (informel) plutôt qu'en fin de mois.</summary>
         public bool PaidDaily;
 
+        /// <summary>Métier illégal : payé en liquide, et chaque journée laisse ce nombre d'indices (voir Law).</summary>
+        public int Clues;
+        public bool IsIllegal => Clues > 0;
+
+        /// <summary>Fermé à ceux qui ont un casier.</summary>
+        public bool NeedsCleanRecord;
+
+        /// <summary>Prix du concours d'entrée ; 0 s'il n'y en a pas.</summary>
+        public int ExamFee;
+
+        /// <summary>Nom de chaque échelon, ou null.</summary>
+        public string[] Grades;
+
+        public const string PoliceId = "police";
+        public bool IsPolice => Id == PoliceId;
+
         /// <summary>+10 % par échelon.</summary>
         public int PayAtLevel(int level) => MonthlyPay * (10 + level - 1) / 10;
 
@@ -44,10 +60,12 @@ namespace SimsBabi.Core
             new Job { Id = "coiffure", Name = "Coiffure et tresses", CommuneId = "treichville", MonthlyPay = 150000, StartHour = 9, EndHour = 18, PaidDaily = true },
             new Job { Id = "garba", Name = "Mon point de garba", CommuneId = "yopougon", MonthlyPay = 300000, StartHour = 8, EndHour = 19, PaidDaily = true, Investment = 250000 },
             new Job { Id = "caisse", Name = "Caisse en supermarché", CommuneId = "cocody", MonthlyPay = 110000, StartHour = 8, EndHour = 17, Required = Education.Bac },
+            new Job { Id = PoliceId, Name = "Police municipale", CommuneId = "plateau", MonthlyPay = 180000, StartHour = 8, EndHour = 18, ExamFee = 10000, NeedsCleanRecord = true,
+                Grades = new[] { "Gardien de la paix", "Brigadier", "Sergent", "Adjudant", "Commissaire" } },
 
             new Job { Id = "comptable", Name = "Comptable", CommuneId = "plateau", MonthlyPay = 220000, StartHour = 8, EndHour = 17, Required = Education.Bts, Field = StudyField.Finance },
             new Job { Id = "controleur", Name = "Contrôle de gestion", CommuneId = "plateau", MonthlyPay = 300000, StartHour = 8, EndHour = 17, Required = Education.Licence, Field = StudyField.Finance },
-            new Job { Id = "banque", Name = "Banque d'affaires", CommuneId = "plateau", MonthlyPay = 450000, StartHour = 8, EndHour = 18, Required = Education.Master, Field = StudyField.Finance },
+            new Job { Id = "banque", NeedsCleanRecord = true, Name = "Banque d'affaires", CommuneId = "plateau", MonthlyPay = 450000, StartHour = 8, EndHour = 18, Required = Education.Master, Field = StudyField.Finance },
             new Job { Id = "directeur", Name = "Direction financière", CommuneId = "plateau", MonthlyPay = 700000, StartHour = 9, EndHour = 18, Required = Education.Doctorat, Field = StudyField.Finance },
 
             new Job { Id = "soignant", Name = "Aide aux soins", CommuneId = "treichville", MonthlyPay = 180000, StartHour = 7, EndHour = 16, Required = Education.Bts, Field = StudyField.Health },
@@ -63,12 +81,18 @@ namespace SimsBabi.Core
             new Job { Id = "juriste", Name = "Assistance juridique", CommuneId = "plateau", MonthlyPay = 200000, StartHour = 8, EndHour = 17, Required = Education.Bts, Field = StudyField.Law },
             new Job { Id = "clerc", Name = "Étude de notaire", CommuneId = "plateau", MonthlyPay = 290000, StartHour = 8, EndHour = 17, Required = Education.Licence, Field = StudyField.Law },
             new Job { Id = "avocat", Name = "Avocat au barreau", CommuneId = "plateau", MonthlyPay = 480000, StartHour = 9, EndHour = 18, Required = Education.Master, Field = StudyField.Law },
-            new Job { Id = "magistrat", Name = "Magistrature", CommuneId = "plateau", MonthlyPay = 700000, StartHour = 8, EndHour = 16, Required = Education.Doctorat, Field = StudyField.Law },
+            new Job { Id = "magistrat", NeedsCleanRecord = true, Name = "Magistrature", CommuneId = "plateau", MonthlyPay = 700000, StartHour = 8, EndHour = 16, Required = Education.Doctorat, Field = StudyField.Law },
 
             new Job { Id = "animateur", Name = "Animation scolaire", CommuneId = "abobo", MonthlyPay = 160000, StartHour = 8, EndHour = 15, Required = Education.Bts, Field = StudyField.Teaching },
             new Job { Id = "enseignant", Name = "Enseignement", CommuneId = "yopougon", MonthlyPay = 240000, StartHour = 7, EndHour = 15, Required = Education.Licence, Field = StudyField.Teaching },
             new Job { Id = "proviseur", Name = "Direction de lycée", CommuneId = "yopougon", MonthlyPay = 400000, StartHour = 7, EndHour = 16, Required = Education.Master, Field = StudyField.Teaching },
             new Job { Id = "professeur", Name = "Professorat d'université", CommuneId = "cocody", MonthlyPay = 650000, StartHour = 9, EndHour = 16, Required = Education.Doctorat, Field = StudyField.Teaching },
+
+            // Illégaux : environ deux fois mieux payés qu'un métier sans diplôme, jusqu'au jour où l'on se fait prendre.
+            new Job { Id = "billets", Name = "Faux billets de concert", CommuneId = "treichville", MonthlyPay = 260000, StartHour = 15, EndHour = 22, PaidDaily = true, Clues = 16 },
+            new Job { Id = "contrefacon", Name = "Contrefaçon", CommuneId = "adjame", MonthlyPay = 300000, StartHour = 9, EndHour = 18, PaidDaily = true, Clues = 18 },
+            new Job { Id = "arnaque", Name = "Arnaque en ligne", CommuneId = "yopougon", MonthlyPay = 360000, StartHour = 13, EndHour = 22, PaidDaily = true, Clues = 22 },
+            new Job { Id = "essence", Name = "Trafic d'essence", CommuneId = "port-bouet", MonthlyPay = 420000, StartHour = 10, EndHour = 20, PaidDaily = true, Clues = 26 },
         };
 
         /// <summary>Métier qu'un diplôme ouvre dans une filière.</summary>

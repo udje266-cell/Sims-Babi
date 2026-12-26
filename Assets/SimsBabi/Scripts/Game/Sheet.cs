@@ -13,7 +13,8 @@ namespace SimsBabi.Game
         /// <summary>Métiers qui ont leur propre image ; les autres montrent une mallette.</summary>
         static readonly Dictionary<string, string> JobPictures = new Dictionary<string, string>
         {
-            { "apprenti", "gbaka" }, { "livreur", "colis" }, { "garba", "garba" }, { "caisse", "marche" },
+            { "apprenti", "gbaka" }, { "livreur", "colis" }, { "garba", "garba" }, { "caisse", "marche" }, { "police", "police" },
+            { "billets", "billets" }, { "contrefacon", "contrefacon" }, { "arnaque", "desk" }, { "essence", "essence" },
         };
         static readonly Dictionary<string, string> EventIcons = new Dictionary<string, string>
         {
@@ -216,10 +217,12 @@ namespace SimsBabi.Game
                 string picture = job.Field != null ? job.Field.Picture : JobPictures.TryGetValue(job.Id, out string own) ? own : "travail";
                 entries.Add(new Entry
                 {
-                    Picture = picture, Title = job.Name, Line = isMine ? "Ton poste" : job.Field == null ? commune : $"{Degree.Of(job.Required).Name}, {job.Field.Name}", Price = Ui.Money(pay), IsLocked = problem != null, IsMine = isMine,
+                    Picture = picture, Title = job.Name, Line = isMine ? "Ton poste" : job.IsIllegal ? "Illégal, sans diplôme" : job.ExamFee > 0 ? "Sur concours" : job.Field == null ? commune : $"{Degree.Of(job.Required).Name}, {job.Field.Name}", Price = Ui.Money(pay), IsLocked = problem != null, IsMine = isMine,
                     ShowDetail = (detail, width) =>
                     {
-                        string level = job.Field == null ? "Le bac suffit." : $"Diplôme demandé : {Degree.Of(job.Required).Name}, {job.Field.Name}.";
+                        string level = job.IsIllegal ? "Risque de prison : on y perd tout son liquide."
+                            : job.ExamFee > 0 ? $"Concours à {Ui.Money(job.ExamFee)}, {world.ExamChance * 100:0} % de chances."
+                            : job.Field == null ? "Le bac suffit." : $"Diplôme demandé : {Degree.Of(job.Required).Name}, {job.Field.Name}.";
                         AddHead(detail, width, picture, job.Name, $"À {commune}. {level}" + (job.PaidDaily ? " Payé chaque soir." : ""));
                         AddTile(detail, width, 0, 2, "argent", Ui.Money(pay), "Par mois", Ui.Gain);
                         AddTile(detail, width, 1, 2, "horloge", $"{job.StartHour}h-{job.EndHour}h", "Horaires", Color.white);
@@ -227,10 +230,10 @@ namespace SimsBabi.Game
                         if (job.Investment > 0) AddTile(detail, width, 3, 2, "tontine", Ui.Money(job.Investment), "Mise de départ", Ui.Warning);
                         if (isMine)
                         {
-                            Ui.Badge(detail, new Rect(28f, ContentHeight - 124f, width - 56f, 100f), $"Ton poste, échelon {world.JobLevel} sur {Job.MaxLevel}", Ui.Card);
+                            Ui.Badge(detail, new Rect(28f, ContentHeight - 124f, width - 56f, 100f), job.Grades != null ? $"Ton grade : {job.Grades[world.JobLevel - 1]}" : $"Ton poste, échelon {world.JobLevel} sur {Job.MaxLevel}", Ui.Card);
                             return;
                         }
-                        AddAction(detail, width, "Accepter", "", problem, () =>
+                        AddAction(detail, width, job.ExamFee > 0 ? "Concours" : "Accepter", job.ExamFee > 0 ? Ui.Money(job.ExamFee) : "", problem, () =>
                         {
                             Close();
                             client.Do(ActionKind.TakeJob, job.Id);

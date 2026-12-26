@@ -88,6 +88,9 @@ namespace SimsBabi.Core.Online
 
         public const float TrenchDepth = 5f;
 
+        /// <summary>Plan de la prison, demandé comme celui d'une commune.</summary>
+        public const string PrisonId = "prison";
+
         public readonly string CommuneId;
         public readonly int Width, Depth;
         public readonly MapPoint Spawn;
@@ -209,6 +212,24 @@ namespace SimsBabi.Core.Online
                 reach = distance;
             }
             return best;
+        }
+
+        /// <summary>Les endroits où l'on échappe aux regards si l'on ne bouge plus.</summary>
+        static readonly HashSet<string> Shelters = new HashSet<string>
+        {
+            "maquis", "cour", "halle", "garbadrome", "etals_vivres", "etals_pagnes", "etals_telephones", "buisson", "bambou"
+        };
+
+        public bool IsShelter(MapPoint point)
+        {
+            const float reach = 1.5f;
+            foreach (StreetProp prop in Props)
+            {
+                if (!Shelters.Contains(prop.Model)) continue;
+                MapPoint local = prop.ToLocal(point.X, point.Y);
+                if (Math.Abs(local.X) < prop.Size.X / 2f + reach && Math.Abs(local.Y) < prop.Size.Y / 2f + reach) return true;
+            }
+            return false;
         }
 
         public static bool IsWet(Ground ground) => ground == Ground.Water || ground == Ground.Pool;

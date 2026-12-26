@@ -38,6 +38,14 @@ namespace SimsBabi.Server
         /// <summary>Joueurs déjà signalés depuis la connexion : un seul signalement chacun.</summary>
         public readonly HashSet<string> Reported = new HashSet<string>();
 
+        /// <summary>Un policier l'a vu : la poursuite dure jusqu'à cette heure, repoussée tant qu'il reste en vue. 0 sinon.</summary>
+        public long ChasedUntil;
+        public bool IsChased => ChasedUntil > 0;
+
+        /// <summary>Niveau de recherche connu des autres téléphones.</summary>
+        public byte ShownWanted;
+        public long NextSearch, NextCall;
+
         public bool IsConnected => Connection != null;
 
         public void Send(PacketWriter packet) => Connection?.Send(packet.ToArray());

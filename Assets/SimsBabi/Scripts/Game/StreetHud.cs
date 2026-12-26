@@ -22,7 +22,8 @@ namespace SimsBabi.Game
         readonly List<string> lines = new List<string>();
         readonly NeedChips needs;
         readonly Purse purse;
-        readonly GameObject requestBadge;
+        readonly GameObject requestBadge, freeDock;
+        readonly LawHud law;
         readonly FriendsPanel friends;
         InputField input;
         RectTransform card;
@@ -52,6 +53,7 @@ namespace SimsBabi.Game
             BuildChat();
 
             RectTransform dock = Ui.Dock(root, 1f, -Ui.Margin, 2);
+            freeDock = dock.gameObject;
             Ui.DockButton(dock, 0, "Rentrer", "maison", () => client.Do(ActionKind.GoHome));
             Transform button = Ui.DockButton(dock, 1, "Amis", "groupe", () =>
             {
@@ -60,6 +62,7 @@ namespace SimsBabi.Game
             });
             requestBadge = Ui.Box(button, new Rect(82f, 8f, 28f, 28f), Ui.Accent, "_rond").gameObject;
 
+            law = new LawHud(root, client);
             Maquis = new MaquisMenu(root, client);
             friends = new FriendsPanel(root, client, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 144f), friend => ShowPlayer(friend.Id, friend.Name), null);
             client.ChatReceived += AddChat;
@@ -113,14 +116,18 @@ namespace SimsBabi.Game
         /// <summary>Fiche ouverte en touchant un joueur.</summary>
         public void ShowPlayer(string id, string name)
         {
-            friends.Close();
-            RectTransform panel = OpenCard(new Vector2(480f, PlayerHeader + 3f * RowHeight + 8f));
             // Un ami qui n'est pas dans cette rue n'a que son prénom.
             bool isHere = client.Players.TryGetValue(id, out RemotePlayer player);
+            if (isHere && player.IsOfficer) return;
+            bool isWanted = isHere && player.Wanted > 0;
+            friends.Close();
+            RectTransform panel = OpenCard(new Vector2(480f, PlayerHeader + (isWanted ? 4f : 3f) * RowHeight + 8f));
             Job job = isHere ? Job.Find(player.JobId) : null;
             Ui.Label(panel, new Rect(26f, 14f, 340f, isHere ? 50f : 86f), name, Ui.Heading);
             if (isHere) Ui.Label(panel, new Rect(26f, 62f, 340f, 40f), Persona.Find(player.PersonaId).Name, Ui.Small, Ui.Muted);
-            if (job != null) Ui.Label(panel, new Rect(26f, 102f, 428f, 40f), job.Name, Ui.Small, Ui.Muted);
+            if (isWanted) Ui.Label(panel, new Rect(26f, 102f, 428f, 40f), $"Recherché, {player.Wanted} étoile{(player.Wanted > 1 ? "s" : "")}", Ui.Small, Ui.Warning);
+            // Un métier illégal ne se lit pas sur la fiche.
+            else if (job != null && !job.IsIllegal) Ui.Label(panel, new Rect(26f, 102f, 428f, 40f), job.Name, Ui.Small, Ui.Muted);
             Friend friend = null;
             foreach (Friend f in client.Friends)
                 if (f.Id == id) friend = f;
@@ -133,6 +140,10 @@ namespace SimsBabi.Game
             else Act(0, "Retirer de mes amis", Ui.Card, "fermer", ActionKind.RemoveFriend);
             Act(1, "Bloquer", Ui.Card, "alerte", ActionKind.Block);
             AddRow(panel, 2, "Signaler", Ui.Red, () => ShowReport(id, name), "drapeau", PlayerHeader);
+            if (!isWanted) return;
+            Job mine = client.World.Job;
+            if (mine != null && mine.IsPolice) Act(3, "Arrêter", Ui.Accent, "police", ActionKind.Arrest);
+            else Act(3, "Appeler la police", Ui.Card, "police", ActionKind.CallPolice);
         }
 
         static void AddRow(RectTransform panel, int row, string label, Color color, Action onClick, string icon = null, float header = HeaderHeight) =>
@@ -158,6 +169,9 @@ namespace SimsBabi.Game
             place.text = client.InstanceName;
             World life = client.World;
             purse.Tick(life, now);
+            law.Tick(life);
+            bool isFree = life == null || !life.Law.IsJailed;
+            if (freeDock.activeSelf != isFree) freeDock.SetActive(isFree);
             if (life != null) needs.Tick(life.Player.Needs);
 
             friends.Tick();

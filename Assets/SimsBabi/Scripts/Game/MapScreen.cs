@@ -145,8 +145,8 @@ namespace SimsBabi.Game
                 Image card = Ui.Box(detail, area, Ui.Card);
                 Ui.Label(card.transform, new Rect(22f, 6f, 340f, 42f), Housing.Label(type), 27);
                 Ui.Label(card.transform, new Rect(22f, 46f, 340f, 38f), $"{Ui.Money(selected.Rent(type))} par mois", Ui.Small, Ui.Muted);
-                int missing = selected.EntryCost(type) - world.MovingBudget;
-                Ui.Label(card.transform, new Rect(22f, 84f, 340f, 38f), affordable || isHome ? $"À l'entrée : {Ui.Money(selected.EntryCost(type))}" : $"Il manque {Ui.Money(missing)}",
+                int missing = world.EntryCost(selected, type) - world.MovingBudget;
+                Ui.Label(card.transform, new Rect(22f, 84f, 340f, 38f), affordable || isHome ? $"À l'entrée : {Ui.Money(world.EntryCost(selected, type))}" : $"Il manque {Ui.Money(missing)}",
                     Ui.Small, affordable ? Ui.Gain : isHome ? Ui.Muted : Ui.Warning);
                 if (affordable) Ui.Button(card.transform, new Rect(346f, 18f, 180f, Ui.Touch - 4f), "Emménager", Ui.Accent, () => MoveIn(type), 27);
                 else if (isHome) Ui.Badge(card.transform, new Rect(366f, 42f, 150f, 44f), "Chez toi", Ui.Accent);
