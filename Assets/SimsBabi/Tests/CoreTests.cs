@@ -127,10 +127,10 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual("shower", shower.Definition.Id);
             world.Player.Command(SimOrder.Use(shower));
             world.Tick(8f);
-            Assert.AreSame(world.Player, shower.User);
+            Assert.IsTrue(shower.IsUsedBy(world.Player));
             world.Tick(30f);
             Assert.Greater(world.Player.Needs[NeedType.Hygiene], 90f);
-            Assert.IsNull(shower.User);
+            Assert.IsFalse(shower.IsFull);
         }
 
         [Test]
@@ -577,6 +577,92 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual(world.Phone.FreeLeft(Usage.Call), copy.Phone.FreeLeft(Usage.Call));
             Assert.AreEqual(100000, copy.Wave.Balance);
             Assert.AreEqual(1, copy.Wave.History.Count);
+        }
+
+        static SimAgent Visitor(World host, out World own, string id = "k1")
+        {
+            own = new World(Abidjan.City, "Koffi", 2, start: new StartPoint { Money = 50000, Education = Education.Bac });
+            return host.Welcome(id, "Koffi", new Online.PlayerLook(), own);
+        }
+
+        [Test]
+        public void Visitor_KeepsHisOwnNeeds_AndDoesNotGetTired()
+        {
+            World world = NewWorld();
+            SimAgent visitor = Visitor(world, out World own);
+            Assert.AreSame(own.Player.Needs, visitor.Needs);
+            float hunger = visitor.Needs[NeedType.Hunger];
+            world.Tick(60f);
+            Assert.AreEqual(hunger, visitor.Needs[NeedType.Hunger], "ses besoins baissent dans sa partie, pas deux fois");
+            Assert.IsNull(visitor.Current, "il attend les ordres de son joueur");
+            Assert.AreEqual(1, world.VisitorCount);
+        }
+
+        [Test]
+        public void Visitor_NeedsPermission_ForTheShower()
+        {
+            World world = NewWorld();
+            SimAgent visitor = Visitor(world, out _);
+            FurnitureDefinition shower = Def("shower");
+            Assert.IsNull(world.WhyCannotUse(shower));
+            Assert.IsNotNull(world.WhyCannotUse(shower, visitor));
+            world.SetAccess(true, true);
+            Assert.IsNull(world.WhyCannotUse(shower, visitor));
+        }
+
+        [Test]
+        public void Visitor_PaysForWhatHeCooks()
+        {
+            World world = NewWorld();
+            SimAgent visitor = Visitor(world, out World own);
+            FurnitureDefinition stove = null;
+            foreach (FurnitureDefinition item in FurnitureCatalog.All)
+                if (item.UsesProvision) stove = item;
+            int provisions = world.Provisions, hostMoney = world.Funds, before = own.Funds;
+            world.Consume(stove, visitor);
+            Assert.AreEqual(provisions, world.Provisions);
+            Assert.AreEqual(hostMoney, world.Funds);
+            Assert.AreEqual(before - World.IngredientPrice, own.Funds);
+        }
+
+        [Test]
+        public void Sofa_SeatsTwo_AndNoMore()
+        {
+            World world = NewWorld();
+            Assert.IsTrue(world.TryBuy(Def("sofa"), new Cell(4, 5), 0));
+            Furniture sofa = world.FurnitureAt(new Cell(4, 5));
+            var visitors = new List<SimAgent> { Visitor(world, out _, "a1"), Visitor(world, out _, "b1"), Visitor(world, out _, "c1") };
+            foreach (SimAgent visitor in visitors) visitor.Command(SimOrder.Use(sofa));
+            for (int i = 0; i < 20; i++) world.Tick(0.5f);
+            List<SimAgent> seated = visitors.FindAll(visitor => visitor.State == SimState.Using);
+            Assert.AreEqual(2, seated.Count);
+            Assert.IsTrue(sofa.IsFull);
+            Assert.AreNotEqual(seated[0].Seat, seated[1].Seat);
+            world.SeeOff(seated[0].Id);
+            Assert.IsFalse(sofa.IsFull, "sa place se libère");
+        }
+
+        [Test]
+        public void Door_CanBeClosed_AndHoldsSixFriends()
+        {
+            World world = NewWorld();
+            Assert.IsNull(world.WhyCannotVisit());
+            world.SetAccess(false, false);
+            Assert.IsNotNull(world.WhyCannotVisit());
+            Assert.IsFalse(World.Load(Abidjan.City, world.Save(), 1).IsHomeOpen, "le réglage est gardé");
+            world.SetAccess(true, false);
+            for (int i = 0; i < World.MaxVisitors; i++) Visitor(world, out _, "v" + i);
+            Assert.IsNotNull(world.WhyCannotVisit());
+            Assert.IsNotNull(Homeless(1000).WhyCannotVisit(), "pas de logement");
+        }
+
+        [Test]
+        public void Moving_SendsVisitorsAway()
+        {
+            World world = NewWorld(2000000);
+            Visitor(world, out _);
+            Assert.IsTrue(world.MoveTo(Abidjan.City.Find("yopougon"), HousingType.Studio));
+            Assert.AreEqual(0, world.VisitorCount);
         }
 
         [Test]

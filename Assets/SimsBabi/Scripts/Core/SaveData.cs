@@ -54,6 +54,8 @@ namespace SimsBabi.Core
 
         /// <summary>Part du liquide gagnée illégalement.</summary>
         public int dirtyMoney;
+        /// <summary>Porte ouverte aux amis, puis lit et douche prêtés.</summary>
+        public bool homeOpen = true, lendsBedAndShower;
         public string handsetId = "";
         public List<SimCard> sims = new List<SimCard>();
         public int activeSim, freeDay;

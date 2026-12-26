@@ -678,6 +678,142 @@ namespace SimsBabi.Server.Tests
             Assert.That(aya.World.Phone.FreeLeft(Usage.Call), Is.Zero);
         }
 
+        /// <summary>Aya chez elle, Koffi dans la rue, amis.</summary>
+        (Phone Aya, Phone Koffi) Neighbours()
+        {
+            Phone aya = Join("Aya"), koffi = JoinStreet("Koffi");
+            Do(aya, ActionKind.MoveHome, "yopougon", (int)HousingType.Studio);
+            Befriend(aya, koffi);
+            return (aya, koffi);
+        }
+
+        static string LastPlaceHost(Phone phone)
+        {
+            PacketReader place = phone.All(ServerMessage.Place).Last();
+            place.Text();
+            place.Text();
+            return place.Text();
+        }
+
+        [Test]
+        public void Visit_IsForFriendsOnly_AndHidesTheInsideFromStrangers()
+        {
+            (Phone aya, Phone koffi) = Neighbours();
+            Phone awa = JoinStreet("Awa");
+            awa.Packets.Clear();
+            Do(awa, ActionKind.Visit, aya.Id);
+            Wait(1);
+            Assert.That(awa.Player.Host, Is.Null);
+            Assert.That(aya.World.VisitorCount, Is.Zero);
+            Assert.That(awa.All(ServerMessage.Home), Is.Empty, "l'intérieur ne part pas chez un inconnu");
+
+            Do(koffi, ActionKind.Visit, aya.Id);
+            Wait(1);
+            Assert.That(koffi.Player.Host, Is.SameAs(aya.Player));
+            Assert.That(koffi.Player.Instance, Is.Null);
+            Assert.That(LastPlaceHost(koffi), Is.EqualTo(aya.Id));
+            Assert.That(aya.World.FindVisitor(koffi.Id), Is.Not.Null);
+            PacketReader home = koffi.All(ServerMessage.Home).Last();
+            Assert.That(home.Home().communeId, Is.EqualTo("yopougon"));
+        }
+
+        [Test]
+        public void Visitor_UsesFurniture_ButChangesNothing()
+        {
+            (Phone aya, Phone koffi) = Neighbours();
+            Do(koffi, ActionKind.Visit, aya.Id);
+            Do(koffi, ActionKind.WalkHome, "", Protocol.Encode(new Cell(5, 5)));
+            Assert.That(aya.World.FindVisitor(koffi.Id).State, Is.Not.EqualTo(SimState.Idle));
+
+            var before = aya.World.Furniture.Select(item => item.Definition.Id + item.Origin).ToList();
+            int money = aya.World.Money;
+            Do(koffi, ActionKind.BuyFurniture, "radio", Protocol.Encode(new Cell(5, 6), 0));
+            Do(koffi, ActionKind.SellFurniture, "", Protocol.Encode(new Cell(3, 6)));
+            Do(koffi, ActionKind.ToggleWall, "", Protocol.Encode(new Cell(5, 4), 1));
+            Assert.That(aya.World.Furniture.Select(item => item.Definition.Id + item.Origin), Is.EqualTo(before));
+            Assert.That(aya.World.Money, Is.EqualTo(money));
+
+            // La douche se prête, elle ne se prend pas.
+            Cell shower = aya.World.Furniture.First(item => item.Definition.Id == "shower").Origin;
+            Do(koffi, ActionKind.CancelOrders);
+            Do(koffi, ActionKind.UseFurniture, "", Protocol.Encode(shower));
+            Assert.That(aya.World.FindVisitor(koffi.Id).Current, Is.Null);
+            Do(aya, ActionKind.SetAccess, "", 3);
+            Do(koffi, ActionKind.UseFurniture, "", Protocol.Encode(shower));
+            Assert.That(aya.World.FindVisitor(koffi.Id).Current, Is.Not.Null);
+        }
+
+        [Test]
+        public void Visit_EndsWhenTheFriendshipEnds()
+        {
+            (Phone aya, Phone koffi) = Neighbours();
+            Do(koffi, ActionKind.Visit, aya.Id);
+            Do(aya, ActionKind.RemoveFriend, koffi.Id);
+            Assert.That(koffi.Player.Host, Is.Null);
+            Assert.That(koffi.Player.District.Commune.Id, Is.EqualTo("yopougon"), "il se retrouve devant la porte");
+            Assert.That(aya.World.VisitorCount, Is.Zero);
+            Assert.That(LastPlaceHost(koffi), Is.Empty);
+        }
+
+        [Test]
+        public void Host_ClosesTheDoor_AndSeesFriendsOff()
+        {
+            (Phone aya, Phone koffi) = Neighbours();
+            Do(aya, ActionKind.SetAccess, "", 0);
+            Do(koffi, ActionKind.Visit, aya.Id);
+            Assert.That(koffi.Player.Host, Is.Null);
+            Do(aya, ActionKind.SetAccess, "", 1);
+            Do(koffi, ActionKind.Visit, aya.Id);
+            Assert.That(koffi.Player.Host, Is.Not.Null);
+            Do(aya, ActionKind.SeeOff, koffi.Id);
+            Assert.That(koffi.Player.Host, Is.Null);
+            Assert.That(koffi.Player.Instance, Is.Not.Null);
+        }
+
+        [Test]
+        public void Visit_EndsWhenTheHostLeavesTheGame_OrMoves()
+        {
+            (Phone aya, Phone koffi) = Neighbours();
+            Do(koffi, ActionKind.Visit, aya.Id);
+            Do(aya, ActionKind.MoveHome, "abobo", (int)HousingType.Studio);
+            Wait(1);
+            Assert.That(koffi.Player.Host, Is.Null);
+            Assert.That(koffi.Player.District.Commune.Id, Is.EqualTo("yopougon"), "la rue de l'ancienne maison");
+
+            Do(koffi, ActionKind.Visit, aya.Id);
+            Assert.That(koffi.Player.Host, Is.Not.Null);
+            server.Disconnect(aya.Player, aya);
+            Wait(600);
+            Assert.That(koffi.Player.Host, Is.Null);
+            Assert.That(koffi.Player.District.Commune.Id, Is.EqualTo("abobo"));
+            Do(koffi, ActionKind.Visit, aya.Id);
+            Assert.That(koffi.Player.Host, Is.Null, "personne n'ouvre");
+        }
+
+        [Test]
+        public void Visitor_TalksInside_AndGoesHome()
+        {
+            (Phone aya, Phone koffi) = Neighbours();
+            Phone awa = JoinStreet("Awa");
+            Do(koffi, ActionKind.Visit, aya.Id);
+            Do(koffi, ActionKind.Say, "belle maison dis donc");
+            PacketReader heard = aya.All(ServerMessage.HomeChat).Single();
+            Assert.That(heard.Text(), Is.EqualTo("Koffi"));
+            Assert.That(heard.Text(), Is.EqualTo("belle maison dis donc"));
+            Assert.That(awa.Chats, Is.Empty);
+            Assert.That(awa.All(ServerMessage.HomeChat), Is.Empty);
+
+            // Les deux téléphones montrent les deux personnes, chacun à sa place.
+            Wait(1);
+            Assert.That(Mirror(aya).FindVisitor(koffi.Id), Is.Not.Null);
+
+            Do(koffi, ActionKind.GoHome);
+            Wait(1);
+            Assert.That(aya.World.VisitorCount, Is.Zero);
+            Assert.That(koffi.World.IsOutside, Is.False);
+            Assert.That(koffi.World.Player.IsHome);
+        }
+
         [Test]
         public void HonestPlayers_AreNeverSearchedNorArrested()
         {

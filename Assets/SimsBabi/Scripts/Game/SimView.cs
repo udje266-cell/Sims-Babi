@@ -67,7 +67,7 @@ namespace SimsBabi.Game
                         break;
                     case "sofa":
                         clip = "Sit";
-                        position = onItem + itemRotation * new Vector3(-0.35f, SitDrop, -0.1f);
+                        position = onItem + itemRotation * new Vector3(-0.35f + 0.7f * Sim.Seat, SitDrop, -0.1f);
                         rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
                         break;
                     case "toilet":

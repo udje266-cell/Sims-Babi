@@ -30,6 +30,12 @@ namespace SimsBabi.Core
         /// <summary>Points d'ambiance ajoutés à la maison.</summary>
         public int Decor;
 
+        /// <summary>Nombre de personnes qui s'en servent en même temps.</summary>
+        public int Seats = 1;
+
+        /// <summary>Lit et douche : un ami demande avant de s'en servir.</summary>
+        public bool IsPrivate => Need == NeedType.Energy || Need == NeedType.Hygiene;
+
         public bool IsUsable => Need.HasValue || IncomePerHour > 0;
 
         public int ResaleValue => Price * 7 / 10;
@@ -52,9 +58,9 @@ namespace SimsBabi.Core
             new FurnitureDefinition { Id = "shower", Name = "Douche", ActionLabel = "Se douche", Price = 45000,
                 Need = NeedType.Hygiene, GainPerHour = 220f },
             new FurnitureDefinition { Id = "sofa", Name = "Canapé", ActionLabel = "Se détend", Price = 90000,
-                Width = 2, Pose = UsePose.Sit, Need = NeedType.Fun, GainPerHour = 25f, Decor = 1 },
+                Width = 2, Seats = 2, Pose = UsePose.Sit, Need = NeedType.Fun, GainPerHour = 25f, Decor = 1 },
             new FurnitureDefinition { Id = "tv", Name = "Télé", ActionLabel = "Regarde la télé", Price = 95000,
-                Width = 2, Need = NeedType.Fun, GainPerHour = 45f, NeedsPower = true },
+                Width = 2, Seats = 2, Need = NeedType.Fun, GainPerHour = 45f, NeedsPower = true },
             new FurnitureDefinition { Id = "radio", Name = "Radio", ActionLabel = "Danse le coupé-décalé", Price = 20000,
                 Need = NeedType.Fun, GainPerHour = 35f, NeedsPower = true },
             new FurnitureDefinition { Id = "desk", Name = "Bureau et ordi", ActionLabel = "Travaille en ligne", Price = 220000,
@@ -82,7 +88,11 @@ namespace SimsBabi.Core
         public FurnitureDefinition Definition { get; }
         public Cell Origin { get; }
         public int Rotation { get; }
-        public SimAgent User { get; internal set; }
+        readonly List<SimAgent> users = new List<SimAgent>();
+
+        /// <summary>Vrai si toutes les places sont prises, ou réservées par quelqu'un qui arrive.</summary>
+        public bool IsFull => users.Count >= Definition.Seats;
+        public bool IsUsedBy(SimAgent sim) => users.Contains(sim);
 
         /// <summary>Fourni avec le logement : ne peut pas être vendu.</summary>
         public bool Included { get; }
@@ -94,6 +104,9 @@ namespace SimsBabi.Core
             Origin = origin;
             Rotation = ((rotation % 4) + 4) % 4;
         }
+
+        internal void Reserve(SimAgent sim) => users.Add(sim);
+        internal void Release(SimAgent sim) => users.Remove(sim);
 
         public Cell Front => Fronts[Rotation];
         public int SizeX => Rotation % 2 == 0 ? Definition.Width : Definition.Depth;

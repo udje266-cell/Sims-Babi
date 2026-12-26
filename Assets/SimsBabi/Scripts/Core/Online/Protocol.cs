@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 8;
+        public const int Version = 9;
         public const int MaxPacketBytes = 16 * 1024;
         public const int MaxNameLength = 14;
         public const int MaxChatLength = 120;
@@ -65,7 +65,8 @@ namespace SimsBabi.Core.Online
         ToggleWall,
         /// <summary>Number = case de la maison.</summary>
         WalkHome,
-        TalkToGuest,
+        /// <summary>Text = joueur présent dans la maison, ou vide pour le voisin de passage.</summary>
+        TalkTo,
         /// <summary>Arrête ce que l'habitant fait.</summary>
         CancelOrders,
         StayWithFamily,
@@ -126,10 +127,17 @@ namespace SimsBabi.Core.Online
         BuyFront, UseFront,
         /// <summary>Number = montant confié à l'intermédiaire.</summary>
         UseMiddleman,
+
+        /// <summary>Text = ami chez qui aller.</summary>
+        Visit,
+        /// <summary>Text = visiteur à raccompagner à la porte.</summary>
+        SeeOff,
+        /// <summary>Number = 1 pour une maison ouverte aux amis, plus 2 pour prêter le lit et la douche.</summary>
+        SetAccess,
     }
 
     /// <summary>Du serveur vers le téléphone.</summary>
-    public enum ServerMessage : byte { Welcome, Refused, Pong, PlayerHere, PlayerGone, PlayerWalks, Chat, Life, Friends, Notice, ActionDone, Place, Home, Sims, Chase, Phone, Talk, Text, Call, CallText }
+    public enum ServerMessage : byte { Welcome, Refused, Pong, PlayerHere, PlayerGone, PlayerWalks, Chat, Life, Friends, Notice, ActionDone, Place, Home, Sims, Chase, Phone, Talk, Text, Call, CallText, HomeChat }
 
     /// <summary>Blocked n'est pas un ami : c'est un joueur que l'on a bloqué.</summary>
     public enum FriendState : byte { Offline, Online, AskedMe, Blocked }
@@ -188,6 +196,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Niveau de recherche, de 0 à 3 (voir Law).</summary>
         public byte Wanted;
 
+        /// <summary>Commune où il habite ; vide sans logement.</summary>
+        public string HomeId = "";
+
         /// <summary>Un policier géré par le serveur, pas un joueur.</summary>
         public bool IsOfficer => Id.StartsWith(OfficerPrefix, StringComparison.Ordinal);
         public const string OfficerPrefix = "police-";
@@ -201,6 +212,10 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Son réseau et son numéro ; vides s'il n'a pas de puce.</summary>
         public string OperatorId = "", Number = "";
+
+        /// <summary>Commune où il habite, et si l'on peut entrer chez lui en ce moment.</summary>
+        public string HomeId = "";
+        public bool IsHomeOpen;
 
         /// <summary>Messages privés pas encore lus.</summary>
         public int Unread;
@@ -260,12 +275,13 @@ namespace SimsBabi.Core.Online
         }
 
         public PacketWriter Add(RemotePlayer player) => 
-            Add(player.Id).Add(player.Name).Add(player.Look).Add(player.PersonaId).Add(player.JobId).Add(player.Walk).Add(player.Seat).Add(player.Dish).Add(player.Wanted);
+            Add(player.Id).Add(player.Name).Add(player.Look).Add(player.PersonaId).Add(player.JobId).Add(player.Walk).Add(player.Seat).Add(player.Dish).Add(player.Wanted).Add(player.HomeId);
 
         /// <summary>Situation du joueur, pour World.ShowLife. Les prochains événements restent secrets.</summary>
         public PacketWriter AddLife(SaveData data)
         {
             writer.Write(data.totalMinutes);
+            Add((byte)((data.homeOpen ? 1 : 0) | (data.lendsBedAndShower ? 2 : 0)));
             Add(data.money).Add(data.dirtyMoney).Add(data.provisions).Add(data.gas).Add((byte)(data.studyField + 1)).Add((byte)data.lessonsDone);
             foreach (int diploma in data.diplomas) Add((byte)diploma);
             Add(data.rent).Add(data.deposit).Add(data.debt).Add((byte)data.unpaidMonths);
@@ -319,9 +335,13 @@ namespace SimsBabi.Core.Online
 
         public PacketWriter Add(PrivateMessage message) => Add((byte)(message.IsMine ? 1 : 0)).Add(message.Text).Add(message.At).Add(message.Amount);
 
-        public PacketWriter Add(SimPose pose) =>
-            Add(pose.Name).Add((byte)(pose.IsGuest ? 1 : 0)).Add((byte)pose.State).Add(pose.Activity).Add(pose.Furniture)
+        public PacketWriter Add(SimPose pose)
+        {
+            Add(pose.Name).Add((byte)(pose.IsGuest ? 1 : 0)).Add(pose.Id);
+            if (pose.Id.Length > 0) Add(pose.Look);
+            return Add((byte)pose.State).Add(pose.Activity).Add(pose.Furniture).Add((byte)(pose.Other + 1))
                 .Add((byte)pose.Queued).Add(Protocol.Encode(pose.Facing)).Add(pose.Walk);
+        }
 
         public byte[] ToArray() => stream.ToArray();
     }
@@ -364,7 +384,7 @@ namespace SimsBabi.Core.Online
 
         public RemotePlayer Player() => new RemotePlayer
         {
-            Id = Text(), Name = Text(), Look = Look(), PersonaId = Text(), JobId = Text(), Walk = Walk(), Seat = Byte(), Dish = Byte(), Wanted = Byte()
+            Id = Text(), Name = Text(), Look = Look(), PersonaId = Text(), JobId = Text(), Walk = Walk(), Seat = Byte(), Dish = Byte(), Wanted = Byte(), HomeId = Text()
         };
 
         int[] Diplomas()
@@ -376,9 +396,11 @@ namespace SimsBabi.Core.Online
 
         public SaveData Life()
         {
+            double minutes = reader.ReadDouble();
+            int access = Byte();
             var data = new SaveData
             {
-                totalMinutes = reader.ReadDouble(), money = Int(), dirtyMoney = Int(), provisions = Int(), gas = Float(), studyField = Byte() - 1, lessonsDone = Byte(), diplomas = Diplomas(),
+                totalMinutes = minutes, homeOpen = (access & 1) != 0, lendsBedAndShower = (access & 2) != 0, money = Int(), dirtyMoney = Int(), provisions = Int(), gas = Float(), studyField = Byte() - 1, lessonsDone = Byte(), diplomas = Diplomas(),
                 rent = Int(), deposit = Int(), debt = Int(), unpaidMonths = Byte(), jobId = Text(), jobLevel = Int(),
                 wanted = Byte(), arrests = Byte(), recordUntilDay = Int(), clues = Float(), jailUntil = reader.ReadDouble(),
                 tontine = new Tontine { IsActive = Byte() == 1, RoundsDone = Byte() },
@@ -438,11 +460,19 @@ namespace SimsBabi.Core.Online
 
         public PrivateMessage Message() => new PrivateMessage { IsMine = Byte() == 1, Text = Text(), At = Long(), Amount = Int() };
 
-        public SimPose Pose() => new SimPose
+        public SimPose Pose()
         {
-            Name = Text(), IsGuest = Byte() == 1, State = (SimState)Byte(), Activity = Text(), Furniture = Int(),
-            Queued = Byte(), Facing = Protocol.DecodeCell(Int()), Walk = Walk()
-        };
+            var pose = new SimPose { Name = Text(), IsGuest = Byte() == 1, Id = Text() };
+            if (pose.Id.Length > 0) pose.Look = Look();
+            pose.State = (SimState)Byte();
+            pose.Activity = Text();
+            pose.Furniture = Int();
+            pose.Other = Byte() - 1;
+            pose.Queued = Byte();
+            pose.Facing = Protocol.DecodeCell(Int());
+            pose.Walk = Walk();
+            return pose;
+        }
 
         public List<SimPose> Poses()
         {

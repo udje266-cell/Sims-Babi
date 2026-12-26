@@ -44,6 +44,8 @@ namespace SimsBabi.Game
             glass.Shape(33f, 2.5f, Ui.GoldEdge);
         }
 
+        public bool IsOpen => isOpen;
+
         void Toggle()
         {
             isOpen = !isOpen;

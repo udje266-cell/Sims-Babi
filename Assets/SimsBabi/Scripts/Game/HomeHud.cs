@@ -33,6 +33,9 @@ namespace SimsBabi.Game
         readonly Purse purse;
         readonly WantedStars stars;
         readonly FriendsPanel friends;
+        readonly ChatBox chat;
+        readonly Text visitors;
+        readonly GameObject visitorPill, heard;
         readonly GameObject unread, placing, wallTool, sellTool;
         readonly List<CatalogCard> cards = new List<CatalogCard>();
         readonly bool isCompact = Ui.Width < CompactWidth;
@@ -64,6 +67,27 @@ namespace SimsBabi.Game
             Ui.DockButton(dock, 4, "Rue", "carte", () => client.Do(ActionKind.GoOut));
 
             friends = new FriendsPanel(live, client, Vector2.zero, new Vector2(Ui.Margin, LifeCard.Height + 30f), null, openAccount);
+
+            // Des amis sont là : la pastille ouvre la discussion.
+            RectTransform company = Ui.Capsule(live, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 148f), new Vector2(300f, 72f), "Visites");
+            visitorPill = company.gameObject;
+            Ui.Icon(company, new Rect(22f, 16f, 40f, 40f), "groupe", Ui.GoldEdge);
+            visitors = Ui.Label(company, new Rect(76f, 0f, 210f, 72f), "", Ui.Body);
+            heard = Ui.Box(company, new Rect(48f, 6f, 24f, 24f), Ui.Red, "_rond").gameObject;
+            heard.SetActive(false);
+            chat = new ChatBox(live, client, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 234f), "Parle à tes amis…");
+            chat.Root.SetActive(false);
+            Ui.MakeClickable(Ui.Box(company, new Rect(0f, -10f, 300f, Ui.Touch), Color.clear), () =>
+            {
+                heard.SetActive(false);
+                chat.Root.SetActive(!chat.Root.activeSelf);
+            });
+            client.HomeChatReceived += (author, text) =>
+            {
+                if (client.IsVisiting) return;
+                chat.Add(author, text);
+                heard.SetActive(!chat.Root.activeSelf);
+            };
 
             // Aménagement : outils en haut, catalogue en bas, le terrain reste libre au milieu.
             RectTransform tools = Ui.Anchored(build, new Vector2(0f, 1f), new Vector2(Ui.Margin, -16f), new Vector2(660f, 124f), Ui.Panel);
@@ -169,6 +193,12 @@ namespace SimsBabi.Game
             friends.Tick();
             wishes.Tick();
             Show(unread, client.Unread > 0);
+
+            int company = world.VisitorCount;
+            Show(visitorPill, company > 0);
+            visitors.text = company > 1 ? $"{company} amis ici" : "1 ami ici";
+            // Les souhaits se déplient au même endroit.
+            if (chat.Root.activeSelf && (company == 0 || wishes.IsOpen)) chat.Root.SetActive(false);
         }
 
         static void Show(GameObject target, bool visible)

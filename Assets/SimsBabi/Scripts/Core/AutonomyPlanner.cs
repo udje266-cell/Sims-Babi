@@ -11,6 +11,8 @@ namespace SimsBabi.Core
 
         public static SimOrder Choose(World world, SimAgent sim)
         {
+            // Un ami en visite attend ce que son joueur demande.
+            if (sim.IsVisitor) return null;
             var options = new List<KeyValuePair<float, SimOrder>>();
 
             if (!sim.IsGuest)
@@ -18,7 +20,7 @@ namespace SimsBabi.Core
                 foreach (Furniture furniture in world.Furniture)
                 {
                     FurnitureDefinition definition = furniture.Definition;
-                    if (furniture.User != null || !definition.Need.HasValue || world.WhyCannotUse(definition) != null) continue;
+                    if (furniture.IsFull || !definition.Need.HasValue || world.WhyCannotUse(definition) != null) continue;
                     float urgency = Urgency(world, sim, definition.Need.Value);
                     if (urgency <= 0f) continue;
                     // À besoin égal, le meilleur meuble puis le plus proche.

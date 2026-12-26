@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using SimsBabi.Core;
 using SimsBabi.Core.Online;
@@ -5,7 +6,7 @@ using UnityEngine;
 
 namespace SimsBabi.Game
 {
-    /// <summary>La maison en 3D : décor, habitants et gestes. Tout ordre part au serveur, l'affichage suit sa réponse.</summary>
+    /// <summary>Une maison en 3D, la sienne ou celle d'un ami : décor, habitants et gestes. Tout ordre part au serveur, l'affichage suit sa réponse.</summary>
     public sealed class HomeScene : MonoBehaviour
     {
         static readonly Vector2 Lot = new Vector2(HomeTemplate.LotWidth - 1, HomeTemplate.LotHeight - 1);
@@ -15,16 +16,20 @@ namespace SimsBabi.Game
         World world;
         Shapes shapes;
         CameraRig cameraRig;
+        Action<SimAgent> onPerson;
         Camera view;
         HouseView house;
         Neighbourhood neighbourhood;
 
         public BuildMode Build { get; private set; }
 
-        public void Initialize(OnlineClient newClient, Shapes newShapes, CameraRig rig, Camera newView)
+        /// <param name="shownWorld">La partie du joueur, ou celle de l'ami chez qui il est.</param>
+        /// <param name="onPersonTapped">Touche d'un autre joueur ; null pour lui parler tout de suite.</param>
+        public void Initialize(OnlineClient newClient, World shownWorld, Shapes newShapes, CameraRig rig, Camera newView, Action<SimAgent> onPersonTapped = null)
         {
             client = newClient;
-            world = client.World;
+            world = shownWorld;
+            onPerson = onPersonTapped;
             shapes = newShapes;
             cameraRig = rig;
             view = newView;
@@ -88,7 +93,7 @@ namespace SimsBabi.Game
             {
                 if (simViews.Exists(existing => existing.Sim == sim)) continue;
                 SimView added = CreateChild<SimView>(sim.Name);
-                added.Initialize(sim, sim.IsGuest ? Look.ForNeighbour(sim.Name) : client.Look, shapes);
+                added.Initialize(sim, sim.IsGuest ? Look.ForNeighbour(sim.Name) : sim.Look ?? (world == client.World ? client.Look : client.HostLook), shapes);
                 simViews.Add(added);
             }
         }
@@ -120,12 +125,18 @@ namespace SimsBabi.Game
 
             if (touched != null)
             {
-                if (touched.Sim.IsGuest) client.Do(ActionKind.TalkToGuest);
+                SimAgent person = touched.Sim;
+                // Soi-même : rien à faire. Le voisin de passage n'est pas un joueur.
+                if (IsMe(person)) return;
+                if (person.IsGuest || onPerson == null) client.Do(ActionKind.TalkTo, person.Id);
+                else onPerson(person);
             }
             else if (furniture != null) client.Do(ActionKind.UseFurniture, "", Protocol.Encode(furniture.Origin));
             else if (point != null && world.Grid.IsFree(Shapes.ToCell(point.Value)))
                 client.Do(ActionKind.WalkHome, "", Protocol.Encode(Shapes.ToCell(point.Value)));
         }
+
+        bool IsMe(SimAgent sim) => world == client.World ? sim == world.Player : sim.Id == client.PlayerId;
 
         Vector3? GroundPoint(Vector2 screen)
         {

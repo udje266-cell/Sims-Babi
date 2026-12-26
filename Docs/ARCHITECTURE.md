@@ -109,3 +109,15 @@ Choix fait : on garde le serveur .NET, plutôt que Netcode for GameObjects ou Ph
 Netcode et Fusion supposent deux quartiers Unity de 30 joueurs par cœur : hypothèse à mesurer.
 La colonne .NET part de la mesure ci-dessus, avec une large marge ; base de données et sauvegardes en plus.
 Prix : photonengine.com/fusion/pricing, costsignal.org/providers/hetzner/pricing.
+
+## Appels vocaux : services comparés
+Pas encore choisi. Prix lus sur les sites des services le 26 décembre 2026, en dollars, hors taxes. En attendant, l'appel est un échange de texte.
+
+| Service | Gratuit | Ensuite |
+|---|---|---|
+| Vivox (Unity) | 5 000 joueurs connectés en même temps | 2 000 $ par mois et par tranche de 5 000 |
+| Photon Voice | 20 connectés, pour le développement seulement | 8 $ par mois jusqu'à 200, 95 $ jusqu'à 500, 185 $ jusqu'à 1 000 |
+| Agora | 10 000 minutes par mois | 0,99 $ les 1 000 minutes, comptées pour chaque participant |
+| LiveKit | 5 000 minutes par mois, 100 connexions | 50 $ par mois pour 150 000 minutes et 1 000 connexions |
+
+Vivox convient le mieux au lancement : gratuit jusqu'à 5 000 joueurs connectés, et prévu pour Unity. Il n'a pas de plafond automatique : une alerte est nécessaire avant d'atteindre la limite.

@@ -160,10 +160,13 @@ namespace SimsBabi.Server
         {
             if (player.Instance == null)
             {
-                player.Send(new PacketWriter(ServerMessage.Place).Add("").Add(""));
+                var home = new PacketWriter(ServerMessage.Place).Add("").Add("");
+                if (player.Host == null) home.Add("");
+                else home.Add(player.Host.Account.Id).Add(player.Host.Account.Name).Add(player.Host.Account.Look);
+                player.Send(home);
                 return;
             }
-            player.Send(new PacketWriter(ServerMessage.Place).Add($"{player.District.Commune.Name} {player.Instance.Number}").Add(player.District.Commune.Id));
+            player.Send(new PacketWriter(ServerMessage.Place).Add($"{player.District.Commune.Name} {player.Instance.Number}").Add(player.District.Commune.Id).Add(""));
             player.Send(Here(player));
             foreach (Player other in player.Instance.Players)
                 if (other != player && CanSee(player, other)) player.Send(Here(other));
@@ -185,6 +188,7 @@ namespace SimsBabi.Server
         {
             // Quitter le jeu en pleine poursuite compte comme une arrestation.
             if (player.IsChased) player.Account.World.Law.Arrest("Tu as disparu en pleine poursuite.");
+            foreach (Player visitor in VisitorsOf(player).ToArray()) PutOutside(visitor, $"{player.Account.Name} n'est plus là, sa porte se ferme.");
             Leave(player);
             player.Account.World.SetOutside(player.Account.World.Law.IsJailed);
             players.Remove(player.Account.Id);
@@ -209,6 +213,7 @@ namespace SimsBabi.Server
 
         void Leave(Player player)
         {
+            LeaveHost(player);
             if (player.Instance == null) return;
             Broadcast(player, new PacketWriter(ServerMessage.PlayerGone).Add(player.Account.Id));
             player.District.Leave(player.Instance, player);
@@ -219,7 +224,7 @@ namespace SimsBabi.Server
         {
             Id = player.Account.Id, Name = player.Account.Name, Look = player.Account.Look, Walk = player.Walk,
             PersonaId = player.Account.World.Persona.Id, JobId = player.Account.World.Job?.Id ?? "", Seat = player.Seat, Dish = player.Dish,
-            Wanted = player.ShownWanted
+            Wanted = player.ShownWanted, HomeId = player.Account.World.Commune?.Id ?? ""
         });
 
         /// <summary>Un blocage vaut dans les deux sens.</summary>
@@ -236,15 +241,17 @@ namespace SimsBabi.Server
         void GoOut(Player player)
         {
             World world = player.Account.World;
-            if (player.Instance != null || !world.HasHome || world.Law.IsJailed) return;
-            District district = DistrictOf(world.Commune.Id);
+            if (player.Instance != null || world.Law.IsJailed || (player.Host == null && !world.HasHome)) return;
+            // Depuis la maison d'un ami, on sort dans sa rue.
+            District district = DistrictOf((player.Host != null ? player.HostCommune : world.Commune).Id);
+            Leave(player);
             Enter(player, district, district.Choose(player.Account));
             SendPlace(player);
         }
 
         void GoHome(Player player)
         {
-            if (player.Instance == null || player.Account.World.Law.IsJailed) return;
+            if ((player.Instance == null && player.Host == null) || player.Account.World.Law.IsJailed) return;
             if (player.IsChased)
             {
                 player.Notify("Pas maintenant : la police te suit. Sème-la d'abord.");
@@ -286,7 +293,7 @@ namespace SimsBabi.Server
         }
 
         static bool IsLight(ActionKind kind) => kind == ActionKind.Say || kind == ActionKind.WalkHome || kind == ActionKind.UseFurniture
-            || kind == ActionKind.TalkToGuest || kind == ActionKind.CancelOrders || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.SayInCall;
+            || kind == ActionKind.TalkTo || kind == ActionKind.CancelOrders || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.SayInCall;
 
         void Move(Player player, MapPoint target)
         {
@@ -429,6 +436,9 @@ namespace SimsBabi.Server
                 case ActionKind.Block: Block(player, action.Text); break;
                 case ActionKind.Unblock: Unblock(player, action.Text); break;
                 case ActionKind.JoinFriend: JoinFriend(player, action.Text); break;
+                case ActionKind.Visit: Visit(player, action.Text); break;
+                case ActionKind.SeeOff: SeeOff(player, action.Text); break;
+                case ActionKind.SetAccess: SetAccess(player, action.Value); break;
                 case ActionKind.Report: ReportPlayer(player, action.Text, action.Value); break;
 
                 case ActionKind.MoveHome:
@@ -437,6 +447,7 @@ namespace SimsBabi.Server
                     if (world.LivesIn(commune, (HousingType)action.Value)) player.Notify("Tu habites déjà là.");
                     else if (!world.MoveTo(commune, (HousingType)action.Value))
                         player.Notify("Ce logement n'est pas dans ton budget.");
+                    else TellFriends(player);
                     break;
                 case ActionKind.TakeJob:
                     Job job = Job.Find(action.Text);
@@ -474,19 +485,17 @@ namespace SimsBabi.Server
                     if (world.HasHome && action.Value >= 0) world.TryToggleWall(new WallEdge(side.X, side.Y, Protocol.DecodeExtra(action.Value) == 1));
                     break;
                 case ActionKind.UseFurniture:
-                    Furniture used = world.FurnitureAt(Protocol.DecodeCell(action.Value));
-                    string problem = used != null ? world.WhyCannotUse(used.Definition) : null;
+                    Furniture used = HouseOf(player).FurnitureAt(Protocol.DecodeCell(action.Value));
+                    string problem = used != null ? HouseOf(player).WhyCannotUse(used.Definition, player.Host != null ? BodyOf(player) : null) : null;
                     if (problem != null) player.Notify(problem);
                     else if (used != null) Order(player, SimOrder.Use(used));
                     break;
                 case ActionKind.WalkHome:
                     Cell target = Protocol.DecodeCell(action.Value);
-                    if (world.Grid.IsFree(target)) Order(player, SimOrder.MoveTo(target));
+                    if (HouseOf(player).Grid.IsFree(target)) Order(player, SimOrder.MoveTo(target));
                     break;
-                case ActionKind.TalkToGuest:
-                    if (world.Guest != null) Order(player, SimOrder.TalkTo(world.Guest));
-                    break;
-                case ActionKind.CancelOrders: world.Player.CancelAll(); break;
+                case ActionKind.TalkTo: TalkTo(player, action.Text); break;
+                case ActionKind.CancelOrders: BodyOf(player)?.CancelAll(); break;
                 case ActionKind.StayWithFamily:
                     if (world.CanStayWithFamily) world.StayWithFamily();
                     else if (!world.HasHome) player.Notify("Tu as encore de quoi payer un loyer.");
@@ -508,23 +517,28 @@ namespace SimsBabi.Server
 
         static void Order(Player player, SimOrder order)
         {
-            World world = player.Account.World;
-            if (!world.HasHome || player.Instance != null) return;
-            if (world.Player.Command(order)) return;
-            player.Notify(world.Player.State == SimState.Away ? $"{world.Player.Name} n'est pas à la maison." : $"{world.Player.Name} a déjà trop de choses à faire.");
+            SimAgent body = BodyOf(player);
+            if (body == null || !HouseOf(player).HasHome || player.Instance != null) return;
+            if (body.Command(order)) return;
+            player.Notify(body.State == SimState.Away ? $"{body.Name} n'est pas à la maison." : $"{body.Name} a déjà trop de choses à faire.");
         }
 
         // ---------------------------------------------------------------- Discussion et relations
 
         void Say(Player player, string text)
         {
-            if (player.Instance == null) return;
+            if (player.Instance == null && Housemates(player).Count == 0) return;
             long now = Now;
             if (!IsCalm(player)) return;
             if (text.Length > Protocol.MaxChatLength) text = text[..Protocol.MaxChatLength];
             string clean = filter.Clean(text);
             if (clean.Length == 0) return;
             player.Account.World.Report(Wish.SaidSomething);
+            if (player.Instance == null)
+            {
+                SayAtHome(player, clean, text);
+                return;
+            }
 
             PacketWriter packet = new PacketWriter(ServerMessage.Chat).Add(player.Account.Id).Add(clean);
             player.Walk.At(now, out MapPoint speaker, out _);
@@ -533,9 +547,15 @@ namespace SimsBabi.Server
                 other.Walk.At(now, out MapPoint listener, out _);
                 if (!CanSee(player, other) || StreetMap.Distance(speaker, listener) > Protocol.HearingMeters) continue;
                 other.Send(packet);
-                other.HeardMessages.Enqueue($"{player.Account.Id} {player.Account.Name} : {text}");
-                if (other.HeardMessages.Count > HeardMessagesKept) other.HeardMessages.Dequeue();
+                Remember(other, player, text);
             }
+        }
+
+        /// <summary>Garde les derniers messages entendus, au cas où ce joueur ferait un signalement.</summary>
+        static void Remember(Player listener, Player speaker, string text)
+        {
+            listener.HeardMessages.Enqueue($"{speaker.Account.Id} {speaker.Account.Name} : {text}");
+            if (listener.HeardMessages.Count > HeardMessagesKept) listener.HeardMessages.Dequeue();
         }
 
         void AskFriend(Player player, string id)
@@ -587,6 +607,7 @@ namespace SimsBabi.Server
             if (player.Call != null && player.Call.Other(player).Account.Id == id) EndCall(player, "Appel terminé.");
             if (me.Friends.Remove(id))
             {
+                EndVisits(player, id);
                 other.Friends.Remove(me.Id);
                 Save(other);
                 SendFriends(players.GetValueOrDefault(id));
@@ -628,7 +649,8 @@ namespace SimsBabi.Server
             if (friend == null || !player.Account.Friends.Contains(id)) return;
             if (friend.Instance == null)
             {
-                player.Notify($"{friend.Account.Name} est à la maison.");
+                if (friend.Host == null) Visit(player, id);
+                else player.Notify($"{friend.Account.Name} est en visite chez quelqu'un.");
                 return;
             }
             if (friend.Instance == player.Instance) return;
@@ -673,6 +695,9 @@ namespace SimsBabi.Server
                 // Le numéro ne se donne qu'aux amis.
                 SimCard sim = me.Friends.Contains(id) ? SimOf(other) : null;
                 packet.Add(id).Add(other.Name).Add((byte)state).Add(sim?.operatorId).Add(sim?.number).Add((byte)me.Unread.GetValueOrDefault(id));
+                // La maison d'un ami ne se visite que quand il est là.
+                World life = me.Friends.Contains(id) && players.ContainsKey(id) ? other.World : null;
+                packet.Add(life?.Commune?.Id).Add((byte)(life != null && life.HasHome && life.IsHomeOpen ? 1 : 0));
             }
             foreach (string id in me.FriendRequests) Add(id, FriendState.AskedMe);
             foreach (string id in me.Friends) Add(id, players.ContainsKey(id) ? FriendState.Online : FriendState.Offline);
@@ -692,22 +717,22 @@ namespace SimsBabi.Server
         /// <summary>Le logement et les gestes ne partent que lorsqu'ils changent.</summary>
         void SendChanges(Player player)
         {
-            World world = player.Account.World;
-            if (player.SentHome != world.HomeVersion)
+            World world = player.Account.World, house = HouseOf(player);
+            if (player.SentHome != house.HomeVersion)
             {
-                player.SentHome = world.HomeVersion;
+                player.SentHome = house.HomeVersion;
                 player.SentPoses = -1;
-                player.Send(new PacketWriter(ServerMessage.Home).AddHome(world.Save()));
+                player.Send(new PacketWriter(ServerMessage.Home).AddHome(house.Save()));
             }
             if (player.SentPhone != world.Phone.Version)
             {
                 player.SentPhone = world.Phone.Version;
                 player.Send(new PacketWriter(ServerMessage.Phone).AddPhone(world.Save()));
             }
-            if (player.SentPoses == world.PoseVersion) return;
-            player.SentPoses = world.PoseVersion;
-            var poses = world.Poses(Now);
-            var packet = new PacketWriter(ServerMessage.Sims).Add((byte)(world.IsOutside ? 1 : 0)).Add((byte)poses.Count);
+            if (player.SentPoses == house.PoseVersion) return;
+            player.SentPoses = house.PoseVersion;
+            var poses = house.Poses(Now);
+            var packet = new PacketWriter(ServerMessage.Sims).Add((byte)(house.IsOutside ? 1 : 0)).Add((byte)poses.Count);
             foreach (SimPose pose in poses) packet.Add(pose);
             player.Send(packet);
         }
@@ -719,6 +744,7 @@ namespace SimsBabi.Server
             double gameTime = SharedTime.At(utcNow());
             TickPolice(now);
             TickCalls(now);
+            TickVisits();
             foreach (Player player in players.Values.ToArray())
             {
                 if (!player.IsConnected)
@@ -727,7 +753,8 @@ namespace SimsBabi.Server
                     continue;
                 }
                 if (now < player.NextLife) continue;
-                bool isHome = player.Instance == null;
+                // Une maison avec des visiteurs avance vite, même quand l'habitant est dans la rue.
+                bool isHome = player.Instance == null || player.Account.World.VisitorCount > 0;
                 player.NextLife = now + (isHome ? HomeMilliseconds : LifeMilliseconds);
                 player.Account.World.AdvanceTo(gameTime, true);
                 SyncPrison(player);

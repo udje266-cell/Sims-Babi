@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace SimsBabi.Core
 {
     /// <summary>État complet de la partie. Aucune dépendance à Unity.</summary>
-    public sealed class World
+    public sealed partial class World
     {
         public const int WallPrice = 5000;
         public const int GasPrice = 5200;
@@ -354,6 +354,7 @@ namespace SimsBabi.Core
             if (!HasHome) return;
             Player.CancelAll();
             RemoveGuest();
+            SeeEveryoneOff();
             for (int i = furniture.Count - 1; i >= 0; i--)
                 if (!furniture[i].Included) Money += furniture[i].Definition.ResaleValue;
             Money += Math.Max(0, Deposit - Debt);
@@ -658,21 +659,25 @@ namespace SimsBabi.Core
         }
 
         /// <summary>Renvoie null si le meuble fonctionne, sinon la raison.</summary>
-        public string WhyCannotUse(FurnitureDefinition definition)
+        /// <param name="visitor">L'ami qui veut s'en servir ; null pour l'habitant.</param>
+        public string WhyCannotUse(FurnitureDefinition definition, SimAgent visitor = null)
         {
             if (!definition.IsUsable) return $"{definition.Name} : c'est pour l'ambiance.";
+            if (visitor != null && definition.IsPrivate && !LendsBedAndShower) return $"{Player.Name} n'a pas prêté son lit ni sa douche.";
             if (definition.NeedsPower && !HasPower) return "Pas de courant.";
-            if (definition.UsesProvision && Provisions == 0) return "Plus de provisions : direction le marché.";
+            if (definition.UsesProvision && visitor != null && visitor.Own.Funds < IngredientPrice) return $"Il faut {Francs.Of(IngredientPrice)} pour les ingrédients.";
+            if (definition.UsesProvision && visitor == null && Provisions == 0) return "Plus de provisions : direction le marché.";
             if (definition.UsesGas && GasPercent < GasLowPercent) return "La bouteille de gaz est vide.";
             return null;
         }
 
-        internal void Consume(FurnitureDefinition definition)
+        public void Consume(FurnitureDefinition definition, SimAgent visitor)
         {
-            if (definition.UsesProvision) Provisions--;
+            if (definition.UsesProvision && visitor != null) visitor.Own.TryPay(IngredientPrice, $"Ingrédients, chez {Player.Name}");
+            else if (definition.UsesProvision) Provisions--;
             if (!definition.UsesGas) return;
             gas = Math.Max(0f, gas - 1f / MealsPerGasBottle);
-            Report(Wish.Deeds.Cooked);
+            (visitor != null ? visitor.Own : this).Report(Wish.Deeds.Cooked);
         }
 
         // ---------------------------------------------------------------- Voisins
@@ -910,6 +915,8 @@ namespace SimsBabi.Core
             Phone.SaveTo(data);
             Wave.SaveTo(data);
             data.dirtyMoney = DirtyMoney;
+            data.homeOpen = IsHomeOpen;
+            data.lendsBedAndShower = LendsBedAndShower;
             data.lastExamDay = lastExamDay;
             foreach (ActiveWish active in wishes) data.wishes.Add(new SaveData.WishState { id = active.Wish.Id, done = active.Done });
             for (int i = 0; i < Needs.Count; i++) data.needs[i] = Player.Needs[(NeedType)i];
@@ -949,6 +956,7 @@ namespace SimsBabi.Core
             Clock = new GameClock(data.totalMinutes);
             Money = data.money;
             DirtyMoney = data.dirtyMoney;
+            SetAccess(data.homeOpen, data.lendsBedAndShower);
             Provisions = data.provisions;
             gas = data.gas;
             for (int i = 0; i < levels.Length; i++) levels[i] = (Education)data.diplomas[i];
@@ -1028,27 +1036,6 @@ namespace SimsBabi.Core
             foreach (Furniture item in before) FurnitureRemoved?.Invoke(item);
             foreach (Furniture item in added) FurnitureAdded?.Invoke(item);
             WallsChanged?.Invoke();
-        }
-
-        public List<SimPose> Poses(long now)
-        {
-            var poses = new List<SimPose>();
-            foreach (SimAgent sim in sims) poses.Add(sim.Pose(now));
-            return poses;
-        }
-
-        public void ShowPoses(bool outside, List<SimPose> poses)
-        {
-            IsOutside = outside;
-            SimPose visitor = poses.Find(pose => pose.IsGuest);
-            if (Guest?.Name != visitor?.Name)
-            {
-                sims.Remove(Guest);
-                Guest = visitor != null ? new SimAgent(this, visitor.Name, HomeTemplate.Entrance, true) : null;
-                if (Guest != null) sims.Add(Guest);
-            }
-            foreach (SimPose pose in poses) (pose.IsGuest ? Guest : Player).Show(pose);
-            SimsChanged?.Invoke();
         }
     }
 }

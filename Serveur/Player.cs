@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SimsBabi.Core;
 using SimsBabi.Core.Online;
 
 namespace SimsBabi.Server
@@ -20,6 +21,10 @@ namespace SimsBabi.Server
         /// <summary>Rue où il se trouve, ou null s'il est chez lui.</summary>
         public Instance Instance;
         public District District;
+
+        /// <summary>Ami chez qui il est en visite, et la commune de cette maison ; null sinon.</summary>
+        public Player Host;
+        public Commune HostCommune;
         public Walk Walk;
 
         /// <summary>Chaise de maquis (rang dans StreetMap.Seats), ou RemotePlayer.NoSeat.</summary>

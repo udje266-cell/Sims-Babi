@@ -69,6 +69,12 @@ namespace SimsBabi.Core.Online
         public string InstanceName { get; private set; } = "";
         public string StreetCommuneId { get; private set; } = "";
         public bool IsInStreet => InstanceName.Length > 0;
+
+        /// <summary>Ami chez qui l'on est en visite, sa maison (à lire seulement) et son apparence ; vide et null sinon.</summary>
+        public string HostId { get; private set; } = "";
+        public World HostHome { get; private set; }
+        public PlayerLook HostLook { get; private set; }
+        public bool IsVisiting => HostHome != null;
         public bool IsConnected { get; private set; }
 
         /// <summary>Refus définitif (version trop ancienne, compte inconnu) : inutile de réessayer.</summary>
@@ -144,6 +150,9 @@ namespace SimsBabi.Core.Online
         public event Action<string> TokenReceived;
         public event Action<RemotePlayer, string> ChatReceived;
         public event Action<string> NoticeReceived;
+
+        /// <summary>Paroles entendues dans une maison : le prénom, puis le texte.</summary>
+        public event Action<string, string> HomeChatReceived;
 
         public OnlineClient(string address, string token, string playerName, PlayerLook look, string personaId = "")
         {
@@ -247,24 +256,32 @@ namespace SimsBabi.Core.Online
                     string speaker = packet.Text(), message = packet.Text();
                     if (players.TryGetValue(speaker, out RemotePlayer author)) ChatReceived?.Invoke(author, message);
                     break;
+                case ServerMessage.HomeChat:
+                    string housemate = packet.Text(), said = packet.Text();
+                    HomeChatReceived?.Invoke(housemate, said);
+                    break;
                 case ServerMessage.Life:
                     if (World == null) World = new World(Abidjan.City, PlayerName, 0);
                     World.ShowLife(packet.Life());
                     break;
                 case ServerMessage.Home:
-                    World.ShowHome(packet.Home());
+                    (HostHome ?? World).ShowHome(packet.Home());
                     break;
                 case ServerMessage.Sims:
                     bool outside = packet.Byte() == 1;
-                    World.ShowPoses(outside, packet.Poses());
+                    (HostHome ?? World).ShowPoses(outside, packet.Poses());
                     break;
                 case ServerMessage.Place:
                     InstanceName = packet.Text();
                     StreetCommuneId = packet.Text();
+                    HostId = packet.Text();
+                    // Toujours une copie neuve : le serveur renvoie toute la maison à l'entrée.
+                    HostHome = HostId.Length > 0 ? new World(Abidjan.City, packet.Text(), 0) : null;
+                    HostLook = IsVisiting ? packet.Look() : null;
                     players.Clear();
                     IsChased = false;
                     // Coupure trop longue, ou serveur relancé : on nous a ramenés à la maison, on ressort.
-                    if (wasInStreet && !IsInStreet) Do(ActionKind.GoOut);
+                    if (wasInStreet && !IsInStreet && !IsVisiting) Do(ActionKind.GoOut);
                     wasInStreet = false;
                     break;
                 case ServerMessage.Friends:
@@ -274,7 +291,8 @@ namespace SimsBabi.Core.Online
                     {
                         var friend = new Friend
                         {
-                            Id = packet.Text(), Name = packet.Text(), State = (FriendState)packet.Byte(), OperatorId = packet.Text(), Number = packet.Text(), Unread = packet.Byte()
+                            Id = packet.Text(), Name = packet.Text(), State = (FriendState)packet.Byte(), OperatorId = packet.Text(), Number = packet.Text(), Unread = packet.Byte(),
+                            HomeId = packet.Text(), IsHomeOpen = packet.Byte() == 1
                         };
                         (friend.State == FriendState.Blocked ? blocked : friends).Add(friend);
                     }

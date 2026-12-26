@@ -298,6 +298,11 @@ namespace SimsBabi.Game
             string network = friend.HasPhone ? $"{Operator.Find(friend.OperatorId).Name}, {friend.Number}" : "Pas encore de puce";
             Ui.Label(page, new Rect(30f, TitleHeight + 20f, Inside - 60f, 44f), network, Ui.Body, null, TextAnchor.MiddleCenter);
             Ui.Label(page, new Rect(30f, TitleHeight + 64f, Inside - 60f, 40f), friend.State == FriendState.Online ? "En ligne" : "Hors ligne", Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
+            if (friend.IsHomeOpen) Ui.Button(page, new Rect(Pad, TitleHeight + 562f, Inside - 2f * Pad, Ui.Touch), "Rendre visite", Ui.Card, () =>
+            {
+                client.Do(ActionKind.Visit, friend.Id);
+                Close();
+            }, Ui.Body, "maison");
             void Act(int row, string label, string icon, Color color, string cost, Action onClick)
             {
                 float y = TitleHeight + 124f + row * 146f;

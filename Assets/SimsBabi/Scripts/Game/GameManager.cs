@@ -32,7 +32,8 @@ namespace SimsBabi.Game
         RectTransform screens, handheld, messages;
         StreetView street;
         StreetHud streetHud;
-        HomeScene home;
+        HomeScene home, visit;
+        World visited;
         HomeHud homeHud;
         Texture face;
         Sheet sheet;
@@ -190,6 +191,7 @@ namespace SimsBabi.Game
                 home.gameObject.SetActive(false);
                 MeshBuilder.Clear(home.gameObject);
             }
+            LeaveVisit();
             foreach (AvatarView avatar in avatars.Values) Destroy(avatar.gameObject);
             avatars.Clear();
             home = null;
@@ -209,7 +211,7 @@ namespace SimsBabi.Game
             streetHud = new StreetHud(screens, client, phone.Toggle);
             streetHud.Root.SetActive(false);
             home = CreateChild<HomeScene>("Maison");
-            home.Initialize(client, shapes, cameraRig, gameCamera);
+            home.Initialize(client, client.World, shapes, cameraRig, gameCamera);
             sheet = new Sheet(screens, client, ShowMap);
             face = FacePicture.Take(client.Look, shapes);
             homeHud = new HomeHud(screens, client, home.Build, sheet, face, () =>
@@ -235,23 +237,48 @@ namespace SimsBabi.Game
             map = null;
         }
 
-        /// <summary>Passe de la maison à la rue, et retour, quand le serveur l'a décidé.</summary>
+        /// <summary>Passe de la maison à la rue ou chez un ami, et retour, quand le serveur l'a décidé.</summary>
         void SyncPlace()
         {
             if (client.IsInStreet) ShowStreet(client.StreetCommuneId);
-            if (client.IsInStreet == isInStreet) return;
+            if (client.IsInStreet == isInStreet && client.HostHome == visited) return;
             isInStreet = client.IsInStreet;
+            if (client.HostHome != visited)
+            {
+                LeaveVisit();
+                visited = client.HostHome;
+                if (visited != null)
+                {
+                    visit = CreateChild<HomeScene>("Chez un ami");
+                    visit.Initialize(client, visited, shapes, cameraRig, gameCamera, ShowPerson);
+                }
+            }
             sheet.Close();
             phone.Close();
-            street.gameObject.SetActive(isInStreet);
-            home.Show(!isInStreet);
-            streetHud.Root.SetActive(isInStreet);
+            if (street != null) street.gameObject.SetActive(isInStreet);
+            home.Show(!isInStreet && visit == null);
+            if (visit != null) visit.Show(true);
+            streetHud.Root.SetActive(isInStreet || visit != null);
             if (isInStreet && client.PlayerId != null && client.Players.TryGetValue(client.PlayerId, out RemotePlayer me))
             {
                 me.Walk.At(client.Now, out MapPoint start, out _);
                 cameraRig.LookAt(new Vector3(start.X, 0f, start.Y), 8f, 20f, 8.5f);
             }
         }
+
+        void LeaveVisit()
+        {
+            if (visit != null)
+            {
+                visit.gameObject.SetActive(false);
+                MeshBuilder.Clear(visit.gameObject);
+            }
+            visit = null;
+            visited = null;
+        }
+
+        /// <summary>Fiche d'un joueur touché chez un ami ; l'habitant, lui, n'a pas d'identifiant dans sa propre maison.</summary>
+        void ShowPerson(SimAgent person) => streetHud.ShowPlayer(person.IsVisitor ? person.Id : client.HostId, person.Name);
 
         // ---------------------------------------------------------------- Boucle
 
@@ -278,6 +305,7 @@ namespace SimsBabi.Game
             ShowEvents();
             phone.Tick(clock);
             if (isInStreet) TickStreet(clock);
+            else if (visit != null) TickVisit(clock);
             else TickHome(clock);
         }
 
@@ -304,6 +332,14 @@ namespace SimsBabi.Game
             home.Tick(gestures);
         }
 
+        void TickVisit(GameClock clock)
+        {
+            if (homeHud.Root.activeSelf) homeHud.Root.SetActive(false);
+            CloseMap();
+            streetHud.Tick(clock);
+            visit.Tick(gestures);
+        }
+
         void TickStreet(GameClock clock)
         {
             if (homeHud.Root.activeSelf) homeHud.Root.SetActive(false);
@@ -318,6 +354,7 @@ namespace SimsBabi.Game
             foreach (AvatarView avatar in avatars.Values) avatar.Tick(client.Now, plan, gameCamera, labelScale);
             streetHud.Maquis.Tick(gameCamera, labelScale);
             streetHud.Kiosks.Tick(gameCamera, labelScale);
+            streetHud.Doors.Tick(gameCamera, labelScale);
         }
 
         DateTime ServerTime => client.PlayerId != null ? DateTimeOffset.FromUnixTimeMilliseconds(client.Now).UtcDateTime : DateTime.UtcNow;
