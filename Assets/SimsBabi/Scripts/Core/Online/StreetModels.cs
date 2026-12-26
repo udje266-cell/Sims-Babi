@@ -78,16 +78,34 @@ namespace SimsBabi.Core.Online
             Solid("car", 2.6f, 10f, 3.4f);
 
             // Lieux connus.
-            Solid("centre_commercial", 28f, 14f, 11f);
+            Solid("galaxie_yop", 28.4f, 15.6f, 11.5f);
+            Solid("la_plasse", 30f, 15.6f, 12.6f);
+            Solid("cap_sous", 42f, 16f, 11.8f);
+            Solid("babi_mall", 35f, 15.8f, 15f);
+            Solid("cap_perdu", 26.4f, 11.6f, 10f);
+            Solid("primo_center", 20.4f, 11f, 14f);
+            foreach (string town in new[] { "abobo", "attecoube", "plateau", "treichville", "marcory", "koumassi", "port_bouet", "bingerville" }) Solid("mairie_" + town, 20.6f, 9f, 8.5f);
+            Solid("mairie_cocody", 22.4f, 9.4f, 8.5f);
+            Solid("mairie_yopougon", 22f, 9.4f, 7.1f);
+            Solid("mairie_adjame", 22f, 9f, 9f);
+            foreach (string trade in new[] { "pharmacie", "boulangerie", "superette", "quincaillerie" }) Solid("boutique_" + trade, 8.4f, 6.2f, 5.8f);
             Solid("halle", 22f, 12f, 11f);
             Solid("mosquee", 16f, 14f, 24f);
             Solid("mosquee_carree", 16f, 14f, 26f);
             Solid("cathedrale", 26f, 16f, 30f);
-            Solid("pyramide", 26f, 26f, 30f);
+            Solid("pyramide", 25.5f, 26f, 38f);
             Solid("tour_cuivre", 13f, 13f, 46f);
+            Solid("tour_postel", 16.4f, 18f, 60f);
+            Solid("tour_quadrillee", 18.6f, 9.6f, 45f);
+            Solid("tour_nervures", 18f, 14f, 50f);
+            Solid("tour_miroir", 17f, 9.2f, 53f);
+            Solid("siege_banque", 19.6f, 13.2f, 39f);
+            Solid("tour_f", 26f, 26f, 138f);
+            Solid("cite_jaune", 15f, 12f, 32f);
+            Solid("cite_brique", 18f, 13f, 41f);
+            Solid("cite_montants", 13f, 13f, 49f);
             Solid("hotel", 34f, 14f, 48f);
             Solid("universite", 26f, 9f, 11f);
-            Solid("mairie", 22f, 9f, 9f);
             Solid("rond_point", 10f, 10f, 9f);
             Solid("monument", 6f, 6f, 8f);
             Solid("phare", 5f, 5f, 21f);
@@ -110,6 +128,7 @@ namespace SimsBabi.Core.Online
             Solid("mirador", 3.6f, 3.6f, 8.1f);
             Solid("bloc_cellules", 20f, 7.6f, 7.1f);
             Solid("mur_interieur", 4f, 0.25f, 2.6f);
+            Solid("batiment_prison", 40.4f, 13.4f, 13.7f);
             Solid("cellule", 4f, 3f, 2.6f);
             Solid("guichet", 4.2f, 1f, 2.55f);
             Solid("bureau_plaintes", 1.8f, 0.9f, 1.2f);

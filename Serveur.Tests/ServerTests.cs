@@ -122,7 +122,7 @@ namespace SimsBabi.Server.Tests
             Phone aya = JoinStreet("Aya");
             Walk before = aya.Player.Walk;
             StreetMap street = StreetMap.Of("yopougon");
-            StreetProp mall = street.Props.Single(prop => prop.Model == "centre_commercial");
+            StreetProp mall = street.Props.Single(prop => prop.Model == "galaxie_yop");
             foreach ((float x, float y) in new[] { (-5f, 3f), (1000f, 3f), (float.NaN, 3f), (mall.X, mall.Y) }) Go(aya, x, y);
             Assert.That(aya.Player.Walk, Is.SameAs(before), "hors de la rue ou dans un bâtiment");
 

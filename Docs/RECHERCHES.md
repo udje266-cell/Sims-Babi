@@ -63,3 +63,36 @@ Longueurs et rampes sont raccourcies ; le nombre de niveaux et ce qui passe au-d
 | Travail de la terre | ferme pénitentiaire de Saliakro (2014) | ipsnews.net |
 
 Sans source fiable, donc inventé : la couleur et le plan des commissariats, l'intérieur, la menuiserie, le football organisé, les cours de lecture. La liste officielle des commissariats n'a pas pu être lue : les emplacements sont ceux du plan du jeu, pas les vrais. « Maison d'Arrêt et de Réflexion » est un nom parodique.
+
+## Bâtiments à reconnaître
+
+Modèles : `Outils/blender/reperes.py`. Hauteurs et longueurs réduites pour tenir dans la rue. Aucun vrai nom de marque ni logo.
+
+### D'après des photos
+
+| Dans le jeu | Bâtiment réel | Ce qui le fait reconnaître | Source |
+|---|---|---|---|
+| La Piramyde | La Pyramide | gradins à brise-soleil, couronne sombre, mur de béton peint (fresque redessinée) | Wikimedia Commons, « Immeuble la Pyramide.jpg » |
+| La Poste Restante | tour Postel 2001 | cylindre rose plissé | Commons, « Pyramide, immeuble CAISTAB et tour Postel.jpg » |
+| Tour quadrillée | immeuble de la Caistab | trame gris-bleu serrée | même photo |
+| Tour à nervures | tour noire du Plateau, nom non retrouvé | verre noir, montants blancs | Commons, « Plateau 2010, Abidjan.jpg » |
+| Banque Bicicli | siège de banque à deux corps | pans coupés blancs, bandes de vitres | même photo |
+| Tour miroir | sans doute le CCIA | grande face de verre entre deux murs blancs | Commons, « Le Plateau depuis le Pont ADO – Abidjan.jpg » |
+| Tours de la cité | cité administrative | une jaune, une en brique, une à montants crème | mêmes photos |
+| Tour géante | tour F | fuseau facetté, pointe dorée à la base, flèche | newatlas.com ; tess.fr/en/node/346 |
+| Galaxie Yop | Cosmos Yopougon | boîte bleue, nom en ampoules | koaci.com, article 199436 |
+| La Plasse | PlaYce Marcory | aile noire en pente, lettres de couleur | fr.le360.ma/monde, article 60304 |
+| Cap Sous | Cap Sud | vague orange, verrière, tôles bleues et orange | Commons, « Capsud.jpg » |
+| Mairie de Cocody | même lieu | colonnes, grand panneau à l'étage | Commons, « Mairie de Cocody, Abidjan.jpg » |
+| Mairie de Yopougon | même lieu | blanc et rouge brique, grilles | Commons, « Mairie centrale de Yopougon Abidjan.jpg » |
+| Mairie d'Adjamé | même lieu | portique orange vitré, fanions | koaci.com, article 187201 |
+| Bâtiment de la prison | MACA | quatre étages crème, auvents blancs, annexe au toit vert | media.un.org/avlibrary, u110817c |
+
+### Sans photo trouvée : aspect plausible, à corriger
+
+- Babi Mall : on sait seulement 3 niveaux et 70 enseignes (news.abidjan.net, article 604843).
+- Cap Perdu : 13 000 m², 17 boutiques (annuaireci.com). Primo Center : rue et quartier seulement (annuaireci.com).
+- Mairies d'Abobo, Attécoubé, Plateau, Treichville, Marcory, Koumassi, Port-Bouët et Bingerville : même base, couleurs et détails différents.
+- Boutiques de rue : inventées.
+
+Une photo de façade de chacun suffirait à les refaire fidèlement.

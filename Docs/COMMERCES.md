@@ -20,7 +20,11 @@ Aucun commerce n'a encore d'intérieur : tout est façade ou étal. Positions en
 
 Les boutiques du rez-de-chaussée des immeubles à balcons n'ont pas de nom et restent décoratives.
 
-Pas encore dans le jeu : Babi Mall et Cap Perdu (Cocody), Primo Center (Marcory), marché de Cocody.
+Ajoutés ensuite : Babi Mall (175, 45) et Cap Perdu (160, -5) à Cocody ; Primo Center (106, -3) à Marcory ; Pharmacie Ça Va Aller et Chez le Boutiquier à Yopougon ; Boulangerie Pain Béni à Treichville et Bingerville ; Quincaillerie du Boulon à Abobo ; Chez le Boutiquier à Port-Bouët. Aucun n'a encore d'intérieur.
+
+Pas encore dans le jeu : marché de Cocody.
+
+L'aspect des façades et ses sources sont dans `RECHERCHES.md`, « Bâtiments à reconnaître ».
 
 ## Ce que proposent les vrais lieux
 
