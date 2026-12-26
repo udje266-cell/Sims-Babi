@@ -1469,6 +1469,34 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
+        public void Map_ShowsTheUsefulPlaces_OfEveryCommune()
+        {
+            foreach (Commune commune in Abidjan.City.Communes)
+            {
+                Online.StreetMap street = Online.StreetMap.Of(commune.Id);
+                IReadOnlyList<Online.Spot> spots = Online.Spots.Of(commune.Id);
+                int CountOf(Online.SpotKind kind)
+                {
+                    int count = 0;
+                    foreach (Online.Spot spot in spots)
+                        if (spot.Kind == kind) count++;
+                    return count;
+                }
+                Assert.GreaterOrEqual(CountOf(Online.SpotKind.Agency), Operator.All.Count, commune.Id);
+                Assert.Greater(CountOf(Online.SpotKind.Wave), 0, commune.Id);
+                Assert.Greater(CountOf(Online.SpotKind.Food), 0, commune.Id);
+                Assert.Greater(CountOf(Online.SpotKind.Place), 0, commune.Id);
+                foreach (Online.Spot spot in spots)
+                {
+                    string name = $"{commune.Id}, {spot.Name}";
+                    Assert.IsTrue(spot.Mark.X >= 0f && spot.Mark.X <= street.Width && spot.Mark.Y >= 0f && spot.Mark.Y <= street.Depth, name);
+                    // Le GPS y mène : une voiture peut s'arrêter à quelques pas.
+                    Assert.Less(Online.StreetMap.Distance(Online.Roads.Of(commune.Id).ParkNear(spot.Front).Place, spot.Front), 40f, name);
+                }
+            }
+        }
+
+        [Test]
         public void Kitchens_AreInEveryCommune_AndReadTheirMenu()
         {
             foreach (Commune commune in Abidjan.City.Communes)

@@ -188,7 +188,7 @@ namespace SimsBabi.Game
 
         string Headline(RemoteTrip ride) => TripHud.Headline(ride, world);
 
-        /// <summary>Le plan de la rue : les routes, l'eau, moi et la voiture.</summary>
+        /// <summary>La carte de la commune, moi et la voiture.</summary>
         void DrawMap(RemoteTrip ride, float y)
         {
             Image frameBox = Ui.Box(page, new Rect(Pad, y, Column, MapHeight), StreetPlan.Land);
@@ -196,9 +196,10 @@ namespace SimsBabi.Game
             myDot = carDot = null;
             if (!client.IsInStreet && !ride.IsDelivery) return;
             plan = new StreetPlan(frameBox.transform, new Vector2(Column, MapHeight), StreetMap.Of(ride.IsDelivery ? ride.To : client.StreetCommuneId));
-            if (ride.TargetCommuneId == plan.CommuneId) plan.Move(plan.AddDot(DotSize, Ui.GoldEdge), ride.Target);
+            if (ride.TargetCommuneId == plan.CommuneId) plan.Move(plan.AddDot(DotSize, Ui.GoldEdge, "drapeau"), ride.Target);
             carDot = plan.AddDot(ride.IsDelivery ? DotSize + 8f : DotSize, Ui.Accent, ride.IsDelivery ? "moto" : "voiture");
-            myDot = plan.AddDot(DotSize, Color.white);
+            // Bleu : le blanc se perdait sur les trottoirs clairs.
+            myDot = plan.AddDot(DotSize, new Color(0.08f, 0.36f, 0.86f));
             TickRide();
         }
 

@@ -198,6 +198,14 @@ Une livraison est une course (`Trip`) avec un maquis et des plats : recherche, a
 
 Le protocole passe à la version 12.
 
+## Carte du GPS
+
+`PlanGraphic` dessine la carte à partir de `StreetMap`, le plan qui sert aussi à construire la rue en 3D : la carte ne peut donc pas s'écarter de ce que l'on voit. Il reprend les règles de `StreetView` pour ce qui n'est pas dans le plan : une route qui touche le bord continue, et les premiers rangs de bâtiments autour viennent de `Decor` et de `Plots.HasRoom`. Tout tient dans un seul maillage de couleurs unies, aux bords adoucis (`FlatGraphic`).
+
+- `StreetPlan` pose dessus les lieux (`Spots`), les sorties, le trajet et la voiture. De près, c'est la carte qui tourne et les icônes restent droites ; en entier, le nord est en haut.
+- `Spots` ne lit que le plan : un maquis ou un kiosque ajouté dans `StreetPlans.cs` ou `Kiosks.cs` apparaît seul sur la carte et dans la liste « Où veux-tu aller ? ».
+- `Gps` calcule le trajet à côté de l'image, puis montre le même dans la voie de droite (`Roads.KeepRight`). `GpsMap` est la carte en plein écran.
+
 ## Conduite automatique
 
 Elle se passe sur le téléphone : elle produit les mêmes gestes qu'un doigt, que le serveur rejoue comme d'habitude. Elle suit le trajet du GPS avec `Pilot`, le même code que les voitures du jeu : il garde sa droite, s'arrête aux feux, essaie chaque geste 0,7 seconde d'avance pour éviter les murs, et cherche une marche arrière quand elle est coincée. Si cela ne suffit pas, il essaie d'avance des suites de marches avant et arrière (`PlanEscape`) jusqu'à en trouver une qui le remet sur son chemin. Le serveur ne la distingue pas d'un joueur.

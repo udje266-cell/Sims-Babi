@@ -117,7 +117,7 @@ namespace SimsBabi.Game
             autoText.color = isOn ? Ui.On(Ui.Accent) : Color.white;
             autoText.text = isOn ? "Auto : oui" : "Auto : non";
             // Sans destination, elle ne sait pas où aller.
-            if (isOn && !gps.HasGoal) gps.Open();
+            if (isOn && !gps.HasGoal) gps.AskGoal();
         }
 
         /// <summary>Le geste de la conduite automatique, qui suit le trajet du GPS.</summary>

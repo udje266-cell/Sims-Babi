@@ -63,18 +63,24 @@ namespace SimsBabi.Core.Online
 
         static void Add(StreetMap street, List<Plot> plots, float x, float y, float yaw)
         {
+            if (HasRoom(street, x, y)) AddFront(street, plots, x, y, yaw, EdgeWidth, EdgeDepth, Setback - EdgeDepth / 2f + 0.6f);
+        }
+
+        /// <summary>Vrai si le décor pose un bâtiment à cet endroit, autour du plan : jamais sur une route, dans l'eau ou contre un autre.</summary>
+        public static bool HasRoom(StreetMap street, float x, float y)
+        {
             for (float dx = -Room; dx <= Room; dx += Room)
                 for (float dy = -Room; dy <= Room; dy += Room)
                 {
                     Ground ground = street.GroundAt(x + dx, y + dy);
-                    if (ground == Ground.Tarmac || StreetMap.IsSunken(ground) || ground == Ground.Sand) return;
+                    if (ground == Ground.Tarmac || StreetMap.IsSunken(ground) || ground == Ground.Sand) return false;
                 }
             foreach (StreetProp prop in street.Props)
             {
                 MapPoint local = prop.ToLocal(x, y);
-                if (Math.Abs(local.X) < prop.Size.X / 2f + Room && Math.Abs(local.Y) < prop.Size.Y / 2f + Room && prop.Size.Height > LowHeight) return;
+                if (Math.Abs(local.X) < prop.Size.X / 2f + Room && Math.Abs(local.Y) < prop.Size.Y / 2f + Room && prop.Size.Height > LowHeight) return false;
             }
-            AddFront(street, plots, x, y, yaw, EdgeWidth, EdgeDepth, Setback - EdgeDepth / 2f + 0.6f);
+            return true;
         }
 
         /// <summary>Cherche devant la façade, à partir de cet écart, un endroit où l'on peut aller à pied.</summary>

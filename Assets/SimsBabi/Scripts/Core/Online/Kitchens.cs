@@ -22,6 +22,9 @@ namespace SimsBabi.Core.Online
             ["garba_50"] = "Garba 50 Degrés", ["garba_choco"] = "Garba Choco", ["garba_deluxe"] = "Garbadrome Deluxe",
         };
 
+        /// <summary>Le nom d'une enseigne, ou null si l'on n'y mange pas.</summary>
+        public static string NameOf(string sign) => sign != null && Names.TryGetValue(sign, out string name) ? name : null;
+
         public string Id { get; private set; }
         public string Name { get; private set; }
 
@@ -57,7 +60,8 @@ namespace SimsBabi.Core.Online
             foreach (StreetProp prop in street.Props)
             {
                 if (prop.Model == "gril") grill = prop;
-                if (prop.Sign == null || prop.Model != "maquis" && prop.Model != "garbadrome" || !Names.TryGetValue(prop.Sign, out string name)) continue;
+                string name = prop.Model == "maquis" || prop.Model == "garbadrome" ? NameOf(prop.Sign) : null;
+                if (name == null) continue;
                 if (kitchens.Exists(other => other.Id == prop.Sign)) continue;
                 kitchens.Add(new Kitchen { Id = prop.Sign, Name = name, Stop = roads.ParkNear(new MapPoint(prop.X, prop.Y)).Place, menu = prop.Model == "maquis" ? Everything : Garba });
             }
