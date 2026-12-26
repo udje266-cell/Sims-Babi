@@ -73,7 +73,7 @@ namespace SimsBabi.Game
             shell.transform.SetParent(transform, false);
             var builder = new MeshBuilder();
             bool isBare = world.Stage != BuildStage.Finished;
-            var house = new HouseShell(builder, shapes, world.Grid, HouseShell.OriginalPaint(world)) { IsBare = isBare, IsClosed = wallView == WallView.Full };
+            var house = new HouseShell(builder, shapes, world.Grid, HouseShell.OriginalPaint(world.Commune.Id)) { IsBare = isBare, IsClosed = wallView == WallView.Full };
             if (!isBare)
             {
                 house.AddFloors(Level);
@@ -104,12 +104,12 @@ namespace SimsBabi.Game
             root.transform.SetParent(shell.transform, false);
             root.transform.localPosition = Vector3.up * HeightOf(level);
             var builder = new MeshBuilder();
-            var house = new HouseShell(builder, shapes, world.Grid, HouseShell.OriginalPaint(world)) { IsClosed = true };
+            var house = new HouseShell(builder, shapes, world.Grid, HouseShell.OriginalPaint(world.Commune.Id)) { IsClosed = true };
             foreach (WallEdge edge in world.Grid.Walls)
             {
                 if (edge.Level != level || world.Grid.IsRoom(edge.SideA) == world.Grid.IsRoom(edge.SideB) && world.Grid.LookOf(edge).Kind != WallKind.Rail) continue;
                 house.AddWall(edge, false);
-                MansionParts.AddSlab(builder, shapes, edge);
+                if (world.Grid.LookOf(edge).Kind != WallKind.Rail) MansionParts.AddSlab(builder, shapes, edge);
             }
             house.AddRoof(level);
             if (level == Level - 1)

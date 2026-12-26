@@ -174,6 +174,7 @@ namespace SimsBabi.Server
                 if (other != player && CanSee(player, other)) player.Send(Here(other));
             foreach (Officer officer in player.Instance.Officers) player.Send(Here(officer));
             foreach (Npc npc in player.Instance.Npcs) player.Send(Here(npc));
+            SendHouses(player);
             SendChase(player);
             SendTrip(player);
         }
@@ -196,6 +197,7 @@ namespace SimsBabi.Server
             if (player.OwnCar != null) PutAway(player.OwnCar, $"{player.Account.Name} n'est plus là, sa voiture rentre au garage.");
             ForgetMeals(player);
             Leave(player);
+            HideHouse(player);
             player.Account.World.SetOutside(player.Account.World.Law.IsJailed);
             players.Remove(player.Account.Id);
             Save(player.Account);
@@ -215,6 +217,7 @@ namespace SimsBabi.Server
             player.Account.World.SetOutside(true);
             instance.Players.Add(player);
             Broadcast(player, Here(player));
+            ShowHouse(player);
         }
 
         void Leave(Player player)
@@ -643,6 +646,11 @@ namespace SimsBabi.Server
                 player.Send(new PacketWriter(ServerMessage.PlayerGone).Add(id));
                 online.Send(new PacketWriter(ServerMessage.PlayerGone).Add(player.Account.Id));
             }
+            if (online != null)
+            {
+                ShowHouseTo(player, online);
+                ShowHouseTo(online, player);
+            }
             SendFriends(online);
             SendFriends(player);
             player.Notify($"{other.Name} est bloqué.");
@@ -653,7 +661,10 @@ namespace SimsBabi.Server
             if (!player.Account.Blocked.Remove(id)) return;
             SendFriends(player);
             Player other = players.GetValueOrDefault(id);
-            if (other == null || player.Instance == null || other.Instance != player.Instance || !CanSee(player, other)) return;
+            if (other == null) return;
+            ShowHouseTo(player, other);
+            ShowHouseTo(other, player);
+            if (player.Instance == null || other.Instance != player.Instance || !CanSee(player, other)) return;
             player.Send(Here(other));
             other.Send(Here(player));
         }
@@ -776,6 +787,7 @@ namespace SimsBabi.Server
                 player.NextLife = now + (isHome ? HomeMilliseconds : LifeMilliseconds);
                 player.Account.World.AdvanceTo(gameTime, true);
                 SyncPrison(player);
+                if (player.HouseVersion != player.Account.World.HomeVersion) ShowHouse(player);
                 if (IsSeated(player) && TableOf(player).Count > 0)
                     player.Account.World.ShareTable((float)(LifeMilliseconds / 1000.0 * SharedTime.GameMinutesPerSecond));
                 if (!isHome || now >= player.NextFullLife) SendLife(player);

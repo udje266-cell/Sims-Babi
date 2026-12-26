@@ -196,6 +196,22 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
+        public void Facade_KeepsOnlyTheOutside()
+        {
+            World world = NewWorld(type: HousingType.TwoRooms);
+            Assert.IsTrue(world.Draw(Line(EditTool.Paint, 0, 0, 0, 0, 3)));
+            Assert.IsTrue(world.Draw(Line(EditTool.Paint, 4, 4, 4, 4, 5)));
+            HouseGrid house = Online.Facade.Of(world.Grid);
+            Assert.AreEqual(world.Grid.Floors.Count, house.Floors.Count);
+            Assert.Less(house.Walls.Count, world.Grid.Walls.Count);
+            foreach (WallEdge wall in house.Walls)
+            {
+                Assert.AreNotEqual(house.IsIndoor(wall.SideA), house.IsIndoor(wall.SideB));
+                Assert.AreEqual(3, house.LookOf(wall).PaintA + house.LookOf(wall).PaintB);
+            }
+        }
+
+        [Test]
         public void Stairs_JoinTwoLevels()
         {
             var grid = new HouseGrid(6, 6) { HighestLevel = 1 };
@@ -815,6 +831,27 @@ namespace SimsBabi.Core.Tests
             var seen = new HashSet<HomeParts> { HomeParts.Storey | HomeParts.SecondStorey | HomeParts.Basement | HomeParts.Lift | HomeParts.SmallPool };
             foreach (Mansion mansion in Mansions.All) seen.Add(mansion.Parts);
             foreach (HomeParts parts in seen) CheckReachable(World.Plan(HousingType.LowVilla, Fitting.Furnished, null, parts));
+        }
+
+        [Test]
+        public void Facade_ShowsTheStoreysAndTerraces_ButNotTheBasement()
+        {
+            HomeParts parts = HomeParts.Storey | HomeParts.SecondStorey | HomeParts.Basement;
+            HouseGrid home = World.Plan(HousingType.Triplex, Fitting.Empty, Abidjan.City.Find("cocody"), parts).Grid;
+            byte[] packet = new Online.PacketWriter(Online.ServerMessage.Facade).Add(new Online.Facade { Plot = 2, Id = "aya", Name = "Aya", House = Online.Facade.Of(home) }).ToArray();
+            Assert.Less(packet.Length, Online.Protocol.MaxPacketBytes);
+
+            var reader = new Online.PacketReader(packet, packet.Length);
+            reader.Byte();
+            HouseGrid house = reader.Facade().House;
+            Assert.AreEqual(2, house.HighestLevel);
+            foreach (Cell cell in home.Floors)
+            {
+                Assert.AreEqual(cell.Level >= 0, house.IsIndoor(cell));
+                if (cell.Level >= 0) Assert.AreEqual(home.IsRoom(cell), house.IsRoom(cell));
+            }
+            foreach (WallEdge wall in house.Walls)
+                Assert.IsTrue(house.LookOf(wall).Kind == WallKind.Rail || house.IsRoom(wall.SideA) != house.IsRoom(wall.SideB));
         }
 
         [Test]

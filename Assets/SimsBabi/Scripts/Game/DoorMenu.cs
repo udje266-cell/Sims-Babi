@@ -88,15 +88,24 @@ namespace SimsBabi.Game
             void Add(string id, string name, Friend friend, bool isMe)
             {
                 if (residents.Count == MaxRows || residents.Exists(known => known.Id == id)) return;
-                if (StreetMap.Distance(Doors.Of(street, id), nearest) > 0.01f) return;
+                if (StreetMap.Distance(DoorOf(street, id), nearest) > 0.6f) return;
                 residents.Add(new Resident { Id = id, Name = name, Friend = friend, IsMe = isMe });
             }
             if (client.World.Commune?.Id == street.CommuneId) Add(client.PlayerId, client.Me.Name, null, true);
+            foreach (Facade house in client.Facades.Values) Add(house.Id, house.Name, client.FindFriend(house.Id), false);
             foreach (Friend friend in client.Friends)
                 if (friend.HomeId == street.CommuneId) Add(friend.Id, friend.Name, friend, false);
             foreach (RemotePlayer player in client.Players.Values)
                 if (!player.IsNpc && player.HomeId == street.CommuneId) Add(player.Id, player.Name, client.FindFriend(player.Id), false);
             return nearest;
+        }
+
+        /// <summary>Devant sa maison si elle est montrée, sinon devant sa parcelle préférée.</summary>
+        MapPoint DoorOf(StreetMap street, string id)
+        {
+            foreach (Facade house in client.Facades.Values)
+                if (house.Id == id) return Plots.Of(street)[house.Plot].Door;
+            return Doors.Of(street, id);
         }
 
         string State

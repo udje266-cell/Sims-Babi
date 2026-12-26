@@ -23,6 +23,7 @@ namespace SimsBabi.Core.Online
         readonly Stopwatch watch = Stopwatch.StartNew();
         readonly List<ClientAction> unconfirmed = new List<ClientAction>();
         readonly Dictionary<string, RemotePlayer> players = new Dictionary<string, RemotePlayer>();
+        readonly Dictionary<int, Facade> facades = new Dictionary<int, Facade>();
         readonly Dictionary<string, RemoteCar> cars = new Dictionary<string, RemoteCar>();
         readonly List<MapPoint> walkers = new List<MapPoint>();
         readonly List<PrivateMessage> talk = new List<PrivateMessage>(), callLines = new List<PrivateMessage>();
@@ -94,6 +95,10 @@ namespace SimsBabi.Core.Online
         /// </summary>
         public World World { get; private set; }
         public IReadOnlyDictionary<string, RemotePlayer> Players => players;
+
+        /// <summary>Maisons des voisins, par parcelle (Plots.Of), et un nombre qui augmente quand l'une change.</summary>
+        public IReadOnlyDictionary<int, Facade> Facades => facades;
+        public int FacadesVersion { get; private set; }
 
         /// <summary>Voitures de la rue, par propriétaire.</summary>
         public IReadOnlyDictionary<string, RemoteCar> Cars => cars;
@@ -313,6 +318,12 @@ namespace SimsBabi.Core.Online
                 case ServerMessage.PlayerGone:
                     players.Remove(packet.Text());
                     break;
+                case ServerMessage.Facade:
+                    Facade facade = packet.Facade();
+                    if (facade.Id.Length > 0) facades[facade.Plot] = facade;
+                    else facades.Remove(facade.Plot);
+                    FacadesVersion++;
+                    break;
                 case ServerMessage.CarHere:
                     string owner = packet.Text();
                     bool isKnown = cars.TryGetValue(owner, out RemoteCar shown);
@@ -378,6 +389,8 @@ namespace SimsBabi.Core.Online
                     HostLook = IsVisiting ? packet.Look() : null;
                     players.Clear();
                     cars.Clear();
+                    facades.Clear();
+                    FacadesVersion++;
                     IsChased = false;
                     // Coupure trop longue, ou serveur relancé : on nous a ramenés à la maison, on ressort.
                     if (wasInStreet && !IsInStreet && !IsVisiting) Do(ActionKind.GoOut);

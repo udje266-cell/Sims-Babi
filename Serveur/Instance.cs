@@ -14,6 +14,9 @@ namespace SimsBabi.Server
 
         /// <summary>Chauffeurs et clients gérés par le jeu.</summary>
         public readonly List<Npc> Npcs = new List<Npc>();
+
+        /// <summary>Maisons montrées, par parcelle (Plots.Of). Leur habitant peut être rentré chez lui.</summary>
+        public readonly Dictionary<int, Player> Houses = new Dictionary<int, Player>();
         public long NextPolice, NextTraffic;
     }
 

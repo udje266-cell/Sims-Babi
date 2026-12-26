@@ -154,6 +154,12 @@ namespace SimsBabi.Core
         {
             foreach (Cell direction in Directions)
                 if (CanStep(from, from + direction)) yield return from + direction;
+            foreach (Cell other in LevelsFrom(from)) yield return other;
+        }
+
+        /// <summary>Les cases des autres niveaux où mène celle-ci, par l'escalier puis par l'ascenseur.</summary>
+        public IEnumerable<Cell> LevelsFrom(Cell from)
+        {
             if (links.TryGetValue(from, out Cell other)) yield return other;
             if (IsLiftOn && lift.Contains(from))
                 foreach (Cell stop in lift)
