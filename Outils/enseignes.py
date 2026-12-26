@@ -24,8 +24,10 @@ SIGNS = {
     'garba_deluxe': (512, 128, '#1f3563', Y, [('GARBADROME DELUXE', Y, .5), ('Ici on mange assis', W, .3)]),
     'mall_kosmoss': (512, 128, '#7a4a9c', None, [('KOSMOSS MALL', W, .8)]),
     # Kiosques
-    'mandarine': (384, 96, '#ee7a22', None, [('MANDARINE MONEY', W, .62)]),
-    'vague': (384, 96, '#8cc4e2', None, [('LA VAGUE  0 %', '#1f3563', .66)]),
+    'mandarine': (384, 96, '#3e9b4f', None, [('MANDARINE', W, .58), ('Pressé jusqu’à la dernière unité', Y, .28)]),
+    'atn': (384, 96, '#7a4a9c', None, [('ATN', W, .6), ('Restez en ligne. Longtemps.', '#f0e3c4', .28)]),
+    'bouj': (384, 96, '#1f8a8c', None, [('BOUJ', W, .6), ('On bouge. Le réseau aussi.', '#f2e36b', .28)]),
+    'vague': (384, 96, '#e5765f', None, [('LA VAGUE', W, .6), ('Ton argent va et vient', '#1f3563', .28)]),
     'coiffure': (384, 96, '#7a4a9c', None, [('COIFFURE BELLE-GO', Y, .6)]),
     'cafe': (384, 96, '#cc2f2f', None, [('CAFÉ · PAIN · OMELETTE', W, .52)]),
     'journaux': (384, 96, '#1f3563', None, [('JOURNAUX · TITROLOGIE', W, .52)]),
@@ -92,8 +94,8 @@ SIGNS = {
     'pont_autoroute': (384, 96, '#1f3563', W, [('AUTOROUTE DU NORD', W, .56)]),
     'pont_marche': (384, 96, '#1f3563', W, [('VIADUC DU MARCHÉ', W, .56)]),
     # Affiches
-    'pub_mandarine': (512, 256, '#ee7a22', None, [('MANDARINE TÉLÉCOM', W, .24), ('Ça capte', K, .32), ('presque partout !', W, .24)]),
-    'pub_vague': (512, 256, '#8cc4e2', None, [('LA VAGUE', '#1f3563', .36), ('Envoie l’argent,', '#1f3563', .22), ('la famille est déjà au courant.', '#1f3563', .2)]),
+    'pub_mandarine': (512, 256, '#3e9b4f', None, [('MANDARINE TÉLÉCOM', W, .24), ('Ça capte', Y, .32), ('presque partout !', W, .24)]),
+    'pub_vague': (512, 256, '#e5765f', None, [('LA VAGUE', W, .36), ('Envoie l’argent,', '#1f3563', .22), ('la famille est déjà au courant.', '#1f3563', .2)]),
     'pub_choko': (512, 256, '#5a2d16', '#f5c52e', [('CHOKO BABI', Y, .38), ('Le cacao est d’ici,', W, .22), ('le plaisir aussi.', W, .22)]),
     'pub_avion': (512, 256, '#1f8a8c', W, [('AIR BABI', W, .4), ('Paris, Dakar, Dubaï…', Y, .22), ('et retour pour la fête.', W, .22)]),
 }

@@ -373,8 +373,9 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual("emploi", world.Wishes[0].Wish.Id);
             world.DropWish("emploi");
             Assert.AreEqual("emploi", world.Wishes[0].Wish.Id, "sans travail, ce souhait reste");
+            Assert.AreEqual("telephone", world.Wishes[1].Wish.Id);
 
-            string dropped = world.Wishes[1].Wish.Id;
+            string dropped = world.Wishes[2].Wish.Id;
             world.DropWish(dropped);
             Assert.AreEqual(Wish.MaxActive, world.Wishes.Count);
             foreach (ActiveWish wish in world.Wishes) Assert.AreNotEqual(dropped, wish.Wish.Id);
@@ -436,6 +437,146 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual(world.Law.JailUntil, loaded.Law.JailUntil);
             Assert.AreEqual(1, loaded.Law.Arrests);
             Assert.AreEqual(world.Law.RecordUntilDay, loaded.Law.RecordUntilDay);
+        }
+
+        const int Day = 24 * 60;
+
+        /// <summary>Un joueur équipé : téléphone, puce Mandarine et compte La Vague.</summary>
+        static World WithPhone(int money = 700000)
+        {
+            World world = NewWorld(money);
+            Assert.IsTrue(world.Phone.BuyHandset(Handset.Find("brique")));
+            Assert.IsTrue(world.Phone.BuySim(Operator.Find("mandarine")));
+            return world;
+        }
+
+        [Test]
+        public void Phone_IsBoughtFirst_ThenTheSim()
+        {
+            World world = NewWorld();
+            Operator mandarine = Operator.Find("mandarine");
+            Assert.IsNull(world.Phone.Handset, "personne n'a de téléphone au départ");
+            Assert.IsFalse(world.Phone.BuySim(mandarine), "pas de puce sans téléphone");
+            Assert.IsFalse(world.Phone.Use(Usage.Message, "atn"));
+            int money = world.Money;
+            Handset handset = Handset.Find("brique");
+            Assert.IsTrue(world.Phone.BuyHandset(handset));
+            Assert.IsFalse(world.Phone.BuyHandset(handset), "deux fois le même");
+            Assert.IsFalse(world.Wave.IsOpen);
+            Assert.IsTrue(world.Phone.BuySim(mandarine));
+            Assert.AreEqual(money - handset.Price - mandarine.SimPrice, world.Money);
+            Assert.IsTrue(world.Wave.IsOpen, "la première puce ouvre La Vague");
+
+            Assert.IsTrue(world.Phone.BuySim(Operator.Find("atn")));
+            Assert.IsFalse(world.Phone.BuySim(Operator.Find("bouj")), "deux puces au maximum");
+        }
+
+        [Test]
+        public void Messages_UseTheFreeQuota_ThenThePlan_ThenTheCredit()
+        {
+            World world = WithPhone();
+            Phone phone = world.Phone;
+            for (int i = 0; i < 5; i++) Assert.IsTrue(phone.Use(Usage.Message, "mandarine"), "cinq messages gratuits par jour");
+            Assert.AreEqual(UsageSource.None, phone.CostOf(Usage.Message, "mandarine").Source);
+            Assert.IsFalse(phone.Use(Usage.Message, "mandarine"));
+
+            Plan plan = Plan.Find("mandarine-messages-1");
+            Assert.IsTrue(phone.BuyPlan(plan, false));
+            Assert.IsTrue(phone.Use(Usage.Message, "atn"));
+            Assert.AreEqual(plan.Messages - 2, phone.PlanLeft(phone.Sim, Usage.Message), "vers un autre réseau, tout compte double");
+
+            Live(world, Day + 10);
+            Assert.AreEqual(0, phone.PlanLeft(phone.Sim, Usage.Message), "forfait terminé");
+            Assert.AreEqual(5, phone.FreeLeft(Usage.Message), "le quota gratuit revient chaque jour");
+            for (int i = 0; i < 5; i++) phone.Use(Usage.Message, "mandarine");
+            Assert.IsTrue(phone.BuyCredit(200, false));
+            Assert.IsTrue(phone.Use(Usage.Message, "mandarine"));
+            Assert.AreEqual(200 - phone.Sim.Operator.MessagePrice, phone.Sim.credit);
+        }
+
+        [Test]
+        public void Wave_HasACeiling_AndSendingCostsOnePercent()
+        {
+            World world = WithPhone();
+            Wave wave = world.Wave;
+            Assert.IsFalse(wave.Deposit(Wave.StartCeiling + 1), "plafond du mois");
+            Assert.IsTrue(wave.Deposit(200000));
+            Assert.AreEqual(200000, wave.Balance);
+            Assert.IsNotNull(wave.WhyCannotSend(1000), "un compte neuf attend une journée");
+            Live(world, Day + 10);
+            Assert.IsNull(wave.WhyCannotSend(1000));
+            Assert.IsNotNull(wave.WhyCannotSend(200000), "il faut aussi de quoi payer les frais");
+            Assert.AreEqual(1, Wave.FeeOf(1), "arrondi au franc supérieur");
+
+            WaveEntry sent = wave.Send(50000, "koffi", "Koffi");
+            Assert.AreEqual(149500, wave.Balance);
+            Assert.IsTrue(wave.IsRepeat("koffi", 50000), "double appui");
+            Assert.IsNotNull(wave.Cancelable(sent.id));
+            wave.Cancel(sent);
+            Assert.AreEqual(200000, wave.Balance);
+            Assert.IsNull(wave.Cancelable(sent.id), "une seule annulation");
+            Live(world, 10);
+
+            Assert.IsNotNull(wave.WhyCannotDeposit(100000), "le plafond compte ce qui est déjà passé");
+            wave.Verify();
+            Assert.IsNull(wave.WhyCannotDeposit(100000));
+        }
+
+        [Test]
+        public void IllegalMoney_IsHardToDeposit_AndPrisonTakesOnlyTheCash()
+        {
+            World world = WithPhone();
+            world.TrySpend(world.Money);
+            Assert.IsTrue(world.TakeJob(Job.Find("essence")));
+            for (int day = 0; day < 60 && world.DirtyMoney < 60000; day++)
+            {
+                Live(world, Day);
+                if (world.Law.IsJailed || world.Job == null) break;
+            }
+            if (world.DirtyMoney < 60000) Assert.Inconclusive("arrêté trop tôt avec cette graine");
+
+            float clues = world.Law.Clues;
+            int clean = world.Money - world.DirtyMoney;
+            if (clean > 0) Assert.IsTrue(world.Wave.Deposit(clean), "l'argent honnête passe d'abord");
+            Assert.AreEqual(clues, world.Law.Clues);
+            Assert.IsFalse(world.Wave.Deposit(Wave.SmallDeposit + 1000), "l'agent demande d'où vient l'argent");
+            Assert.Greater(world.Law.Clues, clues);
+        }
+
+        [Test]
+        public void Bail_IsPaidWithTheWave_NotWithCash()
+        {
+            World world = WithPhone();
+            world.Law.Arrest("Test.");
+            Assert.AreEqual(0, world.Money);
+            Assert.IsFalse(world.Law.PayBail(), "rien sur La Vague");
+            Assert.IsTrue(world.Law.IsJailed);
+
+            World rich = WithPhone();
+            rich.Wave.Deposit(250000);
+            rich.Law.Arrest("Test.");
+            Assert.AreEqual(250000, rich.Wave.Balance, "la prison ne prend que le liquide");
+            int bail = rich.Law.Bail;
+            Assert.IsTrue(rich.Law.PayBail());
+            Assert.IsFalse(rich.Law.IsJailed);
+            Assert.AreEqual(250000 - bail, rich.Wave.Balance);
+            Assert.Greater(rich.Law.RecordDaysLeft, 0, "le casier reste");
+        }
+
+        [Test]
+        public void PhoneAndWave_SurviveASave()
+        {
+            World world = WithPhone();
+            world.Phone.BuyPlan(Plan.Find("mandarine-mixte-3"), false);
+            world.Phone.Use(Usage.Call, "mandarine");
+            world.Wave.Deposit(100000);
+            World copy = World.Load(Abidjan.City, world.Save(), 3);
+            Assert.AreEqual(world.Phone.Handset, copy.Phone.Handset);
+            Assert.AreEqual(world.Phone.Sim.number, copy.Phone.Sim.number);
+            Assert.AreEqual(world.Phone.PlanLeft(world.Phone.Sim, Usage.Data), copy.Phone.PlanLeft(copy.Phone.Sim, Usage.Data));
+            Assert.AreEqual(world.Phone.FreeLeft(Usage.Call), copy.Phone.FreeLeft(Usage.Call));
+            Assert.AreEqual(100000, copy.Wave.Balance);
+            Assert.AreEqual(1, copy.Wave.History.Count);
         }
 
         [Test]

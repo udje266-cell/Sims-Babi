@@ -46,7 +46,7 @@ namespace SimsBabi.Core
                 Cost = 10000, Minutes = 420, Hunger = 40, Energy = -15, Hygiene = -15, Fun = 80, Social = 40 },
             new Activity { Id = Course, Name = "Cours à l'université", Description = "Trois heures à Cocody. L'inscription est déjà payée.",
                 Cost = 500, Minutes = 180, Energy = -18, Fun = -10, Social = 10, IsLesson = true },
-            new Activity { Id = "appel", Name = "Appeler la famille", Description = "Prendre des nouvelles du village.",
+            new Activity { Id = "appel", Name = "Appeler la famille", Description = "Prendre des nouvelles du village, depuis une cabine.",
                 Cost = 200, Minutes = 25, Outside = false, Social = 30, Fun = 5 },
         };
 

@@ -25,6 +25,7 @@ namespace SimsBabi.Core
         // En minutes réelles, par étoile. Doublé à chaque nouvelle arrestation.
         const int SentencePerStar = 10, MaxSentence = 60;
         const int FirstFine = 25000, MaxFine = 200000, MaxDoublings = 4;
+        const int BailPerMinute = 6000;
         const int RecordDays = 3 * GameClock.DaysPerMonth;
         /// <summary>L'atelier : une minute de peine en moins, au plus une fois par demi-heure de jeu.</summary>
         const double WorkshopPause = 30.0;
@@ -67,7 +68,10 @@ namespace SimsBabi.Core
             else if (Clues >= KnownClues && Wanted == 0) Raise("À force d'indices, la police a trouvé ton nom.");
         }
 
-        void Raise(string reason)
+        /// <summary>Des questions restées sans réponse, une recette trop belle…</summary>
+        internal void AddClues(float clues) => Clues = Math.Min(MaxClues, Clues + clues);
+
+        internal void Raise(string reason)
         {
             Wanted = Math.Min(MaxWanted, Wanted + 1);
             world.Notify($"{reason} Tu es recherché !");
@@ -105,6 +109,7 @@ namespace SimsBabi.Core
             if (isSurrender) minutes /= 2;
             int fine = Math.Min(MaxFine, FirstFine * doubled);
             int seized = world.SeizeAll(fine);
+            world.Wave.LoseFront();
             JailUntil = world.Clock.TotalMinutes + minutes * GameMinutesPerMinute;
             nextWorkshop = 0;
             Arrests++;
@@ -122,6 +127,29 @@ namespace SimsBabi.Core
             world.Notify(seized > 0 ? $"Fouille : tu ne peux pas justifier ton liquide. {seized} F saisis."
                 : "Contrôle d'identité : rien à signaler, pour cette fois.");
             return seized;
+        }
+
+        /// <summary>Prix de la sortie immédiate : il baisse avec la peine qui reste.</summary>
+        public int Bail => (JailSeconds + 59) / 60 * BailPerMinute;
+
+        /// <summary>La caution se paie avec La Vague : en prison, on n'a plus de liquide.</summary>
+        public bool PayBail()
+        {
+            if (!IsJailed) return false;
+            if (!world.Wave.TryPay(Bail, "Caution"))
+            {
+                world.Notify("Solde La Vague insuffisant pour la caution.");
+                return false;
+            }
+            JailUntil = world.Clock.TotalMinutes;
+            Release();
+            return true;
+        }
+
+        void Release()
+        {
+            world.SetOutside(false);
+            world.Notify("Tu es libre. Ton casier ferme certains métiers pendant trois mois de jeu.");
         }
 
         /// <summary>Un moment à l'atelier contre une minute de peine.</summary>
@@ -143,9 +171,7 @@ namespace SimsBabi.Core
         {
             if (before >= JailUntil) return;
             for (int i = 0; i < Needs.Count; i++) world.Player.Needs[(NeedType)i] = Math.Max(world.Player.Needs[(NeedType)i], PrisonFloor);
-            if (IsJailed) return;
-            world.SetOutside(false);
-            world.Notify("Tu es libre. Ton casier ferme certains métiers pendant trois mois de jeu.");
+            if (!IsJailed) Release();
         }
 
         // ---------------------------------------------------------------- Sauvegarde

@@ -29,13 +29,14 @@ namespace SimsBabi.Game
         readonly List<string> gone = new List<string>();
         Shapes shapes;
         CameraRig cameraRig;
-        RectTransform screens, messages;
+        RectTransform screens, handheld, messages;
         StreetView street;
         StreetHud streetHud;
         HomeScene home;
         HomeHud homeHud;
         Texture face;
         Sheet sheet;
+        PhoneScreen phone;
         MapScreen map;
         CreationScreen creation;
         Overlay overlay;
@@ -64,6 +65,7 @@ namespace SimsBabi.Game
             canvas.transform.SetParent(transform, false);
             RectTransform ui = Ui.CreateRoot(canvas);
             screens = Ui.Fill(ui, "Écrans");
+            handheld = Ui.Fill(ui, "Téléphone");
             messages = Ui.Fill(ui, "Par-dessus");
             if (EventSystem.current == null)
                 new GameObject("EventSystem", typeof(EventSystem)).AddComponent<InputSystemUIInputModule>().AssignDefaultActions();
@@ -180,6 +182,8 @@ namespace SimsBabi.Game
             client.Dispose();
             client = null;
             Ui.Clear(screens);
+            Ui.Clear(handheld);
+            phone = null;
             Ui.Clear(messages);
             if (home != null)
             {
@@ -201,7 +205,8 @@ namespace SimsBabi.Game
         /// <summary>Le serveur vient d'envoyer la vie du joueur : on peut construire les écrans.</summary>
         void StartLife()
         {
-            streetHud = new StreetHud(screens, client);
+            phone = new PhoneScreen(handheld, client);
+            streetHud = new StreetHud(screens, client, phone.Toggle);
             streetHud.Root.SetActive(false);
             home = CreateChild<HomeScene>("Maison");
             home.Initialize(client, shapes, cameraRig, gameCamera);
@@ -212,7 +217,7 @@ namespace SimsBabi.Game
                 {
                     client.IsLinked = true;
                     overlay.Say("Ton compte est lié à Google.");
-                }));
+                }), phone.Toggle);
             client.World.HomeChanged += CloseMap;
             isInStreet = false;
             home.Show(true);
@@ -237,6 +242,7 @@ namespace SimsBabi.Game
             if (client.IsInStreet == isInStreet) return;
             isInStreet = client.IsInStreet;
             sheet.Close();
+            phone.Close();
             street.gameObject.SetActive(isInStreet);
             home.Show(!isInStreet);
             streetHud.Root.SetActive(isInStreet);
@@ -270,6 +276,7 @@ namespace SimsBabi.Game
             SyncPlace();
             SyncAvatars();
             ShowEvents();
+            phone.Tick(clock);
             if (isInStreet) TickStreet(clock);
             else TickHome(clock);
         }
@@ -310,6 +317,7 @@ namespace SimsBabi.Game
             StreetMap plan = StreetMap.Of(client.StreetCommuneId);
             foreach (AvatarView avatar in avatars.Values) avatar.Tick(client.Now, plan, gameCamera, labelScale);
             streetHud.Maquis.Tick(gameCamera, labelScale);
+            streetHud.Kiosks.Tick(gameCamera, labelScale);
         }
 
         DateTime ServerTime => client.PlayerId != null ? DateTimeOffset.FromUnixTimeMilliseconds(client.Now).UtcDateTime : DateTime.UtcNow;

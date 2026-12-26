@@ -68,11 +68,14 @@ namespace SimsBabi.Game
         readonly GameObject billPanel;
         readonly Image sky;
 
-        public Purse(Transform parent)
+        /// <param name="onClick">Ouvre le budget ; null dans la rue.</param>
+        public Purse(Transform parent, Action onClick = null)
         {
             RectTransform cash = Ui.Capsule(parent, new Vector2(0f, 1f), new Vector2(Ui.Margin, -16f), new Vector2(Width, Height), "Argent");
             Ui.Icon(cash, new Rect(22f, 11f, 42f, 42f), "argent", Ui.Accent);
             money = Ui.Label(cash, new Rect(76f, 0f, Width - 86f, Height), "", Ui.Body + 2);
+            // Zone à toucher plus haute que la pastille.
+            if (onClick != null) Ui.MakeClickable(Ui.Box(cash, new Rect(0f, -14f, Width, Ui.Touch), Color.clear), onClick);
 
             RectTransform due = Ui.Anchored(parent, new Vector2(0f, 1f), new Vector2(Ui.Margin, -90f), new Vector2(360f, 54f), Ui.Red, "À payer");
             billPanel = due.gameObject;

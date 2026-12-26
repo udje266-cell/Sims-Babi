@@ -31,7 +31,7 @@ namespace SimsBabi.Server
         public long NextLife, NextFullLife;
 
         /// <summary>Dernières versions envoyées au téléphone ; -1 pour tout renvoyer.</summary>
-        public int SentHome = -1, SentPoses = -1;
+        public int SentHome = -1, SentPoses = -1, SentPhone = -1;
         public readonly Queue<long> RecentMessages = new Queue<long>();
         public readonly Queue<string> HeardMessages = new Queue<string>();
 
@@ -45,6 +45,9 @@ namespace SimsBabi.Server
         /// <summary>Niveau de recherche connu des autres téléphones.</summary>
         public byte ShownWanted;
         public long NextSearch, NextCall;
+
+        /// <summary>Appel en cours ou qui sonne, ou null.</summary>
+        public Call Call;
 
         public bool IsConnected => Connection != null;
 

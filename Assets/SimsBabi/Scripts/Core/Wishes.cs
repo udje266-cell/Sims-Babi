@@ -23,7 +23,7 @@ namespace SimsBabi.Core
         /// <summary>Vrai si le souhait a un sens maintenant ; null = toujours.</summary>
         public Func<World, bool> CanCome;
 
-        /// <summary>Passe avant tous les autres : sans travail, le reste attendra.</summary>
+        /// <summary>Passe avant tous les autres : sans travail ni téléphone, le reste attendra.</summary>
         public bool ComesFirst;
 
         const string Work = "travail", Raise = "augmentation", Earn = "gain", Rent = "loyer", Cook = "cuisine", Gas = "gaz",
@@ -33,6 +33,10 @@ namespace SimsBabi.Core
         {
             new Wish { Id = "emploi", Text = "Trouver un travail", Icon = "travail", Theme = WishTheme.Career, Reward = 5000, ComesFirst = true,
                 Measure = w => w.Job != null ? 1 : 0, CanCome = w => w.Job == null },
+            new Wish { Id = "telephone", Text = "Acheter un téléphone", Icon = "telephone", Theme = WishTheme.Friends, Reward = 2000, ComesFirst = true,
+                Measure = w => w.Phone.Handset != null ? 1 : 0, CanCome = w => w.Phone.Handset == null },
+            new Wish { Id = "puce", Text = "Acheter une puce", Icon = "telephone", Theme = WishTheme.Friends, Reward = 1000, ComesFirst = true,
+                Measure = w => w.Phone.HasSim ? 1 : 0, CanCome = w => w.Phone.Handset != null && !w.Phone.HasSim },
             new Wish { Id = "journees", Text = "Finir 3 journées de travail", Icon = "travail", Theme = WishTheme.Career, Reward = 3000,
                 Deed = Work, Target = 3, CanCome = w => w.Job != null },
             new Wish { Id = "augmentation", Text = "Obtenir une augmentation", Icon = "trophee", Theme = WishTheme.Career, Reward = 8000,
@@ -47,7 +51,7 @@ namespace SimsBabi.Core
             new Wish { Id = "gagner", Text = "Gagner 20 000 F", Icon = "argent", Theme = WishTheme.Money, Reward = 2000,
                 Deed = Earn, Target = 20000, CanCome = w => w.Job != null },
             new Wish { Id = "epargne", Text = "Avoir 500 000 F de côté", Icon = "argent", Theme = WishTheme.Money, Reward = 10000,
-                Measure = w => w.Money, Target = 500000, CanCome = w => w.Money >= 200000 && w.Money < 500000 },
+                Measure = w => w.Funds, Target = 500000, CanCome = w => w.Funds >= 200000 && w.Funds < 500000 },
             new Wish { Id = "loyer", Text = "Payer un mois de loyer", Icon = "maison", Theme = WishTheme.Money, Reward = 3000,
                 Deed = Rent, CanCome = w => w.Rent > 0 },
 

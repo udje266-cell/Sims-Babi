@@ -23,6 +23,7 @@ namespace SimsBabi.Game
             public GameObject Outline;
         }
 
+        readonly OnlineClient client;
         readonly World world;
         readonly BuildMode builder;
         readonly RectTransform live, build, tabs, strip;
@@ -32,15 +33,17 @@ namespace SimsBabi.Game
         readonly Purse purse;
         readonly WantedStars stars;
         readonly FriendsPanel friends;
-        readonly GameObject placing, wallTool, sellTool;
+        readonly GameObject unread, placing, wallTool, sellTool;
         readonly List<CatalogCard> cards = new List<CatalogCard>();
         readonly bool isCompact = Ui.Width < CompactWidth;
 
         public GameObject Root { get; }
 
         /// <param name="face">Photo du visage, pour le portrait.</param>
-        public HomeHud(RectTransform parent, OnlineClient client, BuildMode builder, Sheet sheet, Texture face, Action openAccount)
+        /// <param name="onPhone">Sort ou range le téléphone.</param>
+        public HomeHud(RectTransform parent, OnlineClient client, BuildMode builder, Sheet sheet, Texture face, Action openAccount, Action onPhone)
         {
+            this.client = client;
             world = client.World;
             this.builder = builder;
             RectTransform root = Ui.Fill(parent, "Maison");
@@ -49,13 +52,13 @@ namespace SimsBabi.Game
             build = Ui.Fill(root, "Aménagement");
 
             life = new LifeCard(live, world.Player.Name, face, isCompact, () => friends.Toggle(), () => client.Do(ActionKind.CancelOrders));
-            purse = new Purse(live);
+            purse = new Purse(live, sheet.ShowBudget);
             stars = new WantedStars(live, new Vector2(0.5f, 1f), new Vector2(0f, -16f));
             wishes = new WishList(live, world, id => client.Do(ActionKind.DropWish, id));
 
             RectTransform dock = Ui.Dock(live, 1f, -Ui.Margin, 5);
             Ui.DockButton(dock, 0, "Travail", "travail", sheet.ShowJobs);
-            Ui.DockButton(dock, 1, "Budget", "argent", sheet.ShowBudget);
+            unread = StreetHud.AddUnread(Ui.DockButton(dock, 1, "Mobile", "telephone", onPhone));
             Ui.DockButton(dock, 2, "Sorties", "sortie", sheet.ShowActivities);
             Ui.DockButton(dock, 3, "Meubler", "meuble", () => builder.SetActive(true));
             Ui.DockButton(dock, 4, "Rue", "carte", () => client.Do(ActionKind.GoOut));
@@ -149,13 +152,13 @@ namespace SimsBabi.Game
             if (builder.Active)
             {
                 hint.text = builder.Hint;
-                buildMoney.text = Ui.Money(world.Money);
+                buildMoney.text = Ui.Money(world.Funds);
                 Show(placing, builder.Tool == BuildTool.Buy);
                 Show(wallTool, builder.Tool == BuildTool.Wall);
                 Show(sellTool, builder.Tool == BuildTool.Sell);
                 foreach (CatalogCard card in cards)
                 {
-                    card.Price.color = card.Item.Price <= world.Money ? Ui.Gain : Ui.Warning;
+                    card.Price.color = card.Item.Price <= world.Funds ? Ui.Gain : Ui.Warning;
                     Show(card.Outline, card.Item == builder.Selected);
                 }
             }
@@ -165,6 +168,7 @@ namespace SimsBabi.Game
             life.Tick(world.Player, friends.HasRequest);
             friends.Tick();
             wishes.Tick();
+            Show(unread, client.Unread > 0);
         }
 
         static void Show(GameObject target, bool visible)

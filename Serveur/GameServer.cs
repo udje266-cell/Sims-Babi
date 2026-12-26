@@ -34,6 +34,7 @@ namespace SimsBabi.Server
         readonly StartPoint start;
         readonly Dictionary<string, Player> players = new Dictionary<string, Player>();
         readonly Dictionary<string, District> districts = new Dictionary<string, District>();
+        readonly List<Call> calls = new List<Call>();
 
         /// <param name="start">Autre point de départ, pour les tests.</param>
         public GameServer(IStore store, ChatFilter filter, Func<DateTime> utcNow, StartPoint start = null)
@@ -94,7 +95,7 @@ namespace SimsBabi.Server
                 };
                 players.Add(account.Id, player);
             }
-            player.SentHome = player.SentPoses = -1;
+            player.SentHome = player.SentPoses = player.SentPhone = -1;
 
             // Hors ligne jusqu'ici : la vie a continué sans lui.
             account.World.AdvanceTo(SharedTime.At(utcNow()), false);
@@ -176,6 +177,7 @@ namespace SimsBabi.Server
             if (player.Connection != connection) return;
             player.Connection = null;
             player.LostAt = Now;
+            EndCall(player, "Appel coupé.");
             Save(player.Account);
         }
 
@@ -284,7 +286,7 @@ namespace SimsBabi.Server
         }
 
         static bool IsLight(ActionKind kind) => kind == ActionKind.Say || kind == ActionKind.WalkHome || kind == ActionKind.UseFurniture
-            || kind == ActionKind.TalkToGuest || kind == ActionKind.CancelOrders || kind == ActionKind.Sit || kind == ActionKind.StandUp;
+            || kind == ActionKind.TalkToGuest || kind == ActionKind.CancelOrders || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.SayInCall;
 
         void Move(Player player, MapPoint target)
         {
@@ -362,12 +364,13 @@ namespace SimsBabi.Server
             return false;
         }
 
-        void OrderDish(Player player, Dish dish)
+        /// <param name="withWave">Payer par QR code avec La Vague plutôt qu'en liquide.</param>
+        void OrderDish(Player player, Dish dish, bool withWave)
         {
             if (dish == null || !CanOrder(player)) return;
-            if (!player.Account.World.Eat(dish))
+            if (!player.Account.World.Eat(dish, withWave))
             {
-                player.Notify("Pas assez d'argent.");
+                player.Notify(withWave ? "Solde La Vague insuffisant." : "Pas assez de liquide.");
                 return;
             }
             Serve(player, dish);
@@ -381,12 +384,13 @@ namespace SimsBabi.Server
             ShowToAll(player);
         }
 
-        void TreatTable(Player player, Dish drink)
+        void TreatTable(Player player, Dish drink, bool withWave)
         {
             if (drink == null || !drink.IsDrink || !CanOrder(player)) return;
             List<Player> guests = TableOf(player);
             if (guests.Count == 0) player.Notify("Tu es seul à cette table.");
-            else if (!player.Account.World.TrySpend(drink.Price * guests.Count)) player.Notify("Pas assez d'argent.");
+            else if (withWave && !player.Account.World.Wave.TryPay(drink.Price * guests.Count, "Tournée au maquis")) player.Notify("Solde La Vague insuffisant.");
+            else if (!withWave && !player.Account.World.TrySpend(drink.Price * guests.Count)) player.Notify("Pas assez de liquide.");
             else
             {
                 player.EatsUntil = Now + MealMilliseconds;
@@ -408,6 +412,11 @@ namespace SimsBabi.Server
             if (world.Law.IsJailed && !IsAllowedInPrison(action.Kind))
             {
                 player.Notify("Pas depuis la prison.");
+                SendLife(player);
+                return;
+            }
+            if (ApplyPhone(player, action))
+            {
                 SendLife(player);
                 return;
             }
@@ -487,8 +496,8 @@ namespace SimsBabi.Server
                 case ActionKind.DropWish: world.DropWish(action.Text); break;
                 case ActionKind.Sit: Sit(player, action.Value); break;
                 case ActionKind.StandUp: StandUp(player); break;
-                case ActionKind.OrderDish: OrderDish(player, Dish.Find(action.Text)); break;
-                case ActionKind.TreatTable: TreatTable(player, Dish.Find(action.Text)); break;
+                case ActionKind.OrderDish: OrderDish(player, Dish.Find(action.Text), action.Value == 1); break;
+                case ActionKind.TreatTable: TreatTable(player, Dish.Find(action.Text), action.Value == 1); break;
                 case ActionKind.Surrender: Surrender(player); break;
                 case ActionKind.Arrest: ArrestPlayer(player, action.Text); break;
                 case ActionKind.CallPolice: CallPolice(player, action.Text); break;
@@ -511,16 +520,10 @@ namespace SimsBabi.Server
         {
             if (player.Instance == null) return;
             long now = Now;
-            while (player.RecentMessages.Count > 0 && now - player.RecentMessages.Peek() > ChatWindowMilliseconds) player.RecentMessages.Dequeue();
-            if (player.RecentMessages.Count >= ChatPerWindow)
-            {
-                player.Notify("Doucement, tu écris trop vite.");
-                return;
-            }
+            if (!IsCalm(player)) return;
             if (text.Length > Protocol.MaxChatLength) text = text[..Protocol.MaxChatLength];
             string clean = filter.Clean(text);
             if (clean.Length == 0) return;
-            player.RecentMessages.Enqueue(now);
             player.Account.World.Report(Wish.SaidSomething);
 
             PacketWriter packet = new PacketWriter(ServerMessage.Chat).Add(player.Account.Id).Add(clean);
@@ -581,6 +584,7 @@ namespace SimsBabi.Server
             Account other = store.Find(id), me = player.Account;
             if (other == null) return;
             me.FriendRequests.Remove(id);
+            if (player.Call != null && player.Call.Other(player).Account.Id == id) EndCall(player, "Appel terminé.");
             if (me.Friends.Remove(id))
             {
                 other.Friends.Remove(me.Id);
@@ -663,10 +667,16 @@ namespace SimsBabi.Server
             if (player == null || !player.IsConnected) return;
             Account me = player.Account;
             var packet = new PacketWriter(ServerMessage.Friends).Add(me.FriendRequests.Count + me.Friends.Count + me.Blocked.Count);
-            foreach (string id in me.FriendRequests) packet.Add(id).Add(store.Find(id).Name).Add((byte)FriendState.AskedMe);
-            foreach (string id in me.Friends)
-                packet.Add(id).Add(store.Find(id).Name).Add((byte)(players.ContainsKey(id) ? FriendState.Online : FriendState.Offline));
-            foreach (string id in me.Blocked) packet.Add(id).Add(store.Find(id).Name).Add((byte)FriendState.Blocked);
+            void Add(string id, FriendState state)
+            {
+                Account other = store.Find(id);
+                // Le numéro ne se donne qu'aux amis.
+                SimCard sim = me.Friends.Contains(id) ? SimOf(other) : null;
+                packet.Add(id).Add(other.Name).Add((byte)state).Add(sim?.operatorId).Add(sim?.number).Add((byte)me.Unread.GetValueOrDefault(id));
+            }
+            foreach (string id in me.FriendRequests) Add(id, FriendState.AskedMe);
+            foreach (string id in me.Friends) Add(id, players.ContainsKey(id) ? FriendState.Online : FriendState.Offline);
+            foreach (string id in me.Blocked) Add(id, FriendState.Blocked);
             player.Send(packet);
         }
 
@@ -689,6 +699,11 @@ namespace SimsBabi.Server
                 player.SentPoses = -1;
                 player.Send(new PacketWriter(ServerMessage.Home).AddHome(world.Save()));
             }
+            if (player.SentPhone != world.Phone.Version)
+            {
+                player.SentPhone = world.Phone.Version;
+                player.Send(new PacketWriter(ServerMessage.Phone).AddPhone(world.Save()));
+            }
             if (player.SentPoses == world.PoseVersion) return;
             player.SentPoses = world.PoseVersion;
             var poses = world.Poses(Now);
@@ -703,6 +718,7 @@ namespace SimsBabi.Server
             long now = Now;
             double gameTime = SharedTime.At(utcNow());
             TickPolice(now);
+            TickCalls(now);
             foreach (Player player in players.Values.ToArray())
             {
                 if (!player.IsConnected)

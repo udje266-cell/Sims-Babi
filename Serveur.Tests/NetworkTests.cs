@@ -169,7 +169,7 @@ namespace SimsBabi.Server.Tests
             string address = recovery.StartAsync().Result;
             Assert.That(Try(() => recovery.FinishAsync("123456")), Does.StartWith("refus"), "pas encore passé par Google");
             string token = Try(() => recovery.FinishAsync(ReadCode(address)));
-            using var phone = new OnlineClient($"ws://{Address}/jeu", token, "", "", new PlayerLook());
+            using var phone = new OnlineClient($"ws://{Address}/jeu", token, "", new PlayerLook());
             Until(() => phone.IsConnected && aya.Refusal != null, "nouveau téléphone", phone, aya);
             Assert.That(phone.PlayerId, Is.EqualTo(aya.PlayerId));
             Assert.That(phone.IsLinked);

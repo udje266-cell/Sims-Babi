@@ -72,6 +72,9 @@ namespace SimsBabi.Game
             return Ui.Anchored(shade, Vector2.one * 0.5f, Vector2.zero, size, Ui.Window);
         }
 
+        /// <summary>Ce que l'on peut dépenser : le liquide, et le solde La Vague quand il y en a un.</summary>
+        string Pockets => world.Wave.Balance > 0 ? $"Avec La Vague : {Ui.Money(world.Funds)}" : $"En poche : {Ui.Money(world.Money)}";
+
         static float WindowWidth => Mathf.Min(1380f, Ui.Width - 2f * Ui.Margin);
         static float ContentWidth => WindowWidth - 2f * Pad;
 
@@ -210,7 +213,7 @@ namespace SimsBabi.Game
                 bool isMine = world.Job == job;
                 if (isMine) current = entries.Count;
                 string problem = isMine ? null : world.WhyCannotTake(job);
-                if (problem != null && world.Money < job.Investment) problem = $"Il te manque {Ui.Money(job.Investment - world.Money)}";
+                if (problem != null && world.Funds < job.Investment) problem = $"Il te manque {Ui.Money(job.Investment - world.Funds)}";
                 int pay = world.PayFor(job, isMine ? world.JobLevel : 1);
                 int fare = 2 * world.City.Fare(world.Commune.Id, job.CommuneId);
                 string commune = world.City.Find(job.CommuneId).Name;
@@ -241,7 +244,7 @@ namespace SimsBabi.Game
                     },
                 });
             }
-            ShowList(1, $"En poche : {Ui.Money(world.Money)}\nNiveau : {Degree.Of(world.Education).Name}", entries, current);
+            ShowList(1, $"{Pockets}\nNiveau : {Degree.Of(world.Education).Name}", entries, current);
         }
 
         /// <summary>L'université : une filière par ligne, et ses quatre diplômes sur la fiche.</summary>
@@ -264,7 +267,7 @@ namespace SimsBabi.Game
                     ShowDetail = (detail, width) => ShowField(detail, width, field, next, isMine),
                 });
             }
-            ShowList(2, $"En poche : {Ui.Money(world.Money)}\nNiveau : {Degree.Of(world.Education).Name}", entries, current);
+            ShowList(2, $"{Pockets}\nNiveau : {Degree.Of(world.Education).Name}", entries, current);
         }
 
         void ShowField(Transform detail, float width, StudyField field, Degree next, bool isStudying)
@@ -294,7 +297,7 @@ namespace SimsBabi.Game
                 return;
             }
             string problem = world.WhyCannotEnroll(field);
-            if (next != null && world.Study == null && next.Price > world.Money) problem = $"Il te manque {Ui.Money(next.Price - world.Money)}";
+            if (next != null && world.Study == null && next.Price > world.Funds) problem = $"Il te manque {Ui.Money(next.Price - world.Funds)}";
             AddAction(detail, width, "S'inscrire", next != null ? $"{next.Name} · {next.Lessons} cours" : "", problem, () =>
             {
                 Close();
@@ -304,7 +307,7 @@ namespace SimsBabi.Game
 
         public void ShowBudget()
         {
-            RectTransform panel = OpenTab(3, $"En poche : {Ui.Money(world.Money)}");
+            RectTransform panel = OpenTab(3, Pockets);
             float width = ContentWidth / 2f - 8f;
             const float height = ContentHeight;
 
@@ -328,9 +331,9 @@ namespace SimsBabi.Game
             Line("Total", Ui.Money(total), Color.white, 32);
 
             // La réponse que le joueur vient chercher : est-ce que ça passe ?
-            int left = world.Money - total;
+            int left = world.Funds - total;
             y += 14f;
-            if (total > 0) Ui.Bar(bills, new Rect(28f, y, width - 56f, 24f), world.Money / (float)total, left >= 0 ? Ui.Accent : Ui.Level(0f));
+            if (total > 0) Ui.Bar(bills, new Rect(28f, y, width - 56f, 24f), world.Funds / (float)total, left >= 0 ? Ui.Accent : Ui.Level(0f));
             y += 36f;
             Ui.Label(bills, new Rect(28f, y, width - 56f, 48f), left >= 0 ? $"Il te restera {Ui.Money(left)}" : $"Il te manque {Ui.Money(-left)}", Ui.Body,
                 left >= 0 ? Ui.Gain : Ui.Warning);
@@ -351,7 +354,7 @@ namespace SimsBabi.Game
             Gauge(128f, "gaz", "Gaz", $"{world.GasPercent} %", world.GasPercent / 100f);
             Gauge(222f, "courses", "Provisions", $"{world.Provisions} repas", world.Provisions / 10f);
             Gauge(316f, "groupe", "Quartier", $"{world.Friendship:0} %", world.Friendship / 100f);
-            bool canBuyGas = world.Money >= World.GasPrice && world.GasPercent < 100;
+            bool canBuyGas = world.Funds >= World.GasPrice && world.GasPercent < 100;
             Ui.Button(home, new Rect(28f, height - 232f, width - 56f, 96f), $"Changer le gaz, {Ui.Money(World.GasPrice)}",
                 canBuyGas ? Ui.Card : Ui.Disabled, canBuyGas ? () => { client.Do(ActionKind.BuyGas); Close(); } : (Action)null, Ui.Body, "gaz");
             Ui.Button(home, new Rect(28f, height - 122f, width - 56f, 96f), "Déménager", Ui.Accent, () => { Close(); openMap(); }, Ui.Body, "carte");

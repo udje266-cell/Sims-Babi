@@ -23,6 +23,7 @@ namespace SimsBabi.Core.Online
         readonly Stopwatch watch = Stopwatch.StartNew();
         readonly List<ClientAction> unconfirmed = new List<ClientAction>();
         readonly Dictionary<string, RemotePlayer> players = new Dictionary<string, RemotePlayer>();
+        readonly List<PrivateMessage> talk = new List<PrivateMessage>(), callLines = new List<PrivateMessage>();
 
         volatile Outbox outbox;
         volatile bool lost;
@@ -98,6 +99,48 @@ namespace SimsBabi.Core.Online
         /// <summary>Vrai quand un policier a vu le joueur et le poursuit.</summary>
         public bool IsChased { get; private set; }
 
+        /// <summary>Conversation privée ouverte, et ses messages, du plus ancien au plus récent.</summary>
+        public string TalkId { get; private set; } = "";
+        public IReadOnlyList<PrivateMessage> Talk => talk;
+
+        /// <summary>Augmente quand la conversation ouverte change.</summary>
+        public int TalkVersion { get; private set; }
+
+        /// <summary>Appel en cours : l'ami, l'heure du décroché et ce qui s'est dit.</summary>
+        public CallState Call { get; private set; }
+        public string CallId { get; private set; } = "";
+        public string CallName { get; private set; } = "";
+        public long CallStartedAt { get; private set; }
+        public IReadOnlyList<PrivateMessage> CallLines => callLines;
+        public int CallVersion { get; private set; }
+
+        /// <summary>Messages privés pas encore lus, tous amis confondus.</summary>
+        public int Unread
+        {
+            get
+            {
+                int count = 0;
+                foreach (Friend friend in Friends) count += friend.Unread;
+                return count;
+            }
+        }
+
+        public Friend FindFriend(string id)
+        {
+            foreach (Friend friend in Friends)
+                if (friend.Id == id) return friend;
+            return null;
+        }
+
+        /// <summary>Ouvre une conversation ; vide pour la refermer.</summary>
+        public void OpenTalk(string friendId)
+        {
+            TalkId = friendId;
+            talk.Clear();
+            TalkVersion++;
+            if (friendId.Length > 0) Do(ActionKind.OpenTalk, friendId);
+        }
+
         public event Action<string> TokenReceived;
         public event Action<RemotePlayer, string> ChatReceived;
         public event Action<string> NoticeReceived;
@@ -158,6 +201,9 @@ namespace SimsBabi.Core.Online
                     int confirmed = packet.Int();
                     IsLinked = packet.Byte() == 1;
                     wasInStreet = IsInStreet;
+                    // Une coupure met fin à l'appel, côté serveur aussi.
+                    Call = CallState.None;
+                    CallVersion++;
                     IsConnected = true;
                     nextPing = 0;
                     if (token.Length > 0)
@@ -226,7 +272,10 @@ namespace SimsBabi.Core.Online
                     var blocked = new List<Friend>();
                     for (int count = packet.Int(); count > 0; count--)
                     {
-                        var friend = new Friend { Id = packet.Text(), Name = packet.Text(), State = (FriendState)packet.Byte() };
+                        var friend = new Friend
+                        {
+                            Id = packet.Text(), Name = packet.Text(), State = (FriendState)packet.Byte(), OperatorId = packet.Text(), Number = packet.Text(), Unread = packet.Byte()
+                        };
                         (friend.State == FriendState.Blocked ? blocked : friends).Add(friend);
                     }
                     Friends = friends;
@@ -235,6 +284,49 @@ namespace SimsBabi.Core.Online
                     break;
                 case ServerMessage.Chase:
                     IsChased = packet.Byte() == 1;
+                    break;
+                case ServerMessage.Phone:
+                    World.ShowPhone(packet.Phone());
+                    break;
+                case ServerMessage.Talk:
+                    string talker = packet.Text();
+                    var messages = new List<PrivateMessage>();
+                    for (int count = packet.Byte(); count > 0; count--) messages.Add(packet.Message());
+                    if (talker != TalkId) break;
+                    talk.Clear();
+                    talk.AddRange(messages);
+                    TalkVersion++;
+                    break;
+                case ServerMessage.Text:
+                    string from = packet.Text();
+                    PrivateMessage received = packet.Message();
+                    if (from == TalkId)
+                    {
+                        talk.Add(received);
+                        TalkVersion++;
+                        // Lu tout de suite : le serveur ne doit pas le compter comme nouveau.
+                        if (!received.IsMine) Do(ActionKind.OpenTalk, from);
+                    }
+                    else if (!received.IsMine)
+                    {
+                        Friend sender = FindFriend(from);
+                        if (sender == null) break;
+                        sender.Unread++;
+                        FriendsVersion++;
+                        NoticeReceived?.Invoke($"Message de {sender.Name} : {received.Text}");
+                    }
+                    break;
+                case ServerMessage.Call:
+                    Call = (CallState)packet.Byte();
+                    CallId = packet.Text();
+                    CallName = packet.Text();
+                    CallStartedAt = packet.Long();
+                    if (Call != CallState.Talking) callLines.Clear();
+                    CallVersion++;
+                    break;
+                case ServerMessage.CallText:
+                    callLines.Add(new PrivateMessage { IsMine = packet.Byte() == 1, Text = packet.Text(), At = Now });
+                    CallVersion++;
                     break;
                 case ServerMessage.Notice:
                     NoticeReceived?.Invoke(packet.Text());

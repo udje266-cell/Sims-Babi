@@ -22,7 +22,7 @@ namespace SimsBabi.Game
         readonly List<string> lines = new List<string>();
         readonly NeedChips needs;
         readonly Purse purse;
-        readonly GameObject requestBadge, freeDock;
+        readonly GameObject requestBadge, unread, freeDock;
         readonly LawHud law;
         readonly FriendsPanel friends;
         InputField input;
@@ -30,11 +30,13 @@ namespace SimsBabi.Game
 
         public GameObject Root { get; }
         public MaquisMenu Maquis { get; }
+        public KioskMenu Kiosks { get; }
 
         /// <summary>Prénoms et bulles, sous le reste de l'interface.</summary>
         public RectTransform Labels { get; }
 
-        public StreetHud(RectTransform parent, OnlineClient client)
+        /// <param name="onPhone">Sort ou range le téléphone.</param>
+        public StreetHud(RectTransform parent, OnlineClient client, Action onPhone)
         {
             this.client = client;
             root = Ui.Fill(parent, "Rue");
@@ -52,7 +54,7 @@ namespace SimsBabi.Game
 
             BuildChat();
 
-            RectTransform dock = Ui.Dock(root, 1f, -Ui.Margin, 2);
+            RectTransform dock = Ui.Dock(root, 1f, -Ui.Margin, 3);
             freeDock = dock.gameObject;
             Ui.DockButton(dock, 0, "Rentrer", "maison", () => client.Do(ActionKind.GoHome));
             Transform button = Ui.DockButton(dock, 1, "Amis", "groupe", () =>
@@ -60,13 +62,18 @@ namespace SimsBabi.Game
                 CloseCard();
                 friends.Toggle();
             });
+            unread = AddUnread(Ui.DockButton(dock, 2, "Mobile", "telephone", onPhone));
             requestBadge = Ui.Box(button, new Rect(82f, 8f, 28f, 28f), Ui.Accent, "_rond").gameObject;
 
             law = new LawHud(root, client);
             Maquis = new MaquisMenu(root, client);
+            Kiosks = new KioskMenu(root, client);
             friends = new FriendsPanel(root, client, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 144f), friend => ShowPlayer(friend.Id, friend.Name), null);
             client.ChatReceived += AddChat;
         }
+
+        /// <summary>Point rouge sur le téléphone quand un message attend.</summary>
+        internal static GameObject AddUnread(Transform button) => Ui.Box(button, new Rect(74f, 8f, 28f, 28f), Ui.Red, "_rond").gameObject;
 
         void BuildChat()
         {
@@ -177,6 +184,7 @@ namespace SimsBabi.Game
             friends.Tick();
             bool asked = friends.HasRequest;
             if (requestBadge.activeSelf != asked) requestBadge.SetActive(asked);
+            if (unread.activeSelf != client.Unread > 0) unread.SetActive(client.Unread > 0);
         }
     }
 }

@@ -29,6 +29,16 @@ namespace SimsBabi.Core
             public int done;
         }
 
+        /// <summary>Compte La Vague (voir Wave).</summary>
+        [Serializable]
+        public sealed class WaveState
+        {
+            public bool isOpen, isVerified, getsSalary, hasFront;
+            public int balance, nextId = 1, moved, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
+            public double openedAt, blockedUntil;
+            public List<WaveEntry> history = new List<WaveEntry>();
+        }
+
         /// <summary>À augmenter si le format change de façon incompatible.</summary>
         public const int CurrentVersion = 1;
 
@@ -41,6 +51,14 @@ namespace SimsBabi.Core
 
         public double totalMinutes;
         public int money, provisions;
+
+        /// <summary>Part du liquide gagnée illégalement.</summary>
+        public int dirtyMoney;
+        public string handsetId = "";
+        public List<SimCard> sims = new List<SimCard>();
+        public int activeSim, freeDay;
+        public int[] freeUsed = new int[3];
+        public WaveState wave = new WaveState();
 
         /// <summary>Niveau (Education) dans chaque filière, puis la filière en cours, ou -1.</summary>
         public int[] diplomas = new int[StudyField.All.Count];

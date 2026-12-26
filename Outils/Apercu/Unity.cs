@@ -216,7 +216,9 @@ namespace UnityEngine
 
     public class Object
     {
-        public string name = "";
+        string ownName = "";
+        /// <summary>Comme dans Unity, un composant porte le nom de son objet.</summary>
+        public string name { get => this is Component { gameObject: not null } c ? c.gameObject.name : ownName; set => ownName = value; }
         public bool Destroyed;
         public static bool operator ==(Object a, Object b) => ReferenceEquals(a, b) || (IsNull(a) && IsNull(b));
         public static bool operator !=(Object a, Object b) => !(a == b);

@@ -8,13 +8,19 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 7;
+        public const int Version = 8;
         public const int MaxPacketBytes = 16 * 1024;
         public const int MaxNameLength = 14;
         public const int MaxChatLength = 120;
 
         /// <summary>Au-delà de cette distance, on n'entend plus quelqu'un parler dans la rue.</summary>
         public const float HearingMeters = 15f;
+
+        /// <summary>On sert un client qui se tient à cette distance de l'agence ou du kiosque.</summary>
+        public const float CounterMeters = 4.5f;
+
+        /// <summary>Messages gardés par conversation : de quoi tenir dans un seul paquet.</summary>
+        public const int TalkLength = 40;
 
         /// <summary>Le téléphone parle au moins toutes les 3 s ; après 10 s de silence, la connexion est jugée perdue.</summary>
         public const int PingMilliseconds = 3000;
@@ -70,7 +76,7 @@ namespace SimsBabi.Core.Online
         /// <summary>Number = chaise (rang dans StreetMap.Seats).</summary>
         Sit,
         StandUp,
-        /// <summary>Text = plat.</summary>
+        /// <summary>Text = plat. Pour les deux actions suivantes, Number = 1 pour payer par QR code avec La Vague.</summary>
         OrderDish,
         /// <summary>Text = boisson, offerte aux autres joueurs de la table.</summary>
         TreatTable,
@@ -84,10 +90,46 @@ namespace SimsBabi.Core.Online
         CallPolice,
         /// <summary>L'atelier de la prison.</summary>
         WorkInPrison,
+        /// <summary>La caution, avec La Vague.</summary>
+        PayBail,
+
+        /// <summary>En agence. Text = appareil, puis opérateur.</summary>
+        BuyHandset, BuySim,
+        /// <summary>Number = puce à utiliser.</summary>
+        SelectSim,
+        /// <summary>Text = forfait. Number = 1 pour payer avec La Vague, 0 en liquide et en agence.</summary>
+        BuyPlan,
+        /// <summary>Text = « vague » ou vide (liquide, en agence), Number = montant.</summary>
+        BuyCredit,
+        /// <summary>Vérification fictive du compte, en agence.</summary>
+        VerifyWave,
+        /// <summary>Number = montant, chez un agent La Vague, pour les deux actions suivantes.</summary>
+        Deposit, Withdraw,
+        /// <summary>Text = ami, Number = montant, pour les deux actions suivantes.</summary>
+        SendMoney, AskMoney,
+        /// <summary>Number = envoi à annuler (WaveEntry.id).</summary>
+        CancelSend,
+        /// <summary>Number = 1 pour recevoir son salaire sur La Vague, 0 en liquide.</summary>
+        ChooseSalary,
+
+        /// <summary>Text = ami. Demande la conversation, et la marque comme lue.</summary>
+        OpenTalk,
+        /// <summary>Text = ami, une espace, puis le message.</summary>
+        SendText,
+        /// <summary>Text = ami.</summary>
+        Call,
+        AnswerCall, HangUp,
+        /// <summary>Text = paroles, pendant un appel.</summary>
+        SayInCall,
+
+        /// <summary>Le commerce qui sert de couverture, puis sa recette (Number = montant).</summary>
+        BuyFront, UseFront,
+        /// <summary>Number = montant confié à l'intermédiaire.</summary>
+        UseMiddleman,
     }
 
     /// <summary>Du serveur vers le téléphone.</summary>
-    public enum ServerMessage : byte { Welcome, Refused, Pong, PlayerHere, PlayerGone, PlayerWalks, Chat, Life, Friends, Notice, ActionDone, Place, Home, Sims, Chase }
+    public enum ServerMessage : byte { Welcome, Refused, Pong, PlayerHere, PlayerGone, PlayerWalks, Chat, Life, Friends, Notice, ActionDone, Place, Home, Sims, Chase, Phone, Talk, Text, Call, CallText }
 
     /// <summary>Blocked n'est pas un ami : c'est un joueur que l'on a bloqué.</summary>
     public enum FriendState : byte { Offline, Online, AskedMe, Blocked }
@@ -156,7 +198,30 @@ namespace SimsBabi.Core.Online
         public string Id;
         public string Name;
         public FriendState State;
+
+        /// <summary>Son réseau et son numéro ; vides s'il n'a pas de puce.</summary>
+        public string OperatorId = "", Number = "";
+
+        /// <summary>Messages privés pas encore lus.</summary>
+        public int Unread;
+        public bool HasPhone => OperatorId.Length > 0;
     }
+
+    /// <summary>Un message privé, tel qu'un des deux amis le garde.</summary>
+    public sealed class PrivateMessage
+    {
+        public bool IsMine { get; set; }
+        public string Text { get; set; }
+
+        /// <summary>Heure du serveur, en millisecondes.</summary>
+        public long At { get; set; }
+
+        /// <summary>Somme demandée avec La Vague, ou 0.</summary>
+        public int Amount { get; set; }
+    }
+
+    /// <summary>Calling = ça sonne chez l'autre ; Ringing = ça sonne ici.</summary>
+    public enum CallState : byte { None, Calling, Ringing, Talking }
 
     /// <summary>Écriture et lecture compactes des messages.</summary>
     public sealed class PacketWriter
@@ -201,7 +266,7 @@ namespace SimsBabi.Core.Online
         public PacketWriter AddLife(SaveData data)
         {
             writer.Write(data.totalMinutes);
-            Add(data.money).Add(data.provisions).Add(data.gas).Add((byte)(data.studyField + 1)).Add((byte)data.lessonsDone);
+            Add(data.money).Add(data.dirtyMoney).Add(data.provisions).Add(data.gas).Add((byte)(data.studyField + 1)).Add((byte)data.lessonsDone);
             foreach (int diploma in data.diplomas) Add((byte)diploma);
             Add(data.rent).Add(data.deposit).Add(data.debt).Add((byte)data.unpaidMonths);
             Add(data.jobId).Add(data.jobLevel);
@@ -226,6 +291,33 @@ namespace SimsBabi.Core.Online
             foreach (SaveData.Wall wall in data.walls) Add(Protocol.Encode(new Cell(wall.x, wall.y), wall.vertical ? 1 : 0));
             return this;
         }
+
+        /// <summary>Puces et compte La Vague, pour World.ShowPhone.</summary>
+        public PacketWriter AddPhone(SaveData data)
+        {
+            Add(data.handsetId).Add((byte)data.sims.Count);
+            foreach (SimCard sim in data.sims)
+            {
+                Add(sim.operatorId).Add(sim.number).Add(sim.credit).Add(sim.messages).Add(sim.minutes).Add(sim.megabytes);
+                writer.Write(sim.validUntil);
+            }
+            Add((byte)data.activeSim).Add(data.freeDay);
+            foreach (int used in data.freeUsed) Add((byte)used);
+            SaveData.WaveState wave = data.wave;
+            Add((byte)((wave.isOpen ? 1 : 0) | (wave.isVerified ? 2 : 0) | (wave.getsSalary ? 4 : 0) | (wave.hasFront ? 8 : 0)));
+            Add(wave.balance).Add(wave.moved).Add(wave.frontDay).Add(wave.frontAmount).Add(wave.middlemanDay);
+            writer.Write(wave.openedAt);
+            writer.Write(wave.blockedUntil);
+            Add((byte)wave.history.Count);
+            foreach (WaveEntry entry in wave.history)
+            {
+                Add(entry.id).Add(entry.kind).Add(entry.label).Add(entry.amount).Add(entry.fee).Add(entry.friendId).Add((byte)(entry.isCanceled ? 1 : 0));
+                writer.Write(entry.at);
+            }
+            return this;
+        }
+
+        public PacketWriter Add(PrivateMessage message) => Add((byte)(message.IsMine ? 1 : 0)).Add(message.Text).Add(message.At).Add(message.Amount);
 
         public PacketWriter Add(SimPose pose) =>
             Add(pose.Name).Add((byte)(pose.IsGuest ? 1 : 0)).Add((byte)pose.State).Add(pose.Activity).Add(pose.Furniture)
@@ -286,7 +378,7 @@ namespace SimsBabi.Core.Online
         {
             var data = new SaveData
             {
-                totalMinutes = reader.ReadDouble(), money = Int(), provisions = Int(), gas = Float(), studyField = Byte() - 1, lessonsDone = Byte(), diplomas = Diplomas(),
+                totalMinutes = reader.ReadDouble(), money = Int(), dirtyMoney = Int(), provisions = Int(), gas = Float(), studyField = Byte() - 1, lessonsDone = Byte(), diplomas = Diplomas(),
                 rent = Int(), deposit = Int(), debt = Int(), unpaidMonths = Byte(), jobId = Text(), jobLevel = Int(),
                 wanted = Byte(), arrests = Byte(), recordUntilDay = Int(), clues = Float(), jailUntil = reader.ReadDouble(),
                 tontine = new Tontine { IsActive = Byte() == 1, RoundsDone = Byte() },
@@ -318,6 +410,33 @@ namespace SimsBabi.Core.Online
             }
             return data;
         }
+
+        public SaveData Phone()
+        {
+            var data = new SaveData { handsetId = Text() };
+            for (int count = Byte(); count > 0; count--)
+                data.sims.Add(new SimCard
+                {
+                    operatorId = Text(), number = Text(), credit = Int(), messages = Int(), minutes = Int(), megabytes = Int(), validUntil = reader.ReadDouble()
+                });
+            data.activeSim = Byte();
+            data.freeDay = Int();
+            for (int i = 0; i < data.freeUsed.Length; i++) data.freeUsed[i] = Byte();
+            int flags = Byte();
+            data.wave = new SaveData.WaveState
+            {
+                isOpen = (flags & 1) != 0, isVerified = (flags & 2) != 0, getsSalary = (flags & 4) != 0, hasFront = (flags & 8) != 0,
+                balance = Int(), moved = Int(), frontDay = Int(), frontAmount = Int(), middlemanDay = Int(), openedAt = reader.ReadDouble(), blockedUntil = reader.ReadDouble()
+            };
+            for (int count = Byte(); count > 0; count--)
+                data.wave.history.Add(new WaveEntry
+                {
+                    id = Int(), kind = Byte(), label = Text(), amount = Int(), fee = Int(), friendId = Text(), isCanceled = Byte() == 1, at = reader.ReadDouble()
+                });
+            return data;
+        }
+
+        public PrivateMessage Message() => new PrivateMessage { IsMine = Byte() == 1, Text = Text(), At = Long(), Amount = Int() };
 
         public SimPose Pose() => new SimPose
         {
