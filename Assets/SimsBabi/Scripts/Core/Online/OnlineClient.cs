@@ -17,7 +17,7 @@ namespace SimsBabi.Core.Online
         const int FirstRetryMilliseconds = 500, MaxRetryMilliseconds = 8000, ConnectMilliseconds = 8000;
 
         readonly Uri address;
-        readonly string profileId;
+        readonly string profileId, personaId;
         readonly CancellationTokenSource stopping = new CancellationTokenSource();
         readonly ConcurrentQueue<byte[]> received = new ConcurrentQueue<byte[]>();
         readonly Stopwatch watch = Stopwatch.StartNew();
