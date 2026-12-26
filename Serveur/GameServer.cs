@@ -510,7 +510,7 @@ namespace SimsBabi.Server
                 case ActionKind.RedoEdit: world.RedoEdit(); break;
                 case ActionKind.UseFurniture:
                     Furniture used = HouseOf(player).FurnitureAt(Protocol.DecodeCell(action.Value));
-                    string problem = used != null ? HouseOf(player).WhyCannotUse(used.Definition, player.Host != null ? BodyOf(player) : null) : null;
+                    string problem = used != null ? HouseOf(player).WhyCannotUse(used, player.Host != null ? BodyOf(player) : null) : null;
                     if (problem != null) player.Notify(problem);
                     else if (used != null) Order(player, SimOrder.Use(used));
                     break;

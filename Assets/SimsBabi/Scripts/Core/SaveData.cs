@@ -12,7 +12,8 @@ namespace SimsBabi.Core
         {
             public string id;
             public int x, y, level, rotation;
-            public bool included;
+            public bool included, broken;
+            public Cell Origin => new Cell(x, y, level);
         }
 
         [Serializable]
@@ -144,6 +145,10 @@ namespace SimsBabi.Core
         /// <summary>Points de chaque compétence (voir Skills), et la canne à pêche.</summary>
         public int[] skills = new int[Skills.Count];
         public bool hasRod;
+
+        /// <summary>Bac potager (voir Garden).</summary>
+        public string cropId = "";
+        public int cropDays, cropCare, wateredDay = -1;
 
         public int cellX, cellY, cellLevel;
         /// <summary>Absence en cours : "", "travail" ou l'identifiant d'une activité.</summary>

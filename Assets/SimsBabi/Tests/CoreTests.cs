@@ -360,7 +360,8 @@ namespace SimsBabi.Core.Tests
             Assert.Greater(burnt, 10f);
             Assert.Greater(perfect, burnt);
             Assert.AreEqual(provisions - 2, world.Provisions);
-            for (int i = 0; i < 6; i++) world.Skills.Gain(Skill.Cooking, 40);
+            Eat(100);
+            Eat(100);
             Assert.AreEqual(1, world.Skills.Level(Skill.Cooking));
         }
 
@@ -389,6 +390,65 @@ namespace SimsBabi.Core.Tests
 
             world.Player.Needs[NeedType.Energy] = 5f;
             Assert.IsFalse(world.Pastimes.Cast(true), "trop fatigué");
+        }
+
+        [Test]
+        public void Repairs_BringTheApplianceBack()
+        {
+            World world = NewWorld();
+            Cell place = FreePlace(world, "fan");
+            Assert.IsTrue(world.TryBuy(Def("fan"), place, 0));
+            Furniture fan = world.FurnitureAt(place);
+            Assert.IsTrue(world.HasWorking("fan"));
+            world.Repairs.Break(fan);
+            Assert.IsFalse(world.HasWorking("fan"));
+            Assert.IsNotNull(world.WhyCannotUse(fan));
+
+            World copy = World.Load(Abidjan.City, world.Save(), 1);
+            Assert.IsTrue(copy.FurnitureAt(fan.Origin).IsBroken, "la panne est sauvegardée");
+
+            int money = world.Money;
+            Assert.IsTrue(world.Repairs.Start(fan));
+            world.Repairs.Finish(0);
+            Assert.IsTrue(fan.IsBroken, "raté");
+            Assert.IsTrue(world.Repairs.Start(fan));
+            world.Repairs.Finish(100);
+            Assert.IsFalse(fan.IsBroken);
+            Assert.AreEqual(money - 2 * Repairs.PartsPrice(fan), world.Money);
+            Assert.IsFalse(world.Repairs.CallTechnician(fan), "rien à réparer");
+            Assert.Greater(Repairs.TechnicianPrice(fan), Repairs.PartsPrice(fan));
+        }
+
+        [Test]
+        public void Garden_GrowsOnlyWhenWatered_OnceADay()
+        {
+            World world = NewWorld();
+            Assert.IsFalse(world.Garden.Plant(Crop.Find("gombo")), "pas de bac");
+            Assert.IsTrue(world.TryBuy(Def(Garden.FurnitureId), FreePlace(world, Garden.FurnitureId), 0));
+            Assert.IsFalse(world.Garden.Plant(Crop.Find("aubergine")), "pas le niveau");
+            Assert.IsTrue(world.Garden.Plant(Crop.Find("gombo")));
+            Assert.IsTrue(world.Garden.Water(100));
+            Assert.IsFalse(world.Garden.Water(100), "une fois par jour");
+            Assert.IsFalse(world.Garden.Harvest(true));
+            Live(world, 24 * 60);
+            Assert.IsTrue(world.Garden.Water(0));
+            Assert.IsTrue(world.Garden.IsRipe);
+
+            Assert.AreEqual(0.5f, world.Garden.Care, 0.001f);
+            int price = world.Garden.SalePrice, money = world.Money;
+            Assert.Less(price, Crop.Find("gombo").Price, "mal arrosé, moins de récolte");
+            Assert.IsTrue(world.Garden.Harvest(true));
+            Assert.AreEqual(money + price, world.Money);
+            Assert.IsNull(world.Garden.Crop);
+        }
+
+        static Cell FreePlace(World world, string id)
+        {
+            for (int x = 0; x < world.Grid.Width; x++)
+                for (int y = 0; y < world.Grid.Height; y++)
+                    if (world.WhyCannotPlace(Def(id), new Cell(x, y), 0) == null) return new Cell(x, y);
+            Assert.Fail("aucune place");
+            return default;
         }
 
         [Test]

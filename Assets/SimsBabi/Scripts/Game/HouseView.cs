@@ -14,6 +14,7 @@ namespace SimsBabi.Game
     public sealed class HouseView : MonoBehaviour
     {
         readonly Dictionary<Furniture, GameObject> items = new Dictionary<Furniture, GameObject>();
+        readonly Dictionary<Furniture, string> looks = new Dictionary<Furniture, string>();
         World world;
         Shapes shapes;
         GameObject shell;
@@ -37,6 +38,7 @@ namespace SimsBabi.Game
             world.WallsChanged += Rebuild;
             world.FurnitureAdded += AddFurniture;
             world.FurnitureRemoved += RemoveFurniture;
+            world.LooksChanged += RefreshLooks;
         }
 
         void OnDestroy()
@@ -45,6 +47,7 @@ namespace SimsBabi.Game
             world.WallsChanged -= Rebuild;
             world.FurnitureAdded -= AddFurniture;
             world.FurnitureRemoved -= RemoveFurniture;
+            world.LooksChanged -= RefreshLooks;
         }
 
         /// <summary>À appeler quand la caméra tourne : ne reconstruit que si les murs à couper changent.</summary>
@@ -101,13 +104,38 @@ namespace SimsBabi.Game
 
         void AddFurniture(Furniture item)
         {
-            GameObject model = shapes.AddModel(transform, item.Definition.Id, Shapes.CenterOf(item), item.Rotation * 90f);
+            string look = LookOf(item);
+            GameObject model = shapes.AddModel(transform, look, Shapes.CenterOf(item), item.Rotation * 90f);
+            if (item.IsBroken) shapes.AddModel(model.transform, "panne", Vector3.up * SignHeight);
             model.SetActive(item.Origin.Level == Level);
             items.Add(item, model);
+            looks.Add(item, look + item.IsBroken);
+        }
+
+        const float SignHeight = 1.75f;
+
+        /// <summary>Le potager change de modèle en poussant ; la terre nue est celui du catalogue.</summary>
+        string LookOf(Furniture item)
+        {
+            Garden garden = world.Garden;
+            if (item.Definition.Id != Garden.FurnitureId || garden.Crop == null) return item.Definition.Id;
+            return garden.IsRipe ? $"{Garden.FurnitureId}_{garden.Stage}_{garden.Crop.Id}" : $"{Garden.FurnitureId}_{garden.Stage}";
+        }
+
+        /// <summary>Remplace les meubles qui viennent de tomber en panne, d'être réparés ou de pousser.</summary>
+        void RefreshLooks()
+        {
+            foreach (Furniture item in new List<Furniture>(items.Keys))
+            {
+                if (looks[item] == LookOf(item) + item.IsBroken) continue;
+                RemoveFurniture(item);
+                AddFurniture(item);
+            }
         }
 
         void RemoveFurniture(Furniture item)
         {
+            looks.Remove(item);
             if (items.Remove(item, out GameObject root)) Destroy(root);
         }
 

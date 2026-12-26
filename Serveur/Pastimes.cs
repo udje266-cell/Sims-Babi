@@ -10,7 +10,7 @@ namespace SimsBabi.Server
     /// </summary>
     public sealed partial class GameServer
     {
-        const int StepMilliseconds = 700, FightMilliseconds = 2500, BiteFromMilliseconds = 2000, BiteToMilliseconds = 7000;
+        const int StepMilliseconds = 700, FightMilliseconds = 2500, RepairMilliseconds = 2000, BiteFromMilliseconds = 2000, BiteToMilliseconds = 7000;
 
         bool ApplyPastime(Player player, ClientAction action)
         {
@@ -20,7 +20,7 @@ namespace SimsBabi.Server
             {
                 case ActionKind.StartCooking:
                     Recipe recipe = Recipe.Find(action.Text);
-                    if (recipe == null || player.Instance != null || player.Host != null || !pastimes.StartCooking(recipe)) return true;
+                    if (recipe == null || !IsAtHome(player) || !pastimes.StartCooking(recipe)) return true;
                     ShowPastime(player, PastimeKind.Cooking, recipe.Id, Now);
                     return true;
                 case ActionKind.FinishCooking:
@@ -42,9 +42,26 @@ namespace SimsBabi.Server
                     pastimes.Take(action.Value == 1);
                     ShowPastime(player, PastimeKind.None, "", 0);
                     return true;
+                case ActionKind.StartRepair:
+                case ActionKind.CallTechnician:
+                    World world = player.Account.World;
+                    Furniture broken = !IsAtHome(player) ? null : world.FurnitureAt(Protocol.DecodeCell(action.Value));
+                    if (action.Kind == ActionKind.CallTechnician) world.Repairs.CallTechnician(broken);
+                    else if (world.Repairs.Start(broken)) ShowPastime(player, PastimeKind.Repair, broken.Definition.Id, Now);
+                    return true;
+                case ActionKind.FinishRepair:
+                    if (Now < player.PastimeAt + RepairMilliseconds) score = 0;
+                    player.Account.World.Repairs.Finish(score);
+                    ShowPastime(player, PastimeKind.None, "", 0);
+                    return true;
+                case ActionKind.PlantCrop: if (IsAtHome(player)) player.Account.World.Garden.Plant(Crop.Find(action.Text)); return true;
+                case ActionKind.WaterGarden: if (IsAtHome(player)) player.Account.World.Garden.Water(score); return true;
+                case ActionKind.Harvest: if (IsAtHome(player)) player.Account.World.Garden.Harvest(action.Value == 1); return true;
                 default: return false;
             }
         }
+
+        static bool IsAtHome(Player player) => player.Instance == null && player.Host == null;
 
         bool IsByTheWater(Player player)
         {
@@ -63,6 +80,7 @@ namespace SimsBabi.Server
         void DropPastime(Player player)
         {
             player.Account.World.Pastimes.Forget();
+            player.Account.World.Repairs.Forget();
             ShowPastime(player, PastimeKind.None, "", 0);
         }
     }

@@ -104,6 +104,8 @@ namespace SimsBabi.Core
         public Garage Garage { get; }
         public Skills Skills { get; }
         public Pastimes Pastimes { get; }
+        public Repairs Repairs { get; }
+        public Garden Garden { get; }
         public Phone Phone { get; }
 
         /// <summary>Compte de paiement, ouvert avec la première puce.</summary>
@@ -166,6 +168,8 @@ namespace SimsBabi.Core
             Garage = new Garage(this);
             Skills = new Skills(this);
             Pastimes = new Pastimes(this);
+            Repairs = new Repairs(this);
+            Garden = new Garden(this);
             sims.Add(Player);
             lastDay = Clock.Day;
             ScheduleNextEvent();
@@ -213,6 +217,8 @@ namespace SimsBabi.Core
                 lastDay = Clock.Day;
                 Law.NewDay(isOnline);
                 Wave.NewDay();
+                if (isOnline && !IsStaying) Repairs.NewDay(blackoutDay == Clock.Day - 1);
+                if (Garden.Crop != null && !Owns(Garden.FurnitureId)) Garden.Clear();
                 if (Clock.DayOfWeek == 0) CloseMonth();
             }
             if (PendingEvent != null)
@@ -722,6 +728,9 @@ namespace SimsBabi.Core
 
         /// <summary>Renvoie null si le meuble fonctionne, sinon la raison.</summary>
         /// <param name="visitor">L'ami qui veut s'en servir ; null pour l'habitant.</param>
+        public string WhyCannotUse(Furniture item, SimAgent visitor = null) =>
+            item.IsBroken ? $"{item.Definition.Name} : en panne." : WhyCannotUse(item.Definition, visitor);
+
         public string WhyCannotUse(FurnitureDefinition definition, SimAgent visitor = null)
         {
             if (!definition.IsUsable) return $"{definition.Name} : c'est pour l'ambiance.";
@@ -751,6 +760,10 @@ namespace SimsBabi.Core
             Provisions -= provisions;
             BurnGas(this);
         }
+
+        /// <summary>Un appareil tombe en panne, ou le potager pousse : son modèle change.</summary>
+        public event Action LooksChanged;
+        internal void ChangeLooks() => LooksChanged?.Invoke();
 
         internal void AddProvisions(int meals) => Provisions += meals;
 
@@ -797,6 +810,7 @@ namespace SimsBabi.Core
         public string WhyCannotPlace(FurnitureDefinition definition, Cell origin, int rotation)
         {
             if (IsStaying) return StayProblem;
+            if (definition.Id == Garden.FurnitureId && Owns(Garden.FurnitureId)) return "Un seul bac potager par logement.";
             var candidate = new Furniture(definition, origin, rotation);
             foreach (Cell c in candidate.Cells)
             {
@@ -863,6 +877,14 @@ namespace SimsBabi.Core
             foreach (Cell c in item.Cells) Grid.SetBlocked(c, false);
             HomeVersion++;
             FurnitureRemoved?.Invoke(item);
+        }
+
+        /// <summary>Il en a un, et il n'est pas en panne.</summary>
+        public bool HasWorking(string definitionId)
+        {
+            foreach (Furniture item in furniture)
+                if (item.Definition.Id == definitionId && !item.IsBroken) return true;
+            return false;
         }
 
         public bool Owns(string definitionId)
@@ -997,6 +1019,7 @@ namespace SimsBabi.Core
             Garage.SaveTo(data);
             Skills.SaveTo(data);
             Pastimes.SaveTo(data);
+            Garden.SaveTo(data);
             data.dirtyMoney = DirtyMoney;
             data.homeOpen = IsHomeOpen;
             data.lendsBedAndShower = LendsBedAndShower;
@@ -1012,7 +1035,7 @@ namespace SimsBabi.Core
                 data.furniture.Add(new SaveData.Item
                 {
                     id = item.Definition.Id, x = item.Origin.X, y = item.Origin.Y, level = item.Origin.Level,
-                    rotation = item.Rotation, included = item.Included
+                    rotation = item.Rotation, included = item.Included, broken = item.IsBroken
                 });
             foreach (WallEdge wall in Grid.Walls)
             {
@@ -1082,6 +1105,9 @@ namespace SimsBabi.Core
             Garage.LoadFrom(data);
             Skills.LoadFrom(data);
             Pastimes.LoadFrom(data);
+            Garden.LoadFrom(data);
+            foreach (Furniture item in furniture) item.IsBroken = data.furniture.Exists(saved => saved.broken && saved.Origin == item.Origin);
+            ChangeLooks();
             wishes.Clear();
             foreach (SaveData.WishState saved in data.wishes)
             {
@@ -1132,6 +1158,7 @@ namespace SimsBabi.Core
                 if (item != null) before.Remove(item);
                 else added.Add(item = new Furniture(FurnitureCatalog.Get(saved.id), origin, saved.rotation, saved.included));
                 foreach (Cell c in item.Cells) Grid.SetBlocked(c, true);
+                item.IsBroken = saved.broken;
                 furniture.Add(item);
             }
 

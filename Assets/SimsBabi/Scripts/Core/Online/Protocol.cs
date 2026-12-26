@@ -198,6 +198,10 @@ namespace SimsBabi.Core.Online
         StartCooking, FinishCooking,
         /// <summary>Pêcher au bord de l'eau : acheter la canne, lancer, rendre la note, puis Number = 1 pour vendre la prise, 0 pour la garder.</summary>
         BuyRod, CastLine, ReelIn, TakeCatch,
+        /// <summary>Panne d'un appareil : l'ouvrir (Number = sa case), rendre la note, ou payer le technicien (Number = sa case).</summary>
+        StartRepair, FinishRepair, CallTechnician,
+        /// <summary>Potager : semer (Text = culture), arroser (Number = la note), récolter (Number = 1 pour vendre, 0 pour garder).</summary>
+        PlantCrop, WaterGarden, Harvest,
     }
 
     /// <summary>Du serveur vers le téléphone.</summary>
@@ -215,7 +219,7 @@ namespace SimsBabi.Core.Online
         /// <summary>Mini-jeu en cours : son genre, la recette ou le poisson, et l'heure où il commence.</summary>
         Pastime }
 
-    public enum PastimeKind : byte { None, Cooking, Fishing, Catch }
+    public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 
     /// <summary>Blocked n'est pas un ami : c'est un joueur que l'on a bloqué.</summary>
     public enum FriendState : byte { Offline, Online, AskedMe, Blocked }
@@ -406,6 +410,10 @@ namespace SimsBabi.Core.Online
             foreach (float need in data.needs) Add((byte)Math.Round(need));
             foreach (int points in data.skills) Add((short)points);
             Add((byte)(data.hasRod ? 1 : 0));
+            Add(data.cropId ?? "").Add((byte)data.cropDays).Add((short)data.cropCare).Add(data.wateredDay);
+            List<SaveData.Item> broken = data.furniture.FindAll(item => item.broken);
+            Add((byte)broken.Count);
+            foreach (SaveData.Item item in broken) Add(Protocol.Encode(item.Origin));
             Add((byte)data.wishes.Count);
             foreach (SaveData.WishState wish in data.wishes) Add(wish.id).Add(wish.done);
             return this;
@@ -416,7 +424,7 @@ namespace SimsBabi.Core.Online
         {
             Add(data.communeId).Add((byte)data.housing).Add(data.furniture.Count);
             foreach (SaveData.Item item in data.furniture)
-                Add(item.id).Add(Protocol.Encode(new Cell(item.x, item.y, item.level), item.rotation)).Add((byte)(item.included ? 1 : 0));
+                Add(item.id).Add(Protocol.Encode(new Cell(item.x, item.y, item.level), item.rotation)).Add((byte)((item.included ? 1 : 0) | (item.broken ? 2 : 0)));
             Add(data.walls.Count);
             foreach (SaveData.Wall wall in data.walls)
                 Add(Protocol.Encode(new Cell(wall.x, wall.y, wall.level), wall.vertical ? 1 : 0)).Add((byte)(wall.kind | wall.style << 2)).Add((byte)wall.paintA).Add((byte)wall.paintB);
@@ -616,6 +624,15 @@ namespace SimsBabi.Core.Online
             for (int i = 0; i < data.needs.Length; i++) data.needs[i] = Byte();
             for (int i = 0; i < data.skills.Length; i++) data.skills[i] = reader.ReadInt16();
             data.hasRod = Byte() == 1;
+            data.cropId = Text();
+            data.cropDays = Byte();
+            data.cropCare = reader.ReadInt16();
+            data.wateredDay = Int();
+            for (int count = Byte(); count > 0; count--)
+            {
+                Cell cell = Protocol.DecodeCell(Int());
+                data.furniture.Add(new SaveData.Item { x = cell.X, y = cell.Y, level = cell.Level, broken = true });
+            }
             for (int count = Byte(); count > 0; count--) data.wishes.Add(new SaveData.WishState { id = Text(), done = Int() });
             return data;
         }
@@ -626,11 +643,11 @@ namespace SimsBabi.Core.Online
             for (int count = Int(); count > 0; count--)
             {
                 string id = Text();
-                int place = Int();
+                int place = Int(), state = Byte();
                 Cell cell = Protocol.DecodeCell(place);
                 data.furniture.Add(new SaveData.Item
                 {
-                    id = id, x = cell.X, y = cell.Y, level = cell.Level, rotation = Protocol.DecodeExtra(place), included = Byte() == 1
+                    id = id, x = cell.X, y = cell.Y, level = cell.Level, rotation = Protocol.DecodeExtra(place), included = (state & 1) != 0, broken = (state & 2) != 0
                 });
             }
             for (int count = Int(); count > 0; count--)

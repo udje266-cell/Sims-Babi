@@ -43,6 +43,8 @@ namespace SimsBabi.Game
         readonly FriendsPanel friends;
         readonly ChatBox chat;
         readonly CookScreen cooking;
+        readonly RepairScreen repair;
+        readonly GardenScreen garden;
         readonly Text visitors;
         readonly GameObject visitorPill, heard;
         readonly GameObject unread, placing, levelBar;
@@ -101,6 +103,8 @@ namespace SimsBabi.Game
             };
 
             cooking = new CookScreen(live, client);
+            repair = new RepairScreen(live, client);
+            garden = new GardenScreen(live, client);
 
             // Aménagement : outils en haut, catalogue en bas, le terrain reste libre au milieu.
             RectTransform tools = Ui.Anchored(build, new Vector2(0f, 1f), new Vector2(Ui.Margin, -16f), new Vector2(780f, 124f), Ui.Panel);
@@ -161,8 +165,15 @@ namespace SimsBabi.Game
             if (world.Grid.HasLevel(builder.Level + step)) builder.SelectLevel(builder.Level + step);
         }
 
-        /// <summary>Le joueur touche sa cuisinière.</summary>
-        public void OpenKitchen(int place) => cooking.Open(place);
+        /// <summary>Le joueur touche un de ses meubles : vrai si un écran s'ouvre, au lieu de s'en servir tout de suite.</summary>
+        public bool Open(Furniture item)
+        {
+            if (item.IsBroken) repair.Open(item);
+            else if (item.Definition.UsesGas) cooking.Open(Protocol.Encode(item.Origin));
+            else if (item.Definition.Id == Garden.FurnitureId) garden.Open();
+            else return false;
+            return true;
+        }
 
         static string LevelName(int level) => level == 0 ? "RDC" : level < 0 ? "Sous-sol" : $"Étage {level}";
 
@@ -292,6 +303,8 @@ namespace SimsBabi.Game
             friends.Tick();
             wishes.Tick();
             cooking.Tick();
+            repair.Tick();
+            garden.Tick();
             Show(unread, client.Unread > 0);
 
             int company = world.VisitorCount;

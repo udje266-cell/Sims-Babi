@@ -840,6 +840,25 @@ namespace SimsBabi.Server.Tests
         }
 
         [Test]
+        public void Repair_IsDoneAtHome_AndNeverInstantly()
+        {
+            Phone aya = JoinStreet("Aya");
+            Do(aya, ActionKind.GoHome);
+            Cell place = default;
+            for (int x = 0; x < aya.World.Grid.Width; x++)
+                for (int y = 0; y < aya.World.Grid.Height; y++)
+                    if (aya.World.WhyCannotPlace(FurnitureCatalog.Get("fan"), new Cell(x, y), 0) == null) place = new Cell(x, y);
+            Furniture fan = aya.World.Place(FurnitureCatalog.Get("fan"), place, 0);
+            aya.World.Repairs.Break(fan);
+            Do(aya, ActionKind.StartRepair, "", Protocol.Encode(fan.Origin));
+            Assert.That(aya.World.Repairs.Open, Is.SameAs(fan));
+            Do(aya, ActionKind.FinishRepair, "", 100);
+            Assert.That(fan.IsBroken, "note rendue trop vite");
+            Do(aya, ActionKind.CallTechnician, "", Protocol.Encode(fan.Origin));
+            Assert.That(fan.IsBroken, Is.False);
+        }
+
+        [Test]
         public void Fishing_OnlyByTheWater()
         {
             Phone aya = JoinStreet("Aya");

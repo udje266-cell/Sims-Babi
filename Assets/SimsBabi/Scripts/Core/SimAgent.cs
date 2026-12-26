@@ -288,7 +288,7 @@ namespace SimsBabi.Core
 
             if (order.Kind == OrderKind.Use)
             {
-                string problem = world.WhyCannotUse(order.Furniture.Definition, Visitor);
+                string problem = world.WhyCannotUse(order.Furniture, Visitor);
                 if (problem != null)
                 {
                     Fail(problem);
@@ -412,7 +412,7 @@ namespace SimsBabi.Core
             switch (Current.Kind)
             {
                 case OrderKind.Use:
-                    string problem = world.WhyCannotUse(Current.Furniture.Definition, Visitor);
+                    string problem = world.WhyCannotUse(Current.Furniture, Visitor);
                     if (problem != null)
                     {
                         Fail(problem);
@@ -504,7 +504,7 @@ namespace SimsBabi.Core
             {
                 NeedType need = definition.Need.Value;
                 float gain = definition.GainPerHour * minutes / 60f;
-                if (IsAsleep && world.HasPower && world.Owns("fan")) gain *= FanSleepBonus;
+                if (IsAsleep && world.HasPower && world.HasWorking("fan")) gain *= FanSleepBonus;
                 Needs[need] += gain;
                 needGained += gain;
                 bool emergency = Needs[Needs.Lowest] < 8f && Needs[need] > 50f;

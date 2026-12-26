@@ -241,7 +241,7 @@ namespace SimsBabi.Game
                     client.IsLinked = true;
                     overlay.Say("Ton compte est lié à Google.");
                 }), phone.Toggle);
-            home.StoveTapped = homeHud.OpenKitchen;
+            home.FurnitureTapped = homeHud.Open;
             client.World.HomeChanged += CloseMap;
             isInStreet = false;
             home.Show(true);

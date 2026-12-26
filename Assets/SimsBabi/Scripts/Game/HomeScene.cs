@@ -19,8 +19,8 @@ namespace SimsBabi.Game
         Action<SimAgent> onPerson;
         int myLevel;
 
-        /// <summary>Chez soi, toucher la cuisinière ; null chez un ami, où l'on cuisine sans jouer.</summary>
-        public Action<int> StoveTapped;
+        /// <summary>Chez soi, toucher un meuble : vrai si un écran s'en charge. Null chez un ami, où l'on se sert sans jouer.</summary>
+        public Func<Furniture, bool> FurnitureTapped;
 
         /// <summary>Visite avant achat : on regarde, on ne touche à rien.</summary>
         public bool IsTour;
@@ -156,8 +156,7 @@ namespace SimsBabi.Game
                 if (person.IsGuest || onPerson == null) client.Do(ActionKind.TalkTo, person.Id);
                 else onPerson(person);
             }
-            // La cuisinière de son propre logement ouvre le carnet de recettes.
-            else if (furniture != null && furniture.Definition.UsesGas && StoveTapped != null) StoveTapped(Protocol.Encode(furniture.Origin));
+            else if (furniture != null && FurnitureTapped != null && FurnitureTapped(furniture)) return;
             else if (furniture != null) client.Do(ActionKind.UseFurniture, "", Protocol.Encode(furniture.Origin));
             else if (point != null && world.Grid.IsFree(Shapes.ToCell(point.Value).At(house.Level)))
                 client.Do(ActionKind.WalkHome, "", Protocol.Encode(Shapes.ToCell(point.Value).At(house.Level)));

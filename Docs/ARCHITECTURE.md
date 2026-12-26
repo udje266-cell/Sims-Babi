@@ -68,6 +68,8 @@ Le protocole passe à la version 8 : les anciennes versions du jeu ne peuvent pl
 - **Le partage** (`Pastimes`, `Serveur/Pastimes.cs`) : le mini-jeu tourne sur le téléphone et rend une note de 0 à 100. Le serveur prend les provisions, choisit le poisson, décide des gains, et compte zéro pour une note rendue trop vite. Un client modifié peut donc avoir toujours la meilleure note, jamais plus.
 - **Cuisine** (`Recipes`, `CookScreen`) : toucher sa cuisinière ouvre six recettes. Chaque geste est un trait à arrêter dans le vert. « Cuisiner sans jouer » garde l'ancien plat rapide.
 - **Pêche** (`Fish`, `Shore`, `FishScreen`) : au bord de l'eau, dans sept communes. Le thon et le barracuda ne sont qu'à Port-Bouët. Une prise coûte 10 points d'énergie : c'est ce qui limite les gains d'une journée.
+- **Réparation** (`Repairs`, `RepairScreen`) : une panne d'appareil électrique par jour au plus, quatre fois plus probable au lendemain d'un délestage. On rebranche quatre fils contre la montre, pièces à 4 % du prix, ou on paie un technicien à 18 %. L'état de panne voyage avec le meuble.
+- **Jardinage** (`Garden`, `GardenScreen`) : un bac potager par logement et quatre cultures. Un arrosage par jour fait pousser d'un jour ; la qualité moyenne des arrosages fait la récolte, de 40 à 100 %. Les modèles `garden_*` montrent la pousse dans la maison.
 
 ## Visites entre amis
 - L'habitant d'une maison et ses visiteurs vivent dans la même partie (`World`) : celle de l'hôte, sur le serveur. Un visiteur est un `SimAgent` de plus, relié à sa propre partie (`Own`) pour ses besoins, son argent et ses messages (`Core/Visits.cs`).
