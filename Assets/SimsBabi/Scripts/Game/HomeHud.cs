@@ -13,7 +13,7 @@ namespace SimsBabi.Game
         static readonly string[] Categories = { "Tout", "Cuisine", "Chambre", "Salle d'eau", "Salon", "Bureau, déco" };
 
         // En dessous de cette largeur (tablette), l'objectif passe sous la première ligne.
-        const float CompactWidth = 1500f;
+        const float CompactWidth = 1570f;
 
         /// <summary>Carte du catalogue, dont le prix et le contour changent en direct.</summary>
         sealed class CatalogCard

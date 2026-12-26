@@ -61,16 +61,16 @@ namespace SimsBabi.Game
     /// <summary>Argent et heure, en haut à droite de la maison et de la rue.</summary>
     public sealed class Purse
     {
-        const float Width = 536f, Height = 96f;
+        const float Width = 560f, Height = 96f;
         readonly Text money, charges, time, date;
 
         public Purse(Transform parent)
         {
             RectTransform capsule = Ui.Capsule(parent, Vector2.one, new Vector2(-Ui.Margin, -16f), new Vector2(Width, Height), "Argent");
             money = Ui.Label(capsule, new Rect(34f, 8f, 300f, 46f), "", Ui.Heading);
-            charges = Ui.Label(capsule, new Rect(34f, 50f, 300f, 36f), "", Ui.Small, Ui.Muted);
+            charges = Ui.Label(capsule, new Rect(34f, 50f, 264f, 36f), "", Ui.Small, Ui.Muted);
             time = Ui.Label(capsule, new Rect(Width - 214f, 8f, 180f, 46f), "", Ui.Heading, null, TextAnchor.MiddleRight);
-            date = Ui.Label(capsule, new Rect(Width - 224f, 50f, 190f, 36f), "", Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
+            date = Ui.Label(capsule, new Rect(Width - 262f, 50f, 228f, 36f), "", Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
         }
 
         public void Tick(World world, GameClock now)

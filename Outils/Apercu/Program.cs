@@ -17,6 +17,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 UnityEngine.Resources.Folder = args[0];
+if (args.Length > 2) Screen.width = int.Parse(args[2]);
 var camera = new GameObject("Caméra").AddComponent<Camera>();
 var sun = new GameObject("Soleil").AddComponent<Light>();
 var host = new GameObject("Jeu");
@@ -103,16 +104,22 @@ void TapWorld(Vector3 point)
 void Save(string file)
 {
     var objects = new List<object>();
+    var hidden = new HashSet<Renderer>();
+    foreach (LODGroup group in host.GetComponentsInChildren<LODGroup>())
+    {
+        Renderer[] visible = group.Visible(camera.transform.position, camera.fieldOfView);
+        foreach (LOD level in group.Levels) hidden.UnionWith(level.renderers.Except(visible));
+    }
     foreach (GameObject go in Ordered(host.transform))
     {
-        if (go.GetComponent<MeshRenderer>() is not { } renderer) continue;
+        if (go.GetComponent<MeshRenderer>() is not { } renderer || hidden.Contains(renderer)) continue;
         Vector3 p = go.transform.position;
         Quaternion q = go.transform.rotation;
         Mesh mesh = go.GetComponent<MeshFilter>()?.sharedMesh;
         ClipPlayer clip = ClipPlayer.All.Find(c => c.Body == go.transform);
         objects.Add(new
         {
-            model = go.Model, position = new[] { p.x, p.y, p.z }, rotation = new[] { q.x, q.y, q.z, q.w }, clip = clip?.Clip, time = clip?.Seconds,
+            model = go.Model, skin = renderer.sharedMaterial.mainTexture?.Skin, position = new[] { p.x, p.y, p.z }, rotation = new[] { q.x, q.y, q.z, q.w }, clip = clip?.Clip, time = clip?.Seconds,
             colors = go.Model == null ? null : renderer.sharedMaterials.Where(m => m.Changed).GroupBy(m => m.name).ToDictionary(g => g.Key, g => g.First().color.Array),
             vertices = mesh?.V.SelectMany(v => new[] { v.x, v.y, v.z }), normals = mesh?.N.SelectMany(v => new[] { v.x, v.y, v.z }),
             uvs = mesh?.U.SelectMany(v => new[] { v.x, v.y }), triangles = mesh?.T,
@@ -134,7 +141,7 @@ void Save(string file)
         ui.Add(new
         {
             x = r.x, y = 900f - r.y - r.height, w = r.width, h = r.height, color = graphic.color.Array, sprite = image?.sprite?.name,
-            fill = image?.type == Image.Type.Filled ? image.fillAmount : 1f, text = text?.text, size = text?.fontSize, align = text?.alignment.ToString(),
+            fill = image?.type == Image.Type.Filled ? image.fillAmount : 1f, corner = image?.type == Image.Type.Sliced ? 48f / image.pixelsPerUnitMultiplier : 0f, keep = image?.preserveAspect, text = text?.text, font = text?.font?.name, size = text?.fontSize, align = text?.alignment.ToString(),
             clip = clip is { } c ? new[] { c.x, 900f - c.yMax, c.width, c.height } : null,
             points = shape?.Points.SelectMany(p => new[] { origin.x + p.x, 900f - origin.y - p.y }), tints = shape?.Colors.Select(c => c.Array), triangles = shape?.Triangles
         });
@@ -189,6 +196,9 @@ for (string line = Console.ReadLine(); line != null; line = Console.ReadLine())
             rig.LookAt(new Vector3(V(1), 0f, V(2)), V(3), V(4), V(5));
             Method("SetDaylight").Invoke(manager, new object[] { 10f });
             Frame();
+            break;
+        case "evenement":
+            ((Sheet)typeof(GameManager).GetField("sheet", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(manager)).ShowEvent(SimsBabi.Core.LifeEvents.Find(rest));
             break;
         case "image": Save(rest); break;
         default: throw new Exception($"Commande inconnue : {line}");

@@ -29,4 +29,22 @@ Les plans sont inspirés des lieux et compressés à l'échelle d'une rue : ce n
 | Port-Bouët | plage, maquis de sable, phare carré à galeries | portbouettourisme.com, ibiblio.org/lighthouse |
 | Bingerville | palais du gouverneur, jardin botanique et ses bambous | fr.wikivoyage.org, baab.ci |
 
+### Ponts et échangeurs
+
+Longueurs et rampes sont raccourcies ; le nombre de niveaux et ce qui passe au-dessus de quoi suivent la réalité (tracés OpenStreetMap, photos et articles). On marche dessous, pas dessus.
+
+| Commune | Ouvrage | Source |
+|---|---|---|
+| Marcory | échangeur à trois niveaux au pied du troisième pont | fr.wikipedia.org (Pont Henri-Konan-Bédié), news.abidjan.net/articles/448944 |
+| Cocody | péage du troisième pont ; échangeur en chantier (livraison annoncée en 2027) ; pont à haubans | ageroute.ci, koaci.com |
+| Treichville | échangeur de l'Amitié (Solibra) et départ des deux ponts vers le Plateau | openjicareport.jica.go.jp, aip.ci |
+| Plateau | premier pont (train sous la route), deuxième pont, voies sur berge | afrique.le360.ma, pulse.ci |
+| Koumassi | viaduc du Grand Carrefour, ouvert en juin 2025 | koaci.com, fratmat.info |
+| Port-Bouët | bretelle et rond-point de l'aéroport | OpenStreetMap |
+| Adjamé | passage supérieur du marché | OpenStreetMap |
+| Attécoubé | quatrième pont, ouvert en janvier 2024 | fr.allafrica.com, afrique.le360.ma |
+| Yopougon | autoroute en contrebas, enjambée par la rue | OpenStreetMap |
+| Abobo | tunnel sous le rond-point | OpenStreetMap |
+| Bingerville | aucun ouvrage trouvé | OpenStreetMap |
+
 À vérifier avec des Abidjanais : la couleur du phare et du palais, les ateliers d'artisans de Koumassi (aucune source trouvée), les plaisanteries des enseignes.

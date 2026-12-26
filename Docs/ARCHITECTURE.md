@@ -12,7 +12,11 @@ le logement et les gestes des habitants seulement quand ils changent. Le télép
 Sans logement, la carte s'ouvre. L'hébergement gratuit chez un parent n'est proposé qu'à ceux qui ne peuvent plus rien payer.
 Le joueur est soit chez lui, soit dans la rue de sa commune. Chaque commune a son propre plan (`StreetPlans`) : sols, objets et lieux nommés. Le serveur et le téléphone lisent le même fichier : le premier pour les trajets, le second pour le dessin. **Modifier un plan impose d'augmenter `Protocol.Version`**, sinon un ancien téléphone verrait des murs ailleurs.
 
-Les lieux connus sont dessinés par code (`Landmarks`, `LandmarksPlaces`) avec une palette et une planche d'enseignes produites par `Outils/enseignes.py`. Les noms sont des clins d'œil : ni vraie marque, ni logo.
+Bâtiments, véhicules, arbres et commerces sont modélisés dans Blender par les scripts d'`Outils/blender` (voir son LISEZMOI). `Landmarks` et `LandmarksPlaces` les posent et y ajoutent les enseignes. `Shapes` affiche une version allégée au-delà de 24 m.
+
+Ponts et échangeurs sont des tabliers (`StreetDeck`) dessinés par `LandmarksRoads` : on passe dessous, on ne monte pas dessus. Un tablier trop bas pour laisser passer quelqu'un bloque le chemin, une trémie aussi.
+
+Les enseignes viennent d'une planche produite par `Outils/enseignes.py`. Les noms sont des clins d'œil : ni vraie marque, ni logo.
 
 ## Comptes
 

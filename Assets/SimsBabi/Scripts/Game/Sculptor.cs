@@ -41,6 +41,10 @@ namespace SimsBabi.Game
             builder.Face(palette, ToWorld(a), ToWorld(b), ToWorld(c), ToWorld(d), uv, uv, uv, uv);
         }
 
+        public Quaternion Turn => rotation;
+
+        public Vector3 PointOf(Vector3 local) => ToWorld(local);
+
         Vector3 ToWorld(Vector3 p) => origin + rotation * p;
 
         void Panel(Paint paint, Vector3 center, Vector3 right, Vector3 up) =>

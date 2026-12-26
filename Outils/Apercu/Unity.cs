@@ -22,9 +22,12 @@ namespace UnityEngine
         public static float InverseLerp(float a, float b, float v) => Clamp01((v - a) / (b - a));
         public static float Exp(float v) => MathF.Exp(v);
         public static float Ceil(float v) => MathF.Ceiling(v);
+        public static float Floor(float v) => MathF.Floor(v);
         public static float Tan(float v) => MathF.Tan(v);
         public static float Sin(float v) => MathF.Sin(v);
         public const float PI = MathF.PI;
+        public const float Rad2Deg = 180f / MathF.PI;
+        public static float Atan2(float y, float x) => MathF.Atan2(y, x);
         public static float Cos(float v) => MathF.Cos(v);
         public static int RoundToInt(float v) => (int)MathF.Round(v);
     }
@@ -193,7 +196,7 @@ namespace UnityEngine
 
         public static GameObject Instantiate(GameObject source, Transform parent, bool worldPositionStays)
         {
-            var copy = new GameObject(source.name) { Model = source.Model };
+            var copy = new GameObject(source.name) { Model = source.Model, Size = source.Size };
             copy.transform.SetParent(parent, false);
             copy.AddComponent<MeshRenderer>().sharedMaterials = source.GetComponent<MeshRenderer>().sharedMaterials;
             return copy;
@@ -218,6 +221,7 @@ namespace UnityEngine
         public readonly List<Component> Components = new();
         public Transform transform;
         public string Model;
+        public float Size;
         public bool activeSelf = true;
         public GameObject(string name, params Type[] types)
         {
@@ -345,7 +349,27 @@ namespace UnityEngine
         public Material[] sharedMaterials { get => (Material[])materials.Clone(); set => materials = value; }
     }
     public class MeshRenderer : Renderer { }
-    public class Texture2D : Object { public int width = 128, height = 128; }
+    public struct LOD
+    {
+        public float screenRelativeTransitionHeight;
+        public Renderer[] renderers;
+        public LOD(float height, Renderer[] parts) { screenRelativeTransitionHeight = height; renderers = parts; }
+    }
+    public class LODGroup : Component
+    {
+        public LOD[] Levels;
+        public float size;
+        public void SetLODs(LOD[] levels) => Levels = (LOD[])levels.Clone();
+        public void RecalculateBounds() => size = Levels[0].renderers.Max(r => r.gameObject.Size);
+        /// <summary>Même règle que Unity : part de la hauteur d'écran occupée par le modèle.</summary>
+        public Renderer[] Visible(Vector3 eye, float fieldOfView)
+        {
+            float height = size / (2f * MathF.Max(0.01f, (transform.position - eye).magnitude) * MathF.Tan(fieldOfView * MathF.PI / 360f));
+            foreach (LOD level in Levels) if (height >= level.screenRelativeTransitionHeight) return level.renderers;
+            return Array.Empty<Renderer>();
+        }
+    }
+    public class Texture2D : Object { public int width = 128, height = 128; public string Skin; }
     public enum SpriteMeshType { FullRect }
     public class Sprite : Object
     {
@@ -416,15 +440,20 @@ namespace UnityEngine
                 using JsonDocument json = JsonDocument.Parse(data.AsMemory(20, BitConverter.ToInt32(data, 12)));
                 var go = new GameObject(path) { Model = path };
                 GameObject.All.Remove(go);
+                foreach (JsonElement accessor in json.RootElement.GetProperty("accessors").EnumerateArray())
+                    if (accessor.TryGetProperty("max", out JsonElement max) && max.GetArrayLength() == 3)
+                        for (int i = 0; i < 3; i++) go.Size = MathF.Max(go.Size, max[i].GetSingle() - accessor.GetProperty("min")[i].GetSingle());
                 go.AddComponent<MeshRenderer>().sharedMaterials = json.RootElement.GetProperty("materials").EnumerateArray()
                     .Select(m => new Material { name = m.GetProperty("name").GetString() }).ToArray();
                 loaded = go;
             }
+            else if (File.Exists($"{Folder}/{path}.jpg")) loaded = new Texture2D { Skin = path + ".jpg" };
+            else if (path.StartsWith("Textures/Modeles/") || path.EndsWith("_loin")) return null;
             else if (File.Exists($"{Folder}/{path}.png")) loaded = new Texture2D();
             else if (File.Exists($"{Folder}/{path}.txt")) loaded = new TextAsset { text = File.ReadAllText($"{Folder}/{path}.txt") };
-            else if (File.Exists($"{Folder}/{path}.ttf")) loaded = new Font();
+            else if (File.Exists($"{Folder}/{path}.ttf") || File.Exists($"{Folder}/{path}.otf")) loaded = new Font();
             if (loaded is null) throw new FileNotFoundException(path);
-            loaded.name = Path.GetFileName(path);
+            loaded.name = path.StartsWith("Objets/") ? path : Path.GetFileName(path);
             Cache[path] = loaded;
             return (T)loaded;
         }
@@ -436,7 +465,7 @@ namespace UnityEngine
     public class RequireComponent : Attribute { public RequireComponent(Type type) { } }
     public enum RenderMode { ScreenSpaceOverlay }
     public class Canvas : Behaviour { public RenderMode renderMode; }
-    public enum TextAnchor { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter, MiddleRight }
+    public enum TextAnchor { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter, MiddleRight, LowerLeft, LowerCenter, LowerRight }
     public static class RectTransformUtility
     {
         public static bool ScreenPointToLocalPointInRectangle(RectTransform rect, Vector2 screen, Camera camera, out Vector2 local)

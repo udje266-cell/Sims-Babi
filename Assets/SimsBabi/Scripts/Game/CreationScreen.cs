@@ -30,8 +30,10 @@ namespace SimsBabi.Game
             RectTransform screen = Ui.Fill(parent, "Création");
             root = screen.gameObject;
             // Sur tablette, le titre passe sur plusieurs lignes à côté du panneau.
-            Ui.Label(screen, new Rect(40f, 24f, Ui.Width - 900f, 260f), "Ta nouvelle vie à Abidjan", 50, null, TextAnchor.UpperLeft).gameObject
-                .AddComponent<Shadow>().effectColor = Ui.Veil;
+            float room = Ui.Width - 880f;
+            Vector2 size = room >= 680f ? new Vector2(680f, 96f) : new Vector2(room, 150f);
+            RectTransform title = Ui.Anchored(screen, new Vector2(0f, 1f), new Vector2(Ui.Margin, -20f), size, Ui.Panel, "Titre");
+            Ui.Label(title, new Rect(28f, 0f, size.x - 44f, size.y), "Ta nouvelle vie à Abidjan", room >= 680f ? 48 : Ui.Title);
             panel = Ui.Anchored(screen, new Vector2(1f, 0.5f), new Vector2(-20f, 0f), new Vector2(820f, 860f), Ui.Window);
             Build();
             lookChanged(look);

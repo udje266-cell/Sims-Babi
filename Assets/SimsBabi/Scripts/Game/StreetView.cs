@@ -38,10 +38,18 @@ namespace SimsBabi.Game
             BuildRoadLines(builder);
             var lowProps = new Landmarks(new Sculptor(builder, shapes));
             foreach (StreetProp prop in map.Props)
-                if (lowProps.Knows(prop.Model) && prop.Size.Height < LowHeight) lowProps.Draw(prop, true);
+                if (lowProps.Knows(prop.Model) && (prop.Size.Height < LowHeight || IsFar(prop))) lowProps.Draw(prop, true);
                 else Add(prop);
             BuildHorizon(lowProps);
+            lowProps.PlaceRiders(shapes, transform);
             builder.Build(transform);
+        }
+
+        /// <summary>Hors de portée de la caméra du joueur : ne cachera jamais personne.</summary>
+        bool IsFar(StreetProp prop)
+        {
+            const float reach = 28f;
+            return prop.X < -reach || prop.Y < -reach || prop.X > map.Width + reach || prop.Y > map.Depth + reach;
         }
 
         void Add(StreetProp prop)
@@ -83,12 +91,13 @@ namespace SimsBabi.Game
             return new List<float>(cuts);
         }
 
-        static float HeightOf(Ground ground) => ground == Ground.Water ? WaterLevel : ground == Ground.Pool ? -0.12f : 0f;
+        static float HeightOf(Ground ground) => ground == Ground.Water ? WaterLevel : ground == Ground.Pool ? -0.12f : ground == Ground.Trench ? -StreetMap.TrenchDepth : 0f;
 
         Material MaterialOf(Ground ground)
         {
             switch (ground)
             {
+                case Ground.Trench:
                 case Ground.Tarmac: return shapes.GetMaterial(Color.white, "bitume");
                 case Ground.Paving: return shapes.GetMaterial(Color.white, "trottoir");
                 case Ground.Grass: return shapes.GetMaterial(Color.white, "herbe");
@@ -123,6 +132,12 @@ namespace SimsBabi.Game
                     alongY ? new Vector3(width, top - bottom, length) : new Vector3(length, top - bottom, width));
             }
 
+            if (before == Ground.Trench || after == Ground.Trench)
+            {
+                BuildTrenchWall(builder, before == Ground.Trench ? 1f : -1f, at, from, to, alongY);
+                return;
+            }
+
             bool wetBefore = StreetMap.IsWet(before);
             if (wetBefore || StreetMap.IsWet(after))
             {
@@ -142,6 +157,21 @@ namespace SimsBabi.Game
                 Strip(MaterialOf(Ground.Paving), before == Ground.Tarmac ? 0.15f : -0.15f, 0.3f, 0f, 0.1f);
         }
 
+        /// <summary>Mur de tranchée et son parapet. Au bout, la route disparaît sous un portail sombre.</summary>
+        void BuildTrenchWall(MeshBuilder builder, float side, float at, float from, float to, bool isPortal)
+        {
+            const float lintel = 1.2f;
+            Material concrete = shapes.GetMaterial(new Color(0.8f, 0.79f, 0.75f), "crepi"), dark = shapes.GetMaterial(new Color(0.06f, 0.06f, 0.08f));
+            void Wall(Material material, float bottom, float top, float width)
+            {
+                float middle = (from + to) / 2f, y = (bottom + top) / 2f, offset = side * width / 2f;
+                builder.Box(material, isPortal ? new Vector3(at + offset, y, middle) : new Vector3(middle, y, at + offset),
+                    isPortal ? new Vector3(width, top - bottom, to - from) : new Vector3(to - from, top - bottom, width));
+            }
+            if (isPortal) Wall(dark, -StreetMap.TrenchDepth, -lintel, 0.3f);
+            Wall(concrete, isPortal ? -lintel : -StreetMap.TrenchDepth, 0.8f, 0.35f);
+        }
+
         void BuildRoadLines(MeshBuilder builder)
         {
             Material line = shapes.GetMaterial(new Color(0.95f, 0.93f, 0.85f));
@@ -156,8 +186,9 @@ namespace SimsBabi.Game
                 for (float p = low + 1.5f; p + 2.2f < high; p += 5f)
                 {
                     if (IsCrossed(road, alongX ? p : middle, alongX ? middle : p) || IsCrossed(road, alongX ? p + 2.2f : middle, alongX ? middle : p + 2.2f)) continue;
-                    if (alongX) builder.Floor(line, p, middle - 0.08f, p + 2.2f, middle + 0.08f, 0.012f);
-                    else builder.Floor(line, middle - 0.08f, p, middle + 0.08f, p + 2.2f, 0.012f);
+                    float height = HeightOf(road.Ground) + 0.012f;
+                    if (alongX) builder.Floor(line, p, middle - 0.08f, p + 2.2f, middle + 0.08f, height);
+                    else builder.Floor(line, middle - 0.08f, p, middle + 0.08f, p + 2.2f, height);
                 }
             }
         }
@@ -167,7 +198,7 @@ namespace SimsBabi.Game
         {
             foreach (StreetZone zone in map.Zones)
                 if (zone != road && zone.Contains(x, y)
-                    && (zone.Ground == Ground.Tarmac || map.GroundAt(x, y) != Ground.Tarmac)) return true;
+                    && (zone.Ground == Ground.Tarmac || map.GroundAt(x, y) != road.Ground)) return true;
             return false;
         }
 
@@ -204,7 +235,7 @@ namespace SimsBabi.Game
                 for (float dy = -room; dy <= room; dy += room)
                 {
                     Ground ground = map.GroundAt(x + dx, y + dy);
-                    if (ground == Ground.Tarmac || StreetMap.IsWet(ground) || ground == Ground.Sand) return;
+                    if (ground == Ground.Tarmac || StreetMap.IsSunken(ground) || ground == Ground.Sand) return;
                 }
             foreach (StreetProp prop in map.Props)
             {
@@ -237,6 +268,7 @@ namespace SimsBabi.Game
             // Les personnages regardent vers +Z, les objets vers -Z.
             person.transform.localRotation = Quaternion.Euler(0f, prop.Yaw + 180f, 0f);
             ClipPlayer player = look.Create(person.transform, shapes);
+            Shapes.HideBeyond(person, 45f);
             player.Play(prop.Model.StartsWith("assis") ? "Sit" : prop.Model.StartsWith("danse") ? "Clap" : "Idle");
             people.Add(player);
             return true;
@@ -260,7 +292,7 @@ namespace SimsBabi.Game
             float near = 0f, far = 1f;
             return Clip(from.X, to.X, -item.Size.X / 2f - margin, item.Size.X / 2f + margin, ref near, ref far)
                 && Clip(from.Y, to.Y, -item.Size.Y / 2f - margin, item.Size.Y / 2f + margin, ref near, ref far)
-                && Clip(target.y + 1.2f, camera.y, -1f, item.Size.Height, ref near, ref far);
+                && Clip(target.y + 1.2f, camera.y, item.Prop.Underside - 1f, item.Size.Height, ref near, ref far);
         }
 
         /// <summary>Réduit [near, far] à la partie du segment comprise entre deux plans ; faux s'il n'en reste rien.</summary>
