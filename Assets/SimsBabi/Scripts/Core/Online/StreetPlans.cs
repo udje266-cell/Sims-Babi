@@ -256,7 +256,7 @@ namespace SimsBabi.Core.Online
             // Le grand marché.
             .Put("halle", 69, 55, 0, "marche_koumassi").Put("etals_vivres", 54, 46.5f, 0).Put("etals_vivres", 84, 46.5f, 0).Put("parasol", 62, 46, 0).Put("parasol", 75, 46, 30).Put("parasol", 51, 53, 0).Put("parasol", 51, 57, 40)
             // Le Djassa.
-            .Put("panneau", 53, 28.5f, 0, "djassa").Market(53, 9, 3, 3, "etals_telephones").Put("kiosque", 83, 25, 0, "mandarine").Put("kiosque", 88, 25, 0, "vague").Put("garbadrome", 86, 12, 90, "garba_50")
+            .Put("panneau", 53, 28.5f, 0, "djassa").Market(53, 9, 3, 3, "etals_telephones").Put("kiosque", 83, 25, 0, "mandarine").Put("kiosque", 88, 25, 0, "vague").Put("garbadrome", 86, 12, 90, "garba_50").Put("tablee", 82, 10, 0).Put("tablee", 82, 14, 0)
             // Les ateliers : on expose dehors.
             .Put("cour", 8, 21, 0, "menuiserie").Put("cour", 22, 21, 0, "tapisserie").Put("bigbed", 5, 14.5f, 0).Put("bigbed", 8.5f, 14.5f, 0).Put("bigbed", 12, 14.5f, 0).Put("table", 5, 11, 0)
             .Put("sofa", 19, 15, 0).Put("sofa", 22, 15, 0).Put("sofa", 25, 15, 0).Put("sofa", 20.5f, 12.5f, 0).Put("sofa", 23.5f, 12.5f, 0)

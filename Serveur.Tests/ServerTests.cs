@@ -703,6 +703,8 @@ namespace SimsBabi.Server.Tests
             (Phone aya, Phone koffi) = Neighbours();
             Phone awa = JoinStreet("Awa");
             Assert.That(HouseSeenBy(awa, aya), Is.Null, "elle n'est pas encore sortie");
+            // Elle a reçu sa propre maison en arrivant.
+            int own = awa.All(ServerMessage.Home).Count;
             Do(aya, ActionKind.GoOut);
             Wait(1);
             Facade house = HouseSeenBy(awa, aya);
@@ -711,7 +713,7 @@ namespace SimsBabi.Server.Tests
             Assert.That(house.Plot, Is.EqualTo(Plots.FavoriteOf(StreetMap.Of("yopougon"), aya.Id)));
             Assert.That(house.House.Floors.Count, Is.EqualTo(aya.World.Grid.Floors.Count));
             Assert.That(house.House.Walls.Count, Is.LessThan(aya.World.Grid.Walls.Count), "la cloison de la douche reste chez elle");
-            Assert.That(awa.All(ServerMessage.Home), Is.Empty);
+            Assert.That(awa.All(ServerMessage.Home).Count, Is.EqualTo(own), "l'intérieur reste chez elle");
 
             // La façade repeinte arrive chez les voisins, la chambre non, même quand elle est rentrée.
             Do(aya, ActionKind.GoHome);
@@ -1577,7 +1579,8 @@ namespace SimsBabi.Server.Tests
             Do(aya, ActionKind.OrderMeal, MealAt(kitchen));
             Assert.That(TripOf(aya).Phase, Is.EqualTo(TripPhase.Searching));
             Assert.That(TripOf(aya).IsDelivery);
-            WaitFor(() => TripOf(aya).Phase == TripPhase.Riding, 40, "le plat part du maquis");
+            // Le livreur se remet en selle juste après.
+            WaitFor(() => TripOf(aya).Phase == TripPhase.Riding && (isHome || TripOf(aya).CarId.Length > 0), 40, "le plat part du maquis");
             RemoteTrip trip = TripOf(aya);
             Assert.That(trip.Kitchen, Is.EqualTo(kitchen.Name));
             Assert.That(trip.Food, Is.EqualTo(Kitchen.PriceOf(kitchen.Menu.Take(2))));
@@ -1729,20 +1732,14 @@ namespace SimsBabi.Server.Tests
             Phone aya = JoinStreet("Aya");
             GetCar(aya);
             Board(aya, aya, true);
-            Crossing crossing = Crossing.Of("yopougon").First();
-            Side side = new[] { Side.West, Side.East, Side.South, Side.North }.First(crossing.HasArm);
-            bool isAlongX = side == Side.West || side == Side.East;
-            float heading = side == Side.West ? 90f : side == Side.East ? 270f : side == Side.South ? 0f : 180f;
-            MapPoint ahead = CarState.Direction(heading);
-            float deep = (isAlongX ? crossing.MaxX - crossing.MinX : crossing.MaxY - crossing.MinY) / 2f + Crossing.LineMeters + aya.Player.Car.Model.HalfLength + 0.6f;
-            float aside = (isAlongX ? crossing.MaxY - crossing.MinY : crossing.MaxX - crossing.MinX) / 4f;
-            var before = new CarState
-            {
-                X = (crossing.MinX + crossing.MaxX) / 2f - ahead.X * deep + ahead.Y * aside, Y = (crossing.MinY + crossing.MaxY) / 2f - ahead.Y * deep - ahead.X * aside, Heading = heading, Speed = 4f
-            };
+            CarModel model = aya.Player.Car.Model;
+            CarState before = BeforeALight("yopougon", model, out Crossing crossing, out bool isAlongX);
+            MapPoint ahead = CarState.Direction(before.Heading);
             int step = 0;
             foreach (bool isSeen in new[] { false, true })
             {
+                // Au début du rouge, pour qu'il dure.
+                while (crossing.LightFor(isAlongX, new DateTimeOffset(now).ToUnixTimeMilliseconds()) == LightColor.Red) now = now.AddSeconds(0.5);
                 while (crossing.LightFor(isAlongX, new DateTimeOffset(now).ToUnixTimeMilliseconds()) != LightColor.Red) now = now.AddSeconds(0.5);
                 aya.Player.Car.State = before;
                 aya.Player.Car.Time = new DateTimeOffset(now).ToUnixTimeMilliseconds();
@@ -1757,8 +1754,35 @@ namespace SimsBabi.Server.Tests
                     now = now.AddSeconds(0.2);
                     server.Receive(aya.Player, Read(packet));
                 }
+                Assert.That(StreetMap.Distance(aya.Player.Car.State.Place, before.Place), Is.GreaterThan(3f), "elle passe la ligne");
                 Assert.That(aya.World.Money < money, Is.EqualTo(isSeen), isSeen ? "l'amende" : "personne n'a vu");
             }
+        }
+
+        /// <summary>Une voiture lancée, juste devant la ligne d'un feu, là où rien n'est garé.</summary>
+        static CarState BeforeALight(string communeId, CarModel model, out Crossing crossing, out bool isAlongX)
+        {
+            Roads roads = Roads.Of(communeId);
+            foreach (Crossing light in Crossing.Of(communeId))
+                foreach (Side side in new[] { Side.West, Side.East, Side.South, Side.North })
+                {
+                    if (!light.HasArm(side)) continue;
+                    crossing = light;
+                    isAlongX = side == Side.West || side == Side.East;
+                    float heading = side == Side.West ? 90f : side == Side.East ? 270f : side == Side.South ? 0f : 180f;
+                    MapPoint ahead = CarState.Direction(heading);
+                    float deep = (isAlongX ? light.MaxX - light.MinX : light.MaxY - light.MinY) / 2f + Crossing.LineMeters + model.HalfLength + 0.6f;
+                    float aside = (isAlongX ? light.MaxY - light.MinY : light.MaxX - light.MinX) / 4f;
+                    var car = new CarState
+                    {
+                        X = (light.MinX + light.MaxX) / 2f - ahead.X * deep + ahead.Y * aside, Y = (light.MinY + light.MaxY) / 2f - ahead.Y * deep - ahead.X * aside, Heading = heading, Speed = 4f
+                    };
+                    CarState past = car;
+                    past.X += ahead.X * 5f;
+                    past.Y += ahead.Y * 5f;
+                    if (roads.IsClear(car, model.HalfWidth, model.HalfLength) && roads.IsClear(past, model.HalfWidth, model.HalfLength)) return car;
+                }
+            throw new InvalidOperationException("Aucun feu libre à " + communeId);
         }
 
         [Test]

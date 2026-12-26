@@ -20,11 +20,11 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Pas regardés d'avance : 0,7 seconde en avant, jusqu'à trois secondes pour choisir une marche arrière.</summary>
         const int LookSteps = 14, LeaveSteps = 30, BackSteps = 60, BackEvery = 8;
-        const int MaxTries = 4, StepsBack = 8;
+        const int MaxTries = 4, StubbornTries = 2, StepsBack = 8;
         const float Touch = 0.001f, SameSpotMeters = 8f;
 
         static readonly sbyte[] Wheels = { -100, -70, -40, -15, 0, 15, 40, 70, 100 };
-        static readonly sbyte[] BackWheels = { -100, 0, 100 };
+        static readonly sbyte[] BackWheels = { -100, 100, 0 };
 
         readonly MapPoint[] path;
         int index, tries;
@@ -133,8 +133,13 @@ namespace SimsBabi.Core.Online
             float best = float.MinValue;
             int length = BackEvery * 2;
             backWheel = 0;
+            // La même manœuvre ne l'a pas sortie de là : elle les essaie chacune à son tour.
+            bool isStubborn = tries >= StubbornTries;
+            int turn = tries % BackWheels.Length;
+            float push = 0.2f - 0.4f * Math.Min(tries, StubbornTries);
             foreach (sbyte wheel in BackWheels)
             {
+                if (isStubborn && wheel != BackWheels[turn]) continue;
                 CarState back = car;
                 for (int step = 1; step <= BackSteps; step++)
                 {
@@ -144,7 +149,7 @@ namespace SimsBabi.Core.Online
                     CarState start = back;
                     start.Speed = 0f;
                     var leave = new CarInput { Pedals = 100, Wheel = (sbyte)Math.Max(-100f, Math.Min(100f, gap * 3f)) };
-                    float value = Try(start, leave, model, roads, LeaveSteps, out _) * 2f - Math.Abs(gap) * 0.6f - step * (0.2f - 0.4f * tries);
+                    float value = Try(start, leave, model, roads, LeaveSteps, out _) * 2f - Math.Abs(gap) * 0.6f - step * push;
                     if (value <= best) continue;
                     best = value;
                     backWheel = wheel;

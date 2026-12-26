@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
+using SimsBabi.Core.Online;
 
 namespace SimsBabi.Core.Tests
 {
@@ -1594,7 +1595,7 @@ namespace SimsBabi.Core.Tests
                     foreach (Online.RoadExit exit in roads.Exits)
                     {
                         Online.CarState car = roads.ParkNear(Online.StreetMap.Of(commune.Id).Spawn, model);
-                        Online.MapPoint[] way = roads.RouteOut(car.Place, roads.ExitTo(exit.To, car.Place));
+                        MapPoint[] way = roads.RouteOut(car.Place, roads.ExitTo(exit.To, car.Place));
                         var pilot = new Online.Pilot(roads.KeepRight(way, model, true));
                         long now = 100000;
                         int steps = 0;

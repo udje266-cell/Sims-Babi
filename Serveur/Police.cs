@@ -24,7 +24,7 @@ namespace SimsBabi.Server
     /// <summary>La police et la prison. Les règles du casier et des peines sont dans Law.</summary>
     public sealed partial class GameServer
     {
-        const float SightMeters = 20f, ArrestMeters = 1.8f, HandMeters = 3f, SearchMeters = 6f, HideMeters = 5f;
+        const float SightMeters = 20f, ArrestMeters = 1.8f, CuffMeters = 3f, SearchMeters = 6f, HideMeters = 5f;
         const int PoliceMilliseconds = 500, PathMilliseconds = 1000, HoldMilliseconds = 3000, LoseMilliseconds = 30000;
         const int SearchPauseMilliseconds = 180000, CallPauseMilliseconds = 60000;
         const int MaxOfficers = 4, PrisonGuards = 2, ArrestReward = 20000;
@@ -84,7 +84,7 @@ namespace SimsBabi.Server
             if (world.Job == null || !world.Job.IsPolice || target == null || target == player || player.Instance == null || target.Instance != player.Instance) return;
             if (!CanSee(player, target)) return;
             if (target.Account.World.Law.Wanted == 0) player.Notify($"{target.Account.Name} n'est pas recherché.");
-            else if (DistanceBetween(player.Walk, target.Walk) > HandMeters) player.Notify("Rapproche-toi pour l'arrêter.");
+            else if (DistanceBetween(player.Walk, target.Walk) > CuffMeters) player.Notify("Rapproche-toi pour l'arrêter.");
             else
             {
                 string name = target.Account.Name;
