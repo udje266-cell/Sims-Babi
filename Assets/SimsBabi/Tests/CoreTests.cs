@@ -788,7 +788,7 @@ namespace SimsBabi.Core.Tests
             var look = new Online.PlayerLook { Sex = 1, Height = 186, Weight = 75 };
             BodyMeasures.Clamp(look);
             Assert.AreEqual(75, look.Weight);
-            Assert.AreEqual(0.5f, BodyMeasures.FatnessOf(look), 0.05f, "corps moyen");
+            Assert.That(BodyMeasures.FatnessOf(look), Is.InRange(0.15f, 0.45f), "21,7 kg/m² : ni maigre, ni rond");
             look.Height = 250;
             look.Weight = 255;
             BodyMeasures.Clamp(look);

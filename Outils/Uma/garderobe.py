@@ -7,8 +7,8 @@ HAUTS_F=[('Débardeur','tanktop_yellow',None,()),('Tee-shirt','tshirt_turquoise'
  ('Haut en pagne','tshirt_turquoise',lambda P,m,f:wax(P,C('f3ead2'),C('1f3f86'),C('e2571e'),C('f2b01e')),()),
  ('Robe','dress_tennis_granit',None,()),('Robe en pagne','dress_tennis_granit',lambda P,m,f:wax(P,C('12355b'),C('f2b01e'),C('d9344a'),C('f7f3e8')),()),
  ('Haut court','sportswear_top',None,()),('Sweat à capuche','Hoodie_turquoise',None,()),('Veste zippée','jacket_hive.001',None,())]
-BAS_F=[('Jean','sportwear_pants_granit',jean,()),('Pantalon','sportwear_pants_granit',None,()),('Jupe','skirt_turquoise',None,()),
- ('Jupe en pagne','skirt_turquoise',lambda P,m,f:wax(P,C('7a1f2b'),C('f2b01e'),C('1d6f6a'),C('f7f3e8'),.12),()),
+BAS_F=[('Jean','sportwear_pants_granit',jean,()),('Pantalon','sportwear_pants_granit',None,()),('Jupe','jupe',None,()),
+ ('Jupe en pagne','jupe',lambda P,m,f:wax(P,C('7a1f2b'),C('f2b01e'),C('1d6f6a'),C('f7f3e8'),2*np.pi*.17/9,9),()),
  ('Legging','tights_gray',None,()),('Short','shorts_turquoise',None,())]
 HAUTS_H=[('Tee-shirt','male_tshirt_white',None,()),('Tee-shirt rayé','male_tshirt_white',lambda P,m,f:rayures(P),()),
  ('Maillot de foot','male_tshirt_white',lambda P,m,f:maillot(P,C('1f8a5b'),C('f4f1ea')),()),
@@ -25,14 +25,20 @@ COIFFURES=[('Rasé',None),('Très court','Hair_VeryShort'),('Afro court','afro_c
 BARBES=[('Aucune',()),('Barbe de trois jours',('Beard_Trimmed',)),('Bouc',('Beard_Goatee',)),('Collier',('Beard_Curtain',)),('Barbe ronde',('Beard_Circle',)),('Mouche',('Beard_SoulPatch',)),
  ('Moustache',('Mustache_Small',)),('Moustache fine',('Mustache_Chevron',)),('Barbe et moustache',('Beard_Trimmed','Mustache_Full'))]
 SOURCILS=[('Naturels','Eyebrows_Average'),('Arqués','Eyebrows_Arched'),('Épais','Eyebrows_Bushy'),('Fins','Eyebrows_Thin')]
-# groupe, nom affiché, réglages d'UMA (nom, sens), forme d'UMA à gauche, forme d'UMA à droite
-CURSEURS=[('Forme','Rondeur',[],'GauntFace','ChubbyFace'),('Forme','Largeur du visage',['headWidth'],None,None),('Forme','Pommettes',['cheekPronounced'],None,None),('Forme','Mâchoire',['jawsSize','mandibleSize'],None,None),('Forme','Menton',['chinSize'],None,None),('Forme','Oreilles',['earsSize'],None,None),
- ('Regard','Taille des yeux',['eyeSize'],None,None),('Regard','Écart des yeux',['eyeSpacing'],None,None),('Regard','Inclinaison des yeux',['eyeRotation'],None,None),('Regard','Hauteur des sourcils',['BrowPosition'],None,None),
- ('Nez et bouche','Taille du nez',['noseSize'],'SmallNose','BigNose'),('Nez et bouche','Largeur du nez',['noseWidth'],None,None),('Nez et bouche','Relief du nez',['nosePronounced'],None,None),('Nez et bouche','Lèvres',['lipsSize'],'ThinLips','FullLips'),('Nez et bouche','Largeur de la bouche',['mouthSize'],None,None),
- ('Corps','Ventre',['belly'],None,None),('Corps','Muscles',['upperMuscle','lowerMuscle'],None,None),('Corps','Épaules',['shoulderWidth'],None,None),('Corps','Hanches',['gluteusSize'],None,None)]
-# réglé par le poids en kg et non par un curseur : toujours le dernier de reglages.bytes
-CORPULENCE=('','',['upperWeight','lowerWeight','belly'],None,None)
-YEUX=[('Noirs',(.20,.12,.08)),('Bruns',(.42,.24,.12)),('Noisette',(.62,.44,.20)),('Verts',(.38,.50,.28)),('Gris',(.45,.55,.62))]
+# groupe, nom affiché, réglages d'UMA ou (forme du corps, forces du début à la fin), forme de visage à gauche, à droite,
+# part de l'étendue d'UMA qu'on laisse au joueur : au-delà, le visage se déforme
+CURSEURS=[('Forme','Rondeur',[],'GauntFace','ChubbyFace',1),('Forme','Largeur du visage',['headWidth'],None,None,.7),('Forme','Pommettes',['cheekPronounced'],None,None,.7),('Forme','Mâchoire',['jawsSize'],None,None,.7),('Forme','Menton',['chinSize'],None,None,.6),('Forme','Oreilles',['earsSize'],None,None,.7),
+ ('Regard','Taille des yeux',['eyeSize'],None,None,.7),('Regard','Écart des yeux',['eyeSpacing'],None,None,.6),('Regard','Inclinaison des yeux',['eyeRotation'],None,None,.6),('Regard','Hauteur des sourcils',['BrowPosition'],None,None,.6),
+ ('Nez et bouche','Taille du nez',['noseSize'],'SmallNose','BigNose',.7),('Nez et bouche','Largeur du nez',['noseWidth'],None,None,.7),('Nez et bouche','Relief du nez',['nosePronounced'],None,None,.7),('Nez et bouche','Lèvres',[],'ThinLips','FullLips',.7),('Nez et bouche','Largeur de la bouche',['mouthSize'],None,None,.7),
+ ('Corps','Ventre',[('Ventre',(-.25,0,.7))],None,None,1),('Corps','Muscles',[('Muscles',(-.4,0,1))],None,None,1),('Corps','Épaules',['shoulderWidth'],None,None,.6),('Corps','Hanches',[('Hanches',(-.5,0,1))],None,None,1)]
+# réglé par le poids en kg et non par un curseur
+CORPULENCE=[('Rond',(-.25,.02,.32,.65,1)),('Ventre',(0,0,.08,.4,.8))]
+# ce qui change toujours, selon le sexe : os (agrandissement en plus), réglages de visage d'UMA (0,5 = neutre), formes
+OS_FIXES=dict(f=[('Head',(.12,.12,.12)),('NeckAdjust',(-.12,0,-.12))],h=[('Head',(.10,.10,.10))])
+VISAGE_FIXE=dict(f=[('jawsSize',.22),('headWidth',.40),('chinSize',.36),('noseWidth',.34),('noseSize',.36),('eyeSize',.72),('BrowPosition',.62),('cheekPronounced',.60)],
+ h=[('eyeSize',.58)])
+FORMES_FIXES=dict(f=[('SmallNose',.35),('FullLips',.3)],h=[])
+YEUX=[('Noirs',(.055,.036,.028)),('Bruns',(.30,.16,.075)),('Noisette',(.62,.44,.20)),('Verts',(.38,.50,.28)),('Gris',(.45,.55,.62))]
 TEINTS=[(.30,.235,.215),(.40,.32,.29),(.52,.42,.385),(.65,.54,.49),(.78,.66,.60),(.90,.79,.72),(1,.93,.87)]
 POILS=[(.075,.062,.058),(.15,.10,.08),(.28,.17,.11),(.45,.22,.12),(.62,.44,.25),(.62,.60,.58),(.40,.10,.12),(.14,.20,.42)]
 TISSUS=[(1,1,1),(.16,.17,.19),(.52,.54,.57),(.80,.20,.18),(.95,.52,.14),(.98,.80,.25),(.22,.55,.30),(.12,.55,.55),(.20,.38,.78),(.13,.18,.36),(.52,.27,.62),(.95,.52,.66),(.52,.33,.20),(.90,.83,.70)]

@@ -7,11 +7,13 @@ from PIL import Image
 from perso import *
 from garderobe import *
 from tissus import ecrit as ecrit_t,flou
-import tresses
+import tresses,functools,jupes
+from formes import CORPS as FORMES_CORPS,formes_du_corps,Peau,ecarte,suivre,bouche,soude,lisse,recoud,lie
 RES=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../Assets/SimsBabi/Resources'))+'/'
 OUT=RES+'Personnage/';TEX=RES+'Textures/Personnage/'
 CORPS=['UMA30_Body_UDIM100%d'%i for i in(1,2,3,4,5)]
-FORMES=['GauntFace','ChubbyFace','SmallNose','BigNose','ThinLips','FullLips']
+FORMES_VISAGE=['GauntFace','ChubbyFace','SmallNose','BigNose','ThinLips','FullLips']
+FORMES=FORMES_VISAGE+FORMES_CORPS
 # place de chaque texture dans la planche du corps (x, y, taille) sur 2x1, et dans celle des cheveux
 PLACE_CORPS={0:(0,0,1),1:(1,0,.5),2:(1.5,0,.5),3:(1,.5,.5),4:(1.5,.5,.5)}
 PLACE_POILS=dict(cheveux=(0,0,1),sourcils=(1,0,.5),barbe=(1.5,0,.5),tresse=(1,.5,.25),plein=(1.25,.5,.25),crepu=(1.5,.5,.5))
@@ -31,7 +33,7 @@ def tous():
     for L in(HAUTS_F,BAS_F,HAUTS_H,BAS_H): N|={x[1] for x in L}
     for L in(CHAUSSURES_F,CHAUSSURES_H,COIFFURES,SOURCILS): N|={x[1] for x in L if x[1] in SL}
     for _,b in BARBES: N|=set(b)
-    return sorted(N)
+    return sorted(N-{'jupe'})
 TOUS=tous()
 # les doigts ne bougent dans aucun geste du jeu : la main les porte, et le téléphone suit moins d'os
 doigt=lambda n:n[:n.index('Hand')+4] if 'HandFinger' in n else n
@@ -43,7 +45,7 @@ def lire(nom,homme=False,niveaux=(1,2,4),formes=False):
     nm=np.array([doigt(K.b[h]['name']) if h in K.b else 'Hips' for h in s.hash],object);w=np.where(s.bw>.012,s.bw,0);w/=w.sum(1,keepdims=True)
     m=Morceau(nom,p,q,s.uv.copy(),nm[s.bi],w,[s.lod(k) for k in niveaux])
     if formes:
-        for f in FORMES:
+        for f in FORMES_VISAGE:
             if f in s.bs: m.formes[f]=np.einsum('ikl,il->ik',B[:,:3,:3],s.bs[f][0])
     return m
 def colle(L,nom):
@@ -58,13 +60,16 @@ def serre(m,masques=()):
     u=np.unique(np.concatenate([t.ravel() for t in m.niv]));re=np.zeros(len(m.v),int);re[u]=np.arange(len(u))
     for a in('v','n','uv','os','w'): setattr(m,a,getattr(m,a)[u])
     m.niv=[re[t] for t in m.niv];m.formes={f:d[u] for f,d in m.formes.items()};return m
+@functools.lru_cache(None)
+def peau(homme): return Peau(corps(homme))
+@functools.lru_cache(None)
 def corps(homme):
     L=[]
     for i,n in enumerate(CORPS): m=lire(n,homme,formes=True);m.uv=planche(m.uv,PLACE_CORPS[i]);L.append(m)
-    return serre(colle(L,'corps'))
+    return lie(formes_du_corps(recoud(serre(colle(L,'corps')))))
 def cuir():
     """Le cuir chevelu sombre sous les cheveux. Dans UMA il est couché et sans os connu : on le redresse et la tête le porte."""
-    v,n,_,s=tresses.crane();N=len(v);return Morceau('cuir',v,n,planche(np.full((N,2),.5),PLACE_POILS['plein']),np.array([['Head','Hips','Hips','Hips']]*N,object),np.tile([1.,0,0,0],(N,1)),[s.lod(k) for k in(1,2,4)])
+    v,n,_,s=tresses.crane();N=len(v);co,e=soude(v,s.lod(0));n=lisse(n,co,e,1);n/=np.linalg.norm(n,axis=1,keepdims=True);return Morceau('cuir',v,n,planche(np.full((N,2),.5),PLACE_POILS['plein']),np.array([['Head','Hips','Hips','Hips']]*N,object),np.tile([1.,0,0,0],(N,1)),[s.lod(k) for k in(1,2,4)])
 def poil(nom,homme=False):
     if nom in('tresses','tresses_carre','nattes','locks'):
         if nom=='nattes': g=[tresses.nattes(13,18,5),tresses.nattes(13,12,4),tresses.nattes(13,7,3)]
@@ -135,45 +140,78 @@ def couvert(v,n,C,d=.035):
         D=z[None]-q[:,None];m=n[J];l=(D*m[:,None]).sum(2);r=D-l[...,None]*m[:,None];p=np.linalg.norm(r,axis=2);k=((l>-.015)&(l<d)&(p<.024)).any(1);near=np.linalg.norm(D,axis=2)<.040
         t1=np.cross(m,[.3,.9,.2]);t1/=np.linalg.norm(t1,axis=1,keepdims=True);t2=np.cross(m,t1);a=(r*t1[:,None]).sum(2);b=(r*t2[:,None]).sum(2);c[J]=k&(near&(a>.004)).any(1)&(near&(a<-.004)).any(1)&(near&(b>.004)).any(1)&(near&(b<-.004)).any(1)
     return c
+def dedans(c,v,marge=.035):
+    """Garde la peau visible sur quelques centimètres sous le bord du tissu : sinon on voit un vide à l'encolure et aux manches."""
+    L=v[~c];r=c.copy();J=np.nonzero(c)[0]
+    for i in range(0,len(J),300):
+        q=v[J[i:i+300]];z=L[((L>q.min(0)-marge)&(L<q.max(0)+marge)).all(1)]
+        if len(z): r[J[i:i+300]]=np.linalg.norm(q[:,None]-z[None],axis=2).min(1)>marge
+    return r
 def bord(c,v,T):
     """Recule d'un rang la zone cachée, coutures comprises."""
     co=np.unique(np.round(v,4),axis=0,return_inverse=True)[1].ravel();b=np.zeros(len(v),bool);b[T[~c[T].all(1)].ravel()]=True;bb=np.zeros(co.max()+1,bool);np.logical_or.at(bb,co,b|~c);return c&~bb[co]
+def piece(nom,V,N,U_,T): return Morceau(nom,V,N,U_,np.array([['Hips','LeftUpLeg','RightUpLeg','Hips']]*len(V),object),np.tile([1.,0,0,0],(len(V),1)),T)
+def coupe_jupe(double=True):
+    m=piece('jupe',*jupes.tissu(corps(False)));return colle([m,piece('jupe',*jupes.fond(corps(False),jupes.OURLET,.026,[.5,.03]))],'jupe') if double else m
+def jupe(m):
+    """Sous les hanches, le tissu suit les deux cuisses en douceur : un sommet pris par une seule jambe ferait une pointe."""
+    b=m.v[:,1]<1.12;t=np.clip(m.v[:,0]/.28+.5,0,1);t=t*t*(3-2*t);n=np.clip((1.12-m.v[:,1])/.16,0,1);m.os[b]=['LeftUpLeg','RightUpLeg','Hips','Hips'];W=np.c_[(1-t)*.98*n,t*.98*n,1-.98*n,0*t];m.w[b]=W[b];return m
+def porte(m,nom,role,h):
+    """Ajuste un vêtement au corps : ni dedans, ni flottant. Une jupe garde ses propres attaches sous les hanches."""
+    p=peau(h)
+    if nom.startswith('dress'): m=jupes.arrondit(m,corps(h));b=m.v[:,1].argmin();m=colle([m,piece(nom,*jupes.fond(corps(h),m.v[b,1],.022,m.uv[b]))],nom)
+    m=ecarte(m,p,.003 if role=='chaussures' else .005 if role=='bas' else .008)
+    if role=='chaussures': return suivre(m,p)
+    y=m.v[:,1]
+    if nom.startswith(('jupe','dress')): m=jupe(m)
+    return suivre(m,p,np.clip((y-.98)/.10,0,1) if nom.startswith(('jupe','dress')) else np.ones(len(y)))
 def habit(a):
     sexe,nom,role,hauts=a;h=sexe=='h'
-    B=corps(h);m=claquettes(h) if nom=='claquettes' else lire(nom,h);M=[]
+    B=corps(h);m=claquettes(h) if nom=='claquettes' else coupe_jupe() if nom=='jupe' else lire(nom,h);M=[]
     # la veste à capuche est ouverte : un débardeur clair dessous
     if nom=='Hoodie_turquoise': d=lire('tanktop_yellow');d.uv[:]=[.012,.988];d.v=d.v-d.n*.002;m=colle([m,d],nom)
-    m=serre(m)
+    m=porte(serre(m),nom,role,h)
     if role=='haut' or role=='bas':
-        c=couvert(B.v,B.n,m);M.append(('corps',bord(c,B.v,B.niv[0])))
+        c=couvert(B.v,B.n,m)
+        if role=='bas':
+            # un pantalon fait le tour des jambes : entre l'ourlet et la ceinture, rien ne se voit, plis compris
+            jambe=np.array(['Leg' in x or x in('Hips','LeftGluteus','RightGluteus') or x.startswith('LowerBack') for x in B.os[:,0]]);y=B.v[:,1];c|=jambe&(y>m.v[:,1].min()+(.14 if nom=='jupe' else .05))&(y<m.v[:,1].max()-.06)
+        M.append(('corps',dedans(bouche(c,B),B.v)))
     if role=='chaussures' and nom!='claquettes':
         haut=m.v[:,1].max();ped=np.array(['Foot' in x or 'Toe' in x for x in B.os[:,0]]);M.append(('corps',couvert(B.v,B.n,m)&(B.v[:,1]<haut-.012)|(ped&(B.v[:,1]<haut-.03))))
     if role=='chaussures':
-        for t in hauts: M.append((t,couvert(m.v,m.n,serre(lire(t,h)),.05)))
-    if role=='bas' and not nom.startswith('skirt'):
-        for t in hauts: c=couvert(m.v,m.n,serre(lire(t,h)));M.append((t,bord(c,m.v,m.niv[0])))
+        for t in hauts: M.append((t,couvert(m.v,m.n,porte(serre(lire(t,h)),t,'haut' if role!='chaussures' else 'bas',h),.05)))
+    if role=='bas':
+        for t in hauts: c=couvert(m.v,m.n,porte(serre(lire(t,h)),t,'haut' if role!='chaussures' else 'bas',h));M.append((t,bord(c,m.v,m.niv[0])))
     return (sexe,nom)+ecrit(m,OUT+sexe+'/'+nom+'.bytes',M)
-def tete(n): return ('tete',n)+ecrit(poil(n),OUT+'tete/'+n+'.bytes')
+def tete(n):
+    """Coiffure, barbe ou sourcils. Le crâne caché par le cuir chevelu n'est pas dessiné : il ne peut plus traverser."""
+    B=corps(False);M=[]
+    if not n.startswith(('Beard','Mustache','Eyebrows')):
+        c=cuir().v;c=c[np.newaxis] if c.ndim==1 else c;d=np.linalg.norm(B.v[:,None]-c[None],axis=2).min(1) if len(B.v)*len(c)<4e7 else np.concatenate([np.linalg.norm(q[:,None]-c[None],axis=2).min(1) for q in np.array_split(B.v,20)]);tete_=np.array(['Head' in x for x in B.os[:,0]])
+        M.append(('corps',bord(tete_&(d<.012),B.v,B.niv[0])))
+    return ('tete',n)+ecrit(suivre(poil(n),peau(False)),OUT+'tete/'+n+'.bytes',M)
 def nu(s): ecrit(serre(lire('UMA30_Eyes',s=='h')),OUT+s+'/yeux.bytes');return ('corps',s)+ecrit(corps(s=='h'),OUT+s+'/corps.bytes')
 def reglages():
+    """Ce que fait chaque curseur, puis le poids, puis ce qui distingue une femme et un homme du modèle d'UMA."""
     f=io.BytesIO();N=[]
     def nm(x):
         if x not in N: N.append(x)
         return N.index(x)
-    C_=[]
-    for _,_,D,g,d in CURSEURS+[CORPULENCE]:
+    C_=[];X=np.linspace(0,1,9)
+    def adn(nom,lut):
+        """lut : de la position du curseur à la valeur donnée à UMA, où 0,5 est neutre."""
         E=[]
-        poids=D is CORPULENCE[2]
-        for r in D:
-            for e in dna(r):
-                lut=[e['lo']+(hermite(e['curve'],x) if e['curve'] else x)*(e['hi']-e['lo']) for x in np.linspace(0,1,9)]
-                # UMA s'arrête à un corps un peu rond : on va plus loin pour les poids élevés
-                if poids and r=='belly': lut=[0]*5+[.12,.25,.38,.5]
-                elif poids: k=next((k for n,k in(('LowerBack',.7),('Spine',2.3),('Leg',1.5)) if n in e['bone']),2.);lut=[y*(1 if y<0 else k) for y in lut]
-                if e['k']=='BonePose': E.append((3,0,(0,0,0),lut,[(nm(q[0]),*q[1],*(q[2] if q[2][3]>=0 else -q[2]),*q[3]) for q in poses(e['pose']) if np.abs(q[1]).max()>1e-6 or np.abs(q[2][:3]).max()>1e-6 or np.abs(q[3]-1).max()>1e-6]))
-                else:
-                    k=dict(BoneScale=0,BoneTranslate=1,BoneRotate=2)[e['k']];v=e['v'] if k<2 else e['v']/np.linalg.norm(e['v'])*np.radians(e['angle']);E.append((k,nm(e['bone']),tuple(v),lut,[]))
-        C_.append((FORMES.index(g) if g else 255,FORMES.index(d) if d else 255,E))
+        for e in dna(nom):
+            l=[e['lo']+(hermite(e['curve'],x) if e['curve'] else x)*(e['hi']-e['lo']) for x in lut]
+            if e['k']=='BonePose': E.append((3,0,(0,0,0),l,[(nm(q[0]),*q[1],*(q[2] if q[2][3]>=0 else -q[2]),*q[3]) for q in poses(e['pose']) if np.abs(q[1]).max()>1e-6 or np.abs(q[2][:3]).max()>1e-6 or np.abs(q[3]-1).max()>1e-6]))
+            else:
+                k=dict(BoneScale=0,BoneTranslate=1,BoneRotate=2)[e['k']];v=e['v'] if k<2 else e['v']/np.linalg.norm(e['v'])*np.radians(e['angle']);E.append((k,nm(e['bone']),tuple(v),l,[]))
+        return E
+    forme=lambda n,l:(4,FORMES.index(n),(0,0,0),list(np.interp(X,np.linspace(0,1,len(l)),l)),[])
+    for _,_,D,g,d,plage in CURSEURS: C_.append((FORMES.index(g) if g else 255,FORMES.index(d) if d else 255,[e for r in D for e in ([forme(*r)] if isinstance(r,tuple) else adn(r,.5+(X-.5)*plage))]))
+    C_.append((255,255,[forme(n,l) for n,l in CORPULENCE]))
+    for s in 'fh': C_.append((255,255,[(0,nm(b),tuple(v),[1.]*9,[]) for b,v in OS_FIXES[s]]+[e for r,x in VISAGE_FIXE[s] for e in adn(r,[x]*9)]+[forme(n,[x]*9) for n,x in FORMES_FIXES[s]]))
     f.write(struct.pack('<B',len(N)));[f.write(struct.pack('<B',len(n))+n.encode()) for n in N];f.write(struct.pack('<B',len(C_)))
     for g,d,E in C_:
         f.write(struct.pack('<BBB',g,d,len(E)))
@@ -185,11 +223,11 @@ def taches():
     for s,H,B,S in(('f',HAUTS_F,BAS_F,CHAUSSURES_F),('h',HAUTS_H,BAS_H,CHAUSSURES_H)):
         hs=sorted({x[1] for x in H});T+=[(s,n,'haut',()) for n in hs]+[(s,n,'bas',hs) for n in sorted({x[1] for x in B})]+[(s,x[1],'chaussures',sorted({x[1] for x in B if x[0] not in('Short','Short de sport','Jupe','Jupe en pagne')})) for x in S if x[1]]
     return T
-def mailles():
+def mailles(lot=''):
     os.makedirs(OUT,exist_ok=True);reglages();open(OUT+'catalogue.txt','w').write(catalogue())
     with ProcessPoolExecutor(4) as x:
-        for r in list(x.map(nu,'fh')): print(r)
-        po=[x.submit(tete,n) for n in [c[1] for c in COIFFURES+SOURCILS if c[1]]+sorted({b for _,q in BARBES for b in q})];ha=[x.submit(habit,t) for t in taches()]
+        for r in list(x.map(nu,'fh' if lot!='habits' else '')): print(r)
+        po=[x.submit(tete,n) for n in ([] if lot=='habits' else [c[1] for c in COIFFURES+SOURCILS if c[1]]+sorted({b for _,q in BARBES for b in q}))];ha=[x.submit(habit,t) for t in taches()] if lot!='tetes' else []
         for q in po+ha: print(q.result(),flush=True)
 T3=U+'Textures/'
 def trouve(n):
@@ -201,13 +239,21 @@ def tex_corps():
         x,y,k=PLACE_CORPS[i];n=int(1024*k);a=np.asarray(Image.open(T3+'AlternateSkins/UMA_AA_BaseColor.100%d.png'%(i+1)).convert('RGB').resize((n,n),Image.LANCZOS),float)/255;o[int(y*1024):int(y*1024)+n,int(x*1024):int(x*1024)+n]=a
     # éclaircie pour que la teinte choisie puisse aller du plus foncé au plus clair ; le rouge est adouci
     g=o@[.3,.59,.11];o=o*.86+g[...,None]*.14;o=np.clip(o*1.55,0,1);Image.fromarray((o*255).astype('uint8')).save(TEX+'peau.png',optimize=True)
+def poils_courts():
+    """Les sourcils d'UMA sont des languettes : deux colonnes de cette image, à remplir de poils fins aux deux bouts."""
+    q=np.zeros((512,512,2));q[...,0]=.7;r=np.random.default_rng(3);y=np.arange(160,304);t=np.clip((y-164)/134,0,1)
+    for x0 in(3,96):
+        for k in range(11):
+            c=x0+6+k*8+r.uniform(-1.5,1.5);a,b=r.uniform(.12,.24),r.uniform(.70,.84);l=np.sin(np.pi*np.clip((t-a)/(b-a),0,1))**.5*2.6;d=c+3*np.sin(t*2+r.uniform(0,6))
+            for i,yy in enumerate(y): x=np.arange(x0,x0+90);m=np.clip(l[i]-np.abs(x-d[i])+.5,0,1);q[yy,x0:x0+90,1]=np.maximum(q[yy,x0:x0+90,1],m);q[yy,x0:x0+90,0]=np.where(m>.5,.55+.03*(k%5),q[yy,x0:x0+90,0])
+    return q
 def tex_poils():
     o=np.zeros((1024,2048,2))
     def met(cle,a):
         x,y,k=PLACE_POILS[cle];n=int(1024*k);o[int(y*1024):int(y*1024)+n,int(x*1024):int(x*1024)+n]=a
     def poil_(p,n,moy=.80):
         a=np.asarray(Image.open(p).convert('RGBA'),float)/255;l=a[...,:3].mean(2);l=l/(l[a[...,3]>.5].mean()+1e-6)*moy;l=np.clip(l,0,1.);l=np.where(a[...,3]>.2,l,moy);q=np.dstack([l,a[...,3]]);return np.dstack([np.asarray(Image.fromarray((q[...,i]*255).astype('uint8')).resize((n,n),Image.LANCZOS),float)/255 for i in(0,1)])
-    met('cheveux',poil_(T3+'Hair/HairAtlasDiffuse_New2.png',1024));met('sourcils',poil_(trouve('HDEyeBrows*'),512,.7));met('barbe',poil_(trouve('beard_fine'),512))
+    met('cheveux',poil_(T3+'Hair/HairAtlasDiffuse_New2.png',1024));met('sourcils',poils_courts());met('barbe',poil_(trouve('beard_fine'),512))
     v,u=np.mgrid[0:256,0:256]/256.;s=v*4;b=np.minimum(np.abs(((u+s)%1)-.5),np.abs(((u-s)%1)-.5));met('tresse',np.dstack([.40+.62*np.clip(b*2.6,0,1),np.ones_like(u)]));met('plein',np.dstack([np.full_like(u,.50),np.ones_like(u)]))
     r=np.random.default_rng(5);g=flou(r.random((256,256)),1.0);g=(g-g.min())/(g.max()-g.min());h=flou(r.random((256,256)),5);h=(h-h.mean())/h.std()*.05;q=np.zeros((512,512,2))
     for i,(x,y,p,l) in enumerate([(0,0,.0,.46),(256,0,42,.62),(0,256,60,.80),(256,256,76,1.)]): z=g+h;q[y:y+256,x:x+256]=np.dstack([np.clip(l*(.75+.5*g),0,1),np.clip((z-np.percentile(z,p))*7+.35,0,1) if p else np.ones_like(z)])
@@ -219,8 +265,14 @@ def tex_yeux():
     for i,(_,c) in enumerate(YEUX): Image.fromarray((np.clip((a*[.84,.81,.78]*ombre[...,None])*(1-iris)+g[...,None]*np.array(c)*iris,0,1)*255).astype('uint8')).save(TEX+'yeux_%d.png'%i)
 # morceaux dont la texture d'origine porte un motif : on repart d'un tissu neuf
 MOTIFS={'dress_tennis_granit','sportwear_pants_granit','tights_gray','jacket_hive.001','male_jacket_hive'}
+class tissu_jupe:
+    """La jupe vue comme une pièce d'UMA, couchée, pour y dessiner les motifs."""
+    def __init__(s):
+        m=coupe_jupe(False);x,y,z=m.v.T;s.v=np.c_[x,-z,y];x,y,z=m.n.T;s.n=np.c_[x,-z,y];s.uv=m.uv;s.t=m.niv[0]
+    def lod(s,k): return s.t
+    def tex(s): return None
 def tex_habit(a):
-    sexe,i,role=a;x={"fhaut":HAUTS_F,"fbas":BAS_F,"hhaut":HAUTS_H,"hbas":BAS_H}[sexe+role][i];s=slot(x[1]);P,m=raster(s);t=s.tex();f=plis(t,m,1.7,x[3]) if t and x[1] not in MOTIFS else np.clip(1+(flou(np.random.default_rng(i).random((N,N)),9)-.5)*1.5,.9,1.1);n='%s_%s_%d'%(sexe,role,i)
+    sexe,i,role=a;x={"fhaut":HAUTS_F,"fbas":BAS_F,"hhaut":HAUTS_H,"hbas":BAS_H}[sexe+role][i];s=slot(x[1]) if x[1]!='jupe' else tissu_jupe();P,m=raster(s);t=s.tex();f=plis(t,m,1.7,x[3]) if t and x[1] not in MOTIFS else np.clip(1+(flou(np.random.default_rng(i).random((N,N)),9)-.5)*1.5,.9,1.1);n='%s_%s_%d'%(sexe,role,i)
     if x[2]: ecrit_t(n,x[2](P,m,f)*f[...,None]*.95,m,TEX)
     else:
         if x[1]=='Hoodie_turquoise': f[:14,:14]=1.22;m[:14,:14]=True
@@ -239,7 +291,7 @@ def textures():
         T=[(s,i,r,h) for s,r,L in(('f','haut',HAUTS_F),('f','bas',BAS_F),('h','haut',HAUTS_H),('h','bas',BAS_H)) for i,h in enumerate(L)];print(list(x.map(tex_habit,[(s,i,r) for s,i,r,_ in T])));print([tex_chaussure((s,i,c[1])) for s,L in(('f',CHAUSSURES_F),('h',CHAUSSURES_H)) for i,c in enumerate(L) if c[1]])
 def squelette(sexe):
     """Les os et les cinq gestes du jeu, sans maillage : le jeu habille ce squelette."""
-    from anim import Source,poser
+    from anim import Source,poser,repos,marche,DUREE_REPOS,DUREE_MARCHE
     from export import G
     import glob
     K,_=monde_repos();use=set(MAPB)
@@ -261,10 +313,10 @@ def squelette(sexe):
     j['nodes'].append(dict(name='personnage_'+sexe,children=R));j['scenes'][0].update(name='personnage_'+sexe,nodes=[len(j['nodes'])-1])
     src=Source('homme_tshirt' if sexe=='h' else 'femme_jean')
     for c in('Idle','Walk','Sit','Clap','Jump'):
-        d=src.duree(c);T=np.linspace(0,d,max(2,int(d*(12 if c=='Walk' else 8))+1));P={}
+        d=dict(Idle=DUREE_REPOS,Walk=DUREE_MARCHE).get(c) or src.duree(c);T=np.linspace(0,d,max(2,int(d*(24 if c=='Walk' else 8))+1));P={}
         for t in T:
             k=Squelette([]);k.b={h:dict(b) for h,b in K.b.items()};k.i=K.i
-            for b,q in poser(k,src,c,t).items(): P.setdefault(b,[]).append(q)
+            for b,q in (repos(k,t) if c=='Idle' else marche(k,t) if c=='Walk' else poser(k,src,c,t)).items(): P.setdefault(b,[]).append(q)
         ti=g.ac(T[:,None],'SCALAR',5126,True);A=dict(name=c,channels=[],samplers=[])
         for b,q in P.items():
             q=np.array(q)
@@ -277,7 +329,9 @@ def squelette(sexe):
     f=RES+'Modeles/personnage_'+sexe+'.glb';g.ecrit(f);return sexe,len(L),'os',os.path.getsize(f)//1024,'Ko'
 if __name__=='__main__':
     q=sys.argv[1] if len(sys.argv)>1 else ''
-    if q in('','mailles'): mailles()
+    if q in('','mailles','habits','tetes'): mailles(q)
+    if q=='corps': reglages();print([nu(s) for s in 'fh'])
     if q in('','textures'): textures()
+    if q=='visage': tex_poils();tex_yeux();reglages()
     if q in('','squelettes'):
         with ProcessPoolExecutor(2) as x: print(list(x.map(squelette,'fh')))
