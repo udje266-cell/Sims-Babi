@@ -118,6 +118,10 @@ namespace SimsBabi.Core
         /// <summary>Rang du toit dans Finish.Roofs.</summary>
         public byte Roof { get; set; }
 
+        /// <summary>Rangs dans Finish.Stairs et Finish.Lifts : les mêmes pour toute la maison.</summary>
+        public byte StairStyle { get; set; }
+        public byte LiftStyle { get; set; }
+
         public HouseGrid(int width, int height)
         {
             if (width <= 0 || height <= 0) throw new ArgumentException("Taille de terrain invalide.");
@@ -228,7 +232,7 @@ namespace SimsBabi.Core
         /// <summary>Une copie où essayer un changement avant de le faire.</summary>
         public HouseGrid Clone()
         {
-            var copy = new HouseGrid(Width, Height) { Roof = Roof, LowestLevel = LowestLevel, HighestLevel = HighestLevel };
+            var copy = new HouseGrid(Width, Height) { Roof = Roof, StairStyle = StairStyle, LiftStyle = LiftStyle, LowestLevel = LowestLevel, HighestLevel = HighestLevel };
             foreach (Cell c in blocked) copy.blocked.Add(c);
             foreach (KeyValuePair<WallEdge, WallLook> wall in walls) copy.walls.Add(wall.Key, wall.Value);
             foreach (KeyValuePair<Cell, byte> floor in floors) copy.floors.Add(floor.Key, floor.Value);

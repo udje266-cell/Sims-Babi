@@ -1,5 +1,9 @@
-"""Dessine les textures des sols et des toits de l'éditeur de maison. Une image couvre un mètre et se répète sans raccord visible."""
+"""Dessine les textures des sols et des toits de l'éditeur de maison. Une image couvre un mètre et se répète sans raccord visible.
+
+Usage : python3 textures_maison.py [nom ...]
+"""
 import os
+import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -101,6 +105,66 @@ def marbre():
     return image
 
 
+def vinyle():
+    """Lames grises, façon bois vieilli."""
+    gris = parquet().mean(axis=2, keepdims=True)
+    return 176 + (gris - gris.mean()) * 0.9 * np.array((1.0, 0.98, 0.95))
+
+
+def moquette():
+    y, x = np.mgrid[0:Z, 0:Z]
+    boucles = 9 * np.sin(2 * np.pi * x / 8) * np.sin(2 * np.pi * y / 8)
+    return np.array((168, 158, 146.0)) + boucles[..., None] + grain(9, 0.8) + grain(5, 12)
+
+
+def grands_carreaux():
+    """Deux carreaux par mètre, gris clair et lisses."""
+    image = np.zeros((Z, Z, 3))
+    n = Z // 2
+    for i in range(2):
+        for j in range(2):
+            image[i * n:(i + 1) * n, j * n:(j + 1) * n] = np.array((206, 205, 201)) * hasard.uniform(0.97, 1.02)
+    image += grain(5, 16) + grain(1.5)
+    joint = np.arange(Z) % n
+    image[joint < 2] = image[:, joint < 2] = (168, 166, 161)
+    return image
+
+
+def damier():
+    image = np.zeros((Z, Z, 3))
+    n = Z // 2
+    for i in range(2):
+        for j in range(2):
+            image[i * n:(i + 1) * n, j * n:(j + 1) * n] = (240, 238, 232) if (i + j) % 2 else (38, 38, 42)
+    return image + grain(5, 12)
+
+
+def beton_cire():
+    return np.array((178, 172, 163.0)) + grain(9, 22) + grain(4, 6) + grain(1.5)
+
+
+def chevrons():
+    """Des lames en point de Hongrie : quatre colonnes par mètre, qui montent puis descendent."""
+    y, x = np.mgrid[0:Z, 0:Z]
+    n = Z // 4
+    colonne, dans = x // n, x % n
+    pente = np.where(colonne % 2 == 0, dans, n - 1 - dans)
+    hauteur = (y + pente) % Z
+    lame, bord = hauteur // (Z // 8), hauteur % (Z // 8)
+    teintes = hasard.uniform(0.84, 1.12, (8, 4))[lame, colonne]
+    image = np.array((186, 136, 88))[None, None] * teintes[..., None] + (4 * np.sin(2 * np.pi * bord / 9))[..., None]
+    image[(bord < 2) | (dans < 1)] = (112, 78, 48)
+    return image + grain(3, 1)
+
+
+def marbre_noir():
+    """Le même dessin que le marbre blanc, veiné de blanc et d'or."""
+    veines = (marbre().mean(axis=2) - 236).clip(-60, 0) / -60
+    image = np.array((30, 30, 34.0))[None, None] + veines[..., None] * np.array((190, 176, 140)) + grain(2, 12)
+    image[:2] = image[:, :2] = (16, 16, 18)
+    return image
+
+
 def tole():
     """Les ondes montent le long de la pente ; un recouvrement tous les mètres."""
     onde = np.sin(2 * np.pi * 9 * np.arange(Z) / Z)
@@ -124,5 +188,6 @@ def tuiles():
 
 
 if __name__ == '__main__':
-    for dessin in (granito, carreaux_bleus, terre_cuite, parquet, tole, tuiles, marbre):
-        enregistre(dessin.__name__, dessin())
+    choix = sys.argv[1:]
+    for dessin in (granito, carreaux_bleus, terre_cuite, parquet, tole, tuiles, marbre, vinyle, moquette, grands_carreaux, damier, beton_cire, chevrons, marbre_noir):
+        if not choix or dessin.__name__ in choix: enregistre(dessin.__name__, dessin())

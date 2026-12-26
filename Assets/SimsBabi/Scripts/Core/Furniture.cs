@@ -19,6 +19,38 @@ namespace SimsBabi.Core
         /// <summary>Un tapis : on marche dessus et on pose des meubles dessus.</summary>
         public bool IsFlat;
 
+        /// <summary>Accroché à un mur, dans son dos, ou au plafond : la case reste libre dessous.</summary>
+        public bool OnWall, OnCeiling;
+        public bool IsHung => OnWall || OnCeiling;
+
+        /// <summary>Tapis, tableau ou lustre : il ne prend pas la place d'un meuble.</summary>
+        public bool IsLoose => IsFlat || IsHung;
+
+        /// <summary>Rangement dans la boutique, et marque inventée.</summary>
+        public Aisle Aisle;
+        public string Group, Brand;
+
+        /// <summary>Matière du modèle qui change de couleur, ou null, et ses couleurs en plus de celle d'origine.</summary>
+        public string Dye;
+        public Shade[] Palette;
+        List<Shade> shades;
+
+        /// <summary>Couleurs au choix, celle du modèle en premier. Vide s'il n'y en a qu'une.</summary>
+        public IReadOnlyList<Shade> Shades
+        {
+            get
+            {
+                if (shades != null) return shades;
+                shades = new List<Shade>();
+                if (Dye == null) return shades;
+                Shade original = Shade.Of(Dye);
+                shades.Add(original);
+                foreach (Shade shade in Palette)
+                    if (shade != original) shades.Add(shade);
+                return shades;
+            }
+        }
+
         public string Name;
         public string ActionLabel;
         public int Price;
@@ -59,103 +91,163 @@ namespace SimsBabi.Core
 
     public static class FurnitureCatalog
     {
-        public static readonly IReadOnlyList<FurnitureDefinition> All = new[]
+        static readonly FurnitureDefinition[] Classics =
         {
             new FurnitureDefinition { Id = "bed", Name = "Lit simple", ActionLabel = "Dort", Price = 60000,
-                Depth = 2, Pose = UsePose.Lie, Need = NeedType.Energy, GainPerHour = 16f },
+                Depth = 2, Pose = UsePose.Lie, Need = NeedType.Energy, GainPerHour = 16f,
+                Aisle = Aisle.Bedroom, Group = "Lits", Brand = "Dodo Royal", Dye = "carpet", Palette = Shade.Fabrics },
             new FurnitureDefinition { Id = "bigbed", Name = "Grand lit", ActionLabel = "Dort", Price = 180000,
-                Width = 2, Depth = 2, Pose = UsePose.Lie, Need = NeedType.Energy, GainPerHour = 22f, Decor = 1 },
+                Width = 2, Depth = 2, Pose = UsePose.Lie, Need = NeedType.Energy, GainPerHour = 22f, Decor = 1,
+                Aisle = Aisle.Bedroom, Group = "Lits", Brand = "Dodo Royal", Dye = "carpet", Palette = Shade.Fabrics },
             new FurnitureDefinition { Id = "stove", Name = "Cuisinière à gaz", ActionLabel = "Cuisine et mange", Price = 45000,
-                Need = NeedType.Hunger, GainPerHour = 90f, UsesProvision = true, UsesGas = true },
+                Need = NeedType.Hunger, GainPerHour = 90f, UsesProvision = true, UsesGas = true,
+                Aisle = Aisle.Kitchen, Group = "Cuisson", Brand = "Tantie Électro" },
             new FurnitureDefinition { Id = "fridge", Name = "Frigo", ActionLabel = "Grignote", Price = 130000,
-                Need = NeedType.Hunger, GainPerHour = 150f, MaxGain = 35f, UsesProvision = true, NeedsPower = true },
+                Need = NeedType.Hunger, GainPerHour = 150f, MaxGain = 35f, UsesProvision = true, NeedsPower = true,
+                Aisle = Aisle.Kitchen, Group = "Froid", Brand = "Tantie Électro" },
             new FurnitureDefinition { Id = "toilet", Name = "WC", ActionLabel = "Est aux toilettes", Price = 30000,
-                Pose = UsePose.Sit, Need = NeedType.Bladder, GainPerHour = 500f },
+                Pose = UsePose.Sit, Need = NeedType.Bladder, GainPerHour = 500f,
+                Aisle = Aisle.Bathroom, Group = "WC", Brand = "Comoé Bain" },
             new FurnitureDefinition { Id = "shower", Name = "Douche", ActionLabel = "Se douche", Price = 45000,
-                Need = NeedType.Hygiene, GainPerHour = 220f },
+                Need = NeedType.Hygiene, GainPerHour = 220f,
+                Aisle = Aisle.Bathroom, Group = "Bains et douches", Brand = "Comoé Bain" },
             new FurnitureDefinition { Id = "sofa", Name = "Canapé", ActionLabel = "Se détend", Price = 90000,
-                Width = 2, Seats = 2, Pose = UsePose.Sit, Need = NeedType.Fun, GainPerHour = 25f, Decor = 1 },
-            new FurnitureDefinition { Id = "tv", Name = "Télé", ActionLabel = "Regarde la télé", Price = 95000,
-                Width = 2, Seats = 2, Need = NeedType.Fun, GainPerHour = 45f, NeedsPower = true },
+                Width = 2, Seats = 2, Pose = UsePose.Sit, Need = NeedType.Fun, GainPerHour = 25f, Decor = 1,
+                Aisle = Aisle.Living, Group = "Canapés", Brand = "Bandama", Dye = "carpet", Palette = Shade.Fabrics },
+            new FurnitureDefinition { Id = "tv", Name = "Télé 43 pouces", ActionLabel = "Regarde la télé", Price = 95000,
+                Width = 2, Seats = 2, Need = NeedType.Fun, GainPerHour = 45f, NeedsPower = true,
+                Aisle = Aisle.Living, Group = "Télés", Brand = "Ébrivision" },
             new FurnitureDefinition { Id = "radio", Name = "Radio", ActionLabel = "Danse le coupé-décalé", Price = 20000,
-                Need = NeedType.Fun, GainPerHour = 35f, NeedsPower = true },
+                Need = NeedType.Fun, GainPerHour = 35f, NeedsPower = true,
+                Aisle = Aisle.Living, Group = "Son et jeux", Brand = "Ébrivision" },
             new FurnitureDefinition { Id = "desk", Name = "Bureau et ordi", ActionLabel = "Travaille en ligne", Price = 220000,
-                Width = 2, Pose = UsePose.Sit, IncomePerHour = 1000, NeedsPower = true },
-            new FurnitureDefinition { Id = "fan", Name = "Ventilateur", Price = 25000, NeedsPower = true, Decor = 1 },
-            new FurnitureDefinition { Id = "table", Name = "Table et chaises", Price = 40000, Width = 2, Decor = 2 },
-            new FurnitureDefinition { Id = "plant", Name = "Plante", Price = 8000, Decor = 1 },
-            new FurnitureDefinition { Id = "lamp", Name = "Lampadaire", Price = 15000, NeedsPower = true, Decor = 1 },
+                Width = 2, Pose = UsePose.Sit, IncomePerHour = 1000, NeedsPower = true,
+                Aisle = Aisle.Office, Group = "Ordinateurs", Brand = "Kpakpato", Dye = "carpet", Palette = Shade.Fabrics },
+            new FurnitureDefinition { Id = "fan", Name = "Ventilateur", Price = 25000, NeedsPower = true, Decor = 1,
+                Aisle = Aisle.Climate, Group = "Ventilateurs", Brand = "Vent d'Assinie" },
+            new FurnitureDefinition { Id = "table", Name = "Table et chaises", Price = 40000, Width = 2, Decor = 2,
+                Aisle = Aisle.Dining, Group = "Tables", Brand = "Bois de Taï", Dye = "wood", Palette = Shade.Woods },
+            new FurnitureDefinition { Id = "plant", Name = "Plante", Price = 8000, Decor = 1,
+                Aisle = Aisle.Decor, Group = "Plantes", Brand = "La Grande Cour" },
+            new FurnitureDefinition { Id = Garden.FurnitureId, Name = "Bac potager", Price = 30000, Width = 2, Decor = 1,
+                Aisle = Aisle.Garden, Group = "Potager", Brand = "La Grande Cour" },
+            new FurnitureDefinition { Id = "lamp", Name = "Lampadaire", Price = 15000, NeedsPower = true, Decor = 1,
+                Aisle = Aisle.Light, Group = "Lampes", Brand = "Soleil de Babi" },
 
             // La gamme de luxe. Prix relevés ou estimés : Docs/PRIX_MAISONS.md.
             new FurnitureDefinition { Id = "giant_tv", Name = "Télé 98 pouces", ActionLabel = "Regarde un film", Price = 1400000,
-                IsLuxury = true, Width = 3, Kind = "tv", Seats = 3, Need = NeedType.Fun, GainPerHour = 60f, NeedsPower = true, Decor = 3 },
+                IsLuxury = true, Width = 3, Kind = "tv", Seats = 3, Need = NeedType.Fun, GainPerHour = 60f, NeedsPower = true, Decor = 3,
+                Aisle = Aisle.Living, Group = "Télés", Brand = "Ébrivision" },
             new FurnitureDefinition { Id = "leather_sofa", Name = "Grand canapé", ActionLabel = "Se détend", Price = 3500000,
-                IsLuxury = true, Width = 3, Depth = 2, Kind = "sofa", Seats = 3, Pose = UsePose.Sit, Need = NeedType.Fun, GainPerHour = 32f, Decor = 4 },
+                IsLuxury = true, Width = 3, Depth = 2, Kind = "sofa", Seats = 3, Pose = UsePose.Sit, Need = NeedType.Fun, GainPerHour = 32f, Decor = 4,
+                Aisle = Aisle.Living, Group = "Canapés", Brand = "Or Lagune", Dye = "cuir", Palette = Shade.Leathers },
             new FurnitureDefinition { Id = "lounge_chair", Name = "Fauteuil design", ActionLabel = "Se détend", Price = 400000,
-                IsLuxury = true, Pose = UsePose.Sit, Need = NeedType.Fun, GainPerHour = 28f, Decor = 2 },
+                IsLuxury = true, Pose = UsePose.Sit, Need = NeedType.Fun, GainPerHour = 28f, Decor = 2,
+                Aisle = Aisle.Living, Group = "Fauteuils", Brand = "Or Lagune", Dye = "emeraude", Palette = Shade.Fabrics },
             new FurnitureDefinition { Id = "hifi", Name = "Chaîne hi-fi", ActionLabel = "Danse le coupé-décalé", Price = 900000,
-                IsLuxury = true, Width = 2, Kind = "radio", Seats = 2, Need = NeedType.Fun, GainPerHour = 50f, NeedsPower = true, Decor = 2 },
+                IsLuxury = true, Width = 2, Kind = "radio", Seats = 2, Need = NeedType.Fun, GainPerHour = 50f, NeedsPower = true, Decor = 2,
+                Aisle = Aisle.Living, Group = "Son et jeux", Brand = "Or Lagune", Dye = "noyer", Palette = Shade.Woods },
             new FurnitureDefinition { Id = "grand_piano", Name = "Piano à queue", ActionLabel = "Joue du piano", Price = 6000000,
-                IsLuxury = true, Width = 2, Depth = 2, Pose = UsePose.Sit, Need = NeedType.Fun, GainPerHour = 55f, Decor = 5 },
+                IsLuxury = true, Width = 2, Depth = 2, Pose = UsePose.Sit, Need = NeedType.Fun, GainPerHour = 55f, Decor = 5,
+                Aisle = Aisle.Leisure, Group = "Musique", Brand = "Or Lagune", Dye = "noir", Palette = Shade.Woods },
             new FurnitureDefinition { Id = "library", Name = "Bibliothèque", ActionLabel = "Lit un livre", Price = 700000,
-                IsLuxury = true, Width = 2, Need = NeedType.Fun, GainPerHour = 30f, Decor = 3 },
+                IsLuxury = true, Width = 2, Need = NeedType.Fun, GainPerHour = 30f, Decor = 3,
+                Aisle = Aisle.Living, Group = "Rangements", Brand = "Or Lagune", Dye = "noyer", Palette = Shade.Woods },
             new FurnitureDefinition { Id = "pro_range", Name = "Cuisinière pro", ActionLabel = "Cuisine et mange", Price = 1400000,
-                IsLuxury = true, Kind = "stove", Need = NeedType.Hunger, GainPerHour = 130f, UsesProvision = true, UsesGas = true, Decor = 1 },
+                IsLuxury = true, Kind = "stove", Need = NeedType.Hunger, GainPerHour = 130f, UsesProvision = true, UsesGas = true, Decor = 1,
+                Aisle = Aisle.Kitchen, Group = "Cuisson", Brand = "Or Lagune", Dye = "inox", Palette = Shade.Metals },
             new FurnitureDefinition { Id = "smart_fridge", Name = "Frigo américain", ActionLabel = "Grignote", Price = 1575000,
-                IsLuxury = true, Kind = "fridge", Need = NeedType.Hunger, GainPerHour = 170f, MaxGain = 45f, UsesProvision = true, NeedsPower = true, Decor = 1 },
+                IsLuxury = true, Kind = "fridge", Need = NeedType.Hunger, GainPerHour = 170f, MaxGain = 45f, UsesProvision = true, NeedsPower = true, Decor = 1,
+                Aisle = Aisle.Kitchen, Group = "Froid", Brand = "Or Lagune" },
             new FurnitureDefinition { Id = "summer_kitchen", Name = "Cuisine d'été", ActionLabel = "Fait un barbecue", Price = 1300000,
-                IsLuxury = true, Width = 2, Kind = "stove", Need = NeedType.Hunger, GainPerHour = 110f, UsesProvision = true, UsesGas = true, Decor = 3 },
+                IsLuxury = true, Width = 2, Kind = "stove", Need = NeedType.Hunger, GainPerHour = 110f, UsesProvision = true, UsesGas = true, Decor = 3,
+                Aisle = Aisle.Garden, Group = "Cuisine dehors", Brand = "Or Lagune" },
             new FurnitureDefinition { Id = "king_bed", Name = "Suite king size", ActionLabel = "Dort", Price = 2400000,
-                IsLuxury = true, Width = 3, Depth = 2, Kind = "bigbed", Pose = UsePose.Lie, Need = NeedType.Energy, GainPerHour = 27f, Decor = 5 },
+                IsLuxury = true, Width = 3, Depth = 2, Kind = "bigbed", Pose = UsePose.Lie, Need = NeedType.Energy, GainPerHour = 27f, Decor = 5,
+                Aisle = Aisle.Bedroom, Group = "Lits", Brand = "Or Lagune", Dye = "nuit", Palette = Shade.Fabrics },
             new FurnitureDefinition { Id = "rain_shower", Name = "Douche à l'italienne", ActionLabel = "Se douche", Price = 900000,
-                IsLuxury = true, Kind = "shower", Need = NeedType.Hygiene, GainPerHour = 300f, Decor = 1 },
+                IsLuxury = true, Kind = "shower", Need = NeedType.Hygiene, GainPerHour = 300f, Decor = 1,
+                Aisle = Aisle.Bathroom, Group = "Bains et douches", Brand = "Or Lagune" },
             new FurnitureDefinition { Id = "island_bath", Name = "Baignoire îlot", ActionLabel = "Prend un bain", Price = 1500000,
-                IsLuxury = true, Width = 2, Pose = UsePose.Sit, Need = NeedType.Hygiene, GainPerHour = 170f, Decor = 3 },
+                IsLuxury = true, Width = 2, Pose = UsePose.Sit, Need = NeedType.Hygiene, GainPerHour = 170f, Decor = 3,
+                Aisle = Aisle.Bathroom, Group = "Bains et douches", Brand = "Or Lagune" },
             new FurnitureDefinition { Id = "smart_toilet", Name = "WC japonais", ActionLabel = "Est aux toilettes", Price = 650000,
-                IsLuxury = true, Kind = "toilet", Pose = UsePose.Sit, Need = NeedType.Bladder, GainPerHour = 600f, Decor = 1 },
+                IsLuxury = true, Kind = "toilet", Pose = UsePose.Sit, Need = NeedType.Bladder, GainPerHour = 600f, Decor = 1,
+                Aisle = Aisle.Bathroom, Group = "WC", Brand = "Or Lagune" },
             new FurnitureDefinition { Id = "double_basin", Name = "Double vasque", ActionLabel = "Se lave les mains", Price = 750000,
-                IsLuxury = true, Width = 2, Seats = 2, Need = NeedType.Hygiene, GainPerHour = 180f, MaxGain = 25f, Decor = 2 },
+                IsLuxury = true, Width = 2, Seats = 2, Need = NeedType.Hygiene, GainPerHour = 180f, MaxGain = 25f, Decor = 2,
+                Aisle = Aisle.Bathroom, Group = "Lavabos", Brand = "Or Lagune", Dye = "noyer", Palette = Shade.Woods },
             new FurnitureDefinition { Id = "jacuzzi", Name = "Jacuzzi", ActionLabel = "Se baigne", Price = 3500000,
-                IsLuxury = true, Width = 2, Depth = 2, Seats = 2, Need = NeedType.Fun, GainPerHour = 75f, NeedsPower = true, Decor = 4 },
+                IsLuxury = true, Width = 2, Depth = 2, Seats = 2, Need = NeedType.Fun, GainPerHour = 75f, NeedsPower = true, Decor = 4,
+                Aisle = Aisle.Garden, Group = "Détente", Brand = "Or Lagune", Dye = "noyer", Palette = Shade.Woods },
             new FurnitureDefinition { Id = "treadmill", Name = "Tapis de course", ActionLabel = "Court", Price = 1180000,
-                IsLuxury = true, Depth = 2, Need = NeedType.Fun, GainPerHour = 35f, NeedsPower = true },
+                IsLuxury = true, Depth = 2, Need = NeedType.Fun, GainPerHour = 35f, NeedsPower = true,
+                Aisle = Aisle.Leisure, Group = "Sport", Brand = "Or Lagune" },
             new FurnitureDefinition { Id = "home_gym", Name = "Salle de musculation", ActionLabel = "Fait du sport", Price = 2200000,
-                IsLuxury = true, Width = 2, Need = NeedType.Fun, GainPerHour = 35f, Decor = 1 },
+                IsLuxury = true, Width = 2, Need = NeedType.Fun, GainPerHour = 35f, Decor = 1,
+                Aisle = Aisle.Leisure, Group = "Sport", Brand = "Or Lagune", Dye = "cognac", Palette = Shade.Leathers },
             new FurnitureDefinition { Id = "pool_table", Name = "Billard", ActionLabel = "Joue au billard", Price = 2500000,
-                IsLuxury = true, Width = 3, Depth = 2, Seats = 2, Need = NeedType.Fun, GainPerHour = 60f, Decor = 3 },
+                IsLuxury = true, Width = 3, Depth = 2, Seats = 2, Need = NeedType.Fun, GainPerHour = 60f, Decor = 3,
+                Aisle = Aisle.Leisure, Group = "Jeux", Brand = "Or Lagune" },
             new FurnitureDefinition { Id = "pro_desk", Name = "Bureau de direction", ActionLabel = "Travaille en ligne", Price = 2800000,
-                IsLuxury = true, Width = 2, Kind = "desk", Pose = UsePose.Sit, IncomePerHour = 1000, NeedsPower = true, Decor = 3 },
+                IsLuxury = true, Width = 2, Kind = "desk", Pose = UsePose.Sit, IncomePerHour = 1000, NeedsPower = true, Decor = 3,
+                Aisle = Aisle.Office, Group = "Ordinateurs", Brand = "Or Lagune", Dye = "noyer", Palette = Shade.Woods },
             new FurnitureDefinition { Id = "sun_lounger", Name = "Bain de soleil", ActionLabel = "Bronze", Price = 250000,
-                IsLuxury = true, Depth = 2, Pose = UsePose.Lie, Need = NeedType.Fun, GainPerHour = 35f, Decor = 1 },
+                IsLuxury = true, Depth = 2, Pose = UsePose.Lie, Need = NeedType.Fun, GainPerHour = 35f, Decor = 1,
+                Aisle = Aisle.Garden, Group = "Détente", Brand = "Or Lagune", Dye = "emeraude", Palette = Shade.Fabrics },
             new FurnitureDefinition { Id = "garden_lounge", Name = "Salon de jardin", ActionLabel = "Se détend", Price = 1100000,
-                IsLuxury = true, Width = 3, Depth = 2, Kind = "sofa", Seats = 3, Pose = UsePose.Sit, Need = NeedType.Fun, GainPerHour = 30f, Decor = 3 },
+                IsLuxury = true, Width = 3, Depth = 2, Kind = "sofa", Seats = 3, Pose = UsePose.Sit, Need = NeedType.Fun, GainPerHour = 30f, Decor = 3,
+                Aisle = Aisle.Garden, Group = "Détente", Brand = "Or Lagune", Dye = "orange", Palette = Shade.Fabrics },
             new FurnitureDefinition { Id = "fitted_kitchen", Name = "Cuisine équipée", Price = 2800000,
-                IsLuxury = true, Width = 3, Decor = 4 },
+                IsLuxury = true, Width = 3, Decor = 4,
+                Aisle = Aisle.Kitchen, Group = "Meubles", Brand = "Or Lagune", Dye = "nuit", Palette = Shade.Metals },
             new FurnitureDefinition { Id = "kitchen_island", Name = "Îlot en marbre", Price = 2200000,
-                IsLuxury = true, Width = 3, Depth = 2, Decor = 4 },
+                IsLuxury = true, Width = 3, Depth = 2, Decor = 4,
+                Aisle = Aisle.Kitchen, Group = "Meubles", Brand = "Or Lagune", Dye = "noyer", Palette = Shade.Woods },
             new FurnitureDefinition { Id = "dining_table", Name = "Table de 8 en marbre", Price = 2500000,
-                IsLuxury = true, Width = 3, Depth = 2, Decor = 5 },
+                IsLuxury = true, Width = 3, Depth = 2, Decor = 5,
+                Aisle = Aisle.Dining, Group = "Tables", Brand = "Or Lagune", Dye = "marbre", Palette = Shade.Stones },
             new FurnitureDefinition { Id = "marble_table", Name = "Tables basses", Price = 650000,
-                IsLuxury = true, Width = 2, Decor = 3 },
+                IsLuxury = true, Width = 2, Decor = 3,
+                Aisle = Aisle.Living, Group = "Tables basses", Brand = "Or Lagune", Dye = "marbre", Palette = Shade.Stones },
             new FurnitureDefinition { Id = "dressing", Name = "Dressing", Price = 1800000,
-                IsLuxury = true, Width = 3, Decor = 3 },
+                IsLuxury = true, Width = 3, Decor = 3,
+                Aisle = Aisle.Bedroom, Group = "Armoires", Brand = "Or Lagune", Dye = "noyer", Palette = Shade.Woods },
             new FurnitureDefinition { Id = "vanity", Name = "Coiffeuse", Price = 350000,
-                IsLuxury = true, Decor = 2 },
+                IsLuxury = true, Decor = 2,
+                Aisle = Aisle.Bedroom, Group = "Commodes", Brand = "Or Lagune", Dye = "blanc", Palette = Shade.Woods },
             new FurnitureDefinition { Id = "aquarium", Name = "Aquarium", Price = 1200000,
-                IsLuxury = true, Width = 2, NeedsPower = true, Decor = 4 },
+                IsLuxury = true, Width = 2, NeedsPower = true, Decor = 4,
+                Aisle = Aisle.Decor, Group = "Vases et objets", Brand = "Or Lagune" },
             new FurnitureDefinition { Id = "tower_ac", Name = "Climatiseur armoire", Price = 1220000,
-                IsLuxury = true, NeedsPower = true, Decor = 3 },
+                IsLuxury = true, NeedsPower = true, Decor = 3,
+                Aisle = Aisle.Climate, Group = "Climatiseurs", Brand = "Or Lagune", Dye = "blanc", Palette = Shade.Metals },
             new FurnitureDefinition { Id = "arc_lamp", Name = "Lampe arc", Price = 300000,
-                IsLuxury = true, NeedsPower = true, Decor = 2 },
+                IsLuxury = true, NeedsPower = true, Decor = 2,
+                Aisle = Aisle.Light, Group = "Lampes", Brand = "Or Lagune" },
             new FurnitureDefinition { Id = "sculpture", Name = "Sculpture", Price = 800000,
-                IsLuxury = true, Decor = 4 },
+                IsLuxury = true, Decor = 4,
+                Aisle = Aisle.Decor, Group = "Statues", Brand = "Or Lagune", Dye = "marbre", Palette = Shade.Stones },
             new FurnitureDefinition { Id = "big_plant", Name = "Palmier d'intérieur", Price = 120000,
-                IsLuxury = true, Decor = 2 },
+                IsLuxury = true, Decor = 2,
+                Aisle = Aisle.Decor, Group = "Plantes", Brand = "Or Lagune", Dye = "blanc", Palette = Shade.Colors },
             new FurnitureDefinition { Id = "soft_rug", Name = "Tapis moelleux", Price = 380000,
-                IsLuxury = true, Width = 3, Depth = 2, IsFlat = true, Decor = 2 },
+                IsLuxury = true, Width = 3, Depth = 2, IsFlat = true, Decor = 2,
+                Aisle = Aisle.Decor, Group = "Tapis", Brand = "Or Lagune", Dye = "blanc", Palette = Shade.Fabrics },
             new FurnitureDefinition { Id = "big_rug", Name = "Grand tapis", Price = 450000,
-                IsLuxury = true, Width = 3, Depth = 2, IsFlat = true, Decor = 2 },
+                IsLuxury = true, Width = 3, Depth = 2, IsFlat = true, Decor = 2,
+                Aisle = Aisle.Decor, Group = "Tapis", Brand = "Or Lagune", Dye = "nuit", Palette = Shade.Fabrics },
         };
+
+        /// <summary>Tout ce qui s'achète.</summary>
+        public static readonly IReadOnlyList<FurnitureDefinition> All = Join(Classics, ShopCatalog.All);
+
+        static List<FurnitureDefinition> Join(FurnitureDefinition[] first, FurnitureDefinition[] second)
+        {
+            var all = new List<FurnitureDefinition>(first);
+            all.AddRange(second);
+            return all;
+        }
 
         /// <summary>Construit avec la maison : ne s'achète pas au catalogue et ne se déplace pas.</summary>
         public static readonly IReadOnlyList<FurnitureDefinition> Fixtures = new[]
@@ -194,9 +286,16 @@ namespace SimsBabi.Core
         /// <summary>Fourni avec le logement : ne peut pas être vendu.</summary>
         public bool Included { get; }
 
-        public Furniture(FurnitureDefinition definition, Cell origin, int rotation, bool included = false)
+        /// <summary>En panne : inutilisable jusqu'à la réparation (voir Repairs).</summary>
+        public bool IsBroken { get; internal set; }
+
+        /// <summary>Rang dans Definition.Shades.</summary>
+        public int Shade { get; }
+
+        public Furniture(FurnitureDefinition definition, Cell origin, int rotation, bool included = false, int shade = 0)
         {
             Included = included;
+            Shade = shade >= 0 && shade < definition.Shades.Count ? shade : 0;
             Definition = definition;
             Origin = origin;
             Rotation = ((rotation % 4) + 4) % 4;
@@ -206,6 +305,7 @@ namespace SimsBabi.Core
         internal void Release(SimAgent sim) => users.Remove(sim);
 
         public Cell Front => Fronts[Rotation];
+        public Cell Back => Fronts[(Rotation + 2) % 4];
         public int SizeX => Rotation % 2 == 0 ? Definition.Width : Definition.Depth;
         public int SizeY => Rotation % 2 == 0 ? Definition.Depth : Definition.Width;
 

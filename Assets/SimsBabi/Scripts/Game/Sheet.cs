@@ -15,6 +15,15 @@ namespace SimsBabi.Game
         {
             { "apprenti", "gbaka" }, { "livreur", "colis" }, { "garba", "garba" }, { "caisse", "marche" }, { "police", "police" },
             { "billets", "billets" }, { "contrefacon", "contrefacon" }, { "arnaque", "desk" }, { "essence", "essence" },
+            { "cuisinier", "plat_kedjenou" }, { "chef", "plat_graine" }, { "pecheur", "poisson_carpe" }, { "mareyeur", "poisson_thon" },
+            { "frigoriste", "fridge" }, { "atelier", "outils" }, { "jardinier", "garden" }, { "maraicher", "culture_aubergine" },
+        };
+        /// <summary>Image de chaque compétence, puis comment la faire monter.</summary>
+        static readonly string[] SkillPictures = { "plat_kedjenou", "poisson_capitaine", "outils", "culture_tomate" };
+        static readonly string[] SkillAdvice =
+        {
+            "Touche ta cuisinière et cuisine toi-même.", "Va au bord de l'eau et lance ta ligne.",
+            "Répare toi-même tes appareils en panne.", "Pose un bac potager chez toi et arrose-le chaque jour."
         };
         static readonly Dictionary<string, string> EventIcons = new Dictionary<string, string>
         {
@@ -213,18 +222,19 @@ namespace SimsBabi.Game
                 bool isMine = world.Job == job;
                 if (isMine) current = entries.Count;
                 string problem = isMine ? null : world.WhyCannotTake(job);
-                if (problem != null && world.Funds < job.Investment) problem = $"Il te manque {Ui.Money(job.Investment - world.Funds)}";
+                if (problem != null && world.Funds < job.Investment && HasCraft(job)) problem = $"Il te manque {Ui.Money(job.Investment - world.Funds)}";
                 int pay = world.PayFor(job, isMine ? world.JobLevel : 1);
                 int fare = 2 * world.City.Fare(world.Commune.Id, job.CommuneId);
                 string commune = world.City.Find(job.CommuneId).Name;
                 string picture = job.Field != null ? job.Field.Picture : JobPictures.TryGetValue(job.Id, out string own) ? own : "travail";
                 entries.Add(new Entry
                 {
-                    Picture = picture, Title = job.Name, Line = isMine ? "Ton poste" : job.IsIllegal ? "Illégal, sans diplôme" : job.ExamFee > 0 ? "Sur concours" : job.Field == null ? commune : $"{Degree.Of(job.Required).Name}, {job.Field.Name}", Price = Ui.Money(pay), IsLocked = problem != null, IsMine = isMine,
+                    Picture = picture, Title = job.Name, Line = isMine ? "Ton poste" : NeedOf(job) ?? commune, Price = Ui.Money(pay), IsLocked = problem != null, IsMine = isMine,
                     ShowDetail = (detail, width) =>
                     {
                         string level = job.IsIllegal ? "Risque de prison : on y perd tout son liquide."
                             : job.ExamFee > 0 ? $"Concours à {Ui.Money(job.ExamFee)}, {world.ExamChance * 100:0} % de chances."
+                            : job.Craft != null ? $"{Skills.NameOf(job.Craft.Value)} niveau {job.CraftLevel} demandé ; ce travail la fait monter."
                             : job.Field == null ? "Le bac suffit." : $"Diplôme demandé : {Degree.Of(job.Required).Name}, {job.Field.Name}.";
                         AddHead(detail, width, picture, job.Name, $"À {commune}. {level}" + (job.PaidDaily ? " Payé chaque soir." : ""));
                         AddTile(detail, width, 0, 2, "argent", Ui.Money(pay), "Par mois", Ui.Gain);
@@ -244,7 +254,22 @@ namespace SimsBabi.Game
                     },
                 });
             }
-            ShowList(1, $"{Pockets}\nNiveau : {Degree.Of(world.Education).Name}", entries, current);
+            // Ce qui est ouvert d'abord ; l'ordre du catalogue est gardé dans chaque moitié.
+            Entry chosen = entries[current];
+            var sorted = new List<Entry>(entries.FindAll(entry => !entry.IsLocked));
+            sorted.AddRange(entries.FindAll(entry => entry.IsLocked));
+            ShowList(1, $"{Pockets}\nNiveau : {Degree.Of(world.Education).Name}", sorted, sorted.IndexOf(chosen));
+        }
+
+        bool HasCraft(Job job) => job.Craft == null || world.Skills.Level(job.Craft.Value) >= job.CraftLevel;
+
+        /// <summary>Ce qu'un métier demande, en deux mots ; null si le bac suffit.</summary>
+        static string NeedOf(Job job)
+        {
+            if (job.IsIllegal) return "Illégal, sans diplôme";
+            if (job.ExamFee > 0) return "Sur concours";
+            if (job.Craft != null) return $"{Skills.NameOf(job.Craft.Value)}, niveau {job.CraftLevel}";
+            return job.Field == null ? null : $"{Degree.Of(job.Required).Name}, {job.Field.Name}";
         }
 
         /// <summary>L'université : une filière par ligne, et ses quatre diplômes sur la fiche.</summary>
@@ -267,7 +292,35 @@ namespace SimsBabi.Game
                     ShowDetail = (detail, width) => ShowField(detail, width, field, next, isMine),
                 });
             }
+            for (int i = 0; i < Skills.Count; i++)
+            {
+                var skill = (Skill)i;
+                entries.Add(new Entry
+                {
+                    Picture = SkillPictures[i], Title = Skills.NameOf(skill), Line = "En pratiquant", Price = $"Niveau {world.Skills.Level(skill)}",
+                    ShowDetail = (detail, width) => ShowSkill(detail, width, skill),
+                });
+            }
             ShowList(2, $"{Pockets}\nNiveau : {Degree.Of(world.Education).Name}", entries, current);
+        }
+
+        void ShowSkill(Transform detail, float width, Skill skill)
+        {
+            int level = world.Skills.Level(skill);
+            AddHead(detail, width, SkillPictures[(int)skill], Skills.NameOf(skill), SkillAdvice[(int)skill]);
+            Ui.Label(detail, new Rect(28f, 330f, width - 56f, 40f), level == Skills.MaxLevel ? "Niveau 10, le plus haut" : $"Niveau {level}, vers le {level + 1}", Ui.Small);
+            Ui.Bar(detail, new Rect(28f, 374f, width - 56f, 24f), world.Skills.Progress(skill), Ui.Accent);
+            float y = 420f;
+            foreach (Job job in Job.All)
+            {
+                if (job.Craft != skill) continue;
+                bool isOpen = level >= job.CraftLevel;
+                Image row = Ui.Box(detail, new Rect(20f, y, width - 40f, 96f), Ui.Card);
+                Ui.Icon(row.transform, new Rect(18f, 28f, 40f, 40f), isOpen ? "ok" : "cadenas", isOpen ? Ui.Gain : Ui.Muted);
+                Ui.Label(row.transform, new Rect(76f, 6f, width - 140f, 44f), job.Name, Ui.Body, isOpen ? Color.white : Ui.Muted);
+                Ui.Label(row.transform, new Rect(76f, 50f, width - 140f, 38f), $"Niveau {job.CraftLevel}, {Ui.Money(job.MonthlyPay)} par mois", Ui.Small, Ui.Muted);
+                y += 106f;
+            }
         }
 
         void ShowField(Transform detail, float width, StudyField field, Degree next, bool isStudying)

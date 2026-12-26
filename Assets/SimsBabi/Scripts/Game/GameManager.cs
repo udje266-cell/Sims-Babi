@@ -244,7 +244,7 @@ namespace SimsBabi.Game
                     overlay.Say("Ton compte est lié à Google.");
                 }), phone.Toggle);
             floors = new FloorPicker(screens);
-            home.StoveTapped = homeHud.OpenKitchen;
+            home.FurnitureTapped = homeHud.Open;
             client.World.HomeChanged += CloseMap;
             isInStreet = false;
             home.Show(true);

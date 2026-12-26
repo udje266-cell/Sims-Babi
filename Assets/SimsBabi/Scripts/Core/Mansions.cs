@@ -30,7 +30,7 @@ namespace SimsBabi.Core
         {
             get
             {
-                if (furniturePrice == 0) furniturePrice = Estate.PriceOf(World.Plan(Type, Fitting.Furnished, null, Parts));
+                if (furniturePrice == 0) furniturePrice = Estate.PriceOf(World.Plan(Type, Fitting.Furnished, Abidjan.City.Find(CommuneId), Parts));
                 return furniturePrice;
             }
         }
@@ -262,7 +262,7 @@ namespace SimsBabi.Core
             home.highestLevel = after.Grid.HighestLevel;
             foreach (Furniture item in after.Furniture)
                 if (before.FurnitureAt(item.Origin) == null)
-                    home.furniture.Add(new SaveData.Item { id = item.Definition.Id, x = item.Origin.X, y = item.Origin.Y, level = item.Origin.Level, rotation = item.Rotation, included = true });
+                    home.furniture.Add(new SaveData.Item { id = item.Definition.Id, x = item.Origin.X, y = item.Origin.Y, level = item.Origin.Level, rotation = item.Rotation, shade = item.Shade, included = true });
             ShowHome(home);
             ForgetEdits();
             HomeVersion++;

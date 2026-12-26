@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 17;
+        public const int Version = 18;
         public const int MaxPacketBytes = 16 * 1024;
         public const int MaxNameLength = 14;
         public const int MaxChatLength = 120;
@@ -27,7 +27,8 @@ namespace SimsBabi.Core.Online
         public const int SilenceMilliseconds = 10000;
 
         /// <summary>Une case, un mur ou un meuble tournent dans un seul nombre.</summary>
-        public static int Encode(Cell cell, int extra = 0) => cell.X + 1 + (cell.Y + 1) * 100 + extra * 10000 + (cell.Level + 10) % 10 * 100000;
+        /// <param name="extra">Jusqu'à 99 : ses dizaines passent devant le niveau.</param>
+        public static int Encode(Cell cell, int extra = 0) => cell.X + 1 + (cell.Y + 1) * 100 + extra % 10 * 10000 + (cell.Level + 10) % 10 * 100000 + extra / 10 * 1000000;
 
         public static Cell DecodeCell(int value)
         {
@@ -36,7 +37,10 @@ namespace SimsBabi.Core.Online
             return new Cell(value % 100 - 1, value / 100 % 100 - 1, level > 5 ? level - 10 : level);
         }
 
-        public static int DecodeExtra(int value) => value / 10000 % 10;
+        public static int DecodeExtra(int value) => value / 10000 % 10 + value / 1000000 * 10;
+
+        /// <summary>Quarts de tour et couleur d'un meuble, pour Encode.</summary>
+        public static int TurnAndShade(int rotation, int shade) => rotation + shade * 4;
     }
 
     /// <summary>Du téléphone vers le serveur.</summary>
@@ -62,7 +66,7 @@ namespace SimsBabi.Core.Online
         TakeJob,
         /// <summary>Text = activité.</summary>
         DoActivity,
-        /// <summary>Text = meuble, Number = case et rotation (Protocol.Encode).</summary>
+        /// <summary>Text = meuble, Number = case, rotation et couleur (Protocol.Encode et TurnAndShade).</summary>
         BuyFurniture,
         BuyGas,
         /// <summary>Text = événement, Number = numéro du choix.</summary>
@@ -200,6 +204,10 @@ namespace SimsBabi.Core.Online
         StartCooking, FinishCooking,
         /// <summary>Pêcher au bord de l'eau : acheter la canne, lancer, rendre la note, puis Number = 1 pour vendre la prise, 0 pour la garder.</summary>
         BuyRod, CastLine, ReelIn, TakeCatch,
+        /// <summary>Panne d'un appareil : l'ouvrir (Number = sa case), rendre la note, ou payer le technicien (Number = sa case).</summary>
+        StartRepair, FinishRepair, CallTechnician,
+        /// <summary>Potager : semer (Text = culture), arroser (Number = la note), récolter (Number = 1 pour vendre, 0 pour garder).</summary>
+        PlantCrop, WaterGarden, Harvest,
     }
 
     /// <summary>Du serveur vers le téléphone.</summary>
@@ -217,7 +225,7 @@ namespace SimsBabi.Core.Online
         /// <summary>Mini-jeu en cours : son genre, la recette ou le poisson, et l'heure où il commence.</summary>
         Pastime }
 
-    public enum PastimeKind : byte { None, Cooking, Fishing, Catch }
+    public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 
     /// <summary>Blocked n'est pas un ami : c'est un joueur que l'on a bloqué.</summary>
     public enum FriendState : byte { Offline, Online, AskedMe, Blocked }
@@ -410,6 +418,10 @@ namespace SimsBabi.Core.Online
             foreach (float need in data.needs) Add((byte)Math.Round(need));
             foreach (int points in data.skills) Add((short)points);
             Add((byte)(data.hasRod ? 1 : 0));
+            Add(data.cropId ?? "").Add((byte)data.cropDays).Add((short)data.cropCare).Add(data.wateredDay);
+            List<SaveData.Item> broken = data.furniture.FindAll(item => item.broken);
+            Add((byte)broken.Count);
+            foreach (SaveData.Item item in broken) Add(Protocol.Encode(item.At(), FurnitureCatalog.Get(item.id).IsHung ? 1 : 0));
             Add((byte)data.wishes.Count);
             foreach (SaveData.WishState wish in data.wishes) Add(wish.id).Add(wish.done);
             return this;
@@ -420,13 +432,13 @@ namespace SimsBabi.Core.Online
         {
             Add(data.communeId).Add((byte)data.housing).Add((byte)data.homeParts).Add(data.furniture.Count);
             foreach (SaveData.Item item in data.furniture)
-                Add(item.id).Add(Protocol.Encode(new Cell(item.x, item.y, item.level), item.rotation)).Add((byte)(item.included ? 1 : 0));
+                Add(item.id).Add(Protocol.Encode(new Cell(item.x, item.y, item.level), Protocol.TurnAndShade(item.rotation, item.shade))).Add((byte)((item.included ? 1 : 0) | (item.broken ? 2 : 0)));
             Add(data.walls.Count);
             foreach (SaveData.Wall wall in data.walls)
                 Add(Protocol.Encode(new Cell(wall.x, wall.y, wall.level), wall.vertical ? 1 : 0)).Add((byte)(wall.kind | wall.style << 2)).Add((byte)wall.paintA).Add((byte)wall.paintB);
             Add(data.floors.Count);
             foreach (SaveData.Floor floor in data.floors) Add(Protocol.Encode(new Cell(floor.x, floor.y, floor.level), floor.style));
-            Add((byte)data.roof).Add((byte)-data.lowestLevel).Add((byte)data.highestLevel).Add((byte)data.undoCount).Add((byte)data.redoCount);
+            Add((byte)data.roof).Add((byte)data.stairs).Add((byte)data.lift).Add((byte)-data.lowestLevel).Add((byte)data.highestLevel).Add((byte)data.undoCount).Add((byte)data.redoCount);
             return this;
         }
 
@@ -621,6 +633,16 @@ namespace SimsBabi.Core.Online
             for (int i = 0; i < data.needs.Length; i++) data.needs[i] = Byte();
             for (int i = 0; i < data.skills.Length; i++) data.skills[i] = reader.ReadInt16();
             data.hasRod = Byte() == 1;
+            data.cropId = Text();
+            data.cropDays = Byte();
+            data.cropCare = reader.ReadInt16();
+            data.wateredDay = Int();
+            for (int count = Byte(); count > 0; count--)
+            {
+                int place = Int();
+                Cell cell = Protocol.DecodeCell(place);
+                data.furniture.Add(new SaveData.Item { x = cell.X, y = cell.Y, level = cell.Level, rotation = Protocol.DecodeExtra(place), broken = true });
+            }
             for (int count = Byte(); count > 0; count--) data.wishes.Add(new SaveData.WishState { id = Text(), done = Int() });
             return data;
         }
@@ -631,11 +653,11 @@ namespace SimsBabi.Core.Online
             for (int count = Int(); count > 0; count--)
             {
                 string id = Text();
-                int place = Int();
+                int place = Int(), state = Byte();
                 Cell cell = Protocol.DecodeCell(place);
                 data.furniture.Add(new SaveData.Item
                 {
-                    id = id, x = cell.X, y = cell.Y, level = cell.Level, rotation = Protocol.DecodeExtra(place), included = Byte() == 1
+                    id = id, x = cell.X, y = cell.Y, level = cell.Level, rotation = Protocol.DecodeExtra(place) % 4, shade = Protocol.DecodeExtra(place) / 4, included = (state & 1) != 0, broken = (state & 2) != 0
                 });
             }
             for (int count = Int(); count > 0; count--)
@@ -655,6 +677,8 @@ namespace SimsBabi.Core.Online
                 data.floors.Add(new SaveData.Floor { x = cell.X, y = cell.Y, level = cell.Level, style = Protocol.DecodeExtra(place) });
             }
             data.roof = Byte();
+            data.stairs = Byte();
+            data.lift = Byte();
             data.lowestLevel = -Byte();
             data.highestLevel = Byte();
             data.undoCount = Byte();

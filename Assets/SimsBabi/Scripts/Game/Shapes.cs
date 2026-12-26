@@ -13,6 +13,7 @@ namespace SimsBabi.Game
         readonly Material baseMaterial;
         readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
         readonly Dictionary<string, Material> skins = new Dictionary<string, Material>();
+        readonly Dictionary<string, Material> dyes = new Dictionary<string, Material>();
 
         public Shapes(Material baseMaterial)
         {
@@ -56,6 +57,35 @@ namespace SimsBabi.Game
             instance.transform.localPosition = position;
             instance.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
             return instance;
+        }
+
+        /// <summary>Un meuble dans la couleur choisie.</summary>
+        /// <param name="look">Modèle à montrer, qui peut changer avec l'état du meuble.</param>
+        public GameObject AddFurniture(Transform parent, Furniture item, string look, Vector3 position)
+        {
+            GameObject instance = AddModel(parent, look, position, item.Rotation * 90f);
+            if (item.Shade == 0) return instance;
+            Shade shade = item.Definition.Shades[item.Shade];
+            foreach (Renderer part in instance.GetComponentsInChildren<Renderer>())
+            {
+                Material[] coats = part.sharedMaterials;
+                for (int i = 0; i < coats.Length; i++)
+                    if (coats[i] != null && coats[i].name == item.Definition.Dye) coats[i] = Dyed(coats[i], shade);
+                part.sharedMaterials = coats;
+            }
+            return instance;
+        }
+
+        /// <summary>La même matière dans une autre couleur, partagée par tous les meubles qui la portent.</summary>
+        Material Dyed(Material source, Shade shade)
+        {
+            string key = $"{source.name} {shade.Id}";
+            if (dyes.TryGetValue(key, out Material dyed)) return dyed;
+            dyed = new Material(source);
+            if (dyed.HasProperty("baseColorFactor")) dyed.SetColor("baseColorFactor", Ui.ColorOf(shade));
+            else dyed.color = Ui.ColorOf(shade);
+            dyes.Add(key, dyed);
+            return dyed;
         }
 
         /// <summary>Affiche le modèle détaillé de près et sa version allégée au-delà de DetailDistance.</summary>

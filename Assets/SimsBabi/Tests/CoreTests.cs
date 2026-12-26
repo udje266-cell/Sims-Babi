@@ -85,8 +85,8 @@ namespace SimsBabi.Core.Tests
         static void CheckReachable(World world)
         {
             foreach (Furniture item in world.Furniture)
-                Assert.IsNotNull(Pathfinder.Find(world.Grid, HomeTemplate.Entrance, item.AccessCells(world.Grid)),
-                    $"{item.Definition.Name} inaccessible");
+                if (!item.Definition.IsLoose)
+                    Assert.IsNotNull(Pathfinder.Find(world.Grid, HomeTemplate.Entrance, item.AccessCells(world.Grid)), $"{item.Definition.Name} inaccessible");
             for (int level = world.Grid.LowestLevel; level <= world.Grid.HighestLevel; level++)
                 for (int x = 0; x < world.Grid.Width; x++)
                     for (int y = 0; y < world.Grid.Height; y++)
@@ -104,6 +104,92 @@ namespace SimsBabi.Core.Tests
             Assert.IsFalse(world.TryBuy(Def("plant"), new Cell(5, 7), 0), "case occupée");
             Assert.IsTrue(world.Sell(world.FurnitureAt(new Cell(5, 7))));
             Assert.AreEqual(before - 95000 + 66500, world.Money);
+        }
+
+        [Test]
+        public void Shop_HasEveryScreenSize_AndEveryItemHasItsPlace()
+        {
+            foreach (int inches in new[] { 24, 32, 40, 50, 55, 58, 65, 75, 85 }) Assert.AreEqual("tv", Def($"tv_{inches}").Kind);
+            int count = 0;
+            for (int i = 0; i < Shop.AisleCount; i++)
+            {
+                List<FurnitureDefinition> items = Shop.In((Aisle)i);
+                Assert.IsNotEmpty(items, Shop.NameOf((Aisle)i));
+                count += items.Count;
+                for (int j = 0; j < items.Count; j++)
+                {
+                    Assert.IsFalse(string.IsNullOrEmpty(items[j].Brand), items[j].Name);
+                    if (j > 0 && items[j].Group == items[j - 1].Group) Assert.GreaterOrEqual(items[j].Price, items[j - 1].Price, items[j].Name);
+                }
+            }
+            Assert.AreEqual(FurnitureCatalog.All.Count, count);
+            var ids = new HashSet<string>();
+            foreach (FurnitureDefinition item in FurnitureCatalog.All)
+            {
+                Assert.IsTrue(ids.Add(item.Id), item.Id);
+                Assert.Less(item.Shades.Count, 25, "la couleur doit tenir dans Protocol.TurnAndShade");
+            }
+        }
+
+        [Test]
+        public void Furniture_KeepsItsColor_ThroughSavesAndUndo()
+        {
+            World world = NewWorld(900000);
+            var place = new Cell(4, 5);
+            int shade = Def("sofa").Shades.Count - 1;
+            Assert.IsTrue(world.TryBuy(Def("sofa"), place, 0, shade));
+            Assert.AreEqual(shade, world.FurnitureAt(place).Shade);
+            Assert.AreEqual(shade, World.Load(Abidjan.City, world.Save(), 1).FurnitureAt(place).Shade);
+            Assert.IsTrue(world.UndoEdit());
+            Assert.IsNull(world.FurnitureAt(place));
+            Assert.IsTrue(world.RedoEdit());
+            Assert.AreEqual(shade, world.FurnitureAt(place).Shade);
+
+            int sent = Online.Protocol.Encode(new Cell(4, 5, -1), Online.Protocol.TurnAndShade(3, 9));
+            Assert.AreEqual(new Cell(4, 5, -1), Online.Protocol.DecodeCell(sent));
+            Assert.AreEqual(39, Online.Protocol.DecodeExtra(sent));
+        }
+
+        [Test]
+        public void Pictures_NeedAWall_AndLeaveTheFloorFree()
+        {
+            World world = NewWorld(900000);
+            var place = new Cell(-1, -1);
+            int turn = 0;
+            for (int x = 0; x < world.Grid.Width; x++)
+                for (int y = 0; y < world.Grid.Height; y++)
+                    for (int rotation = 0; rotation < 4 && place.X < 0; rotation++)
+                        if (world.Grid.IsIndoor(new Cell(x, y)) && world.Grid.IsFree(new Cell(x, y)) && world.WhyCannotPlace(Def("painting"), new Cell(x, y), rotation) == null)
+                        {
+                            place = new Cell(x, y);
+                            turn = rotation;
+                        }
+            Assert.GreaterOrEqual(place.X, 0);
+            Assert.IsTrue(world.TryBuy(Def("painting"), place, turn));
+            Assert.IsTrue(world.Grid.IsFree(place), "on passe dessous");
+            Assert.IsFalse(world.TryBuy(Def("wall_clock"), place, turn), "déjà pris");
+            Assert.IsTrue(world.TryBuy(Def("ceiling_light"), place, 0), "le plafond reste libre");
+            Furniture painting = null;
+            foreach (Furniture item in world.Furniture)
+                if (item.Definition.Id == "painting") painting = item;
+            WallEdge wall = WallEdge.Between(place, place + painting.Back);
+            StringAssert.Contains("Décroche", world.Prepare(Stroke.On(EditTool.Break, 0, wall)).Problem);
+        }
+
+        [Test]
+        public void StairsAndLift_ChangeForTheWholeHouse()
+        {
+            World world = OwnerWorld();
+            Assert.IsFalse(world.Draw(Line(EditTool.Stairs, 0, 0, 0, 0, 1)), "pas d'étage");
+            world = Rich(1500000000, 1500000000);
+            Assert.IsTrue(world.BuyHome(Abidjan.City.Find("cocody"), HousingType.Triplex, false), "achat");
+            int style = (world.Grid.StairStyle + 1) % Finish.Stairs.Length, before = world.Funds;
+            Assert.IsTrue(world.Draw(Line(EditTool.Stairs, 0, 0, 0, 0, style)), "escalier");
+            Assert.AreEqual(before - 2 * Finish.Stairs[style].Price, world.Funds, "deux volées");
+            Assert.IsTrue(world.Draw(Line(EditTool.Lift, 0, 0, 0, 0, 1)), "ascenseur");
+            World copy = World.Load(Abidjan.City, world.Save(), 1);
+            Assert.AreEqual(style, copy.Grid.StairStyle);
+            Assert.AreEqual(1, copy.Grid.LiftStyle);
         }
 
         [Test]
@@ -361,8 +447,36 @@ namespace SimsBabi.Core.Tests
             Assert.Greater(burnt, 10f);
             Assert.Greater(perfect, burnt);
             Assert.AreEqual(provisions - 2, world.Provisions);
-            for (int i = 0; i < 6; i++) world.Skills.Gain(Skill.Cooking, 40);
+            Eat(100);
+            Eat(100);
             Assert.AreEqual(1, world.Skills.Level(Skill.Cooking));
+        }
+
+        [Test]
+        public void SkilledJobs_OpenWithPractice()
+        {
+            World world = NewWorld();
+            world.Do(Activity.Find("marche"));
+            Live(world, 120);
+            world.Do(Activity.Find("marche"));
+            Live(world, 120);
+            Job cook = Job.Find("cuisinier");
+            Assert.IsNotNull(world.WhyCannotTake(cook));
+            for (int i = 0; i < 16 && world.Skills.Level(Skill.Cooking) < cook.CraftLevel; i++)
+            {
+                Assert.IsTrue(world.Pastimes.StartCooking(Recipe.All[Math.Min(world.Skills.Level(Skill.Cooking), 2)]));
+                world.Pastimes.FinishCooking(100);
+            }
+            Assert.IsNull(world.WhyCannotTake(cook));
+            for (int i = 0; i < Skills.Count; i++)
+                Assert.IsTrue(Exists(job => job.Craft == (Skill)i), $"{Skills.NameOf((Skill)i)} n'ouvre aucun métier");
+        }
+
+        static bool Exists(Predicate<Job> match)
+        {
+            foreach (Job job in Job.All)
+                if (match(job)) return true;
+            return false;
         }
 
         [Test]
@@ -390,6 +504,65 @@ namespace SimsBabi.Core.Tests
 
             world.Player.Needs[NeedType.Energy] = 5f;
             Assert.IsFalse(world.Pastimes.Cast(true), "trop fatigué");
+        }
+
+        [Test]
+        public void Repairs_BringTheApplianceBack()
+        {
+            World world = NewWorld();
+            Cell place = FreePlace(world, "fan");
+            Assert.IsTrue(world.TryBuy(Def("fan"), place, 0));
+            Furniture fan = world.FurnitureAt(place);
+            Assert.IsTrue(world.HasWorking("fan"));
+            world.Repairs.Break(fan);
+            Assert.IsFalse(world.HasWorking("fan"));
+            Assert.IsNotNull(world.WhyCannotUse(fan));
+
+            World copy = World.Load(Abidjan.City, world.Save(), 1);
+            Assert.IsTrue(copy.FurnitureAt(fan.Origin).IsBroken, "la panne est sauvegardée");
+
+            int money = world.Money;
+            Assert.IsTrue(world.Repairs.Start(fan));
+            world.Repairs.Finish(0);
+            Assert.IsTrue(fan.IsBroken, "raté");
+            Assert.IsTrue(world.Repairs.Start(fan));
+            world.Repairs.Finish(100);
+            Assert.IsFalse(fan.IsBroken);
+            Assert.AreEqual(money - 2 * Repairs.PartsPrice(fan), world.Money);
+            Assert.IsFalse(world.Repairs.CallTechnician(fan), "rien à réparer");
+            Assert.Greater(Repairs.TechnicianPrice(fan), Repairs.PartsPrice(fan));
+        }
+
+        [Test]
+        public void Garden_GrowsOnlyWhenWatered_OnceADay()
+        {
+            World world = NewWorld();
+            Assert.IsFalse(world.Garden.Plant(Crop.Find("gombo")), "pas de bac");
+            Assert.IsTrue(world.TryBuy(Def(Garden.FurnitureId), FreePlace(world, Garden.FurnitureId), 0));
+            Assert.IsFalse(world.Garden.Plant(Crop.Find("aubergine")), "pas le niveau");
+            Assert.IsTrue(world.Garden.Plant(Crop.Find("gombo")));
+            Assert.IsTrue(world.Garden.Water(100));
+            Assert.IsFalse(world.Garden.Water(100), "une fois par jour");
+            Assert.IsFalse(world.Garden.Harvest(true));
+            Live(world, 24 * 60);
+            Assert.IsTrue(world.Garden.Water(0));
+            Assert.IsTrue(world.Garden.IsRipe);
+
+            Assert.AreEqual(0.5f, world.Garden.Care, 0.001f);
+            int price = world.Garden.SalePrice, money = world.Money;
+            Assert.Less(price, Crop.Find("gombo").Price, "mal arrosé, moins de récolte");
+            Assert.IsTrue(world.Garden.Harvest(true));
+            Assert.AreEqual(money + price, world.Money);
+            Assert.IsNull(world.Garden.Crop);
+        }
+
+        static Cell FreePlace(World world, string id)
+        {
+            for (int x = 0; x < world.Grid.Width; x++)
+                for (int y = 0; y < world.Grid.Height; y++)
+                    if (world.WhyCannotPlace(Def(id), new Cell(x, y), 0) == null) return new Cell(x, y);
+            Assert.Fail("aucune place");
+            return default;
         }
 
         [Test]
@@ -1068,7 +1241,9 @@ namespace SimsBabi.Core.Tests
         {
             World world = World.Plan(HousingType.LowVilla, Fitting.Furnished);
             foreach (string kind in new[] { "tv", "stove", "fridge", "shower", "toilet", "sofa", "bigbed" }) Assert.IsTrue(world.Owns(kind), kind);
-            foreach (Furniture item in world.Furniture) Assert.IsTrue(item.Definition.IsLuxury, item.Definition.Name);
+            var basics = new HashSet<string> { "tv", "stove", "fridge", "shower", "toilet", "sofa", "bigbed" };
+            foreach (Furniture item in world.Furniture)
+                if (basics.Contains(item.Definition.Kind)) Assert.IsTrue(item.Definition.IsLuxury, item.Definition.Name);
 
             World home = NewWorld(3000000);
             var place = new Cell(4, 4);
@@ -1125,10 +1300,14 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void Stairs_TakeTime_AndTheLiftStopsWithoutPower()
         {
-            World world = World.Plan(HousingType.Triplex, Fitting.Furnished, Abidjan.City.Find("cocody"));
+            World world = Rich(400000000, 400000000);
+            Assert.IsTrue(world.BuyHome(Abidjan.City.Find("cocody"), HousingType.Triplex, true));
             Cell stop = HomeTemplate.LiftStop(0), up = HomeTemplate.LiftStop(2);
             Assert.AreEqual(1, world.Route(stop, new[] { up }).Count);
-            world.CutPower(600f);
+            SaveData data = world.Save();
+            data.unpaidMonths = World.MaxUnpaidMonths;
+            world = World.Load(Abidjan.City, data, 1);
+            Assert.IsFalse(world.HasPower);
             Assert.Greater(world.Route(stop, new[] { up }).Count, 3, "sans courant, on prend l'escalier");
 
             // Trois mètres à plat, puis les quatre de l'escalier.

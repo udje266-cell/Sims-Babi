@@ -15,6 +15,7 @@ namespace SimsBabi.Game
     public sealed class HouseView : MonoBehaviour
     {
         readonly Dictionary<Furniture, GameObject> items = new Dictionary<Furniture, GameObject>();
+        readonly Dictionary<Furniture, string> looks = new Dictionary<Furniture, string>();
         World world;
         Shapes shapes;
         GameObject shell;
@@ -38,6 +39,7 @@ namespace SimsBabi.Game
             world.WallsChanged += Rebuild;
             world.FurnitureAdded += AddFurniture;
             world.FurnitureRemoved += RemoveFurniture;
+            world.LooksChanged += RefreshLooks;
         }
 
         void OnDestroy()
@@ -46,6 +48,7 @@ namespace SimsBabi.Game
             world.WallsChanged -= Rebuild;
             world.FurnitureAdded -= AddFurniture;
             world.FurnitureRemoved -= RemoveFurniture;
+            world.LooksChanged -= RefreshLooks;
         }
 
         /// <summary>À appeler quand la caméra tourne : ne reconstruit que si les murs à couper changent.</summary>
@@ -62,12 +65,12 @@ namespace SimsBabi.Game
             if (level == Level && walls == wallView) return;
             Level = level;
             wallView = walls;
-            foreach (KeyValuePair<Furniture, GameObject> item in items) Place(item.Key, item.Value);
             Rebuild();
         }
 
         void Rebuild()
         {
+            foreach (KeyValuePair<Furniture, GameObject> item in items) Place(item.Key, item.Value);
             MeshBuilder.Clear(shell);
             shell = new GameObject("Murs et sols");
             shell.transform.SetParent(transform, false);
@@ -120,6 +123,8 @@ namespace SimsBabi.Game
             builder.Build(root.transform);
         }
 
+        public bool HasSpiral => world.Grid.StairStyle == Finish.Spiral;
+
         /// <summary>Hauteur d'un niveau par rapport à celui que l'on regarde.</summary>
         public float HeightOf(int level) => (level - Level) * Shapes.StoreyHeight;
 
@@ -130,8 +135,15 @@ namespace SimsBabi.Game
 
         void Place(Furniture item, GameObject model)
         {
-            model.SetActive(IsShown(item.Origin));
+            model.SetActive(IsShown(item.Origin) && !IsHidden(item));
             model.transform.localPosition = CenterOf(item);
+        }
+
+        /// <summary>Un tableau disparaît avec le mur coupé bas qui le porte ; un lustre, quand on dessine au sol.</summary>
+        bool IsHidden(Furniture item)
+        {
+            if (!item.Definition.IsHung || item.Origin.Level != Level) return false;
+            return item.Definition.OnWall ? IsLow(WallEdge.Between(item.Origin, item.Origin + item.Back)) : wallView != WallView.Cut;
         }
 
         /// <summary>Coupé bas s'il cache une pièce à la caméra.</summary>
@@ -144,14 +156,39 @@ namespace SimsBabi.Game
 
         void AddFurniture(Furniture item)
         {
+            string look = LookOf(item);
             GameObject model = item.Definition.IsPool ? MansionParts.CreatePool(transform, shapes, item.SizeX, item.SizeY)
-                : shapes.AddModel(transform, item.Definition.Id, Shapes.CenterOf(item), item.Rotation * 90f);
+                : shapes.AddFurniture(transform, item, look, Shapes.CenterOf(item));
+            if (item.IsBroken) shapes.AddModel(model.transform, "panne", Vector3.up * SignHeight);
             Place(item, model);
             items.Add(item, model);
+            looks.Add(item, look + item.IsBroken);
+        }
+
+        const float SignHeight = 1.75f;
+
+        /// <summary>Le potager change de modèle en poussant ; la terre nue est celui du catalogue.</summary>
+        string LookOf(Furniture item)
+        {
+            Garden garden = world.Garden;
+            if (item.Definition.Id != Garden.FurnitureId || garden.Crop == null) return item.Definition.Id;
+            return garden.IsRipe ? $"{Garden.FurnitureId}_{garden.Stage}_{garden.Crop.Id}" : $"{Garden.FurnitureId}_{garden.Stage}";
+        }
+
+        /// <summary>Remplace les meubles qui viennent de tomber en panne, d'être réparés ou de pousser.</summary>
+        void RefreshLooks()
+        {
+            foreach (Furniture item in new List<Furniture>(items.Keys))
+            {
+                if (looks[item] == LookOf(item) + item.IsBroken) continue;
+                RemoveFurniture(item);
+                AddFurniture(item);
+            }
         }
 
         void RemoveFurniture(Furniture item)
         {
+            looks.Remove(item);
             if (items.Remove(item, out GameObject root)) MeshBuilder.Clear(root);
         }
 
@@ -163,8 +200,10 @@ namespace SimsBabi.Game
             foreach (Furniture item in world.Furniture)
             {
                 if (!IsShown(item.Origin)) continue;
-                if (item.Definition.IsFlat) continue;
-                var bounds = new Bounds(CenterOf(item) + Vector3.up * 0.5f, new Vector3(item.SizeX * 0.9f, 1f, item.SizeY * 0.9f));
+                if (item.Definition.IsFlat || IsHidden(item)) continue;
+                // Ce qui est accroché se touche là-haut.
+                float height = item.Definition.OnCeiling ? 2.2f : item.Definition.OnWall ? 1.7f : 0.5f;
+                var bounds = new Bounds(CenterOf(item) + Vector3.up * height, new Vector3(item.SizeX * 0.9f, item.Definition.IsHung ? 0.7f : 1f, item.SizeY * 0.9f));
                 if (!bounds.IntersectRay(ray, out float d) || d >= distance) continue;
                 distance = d;
                 best = item;

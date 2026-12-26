@@ -206,7 +206,7 @@ namespace SimsBabi.Core
             SaveData place = Save();
             main = new SaveData.Place
             {
-                communeId = place.communeId, housing = place.housing, bill = UtilityBill, furniture = place.furniture, walls = place.walls, floors = place.floors, roof = place.roof,
+                communeId = place.communeId, housing = place.housing, bill = UtilityBill, furniture = place.furniture, walls = place.walls, floors = place.floors, roof = place.roof, stairs = place.stairs, lift = place.lift,
                 parts = place.homeParts, lowestLevel = place.lowestLevel, highestLevel = place.highestLevel
             };
             EmptyRooms();
@@ -265,7 +265,7 @@ namespace SimsBabi.Core
             {
                 ShowHome(new SaveData
                 {
-                    communeId = home.communeId, housing = home.housing, furniture = home.furniture, walls = home.walls, floors = home.floors, roof = home.roof,
+                    communeId = home.communeId, housing = home.housing, furniture = home.furniture, walls = home.walls, floors = home.floors, roof = home.roof, stairs = home.stairs, lift = home.lift,
                     homeParts = home.parts, lowestLevel = home.lowestLevel, highestLevel = home.highestLevel
                 });
                 Notify("Ton séjour est fini : te voilà rentré à la maison.");

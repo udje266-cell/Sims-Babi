@@ -17,7 +17,8 @@ COLORS = dict(
     cuir='#EADFCF', cognac='#A9683E', noir='#1C1E24', graphite='#3A3E47', noyer='#64402A', chene='#BD8F5F', laiton='#D6AC50', marbre='#F3F1ED', veine='#C4C0BB',
     inox='#BFC6CC', chrome='#E3E8EC', blanc='#FAFAF7', lin='#D9CDBB', nuit='#2B3D5E', emeraude='#1F6E59', rubis='#8E2F3A', plante='#3F8A45', feuille='#5FA852', terre='#4A3324',
     eau='#4CC3DA', mousse='#DDF5FA', lumiere='#FFE6A8', ecran='#10131A', ciel='#2F6FB3', soir='#F2925A', lagune='#1F4E86', tour='#141D33', gris='#8C929B', tapis='#1F7A55', rouge='#C8372F',
-    jaune='#F0B93A', orange='#EB7A2E', verre='#BFE3EE', miroir='#CFE4EC')
+    jaune='#F0B93A', orange='#EB7A2E', verre='#BFE3EE', miroir='#CFE4EC', osier='#C9985A', jean='#4A6B96', rose='#E58FA8', marron='#7A4A2C', neon='#39D5F2', violet='#7B4BD0', braise='#E8541E',
+    pelouse='#3E9B45', brique='#A5533A', acajou='#7C3B22')
 GLASS = {'verre': .35}
 
 

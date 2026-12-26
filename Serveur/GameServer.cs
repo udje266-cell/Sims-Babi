@@ -489,7 +489,7 @@ namespace SimsBabi.Server
                 case ActionKind.BuyFurniture:
                     FurnitureDefinition definition = FurnitureCatalog.All.FirstOrDefault(d => d.Id == action.Text);
                     if (definition != null && world.HasHome && action.Value >= 0)
-                        world.TryBuy(definition, Protocol.DecodeCell(action.Value), Protocol.DecodeExtra(action.Value) % 4);
+                        world.TryBuy(definition, Protocol.DecodeCell(action.Value), Protocol.DecodeExtra(action.Value) % 4, Protocol.DecodeExtra(action.Value) / 4);
                     break;
                 case ActionKind.BuyGas: world.BuyGas(); break;
                 case ActionKind.AnswerEvent:
@@ -510,7 +510,7 @@ namespace SimsBabi.Server
                 case ActionKind.RedoEdit: world.RedoEdit(); break;
                 case ActionKind.UseFurniture:
                     Furniture used = HouseOf(player).FurnitureAt(Protocol.DecodeCell(action.Value));
-                    string problem = used != null ? HouseOf(player).WhyCannotUse(used.Definition, player.Host != null ? BodyOf(player) : null) : null;
+                    string problem = used != null ? HouseOf(player).WhyCannotUse(used, player.Host != null ? BodyOf(player) : null) : null;
                     if (problem != null) player.Notify(problem);
                     else if (used != null) Order(player, SimOrder.Use(used));
                     break;

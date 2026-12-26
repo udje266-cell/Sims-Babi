@@ -68,6 +68,8 @@ namespace SimsBabi.Core
                     case EditTool.Floor: DrawFloor(draft, stroke); break;
                     case EditTool.Paint: PaintRoom(draft, stroke); break;
                     case EditTool.Roof: DrawRoof(draft, stroke); break;
+                    case EditTool.Stairs: ChangeStairs(draft, stroke.Style); break;
+                    case EditTool.Lift: ChangeLift(draft, stroke.Style); break;
                 }
                 if (draft.Problem == null) draft.Problem = WhyUnlivable(draft.Grid);
                 if (draft.Problem == null) draft.Problem = WhyCannotPayFor(draft);
@@ -128,16 +130,30 @@ namespace SimsBabi.Core
             return null;
         }
 
-        static void BreakWalls(HomeDraft draft, List<WallEdge> edges)
+        void BreakWalls(HomeDraft draft, List<WallEdge> edges)
         {
             bool isEmpty = true;
             foreach (WallEdge edge in edges)
             {
                 if (!draft.Grid.HasWall(edge)) continue;
+                Furniture hung = HungOn(edge);
+                if (hung != null) draft.Problem = $"Décroche d'abord : {hung.Definition.Name.ToLowerInvariant()}.";
                 draft.Grid.SetWall(edge, false);
                 isEmpty = false;
             }
             if (isEmpty) draft.Problem = "Il n'y a pas de mur ici.";
+        }
+
+        /// <summary>Tableau, climatiseur… accroché à ce mur, d'un côté ou de l'autre.</summary>
+        Furniture HungOn(WallEdge edge)
+        {
+            foreach (Furniture item in furniture)
+            {
+                if (!item.Definition.OnWall) continue;
+                foreach (Cell cell in item.Cells)
+                    if (WallEdge.Between(cell, cell + item.Back).Equals(edge)) return item;
+            }
+            return null;
         }
 
         /// <summary>Une pièce : le sol qui manque, puis des murs tout autour. Les murs déjà là restent, avec leurs ouvertures.</summary>
@@ -244,6 +260,27 @@ namespace SimsBabi.Core
             else if (Grid.Roof == stroke.Style) draft.Problem = "C'est déjà ce toit.";
             draft.Grid.Roof = (byte)stroke.Style;
             draft.Price += Grid.Floors.Count * Finish.Roofs[stroke.Style].Price;
+        }
+
+        /// <summary>Volées à payer : une par niveau à monter.</summary>
+        public int Flights => Grid.HighestLevel - Grid.LowestLevel;
+
+        void ChangeStairs(HomeDraft draft, int style)
+        {
+            if (Flights == 0) draft.Problem = "Ajoute d'abord un étage ou un sous-sol.";
+            else if (!IsOwner) draft.Problem = "Il faut être propriétaire pour changer l'escalier.";
+            else if (Grid.StairStyle == style) draft.Problem = "C'est déjà cet escalier.";
+            draft.Grid.StairStyle = (byte)style;
+            draft.Price += Flights * Finish.Stairs[style].Price;
+        }
+
+        void ChangeLift(HomeDraft draft, int style)
+        {
+            if (Grid.Lift.Count == 0) draft.Problem = "Fais d'abord installer un ascenseur.";
+            else if (!IsOwner) draft.Problem = "Il faut être propriétaire pour changer l'ascenseur.";
+            else if (Grid.LiftStyle == style) draft.Problem = "C'est déjà cet ascenseur.";
+            draft.Grid.LiftStyle = (byte)style;
+            draft.Price += Finish.Lifts[style].Price;
         }
 
         /// <summary>On doit pouvoir entrer, et personne ne doit rester enfermé.</summary>
@@ -413,8 +450,8 @@ namespace SimsBabi.Core
             }
             else if (forward) Pay(edit, edit.Paid.Cash + edit.Paid.Wave);
             else Refund(edit.Paid);
-            if (edit.IsSale == forward) TakeAway(FurnitureAt(edit.Item.Origin));
-            else Place(edit.Item.Definition, edit.Item.Origin, edit.Item.Rotation);
+            if (edit.IsSale == forward) TakeAway(furniture.Find(item => item.Definition == edit.Item.Definition && item.Origin == edit.Item.Origin));
+            else Place(edit.Item.Definition, edit.Item.Origin, edit.Item.Rotation, false, edit.Item.Shade);
         }
     }
 }

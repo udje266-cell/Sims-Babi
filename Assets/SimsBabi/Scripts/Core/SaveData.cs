@@ -12,7 +12,11 @@ namespace SimsBabi.Core
         {
             public string id;
             public int x, y, level, rotation;
-            public bool included;
+            public bool included, broken;
+
+            /// <summary>Couleur choisie (Furniture.Shade).</summary>
+            public int shade;
+            public Cell At() => new Cell(x, y, level);
         }
 
         [Serializable]
@@ -40,7 +44,7 @@ namespace SimsBabi.Core
             public List<Item> furniture = new List<Item>();
             public List<Wall> walls = new List<Wall>();
             public List<Floor> floors = new List<Floor>();
-            public int roof, lowestLevel, highestLevel;
+            public int roof, stairs, lift, lowestLevel, highestLevel;
         }
 
         [Serializable]
@@ -148,6 +152,10 @@ namespace SimsBabi.Core
         public int[] skills = new int[Skills.Count];
         public bool hasRod;
 
+        /// <summary>Bac potager (voir Garden).</summary>
+        public string cropId = "";
+        public int cropDays, cropCare, wateredDay = -1;
+
         public int cellX, cellY, cellLevel;
         /// <summary>Absence en cours : "", "travail" ou l'identifiant d'une activité.</summary>
         public string away = "";
@@ -158,7 +166,7 @@ namespace SimsBabi.Core
         public List<Floor> floors = new List<Floor>();
 
         /// <summary>Le toit, puis les travaux que l'on peut annuler ou refaire ; ces deux-là ne servent qu'au téléphone.</summary>
-        public int roof, undoCount, redoCount;
+        public int roof, stairs, lift, undoCount, redoCount;
 
         /// <summary>Niveaux construits : 0 et 0 pour une maison de plain-pied, -1 et 1 avec un sous-sol et un étage.</summary>
         public int lowestLevel, highestLevel;

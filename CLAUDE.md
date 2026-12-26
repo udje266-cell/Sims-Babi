@@ -35,7 +35,12 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - Le notaire refuse l'argent d'origine illégale.
   - Un propriétaire ne paie que l'eau et le courant. Après deux mois impayés, on lui coupe le courant ; on ne l'expulse pas.
   - Maisons de luxe (détails et sources : `Docs/PRIX_MAISONS.md`) : villas basses, duplex et triplex, avec ou sans piscine, dans 4 communes, de 50 à 750 millions. Au début aucune n'est ouverte : chacune se débloque quand le compte La Vague a atteint une fois le quart de son prix, et le reste.
-  - Gamme de luxe (onglet Luxe du catalogue, `IsLuxury`) : écran 98 pouces, jacuzzi, cuisine équipée… dessinée par `Outils/meubles_luxe.py`. `Kind` dit quel meuble de base elle remplace ; `IsFlat` = tapis, on marche dessus. Les maisons de luxe n'ont jamais les meubles de base.
+  - Gamme de luxe (cartes à contour doré dans la boutique, `IsLuxury`) : écran 98 pouces, jacuzzi, cuisine équipée… dessinée par `Outils/meubles_luxe.py`. `Kind` dit quel meuble de base elle remplace ; `IsFlat` = tapis, on marche dessus. Les maisons de luxe n'ont jamais les télés, lits, canapés, cuisinières ou douches de base.
+  - Ces maisons ne se ressemblent pas : cinq styles (`HomeStyle` : contemporain, chic africain, nature, glamour, coloré) changent les meubles, les couleurs, les sols, les murs, l'escalier et la disposition.
+- Boutique (demandée par le créateur, prix et sources : `Docs/PRIX_BOUTIQUE.md`) : 210 articles rangés par pièce comme dans les Sims (`Aisle`), puis par famille (`Group`), du moins cher au plus cher. Télés de 24 à 98 pouces, ordinateurs du portable simple à l'installation complète, vrai rayon décoration (tableaux, statues, vases).
+  - Marques toujours inventées (`Brand`). Beaucoup d'articles ont plusieurs couleurs (`Shades`), au même prix.
+  - Tableaux, horloges, clims et lampes s'accrochent au mur (`OnWall`) ou au plafond (`OnCeiling`) et laissent le sol libre.
+  - 15 sols, 7 escaliers et 5 ascenseurs se changent dans l'éditeur ; l'escalier et l'ascenseur changent à tous les niveaux.
   - Chacune a déjà une partie des équipements (sous-sol, ascenseur, grande piscine), jamais tous. Son propriétaire l'agrandit depuis « Chez moi » : étage, deuxième étage avec terrasse, sous-sol, piscine, ascenseur. Il y habite pendant les travaux, un seul chantier à la fois. L'éditeur sert ensuite à déplacer les murs, à chaque niveau.
   - L'ascenseur s'arrête pendant les délestages : il reste l'escalier.
   - Résidences à la nuit, une nuit = une journée de jeu. Remise de 10 % dès 3 nuits, 20 % dès 7, 14 nuits au plus. Partir plus tôt n'est pas remboursé.
@@ -69,6 +74,9 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - Livreurs joueurs d'abord (20 secondes), livreur du jeu ensuite. Il prend la commande au maquis, puis s'arrête à la porte. Il n'entre jamais.
   - Livreur joueur : en ligne et sur sa moto, il reçoit des livraisons ; en voiture, des courses UriGo. Il a 90 secondes pour livrer, puis perd un quart de sa course ; après trois minutes de plus, un autre s'en charge.
   - Moto : Yamadja Cryptonne, une place et un coffre, à acheter (750 000 F neuve, 350 000 d'occasion) ou à louer 3 000 F par jour de jeu. Il faut le permis.
+- Autres métiers (étape 10) : cuisine en maquis puis d'hôtel, pêche en pirogue puis vente en gros, dépannage de frigos puis atelier, jardins de villas puis planches de légumes. Ils s'ouvrent par la compétence, pas par un diplôme.
+- Location (étape 10) : Expresso 8 000 F, Désiré 10 000 F et Karité 16 000 F par journée de jeu, plus la moto, le woro-woro et le gbaka.
+- Réparation et potager (étape 10) : réglages proposés. Pannes surtout après un délestage ; bac potager à 30 000 F, gombo, tomate, piment, aubergine.
 - Cuisine et pêche (étape 10) : réglages proposés. Canne à 8 000 F, poissons de 1 000 à 8 000 F, six recettes ouvertes par le niveau.
 - Tontine et agent La Vague (étape 10) : réglages proposés, que le créateur peut changer.
   - Tontine entre amis : 3 à 8 membres, 10 000 à 100 000 F par mois, ordre tiré au sort. Le jeu ne paie jamais à la place d'un membre.

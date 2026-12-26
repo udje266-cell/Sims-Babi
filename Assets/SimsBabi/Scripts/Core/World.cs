@@ -107,6 +107,8 @@ namespace SimsBabi.Core
         public Garage Garage { get; }
         public Skills Skills { get; }
         public Pastimes Pastimes { get; }
+        public Repairs Repairs { get; }
+        public Garden Garden { get; }
         public Phone Phone { get; }
 
         /// <summary>Compte de paiement, ouvert avec la première puce.</summary>
@@ -169,6 +171,8 @@ namespace SimsBabi.Core
             Garage = new Garage(this);
             Skills = new Skills(this);
             Pastimes = new Pastimes(this);
+            Repairs = new Repairs(this);
+            Garden = new Garden(this);
             sims.Add(Player);
             lastDay = Clock.Day;
             ScheduleNextEvent();
@@ -217,6 +221,8 @@ namespace SimsBabi.Core
                 lastDay = Clock.Day;
                 Law.NewDay(isOnline);
                 Wave.NewDay();
+                if (isOnline && !IsStaying) Repairs.NewDay(blackoutDay == Clock.Day - 1);
+                if (Garden.Crop != null && !Owns(Garden.FurnitureId)) Garden.Clear();
                 if (Clock.DayOfWeek == 0) CloseMonth();
             }
             if (PendingEvent != null)
@@ -549,6 +555,7 @@ namespace SimsBabi.Core
             if (job.ExamFee > 0 && lastExamDay == Clock.Day) return "Le concours reprend demain";
             if (Funds < job.ExamFee) return $"Le concours coûte {job.ExamFee} F";
             if (job.Field != null && LevelIn(job.Field) < job.Required) return $"Demande : {Degree.Of(job.Required).Name}, {job.Field.Name}";
+            if (job.Craft != null && Skills.Level(job.Craft.Value) < job.CraftLevel) return $"Demande : {Skills.NameOf(job.Craft.Value)}, niveau {job.CraftLevel}";
             if (Funds < job.Investment) return $"Il faut {job.Investment} F pour se lancer";
             return null;
         }
@@ -622,6 +629,8 @@ namespace SimsBabi.Core
         public float CommuteMinutes => City.CommuteMinutes(Commune.Id, Job.CommuneId);
         public int CommuteCost => 2 * City.Fare(Commune.Id, Job.CommuneId);
 
+        const int SkillPerWorkDay = 25;
+
         void UpdateWork()
         {
             if (Job == null || !HasHome || Law.IsJailed || !Clock.IsWorkDay || Player.LastWorkDay == Clock.Day) return;
@@ -653,6 +662,7 @@ namespace SimsBabi.Core
             Report(Wish.Deeds.Earned, pay);
             Report(Wish.Deeds.DayWorked);
             DaysWorked++;
+            if (Job.Craft != null) Skills.Gain(Job.Craft.Value, SkillPerWorkDay);
             if (DaysWorked % WorkDaysPerRaise == 0 && JobLevel < Job.MaxLevel)
             {
                 JobLevel++;
@@ -731,6 +741,9 @@ namespace SimsBabi.Core
 
         /// <summary>Renvoie null si le meuble fonctionne, sinon la raison.</summary>
         /// <param name="visitor">L'ami qui veut s'en servir ; null pour l'habitant.</param>
+        public string WhyCannotUse(Furniture item, SimAgent visitor = null) =>
+            item.IsBroken ? $"{item.Definition.Name} : en panne." : WhyCannotUse(item.Definition, visitor);
+
         public string WhyCannotUse(FurnitureDefinition definition, SimAgent visitor = null)
         {
             if (!definition.IsUsable) return $"{definition.Name} : c'est pour l'ambiance.";
@@ -760,6 +773,10 @@ namespace SimsBabi.Core
             Provisions -= provisions;
             BurnGas(this);
         }
+
+        /// <summary>Un appareil tombe en panne, ou le potager pousse : son modèle change.</summary>
+        public event Action LooksChanged;
+        internal void ChangeLooks() => LooksChanged?.Invoke();
 
         internal void AddProvisions(int meals) => Provisions += meals;
 
@@ -806,29 +823,32 @@ namespace SimsBabi.Core
         public string WhyCannotPlace(FurnitureDefinition definition, Cell origin, int rotation)
         {
             if (IsStaying) return StayProblem;
+            if (definition.Id == Garden.FurnitureId && Owns(Garden.FurnitureId)) return "Un seul bac potager par logement.";
             var candidate = new Furniture(definition, origin, rotation);
             foreach (Cell c in candidate.Cells)
             {
                 if (!Grid.Contains(c)) return "Hors du terrain.";
-                if (definition.IsFlat ? !Grid.IsOpen(c) || RugAt(c) != null : !Grid.IsFree(c)) return "Emplacement occupé.";
+                if (definition.IsLoose ? !Grid.IsOpen(c) || LooseAt(c, definition) != null : !Grid.IsFree(c)) return "Emplacement occupé.";
+                if (definition.OnWall && !Grid.HasWallBetween(c, c + candidate.Back)) return "Il faut un mur derrière.";
+                if (definition.OnCeiling && !Grid.IsRoom(c)) return "Il faut un plafond.";
                 if (c == HomeTemplate.Entrance) return "Ça bloquerait l'entrée.";
-                if (Grid.IsPassage(c)) return "Il faut laisser passer ici.";
+                if (!definition.OnCeiling && Grid.IsPassage(c)) return "Il faut laisser passer ici.";
                 if (Extension != HomeParts.None && Mansions.Footprint(Extension, Parts).Contains(c)) return "C'est réservé aux travaux.";
                 foreach (SimAgent sim in sims)
-                    if (!definition.IsFlat && sim.IsHome && (sim.Cell == c || sim.NextCell == c)) return $"{sim.Name} est là.";
+                    if (!definition.IsLoose && sim.IsHome && (sim.Cell == c || sim.NextCell == c)) return $"{sim.Name} est là.";
                 foreach (Cell direction in HouseGrid.Directions)
                     if (candidate.Covers(c + direction) && Grid.HasWallBetween(c, c + direction))
                         return "Un mur gêne.";
             }
-            return !definition.IsFlat && candidate.AccessCells(Grid).Count == 0 ? "L'avant du meuble est bloqué." : null;
+            return !definition.IsLoose && candidate.AccessCells(Grid).Count == 0 ? "L'avant du meuble est bloqué." : null;
         }
 
         /// <summary>Pose un meuble gratuitement.</summary>
-        internal Furniture Place(FurnitureDefinition definition, Cell origin, int rotation, bool included = false)
+        internal Furniture Place(FurnitureDefinition definition, Cell origin, int rotation, bool included = false, int shade = 0)
         {
             string problem = WhyCannotPlace(definition, origin, rotation);
             if (problem != null) throw new InvalidOperationException($"{definition.Name} {origin} : {problem}");
-            var item = new Furniture(definition, origin, rotation, included);
+            var item = new Furniture(definition, origin, rotation, included, shade);
             Block(item, true);
             furniture.Add(item);
             HomeVersion++;
@@ -836,7 +856,8 @@ namespace SimsBabi.Core
             return item;
         }
 
-        public bool TryBuy(FurnitureDefinition definition, Cell origin, int rotation)
+        /// <param name="shade">Rang dans definition.Shades.</param>
+        public bool TryBuy(FurnitureDefinition definition, Cell origin, int rotation, int shade = 0)
         {
             string problem = WhyCannotPlace(definition, origin, rotation);
             if (problem == null && Funds < definition.Price) problem = "Pas assez d'argent.";
@@ -847,7 +868,7 @@ namespace SimsBabi.Core
             }
             var edit = new Edit();
             Pay(edit, definition.Price, definition.Name);
-            edit.Item = Place(definition, origin, rotation);
+            edit.Item = Place(definition, origin, rotation, false, shade);
             Remember(edit);
             Report(Wish.Deeds.FurnitureBought);
             return true;
@@ -876,11 +897,19 @@ namespace SimsBabi.Core
             FurnitureRemoved?.Invoke(item);
         }
 
-        /// <summary>Un tapis ne bouche pas le passage.</summary>
+        /// <summary>Un tapis ou un tableau ne bouche pas le passage.</summary>
         void Block(Furniture item, bool value)
         {
-            if (item.Definition.IsFlat) return;
+            if (item.Definition.IsLoose) return;
             foreach (Cell c in item.Cells) Grid.SetBlocked(c, value);
+        }
+
+        /// <summary>Il en a un, et il n'est pas en panne.</summary>
+        public bool HasWorking(string kind)
+        {
+            foreach (Furniture item in furniture)
+                if (item.Definition.Kind == kind && !item.IsBroken) return true;
+            return false;
         }
 
         /// <summary>« stove » vaut pour toutes les cuisinières.</summary>
@@ -891,18 +920,35 @@ namespace SimsBabi.Core
             return false;
         }
 
-        /// <summary>Le meuble posé là, sinon le tapis.</summary>
+        /// <summary>Le meuble posé là, sinon ce qui est accroché au-dessus, sinon le tapis.</summary>
         public Furniture FurnitureAt(Cell cell)
         {
             foreach (Furniture item in furniture)
-                if (!item.Definition.IsFlat && item.Covers(cell)) return item;
-            return RugAt(cell);
+                if (!item.Definition.IsLoose && item.Covers(cell)) return item;
+            foreach (Furniture item in furniture)
+                if (item.Definition.IsHung && item.Covers(cell)) return item;
+            foreach (Furniture item in furniture)
+                if (item.Covers(cell)) return item;
+            return null;
         }
 
-        Furniture RugAt(Cell cell)
+        /// <summary>L'appareil en panne qui couvre cette case, ou null.</summary>
+        public Furniture BrokenAt(Cell cell)
         {
             foreach (Furniture item in furniture)
-                if (item.Definition.IsFlat && item.Covers(cell)) return item;
+                if (item.IsBroken && item.Covers(cell)) return item;
+            return null;
+        }
+
+        /// <summary>Un climatiseur et une télé partagent une case. Le serveur n'envoie que la case : rotation vaut alors 1 pour ce qui est accroché.</summary>
+        static bool IsSame(SaveData.Item saved, Furniture item) =>
+            string.IsNullOrEmpty(saved.id) ? saved.rotation == (item.Definition.IsHung ? 1 : 0) : saved.id == item.Definition.Id;
+
+        /// <summary>Un tapis, un tableau et un lustre tiennent sur la même case, mais pas deux tapis.</summary>
+        Furniture LooseAt(Cell cell, FurnitureDefinition like)
+        {
+            foreach (Furniture item in furniture)
+                if (item.Definition.IsLoose && item.Definition.IsFlat == like.IsFlat && item.Definition.OnWall == like.OnWall && item.Covers(cell)) return item;
             return null;
         }
 
@@ -1033,6 +1079,7 @@ namespace SimsBabi.Core
             Garage.SaveTo(data);
             Skills.SaveTo(data);
             Pastimes.SaveTo(data);
+            Garden.SaveTo(data);
             data.dirtyMoney = DirtyMoney;
             data.homeOpen = IsHomeOpen;
             data.lendsBedAndShower = LendsBedAndShower;
@@ -1050,11 +1097,13 @@ namespace SimsBabi.Core
                 data.furniture.Add(new SaveData.Item
                 {
                     id = item.Definition.Id, x = item.Origin.X, y = item.Origin.Y, level = item.Origin.Level,
-                    rotation = item.Rotation, included = item.Included
+                    rotation = item.Rotation, included = item.Included, broken = item.IsBroken, shade = item.Shade
                 });
             foreach (WallEdge wall in Grid.Walls) data.walls.Add(SavedWall(Grid, wall));
             foreach (Cell cell in Grid.Floors) data.floors.Add(new SaveData.Floor { x = cell.X, y = cell.Y, level = cell.Level, style = Grid.FloorOf(cell) });
             data.roof = Grid.Roof;
+            data.stairs = Grid.StairStyle;
+            data.lift = Grid.LiftStyle;
             data.lowestLevel = Grid.LowestLevel;
             data.highestLevel = Grid.HighestLevel;
             data.undoCount = UndoCount;
@@ -1115,6 +1164,9 @@ namespace SimsBabi.Core
             Garage.LoadFrom(data);
             Skills.LoadFrom(data);
             Pastimes.LoadFrom(data);
+            Garden.LoadFrom(data);
+            foreach (Furniture item in furniture) item.IsBroken = data.furniture.Exists(saved => saved.broken && saved.At() == item.Origin && IsSame(saved, item));
+            ChangeLooks();
             wishes.Clear();
             foreach (SaveData.WishState saved in data.wishes)
             {
@@ -1155,6 +1207,8 @@ namespace SimsBabi.Core
             foreach (SaveData.Wall wall in data.walls)
                 Grid.SetWall(new WallEdge(wall.x, wall.y, wall.vertical, wall.level), new WallLook((WallKind)wall.kind, (byte)wall.style, (byte)wall.paintA, (byte)wall.paintB));
             Grid.Roof = (byte)data.roof;
+            Grid.StairStyle = (byte)data.stairs;
+            Grid.LiftStyle = (byte)data.lift;
             Grid.LowestLevel = data.lowestLevel;
             Grid.HighestLevel = data.highestLevel;
             HomeTemplate.AddPassages(Grid, parts);
@@ -1164,10 +1218,11 @@ namespace SimsBabi.Core
             {
                 var origin = new Cell(saved.x, saved.y, saved.level);
                 Furniture item = before.Find(f => f.Definition.Id == saved.id && f.Origin == origin
-                    && f.Rotation == saved.rotation && f.Included == saved.included);
+                    && f.Rotation == saved.rotation && f.Included == saved.included && f.Shade == saved.shade);
                 if (item != null) before.Remove(item);
-                else added.Add(item = new Furniture(FurnitureCatalog.Get(saved.id), origin, saved.rotation, saved.included));
+                else added.Add(item = new Furniture(FurnitureCatalog.Get(saved.id), origin, saved.rotation, saved.included, saved.shade));
                 Block(item, true);
+                item.IsBroken = saved.broken;
                 furniture.Add(item);
             }
 

@@ -52,6 +52,9 @@ namespace SimsBabi.Core
             grid.LowestLevel = LowestLevel(parts);
             grid.HighestLevel = HighestLevel(parts);
             grid.Roof = 3;
+            HomeStyle style = HomeStyle.Of(world);
+            grid.StairStyle = style.Stairs;
+            grid.LiftStyle = style.Lift;
             for (int level = grid.LowestLevel; level <= grid.HighestLevel; level++) BuildLevel(world, level);
             Door(world, Entrance.X, Entrance.Y, Entrance.X, Entrance.Y + 1, 0, 1);
             AddPassages(grid, parts);
@@ -93,8 +96,10 @@ namespace SimsBabi.Core
 
         static void BuildLevel(World world, int level)
         {
+            HomeStyle style = HomeStyle.Of(world);
             void Room(int minX, int minY, int maxX, int maxY, byte floor = Finish.Marble)
             {
+                floor = floor == Finish.Marble ? style.Main : floor == Finish.Parquet ? style.Bedroom : style.Wet;
                 HomeTemplate.Room(world, minX, minY, maxX, maxY, level);
                 for (int x = minX; x <= maxX; x++)
                     for (int y = minY; y <= maxY; y++) world.Grid.SetFloor(new Cell(x, y, level), floor);
@@ -189,20 +194,43 @@ namespace SimsBabi.Core
 
         static void FurnishLevel(World world, int level, bool isIncluded)
         {
-            void Add(string id, int x, int y, int rotation = 0) => Put(world, id, x, y, rotation, isIncluded, level);
+            HomeStyle style = HomeStyle.Of(world);
+            void Add(string id, int x, int y, int rotation = 0)
+            {
+                FurnitureDefinition definition = style.Pick(world, id, level, out int shade);
+                Put(world, definition, x, y, rotation, isIncluded, level, shade);
+            }
+            void Art(int minX, int minY, int maxX, int maxY, string[] ids) => Hang(world, level, minX, minY, maxX, maxY, isIncluded, ids);
             switch (level)
             {
                 case 0:
                     // Séjour
-                    Add("giant_tv", 4, 8);
-                    Add("leather_sofa", 4, 4, 2);
-                    Add("big_rug", 4, 6);
-                    Add("marble_table", 4, 6, 2);
-                    Add("lounge_chair", 7, 5, 2);
-                    Add("arc_lamp", 7, 4);
-                    Add("library", 2, 4, 3);
-                    Add("big_plant", 2, 3, 3);
-                    Add("sculpture", 9, 3, 2);
+                    if (style.IsSideways)
+                    {
+                        // L'écran contre le mur de gauche, le canapé en face.
+                        Add("giant_tv", 2, 5, 3);
+                        Add("leather_sofa", 6, 5, 1);
+                        Add("big_rug", 4, 5, 1);
+                        Add("marble_table", 4, 5, 3);
+                        Add("lounge_chair", 3, 3, 2);
+                        Add("arc_lamp", 8, 3, 2);
+                        Add("library", 5, 8);
+                        Add("sculpture", 4, 8);
+                        Add("big_plant", 2, 3, 2);
+                        Add("big_plant", 9, 3, 2);
+                    }
+                    else
+                    {
+                        Add("giant_tv", 4, 8);
+                        Add("leather_sofa", 4, 4, 2);
+                        Add("big_rug", 4, 6);
+                        Add("marble_table", 4, 6, 2);
+                        Add("lounge_chair", 7, 5, 2);
+                        Add("arc_lamp", 7, 4);
+                        Add("library", 2, 4, 3);
+                        Add("big_plant", 2, 3, 3);
+                        Add("sculpture", 9, 3, 2);
+                    }
                     // Cuisine
                     Add("fitted_kitchen", 2, 11);
                     Add("smart_fridge", 5, 11);
@@ -224,6 +252,11 @@ namespace SimsBabi.Core
                     // Jardin
                     Add("garden_lounge", 18, 1);
                     Add("summer_kitchen", 18, 11);
+                    // Aux murs et au plafond
+                    Add(style.Ceiling, 14, 4);
+                    Art(2, 3, 9, 11, style.LivingArt);
+                    Art(10, 6, 15, 8, style.BedroomArt);
+                    Art(10, 9, 15, 11, style.GuestArt);
                     break;
 
                 case 1:
@@ -253,6 +286,9 @@ namespace SimsBabi.Core
                     Add("library", 11, 11);
                     Add("vanity", 15, 8, 1);
                     Add("big_plant", 10, 8, 2);
+                    Art(8, 3, 9, 11, style.LandingArt);
+                    Art(2, 3, 7, 7, style.BedroomArt);
+                    Art(10, 3, 15, 7, style.GuestArt);
                     break;
 
                 case 2:
@@ -277,6 +313,8 @@ namespace SimsBabi.Core
                     Add("sun_lounger", 13, 4);
                     Add("big_plant", 11, 3, 2);
                     Add("big_plant", 15, 8);
+                    Add(style.Ceiling, 4, 9);
+                    Art(2, 3, 7, 11, style.LivingArt);
                     break;
 
                 case -1:
@@ -301,6 +339,8 @@ namespace SimsBabi.Core
                     Add("jacuzzi", 14, 7, 1);
                     Add("library", 11, 11);
                     Add("big_plant", 10, 7, 2);
+                    Art(2, 3, 9, 11, new[] { "framed_jersey", "neon_sign", "wood_panel" });
+                    Art(10, 7, 15, 11, style.BedroomArt);
                     break;
             }
         }

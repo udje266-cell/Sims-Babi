@@ -177,6 +177,19 @@ namespace SimsBabi.Core
         }
 
         static void Put(World world, string id, int x, int y, int rotation = 0, bool isIncluded = true, int level = 0) =>
-            world.Place(FurnitureCatalog.Get(id), new Cell(x, y, level), rotation, isIncluded);
+            Put(world, FurnitureCatalog.Get(id), x, y, rotation, isIncluded, level, ShadeOf(world, id));
+
+        static void Put(World world, FurnitureDefinition definition, int x, int y, int rotation, bool isIncluded, int level, int shade) =>
+            world.Place(definition, new Cell(x, y, level), rotation, isIncluded, shade);
+
+        /// <summary>D'une commune à l'autre, les canapés, les lits et les tables n'ont pas la même couleur.</summary>
+        static int ShadeOf(World world, string id)
+        {
+            if (world.Commune == null || Mansions.IsMansion(world.Housing)) return 0;
+            int count = FurnitureCatalog.Get(id).Shades.Count;
+            for (int i = 0; count > 0 && i < Abidjan.City.Communes.Count; i++)
+                if (Abidjan.City.Communes[i] == world.Commune) return (i + (int)world.Housing) % count;
+            return 0;
+        }
     }
 }

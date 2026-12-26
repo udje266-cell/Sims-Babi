@@ -68,6 +68,10 @@ Le protocole passe à la version 8 : les anciennes versions du jeu ne peuvent pl
 - **Le partage** (`Pastimes`, `Serveur/Pastimes.cs`) : le mini-jeu tourne sur le téléphone et rend une note de 0 à 100. Le serveur prend les provisions, choisit le poisson, décide des gains, et compte zéro pour une note rendue trop vite. Un client modifié peut donc avoir toujours la meilleure note, jamais plus.
 - **Cuisine** (`Recipes`, `CookScreen`) : toucher sa cuisinière ouvre six recettes. Chaque geste est un trait à arrêter dans le vert. « Cuisiner sans jouer » garde l'ancien plat rapide.
 - **Pêche** (`Fish`, `Shore`, `FishScreen`) : au bord de l'eau, dans sept communes. Le thon et le barracuda ne sont qu'à Port-Bouët. Une prise coûte 10 points d'énergie : c'est ce qui limite les gains d'une journée.
+- **Réparation** (`Repairs`, `RepairScreen`) : une panne d'appareil électrique par jour au plus, quatre fois plus probable au lendemain d'un délestage. On rebranche quatre fils contre la montre, pièces à 4 % du prix, ou on paie un technicien à 18 %. L'état de panne voyage avec le meuble.
+- **Jardinage** (`Garden`, `GardenScreen`) : un bac potager par logement et quatre cultures. Un arrosage par jour fait pousser d'un jour ; la qualité moyenne des arrosages fait la récolte, de 40 à 100 %. Les modèles `garden_*` montrent la pousse dans la maison.
+
+- **Métiers de savoir-faire** (`Job.Craft`) : deux par compétence, sans diplôme. Le premier s'ouvre au niveau 2 ou 3, le second au niveau 6 ou 7, souvent à son compte. Une journée de travail donne 25 points.
 
 ## Visites entre amis
 - L'habitant d'une maison et ses visiteurs vivent dans la même partie (`World`) : celle de l'hôte, sur le serveur. Un visiteur est un `SimAgent` de plus, relié à sa propre partie (`Own`) pour ses besoins, son argent et ses messages (`Core/Visits.cs`).
@@ -101,6 +105,9 @@ Un geste de l'éditeur est un `Stroke` : l'outil, le modèle, un départ et une 
 
 - Un locataire change murs, portes, fenêtres, sols et peinture. Agrandir et changer le toit demande d'être propriétaire. Le terrain gagné se paie au prix de la commune, avec de l'argent propre, et s'ajoute à la valeur du logement.
 - Il faut toujours pouvoir entrer, et personne ne doit se retrouver enfermé.
+- Le choix d'un escalier ou d'un ascenseur est un geste comme un autre (`EditTool.Stairs`, `EditTool.Lift`), payé par volée ou par cabine et gardé dans `HouseGrid`.
+- Un objet accroché (`Furniture.IsLoose`) ne prend pas la case : un meuble peut être dessous. Il faut un mur plein derrière lui, et le décrocher avant de casser ce mur.
+- La couleur d'un meuble est un rang dans `FurnitureDefinition.Shades`, 0 = celle du modèle. Elle voyage avec la rotation (`Protocol.TurnAndShade`). Au dessin, seule la matière `Dye` du modèle est changée (`Shapes.Dyed`).
 - Annuler et refaire (40 gestes, meubles compris) rendent l'argent là d'où il venait. L'historique vit sur le serveur ; il s'efface quand on change de logement, et un geste de plus de quatre heures de jeu ne s'annule plus.
 
 ## Maisons dans la rue
@@ -111,7 +118,7 @@ Chaque commune a de 10 à une vingtaine de parcelles (`Core/Online/Plots.cs`), c
 - Le serveur n'envoie que le dehors (`Facade.Of`) : forme, murs extérieurs, ouvertures, peinture de la façade et toit. Cloisons, sols, meubles et sous-sol ne partent pas. Un joueur bloqué ne voit pas la maison.
 - Sur le téléphone, `StreetHouses` construit la maison avec `HouseShell`, comme chez soi, et la met à la place du bâtiment du décor. Une maison trop grande pour sa parcelle est montrée plus petite.
 
-Le protocole passe à la version 14, puis 17 avec les maisons de luxe. La façade garde les étages, les terrasses et les garde-corps ; la piscine et le sous-sol ne se voient pas de la rue.
+Le protocole passe à la version 14, puis 17 avec les maisons de luxe et 18 avec les couleurs de la boutique. La façade garde les étages, les terrasses et les garde-corps ; la piscine et le sous-sol ne se voient pas de la rue.
 
 ## Conduite
 - `Drive` fait avancer une voiture par pas de 50 ms. Le téléphone du conducteur et le serveur font le même calcul : la voiture répond tout de suite, le serveur garde le dernier mot.
