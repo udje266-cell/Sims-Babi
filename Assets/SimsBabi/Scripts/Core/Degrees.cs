@@ -46,7 +46,7 @@ namespace SimsBabi.Core
         public string Picture;
 
         public static readonly StudyField
-            Finance = new StudyField { Name = "Finance", Picture = "pieces", Description = "Compter, prévoir et placer l'argent des autres." },
+            Finance = new StudyField { Name = "Finance", Picture = "pieces", Description = "Compter et placer l'argent des autres." },
             Health = new StudyField { Name = "Santé", Picture = "sante", Description = "Soigner, du dispensaire à l'hôpital." },
             Computing = new StudyField { Name = "Informatique", Picture = "desk", Description = "Réparer, coder, puis inventer." },
             Law = new StudyField { Name = "Droit", Picture = "droit", Description = "Les contrats, les procès et la justice." },

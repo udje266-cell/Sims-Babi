@@ -48,6 +48,9 @@ namespace SimsBabi.Server.Tests
 
         static OnlineClient NewClient(string name) => new OnlineClient($"ws://{Address}/jeu", "", name, new PlayerLook());
 
+        /// <summary>Joueurs visibles, sans les policiers du serveur.</summary>
+        static int Seen(OnlineClient client) => client.Players.Values.Count(player => !player.IsOfficer);
+
         static void Until(Func<bool> condition, string what, params OnlineClient[] clients)
         {
             var watch = Stopwatch.StartNew();
@@ -69,7 +72,7 @@ namespace SimsBabi.Server.Tests
                 client.Do(ActionKind.MoveHome, "yopougon", (int)HousingType.Studio);
                 client.Do(ActionKind.GoOut);
             }
-            Until(() => aya.Players.Count == 2 && koffi.Players.Count == 2, "se voir", aya, koffi);
+            Until(() => Seen(aya) == 2 && Seen(koffi) == 2, "se voir", aya, koffi);
             string token = aya.Token, id = aya.PlayerId;
 
             aya.MoveTo(new MapPoint(45f, 8f));
@@ -97,7 +100,7 @@ namespace SimsBabi.Server.Tests
             Stop();
             Until(() => !aya.IsConnected && !koffi.IsConnected, "panne", aya, koffi);
             Start();
-            Until(() => aya.IsConnected && koffi.IsConnected && aya.Players.Count == 2, "retour", aya, koffi);
+            Until(() => aya.IsConnected && koffi.IsConnected && Seen(aya) == 2, "retour", aya, koffi);
             Assert.That(aya.Token, Is.EqualTo(token));
             Assert.That(aya.PlayerId, Is.EqualTo(id));
             Assert.That(aya.Friends.Single().Name, Is.EqualTo("Koffi"));
