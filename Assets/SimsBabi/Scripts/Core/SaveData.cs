@@ -67,12 +67,6 @@ namespace SimsBabi.Core
 
             /// <summary>Courses faites, somme des étoiles et nombre de notes.</summary>
             public int rides, stars, rated;
-
-            /// <summary>Fin de la location, en minutes de jeu, ou 0 pour une voiture à soi.</summary>
-            public double rentedUntil;
-
-            /// <summary>Courses faites, et somme des étoiles reçues.</summary>
-            public int rides, stars, rated;
         }
 
         /// <summary>À augmenter si le format change de façon incompatible.</summary>
