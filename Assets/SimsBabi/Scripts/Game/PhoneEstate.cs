@@ -95,7 +95,7 @@ namespace SimsBabi.Game
             get
             {
                 var parts = new List<string> { wantedType.HasValue ? ShortLabel(wantedType.Value) : "Toutes tailles" };
-                if (!IsStayTab) parts.Add(kind == SaleKind.Land ? "terrain à bâtir" : IsFurnished ? "meublé" : "vide");
+                if (!IsStayTab) parts.Add(kind == SaleKind.Land ? "terrain" : IsFurnished ? "meublé" : "vide");
                 if (isInBudget) parts.Add("mon budget");
                 return string.Join(", ", parts);
             }

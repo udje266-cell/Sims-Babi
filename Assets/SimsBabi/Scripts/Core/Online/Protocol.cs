@@ -366,7 +366,7 @@ namespace SimsBabi.Core.Online
             Add(data.siteCommuneId).Add((byte)data.siteHousing).Add((byte)data.siteStage);
             writer.Write(data.worksUntil);
             Add(data.main.communeId).Add((byte)data.main.housing).Add(data.main.bill);
-            Add(data.jobId).Add(data.jobLevel);
+            Add(data.jobId).Add(data.jobLevel).Add(data.daysWorked);
             Add((byte)data.wanted).Add((byte)data.arrests).Add(data.recordUntilDay).Add(data.clues);
             writer.Write(data.jailUntil);
             Add((byte)(data.tontine.IsActive ? 1 : 0)).Add((byte)data.tontine.RoundsDone);
@@ -542,7 +542,7 @@ namespace SimsBabi.Core.Online
                 rent = Int(), deposit = Int(), debt = Int(), unpaidMonths = Byte(),
                 isOwner = Byte() == 1, homePrice = Int(), stayUntil = reader.ReadDouble(),
                 siteCommuneId = Text(), siteHousing = Byte(), siteStage = Byte(), worksUntil = reader.ReadDouble(),
-                main = new SaveData.Place { communeId = Text(), housing = Byte(), bill = Int() }, jobId = Text(), jobLevel = Int(),
+                main = new SaveData.Place { communeId = Text(), housing = Byte(), bill = Int() }, jobId = Text(), jobLevel = Int(), daysWorked = Int(),
                 wanted = Byte(), arrests = Byte(), recordUntilDay = Int(), clues = Float(), jailUntil = reader.ReadDouble(),
                 tontine = new Tontine { IsActive = Byte() == 1, RoundsDone = Byte() },
                 friendship = Float(), persona = Text(), pendingEventId = Text(), powerBackAt = reader.ReadDouble(), garage = Garage()

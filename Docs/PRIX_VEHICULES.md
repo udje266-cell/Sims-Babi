@@ -28,11 +28,12 @@ Moto Au Max : seulement une occasion de 2018 à 1 200 000 à Cocody ; elle ne se
 ## Crédit auto
 - Taux de 8 à 14 % par an selon la banque ([Erooamba](https://erooamba.com/simulateurs/credit-auto)) : le jeu prend 11 %.
 - Apport de 10 à 30 %, durée de 12 à 60 mois ([GoAfrica](https://www.goafricaonline.com/ci/articles/1004-financement-voiture-occasion-cote-ivoire)) : le jeu propose 20 ou 40 % d'apport, sur 24, 36, 48 ou 60 mois de jeu.
-- La mensualité ne dépasse pas 33 % du salaire (choix du jeu). Un métier illégal ne donne pas de crédit.
+- La mensualité ne dépasse pas 33 % du salaire. Un métier illégal ne donne pas de crédit.
+- Ancienneté : 7 journées de travail dans le même métier, soit un mois de jeu. En vrai, les banques demandent 6 mois à 1 an ([Voiture Côte d'Ivoire](https://www.voiture-cotedivoire.com/financement-credit-auto-cote-divoire/)), salaire domicilié et trois derniers bulletins ([BDU](https://bduci.com/pret-auto/)).
 - Deux mensualités impayées de suite : la banque reprend la voiture.
 
 ## Couleurs des woro-woros
 - Vert à Adjamé, Attécoubé, Marcory et Koumassi, jaune à Cocody, jaune au bas de caisse bleu à Port-Bouët, beige à deux bandes marron à Abobo, bleu à Yopougon ([Le360 Afrique](https://afrique.le360.ma/cote-divoire/economie/2021/12/27/36497-cote-divoire-les-woro-woro-ces-taxis-communaux-populaires-dabidjan-36497/)).
 - Orange à Bingerville depuis 2020 ([Fraternité Matin](https://www.fratmat.info/article/201840/regions/bingerville/le-conseil-municipal-modernise-le-transport-urbain)).
-- Vert à Treichville : à confirmer, la seule source les dit verts puis bleu foncé ([Mondoblog, 2017](https://iciela.mondoblog.org/2017/07/18/abidjan-langle-de-couleur-de-taxis-communaux/)).
+- Bleu à Treichville (confirmé par l'auteur du jeu).
 - Les variantes beige, à bande bleue et orange sont repeintes par `Outils/woro_couleurs.py`.

@@ -22,12 +22,12 @@ namespace SimsBabi.Core.Online
             switch (communeId)
             {
                 case "cocody": return Yellow;
+                case "treichville":
                 case "yopougon": return "woro_bleu";
                 case "adjame":
                 case "attecoube":
                 case "marcory":
-                case "koumassi":
-                case "treichville": return "woro_vert";
+                case "koumassi": return "woro_vert";
                 case "abobo": return "woro_beige";
                 case "port-bouet": return "woro_bande";
                 case "bingerville": return "woro_orange";

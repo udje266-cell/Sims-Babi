@@ -840,6 +840,28 @@ namespace SimsBabi.Server.Tests
         }
 
         [Test]
+        public void Land_IsBuiltThroughThePhone_AndShownToTheOwner()
+        {
+            Phone aya = Join("Aya");
+            Do(aya, ActionKind.MoveHome, "abobo", (int)HousingType.Studio);
+            aya.World.Earn(5000000);
+            Do(aya, ActionKind.BuyLand, "abobo", (int)HousingType.Studio);
+            Assert.That(aya.World.HasSite, Is.False, "il faut un téléphone et une puce");
+            aya.World.Phone.BuyHandset(Handset.All[1]);
+            aya.World.Phone.BuySim(Operator.Find("atn"));
+            Do(aya, ActionKind.BuyLand, "abobo", (int)HousingType.Studio);
+            Do(aya, ActionKind.Build);
+            Assert.That(aya.World.IsBuilding);
+            Wait(1);
+            World shown = Mirror(aya);
+            Assert.That(shown.SiteCommune.Id, Is.EqualTo("abobo"));
+            Assert.That(shown.SiteStage, Is.EqualTo(BuildStage.Land));
+            Assert.That(shown.IsBuilding);
+            Do(aya, ActionKind.MoveIn);
+            Assert.That(aya.World.IsOwner, Is.False, "la maison n'est pas finie");
+        }
+
+        [Test]
         public void Stay_EndsDuringTheAbsence_AndPutsVisitorsOutside()
         {
             (Phone aya, Phone koffi) = Neighbours();

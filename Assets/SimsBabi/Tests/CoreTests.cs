@@ -900,6 +900,10 @@ namespace SimsBabi.Core.Tests
             data.jobLevel = 3;
             world = World.Load(Abidjan.City, data, 1);
             Assert.GreaterOrEqual(world.Salary, CarLoan.Of(model, deal).SalaryNeeded);
+            StringAssert.Contains("jours de travail", world.Garage.WhyCannotBuy(model, deal));
+            StringAssert.Contains("manque", world.Garage.WhyCannotBuy(model, CarLoan.Encode(2, true, 0, 0)), "au comptant, rien d'autre que l'argent");
+            data.daysWorked = CarLoan.WorkDaysNeeded;
+            world = World.Load(Abidjan.City, data, 1);
             Assert.IsNull(world.Garage.WhyCannotBuy(model, deal));
             int before = world.Funds;
             Assert.IsTrue(world.Garage.Buy(model, deal));
@@ -924,6 +928,51 @@ namespace SimsBabi.Core.Tests
             world.Garage.CloseMonth(true);
             Assert.IsNull(world.Garage.Car);
             Assert.AreEqual(0, world.Garage.LoanLeft);
+        }
+
+        [Test]
+        public void Land_IsBuiltStepByStep()
+        {
+            World world = NewWorld(200000000);
+            Commune commune = Abidjan.City.Find("bingerville");
+            int price = Estate.Price(commune, HousingType.Villa, false), before = world.Funds;
+            Assert.IsNotNull(world.WhyCannotBuild(), "pas encore de terrain");
+            Assert.IsTrue(world.BuyLand(commune, HousingType.Villa));
+            Assert.IsFalse(world.BuyLand(commune, HousingType.Studio), "un seul chantier");
+            Assert.AreEqual("abobo", world.Commune.Id, "il garde son logement pendant les travaux");
+            int land = before - world.Funds;
+            Assert.Less(world.SiteResale, land, "revendre fait perdre un peu");
+            for (BuildStage stage = BuildStage.Foundations; stage <= BuildStage.Finished; stage++)
+            {
+                Assert.IsNotNull(world.WhyCannotMoveIn());
+                Assert.IsTrue(world.Build(), stage.ToString());
+                Assert.IsFalse(world.Build(), "les maçons travaillent déjà");
+                world = World.Load(Abidjan.City, world.Save(), 1);
+                Assert.IsTrue(world.IsBuilding);
+                world.AdvanceTo(world.Clock.TotalMinutes + Works.Minutes(stage) + 5, true);
+                Assert.AreEqual(stage, world.SiteStage);
+            }
+            Assert.Less(Works.Spent(commune, HousingType.Villa, BuildStage.Finished), price, "construire coûte moins cher qu'acheter");
+            Assert.IsTrue(world.MoveIn());
+            Assert.AreEqual("bingerville", world.Commune.Id);
+            Assert.IsTrue(world.IsOwner);
+            Assert.IsFalse(world.HasSite);
+        }
+
+        [Test]
+        public void Land_RefusesDirtyMoney_AndCanBeSold()
+        {
+            World world = NewWorld(200000000);
+            Commune commune = Abidjan.City.Find("bingerville");
+            SaveData data = world.Save();
+            data.dirtyMoney = data.money;
+            World thief = World.Load(Abidjan.City, data, 1);
+            Assert.IsFalse(thief.BuyLand(commune, HousingType.Villa));
+            Assert.IsTrue(world.BuyLand(commune, HousingType.Villa));
+            int funds = world.Funds, resale = world.SiteResale;
+            Assert.IsTrue(world.SellLand());
+            Assert.AreEqual(funds + resale, world.Funds);
+            Assert.IsFalse(world.HasSite);
         }
 
         [Test]

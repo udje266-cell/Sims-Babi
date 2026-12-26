@@ -140,6 +140,9 @@ namespace SimsBabi.Core
         /// <summary>Taux d'une année, et part du salaire qu'une banque accepte.</summary>
         public const int RatePercent = 11, SalaryPercent = 33;
 
+        /// <summary>Ancienneté demandée : un mois de jeu dans le même métier.</summary>
+        public const int WorkDaysNeeded = 7;
+
         /// <summary>Apport en pour cent du prix, 100 pour payer d'un coup ; puis durée en mois.</summary>
         public static readonly int[] Deposits = { 100, 20, 40 };
         public static readonly int[] Durations = { 24, 36, 48, 60 };
@@ -291,6 +294,8 @@ namespace SimsBabi.Core
             if (Car != null) return IsRented ? $"Rends d'abord la {Car.Noun} louée" : $"Vends d'abord ta {Car.Noun}";
             CarLoan loan = CarLoan.Of(model, deal);
             if (loan.IsLoan && world.Salary < loan.SalaryNeeded) return $"La banque demande un salaire de {Francs.Of(loan.SalaryNeeded)}";
+            int days = CarLoan.WorkDaysNeeded - world.DaysWorked;
+            if (loan.IsLoan && days > 0) return $"Encore {days} jour{(days > 1 ? "s" : "")} de travail pour la banque";
             int missing = loan.Deposit - (world.Funds - world.DirtyMoney);
             if (missing <= 0) return null;
             return missing <= world.DirtyMoney ? "Le vendeur refuse l'argent sans origine connue" : $"Il manque {Francs.Of(missing)}";
