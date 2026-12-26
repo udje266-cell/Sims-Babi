@@ -1110,7 +1110,7 @@ namespace SimsBabi.Core
             Skills.LoadFrom(data);
             Pastimes.LoadFrom(data);
             Garden.LoadFrom(data);
-            foreach (Furniture item in furniture) item.IsBroken = data.furniture.Exists(saved => saved.broken && saved.Origin == item.Origin);
+            foreach (Furniture item in furniture) item.IsBroken = data.furniture.Exists(saved => saved.broken && saved.At() == item.Origin);
             ChangeLooks();
             wishes.Clear();
             foreach (SaveData.WishState saved in data.wishes)

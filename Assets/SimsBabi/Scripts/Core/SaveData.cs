@@ -13,7 +13,7 @@ namespace SimsBabi.Core
             public string id;
             public int x, y, level, rotation;
             public bool included, broken;
-            public Cell Origin => new Cell(x, y, level);
+            public Cell At() => new Cell(x, y, level);
         }
 
         [Serializable]

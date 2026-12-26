@@ -413,7 +413,7 @@ namespace SimsBabi.Core.Online
             Add(data.cropId ?? "").Add((byte)data.cropDays).Add((short)data.cropCare).Add(data.wateredDay);
             List<SaveData.Item> broken = data.furniture.FindAll(item => item.broken);
             Add((byte)broken.Count);
-            foreach (SaveData.Item item in broken) Add(Protocol.Encode(item.Origin));
+            foreach (SaveData.Item item in broken) Add(Protocol.Encode(item.At()));
             Add((byte)data.wishes.Count);
             foreach (SaveData.WishState wish in data.wishes) Add(wish.id).Add(wish.done);
             return this;
