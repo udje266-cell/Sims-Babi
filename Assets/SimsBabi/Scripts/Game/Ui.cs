@@ -22,7 +22,7 @@ namespace SimsBabi.Game
         // Style « Verre » : des vitres sombres posées sur le décor, et une seule couleur vive pour agir.
         public static readonly Color Panel = new Color(0.05f, 0.075f, 0.12f, 0.74f);
         /// <summary>Fond des fenêtres : presque opaque, le texte du dessous ne doit pas gêner la lecture.</summary>
-        public static readonly Color Window = new Color(0.06f, 0.08f, 0.125f, 0.95f);
+        public static readonly Color Window = new Color(0.06f, 0.08f, 0.125f, 0.98f);
         /// <summary>Carte ou bouton secondaire, posé sur une vitre.</summary>
         public static readonly Color Card = new Color(1f, 1f, 1f, 0.1f);
         public static readonly Color Disabled = new Color(1f, 1f, 1f, 0.05f);
