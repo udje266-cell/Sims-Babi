@@ -17,6 +17,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 UnityEngine.Resources.Folder = args[0];
+if (args.Length > 2) Screen.width = int.Parse(args[2]);
 var camera = new GameObject("Caméra").AddComponent<Camera>();
 var sun = new GameObject("Soleil").AddComponent<Light>();
 var host = new GameObject("Jeu");
@@ -140,7 +141,7 @@ void Save(string file)
         ui.Add(new
         {
             x = r.x, y = 900f - r.y - r.height, w = r.width, h = r.height, color = graphic.color.Array, sprite = image?.sprite?.name,
-            fill = image?.type == Image.Type.Filled ? image.fillAmount : 1f, text = text?.text, size = text?.fontSize, align = text?.alignment.ToString(),
+            fill = image?.type == Image.Type.Filled ? image.fillAmount : 1f, corner = image?.type == Image.Type.Sliced ? 48f / image.pixelsPerUnitMultiplier : 0f, keep = image?.preserveAspect, text = text?.text, font = text?.font?.name, size = text?.fontSize, align = text?.alignment.ToString(),
             clip = clip is { } c ? new[] { c.x, 900f - c.yMax, c.width, c.height } : null,
             points = shape?.Points.SelectMany(p => new[] { origin.x + p.x, 900f - origin.y - p.y }), tints = shape?.Colors.Select(c => c.Array), triangles = shape?.Triangles
         });
@@ -195,6 +196,9 @@ for (string line = Console.ReadLine(); line != null; line = Console.ReadLine())
             rig.LookAt(new Vector3(V(1), 0f, V(2)), V(3), V(4), V(5));
             Method("SetDaylight").Invoke(manager, new object[] { 10f });
             Frame();
+            break;
+        case "evenement":
+            ((Sheet)typeof(GameManager).GetField("sheet", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(manager)).ShowEvent(SimsBabi.Core.LifeEvents.Find(rest));
             break;
         case "image": Save(rest); break;
         default: throw new Exception($"Commande inconnue : {line}");

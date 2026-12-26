@@ -22,15 +22,15 @@ namespace SimsBabi.Game
         {
             this.client = client;
             RectTransform root = Ui.Fill(parent, "Messages");
-            RectTransform panel = Ui.Anchored(root, new Vector2(0.5f, 1f), new Vector2(0f, -100f), new Vector2(720f, 60f), new Color(0.98f, 0.97f, 0.93f, 0.97f));
+            RectTransform panel = Ui.Anchored(root, new Vector2(0.5f, 1f), new Vector2(0f, -226f), new Vector2(800f, 76f), Ui.Selected);
             panel.GetComponent<Image>().raycastTarget = false;
-            message = Ui.Label(panel, new Rect(16f, 0f, 688f, 60f), "", 24, new Color(0.1f, 0.18f, 0.25f), TextAnchor.MiddleCenter);
+            message = Ui.Label(panel, new Rect(20f, 0f, 760f, 76f), "", 27, Ui.Ink, TextAnchor.MiddleCenter);
             toast = panel.gameObject;
             toast.SetActive(false);
 
-            RectTransform lost = Ui.Anchored(root, Vector2.one * 0.5f, Vector2.zero, new Vector2(720f, 110f), Ui.Panel);
-            offlineText = Ui.Label(lost, new Rect(20f, 0f, 680f, 110f), "", 28, null, TextAnchor.MiddleCenter);
-            restart = Ui.Button(lost, new Rect(160f, 122f, 400f, 76f), "Revenir à l'accueil", Ui.Green, onRestart, 28).gameObject;
+            RectTransform lost = Ui.Anchored(root, Vector2.one * 0.5f, Vector2.zero, new Vector2(800f, 130f), Ui.Window);
+            offlineText = Ui.Label(lost, new Rect(24f, 0f, 752f, 130f), "", 30, null, TextAnchor.MiddleCenter);
+            restart = Ui.Button(lost, new Rect(180f, 148f, 440f, 96f), "Revenir à l'accueil", Ui.Accent, onRestart, 30).gameObject;
             restart.SetActive(false);
             offline = lost.gameObject;
             client.NoticeReceived += messages.Enqueue;

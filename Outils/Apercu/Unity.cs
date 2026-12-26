@@ -22,6 +22,7 @@ namespace UnityEngine
         public static float InverseLerp(float a, float b, float v) => Clamp01((v - a) / (b - a));
         public static float Exp(float v) => MathF.Exp(v);
         public static float Ceil(float v) => MathF.Ceiling(v);
+        public static float Floor(float v) => MathF.Floor(v);
         public static float Tan(float v) => MathF.Tan(v);
         public static float Sin(float v) => MathF.Sin(v);
         public const float PI = MathF.PI;
@@ -450,9 +451,9 @@ namespace UnityEngine
             else if (path.StartsWith("Textures/Modeles/") || path.EndsWith("_loin")) return null;
             else if (File.Exists($"{Folder}/{path}.png")) loaded = new Texture2D();
             else if (File.Exists($"{Folder}/{path}.txt")) loaded = new TextAsset { text = File.ReadAllText($"{Folder}/{path}.txt") };
-            else if (File.Exists($"{Folder}/{path}.ttf")) loaded = new Font();
+            else if (File.Exists($"{Folder}/{path}.ttf") || File.Exists($"{Folder}/{path}.otf")) loaded = new Font();
             if (loaded is null) throw new FileNotFoundException(path);
-            loaded.name = Path.GetFileName(path);
+            loaded.name = path.StartsWith("Objets/") ? path : Path.GetFileName(path);
             Cache[path] = loaded;
             return (T)loaded;
         }
@@ -464,7 +465,7 @@ namespace UnityEngine
     public class RequireComponent : Attribute { public RequireComponent(Type type) { } }
     public enum RenderMode { ScreenSpaceOverlay }
     public class Canvas : Behaviour { public RenderMode renderMode; }
-    public enum TextAnchor { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter, MiddleRight }
+    public enum TextAnchor { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter, MiddleRight, LowerLeft, LowerCenter, LowerRight }
     public static class RectTransformUtility
     {
         public static bool ScreenPointToLocalPointInRectangle(RectTransform rect, Vector2 screen, Camera camera, out Vector2 local)
@@ -498,7 +499,7 @@ namespace UnityEngine.UI
         public enum FillMethod { Radial360 = 4 }
         public enum Origin360 { Bottom, Right, Top, Left }
         public Sprite sprite; public Type type; public FillMethod fillMethod; public int fillOrigin;
-        public float fillAmount = 1, pixelsPerUnitMultiplier = 1;
+        public float fillAmount = 1, pixelsPerUnitMultiplier = 1; public bool preserveAspect;
     }
     public class Text : Graphic
     {
