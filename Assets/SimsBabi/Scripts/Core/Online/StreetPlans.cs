@@ -38,7 +38,7 @@ namespace SimsBabi.Core.Online
             .Put("immeuble_balcons", 8, 38, 0).Put("cour", 22, 38, 0).Put("immeuble_balcons", 36, 38, 0)
             .Put("affiche", 48.5f, 21.5f, 0, "pub_mandarine")
             // Le centre commercial.
-            .Put("centre_commercial", 74, 33, 0, "mall_kosmoss").Put("palmier_a", 61.5f, 20, 20).Put("palmier_b", 86, 20, 200)
+            .Put("centre_commercial", 74, 33, 0, "galaxie_yop").Put("palmier_a", 61.5f, 20, 20).Put("palmier_b", 86, 20, 200)
             .Put("voiture", 66, 21, 0).Put("woro_bleu", 69.5f, 21, 0).Put("voiture", 80, 21, 180)
             // Trottoir d'en face.
             .Put("kiosque", 8, 6, 180, "mandarine").Put("kiosque", 14, 6, 180, "coiffure").Put("etals_vivres", 23, 6, 180)
@@ -49,7 +49,7 @@ namespace SimsBabi.Core.Online
             .Put("passage_pieton", 41, 14.5f, 0).Lamps(3, 20.2f, 21, 0, 3).Poles(5, 9.4f, 24, 4)
             .Put("vendeuse", 23, 8.5f, 0).Put("passant", 40, 20.6f, 150).Put("danseuse", 29, 26, 160).Put("danseur", 31.3f, 25.5f, 200)
             .Seated(12, 22).Seated(31, 22).Put("vendeur", 43.5f, 23, 0).Put("passante", 62, 24, 120)
-            .Place("Rue Duchesse", 30, 19).Place("Kosmoss Mall", 74, 25).Place("Garba 50 Degrés", 41, 22).Place("Pont de l'autoroute", 55, 56).Build();
+            .Place("Rue Duchesse", 30, 19).Place("Galaxie Yop", 74, 25).Place("Garba 50 Degrés", 41, 22).Place("Pont de l'autoroute", 55, 56).Build();
 
         /// <summary>Le grand rond-point : gare des gbakas d'un côté, marché de l'autre, la mairie en face.</summary>
         static StreetMap Abobo() => new Plan("abobo", 80, 72, 27, 25, Laterite)
@@ -212,9 +212,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Le grand boulevard et ses galeries marchandes, puis la rue des restos de la Zone 4.</summary>
         static StreetMap Marcory() => new Plan("marcory", 156, 62, 46, 23, Paving)
             .Road(0, 4, 156, 10).Road(0, 12, 156, 18).Zone(Grass, 0, 10, 156, 12).Road(50, 18, 56, 62).Zone(Tarmac, 50, 10, 56, 12)
-            // Kap Soud et son parking.
+            // Cap Sous et son parking.
             .Zone(Tarmac, 6, 22, 44, 34).Zone(Tiles, 4, 34, 48, 38)
-            .Put("centre_commercial", 25, 45, 0, "kap_soud").Put("affiche", 4, 20.5f, 0, "pub_choko")
+            .Put("centre_commercial", 25, 45, 0, "cap_sous").Put("affiche", 4, 20.5f, 0, "pub_choko")
             .Put("voiture", 10, 30.5f, 0).Put("voiture", 14, 30.5f, 0).Put("woro", 22, 30.5f, 0).Put("voiture", 26, 30.5f, 0).Put("voiture", 34, 30.5f, 180).Put("voiture", 38, 30.5f, 0)
             .Put("voiture", 12, 24.5f, 180).Put("voiture", 20, 24.5f, 180).Put("voiture", 36, 24.5f, 180)
             .Put("palmier_a", 6, 36, 0).Put("palmier_a", 46, 36, 90).Put("palmier_b", 16, 20.2f, 0).Put("palmier_b", 30, 20.2f, 60)
@@ -223,7 +223,7 @@ namespace SimsBabi.Core.Online
             .Put("immeuble_e", 67, 29, 90, "resto_cedre").Put("immeuble_c", 67, 40, 90, "bao_bar").Put("immeuble_e", 67, 52, 90, "boulangerie")
             .Terrace(58.5f, 27, 1, 4f).Put("tablee", 58.5f, 31, 0).Put("tablee", 58.5f, 38, 0).Put("tablee", 58.5f, 42, 0).Put("tablee", 58.5f, 50, 0).Put("tablee", 58.5f, 54, 0)
             .Put("parasol", 61.5f, 34.5f, 0).Put("parasol", 61.5f, 46, 40)
-            .Put("station", 82, 27, 0, "petroleo").Put("centre_commercial", 88, 46, 0, "plece").Put("taxi", 84, 36, 90)
+            .Put("station", 82, 27, 0, "petroleo").Put("centre_commercial", 88, 46, 0, "la_plasse").Put("taxi", 84, 36, 90)
             // L'échangeur à trois niveaux : le boulevard au sol, les bretelles du pont, et la grande boucle tout en haut.
             .Zone(Grass, 104, 20, 156, 56).Zone(Water, 104, 56, 156, 62).Zone(Paving, 104, 28, 156, 32).Zone(Paving, 126, 32, 130, 56)
             .Viaduct(DeckKind.Road, 13, "pont_3", 128, 52, 7.5f, 128, 90, 7.5f, 128, 180, 7.5f, 128, 290, 7.5f)
@@ -240,7 +240,7 @@ namespace SimsBabi.Core.Online
             .Put("voiture", 18, 16.6f, 90).Put("taxi", 74, 16.6f, 90).Put("gbaka", 32, 5.4f, -90).Put("voiture", 86, 5.4f, -90).Put("voiture", 54.5f, 34, 0).Put("taxi", 51.5f, 50, 180)
             .Put("passage_pieton", 47, 15, 0).Put("passage_pieton", 47, 7, 0).Put("passage_pieton", 53, 21.5f, 90).Lamps(8, 19.2f, 18, 0, 3).Lamps(62, 19.2f, 18, 0, 2)
             .Put("passante", 24, 36, 190).Put("passant", 31, 35.5f, 150).Seated(58.5f, 31).Seated(58.5f, 42).Put("vendeur", 78, 33, 200).Put("danseuse", 61, 40, 60).Put("passante", 48, 28, 200)
-            .Place("Kap Soud", 25, 36).Place("Zone 4", 60, 36).Place("Station Pétroléo", 80, 33).Place("L'échangeur", 109, 31.5f).Build();
+            .Place("Cap Sous", 25, 36).Place("Zone 4", 60, 36).Place("Station Pétroléo", 80, 33).Place("L'échangeur", 109, 31.5f).Build();
 
         /// <summary>Le Grand Carrefour : place, marché neuf aux bandeaux orange, Djassa et ateliers d'artisans.</summary>
         static StreetMap Koumassi() => new Plan("koumassi", 92, 72, 33, 29, Laterite)

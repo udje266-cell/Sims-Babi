@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 4;
+        public const int Version = 5;
         public const int MaxPacketBytes = 16 * 1024;
         public const int MaxNameLength = 14;
         public const int MaxChatLength = 120;

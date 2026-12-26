@@ -9,7 +9,7 @@ namespace SimsBabi.Game
         /// <summary>Façade vitrée, grande enseigne, bannières ; accent de couleur propre à chaque galerie.</summary>
         void DrawMall(StreetProp prop)
         {
-            Model(prop.Sign == "mall_kosmoss" ? "centre_commercial_violet" : prop.Sign == "plece" ? "centre_commercial_rouge" : "centre_commercial_vert");
+            Model(prop.Sign == "galaxie_yop" ? "centre_commercial_violet" : prop.Sign == "la_plasse" ? "centre_commercial_rouge" : "centre_commercial_vert");
             s.Sign(prop.Sign, 0f, 10f, -6.85f, 7.6f);
         }
 

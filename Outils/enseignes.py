@@ -22,7 +22,7 @@ SIGNS = {
     'garba_50': (512, 128, '#f5c52e', '#1f3563', [('GARBA 50 DEGRÉS', '#1f3563', .55), ('Thon chaud, piment fort', R, .3)]),
     'garba_choco': (512, 128, '#0f7a4f', W, [('GARBA CHOCO', W, .55), ('Viens affamé, repars lourd', Y, .28)]),
     'garba_deluxe': (512, 128, '#1f3563', Y, [('GARBADROME DELUXE', Y, .5), ('Ici on mange assis', W, .3)]),
-    'mall_kosmoss': (512, 128, '#7a4a9c', None, [('KOSMOSS MALL', W, .8)]),
+    'galaxie_yop': (512, 128, '#7a4a9c', None, [('GALAXIE YOP', W, .8)]),
     # Kiosques
     'mandarine': (384, 96, '#ee7a22', None, [('MANDARINE MONEY', W, .62)]),
     'vague': (384, 96, '#8cc4e2', None, [('LA VAGUE  0 %', '#1f3563', .66)]),
@@ -58,8 +58,8 @@ SIGNS = {
     'rue_12': (512, 128, '#1f3563', W, [('RUE 12', W, .8)]),
     'palais_kulture': (512, 128, '#1f3563', None, [('PALAIS DE LA KULTURE', Y, .6)]),
     # Marcory
-    'kap_soud': (512, 128, '#1f8a8c', None, [('KAP SOUD', W, .9)]),
-    'plece': (512, 128, '#cc2f2f', None, [('PLÈCE', W, .9)]),
+    'cap_sous': (512, 128, '#1f8a8c', None, [('CAP SOUS', W, .9)]),
+    'la_plasse': (512, 128, '#cc2f2f', None, [('LA PLASSE', W, .9)]),
     'resto_cedre': (512, 128, '#23603a', '#f0e3c4', [('LE CÈDRE BLEU', W, .58), ('Grillades · Chawarma · Pizza', '#f2e36b', .28)]),
     'bao_bar': (512, 128, '#24262a', '#ee7a22', [('LE BAO-BAR', '#ff9a4a', .7)]),
     'boulangerie': (512, 128, '#f0e3c4', '#a8742f', [('LA BAGUETTE MAGIQUE', '#8e4a1e', .5), ('Boulangerie · Pâtisserie', '#8e4a1e', .28)]),
