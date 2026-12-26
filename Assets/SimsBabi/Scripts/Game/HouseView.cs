@@ -4,6 +4,9 @@ using UnityEngine;
 
 namespace SimsBabi.Game
 {
+    /// <summary>Cut : seuls les murs qui cachent une pièce sont coupés bas. Low : tous. Full : aucun, avec le toit posé.</summary>
+    public enum WallView { Cut, Low, Full }
+
     /// <summary>
     /// Affiche un niveau de la maison : sols, murs et meubles. Les murs qui cachent une pièce
     /// à la caméra sont coupés bas, les autres gardent leur vraie hauteur.
@@ -15,7 +18,7 @@ namespace SimsBabi.Game
         Shapes shapes;
         GameObject shell;
         int viewQuadrant = -1;
-        bool isRoofShown;
+        WallView wallView;
 
         /// <summary>Le niveau montré : on n'en voit qu'un à la fois.</summary>
         public int Level { get; private set; }
@@ -53,12 +56,11 @@ namespace SimsBabi.Game
             Rebuild();
         }
 
-        /// <param name="showRoof">Toit posé et murs entiers, pour choisir le toit ; sinon la maison reste ouverte.</param>
-        public void Show(int level, bool showRoof)
+        public void Show(int level, WallView walls)
         {
-            if (level == Level && showRoof == isRoofShown) return;
+            if (level == Level && walls == wallView) return;
             Level = level;
-            isRoofShown = showRoof;
+            wallView = walls;
             foreach (KeyValuePair<Furniture, GameObject> item in items) item.Value.SetActive(item.Key.Origin.Level == level);
             Rebuild();
         }
@@ -70,7 +72,7 @@ namespace SimsBabi.Game
             shell.transform.SetParent(transform, false);
             var builder = new MeshBuilder();
             bool isBare = world.Stage != BuildStage.Finished;
-            var house = new HouseShell(builder, shapes, world.Grid, HouseShell.OriginalPaint(world)) { IsBare = isBare, IsClosed = isRoofShown };
+            var house = new HouseShell(builder, shapes, world.Grid, HouseShell.OriginalPaint(world)) { IsBare = isBare, IsClosed = wallView == WallView.Full };
             if (!isBare)
             {
                 house.AddFloors(Level);
@@ -80,7 +82,7 @@ namespace SimsBabi.Game
                     Cell door = HomeTemplate.Entrance;
                     builder.Floor(shapes.GetMaterial(Color.white, "trottoir"), door.X - 1.5f, -0.5f, door.X + 1.5f, door.Y + 0.5f, 0.006f);
                 }
-                if (isRoofShown) house.AddRoof(Level);
+                if (wallView == WallView.Full) house.AddRoof(Level);
             }
             // Sur un chantier, les murs montent après les fondations.
             if (world.Stage >= BuildStage.Walls)
@@ -92,7 +94,7 @@ namespace SimsBabi.Game
         /// <summary>Coupé bas s'il cache une pièce à la caméra.</summary>
         bool IsLow(WallEdge edge)
         {
-            if (isRoofShown) return false;
+            if (wallView != WallView.Cut) return wallView == WallView.Low;
             bool isLookingPositive = edge.Vertical ? (viewQuadrant & 1) != 0 : (viewQuadrant & 2) != 0;
             return world.Grid.IsIndoor(isLookingPositive ? edge.SideB : edge.SideA);
         }

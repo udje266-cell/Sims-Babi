@@ -103,8 +103,8 @@ namespace SimsBabi.Game
             RectTransform tools = Ui.Anchored(build, new Vector2(0f, 1f), new Vector2(Ui.Margin, -16f), new Vector2(780f, 124f), Ui.Panel);
             Ui.Button(tools, new Rect(16f, 14f, 180f, Ui.Touch), "Fini", Ui.Accent, () => builder.SetActive(false), Ui.Body, "ok");
             pages = Ui.Fill(tools, "Pages");
-            undo = Ui.Button(tools, new Rect(560f, 14f, 96f, Ui.Touch), null, Ui.Card, () => client.Do(ActionKind.UndoEdit), Ui.Body, "annuler");
-            redo = Ui.Button(tools, new Rect(668f, 14f, 96f, Ui.Touch), null, Ui.Card, () => client.Do(ActionKind.RedoEdit), Ui.Body, "refaire");
+            undo = AddHistory(tools, 560f, "annuler", ActionKind.UndoEdit);
+            redo = AddHistory(tools, 668f, "refaire", ActionKind.RedoEdit);
 
             // Une maison à plusieurs niveaux : on en regarde un à la fois.
             RectTransform levels = Ui.Anchored(root, new Vector2(0f, 0.5f), new Vector2(Ui.Margin, 40f), new Vector2(124f, 268f), Ui.Panel, "Niveaux");
@@ -134,6 +134,15 @@ namespace SimsBabi.Game
 
         static float CatalogWidth => Ui.Width - 2f * Ui.Margin;
 
+        static readonly Color Faded = new Color(1f, 1f, 1f, 0.28f);
+
+        /// <summary>Annuler ou refaire ; renvoie l'icône, pâle quand il n'y a rien à reprendre.</summary>
+        Image AddHistory(RectTransform parent, float x, string icon, ActionKind action)
+        {
+            Image button = Ui.Button(parent, new Rect(x, 14f, 96f, Ui.Touch), null, Ui.Card, () => client.Do(action));
+            return Ui.Icon(button.transform, new Rect(24f, 22f, 48f, 48f), icon);
+        }
+
         void ShowPage(bool isBuilding)
         {
             builder.SelectTool(BuildTool.None);
@@ -149,7 +158,7 @@ namespace SimsBabi.Game
             if (world.Grid.HasLevel(builder.Level + step)) builder.SelectLevel(builder.Level + step);
         }
 
-        static string LevelName(int level) => level == 0 ? "Rez-de-ch." : level < 0 ? "Sous-sol" : $"Étage {level}";
+        static string LevelName(int level) => level == 0 ? "RDC" : level < 0 ? "Sous-sol" : $"Étage {level}";
 
         void DrawTabs(string[] names, int current, Action<int> onTap)
         {
@@ -180,7 +189,7 @@ namespace SimsBabi.Game
             for (int i = 0; i < styles.Length; i++)
             {
                 int style = i;
-                RectTransform card = AddCard(list, i, styles[i].Name, tool == EditTool.Roof ? styles[i].Price * world.Grid.Floors.Count : styles[i].Price, () =>
+                RectTransform card = AddCard(list, i, styles[i].Name, tool == EditTool.Roof ? styles[i].Price * world.Grid.Floors.Count : styles[i].Price, Units[(int)tool], () =>
                 {
                     if (tool == EditTool.Roof) builder.SelectRoof(style);
                     else builder.SelectEdit(tool, style);
@@ -191,18 +200,20 @@ namespace SimsBabi.Game
             }
         }
 
+        /// <summary>Ce que couvre le prix d'une carte ; vide pour un prix entier.</summary>
+        static readonly string[] Units = { "/m²", "", "", "", "", "/m²", "/m", "" };
         static readonly string[] Pictures = { "sol", "", "", "porte", "fenetre", "sol", "", "toit" };
 
         const float CardWidth = 214f;
 
         /// <summary>Carte du bandeau, sans son image ; son prix et son contour changent en direct.</summary>
-        RectTransform AddCard(RectTransform list, int index, string label, int price, Action onTap)
+        RectTransform AddCard(RectTransform list, int index, string label, int price, string unit, Action onTap)
         {
             var area = new Rect(4f + index * CardWidth, 6f, CardWidth - 12f, 162f);
             Image card = Ui.Box(list, area, Ui.Card);
             Ui.MakeClickable(card, onTap);
             Ui.Label(card.transform, new Rect(4f, 84f, area.width - 8f, 36f), label, Ui.Small, null, TextAnchor.MiddleCenter);
-            Text cost = Ui.Label(card.transform, new Rect(4f, 118f, area.width - 8f, 36f), Ui.Money(price), Ui.Small, Ui.Gain, TextAnchor.MiddleCenter);
+            Text cost = Ui.Label(card.transform, new Rect(4f, 118f, area.width - 8f, 36f), Ui.Money(price) + unit, Ui.Small, Ui.Gain, TextAnchor.MiddleCenter);
             cards.Add(new CatalogCard { Cost = price, Price = cost, Outline = Ui.Outline(list, area, Color.white).gameObject });
             return card.rectTransform;
         }
@@ -241,7 +252,7 @@ namespace SimsBabi.Game
             for (int i = 0; i < items.Count; i++)
             {
                 FurnitureDefinition definition = items[i];
-                RectTransform card = AddCard(list, i, definition.Name, definition.Price, () => builder.SelectFurniture(definition));
+                RectTransform card = AddCard(list, i, definition.Name, definition.Price, "", () => builder.SelectFurniture(definition));
                 cards[i].Item = definition;
                 Ui.Picture(card, new Rect(56f, 6f, 90f, 78f), definition.Id);
             }
@@ -256,8 +267,8 @@ namespace SimsBabi.Game
                 hint.text = builder.Hint;
                 buildMoney.text = Ui.Money(world.Funds);
                 Show(placing, builder.Tool == BuildTool.Buy);
-                undo.color = world.UndoCount > 0 ? Ui.Card : Ui.Disabled;
-                redo.color = world.RedoCount > 0 ? Ui.Card : Ui.Disabled;
+                undo.color = world.UndoCount > 0 ? Color.white : Faded;
+                redo.color = world.RedoCount > 0 ? Color.white : Faded;
                 foreach (CatalogCard card in cards)
                 {
                     card.Price.color = card.Cost <= world.Funds ? Ui.Gain : Ui.Warning;

@@ -109,7 +109,9 @@ namespace SimsBabi.Game
             Add(panel, half, end, 0f, height);
             Add(panel, -half, half, 0f, sill);
             Add(panel, -half, half, top, height);
-            if (!IsBare) AddWindow(panel, look.Style, half, sill, top);
+            if (IsBare) return;
+            AddWindow(panel, look.Style, half, sill, top);
+            AddSkirting(panel, edge);
         }
 
         Material PaintOf(byte paint, bool isIndoor)
@@ -172,8 +174,8 @@ namespace SimsBabi.Game
             // Le battant tourne vers l'intérieur.
             float angle = IsClosed ? 0f : 72f * Mathf.Deg2Rad, inward = grid.IsIndoor(edge.SideB) ? 1f : -1f;
             Vector3 leaf = panel.Along * Mathf.Cos(angle) + panel.Across * (inward * Mathf.Sin(angle));
-            Vector3 hinge = panel.Base - panel.Along * (half - 0.05f), up = Vector3.up * (DoorHeight / 2f - 0.05f);
-            Vector3 right = leaf * (half - 0.05f), center = hinge + right + up + Vector3.up * 0.03f;
+            Vector3 hinge = panel.Base - panel.Along * (half - 0.05f), up = Vector3.up * (DoorHeight / 2f - 0.03f);
+            Vector3 right = leaf * (half - 0.05f), center = hinge + right + up + Vector3.up * 0.01f;
             Vector3 normal = Vector3.Cross(right, up).normalized;
             Slab(frame, center, right, up, normal * 0.025f);
             if (style == 2) Slab(shapes.GetMaterial(Pane), center, right * 0.78f, up * 0.88f, normal * 0.03f);
@@ -277,7 +279,7 @@ namespace SimsBabi.Game
         {
             int distance = 0, pushX = 0, pushY = 0;
             while (IsCoveredAround(covered, corner, distance + 1)) distance++;
-            var point = new Vector3(corner.X - 0.5f, FullHeight + distance * slope, corner.Y - 0.5f);
+            var point = new Vector3(corner.X - 0.5f, FullHeight + 0.06f + distance * slope, corner.Y - 0.5f);
             if (distance > 0) return point;
             // Au bord, le toit déborde du mur et descend un peu.
             for (int x = -1; x <= 0; x++)

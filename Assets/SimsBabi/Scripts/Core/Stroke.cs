@@ -32,7 +32,7 @@ namespace SimsBabi.Core
             return new Stroke(tool, style, edge.Vertical ? new Cell(end.X, edge.Y, edge.Level) : new Cell(edge.X, end.Y, edge.Level), end);
         }
 
-        public override string ToString() => string.Join(" ", (int)Tool, Style, From.X, From.Y, To.X, To.Y, From.Level);
+        public override string ToString() => $"{(int)Tool} {Style} {From.X} {From.Y} {To.X} {To.Y} {From.Level}";
 
         public static bool TryParse(string text, out Stroke stroke)
         {

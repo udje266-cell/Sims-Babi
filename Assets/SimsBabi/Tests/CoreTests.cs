@@ -116,8 +116,7 @@ namespace SimsBabi.Core.Tests
 
         static World OwnerWorld()
         {
-            World world = NewWorld();
-            world.Money = 90000000;
+            World world = NewWorld(90000000);
             Assert.IsTrue(world.BuyHome(Abidjan.City.Find("yopougon"), HousingType.TwoRooms, false));
             return world;
         }

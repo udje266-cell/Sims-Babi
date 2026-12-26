@@ -108,7 +108,7 @@ namespace SimsBabi.Game
             RefreshSims();
             Vector3? point = gestures.Held || gestures.Tapped ? GroundPoint(gestures.Position) : null;
             FollowMyLevel();
-            house.Show(Build.Level, Build.IsRoofShown);
+            house.Show(Build.Level, Build.Walls);
             if (Build.Active) Build.Tick(gestures, view.ScreenPointToRay(gestures.Position), point, house);
             cameraRig.Pan(gestures, Lot, !Build.IsMovingPreview);
             if (!Build.Active && !IsTour && gestures.Tapped) Tap(view.ScreenPointToRay(gestures.Position), point);

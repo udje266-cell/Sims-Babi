@@ -36,6 +36,9 @@ namespace SimsBabi.Game
 
         /// <summary>Le niveau de la maison que l'on regarde et que l'on change.</summary>
         public int Level { get; private set; }
+
+        /// <summary>Murs coupés bas partout pendant qu'on dessine au sol, pour voir derrière.</summary>
+        public WallView Walls => IsRoofShown ? WallView.Full : Active && Tool == BuildTool.Draw && IsDragTool ? WallView.Low : WallView.Cut;
         public bool IsRoofShown => Active && Tool == BuildTool.Draw && Edit == EditTool.Roof;
 
         /// <summary>Vrai pendant qu'un doigt déplace l'aperçu : la caméra ne doit pas bouger.</summary>
