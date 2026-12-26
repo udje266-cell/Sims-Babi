@@ -11,6 +11,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from carrosserie import Skin, cushion, flat, inside, joined, lathe, mirrored, normals, rounded, smooth, tube
+import carrosserie
 import prestige
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'Assets', 'SimsBabi', 'Resources', 'Modeles')
@@ -61,6 +62,9 @@ def body(fine=True):
     coupe = prestige.FAMILIES.get(P.family)
     if coupe:
         rows, end = coupe.rows, coupe.end
+    box = prestige.BOXES.get(P.family)
+    if box:
+        rows, end = box.rows, box.end
     v, index = [], {}
 
     def add(key, p):
@@ -77,6 +81,8 @@ def body(fine=True):
     face = [(.62, -2.17), (.50, -2.25), (.27, -2.295), (0, -2.305)]
     back = [(.62, 2.20), (.50, 2.255), (.27, 2.285), (0, 2.292)]
     low, high = (coupe.face, coupe.back) if coupe else ((.20, .33, .53, .72), (.26, .39, .61, .84))
+    if box:
+        face, back, low, high = box.face, box.back, box.low, box.high
     for j, (x, z) in enumerate(face):
         for k, (y, push) in enumerate(zip(low, (.06, -.005, -.005, .012))):
             add(('a', j + 5, k), (x, y, z + push))
@@ -125,6 +131,8 @@ def body(fine=True):
         crease(index[end, k], index[end, k + 1], .5)
         crease(index[0, k], index[0, k + 1], .4)
         crease(index[last, k], index[last, k + 1], .7)
+    if P.prestige:
+        prestige.fold(crease, index)
     # Carrures de 4x4 : bouclier, ailes et hayon plus plats.
     if P.boxy > .1:
         for i, (x, y, z) in enumerate(v):
@@ -133,6 +141,7 @@ def body(fine=True):
             if y > 1.3 and z > 1.3:
                 v[i] = (x * 1.05, y + .025, z)
     s = smooth(v, faces, creases, 2 if fine else 1)
+    sharp = s.sharp
     # Sens unique vers l'extérieur.
     outward = s.v - np.array([0, .75, 0]) * 1 - np.stack([np.zeros(len(s.v)), np.zeros(len(s.v)), s.v[:, 2] * .8], 1)
     if (outward * s.n).sum() < 0:
@@ -141,7 +150,11 @@ def body(fine=True):
     s.tag[:] = 'corps'
     s.tag[~right] = 'jeter'
     s.drop('jeter')
-    return s.take('corps')
+    used = np.unique(s.t)
+    new = {a: i for i, a in enumerate(used)}
+    s = s.take('corps')
+    s.sharp = {(new[a], new[b]) for a, b in sharp if a in new and b in new}
+    return s
 
 
 # ---------------------------------------------------------------- les lignes
@@ -197,10 +210,14 @@ def contours():
     global GLASS, FRONT_DOOR, REAR_DOOR, SCREEN, REAR_SCREEN, LAMP, TAIL, GRILLE
     coupe = prestige.FAMILIES.get(P.family)
     # Un coupé n'a pas de porte arrière : son contour part loin de la voiture.
-    glass, door, screen = (coupe.glass, [(9, 0), (9, 1), (10, 1), (10, 0)], coupe.rear) if coupe else SIDES[P.family]
-    FRONT_DOOR, SCREEN = (rounded(coupe.door, 2), rounded(coupe.screen, 2)) if coupe else (SEDAN_DOOR, SEDAN_SCREEN)
+    box = prestige.BOXES.get(P.family)
+    glass, door, screen = (box.glass, box.rear_door, box.rear) if box else (coupe.glass, [(9, 0), (9, 1), (10, 1), (10, 0)], coupe.rear) if coupe else SIDES[P.family]
+    FRONT_DOOR, SCREEN = (rounded(coupe.door, 2), rounded(coupe.screen, 2)) if coupe else (rounded(box.door, 1), rounded(box.screen, 2)) if box else (SEDAN_DOOR, SEDAN_SCREEN)
     GLASS, REAR_DOOR, REAR_SCREEN = rounded(glass, 2), rounded(door, 2), rounded(screen, 2)
-    LAMP, TAIL, GRILLE = rounded(LAMPS[P.lamp][0], 2), rounded(TAILS[P.tail], 2), rounded(GRILLES[P.grille][0], 2)
+    if P.corner < 2 and coupe:
+        GLASS, FRONT_DOOR, REAR_SCREEN, SCREEN = (rounded(c, P.corner) for c in (glass, coupe.door, screen, coupe.screen))
+    lamp = [(u, y + .5 * max(0, u - .89)) for u, y in LAMPS[P.lamp][0]] if coupe and P.lamp not in prestige.FRONTAL else LAMPS[P.lamp][0]
+    LAMP, TAIL, GRILLE = rounded(lamp, 2), rounded(TAILS[P.tail], 2 if coupe else P.corner), rounded(GRILLES[P.grille][0], 2 if coupe else P.corner)
 
 
 class Shape:
@@ -258,7 +275,7 @@ class Shape:
         return p
 
 
-REAR_AXLE = {'berline': 1.34, 'deux': 1.34, 'benne': 1.50}
+REAR_AXLE = {'benne': 1.50}
 
 
 def front_u(x, z):
@@ -268,6 +285,11 @@ def front_u(x, z):
 def lamp_u(x, z):
     """Phares ronds : dessinés de face. Les autres suivent l'angle de l'aile."""
     return np.abs(x) if P.lamp in prestige.FRONTAL else front_u(x, z)
+
+
+def lamp_v(x, y, z):
+    """Hauteur dans le dessin du phare. Sur le dessus presque plat d'une aile basse, la longueur prend le relais."""
+    return y + .5 * np.maximum(0, z + 2.10) if P.family in prestige.FAMILIES and P.lamp not in prestige.FRONTAL else y
 
 
 def rear_u(x, z):
@@ -301,12 +323,16 @@ GAP = .004
 
 def shell(car):
     s = body(DETAIL > 1)
+    base = Skin(s.v.copy(), s.n.copy(), s.t.copy())
+    base.sharp = s.sharp
     whole = Skin(s.v, s.n, s.t)
     whole.top = lambda x, z: whole.v[:, 1][np.argsort((whole.v[:, 0] - x) ** 2 + (whole.v[:, 2] - z) ** 2 + 9 * (whole.v[:, 1] < 1.1))[:3]].mean()
     s.whole = whole
     s.near = lambda x, y: whole.at(x, y, True)
     arch = lambda x, y, z, axle: np.hypot(*(SHAPE(np.stack([x, y, z], 1)).T[[2, 1]] - np.array([[axle], [P.wheel]]))) - P.wheel - .047
     (prestige.carve if P.family in prestige.FAMILIES else carve)(s, arch)
+    if P.prestige:
+        prestige.crisp(s, base)
     dress(car, s)
     return s
 
@@ -350,7 +376,7 @@ def carve(s, arch):
         for z in SHAPE.axles:
             s.cut(lambda x, y, zz, z=z: np.maximum(arch(x, y, zz, z) - .05, .5 - x), 'bas', ['corps'])
     trunk = lambda x, y, z: np.maximum.reduce([x - np.where(y > 1.0, .655, .60 + (y - .7) * .15), .70 - y, 1.80 - .28 * x ** 2 - z])
-    if P.family == 'deux':
+    if P.family in ('deux', 'cube'):
         trunk = lambda x, y, z: np.maximum.reduce([x - np.where(y > 1.0, .62, .60), .62 - y, 1.86 - z])
     if P.family == 'benne':
         trunk = lambda x, y, z: np.maximum.reduce([x - .70, .60 - y, 2.05 - z])
@@ -391,8 +417,8 @@ def dress(car, s):
     if DETAIL > 1:
         car.add('caisse', 'verre', lamp)
     strip = s.take('phare')
-    strip.cut(lambda x, y, z: inside(LAMP, lamp_u(x, z), y) + .012, 'dedans')
-    strip.cut(lambda x, y, z: (LAMPS[P.lamp][1][0] + LAMPS[P.lamp][1][1] * (lamp_u(x, z) - .6)) - y, 'jour', ['dedans'])
+    strip.cut(lambda x, y, z: inside(LAMP, lamp_u(x, z), lamp_v(x, y, z)) + .012, 'dedans')
+    strip.cut(lambda x, y, z: (LAMPS[P.lamp][1][0] + LAMPS[P.lamp][1][1] * (lamp_u(x, z) - .6)) - lamp_v(x, y, z), 'jour', ['dedans'])
     car.add('caisse', 'phare', strip.take('jour').moved((-.004, 0, .012)))
     coupe = P.family in prestige.FAMILIES
     if coupe:
@@ -448,9 +474,11 @@ def door_card(car, name, skin):
     """Habillage intérieur de la porte, accoudoir, poignées."""
     low = Skin(skin.v, skin.n, skin.t)
     coupe = prestige.FAMILIES.get(P.family)
-    fit = prestige.settle if coupe else lambda piece: piece
+    fit = (lambda piece: prestige.settle(piece).moved((-.045, 0, 0))) if coupe else lambda piece: piece
     low.cut(lambda x, y, z: y - (coupe.sill if coupe else .985), 'carte')
     card = low.take('carte').moved((-.055, 0, 0)).turned()
+    if P.prestige:
+        card = prestige.thinned(card, .45)
     car.add(name, 'tissu', card)
     upper = low.take('corps').moved((-.03, 0, 0))
     if len(upper.t):
@@ -476,6 +504,8 @@ def door_card(car, name, skin):
 
 def mirror(car):
     by = prestige.FAMILIES[P.family].mirror if P.family in prestige.FAMILIES else (0, 0, 0)
+    if P.prestige:
+        return prestige.mirror(car, np.array(by))
 
     def sweep(v):
         v = v.copy()
@@ -499,7 +529,7 @@ RIMS = {'y': (True, 5, (.021, .017, .014, .016)), 'dix': (False, 10, (.013, .013
 
 
 def wheel(tread=1.):
-    sides = (10, 18, 28)[DETAIL]
+    sides = (10, 16, 26)[DETAIL] if P.prestige else (10, 18, 28)[DETAIL]
     tire = lathe([(-.088, .222), (-.106, .27), (-.088, .317), (-.05, .325), (.05, .325), (.088, .317), (.106, .27), (.088, .222)], sides)
     barrel = lathe([(.092, .226), (.098, .218), (.084, .211), (-.05, .20)], sides)
     back = lathe([(.012, 0), (.008, .20)], sides // 2)
@@ -562,7 +592,7 @@ def under(car, s):
         piece.n *= np.sign(((piece.v - middle) * piece.n).sum(1))[:, None]
         car.add('caisse', 'tableau', piece)
     drop = coupe.floor - .19 if coupe else 0
-    car.add('caisse', 'tableau', cushion((.765, .265 + drop, 0), (.10, .11, 1.9), 0, 0))
+    car.add('caisse', 'tableau', cushion((.735 if coupe else .785 if P.prestige else .765, .265 + drop, 0), (.10, .11, 1.9), 0, 0))
     for z in SHAPE.axles:
         center = SHAPE.back_to_model([(0, P.wheel, z)])[0]
         if P.prestige:
@@ -605,13 +635,14 @@ def seat(x, z, wide=.50):
 
 def cabin(car, s):
     # Garniture : l'envers de la peau, un peu rentré.
-    lining = body()
-    for contour, u, v, keep in ((GLASS, 2, 1, lambda p: .35 - p[0]), (FRONT_DOOR, 2, 1, lambda p: .35 - p[0]), (REAR_DOOR, 2, 1, lambda p: .35 - p[0]), (SCREEN, 0, 1, lambda p: p[2] - .1), (REAR_SCREEN, 0, 1, lambda p: .8 - p[2])):
-        lining.cut(lambda *p: np.maximum(inside(contour, p[u], p[v]), keep(p)), 'jour', ['corps'])
     coupe = prestige.FAMILIES.get(P.family)
-    bottom, end = coupe.lining if coupe else (1.0, {'berline': 1.75, 'deux': 2.2, 'benne': 1.0}[P.family])
+    lining = body()
+    for contour, u, v, keep in ((GLASS, 2, 1, lambda p: .35 - p[0]), (FRONT_DOOR, 2, 1, lambda p: .35 - p[0]), (REAR_DOOR, 2, 1, lambda p: .35 - p[0]), (SCREEN, 0, 1, lambda p: p[2] - (coupe.header if coupe else .1)), (REAR_SCREEN, 0, 1, lambda p: (coupe.rear_from if coupe else .8) - p[2])):
+        lining.cut(lambda *p: np.maximum(inside(contour, p[u], p[v]), keep(p)), 'jour', ['corps'])
+    bottom, end = coupe.lining if coupe else (1.0, {'berline': 1.75, 'benne': 1.0}.get(P.family, 2.2))
     lining.cut(lambda x, y, z: np.maximum.reduce([bottom - y, z - end, -.9 - z]), 'haut', ['corps'])
-    car.add('habitacle', 'beige', lining.take('haut').sunk(.022).turned())
+    roof = lining.take('haut').sunk(.022).turned()
+    car.add('habitacle', 'beige', prestige.thinned(roof, .4) if P.prestige else roof)
     if coupe:
         prestige.back_of_cabin(car)
     done = len(car.parts['habitacle'])
@@ -679,9 +710,12 @@ def dashboard(car):
     car.add('habitacle', 'noir', cushion((0, .675, -.238), (.045, .06, .045), 0, 2), both=False)
     for x in (.29, .37, .46):
         car.add('habitacle', 'noir', cushion((x, .37, -.80), (.055, .075, .02), -35, 1), both=False)
+    done = len(car.parts['habitacle'])
     car.add('habitacle', 'tableau', tube([(0, 1.375, -.30), (0, 1.33, -.30)], .008, 5), cushion((0, 1.31, -.295), (.22, .065, .03), 0, 2), both=False)
     car.add('habitacle', 'miroir', cushion((0, 1.31, -.279), (.20, .05, .006), 0, 1), both=False)
-    for x in (-.31, .31):
+    if P.family in prestige.FAMILIES:  # pare-brise très couché : le rétroviseur recule
+        car.parts['habitacle'][done:] = [(paint, piece.moved((0, -.04, .09))) for paint, piece in car.parts['habitacle'][done:]]
+    for x in () if P.family in prestige.FAMILIES else (-.31, .31):
         car.add('habitacle', 'beige', cushion((x, 1.35, -.01), (.30, .012, .13), -12, -1), both=False)
     # Volant, autour de son axe.
     ring = [(.182 * math.cos(a), .182 * math.sin(a), 0) for a in np.linspace(0, 2 * math.pi, 26, endpoint=False)]
@@ -779,18 +813,18 @@ def details(car, s):
         prestige.pipe(car, x, y, radius, s.at(abs(x), y, False))
     plate = lambda: cushion((0, 0, 0), (.50, .11, .012), 0, -1, .96)
     # Sous la roue de secours, sinon elle la cache.
-    behind = (0, .345, s.whole.at(0, .345, False) + .012) if P.spare and P.prestige else (0, .555, 2.312)
+    behind = (0, .378, s.whole.at(0, .378, False) + .012) if P.spare and P.prestige else (0, .555, 2.312)
     text = words(P.plate, .062, .43).moved((0, 0, .0085))
     car.add('caisse', 'plaque', turned_front(plate()).moved((0, .395, s.near(0, .395) - .012)), plate().moved(behind), both=False)
     if DETAIL:
         car.add('caisse', 'encre', turned_front(text).moved((0, .395, s.near(0, .395) - .012)), text.moved(behind), both=False)
-    car.add('caisse', 'chrome', turned_front(emblem(.045, .006)).moved((0, P.badge, s.near(.02, P.badge) - .012)), emblem(.04, .006).moved((0, .985 if P.family == 'berline' else .93, 2.262)), both=False)
+    car.add('caisse', 'chrome', turned_front(emblem(.045, .006)).moved((0, P.badge, s.near(.02, P.badge) - .012)), None if P.spare and P.prestige else emblem(.04, .006).moved((0, .985 if P.family == 'berline' else .93, 2.262)), both=False)
     room, away = (.16, .47) if P.spare and P.prestige else (.34, .42)
     for label, height, x in ((P.name.upper(), .05, away), (P.brand.upper(), .042, -away)):
         if DETAIL > 1:
             letters = words(label, height, room).moved((x, .765 if P.family == 'berline' else .67, 0))
             letters.v[:, 2] = prestige.relief(s.whole, letters.v, False) + .004 if P.prestige else [s.at(abs(a), b, False) + .004 for a, b, _ in letters.v]
-            car.add('caisse', 'chrome', letters, both=False)
+            car.add('caisse', 'lettrage' if P.prestige else 'chrome', letters, both=False)
     # Antibrouillards, essuie-glaces, antenne, réflecteurs.
     lean = lambda slope: (lambda v: v + np.stack([0 * v[:, 0], 0 * v[:, 0], v[:, 0] * slope], 1))
     slope = (s.at(.74, .40, True) - s.at(.66, .40, True)) / .08
@@ -804,7 +838,7 @@ def details(car, s):
         k = np.clip((v[:, 1] + .035) / .07, 0, 1)
         return np.stack([v[:, 0] * (1 - .7 * k), v[:, 1], v[:, 2] * (1 - .62 * k) + .05 * k], 1)
 
-    fin = cushion((0, 1.482 - .02 * (P.family == 'deux'), {'berline': .86, 'deux': 1.45, 'benne': .70}[P.family]), (.05, .075, .19), 0, 1, .6, 0, fold)
+    fin = cushion((0, 1.482 - .02 * (P.family == 'deux'), {'berline': .86, 'benne': .70}.get(P.family, 1.45)), (.05, .075, .19), 0, 1, .6, 0, fold)
     car.add('caisse', 'peinture', fin, both=False)
     if P.rails:
         whole = s.whole
@@ -818,9 +852,13 @@ def details(car, s):
         letters = words('TAXI', .07, .28)
         if DETAIL:
             car.add('caisse', 'encre', letters.moved((0, 1.535, .428)), turned_front(letters).moved((0, 1.535, .292)), both=False)
+    if P.family in prestige.BOXES:
+        prestige.bolted(car, s)
     if P.steps:
         car.add('caisse', 'noir', cushion((.90, .235, 0), (.13, .035, 1.55), 0, 0))
-    if P.spare:
+    if P.spare and P.prestige:
+        prestige.spare(car)
+    elif P.spare:
         tire = lathe([(-.09, 0), (-.095, .24), (-.05, .315), (.05, .315), (.09, .25), (.095, 0)], 24 if DETAIL > 1 else 12)
         cover = Skin(tire.v[:, [2, 1, 0]], tire.n[:, [2, 1, 0]], tire.t).moved((0, .76, 2.375))
         cover.n *= np.where((((cover.v - (0, .76, 2.375)) * cover.n).sum(1) < 0)[:, None], -1, 1)
@@ -895,6 +933,7 @@ def materials():
             tree.links.new(split.outputs[1], node.inputs['Roughness'])
             tree.links.new(split.outputs[2], node.inputs['Metallic'])
     return spots, {'palette': palette, 'peinture': make('Peinture', rgb(P.colors[0][1]), .35, .28)[0], 'verre': make('Verre', (.10, .14, .15), 0, .04, .42 if DETAIL > 1 else 1)[0],
+                   'lettrage': make('Lettrage', (.84, .85, .87) if np.dot(rgb(P.colors[0][1]), (.30, .59, .11)) < .4 else (.05, .05, .06), .6, .25)[0],
                    'phare': make('Phare', (.95, .97, 1.), 0, .15, 1, .35)[0], 'feu': make('Feu', (.62, .02, .03), 0, .18, 1, .12)[0]}
 
 
@@ -915,7 +954,7 @@ def write(car, name, ratio=1.):
             n.append(s.n)
             t.append(s.t + base)
             # Peinture : dépliée de côté, pour la saleté et les rayures. Le reste vise sa pastille.
-            uv.append(np.tile(spots[paint], (len(s.v), 1)) if key == 'palette' else np.stack([(s.v[:, 2] + 2.4) / 4.8, s.v[:, 1] / 1.6 * .5 + np.where(s.v[:, 0] < 0, .5, 0)], 1))
+            uv.append(np.tile(spots.get(paint, (0, 0)), (len(s.v), 1)) if key in ('palette', 'lettrage') else np.stack([(s.v[:, 2] + 2.4) / 4.8, s.v[:, 1] / 1.6 * .5 + np.where(s.v[:, 0] < 0, .5, 0)], 1))
             slot += [used.index(key)] * len(s.t)
             base += len(s.v)
         v, n, t, uv = np.concatenate(v), np.concatenate(n), np.concatenate(t), np.concatenate(uv)
@@ -961,6 +1000,7 @@ def build():
     global SHAPE
     prestige.V = sys.modules[__name__]
     contours()
+    carrosserie.COARSE = P.prestige and DETAIL < 2
     SHAPE = Shape()
     car = Car()
     s = shell(car)
@@ -968,7 +1008,7 @@ def build():
     if DETAIL > 1:
         cabin(car, s)
         if P.prestige:
-            prestige.kick_panels(car)
+            prestige.kick_panels(car, s)
     details(car, s)
     wheel_rim = car.parts.pop('volant', None)
     # Une porte de chaque côté : +x est la gauche du véhicule, côté conducteur.

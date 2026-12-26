@@ -64,16 +64,20 @@ Demandées par le créateur le 26 décembre 2026. Elles ne s'obtiendront que dan
 
 | Marque | Modèle | Genre | Longueur × largeur sans rétroviseurs × hauteur (m) | Triangles | Couleurs |
 |---|---|---|---|---|---|
-| Porchiche | Neuf-Sans-Onze | coupé sport | 4,53 × 1,88 × 1,26 | 31 736 | 7 : crème, rouge piment, noir, argent, vert bouteille, bleu nuit, jaune mangue |
-| Mercidès | Classe Gbê | 4x4 de prestige | 4,84 × 1,98 × 1,99 | 32 520 | 7 : noir mat, blanc, argent, kaki, bleu nuit, rouge piment, sable |
-| Bentlente | Bien-Taillée | SUV de prestige | 5,13 × 2,00 × 1,74 | 33 412 | 7 : vert bouteille, noir, nacre, argent, bronze, bleu nuit, bordeaux |
-| Astique-Matin | Dé-Brouille | grand tourisme | 4,74 × 1,95 × 1,25 | 32 974 | 7 : vert bouteille, argent, noir, bleu nuit, bordeaux, blanc, bronze |
-| McLarmes | Sept-Vains | supercar | 4,56 × 1,96 × 1,17 | 32 871 | 7 : papaye, blanc, bleu électrique, gris fumée, noir, argent, turquoise |
-| Ferraille | Testa-Rouillée | supercar | 4,61 × 1,98 × 1,15 | 32 546 | 7 : rouge piment, jaune mangue, noir, blanc, argent, bleu électrique, gris fumée |
-| Roule-Roi | Fantoche | grande berline | 5,63 × 2,00 × 1,66 | 32 218 | 6 : noir, nacre, bleu nuit, bordeaux, argent, vert forêt |
-| Lembourbini | Aventa-Dort | supercar | 4,73 × 2,04 × 1,13 | 32 904 | 8 : vert citron, or mangue, noir, blanc, violet aubergine, gris fumée, orange braise, bleu électrique |
+| Porchiche | Neuf-Sans-Onze | coupé sport | 4,53 × 1,90 × 1,26 | 30 284 | 7 : crème, rouge piment, noir, argent, vert bouteille, bleu nuit, jaune mangue |
+| Mercidès | Classe Gbê | 4x4 de prestige | 4,82 × 2,15 × 2,02 | 32 393 | 7 : noir mat, blanc, argent, kaki, bleu nuit, rouge piment, sable |
+| Bentlente | Bien-Taillée | SUV de prestige | 5,13 × 2,01 × 1,74 | 31 366 | 7 : vert bouteille, noir, nacre, argent, bronze, bleu nuit, bordeaux |
+| Astique-Matin | Dé-Brouille | grand tourisme | 4,74 × 1,96 × 1,25 | 32 284 | 7 : vert bouteille, argent, noir, bleu nuit, bordeaux, blanc, bronze |
+| McLarmes | Sept-Vains | supercar | 4,43 × 1,98 × 1,17 | 31 565 | 7 : papaye, blanc, bleu électrique, gris fumée, noir, argent, turquoise |
+| Ferraille | Testa-Rouillée | supercar | 4,54 × 2,02 × 1,14 | 32 136 | 7 : rouge piment, jaune mangue, noir, blanc, argent, bleu électrique, gris fumée |
+| Roule-Roi | Fantoche | grande berline | 5,63 × 2,01 × 1,66 | 30 318 | 6 : noir, nacre, bleu nuit, bordeaux, argent, vert forêt |
+| Lembourbini | Aventa-Dort | supercar | 4,66 × 2,10 × 1,13 | 32 764 | 8 : vert citron, or mangue, noir, blanc, violet aubergine, gris fumée, orange braise, bleu électrique |
 
-Versions `_moyen` : 9 600 à 12 100 triangles ; `_loin` : 3 100 à 3 700.
+Versions `_moyen` : 8 900 à 10 800 triangles ; `_loin` : 2 600 à 3 300.
+
+Silhouettes : chaque supercar a sa propre carrosserie. Aventa-Dort en coin, à facettes et grand aileron ; Testa-Rouillée tout en courbes, ailes hautes et flanc creusé ; Sept-Vains en goutte, toit noir en bulle, sans aileron. La Classe Gbê est un 4x4 carré : ailes, baguettes, charnières et pare-chocs rapportés, roue de secours au hayon.
+
+Le nom à l'arrière est clair sur une teinte foncée et foncé sur une teinte claire : `Shapes.Paint` s'en charge quand il repeint.
 
 Dessins et emblèmes originaux : écrou, botte de pluie, larmes, porche, éclat, couronne, escargot, et la main de Mercidès. L'atelier `prestige.py` ajoute à `voiture.py` les carrosseries de coupé, prises d'air, ailerons, échappements et sièges baquets ; `gamme.py` garde les réglages. Les autres voitures n'ont pas changé.
 
@@ -103,9 +107,9 @@ Elles ne passent qu'à Cocody et au Plateau, une voiture sur quatre dans la circ
 Séparées, charnière à l'avant. Pour une ouverture en élytre (Aventa-Dort), tourner la porte vers le haut de 58° autour de l'axe de largeur, puis de 7° vers l'extérieur : vérifié en image, sans code dans le jeu.
 
 ### Défauts connus
-- Les trois supercars partagent la même carrosserie de départ : leurs profils se ressemblent.
-- Les noms à l'arrière se lisent mal sur le vert citron, l'orange et le sable.
-- La Bien-Taillée dépasse 33 000 triangles, et la moyenne va jusqu'à 12 100 au lieu de 10 000.
+- Les flancs restent assez lisses : la ligne d'épaule se voit peu sur les teintes foncées, surtout sur la Fantoche.
+- Bords de phares un peu crantés de très près ; au loin, roues à dix côtés et découpes dentelées.
+- Testa-Rouillée et Aventa-Dort : 10 800 et 10 600 triangles à mi-distance, un peu au-dessus des 10 000 visés.
 - Conducteur non essayé dans ces habitacles.
 
 ## Pas encore fait

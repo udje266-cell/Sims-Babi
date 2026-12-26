@@ -34,6 +34,7 @@ class Skin:
         self.v, self.n, self.t = np.asarray(v, float), np.asarray(n, float), np.asarray(t, int).reshape(-1, 3)
         self.tag = np.full(len(self.t), 'corps', object) if tag is None else np.asarray(tag, object)
         self.fixed = np.zeros(len(self.v), bool)
+        self.weld = None  # aux plis francs : le premier des sommets superposés
 
     def cut(self, field, name=None, only=None):
         """Coupe la peau là où field(x, y, z) s'annule ; étiquette `name` les triangles où il est négatif."""
@@ -114,7 +115,8 @@ class Skin:
         """Copie des zones nommées, avec leurs seuls sommets."""
         faces = self.t[np.isin(self.tag, names)]
         used, index = np.unique(faces, return_inverse=True)
-        return Skin(self.v[used], self.n[used], index.reshape(-1, 3))
+        piece = Skin(self.v[used], self.n[used], index.reshape(-1, 3))
+        return piece if self.weld is None else welded(piece)
 
     def drop(self, *names):
         keep = ~np.isin(self.tag, names)
@@ -132,7 +134,8 @@ class Skin:
     def rim(self, other):
         """Bande qui relie le bord de cette pièce au même bord d'une copie déplacée."""
         edges = {}
-        for a, b, c in self.t:
+        for tri in self.t:
+            a, b, c = tri if self.weld is None else self.weld[tri]
             for e in ((a, b), (b, c), (c, a)):
                 edges[e] = edges.get(e, 0) + 1
         center, v, n, t = self.v.mean(0), [], [], []
@@ -150,6 +153,13 @@ class Skin:
             n += [normal] * 4
             t += [(k, k + 1, k + 2), (k, k + 2, k + 3)]
         return Skin(v, n, t) if v else None
+
+
+def welded(s):
+    """Repère les sommets superposés d'un pli franc, pour que `rim` ne le prenne pas pour un bord."""
+    first = {}
+    s.weld = np.array([first.setdefault(tuple(p), i) for i, p in enumerate(np.round(s.v, 6).tolist())])
+    return s
 
 
 def mirrored(s):
@@ -183,8 +193,11 @@ def smooth(vertices, faces, creases=(), level=2):
     out.calc_loop_triangles()
     v = np.array([p.co[:] for p in out.vertices])
     t = np.array([p.vertices[:] for p in out.loop_triangles])
+    made = Skin(v, normals(v, t), t)
+    folds = out.attributes.get('crease_edge')
+    made.sharp = {tuple(sorted(e.vertices)) for e, c in zip(out.edges, folds.data) if c.value > .75} if folds else set()
     bpy.data.objects.remove(item)
-    return Skin(v, normals(v, t), t)
+    return made
 
 
 def normals(v, t):
@@ -202,12 +215,15 @@ def flat(s):
     return Skin(v, n / np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None], np.arange(len(v)).reshape(-1, 3))
 
 
+COARSE = False  # vrai pour les versions allégées de luxe : des boîtes à douze triangles
+
+
 def cushion(center, size, tilt=0., level=2, soft=.72, crown=0., shape=None):
     """Boîte aux arêtes rondes. tilt en degrés autour de l'axe x ; soft : part plate de chaque face ; level -1 à 1."""
     half = np.array(size) / 2
     radius = np.minimum(half * .999, min(half.max() * (1 - soft) * 1.6, sorted(half)[1] * .9))
     # Rien ne sert d'arrondir finement ce qui tient dans une main.
-    level = min(level, 1 if half.max() > .16 else 0 if sorted(half)[1] > .017 else -1)
+    level = min(level, 1 if half.max() > .16 else 0 if sorted(half)[1] > .017 else -1) if not COARSE else -1
     cuts = {-1: (.5,), 0: (0, 1), 1: (0, .5, 1)}[level]
     steps = [(-1, c) for c in cuts[::-1]] + [(1, c) for c in cuts]
     v, n, t = [], [], []

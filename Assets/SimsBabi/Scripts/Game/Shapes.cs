@@ -93,21 +93,28 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Texture des modèles faits dans Blender, compressée par Unity à part du .glb. Null pour les autres modèles.</summary>
-        /// <summary>Repeint la carrosserie. Un seul matériau par couleur, partagé entre tous les véhicules.</summary>
+        /// <summary>
+        /// Repeint la carrosserie. Un seul matériau par couleur, partagé entre tous les véhicules.
+        /// Le nom à l'arrière suit : clair sur une teinte foncée, foncé sur une teinte claire.
+        /// </summary>
         public void Paint(GameObject vehicle, Color color)
         {
+            bool dark = color.r * 0.30f + color.g * 0.59f + color.b * 0.11f < 0.4f;
+            Color lettering = dark ? new Color(0.84f, 0.85f, 0.87f) : new Color(0.05f, 0.05f, 0.06f);
             foreach (Renderer part in vehicle.GetComponentsInChildren<Renderer>(true))
             {
                 Material[] coats = part.sharedMaterials;
                 for (int i = 0; i < coats.Length; i++)
                 {
-                    if (!coats[i].name.StartsWith("Peinture")) continue;
-                    string key = "peinture" + color;
+                    bool letters = coats[i].name.StartsWith("Lettrage");
+                    if (!letters && !coats[i].name.StartsWith("Peinture")) continue;
+                    Color tint = letters ? lettering : color;
+                    string key = (letters ? "lettrage" : "peinture") + tint;
                     if (!materials.TryGetValue(key, out Material coat))
                     {
                         coat = new Material(coats[i]);
-                        if (coat.HasProperty("baseColorFactor")) coat.SetColor("baseColorFactor", color);
-                        else coat.color = color;
+                        if (coat.HasProperty("baseColorFactor")) coat.SetColor("baseColorFactor", tint);
+                        else coat.color = tint;
                         materials.Add(key, coat);
                     }
                     coats[i] = coat;
