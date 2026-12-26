@@ -116,7 +116,7 @@ namespace SimsBabi.Core
             return entry;
         }
 
-        // ---------------------------------------------------------------- Chez l'agent
+        // ---------------------------------------------------------------- À l'agence
 
         public string WhyCannotDeposit(int amount)
         {
@@ -154,7 +154,7 @@ namespace SimsBabi.Core
             smallDeposits += dirty;
             world.Law.AddClues(SmallDepositClues * dirty / SmallDeposit);
             world.TakeCash(amount, dirty);
-            Add(WaveKind.Deposit, "Dépôt chez un agent", amount);
+            Add(WaveKind.Deposit, "Dépôt en agence", amount);
             world.Notify($"{Francs.Of(amount)} déposés sur La Vague.");
             return true;
         }
@@ -169,28 +169,13 @@ namespace SimsBabi.Core
             }
             if (amount > world.CashRoom)
             {
-                world.Notify($"Pas plus de {Francs.Of(World.CashLimit)} en liquide sur toi.");
+                world.Notify($"Pas plus de {Francs.Of(World.CashLimit)} en espèces sur toi.");
                 return false;
             }
-            Add(WaveKind.Withdrawal, "Retrait chez un agent", -amount);
+            Add(WaveKind.Withdrawal, "Retrait en agence", -amount);
             world.Earn(amount);
             world.Notify($"{Francs.Of(amount)} retirés en liquide.");
             return true;
-        }
-
-        /// <summary>Le liquide que le joueur ne peut plus porter arrive ici. De petites sommes de suite ne font qu'une ligne.</summary>
-        internal void AddOverflow(int amount)
-        {
-            const string label = "Trop de liquide sur toi";
-            if (history.Count > 0 && history[0].label == label && world.Clock.TotalMinutes - history[0].at < GameClock.MinutesPerDay)
-            {
-                history[0].amount += amount;
-                Balance += amount;
-                world.Phone.Version++;
-                return;
-            }
-            Add(WaveKind.Deposit, label, amount);
-            world.Notify($"Tu portes déjà {Francs.Of(World.CashLimit)} : le reste va sur La Vague.");
         }
 
         // ---------------------------------------------------------------- Payer et envoyer
@@ -276,7 +261,7 @@ namespace SimsBabi.Core
 
         internal void EarnRide(int amount, string label) => Add(WaveKind.Received, label, amount);
 
-        /// <summary>Le pot d'une tontine.</summary>
+        /// <summary>Le pot d'une tontine, ou le prix d'une vente.</summary>
         public void ReceivePot(int amount, string label) => Add(WaveKind.Received, label, amount);
 
         internal void PaySalary(int amount) => Add(WaveKind.Salary, "Salaire", amount);

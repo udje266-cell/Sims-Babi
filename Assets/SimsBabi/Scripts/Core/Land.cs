@@ -143,7 +143,7 @@ namespace SimsBabi.Core
             if (!HasSite || Law.IsJailed) return false;
             int resale = SiteResale;
             ForgetSite();
-            Earn(resale);
+            EarnSale(resale, "Vente du terrain");
             Notify($"Terrain vendu : {Francs.Of(resale)}.");
             return true;
         }

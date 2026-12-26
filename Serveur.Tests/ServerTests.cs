@@ -1204,7 +1204,7 @@ namespace SimsBabi.Server.Tests
         {
             Phone aya = Join("Aya");
             Do(aya, ActionKind.MoveHome, "abobo", (int)HousingType.Studio);
-            aya.World.Earn(5000000);
+            aya.World.EarnSale(5000000, "Test");
             Do(aya, ActionKind.BuyHome, "abobo", Offer(HousingType.TwoRooms, 1));
             Assert.That(aya.World.IsOwner, Is.False, "il faut un téléphone et une puce");
 
@@ -1224,7 +1224,7 @@ namespace SimsBabi.Server.Tests
         {
             Phone aya = Join("Aya");
             Do(aya, ActionKind.MoveHome, "abobo", (int)HousingType.Studio);
-            aya.World.Earn(5000000);
+            aya.World.EarnSale(5000000, "Test");
             Do(aya, ActionKind.BuyLand, "abobo", (int)HousingType.Studio);
             Assert.That(aya.World.HasSite, Is.False, "il faut un téléphone et une puce");
             aya.World.Phone.BuyHandset(Handset.All[1]);
@@ -1245,7 +1245,7 @@ namespace SimsBabi.Server.Tests
         public void Stay_EndsDuringTheAbsence_AndPutsVisitorsOutside()
         {
             (Phone aya, Phone koffi) = Neighbours();
-            aya.World.Earn(2000000);
+            aya.World.EarnSale(2000000, "Test");
             aya.World.Phone.BuyHandset(Handset.All[1]);
             aya.World.Phone.BuySim(Operator.Find("atn"));
             int before = aya.World.Furniture.Count;
@@ -1773,7 +1773,7 @@ namespace SimsBabi.Server.Tests
         {
             Phone aya = JoinStreet("Aya");
             GetLicence(aya);
-            aya.World.Earn(CarModel.Find("desire").RentPrice);
+            aya.World.EarnSale(CarModel.Find("desire").RentPrice, "Test");
             Do(aya, ActionKind.RentCar, "desire");
             Do(aya, ActionKind.TakeCar);
             Assert.That(aya.Player.OwnCar, Is.Not.Null);
@@ -1798,7 +1798,7 @@ namespace SimsBabi.Server.Tests
         {
             Garage garage = phone.World.Garage;
             BuyPhone(phone);
-            phone.World.Earn(6000000);
+            phone.World.EarnSale(6000000, "Test");
             GetLicence(phone);
             Do(phone, ActionKind.BuyCar, "expresso", CarLoan.Encode(3, true, 0, 0));
             Assert.That(garage.Car, Is.Not.Null);
@@ -2420,7 +2420,7 @@ namespace SimsBabi.Server.Tests
         public void Toll_IsPaidOnTheBridge()
         {
             Phone aya = Join("Aya");
-            aya.World.Earn(3000000);
+            aya.World.EarnSale(3000000, "Test");
             Do(aya, ActionKind.MoveHome, "cocody", (int)HousingType.Studio);
             Do(aya, ActionKind.GoOut);
             Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("cocody"));

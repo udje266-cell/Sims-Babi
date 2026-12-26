@@ -406,7 +406,7 @@ namespace SimsBabi.Core
             if (edit.IsSale)
             {
                 // Annuler une vente rend l'argent reçu.
-                if (forward) Earn(edit.Item.Definition.ResaleValue);
+                if (forward) EarnSale(edit.Item.Definition.ResaleValue, edit.Item.Definition.Name);
                 else TryPay(edit.Item.Definition.ResaleValue, edit.Item.Definition.Name);
             }
             else if (forward) Pay(edit, edit.Paid.Cash + edit.Paid.Wave);

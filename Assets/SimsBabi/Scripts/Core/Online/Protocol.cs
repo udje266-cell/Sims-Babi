@@ -147,7 +147,7 @@ namespace SimsBabi.Core.Online
         BuyPlan,
         /// <summary>Text = « vague » ou vide (liquide, en agence), Number = montant.</summary>
         BuyCredit,
-        /// <summary>Number = montant, chez un agent La Vague, pour les deux actions suivantes.</summary>
+        /// <summary>Number = montant, dans une agence La Vague, pour les deux actions suivantes.</summary>
         Deposit, Withdraw,
         /// <summary>Text = ami, Number = montant, pour les deux actions suivantes.</summary>
         SendMoney, AskMoney,

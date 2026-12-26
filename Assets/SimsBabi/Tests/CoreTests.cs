@@ -939,13 +939,21 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
-        public void Cash_StopsAtOneMillion_AndTheRestGoesToTheWave()
+        public void Cash_StopsAtOneMillion_AndTheRestIsLost()
         {
             World world = WithPhone();
-            int before = world.Money + world.Wave.Balance;
+            int before = world.Wave.Balance;
+            string message = "";
+            world.Message += text => message = text;
             world.Earn(150000000);
             Assert.AreEqual(World.CashLimit, world.Money);
-            Assert.AreEqual(before + 150000000, world.Money + world.Wave.Balance, "rien ne se perd, et La Vague n'a pas de plafond");
+            Assert.AreEqual(before, world.Wave.Balance, "rien ne part tout seul sur La Vague");
+            StringAssert.Contains("perdus", message);
+            Assert.IsTrue(world.Wave.Deposit(World.CashLimit), "en agence, le dépôt fait de la place");
+            world.Earn(World.CashLimit);
+            Assert.AreEqual(before + 2 * World.CashLimit, world.Money + world.Wave.Balance);
+            world.EarnSale(150000000, "Vente");
+            Assert.AreEqual(before + World.CashLimit + 150000000, world.Wave.Balance, "une vente trop grosse est payée sur La Vague, sans plafond");
             Assert.IsFalse(world.Wave.Withdraw(1), "plus de place en liquide");
             Assert.IsTrue(world.TrySpend(200000));
             Assert.IsFalse(world.Wave.Withdraw(200001));
@@ -954,7 +962,7 @@ namespace SimsBabi.Core.Tests
 
             World without = NewWorld();
             int start = without.Money;
-            without.Earn(World.CashLimit);
+            without.EarnSale(World.CashLimit, "Vente");
             Assert.AreEqual(World.CashLimit, without.Money);
             Assert.IsTrue(without.TrySpend(100000));
             Assert.AreEqual(World.CashLimit, without.Money, "ce qui attendait reprend la place");

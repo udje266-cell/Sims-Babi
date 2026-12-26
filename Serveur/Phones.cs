@@ -54,7 +54,7 @@ namespace SimsBabi.Server
         {
             Kiosk kiosk = CounterOf(player);
             if (kiosk != null && kiosk.IsWaveAgent) return true;
-            player.Notify("Va voir un agent La Vague.");
+            player.Notify("Va dans une agence La Vague.");
             return false;
         }
 

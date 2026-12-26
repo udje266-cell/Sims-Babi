@@ -394,6 +394,8 @@ namespace SimsBabi.Core
         void LeaveHome()
         {
             if (!HasHome) return;
+            bool wasInDeal = isInDeal;
+            isInDeal = true;
             if (IsStaying) LoseMainHome();
             else
             {
@@ -406,6 +408,7 @@ namespace SimsBabi.Core
             Earn(Math.Max(0, Deposit - Debt) + HomeResale);
             Debt = Deposit = UnpaidMonths = Rent = HomePrice = 0;
             IsOwner = false;
+            if (!wasInDeal) EndDeal();
         }
 
         /// <summary>Tout le monde s'arrête et les invités partent, avant de changer de logement.</summary>
@@ -872,7 +875,7 @@ namespace SimsBabi.Core
             }
             if (!furniture.Contains(item)) return false;
             TakeAway(item);
-            Earn(item.Definition.ResaleValue);
+            EarnSale(item.Definition.ResaleValue, item.Definition.Name);
             Remember(new Edit { Item = item, IsSale = true });
             return true;
         }
@@ -938,38 +941,58 @@ namespace SimsBabi.Core
             return TrySpend(amount - fromWave);
         }
 
-        /// <summary>Le plus que l'on porte en liquide sur soi. La Vague, elle, n'a pas de limite.</summary>
+        /// <summary>Le plus que l'on porte en espèces sur soi ; le surplus est perdu. La Vague, elle, n'a pas de limite.</summary>
         public const int CashLimit = 1000000;
         public int CashRoom => Math.Max(0, (isInDeal ? int.MaxValue : CashLimit) - Money);
 
         /// <summary>Le temps d'un déménagement : la caution rendue sert à payer l'entrée, même au-delà de la limite.</summary>
         bool isInDeal;
 
-        /// <summary>Argent gagné sans place pour le porter ni compte La Vague : il attend, rien n'est perdu.</summary>
+        /// <summary>Le prix d'une vente, sans place pour le porter ni compte La Vague : il attend l'un ou l'autre.</summary>
         int waitingCash;
 
-        /// <summary>De l'argent honnête. Ce qui dépasse la limite va sur La Vague.</summary>
+        /// <summary>Espèces perdues que le joueur ne sait pas encore, et l'heure où on peut le redire.</summary>
+        int lostCash;
+        double nextLossNotice;
+        const double LossNoticeMinutes = 60;
+
+        /// <summary>Des espèces honnêtes. Ce qui dépasse la limite est perdu : il faut déposer avant, dans une agence La Vague.</summary>
         public void Earn(int amount)
         {
-            int kept = Math.Min(amount, CashRoom), over = amount - kept;
+            int kept = Math.Min(amount, CashRoom);
             Money += kept;
-            if (over == 0) return;
-            if (Wave.IsOpen) Wave.AddOverflow(over);
-            else
-            {
-                if (waitingCash == 0) Notify($"Tu portes déjà {Francs.Of(CashLimit)}. Le reste t'attend : ouvre un compte La Vague ou fais de la place.");
-                waitingCash += over;
-            }
+            if (kept == amount) return;
+            lostCash += amount - kept;
+            if (Clock.TotalMinutes < nextLossNotice) return;
+            Notify($"Tu portes déjà {Francs.Of(CashLimit)} : {Francs.Of(lostCash)} perdus. Dépose tes espèces dans une agence La Vague.");
+            lostCash = 0;
+            nextLossNotice = Clock.TotalMinutes + LossNoticeMinutes;
         }
 
-        /// <summary>Le déménagement est payé : ce qui dépasse la limite part sur La Vague.</summary>
+        /// <summary>Une vente ou un remboursement : en espèces si elles tiennent sur soi, sinon payé en entier sur La Vague.</summary>
+        public void EarnSale(int amount, string label)
+        {
+            if (amount <= CashRoom) Earn(amount);
+            else if (Wave.IsOpen) Wave.ReceivePot(amount, label);
+            else Hold(amount);
+        }
+
+        void Hold(int amount)
+        {
+            int kept = Math.Min(amount, CashRoom);
+            Money += kept;
+            if (waitingCash == 0) Notify($"Tu portes déjà {Francs.Of(CashLimit)}. Le reste de la vente t'attend : ouvre un compte La Vague.");
+            waitingCash += amount - kept;
+        }
+
+        /// <summary>Le logement est rendu ou vendu : ce qui dépasse la limite est payé sur La Vague.</summary>
         void EndDeal()
         {
             isInDeal = false;
             int over = Money - CashLimit;
             if (over <= 0) return;
             TakeCash(over, 0);
-            Earn(over);
+            EarnSale(over, "Ancien logement");
         }
 
         /// <summary>De l'argent illégal. Ce qu'on ne peut pas porter est perdu : aucun compte ne le prendrait.</summary>
@@ -987,7 +1010,7 @@ namespace SimsBabi.Core
             if (waitingCash == 0 || CashRoom == 0 && !Wave.IsOpen) return;
             int amount = Wave.IsOpen ? waitingCash : Math.Min(waitingCash, CashRoom);
             waitingCash -= amount;
-            Earn(amount);
+            EarnSale(amount, "Vente en attente");
         }
 
         internal void Store(int meals) => Provisions += meals;
@@ -996,7 +1019,7 @@ namespace SimsBabi.Core
         internal void TakeBack(int amount, int dirty)
         {
             EarnDirty(dirty);
-            Earn(amount - dirty);
+            EarnSale(amount - dirty, "Remboursement");
         }
 
         /// <summary>Le salaire arrive là où le joueur l'a choisi.</summary>

@@ -101,7 +101,7 @@ namespace SimsBabi.Core
         /// <summary>Part du liquide gagnée illégalement.</summary>
         public int dirtyMoney;
 
-        /// <summary>Gagné, mais sans place pour le porter.</summary>
+        /// <summary>Reste d'une vente, sans place pour le porter ni compte La Vague.</summary>
         public int waitingCash;
         /// <summary>Porte ouverte aux amis, puis lit et douche prêtés.</summary>
         public bool homeOpen = true, lendsBedAndShower;
