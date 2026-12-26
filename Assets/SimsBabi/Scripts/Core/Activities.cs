@@ -1,0 +1,63 @@
+using System.Collections.Generic;
+
+namespace SimsBabi.Core
+{
+    /// <summary>Sortie ou occupation lancée depuis le menu, hors des meubles.</summary>
+    public sealed class Activity
+    {
+        public string Id;
+        public string Name;
+        public string Description;
+        public int Cost;
+        public float Minutes;
+
+        /// <summary>Vrai si l'habitant quitte la maison.</summary>
+        public bool Outside = true;
+
+        public float Hunger, Energy, Hygiene, Fun, Social;
+        public int Provisions;
+        public int StudyPoints;
+
+        public void ApplyTo(Needs needs)
+        {
+            needs[NeedType.Hunger] += Hunger;
+            needs[NeedType.Energy] += Energy;
+            needs[NeedType.Hygiene] += Hygiene;
+            needs[NeedType.Fun] += Fun;
+            needs[NeedType.Social] += Social;
+            if (Outside) needs[NeedType.Bladder] += 40f;
+        }
+
+        public static readonly IReadOnlyList<Activity> All = new[]
+        {
+            new Activity { Id = "garba", Name = "Manger un garba", Description = "Attiéké et thon frit au coin de la rue.",
+                Cost = 500, Minutes = 40, Hunger = 60, Social = 5 },
+            new Activity { Id = "marche", Name = "Faire le marché", Description = "Attiéké, igname, poisson... 8 repas de provisions.",
+                Cost = 5000, Minutes = 90, Energy = -8, Hygiene = -10, Provisions = 8 },
+            new Activity { Id = "maquis", Name = "Maquis entre amis", Description = "Poulet braisé, alloco et musique jusqu'au soir.",
+                Cost = 3000, Minutes = 180, Hunger = 70, Energy = -10, Fun = 50, Social = 45 },
+            new Activity { Id = "football", Name = "Jouer au maracana", Description = "Petit foot du quartier. Gratuit, mais ça fait transpirer.",
+                Cost = 0, Minutes = 120, Hunger = -10, Energy = -20, Hygiene = -35, Fun = 45, Social = 30 },
+            new Activity { Id = "bassam", Name = "Journée à Grand-Bassam", Description = "La plage, les paillotes et le vieux quartier.",
+                Cost = 10000, Minutes = 420, Hunger = 40, Energy = -15, Hygiene = -15, Fun = 80, Social = 40 },
+            new Activity { Id = "cours", Name = "Cours du soir", Description = "Cinq séances pour décrocher le diplôme suivant.",
+                Cost = 15000, Minutes = 180, Energy = -18, Fun = -10, Social = 10, StudyPoints = 1 },
+            new Activity { Id = "appel", Name = "Appeler la famille", Description = "Prendre des nouvelles du village.",
+                Cost = 200, Minutes = 25, Outside = false, Social = 30, Fun = 5 },
+        };
+
+        /// <summary>Filet de sécurité : sans argent ni provisions, un voisin partage son repas.</summary>
+        public static readonly Activity NeighbourMeal = new Activity
+        {
+            Id = "voisin", Name = "Manger chez le voisin", Minutes = 45, Hunger = 55, Social = 10
+        };
+
+        public static Activity Find(string id)
+        {
+            if (id == NeighbourMeal.Id) return NeighbourMeal;
+            foreach (Activity activity in All)
+                if (activity.Id == id) return activity;
+            return null;
+        }
+    }
+}

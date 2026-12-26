@@ -1,25 +1,32 @@
 using SimsBabi.Core;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace SimsBabi.Game
 {
     public enum BuildTool { None, Buy, Wall, Sell }
 
-    /// <summary>Mode construction : achat, murs et revente, avec aperçu sous la souris.</summary>
+    /// <summary>Aménagement au doigt : on déplace l'aperçu, on tourne, on valide.</summary>
     public sealed class BuildMode : MonoBehaviour
     {
-        static readonly Color Valid = new Color(0.3f, 0.85f, 0.4f);
-        static readonly Color Invalid = new Color(0.9f, 0.25f, 0.2f);
+        static readonly Color Valid = new Color(0.45f, 1f, 0.55f);
+        static readonly Color Invalid = new Color(1f, 0.35f, 0.3f);
 
         World world;
         Shapes shapes;
-        GameObject preview;
-        FurnitureDefinition selected;
+        CameraRig cameraRig;
+        GameObject preview, marker;
+        Cell cell;
         int rotation;
+        bool moving;
 
         public bool Active { get; private set; }
         public BuildTool Tool { get; private set; }
+        public FurnitureDefinition Selected { get; private set; }
+
+        /// <summary>Vrai pendant qu'un doigt déplace l'aperçu : la caméra ne doit pas bouger.</summary>
+        public bool IsMovingPreview => moving;
+
+        public string Problem => world.Money < Selected.Price ? "Pas assez d'argent." : world.WhyCannotPlace(Selected, cell, rotation);
 
         public string Hint
         {
@@ -27,18 +34,19 @@ namespace SimsBabi.Game
             {
                 switch (Tool)
                 {
-                    case BuildTool.Buy: return $"{selected.Name} : clic pour poser, R pour tourner";
-                    case BuildTool.Wall: return $"Mur ({World.WallPrice} F) : clic sur un bord de case pour construire ou démolir";
-                    case BuildTool.Sell: return "Vendre : clic sur un meuble";
-                    default: return "Choisis un meuble ou un outil";
+                    case BuildTool.Buy: return Problem ?? "Glisse le meuble, puis valide.";
+                    case BuildTool.Wall: return $"Touche le bord d'une case : mur à {World.WallPrice} F, ou démolition.";
+                    case BuildTool.Sell: return "Touche un meuble pour le revendre à 70 %.";
+                    default: return "Choisis un meuble ou un outil.";
                 }
             }
         }
 
-        public void Initialize(World newWorld, Shapes newShapes)
+        public void Initialize(World newWorld, Shapes newShapes, CameraRig rig)
         {
             world = newWorld;
             shapes = newShapes;
+            cameraRig = rig;
         }
 
         public void SetActive(bool active)
@@ -50,90 +58,111 @@ namespace SimsBabi.Game
         public void SelectTool(BuildTool tool)
         {
             Tool = tool;
-            selected = null;
+            Selected = null;
+            moving = false;
             ClearPreview();
         }
 
         public void SelectFurniture(FurnitureDefinition definition)
         {
             SelectTool(BuildTool.Buy);
-            selected = definition;
-            preview = new GameObject("Aperçu");
-            shapes.BuildFurniture(preview.transform, definition, false);
+            Selected = definition;
+            cell = NearestValidCell(Shapes.ToCell(cameraRig.Target));
+            RefreshPreview();
         }
 
-        /// <param name="point">Point du sol visé, ou null si la souris est ailleurs.</param>
-        public void Tick(Vector3? point, bool clicked)
+        Cell NearestValidCell(Cell center)
         {
-            Keyboard keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.rKey.wasPressedThisFrame) rotation = (rotation + 1) % 4;
+            Cell best = center;
+            int bestDistance = int.MaxValue;
+            for (int x = 0; x < world.Grid.Width; x++)
+                for (int y = 0; y < world.Grid.Height; y++)
+                {
+                    var candidate = new Cell(x, y);
+                    int distance = candidate.DistanceTo(center);
+                    if (distance >= bestDistance || !world.Grid.IsIndoor(candidate)) continue;
+                    if (world.WhyCannotPlace(Selected, candidate, rotation) != null) continue;
+                    best = candidate;
+                    bestDistance = distance;
+                }
+            return best;
+        }
 
-            if (point == null)
-            {
-                if (preview != null) preview.SetActive(false);
-                return;
-            }
+        public void Rotate()
+        {
+            rotation = (rotation + 1) % 4;
+            RefreshPreview();
+        }
 
+        public void Confirm()
+        {
+            if (!world.TryBuy(Selected, cell, rotation)) return;
+            FurnitureDefinition again = Selected;
+            SelectTool(BuildTool.None);
+            world.Notify($"{again.Name} : installé !");
+        }
+
+        public void Tick(Gestures gestures, Vector3? point)
+        {
+            if (!gestures.Held) moving = false;
+            if (point == null) return;
             switch (Tool)
             {
-                case BuildTool.Buy: TickBuy(point.Value, clicked); break;
-                case BuildTool.Wall: TickWall(point.Value, clicked); break;
-                case BuildTool.Sell:
-                    if (clicked)
+                case BuildTool.Buy:
+                    if (gestures.Started)
+                        moving = (point.Value - PreviewCenter).magnitude < 1.6f;
+                    if (gestures.Tapped || (gestures.Dragging && moving))
                     {
-                        Furniture item = world.FurnitureAt(Shapes.ToCell(point.Value));
-                        if (item != null) world.Sell(item);
+                        Cell next = Shapes.ToCell(point.Value);
+                        if (world.Grid.Contains(next) && next != cell)
+                        {
+                            cell = next;
+                            RefreshPreview();
+                        }
                     }
+                    break;
+
+                case BuildTool.Wall:
+                    if (gestures.Tapped) world.TryToggleWall(NearestEdge(point.Value));
+                    break;
+
+                case BuildTool.Sell:
+                    if (!gestures.Tapped) break;
+                    Furniture item = world.FurnitureAt(Shapes.ToCell(point.Value));
+                    if (item != null && world.Sell(item)) world.Notify($"{item.Definition.Name} vendu : +{item.Definition.ResaleValue} F");
                     break;
             }
         }
 
-        void TickBuy(Vector3 point, bool clicked)
+        Vector3 PreviewCenter => Shapes.CenterOf(new Furniture(Selected, cell, rotation));
+
+        void RefreshPreview()
         {
-            Cell cell = Shapes.ToCell(point);
-            var candidate = new Furniture(selected, cell, rotation);
-            bool valid = world.Money >= selected.Price && world.WhyCannotPlace(selected, cell, rotation) == null;
-
-            preview.SetActive(true);
-            preview.transform.SetPositionAndRotation(
-                Shapes.CenterOf(candidate) + Vector3.up * 0.02f, Shapes.ToRotation(rotation));
-            Tint(valid ? Valid : Invalid);
-
-            if (clicked) world.TryBuy(selected, cell, rotation);
-        }
-
-        void TickWall(Vector3 point, bool clicked)
-        {
-            WallEdge edge = NearestEdge(point);
             ClearPreview();
-            if (!world.Grid.Contains(edge)) return;
-
-            if (clicked) world.TryToggleWall(edge);
-            preview = new GameObject("Aperçu");
-            HouseView.AddWall(preview.transform, shapes, edge, world.Grid.HasWall(edge) ? Invalid : Valid);
-            // Un peu plus grand que le mur existant, pour rester visible par-dessus.
-            preview.transform.localPosition = Vector3.up * 0.03f;
+            preview = shapes.AddModel(transform, Selected.Id, PreviewCenter + Vector3.up * 0.05f, rotation * 90f);
+            var item = new Furniture(Selected, cell, rotation);
+            marker = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(marker.GetComponent<Collider>());
+            marker.transform.SetParent(transform, false);
+            marker.transform.localPosition = PreviewCenter + Vector3.up * 0.02f;
+            marker.transform.localScale = new Vector3(item.SizeX, 0.03f, item.SizeY);
+            marker.GetComponent<Renderer>().sharedMaterial = shapes.GetMaterial(Problem == null ? Valid : Invalid);
         }
 
         static WallEdge NearestEdge(Vector3 point)
         {
-            Cell cell = Shapes.ToCell(point);
-            float dx = point.x - cell.X, dy = point.z - cell.Y;
+            Cell near = Shapes.ToCell(point);
+            float dx = point.x - near.X, dy = point.z - near.Y;
             return Mathf.Abs(dx) > Mathf.Abs(dy)
-                ? new WallEdge(dx > 0f ? cell.X : cell.X - 1, cell.Y, true)
-                : new WallEdge(cell.X, dy > 0f ? cell.Y : cell.Y - 1, false);
-        }
-
-        void Tint(Color color)
-        {
-            Material material = shapes.GetMaterial(color);
-            foreach (Renderer part in preview.GetComponentsInChildren<Renderer>()) part.sharedMaterial = material;
+                ? new WallEdge(dx > 0f ? near.X : near.X - 1, near.Y, true)
+                : new WallEdge(near.X, dy > 0f ? near.Y : near.Y - 1, false);
         }
 
         void ClearPreview()
         {
             if (preview != null) Destroy(preview);
-            preview = null;
+            if (marker != null) Destroy(marker);
+            preview = marker = null;
         }
     }
 }

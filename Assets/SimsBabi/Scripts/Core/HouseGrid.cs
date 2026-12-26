@@ -55,6 +55,7 @@ namespace SimsBabi.Core
 
         readonly HashSet<Cell> blocked = new HashSet<Cell>();
         readonly HashSet<WallEdge> walls = new HashSet<WallEdge>();
+        readonly HashSet<Cell> indoor = new HashSet<Cell>();
 
         public int Width { get; }
         public int Height { get; }
@@ -74,6 +75,8 @@ namespace SimsBabi.Core
         public bool Contains(Cell c) => c.X >= 0 && c.Y >= 0 && c.X < Width && c.Y < Height;
         public bool Contains(WallEdge w) => Contains(w.SideA) || Contains(w.SideB);
         public bool IsFree(Cell c) => Contains(c) && !blocked.Contains(c);
+        public bool IsIndoor(Cell c) => indoor.Contains(c);
+        public void SetIndoor(Cell c) => indoor.Add(c);
         public bool HasWall(WallEdge w) => walls.Contains(w);
         public bool HasWallBetween(Cell a, Cell b) => walls.Contains(WallEdge.Between(a, b));
         public bool CanStep(Cell from, Cell to) => IsFree(to) && !HasWallBetween(from, to);

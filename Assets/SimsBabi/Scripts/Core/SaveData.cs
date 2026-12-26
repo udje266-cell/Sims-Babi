@@ -1,0 +1,57 @@
+using System;
+using System.Collections.Generic;
+
+namespace SimsBabi.Core
+{
+    /// <summary>Partie enregistrée. Champs publics simples, lisibles par JsonUtility.</summary>
+    [Serializable]
+    public sealed class SaveData
+    {
+        [Serializable]
+        public sealed class Item
+        {
+            public string id;
+            public int x, y, rotation;
+            public bool included;
+        }
+
+        [Serializable]
+        public sealed class Wall
+        {
+            public int x, y;
+            public bool vertical;
+        }
+
+        /// <summary>À augmenter si le format change de façon incompatible.</summary>
+        public const int CurrentVersion = 1;
+
+        public int version = CurrentVersion;
+        public string cityId;
+        public string playerName;
+
+        /// <summary>Apparence choisie, interprétée par l'affichage.</summary>
+        public int outfit, skin, hair, shirt;
+
+        public double totalMinutes;
+        public int money, provisions, education, studyPoints;
+        public float gas;
+        public string communeId;
+        public int housing, rent, deposit, debt, unpaidMonths, monthsPaid;
+        public string jobId;
+        public int jobLevel, daysWorked, unpaidPay, lastWorkDay, lastGuestDay;
+        public Tontine tontine;
+        public float friendship;
+        public int goalIndex;
+        public string lastEventId, pendingEventId;
+        public double nextEventAt, powerBackAt;
+        public float[] needs = new float[Needs.Count];
+
+        public int cellX, cellY;
+        /// <summary>Absence en cours : "", "travail" ou l'identifiant d'une activité.</summary>
+        public string away = "";
+        public float awayMinutes;
+
+        public List<Item> furniture = new List<Item>();
+        public List<Wall> walls = new List<Wall>();
+    }
+}

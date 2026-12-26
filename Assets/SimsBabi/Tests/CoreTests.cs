@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 
@@ -7,14 +8,29 @@ namespace SimsBabi.Core.Tests
     {
         static FurnitureDefinition Def(string id) => FurnitureCatalog.Get(id);
 
-        [Test]
-        public void Clock_ChangesDayAtMidnight()
+        static World NewWorld(string profile = "diplome", string commune = "abobo", HousingType type = HousingType.Studio)
         {
-            var clock = new GameClock(23);
-            clock.Advance(90);
-            Assert.AreEqual(2, clock.Day);
-            Assert.AreEqual("Jour 2  00:30", clock.ToString());
-            Assert.IsTrue(clock.IsNight);
+            var world = new World(Abidjan.City, Profile(profile), "Aya", 1);
+            Assert.IsTrue(world.MoveTo(Abidjan.City.Find(commune), type));
+            return world;
+        }
+
+        static StartProfile Profile(string id)
+        {
+            foreach (StartProfile p in StartProfile.All)
+                if (p.Id == id) return p;
+            throw new ArgumentException(id);
+        }
+
+        [Test]
+        public void Clock_MonthLastsSevenDays()
+        {
+            var clock = new GameClock();
+            Assert.AreEqual("Lun · Janvier 09:00", clock.ToString());
+            clock.Advance(7 * GameClock.MinutesPerDay);
+            Assert.AreEqual("Lun · Février 09:00", clock.ToString());
+            clock.Advance(4 * 7 * GameClock.MinutesPerDay);
+            Assert.IsTrue(clock.IsRainySeason, "juin");
         }
 
         [Test]
@@ -47,130 +63,237 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
-        public void Buying_ChargesAndBlocksCells_SellingFreesThem()
+        public void EntryCost_IsFiveMonthsOfRent()
         {
-            var world = new World(6, 6, 100000, 1);
-            Assert.IsTrue(world.TryBuy(Def("bed"), new Cell(2, 2), 1));
-            Assert.AreEqual(40000, world.Money);
-            // Un lit tourné d'un quart de tour occupe deux cases en largeur.
-            Assert.IsFalse(world.Grid.IsFree(new Cell(3, 2)));
-            Assert.IsTrue(world.Grid.IsFree(new Cell(2, 3)));
-
-            world.Sell(world.FurnitureAt(new Cell(3, 2)));
-            Assert.AreEqual(82000, world.Money);
-            Assert.IsTrue(world.Grid.IsFree(new Cell(3, 2)));
+            World world = NewWorld();
+            Assert.AreEqual(700000 - 5 * 35000, world.Money);
+            Assert.AreEqual(70000, world.Deposit);
         }
 
         [Test]
-        public void Buying_IsRefusedWithoutCharge()
+        public void Budget_LimitsCommunes()
         {
-            var world = new World(6, 6, 50000, 1);
-            Assert.IsFalse(world.TryBuy(Def("bed"), new Cell(2, 2), 0), "trop cher");
-            Assert.IsFalse(world.TryBuy(Def("phone"), new Cell(9, 9), 0), "hors du terrain");
-            Assert.IsFalse(world.TryBuy(Def("phone"), new Cell(0, 0), 0), "avant bloqué par le bord");
-            world.AddSim("Aya", new Cell(3, 3));
-            Assert.IsFalse(world.TryBuy(Def("phone"), new Cell(3, 3), 0), "habitant sur place");
-            Assert.AreEqual(50000, world.Money);
+            var world = new World(Abidjan.City, Profile("village"), "Aya", 1);
+            Assert.IsTrue(world.CanAfford(Abidjan.City.Find("abobo"), HousingType.Studio));
+            Assert.IsFalse(world.CanAfford(Abidjan.City.Find("cocody"), HousingType.Studio));
+            Assert.IsFalse(world.MoveTo(Abidjan.City.Find("cocody"), HousingType.Studio));
+            Assert.IsFalse(Abidjan.City.Find("plateau").Offers(HousingType.Villa));
+        }
+
+        [Test]
+        public void EveryHome_IsFullyReachable([Values] HousingType type)
+        {
+            var world = new World(Abidjan.City, Profile("binguiste"), "Aya", 1);
+            Assert.IsTrue(world.MoveTo(Abidjan.City.Find("abobo"), type));
+            foreach (Furniture item in world.Furniture)
+                Assert.IsNotNull(Pathfinder.Find(world.Grid, HomeTemplate.Entrance, item.AccessCells(world.Grid)),
+                    $"{item.Definition.Name} inaccessible");
+            for (int x = 0; x < world.Grid.Width; x++)
+                for (int y = 0; y < world.Grid.Height; y++)
+                    if (world.Grid.IsFree(new Cell(x, y)))
+                        Assert.IsNotNull(Pathfinder.Find(world.Grid, HomeTemplate.Entrance, new[] { new Cell(x, y) }), $"case {x},{y}");
+        }
+
+        [Test]
+        public void Buying_Charges_AndSellingRefunds()
+        {
+            World world = NewWorld();
+            int before = world.Money;
+            Assert.IsTrue(world.TryBuy(Def("tv"), new Cell(4, 7), 0));
+            Assert.AreEqual(before - 95000, world.Money);
+            Assert.IsFalse(world.TryBuy(Def("plant"), new Cell(5, 7), 0), "case occupée");
+            Assert.IsTrue(world.Sell(world.FurnitureAt(new Cell(5, 7))));
+            Assert.AreEqual(before - 95000 + 66500, world.Money);
+        }
+
+        [Test]
+        public void LandlordFurniture_CannotBeSold()
+        {
+            World world = NewWorld();
+            Assert.IsFalse(world.Sell(world.FurnitureAt(new Cell(3, 6))));
         }
 
         [Test]
         public void Wall_CannotCutThroughFurniture()
         {
-            var world = new World(6, 6, 100000, 1);
-            world.Place(Def("sofa"), new Cell(2, 2), 0);
-            Assert.IsFalse(world.TryToggleWall(new WallEdge(2, 2, true)));
-            Assert.IsTrue(world.TryToggleWall(new WallEdge(3, 2, true)));
-            Assert.AreEqual(100000 - World.WallPrice, world.Money);
+            World world = NewWorld();
+            Assert.IsTrue(world.TryBuy(Def("sofa"), new Cell(4, 5), 0));
+            Assert.IsFalse(world.TryToggleWall(new WallEdge(4, 5, true)));
+            Assert.IsTrue(world.TryToggleWall(new WallEdge(5, 5, true)));
         }
 
         [Test]
-        public void PlayerOrder_UsesFurnitureAndFillsNeed()
+        public void Shower_FillsHygiene()
         {
-            var world = new World(8, 8, 10000, 1);
-            Furniture shower = world.Place(Def("shower"), new Cell(5, 5), 0);
-            SimAgent aya = world.AddSim("Aya", new Cell(0, 0));
-            aya.Needs[NeedType.Hygiene] = 10f;
-            aya.Command(SimOrder.Use(shower));
-
+            World world = NewWorld();
+            world.Player.Needs[NeedType.Hygiene] = 10f;
+            Furniture shower = world.FurnitureAt(new Cell(8, 7));
+            Assert.AreEqual("shower", shower.Definition.Id);
+            world.Player.Command(SimOrder.Use(shower));
             world.Tick(8f);
-            Assert.AreEqual(SimState.Using, aya.State);
-            Assert.AreEqual(new Cell(5, 4), aya.Cell);
-            Assert.AreSame(aya, shower.User);
-
+            Assert.AreSame(world.Player, shower.User);
             world.Tick(30f);
-            Assert.Greater(aya.Needs[NeedType.Hygiene], 90f);
+            Assert.Greater(world.Player.Needs[NeedType.Hygiene], 90f);
             Assert.IsNull(shower.User);
         }
 
         [Test]
-        public void SellingFurnitureInUse_ReleasesTheSim()
+        public void PowerCut_StopsElectricFurniture()
         {
-            var world = new World(8, 8, 10000, 1);
-            Furniture bed = world.Place(Def("bed"), new Cell(2, 2), 0);
-            SimAgent aya = world.AddSim("Aya", new Cell(2, 1));
-            aya.Needs[NeedType.Energy] = 10f;
-            aya.Command(SimOrder.Use(bed));
-            world.Tick(3f);
-            Assert.IsTrue(aya.IsAsleep);
-            world.Sell(bed);
-            Assert.AreEqual(SimState.Idle, aya.State);
-            Assert.DoesNotThrow(() => world.Tick(60f));
+            World world = NewWorld();
+            world.TryBuy(Def("tv"), new Cell(4, 7), 0);
+            world.Player.Needs[NeedType.Fun] = 10f;
+            world.Player.Command(SimOrder.Use(world.FurnitureAt(new Cell(4, 7))));
+            world.Tick(6f);
+            Assert.AreEqual(SimState.Using, world.Player.State);
+            world.CutPower(60f);
+            world.Tick(1f);
+            Assert.AreNotEqual(SimState.Using, world.Player.State);
+            Assert.AreEqual("Pas de courant.", world.WhyCannotUse(Def("tv")));
         }
 
         [Test]
-        public void Path_IsRecomputedWhenFurnitureAppears()
+        public void Cooking_NeedsProvisions()
         {
-            var world = new World(9, 3, 100000, 1);
-            SimAgent aya = world.AddSim("Aya", new Cell(0, 1));
-            aya.Command(SimOrder.MoveTo(new Cell(8, 1)));
-            world.Tick(1.25f);
-            Assert.IsTrue(world.TryBuy(Def("phone"), new Cell(5, 1), 0));
-            bool crossed = false;
-            for (int i = 0; i < 40 && aya.Current != null; i++)
+            World world = NewWorld();
+            Assert.IsNotNull(world.WhyCannotUse(Def("stove")));
+            world.Do(Activity.Find("marche"));
+            Live(world, 120);
+            Assert.AreEqual(8, world.Provisions);
+            Assert.IsNull(world.WhyCannotUse(Def("stove")));
+        }
+
+        [Test]
+        public void FormalJob_PaysAtMonthEnd_AfterFiveDays()
+        {
+            World world = NewWorld();
+            Assert.IsTrue(world.TakeJob(Job.Find("banque")));
+            Live(world, 5 * 24 * 60);
+            Assert.AreEqual(4, world.DaysWorked, "embauché lundi à 9h : premier jour le mardi");
+            int before = world.Money;
+            Live(world, 2 * 24 * 60);
+            Assert.Greater(world.Money, before + 150000);
+            Assert.AreEqual(1, world.MonthsPaid);
+        }
+
+        [Test]
+        public void Job_RequiresDiploma_AndStudyUnlocksIt()
+        {
+            World world = NewWorld("etudiant");
+            Job teacher = Job.Find("enseignant");
+            Assert.IsFalse(world.TakeJob(teacher));
+            for (int i = 0; i < 5; i++)
             {
-                world.Tick(0.25f);
-                crossed |= aya.Cell == new Cell(5, 1);
+                Assert.IsTrue(world.Do(Activity.Find("cours")));
+                Live(world, 200);
             }
-            Assert.IsFalse(crossed);
-            Assert.AreEqual(new Cell(8, 1), aya.Cell);
+            Assert.AreEqual(Education.Bac2, world.Education);
+            Assert.IsTrue(world.TakeJob(teacher));
         }
 
         [Test]
-        public void Talking_HelpsBothSims()
+        public void TwoUnpaidMonths_LoseTheHome()
         {
-            var world = new World(8, 8, 10000, 1);
-            SimAgent aya = world.AddSim("Aya", new Cell(0, 0));
-            SimAgent koffi = world.AddSim("Koffi", new Cell(4, 4));
-            aya.Needs[NeedType.Social] = koffi.Needs[NeedType.Social] = 20f;
-            aya.Command(SimOrder.TalkTo(koffi));
-            world.Tick(60f);
-            Assert.Greater(aya.Needs[NeedType.Social], 50f);
-            Assert.Greater(koffi.Needs[NeedType.Social], 50f);
+            var world = new World(Abidjan.City, Profile("village"), "Aya", 1);
+            world.MoveTo(Abidjan.City.Find("abobo"), HousingType.Studio);
+            Live(world, 15 * 24 * 60);
+            Assert.IsFalse(world.HasHome);
+            Assert.GreaterOrEqual(world.Money, 0);
+            world.StayWithFamily();
+            Live(world, 14 * 24 * 60);
+            Assert.IsTrue(world.HasHome);
         }
 
-        [TestCase(1)]
-        [TestCase(2)]
-        [TestCase(3)]
-        public void StarterHouse_LivesFourteenDaysAlone(int seed)
+        [Test]
+        public void EveryEvent_HasAFreeChoice()
         {
-            World world = StarterHouse.Create(seed);
-            float lowest = 100f;
-            NeedType lowestNeed = default;
-            int lowestMoney = world.Money;
-            for (int minute = 0; minute < 14 * 24 * 60; minute++)
+            foreach (LifeEvent e in LifeEvents.All)
+                Assert.IsTrue(Array.Exists(e.Choices, c => c.Cost == 0) || e.Id == "proprietaire" && e.Choices[0].Cost == 0, e.Id);
+        }
+
+        [Test]
+        public void SaveAndLoad_KeepsTheGame()
+        {
+            World world = NewWorld();
+            world.TakeJob(Job.Find("comptable"));
+            world.TryBuy(Def("tv"), new Cell(4, 7), 0);
+            world.TryToggleWall(new WallEdge(5, 5, true));
+            Live(world, 3 * 24 * 60 + 200);
+
+            World copy = World.Load(Abidjan.City, world.Save(), 5);
+            Assert.AreEqual(world.Money, copy.Money);
+            Assert.AreEqual(world.Clock.ToString(), copy.Clock.ToString());
+            Assert.AreEqual(world.Commune, copy.Commune);
+            Assert.AreEqual(world.Job, copy.Job);
+            Assert.AreEqual(world.Furniture.Count, copy.Furniture.Count);
+            Assert.AreEqual(world.Grid.Walls.Count, copy.Grid.Walls.Count);
+            Assert.AreEqual(world.Player.State == SimState.Away, copy.Player.State == SimState.Away);
+            Assert.IsFalse(copy.Grid.IsFree(new Cell(5, 7)));
+            Assert.AreEqual(world.Player.Needs.Mood, copy.Player.Needs.Mood, 0.001f);
+            Live(copy, 24 * 60);
+        }
+
+        [Test]
+        public void Map_ContainsEveryCommune()
+        {
+            CityMap map = CityMap.Parse(MapText.Load());
+            foreach (Commune commune in Abidjan.City.Communes)
             {
-                world.Tick(1f);
-                lowestMoney = System.Math.Min(lowestMoney, world.Money);
-                foreach (SimAgent sim in world.Sims)
+                MapArea area = map.AreaAt(new MapPoint(commune.X, commune.Y));
+                Assert.IsNotNull(area, commune.Name);
+                Assert.AreEqual(commune.Id, area.CommuneId);
+            }
+        }
+
+        // Un joueur raisonnable : le logement le moins cher, le meilleur emploi accessible, des provisions.
+        [Test]
+        public void SixMonths_AreLivableForEveryProfile(
+            [Values("village", "etudiant", "diplome", "binguiste")] string profile, [Values(1, 2, 3)] int seed)
+        {
+            var world = new World(Abidjan.City, Profile(profile), "Aya", seed);
+            Assert.IsTrue(world.MoveTo(Abidjan.City.Find("abobo"), HousingType.Studio));
+            var lowest = new float[Needs.Count];
+            for (int i = 0; i < lowest.Length; i++) lowest[i] = 100f;
+            double mood = 0;
+            int minutes = 6 * 7 * 24 * 60, unpaid = 0, events = 0;
+
+            for (int minute = 0; minute < minutes; minute++)
+            {
+                if (world.PendingEvent != null) events++;
+                Live(world, 1);
+                Assert.IsTrue(world.HasHome, "logement perdu");
+                Assert.GreaterOrEqual(world.Money, 0);
+                unpaid = Math.Max(unpaid, world.UnpaidMonths);
+                if (minute % 60 == 0 && world.Player.State != SimState.Away)
                 {
-                    Assert.IsTrue(world.Grid.IsFree(sim.Cell), $"{sim.Name} est dans un meuble");
-                    NeedType need = sim.Needs.Lowest;
-                    if (sim.Needs[need] < lowest) { lowest = sim.Needs[need]; lowestNeed = need; }
+                    Job best = null;
+                    foreach (Job job in Job.All)
+                        if (job.Investment == 0 && world.WhyCannotTake(job) == null && (best == null || job.MonthlyPay > best.MonthlyPay)) best = job;
+                    if (world.Job == null) world.TakeJob(best);
+                    if (world.GasPercent == 0) world.BuyGas();
+                    if (world.Provisions < 2 && world.Clock.HourOfDay > 17f && world.Clock.HourOfDay < 20f && world.Money > 6000)
+                        world.Do(Activity.Find("marche"));
+                    if (world.Player.Needs[NeedType.Fun] < 30f && !world.Clock.IsNight && world.Player.QueuedCount == 0)
+                        world.Do(Activity.Find(world.Money > 60000 ? "maquis" : "football"));
                 }
+                for (int i = 0; i < lowest.Length; i++) lowest[i] = Math.Min(lowest[i], world.Player.Needs[(NeedType)i]);
+                mood += world.Player.Mood / minutes;
             }
-            TestContext.WriteLine($"pire besoin : {lowestNeed} {lowest:0}, argent min {lowestMoney}, final {world.Money}");
-            Assert.Greater(lowest, 5f, $"{lowestNeed} est tombé trop bas");
-            Assert.GreaterOrEqual(lowestMoney, 0);
+            TestContext.WriteLine($"{profile} {seed} : argent {world.Money}, impayés max {unpaid}, humeur {mood:0}, événements {events}, échelon {world.JobLevel}, " +
+                $"mini faim {lowest[0]:0} énergie {lowest[1]:0} hygiène {lowest[2]:0} vessie {lowest[3]:0} loisirs {lowest[4]:0} social {lowest[5]:0}");
+            Assert.Greater(lowest[(int)NeedType.Hunger], 0f, "affamé");
+            Assert.Greater(mood, 45.0);
+        }
+
+        /// <summary>Fait passer le temps en répondant aux événements par un choix gratuit.</summary>
+        static void Live(World world, int minutes)
+        {
+            for (int i = 0; i < minutes; i++)
+            {
+                if (world.PendingEvent != null)
+                    Assert.IsTrue(world.Answer(Array.Find(world.PendingEvent.Choices, c => c.Cost == 0)));
+                world.Tick(1f);
+            }
         }
     }
 }

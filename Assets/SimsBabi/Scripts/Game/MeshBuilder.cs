@@ -1,0 +1,83 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace SimsBabi.Game
+{
+    /// <summary>
+    /// Regroupe des faces en un seul maillage par matériau, pour limiter les appels de rendu sur téléphone.
+    /// Les textures suivent la position dans le monde : elles se raccordent d'une face à l'autre.
+    /// </summary>
+    public sealed class MeshBuilder
+    {
+        sealed class Part
+        {
+            public readonly List<Vector3> Vertices = new List<Vector3>();
+            public readonly List<Vector3> Normals = new List<Vector3>();
+            public readonly List<Vector2> Uvs = new List<Vector2>();
+            public readonly List<int> Triangles = new List<int>();
+        }
+
+        readonly Dictionary<Material, Part> parts = new Dictionary<Material, Part>();
+
+        /// <summary>Face rectangulaire ; right et up sont les demi-côtés, vus depuis l'extérieur.</summary>
+        public void Quad(Material material, Vector3 center, Vector3 right, Vector3 up, float tilesPerMeter = 0.5f)
+        {
+            if (!parts.TryGetValue(material, out Part part)) parts.Add(material, part = new Part());
+            Vector3 normal = Vector3.Cross(up, right).normalized;
+            int first = part.Vertices.Count;
+            part.Vertices.Add(center - right - up);
+            part.Vertices.Add(center - right + up);
+            part.Vertices.Add(center + right + up);
+            part.Vertices.Add(center + right - up);
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 p = part.Vertices[first + i];
+                part.Normals.Add(normal);
+                part.Uvs.Add(tilesPerMeter * (Mathf.Abs(normal.y) > 0.5f ? new Vector2(p.x, p.z)
+                    : Mathf.Abs(normal.x) > 0.5f ? new Vector2(p.z, p.y) : new Vector2(p.x, p.y)));
+            }
+            part.Triangles.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
+        }
+
+        public void Floor(Material material, float minX, float minZ, float maxX, float maxZ, float y, float tilesPerMeter = 0.5f) =>
+            Quad(material, new Vector3((minX + maxX) / 2f, y, (minZ + maxZ) / 2f),
+                Vector3.right * (maxX - minX) / 2f, Vector3.forward * (maxZ - minZ) / 2f, tilesPerMeter);
+
+        public void Box(Material material, Vector3 center, Vector3 size)
+        {
+            Vector3 x = Vector3.right * size.x / 2f, y = Vector3.up * size.y / 2f, z = Vector3.forward * size.z / 2f;
+            Quad(material, center - z, x, y);
+            Quad(material, center + z, -x, y);
+            Quad(material, center + x, z, y);
+            Quad(material, center - x, -z, y);
+            Quad(material, center + y, x, z);
+        }
+
+        public void Build(Transform parent)
+        {
+            foreach (KeyValuePair<Material, Part> pair in parts)
+            {
+                var mesh = new Mesh { name = "Décor", indexFormat = IndexFormat.UInt32 };
+                mesh.SetVertices(pair.Value.Vertices);
+                mesh.SetNormals(pair.Value.Normals);
+                mesh.SetUVs(0, pair.Value.Uvs);
+                mesh.SetTriangles(pair.Value.Triangles, 0);
+                mesh.RecalculateBounds();
+                var child = new GameObject("Maillage");
+                child.transform.SetParent(parent, false);
+                child.AddComponent<MeshFilter>().sharedMesh = mesh;
+                child.AddComponent<MeshRenderer>().sharedMaterial = pair.Key;
+            }
+        }
+
+        /// <summary>Détruit un groupe construit ici, maillages compris (Unity ne les libère pas seul).</summary>
+        public static void Clear(GameObject root)
+        {
+            if (root == null) return;
+            foreach (MeshFilter filter in root.GetComponentsInChildren<MeshFilter>())
+                if (filter.sharedMesh != null && filter.sharedMesh.name == "Décor") Object.Destroy(filter.sharedMesh);
+            Object.Destroy(root);
+        }
+    }
+}

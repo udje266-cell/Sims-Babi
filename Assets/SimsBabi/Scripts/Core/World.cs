@@ -6,50 +6,448 @@ namespace SimsBabi.Core
     /// <summary>État complet de la partie. Aucune dépendance à Unity.</summary>
     public sealed class World
     {
-        public const int WallPrice = 2000;
+        public const int WallPrice = 5000;
+        public const int GasPrice = 5200;
+        public const int MaxUnpaidMonths = 2;
+
         const float MaxStepMinutes = 0.25f;
+        const float MealsPerGasBottle = 20f;
+        const int GasLowPercent = 1;
+        const int WaterBill = 4000;
+        const int PowerBaseBill = 4000;
+        const int PowerBillPerDevice = 2500;
+        const int StudyPointsPerLevel = 5;
+        const int WorkDaysPerRaise = 10;
+        const float GuestArrives = 18f, GuestLeaves = 20.5f;
+
+        static readonly string[] NeighbourNames = { "Koffi", "Aya", "Moussa", "Adjoua", "Fatou", "Yao" };
 
         readonly List<Furniture> furniture = new List<Furniture>();
         readonly List<SimAgent> sims = new List<SimAgent>();
+        string lastEventId;
+        double nextEventAt;
+        double powerBackAt;
+        float gas = 1f;
+        int unpaidPay;
+        int studyPoints;
+        int lastDay;
+        int lastGuestDay;
 
-        public HouseGrid Grid { get; }
-        public GameClock Clock { get; } = new GameClock();
+        public City City { get; }
+        public GameClock Clock { get; private set; } = new GameClock();
         public Random Random { get; }
+        public HouseGrid Grid { get; private set; }
+        public SimAgent Player { get; private set; }
+        public SimAgent Guest { get; private set; }
+
         public int Money { get; private set; }
+        public int Provisions { get; private set; }
+        public int GasPercent => (int)Math.Ceiling(gas * 100f);
+        public Education Education { get; private set; }
+        public Commune Commune { get; private set; }
+        public HousingType Housing { get; private set; }
+
+        /// <summary>Loyer mensuel ; 0 quand on est hébergé par la famille.</summary>
+        public int Rent { get; private set; }
+        public int Deposit { get; private set; }
+        public int UnpaidMonths { get; private set; }
+        public int Debt { get; private set; }
+        public int MonthsPaid { get; private set; }
+
+        public Job Job { get; private set; }
+        public int JobLevel { get; private set; } = 1;
+        public int DaysWorked { get; private set; }
+        public Tontine Tontine { get; private set; } = new Tontine();
+        public float Friendship { get; internal set; }
+        public int GoalIndex { get; private set; }
+
+        /// <summary>Événement qui attend une réponse ; le temps est suspendu tant qu'il est là.</summary>
+        public LifeEvent PendingEvent { get; private set; }
+
+        public bool HasHome => Commune != null;
+        public bool HasPower => Clock.TotalMinutes >= powerBackAt;
+        public Goal CurrentGoal => GoalIndex < Goal.All.Count ? Goal.All[GoalIndex] : null;
         public IReadOnlyList<Furniture> Furniture => furniture;
         public IReadOnlyList<SimAgent> Sims => sims;
 
         public event Action<Furniture> FurnitureAdded;
         public event Action<Furniture> FurnitureRemoved;
         public event Action WallsChanged;
+        public event Action SimsChanged;
+        public event Action HomeChanged;
         public event Action<string> Message;
 
-        public World(int width, int height, int money, int seed)
+        public World(City city, StartProfile profile, string playerName, int seed)
         {
-            Grid = new HouseGrid(width, height);
-            Money = money;
+            City = city;
             Random = new Random(seed);
+            Money = profile.Money;
+            Education = profile.Education;
+            Grid = new HouseGrid(HomeTemplate.LotWidth, HomeTemplate.LotHeight);
+            Player = new SimAgent(this, playerName, HomeTemplate.Entrance, false);
+            sims.Add(Player);
+            lastDay = Clock.Day;
+            ScheduleNextEvent();
         }
+
+        // ---------------------------------------------------------------- Temps
 
         public void Tick(float minutes)
         {
             // Petits pas fixes : le résultat reste stable en vitesse rapide.
-            while (minutes > 0f)
+            while (minutes > 0f && HasHome && PendingEvent == null)
             {
                 float step = Math.Min(minutes, MaxStepMinutes);
-                Clock.Advance(step);
-                foreach (SimAgent sim in sims) sim.Tick(step);
                 minutes -= step;
+                Clock.Advance(step);
+
+                for (int i = sims.Count - 1; i >= 0; i--) sims[i].Tick(step);
+                UpdateWork();
+                UpdateGuest();
+                UpdateGoal();
+                if (Clock.Day != lastDay)
+                {
+                    lastDay = Clock.Day;
+                    if (Clock.DayOfWeek == 0) CloseMonth();
+                }
+                if (Clock.TotalMinutes >= nextEventAt) TryStartEvent();
             }
         }
 
-        public SimAgent AddSim(string name, Cell cell)
+        void UpdateGoal()
         {
-            if (!Grid.IsFree(cell)) throw new ArgumentException($"Case indisponible : {cell}");
-            var sim = new SimAgent(this, name, cell);
-            sims.Add(sim);
-            return sim;
+            if (CurrentGoal == null || !CurrentGoal.IsDone(this)) return;
+            Notify($"Objectif atteint : {CurrentGoal.Text}");
+            GoalIndex++;
         }
+
+        void ScheduleNextEvent() =>
+            nextEventAt = Clock.TotalMinutes + GameClock.MinutesPerDay * (0.8 + Random.NextDouble());
+
+        void TryStartEvent()
+        {
+            float hour = Clock.HourOfDay;
+            if (hour < 8f || hour > 21f || Player.State == SimState.Away || Player.IsAsleep) return;
+            StartEvent(LifeEvents.Pick(this, lastEventId));
+        }
+
+        internal void StartEvent(LifeEvent lifeEvent)
+        {
+            PendingEvent = lifeEvent;
+            lastEventId = lifeEvent.Id;
+            lifeEvent.OnStart?.Invoke(this);
+        }
+
+        /// <summary>Applique un choix. Renvoie faux si l'argent manque.</summary>
+        public bool Answer(EventChoice choice)
+        {
+            if (PendingEvent == null || !TrySpend(choice.Cost)) return false;
+            Needs needs = Player.Needs;
+            needs[NeedType.Hunger] += choice.Hunger;
+            needs[NeedType.Energy] += choice.Energy;
+            needs[NeedType.Hygiene] += choice.Hygiene;
+            needs[NeedType.Fun] += choice.Fun;
+            needs[NeedType.Social] += choice.Social;
+            Provisions += choice.Provisions;
+            choice.Effect?.Invoke(this);
+            PendingEvent = null;
+            ScheduleNextEvent();
+            Notify(choice.Result);
+            return true;
+        }
+
+        public void CutPower(float minutes) => powerBackAt = Clock.TotalMinutes + minutes;
+
+        // ---------------------------------------------------------------- Logement
+
+        /// <summary>Argent disponible pour emménager, caution actuelle comprise.</summary>
+        public int MovingBudget => Money + Math.Max(0, Deposit - Debt);
+
+        public bool CanAfford(Commune commune, HousingType type) =>
+            commune.Offers(type) && commune.EntryCost(type) <= MovingBudget;
+
+        public bool MoveTo(Commune commune, HousingType type)
+        {
+            if (!CanAfford(commune, type)) return false;
+            LeaveHome();
+            Money -= commune.EntryCost(type);
+            Enter(commune, type, commune.Rent(type), commune.Rent(type) * Core.Housing.DepositMonths);
+            Notify($"Bienvenue à {commune.Name} !");
+            return true;
+        }
+
+        /// <summary>Solution de repli gratuite : une chambre chez un parent.</summary>
+        public void StayWithFamily()
+        {
+            LeaveHome();
+            Enter(City.Communes[0], HousingType.Studio, 0, 0);
+            Notify("Un parent t'héberge le temps de te relancer.");
+        }
+
+        void LeaveHome()
+        {
+            if (!HasHome) return;
+            Player.CancelAll();
+            RemoveGuest();
+            for (int i = furniture.Count - 1; i >= 0; i--)
+                if (!furniture[i].Included) Money += furniture[i].Definition.ResaleValue;
+            Money += Math.Max(0, Deposit - Debt);
+            Debt = Deposit = UnpaidMonths = 0;
+            Commune = null;
+        }
+
+        void Enter(Commune commune, HousingType type, int rent, int deposit)
+        {
+            Commune = commune;
+            Housing = type;
+            Rent = rent;
+            Deposit = deposit;
+            BuildLot(type);
+            Player.Teleport(HomeTemplate.Entrance);
+            HomeChanged?.Invoke();
+        }
+
+        void BuildLot(HousingType type)
+        {
+            furniture.Clear();
+            Grid = new HouseGrid(HomeTemplate.LotWidth, HomeTemplate.LotHeight);
+            HomeTemplate.Build(this, type);
+        }
+
+        // ---------------------------------------------------------------- Fin de mois
+
+        /// <summary>Total estimé des charges de fin de mois, hors dettes.</summary>
+        public int MonthlyCharges => Rent + UtilityBill + (Tontine.IsActive ? Tontine.Contribution : 0);
+
+        public int UtilityBill
+        {
+            get
+            {
+                if (Rent == 0) return 0;
+                int devices = 0;
+                foreach (Furniture item in furniture)
+                    if (item.Definition.NeedsPower) devices++;
+                return WaterBill + PowerBaseBill + PowerBillPerDevice * devices;
+            }
+        }
+
+        void CloseMonth()
+        {
+            if (unpaidPay > 0)
+            {
+                Money += unpaidPay;
+                Notify($"Salaire reçu : {unpaidPay} F");
+                unpaidPay = 0;
+            }
+
+            int due = Rent + UtilityBill + Debt;
+            if (TrySpend(due))
+            {
+                if (Rent > 0) MonthsPaid++;
+                Debt = UnpaidMonths = 0;
+                if (due > 0) Notify($"Loyer et factures payés : {due} F");
+            }
+            else
+            {
+                Debt = due;
+                UnpaidMonths++;
+                Notify($"Impayé : {due} F. Le propriétaire s'impatiente.");
+            }
+
+            UpdateTontine();
+
+            if (UnpaidMonths >= MaxUnpaidMonths)
+            {
+                LeaveHome();
+                Notify("Le propriétaire a repris le logement. Il faut en trouver un autre.");
+                HomeChanged?.Invoke();
+            }
+        }
+
+        internal void JoinTontine() =>
+            Tontine = new Tontine { IsActive = true, MyRound = Random.Next(1, Tontine.Members + 1) };
+
+        void UpdateTontine()
+        {
+            if (!Tontine.IsActive) return;
+            if (!TrySpend(Tontine.Contribution))
+            {
+                // Exclu avec remboursement s'il n'a pas encore reçu le pot ; sinon il doit toujours les tours restants.
+                bool received = Tontine.RoundsDone >= Tontine.MyRound;
+                int remaining = (Tontine.Members - Tontine.RoundsDone) * Tontine.Contribution;
+                if (received) Debt += remaining;
+                else Money += Tontine.RoundsDone * Tontine.Contribution;
+                Tontine = new Tontine();
+                Player.Needs[NeedType.Social] -= 30f;
+                Notify("Tu n'as pas pu cotiser : tu quittes la tontine.");
+                return;
+            }
+
+            Tontine.RoundsDone++;
+            if (Tontine.RoundsDone == Tontine.MyRound)
+            {
+                Money += Tontine.Pot;
+                Notify($"C'est ton tour : la tontine te verse {Tontine.Pot} F !");
+            }
+            if (Tontine.RoundsDone >= Tontine.Members) Tontine = new Tontine();
+        }
+
+        // ---------------------------------------------------------------- Travail et études
+
+        /// <summary>Renvoie null si le poste est accessible, sinon la raison du refus.</summary>
+        public string WhyCannotTake(Job job)
+        {
+            if (Education < job.Required) return $"Demande le niveau {StartProfile.Label(job.Required)}";
+            if (Money < job.Investment) return $"Il faut {job.Investment} F pour se lancer";
+            return null;
+        }
+
+        public bool TakeJob(Job job)
+        {
+            if (WhyCannotTake(job) != null) return false;
+            QuitJob();
+            Money -= job.Investment;
+            Job = job;
+            Notify($"Nouveau travail : {job.Name}");
+            return true;
+        }
+
+        public void QuitJob()
+        {
+            // Les jours déjà faits restent dus et seront versés en fin de mois.
+            Job = null;
+            JobLevel = 1;
+            DaysWorked = 0;
+        }
+
+        public float CommuteMinutes => City.CommuteMinutes(Commune.Id, Job.CommuneId);
+        public int CommuteCost => 2 * City.Fare(Commune.Id, Job.CommuneId);
+
+        void UpdateWork()
+        {
+            if (Job == null || !HasHome || !Clock.IsWorkDay || Player.LastWorkDay == Clock.Day) return;
+            float departure = Job.StartHour - CommuteMinutes / 60f;
+            float hour = Clock.HourOfDay;
+            if (hour < departure || hour >= Job.StartHour + 1) return;
+
+            if (Player.Needs[NeedType.Energy] < 10f || !TrySpend(Math.Min(CommuteCost, Money)))
+            {
+                Player.LastWorkDay = Clock.Day;
+                Notify("Trop de fatigue pour aller travailler aujourd'hui.");
+                return;
+            }
+            Player.LeaveForWork((Job.EndHour - hour) * 60f + CommuteMinutes);
+        }
+
+        internal void OnWorkDayDone()
+        {
+            if (Job == null) return;
+            int pay = Job.PayAtLevel(JobLevel) / Job.WorkDaysPerMonth;
+            if (Job.PaidDaily) Money += pay;
+            else unpaidPay += pay;
+
+            DaysWorked++;
+            if (DaysWorked % WorkDaysPerRaise == 0 && JobLevel < Job.MaxLevel)
+            {
+                JobLevel++;
+                Notify($"Augmentation ! {Job.PayAtLevel(JobLevel)} F par mois");
+            }
+            else if (Job.PaidDaily) Notify($"Journée finie : +{pay} F");
+        }
+
+        // ---------------------------------------------------------------- Sorties
+
+        /// <summary>Renvoie null si l'activité est possible, sinon la raison du refus.</summary>
+        public string WhyCannotDo(Activity activity)
+        {
+            if (Player.State == SimState.Away) return $"{Player.Name} n'est pas à la maison";
+            if (Money < activity.Cost) return "Pas assez d'argent";
+            if (activity.StudyPoints > 0 && Education == Education.Master) return "Tu as déjà un Master";
+            return null;
+        }
+
+        public bool Do(Activity activity)
+        {
+            string problem = WhyCannotDo(activity);
+            if (problem != null)
+            {
+                Notify(problem);
+                return false;
+            }
+            return Player.Command(SimOrder.Do(activity));
+        }
+
+        internal void OnActivityDone(Activity activity)
+        {
+            activity.ApplyTo(Player.Needs);
+            Provisions += activity.Provisions;
+            studyPoints += activity.StudyPoints;
+            if (studyPoints >= StudyPointsPerLevel && Education < Education.Master)
+            {
+                studyPoints = 0;
+                Education++;
+                Notify($"Diplôme obtenu : {StartProfile.Label(Education)} !");
+            }
+        }
+
+        public bool BuyGas()
+        {
+            if (!TrySpend(GasPrice)) return false;
+            gas = 1f;
+            Notify("Nouvelle bouteille de gaz installée.");
+            return true;
+        }
+
+        /// <summary>Renvoie null si le meuble fonctionne, sinon la raison.</summary>
+        public string WhyCannotUse(FurnitureDefinition definition)
+        {
+            if (!definition.IsUsable) return $"{definition.Name} : c'est pour l'ambiance.";
+            if (definition.NeedsPower && !HasPower) return "Pas de courant.";
+            if (definition.UsesProvision && Provisions == 0) return "Plus de provisions : direction le marché.";
+            if (definition.UsesGas && GasPercent < GasLowPercent) return "La bouteille de gaz est vide.";
+            return null;
+        }
+
+        internal void Consume(FurnitureDefinition definition)
+        {
+            if (definition.UsesProvision) Provisions--;
+            if (definition.UsesGas) gas = Math.Max(0f, gas - 1f / MealsPerGasBottle);
+        }
+
+        // ---------------------------------------------------------------- Voisins
+
+        void UpdateGuest()
+        {
+            float hour = Clock.HourOfDay;
+            if (Guest != null)
+            {
+                if (hour >= GuestLeaves || hour < GuestArrives || Player.State == SimState.Away) RemoveGuest();
+                return;
+            }
+            if (lastGuestDay == Clock.Day || hour < GuestArrives || hour >= GuestLeaves - 1f) return;
+            if (Player.State == SimState.Away || Player.IsAsleep) return;
+            lastGuestDay = Clock.Day;
+            if (Random.NextDouble() < 0.4) return;
+
+            string name = NeighbourNames[Random.Next(NeighbourNames.Length)];
+            if (name == Player.Name || !Grid.IsFree(HomeTemplate.Entrance)) return;
+            Guest = new SimAgent(this, name, HomeTemplate.Entrance, true);
+            sims.Add(Guest);
+            SimsChanged?.Invoke();
+            Notify($"{name} passe te saluer.");
+        }
+
+        void RemoveGuest()
+        {
+            if (Guest == null) return;
+            Player.OnSimRemoved(Guest);
+            Guest.CancelAll();
+            sims.Remove(Guest);
+            Guest = null;
+            SimsChanged?.Invoke();
+        }
+
+        // ---------------------------------------------------------------- Construction
 
         /// <summary>Renvoie null si la pose est possible, sinon la raison du refus.</summary>
         public string WhyCannotPlace(FurnitureDefinition definition, Cell origin, int rotation)
@@ -59,8 +457,9 @@ namespace SimsBabi.Core
             {
                 if (!Grid.Contains(c)) return "Hors du terrain.";
                 if (!Grid.IsFree(c)) return "Emplacement occupé.";
+                if (c == HomeTemplate.Entrance) return "Ça bloquerait l'entrée.";
                 foreach (SimAgent sim in sims)
-                    if (sim.Cell == c || sim.NextCell == c) return $"{sim.Name} est là.";
+                    if (sim.State != SimState.Away && (sim.Cell == c || sim.NextCell == c)) return $"{sim.Name} est là.";
                 foreach (Cell direction in HouseGrid.Directions)
                     if (candidate.Covers(c + direction) && Grid.HasWallBetween(c, c + direction))
                         return "Un mur gêne.";
@@ -68,12 +467,12 @@ namespace SimsBabi.Core
             return candidate.AccessCells(Grid).Count == 0 ? "L'avant du meuble est bloqué." : null;
         }
 
-        /// <summary>Pose un meuble gratuitement (décor de départ).</summary>
-        public Furniture Place(FurnitureDefinition definition, Cell origin, int rotation)
+        /// <summary>Pose un meuble gratuitement.</summary>
+        internal Furniture Place(FurnitureDefinition definition, Cell origin, int rotation, bool included = false)
         {
             string problem = WhyCannotPlace(definition, origin, rotation);
             if (problem != null) throw new InvalidOperationException($"{definition.Name} {origin} : {problem}");
-            var item = new Furniture(definition, origin, rotation);
+            var item = new Furniture(definition, origin, rotation, included);
             foreach (Cell c in item.Cells) Grid.SetBlocked(c, true);
             furniture.Add(item);
             FurnitureAdded?.Invoke(item);
@@ -93,13 +492,26 @@ namespace SimsBabi.Core
             return true;
         }
 
-        public void Sell(Furniture item)
+        public bool Sell(Furniture item)
         {
-            if (!furniture.Remove(item)) return;
+            if (item.Included)
+            {
+                Notify("Ça appartient au propriétaire.");
+                return false;
+            }
+            if (!furniture.Remove(item)) return false;
             foreach (SimAgent sim in sims) sim.OnFurnitureRemoved(item);
             foreach (Cell c in item.Cells) Grid.SetBlocked(c, false);
-            Earn(item.Definition.ResaleValue);
+            Money += item.Definition.ResaleValue;
             FurnitureRemoved?.Invoke(item);
+            return true;
+        }
+
+        public bool Owns(string definitionId)
+        {
+            foreach (Furniture item in furniture)
+                if (item.Definition.Id == definitionId) return true;
+            return false;
         }
 
         public Furniture FurnitureAt(Cell cell)
@@ -107,6 +519,17 @@ namespace SimsBabi.Core
             foreach (Furniture item in furniture)
                 if (item.Covers(cell)) return item;
             return null;
+        }
+
+        /// <summary>Bonus d'humeur apporté par la déco, plafonné.</summary>
+        public int DecorBonus
+        {
+            get
+            {
+                int total = 0;
+                foreach (Furniture item in furniture) total += item.Definition.Decor;
+                return Math.Min(total, 10);
+            }
         }
 
         /// <summary>Construit le mur s'il n'existe pas, le démolit sinon.</summary>
@@ -148,6 +571,8 @@ namespace SimsBabi.Core
             return true;
         }
 
+        // ---------------------------------------------------------------- Divers
+
         public bool TrySpend(int amount)
         {
             if (amount > Money) return false;
@@ -155,8 +580,77 @@ namespace SimsBabi.Core
             return true;
         }
 
-        public void Earn(int amount) => Money += amount;
+        internal void Earn(int amount) => Money += amount;
 
         public void Notify(string message) => Message?.Invoke(message);
+
+        // ---------------------------------------------------------------- Sauvegarde
+
+        public SaveData Save()
+        {
+            var data = new SaveData
+            {
+                cityId = City.Id, playerName = Player.Name, totalMinutes = Clock.TotalMinutes,
+                money = Money, provisions = Provisions, gas = gas, education = (int)Education, studyPoints = studyPoints,
+                communeId = HasHome ? Commune.Id : "", housing = (int)Housing, rent = Rent, deposit = Deposit,
+                debt = Debt, unpaidMonths = UnpaidMonths, monthsPaid = MonthsPaid,
+                jobId = Job != null ? Job.Id : "", jobLevel = JobLevel, daysWorked = DaysWorked, unpaidPay = unpaidPay,
+                tontine = Tontine, friendship = Friendship, goalIndex = GoalIndex,
+                lastEventId = lastEventId ?? "", nextEventAt = nextEventAt, powerBackAt = powerBackAt,
+                pendingEventId = PendingEvent != null ? PendingEvent.Id : "",
+                lastWorkDay = Player.LastWorkDay, lastGuestDay = lastGuestDay
+            };
+            Player.SaveTo(data);
+            for (int i = 0; i < Needs.Count; i++) data.needs[i] = Player.Needs[(NeedType)i];
+            foreach (Furniture item in furniture)
+                data.furniture.Add(new SaveData.Item
+                {
+                    id = item.Definition.Id, x = item.Origin.X, y = item.Origin.Y,
+                    rotation = item.Rotation, included = item.Included
+                });
+            foreach (WallEdge wall in Grid.Walls)
+                data.walls.Add(new SaveData.Wall { x = wall.X, y = wall.Y, vertical = wall.Vertical });
+            return data;
+        }
+
+        public static World Load(City city, SaveData data, int seed)
+        {
+            var world = new World(city, StartProfile.All[0], data.playerName, seed)
+            {
+                Clock = new GameClock(data.totalMinutes),
+                Money = data.money, Provisions = data.provisions, gas = data.gas,
+                Education = (Education)data.education, studyPoints = data.studyPoints,
+                Commune = city.Find(data.communeId), Housing = (HousingType)data.housing,
+                Rent = data.rent, Deposit = data.deposit, Debt = data.debt,
+                UnpaidMonths = data.unpaidMonths, MonthsPaid = data.monthsPaid,
+                Job = Job.Find(data.jobId), JobLevel = data.jobLevel, DaysWorked = data.daysWorked, unpaidPay = data.unpaidPay,
+                Tontine = data.tontine ?? new Tontine(), Friendship = data.friendship, GoalIndex = data.goalIndex,
+                lastEventId = data.lastEventId, nextEventAt = data.nextEventAt, powerBackAt = data.powerBackAt,
+                PendingEvent = LifeEvents.Find(data.pendingEventId), lastGuestDay = data.lastGuestDay
+            };
+            world.lastDay = world.Clock.Day;
+            for (int i = 0; i < Needs.Count; i++) world.Player.Needs[(NeedType)i] = data.needs[i];
+            world.Player.LastWorkDay = data.lastWorkDay;
+
+            if (world.HasHome)
+            {
+                // Le plan redonne les pièces ; murs et meubles viennent de la sauvegarde.
+                world.BuildLot(world.Housing);
+                foreach (Furniture item in world.furniture)
+                    foreach (Cell c in item.Cells) world.Grid.SetBlocked(c, false);
+                world.furniture.Clear();
+                foreach (WallEdge wall in new List<WallEdge>(world.Grid.Walls)) world.Grid.SetWall(wall, false);
+                foreach (SaveData.Wall wall in data.walls)
+                    world.Grid.SetWall(new WallEdge(wall.x, wall.y, wall.vertical), true);
+                foreach (SaveData.Item item in data.furniture)
+                {
+                    var restored = new Furniture(FurnitureCatalog.Get(item.id), new Cell(item.x, item.y), item.rotation, item.included);
+                    foreach (Cell c in restored.Cells) world.Grid.SetBlocked(c, true);
+                    world.furniture.Add(restored);
+                }
+            }
+            world.Player.LoadFrom(data);
+            return world;
+        }
     }
 }

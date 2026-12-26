@@ -1,0 +1,85 @@
+using System;
+using System.Collections.Generic;
+
+namespace SimsBabi.Core
+{
+    public enum HousingType { Studio, TwoRooms, ThreeRooms, Villa }
+
+    public static class Housing
+    {
+        public const int Count = 4;
+
+        // Entrée dans le logement : 2 mois de caution et 2 mois d'avance (plafond légal), 1 mois d'agence.
+        public const int DepositMonths = 2;
+        public const int AdvanceMonths = 2;
+        public const int AgencyMonths = 1;
+        public const int EntryMonths = DepositMonths + AdvanceMonths + AgencyMonths;
+
+        public static string Label(HousingType type)
+        {
+            switch (type)
+            {
+                case HousingType.Studio: return "Studio (entrer-coucher)";
+                case HousingType.TwoRooms: return "2 pièces";
+                case HousingType.ThreeRooms: return "3 pièces";
+                case HousingType.Villa: return "Villa 4 pièces";
+                default: throw new ArgumentOutOfRangeException(nameof(type));
+            }
+        }
+    }
+
+    /// <summary>Une commune et ses prix. Les loyers sont mensuels, en francs CFA.</summary>
+    public sealed class Commune
+    {
+        public string Id;
+        public string Name;
+        public string Description;
+
+        /// <summary>Loyers dans l'ordre de HousingType ; 0 si ce logement n'y existe pas.</summary>
+        public int[] Rents;
+
+        /// <summary>De 0 (épargnée) à 3 (très exposée).</summary>
+        public int FloodRisk;
+
+        /// <summary>Position réelle, en kilomètres.</summary>
+        public float X, Y;
+
+        public int Rent(HousingType type) => Rents[(int)type];
+        public bool Offers(HousingType type) => Rent(type) > 0;
+        public int EntryCost(HousingType type) => Rent(type) * Housing.EntryMonths;
+    }
+
+    /// <summary>Une ville jouable. Ajouter Bouaké ou Dakar revient à créer une autre City et sa carte.</summary>
+    public sealed class City
+    {
+        public string Id;
+        public string Name;
+        public string Country;
+        public IReadOnlyList<Commune> Communes;
+
+        public Commune Find(string id)
+        {
+            foreach (Commune commune in Communes)
+                if (commune.Id == id) return commune;
+            return null;
+        }
+
+        /// <summary>Distance à vol d'oiseau entre deux communes, en kilomètres.</summary>
+        public float Distance(string fromId, string toId)
+        {
+            Commune from = Find(fromId), to = Find(toId);
+            float dx = from.X - to.X, dy = from.Y - to.Y;
+            return (float)Math.Sqrt(dx * dx + dy * dy);
+        }
+
+        /// <summary>Prix d'un trajet simple en gbaka ou wôrô-wôrô.</summary>
+        public int Fare(string fromId, string toId)
+        {
+            float km = Distance(fromId, toId);
+            return km < 3f ? 200 : km < 6f ? 300 : km < 11f ? 500 : 700;
+        }
+
+        /// <summary>Durée d'un trajet simple, embouteillages compris.</summary>
+        public float CommuteMinutes(string fromId, string toId) => 15f + 6f * Distance(fromId, toId);
+    }
+}

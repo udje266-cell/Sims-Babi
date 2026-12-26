@@ -5,46 +5,41 @@ namespace SimsBabi.Core
     /// <summary>Choisit quoi faire quand le joueur n'a rien demandé.</summary>
     public static class AutonomyPlanner
     {
-        const float ActBelow = 60f;
+        const float ActBelow = 55f;
         const float SleepAtNightBelow = 85f;
-        const int LowMoney = 30000;
+        const float StarvingBelow = 25f;
 
         public static SimOrder Choose(World world, SimAgent sim)
         {
             var options = new List<KeyValuePair<float, SimOrder>>();
 
-            foreach (Furniture furniture in world.Furniture)
+            if (!sim.IsGuest)
             {
-                FurnitureDefinition definition = furniture.Definition;
-                if (furniture.User != null || world.Money < definition.CostPerUse) continue;
-
-                float urgency = definition.Need.HasValue
-                    ? Urgency(world, sim, definition.Need.Value)
-                    : WorkUrgency(world, sim);
-                if (urgency <= 0f) continue;
-                Add(options, urgency - sim.Cell.DistanceTo(furniture.Origin), SimOrder.Use(furniture, true));
+                foreach (Furniture furniture in world.Furniture)
+                {
+                    FurnitureDefinition definition = furniture.Definition;
+                    if (furniture.User != null || !definition.Need.HasValue || world.WhyCannotUse(definition) != null) continue;
+                    float urgency = Urgency(world, sim, definition.Need.Value);
+                    if (urgency <= 0f) continue;
+                    // À besoin égal, le meilleur meuble puis le plus proche.
+                    float score = urgency + definition.GainPerHour * 0.05f - sim.Cell.DistanceTo(furniture.Origin);
+                    options.Add(new KeyValuePair<float, SimOrder>(score, SimOrder.Use(furniture, true)));
+                }
             }
 
-            float social = Urgency(world, sim, NeedType.Social);
-            if (social > 0f)
+            foreach (SimAgent other in world.Sims)
             {
-                foreach (SimAgent other in world.Sims)
-                {
-                    if (other == sim || other.State != SimState.Idle) continue;
-                    // Léger bonus : on préfère se parler plutôt que téléphoner.
-                    Add(options, social + 10f - sim.Cell.DistanceTo(other.Cell), SimOrder.TalkTo(other, true));
-                }
+                if (other == sim || other.State != SimState.Idle) continue;
+                float social = sim.IsGuest ? 40f : Urgency(world, sim, NeedType.Social);
+                if (social > 0f) options.Add(new KeyValuePair<float, SimOrder>(social + 10f, SimOrder.TalkTo(other, true)));
             }
 
             options.Sort((a, b) => b.Key.CompareTo(a.Key));
             foreach (KeyValuePair<float, SimOrder> option in options)
-                if (IsReachable(world, sim, option.Value)) return option.Value;
+                if (option.Value.Furniture == null || IsReachable(world, sim, option.Value.Furniture)) return option.Value;
 
-            return Wander(world, sim);
+            return EatOutside(world, sim) ?? CallFamily(world, sim) ?? Wander(world, sim);
         }
-
-        static void Add(List<KeyValuePair<float, SimOrder>> options, float score, SimOrder order) =>
-            options.Add(new KeyValuePair<float, SimOrder>(score, order));
 
         /// <summary>0 si le besoin peut attendre, sinon de plus en plus grand quand il baisse.</summary>
         static float Urgency(World world, SimAgent sim, NeedType need)
@@ -56,18 +51,22 @@ namespace SimsBabi.Core
             return 20f + missing * missing / Needs.Max;
         }
 
-        static float WorkUrgency(World world, SimAgent sim)
+        static bool IsReachable(World world, SimAgent sim, Furniture furniture) =>
+            Pathfinder.Find(world.Grid, sim.Cell, furniture.AccessCells(world.Grid)) != null;
+
+        /// <summary>Rien à manger à la maison : un garba, ou l'assiette du voisin quand on n'a plus rien.</summary>
+        static SimOrder EatOutside(World world, SimAgent sim)
         {
-            float hour = world.Clock.HourOfDay;
-            bool canWork = world.Money < LowMoney && hour >= 8f && hour < 18f && sim.Needs[sim.Needs.Lowest] > 40f;
-            return canWork ? 60f : 0f;
+            if (sim.IsGuest || sim.Needs[NeedType.Hunger] >= StarvingBelow) return null;
+            Activity garba = Activity.Find("garba");
+            return SimOrder.Do(world.Money >= garba.Cost ? garba : Activity.NeighbourMeal, true);
         }
 
-        static bool IsReachable(World world, SimAgent sim, SimOrder order)
+        static SimOrder CallFamily(World world, SimAgent sim)
         {
-            if (order.Kind == OrderKind.Talk) return true; // vérifié au moment de partir
-            List<Cell> access = order.Furniture.AccessCells(world.Grid);
-            return Pathfinder.Find(world.Grid, sim.Cell, access) != null;
+            Activity call = Activity.Find("appel");
+            bool lonely = !sim.IsGuest && sim.Needs[NeedType.Social] < 35f;
+            return lonely && world.Money >= call.Cost && !world.Clock.IsNight ? SimOrder.Do(call, true) : null;
         }
 
         static SimOrder Wander(World world, SimAgent sim)
@@ -76,7 +75,7 @@ namespace SimsBabi.Core
             var target = new Cell(
                 sim.Cell.X + world.Random.Next(-3, 4),
                 sim.Cell.Y + world.Random.Next(-3, 4));
-            return world.Grid.IsFree(target) ? SimOrder.MoveTo(target, true) : null;
+            return world.Grid.IsFree(target) && world.Grid.IsIndoor(target) ? SimOrder.MoveTo(target, true) : null;
         }
     }
 }

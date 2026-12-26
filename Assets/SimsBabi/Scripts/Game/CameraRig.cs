@@ -1,65 +1,60 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace SimsBabi.Game
 {
-    /// <summary>Caméra : ZQSD ou flèches, molette pour zoomer, A/E ou clic molette pour tourner.</summary>
+    /// <summary>Caméra 3D : un doigt pour se déplacer, deux pour zoomer et tourner.</summary>
     [RequireComponent(typeof(Camera))]
     public sealed class CameraRig : MonoBehaviour
     {
-        const float Pitch = 52f;
-        const float MinDistance = 8f;
-        const float MaxDistance = 40f;
+        const float MinDistance = 4.5f, MaxDistance = 30f;
+        // Plus on s'approche, plus on descend à hauteur d'habitant.
+        const float LowPitch = 24f, HighPitch = 52f;
 
-        Vector3 target;
+        Camera view;
         Vector2 limits;
-        float yaw = 25f;
-        float distance = 24f;
+        float yaw, distance;
+
+        public Vector3 Target { get; private set; }
+        public Vector3 Forward => Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
 
         public void Initialize(int width, int height)
         {
+            view = GetComponent<Camera>();
+            view.fieldOfView = 38f;
             limits = new Vector2(width - 1, height - 1);
-            target = new Vector3(limits.x * 0.5f, 0f, limits.y * 0.5f);
-            Apply();
+            LookAt(new Vector3(limits.x * 0.45f, 0f, limits.y * 0.42f), 28f, 17f);
         }
 
-        /// <param name="allowZoom">Faux quand la souris survole l'interface.</param>
-        public void Tick(bool allowZoom)
+        public void LookAt(Vector3 target, float newYaw, float newDistance)
         {
-            float delta = Time.unscaledDeltaTime;
-            Keyboard keyboard = Keyboard.current;
-            if (keyboard != null)
-            {
-                // Touches repérées par leur position : wKey est Z sur un clavier AZERTY, aKey est Q, qKey est A.
-                float x = Axis(keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed,
-                    keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed);
-                float z = Axis(keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed,
-                    keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed);
-                Vector3 move = Quaternion.Euler(0f, yaw, 0f) * new Vector3(x, 0f, z);
-                target += Vector3.ClampMagnitude(move, 1f) * (distance * 0.6f * delta);
-                yaw += Axis(keyboard.qKey.isPressed, keyboard.eKey.isPressed) * 90f * delta;
-            }
-
-            Mouse mouse = Mouse.current;
-            if (mouse != null)
-            {
-                float scroll = mouse.scroll.ReadValue().y;
-                if (allowZoom && scroll != 0f) distance *= scroll > 0f ? 0.9f : 1.1f;
-                if (mouse.middleButton.isPressed) yaw += mouse.delta.ReadValue().x * 0.25f;
-            }
-
-            distance = Mathf.Clamp(distance, MinDistance, MaxDistance);
-            target.x = Mathf.Clamp(target.x, 0f, limits.x);
-            target.z = Mathf.Clamp(target.z, 0f, limits.y);
+            Target = target;
+            yaw = newYaw;
+            distance = newDistance;
             Apply();
         }
 
-        static float Axis(bool positive, bool negative) => (positive ? 1f : 0f) - (negative ? 1f : 0f);
+        /// <param name="canPan">Faux pendant qu'on déplace un meuble au doigt.</param>
+        public void Tick(Gestures gestures, bool canPan)
+        {
+            if (canPan && gestures.Drag != Vector2.zero)
+            {
+                // Le sol suit le doigt : largeur visible à cette distance, rapportée aux pixels.
+                float metersPerPixel = 2f * distance * Mathf.Tan(view.fieldOfView * 0.5f * Mathf.Deg2Rad) / Screen.height;
+                var move = new Vector3(-gestures.Drag.x, 0f, -gestures.Drag.y / Mathf.Sin(Pitch * Mathf.Deg2Rad));
+                Target += Quaternion.Euler(0f, yaw, 0f) * move * metersPerPixel;
+            }
+            distance = Mathf.Clamp(distance / gestures.Pinch, MinDistance, MaxDistance);
+            yaw += gestures.Twist;
+            Target = new Vector3(Mathf.Clamp(Target.x, -1f, limits.x + 1f), 0f, Mathf.Clamp(Target.z, -3f, limits.y + 1f));
+            Apply();
+        }
+
+        float Pitch => Mathf.Lerp(LowPitch, HighPitch, Mathf.InverseLerp(MinDistance, MaxDistance * 0.8f, distance));
 
         void Apply()
         {
             Quaternion rotation = Quaternion.Euler(Pitch, yaw, 0f);
-            transform.SetPositionAndRotation(target - rotation * Vector3.forward * distance, rotation);
+            transform.SetPositionAndRotation(Target + Vector3.up * 0.9f - rotation * Vector3.forward * distance, rotation);
         }
     }
 }

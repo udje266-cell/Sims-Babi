@@ -3,9 +3,9 @@ using System.Collections.Generic;
 
 namespace SimsBabi.Core
 {
-    public enum SimState { Idle, Walking, Using, Talking }
+    public enum SimState { Idle, Walking, Using, Talking, Busy, Away }
 
-    public enum OrderKind { Move, Use, Talk }
+    public enum OrderKind { Move, Use, Talk, Activity, Work }
 
     public sealed class SimOrder
     {
@@ -13,6 +13,7 @@ namespace SimsBabi.Core
         public Cell Cell { get; private set; }
         public Furniture Furniture { get; private set; }
         public SimAgent Other { get; private set; }
+        public Activity Activity { get; private set; }
 
         /// <summary>Vrai si l'habitant a décidé seul ; un ordre du joueur passe alors devant.</summary>
         public bool Autonomous { get; private set; }
@@ -25,6 +26,11 @@ namespace SimsBabi.Core
 
         public static SimOrder TalkTo(SimAgent other, bool autonomous = false) =>
             new SimOrder { Kind = OrderKind.Talk, Other = other, Autonomous = autonomous };
+
+        public static SimOrder Do(Activity activity, bool autonomous = false) =>
+            new SimOrder { Kind = OrderKind.Activity, Activity = activity, Autonomous = autonomous };
+
+        internal static SimOrder Work() => new SimOrder { Kind = OrderKind.Work };
     }
 
     /// <summary>Un habitant : besoins, file d'ordres et déplacement case par case.</summary>
@@ -34,7 +40,12 @@ namespace SimsBabi.Core
 
         const float CellsPerMinute = 2f;
         const float TalkGainPerHour = 60f;
-        const float WorkShiftMinutes = 240f;
+        const float FriendshipPerHour = 12f;
+        const float DeskShiftMinutes = 240f;
+        const float AwayDecay = 0.6f;
+        const float AwayFloor = 20f;
+        const float FanSleepBonus = 1.25f;
+        const int LunchPrice = 500;
         const float FullEnough = 99f;
         const int MaxTalkChases = 6;
 
@@ -47,6 +58,8 @@ namespace SimsBabi.Core
         float idleMinutes;
         float activityMinutes;
         float unpaidIncome;
+        float awayMinutes;
+        float needGained;
 
         public string Name { get; }
         public Needs Needs { get; }
@@ -61,13 +74,22 @@ namespace SimsBabi.Core
         public SimOrder Current { get; private set; }
         public int QueuedCount => queue.Count;
 
+        /// <summary>Voisin de passage : il discute et se promène, mais ne se sert pas des meubles.</summary>
+        public bool IsGuest { get; }
+
+        internal int LastWorkDay { get; set; }
+
+        /// <summary>Humeur de 0 à 100, déco de la maison comprise.</summary>
+        public float Mood => Math.Min(100f, Needs.Mood + world.DecorBonus);
+
         /// <summary>Case vers laquelle il fait un pas, ou sa case actuelle.</summary>
         public Cell NextCell => State == SimState.Walking && pathIndex < path.Count ? path[pathIndex] : Cell;
 
         public bool IsAsleep => State == SimState.Using && Current.Furniture.Definition.Pose == UsePose.Lie;
 
-        internal SimAgent(World world, string name, Cell cell)
+        internal SimAgent(World world, string name, Cell cell, bool isGuest)
         {
+            IsGuest = isGuest;
             this.world = world;
             Name = name;
             Needs = new Needs();
@@ -85,6 +107,8 @@ namespace SimsBabi.Core
                     case SimState.Walking: return "Se déplace";
                     case SimState.Using: return Current.Furniture.Definition.ActionLabel;
                     case SimState.Talking: return $"Discute avec {Current.Other.Name}";
+                    case SimState.Busy: return Current.Activity.Name;
+                    case SimState.Away: return Current.Kind == OrderKind.Work ? "Au travail" : Current.Activity.Name;
                     default: return "Ne fait rien";
                 }
             }
@@ -93,7 +117,7 @@ namespace SimsBabi.Core
         /// <summary>Ajoute un ordre du joueur. Une action décidée seul est interrompue.</summary>
         public bool Command(SimOrder order)
         {
-            if (queue.Count >= MaxQueue) return false;
+            if (queue.Count >= MaxQueue || State == SimState.Away) return false;
             queue.Enqueue(order);
             if (Current != null && Current.Autonomous) StopCurrent();
             return true;
@@ -102,29 +126,62 @@ namespace SimsBabi.Core
         public void CancelAll()
         {
             queue.Clear();
+            // On ne rentre pas au milieu d'une journée de travail ou d'une sortie.
+            if (State != SimState.Away) StopCurrent();
+        }
+
+        internal void Teleport(Cell cell)
+        {
+            queue.Clear();
             StopCurrent();
+            Cell = cell;
+            X = cell.X;
+            Y = cell.Y;
+        }
+
+        internal void LeaveForWork(float minutes)
+        {
+            queue.Clear();
+            StopCurrent();
+            LastWorkDay = world.Clock.Day;
+            Current = SimOrder.Work();
+            State = SimState.Away;
+            awayMinutes = minutes;
+        }
+
+        internal void OnSimRemoved(SimAgent sim)
+        {
+            RemoveOrders(order => order.Other == sim);
+            if (Current != null && Current.Other == sim) StopCurrent();
         }
 
         internal void OnFurnitureRemoved(Furniture furniture)
+        {
+            RemoveOrders(order => order.Furniture == furniture);
+            if (Current != null && Current.Furniture == furniture) StopCurrent();
+        }
+
+        void RemoveOrders(Predicate<SimOrder> match)
         {
             int count = queue.Count;
             for (int i = 0; i < count; i++)
             {
                 SimOrder order = queue.Dequeue();
-                if (order.Furniture != furniture) queue.Enqueue(order);
+                if (!match(order)) queue.Enqueue(order);
             }
-            if (Current != null && Current.Furniture == furniture) StopCurrent();
         }
 
         internal void Tick(float minutes)
         {
-            Needs.Decay(minutes / 60f);
+            if (!IsGuest) Needs.Decay(minutes / 60f * (State == SimState.Away ? AwayDecay : 1f));
 
             switch (State)
             {
                 case SimState.Walking: Walk(minutes); break;
                 case SimState.Using: UseFurniture(minutes); break;
                 case SimState.Talking: Talk(minutes); break;
+                case SimState.Busy:
+                case SimState.Away: Wait(minutes); break;
                 default: Idle(minutes); break;
             }
         }
@@ -152,8 +209,26 @@ namespace SimsBabi.Core
             Current = order;
             talkChases = 0;
 
+            if (order.Kind == OrderKind.Activity)
+            {
+                if (!world.TrySpend(order.Activity.Cost))
+                {
+                    Fail("Pas assez d'argent.");
+                    return;
+                }
+                awayMinutes = order.Activity.Minutes;
+                State = order.Activity.Outside ? SimState.Away : SimState.Busy;
+                return;
+            }
+
             if (order.Kind == OrderKind.Use)
             {
+                string problem = world.WhyCannotUse(order.Furniture.Definition);
+                if (problem != null)
+                {
+                    Fail(problem);
+                    return;
+                }
                 if (order.Furniture.User != null)
                 {
                     Fail($"{order.Furniture.Definition.Name} : déjà occupé.");
@@ -246,12 +321,14 @@ namespace SimsBabi.Core
             switch (Current.Kind)
             {
                 case OrderKind.Use:
-                    FurnitureDefinition definition = Current.Furniture.Definition;
-                    if (!world.TrySpend(definition.CostPerUse))
+                    string problem = world.WhyCannotUse(Current.Furniture.Definition);
+                    if (problem != null)
                     {
-                        Fail("Pas assez d'argent.");
+                        Fail(problem);
                         return;
                     }
+                    world.Consume(Current.Furniture.Definition);
+                    needGained = 0f;
                     Cell front = Current.Furniture.Front;
                     Facing = new Cell(-front.X, -front.Y);
                     State = SimState.Using;
@@ -259,9 +336,9 @@ namespace SimsBabi.Core
 
                 case OrderKind.Talk:
                     SimAgent other = Current.Other;
-                    if (other.IsAsleep)
+                    if (other.IsAsleep || other.State == SimState.Away)
                     {
-                        Fail($"{other.Name} dort.");
+                        Fail($"{other.Name} n'est pas disponible.");
                     }
                     else if (TalkCells(other).Contains(Cell))
                     {
@@ -280,9 +357,45 @@ namespace SimsBabi.Core
             }
         }
 
+        void Wait(float minutes)
+        {
+            awayMinutes -= minutes;
+            if (State == SimState.Away)
+            {
+                // Dehors, on trouve toujours de quoi se dépanner.
+                Needs[NeedType.Hunger] = Math.Max(Needs[NeedType.Hunger], AwayFloor);
+                Needs[NeedType.Bladder] = Math.Max(Needs[NeedType.Bladder], AwayFloor);
+            }
+            if (awayMinutes > 0f) return;
+
+            SimOrder done = Current;
+            bool wasAway = State == SimState.Away;
+            StopCurrent();
+            if (wasAway)
+            {
+                // Retour par la porte d'entrée.
+                Cell = HomeTemplate.Entrance;
+                X = Cell.X;
+                Y = Cell.Y;
+            }
+            if (done.Kind == OrderKind.Work)
+            {
+                if (world.TrySpend(LunchPrice)) Needs[NeedType.Hunger] += 45f;
+                Needs[NeedType.Bladder] += 50f;
+                Needs[NeedType.Social] += 20f;
+                world.OnWorkDayDone();
+            }
+            else world.OnActivityDone(done.Activity);
+        }
+
         void UseFurniture(float minutes)
         {
             FurnitureDefinition definition = Current.Furniture.Definition;
+            if (definition.NeedsPower && !world.HasPower)
+            {
+                StopCurrent();
+                return;
+            }
             activityMinutes += minutes;
 
             unpaidIncome += definition.IncomePerHour * minutes / 60f;
@@ -297,13 +410,16 @@ namespace SimsBabi.Core
             if (definition.Need.HasValue)
             {
                 NeedType need = definition.Need.Value;
-                Needs[need] += definition.GainPerHour * minutes / 60f;
+                float gain = definition.GainPerHour * minutes / 60f;
+                if (IsAsleep && world.HasPower && world.Owns("fan")) gain *= FanSleepBonus;
+                Needs[need] += gain;
+                needGained += gain;
                 bool emergency = Needs[Needs.Lowest] < 8f && Needs[need] > 50f;
-                done = Needs[need] >= FullEnough || emergency;
+                done = Needs[need] >= FullEnough || emergency || needGained >= definition.MaxGain;
             }
             else
             {
-                done = activityMinutes >= WorkShiftMinutes || Needs[Needs.Lowest] < 20f;
+                done = activityMinutes >= DeskShiftMinutes || Needs[Needs.Lowest] < 20f;
             }
             if (done) StopCurrent();
         }
@@ -311,7 +427,7 @@ namespace SimsBabi.Core
         void Talk(float minutes)
         {
             SimAgent other = Current.Other;
-            if (other.IsAsleep || !TalkCells(other).Contains(Cell))
+            if (other.IsAsleep || other.State == SimState.Away || !TalkCells(other).Contains(Cell))
             {
                 StopCurrent();
                 return;
@@ -322,6 +438,7 @@ namespace SimsBabi.Core
             float gain = TalkGainPerHour * minutes / 60f;
             Needs[NeedType.Social] += gain;
             other.Needs[NeedType.Social] += gain;
+            if (IsGuest || other.IsGuest) world.Friendship = Math.Min(100f, world.Friendship + FriendshipPerHour * minutes / 60f);
             if (Needs[NeedType.Social] >= FullEnough || Needs[Needs.Lowest] < 10f) StopCurrent();
         }
 
@@ -342,6 +459,27 @@ namespace SimsBabi.Core
             bool tellPlayer = !Current.Autonomous;
             StopCurrent();
             if (tellPlayer) world.Notify(message);
+        }
+
+        internal void SaveTo(SaveData data)
+        {
+            // Un pas ou un meuble en cours n'est pas repris : on repart de la case où l'on se tient.
+            data.cellX = Cell.X;
+            data.cellY = Cell.Y;
+            if (State != SimState.Away) return;
+            data.away = Current.Kind == OrderKind.Work ? "travail" : Current.Activity.Id;
+            data.awayMinutes = awayMinutes;
+        }
+
+        internal void LoadFrom(SaveData data)
+        {
+            var saved = new Cell(data.cellX, data.cellY);
+            Teleport(world.Grid.IsFree(saved) ? saved : HomeTemplate.Entrance);
+            if (string.IsNullOrEmpty(data.away)) return;
+            Activity activity = Activity.Find(data.away);
+            Current = activity != null ? SimOrder.Do(activity) : SimOrder.Work();
+            State = SimState.Away;
+            awayMinutes = data.awayMinutes;
         }
 
         void StopCurrent()
