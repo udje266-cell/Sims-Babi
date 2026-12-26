@@ -104,6 +104,7 @@ namespace SimsBabi.Server
                 case ActionKind.AcceptRide: AcceptRide(player, action.Value); return true;
                 case ActionKind.RefuseRide: RefuseRide(player, action.Value); return true;
                 case ActionKind.TakeTransport: TakeTransport(player, (Service)action.Value, action.Text); return true;
+                case ActionKind.FastTravel: FastTravel(player, action.Text, action.Value == 1); return true;
                 case ActionKind.StartLine: StartLine(player, action.Text); return true;
                 case ActionKind.OrderMeal: OrderMeal(player, action.Text, action.Value == 1); return true;
                 default: return false;
@@ -856,6 +857,36 @@ namespace SimsBabi.Server
                 player.LeavesAt = Now + Fares.Wait(service) * 1000;
                 SendTrip(player);
             }
+        }
+
+        /// <summary>Depuis la carte : on paie le double d'un VTC, et l'on est dans l'autre commune.</summary>
+        void FastTravel(Player player, string to, bool withWave)
+        {
+            World world = player.Account.World;
+            Commune commune = world.City.Find(to);
+            if (commune == null || player.Instance == null || player.District.Commune == Prison) return;
+            string from = player.District.Commune.Id;
+            int price = from == to ? 0 : Fares.Fast(Fares.UriGo(Roads.Between(from, to).Count, world.Clock.HourOfDay, false, Roads.Toll(from, to)));
+            string problem = from == to ? "Tu es déjà là-bas" : player.IsChased ? "Pas maintenant : la police te suit" : player.Car != null ? "Descends d'abord de voiture"
+                : TripOf(player) != null ? "Termine d'abord ta course ou ta commande en cours" : !world.CanPay(price, withWave) ? withWave ? "Solde La Vague insuffisant" : "Pas assez de liquide" : null;
+            if (problem != null)
+            {
+                player.Notify(problem + ".");
+                return;
+            }
+            world.PayRide(price, withWave, "Voyage rapide");
+            District district = DistrictOf(to);
+            Leave(player);
+            Enter(player, district, district.Choose(player.Account));
+            bool isHome = world.HasHome && world.Commune == commune;
+            if (isHome)
+            {
+                player.Walk = Walk.Standing(Doors.Of(StreetMap.Of(to), player.Account.Id), Now);
+                ShowToAll(player);
+            }
+            SendPlace(player);
+            SendTrip(player);
+            player.Notify($"Te voilà {(isHome ? "devant chez toi" : $"à {commune.Name}")}. {price} F payés {(withWave ? "avec La Vague" : "en liquide")}.");
         }
 
         static int StreetPrice(Player player, Service service, string to) =>

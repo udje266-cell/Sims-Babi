@@ -184,6 +184,10 @@ Le serveur tient chaque course (`Serveur/Trips.cs`) : recherche, approche, atten
 - Fin payée : la voiture s'arrête à l'arrivée avec le client à bord, ou le client déjà monté descend ou quitte le jeu avant. Si c'est le chauffeur qui lâche, le client ne paie rien et le chauffeur ne touche rien.
 - Ni les offres, ni les courses en cours ne sont sauvegardées : si le serveur redémarre, elles s'arrêtent sans paiement.
 
+## Voyage rapide
+
+Depuis la carte (`TravelMap`, dans la rue), une seule demande : `FastTravel`. Le serveur (`Trips.cs`) refait le prix avec `Fares.Fast`, le double d'un UriGo simple à la même heure, péage compris, puis change le joueur de rue. Refusé en voiture, pendant une course ou une commande, et avec la police derrière soi. Protocole 18.
+
 ## UriDeliver
 
 Une livraison est une course (`Trip`) avec un maquis et des plats : recherche, annulation, note et partage des gains sont ceux d'UriGo. Le reste est dans `Serveur/Deliveries.cs`.

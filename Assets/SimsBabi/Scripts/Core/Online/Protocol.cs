@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 17;
+        public const int Version = 18;
         public const int MaxPacketBytes = 16 * 1024;
         public const int MaxNameLength = 14;
         public const int MaxChatLength = 120;
@@ -207,6 +207,8 @@ namespace SimsBabi.Core.Online
         PlantCrop, WaterGarden, Harvest,
         /// <summary>Laissez-passer pour la voix. Text = « login » ou « join », une espace, l'adresse du joueur, une espace, celle du salon ; Number = le ticket.</summary>
         AskVoice,
+        /// <summary>Voyage rapide depuis la rue. Text = commune, Number = 1 pour payer avec La Vague.</summary>
+        FastTravel,
     }
 
     /// <summary>Du serveur vers le téléphone.</summary>

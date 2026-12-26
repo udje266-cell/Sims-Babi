@@ -35,6 +35,7 @@ namespace SimsBabi.Game
         public TripHud Trips { get; }
         readonly DriveHud driving;
         readonly TravelMenu travel;
+        readonly TravelMap map;
         readonly DeskScreen desk;
         readonly FishScreen fishing;
         readonly VoiceLine voice;
@@ -81,9 +82,17 @@ namespace SimsBabi.Game
             leaveDock = leave.gameObject;
             Ui.DockButton(leave, 0, "Rue", "carte", () => client.Do(ActionKind.GoOut));
 
-            RectTransform auto = Ui.Dock(root, 1f, -Ui.Margin - Ui.DockWidth(3) - 12f, 1);
+            RectTransform auto = Ui.Dock(root, 1f, -Ui.Margin - Ui.DockWidth(3) - 12f, 2);
             carDock = auto.gameObject;
-            Ui.DockButton(auto, 0, "Trajet", "voiture", () =>
+            Ui.DockButton(auto, 0, "Carte", "carte", () =>
+            {
+                CloseCard();
+                friends.Close();
+                Cars.Close();
+                travel.Close();
+                map.Open();
+            });
+            Ui.DockButton(auto, 1, "Trajet", "voiture", () =>
             {
                 CloseCard();
                 friends.Close();
@@ -101,6 +110,7 @@ namespace SimsBabi.Game
             Trips = new TripHud(outside, client, openRides);
             desk = new DeskScreen(outside, client);
             fishing = new FishScreen(outside, client);
+            map = new TravelMap(outside, client);
             friends = new FriendsPanel(root, client, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 144f), friend => ShowPlayer(friend.Id, friend.Name), null);
             client.ChatReceived += (author, text) =>
             {
@@ -217,7 +227,9 @@ namespace SimsBabi.Game
             // Au volant, ni téléphone ni clavier : les pédales prennent leur place. Au guichet et à la pêche non plus.
             bool isBusy = client.IsDriving || client.IsDeskOpen || fishing.IsBusy, isFree = life == null || !life.Law.IsJailed;
             if (freeDock.activeSelf != (isFree && !isBusy)) freeDock.SetActive(isFree && !isBusy);
-            if (carDock.activeSelf != (isFree && client.IsInStreet && client.MyCar == null && !isBusy)) carDock.SetActive(!carDock.activeSelf);
+            bool canTravel = isFree && client.IsInStreet && client.MyCar == null && !isBusy;
+            if (carDock.activeSelf != canTravel) carDock.SetActive(canTravel);
+            map.Tick(canTravel);
             // Quand on se parle de vive voix, la discussion écrite se range derrière son bouton.
             bool isChatShown = !isBusy && (isWriting || !voice.IsAvailable || !voice.HearsAround);
             if (chat.Root.activeSelf != isChatShown) chat.Root.SetActive(isChatShown);

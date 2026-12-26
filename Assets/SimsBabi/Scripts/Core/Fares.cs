@@ -32,6 +32,9 @@ namespace SimsBabi.Core
             return Round(price) + toll;
         }
 
+        /// <summary>Le voyage rapide coûte deux fois le même trajet en VTC.</summary>
+        public static int Fast(int ride) => ride * 2;
+
         /// <summary>Raison du prix, montrée au client ; vide aux heures normales.</summary>
         public static string Reason(float hour) => IsJam(hour) ? "Bouchons : +30 %" : IsNight(hour) ? "Nuit : +20 %" : "";
 

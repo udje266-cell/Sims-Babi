@@ -11,10 +11,10 @@ namespace SimsBabi.Game
     public sealed class MapScreen
     {
         static readonly Color Water = new Color(0.1f, 0.18f, 0.27f);
-        static readonly Color Affordable = new Color(0.19f, 0.56f, 0.49f);
-        static readonly Color TooExpensive = new Color(0.46f, 0.37f, 0.42f);
-        static readonly Color Chosen = new Color(0.27f, 0.49f, 0.85f);
-        static readonly Color Outside = new Color(0.27f, 0.34f, 0.43f);
+        internal static readonly Color Affordable = new Color(0.19f, 0.56f, 0.49f);
+        internal static readonly Color TooExpensive = new Color(0.46f, 0.37f, 0.42f);
+        internal static readonly Color Chosen = new Color(0.27f, 0.49f, 0.85f);
+        internal static readonly Color Outside = new Color(0.27f, 0.34f, 0.43f);
         static readonly string[] FloodLabels = { "Jamais inondé", "Peu inondé", "Inondable", "Très inondé" };
         static readonly string[] PowerLabels = { "Courant stable", "Coupures rares", "Des coupures", "Délestages" };
 
@@ -39,22 +39,35 @@ namespace SimsBabi.Game
             world = client.World;
             closed = onClosed;
 
-            RectTransform screen = Ui.Fill(parent, "Carte");
-            root = screen.gameObject;
-            // Déborde sous l'encoche pour couvrir tout l'écran.
+            root = Cover(parent, "Carte", out RectTransform content).gameObject;
+            graphic = AddMap(content, DetailWidth, world, ColorOf, Select);
+            Ui.Label(content, new Rect(32f, 10f, 700f, 60f), "Où veux-tu habiter ?", Ui.Title);
+            detail = Ui.Anchored(content, new Vector2(1f, 0.5f), new Vector2(-Ui.Margin, 0f), new Vector2(DetailWidth, DetailHeight), Ui.Window);
+            ShowBudget();
+        }
+
+        /// <summary>Une page qui couvre tout l'écran, encoche comprise.</summary>
+        internal static RectTransform Cover(RectTransform parent, string name, out RectTransform content)
+        {
+            RectTransform screen = Ui.Fill(parent, name);
             screen.offsetMin = Vector2.one * -200f;
             screen.offsetMax = Vector2.one * 200f;
-            root.AddComponent<Image>().color = Water;
-            RectTransform content = Ui.Fill(screen, "Contenu");
+            screen.gameObject.AddComponent<Image>().color = Water;
+            content = Ui.Fill(screen, "Contenu");
             content.offsetMin = Vector2.one * 200f;
             content.offsetMax = Vector2.one * -200f;
+            return screen;
+        }
 
+        /// <summary>La carte de la ville, avec les noms des communes, à gauche d'une fiche.</summary>
+        internal static MapGraphic AddMap(RectTransform content, float detailWidth, World world, Func<string, Color> colorOf, Action<string> select)
+        {
             RectTransform mapArea = Ui.Fill(content, "Fond de carte");
             mapArea.offsetMin = new Vector2(24f, 40f);
-            mapArea.offsetMax = new Vector2(-DetailWidth - 40f, -84f);
+            mapArea.offsetMax = new Vector2(-detailWidth - 40f, -84f);
             CityMap map = CityMap.Parse(Resources.Load<TextAsset>(world.City.Id + "_carte").text);
-            graphic = mapArea.gameObject.AddComponent<MapGraphic>();
-            graphic.Initialize(map, ColorOf, area => Select(area.CommuneId));
+            MapGraphic graphic = mapArea.gameObject.AddComponent<MapGraphic>();
+            graphic.Initialize(map, colorOf, area => select(area.CommuneId));
 
             var placed = new List<Rect>();
             foreach (Commune commune in world.City.Communes)
@@ -70,12 +83,9 @@ namespace SimsBabi.Game
                 outline.effectColor = new Color(0.05f, 0.15f, 0.15f, 0.8f);
                 outline.effectDistance = new Vector2(1.5f, -1.5f);
             }
-
-            Ui.Label(content, new Rect(32f, 10f, 700f, 60f), "Où veux-tu habiter ?", Ui.Title);
             Ui.Label(Ui.Anchored(content, Vector2.zero, new Vector2(24f, 4f), new Vector2(600f, 34f), Color.clear),
                 new Rect(0f, 0f, 600f, 34f), "Carte © les contributeurs d'OpenStreetMap", 24, new Color(1f, 1f, 1f, 0.8f));
-            detail = Ui.Anchored(content, new Vector2(1f, 0.5f), new Vector2(-Ui.Margin, 0f), new Vector2(DetailWidth, DetailHeight), Ui.Window);
-            ShowBudget();
+            return graphic;
         }
 
         /// <summary>
@@ -184,9 +194,9 @@ namespace SimsBabi.Game
                 ? "Ce montant compte ta caution actuelle, et la revente des meubles s'y ajoutera au départ."
                 : "C'est tout ce que tu as. Garde de quoi manger et te déplacer jusqu'à ta première paie.";
             Ui.Label(detail, new Rect(36f, 126f, 510f, 124f), advice, 27, Ui.Muted, TextAnchor.UpperLeft);
-            Legend(268f, Affordable, "Un logement dans ton budget");
-            Legend(328f, TooExpensive, "Trop cher pour l'instant");
-            Legend(388f, Outside, "Bientôt");
+            Legend(detail, 268f, Affordable, "Un logement dans ton budget");
+            Legend(detail, 328f, TooExpensive, "Trop cher pour l'instant");
+            Legend(detail, 388f, Outside, "Bientôt");
             Ui.Label(detail, new Rect(36f, 466f, 510f, 80f), "Touche une commune pour voir ses loyers.", Ui.Body, null, TextAnchor.UpperLeft);
             Ui.Label(detail, new Rect(36f, 566f, 510f, 110f), "L'entrée compte 2 mois de caution, 2 mois d'avance et 1 mois d'agence.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
 
@@ -198,7 +208,7 @@ namespace SimsBabi.Game
                 });
         }
 
-        void Legend(float y, Color color, string text)
+        internal static void Legend(RectTransform detail, float y, Color color, string text)
         {
             Ui.Box(detail, new Rect(36f, y, 42f, 42f), color, "_rond");
             Ui.Label(detail, new Rect(96f, y - 3f, 450f, 48f), text, 26);

@@ -1535,6 +1535,41 @@ namespace SimsBabi.Server.Tests
         }
 
         [Test]
+        public void FastTravel_CostsTwoRides_AndArrivesAtOnce()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
+            int money = aya.World.Money, price = 2 * Fares.UriGo(Roads.Between("yopougon", "cocody").Count, aya.World.Clock.HourOfDay, false, Roads.Toll("yopougon", "cocody"));
+            Do(aya, ActionKind.FastTravel, "cocody");
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("cocody"), "sans attendre, et sans téléphone");
+            Assert.That(aya.World.Money, Is.EqualTo(money - price));
+            Assert.That(koffi.Player.District.Commune.Id, Is.EqualTo("yopougon"));
+            Assert.That(TripOf(aya), Is.Null);
+
+            Do(aya, ActionKind.FastTravel, "yopougon");
+            Assert.That(StreetMap.Distance(aya.Player.Walk.End, Doors.Of(StreetMap.Of("yopougon"), aya.Id)), Is.LessThan(1f), "devant chez elle");
+        }
+
+        [Test]
+        public void FastTravel_IsRefused_WithoutMoney_OrWithThePoliceBehind()
+        {
+            Phone aya = JoinStreet("Aya");
+            int money = aya.World.Money;
+            Do(aya, ActionKind.FastTravel, "yopougon");
+            Do(aya, ActionKind.FastTravel, "nulle-part");
+            Do(aya, ActionKind.FastTravel, "cocody", 1);
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("yopougon"), "déjà là, inconnue, ou sans compte La Vague");
+            Assert.That(aya.World.Money, Is.EqualTo(money));
+
+            aya.Player.ChasedUntil = long.MaxValue;
+            Do(aya, ActionKind.FastTravel, "cocody");
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("yopougon"), "la police la suit");
+            aya.Player.ChasedUntil = 0;
+            Assert.That(aya.World.TrySpend(aya.World.Money - 100));
+            Do(aya, ActionKind.FastTravel, "cocody");
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("yopougon"), "pas assez d'argent");
+        }
+
+        [Test]
         public void Ride_BetweenPlayers_PaysLessWhenThePairRepeats()
         {
             Phone koffi = JoinDriver("Koffi"), aya = Equip(JoinStreet("Aya"));
