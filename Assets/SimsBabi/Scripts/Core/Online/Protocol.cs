@@ -180,6 +180,8 @@ namespace SimsBabi.Core.Online
         TakeTransport,
         /// <summary>UriDeliver. Text = le maquis, une barre, puis les plats ; Number = 1 pour La Vague.</summary>
         OrderMeal,
+        /// <summary>Au volant d'un gbaka ou d'un woro-woro. Text = commune voisine ; CancelRide pour finir.</summary>
+        StartLine,
     }
 
     /// <summary>Du serveur vers le téléphone.</summary>
@@ -343,6 +345,7 @@ namespace SimsBabi.Core.Online
             Add((byte)trip.Service).Add((byte)((trip.IsDriver ? 1 : 0) | (trip.WithWave ? 2 : 0) | (trip.CanSkip ? 4 : 0))).Add(trip.PartnerName).Add(trip.Rating);
             Add(trip.CarId).Add(trip.ModelId).Add(trip.CarCommuneId).Add(trip.Color).Add(trip.From).Add(trip.To).Add(trip.Price);
             Add(trip.TargetCommuneId).Add(trip.Target.X).Add(trip.Target.Y).Add(trip.Until);
+            if (trip.IsLine) return Add(trip.Aboard).Add(trip.Places).Add(trip.Waiting);
             return trip.IsDelivery ? Add(trip.Kitchen).Add(trip.Meal).Add(trip.Food).Add(trip.Place.X).Add(trip.Place.Y) : this;
         }
 
@@ -481,6 +484,12 @@ namespace SimsBabi.Core.Online
                 CarId = Text(), ModelId = Text(), CarCommuneId = Text(), Color = Byte(), From = Text(), To = Text(), Price = Int(),
                 TargetCommuneId = Text(), Target = new MapPoint(Float(), Float()), Until = Long()
             };
+            if (trip.IsLine)
+            {
+                trip.Aboard = Byte();
+                trip.Places = Byte();
+                trip.Waiting = Byte();
+            }
             if (!trip.IsDelivery) return trip;
             trip.Kitchen = Text();
             trip.Meal = Text();

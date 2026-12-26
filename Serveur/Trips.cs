@@ -104,6 +104,7 @@ namespace SimsBabi.Server
                 case ActionKind.AcceptRide: AcceptRide(player, action.Value); return true;
                 case ActionKind.RefuseRide: RefuseRide(player, action.Value); return true;
                 case ActionKind.TakeTransport: TakeTransport(player, (Service)action.Value, action.Text); return true;
+                case ActionKind.StartLine: StartLine(player, action.Text); return true;
                 case ActionKind.OrderMeal: OrderMeal(player, action.Text, action.Value == 1); return true;
                 default: return false;
             }
@@ -161,6 +162,12 @@ namespace SimsBabi.Server
 
         void CancelRide(Player player)
         {
+            Line line = LineOf(player);
+            if (line != null)
+            {
+                EndLine(line, line.Aboard > 0 ? "Ligne finie. Tes passagers descendent sans payer." : "Ligne finie.");
+                return;
+            }
             if (player.LeavesAt > 0)
             {
                 player.LeavesAt = 0;
@@ -211,7 +218,8 @@ namespace SimsBabi.Server
         {
             Garage garage = player.Account.World.Garage;
             string problem = !isWorking ? null : !player.Account.World.Phone.IsSmart || !player.Account.World.Phone.HasSim ? "Il faut un téléphone à applications et une puce"
-                : !garage.HasLicence ? "Il faut le permis" : garage.Car == null ? "Il te faut une voiture ou une moto, achetée ou louée" : null;
+                : !garage.HasLicence ? "Il faut le permis" : garage.Car == null ? "Il te faut une voiture ou une moto, achetée ou louée"
+                : garage.Car.IsWork ? "UriGo ne prend pas les gbakas ni les woro-woros : fais une ligne" : null;
             if (problem != null)
             {
                 player.Notify(problem + ".");
@@ -225,7 +233,7 @@ namespace SimsBabi.Server
 
         /// <summary>Un chauffeur libre : en ligne, au volant, et sans course. En voiture il prend des clients, à moto il livre des repas.</summary>
         bool IsFree(Player player) => player.IsWorking && player.IsConnected && !player.IsChased && player.Car != null && player.Car == player.OwnCar && player.Car.Driver == player
-            && player.Car.Garage.CanRun && !player.Car.Garage.IsRentOver && player.Offered == null && TripOf(player) == null;
+            && !player.Car.Model.IsWork && player.Car.Garage.CanRun && !player.Car.Garage.IsRentOver && player.Offered == null && TripOf(player) == null;
 
         /// <summary>Propose la course aux chauffeurs proches. Vrai si quelqu'un la reçoit.</summary>
         bool Offer(Trip trip)
@@ -507,6 +515,7 @@ namespace SimsBabi.Server
         void TickTrips(long now)
         {
             DrivePilots(now);
+            TickLines(now);
             foreach (Trip trip in trips.ToArray())
             {
                 if (!trips.Contains(trip)) continue;
@@ -816,6 +825,8 @@ namespace SimsBabi.Server
         {
             player.LeavesAt = 0;
             Withdraw(player);
+            Line line = LineOf(player);
+            if (line != null) EndLine(line, "");
             foreach (Trip trip in trips.ToArray())
                 if (trip.Driver == player) Replace(trip, "Ton chauffeur a abandonné. Un autre arrive.");
                 // Une commande suit son client de la rue à sa porte.
@@ -887,7 +898,9 @@ namespace SimsBabi.Server
             if (player == null || !player.IsConnected) return;
             Trip trip = TripOf(player) ?? trips.Find(done => done.Client == player);
             var shown = new RemoteTrip();
-            if (player.LeavesAt > 0)
+            Line line = LineOf(player);
+            if (line != null) shown = Describe(line);
+            else if (player.LeavesAt > 0)
                 shown = new RemoteTrip
                 {
                     Phase = TripPhase.Queue, Service = player.Transport, From = player.District.Commune.Id, To = player.TransportTo, Until = player.LeavesAt,

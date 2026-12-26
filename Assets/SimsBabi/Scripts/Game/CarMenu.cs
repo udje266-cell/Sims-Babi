@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using SimsBabi.Core;
 using SimsBabi.Core.Online;
 using UnityEngine;
@@ -187,7 +188,9 @@ namespace SimsBabi.Game
 
         void DrawShop()
         {
-            Frame("Voiture ou moto", 5f * Row);
+            // La cinquième ligne dépasse un peu : on voit que la liste continue.
+            const float peek = 26f;
+            Frame("Voiture ou moto", 5f * Row + peek);
             const float third = (Width - 2f * Pad - 24f) / 3f;
             string[] labels = { "Occasion", "Neuf", "Louer" };
             for (int i = 0; i < labels.Length; i++)
@@ -195,13 +198,17 @@ namespace SimsBabi.Game
                 var pick = (ShopTab)i;
                 Ui.Tab(panel, new Rect(Pad + i * (third + 12f), Header, third, Ui.Touch), labels[i], tab == pick, () => tab = pick);
             }
-            float y = Header + Row;
+            const float note = 130f;
+            bool isRent = tab == ShopTab.Rent;
+            var models = new List<CarModel>();
             foreach (CarModel model in CarModel.All)
+                if ((isRent ? model.RentPrice : model.PriceOf(!IsNew)) > 0) models.Add(model);
+            RectTransform list = Ui.Scroll(panel, new Rect(Pad, Header + Row, Width - 2f * Pad, 4f * Row + peek - 12f), new Vector2(Width - 2f * Pad, models.Count * Row + (isRent ? note : -12f)));
+            float y = 0f;
+            foreach (CarModel model in models)
             {
-                bool isRent = tab == ShopTab.Rent;
-                if (isRent && model.RentPrice == 0) continue;
                 string problem = isRent ? Garage.WhyCannotRent(model) : null;
-                Image row = Ui.Box(panel, new Rect(Pad, y, Width - 2f * Pad, Ui.Touch), Ui.Card);
+                Image row = Ui.Box(list, new Rect(0f, y, Width - 2f * Pad, Ui.Touch), Ui.Card);
                 Ui.MakeClickable(row, () =>
                 {
                     if (isRent)
@@ -216,25 +223,26 @@ namespace SimsBabi.Game
                 });
                 Ui.Icon(row.transform, new Rect(20f, 26f, 40f, 40f), model.IsMoto ? "moto" : "voiture");
                 Ui.Label(row.transform, new Rect(78f, 6f, 320f, 44f), model.Name, Ui.Small);
-                Ui.Label(row.transform, new Rect(78f, 46f, 420f, 38f), problem ?? $"{model.KilometersPerHour} km/h, {(model.IsMoto ? "coffre pour livrer" : $"{model.Seats} places")}", Ui.Small, problem != null ? Ui.Warning : Ui.Muted);
+                Ui.Label(row.transform, new Rect(78f, 46f, 420f, 38f), problem ?? $"{model.KilometersPerHour} km/h, {(model.IsMoto ? "coffre pour livrer" : model.IsWork ? $"{model.Places} passagers" : $"{model.Seats} places")}", Ui.Small, problem != null ? Ui.Warning : Ui.Muted);
                 Ui.Label(row.transform, new Rect(Width - 2f * Pad - 250f, 0f, 230f, Ui.Touch), isRent ? $"{Ui.Money(model.RentPrice)} / jour" : Ui.Money(model.PriceOf(!IsNew)), Ui.Small, Ui.GoldEdge,
                     TextAnchor.MiddleRight);
                 y += Row;
             }
-            if (tab != ShopTab.Rent) return;
-            Line(y - Header + 8f, "Une journée de jeu dure une heure. L'essence est à ta charge. Une moto sert aussi à livrer avec UriDeliver.", 130f);
+            if (isRent) Ui.Label(list, new Rect(8f, y + 4f, Width - 2f * Pad - 16f, note), "Une journée de jeu dure une heure, et l'essence est à ta charge. Avec un gbaka ou un woro-woro, tu gardes tout ce qui dépasse la location.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
         }
 
         /// <summary>L'offre complète avant de signer : couleur, apport, durée, mensualité.</summary>
         void DrawDeal()
         {
-            const float swatches = 96f, line = 40f;
+            const float line = 40f;
+            // Un gbaka et un woro-woro gardent la couleur de leur métier.
+            float swatches = wanted.IsWork ? 0f : 96f;
             int deal = CarLoan.Encode(color, !IsNew, deposit, duration);
             CarLoan loan = CarLoan.Of(wanted, deal);
             float height = swatches + Row + (loan.IsLoan ? Row + 3f * line : line) + 10f + Row;
             Frame($"{wanted.Name}", height);
             float y = 0f;
-            DrawSwatches(y, color, pick => color = pick);
+            if (!wanted.IsWork) DrawSwatches(y, color, pick => color = pick);
             y += swatches;
             const float third = (Width - 2f * Pad - 24f) / 3f, quarter = (Width - 2f * Pad - 36f) / 4f;
             for (int i = 0; i < CarLoan.Deposits.Length; i++)
@@ -334,7 +342,7 @@ namespace SimsBabi.Game
                 Cell(4, $"Rendre la {Garage.Car.Noun}", true, Ui.Card, () => client.Do(ActionKind.ReturnCar), "fermer");
                 return;
             }
-            Cell(3, "Repeindre", true, Ui.Card, () =>
+            Cell(3, Garage.Car.IsWork ? "Couleur du métier" : "Repeindre", !Garage.Car.IsWork, Ui.Card, () =>
             {
                 color = Garage.Color;
                 Open(Page.Paint);

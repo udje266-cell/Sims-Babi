@@ -177,3 +177,7 @@ Vivox convient le mieux au lancement : gratuit jusqu'à 5 000 joueurs connectés
 - `Drive.RoomBehind` mesure la place derrière une autre voiture, `Pilot.SafeSpeed` en déduit l'allure. Les voitures des joueurs se traversent toujours.
 - `Serveur/Patrols.cs` fait suivre un joueur recherché par un 4x4 de police. Il voit à 26 mètres. Sa sirène voyage dans l'octet de couleur, puisque la voiture est toujours blanche.
 - Les essais du serveur coupent la circulation avec `HasTraffic`.
+
+## Lignes de gbaka et de woro-woro
+
+`Serveur/Lines.cs` pose des arrêts sur le trajet entre deux communes voisines, avec des passagers du jeu. Le téléphone reçoit la ligne comme une course (`RemoteTrip.IsLine`) : le bandeau et le GPS servent donc aux deux. Tout l'argent se compte sur le serveur, à l'arrivée.

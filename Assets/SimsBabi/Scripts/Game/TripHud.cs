@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using SimsBabi.Core;
 using SimsBabi.Core.Online;
 using UnityEngine;
@@ -22,6 +23,9 @@ namespace SimsBabi.Game
         readonly Image icon, main, other;
         readonly Text mainText, otherText;
         Action onMain, onOther;
+
+        /// <summary>Ligne proposée au volant d'un gbaka ou d'un woro-woro : rang parmi les communes voisines.</summary>
+        int choice;
 
         public TripHud(RectTransform parent, OnlineClient client, Action openRides)
         {
@@ -48,6 +52,8 @@ namespace SimsBabi.Game
         public static string Headline(RemoteTrip trip, World world)
         {
             string to = world.City.Find(trip.To).Name;
+            if (trip.IsLine)
+                return trip.Phase == TripPhase.Waiting ? $"{trip.Waiting} personne{(trip.Waiting > 1 ? "s montent" : " monte")}" : trip.Phase == TripPhase.Coming ? $"Ligne vers {to}" : $"Dépose-les à {to}";
             if (trip.IsDelivery && trip.Phase != TripPhase.Queue)
                 switch (trip.Phase)
                 {
@@ -70,6 +76,13 @@ namespace SimsBabi.Game
         public static string Detail(OnlineClient client)
         {
             RemoteTrip trip = client.Trip;
+            if (trip.IsLine)
+            {
+                string aboard = $"{trip.Aboard} / {trip.Places} à bord";
+                if (trip.Phase == TripPhase.Waiting) return $"{aboard}, ne bouge pas";
+                if (trip.Phase == TripPhase.Coming) return $"{aboard}, arrêt à {Meters(client)} m";
+                return trip.TargetCommuneId == client.StreetCommuneId ? $"{aboard}, +{Ui.Money(trip.Price)}" : $"{aboard}, route vers {NextTo(client)}";
+            }
             int seconds = trip.Until > 0 ? Mathf.Max(0, Mathf.CeilToInt((trip.Until - client.Now) / 1000f)) : 0;
             switch (trip.Phase)
             {
@@ -111,11 +124,27 @@ namespace SimsBabi.Game
         {
             RemoteTrip trip = client.Trip;
             RemoteOffer offer = trip == null ? client.Offer : null;
-            bool isShown = trip != null || offer != null;
+            CarModel work = trip == null && client.IsDriving && client.MyCar.Model.IsWork ? client.MyCar.Model : null;
+            bool isShown = trip != null || offer != null || work != null;
             if (panel.gameObject.activeSelf != isShown) panel.gameObject.SetActive(isShown);
             if (offer != null) ShowOffer(offer);
             else if (trip != null) ShowTrip(trip);
+            else if (work != null) ShowLines(work);
             ShowPin(view, labelScale);
+        }
+
+        /// <summary>Quelle ligne faire : les communes voisines, l'une après l'autre.</summary>
+        void ShowLines(CarModel model)
+        {
+            var places = new List<string>();
+            foreach (RoadExit exit in Roads.Of(client.StreetCommuneId).Exits)
+                if (!places.Contains(exit.To)) places.Add(exit.To);
+            icon.sprite = Ui.Sprite("voiture");
+            string to = places[choice % places.Count];
+            title.text = $"Vers {client.World.City.Find(to).Name} ?";
+            detail.text = $"Ligne à {Ui.Money(Fares.Street(model.Line, 1))}";
+            Set(main, mainText, "Partir", true, () => client.Do(ActionKind.StartLine, to), ref onMain);
+            Set(other, otherText, places.Count > 1 ? "Autre ligne" : "", false, () => choice++, ref onOther);
         }
 
         void ShowOffer(RemoteOffer offer)
@@ -140,7 +169,7 @@ namespace SimsBabi.Game
             if (isRating) Set(main, mainText, "Noter", true, openRides, ref onMain);
             else if (isWaiting) Set(main, mainText, "Monter", true, () => client.Do(ActionKind.Board, trip.CarId, 0), ref onMain);
             else if (trip.CanSkip) Set(main, mainText, "Passer", true, () => client.Do(ActionKind.SkipRide), ref onMain);
-            else if (trip.IsDriver) Set(main, mainText, "Abandonner", false, Cancel, ref onMain);
+            else if (trip.IsDriver) Set(main, mainText, trip.IsLine ? "Finir" : "Abandonner", false, Cancel, ref onMain);
             else if (trip.Phase == TripPhase.Queue || trip.Phase == TripPhase.Searching || trip.Phase == TripPhase.Coming) Set(main, mainText, "Annuler", false, Cancel, ref onMain);
             else Set(main, mainText, "", false, null, ref onMain);
             Set(other, otherText, "", false, null, ref onOther);

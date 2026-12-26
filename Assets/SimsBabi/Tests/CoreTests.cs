@@ -946,6 +946,27 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
+        public void WorkVehicles_AreRentedOrBoughtUsed()
+        {
+            World world = Homeless(5000000);
+            PassExam(world);
+            CarModel woro = CarModel.Find("ligne_woro"), gbaka = CarModel.Find("ligne_gbaka");
+            Assert.IsTrue(woro.IsWork);
+            Assert.IsFalse(CarModel.Find("desire").IsWork);
+            Assert.IsFalse(world.Garage.Buy(woro, CarLoan.Encode(0, false, 0, 0)), "jamais neuf");
+            Assert.IsTrue(world.Garage.Buy(woro, CarLoan.Encode(0, true, 0, 0)));
+            Assert.IsFalse(world.Garage.Paint(3), "la couleur du métier");
+            Assert.IsNotNull(world.Garage.WhyCannotRent(gbaka), "un seul véhicule");
+            foreach (CarModel model in new[] { woro, gbaka })
+            {
+                Assert.GreaterOrEqual(Fares.MaxWaiting(model.Line, 8f), Fares.MaxWaiting(model.Line, 12f));
+                Assert.GreaterOrEqual(Fares.MaxWaiting(model.Line, 23f), 1);
+                Assert.Greater(model.Places * Fares.Street(model.Line, 1), Fares.Shaken(model.Places * Fares.Street(model.Line, 1)));
+            }
+            foreach (CarModel model in CarModel.Street) Assert.IsNotNull(world.Garage.WhyCannotBuy(model, 0));
+        }
+
+        [Test]
         public void Fares_AreCheaperWithoutAPhone()
         {
             for (int steps = 1; steps < 6; steps++)

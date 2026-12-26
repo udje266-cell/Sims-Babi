@@ -406,7 +406,7 @@ namespace SimsBabi.Game
             foreach (CarView car in cars.Values) car.Tick(client.Now, IsDark(clock.HourOfDay));
             Vector3 follow = avatars.TryGetValue(client.PlayerId, out AvatarView me) ? me.transform.position : cameraRig.Target;
             CarView mine = me != null ? CarOf(me) : null;
-            if (mine != null) cameraRig.FollowCar(mine.transform.position, mine.State.Heading, mine.State.Speed, gestures);
+            if (mine != null) cameraRig.FollowCar(mine.transform.position, mine.State.Heading, mine.State.Speed, mine.Car.Model.HalfLength, gestures);
             else cameraRig.Follow(follow, gestures);
             if (gestures.Tapped) Tap(gameCamera.ScreenPointToRay(gestures.Position));
 

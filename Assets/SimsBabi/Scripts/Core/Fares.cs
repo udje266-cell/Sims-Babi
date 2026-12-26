@@ -73,6 +73,21 @@ namespace SimsBabi.Core
         /// <summary>Attente avant le départ, en secondes : le gbaka part quand il est plein.</summary>
         public static int Wait(Service service) => service == Service.Gbaka ? 15 : service == Service.WoroWoro ? 9 : 4;
 
+        // ---------------------------------------------------------------- Conduire une ligne
+
+        /// <summary>Arrêts sur le chemin d'une ligne.</summary>
+        public static int Stops(Service service) => service == Service.Gbaka ? 3 : 2;
+
+        /// <summary>Monde à un arrêt : au moins une personne, et le plus aux heures de bouchons.</summary>
+        public static int MaxWaiting(Service service, float hour)
+        {
+            bool isGbaka = service == Service.Gbaka;
+            return IsJam(hour) ? isGbaka ? 5 : 2 : isGbaka ? IsNight(hour) ? 2 : 3 : 1;
+        }
+
+        /// <summary>Trop secoués, les passagers paient moins.</summary>
+        public static int Shaken(int price) => Round(price * 3 / 4);
+
         /// <summary>Serré dans un gbaka, on arrive en sueur, mais on a causé.</summary>
         internal static void Ride(Service service, Needs needs)
         {

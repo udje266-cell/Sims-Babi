@@ -16,9 +16,14 @@ namespace SimsBabi.Core
         /// <summary>Une moto : une seule place, et un coffre pour livrer avec UriDeliver.</summary>
         public bool IsMoto;
         /// <summary>Une voiture de la circulation, qui ne se vend pas.</summary>
-        public bool IsPassing => Price == 0;
+        public bool IsPassing => UsedPrice == 0;
         public bool IsPolice => this == Police;
         public string Noun => IsMoto ? "moto" : "voiture";
+
+        /// <summary>Véhicule de travail : le gbaka et le woro-woro font des lignes. Places = passagers payants.</summary>
+        public Service Line;
+        public int Places;
+        public bool IsWork => Fares.IsStreet(Line);
 
         /// <summary>Location pour une journée de jeu, ou 0 si personne ne la loue.</summary>
         public int RentPrice;
@@ -57,6 +62,17 @@ namespace SimsBabi.Core
             {
                 Id = "cryptonne", Name = "Yamadja Cryptonne", File = "cryptonne", Price = 750000, UsedPrice = 350000, RentPrice = 3000, IsMoto = true, Seats = 1,
                 TopSpeed = 14f, Acceleration = 4.2f, Tank = 4f, KilometersPerLitre = 5f, HalfWidth = 0.37f, HalfLength = 0.98f
+            },
+            // Un woro-woro ne se trouve que d'occasion. La location, c'est la recette que l'on doit au propriétaire.
+            new CarModel
+            {
+                Id = "ligne_woro", Name = "Woro-woro", File = "woro", UsedPrice = 2000000, RentPrice = 9000, Seats = 4, Line = Service.WoroWoro, Places = 4,
+                TopSpeed = 14f, Acceleration = 3.4f, Tank = 40f, KilometersPerLitre = 1.7f, HalfWidth = 1f, HalfLength = 2.19f
+            },
+            new CarModel
+            {
+                Id = "ligne_gbaka", Name = "Gbaka", File = "gbaka", Price = 22000000, UsedPrice = 8000000, RentPrice = 20000, Seats = 4, Line = Service.Gbaka, Places = 18,
+                TopSpeed = 13f, Acceleration = 2.6f, Tank = 70f, KilometersPerLitre = 1.1f, HalfWidth = 1.22f, HalfLength = 2.77f
             },
         };
 
@@ -270,6 +286,7 @@ namespace SimsBabi.Core
         public string WhyCannotBuy(CarModel model, int deal)
         {
             if (model.IsPassing) return "Elle ne se vend pas";
+            if (model.PriceOf(CarLoan.IsUsed(deal)) == 0) return "Il ne se vend que d'occasion";
             if (!HasLicence) return "Il faut le permis";
             if (Car != null) return IsRented ? $"Rends d'abord la {Car.Noun} louée" : $"Vends d'abord ta {Car.Noun}";
             CarLoan loan = CarLoan.Of(model, deal);
@@ -473,7 +490,7 @@ namespace SimsBabi.Core
 
         public bool Paint(int color)
         {
-            if (Car == null || IsRented || Clamp(color) == Color) return false;
+            if (Car == null || IsRented || Car.IsWork || Clamp(color) == Color) return false;
             if (!world.TryPay(PaintPrice, "Peinture"))
             {
                 world.Notify($"La peinture coûte {Francs.Of(PaintPrice)}.");

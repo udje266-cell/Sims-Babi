@@ -1154,12 +1154,22 @@ namespace SimsBabi.Server.Tests
         {
             Car car = driver.Player.OwnCar;
             string from = car.District.Commune.Id;
-            StreetMap street = StreetMap.Of(from);
-            MapPoint place = Roads.Of(from).Exits.First(way => way.To == to).Place;
-            float heading = place.X < 2f ? 270f : place.X > street.Width - 2f ? 90f : place.Y < 2f ? 180f : 0f;
-            MapPoint ahead = CarState.Direction(heading);
-            car.State = new CarState { X = place.X - ahead.X * 3f, Y = place.Y - ahead.Y * 3f, Heading = heading, Speed = 8f };
-            DriveFor(driver, 1f, 100, ref step);
+            Roads roads = Roads.Of(from);
+            // Sur le trajet, six mètres avant la sortie : au milieu de la chaussée, il y a parfois un obstacle.
+            MapPoint[] path = roads.RouteOut(StreetMap.Of(from).Spawn, roads.ExitTo(to, car.State.Place));
+            int start = path.Length - Roads.BeyondExit - 7;
+            var pilot = new Pilot(path);
+            car.State = new CarState { X = path[start].X, Y = path[start].Y, Heading = Pilot.Heading(path[start], path[start + 1], 0f), Speed = 8f };
+            driver.Player.Instance.Officers.Clear();
+            for (int packets = 0; packets < 12 && car.District.Commune.Id == from; packets++)
+            {
+                byte wheel = (byte)pilot.Next(car.State, car.Model, roads, new DateTimeOffset(now).ToUnixTimeMilliseconds(), false).Wheel;
+                var packet = new PacketWriter(ClientMessage.Drive).Add(step + 1).Add((byte)4);
+                for (int i = 0; i < 4; i++) packet.Add((byte)100).Add(wheel);
+                step += 4;
+                now = now.AddSeconds(0.2);
+                server.Receive(driver.Player, Read(packet));
+            }
             Assert.That(car.District.Commune.Id, Is.EqualTo(to));
         }
 
@@ -1569,6 +1579,63 @@ namespace SimsBabi.Server.Tests
             Assert.That(aya.Player.Car, Is.Null);
             for (int i = 0; i < 5; i++) Wait(0.2);
             Assert.That(street.Cars.Exists(car => car.Suspect != null), Is.False);
+        }
+
+        [Test]
+        public void Line_TakesPassengers_AndPaysOnArrival()
+        {
+            Phone koffi = JoinStreet("Koffi");
+            koffi.World.Earn(50000);
+            GetLicence(koffi);
+            Do(koffi, ActionKind.RentCar, "ligne_gbaka");
+            Do(koffi, ActionKind.TakeCar);
+            Do(koffi, ActionKind.StartLine, "attecoube");
+            Assert.That(koffi.Player.OwnCar.Line, Is.Null, "il faut être au volant");
+            Board(koffi, koffi, true);
+            Do(koffi, ActionKind.StartLine, "port-bouet");
+            Assert.That(koffi.Player.OwnCar.Line, Is.Null, "seulement une commune voisine");
+
+            Do(koffi, ActionKind.StartLine, "attecoube");
+            RemoteTrip line = TripOf(koffi);
+            Assert.That(line.IsLine);
+            Assert.That(line.Phase, Is.EqualTo(TripPhase.Coming));
+            Assert.That(koffi.Player.Instance.Npcs, Is.Not.Empty, "des gens attendent");
+            Car car = koffi.Player.OwnCar;
+            car.State = new CarState { X = line.Target.X, Y = line.Target.Y, Heading = car.State.Heading };
+            WaitFor(() => TripOf(koffi).Aboard > 0, 6, "ils montent");
+            int people = TripOf(koffi).Aboard, before = koffi.World.Money, step = 0;
+            Assert.That(people, Is.LessThanOrEqualTo(car.Model.Places));
+
+            CrossTo(koffi, "attecoube", ref step);
+            Wait(0.25);
+            Assert.That(TripOf(koffi).Phase, Is.EqualTo(TripPhase.Riding));
+            MapPoint drop = TripOf(koffi).Target;
+            car.State = Roads.Of("attecoube").ParkNear(drop, car.Model);
+            WaitFor(() => TripOf(koffi).To == "yopougon", 2, "la ligne repart dans l'autre sens");
+            Assert.That(koffi.World.Money, Is.EqualTo(before + people * Fares.Street(Service.Gbaka, 1)));
+            Assert.That(koffi.Player.Instance.Npcs, Is.Not.Empty);
+            Do(koffi, ActionKind.CancelRide);
+            Assert.That(TripOf(koffi), Is.Null);
+            Assert.That(koffi.Player.Instance.Npcs, Is.Empty);
+        }
+
+        [Test]
+        public void Line_StopsWhenTheDriverLeavesTheWheel()
+        {
+            Phone koffi = JoinStreet("Koffi");
+            koffi.World.Earn(50000);
+            GetLicence(koffi);
+            Do(koffi, ActionKind.RentCar, "ligne_woro");
+            Do(koffi, ActionKind.TakeCar);
+            Board(koffi, koffi, true);
+            Do(koffi, ActionKind.StartLine, "attecoube");
+            Equip(koffi);
+            Do(koffi, ActionKind.SetWorking, "", 1);
+            Assert.That(koffi.Player.IsWorking, Is.False, "UriGo ne prend pas les woro-woros");
+            Do(koffi, ActionKind.LeaveCar);
+            Wait(0.25);
+            Assert.That(TripOf(koffi), Is.Null);
+            Assert.That(koffi.Player.Instance.Npcs, Is.Empty);
         }
     }
 }

@@ -13,7 +13,7 @@ namespace SimsBabi.Game
         // En dessous de zéro, on lève les yeux vers les tours : la caméra reste au ras du sol.
         const float MinPitch = -25f, MaxPitch = 60f;
         const float LowestCamera = 0.5f;
-        const float CarDistance = 7f, CarPitch = 17f, JumpMeters = 15f;
+        const float CarDistance = 5f, CarPitch = 17f, JumpMeters = 15f;
         const float DegreesPerScreen = 180f;
         const float HomeMinDistance = 4.5f, HomeMaxDistance = 27f;
         // Plus on s'approche, plus on descend à hauteur d'habitant.
@@ -44,10 +44,11 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Derrière la voiture. Un doigt regarde ailleurs ; la caméra revient quand on le lève.</summary>
-        public void FollowCar(Vector3 newTarget, float heading, float speed, Gestures gestures)
+        /// <param name="halfLength">Moitié de la voiture : derrière un gbaka, on recule plus.</param>
+        public void FollowCar(Vector3 newTarget, float heading, float speed, float halfLength, Gestures gestures)
         {
             // Plus vite, on recule un peu : la route se voit de plus loin.
-            float wanted = CarDistance + Mathf.Abs(speed) * 0.16f;
+            float wanted = CarDistance + halfLength * 1.05f + Mathf.Abs(speed) * 0.16f;
             // Une autre commune : on y est d'un coup, sans traverser le décor.
             target = (newTarget - target).magnitude > JumpMeters ? newTarget : Vector3.Lerp(target, newTarget, 1f - Mathf.Exp(-14f * Time.deltaTime));
             if (gestures.Dragging)

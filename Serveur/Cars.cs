@@ -37,6 +37,9 @@ namespace SimsBabi.Server
 
         /// <summary>Voiture de police : le joueur qu'elle suit, et depuis quand elle le bloque.</summary>
         public Player Suspect;
+
+        /// <summary>Gbaka ou woro-woro en ligne, ou null.</summary>
+        public Line Line;
         public long CloseSince, NextPath;
         public MapPoint Aim;
 
@@ -336,6 +339,7 @@ namespace SimsBabi.Server
                 if (Crossing.IsRunningRed(car.District.Commune.Id, before, car.State, model, car.Time)) RunRed(car, now);
                 car.Garage.Roll(Math.Abs(car.State.Speed) * Drive.StepMilliseconds / 1000f, shock);
                 if (shock > HarmlessShockSpeed && car.Trip != null) car.Trip.Shocks++;
+                if (shock > HarmlessShockSpeed && car.Line != null) car.Line.Shocks++;
                 RoadExit exit = roads.ExitAt(car.State.X, car.State.Y);
                 if (exit == null) continue;
                 Cross(car, exit);

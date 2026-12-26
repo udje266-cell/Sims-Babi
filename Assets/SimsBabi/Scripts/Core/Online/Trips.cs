@@ -40,6 +40,10 @@ namespace SimsBabi.Core.Online
         /// <summary>Où est le livreur, pour qui n'est pas dans la rue.</summary>
         public MapPoint Place;
         public bool IsDelivery => Service == Service.UriDeliver;
+
+        /// <summary>Le joueur conduit un gbaka ou un woro-woro : passagers à bord, places, et monde à l'arrêt. Price est ce qu'ils paieront à l'arrivée.</summary>
+        public byte Aboard, Places, Waiting;
+        public bool IsLine => IsDriver && Fares.IsStreet(Service);
         public int Total => Price + Food;
 
         /// <summary>Ce que le chauffeur touche, commission retirée.</summary>
