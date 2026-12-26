@@ -135,6 +135,11 @@ namespace SimsBabi.Game
             Ui.Label(detail, new Rect(82f, 252f, 470f, 44f), FloodLabels[selected.FloodRisk], Ui.Small, selected.FloodRisk >= 2 ? Ui.Warning : Ui.Muted);
 
             float y = 304f;
+            if (world.WhyCannotMove != null)
+            {
+                Ui.Label(detail, new Rect(36f, y + 20f, 510f, 160f), world.WhyCannotMove, Ui.Body, Ui.Warning, TextAnchor.UpperLeft);
+                return;
+            }
             for (int i = 0; i < Housing.Count; i++)
             {
                 var type = (HousingType)i;

@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
+using SimsBabi.Core;
 using SimsBabi.Core.Online;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace SimsBabi.Game
 {
-    /// <summary>Amis, joueurs bloqués et compte. S'ouvre dans la maison comme dans la rue, sans passer par le téléphone du jeu.</summary>
+    /// <summary>Amis, joueurs bloqués, porte de la maison et compte. S'ouvre dans la maison comme dans la rue, sans passer par le téléphone du jeu.</summary>
     public sealed class FriendsPanel
     {
         const float Width = 720f, Height = 640f, Header = 116f, RowStep = 112f, Inside = Width - 36f;
@@ -15,8 +16,9 @@ namespace SimsBabi.Game
         readonly Action<Friend> showFriend;
         readonly Action openAccount;
         readonly RectTransform panel;
-        bool isBlockedShown;
-        int shownVersion;
+        int tab, shownVersion;
+        string shownHome = "";
+        const int FriendsTab = 0, BlockedTab = 1, HomeTab = 2;
 
         public bool IsOpen => panel.gameObject.activeSelf;
 
@@ -47,7 +49,7 @@ namespace SimsBabi.Game
         {
             bool open = !IsOpen;
             panel.gameObject.SetActive(open);
-            isBlockedShown = false;
+            tab = FriendsTab;
             if (open) Build();
         }
 
@@ -56,32 +58,83 @@ namespace SimsBabi.Game
         /// <summary>Refait la liste quand le serveur en envoie une nouvelle.</summary>
         public void Tick()
         {
-            if (IsOpen && shownVersion != client.FriendsVersion) Build();
+            if (IsOpen && (shownVersion != client.FriendsVersion || tab == HomeTab && shownHome != HomeState)) Build();
         }
 
         void Build()
         {
             shownVersion = client.FriendsVersion;
             Ui.Clear(panel);
-            Ui.Tab(panel, new Rect(18f, 14f, 176f, 88f), "Amis", !isBlockedShown, () => ShowTab(false), "groupe");
-            Ui.Tab(panel, new Rect(202f, 14f, 176f, 88f), "Bloqués", isBlockedShown, () => ShowTab(true));
+            Ui.Tab(panel, new Rect(18f, 14f, 138f, 88f), "Amis", tab == FriendsTab, () => ShowTab(FriendsTab));
+            Ui.Tab(panel, new Rect(162f, 14f, 138f, 88f), "Bloqués", tab == BlockedTab, () => ShowTab(BlockedTab));
+            // Sa porte et son compte se règlent depuis chez soi.
             if (openAccount != null)
-                Ui.Tab(panel, new Rect(386f, 14f, 206f, 88f), "Compte", false, () => { Close(); openAccount(); }, "cadenas");
+            {
+                Ui.Tab(panel, new Rect(306f, 14f, 138f, 88f), "Porte", tab == HomeTab, () => ShowTab(HomeTab));
+                Ui.Tab(panel, new Rect(450f, 14f, 138f, 88f), "Compte", false, () => { Close(); openAccount(); });
+            }
             Ui.CloseButton(panel, Width, Close);
+            if (tab == HomeTab)
+            {
+                BuildHome();
+                return;
+            }
 
-            IReadOnlyList<Friend> people = isBlockedShown ? client.BlockedPlayers : client.Friends;
+            IReadOnlyList<Friend> people = tab == BlockedTab ? client.BlockedPlayers : client.Friends;
             if (people.Count == 0)
-                Ui.Label(panel, new Rect(40f, 190f, Width - 80f, 160f), isBlockedShown
+                Ui.Label(panel, new Rect(40f, 190f, Width - 80f, 160f), tab == BlockedTab
                     ? "Tu n'as bloqué personne."
                     : "Pas encore d'amis.\nDans la rue, touche un joueur pour le demander en ami.", Ui.Body, Ui.Muted, TextAnchor.UpperCenter);
             RectTransform list = Ui.Scroll(panel, new Rect(18f, Header, Inside, Height - Header - 16f), new Vector2(Inside, people.Count * RowStep));
             for (int i = 0; i < people.Count; i++) AddRow(list, people[i], i * RowStep);
         }
 
-        void ShowTab(bool blocked)
+        void ShowTab(int chosen)
         {
-            isBlockedShown = blocked;
+            tab = chosen;
             Build();
+        }
+
+        string HomeState
+        {
+            get
+            {
+                string state = $"{client.World.IsHomeOpen} {client.World.LendsBedAndShower}";
+                foreach (SimAgent sim in client.World.Sims) state += " " + sim.Id;
+                return state;
+            }
+        }
+
+        /// <summary>Qui peut entrer, et qui est là.</summary>
+        void BuildHome()
+        {
+            shownHome = HomeState;
+            World world = client.World;
+            void Switch(float at, string label, string detail, bool isOn, bool open, bool lends)
+            {
+                Image row = Ui.Box(panel, new Rect(18f, at, Inside, RowStep - 10f), Ui.Card);
+                Ui.Label(row.transform, new Rect(24f, 6f, 480f, 50f), label, Ui.Body);
+                Ui.Label(row.transform, new Rect(24f, 52f, 480f, 38f), detail, Ui.Small, Ui.Muted);
+                Ui.Button(row.transform, new Rect(Inside - 156f, 5f, 144f, Ui.Touch), isOn ? "Oui" : "Non", isOn ? Ui.Accent : Ui.Card, () =>
+                    client.Do(ActionKind.SetAccess, "", (open ? 1 : 0) | (lends ? 2 : 0)));
+            }
+            bool isOpen = world.IsHomeOpen, isLent = world.LendsBedAndShower;
+            Switch(Header, "Porte ouverte aux amis", isOpen ? "Ils entrent quand tu joues" : "Personne n'entre", isOpen, !isOpen, isLent);
+            Switch(Header + RowStep, "Prêter le lit et la douche", isLent ? "Ils peuvent dormir chez toi" : "Le reste de la maison leur sert", isLent, isOpen, !isLent);
+
+            const float top = Header + 2f * RowStep;
+            Ui.Label(panel, new Rect(24f, top, Inside, 48f), $"Chez toi en ce moment : {world.VisitorCount}/{World.MaxVisitors}", Ui.Small, Ui.Muted);
+            RectTransform list = Ui.Scroll(panel, new Rect(18f, top + 52f, Inside, Height - top - 68f), new Vector2(Inside, world.VisitorCount * RowStep));
+            float y = 0f;
+            foreach (SimAgent sim in world.Sims)
+            {
+                if (!sim.IsVisitor) continue;
+                string id = sim.Id;
+                Image row = Ui.Box(list, new Rect(0f, y, Inside, RowStep - 10f), Ui.Card);
+                Ui.Label(row.transform, new Rect(24f, 0f, 380f, RowStep - 10f), sim.Name, Ui.Body);
+                Ui.Button(row.transform, new Rect(Inside - 246f, 5f, 234f, Ui.Touch), "Faire sortir", Ui.Card, () => client.Do(ActionKind.SeeOff, id));
+                y += RowStep;
+            }
         }
 
         void AddRow(RectTransform list, Friend friend, float y)

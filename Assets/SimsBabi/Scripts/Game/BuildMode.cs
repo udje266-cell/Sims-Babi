@@ -28,12 +28,13 @@ namespace SimsBabi.Game
         /// <summary>Vrai pendant qu'un doigt déplace l'aperçu : la caméra ne doit pas bouger.</summary>
         public bool IsMovingPreview => moving;
 
-        public string Problem => world.Money < Selected.Price ? "Pas assez d'argent." : world.WhyCannotPlace(Selected, cell, rotation);
+        public string Problem => world.Funds < Selected.Price ? "Pas assez d'argent." : world.WhyCannotPlace(Selected, cell, rotation);
 
         public string Hint
         {
             get
             {
+                if (world.IsStaying) return "Dans une résidence, on ne change rien.";
                 switch (Tool)
                 {
                     case BuildTool.Buy: return Problem ?? "Glisse le meuble, puis valide.";

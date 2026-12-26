@@ -638,6 +638,322 @@ namespace SimsBabi.Server.Tests
             Assert.That(aya.All(ServerMessage.PlayerHere).Count, Is.GreaterThan(1), "les policiers sont visibles");
         }
 
+        /// <summary>Un téléphone, une puce et, si l'on veut, de l'argent sur La Vague, sans passer par le comptoir.</summary>
+        Phone Equip(Phone phone, string network = "mandarine", int deposit = 0)
+        {
+            Assert.That(phone.World.Phone.BuyHandset(Handset.Find("occasion")));
+            Assert.That(phone.World.Phone.BuySim(Operator.Find(network)));
+            if (deposit > 0) Assert.That(phone.World.Wave.Deposit(deposit));
+            return phone;
+        }
+
+        [Test]
+        public void Counters_AreInEveryCommune_AndCanBeReached()
+        {
+            foreach (Commune commune in Abidjan.City.Communes)
+            {
+                StreetMap street = StreetMap.Of(commune.Id);
+                IReadOnlyList<Kiosk> kiosks = Kiosk.Of(street);
+                foreach (Operator seller in Operator.All) Assert.That(kiosks.Any(k => k.Operator == seller), $"{commune.Id} : agence {seller.Name}");
+                Assert.That(kiosks.Any(k => k.IsWaveAgent), $"{commune.Id} : agent La Vague");
+                foreach (Kiosk kiosk in kiosks) Assert.That(street.FindPath(street.Spawn, kiosk.Counter), Is.Not.Null, $"{commune.Id} : {kiosk.Name}");
+            }
+        }
+
+        [Test]
+        public void Handset_IsSoldOnlyAtTheCounter()
+        {
+            Phone aya = JoinStreet("Aya");
+            StreetMap street = StreetMap.Of("yopougon");
+            Kiosk agency = Kiosk.Of(street).First(k => k.Operator != null);
+            void StandAt(MapPoint place) => aya.Player.Walk = Walk.Standing(place, new DateTimeOffset(now).ToUnixTimeMilliseconds());
+            StandAt(new MapPoint(agency.Counter.X + 40f, agency.Counter.Y));
+            int money = aya.World.Money;
+            Do(aya, ActionKind.BuyHandset, "brique");
+            Assert.That(aya.World.Phone.Handset, Is.Null);
+
+            StandAt(agency.Counter);
+            Do(aya, ActionKind.BuyHandset, "brique");
+            Do(aya, ActionKind.BuyHandset, "brique", number: aya.Actions);
+            Do(aya, ActionKind.BuySim, agency.Operator.Id);
+            Assert.That(aya.World.Phone.HasSim);
+            Assert.That(aya.World.Money, Is.EqualTo(money - Handset.Find("brique").Price - agency.Operator.SimPrice));
+            Do(aya, ActionKind.Deposit, "", 10000);
+            Assert.That(aya.World.Wave.Balance, Is.Zero, "le dépôt se fait chez l'agent La Vague");
+        }
+
+        [Test]
+        public void Messages_ReachAnOfflineFriend_AndStopWithoutCredit()
+        {
+            Phone aya = Join("Aya"), koffi = Join("Koffi");
+            Befriend(aya, koffi);
+            Do(aya, ActionKind.SendText, $"{koffi.Id} On dit quoi ?");
+            Assert.That(koffi.Player.Account.Talks, Is.Empty, "sans téléphone");
+            Equip(aya);
+            Do(aya, ActionKind.SendText, $"{koffi.Id} On dit quoi ?");
+            Assert.That(koffi.Player.Account.Talks, Is.Empty, "l'ami n'a pas de puce");
+
+            Equip(koffi, "atn");
+            server.Disconnect(koffi.Player, koffi);
+            Wait(3600);
+            Do(aya, ActionKind.SendText, $"{koffi.Id} On dit quoi ?");
+            Do(aya, ActionKind.SendText, $"{koffi.Id} Tu es où ?");
+            Do(aya, ActionKind.SendText, $"{koffi.Id} Un de trop");
+            Assert.That(aya.Player.Account.Talks[koffi.Id].Count, Is.EqualTo(2), "cinq unités gratuites, deux par message vers un autre réseau");
+            koffi = Join("Koffi", koffi.Token);
+            Assert.That(koffi.Player.Account.Unread[aya.Id], Is.EqualTo(2));
+            Do(koffi, ActionKind.OpenTalk, aya.Id);
+            Assert.That(koffi.Player.Account.Unread.ContainsKey(aya.Id), Is.False);
+        }
+
+        [Test]
+        public void Money_MovesBetweenFriends_OnceAndWithoutLoss()
+        {
+            Phone aya = Equip(Join("Aya"), deposit: 100000), koffi = Equip(Join("Koffi"));
+            Do(aya, ActionKind.SendMoney, koffi.Id, 10000);
+            Assert.That(aya.World.Wave.Balance, Is.EqualTo(100000), "seulement entre amis");
+            Befriend(aya, koffi);
+            Do(aya, ActionKind.SendMoney, koffi.Id, 10000);
+            Assert.That(aya.World.Wave.Balance, Is.EqualTo(100000), "compte trop récent");
+
+            Wait(1800);
+            Wait(1900);
+            Do(aya, ActionKind.SendMoney, koffi.Id, 10000);
+            Do(aya, ActionKind.SendMoney, koffi.Id, 10000);
+            Assert.That(aya.World.Wave.Balance, Is.EqualTo(89900), "le second appui ne compte pas, et les frais sont d'un pour cent");
+            Assert.That(koffi.World.Wave.Balance, Is.EqualTo(10000));
+            Do(aya, ActionKind.SendMoney, koffi.Id, 89900);
+            Do(aya, ActionKind.SendMoney, koffi.Id, -500);
+            Assert.That(aya.World.Wave.Balance, Is.EqualTo(89900));
+
+            Do(aya, ActionKind.CancelSend, "", aya.World.Wave.History[0].id);
+            Assert.That(aya.World.Wave.Balance, Is.EqualTo(100000));
+            Assert.That(koffi.World.Wave.Balance, Is.Zero);
+        }
+
+        [Test]
+        public void Money_ReachesAnOfflineFriend()
+        {
+            Phone aya = Equip(Join("Aya"), deposit: 100000), koffi = Equip(Join("Koffi"));
+            Befriend(aya, koffi);
+            server.Disconnect(koffi.Player, koffi);
+            Wait(1800);
+            Wait(1900);
+            Do(aya, ActionKind.SendMoney, koffi.Id, 10000);
+            koffi = Join("Koffi", koffi.Token);
+            Assert.That(koffi.World.Wave.Balance, Is.EqualTo(10000));
+        }
+
+        [Test]
+        public void Calls_AreBilledByTheMinute_AndCutWithoutCredit()
+        {
+            Phone aya = Equip(Join("Aya")), koffi = Equip(Join("Koffi"));
+            Befriend(aya, koffi);
+            Do(aya, ActionKind.Call, koffi.Id);
+            Assert.That(koffi.Player.Call, Is.Not.Null);
+            Wait(26);
+            Assert.That(aya.Player.Call, Is.Null, "personne n'a décroché");
+            Assert.That(aya.World.Phone.FreeLeft(Usage.Call), Is.EqualTo(3), "rien n'est débité");
+
+            Do(aya, ActionKind.Call, koffi.Id);
+            Do(koffi, ActionKind.AnswerCall);
+            Do(koffi, ActionKind.SayInCall, "Allô ?");
+            Assert.That(aya.All(ServerMessage.CallText).Count, Is.EqualTo(1));
+            for (int i = 0; i < 4; i++) Wait(61);
+            Assert.That(aya.Player.Call, Is.Null, "trois minutes gratuites, puis l'appel est coupé");
+            Assert.That(aya.World.Phone.FreeLeft(Usage.Call), Is.Zero);
+        }
+
+        /// <summary>Aya chez elle, Koffi dans la rue, amis.</summary>
+        (Phone Aya, Phone Koffi) Neighbours()
+        {
+            Phone aya = Join("Aya"), koffi = JoinStreet("Koffi");
+            Do(aya, ActionKind.MoveHome, "yopougon", (int)HousingType.Studio);
+            Befriend(aya, koffi);
+            return (aya, koffi);
+        }
+
+        static string LastPlaceHost(Phone phone)
+        {
+            PacketReader place = phone.All(ServerMessage.Place).Last();
+            place.Text();
+            place.Text();
+            return place.Text();
+        }
+
+        [Test]
+        public void Visit_IsForFriendsOnly_AndHidesTheInsideFromStrangers()
+        {
+            (Phone aya, Phone koffi) = Neighbours();
+            Phone awa = JoinStreet("Awa");
+            awa.Packets.Clear();
+            Do(awa, ActionKind.Visit, aya.Id);
+            Wait(1);
+            Assert.That(awa.Player.Host, Is.Null);
+            Assert.That(aya.World.VisitorCount, Is.Zero);
+            Assert.That(awa.All(ServerMessage.Home), Is.Empty, "l'intérieur ne part pas chez un inconnu");
+
+            Do(koffi, ActionKind.Visit, aya.Id);
+            Wait(1);
+            Assert.That(koffi.Player.Host, Is.SameAs(aya.Player));
+            Assert.That(koffi.Player.Instance, Is.Null);
+            Assert.That(LastPlaceHost(koffi), Is.EqualTo(aya.Id));
+            Assert.That(aya.World.FindVisitor(koffi.Id), Is.Not.Null);
+            PacketReader home = koffi.All(ServerMessage.Home).Last();
+            Assert.That(home.Home().communeId, Is.EqualTo("yopougon"));
+        }
+
+        [Test]
+        public void Visitor_UsesFurniture_ButChangesNothing()
+        {
+            (Phone aya, Phone koffi) = Neighbours();
+            Do(koffi, ActionKind.Visit, aya.Id);
+            Do(koffi, ActionKind.WalkHome, "", Protocol.Encode(new Cell(5, 5)));
+            Wait(0.5);
+            Assert.That(aya.World.FindVisitor(koffi.Id).State, Is.EqualTo(SimState.Walking));
+
+            var before = aya.World.Furniture.Select(item => item.Definition.Id + item.Origin).ToList();
+            int money = aya.World.Money;
+            Do(koffi, ActionKind.BuyFurniture, "radio", Protocol.Encode(new Cell(5, 6), 0));
+            Do(koffi, ActionKind.SellFurniture, "", Protocol.Encode(new Cell(3, 6)));
+            Do(koffi, ActionKind.ToggleWall, "", Protocol.Encode(new Cell(5, 4), 1));
+            Assert.That(aya.World.Furniture.Select(item => item.Definition.Id + item.Origin), Is.EqualTo(before));
+            Assert.That(aya.World.Money, Is.EqualTo(money));
+
+            // La douche se prête, elle ne se prend pas.
+            Cell shower = aya.World.Furniture.First(item => item.Definition.Id == "shower").Origin;
+            Do(koffi, ActionKind.CancelOrders);
+            Do(koffi, ActionKind.UseFurniture, "", Protocol.Encode(shower));
+            Wait(0.5);
+            Assert.That(aya.World.FindVisitor(koffi.Id).Current, Is.Null);
+            Do(aya, ActionKind.SetAccess, "", 3);
+            Do(koffi, ActionKind.UseFurniture, "", Protocol.Encode(shower));
+            Wait(0.5);
+            Assert.That(aya.World.FindVisitor(koffi.Id).Current, Is.Not.Null);
+        }
+
+        [Test]
+        public void Visit_EndsWhenTheFriendshipEnds()
+        {
+            (Phone aya, Phone koffi) = Neighbours();
+            Do(koffi, ActionKind.Visit, aya.Id);
+            Do(aya, ActionKind.RemoveFriend, koffi.Id);
+            Assert.That(koffi.Player.Host, Is.Null);
+            Assert.That(koffi.Player.District.Commune.Id, Is.EqualTo("yopougon"), "il se retrouve devant la porte");
+            Assert.That(aya.World.VisitorCount, Is.Zero);
+            Assert.That(LastPlaceHost(koffi), Is.Empty);
+        }
+
+        [Test]
+        public void Host_ClosesTheDoor_AndSeesFriendsOff()
+        {
+            (Phone aya, Phone koffi) = Neighbours();
+            Do(aya, ActionKind.SetAccess, "", 0);
+            Do(koffi, ActionKind.Visit, aya.Id);
+            Assert.That(koffi.Player.Host, Is.Null);
+            Do(aya, ActionKind.SetAccess, "", 1);
+            Do(koffi, ActionKind.Visit, aya.Id);
+            Assert.That(koffi.Player.Host, Is.Not.Null);
+            Do(aya, ActionKind.SeeOff, koffi.Id);
+            Assert.That(koffi.Player.Host, Is.Null);
+            Assert.That(koffi.Player.Instance, Is.Not.Null);
+        }
+
+        [Test]
+        public void Visit_EndsWhenTheHostLeavesTheGame_OrMoves()
+        {
+            (Phone aya, Phone koffi) = Neighbours();
+            Do(koffi, ActionKind.Visit, aya.Id);
+            Do(aya, ActionKind.MoveHome, "abobo", (int)HousingType.Studio);
+            Wait(1);
+            Assert.That(koffi.Player.Host, Is.Null);
+            Assert.That(koffi.Player.District.Commune.Id, Is.EqualTo("yopougon"), "la rue de l'ancienne maison");
+
+            Do(koffi, ActionKind.Visit, aya.Id);
+            Assert.That(koffi.Player.Host, Is.Not.Null);
+            server.Disconnect(aya.Player, aya);
+            Wait(600);
+            Assert.That(koffi.Player.Host, Is.Null);
+            Assert.That(koffi.Player.District.Commune.Id, Is.EqualTo("abobo"));
+            Do(koffi, ActionKind.Visit, aya.Id);
+            Assert.That(koffi.Player.Host, Is.Null, "personne n'ouvre");
+        }
+
+        [Test]
+        public void Visitor_TalksInside_AndGoesHome()
+        {
+            (Phone aya, Phone koffi) = Neighbours();
+            Phone awa = JoinStreet("Awa");
+            Do(koffi, ActionKind.Visit, aya.Id);
+            Do(koffi, ActionKind.Say, "belle maison dis donc");
+            PacketReader heard = aya.All(ServerMessage.HomeChat).Single();
+            Assert.That(heard.Text(), Is.EqualTo("Koffi"));
+            Assert.That(heard.Text(), Is.EqualTo("belle maison dis donc"));
+            Assert.That(awa.Chats, Is.Empty);
+            Assert.That(awa.All(ServerMessage.HomeChat), Is.Empty);
+
+            // Les deux téléphones montrent les deux personnes, chacun à sa place.
+            Wait(1);
+            Assert.That(Mirror(aya).FindVisitor(koffi.Id), Is.Not.Null);
+
+            Do(koffi, ActionKind.GoHome);
+            Wait(1);
+            Assert.That(aya.World.VisitorCount, Is.Zero);
+            Assert.That(koffi.World.IsOutside, Is.False);
+            Assert.That(koffi.World.Player.IsHome);
+        }
+
+        static int Offer(HousingType type, int detail) => (int)type + 4 * detail;
+
+        [Test]
+        public void Home_IsBoughtThroughThePhone_AndShownToTheOwner()
+        {
+            Phone aya = Join("Aya");
+            Do(aya, ActionKind.MoveHome, "abobo", (int)HousingType.Studio);
+            aya.World.Earn(5000000);
+            Do(aya, ActionKind.BuyHome, "abobo", Offer(HousingType.TwoRooms, 1));
+            Assert.That(aya.World.IsOwner, Is.False, "il faut un téléphone et une puce");
+
+            aya.World.Phone.BuyHandset(Handset.All[1]);
+            aya.World.Phone.BuySim(Operator.Find("atn"));
+            Do(aya, ActionKind.BuyHome, "abobo", Offer(HousingType.TwoRooms, 1));
+            Assert.That(aya.World.IsOwner);
+            Wait(1);
+            World shown = Mirror(aya);
+            Assert.That(shown.IsOwner);
+            Assert.That(shown.HomeResale, Is.EqualTo(aya.World.HomeResale));
+            Assert.That(shown.Furniture, Has.Count.EqualTo(aya.World.Furniture.Count));
+        }
+
+        [Test]
+        public void Stay_EndsDuringTheAbsence_AndPutsVisitorsOutside()
+        {
+            (Phone aya, Phone koffi) = Neighbours();
+            aya.World.Earn(2000000);
+            aya.World.Phone.BuyHandset(Handset.All[1]);
+            aya.World.Phone.BuySim(Operator.Find("atn"));
+            int before = aya.World.Furniture.Count;
+            Do(aya, ActionKind.BookStay, "cocody", Offer(HousingType.TwoRooms, 1));
+            Assert.That(aya.World.IsStaying);
+            Do(koffi, ActionKind.Visit, aya.Id);
+            Assert.That(koffi.Player.HostCommune.Id, Is.EqualTo("cocody"));
+
+            // Une nuit dure une heure réelle. Aya quitte le jeu avant la fin.
+            Do(aya, ActionKind.EndStay);
+            Wait(1);
+            Assert.That(koffi.Player.Host, Is.Null);
+            Assert.That(aya.World.Commune.Id, Is.EqualTo("yopougon"));
+
+            Do(aya, ActionKind.BookStay, "cocody", Offer(HousingType.Studio, 1));
+            server.Disconnect(aya.Player, aya);
+            Wait(600);
+            now = now.AddHours(2);
+            Phone back = Join("", aya.Token);
+            Assert.That(back.World.IsStaying, Is.False);
+            Assert.That(back.World.Commune.Id, Is.EqualTo("yopougon"));
+            Assert.That(back.World.Furniture, Has.Count.EqualTo(before), "ses affaires sont là");
+        }
+
         [Test]
         public void HonestPlayers_AreNeverSearchedNorArrested()
         {

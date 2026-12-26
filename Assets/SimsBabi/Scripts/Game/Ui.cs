@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -42,14 +41,13 @@ namespace SimsBabi.Game
         /// <summary>Assombrit le jeu derrière une fenêtre.</summary>
         public static readonly Color Veil = new Color(0.02f, 0.04f, 0.07f, 0.45f);
 
-        static readonly NumberFormatInfo Numbers = new NumberFormatInfo { NumberGroupSeparator = " ", NumberDecimalDigits = 0 };
         static readonly Dictionary<string, Sprite> Sprites = new Dictionary<string, Sprite>();
         static Font font, boldFont;
 
         /// <summary>Largeur utile de l'écran : 1200 sur une tablette, 1600 en 16:9, 2000 sur un téléphone allongé.</summary>
         public static float Width => Height * Screen.safeArea.width / Screen.height;
 
-        public static string Money(int amount) => amount.ToString("N0", Numbers) + " F";
+        public static string Money(int amount) => Core.Francs.Of(amount);
 
         /// <summary>Canevas en paysage : la hauteur vaut toujours 900 unités, la largeur suit l'écran.</summary>
         public static RectTransform CreateRoot(GameObject host)

@@ -21,6 +21,9 @@ namespace SimsBabi.Game
         readonly Image[] cards = new Image[Dish.All.Count];
         readonly Text[] prices = new Text[Dish.All.Count];
         readonly Dish drink;
+        readonly RectTransform payment;
+        /// <summary>Paiement par QR code avec La Vague, sinon en liquide.</summary>
+        bool withWave;
 
         public MaquisMenu(Transform parent, OnlineClient client)
         {
@@ -37,10 +40,11 @@ namespace SimsBabi.Game
             int rows = (Dish.All.Count + 1) / 2;
             float bottom = Header + rows * (CardHeight + Gap) + 4f;
             panel = Ui.Anchored(parent, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 144f), new Vector2(Width, bottom + Ui.Touch + 18f), Ui.Window, "Carte du maquis");
-            Ui.Label(panel, new Rect(28f, 4f, 420f, 80f), "La carte", Ui.Title);
+            Ui.Label(panel, new Rect(28f, 4f, 230f, 80f), "La carte", Ui.Title);
+            payment = Ui.Place(Ui.Rect(panel, "Paiement"), new Rect(Width - 408f, 0f, 390f, Header));
             for (int i = 0; i < Dish.All.Count; i++) AddDish(i);
             Ui.Button(panel, new Rect(18f, bottom, 220f, Ui.Touch), "Se lever", Ui.Card, () => client.Do(ActionKind.StandUp), Ui.Body);
-            Image offer = Ui.Button(panel, new Rect(250f, bottom, Width - 268f, Ui.Touch), null, Ui.Accent, () => client.Do(ActionKind.TreatTable, drink.Id));
+            Image offer = Ui.Button(panel, new Rect(250f, bottom, Width - 268f, Ui.Touch), null, Ui.Accent, () => client.Do(ActionKind.TreatTable, drink.Id, withWave ? 1 : 0));
             Ui.Icon(offer.transform, new Rect(24f, 24f, 44f, 44f), "cadeau", Ui.Ink);
             treat = Ui.Label(offer.transform, new Rect(80f, 0f, Width - 356f, Ui.Touch), "", Ui.Small, Ui.Ink);
             treatButton = offer.gameObject;
@@ -52,7 +56,7 @@ namespace SimsBabi.Game
             Dish dish = Dish.All[index];
             var area = new Rect(18f + index % 2 * (CardWidth + Gap), Header + index / 2 * (CardHeight + Gap), CardWidth, CardHeight);
             Image card = Ui.Box(panel, area, Ui.Card);
-            Ui.MakeClickable(card, () => client.Do(ActionKind.OrderDish, dish.Id));
+            Ui.MakeClickable(card, () => client.Do(ActionKind.OrderDish, dish.Id, withWave ? 1 : 0));
             Ui.Picture(card.transform, new Rect(8f, 12f, 112f, 112f), PictureOf(dish));
             Ui.Label(card.transform, new Rect(126f, 6f, 196f, 42f), dish.Name, Ui.Small);
             Ui.Label(card.transform, new Rect(126f, 46f, 196f, 42f), EffectOf(dish), Ui.Small, Ui.Muted);
@@ -117,9 +121,26 @@ namespace SimsBabi.Game
             hint.anchoredPosition = new Vector2(screen.x, screen.y) * labelScale;
         }
 
+        int drawnPayment = -1;
+
+        /// <summary>Liquide ou La Vague ; le second choix n'existe qu'avec un compte.</summary>
+        void RefreshPayment()
+        {
+            Wave wave = client.World.Wave;
+            if (!wave.IsOpen) withWave = false;
+            int state = (wave.IsOpen ? 1 : 0) + (withWave ? 2 : 0);
+            if (state == drawnPayment) return;
+            drawnPayment = state;
+            Ui.Clear(payment);
+            if (!wave.IsOpen) return;
+            Ui.Tab(payment, new Rect(0f, -2f, 170f, Ui.Touch), "Liquide", !withWave, () => withWave = false);
+            Ui.Tab(payment, new Rect(176f, -2f, 214f, Ui.Touch), "La Vague", withWave, () => withWave = true, "qr");
+        }
+
         void RefreshMenu(RemotePlayer me)
         {
-            int money = client.World.Money;
+            RefreshPayment();
+            int money = withWave ? client.World.Wave.Balance : client.World.Money;
             for (int i = 0; i < cards.Length; i++)
             {
                 prices[i].color = Dish.All[i].Price <= money ? Ui.Gain : Ui.Warning;

@@ -7,35 +7,36 @@ using UnityEngine.UI;
 
 namespace SimsBabi.Game
 {
-    /// <summary>Interface de la rue : besoins du joueur, discussion, amis et fiche d'un joueur.</summary>
+    /// <summary>Interface de la rue et des maisons où l'on est en visite : besoins du joueur, discussion, amis et fiche d'un joueur.</summary>
     public sealed class StreetHud
     {
-        // Une ligne plus longue passerait sur la suivante.
-        const int ChatLines = 5, MaxLine = 44;
         static readonly string[] ReportReasons = { "Insultes", "Arnaque", "Harcèlement", "Autre" };
         const float RowHeight = 104f, HeaderHeight = 116f, PlayerHeader = 156f;
 
         readonly OnlineClient client;
         readonly RectTransform root;
         readonly Text place;
-        readonly Text[] chat = new Text[ChatLines];
-        readonly List<string> lines = new List<string>();
+        readonly ChatBox chat;
+        readonly RectTransform outside;
         readonly NeedChips needs;
         readonly Purse purse;
-        readonly GameObject requestBadge, freeDock;
+        readonly GameObject requestBadge, unread, freeDock, leaveDock;
         readonly LawHud law;
         readonly FriendsPanel friends;
-        InputField input;
         RectTransform card;
+        string lastPlace = "";
 
         public GameObject Root { get; }
         public MaquisMenu Maquis { get; }
         public PlaceMenu Places { get; }
+        public KioskMenu Kiosks { get; }
+        public DoorMenu Doors { get; }
 
         /// <summary>Prénoms et bulles, sous le reste de l'interface.</summary>
         public RectTransform Labels { get; }
 
-        public StreetHud(RectTransform parent, OnlineClient client)
+        /// <param name="onPhone">Sort ou range le téléphone.</param>
+        public StreetHud(RectTransform parent, OnlineClient client, Action onPhone)
         {
             this.client = client;
             root = Ui.Fill(parent, "Rue");
@@ -51,9 +52,9 @@ namespace SimsBabi.Game
             needs = new NeedChips(root, 152f, Ui.Width < 1500f ? 2 : 3);
             purse = new Purse(root);
 
-            BuildChat();
+            chat = new ChatBox(root, client, Vector2.zero, new Vector2(Ui.Margin, 16f), "Parle aux gens autour…");
 
-            RectTransform dock = Ui.Dock(root, 1f, -Ui.Margin, 2);
+            RectTransform dock = Ui.Dock(root, 1f, -Ui.Margin, 3);
             freeDock = dock.gameObject;
             Ui.DockButton(dock, 0, "Rentrer", "maison", () => client.Do(ActionKind.GoHome));
             Transform button = Ui.DockButton(dock, 1, "Amis", "groupe", () =>
@@ -61,45 +62,30 @@ namespace SimsBabi.Game
                 CloseCard();
                 friends.Toggle();
             });
+            unread = AddUnread(Ui.DockButton(dock, 2, "Mobile", "telephone", onPhone));
             requestBadge = Ui.Box(button, new Rect(82f, 8f, 28f, 28f), Ui.Accent, "_rond").gameObject;
 
+            // En visite, un bouton de plus : sortir dans la rue de son ami.
+            RectTransform leave = Ui.Dock(root, 1f, -Ui.Margin - Ui.DockWidth(3) - 12f, 1);
+            leaveDock = leave.gameObject;
+            Ui.DockButton(leave, 0, "Rue", "carte", () => client.Do(ActionKind.GoOut));
+
             law = new LawHud(root, client);
-            Maquis = new MaquisMenu(root, client);
-            Places = new PlaceMenu(root, client);
+            outside = Ui.Fill(root, "Dehors");
+            Maquis = new MaquisMenu(outside, client);
+            Kiosks = new KioskMenu(outside, client);
+            Doors = new DoorMenu(outside, client);
+            Places = new PlaceMenu(outside, client);
             friends = new FriendsPanel(root, client, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 144f), friend => ShowPlayer(friend.Id, friend.Name), null);
-            client.ChatReceived += AddChat;
+            client.ChatReceived += (author, text) => chat.Add(author.Name, text);
+            client.HomeChatReceived += (author, text) =>
+            {
+                if (client.IsVisiting) chat.Add(author, text);
+            };
         }
 
-        void BuildChat()
-        {
-            RectTransform panel = Ui.Anchored(root, Vector2.zero, new Vector2(Ui.Margin, 16f), new Vector2(640f, 306f), Ui.Panel, "Discussion");
-            for (int i = 0; i < ChatLines; i++) chat[i] = Ui.Label(panel, new Rect(22f, 8f + i * 37f, 600f, 37f), "", Ui.Small);
-            Image field = Ui.Box(panel, new Rect(14f, 202f, 500f, Ui.Touch), Ui.Card);
-            field.raycastTarget = true;
-            input = field.gameObject.AddComponent<InputField>();
-            input.textComponent = Ui.Label(field.transform, new Rect(24f, 0f, 460f, Ui.Touch), "", Ui.Body);
-            Text hint = Ui.Label(field.transform, new Rect(24f, 0f, 460f, Ui.Touch), "Parle aux gens autour…", Ui.Body, Ui.Muted);
-            input.placeholder = hint;
-            input.characterLimit = Protocol.MaxChatLength;
-            Ui.Button(panel, new Rect(526f, 202f, 100f, Ui.Touch), null, Ui.Accent, SendChat, Ui.Body, "suivant");
-        }
-
-        void SendChat()
-        {
-            string text = input.text.Trim();
-            if (text.Length == 0) return;
-            client.Do(ActionKind.Say, text);
-            input.text = "";
-        }
-
-        void AddChat(RemotePlayer author, string text)
-        {
-            lines.Add($"{author.Name} : {text}");
-            if (lines.Count > ChatLines) lines.RemoveAt(0);
-            for (int i = 0; i < ChatLines; i++) chat[i].text = i < lines.Count ? Shorten(lines[i]) : "";
-        }
-
-        static string Shorten(string line) => line.Length > MaxLine ? line.Substring(0, MaxLine - 1) + "…" : line;
+        /// <summary>Point rouge sur le téléphone quand un message attend.</summary>
+        internal static GameObject AddUnread(Transform button) => Ui.Box(button, new Rect(74f, 8f, 28f, 28f), Ui.Red, "_rond").gameObject;
 
         RectTransform OpenCard(Vector2 size)
         {
@@ -122,8 +108,10 @@ namespace SimsBabi.Game
             bool isHere = client.Players.TryGetValue(id, out RemotePlayer player);
             if (isHere && player.IsExtra) return;
             bool isWanted = isHere && player.Wanted > 0;
+            // Dans une maison, on se parle ; dans la rue, la discussion suffit.
+            int first = client.IsVisiting ? 1 : 0;
             friends.Close();
-            RectTransform panel = OpenCard(new Vector2(480f, PlayerHeader + (isWanted ? 4f : 3f) * RowHeight + 8f));
+            RectTransform panel = OpenCard(new Vector2(480f, PlayerHeader + (first + (isWanted ? 4f : 3f)) * RowHeight + 8f));
             Job job = isHere ? Job.Find(player.JobId) : null;
             Ui.Label(panel, new Rect(26f, 14f, 340f, isHere ? 50f : 86f), name, Ui.Heading);
             if (isHere) Ui.Label(panel, new Rect(26f, 62f, 340f, 40f), Persona.Find(player.PersonaId).Name, Ui.Small, Ui.Muted);
@@ -137,11 +125,12 @@ namespace SimsBabi.Game
             void Act(int row, string label, Color color, string icon, ActionKind kind) =>
                 AddRow(panel, row, label, color, () => { client.Do(kind, id); CloseCard(); }, icon, PlayerHeader);
 
-            if (friend == null) Act(0, "Demander en ami", Ui.Accent, "coeur", ActionKind.AskFriend);
-            else if (friend.State == FriendState.AskedMe) Act(0, "Accepter la demande", Ui.Accent, "ok", ActionKind.AcceptFriend);
-            else Act(0, "Retirer de mes amis", Ui.Card, "fermer", ActionKind.RemoveFriend);
-            Act(1, "Bloquer", Ui.Card, "alerte", ActionKind.Block);
-            AddRow(panel, 2, "Signaler", Ui.Red, () => ShowReport(id, name), "drapeau", PlayerHeader);
+            if (client.IsVisiting) Act(0, "Discuter", Ui.Accent, "message", ActionKind.TalkTo);
+            if (friend == null) Act(first, "Demander en ami", Ui.Accent, "coeur", ActionKind.AskFriend);
+            else if (friend.State == FriendState.AskedMe) Act(first, "Accepter la demande", Ui.Accent, "ok", ActionKind.AcceptFriend);
+            else Act(first, "Retirer de mes amis", Ui.Card, "fermer", ActionKind.RemoveFriend);
+            Act(first + 1, "Bloquer", Ui.Card, "alerte", ActionKind.Block);
+            AddRow(panel, first + 2, "Signaler", Ui.Red, () => ShowReport(id, name), "drapeau", PlayerHeader);
             if (!isWanted) return;
             Job mine = client.World.Job;
             if (mine != null && mine.IsPolice) Act(3, "Arrêter", Ui.Accent, "police", ActionKind.Arrest);
@@ -168,17 +157,28 @@ namespace SimsBabi.Game
 
         public void Tick(GameClock now)
         {
-            place.text = client.InstanceName;
+            string here = client.IsVisiting ? $"Chez {client.HostHome.Player.Name}" : client.InstanceName;
+            if (lastPlace != here)
+            {
+                lastPlace = here;
+                place.text = here;
+                chat.Clear();
+                CloseCard();
+                friends.Close();
+            }
+            if (outside.gameObject.activeSelf == client.IsVisiting) outside.gameObject.SetActive(!client.IsVisiting);
             World life = client.World;
             purse.Tick(life, now);
             law.Tick(life);
             bool isFree = life == null || !life.Law.IsJailed;
             if (freeDock.activeSelf != isFree) freeDock.SetActive(isFree);
+            if (leaveDock.activeSelf != client.IsVisiting) leaveDock.SetActive(client.IsVisiting);
             if (life != null) needs.Tick(life.Player.Needs);
 
             friends.Tick();
             bool asked = friends.HasRequest;
             if (requestBadge.activeSelf != asked) requestBadge.SetActive(asked);
+            if (unread.activeSelf != client.Unread > 0) unread.SetActive(client.Unread > 0);
         }
     }
 }

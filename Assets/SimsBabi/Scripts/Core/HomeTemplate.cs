@@ -11,8 +11,13 @@ namespace SimsBabi.Core
         /// <summary>Case où l'on arrive, devant la porte d'entrée.</summary>
         public static readonly Cell Entrance = new Cell(5, 2);
 
-        internal static void Build(World world, HousingType type)
+        internal static void Build(World world, HousingType type, Fitting fitting)
         {
+            // Le lit et le réchaud ne sont fournis qu'avec un bail ou un logement meublé.
+            void Base(string id, int x, int y)
+            {
+                if (fitting != Fitting.Empty) Put(world, id, x, y, 0, fitting != Fitting.Furnished);
+            }
             switch (type)
             {
                 case HousingType.Studio:
@@ -20,8 +25,8 @@ namespace SimsBabi.Core
                     Room(world, 8, 5, 9, 7);
                     Door(world, 7, 5, 8, 5);
                     Bathroom(world, 9, 7, 8, 7);
-                    Put(world, "bed", 3, 6);
-                    Put(world, "stove", 7, 7);
+                    Base("bed", 3, 6);
+                    Base("stove", 7, 7);
                     break;
 
                 case HousingType.TwoRooms:
@@ -31,8 +36,8 @@ namespace SimsBabi.Core
                     Door(world, 7, 4, 8, 4);
                     Door(world, 7, 7, 8, 7);
                     Bathroom(world, 9, 8, 8, 8);
-                    Put(world, "bed", 11, 5);
-                    Put(world, "stove", 3, 7);
+                    Base("bed", 11, 5);
+                    Base("stove", 3, 7);
                     break;
 
                 case HousingType.ThreeRooms:
@@ -46,9 +51,9 @@ namespace SimsBabi.Core
                     Door(world, 7, 4, 8, 4);
                     Door(world, 7, 7, 8, 7);
                     Bathroom(world, 7, 10, 6, 10);
-                    Put(world, "bed", 11, 4);
-                    Put(world, "bed", 11, 7);
-                    Put(world, "stove", 2, 10);
+                    Base("bed", 11, 4);
+                    Base("bed", 11, 7);
+                    Base("stove", 2, 10);
                     break;
 
                 case HousingType.Villa:
@@ -66,15 +71,69 @@ namespace SimsBabi.Core
                     Door(world, 8, 4, 9, 4);
                     Door(world, 8, 7, 9, 7);
                     Bathroom(world, 7, 11, 6, 11);
-                    Put(world, "bigbed", 12, 10);
-                    Put(world, "bed", 13, 4);
-                    Put(world, "bed", 13, 7);
-                    Put(world, "stove", 2, 11);
+                    Base("bigbed", 12, 10);
+                    Base("bed", 13, 4);
+                    Base("bed", 13, 7);
+                    Base("stove", 2, 11);
                     break;
 
                 default: throw new ArgumentOutOfRangeException(nameof(type));
             }
             Door(world, Entrance.X, Entrance.Y, Entrance.X, Entrance.Y + 1);
+            if (fitting == Fitting.Furnished || fitting == Fitting.Residence) Furnish(world, type, fitting == Fitting.Residence);
+        }
+
+        /// <summary>Le reste des meubles d'un logement vendu meublé ou d'une résidence.</summary>
+        static void Furnish(World world, HousingType type, bool isIncluded)
+        {
+            void Add(string id, int x, int y, int rotation = 0) => Put(world, id, x, y, rotation, isIncluded);
+            switch (type)
+            {
+                case HousingType.Studio:
+                    Add("fridge", 6, 7);
+                    Add("tv", 4, 7);
+                    Add("sofa", 4, 5, 2);
+                    Add("table", 3, 3, 2);
+                    Add("plant", 7, 3, 2);
+                    break;
+
+                case HousingType.TwoRooms:
+                    Add("fridge", 4, 7);
+                    Add("tv", 5, 7);
+                    Add("sofa", 5, 5, 2);
+                    Add("table", 3, 3, 2);
+                    Add("fan", 3, 5);
+                    Add("desk", 8, 6);
+                    Add("lamp", 10, 3, 2);
+                    Add("plant", 7, 3, 2);
+                    break;
+
+                case HousingType.ThreeRooms:
+                    Add("fridge", 3, 10);
+                    Add("table", 4, 10);
+                    Add("tv", 2, 8);
+                    Add("sofa", 2, 5, 2);
+                    Add("fan", 5, 6);
+                    Add("plant", 7, 8);
+                    Add("lamp", 7, 3, 2);
+                    Add("desk", 9, 5);
+                    Add("lamp", 8, 8);
+                    break;
+
+                case HousingType.Villa:
+                    Add("fridge", 3, 11);
+                    Add("table", 4, 11);
+                    Add("tv", 2, 8);
+                    Add("sofa", 2, 5, 2);
+                    Add("table", 6, 5);
+                    Add("fan", 5, 8);
+                    Add("plant", 8, 3, 2);
+                    Add("lamp", 2, 3, 2);
+                    Add("desk", 10, 11);
+                    Add("lamp", 9, 8);
+                    Add("plant", 9, 3, 2);
+                    break;
+            }
         }
 
         static void Room(World world, int minX, int minY, int maxX, int maxY)
@@ -101,7 +160,7 @@ namespace SimsBabi.Core
             Put(world, "shower", showerX, showerY);
         }
 
-        static void Put(World world, string id, int x, int y) =>
-            world.Place(FurnitureCatalog.Get(id), new Cell(x, y), 0, true);
+        static void Put(World world, string id, int x, int y, int rotation = 0, bool isIncluded = true) =>
+            world.Place(FurnitureCatalog.Get(id), new Cell(x, y), rotation, isIncluded);
     }
 }

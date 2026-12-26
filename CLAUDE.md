@@ -25,6 +25,19 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - Blanchir l'argent illégal (les trois validés) : un commerce couverture (30 % de perte par jour de passage, enquête si les chiffres dépassent un vrai commerce) ; un intermédiaire géré par le jeu (40 %, peut disparaître ou dénoncer) ; de petits dépôts de 50 000 F par jour sans question, au-delà la provenance est demandée et le compte peut être bloqué. L'argent propre arrive sur le solde La Vague.
   - La police doit être pénible, pour que le crime reste un dernier recours même quand il paie bien : contrôles au hasard des joueurs recherchés, fouilles et saisie au-delà de 100 000 F de liquide, maison et travail surveillés, peine et amende doublées à chaque arrestation, renvoi possible. Un métier illégal paie environ deux fois plus sur un coup, mais moins qu'un métier normal sur un mois. Un joueur honnête n'est presque jamais dérangé.
   - Une caution, payée avec La Vague, fait sortir plus tôt. Le casier ferme certains métiers pendant quelques mois de jeu.
+- Téléphone (étape 4) : personne n'en a au départ. On l'achète en liquide dans une agence, puis une puce.
+  - Trois modèles : La Brique, à touches, 10 000 F (appels, messages et La Vague) ; Presque Neuf, d'occasion, 45 000 F (toutes les applications) ; Galère Zéro, neuf, 150 000 F (capte mieux). Prix proposés, que le créateur peut changer.
+  - Un mois de jeu dure 7 jours : les forfaits durent donc 1 jour, 3 jours ou un mois, au lieu de 1, 7 et 30 jours.
+  - Couleurs loin des vraies marques : Mandarine en vert, ATN en violet, Bouj en turquoise, La Vague en corail avec un crabe.
+  - Un petit dépôt d'argent illégal laisse aussi des indices, pour qu'un métier illégal rapporte moins qu'un travail honnête sur six mois.
+  - La caution coûte 6 000 F par minute de peine restante.
+- Visites (étape 5) : porte ouverte aux amis par défaut, lit et douche non prêtés, six amis au plus. Cuisiner chez un ami coûte 700 F d'ingrédients. Chaque habitant d'une commune a sa porte, toujours la même, dans la rue.
+- UrImmobilier (étape 5) : prix proposés, que le créateur peut changer.
+  - Un logement vide coûte 48 mois de loyer ; meublé, on ajoute le prix des meubles. L'agence le reprend à 85 %.
+  - Le notaire refuse l'argent d'origine illégale.
+  - Un propriétaire ne paie que l'eau et le courant. Après deux mois impayés, on lui coupe le courant ; on ne l'expulse pas.
+  - Résidences à la nuit, une nuit = une journée de jeu. Remise de 10 % dès 3 nuits, 20 % dès 7, 14 nuits au plus. Partir plus tôt n'est pas remboursé.
+  - Acheter un terrain et construire reste à faire.
 
 # VISION
 Jeu mobile Android en 3D, en ligne, toujours en paysage, sous Unity 6. Une simulation de vie à Abidjan : créer son personnage, se loger, travailler, conduire, se faire des amis. Référence de style et de profondeur : Les Sims 3 sur mobile. Personnages, objets, logos et noms originaux, aucune marque réelle.

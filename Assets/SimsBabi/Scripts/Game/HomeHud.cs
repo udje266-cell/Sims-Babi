@@ -23,6 +23,7 @@ namespace SimsBabi.Game
             public GameObject Outline;
         }
 
+        readonly OnlineClient client;
         readonly World world;
         readonly BuildMode builder;
         readonly RectTransform live, build, tabs, strip;
@@ -32,15 +33,20 @@ namespace SimsBabi.Game
         readonly Purse purse;
         readonly WantedStars stars;
         readonly FriendsPanel friends;
-        readonly GameObject placing, wallTool, sellTool;
+        readonly ChatBox chat;
+        readonly Text visitors;
+        readonly GameObject visitorPill, heard;
+        readonly GameObject unread, placing, wallTool, sellTool;
         readonly List<CatalogCard> cards = new List<CatalogCard>();
         readonly bool isCompact = Ui.Width < CompactWidth;
 
         public GameObject Root { get; }
 
         /// <param name="face">Photo du visage, pour le portrait.</param>
-        public HomeHud(RectTransform parent, OnlineClient client, BuildMode builder, Sheet sheet, Texture face, Action openAccount)
+        /// <param name="onPhone">Sort ou range le téléphone.</param>
+        public HomeHud(RectTransform parent, OnlineClient client, BuildMode builder, Sheet sheet, Texture face, Action openAccount, Action onPhone)
         {
+            this.client = client;
             world = client.World;
             this.builder = builder;
             RectTransform root = Ui.Fill(parent, "Maison");
@@ -49,18 +55,39 @@ namespace SimsBabi.Game
             build = Ui.Fill(root, "Aménagement");
 
             life = new LifeCard(live, world.Player.Name, face, isCompact, () => friends.Toggle(), () => client.Do(ActionKind.CancelOrders));
-            purse = new Purse(live);
+            purse = new Purse(live, sheet.ShowBudget);
             stars = new WantedStars(live, new Vector2(0.5f, 1f), new Vector2(0f, -16f));
             wishes = new WishList(live, world, id => client.Do(ActionKind.DropWish, id));
 
             RectTransform dock = Ui.Dock(live, 1f, -Ui.Margin, 5);
             Ui.DockButton(dock, 0, "Travail", "travail", sheet.ShowJobs);
-            Ui.DockButton(dock, 1, "Budget", "argent", sheet.ShowBudget);
+            unread = StreetHud.AddUnread(Ui.DockButton(dock, 1, "Mobile", "telephone", onPhone));
             Ui.DockButton(dock, 2, "Sorties", "sortie", sheet.ShowActivities);
             Ui.DockButton(dock, 3, "Meubler", "meuble", () => builder.SetActive(true));
             Ui.DockButton(dock, 4, "Rue", "carte", () => client.Do(ActionKind.GoOut));
 
             friends = new FriendsPanel(live, client, Vector2.zero, new Vector2(Ui.Margin, LifeCard.Height + 30f), null, openAccount);
+
+            // Des amis sont là : la pastille ouvre la discussion.
+            RectTransform company = Ui.Capsule(live, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 148f), new Vector2(300f, 72f), "Visites");
+            visitorPill = company.gameObject;
+            Ui.Icon(company, new Rect(22f, 16f, 40f, 40f), "groupe", Ui.GoldEdge);
+            visitors = Ui.Label(company, new Rect(76f, 0f, 210f, 72f), "", Ui.Body);
+            heard = Ui.Box(company, new Rect(48f, 6f, 24f, 24f), Ui.Red, "_rond").gameObject;
+            heard.SetActive(false);
+            chat = new ChatBox(live, client, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 234f), "Parle à tes amis…");
+            chat.Root.SetActive(false);
+            Ui.MakeClickable(Ui.Box(company, new Rect(0f, -10f, 300f, Ui.Touch), Color.clear), () =>
+            {
+                heard.SetActive(false);
+                chat.Root.SetActive(!chat.Root.activeSelf);
+            });
+            client.HomeChatReceived += (author, text) =>
+            {
+                if (client.IsVisiting) return;
+                chat.Add(author, text);
+                heard.SetActive(!chat.Root.activeSelf);
+            };
 
             // Aménagement : outils en haut, catalogue en bas, le terrain reste libre au milieu.
             RectTransform tools = Ui.Anchored(build, new Vector2(0f, 1f), new Vector2(Ui.Margin, -16f), new Vector2(660f, 124f), Ui.Panel);
@@ -149,13 +176,13 @@ namespace SimsBabi.Game
             if (builder.Active)
             {
                 hint.text = builder.Hint;
-                buildMoney.text = Ui.Money(world.Money);
+                buildMoney.text = Ui.Money(world.Funds);
                 Show(placing, builder.Tool == BuildTool.Buy);
                 Show(wallTool, builder.Tool == BuildTool.Wall);
                 Show(sellTool, builder.Tool == BuildTool.Sell);
                 foreach (CatalogCard card in cards)
                 {
-                    card.Price.color = card.Item.Price <= world.Money ? Ui.Gain : Ui.Warning;
+                    card.Price.color = card.Item.Price <= world.Funds ? Ui.Gain : Ui.Warning;
                     Show(card.Outline, card.Item == builder.Selected);
                 }
             }
@@ -165,6 +192,13 @@ namespace SimsBabi.Game
             life.Tick(world.Player, friends.HasRequest);
             friends.Tick();
             wishes.Tick();
+            Show(unread, client.Unread > 0);
+
+            int company = world.VisitorCount;
+            Show(visitorPill, company > 0);
+            visitors.text = company > 1 ? $"{company} amis ici" : "1 ami ici";
+            // Les souhaits se déplient au même endroit.
+            if (chat.Root.activeSelf && (company == 0 || wishes.IsOpen)) chat.Root.SetActive(false);
         }
 
         static void Show(GameObject target, bool visible)

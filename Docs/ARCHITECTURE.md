@@ -59,6 +59,29 @@ Chaque commune a son commissariat. Le bâtiment est dans la rue ; l'intérieur e
 Pas encore fait : caution, avocat, plainte par téléphone, animations propres à chaque occupation (un travail reprend le geste des mains existant).
 D'après une simulation de six mois, un métier illégal rapporte presque rien une fois comptées les arrestations.
 
+## Téléphone et La Vague
+`Core/Telecom.cs` contient les données : trois opérateurs, trois appareils et les forfaits. `Core/Phone.cs` tient l'appareil, les puces, le quota gratuit du jour, le forfait et le crédit. `Core/Wave.cs` tient le solde, le plafond du mois, les frais, l'annulation et le blanchiment. Ces règles tournent sur le serveur ; le téléphone du joueur ne fait que les afficher.
+
+`Core/Online/Kiosks.cs` place dans chaque commune trois agences et un agent La Vague. Acheter un appareil, une puce, déposer ou retirer exige d'être à moins de 4,5 mètres du comptoir. Un forfait et du crédit s'achètent aussi à distance, avec La Vague.
+
+`Serveur/Phones.cs` relie deux joueurs : messages privés gardés pour un ami hors ligne (40 par conversation), appels en texte facturés à la minute, envois d'argent. Un envoi écrit les deux comptes dans la foulée, refuse la même somme au même ami pendant dix secondes et s'annule pendant cinq minutes si l'ami n'a pas dépensé l'argent. La voix viendra remplacer le texte des appels quand un service sera choisi.
+
+Le protocole passe à la version 8 : les anciennes versions du jeu ne peuvent plus se connecter.
+
+## Visites entre amis
+- L'habitant d'une maison et ses visiteurs vivent dans la même partie (`World`) : celle de l'hôte, sur le serveur. Un visiteur est un `SimAgent` de plus, relié à sa propre partie (`Own`) pour ses besoins, son argent et ses messages (`Core/Visits.cs`).
+- Le plan et les meubles ne partent que vers ceux qui sont dans la maison (`Serveur/Visits.cs`). Un inconnu reçoit la rue et le nom de la commune, rien d'autre.
+- Un visiteur se sert des meubles, marche et parle. Meubler, vendre ou toucher aux murs agit toujours sur sa propre maison, jamais sur celle de l'hôte.
+- Une amitié retirée, un blocage, un déménagement ou le départ de l'hôte remettent les visiteurs dans la rue de la commune.
+- Les portes (`Core/Online/Doors.cs`) sont calculées des deux côtés à partir du plan de la rue et de l'identifiant du joueur : rien de plus à transmettre.
+
+## UrImmobilier
+- Les prix partent du loyer de la commune (`Core/Estate.cs`). Achat, vente et séjours passent par `Serveur/Housing.cs`.
+- Pendant un séjour en résidence, le vrai logement est mis de côté dans `SaveData.main`, avec ses murs, ses meubles et sa facture. Il revient tel quel à la fin, même si le joueur est absent.
+- La visite avant achat se fait sur le téléphone, avec un plan construit sur place : aucune donnée d'un autre joueur n'est utilisée.
+
+Le protocole passe à la version 9.
+
 ## Comptes
 
 Le téléphone garde un secret, dont le serveur ne connaît que l'empreinte. Pour ne pas tout perdre avec le téléphone, le joueur lie son compte à Google :
@@ -112,3 +135,15 @@ Choix fait : on garde le serveur .NET, plutôt que Netcode for GameObjects ou Ph
 Netcode et Fusion supposent deux quartiers Unity de 30 joueurs par cœur : hypothèse à mesurer.
 La colonne .NET part de la mesure ci-dessus, avec une large marge ; base de données et sauvegardes en plus.
 Prix : photonengine.com/fusion/pricing, costsignal.org/providers/hetzner/pricing.
+
+## Appels vocaux : services comparés
+Pas encore choisi. Prix lus sur les sites des services le 26 décembre 2026, en dollars, hors taxes. En attendant, l'appel est un échange de texte.
+
+| Service | Gratuit | Ensuite |
+|---|---|---|
+| Vivox (Unity) | 5 000 joueurs connectés en même temps | 2 000 $ par mois et par tranche de 5 000 |
+| Photon Voice | 20 connectés, pour le développement seulement | 8 $ par mois jusqu'à 200, 95 $ jusqu'à 500, 185 $ jusqu'à 1 000 |
+| Agora | 10 000 minutes par mois | 0,99 $ les 1 000 minutes, comptées pour chaque participant |
+| LiveKit | 5 000 minutes par mois, 100 connexions | 50 $ par mois pour 150 000 minutes et 1 000 connexions |
+
+Vivox convient le mieux au lancement : gratuit jusqu'à 5 000 joueurs connectés, et prévu pour Unity. Il n'a pas de plafond automatique : une alerte est nécessaire avant d'atteindre la limite.

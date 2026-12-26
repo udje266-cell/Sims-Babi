@@ -39,6 +39,10 @@ namespace SimsBabi.Core
     {
         public string Name;
         public bool IsGuest;
+
+        /// <summary>Joueur en visite et son apparence ; vide et null pour l'habitant et le voisin.</summary>
+        public string Id = "";
+        public PlayerLook Look;
         public SimState State;
 
         /// <summary>Activité en cours ; vide pour le travail.</summary>
@@ -46,6 +50,9 @@ namespace SimsBabi.Core
 
         /// <summary>Rang du meuble utilisé, ou -1.</summary>
         public int Furniture = -1;
+
+        /// <summary>Rang de son interlocuteur dans la même liste, ou -1.</summary>
+        public int Other = -1;
         public int Queued;
         public Cell Facing;
         public Walk Walk;
@@ -85,6 +92,14 @@ namespace SimsBabi.Core
 
         public string Name { get; }
         public Needs Needs { get; }
+
+        /// <summary>Joueur en visite ; vide pour l'habitant et le voisin de passage.</summary>
+        public string Id { get; internal set; } = "";
+        public PlayerLook Look { get; internal set; }
+        public bool IsVisitor => Id.Length > 0;
+
+        /// <summary>Partie du visiteur, sur le serveur : c'est lui qui paie et qui reçoit les messages.</summary>
+        internal World Own { get; }
         public Cell Cell { get; private set; }
 
         /// <summary>Position continue, en cases (le centre de la case (0,0) est à 0,0).</summary>
@@ -108,7 +123,7 @@ namespace SimsBabi.Core
         public bool IsMoving { get; private set; }
 
         /// <summary>Présent dans la maison.</summary>
-        public bool IsHome => State != SimState.Away && (IsGuest || !world.IsOutside);
+        public bool IsHome => State != SimState.Away && (IsGuest || IsVisitor || !world.IsOutside);
 
         /// <summary>Voisin de passage : il discute et se promène, mais ne se sert pas des meubles.</summary>
         public bool IsGuest { get; }
@@ -123,12 +138,13 @@ namespace SimsBabi.Core
 
         public bool IsAsleep => State == SimState.Using && Current.Furniture.Definition.Pose == UsePose.Lie;
 
-        internal SimAgent(World world, string name, Cell cell, bool isGuest)
+        internal SimAgent(World world, string name, Cell cell, bool isGuest, World own = null)
         {
             IsGuest = isGuest;
+            Own = own;
             this.world = world;
             Name = name;
-            Needs = new Needs();
+            Needs = own != null ? own.Player.Needs : new Needs();
             Cell = cell;
             X = cell.X;
             Y = cell.Y;
@@ -211,7 +227,8 @@ namespace SimsBabi.Core
 
         internal void Tick(float minutes)
         {
-            if (!IsGuest) Needs.Decay(minutes / 60f * (IsHome ? 1f : AwayDecay));
+            // Les besoins d'un visiteur baissent déjà dans sa propre partie.
+            if (!IsGuest && !IsVisitor) Needs.Decay(minutes / 60f * (IsHome ? 1f : AwayDecay));
 
             switch (State)
             {
@@ -268,18 +285,18 @@ namespace SimsBabi.Core
 
             if (order.Kind == OrderKind.Use)
             {
-                string problem = world.WhyCannotUse(order.Furniture.Definition);
+                string problem = world.WhyCannotUse(order.Furniture.Definition, Visitor);
                 if (problem != null)
                 {
                     Fail(problem);
                     return;
                 }
-                if (order.Furniture.User != null)
+                if (order.Furniture.IsFull)
                 {
                     Fail($"{order.Furniture.Definition.Name} : déjà occupé.");
                     return;
                 }
-                order.Furniture.User = this;
+                order.Furniture.Reserve(this);
             }
 
             if (!PlanPath()) Fail($"{Name} ne peut pas y aller.");
@@ -303,9 +320,35 @@ namespace SimsBabi.Core
         {
             switch (Current.Kind)
             {
-                case OrderKind.Use: return Current.Furniture.AccessCells(world.Grid);
+                case OrderKind.Use: return FreeCells(Current.Furniture);
                 case OrderKind.Talk: return TalkCells(Current.Other);
                 default: return new[] { Current.Cell };
+            }
+        }
+
+        SimAgent Visitor => IsVisitor ? this : null;
+
+        /// <summary>Cases d'où se servir du meuble, sans celles des autres quand il en reste.</summary>
+        List<Cell> FreeCells(Furniture furniture)
+        {
+            List<Cell> cells = furniture.AccessCells(world.Grid), free = new List<Cell>(cells);
+            foreach (SimAgent other in world.Sims)
+                if (other != this && furniture.IsUsedBy(other)) free.Remove(other.path.Count > 0 ? other.path[other.path.Count - 1] : other.Cell);
+            return free.Count > 0 ? free : cells;
+        }
+
+        /// <summary>Rang de sa place sur un meuble partagé, de gauche à droite.</summary>
+        public int Seat
+        {
+            get
+            {
+                int seat = 0;
+                foreach (SimAgent other in world.Sims)
+                {
+                    if (other == this) break;
+                    if (other.State == SimState.Using && other.Current.Furniture == Current?.Furniture) seat++;
+                }
+                return seat;
             }
         }
 
@@ -366,13 +409,13 @@ namespace SimsBabi.Core
             switch (Current.Kind)
             {
                 case OrderKind.Use:
-                    string problem = world.WhyCannotUse(Current.Furniture.Definition);
+                    string problem = world.WhyCannotUse(Current.Furniture.Definition, Visitor);
                     if (problem != null)
                     {
                         Fail(problem);
                         return;
                     }
-                    world.Consume(Current.Furniture.Definition);
+                    world.Consume(Current.Furniture.Definition, Visitor);
                     needGained = 0f;
                     Cell front = Current.Furniture.Front;
                     Facing = new Cell(-front.X, -front.Y);
@@ -449,7 +492,7 @@ namespace SimsBabi.Core
             int payable = (int)unpaidIncome;
             if (payable > 0)
             {
-                world.Earn(payable);
+                (Own ?? world).Earn(payable);
                 unpaidIncome -= payable;
             }
 
@@ -505,7 +548,7 @@ namespace SimsBabi.Core
         {
             bool tellPlayer = !Current.Autonomous;
             StopCurrent();
-            if (tellPlayer) world.Notify(message);
+            if (tellPlayer) (Own ?? world).Notify(message);
         }
 
         // ---------------------------------------------------------------- Copie sur le téléphone
@@ -519,11 +562,13 @@ namespace SimsBabi.Core
 
             var pose = new SimPose
             {
-                Name = Name, IsGuest = IsGuest, State = State, Queued = queue.Count, Facing = Facing, Walk = new Walk(points.ToArray(), now)
+                Name = Name, IsGuest = IsGuest, Id = Id, Look = Look, State = State, Queued = queue.Count, Facing = Facing, Walk = new Walk(points.ToArray(), now)
             };
             if (Current?.Activity != null) pose.Activity = Current.Activity.Id;
             for (int i = 0; i < world.Furniture.Count; i++)
                 if (Current?.Furniture == world.Furniture[i]) pose.Furniture = i;
+            for (int i = 0; i < world.Sims.Count; i++)
+                if (Current?.Other == world.Sims[i]) pose.Other = i;
             return pose;
         }
 
@@ -532,7 +577,7 @@ namespace SimsBabi.Core
             Activity activity = Activity.Find(pose.Activity);
             bool hasFurniture = pose.Furniture >= 0 && pose.Furniture < world.Furniture.Count;
             Current = hasFurniture ? SimOrder.Use(world.Furniture[pose.Furniture])
-                : pose.State == SimState.Talking ? SimOrder.TalkTo(IsGuest ? world.Player : world.Guest)
+                : pose.State == SimState.Talking ? SimOrder.TalkTo(pose.Other >= 0 && pose.Other < world.Sims.Count ? world.Sims[pose.Other] : null)
                 : activity != null ? SimOrder.Do(activity) : SimOrder.Work();
             // Une occupation sans son meuble ou son interlocuteur ne peut pas être montrée.
             bool incomplete = (pose.State == SimState.Using && !hasFurniture) || (pose.State == SimState.Talking && Current.Other == null)
@@ -577,7 +622,7 @@ namespace SimsBabi.Core
 
         void StopCurrent()
         {
-            if (Current?.Furniture != null && Current.Furniture.User == this) Current.Furniture.User = null;
+            Current?.Furniture?.Release(this);
 
             // Le pas entamé est mené à son terme : la case d'arrivée devient la case courante.
             if (State == SimState.Walking && (X != Cell.X || Y != Cell.Y)) Cell = NextCell;

@@ -1,0 +1,374 @@
+using System;
+using System.Collections.Generic;
+
+namespace SimsBabi.Core
+{
+    public enum WaveKind : byte { Deposit, Withdrawal, Sent, Received, Payment, Salary, Refund, Laundered }
+
+    /// <summary>Une ligne de l'historique, qui sert aussi de reçu.</summary>
+    [Serializable]
+    public sealed class WaveEntry
+    {
+        public int id;
+        public byte kind;
+        public string label;
+
+        /// <summary>Positif quand l'argent arrive, négatif quand il part, frais compris.</summary>
+        public int amount;
+        public int fee;
+
+        /// <summary>Heure de jeu, en minutes.</summary>
+        public double at;
+
+        /// <summary>L'autre joueur, pour un envoi ou une réception.</summary>
+        public string friendId = "";
+        public bool isCanceled;
+
+        public WaveKind Kind => (WaveKind)kind;
+    }
+
+    /// <summary>
+    /// La Vague, l'application de paiement du jeu : dépôts, retraits, envois et paiements sans contact.
+    /// C'est aussi là qu'arrive l'argent illégal une fois blanchi, ce qui doit rester pénible.
+    /// </summary>
+    public sealed class Wave
+    {
+        public const string Slogan = "Ton argent va et vient.";
+        public const int StartCeiling = 300000, VerifiedCeiling = 3000000;
+        public const int FeePercent = 1;
+        const double GameMinutesPerMinute = GameClock.MinutesPerDay / 60;
+        /// <summary>Cinq minutes réelles pour annuler un envoi.</summary>
+        const double CancelMinutes = 5 * GameMinutesPerMinute;
+        /// <summary>Un compte neuf attend une journée de jeu avant d'envoyer.</summary>
+        const double NewAccountMinutes = GameClock.MinutesPerDay;
+        /// <summary>Dix secondes réelles.</summary>
+        const double RepeatMinutes = GameMinutesPerMinute / 6;
+        public const int HistoryKept = 30;
+
+        // Blanchiment.
+        public const int SmallDeposit = 50000, FrontPrice = 250000, FrontNormalDay = 60000, MiddlemanLimit = 200000;
+        public const int FrontLoss = 30, MiddlemanLoss = 40;
+        const int BlockedDays = 2;
+        const float QuestionClues = 12f, FrontClues = 25f;
+        /// <summary>Même un petit dépôt laisse une trace. Sans elle, le crime rapporterait plus qu'un travail honnête.</summary>
+        const float SmallDepositClues = 8f;
+        const double BlockChance = 0.35, VanishChance = 0.12, DenounceChance = 0.1;
+
+        readonly World world;
+        readonly List<WaveEntry> history = new List<WaveEntry>();
+        double openedAt, blockedUntil;
+        int nextId = 1, movedThisMonth, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
+
+        public bool IsOpen { get; private set; }
+        public int Balance { get; private set; }
+        public bool IsVerified { get; private set; }
+
+        /// <summary>Salaire versé ici plutôt qu'en liquide. L'argent illégal, lui, reste toujours en liquide.</summary>
+        public bool GetsSalary { get; private set; }
+
+        /// <summary>Le joueur possède un commerce qui sert de couverture.</summary>
+        public bool HasFront { get; private set; }
+
+        /// <summary>Du plus récent au plus ancien.</summary>
+        public IReadOnlyList<WaveEntry> History => history;
+
+        internal Wave(World world) => this.world = world;
+
+        public int Ceiling => IsVerified ? VerifiedCeiling : StartCeiling;
+
+        /// <summary>Ce qui peut encore entrer ou être envoyé ce mois-ci.</summary>
+        public int CeilingLeft => Math.Max(0, Ceiling - movedThisMonth);
+        public bool IsBlocked => world.Clock.TotalMinutes < blockedUntil;
+        public bool IsNew => world.Clock.TotalMinutes < openedAt + NewAccountMinutes;
+
+        /// <summary>1 %, arrondi au franc supérieur.</summary>
+        public static int FeeOf(int amount) => (amount * FeePercent + 99) / 100;
+
+        internal void Open()
+        {
+            IsOpen = true;
+            openedAt = world.Clock.TotalMinutes;
+        }
+
+        WaveEntry Add(WaveKind kind, string label, int amount, int fee = 0, string friendId = "")
+        {
+            Balance += amount;
+            var entry = new WaveEntry { id = nextId++, kind = (byte)kind, label = label, amount = amount, fee = fee, at = world.Clock.TotalMinutes, friendId = friendId };
+            history.Insert(0, entry);
+            if (history.Count > HistoryKept) history.RemoveAt(history.Count - 1);
+            world.Phone.Version++;
+            return entry;
+        }
+
+        // ---------------------------------------------------------------- Chez l'agent
+
+        public string WhyCannotDeposit(int amount)
+        {
+            if (!IsOpen) return "Achète d'abord une puce";
+            if (IsBlocked) return "Compte bloqué pour vérification";
+            if (amount <= 0 || amount > world.Money) return "Pas assez de liquide";
+            if (amount > CeilingLeft) return $"Plafond du mois : il reste {Francs.Of(CeilingLeft)}";
+            return null;
+        }
+
+        /// <summary>
+        /// Dépôt gratuit. L'argent gagné honnêtement passe d'abord ; au-delà, l'agent accepte un petit dépôt par jour,
+        /// puis demande d'où vient l'argent.
+        /// </summary>
+        public bool Deposit(int amount)
+        {
+            string problem = WhyCannotDeposit(amount);
+            if (problem != null)
+            {
+                world.Notify($"{problem}.");
+                return false;
+            }
+            int dirty = Math.Max(0, amount - (world.Money - world.DirtyMoney));
+            if (questionDay != world.Clock.Day) smallDeposits = 0;
+            if (smallDeposits + dirty > SmallDeposit)
+            {
+                world.Law.AddClues(QuestionClues);
+                bool isBlocked = world.Random.NextDouble() < BlockChance;
+                if (isBlocked) blockedUntil = world.Clock.TotalMinutes + BlockedDays * GameClock.MinutesPerDay;
+                world.Phone.Version++;
+                world.Notify(isBlocked ? "D'où vient cet argent ? Sans réponse, La Vague bloque ton compte deux jours."
+                    : "L'agent demande d'où vient cet argent. Tu repars avec, et il s'en souviendra.");
+                return false;
+            }
+            questionDay = world.Clock.Day;
+            smallDeposits += dirty;
+            world.Law.AddClues(SmallDepositClues * dirty / SmallDeposit);
+            world.TakeCash(amount, dirty);
+            movedThisMonth += amount;
+            Add(WaveKind.Deposit, "Dépôt chez un agent", amount);
+            world.Notify($"{Francs.Of(amount)} déposés sur La Vague.");
+            return true;
+        }
+
+        public bool Withdraw(int amount)
+        {
+            if (!IsOpen || amount <= 0) return false;
+            if (IsBlocked || amount > Balance)
+            {
+                world.Notify(IsBlocked ? "Compte bloqué pour vérification." : "Solde La Vague insuffisant.");
+                return false;
+            }
+            Add(WaveKind.Withdrawal, "Retrait chez un agent", -amount);
+            world.Earn(amount);
+            world.Notify($"{Francs.Of(amount)} retirés en liquide.");
+            return true;
+        }
+
+        /// <summary>Vérification fictive, en agence : aucun vrai document n'est demandé.</summary>
+        public void Verify()
+        {
+            if (!IsOpen || IsVerified) return;
+            IsVerified = true;
+            world.Phone.Version++;
+            world.Notify($"Compte vérifié. Ton plafond passe à {Francs.Of(VerifiedCeiling)} par mois.");
+        }
+
+        // ---------------------------------------------------------------- Payer et envoyer
+
+        public bool CanPay(int amount) => IsOpen && !IsBlocked && amount <= Balance;
+
+        /// <summary>Paiement sans frais. Faux si le solde ne suffit pas.</summary>
+        public bool TryPay(int amount, string label)
+        {
+            if (!CanPay(amount)) return false;
+            if (amount > 0) Add(WaveKind.Payment, label, -amount);
+            return true;
+        }
+
+        public string WhyCannotSend(int amount)
+        {
+            if (!IsOpen) return "Achète d'abord une puce";
+            if (IsBlocked) return "Compte bloqué pour vérification";
+            if (IsNew) return "Compte trop récent : envois possibles après un jour de jeu";
+            if (amount <= 0) return "Choisis un montant";
+            if (amount + FeeOf(amount) > Balance) return "Solde insuffisant, frais compris";
+            if (amount > CeilingLeft) return $"Plafond du mois : il reste {Francs.Of(CeilingLeft)}";
+            return null;
+        }
+
+        /// <summary>Même somme au même ami à l'instant : sans doute un double appui.</summary>
+        public bool IsRepeat(string friendId, int amount) => history.Exists(entry => entry.Kind == WaveKind.Sent && entry.friendId == friendId
+            && !entry.isCanceled && entry.amount == -amount - FeeOf(amount) && world.Clock.TotalMinutes - entry.at < RepeatMinutes);
+
+        /// <summary>Envois récents au même ami, pour repérer les transferts répétés.</summary>
+        public int SentTo(string friendId)
+        {
+            int count = 0;
+            foreach (WaveEntry entry in history)
+                if (entry.Kind == WaveKind.Sent && entry.friendId == friendId && !entry.isCanceled && world.Clock.TotalMinutes - entry.at < GameClock.MinutesPerDay) count++;
+            return count;
+        }
+
+        /// <summary>Côté expéditeur. Le serveur crédite l'ami dans le même geste.</summary>
+        public WaveEntry Send(int amount, string friendId, string friendName)
+        {
+            movedThisMonth += amount;
+            int fee = FeeOf(amount);
+            return Add(WaveKind.Sent, $"À {friendName}", -amount - fee, fee, friendId);
+        }
+
+        /// <summary>Côté ami. Toujours gratuit.</summary>
+        public void Receive(int amount, string friendId, string friendName)
+        {
+            movedThisMonth += amount;
+            Add(WaveKind.Received, $"De {friendName}", amount, 0, friendId);
+        }
+
+        /// <summary>Envoi encore annulable, ou null.</summary>
+        public WaveEntry Cancelable(int id)
+        {
+            WaveEntry entry = history.Find(e => e.id == id);
+            return entry != null && CanCancel(entry) ? entry : null;
+        }
+
+        public bool CanCancel(WaveEntry entry) => entry.Kind == WaveKind.Sent && !entry.isCanceled && world.Clock.TotalMinutes - entry.at < CancelMinutes;
+
+        /// <summary>L'ami rend l'argent, s'il ne l'a pas dépensé.</summary>
+        public bool GiveBack(int amount, string friendName)
+        {
+            if (amount > Balance) return false;
+            Add(WaveKind.Refund, $"Annulé par {friendName}", -amount);
+            return true;
+        }
+
+        public void Cancel(WaveEntry entry)
+        {
+            entry.isCanceled = true;
+            Add(WaveKind.Refund, "Envoi annulé", -entry.amount);
+        }
+
+        public void SetSalary(bool here)
+        {
+            if (!IsOpen || GetsSalary == here) return;
+            GetsSalary = here;
+            world.Phone.Version++;
+        }
+
+        internal void PaySalary(int amount) => Add(WaveKind.Salary, "Salaire", amount);
+
+        // ---------------------------------------------------------------- Blanchiment
+
+        public bool BuyFront()
+        {
+            if (!IsOpen || HasFront) return false;
+            if (!world.TrySpend(FrontPrice))
+            {
+                world.Notify($"Il faut {Francs.Of(FrontPrice)} en liquide.");
+                return false;
+            }
+            HasFront = true;
+            world.Phone.Version++;
+            world.Notify("Le lavage auto est à toi. Il ne voit pas beaucoup de voitures.");
+            return true;
+        }
+
+        /// <summary>Renvoie null si ce blanchiment est possible, sinon la raison du refus.</summary>
+        public string WhyCannotLaunder(int amount, bool withFront)
+        {
+            if (!IsOpen || IsBlocked) return "Compte La Vague indisponible";
+            if (withFront && !HasFront) return "Il te faut un commerce";
+            if ((withFront ? frontDay : middlemanDay) == world.Clock.Day) return withFront ? "Une recette par jour, pas plus" : "Il ne répond plus aujourd'hui";
+            if (amount <= 0 || amount > world.DirtyMoney) return "Pas autant d'argent à blanchir";
+            if (!withFront && amount > MiddlemanLimit) return $"Pas plus de {Francs.Of(MiddlemanLimit)} à la fois";
+            return null;
+        }
+
+        /// <summary>Glisse l'argent dans la recette du commerce : 70 % arrivent le lendemain. Une trop belle recette attire l'enquête.</summary>
+        public bool UseFront(int amount)
+        {
+            string problem = WhyCannotLaunder(amount, true);
+            if (problem != null)
+            {
+                world.Notify($"{problem}.");
+                return false;
+            }
+            frontDay = world.Clock.Day;
+            frontAmount = amount * (100 - FrontLoss) / 100;
+            world.TakeCash(amount, amount);
+            if (amount > FrontNormalDay) world.Law.AddClues(FrontClues * (amount - FrontNormalDay) / FrontNormalDay);
+            world.Phone.Version++;
+            world.Notify($"Recette déclarée : {Francs.Of(frontAmount)} arriveront demain sur La Vague.");
+            return true;
+        }
+
+        /// <summary>L'intermédiaire verse 60 % tout de suite, sauf s'il disparaît. Et il parle parfois à la police.</summary>
+        public bool UseMiddleman(int amount)
+        {
+            string problem = WhyCannotLaunder(amount, false);
+            if (problem != null)
+            {
+                world.Notify($"{problem}.");
+                return false;
+            }
+            middlemanDay = world.Clock.Day;
+            world.TakeCash(amount, amount);
+            world.Phone.Version++;
+            if (world.Random.NextDouble() < VanishChance)
+            {
+                world.Notify($"L'intermédiaire a disparu avec tes {Francs.Of(amount)}. À qui te plaindre ?");
+                return true;
+            }
+            int clean = amount * (100 - MiddlemanLoss) / 100;
+            Add(WaveKind.Laundered, "Conseil en affaires", clean);
+            world.Notify($"{Francs.Of(clean)} propres sur La Vague.");
+            if (world.Random.NextDouble() < DenounceChance) world.Law.Raise("L'intermédiaire t'a dénoncé.");
+            return true;
+        }
+
+        internal void NewDay()
+        {
+            if (frontAmount == 0) return;
+            Add(WaveKind.Laundered, "Recette du lavage auto", frontAmount);
+            frontAmount = 0;
+        }
+
+        internal void NewMonth() => movedThisMonth = 0;
+
+        /// <summary>L'arrestation ferme le commerce et garde ce qui était en route. Le solde, lui, reste.</summary>
+        internal void LoseFront()
+        {
+            if (!HasFront) return;
+            HasFront = false;
+            frontAmount = 0;
+            world.Phone.Version++;
+        }
+
+        // ---------------------------------------------------------------- Sauvegarde
+
+        internal void SaveTo(SaveData data)
+        {
+            data.wave = new SaveData.WaveState
+            {
+                isOpen = IsOpen, balance = Balance, isVerified = IsVerified, getsSalary = GetsSalary, hasFront = HasFront, openedAt = openedAt,
+                blockedUntil = blockedUntil, nextId = nextId, moved = movedThisMonth, questionDay = questionDay, smallDeposits = smallDeposits,
+                frontDay = frontDay, frontAmount = frontAmount, middlemanDay = middlemanDay, history = new List<WaveEntry>(history)
+            };
+        }
+
+        internal void LoadFrom(SaveData data)
+        {
+            SaveData.WaveState state = data.wave ?? new SaveData.WaveState();
+            IsOpen = state.isOpen;
+            Balance = state.balance;
+            IsVerified = state.isVerified;
+            GetsSalary = state.getsSalary;
+            HasFront = state.hasFront;
+            openedAt = state.openedAt;
+            blockedUntil = state.blockedUntil;
+            nextId = state.nextId;
+            movedThisMonth = state.moved;
+            questionDay = state.questionDay;
+            smallDeposits = state.smallDeposits;
+            frontDay = state.frontDay;
+            frontAmount = state.frontAmount;
+            middlemanDay = state.middlemanDay;
+            history.Clear();
+            history.AddRange(state.history);
+        }
+    }
+}

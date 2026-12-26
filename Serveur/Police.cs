@@ -53,6 +53,7 @@ namespace SimsBabi.Server
             foreach (string friend in player.Account.Friends) SendFriends(players.GetValueOrDefault(friend));
             if (isJailed)
             {
+                EndCall(player, "Appel coupé.");
                 District prison = DistrictOf(StreetMap.PrisonId);
                 Enter(player, prison, prison.Choose(player.Account));
             }
@@ -65,7 +66,8 @@ namespace SimsBabi.Server
 
         static bool IsAllowedInPrison(ActionKind kind) => kind == ActionKind.Say || kind == ActionKind.AskFriend || kind == ActionKind.AcceptFriend
             || kind == ActionKind.RemoveFriend || kind == ActionKind.Block || kind == ActionKind.Unblock || kind == ActionKind.Report
-            || kind == ActionKind.DropWish || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.DoInPrison;
+            || kind == ActionKind.DropWish || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.DoInPrison
+            || kind == ActionKind.PayBail || kind == ActionKind.OpenTalk;
 
         void Imprison(Player player, string reason, bool isSurrender = false)
         {

@@ -22,11 +22,31 @@ namespace SimsBabi.Core
             public bool vertical;
         }
 
+        /// <summary>Le vrai logement, mis de côté pendant un séjour en résidence.</summary>
+        [Serializable]
+        public sealed class Place
+        {
+            public string communeId = "";
+            public int housing, bill;
+            public List<Item> furniture = new List<Item>();
+            public List<Wall> walls = new List<Wall>();
+        }
+
         [Serializable]
         public sealed class WishState
         {
             public string id;
             public int done;
+        }
+
+        /// <summary>Compte La Vague (voir Wave).</summary>
+        [Serializable]
+        public sealed class WaveState
+        {
+            public bool isOpen, isVerified, getsSalary, hasFront;
+            public int balance, nextId = 1, moved, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
+            public double openedAt, blockedUntil;
+            public List<WaveEntry> history = new List<WaveEntry>();
         }
 
         /// <summary>À augmenter si le format change de façon incompatible.</summary>
@@ -41,6 +61,21 @@ namespace SimsBabi.Core
 
         public double totalMinutes;
         public int money, provisions;
+
+        /// <summary>Part du liquide gagnée illégalement.</summary>
+        public int dirtyMoney;
+        /// <summary>Porte ouverte aux amis, puis lit et douche prêtés.</summary>
+        public bool homeOpen = true, lendsBedAndShower;
+        /// <summary>Logement acheté et son prix, puis fin du séjour en résidence ou 0 (voir Estate).</summary>
+        public bool isOwner;
+        public int homePrice;
+        public double stayUntil;
+        public Place main = new Place();
+        public string handsetId = "";
+        public List<SimCard> sims = new List<SimCard>();
+        public int activeSim, freeDay;
+        public int[] freeUsed = new int[3];
+        public WaveState wave = new WaveState();
 
         /// <summary>Niveau (Education) dans chaque filière, puis la filière en cours, ou -1.</summary>
         public int[] diplomas = new int[StudyField.All.Count];

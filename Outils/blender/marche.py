@@ -390,5 +390,5 @@ MODELS.update({f'tablee_{i}': (lambda i=i, p=p: table(f'tablee_{i}', p)) for i, 
 MODELS.update({f'garbadrome_{i}': (lambda i=i, p=p: garbadrome(f'garbadrome_{i}', p)) for i, p in enumerate(('Blue', 'Green', 'Teal'))})
 MODELS.update({f'pirogue_{i}': (lambda i=i, p=p: canoe(f'pirogue_{i}', *p)) for i, p in enumerate((('Blue', 'Yellow'), ('Red', 'Green'), ('Teal', 'Orange')))})
 MODELS.update({f'kiosque_{n}': (lambda n=n, p=p: kiosk(f'kiosque_{n}', *p)) for n, p in {
-    'mandarine': ('Orange', 'Black'), 'vague': ('SkyBlue', 'Navy'), 'coiffure': ('Purple', 'Pink'), 'cafe': ('Red', 'Yellow'), 'journaux': ('Navy', 'Yellow')}.items()})
+    'mandarine': ('Green', 'Black'), 'atn': ('Purple', 'Black'), 'bouj': ('Teal', 'Black'), 'vague': ('Salmon', 'Navy'), 'coiffure': ('Purple', 'Pink'), 'cafe': ('Red', 'Yellow'), 'journaux': ('Navy', 'Yellow')}.items()})
 MODELS.update({f'etals_{k}_{i}': (lambda k=k, i=i: stalls(f'etals_{k}_{i}', k, i + 1)) for k in ('vivres', 'pagnes', 'telephones') for i in range(2)})

@@ -1,0 +1,44 @@
+using SimsBabi.Core;
+using SimsBabi.Core.Online;
+
+namespace SimsBabi.Server
+{
+    /// <summary>UrImmobilier : achat, vente et séjours, depuis le téléphone du joueur.</summary>
+    public sealed partial class GameServer
+    {
+        /// <summary>Traite une demande de logement. Faux si l'action n'en est pas une.</summary>
+        bool ApplyHousing(Player player, ClientAction action)
+        {
+            World world = player.Account.World;
+            switch (action.Kind)
+            {
+                case ActionKind.PayDebt: world.PayDebt(); return true;
+                case ActionKind.BuyHome:
+                case ActionKind.BookStay:
+                case ActionKind.SellHome:
+                case ActionKind.ExtendStay:
+                case ActionKind.EndStay: break;
+                default: return false;
+            }
+            if (!world.Phone.HasSim || !world.Phone.UseApp()) return true;
+
+            Commune commune = world.City.Find(action.Text);
+            int type = action.Value & 3, detail = action.Value >> 2;
+            switch (action.Kind)
+            {
+                case ActionKind.BuyHome:
+                    if (commune != null) world.BuyHome(commune, (HousingType)type, detail == 1);
+                    break;
+                case ActionKind.BookStay:
+                    if (commune != null) world.BookStay(commune, (HousingType)type, detail);
+                    break;
+                case ActionKind.SellHome: world.SellHome(); break;
+                case ActionKind.ExtendStay: world.ExtendStay(); break;
+                case ActionKind.EndStay: world.EndStay(); break;
+            }
+            // Son adresse a pu changer : ses amis ne doivent pas frapper à l'ancienne porte.
+            TellFriends(player);
+            return true;
+        }
+    }
+}

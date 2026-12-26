@@ -1,0 +1,265 @@
+using System;
+using System.Collections.Generic;
+
+namespace SimsBabi.Core
+{
+    /// <summary>Ce qu'on trouve dans un logement en arrivant.</summary>
+    public enum Fitting
+    {
+        /// <summary>En location : lit, réchaud et salle d'eau du propriétaire.</summary>
+        Rental,
+        /// <summary>Acheté vide : la salle d'eau seulement.</summary>
+        Empty,
+        /// <summary>Acheté meublé : tout appartient au joueur, sauf la salle d'eau, scellée.</summary>
+        Furnished,
+        /// <summary>Résidence louée à la nuit : tout y est, rien n'est au joueur.</summary>
+        Residence
+    }
+
+    /// <summary>UrImmobilier : prix de vente et prix des nuits. Tout part du loyer de la commune.</summary>
+    public static class Estate
+    {
+        /// <summary>Un logement vide coûte quatre ans de loyer, et l'agence le reprend un peu moins cher.</summary>
+        public const int PriceMonths = 48, ResalePercent = 85;
+
+        public const int MaxNights = 14, MinutesPerNight = 24 * 60, ReminderMinutes = 4 * 60;
+        const int NightsPerMonth = 7, PriceStep = 500;
+        const float NightMarkup = 2.5f;
+
+        static readonly int[] Areas = { 31, 45, 72, 108 };
+        static readonly int[] FurniturePrices = new int[Housing.Count];
+
+        /// <summary>Surface en mètres carrés ; une case du plan en fait un.</summary>
+        public static int Area(HousingType type) => Areas[(int)type];
+        public static int Rooms(HousingType type) => (int)type + 1;
+
+        public static int Price(Commune commune, HousingType type, bool isFurnished) =>
+            commune.Rent(type) * PriceMonths + (isFurnished ? FurniturePrice(type) : 0);
+
+        public static int ResaleOf(int price) => (int)(price * (long)ResalePercent / 100);
+
+        static int FurniturePrice(HousingType type)
+        {
+            if (FurniturePrices[(int)type] > 0) return FurniturePrices[(int)type];
+            int total = 0;
+            foreach (Furniture item in World.Plan(type, Fitting.Furnished).Furniture)
+                if (!item.Included) total += item.Definition.Price;
+            return FurniturePrices[(int)type] = total;
+        }
+
+        public static int NightPrice(Commune commune, HousingType type) =>
+            (int)Math.Round(commune.Rent(type) * NightMarkup / NightsPerMonth / PriceStep) * PriceStep;
+
+        /// <summary>Remise des longs séjours, en pour cent.</summary>
+        public static int Discount(int nights) => nights >= 7 ? 20 : nights >= 3 ? 10 : 0;
+
+        public static int StayPrice(Commune commune, HousingType type, int nights) =>
+            NightPrice(commune, type) * nights / 100 * (100 - Discount(nights));
+    }
+
+    public sealed partial class World
+    {
+        /// <summary>Vrai si le logement du joueur est à lui. Il ne paie alors plus de loyer.</summary>
+        public bool IsOwner { get; private set; }
+
+        /// <summary>Prix du logement sans ses meubles, quand il est à lui.</summary>
+        public int HomePrice { get; private set; }
+
+        /// <summary>Hébergé chez un parent : ni loyer ni factures.</summary>
+        public bool IsWithFamily => HasHome && Rent == 0 && !IsOwner && !IsStaying;
+
+        /// <summary>Fin du séjour en résidence, ou 0. Le vrai logement attend, meubles compris.</summary>
+        public double StayUntil { get; private set; }
+        public bool IsStaying => StayUntil > 0;
+
+        /// <summary>Le vrai logement, pendant un séjour.</summary>
+        SaveData.Place main = new SaveData.Place();
+        bool isReminded;
+
+        /// <summary>Commune et type du vrai logement, même pendant un séjour ; null s'il n'en a plus.</summary>
+        public Commune MainCommune => IsStaying ? City.Find(main.communeId) : Commune;
+        public HousingType MainHousing => IsStaying ? (HousingType)main.housing : Housing;
+
+        /// <summary>Un logement de démonstration, meublé ou non : pour les prix et pour la visite avant achat.</summary>
+        public static World Plan(HousingType type, Fitting fitting, Commune commune = null)
+        {
+            var plan = new World(Abidjan.City, "", 0) { Commune = commune, Housing = type };
+            plan.BuildLot(type, fitting);
+            return plan;
+        }
+
+        // ---------------------------------------------------------------- Acheter et vendre
+
+        /// <summary>Ce que l'agence rend pour le logement actuel, meubles non compris.</summary>
+        public int HomeResale => IsOwner ? Estate.ResaleOf(HomePrice) : 0;
+
+        /// <summary>Le notaire refuse l'argent dont l'origine est illégale.</summary>
+        public int BuyingBudget => Funds - DirtyMoney + HomeResale + Math.Max(0, Deposit - Debt);
+
+        /// <summary>Renvoie null si l'achat est possible, sinon la raison.</summary>
+        public string WhyCannotBuyHome(Commune commune, HousingType type, bool isFurnished)
+        {
+            if (Law.IsJailed) return "Pas depuis la prison";
+            if (IsStaying) return "Termine d'abord ton séjour en résidence";
+            if (!commune.Offers(type)) return "Rien à vendre ici";
+            if (IsOwner && Commune == commune && Housing == type) return "Tu as déjà ce logement";
+            if (IsOwner && Debt > 0) return "Paie d'abord tes factures en retard";
+            int missing = Estate.Price(commune, type, isFurnished) - BuyingBudget;
+            if (missing <= 0) return null;
+            return missing <= DirtyMoney ? "Le notaire refuse l'argent sans origine connue" : $"Il manque {Francs.Of(missing)}";
+        }
+
+        public bool BuyHome(Commune commune, HousingType type, bool isFurnished)
+        {
+            string problem = WhyCannotBuyHome(commune, type, isFurnished);
+            if (problem != null)
+            {
+                Notify(problem + ".");
+                return false;
+            }
+            bool isBigger = HasHome && type > Housing;
+            LeaveHome();
+            PayClean(Estate.Price(commune, type, isFurnished), $"Achat, {commune.Name}");
+            IsOwner = true;
+            HomePrice = Estate.Price(commune, type, false);
+            Enter(commune, type, 0, 0, isFurnished ? Fitting.Furnished : Fitting.Empty);
+            if (isBigger) Report(Wish.Deeds.MovedUp);
+            Notify($"Les clés sont à toi ! Bienvenue à {commune.Name}.");
+            return true;
+        }
+
+        /// <summary>L'agence reprend le logement ; les meubles du joueur partent avec, à leur prix de revente.</summary>
+        public bool SellHome()
+        {
+            if (!IsOwner || IsStaying || Law.IsJailed) return false;
+            int resale = HomeResale;
+            LeaveHome();
+            Notify($"Logement vendu : {Francs.Of(resale)}. Il faut en trouver un autre.");
+            HomeChanged?.Invoke();
+            return true;
+        }
+
+        /// <summary>Paie sans toucher à l'argent illégal.</summary>
+        void PayClean(int amount, string label)
+        {
+            int fromWave = Wave.CanPay(1) ? Math.Min(amount, Wave.Balance) : 0;
+            Wave.TryPay(fromWave, label);
+            TakeCash(amount - fromWave, 0);
+        }
+
+        /// <summary>Règle tout de suite les factures en retard.</summary>
+        public bool PayDebt()
+        {
+            if (Debt == 0) return false;
+            if (!TryPay(Debt, "Factures en retard"))
+            {
+                Notify($"Il te faut {Francs.Of(Debt)}.");
+                return false;
+            }
+            Debt = UnpaidMonths = 0;
+            Notify("Tes factures sont à jour.");
+            return true;
+        }
+
+        // ---------------------------------------------------------------- Résidences
+
+        /// <summary>Renvoie null si le séjour est possible, sinon la raison.</summary>
+        public string WhyCannotStay(Commune commune, HousingType type, int nights)
+        {
+            if (Law.IsJailed) return "Pas depuis la prison";
+            if (!HasHome) return "Trouve d'abord un logement";
+            if (IsStaying) return "Tu es déjà en résidence";
+            if (!commune.Offers(type) || nights < 1 || nights > Estate.MaxNights) return "Aucune résidence libre";
+            int missing = Estate.StayPrice(commune, type, nights) - Funds;
+            return missing > 0 ? $"Il manque {Francs.Of(missing)}" : null;
+        }
+
+        public bool BookStay(Commune commune, HousingType type, int nights)
+        {
+            string problem = WhyCannotStay(commune, type, nights);
+            if (problem != null)
+            {
+                Notify(problem + ".");
+                return false;
+            }
+            TryPay(Estate.StayPrice(commune, type, nights), $"Résidence, {commune.Name}");
+            SaveData place = Save();
+            main = new SaveData.Place
+            {
+                communeId = place.communeId, housing = place.housing, bill = UtilityBill, furniture = place.furniture, walls = place.walls
+            };
+            EmptyRooms();
+            Settle(commune, type, Fitting.Residence);
+            StayUntil = Clock.TotalMinutes + nights * Estate.MinutesPerNight;
+            isReminded = false;
+            Notify($"Bon séjour à {commune.Name} ! Ton logement et tes affaires t'attendent.");
+            return true;
+        }
+
+        /// <summary>Le prix d'une nuit de plus dans la résidence actuelle.</summary>
+        public int ExtraNightPrice => IsStaying ? Estate.NightPrice(Commune, Housing) : 0;
+
+        public bool ExtendStay()
+        {
+            if (!IsStaying || Law.IsJailed) return false;
+            if (StayUntil + Estate.MinutesPerNight - Clock.TotalMinutes > Estate.MaxNights * Estate.MinutesPerNight)
+            {
+                Notify($"{Estate.MaxNights} nuits au plus.");
+                return false;
+            }
+            if (!TryPay(ExtraNightPrice, "Une nuit de plus"))
+            {
+                Notify("Pas assez d'argent.");
+                return false;
+            }
+            StayUntil += Estate.MinutesPerNight;
+            isReminded = false;
+            Notify("Ton séjour est prolongé d'une nuit.");
+            return true;
+        }
+
+        void UpdateStay()
+        {
+            if (!IsStaying) return;
+            if (Clock.TotalMinutes >= StayUntil)
+            {
+                EndStay();
+                return;
+            }
+            if (isReminded || StayUntil - Clock.TotalMinutes > Estate.ReminderMinutes) return;
+            isReminded = true;
+            Notify("Ton séjour se termine dans quatre heures de jeu. Tu peux le prolonger dans UrImmobilier.");
+        }
+
+        /// <summary>Retour au vrai logement, comme il a été laissé. Une fin avant l'heure n'est pas remboursée.</summary>
+        public void EndStay()
+        {
+            if (!IsStaying) return;
+            EmptyRooms();
+            Player.Teleport(HomeTemplate.Entrance);
+            StayUntil = 0;
+            SaveData.Place home = main;
+            main = new SaveData.Place();
+            if (home.communeId.Length > 0)
+            {
+                ShowHome(new SaveData { communeId = home.communeId, housing = home.housing, furniture = home.furniture, walls = home.walls });
+                Notify("Ton séjour est fini : te voilà rentré à la maison.");
+            }
+            else
+            {
+                Commune = null;
+                Notify("Ton séjour est fini, et tu n'as plus de logement. Il faut en trouver un.");
+                HomeChanged?.Invoke();
+            }
+            HomeVersion++;
+        }
+
+        /// <summary>Le vrai logement est repris pendant un séjour : le joueur garde sa résidence jusqu'au bout.</summary>
+        void LoseMainHome()
+        {
+            foreach (SaveData.Item item in main.furniture)
+                if (!item.included) Money += FurnitureCatalog.Get(item.id).ResaleValue;
+            main = new SaveData.Place();
+        }
+    }
+}

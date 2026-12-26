@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SimsBabi.Core;
 using SimsBabi.Core.Online;
 
 namespace SimsBabi.Server
@@ -20,6 +21,10 @@ namespace SimsBabi.Server
         /// <summary>Rue où il se trouve, ou null s'il est chez lui.</summary>
         public Instance Instance;
         public District District;
+
+        /// <summary>Ami chez qui il est en visite, et la commune de cette maison ; null sinon.</summary>
+        public Player Host;
+        public Commune HostCommune;
         public Walk Walk;
 
         /// <summary>Chaise de maquis (rang dans StreetMap.Seats), ou RemotePlayer.NoSeat.</summary>
@@ -31,7 +36,7 @@ namespace SimsBabi.Server
         public long NextLife, NextFullLife;
 
         /// <summary>Dernières versions envoyées au téléphone ; -1 pour tout renvoyer.</summary>
-        public int SentHome = -1, SentPoses = -1;
+        public int SentHome = -1, SentPoses = -1, SentPhone = -1;
         public readonly Queue<long> RecentMessages = new Queue<long>();
         public readonly Queue<string> HeardMessages = new Queue<string>();
 
@@ -49,6 +54,9 @@ namespace SimsBabi.Server
         /// <summary>Occupation en prison (PrisonActivity.Number), jusqu'à cette heure.</summary>
         public byte Doing;
         public long DoingUntil;
+
+        /// <summary>Appel en cours ou qui sonne, ou null.</summary>
+        public Call Call;
 
         public bool IsConnected => Connection != null;
 

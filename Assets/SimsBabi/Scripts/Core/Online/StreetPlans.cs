@@ -475,7 +475,7 @@ namespace SimsBabi.Core.Online
                 return this;
             }
 
-            public StreetMap Build() => new StreetMap(communeId, width, depth, spawn, ground, zones, props, places);
+            public StreetMap Build() => new StreetMap(communeId, width, depth, spawn, ground, zones, Kiosk.Complete(communeId, props), places);
         }
     }
 }

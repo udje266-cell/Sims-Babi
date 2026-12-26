@@ -22,6 +22,9 @@ namespace SimsBabi.Server
         public HashSet<string> Friends { get; set; } = new HashSet<string>();
         public HashSet<string> FriendRequests { get; set; } = new HashSet<string>();
         public HashSet<string> Blocked { get; set; } = new HashSet<string>();
+        /// <summary>Messages privés, par ami, et nombre de messages pas encore lus.</summary>
+        public Dictionary<string, List<PrivateMessage>> Talks { get; set; } = new Dictionary<string, List<PrivateMessage>>();
+        public Dictionary<string, int> Unread { get; set; } = new Dictionary<string, int>();
         public SaveData Life { get; set; }
 
         /// <summary>Partie en mémoire pendant que le joueur est connecté.</summary>
