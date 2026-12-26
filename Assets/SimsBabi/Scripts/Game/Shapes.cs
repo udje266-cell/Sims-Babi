@@ -92,6 +92,10 @@ namespace SimsBabi.Game
             group.SetLODs(levels);
         }
 
+        /// <summary>Le nom à l'arrière : clair sur une teinte foncée, foncé sur une teinte claire.</summary>
+        public static Color LetteringOn(Color paint) =>
+            paint.r * 0.30f + paint.g * 0.59f + paint.b * 0.11f < 0.4f ? new Color(0.84f, 0.85f, 0.87f) : new Color(0.05f, 0.05f, 0.06f);
+
         /// <summary>Texture des modèles faits dans Blender, compressée par Unity à part du .glb. Null pour les autres modèles.</summary>
         /// <summary>
         /// Repeint la carrosserie. Un seul matériau par couleur, partagé entre tous les véhicules.
@@ -99,8 +103,7 @@ namespace SimsBabi.Game
         /// </summary>
         public void Paint(GameObject vehicle, Color color)
         {
-            bool dark = color.r * 0.30f + color.g * 0.59f + color.b * 0.11f < 0.4f;
-            Color lettering = dark ? new Color(0.84f, 0.85f, 0.87f) : new Color(0.05f, 0.05f, 0.06f);
+            Color lettering = LetteringOn(color);
             foreach (Renderer part in vehicle.GetComponentsInChildren<Renderer>(true))
             {
                 Material[] coats = part.sharedMaterials;

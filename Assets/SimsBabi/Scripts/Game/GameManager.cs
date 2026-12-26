@@ -60,6 +60,9 @@ namespace SimsBabi.Game
 
         void Awake()
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            serverAddress = WebWire.Address;
+#endif
             Application.targetFrameRate = 60;
             Application.runInBackground = true;
             Screen.orientation = ScreenOrientation.AutoRotation;
@@ -208,6 +211,7 @@ namespace SimsBabi.Game
             client = null;
             Ui.Clear(screens);
             Ui.Clear(handheld);
+            phone?.Release();
             phone = null;
             Ui.Clear(messages);
             if (home != null)
@@ -234,7 +238,7 @@ namespace SimsBabi.Game
         /// <summary>Le serveur vient d'envoyer la vie du joueur : on peut construire les écrans.</summary>
         void StartLife()
         {
-            phone = new PhoneScreen(handheld, client, voice, StartTour);
+            phone = new PhoneScreen(handheld, client, voice, shapes, StartTour);
             streetHud = new StreetHud(screens, client, shapes, voice, phone.Toggle, phone.OpenRides);
             streetHud.Root.SetActive(false);
             home = CreateChild<HomeScene>("Maison");

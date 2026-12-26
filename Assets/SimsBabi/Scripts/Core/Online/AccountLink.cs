@@ -14,6 +14,9 @@ namespace SimsBabi.Core.Online
 
         static readonly HttpClient Http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
 
+        /// <summary>Dans un navigateur : envoie un texte et rend la réponse, réussie ou non. Null partout ailleurs.</summary>
+        public static Func<Uri, string, Task<(bool, string)>> Post;
+
         readonly Uri server;
         readonly string token;
         string secret;
@@ -39,16 +42,23 @@ namespace SimsBabi.Core.Online
         /// <summary>Renvoie le nouveau secret du compte retrouvé, ou un texte vide après une liaison.</summary>
         public Task<string> FinishAsync(string code) => PostAsync(FinishPath, $"{secret}\n{code}");
 
+        static AccountException Refusal(string text) => new AccountException(text.Length > 0 && text.Length < 200 ? text : "Le serveur ne répond pas correctement.");
+
         async Task<string> PostAsync(string path, string body)
         {
             try
             {
+                if (Post != null)
+                {
+                    (bool isDone, string answer) = await Post(new Uri(server, path), body);
+                    return isDone ? answer : throw Refusal(answer);
+                }
                 using (var content = new StringContent(body))
                 using (HttpResponseMessage response = await Http.PostAsync(new Uri(server, path), content))
                 {
                     string text = await response.Content.ReadAsStringAsync();
                     if (response.IsSuccessStatusCode) return text;
-                    throw new AccountException(text.Length > 0 && text.Length < 200 ? text : "Le serveur ne répond pas correctement.");
+                    throw Refusal(text);
                 }
             }
             catch (Exception error) when (error is HttpRequestException || error is TaskCanceledException)

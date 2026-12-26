@@ -165,7 +165,7 @@ namespace SimsBabi.Game
             if (ride.PartnerName.Length > 0)
             {
                 Image card = Ui.Box(page, new Rect(Pad, y, Column, 104f), Ui.Card);
-                Ui.Box(card.transform, new Rect(18f, 22f, 60f, 60f), CarMenu.Paints[ride.Color % CarMenu.Paints.Length], "_rond");
+                Ui.Box(card.transform, new Rect(18f, 22f, 60f, 60f), CarMenu.PaintOf(CarModel.Find(ride.ModelId), ride.Color), "_rond");
                 Ui.Icon(card.transform, new Rect(32f, 36f, 32f, 32f), ride.IsDelivery ? "moto" : "voiture", ride.Color == 0 || ride.Color == 1 || ride.Color == 5 ? Ui.Ink : Color.white);
                 Ui.Label(card.transform, new Rect(94f, 10f, Column - 190f, 44f), ride.PartnerName, Ui.Body);
                 Ui.Label(card.transform, new Rect(94f, 52f, Column - 110f, 40f), ride.IsDelivery ? "Livreur à moto" : CarModel.Find(ride.ModelId)?.Name ?? "", Ui.Small, Ui.Muted);

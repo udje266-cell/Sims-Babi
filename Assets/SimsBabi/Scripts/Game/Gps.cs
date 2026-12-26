@@ -148,7 +148,7 @@ namespace SimsBabi.Game
             {
                 nextSearch = Time.unscaledTime + RefreshSeconds;
                 MapPoint from = state.Place;
-                search = Task.Run(() => exit != null ? Roads.Of(here).RouteOut(from, exit) : Roads.Of(here).Route(from, place));
+                search = Background.Run(() => exit != null ? Roads.Of(here).RouteOut(from, exit) : Roads.Of(here).Route(from, place));
             }
         }
 
@@ -190,7 +190,7 @@ namespace SimsBabi.Game
                 // La première recherche des portes d'une commune est longue : elle se fait à côté.
                 bool isHome = client.World.Commune?.Id == here;
                 string me = client.PlayerId;
-                if (arrival == null) arrival = Task.Run(() => Roads.Of(here).ParkNear(stop != null ? stop.Entrance : isHome ? Doors.Of(StreetMap.Of(here), me) : StreetMap.Of(here).Spawn).Place);
+                if (arrival == null) arrival = Background.Run(() => Roads.Of(here).ParkNear(stop != null ? stop.Entrance : isHome ? Doors.Of(StreetMap.Of(here), me) : StreetMap.Of(here).Spawn).Place);
                 if (!arrival.IsCompleted) return "";
                 place = arrival.Result;
             }

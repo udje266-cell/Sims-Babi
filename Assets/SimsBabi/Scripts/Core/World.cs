@@ -203,6 +203,7 @@ namespace SimsBabi.Core
                 Clock.Advance(step);
                 Law.Tick(before);
                 UpdateWorks();
+                Garage.CheckMotor();
                 if (HasHome) Live(step);
                 else lastDay = Clock.Day;
             }

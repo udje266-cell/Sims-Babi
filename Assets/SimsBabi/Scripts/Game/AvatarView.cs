@@ -8,6 +8,7 @@ namespace SimsBabi.Game
     /// <summary>Un joueur visible dans la rue, avec son prénom et sa bulle.</summary>
     public sealed class AvatarView : MonoBehaviour
     {
+        const float LowFit = 0.82f, LowRecline = 16f;
         const float BubbleSeconds = 6f;
         const float LabelHeight = 1.95f, SeatedLabelHeight = 1.6f, SitDrop = 0.02f;
         const float CushionHeight = 0.45f, CabinHeight = 150f, RearDrop = 0.07f, RoofLabelHeight = 1.9f, RoofLabelStep = 0.42f;
@@ -93,10 +94,10 @@ namespace SimsBabi.Game
                 {
                     // Un peu plus petit et plus bas que debout, pour que les têtes passent sous le toit.
                     bool isMoto = car.Car.Model.IsMoto;
-                    float fit = isMoto ? 1f : Mathf.Min(1f, CabinHeight / Player.Look.Height);
+                    float fit = isMoto ? 1f : Mathf.Min(1f, CabinHeight / Player.Look.Height) * (car.Car.Model.IsLow ? LowFit : 1f);
                     transform.localScale = Vector3.one * fit;
                     // Sur une moto, on penche avec elle ; le modèle, lui, regarde vers l'arrière.
-                    transform.rotation = isMoto ? cushion.rotation * Quaternion.Euler(0f, 180f, 0f) : car.transform.rotation;
+                    transform.rotation = isMoto ? cushion.rotation * Quaternion.Euler(0f, 180f, 0f) : car.transform.rotation * Quaternion.Euler(car.Car.Model.IsLow ? -LowRecline : 0f, 0f, 0f);
                     transform.position = cushion.position - transform.up * (CushionHeight * fit + (Player.CarSeat > 1 ? RearDrop : 0f));
                     player.Play(isMoto ? "Ride" : "Sit");
                     player.Tick(Time.deltaTime);

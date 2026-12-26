@@ -5,7 +5,7 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
 
 # DÉCISIONS PRISES DEPUIS
 - Une journée de jeu dure une heure réelle (validé le 26 décembre 2026).
-- Pas d'APK avant que tout le jeu soit construit. L'essai sur téléphone vient donc à la fin, et non après chaque étape. Pas d'ordinateur disponible : l'APK sera fabriqué en ligne.
+- Jeu web (26 décembre 2026) : BabiSims se joue dans le navigateur, plutôt qu'en APK. Les versions APK se verront plus tard. Le créateur n'a pas d'ordinateur : tout se fabrique en ligne.
 - Serveur .NET gardé, plutôt que Netcode for GameObjects ou Photon Fusion. Comparaison et coûts dans `Docs/ARCHITECTURE.md`.
 - Voix : Vivox. Les appels passent par le téléphone du jeu, même de loin. Entre joueurs côte à côte (rue, voiture, maison), on se parle directement, à quelques mètres, sans écrire. Détails dans `Docs/ARCHITECTURE.md`.
 - Création de personnage : UMA, lu et préparé par `Outils/Uma`. Taille et poids se tapent en vraies valeurs (186 cm, 75 kg).
@@ -45,11 +45,13 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
 - UriMotor (demandé le 26 décembre 2026) : application du téléphone pour commander ou louer des véhicules de luxe et de sport. Ces véhicules ne s'obtiennent que là.
   - Elle n'apparaît que lorsque le joueur atteint 100 000 000 F sur son compte La Vague. Avant, rien ne l'annonce, même pas « Bientôt disponible ».
   - Le serveur décide de l'ouverture. Proposé : une fois ouverte, elle le reste, même si le solde redescend.
+  - Proposé : achat comptant et neuf seulement, location à la journée de jeu, téléphone à applications et puce obligatoires. Une sportive a deux places.
   - Huit voitures, avec leurs noms et leurs prix, validées le 26 décembre 2026 : liste dans `Docs/VEHICULES.md`.
 - Écran de création : prénom et nom de famille.
 - Magasins (demandé le 26 décembre 2026) : pour chaque commerce, rechercher à quoi il ressemble et ce qu'il vend vraiment.
   - Les vêtements s'achètent, rejoignent la garde-robe et se portent : mode courante, luxe et friperie. Puis bijoux, télévisions, téléphones et le reste.
   - Tombola : 8 h à 22 h, sac de 12 places, retour pendant une journée de jeu.
+- Une voiture de la circulation bloquée 20 secondes par quelqu'un sur la chaussée s'efface.
 - Conduite (étape 6) : prix et réglages proposés, que le créateur peut changer.
   - Permis : cinq questions, une erreur permise, 25 000 F l'essai.
   - Les véhicules se vendent aux vrais prix d'Abidjan (demandé par le créateur), neufs ou d'occasion : Expresso 8,5 et 4,5 millions, Désiré 10 et 5, Karité 16,5 et 6,5. Sources et reste de la gamme dans `Docs/PRIX_VEHICULES.md`. Une seule voiture par joueur, reprise à 70 % moins l'usure. En attendant les concessionnaires, on achète depuis la rue.

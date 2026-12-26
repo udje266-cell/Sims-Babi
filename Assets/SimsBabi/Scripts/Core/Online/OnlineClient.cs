@@ -28,6 +28,14 @@ namespace SimsBabi.Core.Online
         readonly List<MapPoint> walkers = new List<MapPoint>();
         readonly List<PrivateMessage> talk = new List<PrivateMessage>(), callLines = new List<PrivateMessage>();
 
+        /// <summary>Dans un navigateur : ouvre une liaison vers cette adresse. Null partout ailleurs.</summary>
+        public static Func<string, IWire> NewWire;
+
+        IWire wire;
+        bool isGreeted;
+        int wireRetry = FirstRetryMilliseconds;
+        long nextWire, heardAt;
+
         volatile Outbox outbox;
         volatile bool lost;
         long clockOffset;
@@ -239,7 +247,7 @@ namespace SimsBabi.Core.Online
             Look = look;
             Token = token ?? "";
             PlayerName = playerName;
-            Task.Run(RunAsync);
+            if (NewWire == null) Task.Run(RunAsync);
         }
 
         /// <summary>Heure du serveur, en millisecondes.</summary>
@@ -299,11 +307,54 @@ namespace SimsBabi.Core.Online
         void Send(ClientAction action) =>
             Send(new PacketWriter(ClientMessage.Action).Add(action.Number).Add((byte)action.Kind).Add(action.Text).Add(action.Value));
 
-        void Send(PacketWriter packet) => outbox?.Add(packet.ToArray());
+        void Send(PacketWriter packet)
+        {
+            if (wire == null) outbox?.Add(packet.ToArray());
+            else if (isGreeted) wire.Send(packet.ToArray());
+        }
+
+        byte[] Greeting => new PacketWriter(ClientMessage.Hello).Add(Protocol.Version).Add(Token).Add(PlayerName).Add(Look).Add(personaId).ToArray();
+
+        /// <summary>La même suite que RunAsync, une étape par image : ouvrir, saluer, écouter, réessayer.</summary>
+        void PollWire()
+        {
+            long now = watch.ElapsedMilliseconds;
+            if (wire == null)
+            {
+                if (now < nextWire || stopping.IsCancellationRequested) return;
+                wire = NewWire(address.ToString());
+                isGreeted = false;
+                heardAt = now;
+            }
+            if (!isGreeted && wire.IsOpen)
+            {
+                wire.Send(Greeting);
+                isGreeted = true;
+                heardAt = now;
+            }
+            for (byte[] packet = wire.Take(); packet != null; packet = wire.Take())
+            {
+                received.Enqueue(packet);
+                heardAt = now;
+                wireRetry = FirstRetryMilliseconds;
+            }
+            if (!wire.IsClosed && now - heardAt < (isGreeted ? Protocol.SilenceMilliseconds : ConnectMilliseconds)) return;
+            CloseWire();
+            lost = true;
+            nextWire = now + wireRetry + new Random().Next(wireRetry / 2);
+            wireRetry = Math.Min(wireRetry * 2, MaxRetryMilliseconds);
+        }
+
+        void CloseWire()
+        {
+            wire?.Dispose();
+            wire = null;
+        }
 
         /// <summary>À appeler à chaque image, depuis le fil du jeu.</summary>
         public void Poll()
         {
+            if (NewWire != null) PollWire();
             while (received.TryDequeue(out byte[] packet)) Apply(new PacketReader(packet, packet.Length));
             if (lost)
             {
@@ -596,8 +647,7 @@ namespace SimsBabi.Core.Online
                 await socket.ConnectAsync(address, closing.Token);
 
                 var box = new Outbox(closing);
-                box.Add(new PacketWriter(ClientMessage.Hello).Add(Protocol.Version).Add(Token).Add(PlayerName)
-                    .Add(Look).Add(personaId).ToArray());
+                box.Add(Greeting);
                 outbox = box;
                 Task sending = SendAsync(socket, box);
                 bool heard = false;
@@ -647,6 +697,10 @@ namespace SimsBabi.Core.Online
             catch (ObjectDisposedException) { /* Déjà coupée. */ }
         }
 
-        public void Dispose() => stopping.Cancel();
+        public void Dispose()
+        {
+            stopping.Cancel();
+            CloseWire();
+        }
     }
 }

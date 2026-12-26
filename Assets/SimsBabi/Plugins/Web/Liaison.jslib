@@ -1,0 +1,44 @@
+// La liaison du navigateur avec le serveur. Voir WebWire.cs.
+mergeInto(LibraryManager.library, {
+  $BabiWire: { socket: null, packets: [], state: 0 },
+
+  BabiWireOpen__deps: ['$BabiWire'],
+  BabiWireOpen: function (address) {
+    var wire = { socket: null };
+    BabiWire.packets = [];
+    BabiWire.state = 0;
+    try { wire.socket = new WebSocket(UTF8ToString(address)); }
+    catch (error) { BabiWire.state = 2; return; }
+    BabiWire.socket = wire.socket;
+    wire.socket.binaryType = 'arraybuffer';
+    // Une ancienne liaison qui répond en retard ne compte plus.
+    wire.socket.onopen = function () { if (BabiWire.socket === wire.socket) BabiWire.state = 1; };
+    wire.socket.onclose = function () { if (BabiWire.socket === wire.socket) BabiWire.state = 2; };
+    wire.socket.onmessage = function (event) {
+      if (BabiWire.socket === wire.socket) BabiWire.packets.push(new Uint8Array(event.data));
+    };
+  },
+
+  BabiWireState__deps: ['$BabiWire'],
+  BabiWireState: function () { return BabiWire.state; },
+
+  BabiWireSend__deps: ['$BabiWire'],
+  BabiWireSend: function (data, length) {
+    if (BabiWire.state === 1) BabiWire.socket.send(HEAPU8.slice(data, data + length));
+  },
+
+  BabiWireNext__deps: ['$BabiWire'],
+  BabiWireNext: function () { return BabiWire.packets.length > 0 ? BabiWire.packets[0].length : -1; },
+
+  BabiWireTake__deps: ['$BabiWire'],
+  BabiWireTake: function (data) { HEAPU8.set(BabiWire.packets.shift(), data); },
+
+  BabiWireClose__deps: ['$BabiWire'],
+  BabiWireClose: function () {
+    var socket = BabiWire.socket;
+    BabiWire.socket = null;
+    BabiWire.packets = [];
+    BabiWire.state = 2;
+    if (socket) socket.close();
+  }
+});

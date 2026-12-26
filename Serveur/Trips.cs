@@ -407,6 +407,8 @@ namespace SimsBabi.Server
             SendTrip(trip);
         }
 
+        const int HeldMilliseconds = 20000;
+
         /// <summary>Fait rouler les voitures du jeu, au rythme de l'horloge.</summary>
         void DrivePilots(long now)
         {
@@ -430,6 +432,14 @@ namespace SimsBabi.Server
                 for (; car.Time + Drive.StepMilliseconds <= now; car.Time += Drive.StepMilliseconds)
                 {
                     bool mustBrake = Drive.IsBlockedBy(car.State, car.Model, people);
+                    if (!mustBrake) car.HeldSince = 0;
+                    else if (car.HeldSince == 0) car.HeldSince = car.Time;
+                    // Un joueur immobile sur la chaussée : elle s'efface, sinon la rue se viderait.
+                    if (car.IsTraffic && car.Suspect == null && car.HeldSince > 0 && car.Time - car.HeldSince > HeldMilliseconds)
+                    {
+                        Stop(car);
+                        break;
+                    }
                     float room = RoomAhead(car, out bool isLight);
                     CarState before = car.State;
                     car.Pilot.Advance(ref car.State, car.Model, roads, car.Time, mustBrake, room, isLight);

@@ -1412,6 +1412,69 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
+        public void UriMotor_OpensAtAHundredMillion_AndStaysOpen()
+        {
+            CarModel cheapest = CarModel.Prestige[0], next = CarModel.Prestige[1];
+            int cash = CarLoan.Encode(6, false, 0, 0);
+            World world = Rich(Garage.MotorBalance - 1000000);
+            PassExam(world);
+            world.Tick(1f);
+            Assert.IsFalse(world.Garage.HasMotor);
+            Assert.IsNotNull(world.Garage.WhyCannotBuy(cheapest, cash), "assez d'argent, mais pas encore d'application");
+            Assert.IsFalse(world.Garage.Rent(cheapest));
+
+            world.Wave.Receive(2000000, "ami", "Awa");
+            world.Tick(1f);
+            Assert.IsTrue(world.Garage.HasMotor, "ouverte");
+            Assert.IsNotNull(world.Garage.WhyCannotBuy(cheapest, cash), "La Brique n'a pas d'applications");
+            Assert.IsTrue(world.Phone.BuyHandset(Handset.Find("occasion")));
+            Assert.IsNotNull(world.Garage.WhyCannotBuy(cheapest, CarLoan.Encode(6, true, 0, 0)), "jamais d'occasion");
+            Assert.IsNotNull(world.Garage.WhyCannotBuy(cheapest, CarLoan.Encode(6, false, 1, 3)), "jamais à crédit");
+            Assert.IsFalse(world.Garage.Buy(next, cash), "trop chère");
+            int before = world.Funds;
+            Assert.IsNull(world.Garage.WhyCannotBuy(cheapest, cash));
+            Assert.IsTrue(world.Garage.Buy(cheapest, cash));
+            Assert.AreEqual(before - cheapest.Price, world.Funds);
+            Assert.AreEqual(6, world.Garage.Color, "la septième couleur");
+
+            // Le solde est redescendu : l'application reste, après une sauvegarde et chez le joueur aussi.
+            world.Tick(1f);
+            World again = World.Load(Abidjan.City, world.Save(), 1);
+            Assert.IsTrue(again.Garage.HasMotor);
+            Assert.AreEqual(cheapest, again.Garage.Car);
+            Assert.AreEqual(6, again.Garage.Color);
+            Assert.IsTrue(again.Garage.Sell());
+            int funds = again.Funds;
+            Assert.IsNull(again.Garage.WhyCannotRent(next));
+            Assert.IsTrue(again.Garage.Rent(next, 5));
+            Assert.AreEqual(funds - next.RentPrice, again.Funds);
+            Assert.AreEqual(5, again.Garage.Color);
+            Assert.AreEqual(0f, again.Garage.Wear);
+            Assert.IsNotNull(again.Garage.WhyCannotBuy(cheapest, cash), "il faut d'abord la rendre");
+        }
+
+        [Test]
+        public void PrestigeCars_AreNowhereElse()
+        {
+            foreach (CarModel model in CarModel.Prestige)
+            {
+                Assert.IsFalse(new List<CarModel>(CarModel.All).Contains(model), model.Name);
+                Assert.IsFalse(model.IsPassing, model.Name);
+                Assert.AreSame(model, CarModel.Find(model.Id));
+                foreach (Commune commune in Abidjan.City.Communes)
+                {
+                    Online.Roads roads = Online.Roads.Of(commune.Id);
+                    Online.CarState car = roads.ParkNear(Online.StreetMap.Of(commune.Id).Spawn, model);
+                    Assert.IsTrue(roads.IsClear(car, model.HalfWidth, model.HalfLength), $"{model.Name}, {commune.Id}");
+                }
+            }
+        }
+
+        /// <summary>La plus longue et la plus rapide sortent de chaque commune.</summary>
+        [Test]
+        public void PrestigeCars_CrossEveryCommune() => CrossEveryCommune(CarModel.Find("fantoche"), CarModel.Find("aventadort"));
+
+        [Test]
         public void Car_BurnsFuelWearsOutAndIsRepaired()
         {
             World world = Rich(6000000);
@@ -1735,12 +1798,14 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
-        public void AutoDrive_CrossesEveryCommune_ToEveryExit()
+        public void AutoDrive_CrossesEveryCommune_ToEveryExit() => CrossEveryCommune(CarModel.Find("desire"), CarModel.Find("cryptonne"), CarModel.Find("gbaka"));
+
+        static void CrossEveryCommune(params CarModel[] models)
         {
             foreach (Commune commune in Abidjan.City.Communes)
             {
                 Online.Roads roads = Online.Roads.Of(commune.Id);
-                foreach (CarModel model in new[] { CarModel.Find("desire"), CarModel.Find("cryptonne"), CarModel.Find("gbaka") })
+                foreach (CarModel model in models)
                     foreach (Online.RoadExit exit in roads.Exits)
                     {
                         Online.CarState car = roads.ParkNear(Online.StreetMap.Of(commune.Id).Spawn, model);

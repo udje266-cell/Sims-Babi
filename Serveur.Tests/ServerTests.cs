@@ -1743,6 +1743,32 @@ namespace SimsBabi.Server.Tests
         // ---------------------------------------------------------------- Voitures
 
         [Test]
+        public void UriMotor_IsOpenedByTheServer()
+        {
+            Phone aya = JoinStreet("Aya");
+            GetLicence(aya);
+            BuyPhone(aya);
+            int cash = CarLoan.Encode(1, false, 0, 0);
+            aya.World.Wave.Receive(90000000, "ami", "Awa");
+            Wait(5);
+            Do(aya, ActionKind.BuyCar, "neufsansonze", cash);
+            Do(aya, ActionKind.RentCar, "neufsansonze", 1);
+            Assert.That(aya.World.Garage.Car, Is.Null, "une demande forgée ne passe pas avant l'ouverture");
+            aya.World.Wave.Receive(20000000, "ami", "Awa");
+            Wait(5);
+            Assert.That(aya.World.Garage.HasMotor);
+            int before = aya.World.Funds, number = ++aya.Actions;
+            Do(aya, ActionKind.BuyCar, "neufsansonze", cash, number);
+            Do(aya, ActionKind.BuyCar, "neufsansonze", cash, number);
+            Assert.That(before - aya.World.Funds, Is.EqualTo(85000000), "un double appui ne paie qu'une fois");
+            Do(aya, ActionKind.TakeCar);
+            Assert.That(aya.Player.OwnCar.Riders.Length, Is.EqualTo(2));
+            Assert.That(aya.Player.OwnCar.Color, Is.EqualTo(1));
+            aya.Player.Walk.At(new DateTimeOffset(now).ToUnixTimeMilliseconds(), out MapPoint feet, out _);
+            Assert.That(StreetMap.Distance(feet, aya.Player.OwnCar.State.Place), Is.GreaterThan(2.7f), "pas garée sur elle");
+        }
+
+        [Test]
         public void SeizedOrReturnedCar_LeavesTheStreet()
         {
             Phone aya = JoinStreet("Aya");

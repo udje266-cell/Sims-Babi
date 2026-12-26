@@ -222,9 +222,9 @@ namespace SimsBabi.Game
         void ShowSellConfirm() => Confirm("Vendre mon logement ?", $"{ShortLabel(world.MainHousing)}, {world.MainCommune.Name}", world.HomeResale,
             "Tes meubles sont revendus avec. Il te faudra tout de suite un autre logement.", "Vendre", () => client.Do(ActionKind.SellHome));
 
-        void Confirm(string question, string what, int amount, string consequence, string label, Action accept)
+        void Confirm(string question, string what, int amount, string consequence, string label, Action accept, Color? color = null, Action place = null)
         {
-            Head("Confirmer", EstateColor);
+            Head("Confirmer", color ?? EstateColor);
             Ui.Label(page, new Rect(Pad, TitleHeight + 60f, Column, 50f), question, Ui.Body, null, TextAnchor.MiddleCenter);
             Ui.Label(page, new Rect(Pad, TitleHeight + 116f, Column, 44f), what, Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
             Ui.Label(page, new Rect(Pad, TitleHeight + 176f, Column, 70f), Ui.Money(amount), Ui.Title, Ui.GoldEdge, TextAnchor.MiddleCenter);
@@ -234,7 +234,7 @@ namespace SimsBabi.Game
             {
                 accept();
                 estateTab = MineTab;
-                BackTo(ShowEstate);
+                BackTo(place ?? ShowEstate);
             }, Ui.Body);
             Ui.Button(page, new Rect(Pad, bottom, Column, Ui.Touch), "Non, revenir", Ui.Card, Back, Ui.Body);
         }

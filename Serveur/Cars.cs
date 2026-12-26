@@ -29,6 +29,9 @@ namespace SimsBabi.Server
         public Npc Chauffeur;
         public Pilot Pilot;
         public byte PilotColor;
+
+        /// <summary>Depuis quand quelqu'un lui barre la route, ou 0.</summary>
+        public long HeldSince;
         public long NextSend;
 
         /// <summary>Voiture de la circulation : ni propriétaire ni chauffeur visible. Vide pour les autres.</summary>
@@ -85,7 +88,7 @@ namespace SimsBabi.Server
                 case ActionKind.RentCar:
                     CarModel rented = CarModel.Find(action.Text) ?? garage.Car;
                     // Prolonger la location ne change pas sa commune.
-                    if (rented != null && (garage.IsRented || CanWorkHere(player, rented)) && garage.Rent(rented) && garage.LineCommuneId.Length == 0) Attach(player);
+                    if (rented != null && (garage.IsRented || CanWorkHere(player, rented)) && garage.Rent(rented, action.Value) && garage.LineCommuneId.Length == 0) Attach(player);
                     return true;
                 case ActionKind.ReturnCar:
                     if (garage.IsRented && player.OwnCar != null) PutAway(player.OwnCar, "La voiture louée est rendue.");
@@ -157,11 +160,20 @@ namespace SimsBabi.Server
                 PutAway(player.OwnCar, "");
             }
             player.Walk.At(Now, out MapPoint position, out _);
+            CarModel model = player.Account.World.Garage.Car;
+            // Ni sur un passant, ni sur une autre voiture.
+            List<MapPoint> people = PeopleIn(player.Instance);
+            bool IsFree(MapPoint place) => people.TrueForAll(person => StreetMap.Distance(person, place) > model.HalfLength + 0.5f)
+                && !player.Instance.Cars.Exists(other => StreetMap.Distance(other.State.Place, place) < model.HalfLength + other.Model.HalfLength);
+            Roads roads = Roads.Of(player.District.Commune.Id);
+            CarState spot = roads.ParkNear(position, model, IsFree);
+            // Rue pleine : la place la plus proche, comme avant.
+            if (spot.Place.X == position.X && spot.Place.Y == position.Y) spot = roads.ParkNear(position, model);
             var car = new Car
             {
                 Owner = player, Model = player.Account.World.Garage.Car, Instance = player.Instance, District = player.District,
                 Riders = new Player[player.Account.World.Garage.Car.Seats],
-                State = Roads.Of(player.District.Commune.Id).ParkNear(position, player.Account.World.Garage.Car), Time = Now, HeardAt = Now
+                State = spot, Time = Now, HeardAt = Now
             };
             player.OwnCar = car;
             player.Instance.Cars.Add(car);

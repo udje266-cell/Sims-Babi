@@ -60,7 +60,7 @@ Noms validés par le créateur le 26 décembre 2026 : tous ceux de Yundemain, Ki
 Dans la rue, « voiture » tire au sort un modèle et une couleur, les mêmes sur tous les téléphones. Taxi compteur orange et woro-woro jaune, bleu ou vert : une Désiré avec lanterne.
 
 ## Voitures de prestige
-Demandées par le créateur le 26 décembre 2026. Elles ne s'obtiendront que dans UriMotor, ouverte à 100 000 000 F sur La Vague. L'application n'est pas codée et aucun prix n'est dans le jeu. Marques et noms validés par le créateur le 26 décembre 2026.
+Demandées par le créateur le 26 décembre 2026. Elles ne s'obtiennent que dans UriMotor, ouverte à 100 000 000 F sur La Vague (`CarModel.Prestige`, `PhoneMotor.cs`). Marques et noms validés par le créateur le 26 décembre 2026.
 
 | Marque | Modèle | Genre | Longueur × largeur sans rétroviseurs × hauteur (m) | Triangles | Couleurs |
 |---|---|---|---|---|---|
@@ -110,7 +110,7 @@ Séparées, charnière à l'avant. Pour une ouverture en élytre (Aventa-Dort), 
 - Les flancs restent assez lisses : la ligne d'épaule se voit peu sur les teintes foncées, surtout sur la Fantoche.
 - Bords de phares un peu crantés de très près ; au loin, roues à dix côtés et découpes dentelées.
 - Testa-Rouillée et Aventa-Dort : 10 800 et 10 600 triangles à mi-distance, un peu au-dessus des 10 000 visés.
-- Conducteur non essayé dans ces habitacles.
+- Dans une sportive, le conducteur est assis plus bas et couché en arrière (`CarModel.IsLow`), sinon sa tête traverse le toit. Vu dans la Testa-Rouillée seulement.
 
 ## Pas encore fait
 La version de près dépasse l'objectif de 25 000 triangles ; saleté, rayures, suspension, allumage des feux et ouverture des portes dans le jeu ; conduite (étape 6). La pose du conducteur n'existe que dans l'outil d'aperçu. Rien n'a été vu dans Unity ni sur téléphone.

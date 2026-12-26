@@ -255,14 +255,15 @@ namespace SimsBabi.Core.Online
         }
 
         /// <summary>La place de stationnement la plus proche d'un point.</summary>
-        public CarState ParkNear(MapPoint point, CarModel model = null)
+        /// <param name="isFree">Écarte les places où il y a déjà quelqu'un.</param>
+        public CarState ParkNear(MapPoint point, CarModel model = null, Predicate<MapPoint> isFree = null)
         {
             int best = -1;
             float nearest = float.MaxValue;
             for (int i = 0; i < parkings.Count; i++)
             {
                 float distance = StreetMap.Distance(point, parkings[i]);
-                if (distance >= nearest) continue;
+                if (distance >= nearest || isFree != null && !isFree(parkings[i])) continue;
                 // Un gbaka est plus long qu'une voiture.
                 if (model != null && !IsClear(new CarState { X = parkings[i].X, Y = parkings[i].Y, Heading = parkingHeadings[i] }, model.HalfWidth, model.HalfLength)) continue;
                 nearest = distance;

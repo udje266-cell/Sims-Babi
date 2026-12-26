@@ -38,9 +38,11 @@ namespace SimsBabi.Game
         public bool IsOpen => frame.gameObject.activeSelf;
         Phone Phone => world.Phone;
 
+        /// <param name="shapes">Pour photographier les voitures d'UriMotor.</param>
         /// <param name="onTour">Fait visiter un logement avant l'achat : son plan, puis son titre.</param>
-        public PhoneScreen(RectTransform parent, OnlineClient client, VoiceLine voice, Action<World, string> onTour)
+        public PhoneScreen(RectTransform parent, OnlineClient client, VoiceLine voice, Shapes shapes, Action<World, string> onTour)
         {
+            cars = new CarPicture(shapes);
             this.client = client;
             this.voice = voice;
             this.onTour = onTour;
@@ -109,6 +111,9 @@ namespace SimsBabi.Game
             shop.SetActive(false);
         }
 
+        /// <summary>Rend la mémoire des photos.</summary>
+        public void Release() => cars.Release();
+
         void Go(Action next)
         {
             path.Add(next);
@@ -144,7 +149,7 @@ namespace SimsBabi.Game
 
         /// <summary>Ce qui fait refaire la page. Une conversation ne refait que ses lignes, pour garder ce que l'on tape.</summary>
         string State => $"{Phone.Version} {client.FriendsVersion} {client.CircleVersion} {world.Tontine.IsActive} {world.Tontine.RoundsDone} {world.Money} {world.DirtyMoney} {world.StayUntil} {world.Debt} {world.IsOwner} {world.Commune?.Id} "
-            + $"{client.TripVersion} {client.StreetCommuneId} {client.IsDriving} {world.Garage.HasLicence} {world.Garage.Car?.Id} {world.Garage.Rides} {world.Garage.Deliveries} {kitchens?.IsCompleted} "
+            + $"{client.TripVersion} {client.StreetCommuneId} {client.IsDriving} {world.Garage.HasLicence} {world.Garage.HasMotor} {world.Garage.IsRented} {world.Garage.Color} {world.Garage.Car?.Id} {world.Garage.Rides} {world.Garage.Deliveries} {kitchens?.IsCompleted} "
             + $"{world.SiteCommune?.Id} {world.SiteStage} {world.WorksUntil}";
 
         public void Tick(GameClock now)
@@ -249,6 +254,8 @@ namespace SimsBabi.Game
             App("UriGo", "voiture", RideColor, ShowRides, true, client.Trip != null && client.Trip.Service == Service.UriGo ? 1 : 0);
             App("UriDeliver", "colis", MealColor, ShowMeals, true, client.Trip != null && client.Trip.IsDelivery ? 1 : 0);
             App("Immo", "maison", EstateColor, ShowEstate, true);
+            // Rien n'annonce UriMotor avant que le serveur l'ouvre.
+            if (world.Garage.HasMotor) App("UriMotor", "voiture", MotorColor, ShowMotor, true);
         }
 
         // ---------------------------------------------------------------- Contacts et appels

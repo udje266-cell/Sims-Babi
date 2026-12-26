@@ -66,7 +66,7 @@ namespace SimsBabi.Core
         [Serializable]
         public sealed class GarageState
         {
-            public bool hasLicence, isLent;
+            public bool hasLicence, isLent, hasMotor;
             public int examStep, mistakes, examSeed, color;
             public string car = "";
 
