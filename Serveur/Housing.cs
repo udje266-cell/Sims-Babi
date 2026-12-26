@@ -17,6 +17,7 @@ namespace SimsBabi.Server
                 case ActionKind.Build:
                 case ActionKind.SellLand:
                 case ActionKind.MoveIn:
+                case ActionKind.Extend:
                 case ActionKind.BuyHome:
                 case ActionKind.BookStay:
                 case ActionKind.SellHome:
@@ -27,17 +28,24 @@ namespace SimsBabi.Server
             if (!world.Phone.HasSim || !world.Phone.UseApp()) return true;
 
             Commune commune = world.City.Find(action.Text);
-            int type = action.Value & 3, detail = action.Value >> 2;
+            if (action.Value < 0) return true;
+            HousingType type = Estate.DecodeType(action.Value);
+            int detail = Estate.DecodeDetail(action.Value);
+            if ((int)type >= Housing.TotalCount) return true;
             switch (action.Kind)
             {
                 case ActionKind.BuyHome:
-                    if (commune != null) world.BuyHome(commune, (HousingType)type, detail == 1);
+                    if (commune != null) world.BuyHome(commune, type, detail == 1);
                     break;
                 case ActionKind.BookStay:
-                    if (commune != null) world.BookStay(commune, (HousingType)type, detail);
+                    if (commune != null) world.BookStay(commune, type, detail);
                     break;
                 case ActionKind.BuyLand:
-                    if (commune != null) world.BuyLand(commune, (HousingType)type);
+                    if (commune != null) world.BuyLand(commune, type);
+                    break;
+                case ActionKind.Extend:
+                    ExtensionOffer extension = Mansions.OfferOf((HomeParts)action.Value);
+                    if (extension != null) world.Extend(extension);
                     break;
                 case ActionKind.Build: world.Build(); break;
                 case ActionKind.SellLand: world.SellLand(); break;

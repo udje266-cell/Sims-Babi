@@ -13,6 +13,8 @@ namespace SimsBabi.Game
 
         ClipPlayer player;
         Transform body;
+        bool isShown = true;
+        float floor;
 
         public SimAgent Sim { get; private set; }
 
@@ -28,17 +30,20 @@ namespace SimsBabi.Game
         void OnDestroy() => player?.Dispose();
 
         /// <param name="now">Heure du serveur, en millisecondes.</param>
-        public void Tick(long now)
+        public void Tick(long now, HouseView house)
         {
             Sim.Follow(now);
+            // Derrière les portes de l'ascenseur, on ne le voit plus.
+            isShown = !Sim.IsInLift && house.IsShown(Sim.Cell);
+            floor = house.HeightOf(Sim.Cell.Level) + Sim.Climb * Shapes.StoreyHeight;
             Refresh(1f - Mathf.Exp(-12f * Time.deltaTime));
         }
 
         void Refresh(float blend)
         {
-            bool visible = Sim.IsHome;
+            bool visible = Sim.IsHome && isShown;
             if (body.gameObject.activeSelf != visible) body.gameObject.SetActive(visible);
-            transform.localPosition = new Vector3(Sim.X, 0f, Sim.Y);
+            transform.localPosition = new Vector3(Sim.X, floor, Sim.Y);
             if (!visible) return;
 
             Vector3 position = Vector3.zero;
@@ -56,6 +61,7 @@ namespace SimsBabi.Game
             {
                 Furniture item = Sim.Current.Furniture;
                 Vector3 onItem = Shapes.CenterOf(item) - transform.localPosition;
+                onItem.y = 0f;
                 Quaternion itemRotation = Shapes.ToRotation(item.Rotation);
                 switch (item.Definition.Id)
                 {
@@ -84,6 +90,12 @@ namespace SimsBabi.Game
                         position = onItem;
                         rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
                         break;
+                    case "pool":
+                    case "small_pool":
+                        // Dans l'eau jusqu'à la poitrine : le reste passe sous le bassin.
+                        position = onItem + new Vector3(-0.7f + 1.4f * Sim.Seat, -1.05f, 0f);
+                        rotation = Quaternion.Euler(0f, 205f, 0f);
+                        break;
                     case "radio":
                         clip = "Clap";
                         rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
@@ -101,7 +113,7 @@ namespace SimsBabi.Game
         {
             distance = float.MaxValue;
             var bounds = new Bounds(transform.position + Vector3.up * 0.85f, new Vector3(0.6f, 1.7f, 0.6f));
-            return Sim.IsHome && bounds.IntersectRay(ray, out distance);
+            return Sim.IsHome && isShown && bounds.IntersectRay(ray, out distance);
         }
     }
 }

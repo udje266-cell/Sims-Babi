@@ -52,7 +52,8 @@ namespace SimsBabi.Core
         public override int GetHashCode() => (((X * 397) ^ Y) * 397) ^ (Vertical ? 1 : 0) ^ (Level << 20);
     }
 
-    public enum WallKind : byte { Plain, Door, Window }
+    /// <summary>Rail : le garde-corps d'une terrasse, à l'étage.</summary>
+    public enum WallKind : byte { Plain, Door, Window, Rail }
 
     /// <summary>L'aspect d'un mur : ouverture, modèle de cette ouverture, et peinture de chaque côté (0 = celle d'origine).</summary>
     public readonly struct WallLook : IEquatable<WallLook>
@@ -94,6 +95,10 @@ namespace SimsBabi.Core
         /// <summary>Passages d'un niveau à l'autre, dans les deux sens. Ils ne s'enregistrent pas : le meuble qui les ouvre les remet.</summary>
         readonly Dictionary<Cell, Cell> links = new Dictionary<Cell, Cell>();
 
+        /// <summary>Marches ou trémie de l'escalier, et arrêts de l'ascenseur. Eux non plus ne s'enregistrent pas : HomeTemplate.AddPassages les remet.</summary>
+        readonly HashSet<Cell> wells = new HashSet<Cell>();
+        readonly List<Cell> lift = new List<Cell>();
+
         /// <summary>Niveaux construits, du sous-sol au dernier étage.</summary>
         public int LowestLevel { get; set; }
         public int HighestLevel { get; set; }
@@ -125,7 +130,7 @@ namespace SimsBabi.Core
         public bool HasLevel(int level) => level >= LowestLevel && level <= HighestLevel;
 
         /// <summary>Une case où l'on peut marcher. Aux autres niveaux, il n'y a rien autour des pièces.</summary>
-        public bool IsFree(Cell c) => Contains(c) && !blocked.Contains(c) && (c.Level == 0 || IsIndoor(c));
+        public bool IsFree(Cell c) => Contains(c) && !blocked.Contains(c) && !wells.Contains(c) && (c.Level == 0 || IsIndoor(c));
         public bool IsIndoor(Cell c) => floors.ContainsKey(c);
         public byte FloorOf(Cell c) => floors.TryGetValue(c, out byte style) ? style : (byte)0;
 
@@ -150,7 +155,26 @@ namespace SimsBabi.Core
             foreach (Cell direction in Directions)
                 if (CanStep(from, from + direction)) yield return from + direction;
             if (links.TryGetValue(from, out Cell other)) yield return other;
+            if (IsLiftOn && lift.Contains(from))
+                foreach (Cell stop in lift)
+                    if (stop != from) yield return stop;
         }
+
+        /// <summary>Le courant fait marcher l'ascenseur ; sans lui, il reste l'escalier.</summary>
+        public bool IsLiftOn { get; set; } = true;
+        public IReadOnlyDictionary<Cell, Cell> Links => links;
+        public IReadOnlyList<Cell> Lift => lift;
+        public void AddLift(Cell stop) => lift.Add(stop);
+
+        /// <summary>Case d'où l'on change de niveau : rien ne doit la boucher.</summary>
+        public bool IsPassage(Cell c) => links.ContainsKey(c) || lift.Contains(c);
+
+        /// <summary>On n'y pose rien et on ne marche pas dessus.</summary>
+        public bool IsWell(Cell c) => wells.Contains(c);
+        public void SetWell(Cell c) => wells.Add(c);
+
+        /// <summary>Un toit-terrasse a un sol, mais ni toit ni façade.</summary>
+        public bool IsRoom(Cell c) => IsIndoor(c) && FloorOf(c) != Finish.Deck;
 
         public void Link(Cell a, Cell b)
         {
@@ -200,6 +224,9 @@ namespace SimsBabi.Core
             foreach (KeyValuePair<WallEdge, WallLook> wall in walls) copy.walls.Add(wall.Key, wall.Value);
             foreach (KeyValuePair<Cell, byte> floor in floors) copy.floors.Add(floor.Key, floor.Value);
             foreach (KeyValuePair<Cell, Cell> link in links) copy.links.Add(link.Key, link.Value);
+            foreach (Cell c in wells) copy.wells.Add(c);
+            copy.lift.AddRange(lift);
+            copy.IsLiftOn = IsLiftOn;
             return copy;
         }
     }

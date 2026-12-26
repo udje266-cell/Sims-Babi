@@ -61,7 +61,7 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Un tas de sable et une pile de parpaings, à côté de la maison.</summary>
-        static void AddSupplies(MeshBuilder builder, Shapes shapes, Vector3 corner)
+        public static void AddSupplies(MeshBuilder builder, Shapes shapes, Vector3 corner)
         {
             Material sand = shapes.GetMaterial(Sand), block = shapes.GetMaterial(Block, "crepi");
             for (int i = 0; i < 4; i++) builder.Box(sand, corner + new Vector3(0f, 0.09f + i * 0.17f, -0.6f), new Vector3(1.5f - i * 0.36f, 0.18f, 1.3f - i * 0.32f));

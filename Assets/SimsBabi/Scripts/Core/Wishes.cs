@@ -73,7 +73,7 @@ namespace SimsBabi.Core
                 Measure = w => w.Owns("tv") ? 1 : 0, CanCome = w => !w.Owns("tv") },
             new Wish { Id = "meubles", Text = "Acheter 2 meubles", Icon = "meuble", Theme = WishTheme.Home, Reward = 2000, Deed = Buy, Target = 2 },
             new Wish { Id = "logement", Text = "Améliorer mon logement", Icon = "maison", Theme = WishTheme.Home, Reward = 15000,
-                Deed = Bigger, CanCome = w => w.Housing != HousingType.Villa },
+                Deed = Bigger, CanCome = w => w.Housing < HousingType.Villa },
 
             new Wish { Id = "marche", Text = "Faire le marché", Icon = "courses", Theme = WishTheme.Food, Reward = 1000, Deed = "marche" },
             new Wish { Id = "cuisiner", Text = "Cuisiner 3 repas", Icon = "cuisine", Theme = WishTheme.Food, Reward = 2000,

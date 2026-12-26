@@ -10,6 +10,7 @@ namespace SimsBabi.Game
     /// <summary>
     /// Affiche un niveau de la maison : sols, murs et meubles. Les murs qui cachent une pièce
     /// à la caméra sont coupés bas, les autres gardent leur vraie hauteur.
+    /// Le niveau montré est toujours à la hauteur zéro ; sa façade et le jardin sont dessinés dessous.
     /// </summary>
     public sealed class HouseView : MonoBehaviour
     {
@@ -61,7 +62,7 @@ namespace SimsBabi.Game
             if (level == Level && walls == wallView) return;
             Level = level;
             wallView = walls;
-            foreach (KeyValuePair<Furniture, GameObject> item in items) item.Value.SetActive(item.Key.Origin.Level == level);
+            foreach (KeyValuePair<Furniture, GameObject> item in items) Place(item.Key, item.Value);
             Rebuild();
         }
 
@@ -88,7 +89,49 @@ namespace SimsBabi.Game
             if (world.Stage >= BuildStage.Walls)
                 foreach (WallEdge edge in world.Grid.Walls)
                     if (edge.Level == Level) house.AddWall(edge, IsLow(edge));
+            if (!isBare) MansionParts.AddPassages(builder, shapes, world.Grid, Level);
+            // Autour du sous-sol, la terre.
+            if (Level < 0) builder.Floor(shapes.GetMaterial(new Color(0.9f, 0.86f, 0.82f), "laterite"), -60f, -60f, 80f, 80f, -0.02f, 0.25f);
+            if (world.Extension != HomeParts.None && Level == 0) Worksite.AddSupplies(builder, shapes, new Vector3(17f, 0f, 1.6f));
             builder.Build(shell.transform);
+            for (int below = 0; below < Level; below++) AddStoreyBelow(below);
+        }
+
+        /// <summary>Un étage du dessous, fermé : on n'en voit que la façade, et l'escalier par sa trémie.</summary>
+        void AddStoreyBelow(int level)
+        {
+            var root = new GameObject("Étage du dessous");
+            root.transform.SetParent(shell.transform, false);
+            root.transform.localPosition = Vector3.up * HeightOf(level);
+            var builder = new MeshBuilder();
+            var house = new HouseShell(builder, shapes, world.Grid, HouseShell.OriginalPaint(world)) { IsClosed = true };
+            foreach (WallEdge edge in world.Grid.Walls)
+            {
+                if (edge.Level != level || world.Grid.IsRoom(edge.SideA) == world.Grid.IsRoom(edge.SideB) && world.Grid.LookOf(edge).Kind != WallKind.Rail) continue;
+                house.AddWall(edge, false);
+                MansionParts.AddSlab(builder, shapes, edge);
+            }
+            house.AddRoof(level);
+            if (level == Level - 1)
+            {
+                house.AddFloors(level);
+                MansionParts.AddPassages(builder, shapes, world.Grid, level);
+            }
+            builder.Build(root.transform);
+        }
+
+        /// <summary>Hauteur d'un niveau par rapport à celui que l'on regarde.</summary>
+        public float HeightOf(int level) => (level - Level) * Shapes.StoreyHeight;
+
+        /// <summary>On voit le niveau choisi, et le jardin depuis tous les étages.</summary>
+        public bool IsShown(Cell cell) => cell.Level == Level || cell.Level == 0 && Level > 0 && !world.Grid.IsIndoor(cell);
+
+        Vector3 CenterOf(Furniture item) => Shapes.CenterOf(item) + Vector3.up * HeightOf(item.Origin.Level);
+
+        void Place(Furniture item, GameObject model)
+        {
+            model.SetActive(IsShown(item.Origin));
+            model.transform.localPosition = CenterOf(item);
         }
 
         /// <summary>Coupé bas s'il cache une pièce à la caméra.</summary>
@@ -101,14 +144,15 @@ namespace SimsBabi.Game
 
         void AddFurniture(Furniture item)
         {
-            GameObject model = shapes.AddModel(transform, item.Definition.Id, Shapes.CenterOf(item), item.Rotation * 90f);
-            model.SetActive(item.Origin.Level == Level);
+            GameObject model = item.Definition.IsPool ? MansionParts.CreatePool(transform, shapes, item.SizeX, item.SizeY)
+                : shapes.AddModel(transform, item.Definition.Id, Shapes.CenterOf(item), item.Rotation * 90f);
+            Place(item, model);
             items.Add(item, model);
         }
 
         void RemoveFurniture(Furniture item)
         {
-            if (items.Remove(item, out GameObject root)) Destroy(root);
+            if (items.Remove(item, out GameObject root)) MeshBuilder.Clear(root);
         }
 
         /// <summary>Meuble touché par un rayon, le plus proche d'abord.</summary>
@@ -118,8 +162,8 @@ namespace SimsBabi.Game
             distance = float.MaxValue;
             foreach (Furniture item in world.Furniture)
             {
-                if (item.Origin.Level != Level) continue;
-                var bounds = new Bounds(Shapes.CenterOf(item) + Vector3.up * 0.5f, new Vector3(item.SizeX * 0.9f, 1f, item.SizeY * 0.9f));
+                if (!IsShown(item.Origin)) continue;
+                var bounds = new Bounds(CenterOf(item) + Vector3.up * 0.5f, new Vector3(item.SizeX * 0.9f, 1f, item.SizeY * 0.9f));
                 if (!bounds.IntersectRay(ray, out float d) || d >= distance) continue;
                 distance = d;
                 best = item;

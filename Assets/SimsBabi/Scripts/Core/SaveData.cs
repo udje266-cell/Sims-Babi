@@ -36,7 +36,7 @@ namespace SimsBabi.Core
         public sealed class Place
         {
             public string communeId = "";
-            public int housing, bill;
+            public int housing, bill, parts;
             public List<Item> furniture = new List<Item>();
             public List<Wall> walls = new List<Wall>();
             public List<Floor> floors = new List<Floor>();
@@ -55,7 +55,7 @@ namespace SimsBabi.Core
         public sealed class WaveState
         {
             public bool isOpen, isVerified, getsSalary, hasFront;
-            public int balance, nextId = 1, moved, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
+            public int balance, best, nextId = 1, moved, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
             public double openedAt, blockedUntil;
             public List<WaveEntry> history = new List<WaveEntry>();
         }
@@ -108,6 +108,9 @@ namespace SimsBabi.Core
         public string siteCommuneId = "";
         public int siteHousing, siteStage;
         public double worksUntil;
+        /// <summary>Niveaux et équipements de la maison, puis l'agrandissement en cours et sa fin (voir Mansions).</summary>
+        public int homeParts, extension;
+        public double extensionUntil;
         public Place main = new Place();
         public string handsetId = "";
         public List<SimCard> sims = new List<SimCard>();

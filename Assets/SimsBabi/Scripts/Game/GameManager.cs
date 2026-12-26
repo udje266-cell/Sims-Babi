@@ -38,6 +38,7 @@ namespace SimsBabi.Game
         GameObject tourBar;
         World visited;
         HomeHud homeHud;
+        FloorPicker floors;
         Texture face;
         Sheet sheet;
         PhoneScreen phone;
@@ -209,6 +210,7 @@ namespace SimsBabi.Game
             cars.Clear();
             home = null;
             homeHud = null;
+            floors = null;
             Destroy(face);
             map = null;
             shownEvent = null;
@@ -233,6 +235,7 @@ namespace SimsBabi.Game
                     client.IsLinked = true;
                     overlay.Say("Ton compte est lié à Google.");
                 }), phone.Toggle);
+            floors = new FloorPicker(screens);
             client.World.HomeChanged += CloseMap;
             isInStreet = false;
             home.Show(true);
@@ -364,6 +367,7 @@ namespace SimsBabi.Game
             else if (isInStreet) TickStreet(clock);
             else if (visit != null) TickVisit(clock);
             else TickHome(clock);
+            floors.Tick(tour != null ? tour : isInStreet || map != null ? null : visit != null ? visit : home);
         }
 
         void ShowEvents()

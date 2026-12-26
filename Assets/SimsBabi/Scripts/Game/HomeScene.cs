@@ -9,8 +9,6 @@ namespace SimsBabi.Game
     /// <summary>Une maison en 3D, la sienne ou celle d'un ami : décor, habitants et gestes. Tout ordre part au serveur, l'affichage suit sa réponse.</summary>
     public sealed class HomeScene : MonoBehaviour
     {
-        static readonly Vector2 Lot = new Vector2(HomeTemplate.LotWidth - 1, HomeTemplate.LotHeight - 1);
-
         readonly List<SimView> simViews = new List<SimView>();
         OnlineClient client;
         World world;
@@ -26,6 +24,12 @@ namespace SimsBabi.Game
         Neighbourhood neighbourhood;
 
         public BuildMode Build { get; private set; }
+
+        /// <summary>Niveau montré. Une visite change d'étage comme la maison du joueur.</summary>
+        public int Level => Build.Level;
+        public int LowestLevel => world.HasHome ? world.Grid.LowestLevel : 0;
+        public int HighestLevel => world.HasHome ? world.Grid.HighestLevel : 0;
+        public void SetLevel(int level) => Build.SelectLevel(level);
 
         /// <param name="shownWorld">La partie du joueur, ou celle de l'ami chez qui il est.</param>
         /// <param name="onPersonTapped">Touche d'un autre joueur ; null pour lui parler tout de suite.</param>
@@ -64,7 +68,7 @@ namespace SimsBabi.Game
             neighbourhood = null;
             if (!world.HasHome) return;
             neighbourhood = CreateChild<Neighbourhood>("Quartier");
-            neighbourhood.Initialize(world.Commune, shapes);
+            neighbourhood.Initialize(world.Commune, shapes, HomeTemplate.LotWidthOf(world.Housing));
             house = CreateChild<HouseView>("Murs et meubles");
             house.Initialize(world, shapes);
         }
@@ -80,7 +84,10 @@ namespace SimsBabi.Game
         {
             Build.SetActive(false);
             gameObject.SetActive(visible);
-            if (visible) cameraRig.LookAt(new Vector3(6.5f, 0f, 5f), 28f, 44f, 14f);
+            if (!visible) return;
+            // Une maison de luxe se regarde d'un peu plus loin, jardin compris.
+            if (Mansions.IsMansion(world.Housing)) cameraRig.LookAt(new Vector3(10.5f, 0f, 4.5f), 18f, 47f, 21f);
+            else cameraRig.LookAt(new Vector3(6.5f, 0f, 5f), 28f, 44f, 14f);
         }
 
         void RefreshSims()
@@ -108,19 +115,18 @@ namespace SimsBabi.Game
             RefreshSims();
             Vector3? point = gestures.Held || gestures.Tapped ? GroundPoint(gestures.Position) : null;
             FollowMyLevel();
+            if (!world.Grid.HasLevel(Build.Level)) Build.SelectLevel(0);
             house.Show(Build.Level, Build.Walls);
+            // Le niveau montré reste à hauteur zéro : c'est le quartier qui descend.
+            neighbourhood.transform.localPosition = Vector3.up * house.HeightOf(0);
+            if (neighbourhood.gameObject.activeSelf != Build.Level >= 0) neighbourhood.gameObject.SetActive(Build.Level >= 0);
             if (Build.Active) Build.Tick(gestures, view.ScreenPointToRay(gestures.Position), point, house);
-            cameraRig.Pan(gestures, Lot, !Build.IsMovingPreview);
+            cameraRig.Pan(gestures, new Vector2(HomeTemplate.LotWidthOf(world.Housing) - 1, HomeTemplate.LotHeight - 1), !Build.IsMovingPreview);
             if (!Build.Active && !IsTour && gestures.Tapped) Tap(view.ScreenPointToRay(gestures.Position), point);
 
             house.SetViewDirection(cameraRig.Forward);
             neighbourhood.Reveal(view.transform.position, cameraRig.Target);
-            foreach (SimView sim in simViews)
-            {
-                sim.Tick(client.Now);
-                bool isHere = sim.Sim.Cell.Level == house.Level;
-                if (sim.gameObject.activeSelf != isHere) sim.gameObject.SetActive(isHere);
-            }
+            foreach (SimView sim in simViews) sim.Tick(client.Now, house);
         }
 
         /// <summary>Quand on change d'étage, la vue suit.</summary>
@@ -140,7 +146,7 @@ namespace SimsBabi.Game
             SimView touched = null;
             foreach (SimView sim in simViews)
             {
-                if (sim.Sim.Cell.Level != house.Level || !sim.IsHit(ray, out float distance) || distance >= nearest) continue;
+                if (!sim.IsHit(ray, out float distance) || distance >= nearest) continue;
                 nearest = distance;
                 touched = sim;
             }

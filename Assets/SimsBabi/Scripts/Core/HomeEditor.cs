@@ -44,7 +44,7 @@ namespace SimsBabi.Core
         public int RedoCount { get; private set; }
 
         /// <summary>Prix d'un mètre carré de plus : celui des logements de la commune.</summary>
-        public int LandCellPrice => Commune == null ? 0 : Estate.Price(Commune, Housing, false) / Estate.Area(Housing) / 1000 * 1000;
+        public int LandCellPrice => Commune == null ? 0 : Estate.Price(Commune, Housing, false) / (Mansions.IsMansion(Housing) ? Mansions.Area(Mansions.PartsOf(Commune, Housing)) : Estate.Area(Housing)) / 1000 * 1000;
 
         // ---------------------------------------------------------------- Préparer
 
@@ -116,6 +116,7 @@ namespace SimsBabi.Core
         {
             Furniture item = FurnitureAt(edge.SideA);
             if (item != null && item.Covers(edge.SideB)) return "Un meuble gêne.";
+            if (Grid.IsWell(edge.SideA) && Grid.IsWell(edge.SideB)) return "L'escalier passe là.";
             foreach (SimAgent sim in sims)
             {
                 // Position réelle, pas la case : un pas interrompu peut encore franchir ce bord.

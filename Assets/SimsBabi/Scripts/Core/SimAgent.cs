@@ -48,6 +48,9 @@ namespace SimsBabi.Core
         /// <summary>Niveau de la maison où il se tient.</summary>
         public int Level;
 
+        /// <summary>Niveau au bout du trajet : un trajet s'arrête à la sortie de l'escalier ou de l'ascenseur, puis un autre reprend.</summary>
+        public int NextLevel;
+
         /// <summary>Activité en cours ; vide pour le travail.</summary>
         public string Activity = "";
 
@@ -91,6 +94,7 @@ namespace SimsBabi.Core
         float needGained;
         SimState state;
         Walk shownWalk;
+        int shownNextLevel;
         int shownQueue;
 
         public string Name { get; }
@@ -120,6 +124,13 @@ namespace SimsBabi.Core
             }
         }
         public SimOrder Current { get; private set; }
+        /// <summary>Temps déjà passé dans l'ascenseur, en minutes de jeu.</summary>
+        float liftMinutes;
+
+        /// <summary>Sur le téléphone : hauteur dans l'escalier, en étages (négative en descendant), et vrai derrière les portes de l'ascenseur.</summary>
+        public float Climb { get; private set; }
+        public bool IsInLift { get; private set; }
+
         public int QueuedCount => shownWalk != null ? shownQueue : queue.Count;
 
         /// <summary>Sur le téléphone seulement : vrai pendant qu'il marche à l'écran.</summary>
@@ -307,7 +318,7 @@ namespace SimsBabi.Core
 
         bool PlanPath()
         {
-            path = Pathfinder.Find(world.Grid, Cell, Goals());
+            path = world.Route(Cell, Goals());
             pathIndex = 0;
             pathVersion = world.Grid.Version;
             if (path == null)
@@ -373,10 +384,12 @@ namespace SimsBabi.Core
             while (pathIndex < path.Count)
             {
                 Cell next = path[pathIndex];
-                if (next.DistanceTo(Cell) > 0) Facing = new Cell(next.X - Cell.X, next.Y - Cell.Y);
-                if (!MoveTowards(next, ref minutes)) return;
+                if (next.DistanceTo(Cell) > 0) Facing = new Cell(Math.Sign(next.X - Cell.X), Math.Sign(next.Y - Cell.Y));
+                bool changesLevel = next.Level != Cell.Level, isLift = changesLevel && next.DistanceTo(Cell) == 0;
+                if (isLift ? !RideLift(ref minutes) : !MoveTowards(next, ref minutes)) return;
 
                 Cell = next;
+                if (changesLevel) world.PoseVersion++;
                 pathIndex++;
                 if (pathVersion != world.Grid.Version && !PlanPath())
                 {
@@ -385,6 +398,22 @@ namespace SimsBabi.Core
                 }
             }
             Arrive();
+        }
+
+        /// <summary>Le temps de l'ascenseur, le même quel que soit l'étage. Vrai quand il est arrivé.</summary>
+        bool RideLift(ref float minutes)
+        {
+            const float ride = 4f / CellsPerMinute;
+            float left = ride - liftMinutes;
+            if (left > minutes)
+            {
+                liftMinutes += minutes;
+                minutes = 0f;
+                return false;
+            }
+            minutes -= left;
+            liftMinutes = 0f;
+            return true;
         }
 
         /// <summary>Avance vers le centre d'une case et rend le temps restant. Vrai si on y est.</summary>
@@ -559,13 +588,19 @@ namespace SimsBabi.Core
         internal SimPose Pose(long now)
         {
             var points = new List<MapPoint> { new MapPoint(X, Y) };
+            int nextLevel = Cell.Level;
             if (State == SimState.Walking)
-                for (int i = pathIndex; i < path.Count; i++) points.Add(new MapPoint(path[i].X, path[i].Y));
+                for (int i = pathIndex; i < path.Count; i++)
+                {
+                    points.Add(new MapPoint(path[i].X, path[i].Y));
+                    nextLevel = path[i].Level;
+                    if (nextLevel != Cell.Level) break;
+                }
             else if (X != Cell.X || Y != Cell.Y) points.Add(new MapPoint(Cell.X, Cell.Y));
 
             var pose = new SimPose
             {
-                Name = Name, IsGuest = IsGuest, Id = Id, Look = Look, State = State, Level = Cell.Level, Queued = queue.Count, Facing = Facing, Walk = new Walk(points.ToArray(), now)
+                Name = Name, IsGuest = IsGuest, Id = Id, Look = Look, State = State, Level = Cell.Level, NextLevel = nextLevel, Queued = queue.Count, Facing = Facing, Walk = new Walk(points.ToArray(), now)
             };
             if (Current?.Activity != null) pose.Activity = Current.Activity.Id;
             for (int i = 0; i < world.Furniture.Count; i++)
@@ -589,6 +624,7 @@ namespace SimsBabi.Core
             Facing = pose.Facing;
             Cell = Cell.At(pose.Level);
             shownWalk = pose.Walk;
+            shownNextLevel = pose.NextLevel;
             shownQueue = pose.Queued;
         }
 
@@ -600,6 +636,11 @@ namespace SimsBabi.Core
             X = position.X;
             Y = position.Y;
             Cell = new Cell((int)Math.Round(X), (int)Math.Round(Y), Cell.Level);
+            float length = 0f, step = shownNextLevel == Cell.Level ? 0f : shownWalk.LastStep(now, out length);
+            IsInLift = step > 0f && length < 0.5f;
+            // Dans l'escalier : une demi-case à plat, les marches, puis une demi-case à plat.
+            float rise = step * length <= 0.5f ? 0f : Math.Min(1f, (step * length - 0.5f) / Math.Max(1f, length - 1f));
+            Climb = (shownNextLevel - Cell.Level) * rise;
             if (IsMoving) Facing = new Cell(Math.Sign(Math.Round(direction.X)), Math.Sign(Math.Round(direction.Y)));
         }
 
@@ -627,6 +668,7 @@ namespace SimsBabi.Core
 
         void StopCurrent()
         {
+            liftMinutes = 0f;
             Current?.Furniture?.Release(this);
 
             // Le pas entamé est mené à son terme : la case d'arrivée devient la case courante.

@@ -27,6 +27,9 @@ namespace SimsBabi.Core
         public bool UsesGas;
         public bool NeedsPower;
 
+        /// <summary>Entretien par mois, ajouté aux factures.</summary>
+        public int Upkeep;
+
         /// <summary>Points d'ambiance ajoutés à la maison.</summary>
         public int Decor;
 
@@ -35,6 +38,8 @@ namespace SimsBabi.Core
 
         /// <summary>Lit et douche : un ami demande avant de s'en servir.</summary>
         public bool IsPrivate => Need == NeedType.Energy || Need == NeedType.Hygiene;
+
+        public bool IsPool => Upkeep > 0;
 
         public bool IsUsable => Need.HasValue || IncomePerHour > 0;
 
@@ -71,9 +76,20 @@ namespace SimsBabi.Core
             new FurnitureDefinition { Id = "lamp", Name = "Lampadaire", Price = 15000, NeedsPower = true, Decor = 1 },
         };
 
+        /// <summary>Construit avec la maison : ne s'achète pas au catalogue et ne se déplace pas.</summary>
+        public static readonly IReadOnlyList<FurnitureDefinition> Fixtures = new[]
+        {
+            new FurnitureDefinition { Id = "pool", Name = "Grande piscine", ActionLabel = "Se baigne", Width = 4, Depth = 6, Seats = 4,
+                Need = NeedType.Fun, GainPerHour = 80f, Upkeep = 60000, Decor = 5 },
+            new FurnitureDefinition { Id = "small_pool", Name = "Piscine", ActionLabel = "Se baigne", Width = 3, Depth = 4, Seats = 3,
+                Need = NeedType.Fun, GainPerHour = 65f, Upkeep = 40000, Decor = 3 },
+        };
+
         public static FurnitureDefinition Get(string id)
         {
             foreach (FurnitureDefinition d in All)
+                if (d.Id == id) return d;
+            foreach (FurnitureDefinition d in Fixtures)
                 if (d.Id == id) return d;
             throw new KeyNotFoundException($"Meuble inconnu : {id}");
         }

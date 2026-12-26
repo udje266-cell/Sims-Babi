@@ -94,6 +94,9 @@ namespace SimsBabi.Game
             return skin;
         }
 
+        /// <summary>D'un sol au suivant, dalle comprise.</summary>
+        public const float StoreyHeight = 2.7f;
+
         public static Cell ToCell(Vector3 point) => new Cell(Mathf.RoundToInt(point.x), Mathf.RoundToInt(point.z));
 
         public static Quaternion ToRotation(int quarterTurns) => Quaternion.Euler(0f, quarterTurns * 90f, 0f);

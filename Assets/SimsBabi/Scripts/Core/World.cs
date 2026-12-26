@@ -89,6 +89,9 @@ namespace SimsBabi.Core
         public Commune Commune { get; private set; }
         public HousingType Housing { get; private set; }
 
+        /// <summary>Niveaux et équipements du logement actuel ; rien de tout ça avant la villa basse.</summary>
+        public HomeParts Parts { get; private set; }
+
         /// <summary>Loyer mensuel ; 0 quand on est hébergé par la famille.</summary>
         public int Rent { get; private set; }
         public int Deposit { get; private set; }
@@ -187,6 +190,7 @@ namespace SimsBabi.Core
                 Clock.Advance(step);
                 Law.Tick(before);
                 UpdateWorks();
+                UpdateExtension();
                 if (HasHome) Live(step);
                 else lastDay = Clock.Day;
             }
@@ -377,6 +381,7 @@ namespace SimsBabi.Core
             Money += Math.Max(0, Deposit - Debt) + HomeResale;
             Debt = Deposit = UnpaidMonths = Rent = HomePrice = 0;
             IsOwner = false;
+            ForgetExtension();
         }
 
         /// <summary>Tout le monde s'arrête et les invités partent, avant de changer de logement.</summary>
@@ -401,6 +406,7 @@ namespace SimsBabi.Core
             Housing = type;
             // D'abord devant la porte : personne ne doit se trouver là où un meuble va être posé.
             Player.Teleport(HomeTemplate.Entrance);
+            Parts = Mansions.PartsOf(commune, type);
             BuildLot(type, fitting);
             HomeVersion++;
             HomeChanged?.Invoke();
@@ -410,7 +416,7 @@ namespace SimsBabi.Core
         {
             furniture.Clear();
             ForgetEdits();
-            Grid = new HouseGrid(HomeTemplate.LotWidth, HomeTemplate.LotHeight);
+            Grid = HomeTemplate.EmptyLot(type);
             HomeTemplate.Build(this, type, fitting);
         }
 
@@ -428,10 +434,13 @@ namespace SimsBabi.Core
             {
                 if (IsStaying) return main.bill;
                 if (IsWithFamily || !HasHome) return 0;
-                int devices = 0;
+                int devices = 0, upkeep = 0;
                 foreach (Furniture item in furniture)
+                {
                     if (item.Definition.NeedsPower) devices++;
-                return WaterBill + PowerBaseBill + PowerBillPerDevice * devices;
+                    upkeep += item.Definition.Upkeep;
+                }
+                return WaterBill + PowerBaseBill + PowerBillPerDevice * devices + upkeep;
             }
         }
 
@@ -766,6 +775,8 @@ namespace SimsBabi.Core
                 if (!Grid.Contains(c)) return "Hors du terrain.";
                 if (!Grid.IsFree(c)) return "Emplacement occupé.";
                 if (c == HomeTemplate.Entrance) return "Ça bloquerait l'entrée.";
+                if (Grid.IsPassage(c)) return "Il faut laisser passer ici.";
+                if (Extension != HomeParts.None && Mansions.Footprint(Extension, Parts).Contains(c)) return "C'est réservé aux travaux.";
                 foreach (SimAgent sim in sims)
                     if (sim.IsHome && (sim.Cell == c || sim.NextCell == c)) return $"{sim.Name} est là.";
                 foreach (Cell direction in HouseGrid.Directions)
@@ -938,13 +949,22 @@ namespace SimsBabi.Core
 
         // ---------------------------------------------------------------- Sauvegarde
 
+        static SaveData.Wall SavedWall(HouseGrid grid, WallEdge wall)
+        {
+            WallLook look = grid.LookOf(wall);
+            return new SaveData.Wall
+            {
+                x = wall.X, y = wall.Y, level = wall.Level, vertical = wall.Vertical, kind = (int)look.Kind, style = look.Style, paintA = look.PaintA, paintB = look.PaintB
+            };
+        }
+
         public SaveData Save()
         {
             var data = new SaveData
             {
                 cityId = City.Id, playerName = Player.Name, totalMinutes = Clock.TotalMinutes,
                 money = Money, provisions = Provisions, gas = gas, studyField = Study != null ? StudyField.Index : -1, lessonsDone = LessonsDone,
-                communeId = HasHome ? Commune.Id : "", housing = (int)Housing, rent = Rent, deposit = Deposit,
+                communeId = HasHome ? Commune.Id : "", housing = (int)Housing, homeParts = (int)Parts, rent = Rent, deposit = Deposit,
                 debt = Debt, unpaidMonths = UnpaidMonths, monthsPaid = MonthsPaid,
                 jobId = Job != null ? Job.Id : "", jobLevel = JobLevel, daysWorked = DaysWorked, unpaidPay = unpaidPay,
                 tontine = Tontine, friendship = Friendship, persona = Persona.Id,
@@ -966,6 +986,8 @@ namespace SimsBabi.Core
             data.stayUntil = StayUntil;
             data.main = main;
             SaveSite(data);
+            data.extension = (int)Extension;
+            data.extensionUntil = ExtensionUntil;
             data.lastExamDay = lastExamDay;
             foreach (ActiveWish active in wishes) data.wishes.Add(new SaveData.WishState { id = active.Wish.Id, done = active.Done });
             for (int i = 0; i < Needs.Count; i++) data.needs[i] = Player.Needs[(NeedType)i];
@@ -975,14 +997,7 @@ namespace SimsBabi.Core
                     id = item.Definition.Id, x = item.Origin.X, y = item.Origin.Y, level = item.Origin.Level,
                     rotation = item.Rotation, included = item.Included
                 });
-            foreach (WallEdge wall in Grid.Walls)
-            {
-                WallLook look = Grid.LookOf(wall);
-                data.walls.Add(new SaveData.Wall
-                {
-                    x = wall.X, y = wall.Y, level = wall.Level, vertical = wall.Vertical, kind = (int)look.Kind, style = look.Style, paintA = look.PaintA, paintB = look.PaintB
-                });
-            }
+            foreach (WallEdge wall in Grid.Walls) data.walls.Add(SavedWall(Grid, wall));
             foreach (Cell cell in Grid.Floors) data.floors.Add(new SaveData.Floor { x = cell.X, y = cell.Y, level = cell.Level, style = Grid.FloorOf(cell) });
             data.roof = Grid.Roof;
             data.lowestLevel = Grid.LowestLevel;
@@ -1024,6 +1039,8 @@ namespace SimsBabi.Core
             StayUntil = data.stayUntil;
             main = data.main;
             ShowSite(data);
+            Extension = (HomeParts)data.extension;
+            ExtensionUntil = data.extensionUntil;
             Provisions = data.provisions;
             gas = data.gas;
             for (int i = 0; i < levels.Length; i++) levels[i] = (Education)data.diplomas[i];
@@ -1067,20 +1084,23 @@ namespace SimsBabi.Core
         {
             Commune commune = City.Find(data.communeId);
             var type = (HousingType)data.housing;
-            bool moved = commune != Commune || type != Housing;
+            var parts = (HomeParts)data.homeParts;
+            bool moved = commune != Commune || type != Housing || parts != Parts;
             Commune = commune;
             Housing = type;
+            Parts = parts;
 
             var before = new List<Furniture>(furniture);
             var added = new List<Furniture>();
             furniture.Clear();
-            Grid = new HouseGrid(HomeTemplate.LotWidth, HomeTemplate.LotHeight);
+            Grid = HomeTemplate.EmptyLot(type);
             foreach (SaveData.Floor floor in data.floors) Grid.SetFloor(new Cell(floor.x, floor.y, floor.level), (byte)floor.style);
             foreach (SaveData.Wall wall in data.walls)
                 Grid.SetWall(new WallEdge(wall.x, wall.y, wall.vertical, wall.level), new WallLook((WallKind)wall.kind, (byte)wall.style, (byte)wall.paintA, (byte)wall.paintB));
             Grid.Roof = (byte)data.roof;
             Grid.LowestLevel = data.lowestLevel;
             Grid.HighestLevel = data.highestLevel;
+            HomeTemplate.AddPassages(Grid, parts);
             UndoCount = data.undoCount;
             RedoCount = data.redoCount;
             foreach (SaveData.Item saved in data.furniture)

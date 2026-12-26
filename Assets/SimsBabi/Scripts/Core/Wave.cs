@@ -61,6 +61,9 @@ namespace SimsBabi.Core
 
         public bool IsOpen { get; private set; }
         public int Balance { get; private set; }
+
+        /// <summary>Le plus haut solde jamais atteint : c'est lui qui ouvre les maisons de luxe (voir Mansions).</summary>
+        public int Best { get; private set; }
         public bool IsVerified { get; private set; }
 
         /// <summary>Salaire versé ici plutôt qu'en liquide. L'argent illégal, lui, reste toujours en liquide.</summary>
@@ -93,6 +96,7 @@ namespace SimsBabi.Core
         WaveEntry Add(WaveKind kind, string label, int amount, int fee = 0, string friendId = "")
         {
             Balance += amount;
+            Best = Math.Max(Best, Balance);
             var entry = new WaveEntry { id = nextId++, kind = (byte)kind, label = label, amount = amount, fee = fee, at = world.Clock.TotalMinutes, friendId = friendId };
             history.Insert(0, entry);
             if (history.Count > HistoryKept) history.RemoveAt(history.Count - 1);
@@ -347,7 +351,7 @@ namespace SimsBabi.Core
         {
             data.wave = new SaveData.WaveState
             {
-                isOpen = IsOpen, balance = Balance, isVerified = IsVerified, getsSalary = GetsSalary, hasFront = HasFront, openedAt = openedAt,
+                isOpen = IsOpen, balance = Balance, best = Best, isVerified = IsVerified, getsSalary = GetsSalary, hasFront = HasFront, openedAt = openedAt,
                 blockedUntil = blockedUntil, nextId = nextId, moved = movedThisMonth, questionDay = questionDay, smallDeposits = smallDeposits,
                 frontDay = frontDay, frontAmount = frontAmount, middlemanDay = middlemanDay, history = new List<WaveEntry>(history)
             };
@@ -358,6 +362,7 @@ namespace SimsBabi.Core
             SaveData.WaveState state = data.wave ?? new SaveData.WaveState();
             IsOpen = state.isOpen;
             Balance = state.balance;
+            Best = Math.Max(state.best, state.balance);
             IsVerified = state.isVerified;
             GetsSalary = state.getsSalary;
             HasFront = state.hasFront;

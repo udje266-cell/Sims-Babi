@@ -44,8 +44,7 @@ namespace SimsBabi.Game
         readonly ChatBox chat;
         readonly Text visitors;
         readonly GameObject visitorPill, heard;
-        readonly GameObject unread, placing, levelBar;
-        readonly Text levelName;
+        readonly GameObject unread, placing;
         readonly Image undo, redo;
         readonly List<CatalogCard> cards = new List<CatalogCard>();
         readonly bool isCompact = Ui.Width < CompactWidth;
@@ -106,13 +105,6 @@ namespace SimsBabi.Game
             undo = AddHistory(tools, 560f, "annuler", ActionKind.UndoEdit);
             redo = AddHistory(tools, 668f, "refaire", ActionKind.RedoEdit);
 
-            // Une maison à plusieurs niveaux : on en regarde un à la fois.
-            RectTransform levels = Ui.Anchored(root, new Vector2(0f, 0.5f), new Vector2(Ui.Margin, 40f), new Vector2(124f, 268f), Ui.Panel, "Niveaux");
-            levelBar = levels.gameObject;
-            Ui.Button(levels, new Rect(14f, 14f, 96f, Ui.Touch), null, Ui.Card, () => ChangeLevel(1), Ui.Body, "monter");
-            levelName = Ui.Label(levels, new Rect(0f, 106f, 124f, 56f), "", Ui.Small, null, TextAnchor.MiddleCenter);
-            Ui.Button(levels, new Rect(14f, 162f, 96f, Ui.Touch), null, Ui.Card, () => ChangeLevel(-1), Ui.Body, "descendre");
-
             RectTransform buildPurse = Ui.Anchored(build, Vector2.one, new Vector2(-Ui.Margin, -16f), new Vector2(330f, 84f), Ui.Panel, "Argent");
             Ui.Icon(buildPurse, new Rect(22f, 19f, 46f, 46f), "argent", Ui.Gain);
             buildMoney = Ui.Label(buildPurse, new Rect(84f, 0f, 240f, 84f), "", 36);
@@ -152,13 +144,6 @@ namespace SimsBabi.Game
             if (isBuilding) ShowTool(EditTool.Room);
             else ShowCategory(0);
         }
-
-        void ChangeLevel(int step)
-        {
-            if (world.Grid.HasLevel(builder.Level + step)) builder.SelectLevel(builder.Level + step);
-        }
-
-        static string LevelName(int level) => level == 0 ? "RDC" : level < 0 ? "Sous-sol" : $"Étage {level}";
 
         void DrawTabs(string[] names, int current, Action<int> onTap)
         {
@@ -275,10 +260,6 @@ namespace SimsBabi.Game
                     Show(card.Outline, card.Item != null ? card.Item == builder.Selected : card.Style == (builder.IsRoofShown ? world.Grid.Roof : builder.Style));
                 }
             }
-
-            HouseGrid grid = world.Grid;
-            Show(levelBar, grid.HighestLevel > grid.LowestLevel);
-            levelName.text = LevelName(builder.Level);
 
             purse.Tick(world, now);
             stars.Tick(world.Law);
