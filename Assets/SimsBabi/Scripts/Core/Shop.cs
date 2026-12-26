@@ -25,6 +25,11 @@ namespace SimsBabi.Core
         public bool IsForHome;
         public float Hunger, Energy, Hygiene, Fun, Social;
 
+        /// <summary>Pour un vêtement : la coupe (0 = femme, 1 = homme) et ce qu'il devient dans la garde-robe.</summary>
+        public bool IsGarment;
+        public byte Sex;
+        public Garment Garment;
+
         public void ApplyTo(Needs needs)
         {
             needs[NeedType.Hunger] += Hunger;
@@ -59,6 +64,12 @@ namespace SimsBabi.Core
         /// <summary>Le lieu de la rue par lequel on entre, et le plan de l'intérieur.</summary>
         public string PlaceName, PlanId;
         public int Opens, Closes;
+
+        /// <summary>Friperie : pièces uniques renouvelées chaque jour, prix à discuter, ni repris ni échangé.</summary>
+        public bool IsSecondHand;
+
+        /// <summary>Jours où l'on ouvre les balles (0 = lundi) : beaucoup plus de choix.</summary>
+        public readonly List<int> BaleDays = new List<int>();
         public readonly List<Aisle> Aisles = new List<Aisle>();
 
         static readonly List<Shop> Shops = new List<Shop>();
@@ -76,6 +87,9 @@ namespace SimsBabi.Core
         public bool ServesAt(float hour) => hour >= Opens && hour < Closes + GraceMinutes / 60f;
         public string Hours => $"{Opens} h à {Closes} h";
 
+        static byte SexOf(string text) => (byte)(text == "f" ? 0 : 1);
+        static GarmentSlot SlotOf(string text) => text == "haut" ? GarmentSlot.Top : text == "bas" ? GarmentSlot.Bottom : GarmentSlot.Shoes;
+
         public static void Load(string text)
         {
             Shops.Clear();
@@ -90,6 +104,27 @@ namespace SimsBabi.Core
                 {
                     case "magasin":
                         Shops.Add(new Shop { Id = part[1], Name = part[2], CommuneId = part[3], PlaceName = part[4], PlanId = part[5], Opens = int.Parse(part[6]), Closes = int.Parse(part[7]) });
+                        if (part.Length == 8) break;
+                        Shop thrift = Shops[Shops.Count - 1];
+                        thrift.IsSecondHand = true;
+                        foreach (string day in part[8].Split(' ')) thrift.BaleDays.Add(int.Parse(day));
+                        break;
+                    case "depart":
+                        Closet.SetStart(SexOf(part[1]), SlotOf(part[2]), byte.Parse(part[3]));
+                        break;
+                    case "habit":
+                        foreach (string color in part[9].Split(' '))
+                        {
+                            byte sex = SexOf(part[3]);
+                            var garment = new Garment(SlotOf(part[4]), byte.Parse(part[5]), byte.Parse(color));
+                            var piece = new Good
+                            {
+                                Id = $"{part[1]}.{color}", Aisle = aisles[part[2]], Name = part[6], Price = int.Parse(part[7]), Stock = int.Parse(part[8]), Size = 1, Uses = 1,
+                                IsGarment = true, Sex = sex, Garment = garment, Fun = float.Parse(part[10], CultureInfo.InvariantCulture), Social = float.Parse(part[11], CultureInfo.InvariantCulture), Description = part[12]
+                            };
+                            piece.Aisle.Goods.Add(piece);
+                            Goods.Add(piece.Id, piece);
+                        }
                         break;
                     case "rayon":
                         var aisle = new Aisle { Id = part[1], Name = part[2], Shop = Shops.Find(shop => shop.Id == part[3]), Icon = part[4] };

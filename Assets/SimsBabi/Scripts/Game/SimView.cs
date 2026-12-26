@@ -25,6 +25,8 @@ namespace SimsBabi.Game
             Refresh(1f);
         }
 
+        public void Dress(PlayerLook look) => player.Body.GetComponent<Person>().Show(look);
+
         void OnDestroy() => player?.Dispose();
 
         /// <param name="now">Heure du serveur, en millisecondes.</param>

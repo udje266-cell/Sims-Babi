@@ -25,12 +25,15 @@ namespace SimsBabi.Game
         Shop shop;
         Aisle aisle;
         bool withWave;
+        readonly FittingRoom fitting;
+        Good chosen;
         string drawn = "";
 
         public bool IsOpen => view != View.None;
 
-        public ShopMenu(RectTransform parent, OnlineClient client)
+        public ShopMenu(RectTransform parent, OnlineClient client, Shapes shapes)
         {
+            fitting = new FittingRoom(parent, shapes);
             root = parent;
             this.client = client;
         }
@@ -39,6 +42,7 @@ namespace SimsBabi.Game
         {
             Enter(where);
             aisle = shop.FindAisle(aisleId);
+            chosen = null;
             view = View.Shelf;
         }
 
@@ -68,6 +72,7 @@ namespace SimsBabi.Game
             drawn = "";
             if (panel != null) UnityEngine.Object.Destroy(panel.gameObject);
             panel = null;
+            fitting.Hide();
         }
 
         int Price(Good good) => client.ShelfOf(good).Price;
@@ -79,9 +84,21 @@ namespace SimsBabi.Game
         {
             int count = Count(good), stock = client.ShelfOf(good).Stock;
             if (stock == 0) return "Épuisé";
+            if (good.IsGarment)
+            {
+                if (client.World.Closet.Has(good.Garment) || client.World.Bag.Holds(good.Garment)) return "Déjà à toi";
+                if (count > 0 || IsInBasket(good.Garment)) return "Au panier";
+            }
             if (count >= stock) return "C'est le dernier";
             if (count >= Shop.MaxCount) return $"{Shop.MaxCount} au plus";
             return basket.Size + good.Size > client.World.Bag.Free ? "Sac plein" : null;
+        }
+
+        bool IsInBasket(Garment garment)
+        {
+            foreach (Good good in basket.Lines.Keys)
+                if (good.IsGarment && good.Garment.Equals(garment)) return true;
+            return false;
         }
 
         void Change(Good good, int by)
@@ -99,7 +116,8 @@ namespace SimsBabi.Game
             // Le reçu est arrivé : ce panier est réglé, même si la réponse s'était perdue.
             if (basket.Ticket != 0 && world.Bag.FindReceipt(basket.Ticket) != null) Forget();
             if (view == View.None) return;
-            string now = $"{view} {aisle?.Id} {basket.Write()} {client.ShelvesVersion} {world.Bag.Used} {world.Bag.Receipts.Count} {world.Money} {world.Wave.Balance} {world.Wave.IsOpen} {withWave} {IsPaying} {client.IsWaitingFor(ActionKind.ReturnGood)}";
+            fitting.Tick();
+            string now = $"{view} {aisle?.Id} {chosen?.Id} {world.Closet.Garments.Count} {client.IsWaitingFor(ActionKind.Haggle)} {basket.Write()} {client.ShelvesVersion} {world.Bag.Used} {world.Bag.Receipts.Count} {world.Money} {world.Wave.Balance} {world.Wave.IsOpen} {withWave} {IsPaying} {client.IsWaitingFor(ActionKind.ReturnGood)}";
             if (now == drawn) return;
             drawn = now;
             Draw();
@@ -110,10 +128,13 @@ namespace SimsBabi.Game
             float scrolled = panel != null && panel.GetComponentInChildren<ScrollRect>() is ScrollRect old ? old.content.anchoredPosition.y : 0f;
             string before = panel != null ? panel.name : "";
             if (panel != null) UnityEngine.Object.Destroy(panel.gameObject);
-            float height = view == View.Shelf ? Header + (aisle.Goods.Count + 1) / 2 * (CardHeight + Gap) + 116f : 668f;
+            bool isClothes = view == View.Shelf && aisle.Goods[0].IsGarment;
+            float height = isClothes ? ClothesHeight : view == View.Shelf ? Header + (aisle.Goods.Count + 1) / 2 * (CardHeight + Gap) + 116f : 668f;
             panel = Ui.Anchored(root, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 144f), new Vector2(Width, height), Ui.Window, view.ToString());
             Ui.CloseButton(panel, Width, Close);
-            if (view == View.Shelf) DrawShelf(height);
+            if (!isClothes) fitting.Hide();
+            if (isClothes) DrawClothes();
+            else if (view == View.Shelf) DrawShelf(height);
             else if (view == View.Till) DrawTill();
             else DrawReturns();
             var scroll = panel.GetComponentInChildren<ScrollRect>();
@@ -128,12 +149,116 @@ namespace SimsBabi.Game
             Ui.Label(panel, new Rect(92f, 8f, 600f, 92f), aisle.Name, Ui.Title);
             for (int i = 0; i < aisle.Goods.Count; i++) DrawGood(aisle.Goods[i], new Rect(18f + i % 2 * (CardWidth + Gap), Header + i / 2 * (CardHeight + Gap), CardWidth, CardHeight));
 
-            float y = height - 108f;
+            DrawBasket(height - 108f);
+        }
+
+        void DrawBasket(float y)
+        {
             int count = 0;
             foreach (int line in basket.Lines.Values) count += line;
             Ui.Icon(panel, new Rect(28f, y + 24f, 44f, 44f), "courses", Ui.Accent);
             Ui.Label(panel, new Rect(86f, y, 420f, Ui.Touch), count == 0 ? "Panier vide" : $"{count} article{(count > 1 ? "s" : "")} · {Ui.Money(basket.Cost(Price))}", Ui.Body);
             BagRoom(new Rect(500f, y, 372f, Ui.Touch));
+        }
+
+        // ---------------------------------------------------------------- Vêtements
+
+        const float ClothesHeight = 732f, DetailTop = 420f;
+        static readonly int[] Discounts = { 20, 35, 50 };
+
+        /// <summary>Un modèle par carte, dans la coupe du joueur ; en bas, les couleurs et le prix du modèle choisi.</summary>
+        void DrawClothes()
+        {
+            Ui.Icon(panel, new Rect(28f, 30f, 48f, 48f), aisle.Icon, Ui.GoldEdge);
+            Ui.Label(panel, new Rect(92f, 8f, 600f, 92f), aisle.Name, Ui.Title);
+            DrawBasket(ClothesHeight - 108f);
+
+            PlayerLook look = client.Look;
+            var models = new List<List<Good>>();
+            foreach (Good good in aisle.Goods)
+            {
+                // À la friperie, on ne voit que ce qui est sorti aujourd'hui.
+                if (good.Sex != look.Sex % 2 || shop.IsSecondHand && client.ShelfOf(good).Stock == 0 && Count(good) == 0) continue;
+                List<Good> model = models.Find(m => m[0].Garment.Model == good.Garment.Model);
+                if (model == null) models.Add(model = new List<Good>());
+                model.Add(good);
+            }
+            if (models.Count == 0)
+            {
+                Ui.Label(panel, new Rect(60f, 200f, Width - 120f, 200f), "Rien à ta taille aujourd'hui.\nLe choix change chaque jour.", Ui.Body, Ui.Muted, TextAnchor.MiddleCenter);
+                fitting.Hide();
+                return;
+            }
+            List<Good> current = models.Find(m => m.Contains(chosen));
+            if (current == null)
+            {
+                current = models[0];
+                chosen = current.Find(good => client.ShelfOf(good).Stock > 0) ?? current[0];
+            }
+
+            const float cell = (Width - 36f) / 4f, cellHeight = 208f, listHeight = 300f;
+            RectTransform list = Ui.Scroll(panel, new Rect(18f, Header, Width - 36f, listHeight), new Vector2(Width - 36f, Mathf.Max(listHeight, (models.Count + 3) / 4 * cellHeight)));
+            for (int i = 0; i < models.Count; i++)
+            {
+                Good shown = models[i] == current ? chosen : models[i].Find(good => client.ShelfOf(good).Stock > 0) ?? models[i][0];
+                var area = new Rect(i % 4 * cell + 4f, i / 4 * cellHeight + 4f, cell - 8f, cellHeight - 8f);
+                Image card = Ui.Box(list, area, Ui.Card);
+                Ui.MakeClickable(card, () => chosen = shown);
+                Outfit.Picture(card.transform, new Rect(8f, 4f, area.width - 16f, 108f), look.Sex, shown.Garment, client.ShelfOf(shown).Stock == 0);
+                Ui.Fit(Ui.Label(card.transform, new Rect(6f, 112f, area.width - 12f, 50f), shown.Name, Ui.Small, null, TextAnchor.MiddleCenter));
+                Ui.Label(card.transform, new Rect(6f, 162f, area.width - 12f, 34f), Ui.Money(Price(shown)), Ui.Small, Ui.Gain, TextAnchor.MiddleCenter);
+                if (models[i] == current) Ui.Outline(list, area, Ui.Accent);
+            }
+            DrawChosen(current);
+
+            PlayerLook tried = Outfit.Copy(look);
+            foreach (Good good in basket.Lines.Keys)
+                if (good.IsGarment) good.Garment.PutOn(tried);
+            chosen.Garment.PutOn(tried);
+            fitting.Show(tried, Width, "Essayage");
+        }
+
+        void DrawChosen(List<Good> colors)
+        {
+            const float inside = Width - 36f;
+            Good good = chosen;
+            Transform card = Ui.Box(panel, new Rect(18f, DetailTop, inside, 196f), Ui.Card).transform;
+            int count = Count(good);
+            string problem = WhyNotOneMore(good);
+            Ui.Fit(Ui.Label(card, new Rect(22f, 6f, 300f, 46f), good.Name, Ui.Body));
+            Ui.Label(card, new Rect(22f, 50f, 300f, 44f), Ui.Money(Price(good)), Ui.Body, Ui.Gain);
+            if (shop.IsSecondHand && problem == null)
+            {
+                bool isTalking = client.IsWaitingFor(ActionKind.Haggle);
+                for (int i = 0; i < Discounts.Length; i++)
+                {
+                    int offer = Mathf.Max(50, Price(good) * (100 - Discounts[i]) / 100 / 50 * 50);
+                    Ui.Button(card, new Rect(330f + i * 178f, 4f, 170f, Ui.Touch), Ui.Money(offer) + " ?", isTalking ? Ui.Disabled : Ui.Card, () => client.Do(ActionKind.Haggle, good.Id, offer), Ui.Small)
+                        .GetComponent<Button>().interactable = !isTalking;
+                }
+            }
+            else Ui.Label(card, new Rect(330f, 4f, 516f, Ui.Touch), problem ?? good.Description, Ui.Small, problem != null && count == 0 ? Ui.Warning : Ui.Muted, TextAnchor.MiddleRight);
+
+            Wardrobe.Item item = Outfit.ItemOf(client.Look.Sex, good.Garment);
+            if (item == null || !item.CanTint) Ui.Label(card, new Rect(22f, 100f, 500f, 88f), "Une seule couleur.", Ui.Small, Ui.Muted);
+            else
+            {
+                const float step = 84f;
+                RectTransform row = Ui.Scroll(card, new Rect(14f, 100f, 510f, step), new Vector2(Mathf.Max(510f, colors.Count * step), step), true);
+                row.anchoredPosition = new Vector2(-Mathf.Clamp((colors.IndexOf(good) - 3) * step, 0f, row.sizeDelta.x - 510f), 0f);
+                for (int i = 0; i < colors.Count; i++)
+                {
+                    Good color = colors[i];
+                    if (color == good) Ui.Box(row, new Rect(i * step, 0f, step, step), Color.white, "_rond");
+                    Color shade = Outfit.TintOf(item, color.Garment.Color);
+                    if (client.ShelfOf(color).Stock == 0) shade.a = 0.25f;
+                    Ui.Box(row, new Rect(i * step + 7f, 7f, step - 14f, step - 14f), shade, "_rond");
+                    Ui.MakeClickable(Ui.Box(row, new Rect(i * step, 0f, step, step), Color.clear), () => chosen = color);
+                }
+            }
+            bool canTake = !IsPaying && (count > 0 || problem == null);
+            Ui.Button(card, new Rect(540f, 98f, 306f, Ui.Touch), count > 0 ? "Reposer" : "Prendre", !canTake ? Ui.Disabled : count > 0 ? Ui.Card : Ui.Accent, () => Change(good, count > 0 ? -1 : 1), Ui.Body, count > 0 ? null : "courses")
+                .GetComponent<Button>().interactable = canTake;
         }
 
         void BagRoom(Rect area)
@@ -147,7 +272,7 @@ namespace SimsBabi.Game
             int count = Count(good);
             string problem = WhyNotOneMore(good);
             Transform card = Ui.Box(panel, area, Ui.Card).transform;
-            Ui.Picture(card, new Rect(8f, 14f, 108f, 108f), PictureOf(good), client.ShelfOf(good).Stock == 0);
+            Photo(card, new Rect(8f, 14f, 108f, 108f), good, client.ShelfOf(good).Stock == 0);
             Ui.Fit(Ui.Label(card, new Rect(124f, 2f, 294f, 40f), good.Name, Ui.Small));
             Ui.Label(card, new Rect(124f, 40f, 108f, 46f), Ui.Money(Price(good)), Ui.Small, Ui.Gain);
             Ui.Fit(Ui.Label(card, new Rect(124f, 84f, 108f, 46f), problem != null && count == 0 ? problem : EffectOf(good), Ui.Small, problem != null ? Ui.Warning : Ui.Muted));
@@ -171,7 +296,11 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Photo de l'article, dans Resources/Objets.</summary>
-        public static string PictureOf(Good good) => "article_" + good.Id;
+        public static void Photo(Transform parent, Rect area, Good good, bool isLocked = false)
+        {
+            if (good.IsGarment) Outfit.Picture(parent, area, good.Sex, good.Garment, isLocked);
+            else Ui.Picture(parent, area, "article_" + good.Id, isLocked);
+        }
 
         /// <summary>Le principal effet d'un usage.</summary>
         public static string EffectOf(Good good)
@@ -206,7 +335,7 @@ namespace SimsBabi.Game
             {
                 Good good = goods[i];
                 Transform row = Ui.Box(list, new Rect(0f, i * Line, Width - 36f, Line - 8f), Ui.Card).transform;
-                Ui.Picture(row, new Rect(10f, 6f, 84f, 84f), PictureOf(good));
+                Photo(row, new Rect(10f, 6f, 84f, 84f), good);
                 Ui.Fit(Ui.Label(row, new Rect(108f, 6f, 350f, 44f), good.Name, Ui.Small));
                 Ui.Label(row, new Rect(108f, 48f, 350f, 40f), $"{Ui.Money(Price(good))} pièce", Ui.Small, Ui.Muted);
                 Ui.Label(row, new Rect(470f, 0f, 170f, Line - 8f), Ui.Money(Price(good) * Count(good)), Ui.Body, null, TextAnchor.MiddleRight);
@@ -252,7 +381,7 @@ namespace SimsBabi.Game
                     if (receipt.shopId == shop.Id && bag.WhyCannotReturn(receipt.ticket, line.id) == null) lines.Add((receipt, line));
             if (lines.Count == 0)
             {
-                Ui.Label(panel, new Rect(60f, 260f, Width - 120f, 160f), "Rien à rendre.\nUn article intact se rend pendant une journée.", Ui.Body, Ui.Muted, TextAnchor.MiddleCenter);
+                Ui.Label(panel, new Rect(60f, 260f, Width - 120f, 160f), shop.IsSecondHand ? "Ni repris ni échangé.\nÀ la friperie, on regarde bien avant de payer." : "Rien à rendre.\nUn article intact se rend pendant une journée.", Ui.Body, Ui.Muted, TextAnchor.MiddleCenter);
                 return;
             }
             bool isWaiting = client.IsWaitingFor(ActionKind.ReturnGood);
@@ -262,7 +391,7 @@ namespace SimsBabi.Game
                 (Receipt receipt, ReceiptLine line) = lines[i];
                 Good good = Shop.FindGood(line.id);
                 Transform row = Ui.Box(list, new Rect(0f, i * Line, Width - 36f, Line - 8f), Ui.Card).transform;
-                Ui.Picture(row, new Rect(10f, 6f, 84f, 84f), PictureOf(good));
+                Photo(row, new Rect(10f, 6f, 84f, 84f), good);
                 Ui.Fit(Ui.Label(row, new Rect(108f, 6f, 470f, 44f), good.Name, Ui.Small));
                 Ui.Label(row, new Rect(108f, 48f, 470f, 40f), $"{Ui.Money(line.price)}, {(receipt.withWave ? "sur La Vague" : "en liquide")}", Ui.Small, Ui.Muted);
                 Ui.Button(row, new Rect(Width - 256f, 2f, 212f, Ui.Touch), "Rendre", isWaiting ? Ui.Disabled : Ui.Card, () => client.Do(ActionKind.ReturnGood, good.Id, receipt.ticket)).GetComponent<Button>().interactable = !isWaiting;

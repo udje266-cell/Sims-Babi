@@ -65,6 +65,9 @@ namespace SimsBabi.Core.Online
         public string PlayerName { get; private set; }
         public PlayerLook Look { get; private set; }
 
+        /// <summary>Augmente quand la tenue a pu changer.</summary>
+        public int LookVersion { get; private set; }
+
         /// <summary>Nom de la rue où l'on est ; vide à la maison.</summary>
         public string InstanceName { get; private set; } = "";
         public string StreetCommuneId { get; private set; } = "";
@@ -331,6 +334,8 @@ namespace SimsBabi.Core.Online
                     break;
                 case ServerMessage.Bag:
                     World.ShowBag(packet.Bag());
+                    Look = packet.Look();
+                    LookVersion++;
                     break;
                 case ServerMessage.Shelves:
                     shelves.Clear();

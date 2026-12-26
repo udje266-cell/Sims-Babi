@@ -67,6 +67,7 @@ namespace SimsBabi.Server
             string token = hello.Text(), name = hello.Text();
             PlayerLook look = hello.Look();
             BodyMeasures.Clamp(look);
+            Closet.KeepToStart(look);
             string personaId = hello.Text();
             string newToken = "";
             Account account;
@@ -129,6 +130,7 @@ namespace SimsBabi.Server
                 Name = name, TokenHash = tokenHash, CreatedAt = utcNow(), Look = look,
             };
             account.World = new World(Abidjan.City, name, NewSeed(), SharedTime.At(utcNow()), personaId, start);
+            account.World.Bag.KeepWorn(look);
             Listen(account);
             Save(account);
             return account;
@@ -137,6 +139,7 @@ namespace SimsBabi.Server
         World LoadWorld(Account account)
         {
             account.World = World.Load(Abidjan.City, account.Life, NewSeed());
+            account.World.Bag.KeepWorn(account.Look);
             Listen(account);
             return account.World;
         }
@@ -175,7 +178,7 @@ namespace SimsBabi.Server
             foreach (Officer officer in player.Instance.Officers) player.Send(Here(officer));
             foreach (Inmate inmate in player.Instance.Inmates) player.Send(Here(inmate));
             foreach (RemotePlayer clerk in player.Instance.Clerks) player.Send(Here(clerk));
-            if (ShopOf(player) is { } shop) player.Send(ShelvesPacket(shop));
+            if (ShopOf(player) is { } shop) player.Send(ShelvesPacket(player, shop));
             SendChase(player);
         }
 
@@ -526,6 +529,8 @@ namespace SimsBabi.Server
                 case ActionKind.ReturnGood: ReturnGood(player, action.Text, action.Value); break;
                 case ActionKind.UseGood: UseGood(player, action.Text); break;
                 case ActionKind.UnpackBag: UnpackBag(player); break;
+                case ActionKind.Wear: Wear(player, action.Text); break;
+                case ActionKind.Haggle: Haggle(player, Shop.FindGood(action.Text), action.Value); break;
                 case ActionKind.ReportTheft:
                     if (IsAt(player, PlaceUse.Complain)) world.Law.ReportTheft();
                     break;
@@ -752,7 +757,7 @@ namespace SimsBabi.Server
             if (player.SentBag != world.Bag.Version)
             {
                 player.SentBag = world.Bag.Version;
-                player.Send(new PacketWriter(ServerMessage.Bag).AddBag(world.Save()));
+                player.Send(new PacketWriter(ServerMessage.Bag).AddBag(world.Save()).Add(player.Account.Look));
             }
             if (player.SentPoses == house.PoseVersion) return;
             player.SentPoses = house.PoseVersion;

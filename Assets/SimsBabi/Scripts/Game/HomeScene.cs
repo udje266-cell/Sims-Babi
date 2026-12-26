@@ -32,6 +32,7 @@ namespace SimsBabi.Game
         {
             client = newClient;
             world = shownWorld;
+            PlayerLook = newClient.Look;
             onPerson = onPersonTapped;
             shapes = newShapes;
             cameraRig = rig;
@@ -80,6 +81,16 @@ namespace SimsBabi.Game
             Build.SetActive(false);
             gameObject.SetActive(visible);
             if (visible) cameraRig.LookAt(new Vector3(6.5f, 0f, 5f), 28f, 44f, 14f);
+        }
+
+        /// <summary>La tenue du joueur telle qu'elle est affichée ici.</summary>
+        public PlayerLook PlayerLook { get; private set; }
+
+        public void Dress(PlayerLook look)
+        {
+            PlayerLook = look;
+            foreach (SimView sim in simViews)
+                if (sim.Sim == world.Player) sim.Dress(look);
         }
 
         void RefreshSims()

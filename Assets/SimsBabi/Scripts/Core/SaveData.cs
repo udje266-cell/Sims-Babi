@@ -82,6 +82,9 @@ namespace SimsBabi.Core
 
         /// <summary>Courses pas encore rangées et derniers reçus (voir Bag).</summary>
         public List<BagItem> bag = new List<BagItem>();
+
+        /// <summary>Vêtements possédés (voir Garment).</summary>
+        public List<string> closet = new List<string>();
         public List<Receipt> receipts = new List<Receipt>();
 
         /// <summary>Niveau (Education) dans chaque filière, puis la filière en cours, ou -1.</summary>

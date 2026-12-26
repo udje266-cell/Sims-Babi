@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 12;
+        public const int Version = 13;
         public const int MaxPacketBytes = 16 * 1024;
         /// <summary>Longueur du prénom, et du nom de famille.</summary>
         public const int MaxNameLength = 14;
@@ -188,6 +188,10 @@ namespace SimsBabi.Core.Online
         UseGood,
         /// <summary>Range chez soi tous les ingrédients du sac.</summary>
         UnpackBag,
+        /// <summary>Text = vêtement de la garde-robe (Garment).</summary>
+        Wear,
+        /// <summary>Au rayon d'une friperie. Text = article, Number = prix proposé.</summary>
+        Haggle,
     }
 
     /// <summary>Du serveur vers le téléphone.</summary>
@@ -407,6 +411,8 @@ namespace SimsBabi.Core.Online
                 Add((byte)receipt.lines.Count);
                 foreach (ReceiptLine line in receipt.lines) Add(line.id).Add((byte)line.count).Add(line.price).Add((byte)line.returned);
             }
+            Add((byte)data.closet.Count);
+            foreach (string garment in data.closet) Add(garment);
             return this;
         }
 
@@ -547,6 +553,7 @@ namespace SimsBabi.Core.Online
                 for (int lines = Byte(); lines > 0; lines--) receipt.lines.Add(new ReceiptLine { id = Text(), count = Byte(), price = Int(), returned = Byte() });
                 data.receipts.Add(receipt);
             }
+            for (int count = Byte(); count > 0; count--) data.closet.Add(Text());
             return data;
         }
 

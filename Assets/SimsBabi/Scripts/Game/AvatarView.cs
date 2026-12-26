@@ -45,7 +45,11 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Le serveur renvoie un nouvel objet à chaque reconnexion : l'avatar, lui, reste.</summary>
-        public void Refresh(RemotePlayer remote) => Player = remote;
+        public void Refresh(RemotePlayer remote)
+        {
+            if (Player != null && Player != remote && !Outfit.IsSame(Player.Look, remote.Look)) player.Body.GetComponent<Person>().Show(remote.Look);
+            Player = remote;
+        }
 
         public void Say(string text)
         {

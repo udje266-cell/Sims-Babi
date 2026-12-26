@@ -154,6 +154,25 @@ namespace SimsBabi.Core.Online
             Solid("frigo_mural", 6f, 0.9f, 2.3f);
             Solid("enseigne_tombola", 7f, 0.4f, 4.4f);
 
+            // Magasins de vêtements et friperies.
+            foreach (string store in new[] { "kiabien", "hugo" }) Solid("boutique_" + store, 6f, 1f, 4f);
+            foreach (string wall in new[] { "mur_hauts", "mur_bas", "mur_chaussures", "luxe_costumes", "luxe_pantalons", "luxe_chaussures" }) Solid(wall, 4f, 0.7f, 2.9f);
+            foreach (string rack in new[] { "portant_hauts", "portant_bas" }) Solid(rack, 4f, 1.1f, 1.9f);
+            foreach (string cabin in new[] { "cabines", "luxe_cabines" }) Solid(cabin, 4f, 1.2f, 2.8f);
+            foreach (string desk in new[] { "comptoir_kiabien", "comptoir_hugo" }) Solid(desk, 2f, 2.7f, 1.4f);
+            foreach (string dolls in new[] { "mannequins", "luxe_mannequins" }) Solid(dolls, 2.6f, 1.3f, 2.1f);
+            Solid("table_pulls", 2.4f, 1.2f, 1.1f);
+            Solid("table_luxe", 2.2f, 1.1f, 1f);
+            Solid("fauteuil_luxe", 0.9f, 0.9f, 0.9f);
+            Solid("tas_friperie", 3f, 1.9f, 0.7f);
+            Solid("balles_friperie", 3.3f, 1.4f, 1.5f);
+            Solid("etal_friperie", 5f, 0.8f, 2.5f);
+            Solid("chaussures_friperie", 3.4f, 1.7f, 1f);
+            Solid("table_friperie", 1.2f, 1.8f, 0.9f);
+            Solid("mur_tole", 4f, 0.2f, 2.5f);
+            Open("portique_troutrounou", 5.4f, 0.2f, 3.4f);
+            Open("portique_yougou", 5.4f, 0.2f, 3.4f);
+
             // Silhouettes simplifiées pour l'horizon.
             Solid("loin_immeuble", 12f, 8f, 14f);
             Solid("loin_cour", 10f, 7f, 3.6f);

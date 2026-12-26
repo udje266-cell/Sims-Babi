@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SimsBabi.Core.Online;
 
 namespace SimsBabi.Core
 {
@@ -70,6 +71,9 @@ namespace SimsBabi.Core
         public Receipt FindReceipt(int ticket) => receipts.Find(receipt => receipt.ticket == ticket);
         public int Count(Good good) => items.FindAll(item => item.id == good.Id).Count;
 
+        /// <summary>Déjà acheté, mais encore dans le sac.</summary>
+        public bool Holds(Garment garment) => items.Exists(item => item.Find().IsGarment && item.Find().Garment.Equals(garment));
+
         // ---------------------------------------------------------------- Acheter et rendre
 
         /// <summary>Paie le panier et remplit le sac, ou ne change rien et dit pourquoi. Le stock est l'affaire du serveur.</summary>
@@ -78,6 +82,12 @@ namespace SimsBabi.Core
             if (basket.Lines.Count == 0) return "Ton panier est vide";
             int total = basket.Cost(price);
             if (total != basket.Total) return "Un prix a changé. Regarde ton panier avant de payer";
+            foreach (Good good in basket.Lines.Keys)
+            {
+                if (!good.IsGarment) continue;
+                if (world.Closet.Has(good.Garment) || Holds(good.Garment) || basket.Lines[good] > 1) return $"{good.Name} : tu l'as déjà dans cette couleur";
+                if (world.Closet.Garments.Count + items.Count >= Closet.Capacity) return "Ta garde-robe est pleine";
+            }
             if (basket.Size > Free) return $"Ton sac est plein : il reste {Free} place{(Free > 1 ? "s" : "")}, il en faut {basket.Size}";
             int dirty = world.DirtyMoney;
             if (withWave && world.Wave.IsBlocked) return "Compte La Vague bloqué pour vérification";
@@ -100,6 +110,7 @@ namespace SimsBabi.Core
             Receipt receipt = FindReceipt(ticket);
             ReceiptLine line = receipt?.lines.Find(l => l.id == id);
             if (line == null) return "Sans reçu, pas de retour";
+            if (Shop.FindGood(id)?.Aisle.Shop.IsSecondHand == true) return "Friperie : ni repris ni échangé";
             if (world.Clock.TotalMinutes - receipt.at > Shop.ReturnMinutes) return "Trop tard : les retours se font dans la journée";
             BagItem item = items.Find(i => i.ticket == ticket && i.id == id);
             if (item == null) return "Cet article n'est plus dans ton sac";
@@ -134,6 +145,7 @@ namespace SimsBabi.Core
         public string WhyCannotUse(Good good)
         {
             if (good == null || Count(good) == 0) return "Tu n'en as plus";
+            if (good.IsGarment && good.Aisle.Shop.IsSecondHand && (!world.HasHome || world.IsOutside)) return "À laver chez toi avant de le porter";
             if (good.IsForHome && (!world.HasHome || world.IsOutside)) return "À utiliser chez toi";
             return null;
         }
@@ -148,22 +160,48 @@ namespace SimsBabi.Core
                 if (other.id == good.Id && (item == null || other.uses < item.uses)) item = other;
             if (good.Meals > 0) world.Store(good.Meals);
             else good.ApplyTo(world.Player.Needs);
-            if (good.Meals > 0 || --item.uses <= 0) items.Remove(item);
+            if (good.IsGarment) world.Closet.Add(good.Garment);
+            if (good.Meals > 0 || good.IsGarment || --item.uses <= 0) items.Remove(item);
             Version++;
             return null;
         }
 
-        /// <summary>Range tous les ingrédients d'un coup. Renvoie le nombre de repas gagnés.</summary>
-        public int Unpack()
+        /// <summary>Range tous les ingrédients et tous les vêtements d'un coup. Renvoie les repas et les vêtements gagnés.</summary>
+        public (int Meals, int Clothes) Unpack()
         {
-            if (!world.HasHome || world.IsOutside) return 0;
-            int meals = 0;
-            foreach (BagItem item in items) meals += item.Find().Meals;
-            if (meals == 0) return 0;
-            items.RemoveAll(item => item.Find().Meals > 0);
-            world.Store(meals);
+            if (!world.HasHome || world.IsOutside) return (0, 0);
+            int meals = 0, clothes = 0;
+            foreach (BagItem item in items)
+            {
+                Good good = item.Find();
+                meals += good.Meals;
+                if (!good.IsGarment) continue;
+                clothes++;
+                world.Closet.Add(good.Garment);
+                good.ApplyTo(world.Player.Needs);
+            }
+            if (meals + clothes == 0) return (0, 0);
+            items.RemoveAll(item => item.Find().Meals > 0 || item.Find().IsGarment);
+            if (meals > 0) world.Store(meals);
             Version++;
-            return meals;
+            return (meals, clothes);
+        }
+
+        // ---------------------------------------------------------------- S'habiller
+
+        /// <summary>La tenue portée entre dans la garde-robe : à la création, et pour les comptes d'avant les magasins.</summary>
+        public void KeepWorn(PlayerLook look)
+        {
+            if (world.Closet.AddWorn(look)) Version++;
+        }
+
+        /// <summary>Met un vêtement que l'on possède. Renvoie la raison d'un refus, ou null.</summary>
+        public string Wear(PlayerLook look, Garment garment)
+        {
+            if (!world.Closet.Has(garment)) return "Ce vêtement n'est pas à toi";
+            garment.PutOn(look);
+            Version++;
+            return null;
         }
 
         // ---------------------------------------------------------------- Sauvegarde

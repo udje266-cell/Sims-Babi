@@ -1216,6 +1216,178 @@ namespace SimsBabi.Server.Tests
             Assert.That(back.World.Bag.FindReceipt(1).lines, Has.Count.EqualTo(2));
         }
 
+        // ---------------------------------------------------------------- Vêtements
+
+        /// <summary>Entre dans un magasin de vêtements : par la galerie pour Kiabien et Hugo Stagiaire, par la rue pour la friperie.</summary>
+        Phone JoinClothes(string name, string shopId, int sex = 0)
+        {
+            Shop shop = Shop.All.First(s => s.Id == shopId);
+            Phone phone = JoinStreet(name);
+            phone.Player.Account.Look.Sex = (byte)sex;
+            if (shop.CommuneId == "galaxie_yop")
+            {
+                Stand(phone, PlaceUse.EnterShop);
+                Do(phone, ActionKind.EnterShop);
+            }
+            StandAtPlace(phone, shop.PlaceName);
+            Do(phone, ActionKind.EnterShop);
+            Assert.That(phone.Player.District.Commune.Id, Is.EqualTo(shop.PlanId));
+            Stand(phone, PlaceUse.Checkout);
+            return phone;
+        }
+
+        void StandAtPlace(Phone phone, string place) => phone.Player.Walk = Walk.Standing(
+            StreetMap.Of(phone.Player.District.Commune.Id).Places.First(p => p.Name == place).Entrance, new DateTimeOffset(now).ToUnixTimeMilliseconds());
+
+        static string LastNotice(Phone phone) => phone.All(ServerMessage.Notice).Last().Text();
+
+        [Test]
+        public void Clothes_AreBoughtWornAndSeenByOthers()
+        {
+            GoToHour(10);
+            Phone aya = JoinClothes("Aya", "kiabien");
+            Good dress = Shop.FindGood("k_f_robe_en_pagne.0");
+            int before = aya.World.Closet.Garments.Count, money = aya.World.Money;
+            Do(aya, ActionKind.BuyBasket, BasketOf(1, (dress.Id, 1)));
+            Assert.That(aya.World.Money, Is.EqualTo(money - dress.Price));
+            // Pas encore à soi tant qu'on ne l'a pas mis ou rangé, et on ne se change pas en rue avec sa garde-robe.
+            Do(aya, ActionKind.Wear, dress.Garment.ToString());
+            Assert.That(Garment.WornBy(aya.Player.Account.Look, GarmentSlot.Top), Is.Not.EqualTo(dress.Garment));
+            // Un achat neuf se met tout de suite, et les autres le voient.
+            Phone koffi = JoinStreet("Koffi");
+            Befriend(aya, koffi);
+            Do(koffi, ActionKind.JoinFriend, aya.Id);
+            Do(aya, ActionKind.UseGood, dress.Id);
+            Assert.That(Garment.WornBy(aya.Player.Account.Look, GarmentSlot.Top), Is.EqualTo(dress.Garment));
+            PlayerLook seen = koffi.All(ServerMessage.PlayerHere).Select(p => p.Player()).Last(p => p.Id == aya.Id).Look;
+            Assert.That(Garment.WornBy(seen, GarmentSlot.Top), Is.EqualTo(dress.Garment));
+            Assert.That(aya.World.Closet.Garments, Has.Count.EqualTo(before + 1));
+            Assert.That(aya.World.Bag.Used, Is.Zero);
+
+            // On n'achète pas deux fois le même.
+            money = aya.World.Money;
+            Do(aya, ActionKind.BuyBasket, BasketOf(2, (dress.Id, 1)));
+            Assert.That(aya.World.Money, Is.EqualTo(money));
+        }
+
+        [Test]
+        public void Clothes_ChangeOnlyAtHome_AndOnlyWhatYouOwn()
+        {
+            GoToHour(10);
+            Phone aya = Join("Aya");
+            Garment start = Garment.WornBy(aya.Player.Account.Look, GarmentSlot.Top);
+            foreach (string stolen in new[] { "0.10.0", "9.0.0", "", "0.300.1", "a.b.c" }) Do(aya, ActionKind.Wear, stolen);
+            Assert.That(Garment.WornBy(aya.Player.Account.Look, GarmentSlot.Top), Is.EqualTo(start));
+            Assert.That(aya.World.Closet.Has(start), Is.True, "la tenue de départ est à soi");
+        }
+
+        [Test]
+        public void Clothes_NewAccounts_CannotStartInLuxury()
+        {
+            var look = new PlayerLook { Sex = 1, Top = 10, Bottom = 6, Shoes = 4 };
+            Closet.KeepToStart(look);
+            Assert.That(look.Top, Is.LessThan(Closet.StartCount(1, GarmentSlot.Top)));
+            Assert.That(look.Bottom, Is.LessThan(Closet.StartCount(1, GarmentSlot.Bottom)));
+            Assert.That(look.Shoes, Is.LessThan(Closet.StartCount(1, GarmentSlot.Shoes)));
+        }
+
+        [Test]
+        public void Clothes_OfTheWrongCut_AreRefused()
+        {
+            GoToHour(10);
+            Phone koffi = JoinClothes("Koffi", "kiabien", 1);
+            int money = koffi.World.Money;
+            Do(koffi, ActionKind.BuyBasket, BasketOf(1, ("k_f_jean.0", 1)));
+            Assert.That(koffi.World.Money, Is.EqualTo(money));
+            Assert.That(LastNotice(koffi), Does.Contain("coupe"));
+            // Un vêtement neuf se rend.
+            Do(koffi, ActionKind.BuyBasket, BasketOf(2, ("k_h_polo.3", 1)));
+            Assert.That(koffi.World.Money, Is.LessThan(money));
+            Do(koffi, ActionKind.ReturnGood, "k_h_polo.3", 2);
+            Assert.That(koffi.World.Money, Is.EqualTo(money));
+        }
+
+        [Test]
+        public void Thrift_IsHaggled_WashedAtHome_AndNeverReturned()
+        {
+            GoToHour(10);
+            Phone aya = JoinClothes("Aya", "friperie_yop");
+            var prices = new Dictionary<string, int>();
+            PacketReader shelves = aya.All(ServerMessage.Shelves).Last();
+            for (int count = shelves.Byte(); count > 0; count--)
+            {
+                string id = shelves.Text();
+                prices[id] = shelves.Int();
+                shelves.Int();
+            }
+            Good piece = Shop.FindGood(prices.Keys.First(id => Shop.FindGood(id).Sex == 0 && prices[id] >= 500));
+            int label = prices[piece.Id];
+
+            // On discute au rayon, pas à la caisse.
+            Do(aya, ActionKind.Haggle, piece.Id, label - 50);
+            Assert.That(PriceOf(aya, piece.Id), Is.EqualTo(label));
+            Stand(aya, PlaceUse.Shelf);
+            Do(aya, ActionKind.Haggle, piece.Id, 1);
+            Do(aya, ActionKind.Haggle, piece.Id, -500);
+            Do(aya, ActionKind.Haggle, piece.Id, 1);
+            Do(aya, ActionKind.Haggle, piece.Id, 1);
+            int price = PriceOf(aya, piece.Id);
+            Assert.That(price, Is.LessThan(label));
+            Assert.That(price, Is.GreaterThanOrEqualTo(label / 2));
+            Do(aya, ActionKind.Haggle, piece.Id, price - 50);
+            Assert.That(PriceOf(aya, piece.Id), Is.EqualTo(price), "trois offres, pas plus");
+
+            Stand(aya, PlaceUse.Checkout);
+            int money = aya.World.Money;
+            var basket = new Basket { Ticket = 1, Total = price };
+            basket.Lines.Add(piece, 1);
+            Do(aya, ActionKind.BuyBasket, basket.Write());
+            Assert.That(aya.World.Money, Is.EqualTo(money - price));
+            Do(aya, ActionKind.ReturnGood, piece.Id, 1);
+            Assert.That(aya.World.Money, Is.EqualTo(money - price), "ni repris ni échangé");
+            Do(aya, ActionKind.UseGood, piece.Id);
+            Assert.That(aya.World.Closet.Has(piece.Garment), Is.False, "à laver d'abord");
+            Do(aya, ActionKind.GoHome);
+            Do(aya, ActionKind.UnpackBag);
+            Assert.That(aya.World.Closet.Has(piece.Garment), Is.True);
+            Do(aya, ActionKind.Wear, piece.Garment.ToString());
+            Assert.That(Garment.WornBy(aya.Player.Account.Look, piece.Garment.Slot), Is.EqualTo(piece.Garment));
+
+            // La garde-robe et la tenue survivent à un redémarrage.
+            server.SaveAll();
+            Phone back = Join("", aya.Token, NewServer());
+            Assert.That(back.World.Closet.Has(piece.Garment), Is.True);
+            Assert.That(Garment.WornBy(back.Player.Account.Look, piece.Garment.Slot), Is.EqualTo(piece.Garment));
+        }
+
+        static int PriceOf(Phone phone, string id)
+        {
+            PacketReader last = phone.All(ServerMessage.Shelves).Last();
+            for (int count = last.Byte(); count > 0; count--)
+            {
+                string good = last.Text();
+                int price = last.Int();
+                last.Int();
+                if (good == id) return price;
+            }
+            return -1;
+        }
+
+        [Test]
+        public void ClothesShops_AreReachable_EverywhereInside()
+        {
+            foreach (Shop shop in Shop.All)
+            {
+                StreetMap plan = StreetMap.Of(shop.PlanId);
+                foreach (StreetPlace place in plan.Places)
+                    Assert.That(plan.FindPath(plan.Spawn, place.Entrance), Is.Not.Null, $"{shop.Name} : {place.Name} {place.Entrance.X} {place.Entrance.Y}");
+                foreach (Aisle aisle in shop.Aisles) Assert.That(plan.Places.Any(place => place.AisleId == aisle.Id), Is.True, aisle.Id);
+                StreetMap street = StreetMap.Of(shop.CommuneId);
+                StreetPlace door = street.Places.First(place => place.Name == shop.PlaceName && place.Use == PlaceUse.EnterShop);
+                Assert.That(street.FindPath(street.Spawn, door.Entrance), Is.Not.Null, shop.PlaceName);
+            }
+        }
+
         [Test]
         public void Bridges_LetPlayersWalkUnder()
         {

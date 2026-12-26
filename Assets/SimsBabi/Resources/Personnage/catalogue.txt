@@ -95,16 +95,24 @@ haut_f|Robe en pagne|dress_tennis_granit|Personnage/f_haut_5|0|1|f_haut_5
 haut_f|Haut court|sportswear_top|Personnage/f_haut_6|1|0|f_haut_6
 haut_f|Sweat à capuche|Hoodie_turquoise|Personnage/f_haut_7|1|0|f_haut_7
 haut_f|Veste zippée|jacket_hive.001|Personnage/f_haut_8|1|0|f_haut_8
+haut_f|Chemisier|tshirt_turquoise|Personnage/f_haut_9|1|0|f_haut_9
+haut_f|Robe de soirée|dress_tennis_granit|Personnage/f_haut_10|0|1|f_haut_10
+haut_f|Robe en bazin|dress_tennis_granit|Personnage/f_haut_11|0|1|f_haut_11
+haut_f|Blazer|jacket_hive.001|Personnage/f_haut_12|0|0|f_haut_12
 bas_f|Jean|sportwear_pants_granit|Personnage/f_bas_0|0|0|f_bas_0
 bas_f|Pantalon|sportwear_pants_granit|Personnage/f_bas_1|1|0|f_bas_1
 bas_f|Jupe|jupe|Personnage/f_bas_2|1|0|f_bas_2
 bas_f|Jupe en pagne|jupe|Personnage/f_bas_3|0|0|f_bas_3
 bas_f|Legging|tights_gray|Personnage/f_bas_4|1|0|f_bas_4
 bas_f|Short|shorts_turquoise|Personnage/f_bas_5|1|0|f_bas_5
+bas_f|Pantalon à pinces|sportwear_pants_granit|Personnage/f_bas_6|1|0|f_bas_6
+bas_f|Jean déchiré|sportwear_pants_granit|Personnage/f_bas_7|0|0|f_bas_7
+bas_f|Jupe plissée|jupe|Personnage/f_bas_8|1|0|f_bas_8
 chaussures_f|Pieds nus||Personnage/f_chaussures_0|0|0|f_chaussures_0
 chaussures_f|Claquettes|claquettes|Personnage/f_chaussures_1|1|0|f_chaussures_1
 chaussures_f|Baskets basses|shoe_low_white|Personnage/f_chaussures_2|1|0|f_chaussures_2
 chaussures_f|Baskets montantes|shoes_tall_turquoise.001|Personnage/f_chaussures_3|1|0|f_chaussures_3
+chaussures_f|Chaussures de ville|shoe_low_white|Personnage/f_chaussures_4|1|0|f_chaussures_4
 haut_h|Tee-shirt|male_tshirt_white|Personnage/h_haut_0|1|0|h_haut_0
 haut_h|Tee-shirt rayé|male_tshirt_white|Personnage/h_haut_1|0|0|h_haut_1
 haut_h|Maillot de foot|male_tshirt_white|Personnage/h_haut_2|0|0|h_haut_2
@@ -113,13 +121,21 @@ haut_h|Débardeur|male_tanktop_yellow|Personnage/h_haut_4|1|0|h_haut_4
 haut_h|Sweat à capuche|male_hoodie_blue|Personnage/h_haut_5|1|0|h_haut_5
 haut_h|Sweat zippé|male_hoodie_grey|Personnage/h_haut_6|1|0|h_haut_6
 haut_h|Veste|male_jacket_hive|Personnage/h_haut_7|1|0|h_haut_7
+haut_h|Chemise|male_tshirt_white|Personnage/h_haut_8|1|0|h_haut_8
+haut_h|Polo|male_tshirt_white|Personnage/h_haut_9|1|0|h_haut_9
+haut_h|Costume bleu nuit|male_jacket_hive|Personnage/h_haut_10|0|0|h_haut_10
+haut_h|Costume sable|male_jacket_hive|Personnage/h_haut_11|0|0|h_haut_11
+haut_h|Chemise en bazin|male_tshirt_white|Personnage/h_haut_12|0|0|h_haut_12
 bas_h|Jean|male_sportpants_grey|Personnage/h_bas_0|0|0|h_bas_0
 bas_h|Pantalon|male_sportpants_alt_black|Personnage/h_bas_1|1|0|h_bas_1
 bas_h|Jogging|male_sweatpants_black|Personnage/h_bas_2|1|0|h_bas_2
 bas_h|Jogging à bande|male_sportpants_blueWhite|Personnage/h_bas_3|0|0|h_bas_3
 bas_h|Short|male_shorts_black_cotton|Personnage/h_bas_4|1|0|h_bas_4
 bas_h|Short de sport|male_shorts_hive|Personnage/h_bas_5|1|0|h_bas_5
+bas_h|Pantalon à pinces|male_sportpants_grey|Personnage/h_bas_6|1|0|h_bas_6
+bas_h|Jean déchiré|male_sportpants_grey|Personnage/h_bas_7|0|0|h_bas_7
 chaussures_h|Pieds nus||Personnage/h_chaussures_0|0|0|h_chaussures_0
 chaussures_h|Claquettes|claquettes|Personnage/h_chaussures_1|1|0|h_chaussures_1
 chaussures_h|Baskets basses|male_shoe_low_white.001|Personnage/h_chaussures_2|1|0|h_chaussures_2
 chaussures_h|Baskets montantes|male_shoes_tall_turquoise|Personnage/h_chaussures_3|1|0|h_chaussures_3
+chaussures_h|Chaussures de ville|male_shoe_low_white.001|Personnage/h_chaussures_4|1|0|h_chaussures_4

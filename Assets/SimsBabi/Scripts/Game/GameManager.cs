@@ -37,6 +37,7 @@ namespace SimsBabi.Game
         World visited;
         HomeHud homeHud;
         Texture face;
+        int shownLook;
         Sheet sheet;
         PhoneScreen phone;
         MapScreen map;
@@ -211,13 +212,14 @@ namespace SimsBabi.Game
         void StartLife()
         {
             phone = new PhoneScreen(handheld, client, StartTour);
-            streetHud = new StreetHud(screens, client, phone.Toggle);
+            streetHud = new StreetHud(screens, client, shapes, phone.Toggle);
             streetHud.Root.SetActive(false);
             home = CreateChild<HomeScene>("Maison");
             home.Initialize(client, client.World, shapes, cameraRig, gameCamera);
             sheet = new Sheet(screens, client, ShowMap);
             face = FacePicture.Take(client.Look, shapes);
-            homeHud = new HomeHud(screens, client, home.Build, sheet, face, () =>
+            shownLook = client.LookVersion;
+            homeHud = new HomeHud(screens, client, shapes, home.Build, sheet, face, () =>
                 new AccountScreen(screens, serverAddress, client.Token, client.IsLinked, _ =>
                 {
                     client.IsLinked = true;
@@ -346,6 +348,7 @@ namespace SimsBabi.Game
             SetDaylight(client.IsInStreet && Shop.InPlan(client.StreetCommuneId) != null ? 13f : clock.HourOfDay);
             if (client.World == null) return;
             if (home == null) StartLife();
+            ShowOutfit();
             SyncPlace();
             SyncAvatars();
             ShowEvents();
@@ -354,6 +357,19 @@ namespace SimsBabi.Game
             else if (isInStreet) TickStreet(clock);
             else if (visit != null) TickVisit(clock);
             else TickHome(clock);
+        }
+
+        /// <summary>Le joueur s'est changé : sa photo et son personnage à la maison suivent.</summary>
+        void ShowOutfit()
+        {
+            if (shownLook == client.LookVersion) return;
+            shownLook = client.LookVersion;
+            if (Outfit.IsSame(client.Look, home.PlayerLook)) return;
+            home.Dress(client.Look);
+            Texture old = face;
+            face = FacePicture.Take(client.Look, shapes);
+            homeHud.ShowFace(face);
+            Destroy(old);
         }
 
         void ShowEvents()

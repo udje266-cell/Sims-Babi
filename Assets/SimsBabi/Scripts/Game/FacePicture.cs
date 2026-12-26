@@ -33,7 +33,7 @@ namespace SimsBabi.Game
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = Color.clear;
             camera.targetTexture = picture;
-            camera.Render();
+            StudioLight.Render(camera);
             camera.targetTexture = null;
 
             model.Dispose();

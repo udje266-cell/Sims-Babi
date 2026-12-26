@@ -13,7 +13,10 @@ namespace SimsBabi.Game
         static readonly string[] Categories = { "Tout", "Cuisine", "Chambre", "Salle d'eau", "Salon", "Bureau, déco" };
 
         // En dessous de cette largeur (tablette), les besoins se serrent pour laisser place aux menus.
-        const float CompactWidth = 1450f;
+        const float CompactWidth = 1650f;
+
+        /// <summary>En dessous, la garde-robe quitte la barre et s'ouvre depuis le sac.</summary>
+        const float NarrowWidth = 1450f;
 
         /// <summary>Carte du catalogue, dont le prix et le contour changent en direct.</summary>
         sealed class CatalogCard
@@ -39,13 +42,14 @@ namespace SimsBabi.Game
         readonly GameObject visitorPill, heard;
         readonly GameObject unread, placing, wallTool, sellTool;
         readonly List<CatalogCard> cards = new List<CatalogCard>();
-        readonly bool isCompact = Ui.Width < CompactWidth;
+        readonly bool isCompact = Ui.Width < CompactWidth, isNarrow = Ui.Width < NarrowWidth;
+        readonly ClosetPanel closet;
 
         public GameObject Root { get; }
 
         /// <param name="face">Photo du visage, pour le portrait.</param>
         /// <param name="onPhone">Sort ou range le téléphone.</param>
-        public HomeHud(RectTransform parent, OnlineClient client, BuildMode builder, Sheet sheet, Texture face, Action openAccount, Action onPhone)
+        public HomeHud(RectTransform parent, OnlineClient client, Shapes shapes, BuildMode builder, Sheet sheet, Texture face, Action openAccount, Action onPhone)
         {
             this.client = client;
             world = client.World;
@@ -60,13 +64,14 @@ namespace SimsBabi.Game
             stars = new WantedStars(live, new Vector2(0.5f, 1f), new Vector2(0f, -16f));
             wishes = new WishList(live, world, id => client.Do(ActionKind.DropWish, id));
 
-            RectTransform dock = Ui.Dock(live, 1f, -Ui.Margin, 6);
+            RectTransform dock = Ui.Dock(live, 1f, -Ui.Margin, isNarrow ? 6 : 7);
             Ui.DockButton(dock, 0, "Travail", "travail", sheet.ShowJobs);
             unread = StreetHud.AddUnread(Ui.DockButton(dock, 1, "Mobile", "telephone", onPhone));
             Ui.DockButton(dock, 2, "Sorties", "sortie", sheet.ShowActivities);
             Ui.DockButton(dock, 3, "Meubler", "meuble", () => builder.SetActive(true));
-            Ui.DockButton(dock, 4, "Sac", "courses", () => bag.Toggle());
-            Ui.DockButton(dock, 5, "Rue", "carte", () => client.Do(ActionKind.GoOut));
+            Ui.DockButton(dock, 4, "Sac", "courses", () => { closet.Close(); bag.Toggle(); });
+            if (!isNarrow) Ui.DockButton(dock, 5, "Tenue", "garderobe", OpenCloset);
+            Ui.DockButton(dock, isNarrow ? 5 : 6, "Rue", "carte", () => client.Do(ActionKind.GoOut));
 
             friends = new FriendsPanel(live, client, Vector2.zero, new Vector2(Ui.Margin, LifeCard.Height + 30f), null, openAccount);
 
@@ -91,7 +96,8 @@ namespace SimsBabi.Game
                 heard.SetActive(!chat.Root.activeSelf);
             };
 
-            bag = new BagPanel(live, client);
+            bag = new BagPanel(live, client, isNarrow ? OpenCloset : (Action)null);
+            closet = new ClosetPanel(live, client, shapes);
 
             // Aménagement : outils en haut, catalogue en bas, le terrain reste libre au milieu.
             RectTransform tools = Ui.Anchored(build, new Vector2(0f, 1f), new Vector2(Ui.Margin, -16f), new Vector2(660f, 124f), Ui.Panel);
@@ -117,6 +123,14 @@ namespace SimsBabi.Game
             Ui.Button(actions, new Rect(158f, 14f, 128f, Ui.Touch), null, Ui.Card, () => builder.Rotate(), Ui.Body, "tourner");
             Ui.Button(actions, new Rect(300f, 14f, 128f, Ui.Touch), null, Ui.Accent, () => builder.Confirm(), Ui.Body, "ok");
         }
+
+        void OpenCloset()
+        {
+            bag.Close();
+            closet.Toggle();
+        }
+
+        public void ShowFace(Texture face) => life.ShowFace(face);
 
         static float CatalogWidth => Ui.Width - 2f * Ui.Margin;
 
@@ -196,6 +210,7 @@ namespace SimsBabi.Game
             life.Tick(world.Player, friends.HasRequest);
             friends.Tick();
             bag.Tick();
+            closet.Tick();
             wishes.Tick();
             Show(unread, client.Unread > 0);
 

@@ -37,7 +37,7 @@ namespace SimsBabi.Game
         public RectTransform Labels { get; }
 
         /// <param name="onPhone">Sort ou range le téléphone.</param>
-        public StreetHud(RectTransform parent, OnlineClient client, Action onPhone)
+        public StreetHud(RectTransform parent, OnlineClient client, Shapes shapes, Action onPhone)
         {
             this.client = client;
             root = Ui.Fill(parent, "Rue");
@@ -83,7 +83,7 @@ namespace SimsBabi.Game
             Maquis = new MaquisMenu(outside, client);
             Kiosks = new KioskMenu(outside, client);
             Doors = new DoorMenu(outside, client);
-            Places = new PlaceMenu(outside, client);
+            Places = new PlaceMenu(outside, client, shapes);
             friends = new FriendsPanel(root, client, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 144f), friend => ShowPlayer(friend.Id, friend.Name), null);
             bag = new BagPanel(root, client);
             client.ChatReceived += (author, text) => chat.Add(Protocol.FirstName(author.Name), text);

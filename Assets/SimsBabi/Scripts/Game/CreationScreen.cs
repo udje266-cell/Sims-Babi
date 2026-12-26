@@ -221,16 +221,19 @@ namespace SimsBabi.Game
 
         void BuildClothes()
         {
-            if (section == 0) BuildCloth(Wardrobe.Tops(look.Sex), look.Top, i => look.Top = i, look.TopColor, i => look.TopColor = i);
+            if (section == 0) BuildCloth(GarmentSlot.Top, look.Top, i => look.Top = i, look.TopColor, i => look.TopColor = i);
             else if (section == 1 && Wardrobe.Tops(look.Sex)[look.Top].CoversLegs)
                 Ui.Label(panel, new Rect(Side, Top + 200f, Inside, 120f), "Une robe se porte sans bas.\nChoisis un autre haut pour en mettre un.", Ui.Body, Ui.Muted, TextAnchor.MiddleCenter);
-            else if (section == 1) BuildCloth(Wardrobe.Bottoms(look.Sex), look.Bottom, i => look.Bottom = i, look.BottomColor, i => look.BottomColor = i);
-            else BuildCloth(Wardrobe.Shoes(look.Sex), look.Shoes, i => look.Shoes = i, look.ShoesColor, i => look.ShoesColor = i);
+            else if (section == 1) BuildCloth(GarmentSlot.Bottom, look.Bottom, i => look.Bottom = i, look.BottomColor, i => look.BottomColor = i);
+            else BuildCloth(GarmentSlot.Shoes, look.Shoes, i => look.Shoes = i, look.ShoesColor, i => look.ShoesColor = i);
         }
 
-        void BuildCloth(List<Wardrobe.Item> items, int current, Action<byte> set, int color, Action<byte> setColor)
+        /// <summary>Les premiers modèles de chaque liste ; les autres s'achètent dans les magasins.</summary>
+        void BuildCloth(GarmentSlot slot, int current, Action<byte> set, int color, Action<byte> setColor)
         {
-            Grid(items, current, set);
+            List<Wardrobe.Item> items = Outfit.ListOf(look.Sex, slot);
+            items = items.GetRange(0, Mathf.Min(items.Count, Closet.StartCount(look.Sex, slot)));
+            Grid(items, current, set, color);
             if (items[current].CanTint) Swatches(652f, Wardrobe.Fabrics, color, setColor);
             else Ui.Label(panel, new Rect(Side, 652f, Inside, 88f), items[current].Parts.Length > 0 ? "Les couleurs de ce tissu ne changent pas." : "", Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
         }
@@ -253,7 +256,7 @@ namespace SimsBabi.Game
         // ---------------------------------------------------------------- Choix
 
         /// <summary>Choix en images, quatre par ligne ; la liste défile au doigt.</summary>
-        void Grid(List<Wardrobe.Item> items, int current, Action<byte> set)
+        void Grid(List<Wardrobe.Item> items, int current, Action<byte> set, int color = -1)
         {
             const float cellHeight = 208f, top = Top + 98f, height = 420f;
             float cell = Inside / Columns;
@@ -268,7 +271,8 @@ namespace SimsBabi.Game
                 var area = new Rect(i % Columns * cell + 4f, i / Columns * cellHeight + 4f, cell - 8f, cellHeight - 8f);
                 Image card = Ui.Box(content, area, Ui.Card);
                 Ui.MakeClickable(card, () => Change(() => set(index)));
-                Ui.Picture(card.transform, new Rect(8f, 4f, area.width - 16f, 138f), items[i].Picture);
+                Image picture = Ui.Picture(card.transform, new Rect(8f, 4f, area.width - 16f, 138f), items[i].Picture);
+                if (color >= 0) picture.color = Outfit.TintOf(items[i], (byte)color);
                 Ui.Label(card.transform, new Rect(2f, 140f, area.width - 4f, 58f), items[i].Name, Ui.Small, null, TextAnchor.MiddleCenter);
                 if (i == current) Ui.Outline(content, area, Ui.Accent);
             }
@@ -315,6 +319,7 @@ namespace SimsBabi.Game
             if (!isNameTyped && (look == null || look.Sex != sex)) firstName = Any(Names[sex]);
             familyName ??= Any(FamilyNames);
             look = Look.AtRandom(sex, random);
+            Closet.KeepToStart(look);
             lookChanged(look);
         }
 

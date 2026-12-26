@@ -67,6 +67,7 @@ namespace SimsBabi.Core
 
         /// <summary>Ce que le joueur porte sur lui.</summary>
         public Bag Bag { get; }
+        public Closet Closet { get; } = new Closet();
         public int GasPercent => (int)Math.Ceiling(gas * 100f);
 
         /// <summary>Le plus haut diplôme, toutes filières confondues.</summary>
@@ -1013,6 +1014,7 @@ namespace SimsBabi.Core
             Phone.SaveTo(data);
             Wave.SaveTo(data);
             Bag.SaveTo(data);
+            Closet.SaveTo(data);
             data.dirtyMoney = DirtyMoney;
             data.waitingCash = waitingCash;
             data.homeOpen = IsHomeOpen;
@@ -1101,8 +1103,12 @@ namespace SimsBabi.Core
             Wave.LoadFrom(data);
         }
 
-        /// <summary>Reprend le sac et les reçus.</summary>
-        public void ShowBag(SaveData data) => Bag.LoadFrom(data);
+        /// <summary>Reprend le sac, les reçus et la garde-robe.</summary>
+        public void ShowBag(SaveData data)
+        {
+            Bag.LoadFrom(data);
+            Closet.LoadFrom(data);
+        }
 
         /// <summary>
         /// Reprend le logement, les murs et les meubles. Seul ce qui a changé est annoncé :

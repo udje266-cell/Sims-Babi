@@ -903,6 +903,30 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
+        public void Garments_AreReadAndWrittenTheSame()
+        {
+            Shop.Load(MapText.Shops());
+            int clothes = 0;
+            foreach (Shop shop in Shop.All)
+                foreach (Aisle aisle in shop.Aisles)
+                    foreach (Good good in aisle.Goods)
+                    {
+                        if (!good.IsGarment) continue;
+                        clothes++;
+                        Assert.IsTrue(Garment.TryParse(good.Garment.ToString(), out Garment read), good.Id);
+                        Assert.AreEqual(good.Garment, read);
+                        Assert.AreEqual(1, good.Size);
+                        // Une friperie coûte toujours moins cher que le neuf.
+                        if (!shop.IsSecondHand) continue;
+                        foreach (Aisle other in Shop.All[1].Aisles)
+                            foreach (Good fresh in other.Goods)
+                                if (fresh.Sex == good.Sex && fresh.Garment.Equals(good.Garment)) Assert.Less(good.Price, fresh.Price, good.Id);
+                    }
+            Assert.Greater(clothes, 300);
+            foreach (string broken in new[] { "", "3.0.0", "0.256.0", "0.0", "a.b.c", "0.0.0.0" }) Assert.IsFalse(Garment.TryParse(broken, out _), broken);
+        }
+
+        [Test]
         public void Returns_NeverLaunderMoney()
         {
             Shop.Load(MapText.Shops());

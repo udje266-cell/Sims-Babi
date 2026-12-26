@@ -284,7 +284,10 @@ def tex_chaussure(a):
     s=slot(nom);P,m=raster(s);i_=Image.open(s.tex()).convert('L').resize((N,N),Image.LANCZOS)
     for r in ({'low':[(150,166,192,198)],'tall':[(182,316,220,354)]}['low' if 'low' in nom else 'tall']):
         q=[int(z*N/400) for z in r];c=np.array(i_);c[q[1]:q[3],q[0]:q[2]]=np.median(c[q[1]:q[3],q[0]:q[2]]);i_=Image.fromarray(c)
-    g=np.asarray(i_,float)/255;ecrit_t(n,np.clip(g/np.percentile(g[m],60)*.80,.25,1),m,TEX,256);return n
+    # cuir ciré : une seule matière, semelle comprise
+    g=np.asarray(i_,float)/255
+    if i==4: g=flou(g,3)*.5+.5*np.median(g[m]);ecrit_t(n,np.clip(g/np.percentile(g[m],60)*.62,.2,.8),m,TEX,256);return n
+    ecrit_t(n,np.clip(g/np.percentile(g[m],60)*.80,.25,1),m,TEX,256);return n
 def textures():
     os.makedirs(TEX,exist_ok=True);tex_corps();tex_poils();tex_yeux()
     with ProcessPoolExecutor(4) as x:

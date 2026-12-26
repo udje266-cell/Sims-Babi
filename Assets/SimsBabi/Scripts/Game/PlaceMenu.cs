@@ -25,11 +25,11 @@ namespace SimsBabi.Game
         string street = "";
         RectTransform panel;
 
-        public PlaceMenu(RectTransform parent, OnlineClient client)
+        public PlaceMenu(RectTransform parent, OnlineClient client, Shapes shapes)
         {
             this.client = client;
             root = parent;
-            shopping = new ShopMenu(parent, client);
+            shopping = new ShopMenu(parent, client, shapes);
             hint = Ui.Capsule(parent, Vector2.zero, Vector2.zero, new Vector2(330f, 72f), "Lieu utile");
             hint.pivot = new Vector2(0.5f, 0f);
             icon = Ui.Icon(hint, new Rect(24f, 16f, 40f, 40f), "police", Ui.GoldEdge);

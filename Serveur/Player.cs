@@ -12,6 +12,11 @@ namespace SimsBabi.Server
         void Close();
     }
 
+    public sealed class Deal
+    {
+        public int Day, Price, Tries;
+    }
+
     /// <summary>Joueur présent dans un quartier. Il y reste un moment après une coupure, le temps de revenir.</summary>
     public sealed class Player
     {
@@ -39,6 +44,9 @@ namespace SimsBabi.Server
         public int SentHome = -1, SentPoses = -1, SentPhone = -1, SentBag = -1;
         public readonly Queue<long> RecentMessages = new Queue<long>();
         public readonly Queue<string> HeardMessages = new Queue<string>();
+
+        /// <summary>Prix discutés en friperie, valables pour la journée.</summary>
+        public readonly Dictionary<Good, Deal> Deals = new Dictionary<Good, Deal>();
 
         /// <summary>Joueurs déjà signalés depuis la connexion : un seul signalement chacun.</summary>
         public readonly HashSet<string> Reported = new HashSet<string>();

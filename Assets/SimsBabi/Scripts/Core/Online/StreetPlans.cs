@@ -17,7 +17,8 @@ namespace SimsBabi.Core.Online
         {
             foreach (StreetMap map in new[]
             {
-                Yopougon(), Abobo(), Adjame(), Attecoube(), Cocody(), Plateau(), Treichville(), Marcory(), Koumassi(), PortBouet(), Bingerville(), Prison(), Station(), GalaxieYop()
+                Yopougon(), Abobo(), Adjame(), Attecoube(), Cocody(), Plateau(), Treichville(), Marcory(), Koumassi(), PortBouet(), Bingerville(), Prison(), Station(), GalaxieYop(), Kiabien(), HugoStagiaire(),
+                Thrift("friperie_yopougon", "y", "portique_troutrounou", false), Thrift("friperie_adjame", "a", "portique_yougou", true)
             }) Maps.Add(map.CommuneId, map);
         }
 
@@ -37,6 +38,8 @@ namespace SimsBabi.Core.Online
             .Terrace(8, 22, 3, 4f).Terrace(27, 22, 3, 4f).Put("tablee", 43, 21, 0)
             .Put("immeuble_balcons", 8, 38, 0).Put("cour", 22, 38, 0).Police("Yopougon", 36, 38, 0)
             .Put("affiche", 48.5f, 21.5f, 0, "pub_mandarine")
+            // La friperie, derrière son portique.
+            .Put("portique_troutrounou", 46.8f, 35, 0).Put("etal_friperie", 46.8f, 42, 0).Put("tas_friperie", 45.4f, 38.6f, 0).Put("balles_friperie", 49.2f, 38.8f, 0)
             // Le centre commercial.
             .Put("galaxie_yop", 74, 35, 0).Put("palmier_a", 61.5f, 20, 20).Put("palmier_b", 86, 20, 200)
             .Put("voiture", 66, 21, 0).Put("woro_bleu", 69.5f, 21, 0).Put("voiture", 80, 21, 180)
@@ -49,7 +52,7 @@ namespace SimsBabi.Core.Online
             .Put("passage_pieton", 41, 14.5f, 0).Lamps(3, 20.2f, 21, 0, 3).Poles(5, 9.4f, 24, 4)
             .Put("vendeuse", 23, 8.5f, 0).Put("passant", 40, 20.6f, 150).Put("danseuse", 29, 26, 160).Put("danseur", 31.3f, 25.5f, 200)
             .Seated(12, 22).Seated(31, 22).Put("vendeur", 43.5f, 23, 0).Put("passante", 62, 24, 120)
-            .Place("Rue Duchesse", 30, 19).Place("Galaxie Yop", 74, 25, PlaceUse.EnterShop).Place("Garba 50 Degrés", 41, 22).Place("Pont de l'autoroute", 55, 56).Place("Mairie", 78, 63).Build();
+            .Place("Rue Duchesse", 30, 19).Place("Galaxie Yop", 74, 25, PlaceUse.EnterShop).Place("Friperie Troutrounou", 46.8f, 33.6f, PlaceUse.EnterShop).Place("Garba 50 Degrés", 41, 22).Place("Pont de l'autoroute", 55, 56).Place("Mairie", 78, 63).Build();
 
         /// <summary>Le grand rond-point : gare des gbakas d'un côté, marché de l'autre, la mairie en face.</summary>
         static StreetMap Abobo() => new Plan("abobo", 80, 72, 27, 25, Laterite)
@@ -83,7 +86,7 @@ namespace SimsBabi.Core.Online
         /// <summary>Le grand marché et ses allées serrées, la gare routière et la grande mosquée.</summary>
         static StreetMap Adjame() => new Plan("adjame", 88, 66, 49, 24, Laterite)
             .Road(51, 0, 58, 66).Zone(Tarmac, 58, 8, 88, 36).Zone(Paving, 47, 0, 51, 66).Zone(Tiles, 60, 40, 88, 48).Zone(Paving, 0, 42, 47, 47)
-            .Put("halle", 23, 54, 0, "forum")
+            .Put("halle", 23, 54, 0, "forum").Put("portique_yougou", 23, 47.2f, 0)
             .Put("mairie_adjame", 24, -4.5f, 180)
             // Quatre rangées d'étals, trois mètres entre chaque.
             .Market(7, 9, 4, 6, "etals_vivres", "etals_pagnes", "etals_telephones")
@@ -103,7 +106,7 @@ namespace SimsBabi.Core.Online
             .Put("passage_pieton", 54.5f, 25, 90).Put("passage_pieton", 54.5f, 43, 90)
             .Put("vendeuse", 7, 11, 0).Put("vendeur", 19, 16, 180).Put("vendeuse", 30, 21, 0).Put("vendeuse", 40, 31, 180).Put("passant", 13, 23, 90)
             .Put("passante", 25, 40, 200).Put("passant", 66, 28.5f, 170).Put("passante", 76.5f, 14.5f, 20)
-            .Place("Foroum des Marchés", 23, 46).Place("Mairie", 24, 3).Place("Gare routière", 72, 30).Place("Grande mosquée", 74, 49).Place("Sous le viaduc", 66, 39).Build();
+            .Place("Foroum des Marchés", 23, 45.6f, PlaceUse.EnterShop).Place("Mairie", 24, 3).Place("Gare routière", 72, 30).Place("Grande mosquée", 74, 49).Place("Sous le viaduc", 66, 39).Build();
 
         /// <summary>Le village au bord de la lagune, son débarcadère, les pirogues et le pont au loin.</summary>
         static StreetMap Attecoube() => new Plan("attecoube", 74, 62, 37, 30, Laterite)
@@ -323,26 +326,69 @@ namespace SimsBabi.Core.Online
             .Place("Accueil", 11, 12.4f, PlaceUse.Complain).Place("Sortie", 15, 4, PlaceUse.LeaveStation).Build();
 
         /// <summary>
-        /// L'intérieur de Galaxie Yop : une galerie, et le supermarché Tombola au fond. Les autres boutiques ont leur rideau baissé.
+        /// L'intérieur de Galaxie Yop : une galerie, le supermarché Tombola au fond, Kiabien et Hugo Stagiaire. Les autres boutiques ont leur rideau baissé.
         /// Sans toit ni bandeau au-dessus de l'entrée, pour que la caméra y voie.
         /// </summary>
-        static StreetMap GalaxieYop() => new Plan("galaxie_yop", 44, 36, 22, 6.5f, Paving)
-            .Zone(Tiles, 2, 2, 42, 34)
-            .Row("mur_magasin", 4, 2, 4, 0, 4, 180).Row("mur_magasin", 28, 2, 4, 0, 4, 180).Put("porte_galerie", 22, 2, 0)
-            .Row("mur_magasin", 2, 4, 0, 4, 8, -90).Row("mur_magasin", 42, 4, 0, 4, 8, 90).Row("mur_magasin", 4, 34, 4, 0, 10, 0)
+        static StreetMap GalaxieYop() => new Plan("galaxie_yop", 52, 36, 22, 6.5f, Paving)
+            .Zone(Tiles, 2, 2, 50, 34)
+            .Row("mur_magasin", 4, 2, 4, 0, 4, 180).Row("mur_magasin", 28, 2, 4, 0, 6, 180).Put("porte_galerie", 22, 2, 0)
+            .Row("mur_magasin", 2, 4, 0, 4, 8, -90).Row("mur_magasin", 50, 4, 0, 4, 8, 90).Row("mur_magasin", 4, 34, 4, 0, 12, 0)
             .Shut("vitrine_burger", "Burger Roitelet", 3, 6, -90).Shut("vitrine_kebab", "Irréel Kebab", 3, 12, -90)
-            .Shut("vitrine_cinema", "Modestic", 41, 6, 90).Shut("vitrine_jeux", "Paradis Pixel", 41, 12, 90)
-            .Shut("vitrine_mode", "Kiabien", 6, 16.5f, 0).Shut("vitrine_clinique", "Clinique Ça Va Aller", 38, 16.5f, 0)
-            .Put("banc", 14, 10, 0).Put("banc", 30, 10, 0).Put("bac_plante", 17, 10, 0).Put("bac_plante", 27, 10, 0).Put("bac_plante", 11, 10, 0).Put("bac_plante", 33, 10, 0)
+            .Shut("vitrine_cinema", "Modestic", 49, 6, 90).Shut("vitrine_jeux", "Paradis Pixel", 49, 12, 90)
+            .Store("boutique_kiabien", "Kiabien", 6, 16.5f, 0).Store("boutique_hugo", "Hugo Stagiaire", 38, 16.5f, 0).Shut("vitrine_clinique", "Clinique Ça Va Aller", 46, 16.5f, 0).Put("mur_magasin", 42, 16.9f, 0)
+            .Put("banc", 14, 10, 0).Put("banc", 30, 10, 0).Put("bac_plante", 17, 10, 0).Put("bac_plante", 27, 10, 0).Put("bac_plante", 11, 10, 0).Put("bac_plante", 33, 10, 0).Put("banc", 40, 10, 0).Put("bac_plante", 43, 10, 0)
             .Put("assise", 14.4f, 10, 0).Put("passant", 34.5f, 7, 60)
             // Le supermarché.
             .Put("totem_tombola", 10.2f, 16, 0).Put("totem_tombola", 33.8f, 16, 0).Put("caddies", 28, 17.5f, 0)
-            .Till(13, 19.5f).Till(18, 19.5f).Put("caisse_fermee", 31, 19.5f, 0)
-            .Shelf("rayon_epicerie", "epicerie", 8, 24).Shelf("rayon_epicerie", "epicerie", 17, 24).Shelf("rayon_hygiene", "hygiene", 27, 24).Shelf("rayon_menage", "menage", 36, 24)
-            .Shelf("etal_frais", "frais", 8, 28.3f).Shelf("etal_frais", "frais", 17, 28.3f).Shelf("rayon_boissons", "boissons", 27, 28.3f).Shelf("rayon_boissons", "boissons", 36, 28.3f)
-            .Shelf("frigo_mural", "frais", 8, 33.1f).Shelf("frigo_mural", "frais", 15, 33.1f).Shelf("frigo_mural", "boissons", 29, 33.1f).Shelf("frigo_mural", "boissons", 36, 33.1f)
+            .Till("caisse", 13, 19.5f).Till("caisse", 18, 19.5f).Put("caisse_fermee", 31, 19.5f, 0)
+            .Shelf("rayon_epicerie", "epicerie", 8, 24).Shelf("rayon_epicerie", "epicerie", 17, 24).Shelf("rayon_hygiene", "hygiene", 27, 24).Shelf("rayon_menage", "menage", 36, 24).Shelf("rayon_hygiene", "hygiene", 45, 24)
+            .Shelf("etal_frais", "frais", 8, 28.3f).Shelf("etal_frais", "frais", 17, 28.3f).Shelf("rayon_boissons", "boissons", 27, 28.3f).Shelf("rayon_boissons", "boissons", 36, 28.3f).Shelf("rayon_epicerie", "epicerie", 45, 28.3f)
+            .Shelf("frigo_mural", "frais", 8, 33.1f).Shelf("frigo_mural", "frais", 15, 33.1f).Shelf("frigo_mural", "boissons", 29, 33.1f).Shelf("frigo_mural", "boissons", 36, 33.1f).Shelf("frigo_mural", "frais", 45, 33.1f)
             .Put("enseigne_tombola", 22, 33.6f, 0).Put("passante", 23.6f, 28.6f, 100).Put("passant", 32, 26.3f, 0)
             .Place("Sortie", 22, 3.6f, PlaceUse.LeaveShop).Build();
+
+        /// <summary>La mode de tous les jours : portants au milieu, murs pleins, cabines au fond.</summary>
+        static StreetMap Kiabien() => new Plan("kiabien", 28, 20, 14, 5.5f, Paving)
+            .Zone(Tiles, 2, 2, 26, 18)
+            .Row("mur_magasin", 4, 2, 4, 0, 2, 180).Row("mur_magasin", 20, 2, 4, 0, 2, 180).Put("porte_galerie", 14, 2, 0)
+            .Row("mur_magasin", 2, 4, 0, 4, 4, -90).Row("mur_magasin", 26, 4, 0, 4, 4, 90).Row("mur_magasin", 4, 18, 4, 0, 6, 0)
+            .Shelf("mur_hauts", "k_hauts", 5, 17.4f).Shelf("mur_hauts", "k_hauts", 9.2f, 17.4f).Shelf("mur_bas", "k_bas", 13.4f, 17.4f).Shelf("mur_bas", "k_bas", 17.6f, 17.4f).Put("cabines", 23, 17.1f, 0)
+            .Shelf("mur_chaussures", "k_chaussures", 2.6f, 7, -90).Shelf("mur_chaussures", "k_chaussures", 2.6f, 11.2f, -90).Shelf("mur_bas", "k_bas", 25.4f, 12, 90)
+            .Shelf("portant_hauts", "k_hauts", 8, 12.4f).Shelf("portant_hauts", "k_hauts", 8, 8.6f).Shelf("portant_bas", "k_bas", 19.6f, 12.4f).Shelf("table_pulls", "k_hauts", 14, 12.4f)
+            .Put("mannequins", 14, 8.6f, 0).Till("comptoir_kiabien", 21.5f, 6)
+            .Put("passante", 11.4f, 14.6f, 0).Put("bac_plante", 3.4f, 3.4f, 0).Put("bac_plante", 24.6f, 3.4f, 0)
+            .Place("Sortie", 14, 3.6f, PlaceUse.LeaveShop).Build();
+
+        /// <summary>Le luxe : peu de pièces, du bois sombre, des fauteuils pour attendre.</summary>
+        static StreetMap HugoStagiaire() => new Plan("hugo_stagiaire", 20, 16, 10, 5, Paving)
+            .Zone(Wood, 2, 2, 18, 14)
+            .Put("mur_magasin", 4, 2, 180).Put("mur_magasin", 16, 2, 180).Put("porte_galerie", 10, 2, 0)
+            .Row("mur_magasin", 2, 4, 0, 4, 3, -90).Row("mur_magasin", 18, 4, 0, 4, 3, 90).Row("mur_magasin", 4, 14, 4, 0, 4, 0)
+            .Shelf("luxe_costumes", "h_hauts", 4.6f, 13.4f).Shelf("luxe_costumes", "h_hauts", 8.8f, 13.4f).Put("luxe_cabines", 14, 13.1f, 0)
+            .Shelf("luxe_chaussures", "h_chaussures", 2.6f, 7.5f, -90).Shelf("luxe_pantalons", "h_bas", 17.4f, 9.4f, 90)
+            .Put("luxe_mannequins", 10, 9.4f, 0).Put("table_luxe", 6, 9.4f, 0).Put("fauteuil_luxe", 13.4f, 10, 90).Put("fauteuil_luxe", 13.4f, 8.6f, 90)
+            .Till("comptoir_hugo", 15.1f, 5.4f).Put("bac_plante", 3.4f, 3.4f, 0)
+            .Place("Sortie", 10, 3.6f, PlaceUse.LeaveShop).Build();
+
+        /// <summary>
+        /// Une friperie : clôture de tôle, terre battue, balles ouvertes et tas où l'on fouille. Adjamé et Yopougon ont le même marché, en miroir.
+        /// Sources dans Docs/RECHERCHES.md.
+        /// </summary>
+        static StreetMap Thrift(string id, string aisle, string gate, bool isMirrored)
+        {
+            const float width = 26f;
+            float At(float x) => isMirrored ? width - x : x;
+            return new Plan(id, (int)width, 20, 13, 5, Laterite)
+                .Zone(Paving, 10, 0, 16, 2)
+                .Put("mur_tole", 4, 2, 180).Put("mur_tole", 8, 2, 180).Put("mur_tole", 18, 2, 180).Put("mur_tole", 22, 2, 180).Put(gate, 13, 2, 0)
+                .Row("mur_tole", 2, 4, 0, 4, 4, -90).Row("mur_tole", 24, 4, 0, 4, 4, 90).Row("mur_tole", 4, 18, 4, 0, 5, 0)
+                .Shelf("etal_friperie", aisle + "_hauts", At(5.2f), 17).Shelf("etal_friperie", aisle + "_hauts", At(10.6f), 17).Shelf("etal_friperie", aisle + "_bas", At(16), 17)
+                .Put("balles_friperie", At(21.3f), 16.6f, 0)
+                .Shelf("tas_friperie", aisle + "_hauts", At(6.5f), 11.6f).Shelf("tas_friperie", aisle + "_bas", At(13), 11.6f).Shelf("chaussures_friperie", aisle + "_chaussures", At(19.8f), 11.4f)
+                .Till("table_friperie", At(isMirrored ? 7 : 6.5f), 6)
+                .Put("parasol", At(4.2f), 8.4f, 0).Put("vendeur", At(9.8f), 12.6f, 0).Put("passante", At(8.6f), 14.6f, 0).Put("passant", At(16.4f), 9, 120)
+                .Place("Sortie", 13, 3.4f, PlaceUse.LeaveShop).Build();
+        }
 
         /// <summary>
         /// La prison : deux blocs de cellules autour d'une cour. Jardin, couture, cuisine et gilets orange viennent d'articles
@@ -496,16 +542,26 @@ namespace SimsBabi.Core.Online
                 return Put(model, x, y, yaw).Place(name, x - step * (float)Math.Sin(angle), y - step * (float)Math.Cos(angle), PlaceUse.Closed);
             }
 
-            /// <summary>Un rayon, servi par devant.</summary>
-            public Plan Shelf(string model, string aisle, float x, float y)
+            /// <summary>Une boutique de la galerie, dans laquelle on entre.</summary>
+            public Plan Store(string model, string name, float x, float y, float yaw)
             {
-                Put(model, x, y, 0).Place("Rayon", x, y - 1.7f, PlaceUse.Shelf);
+                Shut(model, name, x, y, yaw);
+                places[places.Count - 1].Use = PlaceUse.EnterShop;
+                return this;
+            }
+
+            /// <summary>Un rayon, servi par devant.</summary>
+            public Plan Shelf(string model, string aisle, float x, float y, float yaw = 0f)
+            {
+                double angle = yaw * Math.PI / 180;
+                const float step = 1.7f;
+                Put(model, x, y, yaw).Place("Rayon", x - step * (float)Math.Sin(angle), y - step * (float)Math.Cos(angle), PlaceUse.Shelf);
                 places[places.Count - 1].AisleId = aisle;
                 return this;
             }
 
             /// <summary>Une caisse : le client à gauche du tapis, le vendeur à droite.</summary>
-            public Plan Till(float x, float y) => Put("caisse", x, y, 0).Place("Caisse", x - 1.6f, y, PlaceUse.Checkout);
+            public Plan Till(string model, float x, float y) => Put(model, x, y, 0).Place("Caisse", x - 1.6f, y, PlaceUse.Checkout);
 
             public Plan Police(string commune, float x, float y, float yaw) =>
                 Entry("commissariat", StreetMap.StationName(commune), PlaceUse.EnterStation, x, y, yaw);

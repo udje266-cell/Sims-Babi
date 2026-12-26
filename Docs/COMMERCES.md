@@ -75,6 +75,23 @@ Validés par le créateur le 26 décembre 2026 :
 
 La carte tirée d'OpenStreetMap n'affiche que les noms des communes. Sa mention d'auteur doit rester : la licence l'impose.
 
+## Magasins de vêtements (26 décembre 2026)
+
+| Magasin | Où | Ce qu'on y vend | Horaires |
+|---|---|---|---|
+| Kiabien | galerie de Galaxie Yop | mode courante : tee-shirts, robes, jeans, jupes, baskets | 8 h à 22 h |
+| Hugo Stagiaire | galerie de Galaxie Yop | luxe : costumes, robes de soirée, bazin, chaussures de ville | 8 h à 22 h |
+| Friperie Troutrounou | rue de Yopougon | seconde main, pièces uniques | 7 h à 19 h, balles ouvertes mardi et vendredi |
+| Friperie Yougou-Yougou | Foroum des Marchés, Adjamé | seconde main, pièces uniques | 7 h à 19 h, balles ouvertes mercredi et samedi |
+
+- Articles, couleurs, prix et stocks : `Assets/SimsBabi/Resources/commerces.txt`, lignes `habit`. Les prix de Kiabien et de Hugo Stagiaire sont proposés : les relevés trouvés sont trop rares pour les fonder.
+- Un vêtement neuf se met tout de suite et se rend pendant une journée de jeu s'il n'a pas été porté. En friperie : ni repris ni échangé, à laver chez soi avant de le porter.
+- Friperie : 22 % des articles sortent un jour ordinaire, 50 % un jour de balle. On discute le prix trois fois par article et par jour ; le vendeur descend jusqu'à un prix entre 50 et 75 % de l'étiquette, qu'il ne dit pas.
+- Chacun achète dans sa coupe. La garde-robe contient 200 pièces au plus. On se change chez soi.
+- Les tenues de luxe ne se choisissent pas à la création (lignes `depart`).
+
+Ce que l'on sait de Cosmos Yopougon à l'ouverture : Jules, San Marina, Lacoste (source 1). Kiabien et Hugo Stagiaire y sont donc plausibles, pas exacts.
+
 ## Sources
 
 1. https://www.financialafrik.com/2018/11/23/cote-divoire-inauguration-du-centre-commercial-cosmos-le-nouveau-temple-de-la-consommation-a-abidjan

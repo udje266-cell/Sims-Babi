@@ -96,3 +96,20 @@ Modèles : `Outils/blender/reperes.py`. Hauteurs et longueurs réduites pour ten
 - Boutiques de rue : inventées.
 
 Une photo de façade de chacun suffirait à les refaire fidèlement.
+
+## Friperie en Côte d'Ivoire (26 décembre 2026)
+
+- On dit « yougou-yougou » ; « troutrounou », c'est fouiller dans le tas ; « cassé balle », le jour où l'on ouvre les ballots.
+- À Yopougon, le marché de Kouté tourne le mardi et le vendredi. À Adjamé, la friperie se vend au Black Market et au Forum.
+- Les prix se discutent. Première pièce à 100 F, beaucoup d'habits à 500 ou 1 000 F, un ballot entre 50 000 et 150 000 F.
+- On conseille de laver les vêtements avant de les porter.
+- Clôture de tôle, tas sur bâche, étals de bois : aspect plausible, tiré des descriptions, sans photo de référence.
+
+Sources :
+- https://news.abidjan.net/articles/416988/enquete-express-intensification-du-commerce-abidjan-pris-dassaut-par-les-marches-de-friperie
+- https://news.abidjan.net/articles/328311/enquete-express-vente-de-la-friperie-la-montee-en-force-dun-type-de-commercants
+- https://fr.allafrica.com/stories/202507280127.html (extrait)
+- https://fr.allafrica.com/stories/202602020620.html
+- https://www.aip.ci/cote-divoire-aip-le-port-de-friperies-les-risques-sur-la-sante-dune-tendance-qui-sest-aussi-imposee-a-yopougon-dossier/
+- https://www.aip.ci/cote-divoire-aip-plus-de-20-000-visiteurs-a-la-19e-edition-du-grand-casse-balle-a-marcory/
+- https://blog.iambeezy.app/fr/grossiste-friperie-abidjan-fournisseurs-budget-business-model-2026/
