@@ -366,6 +366,33 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
+        public void SkilledJobs_OpenWithPractice()
+        {
+            World world = NewWorld();
+            world.Do(Activity.Find("marche"));
+            Live(world, 120);
+            world.Do(Activity.Find("marche"));
+            Live(world, 120);
+            Job cook = Job.Find("cuisinier");
+            Assert.IsNotNull(world.WhyCannotTake(cook));
+            for (int i = 0; i < 16 && world.Skills.Level(Skill.Cooking) < cook.CraftLevel; i++)
+            {
+                Assert.IsTrue(world.Pastimes.StartCooking(Recipe.All[Math.Min(world.Skills.Level(Skill.Cooking), 2)]));
+                world.Pastimes.FinishCooking(100);
+            }
+            Assert.IsNull(world.WhyCannotTake(cook));
+            for (int i = 0; i < Skills.Count; i++)
+                Assert.IsTrue(Exists(job => job.Craft == (Skill)i), $"{Skills.NameOf((Skill)i)} n'ouvre aucun métier");
+        }
+
+        static bool Exists(Predicate<Job> match)
+        {
+            foreach (Job job in Job.All)
+                if (match(job)) return true;
+            return false;
+        }
+
+        [Test]
         public void Fishing_NeedsARod_AndPaysInCashOrFood()
         {
             World world = NewWorld();

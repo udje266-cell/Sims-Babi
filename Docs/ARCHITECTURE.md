@@ -71,6 +71,8 @@ Le protocole passe à la version 8 : les anciennes versions du jeu ne peuvent pl
 - **Réparation** (`Repairs`, `RepairScreen`) : une panne d'appareil électrique par jour au plus, quatre fois plus probable au lendemain d'un délestage. On rebranche quatre fils contre la montre, pièces à 4 % du prix, ou on paie un technicien à 18 %. L'état de panne voyage avec le meuble.
 - **Jardinage** (`Garden`, `GardenScreen`) : un bac potager par logement et quatre cultures. Un arrosage par jour fait pousser d'un jour ; la qualité moyenne des arrosages fait la récolte, de 40 à 100 %. Les modèles `garden_*` montrent la pousse dans la maison.
 
+- **Métiers de savoir-faire** (`Job.Craft`) : deux par compétence, sans diplôme. Le premier s'ouvre au niveau 2 ou 3, le second au niveau 6 ou 7, souvent à son compte. Une journée de travail donne 25 points.
+
 ## Visites entre amis
 - L'habitant d'une maison et ses visiteurs vivent dans la même partie (`World`) : celle de l'hôte, sur le serveur. Un visiteur est un `SimAgent` de plus, relié à sa propre partie (`Own`) pour ses besoins, son argent et ses messages (`Core/Visits.cs`).
 - Le plan et les meubles ne partent que vers ceux qui sont dans la maison (`Serveur/Visits.cs`). Un inconnu reçoit la rue et le nom de la commune, rien d'autre.

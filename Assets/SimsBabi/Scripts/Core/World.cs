@@ -546,6 +546,7 @@ namespace SimsBabi.Core
             if (job.ExamFee > 0 && lastExamDay == Clock.Day) return "Le concours reprend demain";
             if (Funds < job.ExamFee) return $"Le concours coûte {job.ExamFee} F";
             if (job.Field != null && LevelIn(job.Field) < job.Required) return $"Demande : {Degree.Of(job.Required).Name}, {job.Field.Name}";
+            if (job.Craft != null && Skills.Level(job.Craft.Value) < job.CraftLevel) return $"Demande : {Skills.NameOf(job.Craft.Value)}, niveau {job.CraftLevel}";
             if (Funds < job.Investment) return $"Il faut {job.Investment} F pour se lancer";
             return null;
         }
@@ -619,6 +620,8 @@ namespace SimsBabi.Core
         public float CommuteMinutes => City.CommuteMinutes(Commune.Id, Job.CommuneId);
         public int CommuteCost => 2 * City.Fare(Commune.Id, Job.CommuneId);
 
+        const int SkillPerWorkDay = 25;
+
         void UpdateWork()
         {
             if (Job == null || !HasHome || Law.IsJailed || !Clock.IsWorkDay || Player.LastWorkDay == Clock.Day) return;
@@ -650,6 +653,7 @@ namespace SimsBabi.Core
             Report(Wish.Deeds.Earned, pay);
             Report(Wish.Deeds.DayWorked);
             DaysWorked++;
+            if (Job.Craft != null) Skills.Gain(Job.Craft.Value, SkillPerWorkDay);
             if (DaysWorked % WorkDaysPerRaise == 0 && JobLevel < Job.MaxLevel)
             {
                 JobLevel++;

@@ -27,6 +27,10 @@ namespace SimsBabi.Core
         /// <summary>Filière du diplôme demandé ; null si le bac suffit.</summary>
         public StudyField Field;
 
+        /// <summary>Compétence demandée et son niveau ; null si aucune. Chaque journée de travail l'améliore.</summary>
+        public Skill? Craft;
+        public int CraftLevel;
+
         /// <summary>Mise de départ pour se lancer à son compte.</summary>
         public int Investment;
 
@@ -87,6 +91,16 @@ namespace SimsBabi.Core
             new Job { Id = "enseignant", Name = "Enseignement", CommuneId = "yopougon", MonthlyPay = 240000, StartHour = 7, EndHour = 15, Required = Education.Licence, Field = StudyField.Teaching },
             new Job { Id = "proviseur", Name = "Direction de lycée", CommuneId = "yopougon", MonthlyPay = 400000, StartHour = 7, EndHour = 16, Required = Education.Master, Field = StudyField.Teaching },
             new Job { Id = "professeur", Name = "Professorat d'université", CommuneId = "cocody", MonthlyPay = 650000, StartHour = 9, EndHour = 16, Required = Education.Doctorat, Field = StudyField.Teaching },
+
+            // Sans diplôme, mais il faut savoir faire : le deuxième de chaque compétence se fait à son compte ou dans un grand établissement.
+            new Job { Id = "cuisinier", Name = "Cuisine en maquis", CommuneId = "marcory", MonthlyPay = 170000, StartHour = 11, EndHour = 21, PaidDaily = true, Craft = Skill.Cooking, CraftLevel = 3 },
+            new Job { Id = "chef", Name = "Cuisine d'hôtel", CommuneId = "plateau", MonthlyPay = 340000, StartHour = 10, EndHour = 20, Craft = Skill.Cooking, CraftLevel = 7 },
+            new Job { Id = "pecheur", Name = "Pêche en pirogue", CommuneId = "port-bouet", MonthlyPay = 160000, StartHour = 5, EndHour = 13, PaidDaily = true, Craft = Skill.Fishing, CraftLevel = 3 },
+            new Job { Id = "mareyeur", Name = "Vente de poisson en gros", CommuneId = "treichville", MonthlyPay = 330000, StartHour = 5, EndHour = 14, PaidDaily = true, Investment = 300000, Craft = Skill.Fishing, CraftLevel = 6 },
+            new Job { Id = "frigoriste", Name = "Dépannage de frigos", CommuneId = "adjame", MonthlyPay = 180000, StartHour = 8, EndHour = 17, PaidDaily = true, Craft = Skill.Repair, CraftLevel = 3 },
+            new Job { Id = "atelier", Name = "Mon atelier de réparation", CommuneId = "koumassi", MonthlyPay = 340000, StartHour = 8, EndHour = 18, PaidDaily = true, Investment = 350000, Craft = Skill.Repair, CraftLevel = 6 },
+            new Job { Id = "jardinier", Name = "Jardins de villas", CommuneId = "cocody", MonthlyPay = 145000, StartHour = 7, EndHour = 15, Craft = Skill.Gardening, CraftLevel = 2 },
+            new Job { Id = "maraicher", Name = "Mes planches de légumes", CommuneId = "bingerville", MonthlyPay = 310000, StartHour = 6, EndHour = 15, PaidDaily = true, Investment = 250000, Craft = Skill.Gardening, CraftLevel = 6 },
 
             // Illégaux : environ deux fois mieux payés qu'un métier sans diplôme, jusqu'au jour où l'on se fait prendre.
             new Job { Id = "billets", Name = "Faux billets de concert", CommuneId = "treichville", MonthlyPay = 260000, StartHour = 15, EndHour = 22, PaidDaily = true, Clues = 16 },

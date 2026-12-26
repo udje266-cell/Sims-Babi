@@ -45,7 +45,7 @@ namespace SimsBabi.Core
         {
             new CarModel
             {
-                Id = "expresso", Name = "Soussouki Expresso", File = "expresso", Price = 8500000, UsedPrice = 4500000, Seats = 4, TopSpeed = 13f, Acceleration = 3.2f,
+                Id = "expresso", Name = "Soussouki Expresso", File = "expresso", Price = 8500000, UsedPrice = 4500000, RentPrice = 8000, Seats = 4, TopSpeed = 13f, Acceleration = 3.2f,
                 Tank = 35f, KilometersPerLitre = 2f, HalfWidth = 0.77f, HalfLength = 1.78f
             },
             new CarModel
@@ -55,7 +55,7 @@ namespace SimsBabi.Core
             },
             new CarModel
             {
-                Id = "karite", Name = "Tontonya Karité", File = "karite", Price = 16500000, UsedPrice = 6500000, Seats = 4, TopSpeed = 17f, Acceleration = 4.6f,
+                Id = "karite", Name = "Tontonya Karité", File = "karite", Price = 16500000, UsedPrice = 6500000, RentPrice = 16000, Seats = 4, TopSpeed = 17f, Acceleration = 4.6f,
                 Tank = 50f, KilometersPerLitre = 1.6f, HalfWidth = 0.89f, HalfLength = 2.28f
             },
             new CarModel
