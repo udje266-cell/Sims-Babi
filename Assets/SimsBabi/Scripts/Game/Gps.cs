@@ -29,7 +29,7 @@ namespace SimsBabi.Game
         Task<MapPoint> arrival;
         float nextSearch;
 
-        /// <summary>Commune choisie sur la carte, ou vide.</summary>
+        /// <summary>Commune choisie sur la carte, ou lieu de la commune pour un woro-woro, ou vide.</summary>
         string chosen = "";
 
         /// <summary>Le trajet tracé, prolongé jusque dans la commune suivante s'il le faut ; null sans destination.</summary>
@@ -73,18 +73,23 @@ namespace SimsBabi.Game
             Ui.Clear(list);
             Ui.Label(list, new Rect(24f, 10f, ListWidth - 130f, 86f), "Aller à", Ui.Heading);
             Ui.CloseButton(list, ListWidth, () => list.gameObject.SetActive(false));
+            bool isLocal = WoroWoro.StaysHome(client.MyCar.Model);
             var places = new List<Commune>();
-            foreach (Commune commune in client.World.City.Communes)
+            var stops = new List<StreetPlace>();
+            // Un woro-woro ne sort pas de sa commune : on lui propose ses lieux.
+            if (isLocal) stops.AddRange(StreetMap.Of(client.StreetCommuneId).Places);
+            else foreach (Commune commune in client.World.City.Communes)
                 if (commune.Id != client.StreetCommuneId || commune == client.World.Commune) places.Add(commune);
             int Steps(Commune commune) => Roads.Between(client.StreetCommuneId, commune.Id).Count;
             places.Sort((a, b) => Steps(a) != Steps(b) ? Steps(a).CompareTo(Steps(b)) : string.CompareOrdinal(a.Name, b.Name));
-            RectTransform rows = Ui.Scroll(list, new Rect(14f, 106f, ListWidth - 28f, ListHeight - 120f), new Vector2(ListWidth - 28f, (places.Count + 1) * Row));
+            RectTransform rows = Ui.Scroll(list, new Rect(14f, 106f, ListWidth - 28f, ListHeight - 120f), new Vector2(ListWidth - 28f, (places.Count + stops.Count + 1) * Row));
             void Add(int index, string label, string icon, string id)
             {
                 Image row = Ui.Box(rows, new Rect(0f, index * Row, ListWidth - 28f, Ui.Touch), id == chosen ? Ui.Selected : Ui.Card);
                 Ui.MakeClickable(row, () =>
                 {
                     chosen = id;
+                    arrival = null;
                     nextSearch = 0f;
                     Path = null;
                     list.gameObject.SetActive(false);
@@ -96,6 +101,7 @@ namespace SimsBabi.Game
             Add(0, "Sans destination", "fermer", "");
             for (int i = 0; i < places.Count; i++)
                 Add(i + 1, places[i] == client.World.Commune ? $"{places[i].Name}, chez moi" : places[i].Name, places[i] == client.World.Commune ? "maison" : "carte", places[i].Id);
+            for (int i = 0; i < stops.Count; i++) Add(i + 1, stops[i].Name, "carte", stops[i].Name);
         }
 
         public void Tick()
@@ -176,12 +182,15 @@ namespace SimsBabi.Game
             bool isRide = trip != null && trip.TargetCommuneId.Length > 0 && (trip.Phase == TripPhase.Coming || trip.Phase == TripPhase.Waiting || trip.Phase == TripPhase.Riding);
             place = isRide ? trip.Target : default;
             string to = isRide ? trip.TargetCommuneId : trip == null ? chosen : "";
+            StreetPlace stop = isRide || to.Length == 0 ? null : WoroWoro.Find(here, to);
+            if (stop != null) to = here;
+            else if (!isRide && (client.World.City.Find(to) == null || to != here && WoroWoro.StaysHome(client.MyCar.Model))) to = "";
             if (to == here && !isRide)
             {
                 // La première recherche des portes d'une commune est longue : elle se fait à côté.
                 bool isHome = client.World.Commune?.Id == here;
                 string me = client.PlayerId;
-                if (arrival == null) arrival = Task.Run(() => Roads.Of(here).ParkNear(isHome ? Doors.Of(StreetMap.Of(here), me) : StreetMap.Of(here).Spawn).Place);
+                if (arrival == null) arrival = Task.Run(() => Roads.Of(here).ParkNear(stop != null ? stop.Entrance : isHome ? Doors.Of(StreetMap.Of(here), me) : StreetMap.Of(here).Spawn).Place);
                 if (!arrival.IsCompleted) return "";
                 place = arrival.Result;
             }

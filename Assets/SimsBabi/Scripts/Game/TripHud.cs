@@ -51,9 +51,10 @@ namespace SimsBabi.Game
 
         public static string Headline(RemoteTrip trip, World world)
         {
-            string to = world.City.Find(trip.To).Name;
+            // Un woro-woro va vers un lieu de sa commune : c'est déjà un nom.
+            string to = world.City.Find(trip.To)?.Name ?? trip.To;
             if (trip.IsLine)
-                return trip.Phase == TripPhase.Waiting ? $"{trip.Waiting} personne{(trip.Waiting > 1 ? "s montent" : " monte")}" : trip.Phase == TripPhase.Coming ? $"Ligne vers {to}" : $"Dépose-les à {to}";
+                return trip.Phase == TripPhase.Waiting ? $"{trip.Waiting} personne{(trip.Waiting > 1 ? "s montent" : " monte")}" : trip.Phase == TripPhase.Coming ? trip.Service == Service.WoroWoro ? $"Ligne : {to}" : $"Ligne vers {to}" : trip.Service == Service.WoroWoro ? $"Terminus : {to}" : $"Dépose-les à {to}";
             if (trip.IsDelivery && trip.Phase != TripPhase.Queue)
                 switch (trip.Phase)
                 {
@@ -127,21 +128,27 @@ namespace SimsBabi.Game
             CarModel work = trip == null && client.IsDriving && client.MyCar.Model.IsWork ? client.MyCar.Model : null;
             bool isShown = trip != null || offer != null || work != null;
             if (panel.gameObject.activeSelf != isShown) panel.gameObject.SetActive(isShown);
+            // Les noms de lieux sont longs, et il y a deux boutons à côté.
+            title.fontSize = work != null && WoroWoro.StaysHome(work) ? Ui.Small : Ui.Body;
             if (offer != null) ShowOffer(offer);
             else if (trip != null) ShowTrip(trip);
             else if (work != null) ShowLines(work);
             ShowPin(view, labelScale);
         }
 
-        /// <summary>Quelle ligne faire : les communes voisines, l'une après l'autre.</summary>
+        /// <summary>Quelle ligne faire : les communes voisines l'une après l'autre, ou les lieux de la commune pour un woro-woro.</summary>
         void ShowLines(CarModel model)
         {
             var places = new List<string>();
-            foreach (RoadExit exit in Roads.Of(client.StreetCommuneId).Exits)
-                if (!places.Contains(exit.To)) places.Add(exit.To);
+            string here = client.StreetCommuneId;
+            if (WoroWoro.StaysHome(model))
+                foreach (StreetPlace place in WoroWoro.From(here, client.MyCar.At(client.Now).Place)) places.Add(place.Name);
+            else
+                foreach (RoadExit exit in Roads.Of(here).Exits)
+                    if (!places.Contains(exit.To)) places.Add(exit.To);
             icon.sprite = Ui.Sprite("voiture");
             string to = places[choice % places.Count];
-            title.text = $"Vers {client.World.City.Find(to).Name} ?";
+            title.text = client.World.City.Find(to) is Commune commune ? $"Vers {commune.Name} ?" : to;
             detail.text = $"Ligne à {Ui.Money(Fares.Street(model.Line, 1))}";
             Set(main, mainText, "Partir", true, () => client.Do(ActionKind.StartLine, to), ref onMain);
             Set(other, otherText, places.Count > 1 ? "Autre ligne" : "", false, () => choice++, ref onOther);

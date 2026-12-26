@@ -13,6 +13,10 @@ namespace SimsBabi.Server
             switch (action.Kind)
             {
                 case ActionKind.PayDebt: world.PayDebt(); return true;
+                case ActionKind.BuyLand:
+                case ActionKind.Build:
+                case ActionKind.SellLand:
+                case ActionKind.MoveIn:
                 case ActionKind.BuyHome:
                 case ActionKind.BookStay:
                 case ActionKind.SellHome:
@@ -32,6 +36,12 @@ namespace SimsBabi.Server
                 case ActionKind.BookStay:
                     if (commune != null) world.BookStay(commune, (HousingType)type, detail);
                     break;
+                case ActionKind.BuyLand:
+                    if (commune != null) world.BuyLand(commune, (HousingType)type);
+                    break;
+                case ActionKind.Build: world.Build(); break;
+                case ActionKind.SellLand: world.SellLand(); break;
+                case ActionKind.MoveIn: world.MoveIn(); break;
                 case ActionKind.SellHome: world.SellHome(); break;
                 case ActionKind.ExtendStay: world.ExtendStay(); break;
                 case ActionKind.EndStay: world.EndStay(); break;

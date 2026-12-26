@@ -303,7 +303,7 @@ namespace SimsBabi.Game
             tourBar = bar.gameObject;
             Ui.Icon(bar, new Rect(28f, 38f, 44f, 44f), "maison", Ui.GoldEdge);
             Ui.Label(bar, new Rect(92f, 14f, 400f, 50f), title, Ui.Body);
-            Ui.Label(bar, new Rect(92f, 60f, 400f, 42f), "Visite avant achat", Ui.Small, Ui.Muted);
+            Ui.Label(bar, new Rect(92f, 60f, 400f, 42f), plan.Stage == BuildStage.Finished ? "Visite avant achat" : "Ton chantier", Ui.Small, Ui.Muted);
             Ui.Button(bar, new Rect(520f, 14f, 226f, Ui.Touch), "Revenir", Ui.Accent, () =>
             {
                 LeaveTour();
@@ -430,11 +430,11 @@ namespace SimsBabi.Game
             {
                 if (cars.TryGetValue(entry.Key, out CarView shown))
                 {
-                    shown.Refresh(entry.Value);
+                    shown.Refresh(entry.Value, client.StreetCommuneId);
                     continue;
                 }
                 CarView car = CreateChild<CarView>("Voiture");
-                car.Initialize(entry.Value, shapes);
+                car.Initialize(entry.Value, client.StreetCommuneId, shapes);
                 cars.Add(entry.Key, car);
             }
             gone.Clear();

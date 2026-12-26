@@ -6,14 +6,15 @@ using SimsBabi.Core.Online;
 namespace SimsBabi.Server
 {
     /// <summary>
-    /// La circulation : gbakas, woro-woros et taxis du jeu traversent les rues où il y a quelqu'un, plus nombreux aux heures de bouchons.
+    /// La circulation : gbakas et taxis du jeu traversent les rues où il y a quelqu'un, plus nombreux aux heures de bouchons.
+    /// Les woro-woros vont d'un coin à l'autre de leur commune.
     /// Ils s'arrêtent aux feux et derrière la voiture qui précède. Et le péage du pont, entre Cocody et Marcory.
     /// </summary>
     public sealed partial class GameServer
     {
         const int NightTraffic = 1, DayTraffic = 3, JamTraffic = 7, WideStreet = 120;
         const int TrafficMilliseconds = 1500;
-        const float SpawnRoomMeters = 9f;
+        const float SpawnRoomMeters = 9f, FarMeters = 25f;
 
         /// <summary>Les essais la coupent pour compter les voitures.</summary>
         public bool HasTraffic = true;
@@ -50,9 +51,23 @@ namespace SimsBabi.Server
             // Pas de demi-tour : deux routes du même côté mènent souvent au même endroit.
             if (from.Side == to.Side) return;
             CarModel model = dice.Next(PatrolOdds) == 0 ? CarModel.Police : CarModel.Street[dice.Next(CarModel.Street.Length)];
+            if (model.File == WoroWoro.Yellow)
+            {
+                if (WoroWoro.IsIn(district.Commune.Id)) AddWoroWoro(model, district, street, roads);
+                return;
+            }
             CarState start = roads.ArriveFrom(from.To, EntrySpeed);
             if (street.Cars.Exists(other => StreetMap.Distance(other.State.Place, start.Place) < SpawnRoomMeters)) return;
             ShowCar(NewStreetCar(model, street, district, start, new Pilot(roads.KeepRight(roads.RouteOut(start.Place, to), model, true))));
+        }
+
+        /// <summary>Il part d'une place loin des joueurs et se gare loin d'eux.</summary>
+        void AddWoroWoro(CarModel model, District district, Instance street, Roads roads)
+        {
+            MapPoint near = PlaceOf(street.Players[0].Walk);
+            CarState start = roads.AnySpot(dice, near, FarMeters), end = roads.AnySpot(dice, near, FarMeters);
+            if (StreetMap.Distance(start.Place, end.Place) < FarMeters || street.Cars.Exists(other => StreetMap.Distance(other.State.Place, start.Place) < SpawnRoomMeters)) return;
+            ShowCar(NewStreetCar(model, street, district, start, PilotTo(start.Place, district.Commune.Id, end.Place, model)));
         }
 
         Car NewStreetCar(CarModel model, Instance street, District district, CarState start, Pilot pilot)

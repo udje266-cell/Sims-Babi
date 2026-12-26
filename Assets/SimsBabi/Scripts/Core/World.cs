@@ -186,6 +186,7 @@ namespace SimsBabi.Core
                 double before = Clock.TotalMinutes;
                 Clock.Advance(step);
                 Law.Tick(before);
+                UpdateWorks();
                 if (HasHome) Live(step);
                 else lastDay = Clock.Day;
             }
@@ -999,6 +1000,7 @@ namespace SimsBabi.Core
             data.homePrice = HomePrice;
             data.stayUntil = StayUntil;
             data.main = main;
+            SaveSite(data);
             data.lastExamDay = lastExamDay;
             foreach (ActiveWish active in wishes) data.wishes.Add(new SaveData.WishState { id = active.Wish.Id, done = active.Done });
             for (int i = 0; i < Needs.Count; i++) data.needs[i] = Player.Needs[(NeedType)i];
@@ -1043,6 +1045,7 @@ namespace SimsBabi.Core
             HomePrice = data.homePrice;
             StayUntil = data.stayUntil;
             main = data.main;
+            ShowSite(data);
             Provisions = data.provisions;
             gas = data.gas;
             for (int i = 0; i < levels.Length; i++) levels[i] = (Education)data.diplomas[i];

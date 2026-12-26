@@ -179,5 +179,7 @@ Vivox convient le mieux au lancement : gratuit jusqu'à 5 000 joueurs connectés
 - Les essais du serveur coupent la circulation avec `HasTraffic`.
 
 ## Lignes de gbaka et de woro-woro
+Un woro-woro reste dans sa commune (`WoroWoro`) : `From` et `To` sont alors des lieux de la commune, et non des communes. `WoroWoro.Hold` l'arrête à la limite, avec le même calcul sur le téléphone et sur le serveur. Sa couleur n'est pas transmise : elle se déduit de la commune.
+
 
 `Serveur/Lines.cs` pose des arrêts sur le trajet entre deux communes voisines, avec des passagers du jeu. Le téléphone reçoit la ligne comme une course (`RemoteTrip.IsLine`) : le bandeau et le GPS servent donc aux deux. Tout l'argent se compte sur le serveur, à l'arrivée.

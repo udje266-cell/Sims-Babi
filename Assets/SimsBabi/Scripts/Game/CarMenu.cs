@@ -198,7 +198,7 @@ namespace SimsBabi.Game
                 var pick = (ShopTab)i;
                 Ui.Tab(panel, new Rect(Pad + i * (third + 12f), Header, third, Ui.Touch), labels[i], tab == pick, () => tab = pick);
             }
-            const float note = 130f;
+            const float note = 172f;
             bool isRent = tab == ShopTab.Rent;
             var models = new List<CarModel>();
             foreach (CarModel model in CarModel.All)
@@ -207,7 +207,7 @@ namespace SimsBabi.Game
             float y = 0f;
             foreach (CarModel model in models)
             {
-                string problem = isRent ? Garage.WhyCannotRent(model) : null;
+                string problem = WoroWoro.WhyNotHere(model, HereId) ?? (isRent ? Garage.WhyCannotRent(model) : null);
                 Image row = Ui.Box(list, new Rect(0f, y, Width - 2f * Pad, Ui.Touch), Ui.Card);
                 Ui.MakeClickable(row, () =>
                 {
@@ -216,6 +216,7 @@ namespace SimsBabi.Game
                         if (problem == null) client.Do(ActionKind.RentCar, model.Id);
                         return;
                     }
+                    if (problem != null) return;
                     wanted = model;
                     deposit = client.World.Funds >= model.PriceOf(!IsNew) ? 0 : 1;
                     duration = CarLoan.Durations.Length - 1;
@@ -223,13 +224,16 @@ namespace SimsBabi.Game
                 });
                 Ui.Icon(row.transform, new Rect(20f, 26f, 40f, 40f), model.IsMoto ? "moto" : "voiture");
                 Ui.Label(row.transform, new Rect(78f, 6f, 320f, 44f), model.Name, Ui.Small);
-                Ui.Label(row.transform, new Rect(78f, 46f, 420f, 38f), problem ?? $"{model.KilometersPerHour} km/h, {(model.IsMoto ? "coffre pour livrer" : model.IsWork ? $"{model.Places} passagers" : $"{model.Seats} places")}", Ui.Small, problem != null ? Ui.Warning : Ui.Muted);
+                Ui.Label(row.transform, new Rect(78f, 46f, 420f, 38f), problem ?? (WoroWoro.StaysHome(model) ? $"{model.Places} passagers, à {client.World.City.Find(HereId)?.Name}" : $"{model.KilometersPerHour} km/h, {(model.IsMoto ? "coffre pour livrer" : model.IsWork ? $"{model.Places} passagers" : $"{model.Seats} places")}"), Ui.Small, problem != null ? Ui.Warning : Ui.Muted);
                 Ui.Label(row.transform, new Rect(Width - 2f * Pad - 250f, 0f, 230f, Ui.Touch), isRent ? $"{Ui.Money(model.RentPrice)} / jour" : Ui.Money(model.PriceOf(!IsNew)), Ui.Small, Ui.GoldEdge,
                     TextAnchor.MiddleRight);
                 y += Row;
             }
-            if (isRent) Ui.Label(list, new Rect(8f, y + 4f, Width - 2f * Pad - 16f, note), "Une journée de jeu dure une heure, et l'essence est à ta charge. Avec un gbaka ou un woro-woro, tu gardes tout ce qui dépasse la location.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
+            if (isRent) Ui.Label(list, new Rect(8f, y + 4f, Width - 2f * Pad - 16f, note), "Une journée de jeu dure une heure, et l'essence est à ta charge. Avec un gbaka ou un woro-woro, tu gardes tout ce qui dépasse la location. Un woro-woro ne sort pas de sa commune.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
         }
+
+        /// <summary>La commune où un woro-woro pris maintenant travaillera : la même règle que sur le serveur.</summary>
+        string HereId => client.IsInStreet ? client.StreetCommuneId : client.World.Commune?.Id ?? "";
 
         /// <summary>L'offre complète avant de signer : couleur, apport, durée, mensualité.</summary>
         void DrawDeal()
@@ -329,9 +333,9 @@ namespace SimsBabi.Game
             void Cell(int index, string label, bool isActive, Color fill, Action onClick, string icon) =>
                 Button(index % 2 * (Half + 12f), gauges + index / 2 * Row, Half, label, isActive ? fill : Ui.Disabled, isActive ? onClick : () => { }, icon);
 
-            bool isJailed = client.World.Law.IsJailed;
+            bool isJailed = client.World.Law.IsJailed, isFar = Garage.LineCommuneId.Length > 0 && client.IsInStreet && client.StreetCommuneId != Garage.LineCommuneId;
             if (IsOutside) Cell(0, "Ranger", true, Ui.Card, () => client.Do(ActionKind.StoreCar), "maison");
-            else Cell(0, "Faire venir", client.IsInStreet && !isJailed, Ui.Accent, () => client.Do(ActionKind.TakeCar), Garage.Car.IsMoto ? "moto" : "voiture");
+            else Cell(0, isFar ? $"À {client.World.City.Find(Garage.LineCommuneId).Name}" : "Faire venir", !isFar && client.IsInStreet && !isJailed, Ui.Accent, () => client.Do(ActionKind.TakeCar), Garage.Car.IsMoto ? "moto" : "voiture");
             // La pompe est moins chère que le bidon, mais le téléphone ne sait pas s'il y a une station ici.
             int can = Garage.RefuelPrice(false);
             Cell(1, can > 0 ? $"Plein, {Ui.Money(can)}" : "Plein fait", can > 0, Ui.Card, () => client.Do(ActionKind.Refuel), "gaz");

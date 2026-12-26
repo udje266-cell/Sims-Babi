@@ -34,7 +34,7 @@ namespace SimsBabi.Game
         public RemoteCar Car { get; private set; }
         public CarState State { get; private set; }
 
-        public void Initialize(RemoteCar car, Shapes sharedShapes)
+        public void Initialize(RemoteCar car, string communeId, Shapes sharedShapes)
         {
             shapes = sharedShapes;
             var lights = new GameObject("Phares");
@@ -48,21 +48,22 @@ namespace SimsBabi.Game
             lamp.intensity = 3f;
             lamp.color = new Color(1f, 0.95f, 0.8f);
             lamp.enabled = false;
-            Refresh(car);
+            Refresh(car, communeId);
             State = car.At(0);
             lastHeading = State.Heading;
         }
 
         /// <summary>Le serveur renvoie un nouvel objet à chaque reconnexion : la voiture dessinée, elle, reste.</summary>
-        public void Refresh(RemoteCar car)
+        public void Refresh(RemoteCar car, string communeId)
         {
             Car = car;
-            if (car.Model.File != shownModel)
+            string file = WoroWoro.Repaint(communeId, car.Model.File);
+            if (file != shownModel)
             {
                 if (body != null) Destroy(body.gameObject);
                 // Les objets du jeu regardent vers -Z, la voiture avance vers +Z.
-                body = shapes.AddModel(transform, car.Model.File, Vector3.zero, 180f).transform;
-                shownModel = car.Model.File;
+                body = shapes.AddModel(transform, file, Vector3.zero, 180f).transform;
+                shownModel = file;
                 shownColor = -1;
                 wheels.Clear();
                 steering.Clear();

@@ -80,7 +80,7 @@ namespace SimsBabi.Core
         public static readonly CarModel[] Street =
         {
             Passing("gbaka", "Gbaka", 1.22f, 2.77f), Passing("gbaka_b", "Gbaka", 1.22f, 2.77f), Passing("taxi", "Taxi", 1f, 2.19f),
-            Passing("woro", "Woro-woro", 1f, 2.19f), Passing("woro_vert", "Woro-woro", 1f, 2.19f), Passing("woro_bleu", "Woro-woro", 1f, 2.19f),
+            Passing("woro", "Woro-woro", 1f, 2.19f),
         };
 
         /// <summary>La voiture de police.</summary>
@@ -317,9 +317,15 @@ namespace SimsBabi.Core
             return true;
         }
 
+        /// <summary>La commune d'un woro-woro : il porte sa couleur et n'en sort pas. Vide pour les autres véhicules.</summary>
+        public string LineCommuneId { get; private set; } = "";
+
+        internal void AttachTo(string communeId) => LineCommuneId = communeId;
+
         void Receive(CarModel model, int color)
         {
             Car = model;
+            LineCommuneId = "";
             Color = Clamp(color);
             Fuel = model.Tank / 2f;
             Kilometers = 0f;
@@ -329,6 +335,7 @@ namespace SimsBabi.Core
         void Lose()
         {
             Car = null;
+            LineCommuneId = "";
             IsLent = false;
             rentedUntil = 0.0;
             LoanLeft = LoanPayment = LoanMonths = LoanMissed = 0;
@@ -531,7 +538,7 @@ namespace SimsBabi.Core
         {
             hasLicence = HasLicence, examStep = ExamStep, mistakes = Mistakes, examSeed = examSeed, car = Car?.Id ?? "", color = Color, fuel = Fuel, wear = Wear,
             kilometers = Kilometers, isLent = IsLent, isUsed = IsUsed, loanLeft = LoanLeft, loanPayment = LoanPayment, loanMonths = LoanMonths, loanMissed = LoanMissed,
-            rentedUntil = rentedUntil, rides = Rides, deliveries = Deliveries, stars = stars, rated = rated
+            rentedUntil = rentedUntil, rides = Rides, deliveries = Deliveries, stars = stars, rated = rated, lineCommuneId = LineCommuneId
         };
 
         internal void LoadFrom(SaveData data)
@@ -557,6 +564,7 @@ namespace SimsBabi.Core
             Deliveries = saved.deliveries;
             stars = saved.stars;
             rated = saved.rated;
+            LineCommuneId = saved.lineCommuneId ?? "";
         }
     }
 }

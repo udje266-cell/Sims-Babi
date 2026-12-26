@@ -15,7 +15,7 @@ namespace SimsBabi.Game
             public Quaternion Rotation;
         }
 
-        static readonly string[] Traffic = { "taxi", "gbaka", "voiture", "woro", "gbaka_b", "voiture_b", "taxi" };
+        static readonly string[] Traffic = { "taxi", "gbaka", "voiture", "gbaka", "gbaka_b", "voiture_b", "taxi" };
 
         /// <summary>Modèles des objets dessinés, à instancier avec eux.</summary>
         public readonly List<Rider> Riders = new List<Rider>();

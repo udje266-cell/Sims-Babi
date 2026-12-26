@@ -11,7 +11,7 @@ namespace SimsBabi.Game
     {
         const float Width = 660f, Header = 112f, Pad = 18f, Row = 104f, ListHeight = 4.6f * Row;
         static readonly Service[] Services = { Service.Gbaka, Service.WoroWoro, Service.Taxi };
-        static readonly string[] Lines = { "Le moins cher, mais serré", "Partagé, il part plus vite", "Seul à bord, il part tout de suite" };
+        static readonly string[] Lines = { "Entre communes, serré", "Partagé, il reste dans la commune", "Entre communes, seul à bord" };
         static readonly Color[] Tints = { new Color(0.2f, 0.4f, 0.66f), new Color(0.72f, 0.55f, 0.1f), new Color(0.72f, 0.31f, 0.1f) };
 
         readonly OnlineClient client;
@@ -69,17 +69,19 @@ namespace SimsBabi.Game
             for (int i = 0; i < Services.Length; i++)
             {
                 Service service = Services[i];
+                bool isLocal = service == Service.WoroWoro, isHere = !isLocal || WoroWoro.IsIn(client.StreetCommuneId);
                 Image row = Ui.Box(panel, new Rect(Pad, Header + i * Row, Width - 2f * Pad, Ui.Touch), Ui.Card);
                 Ui.MakeClickable(row, () =>
                 {
+                    if (!isHere) return;
                     chosen = service;
                     Draw();
                 });
-                Ui.Box(row.transform, new Rect(16f, 16f, 60f, 60f), Tints[i], "_rond");
+                Ui.Box(row.transform, new Rect(16f, 16f, 60f, 60f), isLocal ? TintOf(client.StreetCommuneId) : Tints[i], "_rond");
                 Ui.Icon(row.transform, new Rect(30f, 30f, 32f, 32f), "voiture");
                 Ui.Label(row.transform, new Rect(94f, 6f, 320f, 44f), Fares.Name(service), Ui.Small);
-                Ui.Label(row.transform, new Rect(94f, 46f, 400f, 38f), Lines[i], Ui.Small, Ui.Muted);
-                Ui.Label(row.transform, new Rect(Width - 2f * Pad - 210f, 6f, 190f, 44f), $"dès {Ui.Money(Fares.Street(service, 1))}", Ui.Small, Ui.GoldEdge, TextAnchor.MiddleRight);
+                Ui.Label(row.transform, new Rect(94f, 46f, 500f, 38f), isHere ? Lines[i] : "Il n'y en a pas au Plateau", Ui.Small, Ui.Muted);
+                Ui.Label(row.transform, new Rect(Width - 2f * Pad - 210f, 6f, 190f, 44f), !isHere ? "" : $"{(isLocal ? "" : "dès ")}{Ui.Money(Fares.Street(service, 1))}", Ui.Small, Ui.GoldEdge, TextAnchor.MiddleRight);
             }
             Ui.Button(panel, new Rect(Pad, Header + Services.Length * Row, Width - 2f * Pad, Ui.Touch), client.World.Garage.Car != null ? $"Ma {client.World.Garage.Car.Noun}" : "Avoir ma voiture ou ma moto", Ui.Accent, () =>
             {
@@ -88,9 +90,27 @@ namespace SimsBabi.Game
             }, Ui.Small, client.World.Garage.Car?.IsMoto == true ? "moto" : "voiture");
         }
 
+        /// <summary>La couleur des woro-woros de la commune.</summary>
+        static Color TintOf(string communeId)
+        {
+            switch (WoroWoro.File(communeId))
+            {
+                case "woro_bleu": return Tints[0];
+                case "woro_vert": return new Color(0.16f, 0.5f, 0.24f);
+                case "woro_beige": return new Color(0.5f, 0.36f, 0.22f);
+                case "woro_orange": return Tints[2];
+                default: return Tints[1];
+            }
+        }
+
         void DrawPlaces(Service service)
         {
             Frame($"{Fares.Name(service)} vers", ListHeight);
+            if (service == Service.WoroWoro)
+            {
+                DrawStops();
+                return;
+            }
             var places = new List<Commune>();
             foreach (Commune commune in client.World.City.Communes)
                 if (commune.Id != client.StreetCommuneId) places.Add(commune);
@@ -101,18 +121,33 @@ namespace SimsBabi.Game
             {
                 Commune commune = places[i];
                 int price = Fares.Street(service, Steps(commune));
-                bool canPay = client.World.Money >= price;
-                Image row = Ui.Box(list, new Rect(0f, i * Row, Width - 2f * Pad, Ui.Touch), Ui.Card);
-                Ui.MakeClickable(row, () =>
-                {
-                    if (!canPay) return;
-                    client.Do(ActionKind.TakeTransport, commune.Id, (int)service);
-                    Close();
-                });
-                Ui.Icon(row.transform, new Rect(24f, 28f, 36f, 36f), commune == client.World.Commune ? "maison" : "carte", Ui.GoldEdge);
-                Ui.Label(row.transform, new Rect(84f, 0f, 330f, Ui.Touch), commune.Name, Ui.Small, canPay ? Color.white : Ui.Muted);
-                Ui.Label(row.transform, new Rect(Width - 2f * Pad - 210f, 0f, 190f, Ui.Touch), Ui.Money(price), Ui.Small, canPay ? Ui.GoldEdge : Ui.Warning, TextAnchor.MiddleRight);
+                DrawTrip(list, i, service, commune.Id, commune.Name, price, commune == client.World.Commune);
             }
+        }
+
+        /// <summary>Le woro-woro ne sort pas de la commune : il dépose à ses lieux connus, ou devant chez soi.</summary>
+        void DrawStops()
+        {
+            var stops = new List<string>();
+            if (client.World.Commune?.Id == client.StreetCommuneId) stops.Add(WoroWoro.Door);
+            foreach (StreetPlace place in StreetMap.Of(client.StreetCommuneId).Places) stops.Add(place.Name);
+            RectTransform list = Ui.Scroll(panel, new Rect(Pad, Header, Width - 2f * Pad, ListHeight), new Vector2(Width - 2f * Pad, stops.Count * Row));
+            for (int i = 0; i < stops.Count; i++) DrawTrip(list, i, Service.WoroWoro, stops[i], stops[i], Fares.Street(Service.WoroWoro, 1), stops[i] == WoroWoro.Door);
+        }
+
+        void DrawTrip(RectTransform list, int index, Service service, string to, string label, int price, bool isHome)
+        {
+            bool canPay = client.World.Money >= price;
+            Image row = Ui.Box(list, new Rect(0f, index * Row, Width - 2f * Pad, Ui.Touch), Ui.Card);
+            Ui.MakeClickable(row, () =>
+            {
+                if (!canPay) return;
+                client.Do(ActionKind.TakeTransport, to, (int)service);
+                Close();
+            });
+            Ui.Icon(row.transform, new Rect(24f, 28f, 36f, 36f), isHome ? "maison" : "carte", Ui.GoldEdge);
+            Ui.Label(row.transform, new Rect(84f, 0f, 330f, Ui.Touch), label, Ui.Small, canPay ? Color.white : Ui.Muted);
+            Ui.Label(row.transform, new Rect(Width - 2f * Pad - 210f, 0f, 190f, Ui.Touch), Ui.Money(price), Ui.Small, canPay ? Ui.GoldEdge : Ui.Warning, TextAnchor.MiddleRight);
         }
     }
 }

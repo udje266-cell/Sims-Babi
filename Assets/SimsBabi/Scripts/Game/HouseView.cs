@@ -36,7 +36,13 @@ namespace SimsBabi.Game
                 if (world.City.Communes[i] == world.Commune) index = i;
             paint = Paints[index % Paints.Length];
 
-            BuildFloor();
+            if (world.Stage == BuildStage.Finished) BuildFloor();
+            else
+            {
+                var site = new MeshBuilder();
+                Worksite.Build(site, world, shapes);
+                site.Build(transform);
+            }
             foreach (Furniture item in world.Furniture) AddFurniture(item);
             world.WallsChanged += RebuildWalls;
             world.FurnitureAdded += AddFurniture;
@@ -81,6 +87,8 @@ namespace SimsBabi.Game
             walls = new GameObject("Murs");
             walls.transform.SetParent(transform, false);
 
+            // Sur un chantier, les murs montent après les fondations.
+            if (world.Stage < BuildStage.Walls) return;
             var builder = new MeshBuilder();
             foreach (WallEdge edge in world.Grid.Walls) AddWall(builder, edge);
             builder.Build(walls.transform);
@@ -100,8 +108,9 @@ namespace SimsBabi.Game
             Vector3 halfHeight = Vector3.up * height / 2f;
             Vector3 halfDepth = across * Thickness / 2f;
 
-            Material inside = shapes.GetMaterial(paint, "crepi");
-            Material outside = shapes.GetMaterial(new Color(0.95f, 0.9f, 0.82f), "crepi");
+            bool isBare = world.Stage != BuildStage.Finished;
+            Material inside = shapes.GetMaterial(isBare ? Worksite.Block : paint, "crepi");
+            Material outside = isBare ? inside : shapes.GetMaterial(new Color(0.95f, 0.9f, 0.82f), "crepi");
             // Le sens de « droite » dépend du côté d'où l'on regarde la face.
             Vector3 right = edge.Vertical ? -halfLength : halfLength;
             builder.Quad(indoorA ? inside : outside, center - halfDepth, right, halfHeight);
@@ -109,11 +118,11 @@ namespace SimsBabi.Game
             Vector3 depthRight = edge.Vertical ? halfDepth : -halfDepth;
             builder.Quad(outside, center - halfLength, depthRight, halfHeight);
             builder.Quad(outside, center + halfLength, -depthRight, halfHeight);
-            builder.Quad(shapes.GetMaterial(new Color(0.99f, 0.97f, 0.93f)), center + halfHeight,
+            builder.Quad(isBare ? inside : shapes.GetMaterial(new Color(0.99f, 0.97f, 0.93f)), center + halfHeight,
                 Vector3.right * (edge.Vertical ? Thickness / 2f : 0.5f + Thickness / 2f),
                 Vector3.forward * (edge.Vertical ? 0.5f + Thickness / 2f : Thickness / 2f));
 
-            if (low) return;
+            if (low || isBare) return;
             Vector3 Size(float length, float tall, float depth) =>
                 edge.Vertical ? new Vector3(depth, tall, length) : new Vector3(length, tall, depth);
 

@@ -1150,7 +1150,8 @@ namespace SimsBabi.Server.Tests
         }
 
         /// <summary>Passe dans la commune voisine en roulant vraiment sur la route de sortie.</summary>
-        void CrossTo(Phone driver, string to, ref int step)
+        /// <param name="isHeld">Un woro-woro s'arrête à la limite de sa commune.</param>
+        void CrossTo(Phone driver, string to, ref int step, bool isHeld = false)
         {
             Car car = driver.Player.OwnCar;
             string from = car.District.Commune.Id;
@@ -1170,7 +1171,7 @@ namespace SimsBabi.Server.Tests
                 now = now.AddSeconds(0.2);
                 server.Receive(driver.Player, Read(packet));
             }
-            Assert.That(car.District.Commune.Id, Is.EqualTo(to));
+            Assert.That(car.District.Commune.Id, Is.EqualTo(isHeld ? from : to));
         }
 
         [Test]
@@ -1620,6 +1621,70 @@ namespace SimsBabi.Server.Tests
         }
 
         [Test]
+        public void WoroWoro_NeverLeavesItsCommune()
+        {
+            Phone koffi = JoinStreet("Koffi");
+            koffi.World.Earn(50000);
+            GetLicence(koffi);
+            Do(koffi, ActionKind.RentCar, "ligne_woro");
+            Assert.That(koffi.World.Garage.LineCommuneId, Is.EqualTo("yopougon"));
+            Do(koffi, ActionKind.TakeCar);
+            Board(koffi, koffi, true);
+            Do(koffi, ActionKind.StartLine, "attecoube");
+            Assert.That(koffi.Player.OwnCar.Line, Is.Null, "une commune voisine, c'est pour le gbaka");
+
+            Do(koffi, ActionKind.StartLine, "Kosmoss Mall");
+            RemoteTrip line = TripOf(koffi);
+            Assert.That(line.IsLine);
+            Assert.That(line.TargetCommuneId, Is.EqualTo("yopougon"));
+            Assert.That(koffi.Player.Instance.Npcs, Is.Not.Empty, "des gens attendent");
+            string start = line.From;
+            Car car = koffi.Player.OwnCar;
+            car.State = new CarState { X = line.Target.X, Y = line.Target.Y, Heading = car.State.Heading };
+            WaitFor(() => TripOf(koffi).Aboard > 0, 6, "ils montent");
+            int people = TripOf(koffi).Aboard, before = koffi.World.Money;
+            car.State = Roads.Of("yopougon").ParkNear(WoroWoro.Find("yopougon", "Kosmoss Mall").Entrance, car.Model);
+            WaitFor(() => TripOf(koffi).To == start, 8, "la ligne repart dans l'autre sens");
+            Assert.That(koffi.World.Money, Is.GreaterThanOrEqualTo(before + people * Fares.Street(Service.WoroWoro, 1)));
+            Do(koffi, ActionKind.CancelRide);
+
+            int step = 0;
+            CrossTo(koffi, "attecoube", ref step, isHeld: true);
+            Assert.That(Roads.Of("yopougon").ExitAt(car.State.X, car.State.Y), Is.Null);
+        }
+
+        [Test]
+        public void WoroWoro_StaysWhereItWasTaken()
+        {
+            Phone koffi = JoinStreet("Koffi");
+            koffi.World.Earn(50000);
+            GetLicence(koffi);
+            Do(koffi, ActionKind.RentCar, "ligne_woro");
+            Do(koffi, ActionKind.TakeTransport, "attecoube", (int)Service.Gbaka);
+            Wait(Fares.Wait(Service.Gbaka) + 1);
+            Assert.That(koffi.Player.District.Commune.Id, Is.EqualTo("attecoube"));
+            Do(koffi, ActionKind.TakeCar);
+            Assert.That(koffi.Player.OwnCar, Is.Null, "il est resté à Yopougon");
+        }
+
+        [Test]
+        public void WoroWoro_DropsAPassengerInTheSameCommune()
+        {
+            Phone aya = JoinStreet("Aya");
+            int money = aya.World.Money;
+            Do(aya, ActionKind.TakeTransport, "attecoube", (int)Service.WoroWoro);
+            Assert.That(aya.Player.LeavesAt, Is.Zero, "il ne sort pas de sa commune");
+            Do(aya, ActionKind.TakeTransport, "Kosmoss Mall", (int)Service.WoroWoro);
+            Assert.That(TripOf(aya).Phase, Is.EqualTo(TripPhase.Queue));
+            Wait(Fares.Wait(Service.WoroWoro) + 1);
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("yopougon"));
+            aya.Player.Walk.At(new DateTimeOffset(now).ToUnixTimeMilliseconds(), out MapPoint place, out _);
+            Assert.That(StreetMap.Distance(place, WoroWoro.Find("yopougon", "Kosmoss Mall").Entrance), Is.LessThan(1f));
+            Assert.That(aya.World.Money, Is.EqualTo(money - Fares.Street(Service.WoroWoro, 1)));
+            Assert.That(TripOf(aya), Is.Null);
+        }
+
+        [Test]
         public void Line_StopsWhenTheDriverLeavesTheWheel()
         {
             Phone koffi = JoinStreet("Koffi");
@@ -1628,7 +1693,7 @@ namespace SimsBabi.Server.Tests
             Do(koffi, ActionKind.RentCar, "ligne_woro");
             Do(koffi, ActionKind.TakeCar);
             Board(koffi, koffi, true);
-            Do(koffi, ActionKind.StartLine, "attecoube");
+            Do(koffi, ActionKind.StartLine, "Kosmoss Mall");
             Equip(koffi);
             Do(koffi, ActionKind.SetWorking, "", 1);
             Assert.That(koffi.Player.IsWorking, Is.False, "UriGo ne prend pas les woro-woros");

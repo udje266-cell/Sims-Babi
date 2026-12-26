@@ -76,7 +76,7 @@ namespace SimsBabi.Server
                 case ActionKind.AnswerExam: garage.Answer(action.Value >> 2, action.Value & 3); return true;
                 case ActionKind.BuyCar:
                     CarModel model = CarModel.Find(action.Text);
-                    if (model != null) garage.Buy(model, action.Value);
+                    if (model != null && CanWorkHere(player, model) && garage.Buy(model, action.Value)) Attach(player);
                     return true;
                 case ActionKind.SellCar:
                     if (garage.Sell() && player.OwnCar != null) PutAway(player.OwnCar, "La voiture est vendue.");
@@ -84,7 +84,8 @@ namespace SimsBabi.Server
                 case ActionKind.RepayCar: garage.Repay(); return true;
                 case ActionKind.RentCar:
                     CarModel rented = CarModel.Find(action.Text) ?? garage.Car;
-                    if (rented != null) garage.Rent(rented);
+                    // Prolonger la location ne change pas sa commune.
+                    if (rented != null && (garage.IsRented || CanWorkHere(player, rented)) && garage.Rent(rented) && garage.LineCommuneId.Length == 0) Attach(player);
                     return true;
                 case ActionKind.ReturnCar:
                     if (garage.IsRented && player.OwnCar != null) PutAway(player.OwnCar, "La voiture louée est rendue.");
@@ -110,6 +111,23 @@ namespace SimsBabi.Server
             }
         }
 
+        /// <summary>Là où l'on est, ou sa commune quand on est à la maison.</summary>
+        static string PlaceIdOf(Player player) => player.Instance != null ? player.District.Commune.Id : player.Account.World.Commune?.Id ?? "";
+
+        static bool CanWorkHere(Player player, CarModel model)
+        {
+            string problem = WoroWoro.WhyNotHere(model, PlaceIdOf(player));
+            if (problem != null) player.Notify(problem + ".");
+            return problem == null;
+        }
+
+        /// <summary>Un woro-woro appartient à la commune où on le prend.</summary>
+        static void Attach(Player player)
+        {
+            Garage garage = player.Account.World.Garage;
+            if (WoroWoro.StaysHome(garage.Car)) garage.AttachTo(PlaceIdOf(player));
+        }
+
         static bool IsAtStation(Car car) => car != null
             && StreetMap.Of(car.District.Commune.Id).Props.Any(prop => prop.Model == "station" && StreetMap.Distance(car.State.Place, new MapPoint(prop.X, prop.Y)) < StationMeters);
 
@@ -118,6 +136,12 @@ namespace SimsBabi.Server
         void TakeCar(Player player)
         {
             if (player.Account.World.Garage.Car == null || player.Instance == null || player.District.Commune == Prison) return;
+            string station = player.Account.World.Garage.LineCommuneId;
+            if (station.Length > 0 && station != player.District.Commune.Id)
+            {
+                player.Notify($"Ton woro-woro reste à {player.Account.World.City.Find(station).Name}.");
+                return;
+            }
             if (player.OwnCar != null)
             {
                 if (player.OwnCar.Instance == player.Instance)
@@ -340,6 +364,7 @@ namespace SimsBabi.Server
                 car.Garage.Roll(Math.Abs(car.State.Speed) * Drive.StepMilliseconds / 1000f, shock);
                 if (shock > HarmlessShockSpeed && car.Trip != null) car.Trip.Shocks++;
                 if (shock > HarmlessShockSpeed && car.Line != null) car.Line.Shocks++;
+                if (WoroWoro.Hold(ref car.State, before, model, roads) && before.Speed > 1f) player.Notify("Un woro-woro ne sort pas de sa commune.");
                 RoadExit exit = roads.ExitAt(car.State.X, car.State.Y);
                 if (exit == null) continue;
                 Cross(car, exit);

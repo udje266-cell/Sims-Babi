@@ -176,12 +176,14 @@ namespace SimsBabi.Core.Online
         SetWorking,
         /// <summary>Number = course proposée, pour les deux actions suivantes.</summary>
         AcceptRide, RefuseRide,
-        /// <summary>Gbaka, woro-woro ou taxi. Text = commune, Number = rang dans Service.</summary>
+        /// <summary>Gbaka, woro-woro ou taxi. Text = commune, ou lieu de la commune pour un woro-woro ; Number = rang dans Service.</summary>
         TakeTransport,
         /// <summary>UriDeliver. Text = le maquis, une barre, puis les plats ; Number = 1 pour La Vague.</summary>
         OrderMeal,
-        /// <summary>Au volant d'un gbaka ou d'un woro-woro. Text = commune voisine ; CancelRide pour finir.</summary>
+        /// <summary>Au volant d'un gbaka ou d'un woro-woro. Text = commune voisine, ou lieu de la commune pour un woro-woro ; CancelRide pour finir.</summary>
         StartLine,
+        /// <summary>UrImmobilier. Text = commune, Number = type de maison ; puis payer l'étape suivante, revendre, emménager.</summary>
+        BuyLand, Build, SellLand, MoveIn,
     }
 
     /// <summary>Du serveur vers le téléphone.</summary>
@@ -361,6 +363,8 @@ namespace SimsBabi.Core.Online
             Add(data.rent).Add(data.deposit).Add(data.debt).Add((byte)data.unpaidMonths);
             Add((byte)(data.isOwner ? 1 : 0)).Add(data.homePrice);
             writer.Write(data.stayUntil);
+            Add(data.siteCommuneId).Add((byte)data.siteHousing).Add((byte)data.siteStage);
+            writer.Write(data.worksUntil);
             Add(data.main.communeId).Add((byte)data.main.housing).Add(data.main.bill);
             Add(data.jobId).Add(data.jobLevel);
             Add((byte)data.wanted).Add((byte)data.arrests).Add(data.recordUntilDay).Add(data.clues);
@@ -370,7 +374,7 @@ namespace SimsBabi.Core.Online
             writer.Write(data.powerBackAt);
             SaveData.GarageState garage = data.garage;
             Add((byte)((garage.hasLicence ? 1 : 0) | (garage.isLent ? 2 : 0) | (garage.isUsed ? 4 : 0))).Add((byte)garage.examStep).Add((byte)garage.mistakes).Add(garage.examSeed);
-            Add(garage.car).Add((byte)garage.color).Add(garage.fuel).Add(garage.wear).Add(garage.kilometers);
+            Add(garage.car).Add(garage.lineCommuneId ?? "").Add((byte)garage.color).Add(garage.fuel).Add(garage.wear).Add(garage.kilometers);
             Add(garage.loanLeft).Add(garage.loanPayment).Add((byte)garage.loanMonths).Add((byte)garage.loanMissed);
             writer.Write(garage.rentedUntil);
             Add(garage.rides).Add(garage.deliveries).Add(garage.stars).Add(garage.rated);
@@ -523,7 +527,7 @@ namespace SimsBabi.Core.Online
             return new SaveData.GarageState
             {
                 hasLicence = (flags & 1) != 0, isLent = (flags & 2) != 0, isUsed = (flags & 4) != 0, examStep = Byte(), mistakes = Byte(), examSeed = Int(),
-                car = Text(), color = Byte(), fuel = Float(), wear = Float(), kilometers = Float(),
+                car = Text(), lineCommuneId = Text(), color = Byte(), fuel = Float(), wear = Float(), kilometers = Float(),
                 loanLeft = Int(), loanPayment = Int(), loanMonths = Byte(), loanMissed = Byte(), rentedUntil = reader.ReadDouble(), rides = Int(), deliveries = Int(), stars = Int(), rated = Int()
             };
         }
@@ -537,6 +541,7 @@ namespace SimsBabi.Core.Online
                 totalMinutes = minutes, homeOpen = (access & 1) != 0, lendsBedAndShower = (access & 2) != 0, money = Int(), dirtyMoney = Int(), provisions = Int(), gas = Float(), studyField = Byte() - 1, lessonsDone = Byte(), diplomas = Diplomas(),
                 rent = Int(), deposit = Int(), debt = Int(), unpaidMonths = Byte(),
                 isOwner = Byte() == 1, homePrice = Int(), stayUntil = reader.ReadDouble(),
+                siteCommuneId = Text(), siteHousing = Byte(), siteStage = Byte(), worksUntil = reader.ReadDouble(),
                 main = new SaveData.Place { communeId = Text(), housing = Byte(), bill = Int() }, jobId = Text(), jobLevel = Int(),
                 wanted = Byte(), arrests = Byte(), recordUntilDay = Int(), clues = Float(), jailUntil = reader.ReadDouble(),
                 tontine = new Tontine { IsActive = Byte() == 1, RoundsDone = Byte() },

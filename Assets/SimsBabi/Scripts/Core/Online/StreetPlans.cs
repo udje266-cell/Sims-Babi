@@ -412,7 +412,11 @@ namespace SimsBabi.Core.Online
                 return this;
             }
 
-            public StreetMap Build() => new StreetMap(communeId, width, depth, spawn, ground, zones, Kiosk.Complete(communeId, props), places);
+            public StreetMap Build()
+            {
+                foreach (StreetProp prop in props) prop.Model = WoroWoro.Repaint(communeId, prop.Model);
+                return new StreetMap(communeId, width, depth, spawn, ground, zones, Kiosk.Complete(communeId, props), places);
+            }
         }
     }
 }

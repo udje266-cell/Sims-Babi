@@ -431,7 +431,9 @@ namespace SimsBabi.Server
                 {
                     bool mustBrake = Drive.IsBlockedBy(car.State, car.Model, people);
                     float room = RoomAhead(car, out bool isLight);
+                    CarState before = car.State;
                     car.Pilot.Advance(ref car.State, car.Model, roads, car.Time, mustBrake, room, isLight);
+                    WoroWoro.Hold(ref car.State, before, car.Model, roads);
                     isRolling = true;
                     // Son client est juste devant : inutile d'aller plus loin.
                     if (car.Trip != null && (car.Trip.Phase == TripPhase.Coming || car.Trip.IsDelivery) && mustBrake && car.State.Speed == 0f && StreetMap.Distance(car.State.Place, PlaceOf(car.Trip.Client.Walk)) < MeetMeters) Stop(car);
@@ -839,10 +841,12 @@ namespace SimsBabi.Server
 
         void TakeTransport(Player player, Service service, string to)
         {
+            bool isLocal = service == Service.WoroWoro;
             Commune commune = player.Account.World.City.Find(to);
-            if (commune == null || !Fares.IsStreet(service) || service > Service.Taxi || player.Instance == null || player.Car != null || player.District.Commune == Prison) return;
+            if (!isLocal && commune == null || !Fares.IsStreet(service) || service > Service.Taxi || player.Instance == null || player.Car != null || player.District.Commune == Prison) return;
             if (commune == player.District.Commune || TripOf(player) != null) return;
-            int price = Fares.Street(service, Roads.Between(player.District.Commune.Id, to).Count);
+            if (isLocal && (!WoroWoro.IsIn(player.District.Commune.Id) || !TryStop(player, to, out _))) return;
+            int price = StreetPrice(player, service, to);
             if (player.IsChased && service != Service.Gbaka) player.Notify("Il ne s'arrête pas : la police te suit.");
             else if (price > player.Account.World.Money) player.Notify($"Il faut {price} F en liquide.");
             else
@@ -852,6 +856,19 @@ namespace SimsBabi.Server
                 player.LeavesAt = Now + Fares.Wait(service) * 1000;
                 SendTrip(player);
             }
+        }
+
+        static int StreetPrice(Player player, Service service, string to) =>
+            Fares.Street(service, service == Service.WoroWoro ? 1 : Roads.Between(player.District.Commune.Id, to).Count);
+
+        /// <summary>Où un woro-woro dépose ce passager, dans la commune où il est.</summary>
+        static bool TryStop(Player player, string to, out MapPoint stop)
+        {
+            string here = player.District.Commune.Id;
+            StreetPlace place = WoroWoro.Find(here, to);
+            bool isDoor = to == WoroWoro.Door && player.Account.World.Commune?.Id == here;
+            stop = isDoor ? Doors.Of(StreetMap.Of(here), player.Account.Id) : place != null ? place.Entrance : default;
+            return isDoor || place != null;
         }
 
         void Depart(Player player)
@@ -867,7 +884,7 @@ namespace SimsBabi.Server
                 SendTrip(player);
                 return;
             }
-            if (!world.TrySpend(Fares.Street(player.Transport, Roads.Between(from, player.TransportTo).Count)))
+            if (!world.TrySpend(StreetPrice(player, player.Transport, player.TransportTo)))
             {
                 player.Notify("Pas assez de liquide.");
                 SendTrip(player);
@@ -876,6 +893,18 @@ namespace SimsBabi.Server
             Fares.Ride(player.Transport, world.Player.Needs);
             // Monter dans un gbaka fait perdre sa trace ; il reste recherché.
             player.ChasedUntil = 0;
+            if (player.Transport == Service.WoroWoro)
+            {
+                TryStop(player, player.TransportTo, out MapPoint stop);
+                player.Seat = RemotePlayer.NoSeat;
+                player.Dish = 0;
+                player.Walk = Walk.Standing(stop, Now);
+                ShowToAll(player);
+                SendTrip(player);
+                SendLife(player);
+                player.Notify($"Woro-woro : arrêt {player.TransportTo}.");
+                return;
+            }
             District district = DistrictOf(player.TransportTo);
             Leave(player);
             Enter(player, district, district.Choose(player.Account));
@@ -904,7 +933,7 @@ namespace SimsBabi.Server
                 shown = new RemoteTrip
                 {
                     Phase = TripPhase.Queue, Service = player.Transport, From = player.District.Commune.Id, To = player.TransportTo, Until = player.LeavesAt,
-                    Price = Fares.Street(player.Transport, Roads.Between(player.District.Commune.Id, player.TransportTo).Count)
+                    Price = StreetPrice(player, player.Transport, player.TransportTo)
                 };
             else if (trip != null)
             {

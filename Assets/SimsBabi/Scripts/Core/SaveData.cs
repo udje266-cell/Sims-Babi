@@ -56,6 +56,9 @@ namespace SimsBabi.Core
             public bool hasLicence, isLent;
             public int examStep, mistakes, examSeed, color;
             public string car = "";
+
+            /// <summary>La commune d'un woro-woro, ou vide.</summary>
+            public string lineCommuneId = "";
             public float fuel, wear, kilometers;
 
             /// <summary>Achetée d'occasion, puis le crédit : reste dû, mensualité, mois restants et mois impayés.</summary>
@@ -90,6 +93,10 @@ namespace SimsBabi.Core
         public bool isOwner;
         public int homePrice;
         public double stayUntil;
+        /// <summary>Terrain et chantier (voir Land).</summary>
+        public string siteCommuneId = "";
+        public int siteHousing, siteStage;
+        public double worksUntil;
         public Place main = new Place();
         public string handsetId = "";
         public List<SimCard> sims = new List<SimCard>();

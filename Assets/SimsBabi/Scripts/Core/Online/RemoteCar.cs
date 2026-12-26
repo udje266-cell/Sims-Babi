@@ -106,7 +106,7 @@ namespace SimsBabi.Core.Online
                 before = mine;
                 shock = Math.Max(shock, Drive.Advance(ref mine, input, Model, roads, Drive.IsBlockedBy(mine, Model, people)));
                 // Au bord du plan, on attend que le serveur ouvre la rue suivante.
-                if (roads.ExitAt(mine.X, mine.Y) != null) mine.Speed = 0f;
+                if (!WoroWoro.Hold(ref mine, before, Model, roads) && roads.ExitAt(mine.X, mine.Y) != null) mine.Speed = 0f;
                 unsent.Add(new Step { Number = ++lastStep, Input = input });
             }
             if (unsent.Count < StepsPerPacket) return null;

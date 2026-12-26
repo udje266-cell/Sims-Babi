@@ -15,7 +15,7 @@ namespace SimsBabi.Server
         public List<Npc> People = new List<Npc>();
     }
 
-    /// <summary>Une ligne entre deux communes voisines, faite dans les deux sens jusqu'à ce que le chauffeur s'arrête.</summary>
+    /// <summary>Une ligne entre deux communes voisines, ou entre deux lieux de la commune pour un woro-woro, faite dans les deux sens jusqu'à ce que le chauffeur s'arrête.</summary>
     public sealed class Line
     {
         public Player Driver;
@@ -31,6 +31,9 @@ namespace SimsBabi.Server
         /// <summary>Où tout le monde descend.</summary>
         public MapPoint Drop;
         public Service Service => Car.Model.Line;
+
+        /// <summary>From et To sont alors des lieux de la commune.</summary>
+        public bool IsLocal => Service == Service.WoroWoro;
         public int Price => Aboard * Fares.Street(Service, 1);
     }
 
@@ -54,7 +57,10 @@ namespace SimsBabi.Server
                 return;
             }
             string from = car.District.Commune.Id;
-            if (LineOf(player) != null || TripOf(player) != null || !Roads.Of(from).Exits.Any(exit => exit.To == to)) return;
+            bool isLocal = WoroWoro.StaysHome(car.Model);
+            StreetPlace end = isLocal ? WoroWoro.Find(from, to) : null;
+            if (LineOf(player) != null || TripOf(player) != null || (isLocal ? end == null : !Roads.Of(from).Exits.Any(exit => exit.To == to))) return;
+            if (isLocal) from = WoroWoro.Opposite(from, end).Name;
             var line = new Line { Driver = player, Car = car, From = from, To = to };
             car.Line = line;
             lines.Add(line);
@@ -64,13 +70,15 @@ namespace SimsBabi.Server
         /// <summary>Pose des gens le long du trajet, et prévoit où ils descendront.</summary>
         void FillStops(Line line)
         {
-            Roads roads = Roads.Of(line.From);
             Car car = line.Car;
-            MapPoint[] path = roads.KeepRight(roads.RouteOut(car.State.Place, roads.ExitTo(line.To, car.State.Place)), car.Model, true);
-            int count = Fares.Stops(line.Service), last = path.Length - 1 - Roads.BeyondExit, most = Fares.MaxWaiting(line.Service, line.Driver.Account.World.Clock.HourOfDay);
+            string here = car.District.Commune.Id;
+            Roads roads = Roads.Of(here);
+            line.Drop = line.IsLocal ? roads.ParkNear(WoroWoro.Find(here, line.To).Entrance, car.Model).Place : Roads.Of(line.To).ParkNear(StreetMap.Of(line.To).Spawn, car.Model).Place;
+            MapPoint[] path = roads.KeepRight(line.IsLocal ? roads.Route(car.State.Place, line.Drop) : roads.RouteOut(car.State.Place, roads.ExitTo(line.To, car.State.Place)), car.Model, !line.IsLocal);
+            int count = Fares.Stops(line.Service), last = path.Length - 1 - (line.IsLocal ? 0 : Roads.BeyondExit), first = Math.Min(FirstStopMeters, last / 3), most = Fares.MaxWaiting(line.Service, line.Driver.Account.World.Clock.HourOfDay);
             for (int i = 0; i < count; i++)
             {
-                int index = FirstStopMeters + (last - FirstStopMeters) * i / count;
+                int index = first + (last - first) * i / count;
                 if (index <= 0 || index >= last) continue;
                 var stop = new LineStop { Place = path[index], Count = 1 + dice.Next(most), Street = car.Instance };
                 float heading = Pilot.Heading(path[index], path[index + 1], 0f);
@@ -85,7 +93,6 @@ namespace SimsBabi.Server
                 }
                 line.Stops.Add(stop);
             }
-            line.Drop = Roads.Of(line.To).ParkNear(StreetMap.Of(line.To).Spawn, car.Model).Place;
             SendTrip(line.Driver);
         }
 
@@ -123,7 +130,7 @@ namespace SimsBabi.Server
                     continue;
                 }
                 string here = car.District.Commune.Id;
-                if (here != line.From && here != line.To)
+                if (!line.IsLocal && here != line.From && here != line.To)
                 {
                     EndLine(line, line.Aboard > 0 ? "Ce n'est pas la ligne ! Tes passagers descendent sans payer." : "Tu as quitté ta ligne.");
                     continue;
@@ -133,9 +140,11 @@ namespace SimsBabi.Server
                     ClearStops(line);
                     SendTrip(driver);
                 }
-                bool isStopped = Math.Abs(car.State.Speed) < 0.5f;
-                if (here == line.From) TickBoarding(line, isStopped, now);
-                else if (isStopped && Near(car, line.Drop, ArriveMeters)) Arrive(line);
+                bool isStopped = Math.Abs(car.State.Speed) < 0.5f, isThere = isStopped && Near(car, line.Drop, ArriveMeters);
+                // Dans la commune, on peut passer un arrêt et aller droit au bout.
+                if (line.IsLocal && isThere && line.Aboard > 0 && line.Boarding == null && !line.Stops.Exists(stop => Near(car, stop.Place, MeetMeters))) ClearStops(line);
+                if (line.IsLocal ? line.Stops.Count > 0 : here == line.From) TickBoarding(line, isStopped, now);
+                else if (isThere) Arrive(line);
             }
         }
 
@@ -196,10 +205,11 @@ namespace SimsBabi.Server
         static RemoteTrip Describe(Line line)
         {
             LineStop next = line.Boarding ?? line.Stops.FirstOrDefault();
+            string here = line.Car.District.Commune.Id;
             return new RemoteTrip
             {
                 Phase = line.Boarding != null ? TripPhase.Waiting : next != null ? TripPhase.Coming : TripPhase.Riding, Service = line.Service, IsDriver = true, CarId = line.Car.Id, ModelId = line.Car.Model.Id,
-                CarCommuneId = line.Car.District.Commune.Id, From = line.From, To = line.To, Price = line.Price, TargetCommuneId = next != null ? line.From : line.To, Target = next?.Place ?? line.Drop,
+                CarCommuneId = here, From = line.From, To = line.To, Price = line.Price, TargetCommuneId = line.IsLocal ? here : next != null ? line.From : line.To, Target = next?.Place ?? line.Drop,
                 Until = line.Boarding != null ? line.Until : 0, Aboard = (byte)line.Aboard, Places = (byte)line.Car.Model.Places, Waiting = (byte)(next?.Count ?? 0)
             };
         }

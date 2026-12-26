@@ -967,12 +967,31 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
+        public void WoroWoros_WearTheColorOfTheirCommune()
+        {
+            foreach (Commune commune in Abidjan.City.Communes)
+            {
+                Assert.AreEqual(commune.Id != "plateau", Online.WoroWoro.IsIn(commune.Id), commune.Name);
+                foreach (Online.StreetProp prop in Online.StreetMap.Of(commune.Id).Props)
+                    if (prop.Model.StartsWith(Online.WoroWoro.Yellow)) Assert.AreEqual(Online.WoroWoro.File(commune.Id), prop.Model, commune.Name);
+                if (commune.Id == "plateau") continue;
+                foreach (Online.StreetPlace end in Online.StreetMap.Of(commune.Id).Places) Assert.AreNotSame(end, Online.WoroWoro.Opposite(commune.Id, end), end.Name);
+                Assert.IsNotEmpty(Online.WoroWoro.From(commune.Id, Online.StreetMap.Of(commune.Id).Spawn), commune.Name);
+            }
+            CarModel line = CarModel.Find("ligne_woro");
+            Assert.IsNull(Online.WoroWoro.WhyNotHere(line, "abobo"));
+            Assert.IsNotNull(Online.WoroWoro.WhyNotHere(line, "plateau"));
+            Assert.IsNull(Online.WoroWoro.WhyNotHere(CarModel.Find("ligne_gbaka"), "plateau"));
+            Assert.AreEqual("gbaka", Online.WoroWoro.Repaint("abobo", "gbaka"));
+        }
+
+        [Test]
         public void Fares_AreCheaperWithoutAPhone()
         {
             for (int steps = 1; steps < 6; steps++)
             {
-                Assert.Less(Fares.Street(Service.Gbaka, steps), Fares.Street(Service.WoroWoro, steps));
-                Assert.Less(Fares.Street(Service.WoroWoro, steps), Fares.Street(Service.Taxi, steps));
+                Assert.Less(Fares.Street(Service.Gbaka, steps), Fares.Street(Service.Taxi, steps));
+                Assert.AreEqual(Fares.Street(Service.WoroWoro, 1), Fares.Street(Service.WoroWoro, steps), "il reste dans sa commune");
                 Assert.Less(Fares.Street(Service.Taxi, steps), Fares.UriGo(steps, 12f, false));
                 Assert.Less(Fares.UriGo(steps, 12f, false), Fares.UriGo(steps, 18f, false), "bouchons du soir");
                 Assert.Less(Fares.Gain(Fares.UriGo(steps, 12f, false)), Fares.UriGo(steps, 12f, false));

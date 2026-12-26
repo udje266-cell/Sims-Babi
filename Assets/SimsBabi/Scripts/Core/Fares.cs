@@ -61,13 +61,15 @@ namespace SimsBabi.Core
             }
         }
 
+        const int WoroWoroPrice = 300;
+
         public static bool IsStreet(Service service) => service >= Service.Gbaka;
 
-        /// <summary>En liquide seulement.</summary>
+        /// <summary>En liquide seulement. Le woro-woro reste dans sa commune : un seul prix.</summary>
         public static int Street(Service service, int steps)
         {
             steps = Math.Max(1, steps);
-            return service == Service.Gbaka ? 100 + 100 * steps : service == Service.WoroWoro ? 150 + 150 * steps : 300 + 300 * steps;
+            return service == Service.Gbaka ? 100 + 100 * steps : service == Service.WoroWoro ? WoroWoroPrice : 300 + 300 * steps;
         }
 
         /// <summary>Attente avant le départ, en secondes : le gbaka part quand il est plein.</summary>

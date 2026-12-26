@@ -220,6 +220,11 @@ namespace SimsBabi.Game
             bool isShown = next != null && client.Trip == null && client.Offer == null;
             if (sign.activeSelf != isShown) sign.SetActive(isShown);
             if (next == null) return;
+            if (WoroWoro.StaysHome(client.MyCar.Model))
+            {
+                signText.text = "Limite de ta commune";
+                return;
+            }
             signText.text = $"Vers {client.World.City.Find(next.To).Name}";
             if (next.To == prepared) return;
             // Le plan de la commune suivante se calcule avant d'y arriver, sans gêner l'image.
