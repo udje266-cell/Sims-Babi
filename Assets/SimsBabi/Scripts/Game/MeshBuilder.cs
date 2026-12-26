@@ -23,20 +23,23 @@ namespace SimsBabi.Game
         /// <summary>Face rectangulaire ; right et up sont les demi-côtés, vus depuis l'extérieur.</summary>
         public void Quad(Material material, Vector3 center, Vector3 right, Vector3 up, float tilesPerMeter = 0.5f)
         {
-            if (!parts.TryGetValue(material, out Part part)) parts.Add(material, part = new Part());
             Vector3 normal = Vector3.Cross(up, right).normalized;
+            Vector2 Uv(Vector3 p) => tilesPerMeter * (Mathf.Abs(normal.y) > 0.5f ? new Vector2(p.x, p.z)
+                : Mathf.Abs(normal.x) > 0.5f ? new Vector2(p.z, p.y) : new Vector2(p.x, p.y));
+            Vector3 a = center - right - up, b = center - right + up, c = center + right + up, d = center + right - up;
+            Face(material, a, b, c, d, Uv(a), Uv(b), Uv(c), Uv(d));
+        }
+
+        /// <summary>Face à quatre coins, dans le sens des aiguilles d'une montre vue de l'extérieur.</summary>
+        public void Face(Material material, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector2 uvA, Vector2 uvB, Vector2 uvC, Vector2 uvD)
+        {
+            if (!parts.TryGetValue(material, out Part part)) parts.Add(material, part = new Part());
+            // Un côté peut être réduit à un point (triangle) : la diagonale donne toujours une normale correcte.
+            Vector3 normal = Vector3.Cross(c - a, d - b).normalized;
             int first = part.Vertices.Count;
-            part.Vertices.Add(center - right - up);
-            part.Vertices.Add(center - right + up);
-            part.Vertices.Add(center + right + up);
-            part.Vertices.Add(center + right - up);
-            for (int i = 0; i < 4; i++)
-            {
-                Vector3 p = part.Vertices[first + i];
-                part.Normals.Add(normal);
-                part.Uvs.Add(tilesPerMeter * (Mathf.Abs(normal.y) > 0.5f ? new Vector2(p.x, p.z)
-                    : Mathf.Abs(normal.x) > 0.5f ? new Vector2(p.z, p.y) : new Vector2(p.x, p.y)));
-            }
+            part.Vertices.AddRange(new[] { a, b, c, d });
+            part.Uvs.AddRange(new[] { uvA, uvB, uvC, uvD });
+            for (int i = 0; i < 4; i++) part.Normals.Add(normal);
             part.Triangles.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
         }
 

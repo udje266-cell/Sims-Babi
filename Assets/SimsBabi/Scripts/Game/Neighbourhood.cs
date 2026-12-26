@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using SimsBabi.Core;
+using SimsBabi.Core.Online;
 using UnityEngine;
 
 namespace SimsBabi.Game
@@ -66,7 +67,7 @@ namespace SimsBabi.Game
         {
             void Add(string model, float x, float z, float yaw)
             {
-                GameObject child = shapes.AddModel(transform, model, new Vector3(x, 0f, z), yaw);
+                GameObject child = Landmarks.Create(shapes, transform, new StreetProp { Model = model, X = x, Y = z, Yaw = yaw });
                 surroundings.Add(child);
             }
 
@@ -78,8 +79,7 @@ namespace SimsBabi.Game
             }
             Add(buildings[1 % buildings.Length], -10f, 6f, 0f);
             Add(buildings[0], 26f, 6f, 0f);
-            if (skyline != null)
-                for (int i = 0; i < 5; i++) Add(skyline[i % skyline.Length], -38f + i * 23f, 44f, 0f);
+            for (int i = 0; i < 5; i++) Add(skyline[i % skyline.Length], -38f + i * 23f, 44f, 0f);
 
             Add("palmier_a", -2.6f, 11f, 40f);
             Add("palmier_b", 17.5f, 10.5f, 200f);
@@ -89,7 +89,7 @@ namespace SimsBabi.Game
             Add("buisson", 14.5f, 11.7f, 70f);
             Add("buisson", 14.6f, 0.4f, 150f);
             Add("parasol", 21f, -11f, 0f);
-            for (int i = 0; i < 6; i++) Add("poteau", -30f + i * 15f, RoadMinZ - 1.2f, 0f);
+            for (int i = 0; i < 6; i++) Add("poteau_bois", -30f + i * 15f, RoadMinZ - 1.2f, 0f);
         }
 
         /// <summary>Efface ce qui se trouve entre la caméra et le terrain.</summary>

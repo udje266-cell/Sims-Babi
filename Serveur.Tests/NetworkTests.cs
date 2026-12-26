@@ -91,6 +91,7 @@ namespace SimsBabi.Server.Tests
 
             // Panne du serveur : tout le monde revient seul, avec le même compte.
             aya.Do(ActionKind.AskFriend, koffi.PlayerId);
+            Until(() => koffi.Friends.Count == 1, "demande reçue", aya, koffi);
             koffi.Do(ActionKind.AcceptFriend, id);
             Until(() => aya.Friends.Any(f => f.State == FriendState.Online), "amis", aya, koffi);
             Stop();

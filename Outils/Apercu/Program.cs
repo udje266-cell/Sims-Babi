@@ -1,5 +1,6 @@
 // Exécute un « téléphone » d'après un petit script lu sur l'entrée standard, une commande par ligne :
 //   toucher <texte d'un bouton> | nom <prénom> | code <6 chiffres> | maison <x> <z> [hauteur] | marcher <x> <z> | joueur <prénom> | dire <texte> | attendre <s> | tourner <pixels> | point <x> <y> | image <fichier>
+//   vue <commune> <x> <y> <direction> <hauteur> <distance> : montre une rue sans serveur, vue comme un joueur placé là
 // Usage : dotnet run -- <dossier Resources> <adresse du serveur>
 using System;
 using System.Collections.Generic;
@@ -176,6 +177,17 @@ for (string line = Console.ReadLine(); line != null; line = Console.ReadLine())
             Frame();
             for (int i = 0; i < 20; i++) { touch.position.Value += new Vector2(Numbers()[0] / 20f, 0f); Frame(); }
             touch.press.isPressed = false;
+            Frame();
+            break;
+        case "vue":
+            string[] view = rest.Split(' ');
+            float V(int i) => float.Parse(view[i], System.Globalization.CultureInfo.InvariantCulture);
+            host.transform.Children.First(c => c.gameObject.name == "Interface").gameObject.SetActive(false);
+            foreach (Transform child in host.transform.Children.Where(c => c.gameObject.name == "Personnage")) child.localPosition = new Vector3(V(1), 0f, V(2));
+            Method("ShowStreet").Invoke(manager, new object[] { view[0] });
+            var rig = (CameraRig)typeof(GameManager).GetField("cameraRig", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(manager);
+            rig.LookAt(new Vector3(V(1), 0f, V(2)), V(3), V(4), V(5));
+            Method("SetDaylight").Invoke(manager, new object[] { 10f });
             Frame();
             break;
         case "image": Save(rest); break;

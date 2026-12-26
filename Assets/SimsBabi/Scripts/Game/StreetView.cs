@@ -1,95 +1,282 @@
 using System.Collections.Generic;
+using SimsBabi.Core;
 using SimsBabi.Core.Online;
 using UnityEngine;
 
 namespace SimsBabi.Game
 {
-    /// <summary>Décor de la rue, d'après le plan partagé avec le serveur. X = le long de la rue, Z = la traversée.</summary>
+    /// <summary>Dessine une commune d'après le plan partagé avec le serveur. X et Z sont le X et le Y du plan.</summary>
     public sealed class StreetView : MonoBehaviour
     {
-        const float MinX = -70f, MaxX = 130f;
+        /// <summary>Le décor continue à cette distance hors du plan.</summary>
+        const float Beyond = 150f;
+        const float WaterLevel = -0.45f;
+        /// <summary>En dessous, un objet ne cache jamais le personnage : on le fond dans un maillage commun.</summary>
+        const float LowHeight = 1.7f;
 
-        readonly List<GameObject> hideable = new List<GameObject>();
-
-        public string CommuneId { get; private set; }
-
-        public void Initialize(StreetMap street, string communeId, Shapes shapes)
+        sealed class Hideable
         {
-            CommuneId = communeId;
-            Decor decor = Decor.Of(communeId);
-            BuildGround(shapes, decor.Ground);
-            foreach (StreetProp prop in street.Props)
-                shapes.AddModel(transform, prop.Model, new Vector3(prop.X, 0f, prop.Y), prop.Yaw);
-            BuildSurroundings(shapes, decor.Buildings, decor.Skyline);
+            public GameObject Object;
+            public StreetProp Prop;
+            public PropSize Size;
         }
 
-        void BuildGround(Shapes shapes, string ground)
-        {
-            var builder = new MeshBuilder();
-            builder.Floor(shapes.GetMaterial(Color.white, ground), MinX, -60f, MaxX, 80f, -0.02f, 0.25f);
-            builder.Floor(shapes.GetMaterial(Color.white, "bitume"), MinX, StreetMap.RoadMinY, MaxX, StreetMap.RoadMaxY, 0f, 0.25f);
-            Material curb = shapes.GetMaterial(Color.white, "trottoir");
-            foreach (float z in new[] { StreetMap.RoadMinY - 0.15f, StreetMap.RoadMaxY + 0.15f })
-                builder.Box(curb, new Vector3((MinX + MaxX) / 2f, 0.03f, z), new Vector3(MaxX - MinX, 0.1f, 0.3f));
-            Material line = shapes.GetMaterial(new Color(0.95f, 0.93f, 0.85f));
-            float middle = (StreetMap.RoadMinY + StreetMap.RoadMaxY) / 2f;
-            for (float x = MinX; x < MaxX; x += 5f) builder.Floor(line, x, middle - 0.08f, x + 2.2f, middle + 0.08f, 0.01f);
+        readonly List<Hideable> hideables = new List<Hideable>();
+        readonly List<ClipPlayer> people = new List<ClipPlayer>();
+        Shapes shapes;
+        StreetMap map;
 
-            // Kiosques le long du trottoir du fond : cabine d'argent mobile, coiffure, garba.
-            AddKiosk(builder, shapes, 12f, new Color(0.96f, 0.55f, 0.12f), new Color(1f, 0.85f, 0.3f));
-            AddKiosk(builder, shapes, 18.5f, new Color(0.18f, 0.5f, 0.78f), new Color(0.95f, 0.95f, 0.95f));
-            AddKiosk(builder, shapes, 45f, new Color(0.2f, 0.6f, 0.35f), new Color(1f, 0.6f, 0.2f));
-            AddKiosk(builder, shapes, 50.5f, new Color(0.8f, 0.25f, 0.3f), new Color(0.95f, 0.9f, 0.75f));
+        public string CommuneId => map.CommuneId;
+
+        public void Initialize(StreetMap street, Shapes sharedShapes)
+        {
+            map = street;
+            shapes = sharedShapes;
+            var builder = new MeshBuilder();
+            BuildGround(builder);
+            BuildEdges(builder);
+            BuildRoadLines(builder);
+            var lowProps = new Landmarks(new Sculptor(builder, shapes));
+            foreach (StreetProp prop in map.Props)
+                if (lowProps.Knows(prop.Model) && prop.Size.Height < LowHeight) lowProps.Draw(prop, true);
+                else Add(prop);
+            BuildHorizon(lowProps);
             builder.Build(transform);
         }
 
-        static void AddKiosk(MeshBuilder builder, Shapes shapes, float x, Color wall, Color awning)
+        void Add(StreetProp prop)
         {
-            const float z = 17.4f;
-            Material paint = shapes.GetMaterial(wall, "crepi"), cloth = shapes.GetMaterial(awning);
-            Material dark = shapes.GetMaterial(new Color(0.12f, 0.12f, 0.15f));
-            Material wood = shapes.GetMaterial(new Color(0.55f, 0.36f, 0.2f));
-            builder.Box(paint, new Vector3(x, 1.2f, z), new Vector3(3.2f, 2.4f, 2f));
-            builder.Box(dark, new Vector3(x, 1.5f, z - 1f), new Vector3(2.4f, 0.95f, 0.06f));
-            builder.Box(wood, new Vector3(x, 0.98f, z - 1.15f), new Vector3(2.6f, 0.08f, 0.4f));
-            builder.Box(shapes.GetMaterial(new Color(0.6f, 0.62f, 0.64f)), new Vector3(x, 2.46f, z), new Vector3(3.5f, 0.1f, 2.4f));
-            // Auvent rayé.
-            for (int i = 0; i < 6; i++)
-                builder.Box(i % 2 == 0 ? cloth : shapes.GetMaterial(Color.white),
-                    new Vector3(x - 1.375f + i * 0.55f, 2.2f, z - 1.45f), new Vector3(0.55f, 0.06f, 1f));
+            if (AddPerson(prop)) return;
+            GameObject item = Landmarks.Create(shapes, transform, prop);
+            if (prop.Size.Height >= LowHeight) hideables.Add(new Hideable { Object = item, Prop = prop, Size = prop.Size });
         }
 
-        void BuildSurroundings(Shapes shapes, string[] buildings, string[] skyline)
-        {
-            void Add(string model, float x, float z, float yaw) =>
-                hideable.Add(shapes.AddModel(transform, model, new Vector3(x, 0f, z), yaw));
+        // ---------------------------------------------------------------- Sol
 
-            for (int i = 0; i < 13; i++)
+        /// <summary>Découpe le sol le long des bords de zones : une seule couche, donc aucun scintillement.</summary>
+        void BuildGround(MeshBuilder builder)
+        {
+            List<float> xs = Cuts(true), ys = Cuts(false);
+            for (int row = 0; row + 1 < ys.Count; row++)
             {
-                float x = -45f + i * 12.5f;
-                Add(buildings[i % buildings.Length], x, 24.5f, 0f);
-                Add(buildings[(i * 2 + 1) % buildings.Length], x + 5f, -5.5f, 180f);
-                if (i % 2 == 0) Add("palmier_a", x + 6f, 31f, i * 50f);
+                float middle = (ys[row] + ys[row + 1]) / 2f;
+                int start = 0;
+                for (int column = 1; column < xs.Count; column++)
+                {
+                    Ground ground = map.GroundAt((xs[start] + xs[start + 1]) / 2f, middle);
+                    if (column + 1 < xs.Count && map.GroundAt((xs[column] + xs[column + 1]) / 2f, middle) == ground) continue;
+                    builder.Floor(MaterialOf(ground), xs[start], ys[row], xs[column], ys[row + 1], HeightOf(ground), ground == Ground.Water ? 0.1f : 0.25f);
+                    start = column;
+                }
             }
-            if (skyline != null)
-                for (int i = 0; i < 6; i++) Add(skyline[i % skyline.Length], -30f + i * 24f, 48f, 0f);
-            for (int i = 0; i < 9; i++) Add("poteau", -30f + i * 15f, 16.4f, 0f);
         }
 
-        /// <summary>Efface ce qui se trouve entre la caméra et le personnage.</summary>
-        public void Reveal(Vector3 cameraPosition, Vector3 target)
+        List<float> Cuts(bool alongX)
         {
-            Vector3 toCamera = cameraPosition - target;
-            toCamera.y = 0f;
-            Vector3 direction = toCamera.normalized;
-            var across = new Vector3(-direction.z, 0f, direction.x);
-            foreach (GameObject item in hideable)
+            float size = alongX ? map.Width : map.Depth;
+            var cuts = new SortedSet<float> { -Beyond, 0f, size, size + Beyond };
+            foreach (StreetZone zone in map.Zones)
             {
-                Vector3 offset = item.transform.position - target;
-                float ahead = Vector3.Dot(offset, direction);
-                bool visible = ahead < 0f || ahead > toCamera.magnitude + 12f || Mathf.Abs(Vector3.Dot(offset, across)) > 11f;
-                if (item.activeSelf != visible) item.SetActive(visible);
+                cuts.Add(alongX ? zone.MinX : zone.MinY);
+                cuts.Add(alongX ? zone.MaxX : zone.MaxY);
             }
+            return new List<float>(cuts);
+        }
+
+        static float HeightOf(Ground ground) => ground == Ground.Water ? WaterLevel : ground == Ground.Pool ? -0.12f : 0f;
+
+        Material MaterialOf(Ground ground)
+        {
+            switch (ground)
+            {
+                case Ground.Tarmac: return shapes.GetMaterial(Color.white, "bitume");
+                case Ground.Paving: return shapes.GetMaterial(Color.white, "trottoir");
+                case Ground.Grass: return shapes.GetMaterial(Color.white, "herbe");
+                case Ground.Sand: return shapes.GetMaterial(new Color(1f, 0.91f, 0.72f), "crepi");
+                case Ground.Water: return shapes.GetMaterial(Color.white, "eau");
+                case Ground.Pool: return shapes.GetMaterial(new Color(0.3f, 0.8f, 0.84f), "crepi");
+                case Ground.Tiles: return shapes.GetMaterial(Color.white, "carrelage");
+                case Ground.Wood: return shapes.GetMaterial(new Color(0.62f, 0.44f, 0.28f), "trottoir");
+                default: return shapes.GetMaterial(Color.white, "laterite");
+            }
+        }
+
+        /// <summary>Bordures de trottoir, quais et écume, là où deux sols se touchent.</summary>
+        void BuildEdges(MeshBuilder builder)
+        {
+            List<float> xs = Cuts(true), ys = Cuts(false);
+            foreach (float x in xs)
+                for (int i = 0; i + 1 < ys.Count; i++)
+                    Edge(builder, map.GroundAt(x - 0.01f, (ys[i] + ys[i + 1]) / 2f), map.GroundAt(x + 0.01f, (ys[i] + ys[i + 1]) / 2f), x, ys[i], ys[i + 1], true);
+            foreach (float y in ys)
+                for (int i = 0; i + 1 < xs.Count; i++)
+                    Edge(builder, map.GroundAt((xs[i] + xs[i + 1]) / 2f, y - 0.01f), map.GroundAt((xs[i] + xs[i + 1]) / 2f, y + 0.01f), y, xs[i], xs[i + 1], false);
+        }
+
+        void Edge(MeshBuilder builder, Ground before, Ground after, float at, float from, float to, bool alongY)
+        {
+            if (before == after) return;
+            void Strip(Material material, float offset, float width, float bottom, float top)
+            {
+                float middle = (from + to) / 2f, length = to - from, y = (bottom + top) / 2f;
+                builder.Box(material, alongY ? new Vector3(at + offset, y, middle) : new Vector3(middle, y, at + offset),
+                    alongY ? new Vector3(width, top - bottom, length) : new Vector3(length, top - bottom, width));
+            }
+
+            bool wetBefore = StreetMap.IsWet(before);
+            if (wetBefore || StreetMap.IsWet(after))
+            {
+                // side : du bord vers la terre ferme.
+                float side = wetBefore ? 1f : -1f;
+                Ground land = wetBefore ? after : before;
+                if (StreetMap.IsWet(land)) return;
+                if (land == Ground.Sand)
+                {
+                    Strip(MaterialOf(Ground.Sand), side * 0.1f, 0.2f, WaterLevel - 0.1f, 0f);
+                    Strip(shapes.GetMaterial(new Color(0.97f, 0.99f, 1f), "crepi"), -side * 0.7f, 1.4f, WaterLevel - 0.1f, -0.2f);
+                    Strip(shapes.GetMaterial(new Color(0.8f, 0.93f, 0.95f), "crepi"), -side * 3.6f, 0.7f, WaterLevel - 0.1f, WaterLevel + 0.12f);
+                }
+                else Strip(MaterialOf(land == Ground.Wood ? Ground.Wood : Ground.Paving), side * 0.2f, 0.4f, WaterLevel - 0.1f, land == Ground.Wood ? 0.02f : 0.12f);
+            }
+            else if (before == Ground.Tarmac || after == Ground.Tarmac)
+                Strip(MaterialOf(Ground.Paving), before == Ground.Tarmac ? 0.15f : -0.15f, 0.3f, 0f, 0.1f);
+        }
+
+        void BuildRoadLines(MeshBuilder builder)
+        {
+            Material line = shapes.GetMaterial(new Color(0.95f, 0.93f, 0.85f));
+            foreach (StreetZone road in map.Zones)
+            {
+                if (!road.HasLine) continue;
+                bool alongX = road.MaxX - road.MinX > road.MaxY - road.MinY;
+                float middle = alongX ? (road.MinY + road.MaxY) / 2f : (road.MinX + road.MaxX) / 2f;
+                float low = alongX ? road.MinX : road.MinY, high = alongX ? road.MaxX : road.MaxY;
+                if (low <= 0f) low -= Beyond;
+                if (high >= (alongX ? map.Width : map.Depth)) high += Beyond;
+                for (float p = low + 1.5f; p + 2.2f < high; p += 5f)
+                {
+                    if (IsCrossed(road, alongX ? p : middle, alongX ? middle : p) || IsCrossed(road, alongX ? p + 2.2f : middle, alongX ? middle : p + 2.2f)) continue;
+                    if (alongX) builder.Floor(line, p, middle - 0.08f, p + 2.2f, middle + 0.08f, 0.012f);
+                    else builder.Floor(line, middle - 0.08f, p, middle + 0.08f, p + 2.2f, 0.012f);
+                }
+            }
+        }
+
+        /// <summary>Vrai dans un carrefour, ou si une autre zone recouvre la route.</summary>
+        bool IsCrossed(StreetZone road, float x, float y)
+        {
+            foreach (StreetZone zone in map.Zones)
+                if (zone != road && zone.Contains(x, y)
+                    && (zone.Ground == Ground.Tarmac || map.GroundAt(x, y) != Ground.Tarmac)) return true;
+            return false;
+        }
+
+        // ---------------------------------------------------------------- Alentours
+
+        /// <summary>
+        /// Des rangs de bâtiments autour du plan, sauf sur les routes, la plage et l'eau.
+        /// Seul le premier est détaillé ; les autres sont fondus dans le maillage commun.
+        /// </summary>
+        void BuildHorizon(Landmarks far)
+        {
+            Decor decor = Decor.Of(map.CommuneId);
+            const float step = 13.5f;
+            for (int ring = 0; ring < 5; ring++)
+            {
+                float distance = 8f + ring * 14f;
+                for (float x = -12f - ring * 13f; x < map.Width + 14f + ring * 13f; x += step)
+                {
+                    AddFar(far, decor, x, map.Depth + distance, 0f, ring);
+                    AddFar(far, decor, x, -distance, 180f, ring);
+                }
+                for (float y = 4f - ring * 13f; y < map.Depth + ring * 13f; y += step)
+                {
+                    AddFar(far, decor, -distance, y, -90f, ring);
+                    AddFar(far, decor, map.Width + distance, y, 90f, ring);
+                }
+            }
+        }
+
+        void AddFar(Landmarks far, Decor decor, float x, float y, float yaw, int ring)
+        {
+            const float room = 7f;
+            for (float dx = -room; dx <= room; dx += room)
+                for (float dy = -room; dy <= room; dy += room)
+                {
+                    Ground ground = map.GroundAt(x + dx, y + dy);
+                    if (ground == Ground.Tarmac || StreetMap.IsWet(ground) || ground == Ground.Sand) return;
+                }
+            foreach (StreetProp prop in map.Props)
+            {
+                MapPoint local = prop.ToLocal(x, y);
+                if (Mathf.Abs(local.X) < prop.Size.X / 2f + room && Mathf.Abs(local.Y) < prop.Size.Y / 2f + room && prop.Size.Height > LowHeight) return;
+            }
+            string[] models = ring > 0 ? decor.Skyline : decor.Buildings;
+            int pick = Mathf.RoundToInt(Mathf.Abs(x * 3f + y * 7f)) % models.Length;
+            var building = new StreetProp { Model = models[pick], X = x, Y = y, Yaw = yaw };
+            if (ring > 0) far.Draw(building, true);
+            else Add(building);
+        }
+
+        // ---------------------------------------------------------------- Habitants
+
+        bool AddPerson(StreetProp prop)
+        {
+            bool isWoman = prop.Model == "passante" || prop.Model == "vendeuse" || prop.Model == "assise" || prop.Model == "danseuse";
+            if (!isWoman && prop.Model != "passant" && prop.Model != "vendeur" && prop.Model != "assis" && prop.Model != "danseur") return false;
+
+            int seed = Mathf.RoundToInt(prop.X * 7f + prop.Y * 3f);
+            var look = new Look
+            {
+                Outfit = prop.Model == "vendeuse" ? 0 : (isWoman ? 0 : 3) + seed % 3,
+                Skin = seed % 4, Shirt = seed % Look.Shirts.Length
+            };
+            var person = new GameObject(prop.Model);
+            person.transform.SetParent(transform, false);
+            person.transform.localPosition = new Vector3(prop.X, 0f, prop.Y);
+            // Les personnages regardent vers +Z, les objets vers -Z.
+            person.transform.localRotation = Quaternion.Euler(0f, prop.Yaw + 180f, 0f);
+            ClipPlayer player = look.Create(person.transform, shapes);
+            player.Play(prop.Model.StartsWith("assis") ? "Sit" : prop.Model.StartsWith("danse") ? "Clap" : "Idle");
+            people.Add(player);
+            return true;
+        }
+
+        public void Tick(Vector3 cameraPosition, Vector3 target)
+        {
+            foreach (ClipPlayer person in people) person.Tick(Time.deltaTime);
+            foreach (Hideable item in hideables)
+            {
+                bool visible = !Hides(item, cameraPosition, target);
+                if (item.Object.activeSelf != visible) item.Object.SetActive(visible);
+            }
+        }
+
+        /// <summary>Vrai si l'objet coupe la ligne entre la caméra et le personnage.</summary>
+        static bool Hides(Hideable item, Vector3 camera, Vector3 target)
+        {
+            const float margin = 0.6f;
+            MapPoint from = item.Prop.ToLocal(target.x, target.z), to = item.Prop.ToLocal(camera.x, camera.z);
+            float near = 0f, far = 1f;
+            return Clip(from.X, to.X, -item.Size.X / 2f - margin, item.Size.X / 2f + margin, ref near, ref far)
+                && Clip(from.Y, to.Y, -item.Size.Y / 2f - margin, item.Size.Y / 2f + margin, ref near, ref far)
+                && Clip(target.y + 1.2f, camera.y, -1f, item.Size.Height, ref near, ref far);
+        }
+
+        /// <summary>Réduit [near, far] à la partie du segment comprise entre deux plans ; faux s'il n'en reste rien.</summary>
+        static bool Clip(float from, float to, float min, float max, ref float near, ref float far)
+        {
+            float length = to - from;
+            if (Mathf.Abs(length) < 0.0001f) return from > min && from < max;
+            float a = (min - from) / length, b = (max - from) / length;
+            near = Mathf.Max(near, Mathf.Min(a, b));
+            far = Mathf.Min(far, Mathf.Max(a, b));
+            return near < far;
+        }
+
+        void OnDestroy()
+        {
+            foreach (ClipPlayer person in people) person.Dispose();
         }
     }
 }
