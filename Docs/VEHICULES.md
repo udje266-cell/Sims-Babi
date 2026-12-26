@@ -59,4 +59,54 @@ Noms validés par le créateur le 26 décembre 2026 : tous ceux de Yundemain, Ki
 
 Dans la rue, « voiture » tire au sort un modèle et une couleur, les mêmes sur tous les téléphones. Taxi compteur orange et woro-woro jaune, bleu ou vert : une Désiré avec lanterne.
 
-Pas encore fait : la version de près dépasse l'objectif de 25 000 triangles ; saleté, rayures, suspension, allumage des feux et ouverture des portes dans le jeu ; conduite (étape 6). La pose du conducteur n'existe que dans l'outil d'aperçu. Rien n'a été vu dans Unity ni sur téléphone.
+## Voitures de prestige
+Demandées par le créateur le 26 décembre 2026. Elles ne s'obtiendront que dans UriMotor, ouverte à 100 000 000 F sur La Vague. L'application n'est pas codée et aucun prix n'est dans le jeu. Marques et noms, sauf Mercidès, sont proposés et attendent son accord.
+
+| Marque | Modèle | Genre | Longueur × largeur sans rétroviseurs × hauteur (m) | Triangles | Couleurs |
+|---|---|---|---|---|---|
+| Porchiche | Neuf-Sans-Onze | coupé sport | 4,53 × 1,88 × 1,26 | 31 736 | 7 : crème, rouge piment, noir, argent, vert bouteille, bleu nuit, jaune mangue |
+| Mercidès | Classe Gbê | 4x4 de prestige | 4,84 × 1,98 × 1,99 | 32 520 | 7 : noir mat, blanc, argent, kaki, bleu nuit, rouge piment, sable |
+| Bentlente | Bien-Taillée | SUV de prestige | 5,13 × 2,00 × 1,74 | 33 412 | 7 : vert bouteille, noir, nacre, argent, bronze, bleu nuit, bordeaux |
+| Astique-Matin | Dé-Brouille | grand tourisme | 4,74 × 1,95 × 1,25 | 32 974 | 7 : vert bouteille, argent, noir, bleu nuit, bordeaux, blanc, bronze |
+| McLarmes | Sept-Vains | supercar | 4,56 × 1,96 × 1,17 | 32 871 | 7 : papaye, blanc, bleu électrique, gris fumée, noir, argent, turquoise |
+| Ferraille | Testa-Rouillée | supercar | 4,61 × 1,98 × 1,15 | 32 546 | 7 : rouge piment, jaune mangue, noir, blanc, argent, bleu électrique, gris fumée |
+| Roule-Roi | Fantoche | grande berline | 5,63 × 2,00 × 1,66 | 32 218 | 6 : noir, nacre, bleu nuit, bordeaux, argent, vert forêt |
+| Lembourbini | Aventa-Dort | supercar | 4,73 × 2,04 × 1,13 | 32 904 | 8 : vert citron, or mangue, noir, blanc, violet aubergine, gris fumée, orange braise, bleu électrique |
+
+Versions `_moyen` : 9 600 à 12 100 triangles ; `_loin` : 3 100 à 3 700.
+
+Dessins et emblèmes originaux : écrou, botte de pluie, larmes, porche, éclat, couronne, escargot, et la main de Mercidès. L'atelier `prestige.py` ajoute à `voiture.py` les carrosseries de coupé, prises d'air, ailerons, échappements et sièges baquets ; `gamme.py` garde les réglages. Les autres voitures n'ont pas changé.
+
+### Prix proposés
+Le créateur peut tout changer.
+
+| Modèle | Achat proposé | Location proposée, par journée de jeu |
+|---|---|---|
+| Neuf-Sans-Onze | 85 000 000 F | 250 000 F |
+| Classe Gbê | 110 000 000 F | 350 000 F |
+| Bien-Taillée | 135 000 000 F | 400 000 F |
+| Dé-Brouille | 150 000 000 F | 450 000 F |
+| Sept-Vains | 180 000 000 F | 550 000 F |
+| Testa-Rouillée | 210 000 000 F | 650 000 F |
+| Fantoche | 330 000 000 F | 1 000 000 F |
+| Aventa-Dort | 340 000 000 F | 1 000 000 F |
+
+- Une seule voiture est sous les 100 000 000 F : à l'ouverture d'UriMotor, on peut déjà s'en offrir une. Les autres restent un but.
+- La location coûte environ 0,3 % du prix par journée : louer un an de jeu (84 journées) revient à un quart du prix d'achat.
+- Repère réel : à Abidjan, une voiture de luxe (Mercedes, BMW, Range Rover, Audi) se loue 80 000 F et plus par jour, avec 200 000 à 1 000 000 F de caution toutes catégories confondues ([Erooamba](https://erooamba.com/posts/louer-vehicule-cote-ivoire-2026)). Aucun tarif d'Abidjan trouvé pour une supercar.
+- Les prix d'achat ne sont pas sourcés : les tarifs trouvés en ligne se contredisent, et aucun ne vient de Côte d'Ivoire.
+
+### Dans la rue
+Elles ne passent qu'à Cocody et au Plateau, une voiture sur quatre dans la circulation : c'est le nom « voiture_chic » dans `Decor.cs`. Le tirage dépend de l'emplacement, donc c'est aujourd'hui toujours la même : une Fantoche à Cocody, une Classe Gbê au Plateau.
+
+### Portes
+Séparées, charnière à l'avant. Pour une ouverture en élytre (Aventa-Dort), tourner la porte vers le haut de 58° autour de l'axe de largeur, puis de 7° vers l'extérieur : vérifié en image, sans code dans le jeu.
+
+### Défauts connus
+- Les trois supercars partagent la même carrosserie de départ : leurs profils se ressemblent.
+- Les noms à l'arrière se lisent mal sur le vert citron, l'orange et le sable.
+- La Bien-Taillée dépasse 33 000 triangles, et la moyenne va jusqu'à 12 100 au lieu de 10 000.
+- Conducteur non essayé dans ces habitacles.
+
+## Pas encore fait
+La version de près dépasse l'objectif de 25 000 triangles ; saleté, rayures, suspension, allumage des feux et ouverture des portes dans le jeu ; conduite (étape 6). La pose du conducteur n'existe que dans l'outil d'aperçu. Rien n'a été vu dans Unity ni sur téléphone.

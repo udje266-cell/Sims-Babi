@@ -13,17 +13,27 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 BASE = dict(family='berline', wheelbase=2.70, front=.95, rear=.95, width=1.78, height=1.47, belt=.95, clearance=.19, wheel=.325, upright=0., back=0.,
             boxy=0., nose=0., lamp='amande', tail='large', grille='basse', rim='y', strip=True, bar=True, shiny=False, badge=.745, cladding=0, rails=False,
-            steps=False, spare=False, panel=False, sign=False, kind='berline')
+            steps=False, spare=False, panel=False, sign=False, kind='berline',
+            # Prestige, voir `prestige.py` : retouche de la cage, vivacité des plis, prises d'air, aileron, échappements (x, y, rayon), sellerie, pneus.
+            sculpt='', sharp=1., intake='', scoop='', vent='', wing='', exhaust=(), trim={}, low=1., tread=(1., 1.), caliper=False, louver=False, plate_y=(.30, .42), name_x=.34, name_y=.62, name_wide=.32, tail_ring=9., tail_edge=.012,
+            prestige=False, nostril='', canopy=False)
 # Teintes : nom affiché, code.
 WHITE, PEARL, SILVER, GREY, BLACK = ('Blanc', 'E9E8E2'), ('Nacre', 'DAD5C8'), ('Argent', 'A9AEB2'), ('Gris bitume', '4B4F54'), ('Noir', '101114')
 RED, WINE, ORANGE, YELLOW = ('Rouge bissap', '780E13'), ('Bordeaux', '45101A'), ('Orange', 'C4521A'), ('Jaune mangue', 'D9A21C')
 BLUE, NAVY, SKY = ('Bleu lagune', '1D4F86'), ('Bleu nuit', '14233F'), ('Bleu ciel', '6F9FBF')
 GREEN, FOREST, OLIVE, TURQUOISE = ('Vert palmier', '1F5A3A'), ('Vert forêt', '1B3528'), ('Kaki', '5A5B3C'), ('Turquoise', '1F8C8C')
+SCARLET, ELECTRIC, SMOKE, CREAM = ('Rouge piment', 'B3120F'), ('Bleu électrique', '1746B0'), ('Gris fumée', '3C3F45'), ('Crème', 'DCD3B8')
+LIME, PURPLE, LAVA, PAPAYA = ('Vert citron', '7FB81E'), ('Violet aubergine', '3D1A5B'), ('Orange braise', 'D0410F'), ('Papaye', 'E8731A')
+RACING, MANGO, MATT = ('Vert bouteille', '123B2A'), ('Or mangue', 'E0A81A'), ('Noir mat', '1A1B1D')
 SAND, BRONZE, BROWN = ('Sable', 'B8A582'), ('Bronze', '6E563C'), ('Cacao', '3B2A20')
 
 
 def model(id, brand, name, plate, colors, **more):
     return SimpleNamespace(**{**BASE, **more, 'id': id, 'brand': brand, 'name': name, 'plate': plate, 'colors': colors})
+
+
+def luxury(*names, **more):
+    return model(*names, prestige=True, **more)
 
 
 CARS = [
@@ -78,6 +88,41 @@ CARS = [
           width=1.85, height=1.44, belt=.94, clearance=.145, wheel=.345, lamp='biseau', tail='coude', grille='sourire', rim='y', strip=True, shiny=True),
 ]
 
+LUXURY = [
+    luxury('testarouillee', 'Ferraille', 'Testa-Rouillée', '0458 TR 01', [SCARLET, YELLOW, BLACK, WHITE, SILVER, ELECTRIC, SMOKE], family='centrale', kind='supercar',
+          wheelbase=2.65, front=1.05, rear=.90, width=1.98, height=1.18, belt=.80, clearance=.115, wheel=.36, lamp='lame', tail='jumeaux', grille='gueule', rim='etoile', strip=False, bar=False,
+          badge=.60, sculpt='hanches', intake='levre', scoop='ouie', vent='nid', wing='bequet', exhaust=((.30, .32, .045), (.42, .32, .045)), low=1.13, tread=(1.15, 1.4), caliper=True,
+          louver=True, trim={'tissu': ('7A2A17', 0, .6), 'orange': ('E3B31C', 0, .35)}, name_x=.22, name_y=.735, name_wide=.27, tail_edge=.024, nostril='narines'),
+    luxury('aventadort', 'Lembourbini', 'Aventa-Dort', '0063 AD 01', [LIME, MANGO, BLACK, WHITE, PURPLE, SMOKE, LAVA, ELECTRIC], family='centrale', kind='supercar',
+          wheelbase=2.70, front=1.04, rear=.98, width=2.04, height=1.14, belt=.77, clearance=.11, wheel=.35, lamp='eclair', tail='fleche', grille='becs', rim='fourche', strip=False, bar=False,
+          badge=.585, sculpt='coin', sharp=1.2, plate_y=(.30, .50), intake='becs', scoop='coin', vent='large', wing='haut', exhaust=((.09, .315, .055),), low=1.14, tread=(1.15, 1.5), caliper=True, louver=True,
+          trim={'tissu': ('2A2B2E', 0, .9), 'orange': ('D8531B', 0, .35), 'jante': ('26282B', .7, .35), 'beige': ('8E9296', 0, .8)}, name_x=.19, name_y=.765, name_wide=.23, tail_edge=.016),
+    luxury('septvains', 'McLarmes', 'Sept-Vains', '0720 SV 01', [PAPAYA, WHITE, ELECTRIC, SMOKE, BLACK, SILVER, TURQUOISE], family='centrale', kind='supercar',
+          wheelbase=2.67, front=1.0, rear=.88, width=1.96, height=1.20, belt=.80, clearance=.115, wheel=.355, lamp='larme', tail='ruban', grille='levre', rim='mono', strip=False, bar=False,
+          badge=.60, sculpt='goutte', canopy=True, intake='larme', scoop='virgule', vent='nid', wing='bas', exhaust=((.20, .66, .05),), low=1.13, tread=(1.1, 1.35), caliper=True,
+          trim={'tissu': ('3A3C40', 0, .95), 'orange': ('E8731A', 0, .35), 'jante': ('55595E', .8, .3), 'beige': ('D07A2C', 0, .8)}, name_x=.44, name_y=.825, name_wide=.26, tail_edge=.008),
+    luxury('neufsansonze', 'Porchiche', 'Neuf-Sans-Onze', '0911 NS 01', [CREAM, SCARLET, BLACK, SILVER, RACING, NAVY, YELLOW], family='arriere', kind='coupé sport',
+          wheelbase=2.45, front=1.0, rear=1.08, width=1.88, height=1.30, belt=.88, clearance=.13, wheel=.35, lamp='bille', tail='ruban', grille='accent', rim='cinq_fer', strip=False, bar=False,
+          badge=.70, sculpt='hanches', intake='', scoop='', vent='fente', wing='bequet', exhaust=((.40, .29, .045), (.52, .29, .045)), low=1.10, tread=(1.1, 1.35), caliper=True,
+          trim={'tissu': ('5B3A26', 0, .7), 'orange': ('B3120F', 0, .35)}, name_x=.36, name_y=.56, name_wide=.32, tail_edge=.008),
+    luxury('dbrouille', 'Astique-Matin', 'Dé-Brouille', '0011 DB 01', [RACING, SILVER, BLACK, NAVY, WINE, WHITE, BRONZE], family='gt', kind='grand tourisme',
+          wheelbase=2.81, front=.90, rear=1.03, width=1.95, height=1.29, belt=.88, clearance=.13, wheel=.36, lamp='amande_gt', tail='virgule', grille='cloche', rim='persan', strip=False, bar=False,
+          shiny=True, badge=.735, sculpt='hanches', intake='', scoop='branchie', vent='', wing='bequet', exhaust=((.46, .30, .05),), low=1.12, tread=(1.1, 1.3), caliper=True,
+          trim={'tissu': ('8A5A33', 0, .6), 'orange': ('C9A227', .3, .35)}, name_x=.24, name_y=.76, name_wide=.30, tail_ring=.035),
+    luxury('fantoche', 'Roule-Roi', 'Fantoche', '0001 RR 01', [BLACK, PEARL, NAVY, WINE, SILVER, FOREST], kind='grande berline',
+          wheelbase=3.45, front=.90, rear=1.25, width=2.0, height=1.63, belt=1.07, clearance=.17, wheel=.40, upright=.12, boxy=.05, nose=.10, lamp='bandeau', tail='colonne', grille='portail', rim='soleil',
+          strip=False, bar=False, shiny=True, badge=.90, caliper=False, low=1.08, tread=(1.05, 1.05), exhaust=((.55, .32, .045),),
+          trim={'tissu': ('E3DACB', 0, .7), 'beige': ('EFE8DA', 0, .8), 'tableau': ('4A2E1C', 0, .35), 'moquette': ('2A2724', 0, 1)}),
+    luxury('bientaillee', 'Bentlente', 'Bien-Taillée', '0088 BT 01', [RACING, BLACK, PEARL, SILVER, BRONZE, NAVY, WINE], family='deux', kind='SUV de prestige',
+          wheelbase=2.99, front=.90, rear=1.22, width=2.0, height=1.72, belt=1.08, clearance=.22, wheel=.39, upright=.03, boxy=.05, nose=.08, lamp='quatre', tail='ovale', grille='tamis', rim='persan',
+          strip=False, bar=False, shiny=True, badge=.86, rails=True, caliper=True, low=1.10, tread=(1.1, 1.1), exhaust=((.50, .32, .055),),
+          trim={'tissu': ('6B2F1E', 0, .6), 'beige': ('C9B595', 0, .8), 'tableau': ('3A2517', 0, .4), 'orange': ('2B2D30', .3, .4)}),
+    luxury('classegbe', 'Mercidès', 'Classe Gbê', '0063 GB 01', [MATT, WHITE, SILVER, OLIVE, NAVY, SCARLET, SAND], family='deux', kind='4x4 de prestige',
+          wheelbase=2.89, front=.80, rear=.98, width=1.98, height=1.97, belt=1.22, clearance=.27, wheel=.42, upright=.36, back=.24, boxy=.17, nose=.15, sharp=1.3, sculpt='caisson', lamp='rond', tail='bloc', grille='persienne',
+          rim='bloc', strip=False, bar=False, shiny=True, badge=.695, cladding=1, steps=True, spare=True, caliper=True, low=1.08, tread=(1.15, 1.15),
+          trim={'tissu': ('8C1F1A', 0, .6), 'orange': ('B3120F', 0, .35), 'jante': ('1E2023', .7, .35)}),
+]
+
 BIKES = [
     model('cryptonne', 'Yamadja', 'Cryptonne', 'M 118 01', [RED, BLUE, BLACK, GREEN, YELLOW, WHITE], kind='moto'),
     model('aumax', 'Yamadja', 'Au Max', 'M 225 01', [NAVY, WHITE, RED, GREY, TURQUOISE, ORANGE], kind='scooter'),
@@ -85,6 +130,7 @@ BIKES = [
 
 # Ce que l'on croise dans la rue. Les tailles tiennent dans celles de `StreetModels`.
 STREET = ('karite', 'ravi', 'expresso', 'souple', 'desire', 'toussotte', 'klaxio', 'kangourou', 'sanshuile', 'partenerf', 'sportage')
+# Les voitures de prestige ne passent que sous le nom « voiture_chic », gardé par `Decor.cs` pour Cocody et le Plateau.
 # Un seul modèle de taxi, quatre livrées : compteur, Cocody, Yopougon, Marcory.
 TAXIS = {'taxi': ORANGE, 'woro': YELLOW, 'woro_bleu': BLUE, 'woro_vert': GREEN}
 
@@ -92,9 +138,9 @@ TAXIS = {'taxi': ORANGE, 'woro': YELLOW, 'woro_bleu': BLUE, 'woro_vert': GREEN}
 def catalogue():
     lines = ['# identifiant ; marque ; nom ; genre ; noms dans la rue ; couleurs. Écrit par Outils/blender/gamme.py']
     coats = lambda colors: ','.join(f'{name}={code}' for name, code in colors)
-    for car in CARS + BIKES:
+    for car in CARS + LUXURY + BIKES:
         if car.kind != 'taxi':
-            street = 'voiture,voiture_b' if car.id in STREET else ''
+            street = 'voiture,voiture_b' if car.id in STREET else 'voiture_chic' if car in LUXURY else ''
             lines.append(';'.join((car.id, car.brand, car.name, car.kind, street, coats(car.colors))))
     lines += [f'{name};desire_taxi;;taxi;;{coats([color])}' for name, color in TAXIS.items()]
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'Assets', 'SimsBabi', 'Resources', 'vehicules.txt')
@@ -105,6 +151,6 @@ if __name__ == '__main__':
     catalogue()
     import voiture
     wanted = sys.argv[1:]
-    for car in CARS:
+    for car in CARS + LUXURY:
         if not wanted or car.id in wanted:
             voiture.produce(car)
