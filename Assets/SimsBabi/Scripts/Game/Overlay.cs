@@ -22,7 +22,7 @@ namespace SimsBabi.Game
         {
             this.client = client;
             RectTransform root = Ui.Fill(parent, "Messages");
-            RectTransform panel = Ui.Anchored(root, new Vector2(0.5f, 1f), new Vector2(0f, -226f), new Vector2(800f, 76f), new Color(0.98f, 0.97f, 0.93f, 0.97f));
+            RectTransform panel = Ui.Anchored(root, new Vector2(0.5f, 1f), new Vector2(0f, -226f), new Vector2(800f, 76f), Ui.Selected);
             panel.GetComponent<Image>().raycastTarget = false;
             message = Ui.Label(panel, new Rect(20f, 0f, 760f, 76f), "", 27, Ui.Ink, TextAnchor.MiddleCenter);
             toast = panel.gameObject;
@@ -30,7 +30,7 @@ namespace SimsBabi.Game
 
             RectTransform lost = Ui.Anchored(root, Vector2.one * 0.5f, Vector2.zero, new Vector2(800f, 130f), Ui.Window);
             offlineText = Ui.Label(lost, new Rect(24f, 0f, 752f, 130f), "", 30, null, TextAnchor.MiddleCenter);
-            restart = Ui.Button(lost, new Rect(180f, 148f, 440f, 96f), "Revenir à l'accueil", Ui.Green, onRestart, 30).gameObject;
+            restart = Ui.Button(lost, new Rect(180f, 148f, 440f, 96f), "Revenir à l'accueil", Ui.Accent, onRestart, 30).gameObject;
             restart.SetActive(false);
             offline = lost.gameObject;
             client.NoticeReceived += messages.Enqueue;

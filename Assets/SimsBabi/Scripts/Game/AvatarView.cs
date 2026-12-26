@@ -25,15 +25,15 @@ namespace SimsBabi.Game
             nameTag = Ui.Rect(labels, remote.Name);
             nameTag.anchorMin = nameTag.anchorMax = Vector2.zero;
             nameTag.sizeDelta = Vector2.zero;
-            RectTransform plate = Ui.Anchored(nameTag, Vector2.one * 0.5f, Vector2.zero, new Vector2(40f + remote.Name.Length * 14f, 38f),
-                isMe ? new Color(0.96f, 0.5f, 0.1f, 0.9f) : new Color(0.07f, 0.16f, 0.24f, 0.8f));
+            RectTransform plate = Ui.Anchored(nameTag, Vector2.one * 0.5f, Vector2.zero, new Vector2(40f + remote.Name.Length * 15f, 38f),
+                isMe ? Ui.Accent : Ui.Panel);
             plate.GetComponent<Image>().raycastTarget = false;
-            Ui.Label(plate, new Rect(0f, 0f, plate.sizeDelta.x, 38f), remote.Name, 23, null, TextAnchor.MiddleCenter);
+            Ui.Label(plate, new Rect(0f, 0f, plate.sizeDelta.x, 38f), remote.Name, Ui.Small, isMe ? Ui.Ink : Color.white, TextAnchor.MiddleCenter);
 
-            bubble = Ui.Anchored(nameTag, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(380f, 90f), new Color(1f, 1f, 1f, 0.96f));
+            bubble = Ui.Anchored(nameTag, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(380f, 90f), Ui.Selected);
             bubble.anchoredPosition = new Vector2(0f, 26f);
             bubble.GetComponent<Image>().raycastTarget = false;
-            bubbleText = Ui.Label(bubble, new Rect(18f, 0f, 344f, 90f), "", 23, new Color(0.1f, 0.18f, 0.25f), TextAnchor.MiddleCenter);
+            bubbleText = Ui.Label(bubble, new Rect(18f, 0f, 344f, 90f), "", Ui.Small, Ui.Ink, TextAnchor.MiddleCenter);
             bubble.gameObject.SetActive(false);
             Refresh(remote);
         }
@@ -44,8 +44,8 @@ namespace SimsBabi.Game
         public void Say(string text)
         {
             bubbleText.text = text;
-            float lines = Mathf.Ceil(text.Length / 30f);
-            bubble.sizeDelta = new Vector2(lines > 1f ? 380f : 60f + text.Length * 12f, 30f + lines * 30f);
+            float lines = Mathf.Ceil(text.Length / 24f);
+            bubble.sizeDelta = new Vector2(lines > 1f ? 380f : 60f + text.Length * 14f, 30f + lines * 32f);
             Ui.Place(bubbleText.rectTransform, new Rect(16f, 0f, bubble.sizeDelta.x - 32f, bubble.sizeDelta.y));
             bubbleUntil = Time.unscaledTime + BubbleSeconds;
             bubble.gameObject.SetActive(true);

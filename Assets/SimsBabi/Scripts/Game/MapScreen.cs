@@ -10,10 +10,11 @@ namespace SimsBabi.Game
     /// <summary>Choix du logement sur la vraie carte. Le budget décide des communes accessibles.</summary>
     public sealed class MapScreen
     {
-        static readonly Color Water = new Color(0.2f, 0.5f, 0.66f);
-        static readonly Color Affordable = new Color(0.3f, 0.68f, 0.4f);
-        static readonly Color TooExpensive = new Color(0.62f, 0.5f, 0.47f);
-        static readonly Color Outside = new Color(0.55f, 0.66f, 0.6f);
+        static readonly Color Water = new Color(0.1f, 0.18f, 0.27f);
+        static readonly Color Affordable = new Color(0.19f, 0.56f, 0.49f);
+        static readonly Color TooExpensive = new Color(0.46f, 0.37f, 0.42f);
+        static readonly Color Chosen = new Color(0.27f, 0.49f, 0.85f);
+        static readonly Color Outside = new Color(0.27f, 0.34f, 0.43f);
         static readonly string[] FloodLabels = { "Rarement inondé", "Peu d'inondations", "Inondations en saison des pluies", "Très exposé aux inondations" };
 
         const float DetailWidth = 580f, DetailHeight = 860f;
@@ -106,7 +107,7 @@ namespace SimsBabi.Game
         {
             Commune commune = world.City.Find(communeId);
             if (commune == null) return Outside;
-            if (commune == selected) return Ui.Accent;
+            if (commune == selected) return Chosen;
             for (int i = 0; i < Housing.Count; i++)
                 if (world.CanAfford(commune, (HousingType)i)) return Affordable;
             return TooExpensive;
@@ -147,10 +148,10 @@ namespace SimsBabi.Game
                 int missing = selected.EntryCost(type) - world.MovingBudget;
                 Ui.Label(card.transform, new Rect(22f, 84f, 340f, 38f), affordable || isHome ? $"À l'entrée : {Ui.Money(selected.EntryCost(type))}" : $"Il manque {Ui.Money(missing)}",
                     Ui.Small, affordable ? Ui.Gain : isHome ? Ui.Muted : Ui.Warning);
-                if (affordable) Ui.Button(card.transform, new Rect(346f, 18f, 180f, Ui.Touch - 4f), "Emménager", Ui.Green, () => MoveIn(type), 27);
-                else if (isHome) Ui.Badge(card.transform, new Rect(366f, 42f, 150f, 44f), "Chez toi", Ui.Green);
+                if (affordable) Ui.Button(card.transform, new Rect(346f, 18f, 180f, Ui.Touch - 4f), "Emménager", Ui.Accent, () => MoveIn(type), 27);
+                else if (isHome) Ui.Badge(card.transform, new Rect(366f, 42f, 150f, 44f), "Chez toi", Ui.Accent);
                 else Ui.Icon(card.transform, new Rect(424f, 42f, 44f, 44f), "cadenas", Ui.Muted);
-                if (isHome) Ui.Outline(detail, area, Ui.Green);
+                if (isHome) Ui.Outline(detail, area, Ui.Accent);
                 y += 136f;
             }
         }
@@ -177,7 +178,7 @@ namespace SimsBabi.Game
             Ui.Label(detail, new Rect(36f, 566f, 510f, 110f), "L'entrée compte 2 mois de caution, 2 mois d'avance et 1 mois d'agence.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
 
             if (world.CanStayWithFamily)
-                Ui.Button(detail, new Rect(20f, 744f, DetailWidth - 40f, 96f), "Dormir chez un parent, gratuit", Ui.Accent, () =>
+                Ui.Button(detail, new Rect(20f, 744f, DetailWidth - 40f, 96f), "Dormir chez un parent, gratuit", Ui.Card, () =>
                 {
                     client.Do(ActionKind.StayWithFamily);
                     ShowWaiting();

@@ -19,24 +19,31 @@ namespace SimsBabi.Game
         /// <summary>Tailles de texte ; rien en dessous de Small.</summary>
         public const int Small = 25, Body = 28, Heading = 34, Title = 44;
 
-        public static readonly Color Panel = new Color(0.07f, 0.16f, 0.24f, 0.94f);
-        /// <summary>Fond des fenêtres : opaque, pour ne rien laisser voir de l'écran du dessous.</summary>
-        public static readonly Color Window = new Color(0.07f, 0.16f, 0.24f);
-        public static readonly Color Card = new Color(0.13f, 0.25f, 0.35f);
-        // Assez sombres pour qu'un texte blanc reste lisible au soleil.
-        public static readonly Color Accent = new Color(0.91f, 0.42f, 0.05f);
-        public static readonly Color Green = new Color(0.1f, 0.56f, 0.35f);
-        public static readonly Color Red = new Color(0.82f, 0.22f, 0.2f);
-        public static readonly Color Muted = new Color(0.68f, 0.79f, 0.86f);
-        public static readonly Color Disabled = new Color(0.25f, 0.33f, 0.4f);
+        // Style « Verre » : des vitres sombres posées sur le décor, et une seule couleur vive pour agir.
+        public static readonly Color Panel = new Color(0.05f, 0.075f, 0.12f, 0.74f);
+        /// <summary>Fond des fenêtres : presque opaque, le texte du dessous ne doit pas gêner la lecture.</summary>
+        public static readonly Color Window = new Color(0.06f, 0.08f, 0.125f, 0.95f);
+        /// <summary>Carte ou bouton secondaire, posé sur une vitre.</summary>
+        public static readonly Color Card = new Color(1f, 1f, 1f, 0.1f);
+        public static readonly Color Disabled = new Color(1f, 1f, 1f, 0.05f);
+        /// <summary>Onglet ou choix en cours.</summary>
+        public static readonly Color Selected = new Color(1f, 1f, 1f, 0.95f);
+        /// <summary>Le bouton qui fait avancer ; un seul par écran si possible.</summary>
+        public static readonly Color Accent = new Color(0.435f, 0.89f, 0.77f);
+        public static readonly Color Red = new Color(0.8f, 0.25f, 0.24f);
+        public static readonly Color Muted = new Color(0.765f, 0.8f, 0.855f);
         /// <summary>Textes d'argent et de refus, clairs sur fond sombre.</summary>
-        public static readonly Color Gain = new Color(0.55f, 0.92f, 0.68f);
-        public static readonly Color Warning = new Color(1f, 0.66f, 0.56f);
-        public static readonly Color Ink = new Color(0.1f, 0.18f, 0.25f);
+        public static readonly Color Gain = Accent;
+        public static readonly Color Warning = new Color(1f, 0.7f, 0.65f);
+        public static readonly Color Ink = new Color(0.06f, 0.09f, 0.13f);
+        /// <summary>Assombrit le jeu derrière une fenêtre.</summary>
+        public static readonly Color Veil = new Color(0.02f, 0.04f, 0.07f, 0.45f);
+
+        const string LineName = "Filet";
 
         static readonly NumberFormatInfo Numbers = new NumberFormatInfo { NumberGroupSeparator = " ", NumberDecimalDigits = 0 };
         static readonly Dictionary<string, Sprite> Sprites = new Dictionary<string, Sprite>();
-        static Font font;
+        static Font font, boldFont;
 
         /// <summary>Largeur utile de l'écran : 1200 sur une tablette, 1600 en 16:9, 2000 sur un téléphone allongé.</summary>
         public static float Width => Height * Screen.safeArea.width / Screen.height;
@@ -79,6 +86,15 @@ namespace SimsBabi.Game
             return rect;
         }
 
+        /// <summary>Vitre aux bouts ronds, pour les infos posées sur le jeu.</summary>
+        public static RectTransform Capsule(Transform parent, Vector2 anchor, Vector2 offset, Vector2 size, string name = "Capsule")
+        {
+            RectTransform rect = Anchored(parent, anchor, offset, size, Panel, name);
+            // Les coins du cadre (48 pixels) sont ramenés à la moitié de la hauteur.
+            foreach (Image image in rect.gameObject.GetComponentsInChildren<Image>()) image.pixelsPerUnitMultiplier = 96f / size.y;
+            return rect;
+        }
+
         /// <param name="anchor">Coin de l'écran auquel le panneau s'accroche : (0,0) bas gauche, (1,1) haut droit.</param>
         public static RectTransform Anchored(Transform parent, Vector2 anchor, Vector2 offset, Vector2 size, Color color, string name = "Panneau")
         {
@@ -89,7 +105,8 @@ namespace SimsBabi.Game
             if (color.a > 0f)
             {
                 Paint(rect, "_cadre", color);
-                Lift(rect, new Color(0f, 0f, 0f, 0.28f), 5f);
+                Image line = Paint(Fill(rect, LineName), "_filet", new Color(1f, 1f, 1f, 0.24f));
+                line.raycastTarget = false;
             }
             return rect;
         }
@@ -100,14 +117,6 @@ namespace SimsBabi.Game
             Image image = Paint(rect, sprite, color);
             image.raycastTarget = false;
             return image;
-        }
-
-        /// <summary>Donne du relief : une copie décalée vers le bas, sous l'image.</summary>
-        static void Lift(RectTransform rect, Color color, float depth)
-        {
-            var shadow = rect.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = color;
-            shadow.effectDistance = new Vector2(0f, -depth);
         }
 
         /// <summary>Contour d'un choix en cours, posé juste autour de la zone.</summary>
@@ -127,22 +136,34 @@ namespace SimsBabi.Game
             return image;
         }
 
-        static bool IsSliced(string sprite) => sprite == "_cadre" || sprite == "_contour";
+        static bool IsSliced(string sprite) => sprite == "_cadre" || sprite == "_contour" || sprite == "_filet";
 
         public static Image Icon(Transform parent, Rect area, string name, Color? color = null) =>
             Box(parent, area, color ?? Color.white, name);
 
+        /// <summary>Image 3D d'un meuble, d'une sortie ou d'un métier, sans la déformer.</summary>
+        public static Image Picture(Transform parent, Rect area, string name, bool isLocked = false)
+        {
+            Image image = Box(parent, area, isLocked ? new Color(0.5f, 0.5f, 0.55f, 0.7f) : Color.white, "Objets/" + name);
+            image.preserveAspect = true;
+            return image;
+        }
+
+        /// <summary>Texte lisible sur ce fond : sombre sur une couleur claire, blanc sur une vitre.</summary>
+        public static Color On(Color background) =>
+            background.a > 0.6f && background.r * 0.3f + background.g * 0.6f + background.b * 0.1f > 0.55f ? Ink : Color.white;
+
         public static Text Label(Transform parent, Rect area, string content, int size, Color? color = null,
             TextAnchor alignment = TextAnchor.MiddleLeft)
         {
-            if (font == null) font = Resources.Load<Font>("Police/Baloo2");
+            if (font == null) font = Resources.Load<Font>("Police/Inter-SemiBold");
+            if (boldFont == null) boldFont = Resources.Load<Font>("Police/Inter-Bold");
             var text = Place(Rect(parent, "Texte"), area).gameObject.AddComponent<Text>();
-            text.font = font;
+            text.font = size >= Heading ? boldFont : font;
             text.fontSize = size;
             text.text = content;
             text.color = color ?? Color.white;
             text.alignment = alignment;
-            text.lineSpacing = 0.8f;
             text.verticalOverflow = VerticalWrapMode.Overflow;
             text.raycastTarget = false;
             return text;
@@ -153,8 +174,7 @@ namespace SimsBabi.Game
         {
             Image image = Box(parent, area, color);
             MakeClickable(image, onClick);
-            Color tint = onClick != null ? Color.white : Muted;
-            if (onClick != null) Lift(image.rectTransform, Shade(color, 0.62f), 6f);
+            Color tint = onClick != null ? On(color) : Muted;
             float left = 0f;
             if (icon != null)
             {
@@ -164,7 +184,7 @@ namespace SimsBabi.Game
                 left = side + 28f;
             }
             if (!string.IsNullOrEmpty(label))
-                Label(image.transform, new Rect(left, 0f, area.width - left - (icon != null ? 12f : 0f), area.height), label, size, tint, TextAnchor.MiddleCenter);
+                Label(image.transform, new Rect(left + 8f, 0f, area.width - left - 16f, area.height), label, size, tint, TextAnchor.MiddleCenter);
             return image;
         }
 
@@ -172,23 +192,45 @@ namespace SimsBabi.Game
         public static void CloseButton(Transform parent, float parentWidth, Action onClick) =>
             Button(parent, new Rect(parentWidth - Touch - 16f, 14f, Touch, Touch - 6f), null, Card, onClick, Body, "fermer");
 
-        /// <summary>Grand bouton rond à légende, accroché en bas à droite, là où tombe le pouce.</summary>
-        /// <param name="column">Rang à partir du bord droit.</param>
-        public static RectTransform MenuButton(Transform parent, int column, int row, string label, string icon, Color color, Action onClick)
+        const float DockStep = 128f, DockHeight = 112f;
+
+        /// <summary>Barre de menus en bas de l'écran, à remplir avec DockButton.</summary>
+        public static RectTransform Dock(Transform parent, float anchorX, float x, int count) =>
+            Anchored(parent, new Vector2(anchorX, 0f), new Vector2(x, 16f), new Vector2(count * DockStep + 24f, DockHeight), Panel, "Menus");
+
+        /// <summary>Renvoie la zone du bouton, pour y poser une pastille.</summary>
+        public static Transform DockButton(RectTransform dock, int index, string label, string icon, Action onClick)
         {
-            RectTransform button = Anchored(parent, new Vector2(1f, 0f), new Vector2(-Margin - column * 144f, 16f + row * 162f), new Vector2(134f, 148f), Panel, label);
-            MakeClickable(button.GetComponent<Image>(), onClick);
-            Box(button, new Rect(23f, 12f, 88f, 88f), color, "_rond");
-            Icon(button, new Rect(42f, 31f, 50f, 50f), icon);
-            Label(button, new Rect(0f, 102f, 134f, 40f), label, Small, null, TextAnchor.MiddleCenter);
-            return button;
+            Image area = Box(dock, new Rect(12f + index * DockStep, 0f, DockStep, DockHeight), Color.clear);
+            Image picture = Icon(area.transform, new Rect((DockStep - 46f) / 2f, 14f, 46f, 46f), icon);
+            Label(area.transform, new Rect(0f, 64f, DockStep, 38f), label, Small, null, TextAnchor.MiddleCenter);
+            MakeClickable(area, onClick);
+            // La zone est invisible : c'est l'icône qui réagit au doigt.
+            area.GetComponent<Button>().targetGraphic = picture;
+            return area.transform;
+        }
+
+        /// <summary>Onglet : blanc quand il est ouvert.</summary>
+        public static void Tab(Transform parent, Rect area, string label, bool isCurrent, Action onClick, string icon = null)
+        {
+            Image tab = Box(parent, area, isCurrent ? Selected : Disabled);
+            tab.pixelsPerUnitMultiplier = 96f / area.height;
+            MakeClickable(tab, onClick);
+            Color tint = isCurrent ? Ink : Muted;
+            float left = 0f;
+            if (icon != null)
+            {
+                Icon(tab.transform, new Rect(24f, (area.height - 38f) / 2f, 38f, 38f), icon, tint);
+                left = 56f;
+            }
+            Label(tab.transform, new Rect(left, 0f, area.width - left - (icon != null ? 14f : 0f), area.height), label, icon != null ? Body : Small, tint, TextAnchor.MiddleCenter);
         }
 
         /// <summary>Petite étiquette arrondie, à droite d'un titre par exemple.</summary>
         public static void Badge(Transform parent, Rect area, string text, Color color)
         {
             Image image = Box(parent, area, color);
-            Label(image.transform, new Rect(0f, 0f, area.width, area.height), text, Small, null, TextAnchor.MiddleCenter);
+            Label(image.transform, new Rect(0f, 0f, area.width, area.height), text, Small, On(color), TextAnchor.MiddleCenter);
         }
 
         /// <summary>Jauge horizontale, remplie de 0 à 1.</summary>
@@ -203,7 +245,7 @@ namespace SimsBabi.Game
             void Segment(Rect place, Color tint) => Box(parent, place, tint).pixelsPerUnitMultiplier = 96f / area.height;
         }
 
-        /// <summary>Anneau de besoin ; renvoie la partie à remplir.</summary>
+        /// <summary>Anneau de l'humeur ; renvoie la partie à remplir.</summary>
         public static Image Ring(Transform parent, Rect area, string icon)
         {
             Box(parent, area, new Color(1f, 1f, 1f, 0.12f), "_anneau");
@@ -216,16 +258,13 @@ namespace SimsBabi.Game
             return ring;
         }
 
-        /// <summary>Rouge quand c'est urgent, orange, puis vert.</summary>
+        /// <summary>Rouge quand c'est urgent, jaune, puis vert d'eau.</summary>
         public static Color Level(float value)
         {
-            var red = new Color(0.95f, 0.3f, 0.26f);
-            var orange = new Color(0.98f, 0.66f, 0.16f);
-            var green = new Color(0.3f, 0.82f, 0.45f);
-            return value < 50f ? Color.Lerp(red, orange, value / 50f) : Color.Lerp(orange, green, (value - 50f) / 50f);
+            var red = new Color(1f, 0.45f, 0.4f);
+            var orange = new Color(1f, 0.8f, 0.42f);
+            return value < 50f ? Color.Lerp(red, orange, value / 50f) : Color.Lerp(orange, Accent, (value - 50f) / 50f);
         }
-
-        static Color Shade(Color color, float light) => new Color(color.r * light, color.g * light, color.b * light, color.a);
 
         public static void MakeClickable(Image image, Action onClick)
         {
@@ -266,7 +305,7 @@ namespace SimsBabi.Game
         public static Sprite Sprite(string name)
         {
             if (Sprites.TryGetValue(name, out Sprite sprite) && sprite != null) return sprite;
-            var texture = Resources.Load<Texture2D>("Icones/" + name);
+            var texture = Resources.Load<Texture2D>(name.Contains("/") ? name : "Icones/" + name);
             if (texture == null) return null;
             Vector4 border = IsSliced(name) ? Vector4.one * 48f : Vector4.zero;
             sprite = UnityEngine.Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height),
@@ -275,11 +314,13 @@ namespace SimsBabi.Game
             return sprite;
         }
 
+        /// <summary>Vide un panneau, mais garde son filet.</summary>
         public static void Clear(Transform parent)
         {
             for (int i = parent.childCount - 1; i >= 0; i--)
             {
                 GameObject child = parent.GetChild(i).gameObject;
+                if (child.name == LineName) continue;
                 child.SetActive(false);
                 UnityEngine.Object.Destroy(child);
             }

@@ -27,7 +27,7 @@ namespace SimsBabi.Game
             RectTransform shade = Ui.Fill(parent, "Compte");
             shade.offsetMin = Vector2.one * -200f;
             shade.offsetMax = Vector2.one * 200f;
-            shade.gameObject.AddComponent<Image>().color = new Color(0.02f, 0.06f, 0.1f, 0.55f);
+            shade.gameObject.AddComponent<Image>().color = Ui.Veil;
             root = shade.gameObject;
             panel = Ui.Anchored(shade, Vector2.one * 0.5f, Vector2.zero, new Vector2(920f, 520f), Ui.Window);
 
@@ -39,7 +39,7 @@ namespace SimsBabi.Game
             Build(isRecovery ? "Retrouver mon compte" : "Protéger mon compte", isRecovery
                 ? "Connecte-toi avec le compte Google lié à ton personnage. Il s'ouvrira ici, et l'ancien téléphone sera déconnecté."
                 : "Si tu perds ce téléphone, tu perds ton personnage. Lie-le à Google pour le retrouver partout. Le jeu ne voit ni ton adresse ni tes contacts.");
-            Ui.Button(panel, new Rect(36f, 384f, 848f, 100f), "Continuer avec Google", Ui.Green, () => Run(OpenBrowser), 32, "cadenas");
+            Ui.Button(panel, new Rect(36f, 384f, 848f, 100f), "Continuer avec Google", Ui.Accent, () => Run(OpenBrowser), 32, "cadenas");
         }
 
         void Build(string title, string text)
@@ -65,7 +65,7 @@ namespace SimsBabi.Game
             input.placeholder = Ui.Label(field.transform, new Rect(28f, 0f, 474f, 100f), "Code", 36, Ui.Muted);
             input.characterLimit = 6;
             input.contentType = InputField.ContentType.IntegerNumber;
-            Ui.Button(panel, new Rect(582f, 384f, 302f, 100f), "Valider", Ui.Green, () => Run(async () =>
+            Ui.Button(panel, new Rect(582f, 384f, 302f, 100f), "Valider", Ui.Accent, () => Run(async () =>
             {
                 string token = await link.FinishAsync(input.text);
                 if (root == null) return;

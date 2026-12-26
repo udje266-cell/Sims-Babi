@@ -31,8 +31,8 @@ namespace SimsBabi.Game
             root = screen.gameObject;
             // Sur tablette, le titre passe sur plusieurs lignes à côté du panneau.
             Ui.Label(screen, new Rect(40f, 24f, Ui.Width - 900f, 260f), "Ta nouvelle vie à Abidjan", 50, null, TextAnchor.UpperLeft).gameObject
-                .AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.5f);
-            panel = Ui.Anchored(screen, new Vector2(1f, 0.5f), new Vector2(-20f, 0f), new Vector2(820f, 860f), Ui.Panel);
+                .AddComponent<Shadow>().effectColor = Ui.Veil;
+            panel = Ui.Anchored(screen, new Vector2(1f, 0.5f), new Vector2(-20f, 0f), new Vector2(820f, 860f), Ui.Window);
             Build();
             lookChanged(look);
         }
@@ -45,11 +45,8 @@ namespace SimsBabi.Game
             else BuildLook();
         }
 
-        void AddStep(int index, string label, bool isCurrent, bool start)
-        {
-            var area = new Rect(24f + index * 390f, 20f, 382f, 88f);
-            Ui.Button(panel, area, label, isCurrent ? Ui.Accent : Ui.Card, () => ShowStep(start), Ui.Body);
-        }
+        void AddStep(int index, string label, bool isCurrent, bool start) =>
+            Ui.Tab(panel, new Rect(24f + index * 390f, 20f, 382f, 88f), label, isCurrent, () => ShowStep(start));
 
         void ShowStep(bool start)
         {
@@ -67,7 +64,7 @@ namespace SimsBabi.Game
             nameField.characterLimit = Protocol.MaxNameLength;
             nameField.text = playerName;
             nameField.onValueChanged.AddListener(value => playerName = value);
-            Ui.Button(panel, new Rect(692f, 136f, 104f, Ui.Touch), null, Ui.Accent, () =>
+            Ui.Button(panel, new Rect(692f, 136f, 104f, Ui.Touch), null, Ui.Card, () =>
             {
                 nameField.text = playerName = Names[UnityEngine.Random.Range(0, Names.Length)];
             }, Ui.Body, "hasard");
@@ -78,7 +75,7 @@ namespace SimsBabi.Game
             Choice(592f, "Haut", null, Look.Shirts, Look.Shirts.Length, look.Shirt, i => look.Shirt = i);
 
             Ui.Button(panel, new Rect(24f, 744f, 382f, 96f), "J'ai déjà un compte", Ui.Card, recover, Ui.Body);
-            Ui.Button(panel, new Rect(414f, 744f, 382f, 96f), "Continuer", Ui.Green, () => ShowStep(true), 32);
+            Ui.Button(panel, new Rect(414f, 744f, 382f, 96f), "Continuer", Ui.Accent, () => ShowStep(true), 32);
         }
 
         void BuildStart()
@@ -97,7 +94,7 @@ namespace SimsBabi.Game
                 if (isChosen) Ui.Outline(panel, area, Ui.Accent);
             }
             Ui.Button(panel, new Rect(24f, 744f, 220f, 96f), "Retour", Ui.Card, () => ShowStep(false), Ui.Body);
-            Ui.Button(panel, new Rect(254f, 744f, 542f, 96f), "Choisir mon quartier", Ui.Green, Finish, 32);
+            Ui.Button(panel, new Rect(254f, 744f, 542f, 96f), "Choisir mon quartier", Ui.Accent, Finish, 32);
         }
 
         void Choice(float y, string title, string label, Color[] swatches, int count, int current, Action<int> set)

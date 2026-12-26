@@ -470,7 +470,7 @@ namespace UnityEngine.UI
         public enum FillMethod { Radial360 = 4 }
         public enum Origin360 { Bottom, Right, Top, Left }
         public Sprite sprite; public Type type; public FillMethod fillMethod; public int fillOrigin;
-        public float fillAmount = 1, pixelsPerUnitMultiplier = 1;
+        public float fillAmount = 1, pixelsPerUnitMultiplier = 1; public bool preserveAspect;
     }
     public class Text : Graphic
     {
