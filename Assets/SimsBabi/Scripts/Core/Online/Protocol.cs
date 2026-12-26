@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 12;
+        public const int Version = 13;
         public const int MaxPacketBytes = 16 * 1024;
         public const int MaxNameLength = 14;
         public const int MaxChatLength = 120;
@@ -27,10 +27,16 @@ namespace SimsBabi.Core.Online
         public const int SilenceMilliseconds = 10000;
 
         /// <summary>Une case, un mur ou un meuble tournent dans un seul nombre.</summary>
-        public static int Encode(Cell cell, int extra = 0) => cell.X + 1 + (cell.Y + 1) * 100 + extra * 10000;
+        public static int Encode(Cell cell, int extra = 0) => cell.X + 1 + (cell.Y + 1) * 100 + extra * 10000 + (cell.Level + 10) % 10 * 100000;
 
-        public static Cell DecodeCell(int value) => new Cell(value % 100 - 1, value / 100 % 100 - 1);
-        public static int DecodeExtra(int value) => value / 10000;
+        public static Cell DecodeCell(int value)
+        {
+            // Le sous-sol, au niveau -1, s'écrit 9.
+            int level = value / 100000 % 10;
+            return new Cell(value % 100 - 1, value / 100 % 100 - 1, level > 5 ? level - 10 : level);
+        }
+
+        public static int DecodeExtra(int value) => value / 10000 % 10;
     }
 
     /// <summary>Du téléphone vers le serveur.</summary>
@@ -63,8 +69,8 @@ namespace SimsBabi.Core.Online
         AnswerEvent,
         /// <summary>Number = une case du meuble, pour les deux actions suivantes.</summary>
         SellFurniture, UseFurniture,
-        /// <summary>Number = case, et 1 en plus pour un mur vertical. Construit ou démolit.</summary>
-        ToggleWall,
+        /// <summary>Text = geste de l'éditeur (Stroke), puis annuler et refaire.</summary>
+        EditHome, UndoEdit, RedoEdit,
         /// <summary>Number = case de la maison.</summary>
         WalkHome,
         /// <summary>Text = joueur présent dans la maison, ou vide pour le voisin de passage.</summary>
@@ -384,14 +390,18 @@ namespace SimsBabi.Core.Online
             return this;
         }
 
-        /// <summary>Logement, murs et meubles, pour World.ShowHome.</summary>
+        /// <summary>Logement, murs, sols et meubles, pour World.ShowHome.</summary>
         public PacketWriter AddHome(SaveData data)
         {
             Add(data.communeId).Add((byte)data.housing).Add(data.furniture.Count);
             foreach (SaveData.Item item in data.furniture)
-                Add(item.id).Add(Protocol.Encode(new Cell(item.x, item.y), item.rotation)).Add((byte)(item.included ? 1 : 0));
+                Add(item.id).Add(Protocol.Encode(new Cell(item.x, item.y, item.level), item.rotation)).Add((byte)(item.included ? 1 : 0));
             Add(data.walls.Count);
-            foreach (SaveData.Wall wall in data.walls) Add(Protocol.Encode(new Cell(wall.x, wall.y), wall.vertical ? 1 : 0));
+            foreach (SaveData.Wall wall in data.walls)
+                Add(Protocol.Encode(new Cell(wall.x, wall.y, wall.level), wall.vertical ? 1 : 0)).Add((byte)(wall.kind | wall.style << 2)).Add((byte)wall.paintA).Add((byte)wall.paintB);
+            Add(data.floors.Count);
+            foreach (SaveData.Floor floor in data.floors) Add(Protocol.Encode(new Cell(floor.x, floor.y, floor.level), floor.style));
+            Add((byte)data.roof).Add((byte)-data.lowestLevel).Add((byte)data.highestLevel).Add((byte)data.undoCount).Add((byte)data.redoCount);
             return this;
         }
 
@@ -426,7 +436,7 @@ namespace SimsBabi.Core.Online
         {
             Add(pose.Name).Add((byte)(pose.IsGuest ? 1 : 0)).Add(pose.Id);
             if (pose.Id.Length > 0) Add(pose.Look);
-            return Add((byte)pose.State).Add(pose.Activity).Add(pose.Furniture).Add((byte)(pose.Other + 1))
+            return Add((byte)pose.State).Add((byte)(pose.Level + 1)).Add(pose.Activity).Add(pose.Furniture).Add((byte)(pose.Other + 1))
                 .Add((byte)pose.Queued).Add(Protocol.Encode(pose.Facing)).Add(pose.Walk);
         }
 
@@ -562,15 +572,30 @@ namespace SimsBabi.Core.Online
                 Cell cell = Protocol.DecodeCell(place);
                 data.furniture.Add(new SaveData.Item
                 {
-                    id = id, x = cell.X, y = cell.Y, rotation = Protocol.DecodeExtra(place), included = Byte() == 1
+                    id = id, x = cell.X, y = cell.Y, level = cell.Level, rotation = Protocol.DecodeExtra(place), included = Byte() == 1
                 });
             }
             for (int count = Int(); count > 0; count--)
             {
                 int place = Int();
                 Cell cell = Protocol.DecodeCell(place);
-                data.walls.Add(new SaveData.Wall { x = cell.X, y = cell.Y, vertical = Protocol.DecodeExtra(place) == 1 });
+                int opening = Byte();
+                data.walls.Add(new SaveData.Wall
+                {
+                    x = cell.X, y = cell.Y, level = cell.Level, vertical = Protocol.DecodeExtra(place) == 1, kind = opening & 3, style = opening >> 2, paintA = Byte(), paintB = Byte()
+                });
             }
+            for (int count = Int(); count > 0; count--)
+            {
+                int place = Int();
+                Cell cell = Protocol.DecodeCell(place);
+                data.floors.Add(new SaveData.Floor { x = cell.X, y = cell.Y, level = cell.Level, style = Protocol.DecodeExtra(place) });
+            }
+            data.roof = Byte();
+            data.lowestLevel = -Byte();
+            data.highestLevel = Byte();
+            data.undoCount = Byte();
+            data.redoCount = Byte();
             return data;
         }
 
@@ -606,6 +631,7 @@ namespace SimsBabi.Core.Online
             var pose = new SimPose { Name = Text(), IsGuest = Byte() == 1, Id = Text() };
             if (pose.Id.Length > 0) pose.Look = Look();
             pose.State = (SimState)Byte();
+            pose.Level = Byte() - 1;
             pose.Activity = Text();
             pose.Furniture = Int();
             pose.Other = Byte() - 1;

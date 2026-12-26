@@ -35,7 +35,7 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - Le notaire refuse l'argent d'origine illégale.
   - Un propriétaire ne paie que l'eau et le courant. Après deux mois impayés, on lui coupe le courant ; on ne l'expulse pas.
   - Résidences à la nuit, une nuit = une journée de jeu. Remise de 10 % dès 3 nuits, 20 % dès 7, 14 nuits au plus. Partir plus tôt n'est pas remboursé.
-  - Terrain et construction par étapes (terrain, fondations, murs, toit, finitions) : 90 % du prix du logement vide, payés étape par étape, avec un délai à chaque fois. Règles et écrans écrits ; l'éditeur complet sur grille reste à faire.
+  - Terrain et construction par étapes (terrain, fondations, murs, toit, finitions) : 90 % du prix du logement vide, payés étape par étape, avec un délai à chaque fois. Règles et écrans écrits ; l'éditeur complet sur grille est écrit (murs, portes, fenêtres, sols, peinture, toit, annuler et refaire), à compiler.
 - Conduite (étape 6) : prix et réglages proposés, que le créateur peut changer.
   - Permis : cinq questions, une erreur permise, 25 000 F l'essai.
   - Les véhicules se vendent aux vrais prix d'Abidjan (demandé par le créateur), neufs ou d'occasion : Expresso 8,5 et 4,5 millions, Désiré 10 et 5, Karité 16,5 et 6,5. Sources et reste de la gamme dans `Docs/PRIX_VEHICULES.md`. Une seule voiture par joueur, reprise à 70 % moins l'usure. En attendant les concessionnaires, on achète depuis la rue.

@@ -494,10 +494,11 @@ namespace SimsBabi.Server
                     Furniture sold = world.FurnitureAt(Protocol.DecodeCell(action.Value));
                     if (world.HasHome && sold != null && world.Sell(sold)) player.Notify($"{sold.Definition.Name} : vendu {sold.Definition.ResaleValue} F");
                     break;
-                case ActionKind.ToggleWall:
-                    Cell side = Protocol.DecodeCell(action.Value);
-                    if (world.HasHome && action.Value >= 0) world.TryToggleWall(new WallEdge(side.X, side.Y, Protocol.DecodeExtra(action.Value) == 1));
+                case ActionKind.EditHome:
+                    if (Stroke.TryParse(action.Text, out Stroke stroke)) world.Draw(stroke);
                     break;
+                case ActionKind.UndoEdit: world.UndoEdit(); break;
+                case ActionKind.RedoEdit: world.RedoEdit(); break;
                 case ActionKind.UseFurniture:
                     Furniture used = HouseOf(player).FurnitureAt(Protocol.DecodeCell(action.Value));
                     string problem = used != null ? HouseOf(player).WhyCannotUse(used.Definition, player.Host != null ? BodyOf(player) : null) : null;

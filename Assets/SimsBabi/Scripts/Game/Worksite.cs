@@ -42,8 +42,11 @@ namespace SimsBabi.Game
             {
                 // Le premier rang de parpaings dessine déjà les pièces.
                 foreach (WallEdge wall in grid.Walls)
+                {
+                    if (grid.IsDoor(wall)) continue;
                     builder.Box(shapes.GetMaterial(Block, "crepi"), new Vector3(wall.X + (wall.Vertical ? 0.5f : 0f), CurbHeight / 2f, wall.Y + (wall.Vertical ? 0f : 0.5f)),
                         wall.Vertical ? new Vector3(0.16f, CurbHeight, 1.16f) : new Vector3(1.16f, CurbHeight, 0.16f));
+                }
             }
             if (plan.Stage == BuildStage.Roof) AddFrame(builder, grid, wood, shapes.GetMaterial(Sheet), minX, minY, maxX, maxY);
         }

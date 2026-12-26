@@ -20,10 +20,9 @@ namespace SimsBabi.Core
             while (frontier.Count > 0)
             {
                 Cell current = frontier.Dequeue();
-                foreach (Cell direction in HouseGrid.Directions)
+                foreach (Cell next in grid.StepsFrom(current))
                 {
-                    Cell next = current + direction;
-                    if (cameFrom.ContainsKey(next) || !grid.CanStep(current, next)) continue;
+                    if (cameFrom.ContainsKey(next)) continue;
                     cameFrom[next] = current;
                     if (goals.Contains(next)) return Rebuild(cameFrom, start, next);
                     frontier.Enqueue(next);

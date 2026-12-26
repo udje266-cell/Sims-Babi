@@ -112,13 +112,109 @@ namespace SimsBabi.Core.Tests
             Assert.IsFalse(world.Sell(world.FurnitureAt(new Cell(3, 6))));
         }
 
+        static Stroke Line(EditTool tool, int fromX, int fromY, int toX, int toY, int style = 0) => new Stroke(tool, style, new Cell(fromX, fromY), new Cell(toX, toY));
+
+        static World OwnerWorld()
+        {
+            World world = NewWorld();
+            world.Money = 90000000;
+            Assert.IsTrue(world.BuyHome(Abidjan.City.Find("yopougon"), HousingType.TwoRooms, false));
+            return world;
+        }
+
+        [Test]
+        public void Editor_DrawsARoom_AndUndoGivesTheMoneyBack()
+        {
+            World world = OwnerWorld();
+            int before = world.Funds, value = world.HomePrice, cells = world.Grid.Floors.Count, walls = world.Grid.Walls.Count;
+            // Trois cases sur deux, contre le mur du fond du séjour (la ligne 8).
+            HomeDraft draft = world.Prepare(Line(EditTool.Room, 3, 8, 5, 9));
+            Assert.IsNull(draft.Problem);
+            Assert.AreEqual(6 * (world.LandCellPrice + Finish.Floors[0].Price) + 7 * World.WallPrice, draft.Price);
+            Assert.IsTrue(world.Draw(Line(EditTool.Room, 3, 8, 5, 9)));
+            Assert.AreEqual(before - draft.Price, world.Funds);
+            Assert.AreEqual(value + draft.LandPrice, world.HomePrice);
+            Assert.AreEqual(cells + 6, world.Grid.Floors.Count);
+            Assert.AreEqual(walls + 7, world.Grid.Walls.Count);
+
+            // Une porte dans le mur du fond, puis on revient en arrière jusqu'au début.
+            Assert.IsTrue(world.Draw(Line(EditTool.Door, 4, 8, 5, 8)));
+            Assert.IsTrue(world.Grid.CanStep(new Cell(4, 7), new Cell(4, 8)));
+            Assert.IsTrue(world.UndoEdit());
+            Assert.IsFalse(world.Grid.CanStep(new Cell(4, 7), new Cell(4, 8)));
+            Assert.IsTrue(world.UndoEdit());
+            Assert.AreEqual(before, world.Funds);
+            Assert.AreEqual(value, world.HomePrice);
+            Assert.AreEqual(walls, world.Grid.Walls.Count);
+            Assert.IsFalse(world.UndoEdit());
+            Assert.IsTrue(world.RedoEdit());
+            Assert.AreEqual(before - draft.Price, world.Funds);
+            Assert.AreEqual(1, world.RedoCount);
+        }
+
+        [Test]
+        public void Editor_KeepsAWayIn()
+        {
+            World world = OwnerWorld();
+            // La porte d'entrée rebouchée, puis une cloison autour de l'habitant.
+            Assert.IsFalse(world.Draw(Line(EditTool.Door, 5, 3, 6, 3, 1)));
+            Assert.IsFalse(world.Draw(Line(EditTool.Floor, 5, 2, 5, 2)));
+            Assert.IsFalse(world.Draw(Line(EditTool.Wall, 0, 0, 40, 0)), "hors du terrain");
+            Assert.IsFalse(world.Draw(Line(EditTool.Door, 4, 5, 5, 5)), "pas de mur ici");
+            Assert.IsFalse(world.Draw(new Stroke(EditTool.Wall, 0, new Cell(3, 5, 1), new Cell(5, 5, 1))), "étage pas construit");
+        }
+
+        [Test]
+        public void Editor_LetsTenantsDecorate_ButNotExtend()
+        {
+            World world = NewWorld();
+            Assert.IsFalse(world.Draw(Line(EditTool.Room, 3, 8, 5, 9)));
+            Assert.IsFalse(world.Draw(Line(EditTool.Roof, 0, 0, 0, 0, 2)));
+            Assert.IsTrue(world.Draw(Line(EditTool.Floor, 3, 3, 4, 4, 2)));
+            Assert.AreEqual(2, world.Grid.FloorOf(new Cell(4, 4)));
+            Assert.IsTrue(world.Draw(Line(EditTool.Paint, 4, 4, 4, 4, 8)));
+            // La façade garde sa couleur : seul l'intérieur de la pièce est peint.
+            WallLook look = world.Grid.LookOf(new WallEdge(2, 4, true));
+            Assert.AreEqual(0, look.PaintA);
+            Assert.AreEqual(8, look.PaintB);
+            Assert.IsFalse(world.Draw(Line(EditTool.Paint, 4, 4, 4, 4, 8)), "déjà cette couleur");
+        }
+
+        [Test]
+        public void Undo_BringsBackSoldFurniture()
+        {
+            World world = NewWorld();
+            Assert.IsTrue(world.TryBuy(Def("tv"), new Cell(4, 7), 0));
+            int bought = world.Money;
+            Assert.IsTrue(world.Sell(world.FurnitureAt(new Cell(4, 7))));
+            Assert.IsTrue(world.UndoEdit());
+            Assert.AreEqual(bought, world.Money);
+            Assert.AreEqual("tv", world.FurnitureAt(new Cell(4, 7)).Definition.Id);
+            Assert.IsTrue(world.UndoEdit());
+            Assert.AreEqual(bought + 95000, world.Money);
+            Assert.IsNull(world.FurnitureAt(new Cell(4, 7)));
+        }
+
+        [Test]
+        public void Stairs_JoinTwoLevels()
+        {
+            var grid = new HouseGrid(6, 6) { HighestLevel = 1 };
+            for (int x = 0; x < 3; x++) grid.SetFloor(new Cell(x, 0, 1), 0);
+            Assert.IsNull(Pathfinder.Find(grid, new Cell(0, 3), new[] { new Cell(2, 0, 1) }));
+            grid.Link(new Cell(1, 1), new Cell(1, 0, 1));
+            List<Cell> path = Pathfinder.Find(grid, new Cell(0, 3), new[] { new Cell(2, 0, 1) });
+            Assert.AreEqual(new Cell(2, 0, 1), path[path.Count - 1]);
+            foreach (Cell cell in new[] { new Cell(5, 4), new Cell(5, 4, 2), new Cell(5, 4, -1) }) Assert.AreEqual(cell, Online.Protocol.DecodeCell(Online.Protocol.Encode(cell, 3)));
+            Assert.AreEqual(3, Online.Protocol.DecodeExtra(Online.Protocol.Encode(new Cell(5, 4, -1), 3)));
+        }
+
         [Test]
         public void Wall_CannotCutThroughFurniture()
         {
             World world = NewWorld();
             Assert.IsTrue(world.TryBuy(Def("sofa"), new Cell(4, 5), 0));
-            Assert.IsFalse(world.TryToggleWall(new WallEdge(4, 5, true)));
-            Assert.IsTrue(world.TryToggleWall(new WallEdge(5, 5, true)));
+            Assert.IsFalse(world.Draw(Line(EditTool.Wall, 5, 5, 5, 6)));
+            Assert.IsTrue(world.Draw(Line(EditTool.Wall, 6, 5, 6, 6)));
         }
 
         [Test]
@@ -289,7 +385,8 @@ namespace SimsBabi.Core.Tests
             World world = NewWorld();
             world.TakeJob(Job.Find("comptable"));
             world.TryBuy(Def("tv"), new Cell(4, 7), 0);
-            world.TryToggleWall(new WallEdge(5, 5, true));
+            world.Draw(Line(EditTool.Wall, 6, 5, 6, 6));
+            world.Draw(Line(EditTool.Paint, 4, 4, 4, 4, 5));
             Live(world, 3 * 24 * 60 + 200);
 
             World copy = World.Load(Abidjan.City, world.Save(), 5);
@@ -299,6 +396,8 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual(world.Job, copy.Job);
             Assert.AreEqual(world.Furniture.Count, copy.Furniture.Count);
             Assert.AreEqual(world.Grid.Walls.Count, copy.Grid.Walls.Count);
+            Assert.AreEqual(world.Grid.Floors.Count, copy.Grid.Floors.Count);
+            foreach (WallEdge wall in world.Grid.Walls) Assert.IsTrue(world.Grid.LookOf(wall).Equals(copy.Grid.LookOf(wall)));
             Assert.AreEqual(world.Player.State == SimState.Away, copy.Player.State == SimState.Away);
             Assert.IsFalse(copy.Grid.IsFree(new Cell(5, 7)));
             Assert.AreEqual(world.Player.Needs.Mood, copy.Player.Needs.Mood, 0.001f);

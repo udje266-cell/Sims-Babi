@@ -202,8 +202,8 @@ namespace SimsBabi.Server.Tests
 
             Do(aya, ActionKind.MoveHome, "yopougon", 99);
             Do(aya, ActionKind.BuyFurniture, "tv", -1);
-            Do(aya, ActionKind.ToggleWall, "", -1);
-            Do(aya, ActionKind.ToggleWall, "", int.MaxValue);
+            Do(aya, ActionKind.EditHome, "1 0 -99 5 99 5 0");
+            Do(aya, ActionKind.EditHome, "7 999 a");
             Do(aya, ActionKind.SellFurniture, "", int.MinValue);
             Do(aya, ActionKind.UseFurniture, "", -7);
             Do(aya, ActionKind.WalkHome, "", int.MaxValue);
@@ -240,7 +240,7 @@ namespace SimsBabi.Server.Tests
             Do(aya, ActionKind.MoveHome, "abobo", (int)HousingType.TwoRooms);
             Do(aya, ActionKind.BuyFurniture, "radio", Protocol.Encode(new Cell(5, 6), 0));
             Do(aya, ActionKind.BuyFurniture, "plant", Protocol.Encode(new Cell(3, 3), 2));
-            Do(aya, ActionKind.ToggleWall, "", Protocol.Encode(new Cell(5, 4), 1));
+            Do(aya, ActionKind.EditHome, "1 0 6 4 6 5 0");
             Do(aya, ActionKind.SellFurniture, "", Protocol.Encode(new Cell(3, 3)));
             Do(aya, ActionKind.UseFurniture, "", Protocol.Encode(new Cell(5, 6)));
 
@@ -730,7 +730,7 @@ namespace SimsBabi.Server.Tests
             int money = aya.World.Money;
             Do(koffi, ActionKind.BuyFurniture, "radio", Protocol.Encode(new Cell(5, 6), 0));
             Do(koffi, ActionKind.SellFurniture, "", Protocol.Encode(new Cell(3, 6)));
-            Do(koffi, ActionKind.ToggleWall, "", Protocol.Encode(new Cell(5, 4), 1));
+            Do(koffi, ActionKind.EditHome, "1 0 6 4 6 5 0");
             Assert.That(aya.World.Furniture.Select(item => item.Definition.Id + item.Origin), Is.EqualTo(before));
             Assert.That(aya.World.Money, Is.EqualTo(money));
 

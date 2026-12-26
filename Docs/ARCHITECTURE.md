@@ -70,6 +70,26 @@ Le protocole passe à la version 8 : les anciennes versions du jeu ne peuvent pl
 
 Le protocole passe à la version 9.
 
+
+## Plan de la maison et éditeur
+
+Tout le logement tient dans une grille (`HouseGrid`), un mètre par case, qui sert aux trajets, à l'affichage et à la sauvegarde.
+
+- **Case** (`Cell`) : `X`, `Y` et `Level`, le niveau : 0 au sol, 1 et 2 pour les étages, -1 pour le sous-sol. `LowestLevel` et `HighestLevel` disent quels niveaux sont construits ; une maison de plain-pied garde 0 et 0. L'éditeur refuse de dessiner sur un niveau qui n'est pas construit, et à l'étage il faut une pièce dessous.
+- **Sol** : une case fait partie de la maison si elle a un sol (`SetFloor`). Aux autres niveaux que 0, on ne marche que sur un sol.
+- **Mur** (`WallEdge`) : le bord entre deux cases, avec son aspect (`WallLook`) : plein, porte ou fenêtre, le modèle, et la peinture de chaque côté. On passe par les portes.
+- **Passage d'un niveau à l'autre** : `Grid.Link(case, case)` relie deux cases, `Unlink` les sépare. Les trajets le suivent seuls. Il ne s'enregistre pas : le meuble qui l'ouvre (escalier, ascenseur) doit le remettre quand il est posé, y compris dans `ShowHome` et `Switch`.
+- **Meuble** : `Origin.Level` donne son niveau.
+- **Enregistré et envoyé** : `SaveData` et `SaveData.Place` portent `floors`, `walls`, `roof`, `lowestLevel` et `highestLevel`. Chaque élément a un `level`.
+
+Un geste de l'éditeur est un `Stroke` : l'outil, le modèle, un départ et une arrivée. `World.Prepare` le joue sur une copie et rend la maison d'après, le prix ou la raison du refus. Le téléphone s'en sert pendant que le doigt glisse, le serveur refait le même calcul avant d'accepter (`World.Draw`).
+
+- Un locataire change murs, portes, fenêtres, sols et peinture. Agrandir et changer le toit demande d'être propriétaire. Le terrain gagné se paie au prix de la commune, avec de l'argent propre, et s'ajoute à la valeur du logement.
+- Il faut toujours pouvoir entrer, et personne ne doit se retrouver enfermé.
+- Annuler et refaire (40 gestes, meubles compris) rendent l'argent là d'où il venait. L'historique vit sur le serveur ; il s'efface quand on change de logement, et un geste de plus de quatre heures de jeu ne s'annule plus.
+
+Le protocole passe à la version 13 : après la réunion des deux branches, il faudra au moins 14.
+
 ## Conduite
 - `Drive` fait avancer une voiture par pas de 50 ms. Le téléphone du conducteur et le serveur font le même calcul : la voiture répond tout de suite, le serveur garde le dernier mot.
 - Le téléphone envoie ses gestes (pédales et volant), quatre pas par paquet, cinq fois par seconde. Le serveur les applique, dans la limite du temps écoulé, puis renvoie la position. Le téléphone repart de cette position et refait les gestes que le serveur n'a pas encore vus (`RemoteCar`).
@@ -138,7 +158,7 @@ Une livraison est une course (`Trip`) avec un maquis et des plats : recherche, a
 - Client dans la rue : la moto du jeu roule vraiment devant lui. Client chez lui : personne ne la voit, sa place se calcule sur le chemin et le plan du téléphone la montre.
 - Le geste « Ride » des personnages est ajouté par `Outils/moto.py`, à relancer après `Outils/Uma/fabrique.py`.
 
-Le protocole passe à la version 12 : après la réunion des deux branches, il faudra au moins 13.
+Le protocole passe à la version 12.
 
 ## Conduite automatique
 

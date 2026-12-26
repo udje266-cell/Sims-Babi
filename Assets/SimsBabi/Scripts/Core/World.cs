@@ -409,6 +409,7 @@ namespace SimsBabi.Core
         void BuildLot(HousingType type, Fitting fitting = Fitting.Rental)
         {
             furniture.Clear();
+            ForgetEdits();
             Grid = new HouseGrid(HomeTemplate.LotWidth, HomeTemplate.LotHeight);
             HomeTemplate.Build(this, type, fitting);
         }
@@ -790,13 +791,16 @@ namespace SimsBabi.Core
         public bool TryBuy(FurnitureDefinition definition, Cell origin, int rotation)
         {
             string problem = WhyCannotPlace(definition, origin, rotation);
-            if (problem == null && !TryPay(definition.Price, definition.Name)) problem = "Pas assez d'argent.";
+            if (problem == null && Funds < definition.Price) problem = "Pas assez d'argent.";
             if (problem != null)
             {
                 Notify(problem);
                 return false;
             }
-            Place(definition, origin, rotation);
+            var edit = new Edit();
+            Pay(edit, definition.Price, definition.Name);
+            edit.Item = Place(definition, origin, rotation);
+            Remember(edit);
             Report(Wish.Deeds.FurnitureBought);
             return true;
         }
@@ -808,13 +812,20 @@ namespace SimsBabi.Core
                 Notify(IsStaying ? StayProblem : IsOwner ? "Ça fait partie du logement." : "Ça appartient au propriétaire.");
                 return false;
             }
-            if (!furniture.Remove(item)) return false;
+            if (!furniture.Contains(item)) return false;
+            TakeAway(item);
+            Money += item.Definition.ResaleValue;
+            Remember(new Edit { Item = item, IsSale = true });
+            return true;
+        }
+
+        void TakeAway(Furniture item)
+        {
+            furniture.Remove(item);
             foreach (SimAgent sim in sims) sim.OnFurnitureRemoved(item);
             foreach (Cell c in item.Cells) Grid.SetBlocked(c, false);
-            Money += item.Definition.ResaleValue;
             HomeVersion++;
             FurnitureRemoved?.Invoke(item);
-            return true;
         }
 
         public bool Owns(string definitionId)
@@ -840,52 +851,6 @@ namespace SimsBabi.Core
                 foreach (Furniture item in furniture) total += item.Definition.Decor;
                 return Math.Min(total, 10);
             }
-        }
-
-        /// <summary>Construit le mur s'il n'existe pas, le démolit sinon.</summary>
-        public bool TryToggleWall(WallEdge edge)
-        {
-            if (!Grid.Contains(edge)) return false;
-            if (IsStaying)
-            {
-                Notify(StayProblem);
-                return false;
-            }
-            if (Grid.HasWall(edge))
-            {
-                Grid.SetWall(edge, false);
-                HomeVersion++;
-                WallsChanged?.Invoke();
-                return true;
-            }
-
-            Furniture item = FurnitureAt(edge.SideA);
-            if (item != null && item.Covers(edge.SideB))
-            {
-                Notify("Un meuble gêne.");
-                return false;
-            }
-            foreach (SimAgent sim in sims)
-            {
-                // Position réelle, pas la case : un pas interrompu peut encore franchir ce bord.
-                float edgeX = edge.Vertical ? edge.X + 0.5f : edge.X;
-                float edgeY = edge.Vertical ? edge.Y : edge.Y + 0.5f;
-                bool centered = sim.X == sim.Cell.X && sim.Y == sim.Cell.Y;
-                if (!centered && Math.Abs(sim.X - edgeX) <= 0.5f && Math.Abs(sim.Y - edgeY) <= 0.5f)
-                {
-                    Notify($"{sim.Name} passe par là.");
-                    return false;
-                }
-            }
-            if (!TrySpend(WallPrice))
-            {
-                Notify("Pas assez d'argent.");
-                return false;
-            }
-            Grid.SetWall(edge, true);
-            HomeVersion++;
-            WallsChanged?.Invoke();
-            return true;
         }
 
         // ---------------------------------------------------------------- Divers
@@ -1007,11 +972,23 @@ namespace SimsBabi.Core
             foreach (Furniture item in furniture)
                 data.furniture.Add(new SaveData.Item
                 {
-                    id = item.Definition.Id, x = item.Origin.X, y = item.Origin.Y,
+                    id = item.Definition.Id, x = item.Origin.X, y = item.Origin.Y, level = item.Origin.Level,
                     rotation = item.Rotation, included = item.Included
                 });
             foreach (WallEdge wall in Grid.Walls)
-                data.walls.Add(new SaveData.Wall { x = wall.X, y = wall.Y, vertical = wall.Vertical });
+            {
+                WallLook look = Grid.LookOf(wall);
+                data.walls.Add(new SaveData.Wall
+                {
+                    x = wall.X, y = wall.Y, level = wall.Level, vertical = wall.Vertical, kind = (int)look.Kind, style = look.Style, paintA = look.PaintA, paintB = look.PaintB
+                });
+            }
+            foreach (Cell cell in Grid.Floors) data.floors.Add(new SaveData.Floor { x = cell.X, y = cell.Y, level = cell.Level, style = Grid.FloorOf(cell) });
+            data.roof = Grid.Roof;
+            data.lowestLevel = Grid.LowestLevel;
+            data.highestLevel = Grid.HighestLevel;
+            data.undoCount = UndoCount;
+            data.redoCount = RedoCount;
             return data;
         }
 
@@ -1026,6 +1003,7 @@ namespace SimsBabi.Core
             world.ShowLife(data);
             world.ShowPhone(data);
             world.ShowHome(data);
+            world.ForgetEdits();
             world.lastDay = world.Clock.Day;
             world.Player.LastWorkDay = data.lastWorkDay;
             world.Player.LoadFrom(data);
@@ -1082,7 +1060,7 @@ namespace SimsBabi.Core
         }
 
         /// <summary>
-        /// Reprend le logement, les murs et les meubles. Seul ce qui a changé est annoncé :
+        /// Reprend le logement, les murs, les sols et les meubles. Seul ce qui a changé est annoncé :
         /// l'affichage n'est refait en entier qu'à un déménagement.
         /// </summary>
         public void ShowHome(SaveData data)
@@ -1097,19 +1075,17 @@ namespace SimsBabi.Core
             var added = new List<Furniture>();
             furniture.Clear();
             Grid = new HouseGrid(HomeTemplate.LotWidth, HomeTemplate.LotHeight);
-            if (HasHome)
-            {
-                // Le plan redonne les pièces ; murs et meubles viennent des données.
-                var plan = new World(City, "", 0);
-                plan.BuildLot(type);
-                for (int x = 0; x < Grid.Width; x++)
-                    for (int y = 0; y < Grid.Height; y++)
-                        if (plan.Grid.IsIndoor(new Cell(x, y))) Grid.SetIndoor(new Cell(x, y));
-            }
-            foreach (SaveData.Wall wall in data.walls) Grid.SetWall(new WallEdge(wall.x, wall.y, wall.vertical), true);
+            foreach (SaveData.Floor floor in data.floors) Grid.SetFloor(new Cell(floor.x, floor.y, floor.level), (byte)floor.style);
+            foreach (SaveData.Wall wall in data.walls)
+                Grid.SetWall(new WallEdge(wall.x, wall.y, wall.vertical, wall.level), new WallLook((WallKind)wall.kind, (byte)wall.style, (byte)wall.paintA, (byte)wall.paintB));
+            Grid.Roof = (byte)data.roof;
+            Grid.LowestLevel = data.lowestLevel;
+            Grid.HighestLevel = data.highestLevel;
+            UndoCount = data.undoCount;
+            RedoCount = data.redoCount;
             foreach (SaveData.Item saved in data.furniture)
             {
-                var origin = new Cell(saved.x, saved.y);
+                var origin = new Cell(saved.x, saved.y, saved.level);
                 Furniture item = before.Find(f => f.Definition.Id == saved.id && f.Origin == origin
                     && f.Rotation == saved.rotation && f.Included == saved.included);
                 if (item != null) before.Remove(item);

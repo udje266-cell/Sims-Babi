@@ -26,6 +26,7 @@ namespace SimsBabi.Game
         public bool Started { get; private set; }
         public bool Dragging { get; private set; }
         public bool Held => fingers.Count > 0;
+        public bool HasTwoFingers => fingers.Count > 1;
         public Vector2 Position { get; private set; }
         public Vector2 Drag { get; private set; }
 

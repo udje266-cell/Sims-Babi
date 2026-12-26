@@ -249,6 +249,7 @@ namespace SimsBabi.Core
             world.Phone.Version++;
         }
 
+        internal void Refund(int amount, string label) => Add(WaveKind.Refund, label, amount);
         internal void EarnRide(int amount, string label) => Add(WaveKind.Received, label, amount);
 
         internal void PaySalary(int amount) => Add(WaveKind.Salary, "Salaire", amount);

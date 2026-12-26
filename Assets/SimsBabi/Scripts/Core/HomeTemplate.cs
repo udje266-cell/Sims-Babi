@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace SimsBabi.Core
 {
@@ -79,7 +80,8 @@ namespace SimsBabi.Core
 
                 default: throw new ArgumentOutOfRangeException(nameof(type));
             }
-            Door(world, Entrance.X, Entrance.Y, Entrance.X, Entrance.Y + 1);
+            Door(world, Entrance.X, Entrance.Y, Entrance.X, Entrance.Y + 1, 1);
+            AddWindows(world.Grid);
             if (fitting == Fitting.Furnished || fitting == Fitting.Residence) Furnish(world, type, fitting == Fitting.Residence);
         }
 
@@ -142,7 +144,7 @@ namespace SimsBabi.Core
             {
                 world.Grid.SetWall(new WallEdge(x, minY - 1, false), true);
                 world.Grid.SetWall(new WallEdge(x, maxY, false), true);
-                for (int y = minY; y <= maxY; y++) world.Grid.SetIndoor(new Cell(x, y));
+                for (int y = minY; y <= maxY; y++) world.Grid.SetFloor(new Cell(x, y), 0);
             }
             for (int y = minY; y <= maxY; y++)
             {
@@ -151,8 +153,16 @@ namespace SimsBabi.Core
             }
         }
 
-        static void Door(World world, int x1, int y1, int x2, int y2) =>
-            world.Grid.SetWall(WallEdge.Between(new Cell(x1, y1), new Cell(x2, y2)), false);
+        static void Door(World world, int x1, int y1, int x2, int y2, byte style = 0) =>
+            world.Grid.SetWall(WallEdge.Between(new Cell(x1, y1), new Cell(x2, y2)), new WallLook(WallKind.Door, style, 0, 0));
+
+        /// <summary>Une fenêtre tous les trois mètres sur les murs du dehors.</summary>
+        static void AddWindows(HouseGrid grid)
+        {
+            foreach (WallEdge edge in new List<WallEdge>(grid.Walls))
+                if (!grid.IsDoor(edge) && grid.IsIndoor(edge.SideA) != grid.IsIndoor(edge.SideB) && (edge.Vertical ? edge.Y : edge.X) % 3 == 1)
+                    grid.SetWall(edge, new WallLook(WallKind.Window, 0, 0, 0));
+        }
 
         static void Bathroom(World world, int toiletX, int toiletY, int showerX, int showerY)
         {

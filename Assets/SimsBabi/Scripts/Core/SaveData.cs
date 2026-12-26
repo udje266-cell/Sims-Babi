@@ -11,15 +11,24 @@ namespace SimsBabi.Core
         public sealed class Item
         {
             public string id;
-            public int x, y, rotation;
+            public int x, y, level, rotation;
             public bool included;
         }
 
         [Serializable]
         public sealed class Wall
         {
-            public int x, y;
+            public int x, y, level;
             public bool vertical;
+
+            /// <summary>WallKind, puis rangs dans Finish : l'ouverture et la peinture de chaque côté.</summary>
+            public int kind, style, paintA, paintB;
+        }
+
+        [Serializable]
+        public sealed class Floor
+        {
+            public int x, y, level, style;
         }
 
         /// <summary>Le vrai logement, mis de côté pendant un séjour en résidence.</summary>
@@ -30,6 +39,8 @@ namespace SimsBabi.Core
             public int housing, bill;
             public List<Item> furniture = new List<Item>();
             public List<Wall> walls = new List<Wall>();
+            public List<Floor> floors = new List<Floor>();
+            public int roof, lowestLevel, highestLevel;
         }
 
         [Serializable]
@@ -126,12 +137,19 @@ namespace SimsBabi.Core
         public double nextEventAt, powerBackAt, eventExpiresAt;
         public float[] needs = new float[Needs.Count];
 
-        public int cellX, cellY;
+        public int cellX, cellY, cellLevel;
         /// <summary>Absence en cours : "", "travail" ou l'identifiant d'une activité.</summary>
         public string away = "";
         public float awayMinutes;
 
         public List<Item> furniture = new List<Item>();
         public List<Wall> walls = new List<Wall>();
+        public List<Floor> floors = new List<Floor>();
+
+        /// <summary>Le toit, puis les travaux que l'on peut annuler ou refaire ; ces deux-là ne servent qu'au téléphone.</summary>
+        public int roof, undoCount, redoCount;
+
+        /// <summary>Niveaux construits : 0 et 0 pour une maison de plain-pied, -1 et 1 avec un sous-sol et un étage.</summary>
+        public int lowestLevel, highestLevel;
     }
 }

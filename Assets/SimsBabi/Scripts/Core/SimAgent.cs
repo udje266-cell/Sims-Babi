@@ -45,6 +45,9 @@ namespace SimsBabi.Core
         public PlayerLook Look;
         public SimState State;
 
+        /// <summary>Niveau de la maison où il se tient.</summary>
+        public int Level;
+
         /// <summary>Activité en cours ; vide pour le travail.</summary>
         public string Activity = "";
 
@@ -370,7 +373,7 @@ namespace SimsBabi.Core
             while (pathIndex < path.Count)
             {
                 Cell next = path[pathIndex];
-                if (next != Cell) Facing = new Cell(next.X - Cell.X, next.Y - Cell.Y);
+                if (next.DistanceTo(Cell) > 0) Facing = new Cell(next.X - Cell.X, next.Y - Cell.Y);
                 if (!MoveTowards(next, ref minutes)) return;
 
                 Cell = next;
@@ -562,7 +565,7 @@ namespace SimsBabi.Core
 
             var pose = new SimPose
             {
-                Name = Name, IsGuest = IsGuest, Id = Id, Look = Look, State = State, Queued = queue.Count, Facing = Facing, Walk = new Walk(points.ToArray(), now)
+                Name = Name, IsGuest = IsGuest, Id = Id, Look = Look, State = State, Level = Cell.Level, Queued = queue.Count, Facing = Facing, Walk = new Walk(points.ToArray(), now)
             };
             if (Current?.Activity != null) pose.Activity = Current.Activity.Id;
             for (int i = 0; i < world.Furniture.Count; i++)
@@ -584,6 +587,7 @@ namespace SimsBabi.Core
                 || (pose.State == SimState.Busy && activity == null);
             State = incomplete ? SimState.Idle : pose.State;
             Facing = pose.Facing;
+            Cell = Cell.At(pose.Level);
             shownWalk = pose.Walk;
             shownQueue = pose.Queued;
         }
@@ -595,7 +599,7 @@ namespace SimsBabi.Core
             IsMoving = shownWalk.At(now, out MapPoint position, out MapPoint direction);
             X = position.X;
             Y = position.Y;
-            Cell = new Cell((int)Math.Round(X), (int)Math.Round(Y));
+            Cell = new Cell((int)Math.Round(X), (int)Math.Round(Y), Cell.Level);
             if (IsMoving) Facing = new Cell(Math.Sign(Math.Round(direction.X)), Math.Sign(Math.Round(direction.Y)));
         }
 
@@ -604,6 +608,7 @@ namespace SimsBabi.Core
             // Un pas ou un meuble en cours n'est pas repris : on repart de la case où l'on se tient.
             data.cellX = Cell.X;
             data.cellY = Cell.Y;
+            data.cellLevel = Cell.Level;
             if (State != SimState.Away) return;
             data.away = Current.Kind == OrderKind.Work ? "travail" : Current.Activity.Id;
             data.awayMinutes = awayMinutes;
@@ -611,7 +616,7 @@ namespace SimsBabi.Core
 
         internal void LoadFrom(SaveData data)
         {
-            var saved = new Cell(data.cellX, data.cellY);
+            var saved = new Cell(data.cellX, data.cellY, data.cellLevel);
             Teleport(world.Grid.IsFree(saved) ? saved : HomeTemplate.Entrance);
             if (string.IsNullOrEmpty(data.away)) return;
             Activity activity = Activity.Find(data.away);

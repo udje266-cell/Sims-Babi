@@ -118,12 +118,12 @@ namespace SimsBabi.Core
             {
                 for (int x = 0; x < SizeX; x++)
                     for (int y = 0; y < SizeY; y++)
-                        yield return new Cell(Origin.X + x, Origin.Y + y);
+                        yield return new Cell(Origin.X + x, Origin.Y + y, Origin.Level);
             }
         }
 
         public bool Covers(Cell c) =>
-            c.X >= Origin.X && c.Y >= Origin.Y && c.X < Origin.X + SizeX && c.Y < Origin.Y + SizeY;
+            c.Level == Origin.Level && c.X >= Origin.X && c.Y >= Origin.Y && c.X < Origin.X + SizeX && c.Y < Origin.Y + SizeY;
 
         /// <summary>Cases libres devant le meuble, d'où un habitant peut l'utiliser.</summary>
         public List<Cell> AccessCells(HouseGrid grid)
