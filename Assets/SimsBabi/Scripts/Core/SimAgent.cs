@@ -38,7 +38,7 @@ namespace SimsBabi.Core
     {
         public const int MaxQueue = 6;
 
-        const float CellsPerMinute = 2f;
+        const float CellsPerMinute = 3.5f;
         const float TalkGainPerHour = 60f;
         const float FriendshipPerHour = 12f;
         const float DeskShiftMinutes = 240f;

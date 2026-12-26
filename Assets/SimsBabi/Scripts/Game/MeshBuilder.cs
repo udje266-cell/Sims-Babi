@@ -70,14 +70,5 @@ namespace SimsBabi.Game
                 child.AddComponent<MeshRenderer>().sharedMaterial = pair.Key;
             }
         }
-
-        /// <summary>Détruit un groupe construit ici, maillages compris (Unity ne les libère pas seul).</summary>
-        public static void Clear(GameObject root)
-        {
-            if (root == null) return;
-            foreach (MeshFilter filter in root.GetComponentsInChildren<MeshFilter>())
-                if (filter.sharedMesh != null && filter.sharedMesh.name == "Décor") Object.Destroy(filter.sharedMesh);
-            Object.Destroy(root);
-        }
     }
 }

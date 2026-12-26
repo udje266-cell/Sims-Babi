@@ -43,7 +43,7 @@ namespace SimsBabi.Core
         public float friendship;
         public int goalIndex;
         public string lastEventId, pendingEventId;
-        public double nextEventAt, powerBackAt;
+        public double nextEventAt, powerBackAt, eventExpiresAt;
         public float[] needs = new float[Needs.Count];
 
         public int cellX, cellY;

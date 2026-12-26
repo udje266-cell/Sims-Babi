@@ -1,0 +1,51 @@
+using System;
+
+namespace SimsBabi.Core.Online
+{
+    /// <summary>
+    /// Un trajet daté. Le serveur l'envoie une seule fois ; chaque téléphone en déduit la position à tout instant,
+    /// ce qui coûte très peu de données et reste fluide même si le réseau coupe en chemin.
+    /// </summary>
+    public sealed class Walk
+    {
+        public const float MetersPerSecond = 1.6f;
+
+        public readonly MapPoint[] Points;
+
+        /// <summary>Départ, en millisecondes de l'heure du serveur.</summary>
+        public readonly long StartedAt;
+
+        public Walk(MapPoint[] points, long startedAt)
+        {
+            Points = points;
+            StartedAt = startedAt;
+        }
+
+        public static Walk Standing(MapPoint point, long now) => new Walk(new[] { point }, now);
+
+        public MapPoint End => Points[Points.Length - 1];
+
+        /// <param name="direction">Sens de la marche, ou du dernier pas si l'on est arrivé ; (0,0) si l'on n'a pas marché.</param>
+        /// <returns>Vrai tant que l'on marche.</returns>
+        public bool At(long now, out MapPoint position, out MapPoint direction)
+        {
+            float left = Math.Max(0L, now - StartedAt) / 1000f * MetersPerSecond;
+            direction = new MapPoint(0f, 0f);
+            for (int i = 1; i < Points.Length; i++)
+            {
+                MapPoint a = Points[i - 1], b = Points[i];
+                float length = StreetMap.Distance(a, b);
+                if (length < 0.001f) continue;
+                direction = new MapPoint((b.X - a.X) / length, (b.Y - a.Y) / length);
+                if (left < length)
+                {
+                    position = new MapPoint(a.X + direction.X * left, a.Y + direction.Y * left);
+                    return true;
+                }
+                left -= length;
+            }
+            position = End;
+            return false;
+        }
+    }
+}

@@ -205,6 +205,39 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
+        public void Offline_LifeGoesOn_ButNobodyIsEvicted()
+        {
+            World worker = NewWorld();
+            worker.TakeJob(Job.Find("banque"));
+            int before = worker.Money;
+            worker.AdvanceTo(worker.Clock.TotalMinutes + 14 * GameClock.MinutesPerDay, false);
+            Assert.Greater(worker.DaysWorked, 7);
+            Assert.Greater(worker.Money, before);
+            Assert.IsNull(worker.PendingEvent);
+
+            var idle = new World(Abidjan.City, Profile("village"), "Aya", 1);
+            idle.MoveTo(Abidjan.City.Find("abobo"), HousingType.Studio);
+            idle.AdvanceTo(idle.Clock.TotalMinutes + 100 * GameClock.MinutesPerDay, false);
+            Assert.IsTrue(idle.HasHome);
+            Assert.LessOrEqual(idle.Debt, 2 * idle.MonthlyCharges);
+            Assert.Greater(idle.Player.Needs[NeedType.Hunger], 0f);
+
+            // Sans un sou, on mange quand même chez le voisin : la faim ne reste jamais à zéro.
+            for (int hour = 0; hour < 10 * 24; hour++)
+            {
+                idle.AdvanceTo(idle.Clock.TotalMinutes + 60, false);
+                Assert.Greater(idle.Player.Needs[NeedType.Hunger], 0f, $"heure {hour}");
+            }
+        }
+
+        [Test]
+        public void SharedTime_IsTheSameForEveryone()
+        {
+            DateTime start = SharedTime.Epoch.AddDays(200);
+            Assert.AreEqual(GameClock.MinutesPerDay, SharedTime.At(start.AddHours(1)) - SharedTime.At(start), 0.001);
+        }
+
+        [Test]
         public void EveryEvent_HasAFreeChoice()
         {
             foreach (LifeEvent e in LifeEvents.All)

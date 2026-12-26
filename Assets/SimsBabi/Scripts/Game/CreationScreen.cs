@@ -1,5 +1,6 @@
 using System;
 using SimsBabi.Core;
+using SimsBabi.Core.Online;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -39,7 +40,7 @@ namespace SimsBabi.Game
             field.raycastTarget = true;
             nameField = field.gameObject.AddComponent<InputField>();
             nameField.textComponent = Ui.Label(field.transform, new Rect(22f, 0f, 460f, 64f), "", 30);
-            nameField.characterLimit = 14;
+            nameField.characterLimit = Protocol.MaxNameLength;
             nameField.text = playerName;
             nameField.onValueChanged.AddListener(value => playerName = value);
             Ui.Button(panel, new Rect(712f, 20f, 76f, 64f), null, Ui.Accent, () =>
@@ -63,7 +64,7 @@ namespace SimsBabi.Game
                     option == profile ? Color.white : new Color(0.55f, 0.92f, 0.68f));
                 Ui.Label(card.transform, new Rect(20f, 80f, 345f, 70f), option.Description, 19, option == profile ? Color.white : Ui.Muted, TextAnchor.UpperLeft);
             }
-            Ui.Button(panel, new Rect(24f, 768f, 772f, 74f), "Choisir ma commune", Ui.Green, Finish, 30);
+            Ui.Button(panel, new Rect(24f, 768f, 772f, 74f), "Entrer dans Yopougon", Ui.Green, Finish, 30);
         }
 
         void Choice(float y, string title, string label, Color[] swatches, int count, int current, Action<int> set)

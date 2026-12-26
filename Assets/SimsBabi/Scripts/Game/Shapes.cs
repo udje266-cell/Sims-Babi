@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using SimsBabi.Core;
 using UnityEngine;
 
 namespace SimsBabi.Game
@@ -46,15 +45,5 @@ namespace SimsBabi.Game
             instance.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
             return instance;
         }
-
-        public static Vector3 ToWorld(Cell cell) => new Vector3(cell.X, 0f, cell.Y);
-
-        public static Cell ToCell(Vector3 point) => new Cell(Mathf.RoundToInt(point.x), Mathf.RoundToInt(point.z));
-
-        public static Quaternion ToRotation(int quarterTurns) => Quaternion.Euler(0f, quarterTurns * 90f, 0f);
-
-        public static Vector3 CenterOf(Furniture item) => new Vector3(
-            item.Origin.X + (item.SizeX - 1) * 0.5f, 0f,
-            item.Origin.Y + (item.SizeY - 1) * 0.5f);
     }
 }

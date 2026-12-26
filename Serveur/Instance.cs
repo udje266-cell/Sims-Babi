@@ -1,0 +1,55 @@
+using System.Collections.Generic;
+using System.Linq;
+
+namespace SimsBabi.Server
+{
+    /// <summary>Un exemplaire d'un quartier, partagé par une trentaine de joueurs.</summary>
+    public sealed class Instance
+    {
+        public int Number;
+        public readonly List<Player> Players = new List<Player>();
+    }
+
+    /// <summary>
+    /// Répartit les joueurs d'un quartier : d'abord avec leurs amis, sinon dans l'exemplaire le plus animé.
+    /// </summary>
+    public sealed class District
+    {
+        /// <summary>Au-delà de Capacity, les places restantes sont gardées pour rejoindre un ami.</summary>
+        public const int Capacity = 30, CapacityForFriends = 36;
+
+        public readonly List<Instance> Instances = new List<Instance>();
+        public string Name { get; }
+
+        public District(string name) => Name = name;
+
+        public Instance Choose(Account account)
+        {
+            Instance best = null;
+            int bestFriends = 0;
+            foreach (Instance instance in Instances)
+            {
+                int friends = instance.Players.Count(p => account.Friends.Contains(p.Account.Id));
+                if (friends <= bestFriends || instance.Players.Count >= CapacityForFriends) continue;
+                best = instance;
+                bestFriends = friends;
+            }
+            return best ?? Instances.Where(i => i.Players.Count < Capacity).MaxBy(i => i.Players.Count) ?? Open();
+        }
+
+        Instance Open()
+        {
+            int number = 1;
+            while (Instances.Exists(i => i.Number == number)) number++;
+            var instance = new Instance { Number = number };
+            Instances.Add(instance);
+            return instance;
+        }
+
+        public void Leave(Instance instance, Player player)
+        {
+            instance.Players.Remove(player);
+            if (instance.Players.Count == 0) Instances.Remove(instance);
+        }
+    }
+}

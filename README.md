@@ -1,30 +1,26 @@
 # Sims Babi
 
-Base d'un jeu de simulation de vie, sous Unity 6 (URP).
+Simulation de vie en ligne qui se passe à Abidjan, pour mobile, en paysage. Unity 6 (URP) pour le téléphone, .NET 8 pour le serveur.
 
-## Ouvrir le projet
+## Lancer
 
-1. Dans Unity Hub, installer Unity **6000.3.31f1** (6.3 LTS) ou une version 6000.3 plus récente.
-2. **Add > Add project from disk**, puis choisir ce dossier.
-3. Ouvrir `Assets/SimsBabi/Scenes/Maison.unity` et appuyer sur **Play**.
+1. Le serveur, sur l'ordinateur : installer le [SDK .NET 8](https://dotnet.microsoft.com/download), puis `cd Serveur && dotnet run`. Il écoute sur le port 8080.
+2. Le jeu : ouvrir ce dossier avec Unity **6000.3.31f1**, puis la scène `Assets/SimsBabi/Scenes/Maison.unity`, et appuyer sur **Play**. La rue est créée au lancement.
 
-La maison, les habitants et l'interface sont créés au lancement : la scène paraît vide avant d'appuyer sur Play.
+### Deux téléphones Android
 
-## Commandes
+1. Mettre les téléphones et l'ordinateur sur le même Wi-Fi, et autoriser le port 8080 dans le pare-feu.
+2. Dans la scène, sur l'objet qui porte `GameManager`, mettre `Server Address` à `ws://<adresse locale de l'ordinateur>:8080/jeu`.
+3. **File > Build Profiles > Android > Build**, puis installer l'APK sur les deux téléphones.
 
-| Action | Commande |
-| --- | --- |
-| Choisir un habitant | Clic gauche dessus, ou Tab |
-| Se déplacer / utiliser un meuble | Clic gauche sur le sol / le meuble |
-| Discuter | Clic droit sur l'autre habitant |
-| Pause, vitesses x1, x5, x20 | Espace, 1, 2, 3 |
-| Construire | B (R tourne le meuble, Échap quitte) |
-| Caméra | ZQSD ou flèches, molette, A / E ou clic molette |
+Pour un vrai lancement, le serveur doit être derrière HTTPS et l'adresse commencer par `wss://` : en `ws://`, le secret du compte circule en clair.
 
 ## Organisation
 
-- `Assets/SimsBabi/Scripts/Core` : la simulation, sans dépendance à Unity (besoins, trajets, meubles, argent, choix autonomes).
-- `Assets/SimsBabi/Scripts/Game` : affichage, contrôles et interface.
-- `Assets/SimsBabi/Tests` : tests de la simulation (**Window > General > Test Runner > EditMode**).
-
-Ajouter un meuble : une entrée dans `FurnitureCatalog` (`Core/Furniture.cs`), puis son apparence dans `Shapes.BuildFurniture` (`Game/Shapes.cs`).
+- `Assets/SimsBabi/Scripts/Core` : règles du jeu, sans Unity. Le même code tourne sur le téléphone et sur le serveur.
+- `Assets/SimsBabi/Scripts/Core/Online` : messages échangés, trajets, plan de la rue, connexion.
+- `Assets/SimsBabi/Scripts/Game` : affichage et contrôles.
+- `Serveur`, `Serveur.Tests` : le serveur et ses tests (`cd Serveur.Tests && dotnet test`).
+- `Outils/Robots` : faux joueurs, pour mesurer le serveur.
+- `Outils/Apercu` : exécute le code du jeu hors de Unity, pour en tirer des images de contrôle.
+- `Docs` : [architecture et coûts](Docs/ARCHITECTURE.md), [recherches](Docs/RECHERCHES.md), [crédits](Docs/CREDITS.md).

@@ -24,3 +24,6 @@
 # Système
 .DS_Store
 Thumbs.db
+**/bin/
+**/obj/
+Serveur/donnees/

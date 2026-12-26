@@ -1,0 +1,165 @@
+// Exécute un « téléphone » d'après un petit script lu sur l'entrée standard, une commande par ligne :
+//   toucher <texte d'un bouton> | nom <prénom> | marcher <x> <z> | joueur <prénom> | dire <texte> | attendre <s> | tourner <pixels> | point <x> <y> | image <fichier>
+// Usage : dotnet run -- <dossier Resources> <adresse du serveur>
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text.Json;
+using System.Threading;
+using SimsBabi.Game;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+UnityEngine.Resources.Folder = args[0];
+var camera = new GameObject("Caméra").AddComponent<Camera>();
+var sun = new GameObject("Soleil").AddComponent<Light>();
+var host = new GameObject("Jeu");
+var manager = new GameManager { gameObject = host };
+host.Components.Add(manager);
+void Set(string field, object value) => typeof(GameManager).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(manager, value);
+Set("baseMaterial", new Material());
+Set("gameCamera", camera);
+Set("sun", sun);
+Set("serverAddress", args[1]);
+MethodInfo Method(string name) => typeof(GameManager).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Instance);
+Method("Awake").Invoke(manager, null);
+MethodInfo update = Method("Update");
+
+const float Step = 1f / 60f;
+var watch = Stopwatch.StartNew();
+void Frame()
+{
+    while (watch.Elapsed.TotalSeconds < Time.unscaledTime + Step) Thread.Sleep(1);
+    Time.deltaTime = Time.unscaledDeltaTime = (float)watch.Elapsed.TotalSeconds - Time.unscaledTime;
+    Time.unscaledTime = (float)watch.Elapsed.TotalSeconds;
+    update.Invoke(manager, null);
+}
+void Wait(float seconds)
+{
+    float end = Time.unscaledTime + seconds;
+    do Frame(); while (Time.unscaledTime < end);
+}
+
+IEnumerable<GameObject> Ordered(Transform t)
+{
+    if (!t.gameObject.activeSelf) yield break;
+    yield return t.gameObject;
+    foreach (Transform child in t.Children)
+        foreach (GameObject go in Ordered(child)) yield return go;
+}
+
+// Un doigt posé puis levé : le geste passe par le même code que sur téléphone.
+void Tap(Vector2 screen)
+{
+    Vector2 p = screen * (900f / Screen.height);
+    GameObject top = Ordered(host.transform).LastOrDefault(go => go.GetComponent<Graphic>() is { raycastTarget: true } g && g.rectTransform.World.Contains(p));
+    var touch = Touchscreen.current.touches[0];
+    touch.position.Value = screen;
+    touch.press.isPressed = true;
+    Frame(); Frame();
+    touch.press.isPressed = false;
+    Frame();
+    for (Transform t = top?.transform; t is not null; t = t.parent)
+        if (t.GetComponent<Button>() is { } button)
+        {
+            if (button.interactable) button.onClick.Handlers();
+            break;
+        }
+    Frame();
+}
+
+void TapButton(string label)
+{
+    GameObject text = Ordered(host.transform).LastOrDefault(go => go.GetComponent<Text>()?.text == label) ?? throw new Exception($"Bouton introuvable : {label}");
+    UnityEngine.Rect r = ((RectTransform)text.transform).World;
+    Tap(new Vector2(r.x + r.width / 2, r.y + r.height / 2) * (Screen.height / 900f));
+}
+
+void TapWorld(Vector3 point)
+{
+    Vector3 s = camera.WorldToScreenPoint(point);
+    if (s.z < 0 || s.x < 0 || s.x > Screen.width || s.y < 0 || s.y > Screen.height) throw new Exception("Point hors de l'écran");
+    Tap(new Vector2(s.x, s.y));
+}
+
+void Save(string file)
+{
+    var objects = new List<object>();
+    foreach (GameObject go in Ordered(host.transform))
+    {
+        if (go.GetComponent<MeshRenderer>() is not { } renderer) continue;
+        Vector3 p = go.transform.position;
+        Quaternion q = go.transform.rotation;
+        Mesh mesh = go.GetComponent<MeshFilter>()?.sharedMesh;
+        ClipPlayer clip = ClipPlayer.All.Find(c => c.Body == go.transform);
+        objects.Add(new
+        {
+            model = go.Model, position = new[] { p.x, p.y, p.z }, rotation = new[] { q.x, q.y, q.z, q.w }, clip = clip?.Clip, time = clip?.Seconds,
+            colors = go.Model == null ? null : renderer.sharedMaterials.Where(m => m.Changed).GroupBy(m => m.name).ToDictionary(g => g.Key, g => g.First().color.Array),
+            vertices = mesh?.V.SelectMany(v => new[] { v.x, v.y, v.z }), normals = mesh?.N.SelectMany(v => new[] { v.x, v.y, v.z }),
+            uvs = mesh?.U.SelectMany(v => new[] { v.x, v.y }), triangles = mesh?.T,
+            color = go.Model == null ? renderer.sharedMaterial.color.Array : null, texture = go.Model == null ? renderer.sharedMaterial.mainTexture?.name : null
+        });
+    }
+    var ui = new List<object>();
+    foreach (GameObject go in Ordered(host.transform))
+    {
+        if (go.GetComponent<Graphic>() is not { } graphic) continue;
+        UnityEngine.Rect r = graphic.rectTransform.World;
+        var image = graphic as Image;
+        var text = graphic as Text;
+        ui.Add(new
+        {
+            x = r.x, y = 900f - r.y - r.height, w = r.width, h = r.height, color = graphic.color.Array, sprite = image?.sprite?.name,
+            fill = image?.type == Image.Type.Filled ? image.fillAmount : 1f, text = text?.text, size = text?.fontSize, align = text?.alignment.ToString()
+        });
+    }
+    Vector3 eye = camera.transform.position, look = camera.transform.forward, light = sun.transform.forward;
+    File.WriteAllText(file, JsonSerializer.Serialize(new
+    {
+        width = Screen.width, height = Screen.height, fov = camera.fieldOfView, eye = new[] { eye.x, eye.y, eye.z }, look = new[] { look.x, look.y, look.z },
+        light = new[] { light.x, light.y, light.z }, lightColor = sun.color.Array, lightIntensity = sun.intensity, sky = RenderSettings.fogColor.Array,
+        ambientSky = RenderSettings.ambientSkyColor.Array, ambientGround = RenderSettings.ambientGroundColor.Array,
+        fog = new[] { RenderSettings.fogStartDistance, RenderSettings.fogEndDistance }, objects, ui
+    }));
+}
+
+for (string line = Console.ReadLine(); line != null; line = Console.ReadLine())
+{
+    string[] parts = line.Split(' ', 2);
+    string rest = parts.Length > 1 ? parts[1] : "";
+    float[] Numbers() => rest.Split(' ').Select(n => float.Parse(n, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+    switch (parts[0])
+    {
+        case "toucher": TapButton(rest); break;
+        case "nom": Ordered(host.transform).Select(g => g.GetComponent<InputField>()).First(f => f != null).text = rest; break;
+        case "marcher": TapWorld(new Vector3(Numbers()[0], 0f, Numbers()[1])); break;
+        case "joueur": TapWorld(host.transform.Children.Select(c => c.GetComponent<AvatarView>()).First(a => a?.Player.Name == rest).transform.position + Vector3.up); break;
+        case "dire":
+            Ordered(host.transform).Select(g => g.GetComponent<InputField>()).First(f => f != null).text = rest;
+            GameObject send = Ordered(host.transform).First(g => g.GetComponent<Image>()?.sprite?.name == "suivant");
+            UnityEngine.Rect r = ((RectTransform)send.transform).World;
+            Tap(new Vector2(r.x + r.width / 2, r.y + r.height / 2) * (Screen.height / 900f));
+            break;
+        case "point": Tap(new Vector2(Numbers()[0], Numbers()[1])); break;
+        case "attendre": Wait(Numbers()[0]); break;
+        case "tourner":
+            var touch = Touchscreen.current.touches[0];
+            touch.position.Value = new Vector2(800, 500);
+            touch.press.isPressed = true;
+            Frame();
+            for (int i = 0; i < 20; i++) { touch.position.Value += new Vector2(Numbers()[0] / 20f, 0f); Frame(); }
+            touch.press.isPressed = false;
+            Frame();
+            break;
+        case "image": Save(rest); break;
+        default: throw new Exception($"Commande inconnue : {line}");
+    }
+    Console.WriteLine("ok " + line);
+}
+Environment.Exit(0);

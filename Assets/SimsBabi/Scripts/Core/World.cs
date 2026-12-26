@@ -11,6 +11,7 @@ namespace SimsBabi.Core
         public const int MaxUnpaidMonths = 2;
 
         const float MaxStepMinutes = 0.25f;
+        const double EventMinutes = 6 * 60;
         const float MealsPerGasBottle = 20f;
         const int GasLowPercent = 1;
         const int WaterBill = 4000;
@@ -26,6 +27,8 @@ namespace SimsBabi.Core
         readonly List<SimAgent> sims = new List<SimAgent>();
         string lastEventId;
         double nextEventAt;
+        double eventExpiresAt;
+        bool isOnline = true;
         double powerBackAt;
         float gas = 1f;
         int unpaidPay;
@@ -61,7 +64,7 @@ namespace SimsBabi.Core
         public float Friendship { get; internal set; }
         public int GoalIndex { get; private set; }
 
-        /// <summary>Événement qui attend une réponse ; le temps est suspendu tant qu'il est là.</summary>
+        /// <summary>Événement qui attend une réponse ; sans réponse, le choix gratuit s'applique.</summary>
         public LifeEvent PendingEvent { get; private set; }
 
         public bool HasHome => Commune != null;
@@ -77,9 +80,11 @@ namespace SimsBabi.Core
         public event Action HomeChanged;
         public event Action<string> Message;
 
-        public World(City city, StartProfile profile, string playerName, int seed)
+        /// <param name="now">Heure commune du jeu, en minutes (voir SharedTime).</param>
+        public World(City city, StartProfile profile, string playerName, int seed, double now = 9 * 60)
         {
             City = city;
+            Clock = new GameClock(now);
             Random = new Random(seed);
             Money = profile.Money;
             Education = profile.Education;
@@ -92,26 +97,47 @@ namespace SimsBabi.Core
 
         // ---------------------------------------------------------------- Temps
 
+        /// <summary>
+        /// Rattrape l'heure commune. Hors ligne, la vie continue (sommeil, repas, travail, loyers),
+        /// mais aucun événement ne tombe et personne n'est expulsé en son absence.
+        /// </summary>
+        public void AdvanceTo(double now, bool online)
+        {
+            isOnline = online;
+            Tick((float)Math.Max(0.0, now - Clock.TotalMinutes));
+        }
+
         public void Tick(float minutes)
         {
-            // Petits pas fixes : le résultat reste stable en vitesse rapide.
-            while (minutes > 0f && HasHome && PendingEvent == null)
+            // Petits pas fixes : le résultat ne dépend pas de la fréquence d'appel.
+            while (minutes > 0f)
             {
                 float step = Math.Min(minutes, MaxStepMinutes);
                 minutes -= step;
                 Clock.Advance(step);
-
-                for (int i = sims.Count - 1; i >= 0; i--) sims[i].Tick(step);
-                UpdateWork();
-                UpdateGuest();
-                UpdateGoal();
-                if (Clock.Day != lastDay)
-                {
-                    lastDay = Clock.Day;
-                    if (Clock.DayOfWeek == 0) CloseMonth();
-                }
-                if (Clock.TotalMinutes >= nextEventAt) TryStartEvent();
+                if (HasHome) Live(step);
+                else lastDay = Clock.Day;
             }
+        }
+
+        void Live(float step)
+        {
+            for (int i = sims.Count - 1; i >= 0; i--) sims[i].Tick(step);
+            UpdateWork();
+            UpdateGuest();
+            UpdateGoal();
+            if (Clock.Day != lastDay)
+            {
+                lastDay = Clock.Day;
+                if (Clock.DayOfWeek == 0) CloseMonth();
+            }
+            if (PendingEvent != null)
+            {
+                // Le temps n'attend pas : sans réponse, le choix gratuit s'applique.
+                if (Clock.TotalMinutes >= eventExpiresAt)
+                    Answer(Array.Find(PendingEvent.Choices, choice => choice.Cost == 0));
+            }
+            else if (isOnline && Clock.TotalMinutes >= nextEventAt) TryStartEvent();
         }
 
         void UpdateGoal()
@@ -134,6 +160,7 @@ namespace SimsBabi.Core
         internal void StartEvent(LifeEvent lifeEvent)
         {
             PendingEvent = lifeEvent;
+            eventExpiresAt = Clock.TotalMinutes + EventMinutes;
             lastEventId = lifeEvent.Id;
             lifeEvent.OnStart?.Invoke(this);
         }
@@ -241,6 +268,8 @@ namespace SimsBabi.Core
             }
 
             int due = Rent + UtilityBill + Debt;
+            // En l'absence du joueur, la dette s'arrête à la limite : l'expulsion attend son retour.
+            if (!isOnline && UnpaidMonths >= MaxUnpaidMonths) due = Debt;
             if (TrySpend(due))
             {
                 if (Rent > 0) MonthsPaid++;
@@ -250,13 +279,13 @@ namespace SimsBabi.Core
             else
             {
                 Debt = due;
-                UnpaidMonths++;
+                UnpaidMonths = Math.Min(UnpaidMonths + 1, MaxUnpaidMonths);
                 Notify($"Impayé : {due} F. Le propriétaire s'impatiente.");
             }
 
             UpdateTontine();
 
-            if (UnpaidMonths >= MaxUnpaidMonths)
+            if (isOnline && UnpaidMonths >= MaxUnpaidMonths)
             {
                 LeaveHome();
                 Notify("Le propriétaire a repris le logement. Il faut en trouver un autre.");
@@ -598,7 +627,7 @@ namespace SimsBabi.Core
                 tontine = Tontine, friendship = Friendship, goalIndex = GoalIndex,
                 lastEventId = lastEventId ?? "", nextEventAt = nextEventAt, powerBackAt = powerBackAt,
                 pendingEventId = PendingEvent != null ? PendingEvent.Id : "",
-                lastWorkDay = Player.LastWorkDay, lastGuestDay = lastGuestDay
+                lastWorkDay = Player.LastWorkDay, lastGuestDay = lastGuestDay, eventExpiresAt = eventExpiresAt
             };
             Player.SaveTo(data);
             for (int i = 0; i < Needs.Count; i++) data.needs[i] = Player.Needs[(NeedType)i];
@@ -626,7 +655,8 @@ namespace SimsBabi.Core
                 Job = Job.Find(data.jobId), JobLevel = data.jobLevel, DaysWorked = data.daysWorked, unpaidPay = data.unpaidPay,
                 Tontine = data.tontine ?? new Tontine(), Friendship = data.friendship, GoalIndex = data.goalIndex,
                 lastEventId = data.lastEventId, nextEventAt = data.nextEventAt, powerBackAt = data.powerBackAt,
-                PendingEvent = LifeEvents.Find(data.pendingEventId), lastGuestDay = data.lastGuestDay
+                PendingEvent = LifeEvents.Find(data.pendingEventId), lastGuestDay = data.lastGuestDay,
+                eventExpiresAt = data.eventExpiresAt
             };
             world.lastDay = world.Clock.Day;
             for (int i = 0; i < Needs.Count; i++) world.Player.Needs[(NeedType)i] = data.needs[i];

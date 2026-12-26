@@ -34,11 +34,14 @@ namespace SimsBabi.Core
                 if (social > 0f) options.Add(new KeyValuePair<float, SimOrder>(social + 10f, SimOrder.TalkTo(other, true)));
             }
 
+            SimOrder meal = EatOutside(world, sim);
+            if (meal != null) options.Add(new KeyValuePair<float, SimOrder>(Urgency(world, sim, NeedType.Hunger), meal));
+
             options.Sort((a, b) => b.Key.CompareTo(a.Key));
             foreach (KeyValuePair<float, SimOrder> option in options)
                 if (option.Value.Furniture == null || IsReachable(world, sim, option.Value.Furniture)) return option.Value;
 
-            return EatOutside(world, sim) ?? CallFamily(world, sim) ?? Wander(world, sim);
+            return CallFamily(world, sim) ?? Wander(world, sim);
         }
 
         /// <summary>0 si le besoin peut attendre, sinon de plus en plus grand quand il baisse.</summary>

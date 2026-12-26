@@ -1,0 +1,14 @@
+# Un mot par ligne, sans accent. Le serveur reconnaît aussi les variantes (c0n, c.o.n, connnn).
+# Liste de départ, à compléter avec des modérateurs ivoiriens (nouchi, dioula, baoulé...).
+connard
+connasse
+encule
+enculer
+fdp
+salope
+pute
+batard
+nique
+ntm
+pd
+negro

@@ -1,0 +1,174 @@
+using System;
+using System.Collections.Concurrent;
+using System.IO;
+using System.Net.WebSockets;
+using System.Threading;
+using System.Threading.Channels;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using SimsBabi.Core.Online;
+
+namespace SimsBabi.Server
+{
+    /// <summary>Fait tourner le jeu sur un seul fil ; les connexions y déposent leur travail.</summary>
+    public sealed class GameLoop
+    {
+        const int TickMilliseconds = 50, SaveMilliseconds = 60000;
+
+        readonly BlockingCollection<Action> work = new BlockingCollection<Action>();
+        readonly ILogger logger;
+
+        public GameServer Game { get; }
+
+        public GameLoop(GameServer game, ILogger logger)
+        {
+            Game = game;
+            this.logger = logger;
+        }
+
+        public void Post(Action action) => work.Add(action);
+
+        public void Run(CancellationToken stopping)
+        {
+            long nextTick = 0, nextSave = Environment.TickCount64 + SaveMilliseconds;
+            while (!stopping.IsCancellationRequested)
+            {
+                int wait = (int)Math.Max(0, nextTick - Environment.TickCount64);
+                if (work.TryTake(out Action action, wait)) Guard(action);
+                if (Environment.TickCount64 < nextTick) continue;
+                nextTick = Environment.TickCount64 + TickMilliseconds;
+                Guard(Game.Tick);
+                if (Environment.TickCount64 < nextSave) continue;
+                nextSave = Environment.TickCount64 + SaveMilliseconds;
+                Guard(Game.SaveAll);
+            }
+            Guard(Game.SaveAll);
+        }
+
+        /// <summary>L'erreur d'un joueur ne doit pas arrêter le quartier.</summary>
+        void Guard(Action action)
+        {
+            try { action(); }
+            catch (Exception error) { logger.LogError(error, "Erreur dans le jeu"); }
+        }
+    }
+
+    sealed class SocketConnection : IConnection
+    {
+        /// <summary>Un téléphone trop lent pour vider sa file est déconnecté : il se resynchronisera en revenant.</summary>
+        const int MaxWaitingPackets = 512;
+
+        readonly Channel<byte[]> outgoing = Channel.CreateBounded<byte[]>(MaxWaitingPackets);
+        readonly CancellationTokenSource closing;
+        readonly WebSocket socket;
+
+        public SocketConnection(WebSocket socket, CancellationTokenSource closing)
+        {
+            this.socket = socket;
+            this.closing = closing;
+        }
+
+        public void Send(byte[] packet)
+        {
+            if (!outgoing.Writer.TryWrite(packet)) Close();
+        }
+
+        /// <summary>Termine après l'envoi de ce qui est déjà en file.</summary>
+        public void Close() => outgoing.Writer.TryComplete();
+
+        public async Task SendLoop()
+        {
+            try
+            {
+                await foreach (byte[] packet in outgoing.Reader.ReadAllAsync(closing.Token))
+                    await socket.SendAsync(packet, WebSocketMessageType.Binary, true, closing.Token);
+            }
+            catch (Exception) { /* Connexion perdue. */ }
+            closing.Cancel();
+        }
+    }
+
+    public static class Program
+    {
+        public static void Main(string[] args)
+        {
+            WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+            builder.Logging.SetMinimumLevel(LogLevel.Warning);
+            WebApplication app = builder.Build();
+            if (string.IsNullOrEmpty(builder.Configuration["urls"])) app.Urls.Add("http://0.0.0.0:8080");
+
+            string data = builder.Configuration["donnees"] ?? "donnees";
+            var game = new GameServer(new FileStore(data),
+                ChatFilter.FromFile(Path.Combine(AppContext.BaseDirectory, "mots_interdits.txt")), () => DateTime.UtcNow);
+            var loop = new GameLoop(game, app.Logger);
+            var thread = new Thread(() => loop.Run(app.Lifetime.ApplicationStopping));
+            thread.Start();
+
+            app.UseWebSockets();
+            app.MapGet("/", () => $"Sims Babi : {game.ConnectedCount} joueur(s) en ligne.");
+            app.Map("/jeu", context => Serve(context, loop, app.Lifetime.ApplicationStopping));
+            app.Lifetime.ApplicationStarted.Register(() => Console.WriteLine($"Serveur prêt : {string.Join(", ", app.Urls)}"));
+            app.Run();
+            thread.Join();
+        }
+
+        static async Task Serve(HttpContext context, GameLoop loop, CancellationToken stopping)
+        {
+            if (!context.WebSockets.IsWebSocketRequest)
+            {
+                context.Response.StatusCode = 400;
+                return;
+            }
+            using WebSocket socket = await context.WebSockets.AcceptWebSocketAsync();
+            using var closing = CancellationTokenSource.CreateLinkedTokenSource(stopping);
+            var connection = new SocketConnection(socket, closing);
+            Task sending = connection.SendLoop();
+            Player player = null;
+            bool greeted = false;
+            var buffer = new byte[Protocol.MaxPacketBytes];
+            try
+            {
+                while (true)
+                {
+                    // Un téléphone silencieux est considéré perdu, sans attendre le TCP.
+                    closing.CancelAfter(Protocol.SilenceMilliseconds);
+                    int length = 0;
+                    ValueWebSocketReceiveResult part;
+                    do
+                    {
+                        if (length == buffer.Length) return;
+                        part = await socket.ReceiveAsync(buffer.AsMemory(length), closing.Token);
+                        length += part.Count;
+                    } while (!part.EndOfMessage);
+                    if (part.MessageType == WebSocketMessageType.Close) return;
+
+                    byte[] packet = buffer.AsSpan(0, length).ToArray();
+                    bool isHello = !greeted;
+                    greeted = true;
+                    loop.Post(() =>
+                    {
+                        try
+                        {
+                            if (isHello) player = loop.Game.Connect(connection, new PacketReader(packet, packet.Length));
+                            else if (player != null && player.Connection == connection) loop.Game.Receive(player, new PacketReader(packet, packet.Length));
+                        }
+                        catch (Exception error) when (error is IOException || error is InvalidDataException || error is FormatException)
+                        {
+                            connection.Close();
+                        }
+                    });
+                }
+            }
+            catch (Exception error) when (error is OperationCanceledException || error is WebSocketException || error is IOException) { }
+            finally
+            {
+                loop.Post(() => { if (player != null) loop.Game.Disconnect(player, connection); });
+                closing.Cancel();
+                await sending;
+            }
+        }
+    }
+}

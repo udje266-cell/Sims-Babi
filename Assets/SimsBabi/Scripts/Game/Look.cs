@@ -1,4 +1,4 @@
-using SimsBabi.Core;
+using SimsBabi.Core.Online;
 using UnityEngine;
 
 namespace SimsBabi.Game
@@ -28,25 +28,15 @@ namespace SimsBabi.Game
             new Color(0.8f, 0.17f, 0.25f), new Color(0.95f, 0.77f, 0.2f), new Color(0.5f, 0.24f, 0.55f),
         };
 
-        /// <summary>Apparence stable pour un voisin, d'après son prénom.</summary>
-        public static Look ForNeighbour(string name)
-        {
-            bool woman = name == "Aya" || name == "Adjoua" || name == "Fatou";
-            int seed = 0;
-            foreach (char c in name) seed += c;
-            return new Look { Outfit = (woman ? 0 : 3) + seed % 3, Skin = seed % 4, Hair = 0, Shirt = seed % Shirts.Length };
-        }
+        public PlayerLook ToNetwork() =>
+            new PlayerLook { Outfit = (byte)Outfit, Skin = (byte)Skin, Hair = (byte)Hair, Shirt = (byte)Shirt };
 
-        public void SaveTo(SaveData data)
+        /// <summary>Les valeurs viennent d'un autre joueur : on les ramène dans les listes connues.</summary>
+        public static Look From(PlayerLook look) => new Look
         {
-            data.outfit = Outfit;
-            data.skin = Skin;
-            data.hair = Hair;
-            data.shirt = Shirt;
-        }
-
-        public static Look From(SaveData data) =>
-            new Look { Outfit = data.outfit, Skin = data.skin, Hair = data.hair, Shirt = data.shirt };
+            Outfit = look.Outfit % Outfits.Length, Skin = look.Skin % Skins.Length,
+            Hair = look.Hair % Hairs.Length, Shirt = look.Shirt % Shirts.Length
+        };
 
         /// <summary>Crée le personnage, l'habille et le renvoie avec son lecteur d'animations.</summary>
         public ClipPlayer Create(Transform parent, Shapes shapes)

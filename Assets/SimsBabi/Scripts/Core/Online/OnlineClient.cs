@@ -1,0 +1,279 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Net.WebSockets;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace SimsBabi.Core.Online
+{
+    /// <summary>
+    /// Connexion au serveur, sans dépendance à Unity. Se reconnecte seule et renvoie les actions non confirmées.
+    /// Le réseau tourne en arrière-plan ; Poll() applique les messages reçus sur le fil du jeu.
+    /// </summary>
+    public sealed class OnlineClient : IDisposable
+    {
+        const int FirstRetryMilliseconds = 500, MaxRetryMilliseconds = 8000, ConnectMilliseconds = 8000;
+
+        readonly Uri address;
+        readonly string profileId;
+        readonly PlayerLook look;
+        readonly CancellationTokenSource stopping = new CancellationTokenSource();
+        readonly ConcurrentQueue<byte[]> received = new ConcurrentQueue<byte[]>();
+        readonly Stopwatch watch = Stopwatch.StartNew();
+        readonly List<ClientAction> unconfirmed = new List<ClientAction>();
+        readonly Dictionary<string, RemotePlayer> players = new Dictionary<string, RemotePlayer>();
+
+        volatile Outbox outbox;
+        volatile bool lost;
+        long clockOffset;
+        long bestRoundTrip = long.MaxValue;
+        long nextPing;
+        int lastAction;
+        bool isNumbered;
+
+        /// <summary>File d'envoi d'une connexion. WebSocket n'accepte qu'un envoi à la fois.</summary>
+        sealed class Outbox
+        {
+            readonly ConcurrentQueue<byte[]> packets = new ConcurrentQueue<byte[]>();
+            readonly SemaphoreSlim waiting = new SemaphoreSlim(0);
+            public readonly CancellationTokenSource Closing;
+
+            public Outbox(CancellationTokenSource closing) => Closing = closing;
+
+            public void Add(byte[] packet)
+            {
+                packets.Enqueue(packet);
+                waiting.Release();
+            }
+
+            public async Task<byte[]> TakeAsync()
+            {
+                await waiting.WaitAsync(Closing.Token);
+                packets.TryDequeue(out byte[] packet);
+                return packet;
+            }
+        }
+
+        /// <summary>Secret du compte, reçu à la première connexion et à conserver sur l'appareil.</summary>
+        public string Token { get; private set; }
+        public string PlayerId { get; private set; }
+        public string PlayerName { get; private set; }
+        public string InstanceName { get; private set; } = "";
+        public bool IsConnected { get; private set; }
+
+        /// <summary>Refus définitif (version trop ancienne, compte inconnu) : inutile de réessayer.</summary>
+        public string Refusal { get; private set; }
+        public LifeState Life { get; private set; }
+        public IReadOnlyDictionary<string, RemotePlayer> Players => players;
+        public IReadOnlyList<Friend> Friends { get; private set; } = Array.Empty<Friend>();
+
+        public event Action<string> TokenReceived;
+        public event Action<RemotePlayer, string> ChatReceived;
+        public event Action<string> NoticeReceived;
+
+        public OnlineClient(string address, string token, string playerName, string profileId, PlayerLook look)
+        {
+            this.address = new Uri(address);
+            this.profileId = profileId;
+            this.look = look;
+            Token = token ?? "";
+            PlayerName = playerName;
+            Task.Run(RunAsync);
+        }
+
+        /// <summary>Heure du serveur, en millisecondes.</summary>
+        public long Now => watch.ElapsedMilliseconds + clockOffset;
+
+        public void MoveTo(MapPoint point) => Send(new PacketWriter(ClientMessage.Move).Add(point.X).Add(point.Y));
+
+        public void Do(ActionKind kind, string text = "", int value = 0)
+        {
+            var action = new ClientAction { Number = ++lastAction, Kind = kind, Text = text, Value = value };
+            unconfirmed.Add(action);
+            if (IsConnected) Send(action);
+        }
+
+        void Send(ClientAction action) =>
+            Send(new PacketWriter(ClientMessage.Action).Add(action.Number).Add((byte)action.Kind).Add(action.Text).Add(action.Value));
+
+        void Send(PacketWriter packet) => outbox?.Add(packet.ToArray());
+
+        /// <summary>À appeler à chaque image, depuis le fil du jeu.</summary>
+        public void Poll()
+        {
+            while (received.TryDequeue(out byte[] packet)) Apply(new PacketReader(packet, packet.Length));
+            if (lost)
+            {
+                lost = false;
+                IsConnected = false;
+            }
+            if (IsConnected && watch.ElapsedMilliseconds >= nextPing)
+            {
+                nextPing = watch.ElapsedMilliseconds + Protocol.PingMilliseconds;
+                Send(new PacketWriter(ClientMessage.Ping).Add(watch.ElapsedMilliseconds));
+            }
+        }
+
+        void Apply(PacketReader packet)
+        {
+            switch ((ServerMessage)packet.Byte())
+            {
+                case ServerMessage.Welcome:
+                    PlayerId = packet.Text();
+                    PlayerName = packet.Text();
+                    string token = packet.Text();
+                    InstanceName = packet.Text();
+                    SetClock(packet.Long() - watch.ElapsedMilliseconds, long.MaxValue - 1);
+                    int confirmed = packet.Int();
+                    players.Clear();
+                    IsConnected = true;
+                    nextPing = 0;
+                    if (token.Length > 0)
+                    {
+                        Token = token;
+                        TokenReceived?.Invoke(token);
+                    }
+                    if (!isNumbered)
+                    {
+                        // Premier accueil depuis le lancement : on reprend la numérotation du compte.
+                        isNumbered = true;
+                        lastAction = confirmed;
+                        foreach (ClientAction action in unconfirmed) action.Number = ++lastAction;
+                    }
+                    unconfirmed.RemoveAll(action => action.Number <= confirmed);
+                    foreach (ClientAction action in unconfirmed) Send(action);
+                    break;
+                case ServerMessage.Refused:
+                    Refusal = packet.Text();
+                    stopping.Cancel();
+                    break;
+                case ServerMessage.Pong:
+                    long sent = packet.Long(), serverTime = packet.Long(), roundTrip = watch.ElapsedMilliseconds - sent;
+                    // La mesure la plus rapide est la plus juste.
+                    if (roundTrip <= bestRoundTrip) SetClock(serverTime + roundTrip / 2 - watch.ElapsedMilliseconds, roundTrip);
+                    break;
+                case ServerMessage.PlayerHere:
+                    RemotePlayer player = packet.Player();
+                    players[player.Id] = player;
+                    break;
+                case ServerMessage.PlayerGone:
+                    players.Remove(packet.Text());
+                    break;
+                case ServerMessage.PlayerWalks:
+                    string walker = packet.Text();
+                    Walk walk = packet.Walk();
+                    if (players.TryGetValue(walker, out RemotePlayer moving)) moving.Walk = walk;
+                    break;
+                case ServerMessage.Chat:
+                    string speaker = packet.Text(), message = packet.Text();
+                    if (players.TryGetValue(speaker, out RemotePlayer author)) ChatReceived?.Invoke(author, message);
+                    break;
+                case ServerMessage.Life:
+                    Life = packet.Life();
+                    break;
+                case ServerMessage.Friends:
+                    var friends = new Friend[packet.Int()];
+                    for (int i = 0; i < friends.Length; i++)
+                        friends[i] = new Friend { Id = packet.Text(), Name = packet.Text(), State = (FriendState)packet.Byte() };
+                    Friends = friends;
+                    break;
+                case ServerMessage.Notice:
+                    NoticeReceived?.Invoke(packet.Text());
+                    break;
+                case ServerMessage.ActionDone:
+                    int done = packet.Int();
+                    unconfirmed.RemoveAll(action => action.Number <= done);
+                    break;
+            }
+        }
+
+        void SetClock(long offset, long roundTrip)
+        {
+            clockOffset = offset;
+            bestRoundTrip = roundTrip;
+        }
+
+        async Task RunAsync()
+        {
+            int retry = FirstRetryMilliseconds;
+            var random = new Random();
+            while (!stopping.IsCancellationRequested)
+            {
+                bool wasConnected = false;
+                try { wasConnected = await ConnectOnceAsync(); }
+                catch (Exception) { /* Réseau coupé : on réessaie plus bas. */ }
+                outbox = null;
+                lost = true;
+                if (wasConnected) retry = FirstRetryMilliseconds;
+                // Un peu de hasard, pour que tous les joueurs ne reviennent pas à la même seconde après une panne.
+                try { await Task.Delay(retry + random.Next(retry / 2), stopping.Token); }
+                catch (OperationCanceledException) { return; }
+                retry = Math.Min(retry * 2, MaxRetryMilliseconds);
+            }
+        }
+
+        async Task<bool> ConnectOnceAsync()
+        {
+            using (var socket = new ClientWebSocket())
+            using (var closing = CancellationTokenSource.CreateLinkedTokenSource(stopping.Token))
+            {
+                closing.CancelAfter(ConnectMilliseconds);
+                await socket.ConnectAsync(address, closing.Token);
+
+                var box = new Outbox(closing);
+                box.Add(new PacketWriter(ClientMessage.Hello).Add(Protocol.Version).Add(Token).Add(PlayerName)
+                    .Add(profileId).Add(look).ToArray());
+                outbox = box;
+                Task sending = SendAsync(socket, box);
+                bool heard = false;
+                try
+                {
+                    var buffer = new byte[Protocol.MaxPacketBytes];
+                    while (true)
+                    {
+                        closing.CancelAfter(Protocol.SilenceMilliseconds);
+                        int length = 0;
+                        WebSocketReceiveResult part;
+                        do
+                        {
+                            part = await socket.ReceiveAsync(new ArraySegment<byte>(buffer, length, buffer.Length - length), closing.Token);
+                            length += part.Count;
+                        } while (!part.EndOfMessage);
+                        if (part.MessageType == WebSocketMessageType.Close) return heard;
+                        var packet = new byte[length];
+                        Array.Copy(buffer, packet, length);
+                        received.Enqueue(packet);
+                        heard = true;
+                    }
+                }
+                catch (Exception) { return heard; }
+                finally
+                {
+                    closing.Cancel();
+                    await sending;
+                }
+            }
+        }
+
+        static async Task SendAsync(ClientWebSocket socket, Outbox box)
+        {
+            try
+            {
+                while (true)
+                    await socket.SendAsync(new ArraySegment<byte>(await box.TakeAsync()), WebSocketMessageType.Binary, true, box.Closing.Token);
+            }
+            catch (Exception) { box.Closing.Cancel(); }
+        }
+
+        /// <summary>Coupe la connexion en cours, comme une perte de réseau. Sert aux tests.</summary>
+        public void DropConnection()
+        {
+            try { outbox?.Closing.Cancel(); }
+            catch (ObjectDisposedException) { /* Déjà coupée. */ }
+        }
+
+        public void Dispose() => stopping.Cancel();
+    }
+}

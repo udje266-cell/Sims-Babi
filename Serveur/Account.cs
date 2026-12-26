@@ -1,0 +1,47 @@
+using System;
+using System.Collections.Generic;
+using SimsBabi.Core;
+using SimsBabi.Core.Online;
+
+namespace SimsBabi.Server
+{
+    /// <summary>Compte enregistré. Il vaut pour la vie du personnage comme pour ses relations.</summary>
+    public sealed class Account
+    {
+        public string Id { get; set; }
+        public string Name { get; set; }
+
+        /// <summary>Empreinte du secret gardé par le téléphone ; le secret lui-même n'est jamais écrit.</summary>
+        public string TokenHash { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public PlayerLook Look { get; set; }
+        public int LastAction { get; set; }
+        public HashSet<string> Friends { get; set; } = new HashSet<string>();
+        public HashSet<string> FriendRequests { get; set; } = new HashSet<string>();
+        public HashSet<string> Blocked { get; set; } = new HashSet<string>();
+        public SaveData Life { get; set; }
+
+        /// <summary>Partie en mémoire pendant que le joueur est connecté.</summary>
+        internal World World;
+    }
+
+    public sealed class Report
+    {
+        public DateTime At { get; set; }
+        public string Reporter { get; set; }
+        public string Reported { get; set; }
+        public int Reason { get; set; }
+
+        /// <summary>Derniers messages reçus par celui qui signale, tels que tapés, pour le modérateur.</summary>
+        public List<string> Messages { get; set; }
+    }
+
+    /// <summary>Stockage. Des fichiers suffisent pour l'essai ; à remplacer par PostgreSQL avant l'ouverture au public.</summary>
+    public interface IStore
+    {
+        Account FindByToken(string tokenHash);
+        Account Find(string id);
+        void Save(Account account);
+        void Add(Report report);
+    }
+}
