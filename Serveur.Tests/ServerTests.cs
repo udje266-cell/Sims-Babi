@@ -882,7 +882,11 @@ namespace SimsBabi.Server.Tests
             Facade house = HouseSeenBy(awa, aya);
             Assert.That(house, Is.Not.Null);
             Assert.That(house.Name, Is.EqualTo("Aya"));
-            Assert.That(house.Plot, Is.EqualTo(Plots.FavoriteOf(StreetMap.Of("yopougon"), aya.Id)));
+            // Sa parcelle préférée, ou la suivante si un voisin l'a déjà prise.
+            StreetMap street = StreetMap.Of("yopougon");
+            int plot = Plots.FavoriteOf(street, aya.Id);
+            while (aya.Player.Instance.Houses[plot] != aya.Player) plot = (plot + 1) % Plots.Of(street).Count;
+            Assert.That(house.Plot, Is.EqualTo(plot));
             Assert.That(house.House.Floors.Count, Is.EqualTo(aya.World.Grid.Floors.Count));
             Assert.That(house.House.Walls.Count, Is.LessThan(aya.World.Grid.Walls.Count), "la cloison de la douche reste chez elle");
             Assert.That(awa.All(ServerMessage.Home).Count, Is.EqualTo(own), "l'intérieur reste chez elle");
