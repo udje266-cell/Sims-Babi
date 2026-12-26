@@ -10,8 +10,10 @@ namespace SimsBabi.Game
     {
         const float BubbleSeconds = 6f;
         const float LabelHeight = 1.95f, SeatedLabelHeight = 1.6f, SitDrop = 0.02f;
+        const float CushionHeight = 0.45f, CabinHeight = 150f, RearDrop = 0.07f, RoofLabelHeight = 1.9f, RoofLabelStep = 0.42f;
 
         ClipPlayer player;
+        GameObject body;
         RectTransform nameTag, bubble;
         Text bubbleText;
         float bubbleUntil;
@@ -22,7 +24,9 @@ namespace SimsBabi.Game
 
         public void Initialize(RemotePlayer remote, bool isMe, Shapes shapes, RectTransform labels)
         {
-            player = Look.Create(remote.Look, transform, shapes);
+            body = new GameObject("Corps");
+            body.transform.SetParent(transform, false);
+            player = Look.Create(remote.Look, body.transform, shapes);
 
             nameTag = Ui.Rect(labels, remote.Name);
             nameTag.anchorMin = nameTag.anchorMax = Vector2.zero;
@@ -58,8 +62,31 @@ namespace SimsBabi.Game
         }
 
         /// <param name="street">Rue où l'on est : elle dit où sont les chaises.</param>
-        public void Tick(long now, StreetMap street, Camera view, float labelScale)
+        /// <param name="car">Voiture où il est assis, ou null.</param>
+        public void Tick(long now, StreetMap street, Camera view, float labelScale, CarView car)
         {
+            Transform cushion = car == null ? null : car.SeatOf(Player.CarSeat);
+            // Un modèle sans habitacle cache ses passagers.
+            bool isShown = car == null || cushion != null;
+            if (body.activeSelf != isShown) body.SetActive(isShown);
+            if (car != null)
+            {
+                transform.localPosition = car.transform.localPosition;
+                if (cushion != null)
+                {
+                    // Un peu plus petit et plus bas que debout, pour que les têtes passent sous le toit.
+                    float fit = Mathf.Min(1f, CabinHeight / Player.Look.Height);
+                    transform.localScale = Vector3.one * fit;
+                    transform.position = cushion.position - Vector3.up * (CushionHeight * fit + (Player.CarSeat > 1 ? RearDrop : 0f));
+                    transform.rotation = car.transform.rotation;
+                    player.Play("Sit");
+                    player.Tick(Time.deltaTime);
+                }
+                ShowDish(0);
+                ShowLabels(view, labelScale, RoofLabelHeight + Player.CarSeat * RoofLabelStep - (transform.position.y - car.transform.position.y));
+                return;
+            }
+            transform.localScale = Vector3.one;
             bool walking = Player.Walk.At(now, out MapPoint position, out MapPoint direction);
             var goal = new Vector3(position.X, 0f, position.Y);
             bool isSeated = !walking && Player.Seat != RemotePlayer.NoSeat;
@@ -79,7 +106,12 @@ namespace SimsBabi.Game
             player.Play(walking ? "Walk" : isSeated ? "Sit" : "Idle", walking ? 1.25f : 1f);
             player.Tick(Time.deltaTime);
 
-            Vector3 screen = view.WorldToScreenPoint(transform.position + Vector3.up * (isSeated ? SeatedLabelHeight : LabelHeight));
+            ShowLabels(view, labelScale, isSeated ? SeatedLabelHeight : LabelHeight);
+        }
+
+        void ShowLabels(Camera view, float labelScale, float height)
+        {
+            Vector3 screen = view.WorldToScreenPoint(transform.position + Vector3.up * height);
             bool visible = screen.z > 0f && screen.z < 45f;
             if (nameTag.gameObject.activeSelf != visible) nameTag.gameObject.SetActive(visible);
             nameTag.anchoredPosition = new Vector2(screen.x, screen.y) * labelScale;

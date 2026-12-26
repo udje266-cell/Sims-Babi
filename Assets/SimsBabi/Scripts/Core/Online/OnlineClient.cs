@@ -23,6 +23,8 @@ namespace SimsBabi.Core.Online
         readonly Stopwatch watch = Stopwatch.StartNew();
         readonly List<ClientAction> unconfirmed = new List<ClientAction>();
         readonly Dictionary<string, RemotePlayer> players = new Dictionary<string, RemotePlayer>();
+        readonly Dictionary<string, RemoteCar> cars = new Dictionary<string, RemoteCar>();
+        readonly List<MapPoint> walkers = new List<MapPoint>();
         readonly List<PrivateMessage> talk = new List<PrivateMessage>(), callLines = new List<PrivateMessage>();
 
         volatile Outbox outbox;
@@ -92,6 +94,14 @@ namespace SimsBabi.Core.Online
         /// </summary>
         public World World { get; private set; }
         public IReadOnlyDictionary<string, RemotePlayer> Players => players;
+
+        /// <summary>Voitures de la rue, par propriétaire.</summary>
+        public IReadOnlyDictionary<string, RemoteCar> Cars => cars;
+
+        /// <summary>La voiture où le joueur est assis, ou null ; et s'il la conduit.</summary>
+        public RemoteCar MyCar => Me != null && Me.IsInCar && cars.TryGetValue(Me.CarId, out RemoteCar car) ? car : null;
+        public bool IsDriving => MyCar != null && Me.CarSeat == 0;
+
         /// <summary>Amis et demandes reçues.</summary>
         public IReadOnlyList<Friend> Friends { get; private set; } = Array.Empty<Friend>();
         public IReadOnlyList<Friend> BlockedPlayers { get; private set; } = Array.Empty<Friend>();
@@ -151,6 +161,9 @@ namespace SimsBabi.Core.Online
         public event Action<RemotePlayer, string> ChatReceived;
         public event Action<string> NoticeReceived;
 
+        /// <summary>Une voiture klaxonne.</summary>
+        public event Action<RemoteCar> HonkReceived;
+
         /// <summary>Paroles entendues dans une maison : le prénom, puis le texte.</summary>
         public event Action<string, string> HomeChatReceived;
 
@@ -168,6 +181,29 @@ namespace SimsBabi.Core.Online
         public long Now => watch.ElapsedMilliseconds + clockOffset;
 
         public void MoveTo(MapPoint point) => Send(new PacketWriter(ClientMessage.Move).Add(point.X).Add(point.Y));
+
+        /// <summary>Conduit pendant une image. Renvoie la vitesse d'un choc, ou 0.</summary>
+        /// <param name="canRun">Faux en panne ou sans essence.</param>
+        public float DriveCar(CarInput input, bool canRun)
+        {
+            if (!IsDriving) return 0f;
+            walkers.Clear();
+            foreach (RemotePlayer player in players.Values)
+            {
+                if (player.IsInCar) continue;
+                player.Walk.At(Now, out MapPoint place, out _);
+                walkers.Add(place);
+            }
+            PacketWriter packet = MyCar.Tick(Now, input, canRun, StreetCommuneId, walkers, out float shock);
+            if (packet != null) Send(packet);
+            return shock;
+        }
+
+        /// <summary>Une seule voiture suit le doigt : celle dont le joueur tient le volant.</summary>
+        void SyncDriver()
+        {
+            foreach (RemoteCar car in cars.Values) car.SetDriver(IsDriving && car == MyCar);
+        }
 
         public void Do(ActionKind kind, string text = "", int value = 0)
         {
@@ -243,9 +279,33 @@ namespace SimsBabi.Core.Online
                 case ServerMessage.PlayerHere:
                     RemotePlayer player = packet.Player();
                     players[player.Id] = player;
+                    if (player.Id == PlayerId) SyncDriver();
                     break;
                 case ServerMessage.PlayerGone:
                     players.Remove(packet.Text());
+                    break;
+                case ServerMessage.CarHere:
+                    string owner = packet.Text();
+                    bool isKnown = cars.TryGetValue(owner, out RemoteCar shown);
+                    if (!isKnown) cars.Add(owner, shown = new RemoteCar { Id = owner });
+                    shown.OwnerName = packet.Text();
+                    shown.Model = CarModel.Find(packet.Text()) ?? CarModel.All[0];
+                    shown.Color = packet.Byte();
+                    shown.IsLent = packet.Byte() == 1;
+                    int step = packet.Int();
+                    // Une couleur ou un prêt changés en route ne doivent pas arrêter celui qui conduit.
+                    shown.Show(step, packet.Long(), packet.Car(), StreetMap.Of(StreetCommuneId), !isKnown || step == 0);
+                    SyncDriver();
+                    break;
+                case ServerMessage.CarGone:
+                    cars.Remove(packet.Text());
+                    break;
+                case ServerMessage.CarMoves:
+                    if (cars.TryGetValue(packet.Text(), out RemoteCar rolling))
+                        rolling.Show(packet.Int(), packet.Long(), packet.Car(), StreetMap.Of(StreetCommuneId), false);
+                    break;
+                case ServerMessage.Honk:
+                    if (cars.TryGetValue(packet.Text(), out RemoteCar honking)) HonkReceived?.Invoke(honking);
                     break;
                 case ServerMessage.PlayerWalks:
                     string walker = packet.Text();
@@ -279,6 +339,7 @@ namespace SimsBabi.Core.Online
                     HostHome = HostId.Length > 0 ? new World(Abidjan.City, packet.Text(), 0) : null;
                     HostLook = IsVisiting ? packet.Look() : null;
                     players.Clear();
+                    cars.Clear();
                     IsChased = false;
                     // Coupure trop longue, ou serveur relancé : on nous a ramenés à la maison, on ressort.
                     if (wasInStreet && !IsInStreet && !IsVisiting) Do(ActionKind.GoOut);

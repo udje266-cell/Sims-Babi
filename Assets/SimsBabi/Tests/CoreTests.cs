@@ -793,5 +793,139 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual(BodyMeasures.MaxHeight, look.Height);
             Assert.AreEqual(1f, BodyMeasures.FatnessOf(look), 0.02f);
         }
+
+        // ---------------------------------------------------------------- Permis et voiture
+
+        static void PassExam(World world)
+        {
+            Assert.IsTrue(world.Garage.StartExam());
+            while (world.Garage.ExamStep > 0)
+                for (int choice = 0; choice < RoadQuestion.Choices; choice++)
+                    if (RoadQuestion.IsRight(choice, world.Garage.Shuffle))
+                    {
+                        world.Garage.Answer(world.Garage.ExamStep, choice);
+                        break;
+                    }
+        }
+
+        [Test]
+        public void Licence_NeedsFourRightAnswers()
+        {
+            World world = Homeless(200000);
+            Assert.IsFalse(world.Garage.Buy(CarModel.All[0], 0), "pas de voiture sans permis");
+            Assert.IsTrue(world.Garage.StartExam());
+            Assert.AreEqual(200000 - Garage.ExamPrice, world.Money);
+            int wrong = RoadQuestion.IsRight(0, world.Garage.Shuffle) ? 1 : 0;
+            world.Garage.Answer(1, wrong);
+            world.Garage.Answer(1, wrong);
+            Assert.AreEqual(1, world.Garage.Mistakes, "un double appui ne compte qu'une fois");
+            wrong = RoadQuestion.IsRight(0, world.Garage.Shuffle) ? 1 : 0;
+            world.Garage.Answer(2, wrong);
+            Assert.AreEqual(0, world.Garage.ExamStep);
+            Assert.IsFalse(world.Garage.HasLicence);
+            PassExam(world);
+            Assert.IsTrue(world.Garage.HasLicence);
+        }
+
+        [Test]
+        public void Car_IsBoughtWithCleanMoney_AndIsSaved()
+        {
+            World world = NewWorld(2000000);
+            PassExam(world);
+            Assert.IsTrue(world.Garage.Buy(CarModel.All[0], 4));
+            Assert.IsFalse(world.Garage.Buy(CarModel.All[1], 4), "une seule voiture");
+            world.Garage.Lend(true);
+            world.Garage.Roll(4000f, 0f);
+            World again = World.Load(Abidjan.City, world.Save(), 1);
+            Assert.AreEqual(world.Garage.Car, again.Garage.Car);
+            Assert.AreEqual(4, again.Garage.Color);
+            Assert.AreEqual(world.Garage.Fuel, again.Garage.Fuel);
+            Assert.IsTrue(again.Garage.IsLent);
+            int before = world.Money, resale = world.Garage.Resale;
+            Assert.Less(resale, CarModel.All[0].Price);
+            Assert.IsTrue(world.Garage.Sell());
+            Assert.AreEqual(before + resale, world.Money);
+            Assert.IsNull(world.Garage.Car);
+        }
+
+        [Test]
+        public void Car_BurnsFuelWearsOutAndIsRepaired()
+        {
+            World world = NewWorld(2000000);
+            PassExam(world);
+            world.Garage.Buy(CarModel.All[0], 0);
+            float fuel = world.Garage.Fuel;
+            world.Garage.Roll(2000f, 0f);
+            Assert.AreEqual(fuel - 1f, world.Garage.Fuel, 0.01f);
+            world.Garage.Roll(100000f, 0f);
+            Assert.AreEqual(0f, world.Garage.Fuel);
+            Assert.IsFalse(world.Garage.CanRun, "panne sèche");
+            Assert.IsTrue(world.Garage.Refuel(true));
+            Assert.AreEqual(CarModel.All[0].Tank, world.Garage.Fuel);
+            for (int i = 0; i < 20; i++) world.Garage.Roll(1f, 13f);
+            Assert.IsTrue(world.Garage.IsBroken, "trop de chocs");
+            Assert.IsTrue(world.Garage.Repair());
+            Assert.IsTrue(world.Garage.CanRun);
+        }
+
+        [Test]
+        public void Roads_LeadSomewhereAndBack()
+        {
+            foreach (Commune commune in Abidjan.City.Communes)
+            {
+                Online.Roads roads = Online.Roads.Of(commune.Id);
+                Online.CarState parked = roads.ParkNear(Online.StreetMap.Of(commune.Id).Spawn);
+                Assert.IsTrue(roads.IsClear(parked, 0.85f, 2f), commune.Id);
+                Assert.Greater(roads.Exits.Count, 0, commune.Id);
+                foreach (Online.RoadExit exit in roads.Exits)
+                {
+                    Assert.IsNotNull(Abidjan.City.Find(exit.To), exit.To);
+                    Online.CarState arrived = Online.Roads.Of(exit.To).ArriveFrom(commune.Id, 5f);
+                    Assert.IsTrue(Online.Roads.Of(exit.To).IsClear(arrived, 0.85f, 2f), $"{commune.Id} vers {exit.To}");
+                    Assert.IsNull(Online.Roads.Of(exit.To).ExitAt(arrived.X, arrived.Y), $"{commune.Id} vers {exit.To}, aussitôt ressorti");
+                }
+            }
+        }
+
+        [Test]
+        public void Drive_AcceleratesTurnsBrakesAndStopsForPeople()
+        {
+            CarModel model = CarModel.All[0];
+            Online.Roads roads = Online.Roads.Of("cocody");
+            Online.CarState car = roads.ParkNear(new MapPoint(40f, 9f));
+            var gas = new Online.CarInput { Pedals = 100 };
+            float start = car.X;
+            for (int i = 0; i < 60; i++) Online.Drive.Advance(ref car, new Online.CarInput { Pedals = 100, Wheel = Online.Drive.Help(car, model, roads) }, model, roads, false);
+            Assert.Greater(System.Math.Abs(car.X - start), 8f, "la voiture avance");
+            Assert.LessOrEqual(car.Speed, model.TopSpeed);
+
+            MapPoint ahead = Online.CarState.Direction(car.Heading);
+            var walker = new[] { new MapPoint(car.X + ahead.X * 12f, car.Y + ahead.Y * 12f) };
+            for (int i = 0; i < 100; i++) Online.Drive.Advance(ref car, gas, model, roads, Online.Drive.IsBlockedBy(car, model, walker));
+            Assert.AreEqual(0f, car.Speed, "elle s'arrête seule");
+            Assert.Greater(Online.StreetMap.Distance(car.Place, walker[0]), model.HalfLength, "sans toucher le piéton");
+            for (int i = 0; i < 40; i++) Online.Drive.Advance(ref car, new Online.CarInput { Pedals = -100 }, model, roads, false);
+            Assert.Less(car.Speed, 0f, "marche arrière");
+        }
+
+        [Test]
+        public void Drive_NeverLeavesTheRoadNetwork()
+        {
+            CarModel model = CarModel.All[1];
+            var dice = new System.Random(3);
+            foreach (string id in new[] { "yopougon", "marcory" })
+            {
+                Online.Roads roads = Online.Roads.Of(id);
+                Online.CarState car = roads.ParkNear(Online.StreetMap.Of(id).Spawn);
+                var input = new Online.CarInput();
+                for (int i = 0; i < 600; i++)
+                {
+                    if (i % 15 == 0) input = new Online.CarInput { Pedals = (sbyte)(dice.Next(4) == 0 ? -100 : 100), Wheel = (sbyte)dice.Next(-100, 101) };
+                    Online.Drive.Advance(ref car, input, model, roads, false);
+                    Assert.IsTrue(roads.IsClear(car, model.HalfWidth, model.HalfLength), $"{id}, pas {i}");
+                    if (roads.ExitAt(car.X, car.Y) != null) car = roads.ParkNear(Online.StreetMap.Of(id).Spawn);
+                }
+            }
+        }
     }
 }

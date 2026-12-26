@@ -49,6 +49,16 @@ namespace SimsBabi.Core
             public List<WaveEntry> history = new List<WaveEntry>();
         }
 
+        /// <summary>Permis et voiture (voir Garage).</summary>
+        [Serializable]
+        public sealed class GarageState
+        {
+            public bool hasLicence, isLent;
+            public int examStep, mistakes, examSeed, color;
+            public string car = "";
+            public float fuel, wear, kilometers;
+        }
+
         /// <summary>À augmenter si le format change de façon incompatible.</summary>
         public const int CurrentVersion = 1;
 
@@ -76,6 +86,7 @@ namespace SimsBabi.Core
         public int activeSim, freeDay;
         public int[] freeUsed = new int[3];
         public WaveState wave = new WaveState();
+        public GarageState garage = new GarageState();
 
         /// <summary>Niveau (Education) dans chaque filière, puis la filière en cours, ou -1.</summary>
         public int[] diplomas = new int[StudyField.All.Count];

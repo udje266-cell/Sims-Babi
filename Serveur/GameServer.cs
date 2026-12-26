@@ -168,6 +168,7 @@ namespace SimsBabi.Server
             }
             player.Send(new PacketWriter(ServerMessage.Place).Add($"{player.District.Commune.Name} {player.Instance.Number}").Add(player.District.Commune.Id).Add(""));
             player.Send(Here(player));
+            foreach (Car car in player.Instance.Cars) player.Send(Here(car, player));
             foreach (Player other in player.Instance.Players)
                 if (other != player && CanSee(player, other)) player.Send(Here(other));
             foreach (Officer officer in player.Instance.Officers) player.Send(Here(officer));
@@ -189,6 +190,7 @@ namespace SimsBabi.Server
             // Quitter le jeu en pleine poursuite compte comme une arrestation.
             if (player.IsChased) player.Account.World.Law.Arrest("Tu as disparu en pleine poursuite.");
             foreach (Player visitor in VisitorsOf(player).ToArray()) PutOutside(visitor, $"{player.Account.Name} n'est plus là, sa porte se ferme.");
+            if (player.OwnCar != null) PutAway(player.OwnCar, $"{player.Account.Name} n'est plus là, sa voiture rentre au garage.");
             Leave(player);
             player.Account.World.SetOutside(player.Account.World.Law.IsJailed);
             players.Remove(player.Account.Id);
@@ -215,16 +217,20 @@ namespace SimsBabi.Server
         {
             LeaveHost(player);
             if (player.Instance == null) return;
+            StepOut(player);
             Broadcast(player, new PacketWriter(ServerMessage.PlayerGone).Add(player.Account.Id));
-            player.District.Leave(player.Instance, player);
+            Instance left = player.Instance;
+            player.District.Leave(left, player);
             player.Instance = null;
+            PutAwayForgotten(left);
         }
 
         static PacketWriter Here(Player player) => new PacketWriter(ServerMessage.PlayerHere).Add(new RemotePlayer
         {
             Id = player.Account.Id, Name = player.Account.Name, Look = player.Account.Look, Walk = player.Walk,
             PersonaId = player.Account.World.Persona.Id, JobId = player.Account.World.Job?.Id ?? "", Seat = player.Seat, Dish = player.Dish,
-            Wanted = player.ShownWanted, HomeId = player.Account.World.Commune?.Id ?? ""
+            Wanted = player.ShownWanted, HomeId = player.Account.World.Commune?.Id ?? "",
+            CarId = player.Car?.Id ?? "", CarSeat = (byte)(player.Car != null ? Array.IndexOf(player.Car.Riders, player) : 0)
         });
 
         /// <summary>Un blocage vaut dans les deux sens.</summary>
@@ -274,6 +280,7 @@ namespace SimsBabi.Server
                 case ClientMessage.Move:
                     Move(player, new MapPoint(packet.Float(), packet.Float()));
                     break;
+                case ClientMessage.Drive: DriveCar(player, packet); break;
                 case ClientMessage.Action:
                     var action = new ClientAction { Number = packet.Int(), Kind = (ActionKind)packet.Byte(), Text = packet.Text(), Value = packet.Int() };
                     // Déjà appliquée avant une coupure : on confirme sans la refaire.
@@ -293,11 +300,13 @@ namespace SimsBabi.Server
         }
 
         static bool IsLight(ActionKind kind) => kind == ActionKind.Say || kind == ActionKind.WalkHome || kind == ActionKind.UseFurniture
-            || kind == ActionKind.TalkTo || kind == ActionKind.CancelOrders || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.SayInCall;
+            || kind == ActionKind.TalkTo || kind == ActionKind.CancelOrders || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.SayInCall
+            || kind == ActionKind.Board || kind == ActionKind.LeaveCar || kind == ActionKind.Honk;
 
         void Move(Player player, MapPoint target)
         {
-            if (player.Instance == null) return;
+            if (player.Instance == null || player.Car != null) return;
+            player.Boarding = null;
             player.Walk.At(Now, out MapPoint position, out _);
             MapPoint[] path = StreetMap.Of(player.District.Commune.Id).FindPath(position, target);
             if (path == null) return;
@@ -326,7 +335,7 @@ namespace SimsBabi.Server
 
         void Sit(Player player, int seat)
         {
-            if (player.Instance == null || seat < 0 || seat == player.Seat) return;
+            if (player.Instance == null || player.Car != null || seat < 0 || seat == player.Seat) return;
             StreetMap street = StreetMap.Of(player.District.Commune.Id);
             if (seat >= street.Seats.Count) return;
             // Vaut aussi pour quelqu'un que l'on ne voit pas : la chaise est vraiment occupée.
@@ -422,7 +431,7 @@ namespace SimsBabi.Server
                 SendLife(player);
                 return;
             }
-            if (ApplyPhone(player, action) || ApplyHousing(player, action))
+            if (ApplyPhone(player, action) || ApplyHousing(player, action) || ApplyCar(player, action))
             {
                 SendLife(player);
                 return;
@@ -744,6 +753,7 @@ namespace SimsBabi.Server
             double gameTime = SharedTime.At(utcNow());
             TickPolice(now);
             TickCalls(now);
+            TickCars(now);
             TickVisits();
             foreach (Player player in players.Values.ToArray())
             {

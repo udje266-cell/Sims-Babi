@@ -27,6 +27,8 @@ namespace UnityEngine
         public static float Floor(float v) => MathF.Floor(v);
         public static float Tan(float v) => MathF.Tan(v);
         public static float Sin(float v) => MathF.Sin(v);
+        public static float Sqrt(float v) => MathF.Sqrt(v);
+        public static float LerpAngle(float a, float b, float t) => a + (((b - a) % 360f + 540f) % 360f - 180f) * Clamp01(t);
         public const float PI = MathF.PI;
         public const float Rad2Deg = 180f / MathF.PI;
         public static float Atan2(float y, float x) => MathF.Atan2(y, x);
@@ -388,6 +390,8 @@ namespace UnityEngine
         public bool Changed;
         public Material() { }
         public void SetFloat(string property, float value) { }
+        public bool HasProperty(string property) => false;
+        public void SetColor(string property, Color value) => color = value;
         public Material(Material source) { name = source.name; color = source.color; mainTexture = source.mainTexture; Changed = true; }
     }
 
@@ -414,6 +418,7 @@ namespace UnityEngine
     {
         Material[] materials = new Material[1];
         public Rendering.ShadowCastingMode shadowCastingMode;
+        public Material material => materials[0] = materials[0] is { } shared ? new Material(shared) : new Material();
         public Material sharedMaterial { get => materials[0]; set => materials[0] = value; }
         public Material[] sharedMaterials { get => (Material[])materials.Clone(); set => materials = value; }
     }
@@ -495,7 +500,14 @@ namespace UnityEngine
     }
     public enum CameraClearFlags { SolidColor }
     public enum LightShadows { Soft }
-    public class Light : Behaviour { public float intensity; public Color color; public LightShadows shadows; }
+    public enum LightType { Spot, Directional, Point }
+    public class Light : Behaviour { public float intensity, range, spotAngle; public Color color; public LightShadows shadows; public LightType type; }
+    public class AudioClip : Object
+    {
+        public static AudioClip Create(string name, int samples, int channels, int frequency, bool stream) => new() { name = name };
+        public bool SetData(float[] data, int offset) => true;
+    }
+    public class AudioSource : Behaviour { public float spatialBlend, maxDistance; public AudioClip clip; public void Play() { } }
     public enum FogMode { Linear }
     public static class RenderSettings
     {
@@ -520,6 +532,8 @@ namespace UnityEngine
         static readonly Dictionary<string, string> Values = new();
         public static string GetString(string key, string fallback) => Values.GetValueOrDefault(key, fallback);
         public static void SetString(string key, string value) => Values[key] = value;
+        public static int GetInt(string key, int fallback) => Values.TryGetValue(key, out string value) ? int.Parse(value) : fallback;
+        public static void SetInt(string key, int value) => Values[key] = value.ToString();
         public static void Save() { }
     }
     public static class Random { public static int Range(int a, int b) => System.Random.Shared.Next(a, b); }
@@ -690,6 +704,7 @@ namespace UnityEngine.EventSystems
     }
     public interface IPointerClickHandler { void OnPointerClick(PointerEventData eventData); }
     public interface IPointerDownHandler { void OnPointerDown(PointerEventData eventData); }
+    public interface IPointerUpHandler { void OnPointerUp(PointerEventData eventData); }
     public interface IDragHandler { void OnDrag(PointerEventData eventData); }
     public class PointerEventData { public Camera pressEventCamera; public Vector2 position; public PointerEventData(EventSystem system) { } }
     public struct RaycastResult { public GameObject gameObject; }

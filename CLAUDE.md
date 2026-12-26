@@ -36,6 +36,14 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - Un propriétaire ne paie que l'eau et le courant. Après deux mois impayés, on lui coupe le courant ; on ne l'expulse pas.
   - Résidences à la nuit, une nuit = une journée de jeu. Remise de 10 % dès 3 nuits, 20 % dès 7, 14 nuits au plus. Partir plus tôt n'est pas remboursé.
   - Acheter un terrain et construire reste à faire.
+- Conduite (étape 6) : prix et réglages proposés, que le créateur peut changer.
+  - Permis : cinq questions, une erreur permise, 25 000 F l'essai.
+  - En attendant les concessionnaires, trois voitures d'occasion s'achètent depuis la rue : Expresso 750 000 F, Désiré 1 200 000 F, Karité 2 000 000 F. Une seule voiture par joueur, reprise à 70 % moins l'usure.
+  - Essence : 820 F le litre à la station, 1 000 F en bidon ailleurs. Réparation 1 200 F par point d'usure, peinture 25 000 F.
+  - Seuls les amis du propriétaire montent. Il choisit de leur laisser le volant ou non, et reprend sa voiture quand il veut.
+  - La route qui sort d'une commune mène à la commune voisine, avec tous les passagers.
+  - Limite de 40 km/h, tolérance de 5. Un policier à moins de 20 mètres met 10 000 F d'amende, une fois par minute au plus.
+  - Reste à faire : feux, bouchons, péage, moto, gbaka et woro-woro, police en voiture.
 
 # VISION
 Jeu mobile Android en 3D, en ligne, toujours en paysage, sous Unity 6. Une simulation de vie à Abidjan : créer son personnage, se loger, travailler, conduire, se faire des amis. Référence de style et de profondeur : Les Sims 3 sur mobile. Personnages, objets, logos et noms originaux, aucune marque réelle.

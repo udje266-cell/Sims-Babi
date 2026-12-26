@@ -924,5 +924,172 @@ namespace SimsBabi.Server.Tests
                     Assert.That(street.FindPath(street.Spawn, place.Entrance), Is.Not.Null, commune.Id + " : " + place.Name);
             }
         }
+
+        // ---------------------------------------------------------------- Voitures
+
+        /// <summary>Permis en poche et voiture achetée, garée dans la rue.</summary>
+        void GetCar(Phone phone)
+        {
+            Garage garage = phone.World.Garage;
+            phone.World.Earn(2000000);
+            GetLicence(phone);
+            Do(phone, ActionKind.BuyCar, "expresso", 3);
+            Assert.That(garage.Car, Is.Not.Null);
+            Do(phone, ActionKind.TakeCar);
+            Assert.That(phone.Player.OwnCar, Is.Not.Null);
+        }
+
+        void GetLicence(Phone phone)
+        {
+            Garage garage = phone.World.Garage;
+            phone.World.Earn(Garage.ExamPrice);
+            Do(phone, ActionKind.StartExam);
+            while (garage.ExamStep > 0)
+                Do(phone, ActionKind.AnswerExam, "", garage.ExamStep * 4 + Enumerable.Range(0, RoadQuestion.Choices).First(i => RoadQuestion.IsRight(i, garage.Shuffle)));
+            Assert.That(garage.HasLicence);
+        }
+
+        void Board(Phone phone, Phone owner, bool drives)
+        {
+            Do(phone, ActionKind.Board, owner.Id, drives ? 1 : 0);
+            for (int i = 0; i < 60 && phone.Player.Boarding != null; i++) Wait(1);
+        }
+
+        /// <summary>Conduit pendant une durée, comme le fait le téléphone : quatre pas par paquet.</summary>
+        void DriveFor(Phone phone, float seconds, int pedals, ref int step)
+        {
+            // Une patrouille qui passe devant ferait freiner la voiture.
+            phone.Player.Instance.Officers.Clear();
+            for (float t = 0f; t < seconds; t += 0.2f)
+            {
+                var packet = new PacketWriter(ClientMessage.Drive).Add(step + 1).Add((byte)4);
+                for (int i = 0; i < 4; i++) packet.Add((byte)(sbyte)pedals).Add((byte)0);
+                step += 4;
+                now = now.AddSeconds(0.2);
+                server.Receive(phone.Player, Read(packet));
+            }
+        }
+
+        [Test]
+        public void Car_IsDrivenWithAFriendOnBoard()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi"), yao = JoinStreet("Yao");
+            Befriend(aya, koffi);
+            GetCar(aya);
+            Car car = aya.Player.OwnCar;
+            Board(yao, aya, false);
+            Assert.That(yao.Player.Car, Is.Null, "seuls les amis montent");
+            Board(koffi, aya, false);
+            Board(aya, aya, true);
+            Assert.That(car.Driver, Is.SameAs(aya.Player));
+            Assert.That(koffi.Player.Car, Is.SameAs(car));
+
+            yao.Player.Walk = Walk.Standing(StreetMap.Of("yopougon").Places[0].Entrance, 0);
+            CarState before = car.State;
+            float fuel = aya.World.Garage.Fuel;
+            yao.Packets.Clear();
+            int step = 0;
+            DriveFor(aya, 2f, 100, ref step);
+            Assert.That(StreetMap.Distance(before.Place, car.State.Place), Is.GreaterThan(1.5f));
+            Assert.That(aya.World.Garage.Fuel, Is.LessThan(fuel));
+            Assert.That(yao.All(ServerMessage.CarMoves), Is.Not.Empty, "les passants voient rouler la voiture");
+            koffi.Player.Walk.At(new DateTimeOffset(now).ToUnixTimeMilliseconds(), out MapPoint seat, out _);
+            Assert.That(StreetMap.Distance(seat, car.State.Place), Is.LessThan(0.1f), "le passager suit");
+
+            Do(koffi, ActionKind.LeaveCar);
+            Assert.That(koffi.Player.Car, Is.SameAs(car), "on ne descend pas en marche");
+            DriveFor(aya, 3f, -100, ref step);
+            DriveFor(aya, 2f, 0, ref step);
+            Do(koffi, ActionKind.LeaveCar);
+            Assert.That(koffi.Player.Car, Is.Null);
+            Assert.That(StreetMap.Of("yopougon").IsFree(koffi.Player.Walk.End));
+        }
+
+        [Test]
+        public void Car_IsNeverFasterThanTheClock()
+        {
+            Phone aya = JoinStreet("Aya");
+            GetCar(aya);
+            Board(aya, aya, true);
+            CarState before = aya.Player.Car.State;
+            for (int i = 0; i < 100; i++)
+            {
+                var packet = new PacketWriter(ClientMessage.Drive).Add(i * 4 + 1).Add((byte)4);
+                for (int j = 0; j < 4; j++) packet.Add((byte)100).Add((byte)0);
+                server.Receive(aya.Player, Read(packet));
+            }
+            // Vingt secondes de gestes reçues d'un coup : une seule est comptée.
+            Assert.That(StreetMap.Distance(before.Place, aya.Player.Car.State.Place), Is.LessThan(4f));
+        }
+
+        [Test]
+        public void Car_IsLentAndTakenBack()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
+            Befriend(aya, koffi);
+            GetCar(aya);
+            Board(koffi, aya, true);
+            Assert.That(koffi.Player.Car, Is.Null, "il faut le permis");
+            GetLicence(koffi);
+            Board(koffi, aya, true);
+            Assert.That(koffi.Player.Car, Is.Null, "Aya ne prête pas le volant");
+            Do(aya, ActionKind.LendCar, "", 1);
+            Board(koffi, aya, true);
+            Assert.That(koffi.Player.Car.Driver, Is.SameAs(koffi.Player));
+
+            Do(aya, ActionKind.GoHome);
+            Assert.That(aya.Player.OwnCar, Is.Not.Null, "l'ami continue sans elle");
+            Do(aya, ActionKind.StoreCar);
+            Assert.That(koffi.Player.Car, Is.Null);
+            Assert.That(aya.Player.OwnCar, Is.Null);
+            Assert.That(koffi.All(ServerMessage.CarGone), Is.Not.Empty);
+        }
+
+        [Test]
+        public void Car_GoesToTheNextCommuneWithEveryoneOnBoard()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi"), yao = JoinStreet("Yao");
+            Befriend(aya, koffi);
+            GetCar(aya);
+            Board(koffi, aya, false);
+            Board(aya, aya, true);
+            RoadExit exit = Roads.Of("yopougon").Exits.First(way => way.To == "attecoube");
+            aya.Player.Car.State = new CarState { X = exit.Place.X - 3f, Y = exit.Place.Y, Heading = 90f, Speed = 8f };
+            yao.Packets.Clear();
+            int step = 0;
+            DriveFor(aya, 1f, 100, ref step);
+
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("attecoube"));
+            Assert.That(koffi.Player.Instance, Is.SameAs(aya.Player.Instance));
+            Assert.That(koffi.Player.Car, Is.SameAs(aya.Player.OwnCar));
+            Assert.That(aya.Player.Instance.Cars, Has.Count.EqualTo(1));
+            Assert.That(yao.All(ServerMessage.PlayerGone), Has.Count.EqualTo(2));
+            Assert.That(yao.All(ServerMessage.CarGone), Has.Count.EqualTo(1));
+            Do(koffi, ActionKind.GoHome);
+            Assert.That(koffi.Player.Car, Is.Null);
+        }
+
+        [Test]
+        public void Car_StopsForWalkers_AndWhenItsDriverIsCutOff()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
+            GetCar(aya);
+            Board(aya, aya, true);
+            Car car = aya.Player.Car;
+            car.State = Roads.Of("yopougon").ParkNear(new MapPoint(20f, 14.5f));
+            MapPoint ahead = CarState.Direction(car.State.Heading);
+            koffi.Player.Walk = Walk.Standing(new MapPoint(car.State.X + ahead.X * 6f, car.State.Y + ahead.Y * 6f), 0);
+            int step = 0;
+            DriveFor(aya, 4f, 100, ref step);
+            Assert.That(StreetMap.Distance(car.State.Place, koffi.Player.Walk.End), Is.GreaterThan(car.Garage.Car.HalfLength));
+
+            koffi.Player.Walk = Walk.Standing(StreetMap.Of("yopougon").Spawn, 0);
+            car.State.Speed = 5f;
+            Wait(3);
+            Assert.That(car.State.Speed, Is.Zero, "sans nouvelles du téléphone, la voiture s'arrête");
+            server.Disconnect(aya.Player, aya);
+            Wait(120);
+            Assert.That(car.Instance.Cars, Is.Empty, "la voiture d'une absente rentre au garage");
+        }
     }
 }

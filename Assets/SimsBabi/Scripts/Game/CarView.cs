@@ -1,0 +1,212 @@
+using System.Collections.Generic;
+using SimsBabi.Core.Online;
+using UnityEngine;
+
+namespace SimsBabi.Game
+{
+    /// <summary>Une voiture de la rue, à la couleur de son propriétaire. Elle s'incline dans les virages et au freinage.</summary>
+    public sealed class CarView : MonoBehaviour
+    {
+        const float LeanDegrees = 2.2f, PitchDegrees = 1.6f, Softness = 7f, HornSeconds = 0.5f;
+        const float WheelBase = 2.5f, MaxSteer = 32f, WheelTurns = 5f, BrakingRate = -2.5f;
+        const float LampRange = 22f, LampAngle = 62f;
+
+        /// <summary>Places du modèle, dans l'ordre de RemotePlayer.CarSeat.</summary>
+        static readonly string[] SeatNames = { "place_conducteur", "place_avant", "place_arriere_gauche", "place_arriere_droite" };
+        static readonly Color TailOff = new Color(0.35f, 0.02f, 0.02f), TailOn = new Color(1f, 0.12f, 0.08f);
+
+        readonly List<Material> paints = new List<Material>();
+        readonly List<Transform> wheels = new List<Transform>(), steering = new List<Transform>();
+        readonly Transform[] seats = new Transform[SeatNames.Length];
+        Material tail;
+        Shapes shapes;
+        Transform body;
+        Light lamp;
+        AudioSource horn;
+        string shownModel = "";
+        int shownColor = -1;
+        float lean, pitch, lastHeading, lastSpeed, rolled, steer;
+        bool isBraking;
+
+        public RemoteCar Car { get; private set; }
+        public CarState State { get; private set; }
+
+        public void Initialize(RemoteCar car, Shapes sharedShapes)
+        {
+            shapes = sharedShapes;
+            var lights = new GameObject("Phares");
+            lights.transform.SetParent(transform, false);
+            lights.transform.localPosition = new Vector3(0f, 0.8f, 1.9f);
+            lights.transform.localRotation = Quaternion.Euler(12f, 0f, 0f);
+            lamp = lights.AddComponent<Light>();
+            lamp.type = LightType.Spot;
+            lamp.range = LampRange;
+            lamp.spotAngle = LampAngle;
+            lamp.intensity = 3f;
+            lamp.color = new Color(1f, 0.95f, 0.8f);
+            lamp.enabled = false;
+            Refresh(car);
+            State = car.At(0);
+            lastHeading = State.Heading;
+        }
+
+        /// <summary>Le serveur renvoie un nouvel objet à chaque reconnexion : la voiture dessinée, elle, reste.</summary>
+        public void Refresh(RemoteCar car)
+        {
+            Car = car;
+            if (car.Model.File != shownModel)
+            {
+                if (body != null) Destroy(body.gameObject);
+                // Les objets du jeu regardent vers -Z, la voiture avance vers +Z.
+                body = shapes.AddModel(transform, car.Model.File, Vector3.zero, 180f).transform;
+                shownModel = car.Model.File;
+                shownColor = -1;
+                wheels.Clear();
+                steering.Clear();
+                System.Array.Clear(seats, 0, seats.Length);
+                FindParts(body);
+            }
+            if (car.Color == shownColor) return;
+            shownColor = car.Color;
+            Paint(CarMenu.Paints[car.Color % CarMenu.Paints.Length]);
+        }
+
+        /// <summary>Repeint la carrosserie, et garde les feux à part pour les allumer au freinage.</summary>
+        void Paint(Color color)
+        {
+            Material coat = null;
+            tail = null;
+            ClearPaint();
+            foreach (Renderer part in body.gameObject.GetComponentsInChildren<Renderer>())
+            {
+                Material[] skins = part.sharedMaterials;
+                for (int i = 0; i < skins.Length; i++)
+                {
+                    if (skins[i] == null) continue;
+                    if (skins[i].name.StartsWith("Peinture")) skins[i] = coat = coat != null ? coat : Copy(skins[i], color);
+                    else if (skins[i].name.StartsWith("Feu")) skins[i] = tail = tail != null ? tail : Copy(skins[i], TailOff);
+                }
+                part.sharedMaterials = skins;
+            }
+        }
+
+        /// <summary>Une copie propre à cette voiture : les autres gardent leur couleur.</summary>
+        Material Copy(Material source, Color color)
+        {
+            var copy = new Material(source);
+            Tint(copy, color);
+            paints.Add(copy);
+            return copy;
+        }
+
+        /// <summary>Les matériaux des fichiers glTF ont leur propre nom de couleur.</summary>
+        static void Tint(Material material, Color color)
+        {
+            if (material.HasProperty("baseColorFactor")) material.SetColor("baseColorFactor", color);
+            else material.color = color;
+        }
+
+        void ClearPaint()
+        {
+            foreach (Material paint in paints) Destroy(paint);
+            paints.Clear();
+        }
+
+        /// <summary>Retrouve les roues, le volant et les places, dans chaque version du modèle.</summary>
+        void FindParts(Transform parent)
+        {
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                Transform part = parent.GetChild(i);
+                string partName = part.name;
+                if (partName.StartsWith("roue_")) wheels.Add(part);
+                else if (partName == "volant") steering.Add(part);
+                int seat = System.Array.IndexOf(SeatNames, partName);
+                if (seat >= 0 && seats[seat] == null) seats[seat] = part;
+                FindParts(part);
+            }
+        }
+
+        /// <summary>Le coussin d'une place, ou null si le modèle ne l'a pas.</summary>
+        public Transform SeatOf(int seat) => seat < seats.Length ? seats[seat] : null;
+
+        void OnDestroy() => ClearPaint();
+
+        public void Tick(long now, bool isDark)
+        {
+            State = Car.At(now);
+            transform.localPosition = new Vector3(State.X, 0f, State.Y);
+            transform.localRotation = Quaternion.Euler(0f, State.Heading, 0f);
+
+            float seconds = Mathf.Max(Time.deltaTime, 0.001f), ease = 1f - Mathf.Exp(-Softness * seconds);
+            float turning = Drive.Between(lastHeading, State.Heading) / seconds, pushing = (State.Speed - lastSpeed) / seconds;
+            lean = Mathf.Lerp(lean, Mathf.Clamp(turning * State.Speed / 300f, -1f, 1f), ease);
+            pitch = Mathf.Lerp(pitch, Mathf.Clamp(-pushing / 8f, -1f, 1f), ease);
+            lastHeading = State.Heading;
+            lastSpeed = State.Speed;
+            body.localRotation = Quaternion.Euler(pitch * PitchDegrees, 0f, lean * LeanDegrees) * Quaternion.Euler(0f, 180f, 0f);
+
+            TurnWheels(turning, seconds, ease);
+            bool brakes = pushing < BrakingRate || isBraking && pushing < 0f;
+            if (brakes != isBraking && tail != null) Tint(tail, brakes ? TailOn : TailOff);
+            isBraking = brakes;
+
+            // Une voiture garée n'éclaire pas : un téléphone ne dessine que quelques lampes à la fois.
+            bool isLit = isDark && (Car.IsMine || Mathf.Abs(State.Speed) > 0.5f);
+            if (lamp.enabled != isLit) lamp.enabled = isLit;
+        }
+
+        /// <summary>Les roues suivent la route ; celles de devant et le volant montrent le virage.</summary>
+        void TurnWheels(float turning, float seconds, float ease)
+        {
+            float wanted = Mathf.Abs(State.Speed) < 0.5f ? 0f : Mathf.Atan2(turning * Mathf.Deg2Rad * WheelBase, State.Speed) * Mathf.Rad2Deg;
+            // En marche arrière, l'angle se lit à l'envers.
+            if (State.Speed < 0f) wanted = wanted > 0f ? wanted - 180f : wanted + 180f;
+            steer = Mathf.Lerp(steer, Mathf.Clamp(wanted, -MaxSteer, MaxSteer), ease);
+            rolled += State.Speed * seconds;
+            foreach (Transform wheel in wheels)
+            {
+                float radius = Mathf.Max(0.2f, wheel.localPosition.y), angle = -rolled / radius * Mathf.Rad2Deg % 360f;
+                wheel.localRotation = Quaternion.Euler(0f, wheel.name.StartsWith("roue_avant") ? steer : 0f, 0f) * Quaternion.Euler(angle, 0f, 0f);
+            }
+            foreach (Transform rim in steering) rim.localRotation = Quaternion.AngleAxis(steer * WheelTurns, new Vector3(0f, 0.42f, 0.91f));
+        }
+
+        /// <summary>Un klaxon à deux notes, fabriqué une fois.</summary>
+        public void Honk()
+        {
+            if (horn == null)
+            {
+                horn = gameObject.AddComponent<AudioSource>();
+                horn.spatialBlend = 1f;
+                horn.maxDistance = 60f;
+                horn.clip = MakeHorn();
+            }
+            horn.Play();
+        }
+
+        static AudioClip shared;
+
+        static AudioClip MakeHorn()
+        {
+            if (shared != null) return shared;
+            const int rate = 22050;
+            var samples = new float[(int)(rate * HornSeconds)];
+            for (int i = 0; i < samples.Length; i++)
+            {
+                float time = i / (float)rate, edge = Mathf.Min(1f, Mathf.Min(time, HornSeconds - time) * 40f);
+                float Note(float pitchHz) => Mathf.Sin(time * pitchHz * 2f * Mathf.PI) + 0.4f * Mathf.Sin(time * pitchHz * 4f * Mathf.PI);
+                samples[i] = (Note(420f) + Note(528f)) * 0.18f * edge;
+            }
+            shared = AudioClip.Create("Klaxon", samples.Length, 1, rate, false);
+            shared.SetData(samples, 0);
+            return shared;
+        }
+
+        public bool IsHit(Ray ray, out float distance)
+        {
+            var bounds = new Bounds(transform.position + Vector3.up * 0.8f, new Vector3(3f, 1.6f, 3f));
+            return bounds.IntersectRay(ray, out distance);
+        }
+    }
+}

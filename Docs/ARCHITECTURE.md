@@ -70,6 +70,17 @@ Le protocole passe à la version 8 : les anciennes versions du jeu ne peuvent pl
 
 Le protocole passe à la version 9.
 
+## Conduite
+- `Drive` fait avancer une voiture par pas de 50 ms. Le téléphone du conducteur et le serveur font le même calcul : la voiture répond tout de suite, le serveur garde le dernier mot.
+- Le téléphone envoie ses gestes (pédales et volant), quatre pas par paquet, cinq fois par seconde. Le serveur les applique, dans la limite du temps écoulé, puis renvoie la position. Le téléphone repart de cette position et refait les gestes que le serveur n'a pas encore vus (`RemoteCar`).
+- Les autres joueurs voient la voiture avec 0,35 seconde de retard, ce qui la garde fluide.
+- `Roads` lit le plan de la rue : sol roulable, places de stationnement reliées entre elles, sorties vers les communes voisines. Changer un plan peut fermer une sortie : le test `Roads_LeadSomewhereAndBack` le dit.
+- Les voitures des joueurs se traversent. Une voiture freine seule devant un joueur ou un policier à pied ; les objets du décor l'arrêtent.
+- Sans nouvelles du conducteur pendant une seconde, la voiture s'arrête. Un propriétaire déconnecté récupère sa voiture au garage.
+- Les pièces des modèles sont retrouvées par leur nom : `roue_*`, `volant`, `place_*`, et les matériaux `Peinture` et `Feu`.
+
+Le protocole passe à la version 10. L'autre branche utilise aussi ce numéro : après la réunion, il faudra au moins 11.
+
 ## Comptes
 
 Le téléphone garde un secret, dont le serveur ne connaît que l'empreinte. Pour ne pas tout perdre avec le téléphone, le joueur lie son compte à Google :

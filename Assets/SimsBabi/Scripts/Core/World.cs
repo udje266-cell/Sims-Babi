@@ -101,6 +101,7 @@ namespace SimsBabi.Core
         public int DaysWorked { get; private set; }
         /// <summary>Recherche, prison et casier.</summary>
         public Law Law { get; }
+        public Garage Garage { get; }
         public Phone Phone { get; }
 
         /// <summary>Compte de paiement, ouvert avec la première puce.</summary>
@@ -157,6 +158,7 @@ namespace SimsBabi.Core
             Grid = new HouseGrid(HomeTemplate.LotWidth, HomeTemplate.LotHeight);
             Player = new SimAgent(this, playerName, HomeTemplate.Entrance, false);
             Law = new Law(this);
+            Garage = new Garage(this);
             sims.Add(Player);
             lastDay = Clock.Day;
             ScheduleNextEvent();
@@ -928,6 +930,12 @@ namespace SimsBabi.Core
             return seized;
         }
 
+        /// <summary>Une amende : payée si possible, sinon ajoutée aux factures en retard.</summary>
+        internal void PayFine(int amount)
+        {
+            if (!TryPay(amount, "Amende") && HasHome) Debt += amount;
+        }
+
         public void Notify(string message) => Message?.Invoke(message);
 
         // ---------------------------------------------------------------- Sauvegarde
@@ -951,6 +959,7 @@ namespace SimsBabi.Core
             Law.SaveTo(data);
             Phone.SaveTo(data);
             Wave.SaveTo(data);
+            Garage.SaveTo(data);
             data.dirtyMoney = DirtyMoney;
             data.homeOpen = IsHomeOpen;
             data.lendsBedAndShower = LendsBedAndShower;
@@ -1018,6 +1027,7 @@ namespace SimsBabi.Core
             Friendship = data.friendship;
             Persona = Persona.Find(data.persona);
             Law.LoadFrom(data);
+            Garage.LoadFrom(data);
             wishes.Clear();
             foreach (SaveData.WishState saved in data.wishes)
             {

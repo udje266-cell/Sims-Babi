@@ -1,0 +1,369 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using SimsBabi.Core;
+using SimsBabi.Core.Online;
+
+namespace SimsBabi.Server
+{
+    /// <summary>La voiture d'un joueur, sortie dans une rue. Un joueur n'en a qu'une : elle porte son identifiant.</summary>
+    public sealed class Car
+    {
+        public Player Owner;
+        public Instance Instance;
+        public District District;
+        public CarState State;
+
+        /// <summary>Le conducteur en premier. Une place vide vaut null.</summary>
+        public Player[] Riders;
+
+        /// <summary>Dernier pas de conduite appliqué, et l'heure de ce pas.</summary>
+        public int LastStep;
+        public long Time;
+
+        /// <summary>Pas que le conducteur peut encore faire : personne ne roule plus vite que l'horloge.</summary>
+        public float Credit;
+        public long CreditAt, HeardAt, NextFine, NextHonk;
+
+        public string Id => Owner.Account.Id;
+        public Garage Garage => Owner.Account.World.Garage;
+        public Player Driver => Riders[0];
+        public bool IsEmpty => Array.TrueForAll(Riders, rider => rider == null);
+    }
+
+    /// <summary>Les voitures dans la rue. Le téléphone du conducteur envoie ses gestes, le serveur calcule la route.</summary>
+    public sealed partial class GameServer
+    {
+        const float BoardMeters = 3f, StationMeters = 9f;
+        const float MaxCredit = 40f, FirstCredit = 20f;
+        const int SilentMilliseconds = 1000, HonkMilliseconds = 700, FineMilliseconds = 60000;
+        const float SpeedingSpeed = (Garage.SpeedLimit + 5) / 3.6f;
+
+        /// <summary>Traite une demande de voiture. Faux si l'action n'en est pas une.</summary>
+        bool ApplyCar(Player player, ClientAction action)
+        {
+            Garage garage = player.Account.World.Garage;
+            switch (action.Kind)
+            {
+                case ActionKind.StartExam: garage.StartExam(); return true;
+                case ActionKind.AnswerExam: garage.Answer(action.Value >> 2, action.Value & 3); return true;
+                case ActionKind.BuyCar:
+                    CarModel model = CarModel.Find(action.Text);
+                    if (model != null) garage.Buy(model, action.Value);
+                    return true;
+                case ActionKind.SellCar:
+                    if (player.OwnCar != null) PutAway(player.OwnCar, "La voiture est vendue.");
+                    garage.Sell();
+                    return true;
+                case ActionKind.Refuel: garage.Refuel(IsAtStation(player.OwnCar)); return true;
+                case ActionKind.RepairCar: garage.Repair(); return true;
+                case ActionKind.PaintCar:
+                    if (garage.Paint(action.Value) && player.OwnCar != null) ShowCar(player.OwnCar);
+                    return true;
+                case ActionKind.LendCar:
+                    garage.Lend(action.Value == 1);
+                    if (player.OwnCar != null) ShowCar(player.OwnCar);
+                    return true;
+                case ActionKind.TakeCar: TakeCar(player); return true;
+                case ActionKind.StoreCar:
+                    if (player.OwnCar != null) PutAway(player.OwnCar, $"{player.Account.Name} a repris sa voiture.");
+                    return true;
+                case ActionKind.Board: StartBoarding(player, action.Text, action.Value == 1); return true;
+                case ActionKind.LeaveCar: LeaveCar(player); return true;
+                case ActionKind.Honk: Honk(player); return true;
+                default: return false;
+            }
+        }
+
+        static bool IsAtStation(Car car) => car != null
+            && StreetMap.Of(car.District.Commune.Id).Props.Any(prop => prop.Model == "station" && StreetMap.Distance(car.State.Place, new MapPoint(prop.X, prop.Y)) < StationMeters);
+
+        // ---------------------------------------------------------------- Sortir et ranger
+
+        void TakeCar(Player player)
+        {
+            if (player.Account.World.Garage.Car == null || player.Instance == null || player.District.Commune == Prison) return;
+            if (player.OwnCar != null)
+            {
+                if (player.OwnCar.Instance == player.Instance)
+                {
+                    player.Notify("Ta voiture est déjà dans cette rue.");
+                    return;
+                }
+                if (!player.OwnCar.IsEmpty)
+                {
+                    player.Notify("Un ami roule avec. Reprends-la d'abord.");
+                    return;
+                }
+                PutAway(player.OwnCar, "");
+            }
+            player.Walk.At(Now, out MapPoint position, out _);
+            var car = new Car
+            {
+                Owner = player, Instance = player.Instance, District = player.District, Riders = new Player[player.Account.World.Garage.Car.Seats],
+                State = Roads.Of(player.District.Commune.Id).ParkNear(position), Time = Now, HeardAt = Now
+            };
+            player.OwnCar = car;
+            player.Instance.Cars.Add(car);
+            ShowCar(car);
+            player.Notify("Ta voiture est garée tout près.");
+        }
+
+        /// <summary>Renvoie la voiture au garage ; ceux qui sont dedans descendent sur place.</summary>
+        void PutAway(Car car, string reason)
+        {
+            foreach (Player rider in car.Riders.ToArray())
+            {
+                if (rider == null) continue;
+                StepOut(rider);
+                ShowToAll(rider);
+                if (rider != car.Owner && reason.Length > 0) rider.Notify(reason);
+            }
+            car.Instance.Cars.Remove(car);
+            car.Owner.OwnCar = null;
+            SendAll(car.Instance, new PacketWriter(ServerMessage.CarGone).Add(car.Id));
+        }
+
+        /// <summary>Une voiture vide ne reste pas dans une rue où son propriétaire n'est plus.</summary>
+        void PutAwayForgotten(Instance instance)
+        {
+            foreach (Car car in instance.Cars.ToArray())
+                if (car.IsEmpty && car.Owner.Instance != instance) PutAway(car, "");
+        }
+
+        /// <summary>La voiture telle qu'un joueur la voit ; le nom d'un propriétaire bloqué reste caché.</summary>
+        static PacketWriter Here(Car car, Player viewer) => new PacketWriter(ServerMessage.CarHere).Add(car.Id)
+            .Add(viewer == car.Owner || CanSee(viewer, car.Owner) ? car.Owner.Account.Name : "").Add(car.Garage.Car.Id).Add((byte)car.Garage.Color)
+            .Add((byte)(car.Garage.IsLent ? 1 : 0)).Add(car.LastStep).Add(car.Time).Add(car.State);
+
+        static void ShowCar(Car car)
+        {
+            foreach (Player player in car.Instance.Players) player.Send(Here(car, player));
+        }
+
+        // ---------------------------------------------------------------- Monter et descendre
+
+        /// <summary>Marche jusqu'à la voiture, puis monte à l'arrivée (voir TickCars).</summary>
+        void StartBoarding(Player player, string ownerId, bool wantsToDrive)
+        {
+            Car car = player.Instance?.Cars.Find(other => other.Id == ownerId);
+            if (car == null || player.Car != null) return;
+            string problem = WhyCannotBoard(player, car, wantsToDrive);
+            if (problem != null)
+            {
+                player.Notify(problem + ".");
+                return;
+            }
+            player.Walk.At(Now, out MapPoint position, out _);
+            player.Boarding = car;
+            player.WantsToDrive = wantsToDrive;
+            if (StreetMap.Distance(position, car.State.Place) <= BoardMeters) Board(player);
+            else
+            {
+                Move(player, Roads.Of(player.District.Commune.Id).StepOut(car.State, wantsToDrive ? 0 : 1));
+                // Move annule une montée en cours : celle-ci commence avec ce trajet.
+                player.Boarding = car;
+            }
+        }
+
+        static string WhyCannotBoard(Player player, Car car, bool wantsToDrive)
+        {
+            bool isOwner = player == car.Owner;
+            if (!isOwner && !car.Owner.Account.Friends.Contains(player.Account.Id)) return "Seuls ses amis peuvent monter";
+            if (car.Riders.Any(rider => rider != null && !CanSee(player, rider))) return "Il n'y a plus de place";
+            if (Math.Abs(car.State.Speed) > 0.5f) return "Attends que la voiture s'arrête";
+            if (!wantsToDrive) return Array.IndexOf(car.Riders, null, 1) < 0 ? "Il n'y a plus de place" : null;
+            if (car.Driver != null) return $"{car.Driver.Account.Name} est déjà au volant";
+            if (!player.Account.World.Garage.HasLicence) return "Il faut le permis pour conduire";
+            return isOwner || car.Garage.IsLent ? null : $"{car.Owner.Account.Name} ne prête pas le volant";
+        }
+
+        void Board(Player player)
+        {
+            Car car = player.Boarding;
+            player.Boarding = null;
+            if (car == null || car.Instance != player.Instance || !car.Instance.Cars.Contains(car)) return;
+            string problem = WhyCannotBoard(player, car, player.WantsToDrive);
+            if (problem != null)
+            {
+                player.Notify(problem + ".");
+                return;
+            }
+            int seat = player.WantsToDrive ? 0 : Array.IndexOf(car.Riders, null, 1);
+            car.Riders[seat] = player;
+            player.Car = car;
+            player.Seat = RemotePlayer.NoSeat;
+            player.Dish = 0;
+            player.Walk = Walk.Standing(car.State.Place, Now);
+            if (seat == 0) RestartDriving(car);
+            ShowToAll(player);
+            if (seat == 0 && !car.Garage.CanRun) player.Notify(car.Garage.IsBroken ? "Elle est en panne. Il faut la réparer." : "Le réservoir est vide.");
+        }
+
+        void RestartDriving(Car car)
+        {
+            car.LastStep = 0;
+            car.Time = car.CreditAt = car.HeardAt = Now;
+            car.Credit = FirstCredit;
+            ShowCar(car);
+        }
+
+        void LeaveCar(Player player)
+        {
+            if (player.Car == null) return;
+            if (Math.Abs(player.Car.State.Speed) > 0.5f)
+            {
+                player.Notify("Attends l'arrêt pour descendre.");
+                return;
+            }
+            StepOut(player);
+            ShowToAll(player);
+            PutAwayForgotten(player.Instance);
+        }
+
+        /// <summary>Fait descendre un joueur, sans prévenir les téléphones.</summary>
+        void StepOut(Player player)
+        {
+            player.Boarding = null;
+            Car car = player.Car;
+            if (car == null) return;
+            int seat = Array.IndexOf(car.Riders, player);
+            car.Riders[seat] = null;
+            player.Car = null;
+            player.Walk = Walk.Standing(Roads.Of(car.District.Commune.Id).StepOut(car.State, seat), Now);
+            if (seat == 0 && car.State.Speed != 0f) Halt(car);
+        }
+
+        void Halt(Car car)
+        {
+            car.State.Speed = 0f;
+            car.Time = Now;
+            SendMove(car);
+        }
+
+        void Honk(Player player)
+        {
+            Car car = player.Car;
+            if (car == null || car.Driver != player || Now < car.NextHonk) return;
+            car.NextHonk = Now + HonkMilliseconds;
+            SendAll(car.Instance, new PacketWriter(ServerMessage.Honk).Add(car.Id));
+        }
+
+        // ---------------------------------------------------------------- Rouler
+
+        /// <summary>Applique les gestes du conducteur, pas à pas.</summary>
+        void DriveCar(Player player, PacketReader packet)
+        {
+            int first = packet.Int(), count = packet.Byte();
+            var inputs = new CarInput[count];
+            for (int i = 0; i < count; i++) inputs[i] = new CarInput { Pedals = (sbyte)packet.Byte(), Wheel = (sbyte)packet.Byte() };
+            Car car = player.Car;
+            // Des gestes partis avant une descente ou un changement de rue peuvent arriver après.
+            if (car == null || car.Driver != player) return;
+
+            long now = Now;
+            car.Credit = Math.Min(MaxCredit, car.Credit + (now - car.CreditAt) / (float)Drive.StepMilliseconds);
+            car.CreditAt = car.HeardAt = now;
+            // Le téléphone se tait à l'arrêt : l'heure des pas reprend avec le premier geste.
+            if (first > car.LastStep + 1) car.Time = Math.Max(car.Time, now - count * Drive.StepMilliseconds);
+            CarModel model = car.Garage.Car;
+            Roads roads = Roads.Of(car.District.Commune.Id);
+            var people = new List<MapPoint>();
+            foreach (Player other in car.Instance.Players)
+                if (other.Car == null) people.Add(PlaceOf(other.Walk));
+            foreach (Officer officer in car.Instance.Officers) people.Add(PlaceOf(officer.Walk));
+
+            for (int i = 0; i < count; i++)
+            {
+                if (first + i <= car.LastStep) continue;
+                if (car.Credit < 1f) break;
+                car.Credit--;
+                car.LastStep = first + i;
+                car.Time += Drive.StepMilliseconds;
+                CarInput input = inputs[i];
+                if (!car.Garage.CanRun) input.Pedals = Math.Min(input.Pedals, (sbyte)0);
+                if (!car.Garage.CanRun && car.State.Speed <= 0f) input.Pedals = 0;
+                float shock = Drive.Advance(ref car.State, input, model, roads, Drive.IsBlockedBy(car.State, model, people));
+                car.Garage.Roll(Math.Abs(car.State.Speed) * Drive.StepMilliseconds / 1000f, shock);
+                RoadExit exit = roads.ExitAt(car.State.X, car.State.Y);
+                if (exit == null) continue;
+                Cross(car, exit);
+                return;
+            }
+            // Le téléphone a pris du retard ou de l'avance : on recale l'heure des pas.
+            if (Math.Abs(now - car.Time) > SilentMilliseconds) car.Time = now;
+            foreach (Player rider in car.Riders)
+                if (rider != null) rider.Walk = Walk.Standing(car.State.Place, now);
+            SendMove(car);
+            CheckSpeed(car, now);
+        }
+
+        MapPoint PlaceOf(Walk walk)
+        {
+            walk.At(Now, out MapPoint place, out _);
+            return place;
+        }
+
+        static void SendMove(Car car) =>
+            SendAll(car.Instance, new PacketWriter(ServerMessage.CarMoves).Add(car.Id).Add(car.LastStep).Add(car.Time).Add(car.State));
+
+        void CheckSpeed(Car car, long now)
+        {
+            if (car.State.Speed < SpeedingSpeed || now < car.NextFine) return;
+            if (!car.Instance.Officers.Exists(officer => StreetMap.Distance(PlaceOf(officer.Walk), car.State.Place) < SightMeters)) return;
+            car.NextFine = now + FineMilliseconds;
+            car.Driver.Account.World.Garage.Fine();
+            SendLife(car.Driver);
+        }
+
+        /// <summary>La voiture passe dans la commune voisine, avec tous ceux qui sont dedans.</summary>
+        void Cross(Car car, RoadExit exit)
+        {
+            string from = car.District.Commune.Id;
+            Instance left = car.Instance;
+            Player[] riders = car.Riders.Where(rider => rider != null).ToArray();
+            left.Cars.Remove(car);
+            SendAll(left, new PacketWriter(ServerMessage.CarGone).Add(car.Id));
+            foreach (Player rider in riders)
+            {
+                Broadcast(rider, new PacketWriter(ServerMessage.PlayerGone).Add(rider.Account.Id));
+                car.District.Leave(left, rider);
+                rider.Instance = null;
+            }
+            PutAwayForgotten(left);
+
+            car.District = DistrictOf(exit.To);
+            car.Instance = car.District.Choose(car.Driver.Account);
+            car.State = Roads.Of(exit.To).ArriveFrom(from, Math.Min(car.State.Speed, SpeedingSpeed));
+            car.Time = Now;
+            car.Instance.Cars.Add(car);
+            foreach (Player rider in riders)
+            {
+                rider.District = car.District;
+                rider.Instance = car.Instance;
+                rider.Walk = Walk.Standing(car.State.Place, Now);
+                car.Instance.Players.Add(rider);
+            }
+            ShowCar(car);
+            foreach (Player rider in riders)
+            {
+                Broadcast(rider, Here(rider));
+                SendPlace(rider);
+                rider.Notify($"Bienvenue à {car.District.Commune.Name}.");
+            }
+        }
+
+        /// <summary>Fait monter ceux qui arrivent à une voiture, et arrête celles dont le conducteur ne répond plus.</summary>
+        void TickCars(long now)
+        {
+            foreach (Player player in players.Values.ToArray())
+                if (player.Boarding != null && (player.Instance == null || !player.Walk.At(now, out _, out _)))
+                {
+                    if (player.Instance != null && StreetMap.Distance(PlaceOf(player.Walk), player.Boarding.State.Place) <= BoardMeters * 2f) Board(player);
+                    else player.Boarding = null;
+                }
+            foreach (Player player in players.Values)
+                if (player.OwnCar != null && player.OwnCar.State.Speed != 0f && now - player.OwnCar.HeardAt > SilentMilliseconds) Halt(player.OwnCar);
+        }
+    }
+}

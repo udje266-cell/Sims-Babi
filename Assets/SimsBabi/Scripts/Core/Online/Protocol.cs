@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 9;
+        public const int Version = 10;
         public const int MaxPacketBytes = 16 * 1024;
         public const int MaxNameLength = 14;
         public const int MaxChatLength = 120;
@@ -34,7 +34,9 @@ namespace SimsBabi.Core.Online
     }
 
     /// <summary>Du téléphone vers le serveur.</summary>
-    public enum ClientMessage : byte { Hello, Ping, Move, Action }
+    public enum ClientMessage : byte { Hello, Ping, Move, Action,
+        /// <summary>Commandes du conducteur : numéro du premier pas, nombre de pas, puis pédales et volant de chacun.</summary>
+        Drive }
 
     /// <summary>
     /// Actions numérotées : renvoyées après une coupure, elles ne s'appliquent qu'une fois.
@@ -145,10 +147,27 @@ namespace SimsBabi.Core.Online
         EndStay,
         /// <summary>Règle les factures en retard.</summary>
         PayDebt,
+
+        /// <summary>L'examen du permis. Number = question fois 4, plus la réponse.</summary>
+        StartExam, AnswerExam,
+        /// <summary>Text = modèle, Number = couleur.</summary>
+        BuyCar,
+        SellCar, Refuel, RepairCar,
+        /// <summary>Number = couleur.</summary>
+        PaintCar,
+        /// <summary>Number = 1 pour laisser le volant à ses amis.</summary>
+        LendCar,
+        /// <summary>Faire venir sa voiture dans la rue, et la renvoyer au garage, où qu'elle soit.</summary>
+        TakeCar, StoreCar,
+        /// <summary>Text = propriétaire de la voiture, Number = 1 pour conduire, 0 pour monter en passager.</summary>
+        Board,
+        LeaveCar, Honk,
     }
 
     /// <summary>Du serveur vers le téléphone.</summary>
-    public enum ServerMessage : byte { Welcome, Refused, Pong, PlayerHere, PlayerGone, PlayerWalks, Chat, Life, Friends, Notice, ActionDone, Place, Home, Sims, Chase, Phone, Talk, Text, Call, CallText, HomeChat }
+    public enum ServerMessage : byte { Welcome, Refused, Pong, PlayerHere, PlayerGone, PlayerWalks, Chat, Life, Friends, Notice, ActionDone, Place, Home, Sims, Chase, Phone, Talk, Text, Call, CallText, HomeChat,
+        /// <summary>Une voiture dans la rue, sa disparition, son mouvement et son klaxon.</summary>
+        CarHere, CarGone, CarMoves, Honk }
 
     /// <summary>Blocked n'est pas un ami : c'est un joueur que l'on a bloqué.</summary>
     public enum FriendState : byte { Offline, Online, AskedMe, Blocked }
@@ -209,6 +228,11 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Commune où il habite ; vide sans logement.</summary>
         public string HomeId = "";
+
+        /// <summary>Propriétaire de la voiture où il est assis, ou vide, et sa place : 0 au volant.</summary>
+        public string CarId = "";
+        public byte CarSeat;
+        public bool IsInCar => CarId.Length > 0;
 
         /// <summary>Un policier géré par le serveur, pas un joueur.</summary>
         public bool IsOfficer => Id.StartsWith(OfficerPrefix, StringComparison.Ordinal);
@@ -286,7 +310,9 @@ namespace SimsBabi.Core.Online
         }
 
         public PacketWriter Add(RemotePlayer player) => 
-            Add(player.Id).Add(player.Name).Add(player.Look).Add(player.PersonaId).Add(player.JobId).Add(player.Walk).Add(player.Seat).Add(player.Dish).Add(player.Wanted).Add(player.HomeId);
+            Add(player.Id).Add(player.Name).Add(player.Look).Add(player.PersonaId).Add(player.JobId).Add(player.Walk).Add(player.Seat).Add(player.Dish).Add(player.Wanted).Add(player.HomeId).Add(player.CarId).Add(player.CarSeat);
+
+        public PacketWriter Add(CarState car) => Add(car.X).Add(car.Y).Add(car.Heading).Add(car.Speed);
 
         /// <summary>Situation du joueur, pour World.ShowLife. Les prochains événements restent secrets.</summary>
         public PacketWriter AddLife(SaveData data)
@@ -305,6 +331,9 @@ namespace SimsBabi.Core.Online
             Add((byte)(data.tontine.IsActive ? 1 : 0)).Add((byte)data.tontine.RoundsDone);
             Add(data.friendship).Add(data.persona).Add(data.pendingEventId);
             writer.Write(data.powerBackAt);
+            SaveData.GarageState garage = data.garage;
+            Add((byte)((garage.hasLicence ? 1 : 0) | (garage.isLent ? 2 : 0))).Add((byte)garage.examStep).Add((byte)garage.mistakes).Add(garage.examSeed);
+            Add(garage.car).Add((byte)garage.color).Add(garage.fuel).Add(garage.wear).Add(garage.kilometers);
             foreach (float need in data.needs) Add((byte)Math.Round(need));
             Add((byte)data.wishes.Count);
             foreach (SaveData.WishState wish in data.wishes) Add(wish.id).Add(wish.done);
@@ -398,14 +427,27 @@ namespace SimsBabi.Core.Online
 
         public RemotePlayer Player() => new RemotePlayer
         {
-            Id = Text(), Name = Text(), Look = Look(), PersonaId = Text(), JobId = Text(), Walk = Walk(), Seat = Byte(), Dish = Byte(), Wanted = Byte(), HomeId = Text()
+            Id = Text(), Name = Text(), Look = Look(), PersonaId = Text(), JobId = Text(), Walk = Walk(), Seat = Byte(), Dish = Byte(), Wanted = Byte(), HomeId = Text(),
+            CarId = Text(), CarSeat = Byte()
         };
+
+        public CarState Car() => new CarState { X = Float(), Y = Float(), Heading = Float(), Speed = Float() };
 
         int[] Diplomas()
         {
             var diplomas = new int[StudyField.All.Count];
             for (int i = 0; i < diplomas.Length; i++) diplomas[i] = Byte();
             return diplomas;
+        }
+
+        SaveData.GarageState Garage()
+        {
+            int flags = Byte();
+            return new SaveData.GarageState
+            {
+                hasLicence = (flags & 1) != 0, isLent = (flags & 2) != 0, examStep = Byte(), mistakes = Byte(), examSeed = Int(),
+                car = Text(), color = Byte(), fuel = Float(), wear = Float(), kilometers = Float()
+            };
         }
 
         public SaveData Life()
@@ -420,7 +462,7 @@ namespace SimsBabi.Core.Online
                 main = new SaveData.Place { communeId = Text(), housing = Byte(), bill = Int() }, jobId = Text(), jobLevel = Int(),
                 wanted = Byte(), arrests = Byte(), recordUntilDay = Int(), clues = Float(), jailUntil = reader.ReadDouble(),
                 tontine = new Tontine { IsActive = Byte() == 1, RoundsDone = Byte() },
-                friendship = Float(), persona = Text(), pendingEventId = Text(), powerBackAt = reader.ReadDouble()
+                friendship = Float(), persona = Text(), pendingEventId = Text(), powerBackAt = reader.ReadDouble(), garage = Garage()
             };
             for (int i = 0; i < data.needs.Length; i++) data.needs[i] = Byte();
             for (int count = Byte(); count > 0; count--) data.wishes.Add(new SaveData.WishState { id = Text(), done = Int() });

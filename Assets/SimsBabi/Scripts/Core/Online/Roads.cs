@@ -1,0 +1,278 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+
+namespace SimsBabi.Core.Online
+{
+    public enum Side : byte { West, East, South, North }
+
+    /// <summary>Une route qui sort du plan, vers la commune voisine.</summary>
+    public sealed class RoadExit
+    {
+        public Side Side;
+
+        /// <summary>Milieu de la chaussée, au bord du plan.</summary>
+        public MapPoint Place;
+
+        /// <summary>Commune où elle mène.</summary>
+        public string To;
+    }
+
+    /// <summary>Ce qu'une voiture peut faire d'une rue : où elle roule, où elle se gare, et par où elle en sort.</summary>
+    public sealed class Roads
+    {
+        /// <summary>Place gardée autour d'une voiture à l'arrêt.</summary>
+        const float ParkingHalfWidth = 1f, ParkingHalfLength = 2.3f;
+        const int LengthPoints = 3;
+
+        /// <summary>
+        /// Communes voisines, dans l'ordre de Side ; vide si aucune route du jeu n'y mène.
+        /// « a|b » : la première route de ce côté mène à a, les suivantes à b.
+        /// </summary>
+        static readonly Dictionary<string, string[]> Neighbours = new Dictionary<string, string[]>
+        {
+            ["abobo"] = new[] { "", "cocody", "adjame", "yopougon" },
+            ["adjame"] = new[] { "attecoube", "cocody", "plateau", "abobo" },
+            ["attecoube"] = new[] { "yopougon", "adjame", "", "" },
+            ["bingerville"] = new[] { "cocody", "", "", "" },
+            ["cocody"] = new[] { "plateau|adjame", "bingerville", "", "abobo|marcory" },
+            ["koumassi"] = new[] { "marcory", "", "port-bouet", "marcory" },
+            ["marcory"] = new[] { "treichville", "koumassi", "", "cocody" },
+            ["plateau"] = new[] { "adjame|attecoube", "cocody", "treichville", "" },
+            ["port-bouet"] = new[] { "treichville", "koumassi", "", "" },
+            ["treichville"] = new[] { "plateau", "marcory", "port-bouet", "plateau" },
+            ["yopougon"] = new[] { "", "attecoube", "", "abobo" },
+        };
+
+        static readonly ConcurrentDictionary<string, Roads> Known = new ConcurrentDictionary<string, Roads>();
+
+        readonly StreetMap map;
+        readonly bool[] tarmac, open;
+        readonly List<RoadExit> exits = new List<RoadExit>();
+
+        /// <summary>Places où l'on peut poser une voiture, reliées entre elles, et l'axe de la route à chacune.</summary>
+        readonly List<MapPoint> parkings = new List<MapPoint>();
+        readonly List<float> parkingHeadings = new List<float>();
+
+        public IReadOnlyList<RoadExit> Exits => exits;
+
+        public static Roads Of(string communeId) => Known.GetOrAdd(communeId, id => new Roads(StreetMap.Of(id)));
+
+        Roads(StreetMap street)
+        {
+            map = street;
+            tarmac = new bool[map.Width * map.Depth];
+            open = new bool[map.Width * map.Depth];
+            for (int x = 0; x < map.Width; x++)
+                for (int y = 0; y < map.Depth; y++)
+                {
+                    var middle = new MapPoint(x + 0.5f, y + 0.5f);
+                    Ground ground = map.GroundAt(middle.X, middle.Y);
+                    int cell = x + y * map.Width;
+                    tarmac[cell] = ground == Ground.Tarmac;
+                    // Ni carrelage de galerie ni ponton : le reste se roule, au pas.
+                    open[cell] = map.IsFree(middle) && ground != Ground.Tiles && ground != Ground.Wood;
+                }
+            if (Neighbours.TryGetValue(map.CommuneId, out string[] neighbours))
+                foreach (Side side in new[] { Side.West, Side.East, Side.South, Side.North })
+                    if (neighbours[(int)side].Length > 0) FindExits(side, neighbours[(int)side].Split('|'));
+            FindParkings();
+        }
+
+        // ---------------------------------------------------------------- Sol
+
+        public bool IsTarmac(float x, float y) => TryCell(x, y, out int cell, out _) && tarmac[cell];
+
+        /// <summary>Vrai si une roue peut passer là. Au-delà du plan, seulement sur une route qui mène quelque part.</summary>
+        public bool CanRoll(float x, float y)
+        {
+            if (TryCell(x, y, out int cell, out bool isOutside)) return open[cell];
+            if (!isOutside) return false;
+            foreach (RoadExit exit in exits)
+                if (Beyond(exit.Side, x, y) > 0f && tarmac[cell]) return true;
+            return false;
+        }
+
+        /// <summary>Case du point, ou la case du bord la plus proche s'il est hors du plan.</summary>
+        bool TryCell(float x, float y, out int cell, out bool isOutside)
+        {
+            int column = (int)Math.Floor(x), row = (int)Math.Floor(y);
+            isOutside = column < 0 || row < 0 || column >= map.Width || row >= map.Depth;
+            column = Math.Max(0, Math.Min(map.Width - 1, column));
+            row = Math.Max(0, Math.Min(map.Depth - 1, row));
+            cell = column + row * map.Width;
+            return !isOutside;
+        }
+
+        // ---------------------------------------------------------------- Sorties
+
+        /// <summary>De combien un point dépasse un bord du plan ; négatif à l'intérieur.</summary>
+        float Beyond(Side side, float x, float y)
+        {
+            switch (side)
+            {
+                case Side.West: return -x;
+                case Side.East: return x - map.Width;
+                case Side.South: return -y;
+                default: return y - map.Depth;
+            }
+        }
+
+        void FindExits(Side side, string[] to)
+        {
+            bool isUpright = side == Side.West || side == Side.East;
+            int length = isUpright ? map.Depth : map.Width;
+            int start = -1, found = 0;
+            for (int i = 0; i <= length; i++)
+            {
+                int x = isUpright ? side == Side.West ? 0 : map.Width - 1 : i, y = isUpright ? i : side == Side.South ? 0 : map.Depth - 1;
+                bool isRoad = i < length && tarmac[x + y * map.Width] && open[x + y * map.Width];
+                if (isRoad && start < 0) start = i;
+                if (isRoad || start < 0) continue;
+                // Moins de quatre mètres : une ruelle, pas une sortie.
+                if (i - start >= 4)
+                {
+                    float middle = (start + i) / 2f;
+                    exits.Add(new RoadExit
+                    {
+                        Side = side, To = to[Math.Min(found++, to.Length - 1)],
+                        Place = isUpright ? new MapPoint(side == Side.West ? 0f : map.Width, middle) : new MapPoint(middle, side == Side.South ? 0f : map.Depth)
+                    });
+                }
+                start = -1;
+            }
+        }
+
+        /// <summary>La sortie qu'une voiture vient de passer, ou null.</summary>
+        public RoadExit ExitAt(float x, float y)
+        {
+            RoadExit best = null;
+            float nearest = float.MaxValue;
+            foreach (RoadExit exit in exits)
+            {
+                float distance = StreetMap.Distance(exit.Place, new MapPoint(x, y));
+                if (Beyond(exit.Side, x, y) <= 0f || distance >= nearest) continue;
+                best = exit;
+                nearest = distance;
+            }
+            return best;
+        }
+
+        /// <summary>Où l'on arrive en venant d'une autre commune : sur la route qui y retourne, sinon sur n'importe quelle route.</summary>
+        public CarState ArriveFrom(string communeId, float speed)
+        {
+            foreach (bool isWayBack in new[] { true, false })
+                foreach (RoadExit way in exits)
+                {
+                    if (way.To == communeId != isWayBack) continue;
+                    float heading = way.Side == Side.West ? 90f : way.Side == Side.East ? 270f : way.Side == Side.South ? 0f : 180f;
+                    MapPoint ahead = CarState.Direction(heading);
+                    // À droite de la chaussée, dans le sens de la marche, et jamais derrière une file à l'arrêt.
+                    for (float far = ParkingHalfLength + 0.2f; far < 12f; far += 0.5f)
+                        foreach (float side in new[] { 1.5f, 0.5f, 2.5f, -0.5f, -1.5f, -2.5f })
+                        {
+                            var state = new CarState
+                            {
+                                X = way.Place.X + ahead.X * far + ahead.Y * side, Y = way.Place.Y + ahead.Y * far - ahead.X * side, Heading = heading, Speed = speed
+                            };
+                            if (IsClear(state, ParkingHalfWidth, ParkingHalfLength) && StreetMap.Distance(ParkNear(state.Place).Place, state.Place) < 1f) return state;
+                        }
+                }
+            return ParkNear(map.Spawn);
+        }
+
+        // ---------------------------------------------------------------- Stationnement
+
+        /// <summary>Vrai si tout le contour de la voiture est sur un sol où elle peut rouler.</summary>
+        public bool IsClear(CarState state, float halfWidth, float halfLength)
+        {
+            MapPoint ahead = CarState.Direction(state.Heading);
+            // Moins d'un mètre entre deux points : un poteau ne passe pas au travers.
+            for (int along = -LengthPoints; along <= LengthPoints; along++)
+                for (int across = -1; across <= 1; across++)
+                {
+                    float forward = along * halfLength / LengthPoints, right = across * halfWidth;
+                    if (!CanRoll(state.X + ahead.X * forward + ahead.Y * right, state.Y + ahead.Y * forward - ahead.X * right)) return false;
+                }
+            return true;
+        }
+
+        void FindParkings()
+        {
+            int start = -1;
+            float nearest = float.MaxValue;
+            var spots = new Dictionary<Cell, bool>();
+            for (int x = 0; x < map.Width; x++)
+                for (int y = 0; y < map.Depth; y++)
+                    if (tarmac[x + y * map.Width]) spots[new Cell(x, y)] = Fits(x, y, 0f) || Fits(x, y, 90f);
+
+            // La plus grande suite de places qui se touchent : jamais une voiture enfermée derrière une file à l'arrêt.
+            var seen = new HashSet<Cell>();
+            var best = new List<Cell>();
+            foreach (KeyValuePair<Cell, bool> spot in spots)
+            {
+                if (!spot.Value || !seen.Add(spot.Key)) continue;
+                var group = new List<Cell> { spot.Key };
+                for (int i = 0; i < group.Count; i++)
+                    foreach (Cell step in new[] { new Cell(1, 0), new Cell(-1, 0), new Cell(0, 1), new Cell(0, -1) })
+                    {
+                        var next = new Cell(group[i].X + step.X, group[i].Y + step.Y);
+                        if (spots.TryGetValue(next, out bool isFree) && isFree && seen.Add(next)) group.Add(next);
+                    }
+                if (group.Count > best.Count) best = group;
+            }
+            foreach (Cell cell in best)
+            {
+                float heading = Fits(cell.X, cell.Y, 90f) && RoadLength(cell, true) >= RoadLength(cell, false) || !Fits(cell.X, cell.Y, 0f) ? 90f : 0f;
+                parkings.Add(new MapPoint(cell.X + 0.5f, cell.Y + 0.5f));
+                parkingHeadings.Add(heading);
+            }
+        }
+
+        bool Fits(int x, int y, float heading) =>
+            IsClear(new CarState { X = x + 0.5f, Y = y + 0.5f, Heading = heading }, ParkingHalfWidth, ParkingHalfLength);
+
+        /// <summary>Longueur de goudron de part et d'autre d'une case, pour se garer dans l'axe de la route.</summary>
+        int RoadLength(Cell cell, bool alongX)
+        {
+            int length = 0;
+            foreach (int way in new[] { -1, 1 })
+                for (int i = 1; i < 20; i++)
+                {
+                    int x = cell.X + (alongX ? way * i : 0), y = cell.Y + (alongX ? 0 : way * i);
+                    if (x < 0 || y < 0 || x >= map.Width || y >= map.Depth || !tarmac[x + y * map.Width]) break;
+                    length++;
+                }
+            return length;
+        }
+
+        /// <summary>La place de stationnement la plus proche d'un point.</summary>
+        public CarState ParkNear(MapPoint point)
+        {
+            int best = -1;
+            float nearest = float.MaxValue;
+            for (int i = 0; i < parkings.Count; i++)
+            {
+                float distance = StreetMap.Distance(point, parkings[i]);
+                if (distance >= nearest) continue;
+                nearest = distance;
+                best = i;
+            }
+            return best < 0 ? new CarState { X = point.X, Y = point.Y } : new CarState { X = parkings[best].X, Y = parkings[best].Y, Heading = parkingHeadings[best] };
+        }
+
+        /// <summary>Un endroit libre à côté d'une voiture, pour y descendre.</summary>
+        public MapPoint StepOut(CarState car, int seat)
+        {
+            MapPoint ahead = CarState.Direction(car.Heading);
+            float first = seat % 2 == 0 ? -1f : 1f, along = seat < 2 ? 0.4f : -0.8f;
+            for (float far = 1.5f; far < 6f; far += 0.5f)
+                foreach (float side in new[] { first * far, -first * far })
+                {
+                    var spot = new MapPoint(car.X + ahead.X * along + ahead.Y * side, car.Y + ahead.Y * along - ahead.X * side);
+                    if (map.IsFree(spot) && map.FindPath(spot, map.Spawn) != null) return spot;
+                }
+            return map.Spawn;
+        }
+    }
+}

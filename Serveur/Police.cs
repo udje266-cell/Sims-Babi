@@ -254,7 +254,7 @@ namespace SimsBabi.Server
 
         /// <summary>Immobile dans un maquis, une cour ou un marché, et pas sous le nez du policier.</summary>
         static bool IsHidden(Player player, StreetMap street, MapPoint officer, long now) =>
-            !player.Walk.At(now, out MapPoint place, out _) && StreetMap.Distance(place, officer) > HideMeters && street.IsShelter(place);
+            player.Car == null && !player.Walk.At(now, out MapPoint place, out _) && StreetMap.Distance(place, officer) > HideMeters && street.IsShelter(place);
 
         void Chase(Instance instance, Officer officer, Player suspect, long now)
         {

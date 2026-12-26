@@ -140,7 +140,7 @@ namespace SimsBabi.Core
         }
 
         /// <summary>Paie sans toucher à l'argent illégal.</summary>
-        void PayClean(int amount, string label)
+        internal void PayClean(int amount, string label)
         {
             int fromWave = Wave.CanPay(1) ? Math.Min(amount, Wave.Balance) : 0;
             Wave.TryPay(fromWave, label);

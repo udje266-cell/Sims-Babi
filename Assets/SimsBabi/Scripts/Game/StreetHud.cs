@@ -20,7 +20,7 @@ namespace SimsBabi.Game
         readonly RectTransform outside;
         readonly NeedChips needs;
         readonly Purse purse;
-        readonly GameObject requestBadge, unread, freeDock, leaveDock;
+        readonly GameObject requestBadge, unread, freeDock, leaveDock, carDock;
         readonly LawHud law;
         readonly FriendsPanel friends;
         RectTransform card;
@@ -30,6 +30,8 @@ namespace SimsBabi.Game
         public MaquisMenu Maquis { get; }
         public KioskMenu Kiosks { get; }
         public DoorMenu Doors { get; }
+        public CarMenu Cars { get; }
+        readonly DriveHud driving;
 
         /// <summary>Prénoms et bulles, sous le reste de l'interface.</summary>
         public RectTransform Labels { get; }
@@ -69,11 +71,22 @@ namespace SimsBabi.Game
             leaveDock = leave.gameObject;
             Ui.DockButton(leave, 0, "Rue", "carte", () => client.Do(ActionKind.GoOut));
 
+            RectTransform auto = Ui.Dock(root, 1f, -Ui.Margin - Ui.DockWidth(3) - 12f, 1);
+            carDock = auto.gameObject;
+            Ui.DockButton(auto, 0, "Voiture", "voiture", () =>
+            {
+                CloseCard();
+                friends.Close();
+                Cars.Toggle();
+            });
+
             law = new LawHud(root, client);
             outside = Ui.Fill(root, "Dehors");
             Maquis = new MaquisMenu(outside, client);
             Kiosks = new KioskMenu(outside, client);
             Doors = new DoorMenu(outside, client);
+            Cars = new CarMenu(outside, client);
+            driving = new DriveHud(outside, client);
             friends = new FriendsPanel(root, client, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 144f), friend => ShowPlayer(friend.Id, friend.Name), null);
             client.ChatReceived += (author, text) => chat.Add(author.Name, text);
             client.HomeChatReceived += (author, text) =>
@@ -162,14 +175,20 @@ namespace SimsBabi.Game
                 place.text = here;
                 chat.Clear();
                 CloseCard();
+                Cars.Close();
                 friends.Close();
             }
             if (outside.gameObject.activeSelf == client.IsVisiting) outside.gameObject.SetActive(!client.IsVisiting);
             World life = client.World;
             purse.Tick(life, now);
             law.Tick(life);
-            bool isFree = life == null || !life.Law.IsJailed;
-            if (freeDock.activeSelf != isFree) freeDock.SetActive(isFree);
+            driving.Tick();
+            // Au volant, ni téléphone ni clavier : les pédales prennent leur place.
+            bool isDriver = client.IsDriving, isFree = life == null || !life.Law.IsJailed;
+            if (freeDock.activeSelf != (isFree && !isDriver)) freeDock.SetActive(isFree && !isDriver);
+            if (carDock.activeSelf != (isFree && client.IsInStreet && client.MyCar == null)) carDock.SetActive(!carDock.activeSelf);
+            if (chat.Root.activeSelf == isDriver) chat.Root.SetActive(!isDriver);
+            if (isDriver) friends.Close();
             if (leaveDock.activeSelf != client.IsVisiting) leaveDock.SetActive(client.IsVisiting);
             if (life != null) needs.Tick(life.Player.Needs);
 

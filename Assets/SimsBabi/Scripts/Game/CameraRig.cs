@@ -13,6 +13,7 @@ namespace SimsBabi.Game
         // En dessous de zéro, on lève les yeux vers les tours : la caméra reste au ras du sol.
         const float MinPitch = -25f, MaxPitch = 60f;
         const float LowestCamera = 0.5f;
+        const float CarDistance = 7f, CarPitch = 17f, JumpMeters = 15f;
         const float DegreesPerScreen = 180f;
         const float HomeMinDistance = 4.5f, HomeMaxDistance = 27f;
         // Plus on s'approche, plus on descend à hauteur d'habitant.
@@ -39,6 +40,28 @@ namespace SimsBabi.Game
             yaw += gestures.Drag.x / Screen.height * DegreesPerScreen + gestures.Twist;
             pitch = Mathf.Clamp(pitch - gestures.Drag.y / Screen.height * DegreesPerScreen * 0.5f, MinPitch, MaxPitch);
             distance = Mathf.Clamp(distance / gestures.Pinch, MinDistance, MaxDistance);
+            Apply();
+        }
+
+        /// <summary>Derrière la voiture. Un doigt regarde ailleurs ; la caméra revient quand on le lève.</summary>
+        public void FollowCar(Vector3 newTarget, float heading, float speed, Gestures gestures)
+        {
+            // Plus vite, on recule un peu : la route se voit de plus loin.
+            float wanted = CarDistance + Mathf.Abs(speed) * 0.16f;
+            // Une autre commune : on y est d'un coup, sans traverser le décor.
+            target = (newTarget - target).magnitude > JumpMeters ? newTarget : Vector3.Lerp(target, newTarget, 1f - Mathf.Exp(-14f * Time.deltaTime));
+            if (gestures.Dragging)
+            {
+                yaw += gestures.Drag.x / Screen.height * DegreesPerScreen;
+                pitch = Mathf.Clamp(pitch - gestures.Drag.y / Screen.height * DegreesPerScreen * 0.5f, MinPitch, MaxPitch);
+            }
+            else if (!gestures.Held || !gestures.Started)
+            {
+                float ease = 1f - Mathf.Exp(-3.5f * Time.deltaTime);
+                yaw = Mathf.LerpAngle(yaw, heading, ease);
+                pitch = Mathf.Lerp(pitch, CarPitch, ease);
+            }
+            distance = Mathf.Lerp(distance, wanted, 1f - Mathf.Exp(-3f * Time.deltaTime));
             Apply();
         }
 

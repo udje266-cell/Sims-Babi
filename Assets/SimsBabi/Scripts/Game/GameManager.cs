@@ -26,6 +26,7 @@ namespace SimsBabi.Game
 
         readonly Gestures gestures = new Gestures();
         readonly Dictionary<string, AvatarView> avatars = new Dictionary<string, AvatarView>();
+        readonly Dictionary<string, CarView> cars = new Dictionary<string, CarView>();
         readonly List<string> gone = new List<string>();
         Shapes shapes;
         CameraRig cameraRig;
@@ -166,6 +167,10 @@ namespace SimsBabi.Game
             client = new OnlineClient(serverAddress, token, playerName, look, personaId);
             client.TokenReceived += SaveToken;
             overlay = new Overlay(messages, client, Restart);
+            client.HonkReceived += car =>
+            {
+                if (cars.TryGetValue(car.Id, out CarView shown)) shown.Honk();
+            };
             client.ChatReceived += (author, text) =>
             {
                 if (avatars.TryGetValue(author.Id, out AvatarView avatar)) avatar.Say(text);
@@ -196,6 +201,8 @@ namespace SimsBabi.Game
             LeaveTour();
             foreach (AvatarView avatar in avatars.Values) Destroy(avatar.gameObject);
             avatars.Clear();
+            foreach (CarView car in cars.Values) Destroy(car.gameObject);
+            cars.Clear();
             home = null;
             homeHud = null;
             Destroy(face);
@@ -346,6 +353,7 @@ namespace SimsBabi.Game
             if (home == null) StartLife();
             SyncPlace();
             SyncAvatars();
+            SyncCars();
             ShowEvents();
             phone.Tick(clock);
             if (tour != null) tour.Tick(gestures);
@@ -390,16 +398,47 @@ namespace SimsBabi.Game
             if (homeHud.Root.activeSelf) homeHud.Root.SetActive(false);
             street.Tick(gameCamera.transform.position, cameraRig.Target);
             streetHud.Tick(clock);
+            foreach (CarView car in cars.Values) car.Tick(client.Now, IsDark(clock.HourOfDay));
             Vector3 follow = avatars.TryGetValue(client.PlayerId, out AvatarView me) ? me.transform.position : cameraRig.Target;
-            cameraRig.Follow(follow, gestures);
+            CarView mine = me != null ? CarOf(me) : null;
+            if (mine != null) cameraRig.FollowCar(mine.transform.position, mine.State.Heading, mine.State.Speed, gestures);
+            else cameraRig.Follow(follow, gestures);
             if (gestures.Tapped) Tap(gameCamera.ScreenPointToRay(gestures.Position));
 
             float labelScale = Ui.Height / Screen.height;
             StreetMap plan = StreetMap.Of(client.StreetCommuneId);
-            foreach (AvatarView avatar in avatars.Values) avatar.Tick(client.Now, plan, gameCamera, labelScale);
+            foreach (AvatarView avatar in avatars.Values) avatar.Tick(client.Now, plan, gameCamera, labelScale, CarOf(avatar));
             streetHud.Maquis.Tick(gameCamera, labelScale);
             streetHud.Kiosks.Tick(gameCamera, labelScale);
             streetHud.Doors.Tick(gameCamera, labelScale);
+            streetHud.Cars.Tick(gameCamera, labelScale);
+        }
+
+        static bool IsDark(float hour) => hour < 6.2f || hour > 18.6f;
+
+        CarView CarOf(AvatarView avatar) => avatar.Player.IsInCar && cars.TryGetValue(avatar.Player.CarId, out CarView car) ? car : null;
+
+        void SyncCars()
+        {
+            foreach (KeyValuePair<string, RemoteCar> entry in client.Cars)
+            {
+                if (cars.TryGetValue(entry.Key, out CarView shown))
+                {
+                    shown.Refresh(entry.Value);
+                    continue;
+                }
+                CarView car = CreateChild<CarView>("Voiture");
+                car.Initialize(entry.Value, shapes);
+                cars.Add(entry.Key, car);
+            }
+            gone.Clear();
+            foreach (string id in cars.Keys)
+                if (!client.Cars.ContainsKey(id)) gone.Add(id);
+            foreach (string id in gone)
+            {
+                Destroy(cars[id].gameObject);
+                cars.Remove(id);
+            }
         }
 
         DateTime ServerTime => client.PlayerId != null ? DateTimeOffset.FromUnixTimeMilliseconds(client.Now).UtcDateTime : DateTime.UtcNow;
@@ -436,7 +475,7 @@ namespace SimsBabi.Game
             float nearest = float.MaxValue;
             foreach (AvatarView avatar in avatars.Values)
             {
-                if (avatar.Player.Id == client.PlayerId || !avatar.IsHit(ray, out float distance) || distance >= nearest) continue;
+                if (avatar.Player.Id == client.PlayerId || avatar.Player.IsInCar || !avatar.IsHit(ray, out float distance) || distance >= nearest) continue;
                 nearest = distance;
                 touched = avatar;
             }
@@ -445,6 +484,14 @@ namespace SimsBabi.Game
                 streetHud.ShowPlayer(touched.Player.Id, touched.Player.Name);
                 return;
             }
+            // Assis en voiture, toucher le sol ne fait pas marcher.
+            if (client.MyCar != null) return;
+            foreach (CarView car in cars.Values)
+                if (car.IsHit(ray, out _))
+                {
+                    streetHud.Cars.OpenDoor(car.Car);
+                    return;
+                }
             // On vise le plateau d'une table, pas le sol derrière elle.
             if (new Plane(Vector3.up, Vector3.up * TableHeight).Raycast(ray, out float top))
             {

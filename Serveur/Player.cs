@@ -32,6 +32,10 @@ namespace SimsBabi.Server
         /// <summary>Plat posé devant lui : rang dans Dish.All plus un, ou 0.</summary>
         public byte Dish;
         public long EatsUntil;
+
+        /// <summary>Sa voiture, si elle est dans une rue ; puis celle où il est assis, et celle vers laquelle il marche.</summary>
+        public Car OwnCar, Car, Boarding;
+        public bool WantsToDrive;
         public long LostAt;
         public long NextLife, NextFullLife;
 

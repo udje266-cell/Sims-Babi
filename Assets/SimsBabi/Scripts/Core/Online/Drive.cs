@@ -1,0 +1,196 @@
+using System;
+using System.Collections.Generic;
+
+namespace SimsBabi.Core.Online
+{
+    /// <summary>Position d'une voiture. Le cap est en degrés : 0 vers le nord du plan (+Y), 90 vers l'est (+X).</summary>
+    public struct CarState
+    {
+        public float X, Y, Heading;
+
+        /// <summary>En mètres par seconde ; négative en marche arrière.</summary>
+        public float Speed;
+
+        public MapPoint Place => new MapPoint(X, Y);
+
+        public static MapPoint Direction(float heading)
+        {
+            double radians = heading * Math.PI / 180.0;
+            return new MapPoint((float)Math.Sin(radians), (float)Math.Cos(radians));
+        }
+    }
+
+    /// <summary>Position des mains et des pieds du conducteur, de -100 à 100.</summary>
+    public struct CarInput
+    {
+        /// <summary>Positif pour accélérer, négatif pour freiner puis reculer.</summary>
+        public sbyte Pedals;
+
+        /// <summary>Négatif à gauche, positif à droite.</summary>
+        public sbyte Wheel;
+    }
+
+    /// <summary>
+    /// La conduite, par petits pas égaux. Le téléphone et le serveur font le même calcul avec les mêmes commandes :
+    /// la voiture répond tout de suite au doigt, et le serveur garde le dernier mot.
+    /// </summary>
+    public static class Drive
+    {
+        public const int StepMilliseconds = 50;
+        const float StepSeconds = StepMilliseconds / 1000f;
+
+        const float Brake = 9f, EmergencyBrake = 14f, Coasting = 1.6f, ReverseSpeed = 3.5f, OffRoadSpeed = 4f;
+        const float WheelBase = 2.5f, MaxWheelAngle = 34f, CalmWheelAngle = 9f;
+        const float RubbingLoss = 0.8f;
+
+        /// <summary>Écart de part et d'autre de la voiture où un piéton la fait freiner.</summary>
+        const float PersonSide = 0.7f, PersonAhead = 1.2f;
+
+        /// <summary>Avance d'un pas.</summary>
+        /// <param name="mustBrake">Quelqu'un est devant : la voiture s'arrête seule.</param>
+        /// <returns>Vitesse du choc contre un obstacle, ou 0.</returns>
+        public static float Advance(ref CarState car, CarInput input, CarModel model, Roads roads, bool mustBrake)
+        {
+            float pedals = Math.Max(-1f, Math.Min(1f, input.Pedals / 100f)), wheel = Math.Max(-1f, Math.Min(1f, input.Wheel / 100f));
+            car.Speed = NextSpeed(car, pedals, model, roads, mustBrake);
+            if (Math.Abs(car.Speed) < 0.01f) return 0f;
+
+            float angle = wheel * WheelAngle(car.Speed, model);
+            float turn = (float)(car.Speed / WheelBase * Math.Tan(angle * Math.PI / 180.0) * 180.0 / Math.PI) * StepSeconds;
+            CarState next = car;
+            next.Heading = Turn(car.Heading, turn);
+            MapPoint ahead = CarState.Direction(next.Heading);
+            float moveX = ahead.X * car.Speed * StepSeconds, moveY = ahead.Y * car.Speed * StepSeconds;
+            next.X += moveX;
+            next.Y += moveY;
+            if (Fits(next, model, roads))
+            {
+                car = next;
+                return 0f;
+            }
+
+            // Contre un obstacle, on glisse le long plutôt que de rester collé.
+            float shock = Math.Abs(car.Speed);
+            foreach (bool alongX in Math.Abs(moveX) >= Math.Abs(moveY) ? new[] { true, false } : new[] { false, true })
+                foreach (float heading in new[] { next.Heading, car.Heading })
+                {
+                    CarState slide = car;
+                    slide.Heading = heading;
+                    if (alongX) slide.X += moveX;
+                    else slide.Y += moveY;
+                    float kept = Math.Abs(alongX ? moveX : moveY) / (Math.Abs(moveX) + Math.Abs(moveY));
+                    if (kept < 0.3f || !Fits(slide, model, roads)) continue;
+                    slide.Speed *= RubbingLoss;
+                    car = slide;
+                    return shock * (1f - kept);
+                }
+            car.Speed = 0f;
+            return shock;
+        }
+
+        static float NextSpeed(CarState car, float pedals, CarModel model, Roads roads, bool mustBrake)
+        {
+            float speed = car.Speed;
+            if (mustBrake && speed > 0f) return Math.Max(0f, speed - EmergencyBrake * StepSeconds);
+            if (mustBrake && pedals > 0f) pedals = 0f;
+            float top = roads.IsTarmac(car.X, car.Y) ? model.TopSpeed : OffRoadSpeed;
+            if (speed > top) return Math.Max(top, speed - Brake * StepSeconds);
+            if (pedals > 0f)
+                return speed < 0f ? Math.Min(0f, speed + Brake * StepSeconds)
+                    // L'accélération s'essouffle en approchant de la vitesse maximale.
+                    : Math.Min(top, speed + model.Acceleration * pedals * (1f - 0.6f * speed / model.TopSpeed) * StepSeconds);
+            if (pedals < 0f)
+                return speed > 0f ? Math.Max(0f, speed + Brake * pedals * StepSeconds) : Math.Max(-ReverseSpeed, speed + model.Acceleration * pedals * StepSeconds);
+            return speed > 0f ? Math.Max(0f, speed - Coasting * StepSeconds) : Math.Min(0f, speed + Coasting * StepSeconds);
+        }
+
+        static bool Fits(CarState state, CarModel model, Roads roads) => roads.IsClear(state, model.HalfWidth, model.HalfLength);
+
+        /// <summary>Ajoute un angle à un cap, entre 0 et 360.</summary>
+        public static float Turn(float heading, float degrees)
+        {
+            heading = (heading + degrees) % 360f;
+            return heading < 0f ? heading + 360f : heading;
+        }
+
+        /// <summary>Angle le plus court pour passer d'un cap à un autre, de -180 à 180.</summary>
+        public static float Between(float from, float to)
+        {
+            float gap = (to - from) % 360f;
+            return gap > 180f ? gap - 360f : gap < -180f ? gap + 360f : gap;
+        }
+
+        /// <summary>Vrai si quelqu'un est sur le passage de la voiture, à portée de freinage.</summary>
+        public static bool IsBlockedBy(CarState car, CarModel model, IEnumerable<MapPoint> people)
+        {
+            MapPoint ahead = CarState.Direction(car.Heading);
+            float speed = Math.Max(0f, car.Speed);
+            float reach = model.HalfLength + PersonAhead + speed * StepSeconds * 2f + speed * speed / (2f * EmergencyBrake);
+            foreach (MapPoint person in people)
+            {
+                float x = person.X - car.X, y = person.Y - car.Y;
+                float forward = x * ahead.X + y * ahead.Y, side = x * ahead.Y - y * ahead.X;
+                if (forward > 0f && forward < reach && Math.Abs(side) < model.HalfWidth + PersonSide) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Écarts essayés par l'aide, du plus simple au plus grand, en mètres vers la droite.</summary>
+        static readonly float[] Shifts = { 0f, 0.8f, -0.8f, 1.6f, -1.6f, 2.4f, -2.4f, 3.2f, -3.2f, 4.2f, -4.2f };
+
+        /// <summary>
+        /// Aide à la conduite : quand le conducteur lâche le volant, la voiture suit l'axe de la route
+        /// et contourne ce qui gêne devant. Aux carrefours, c'est lui qui choisit. Renvoie la position du volant, de -100 à 100.
+        /// </summary>
+        public static sbyte Help(CarState car, CarModel model, Roads roads)
+        {
+            const float step = 0.6f, spare = 0.15f, maxTilt = 35f;
+            if (car.Speed < 0.5f) return 0;
+            float axis = (float)Math.Round(car.Heading / 90f) * 90f;
+            if (Math.Abs(Between(car.Heading, axis)) > maxTilt) axis = car.Heading;
+            MapPoint ahead = CarState.Direction(axis);
+            float look = 7f + car.Speed * 1.2f, bend = 4f + car.Speed * 0.7f;
+
+            // Un déport en douceur : tout droit au départ comme à l'arrivée.
+            CarState On(float shift, float far)
+            {
+                float part = Math.Min(1f, far / bend), side = shift * part * part * (3f - 2f * part), slope = shift * 6f * part * (1f - part) / bend;
+                return new CarState
+                {
+                    X = car.X + ahead.X * far + ahead.Y * side, Y = car.Y + ahead.Y * far - ahead.X * side,
+                    Heading = axis + (float)(Math.Atan(slope) * 180.0 / Math.PI)
+                };
+            }
+
+            float best = 0f, farthest = 0f;
+            foreach (float shift in Shifts)
+            {
+                float far = 0f;
+                while (far < look)
+                {
+                    CarState next = On(shift, far + step);
+                    if (!roads.IsTarmac(next.X, next.Y) || !roads.IsClear(next, model.HalfWidth + spare, model.HalfLength)) break;
+                    far += step;
+                }
+                if (far > farthest + 0.5f)
+                {
+                    best = shift;
+                    farthest = far;
+                }
+                if (farthest >= look) break;
+            }
+            if (farthest <= 0f) return 0;
+
+            // Le volant vise un point du trajet choisi, un peu devant.
+            float reach = Math.Min(bend, 3f + car.Speed * 0.45f);
+            CarState goal = On(best, reach);
+            double toGoal = Math.Atan2(goal.X - car.X, goal.Y - car.Y) * 180.0 / Math.PI;
+            double angle = Math.Atan(2.0 * WheelBase * Math.Sin(Between(car.Heading, (float)toGoal) * Math.PI / 180.0) / reach) * 180.0 / Math.PI;
+            return (sbyte)Math.Round(Math.Max(-100.0, Math.Min(100.0, angle / WheelAngle(car.Speed, model) * 100.0)));
+        }
+
+        /// <summary>Plus on va vite, moins les roues tournent : la voiture ne part jamais en tête-à-queue.</summary>
+        static float WheelAngle(float speed, CarModel model) =>
+            MaxWheelAngle + (CalmWheelAngle - MaxWheelAngle) * Math.Min(1f, Math.Abs(speed) / model.TopSpeed);
+    }
+}
