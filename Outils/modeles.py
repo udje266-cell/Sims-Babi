@@ -1,4 +1,5 @@
-"""Prépare les modèles 3D du jeu à partir des kits CC0 de Kenney et Quaternius.
+"""Prépare les modèles 3D du jeu à partir des kits CC0 de Kenney et Quaternius : meubles, personnages,
+parasol et buisson. Les rues, bâtiments, véhicules et arbres viennent d'Outils/blender. Lancer ensuite assis.py.
 
 Usage : python3 modeles.py <dossier des .glb sources> <dossier de sortie>
 Chaque modèle ressort à l'échelle du jeu (1 case = 1 m), centré, posé au sol, l'avant vers -Z.
@@ -274,27 +275,8 @@ def main():
         .box((.7, .03, .03), (0, .8, -.12), blue).box((.03, .7, .03), (-.35, 1.15, -.12), blue) \
         .box((.03, .7, .03), (.35, 1.15, -.12), blue).save('fan')
 
-    tin = hue(.3, .5, (.045, 1.05, .82))  # tuiles vertes -> tôle couleur rouille
-    for letter, scale in (('a', 7), ('e', 6.5), ('h', 6.5), ('k', 6.5), ('n', 7), ('s', 7)):
-        Model().add('city-kit-suburban__building-type-' + letter, scale, recolor=tin).save('maison_' + letter)
-    for letter in 'aceh':
-        Model().add('city-kit-commercial__building-' + letter, 7).save('immeuble_' + letter)
-    for letter in 'ac':
-        Model().add('city-kit-commercial__building-skyscraper-' + letter, 12).save('tour_' + letter)
-    Model().add('city-kit-roads__electricity-pole', (13, 11, 11), recolor=hue(0, .1, (.07, .6, .75))).save('poteau')
     Model().add('city-kit-commercial__detail-parasol-a', 5, recolor=hue(.3, .5, (.03, 1.2, 1.2))).save('parasol')
-
-    Model().add('car-kit__taxi', 1.45, recolor=hue(.08, .2, (.035, 1.1, 1))).save('taxi')
-    Model().add('car-kit__taxi', 1.45).save('woro')
-    # Couleur des taxis communaux selon la commune.
-    Model().add('car-kit__taxi', 1.45, recolor=hue(.08, .2, (.58, 1.05, .85))).save('woro_bleu')
-    Model().add('car-kit__taxi', 1.45, recolor=hue(.08, .2, (.36, .9, .7))).save('woro_vert')
-    Model().add('car-kit__van', 1.6, recolor=hue(.5, .75, (.11, .22, 1.25))).save('gbaka')
-    Model().add('car-kit__suv', 1.45).save('voiture')
-
-    for source, name, scale in (('tree_palmDetailedTall', 'palmier_a', 4.2), ('tree_palmBend', 'palmier_b', 4),
-                                ('plant_bushLarge', 'buisson', 2.6)):
-        Model().add('nature-kit__' + source, scale, colors=NATURE).save(name)
+    Model().add('nature-kit__plant_bushLarge', 2.6, colors=NATURE).save('buisson')
 
     clips = {'Idle': 'Idle', 'Walk': 'Walk', 'Sitting': 'Sit', 'Clapping': 'Clap', 'Jump': 'Jump'}
     for source, name in (('animatedwomen__Smooth_Female_Dress', 'femme_robe'), ('animatedwomen__Smooth_Female_Casual', 'femme_jean'),

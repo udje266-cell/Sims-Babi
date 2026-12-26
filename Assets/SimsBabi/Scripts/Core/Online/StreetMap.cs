@@ -12,7 +12,16 @@ namespace SimsBabi.Core.Online
         /// <summary>Enseigne à afficher (voir Resources/Textures/enseignes.txt), ou null.</summary>
         public string Sign;
 
-        public PropSize Size => StreetModels.SizeOf(Model);
+        /// <summary>Hauteur de pose : négative au fond d'une tranchée.</summary>
+        public float Z;
+
+        /// <summary>Forme du tronçon si l'objet est un pont, sinon null.</summary>
+        public StreetDeck Deck;
+
+        public PropSize Size => Deck != null ? Deck.Size : StreetModels.SizeOf(Model);
+
+        /// <summary>Hauteur sous laquelle l'objet est vide.</summary>
+        public float Underside => Deck == null || Deck.IsSolid ? 0f : Deck.LowestZ - StreetDeck.Thickness;
 
         /// <summary>Position d'un point du plan, vue depuis l'objet.</summary>
         public MapPoint ToLocal(float x, float y)
@@ -25,7 +34,7 @@ namespace SimsBabi.Core.Online
         }
     }
 
-    public enum Ground : byte { Laterite, Tarmac, Paving, Grass, Sand, Water, Tiles, Wood, Pool }
+    public enum Ground : byte { Laterite, Tarmac, Paving, Grass, Sand, Water, Tiles, Wood, Pool, Trench }
 
     /// <summary>Rectangle de sol. S'il touche le bord du plan, le décor le prolonge au loin.</summary>
     public sealed class StreetZone
@@ -55,6 +64,8 @@ namespace SimsBabi.Core.Online
         /// <summary>On se tient à cette distance des obstacles.</summary>
         const float Margin = 0.3f;
 
+        public const float TrenchDepth = 5f;
+
         public readonly string CommuneId;
         public readonly int Width, Depth;
         public readonly MapPoint Spawn;
@@ -82,11 +93,23 @@ namespace SimsBabi.Core.Online
             blocked = new bool[width * depth];
             for (int x = 0; x < width; x++)
                 for (int y = 0; y < depth; y++)
-                    if (IsWet(GroundAt(x + 0.5f, y + 0.5f))) Block(x, y);
-            foreach (StreetProp prop in props) Block(prop);
+                    if (IsSunken(GroundAt(x + 0.5f, y + 0.5f))) Block(x, y);
+            foreach (StreetProp prop in props)
+            {
+                // Pas de pile sur une chaussée ni au fond d'une tranchée.
+                if (prop.Deck != null && !prop.Deck.IsSolid)
+                {
+                    Ground below = GroundAt(prop.X, prop.Y);
+                    prop.Deck.HasPier = below != Ground.Tarmac && below != Ground.Trench;
+                }
+                Block(prop);
+            }
         }
 
         public static bool IsWet(Ground ground) => ground == Ground.Water || ground == Ground.Pool;
+
+        /// <summary>Plus bas que la rue : on n'y marche pas.</summary>
+        public static bool IsSunken(Ground ground) => IsWet(ground) || ground == Ground.Trench;
 
         public static StreetMap Of(string communeId) => StreetPlans.Of(communeId);
 

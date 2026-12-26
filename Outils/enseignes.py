@@ -77,6 +77,20 @@ SIGNS = {
     # Bingerville
     'palais_gouv': (512, 128, '#f0e3c4', None, [('PALAIS DU GOUVERNEUR', '#6e4628', .56)]),
     'jardin': (512, 128, '#23603a', '#ee7a22', [('JARDIN BOTANIQUE', W, .58), ('Ne pas cueillir, même pour elle', Y, .28)]),
+    # Ponts et échangeurs
+    'pont_1': (512, 128, '#1f3563', W, [('PREMIER PONT', W, .56), ('Plateau – Treichville', Y, .3)]),
+    'pont_2': (512, 128, '#1f3563', W, [('DEUXIÈME PONT', W, .56), ('Plateau – Treichville', Y, .3)]),
+    'pont_3': (512, 128, '#1f3563', W, [('TROISIÈME PONT', W, .56), ('Marcory – Riviera', Y, .3)]),
+    'pont_4': (512, 128, '#1f3563', W, [('QUATRIÈME PONT', W, .56), ('Yopougon – Plateau', Y, .3)]),
+    'amitie': (384, 96, '#ffffff', '#cc2f2f', [('ÉCHANGEUR DE L’AMITIÉ', '#1f3563', .56)]),
+    'echangeur': (384, 96, '#1f3563', W, [('ÉCHANGEUR DE MARCORY', W, .5), ('Trois niveaux, un seul bouchon', Y, .3)]),
+    'grand_carrefour': (384, 96, '#1f3563', W, [('GRAND CARREFOUR', W, .56), ('Koumassi', Y, .3)]),
+    'akwabaa': (384, 96, '#ee7a22', W, [('AKWABAA !', W, .6), ('Bonne arrivée', '#1f3563', .3)]),
+    'peage': (384, 96, '#1f3563', W, [('PÉAGE', Y, .8)]),
+    'travaux': (384, 96, '#f5c52e', K, [('TRAVAUX : COURAGE !', K, .54)]),
+    'tunnel': (384, 96, '#1f3563', W, [('TUNNEL D’ABOBO', W, .6)]),
+    'pont_autoroute': (384, 96, '#1f3563', W, [('AUTOROUTE DU NORD', W, .56)]),
+    'pont_marche': (384, 96, '#1f3563', W, [('VIADUC DU MARCHÉ', W, .56)]),
     # Affiches
     'pub_mandarine': (512, 256, '#ee7a22', None, [('MANDARINE TÉLÉCOM', W, .24), ('Ça capte', K, .32), ('presque partout !', W, .24)]),
     'pub_vague': (512, 256, '#8cc4e2', None, [('LA VAGUE', '#1f3563', .36), ('Envoie l’argent,', '#1f3563', .22), ('la famille est déjà au courant.', '#1f3563', .2)]),

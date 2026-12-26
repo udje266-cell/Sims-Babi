@@ -103,16 +103,22 @@ void TapWorld(Vector3 point)
 void Save(string file)
 {
     var objects = new List<object>();
+    var hidden = new HashSet<Renderer>();
+    foreach (LODGroup group in host.GetComponentsInChildren<LODGroup>())
+    {
+        Renderer[] visible = group.Visible(camera.transform.position, camera.fieldOfView);
+        foreach (LOD level in group.Levels) hidden.UnionWith(level.renderers.Except(visible));
+    }
     foreach (GameObject go in Ordered(host.transform))
     {
-        if (go.GetComponent<MeshRenderer>() is not { } renderer) continue;
+        if (go.GetComponent<MeshRenderer>() is not { } renderer || hidden.Contains(renderer)) continue;
         Vector3 p = go.transform.position;
         Quaternion q = go.transform.rotation;
         Mesh mesh = go.GetComponent<MeshFilter>()?.sharedMesh;
         ClipPlayer clip = ClipPlayer.All.Find(c => c.Body == go.transform);
         objects.Add(new
         {
-            model = go.Model, position = new[] { p.x, p.y, p.z }, rotation = new[] { q.x, q.y, q.z, q.w }, clip = clip?.Clip, time = clip?.Seconds,
+            model = go.Model, skin = renderer.sharedMaterial.mainTexture?.Skin, position = new[] { p.x, p.y, p.z }, rotation = new[] { q.x, q.y, q.z, q.w }, clip = clip?.Clip, time = clip?.Seconds,
             colors = go.Model == null ? null : renderer.sharedMaterials.Where(m => m.Changed).GroupBy(m => m.name).ToDictionary(g => g.Key, g => g.First().color.Array),
             vertices = mesh?.V.SelectMany(v => new[] { v.x, v.y, v.z }), normals = mesh?.N.SelectMany(v => new[] { v.x, v.y, v.z }),
             uvs = mesh?.U.SelectMany(v => new[] { v.x, v.y }), triangles = mesh?.T,

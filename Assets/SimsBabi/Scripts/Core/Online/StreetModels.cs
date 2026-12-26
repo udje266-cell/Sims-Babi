@@ -28,8 +28,9 @@ namespace SimsBabi.Core.Online
         static StreetModels()
         {
             // Modèles de Resources/Modeles.
-            Solid("gbaka", 2.4f, 4.4f, 2.2f);
-            foreach (string car in new[] { "taxi", "woro", "woro_bleu", "woro_vert", "voiture" }) Solid(car, 2.2f, 4f, 2f);
+            Solid("gbaka", 2.3f, 5.5f, 3f);
+            foreach (string car in new[] { "taxi", "woro", "woro_bleu", "woro_vert" }) Solid(car, 2f, 4.3f, 1.7f);
+            Solid("voiture", 2.2f, 4.5f, 2f);
             foreach (string palm in new[] { "palmier_a", "palmier_b" }) Trunk(palm, 5f, 6f);
             Trunk("arbre", 5f, 7f);
             Trunk("poteau_bois", 1f, 7f);
@@ -98,7 +99,9 @@ namespace SimsBabi.Core.Online
             Solid("bateau_bus", 12f, 3.4f, 3.8f);
             Solid("pirogue", 7f, 1.2f, 1f);
             Solid("pont_haubans", 110f, 9f, 42f);
-            Solid("pont", 110f, 9f, 9f);
+            Open("portique", 10f, 1f, 7f);
+            Open("peage", 26f, 7f, 8f);
+            Solid("grue", 3f, 3f, 26f);
 
             // Silhouettes simplifiées pour l'horizon.
             Solid("loin_immeuble", 12f, 8f, 14f);

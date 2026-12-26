@@ -7,8 +7,12 @@ namespace SimsBabi.Game
     /// <summary>Modèles, textures et matériaux partagés par tout l'affichage.</summary>
     public sealed class Shapes
     {
+        // En mètres. La seconde valeur est la tangente du demi-angle de la caméra (42°).
+        const float DetailDistance = 24f, HalfFieldOfView = 0.384f;
+
         readonly Material baseMaterial;
         readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
+        readonly Dictionary<string, Material> skins = new Dictionary<string, Material>();
 
         public Shapes(Material baseMaterial)
         {
@@ -33,7 +37,14 @@ namespace SimsBabi.Game
         {
             GameObject source = Resources.Load<GameObject>("Modeles/" + model);
             GameObject instance;
-            if (source != null) instance = Object.Instantiate(source, parent, false);
+            if (source != null)
+            {
+                Material skin = SkinOf(model);
+                GameObject distant = skin == null ? null : Resources.Load<GameObject>("Modeles/" + model + "_loin");
+                instance = distant == null ? Object.Instantiate(source, parent, false) : AddWithDistantVersion(source, distant, parent);
+                if (skin != null)
+                    foreach (Renderer part in instance.GetComponentsInChildren<Renderer>()) part.sharedMaterial = skin;
+            }
             else
             {
                 instance = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -45,6 +56,42 @@ namespace SimsBabi.Game
             instance.transform.localPosition = position;
             instance.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
             return instance;
+        }
+
+        /// <summary>Affiche le modèle détaillé de près et sa version allégée au-delà de DetailDistance.</summary>
+        static GameObject AddWithDistantVersion(GameObject detailed, GameObject distant, Transform parent)
+        {
+            var root = new GameObject(detailed.name);
+            root.transform.SetParent(parent, false);
+            GameObject near = Object.Instantiate(detailed, root.transform, false), far = Object.Instantiate(distant, root.transform, false);
+            var group = root.AddComponent<LODGroup>();
+            SetLevels(group, DetailDistance, new LOD(0.5f, near.GetComponentsInChildren<Renderer>()), new LOD(0f, far.GetComponentsInChildren<Renderer>()));
+            return root;
+        }
+
+        /// <summary>N'affiche plus un personnage trop loin pour être reconnu.</summary>
+        public static void HideBeyond(GameObject item, float distance) =>
+            SetLevels(item.AddComponent<LODGroup>(), distance, new LOD(0.5f, item.GetComponentsInChildren<Renderer>()));
+
+        /// <summary>Unity raisonne en part de la hauteur d'écran : on la déduit de la taille du modèle et de la distance voulue.</summary>
+        static void SetLevels(LODGroup group, float distance, params LOD[] levels)
+        {
+            group.SetLODs(levels);
+            group.RecalculateBounds();
+            levels[0].screenRelativeTransitionHeight = Mathf.Clamp(group.size / (2f * distance * HalfFieldOfView), 0.02f, 0.95f);
+            group.SetLODs(levels);
+        }
+
+        /// <summary>Texture des modèles faits dans Blender, compressée par Unity à part du .glb. Null pour les autres modèles.</summary>
+        Material SkinOf(string model)
+        {
+            if (!skins.TryGetValue(model, out Material skin))
+            {
+                var texture = Resources.Load<Texture2D>("Textures/Modeles/" + model);
+                if (texture != null) skin = new Material(baseMaterial) { color = Color.white, mainTexture = texture };
+                skins.Add(model, skin);
+            }
+            return skin;
         }
 
         public static Cell ToCell(Vector3 point) => new Cell(Mathf.RoundToInt(point.x), Mathf.RoundToInt(point.z));

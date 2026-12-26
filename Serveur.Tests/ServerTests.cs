@@ -422,5 +422,41 @@ namespace SimsBabi.Server.Tests
             Assert.That(server.Connect(old, Read(new PacketWriter(ClientMessage.Hello).Add(0))), Is.Null);
             Assert.That(old.All(ServerMessage.Refused), Has.Count.EqualTo(1));
         }
+
+        [Test]
+        public void Bridges_LetPlayersWalkUnder()
+        {
+            foreach (string commune in new[] { "marcory", "treichville", "koumassi", "port-bouet", "adjame" })
+            {
+                StreetMap street = StreetMap.Of(commune);
+                int crossed = 0;
+                foreach (StreetProp prop in street.Props)
+                {
+                    if (prop.Deck == null || prop.Deck.IsSolid) continue;
+                    var under = new MapPoint(prop.X, prop.Y);
+                    bool isInside = prop.X > 2 && prop.Y > 2 && prop.X < street.Width - 2 && prop.Y < street.Depth - 2;
+                    if (!isInside || StreetMap.IsSunken(street.GroundAt(prop.X, prop.Y))) continue;
+                    if (street.GroundAt(prop.X, prop.Y) == Ground.Tarmac) Assert.That(prop.Deck.HasPier, Is.False, commune + " : pile sur la chaussée");
+                    foreach ((float dx, float dy) in new[] { (0f, 0f), (5f, 0f), (-5f, 0f), (0f, 5f), (0f, -5f) })
+                        if (street.FindPath(street.Spawn, new MapPoint(under.X + dx, under.Y + dy)) != null)
+                        {
+                            crossed++;
+                            break;
+                        }
+                }
+                Assert.That(crossed, Is.GreaterThan(0), commune);
+            }
+        }
+
+        [Test]
+        public void EveryPlace_IsReachable()
+        {
+            foreach (Commune commune in Abidjan.City.Communes)
+            {
+                StreetMap street = StreetMap.Of(commune.Id);
+                foreach (StreetPlace place in street.Places)
+                    Assert.That(street.FindPath(street.Spawn, place.Entrance), Is.Not.Null, commune.Id + " : " + place.Name);
+            }
+        }
     }
 }
