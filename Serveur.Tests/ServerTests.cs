@@ -678,6 +678,89 @@ namespace SimsBabi.Server.Tests
             Assert.That(aya.World.Phone.FreeLeft(Usage.Call), Is.Zero);
         }
 
+        // ---------------------------------------------------------------- La voix
+
+        const string VoiceDomain = "essai.vivox.com", VoiceIssuer = "babisims-essai";
+
+        void AddVoice() => server.Voice = new VoiceKeys { Server = "https://essai", Domain = VoiceDomain, Issuer = VoiceIssuer, Key = "secret" };
+
+        /// <summary>Le salon annoncé à ce téléphone, et la portée de la voix.</summary>
+        static (string Room, int Meters) RoomOf(Phone phone)
+        {
+            PacketReader packet = phone.All(ServerMessage.Voice).Last();
+            for (int i = 0; i < 3; i++) packet.Text();
+            return (packet.Text(), packet.Byte());
+        }
+
+        static string AddressOf(Phone phone) => $"sip:.{VoiceIssuer}.{phone.Id}.@{VoiceDomain}";
+
+        /// <summary>Le laissez-passer reçu, vide si le serveur refuse.</summary>
+        string PassOf(Phone phone, string text)
+        {
+            Do(phone, ActionKind.AskVoice, text, 7);
+            PacketReader packet = phone.All(ServerMessage.VoicePass).Last();
+            Assert.That(packet.Int(), Is.EqualTo(7));
+            return packet.Text();
+        }
+
+        [Test]
+        public void Voice_FollowsTheCall_ThenThePeopleAround()
+        {
+            AddVoice();
+            Phone aya = Equip(JoinStreet("Aya")), koffi = Equip(JoinStreet("Koffi"));
+            Befriend(aya, koffi);
+            Wait(1);
+            Assert.That(RoomOf(aya), Is.EqualTo(RoomOf(koffi)), "la même rue");
+            Assert.That(RoomOf(aya).Meters, Is.EqualTo(Protocol.VoiceMeters));
+            string street = RoomOf(aya).Room;
+
+            Do(aya, ActionKind.Call, koffi.Id);
+            Assert.That(RoomOf(aya).Room, Is.EqualTo(street), "ça sonne encore");
+            Do(koffi, ActionKind.AnswerCall);
+            Assert.That(RoomOf(aya).Room, Does.StartWith("appel-"));
+            Assert.That(RoomOf(koffi), Is.EqualTo(RoomOf(aya)));
+            Assert.That(RoomOf(aya).Meters, Is.Zero, "au téléphone, la distance ne compte pas");
+            Do(aya, ActionKind.HangUp);
+            Assert.That(RoomOf(koffi).Room, Is.EqualTo(street));
+
+            Do(aya, ActionKind.GoHome);
+            Wait(1);
+            Assert.That(RoomOf(aya).Room, Is.Empty, "seule chez elle");
+        }
+
+        [Test]
+        public void Voice_PassOpensOnlyItsOwnRoom()
+        {
+            AddVoice();
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
+            Wait(1);
+            string room = RoomOf(aya).Room, around = $"sip:confctl-d-{VoiceIssuer}.{room}!p-{Protocol.VoiceMeters}-1-1.000-2@{VoiceDomain}";
+            Assert.That(PassOf(aya, $"login {AddressOf(aya)} "), Is.Not.Empty);
+            Assert.That(PassOf(aya, $"login {AddressOf(koffi)} "), Is.Empty, "pas au nom d'un autre");
+            string pass = PassOf(aya, $"join {AddressOf(aya)} {around}");
+            Assert.That(pass, Is.Not.Empty);
+            Assert.That(PassOf(aya, $"join {AddressOf(aya)} {around.Replace("!p-5-", "!p-90-")}"), Is.Empty, "pas de plus loin");
+            Assert.That(PassOf(aya, $"join {AddressOf(aya)} {around.Replace(room, room + "2")}"), Is.Empty, "pas dans une autre rue");
+            Assert.That(PassOf(aya, $"join {AddressOf(aya)} {around.Replace(room, "appel-1234")}"), Is.Empty, "pas dans l'appel d'un autre");
+            Assert.That(PassOf(aya, $"kick {AddressOf(aya)} {around}"), Is.Empty);
+
+            // La signature se vérifie avec la clé, que le téléphone n'a pas.
+            string[] parts = pass.Split('.');
+            Assert.That(parts[0], Is.EqualTo("e30"));
+            byte[] expected = System.Security.Cryptography.HMACSHA256.HashData(System.Text.Encoding.UTF8.GetBytes("secret"), System.Text.Encoding.UTF8.GetBytes(parts[0] + "." + parts[1]));
+            Assert.That(parts[2], Is.EqualTo(Convert.ToBase64String(expected).TrimEnd('=').Replace('+', '-').Replace('/', '_')));
+        }
+
+        [Test]
+        public void Voice_StaysOffWithoutKeys()
+        {
+            Phone aya = JoinStreet("Aya");
+            Wait(1);
+            Do(aya, ActionKind.AskVoice, $"login {AddressOf(aya)} ", 1);
+            Assert.That(aya.All(ServerMessage.Voice), Is.Empty);
+            Assert.That(aya.All(ServerMessage.VoicePass), Is.Empty);
+        }
+
         /// <summary>Aya chez elle, Koffi dans la rue, amis.</summary>
         (Phone Aya, Phone Koffi) Neighbours()
         {

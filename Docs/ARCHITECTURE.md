@@ -212,8 +212,23 @@ Netcode et Fusion supposent deux quartiers Unity de 30 joueurs par cœur : hypot
 La colonne .NET part de la mesure ci-dessus, avec une large marge ; base de données et sauvegardes en plus.
 Prix : photonengine.com/fusion/pricing, costsignal.org/providers/hetzner/pricing.
 
-## Appels vocaux : services comparés
-Pas encore choisi. Prix lus sur les sites des services le 26 décembre 2026, en dollars, hors taxes. En attendant, l'appel est un échange de texte.
+## La voix
+
+Vivox transporte le son ; notre serveur décide qui parle à qui (`Serveur/Voices.cs`).
+
+- Au téléphone : un salon par appel, au nom impossible à deviner. La distance ne compte pas.
+- Face à face : un salon par rue et par maison où il y a de la visite. La voix porte à 5 mètres (`Protocol.VoiceMeters`), de moins en moins fort. La portée est inscrite dans l'adresse du salon, donc dans le laissez-passer.
+- On n'est que dans un salon à la fois : pendant un appel, les gens autour n'entendent rien.
+- Le serveur annonce le salon permis (message `Voice`). Le téléphone demande un laissez-passer par action (`AskVoice`, puis `VoicePass`), valable 90 secondes et signé avec une clé qui ne quitte pas le serveur.
+- Rien ne démarre sans l'accord du joueur, et le micro se coupe à chaque nouvelle rue ou quand le jeu passe derrière. Vivox ne reçoit que l'identifiant du joueur.
+- Un joueur bloqué ne s'entend plus : dans la rue, le serveur ne le montre pas et le téléphone coupe toute voix sans joueur visible ; dans une maison, le serveur lui refuse le salon. `Couper sa voix` ne vaut que sur le téléphone de celui qui le touche.
+- La voix n'est ni enregistrée ni filtrée : un signalement ne contient que des messages écrits. À revoir avant l'ouverture au public, des mineurs peuvent jouer (Vivox propose une modération vocale payante).
+- Seul dans la rue, le téléphone n'est pas connecté : Vivox se paie au nombre de joueurs connectés en même temps.
+
+Réglages : créer un projet dans Unity Cloud, y activer Vivox, lier le projet Unity, puis lancer le serveur avec `Vivox__Server`, `Vivox__Domain`, `Vivox__Issuer` et `Vivox__Key`. Sans ces clés, ou sans le paquet `com.unity.services.vivox`, on ne fait qu'écrire.
+
+### Services comparés
+Vivox est choisi. Prix lus sur les sites des services le 26 décembre 2026, en dollars, hors taxes.
 
 | Service | Gratuit | Ensuite |
 |---|---|---|
@@ -222,7 +237,7 @@ Pas encore choisi. Prix lus sur les sites des services le 26 décembre 2026, en 
 | Agora | 10 000 minutes par mois | 0,99 $ les 1 000 minutes, comptées pour chaque participant |
 | LiveKit | 5 000 minutes par mois, 100 connexions | 50 $ par mois pour 150 000 minutes et 1 000 connexions |
 
-Vivox convient le mieux au lancement : gratuit jusqu'à 5 000 joueurs connectés, et prévu pour Unity. Il n'a pas de plafond automatique : une alerte est nécessaire avant d'atteindre la limite.
+Pourquoi Vivox : gratuit jusqu'à 5 000 joueurs connectés, et prévu pour Unity. Il n'a pas de plafond automatique : une alerte est nécessaire avant d'atteindre la limite.
 
 ## Feux, circulation et patrouilles
 

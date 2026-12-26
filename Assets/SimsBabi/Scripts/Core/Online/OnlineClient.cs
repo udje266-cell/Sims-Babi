@@ -163,6 +163,16 @@ namespace SimsBabi.Core.Online
         public IReadOnlyList<PrivateMessage> CallLines => callLines;
         public int CallVersion { get; private set; }
 
+        /// <summary>Compte Vivox du jeu, le salon où l'on peut parler, et jusqu'où la voix y porte (0 pendant un appel). Sans salon, on ne fait qu'écrire.</summary>
+        public string VoiceServer { get; private set; } = "";
+        public string VoiceDomain { get; private set; } = "";
+        public string VoiceIssuer { get; private set; } = "";
+        public string VoiceRoom { get; private set; } = "";
+        public int VoiceMeters { get; private set; }
+
+        /// <summary>Laissez-passer reçu : son ticket, puis le texte, vide en cas de refus.</summary>
+        public event Action<int, string> VoicePassReceived;
+
         /// <summary>Messages privés pas encore lus, tous amis confondus.</summary>
         public int Unread
         {
@@ -301,6 +311,7 @@ namespace SimsBabi.Core.Online
                     // Une coupure met fin à l'appel, côté serveur aussi.
                     Call = CallState.None;
                     CallVersion++;
+                    VoiceRoom = "";
                     IsConnected = true;
                     nextPing = 0;
                     if (token.Length > 0)
@@ -493,6 +504,17 @@ namespace SimsBabi.Core.Online
                 case ServerMessage.CallText:
                     callLines.Add(new PrivateMessage { IsMine = packet.Byte() == 1, Text = packet.Text(), At = Now });
                     CallVersion++;
+                    break;
+                case ServerMessage.Voice:
+                    VoiceServer = packet.Text();
+                    VoiceDomain = packet.Text();
+                    VoiceIssuer = packet.Text();
+                    VoiceRoom = packet.Text();
+                    VoiceMeters = packet.Byte();
+                    break;
+                case ServerMessage.VoicePass:
+                    int ticket = packet.Int();
+                    VoicePassReceived?.Invoke(ticket, packet.Text());
                     break;
                 case ServerMessage.Notice:
                     NoticeReceived?.Invoke(packet.Text());

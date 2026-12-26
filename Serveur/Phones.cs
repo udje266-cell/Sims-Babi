@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography;
 using SimsBabi.Core;
 using SimsBabi.Core.Online;
 
 namespace SimsBabi.Server
 {
-    /// <summary>Appel en cours : du texte échangé en direct, en attendant la voix.</summary>
+    /// <summary>Appel en cours, de vive voix ou par écrit.</summary>
     public sealed class Call
     {
         public Player Caller, Callee;
@@ -16,6 +17,9 @@ namespace SimsBabi.Server
 
         /// <summary>Heure du décroché ; 0 tant que ça sonne.</summary>
         public long AnsweredAt;
+
+        /// <summary>Nom du salon vocal : impossible à deviner.</summary>
+        public readonly string VoiceId = Convert.ToHexString(RandomNumberGenerator.GetBytes(12)).ToLowerInvariant();
         public Player Other(Player player) => player == Caller ? Callee : Caller;
     }
 
@@ -305,6 +309,7 @@ namespace SimsBabi.Server
             {
                 side.Send(new PacketWriter(ServerMessage.Call).Add((byte)CallState.None).Add("").Add("").Add(0L));
                 side.Notify(reason);
+                SyncVoice(side);
             }
         }
 
@@ -317,7 +322,7 @@ namespace SimsBabi.Server
             SendFriends(players.GetValueOrDefault(callee.Id));
         }
 
-        static void SendCall(Call call)
+        void SendCall(Call call)
         {
             bool isAnswered = call.AnsweredAt > 0;
             foreach (Player side in new[] { call.Caller, call.Callee })
@@ -325,6 +330,7 @@ namespace SimsBabi.Server
                 CallState state = isAnswered ? CallState.Talking : side == call.Caller ? CallState.Calling : CallState.Ringing;
                 Account other = call.Other(side).Account;
                 side.Send(new PacketWriter(ServerMessage.Call).Add((byte)state).Add(other.Id).Add(other.Name).Add(call.AnsweredAt));
+                SyncVoice(side);
             }
         }
 

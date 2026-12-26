@@ -8,13 +8,16 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 16;
+        public const int Version = 17;
         public const int MaxPacketBytes = 16 * 1024;
         public const int MaxNameLength = 14;
         public const int MaxChatLength = 120;
 
         /// <summary>Au-delà de cette distance, on n'entend plus quelqu'un parler dans la rue.</summary>
         public const float HearingMeters = 15f;
+
+        /// <summary>La voix porte moins loin que le texte : on se parle face à face.</summary>
+        public const int VoiceMeters = 5;
 
         /// <summary>On sert un client qui se tient à cette distance de l'agence ou du kiosque.</summary>
         public const float CounterMeters = 4.5f;
@@ -202,6 +205,8 @@ namespace SimsBabi.Core.Online
         StartRepair, FinishRepair, CallTechnician,
         /// <summary>Potager : semer (Text = culture), arroser (Number = la note), récolter (Number = 1 pour vendre, 0 pour garder).</summary>
         PlantCrop, WaterGarden, Harvest,
+        /// <summary>Laissez-passer pour la voix. Text = « login » ou « join », une espace, l'adresse du joueur, une espace, celle du salon ; Number = le ticket.</summary>
+        AskVoice,
     }
 
     /// <summary>Du serveur vers le téléphone.</summary>
@@ -217,7 +222,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Le guichet La Vague du joueur : ouvert ou non, et le client devant lui.</summary>
         Desk,
         /// <summary>Mini-jeu en cours : son genre, la recette ou le poisson, et l'heure où il commence.</summary>
-        Pastime }
+        Pastime,
+        /// <summary>Le salon où l'on peut se parler de vive voix, puis un laissez-passer demandé.</summary>
+        Voice, VoicePass }
 
     public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 

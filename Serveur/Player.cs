@@ -89,6 +89,9 @@ namespace SimsBabi.Server
         /// <summary>Appel en cours ou qui sonne, ou null.</summary>
         public Call Call;
 
+        /// <summary>Salon annoncé à son téléphone, ou null juste après la connexion.</summary>
+        public string VoiceRoom;
+
         public bool IsConnected => Connection != null;
 
         public void Send(PacketWriter packet) => Connection?.Send(packet.ToArray());

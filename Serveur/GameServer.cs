@@ -156,6 +156,8 @@ namespace SimsBabi.Server
             SendCircle(player);
             SendDesk(player);
             DropPastime(player);
+            player.VoiceRoom = null;
+            SyncVoice(player);
         }
 
         /// <summary>Dit au téléphone où est son joueur, et qui est là.</summary>
@@ -313,7 +315,7 @@ namespace SimsBabi.Server
         }
 
         static bool IsLight(ActionKind kind) => kind == ActionKind.Say || kind == ActionKind.WalkHome || kind == ActionKind.UseFurniture
-            || kind == ActionKind.TalkTo || kind == ActionKind.CancelOrders || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.SayInCall
+            || kind == ActionKind.TalkTo || kind == ActionKind.CancelOrders || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.SayInCall || kind == ActionKind.AskVoice
             || kind == ActionKind.Board || kind == ActionKind.LeaveCar || kind == ActionKind.Honk;
 
         void Move(Player player, MapPoint target)
@@ -534,6 +536,7 @@ namespace SimsBabi.Server
                 case ActionKind.Surrender: Surrender(player); break;
                 case ActionKind.Arrest: ArrestPlayer(player, action.Text); break;
                 case ActionKind.CallPolice: CallPolice(player, action.Text); break;
+                case ActionKind.AskVoice: AskVoice(player, action.Text, action.Value); break;
                 case ActionKind.WorkInPrison: world.Law.WorkInPrison(); break;
             }
             SendLife(player);
@@ -776,6 +779,7 @@ namespace SimsBabi.Server
             double gameTime = SharedTime.At(utcNow());
             TickPolice(now);
             TickCalls(now);
+            TickVoice(now);
             TickCars(now);
             TickTraffic(now);
             TickTrips(now);

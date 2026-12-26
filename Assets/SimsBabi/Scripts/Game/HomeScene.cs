@@ -126,6 +126,17 @@ namespace SimsBabi.Game
             }
         }
 
+        /// <summary>Où se tient le joueur, pour la voix ; à défaut, là où l'on regarde.</summary>
+        public Vector3 MyPlace
+        {
+            get
+            {
+                foreach (SimView sim in simViews)
+                    if (IsMe(sim.Sim)) return sim.transform.position;
+                return cameraRig.Target;
+            }
+        }
+
         /// <summary>Quand on change d'étage, la vue suit.</summary>
         void FollowMyLevel()
         {

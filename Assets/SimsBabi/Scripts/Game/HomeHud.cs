@@ -42,6 +42,7 @@ namespace SimsBabi.Game
         readonly WantedStars stars;
         readonly FriendsPanel friends;
         readonly ChatBox chat;
+        readonly VoicePill voicePill;
         readonly CookScreen cooking;
         readonly RepairScreen repair;
         readonly GardenScreen garden;
@@ -57,7 +58,7 @@ namespace SimsBabi.Game
 
         /// <param name="face">Photo du visage, pour le portrait.</param>
         /// <param name="onPhone">Sort ou range le téléphone.</param>
-        public HomeHud(RectTransform parent, OnlineClient client, BuildMode builder, Sheet sheet, Texture face, Action openAccount, Action onPhone)
+        public HomeHud(RectTransform parent, OnlineClient client, BuildMode builder, VoiceLine voice, Sheet sheet, Texture face, Action openAccount, Action onPhone)
         {
             this.client = client;
             world = client.World;
@@ -88,8 +89,9 @@ namespace SimsBabi.Game
             visitors = Ui.Label(company, new Rect(76f, 0f, 210f, 72f), "", Ui.Body);
             heard = Ui.Box(company, new Rect(48f, 6f, 24f, 24f), Ui.Red, "_rond").gameObject;
             heard.SetActive(false);
-            chat = new ChatBox(live, client, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 234f), "Parle à tes amis…");
+            chat = new ChatBox(live, client, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 312f), "Écris à tes amis…");
             chat.Root.SetActive(false);
+            voicePill = new VoicePill(live, voice, new Vector2(1f, 0f), new Vector2(-Ui.Margin - 312f, 148f));
             Ui.MakeClickable(Ui.Box(company, new Rect(0f, -10f, 300f, Ui.Touch), Color.clear), () =>
             {
                 heard.SetActive(false);
@@ -312,6 +314,15 @@ namespace SimsBabi.Game
             visitors.text = company > 1 ? $"{company} amis ici" : "1 ami ici";
             // Les souhaits se déplient au même endroit.
             if (chat.Root.activeSelf && (company == 0 || wishes.IsOpen)) chat.Root.SetActive(false);
+            voicePill.Tick(company > 0 && !builder.Active);
+        }
+
+        /// <summary>L'écran de la maison disparaît : le micro se coupe avec lui.</summary>
+        public void Hide()
+        {
+            if (!Root.activeSelf) return;
+            voicePill.Tick(false);
+            Root.SetActive(false);
         }
 
         static void Show(GameObject target, bool visible)

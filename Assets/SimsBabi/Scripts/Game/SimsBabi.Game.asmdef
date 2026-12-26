@@ -4,7 +4,16 @@
     "references": [
         "SimsBabi.Core",
         "Unity.InputSystem",
-        "UnityEngine.UI"
+        "UnityEngine.UI",
+        "Unity.Services.Core",
+        "Unity.Services.Vivox"
     ],
-    "autoReferenced": true
+    "autoReferenced": true,
+    "versionDefines": [
+        {
+            "name": "com.unity.services.vivox",
+            "expression": "16.6",
+            "define": "VOIX_VIVOX"
+        }
+    ]
 }

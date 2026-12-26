@@ -18,6 +18,7 @@ namespace SimsBabi.Game
         Text bubbleText;
         float bubbleUntil;
         Image dish;
+        GameObject voice;
         byte shownDish;
 
         public RemotePlayer Player { get; private set; }
@@ -35,6 +36,12 @@ namespace SimsBabi.Game
                 isMe ? Ui.Accent : Ui.Panel);
             plate.GetComponent<Graphic>().raycastTarget = false;
             Ui.Label(plate, new Rect(0f, 0f, plate.sizeDelta.x, 38f), remote.Name, Ui.Small, isMe ? Ui.Ink : Color.white, TextAnchor.MiddleCenter);
+
+            // Une pastille à côté du prénom quand il parle de vive voix.
+            Image wave = Ui.Box(nameTag, new Rect(plate.sizeDelta.x / 2f + 6f, -19f, 38f, 38f), Ui.Accent, "_rond");
+            Ui.Icon(wave.transform, new Rect(7f, 7f, 24f, 24f), "micro", Ui.On(Ui.Accent));
+            voice = wave.gameObject;
+            voice.SetActive(false);
 
             dish = Ui.Picture(nameTag, new Rect(-32f, -104f, 64f, 64f), MaquisMenu.PictureOf(Dish.All[0]));
             dish.gameObject.SetActive(false);
@@ -59,6 +66,11 @@ namespace SimsBabi.Game
             bubbleUntil = Time.unscaledTime + BubbleSeconds;
             bubble.gameObject.SetActive(true);
             nameTag.SetAsLastSibling();
+        }
+
+        public void ShowVoice(bool isTalking)
+        {
+            if (voice.activeSelf != isTalking) voice.SetActive(isTalking);
         }
 
         /// <param name="street">Rue où l'on est : elle dit où sont les chaises.</param>
