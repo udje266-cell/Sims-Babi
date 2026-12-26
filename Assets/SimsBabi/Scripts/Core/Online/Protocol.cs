@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 21;
+        public const int Version = 22;
         public const int MaxPacketBytes = 16 * 1024;
         /// <summary>Longueur du prénom, et du nom de famille.</summary>
         public const int MaxNameLength = 14;
@@ -257,7 +257,16 @@ namespace SimsBabi.Core.Online
         ChooseTraits,
         /// <summary>Number = 1 si le personnage suit ses goûts quand on ne lui demande rien, 0 sinon.</summary>
         SetAutonomy,
+        /// <summary>Text = ce que l'on dit ou offre au voisin présent chez soi (Topic).</summary>
+        SayToNeighbour,
+        /// <summary>Text = voisin (Neighbour), pour les trois actions suivantes : l'appeler, l'inviter chez soi, le retrouver au maquis.</summary>
+        CallNeighbour, InviteNeighbour, MeetNeighbour,
+        /// <summary>Text = joueur de la même rue, Number = geste (Gesture) : saluer ou danser.</summary>
+        MakeGesture,
     }
+
+    /// <summary>Un geste du corps. Les joueurs s'adressent les deux premiers ; les voisins rient ou se ferment.</summary>
+    public enum Gesture : byte { Wave, Dance, Laugh, Refuse }
 
     /// <summary>Du serveur vers le téléphone.</summary>
     public enum ServerMessage : byte { Welcome, Refused, Pong, PlayerHere, PlayerGone, PlayerWalks, Chat, Life, Friends, Notice, ActionDone, Place, Home, Sims, Chase, Phone, Talk, Text, Call, CallText, HomeChat, Bag, Shelves,
@@ -274,7 +283,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Mini-jeu en cours : son genre, la recette ou le poisson, et l'heure où il commence.</summary>
         Pastime,
         /// <summary>Le salon où l'on peut se parler de vive voix, puis un laissez-passer demandé.</summary>
-        Voice, VoicePass }
+        Voice, VoicePass,
+        /// <summary>Les relations avec les huit voisins, puis le geste d'un joueur vers un autre.</summary>
+        Neighbours, Gesture }
 
     public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 
@@ -460,7 +471,7 @@ namespace SimsBabi.Core.Online
             Add((byte)data.wanted).Add((byte)data.arrests).Add(data.recordUntilDay).Add(data.clues).Add(data.stolen).Add(data.complaintDay);
             writer.Write(data.jailUntil);
             Add((byte)(data.tontine.IsActive ? 1 : 0)).Add((byte)data.tontine.RoundsDone);
-            Add(data.friendship).Add(data.persona).Add(data.pendingEventId);
+            Add(data.persona).Add(data.pendingEventId);
             writer.Write(data.blackoutDay);
             SaveData.GarageState garage = data.garage;
             Add((byte)((garage.hasLicence ? 1 : 0) | (garage.isLent ? 2 : 0) | (garage.isUsed ? 4 : 0) | (garage.hasMotor ? 8 : 0))).Add((byte)garage.examStep).Add((byte)garage.mistakes).Add(garage.examSeed);
@@ -548,6 +559,18 @@ namespace SimsBabi.Core.Online
             }
             Add((byte)data.closet.Count);
             foreach (string garment in data.closet) Add(garment);
+            return this;
+        }
+
+        /// <summary>Relations avec les voisins, pour World.ShowNeighbours.</summary>
+        public PacketWriter AddNeighbours(SaveData data)
+        {
+            Add((byte)data.bonds.Count);
+            foreach (SaveData.BondState bond in data.bonds)
+            {
+                Add(bond.id).Add(bond.friendship).Add((byte)(bond.known | (bond.hasMet ? 4 : 0))).Add(bond.calmDay).Add(bond.invitedDay).Add(bond.saidDay).Add((short)bond.said).Add((byte)bond.memories.Count);
+                foreach (int memory in bond.memories) Add((byte)memory);
+            }
             return this;
         }
 
@@ -710,7 +733,7 @@ namespace SimsBabi.Core.Online
                 main = new SaveData.Place { communeId = Text(), housing = Byte(), bill = Int() }, jobId = Text(), jobLevel = Int(), daysWorked = Int(),
                 wanted = Byte(), arrests = Byte(), recordUntilDay = Int(), clues = Float(), stolen = Int(), complaintDay = Int(), jailUntil = reader.ReadDouble(),
                 tontine = new Tontine { IsActive = Byte() == 1, RoundsDone = Byte() },
-                friendship = Float(), persona = Text(), pendingEventId = Text(), blackoutDay = reader.ReadInt32(), garage = Garage()
+                persona = Text(), pendingEventId = Text(), blackoutDay = reader.ReadInt32(), garage = Garage()
             };
             for (int i = 0; i < data.needs.Length; i++) data.needs[i] = Byte();
             for (int i = 0; i < data.skills.Length; i++) data.skills[i] = reader.ReadInt16();
@@ -816,6 +839,21 @@ namespace SimsBabi.Core.Online
                 data.receipts.Add(receipt);
             }
             for (int count = Byte(); count > 0; count--) data.closet.Add(Text());
+            return data;
+        }
+
+        public SaveData Neighbours()
+        {
+            var data = new SaveData();
+            for (int count = Byte(); count > 0; count--)
+            {
+                string id = Text();
+                float friendship = Float();
+                int state = Byte();
+                var bond = new SaveData.BondState { id = id, friendship = friendship, known = state & 3, hasMet = (state & 4) != 0, calmDay = Int(), invitedDay = Int(), saidDay = Int(), said = reader.ReadInt16() };
+                for (int memories = Byte(); memories > 0; memories--) bond.memories.Add(Byte());
+                data.bonds.Add(bond);
+            }
             return data;
         }
 

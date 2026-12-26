@@ -224,6 +224,7 @@ namespace SimsBabi.Server.Tests
                 {
                     case ServerMessage.Life: world.ShowLife(reader.Life()); break;
                     case ServerMessage.Home: world.ShowHome(reader.Home()); break;
+                    case ServerMessage.Neighbours: world.ShowNeighbours(reader.Neighbours()); break;
                     case ServerMessage.Sims:
                         bool outside = reader.Byte() == 1;
                         world.ShowPoses(outside, reader.Poses());
@@ -253,6 +254,82 @@ namespace SimsBabi.Server.Tests
             Assert.That(shown.IsFree, Is.False);
             Assert.That(shown.Feelings.Now.Exists(feeling => feeling.Emotion.Id == "ami" && feeling.Left > 0f));
             Assert.That(shown.Player.Mood, Is.EqualTo(aya.World.Player.Mood).Within(1f));
+        }
+
+        [Test]
+        public void Neighbour_HearsTheTopic_AndThePlayerSeesTheBond()
+        {
+            Phone aya = Join("Aya");
+            Do(aya, ActionKind.MoveHome, "abobo", (int)HousingType.Studio);
+            Bond koffi = aya.World.Neighbours.Find("koffi");
+            koffi.Grow(40f);
+            Assert.That(aya.World.Receive(koffi, true));
+            Assert.That(Mirror(aya).Neighbours.Find("koffi").HasMet, Is.False, "rien n'est encore parti");
+            int money = aya.World.Funds;
+            Topic gift = Topic.Find("cadeau");
+            Do(aya, ActionKind.SayToNeighbour, gift.Id);
+            for (int i = 0; i < 40 && !koffi.HasSaid(gift, aya.World.Clock.Day); i++) Wait(0.5);
+            Wait(1);
+            Assert.That(aya.World.Funds, Is.EqualTo(money - gift.Cost));
+            Do(aya, ActionKind.SayToNeighbour, gift.Id);
+            Do(aya, ActionKind.SayToNeighbour, "inconnu");
+            Do(aya, ActionKind.CallNeighbour, "inconnu");
+            Wait(1);
+            Assert.That(aya.World.Funds, Is.EqualTo(money - gift.Cost), "un seul cadeau par jour");
+
+            Bond shown = Mirror(aya).Neighbours.Find("koffi");
+            Assert.That(shown.HasMet);
+            Assert.That(shown.Friendship, Is.EqualTo(koffi.Friendship).Within(1f));
+            Assert.That(shown.HasSaid(gift, aya.World.Clock.Day));
+            Assert.That(shown.Memories.Count, Is.EqualTo(koffi.Memories.Count));
+        }
+
+        void Gather(params Phone[] phones)
+        {
+            foreach (Phone phone in phones) phone.Player.Walk = Walk.Standing(StreetMap.Of("yopougon").Places[0].Entrance, new DateTimeOffset(now).ToUnixTimeMilliseconds());
+        }
+
+        [Test]
+        public void Gesture_Answered_IsAMomentShared()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi"), awa = JoinStreet("Awa");
+            Gather(aya, koffi);
+            foreach (Phone phone in new[] { aya, koffi }) phone.World.Player.Needs[NeedType.Social] = 40f;
+            Do(aya, ActionKind.MakeGesture, koffi.Id, (int)Gesture.Dance);
+            Do(aya, ActionKind.MakeGesture, koffi.Id, (int)Gesture.Dance);
+            Assert.That(koffi.All(ServerMessage.Notice).Select(p => p.Text()).Count(t => t.Contains("danser")), Is.EqualTo(1), "insister ne sert à rien");
+            Assert.That(koffi.World.Player.Needs[NeedType.Social], Is.LessThan(41f), "il n'a pas encore répondu");
+            Do(koffi, ActionKind.MakeGesture, aya.Id, (int)Gesture.Dance);
+            foreach (Phone phone in new[] { aya, koffi }) Assert.That(phone.World.Player.Needs[NeedType.Social], Is.GreaterThan(47f));
+
+            PacketReader seen = awa.All(ServerMessage.Gesture).Last();
+            Assert.That(seen.Text(), Is.EqualTo(koffi.Id));
+            Assert.That((Gesture)seen.Byte(), Is.EqualTo(Gesture.Dance));
+            Assert.That(seen.Text(), Is.EqualTo(aya.Id));
+
+            // Le même moment ne se compte pas en boucle.
+            float social = aya.World.Player.Needs[NeedType.Social];
+            Do(aya, ActionKind.MakeGesture, koffi.Id, (int)Gesture.Dance);
+            Do(koffi, ActionKind.MakeGesture, aya.Id, (int)Gesture.Dance);
+            Assert.That(aya.World.Player.Needs[NeedType.Social], Is.EqualTo(social).Within(0.5f));
+        }
+
+        [Test]
+        public void Gesture_NeedsToBeClose_AndNotBlocked()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
+            Gather(aya, koffi);
+            Do(aya, ActionKind.MakeGesture, koffi.Id, (int)Gesture.Refuse);
+            Do(aya, ActionKind.MakeGesture, aya.Id, (int)Gesture.Wave);
+            Do(aya, ActionKind.MakeGesture, koffi.Id, -1);
+            MapPoint place = StreetMap.Of("yopougon").Places[0].Entrance;
+            koffi.Player.Walk = Walk.Standing(new MapPoint(place.X + 20f, place.Y), new DateTimeOffset(now).ToUnixTimeMilliseconds());
+            Do(aya, ActionKind.MakeGesture, koffi.Id, (int)Gesture.Wave);
+            Assert.That(koffi.All(ServerMessage.Gesture), Is.Empty, "trop loin, ou pas un geste à faire");
+            Gather(aya, koffi);
+            Do(koffi, ActionKind.Block, aya.Id);
+            Do(aya, ActionKind.MakeGesture, koffi.Id, (int)Gesture.Wave);
+            Assert.That(koffi.All(ServerMessage.Gesture), Is.Empty);
         }
 
         [Test]

@@ -60,6 +60,17 @@ namespace SimsBabi.Core
             public float minutes;
         }
 
+        /// <summary>Relation avec un voisin (voir Bond). Un souvenir = rang du sujet fois deux, plus 1 s'il est bon.</summary>
+        [Serializable]
+        public sealed class BondState
+        {
+            public string id;
+            public float friendship;
+            public int known, calmDay, invitedDay = -1, saidDay = -1, said;
+            public bool hasMet;
+            public List<int> memories = new List<int>();
+        }
+
         /// <summary>Compte La Vague (voir Wave).</summary>
         [Serializable]
         public sealed class WaveState
@@ -161,7 +172,10 @@ namespace SimsBabi.Core
         public int stolen, complaintDay, complaintAmount, lastAccusationDay = -1;
         public double jailUntil;
         public Tontine tontine;
+
+        /// <summary>L'unique jauge du quartier, avant les huit voisins ; elle ne sert plus qu'à reprendre une ancienne partie.</summary>
         public float friendship;
+        public List<BondState> bonds = new List<BondState>();
         public string persona;
         public List<WishState> wishes = new List<WishState>();
         public string lastEventId, pendingEventId;
@@ -183,6 +197,8 @@ namespace SimsBabi.Core
         /// <summary>Absence en cours : "", "travail" ou l'identifiant d'une activité.</summary>
         public string away = "";
         public float awayMinutes;
+        /// <summary>Voisin retrouvé au maquis, ou vide.</summary>
+        public string awayWith = "";
 
         public List<Item> furniture = new List<Item>();
         public List<Wall> walls = new List<Wall>();

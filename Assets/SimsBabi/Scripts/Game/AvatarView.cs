@@ -9,7 +9,7 @@ namespace SimsBabi.Game
     public sealed class AvatarView : MonoBehaviour
     {
         const float LowFit = 0.82f, LowRecline = 16f;
-        const float BubbleSeconds = 6f;
+        const float BubbleSeconds = 6f, FacingSeconds = 7f;
         const float LabelHeight = 1.95f, SeatedLabelHeight = 1.6f, SitDrop = 0.02f;
         const float CushionHeight = 0.45f, CabinHeight = 150f, RearDrop = 0.07f, RoofLabelHeight = 1.9f, RoofLabelStep = 0.42f;
 
@@ -17,7 +17,8 @@ namespace SimsBabi.Game
         GameObject body;
         RectTransform nameTag, bubble;
         Text bubbleText;
-        float bubbleUntil;
+        float bubbleUntil, facesUntil;
+        MapPoint facing;
         Image dish;
         GameObject voice;
         byte shownDish;
@@ -74,6 +75,15 @@ namespace SimsBabi.Game
             nameTag.SetAsLastSibling();
         }
 
+        /// <summary>Fait un geste, tourné vers quelqu'un.</summary>
+        public void Perform(Gesture gesture, Vector3 target)
+        {
+            player.Perform(gesture);
+            Vector3 toward = target - transform.localPosition;
+            facing = new MapPoint(toward.x, toward.z);
+            facesUntil = Time.unscaledTime + FacingSeconds;
+        }
+
         public void ShowVoice(bool isTalking)
         {
             if (voice.activeSelf != isTalking) voice.SetActive(isTalking);
@@ -116,6 +126,7 @@ namespace SimsBabi.Game
                 goal = new Vector3(seat.Place.X, SitDrop, seat.Place.Y);
                 direction = seat.Facing;
             }
+            else if (!walking && Time.unscaledTime < facesUntil) direction = facing;
             PrisonActivity activity = walking ? null : PrisonActivity.At(Player.Doing);
             if (activity != null)
                 direction = street.NearestUse(position, float.MaxValue, place => place.Activity == activity)?.Facing ?? direction;

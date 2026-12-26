@@ -2020,5 +2020,195 @@ namespace SimsBabi.Core.Tests
             var old = new SaveData { cityId = Abidjan.City.Id, playerName = "Awa" };
             Assert.IsFalse(World.Load(Abidjan.City, old, 1).Traits.AreChosen, "un ancien personnage choisira à sa connexion");
         }
+
+        // ---------------------------------------------------------------- Les voisins
+
+        /// <summary>Chez soi, un matin, avec un téléphone et un voisin que l'on connaît déjà.</summary>
+        static World Knowing(string neighbour, float friendship, string traits = "", int seed = 1, float hour = 10f)
+        {
+            World world = WithPhone();
+            if (traits.Length > 0) Assert.IsTrue(world.ChooseTraits(traits));
+            SaveData data = world.Save();
+            data.totalMinutes = hour * 60;
+            data.provisions = 4;
+            SaveData.BondState state = data.bonds.Find(bond => bond.id == neighbour);
+            state.friendship = friendship;
+            state.hasMet = true;
+            return World.Load(Abidjan.City, data, seed);
+        }
+
+        /// <summary>Le voisin invité est là, et les deux discutent.</summary>
+        static World Hosting(string neighbour, float friendship, string traits = "", int seed = 1)
+        {
+            World world = Knowing(neighbour, friendship, traits, seed);
+            Assert.IsTrue(world.Neighbours.Invite(world.Neighbours.Find(neighbour)));
+            return world;
+        }
+
+        static void Tell(World world, string topic)
+        {
+            Assert.IsNull(world.Neighbours.WhyCannotSay(world.Neighbours.Present, Topic.Find(topic)), topic);
+            Assert.IsTrue(world.Neighbours.Say(Topic.Find(topic)));
+            for (int i = 0; i < 40 && !world.Neighbours.Present.HasSaid(Topic.Find(topic), world.Clock.Day); i++) world.Tick(0.5f);
+            Assert.IsTrue(world.Neighbours.Present.HasSaid(Topic.Find(topic), world.Clock.Day), topic);
+        }
+
+        [Test]
+        public void EightNeighbours_HaveAJobACharacterAndNews()
+        {
+            Assert.AreEqual(8, Neighbour.All.Count);
+            var names = new List<string>();
+            foreach (Neighbour neighbour in Neighbour.All)
+            {
+                Assert.IsFalse(names.Contains(neighbour.Name), neighbour.Name);
+                names.Add(neighbour.Name);
+                Assert.IsNotNull(neighbour.Trade);
+                Assert.Greater(neighbour.News.Length, 0);
+                Assert.AreEqual(Trait.PerPerson, neighbour.Traits.Count);
+                foreach (Trait trait in neighbour.Traits)
+                {
+                    Assert.IsNotNull(trait, neighbour.Name);
+                    foreach (Trait other in neighbour.Traits) Assert.IsFalse(trait.IsOpposite(other), neighbour.Name);
+                }
+            }
+            foreach (Topic topic in Topic.All)
+            {
+                Assert.IsNotNull(Emotion.Find(topic.Joy), topic.Id);
+                if (topic.Talent != null) Assert.IsNotNull(Trait.Find(topic.Talent), topic.Id);
+                foreach (string id in topic.Likes) Assert.IsNotNull(Trait.Find(id), id);
+                foreach (string id in topic.Dislikes) Assert.IsNotNull(Trait.Find(id), id);
+            }
+        }
+
+        [Test]
+        public void SameJoke_DependsOnBothCharacters()
+        {
+            int amused = Laughs("aya", "drole,tetu,sportif"), polite = Laughs("yao", "drole,tetu,sportif"), clumsy = Laughs("yao", "optimiste,tetu,sportif");
+            Assert.Greater(amused, polite, "Aya aime rire, pas Yao");
+            Assert.Greater(polite, clumsy, "un personnage drôle s'y prend mieux");
+
+            int Laughs(string neighbour, string traits)
+            {
+                int count = 0;
+                for (int seed = 0; seed < 100; seed++)
+                {
+                    World world = Hosting(neighbour, 40f, traits, seed);
+                    Tell(world, "blague");
+                    if (world.Neighbours.Present.Memories.Count > 0 && world.Neighbours.Present.Memories[0].IsGood) count++;
+                }
+                return count;
+            }
+        }
+
+        [Test]
+        public void News_RevealTheCharacter_OnceADay()
+        {
+            World world = null;
+            for (int seed = 0; seed < 20 && (world == null || world.Neighbours.Present.Known == 0); seed++)
+            {
+                world = Hosting("adjoua", 40f, "sociable,zen,sportif", seed);
+                Tell(world, Topic.News);
+            }
+            Bond bond = world.Neighbours.Present;
+            Assert.AreEqual(1, bond.Known);
+            Assert.AreEqual("tu as pris de ses nouvelles", bond.Memories[0].Text);
+            Assert.IsNotNull(world.Neighbours.WhyCannotSay(bond, Topic.Find(Topic.News)), "une fois par jour");
+            Assert.IsNull(world.Neighbours.WhyCannotSay(bond, Topic.Find("blague")));
+        }
+
+        [Test]
+        public void Meals_AndGifts_CostSomething()
+        {
+            World world = Hosting("drissa", 40f);
+            Bond bond = world.Neighbours.Present;
+            int meals = world.Provisions, money = world.Funds;
+            Tell(world, "cadeau");
+            Assert.AreEqual(money - Topic.Find("cadeau").Cost, world.Funds);
+            Tell(world, "manger");
+            Assert.AreEqual(meals - 2, world.Provisions);
+            Assert.Greater(bond.Friendship, 40f);
+        }
+
+        [Test]
+        public void Complaint_CanUpset_UntilTheApology()
+        {
+            World world = null;
+            for (int seed = 0; seed < 30 && (world == null || !world.Neighbours.IsUpset(world.Neighbours.Present)); seed++)
+            {
+                world = Hosting("aya", 50f, "nerveux,tetu,sportif", seed);
+                Tell(world, "plainte");
+            }
+            Bond bond = world.Neighbours.Present;
+            Assert.IsTrue(world.Neighbours.IsUpset(bond));
+            Assert.Less(bond.Friendship, 41f);
+            Assert.AreEqual("tu lui as reproché le bruit", bond.Memories[0].Text);
+            Assert.IsNotNull(world.Neighbours.WhyCannotSay(bond, Topic.Find("blague")));
+            Assert.IsNotNull(world.Neighbours.WhyCannotInvite(bond));
+            Assert.AreEqual(Topic.Sorry, world.Neighbours.CallTopic(bond).Id);
+
+            World later = World.Load(Abidjan.City, world.Save(), 1);
+            Live(later, 4 * Day);
+            Assert.IsFalse(later.Neighbours.IsUpset(later.Neighbours.Find("aya")), "ça finit par passer");
+
+            bool isForgiven = false;
+            for (int seed = 0; seed < 30 && !isForgiven; seed++)
+            {
+                World copy = World.Load(Abidjan.City, world.Save(), seed);
+                Bond aya = copy.Neighbours.Find("aya");
+                copy.Neighbours.Call(aya);
+                isForgiven = !copy.Neighbours.IsUpset(aya);
+                if (isForgiven) Assert.IsNull(copy.Neighbours.WhyCannotSay(aya, Topic.Find("blague")));
+            }
+            Assert.IsTrue(isForgiven, "on peut s'excuser par téléphone");
+        }
+
+        [Test]
+        public void Invitation_NeedsAnAcquaintance_AndADecentHour()
+        {
+            World world = Knowing("koffi", 5f);
+            Assert.IsNotNull(world.Neighbours.WhyCannotInvite(world.Neighbours.Find("koffi")), "vous vous connaissez à peine");
+            Assert.IsNotNull(world.Neighbours.WhyCannotCall(world.Neighbours.Find("yao")), "jamais rencontré");
+            world = Knowing("koffi", 40f, hour: 23f);
+            Assert.IsFalse(world.Neighbours.Invite(world.Neighbours.Find("koffi")), "il dort");
+
+            world = Hosting("koffi", 40f);
+            Assert.AreEqual("Koffi", world.Guest.Name);
+            Assert.IsNotNull(world.Neighbours.WhyCannotInvite(world.Neighbours.Find("koffi")));
+            for (int i = 0; i < 155; i++) world.Tick(1f);
+            Assert.IsNull(world.Guest, "il repart");
+            Assert.IsFalse(world.Neighbours.Invite(world.Neighbours.Find("koffi")), "une fois par jour");
+        }
+
+        [Test]
+        public void Maquis_WithANeighbour_IsRemembered()
+        {
+            World world = Knowing("moussa", 20f, hour: 18f);
+            Assert.IsNotNull(world.Neighbours.WhyCannotMeet(world.Neighbours.Find("moussa")), "pas encore assez proches");
+            world = Knowing("moussa", 50f, "melomane,zen,sociable", 3, 18f);
+            Bond bond = world.Neighbours.Find("moussa");
+            Assert.IsTrue(world.Neighbours.Meet(bond), world.Neighbours.WhyCannotMeet(bond));
+            for (int i = 0; i < 60 && world.Player.State != SimState.Away; i++) world.Tick(1f);
+            Assert.AreEqual(SimState.Away, world.Player.State);
+            world = World.Load(Abidjan.City, world.Save(), 3);
+            bond = world.Neighbours.Find("moussa");
+            for (int i = 0; i < 300 && !bond.HasSaid(Topic.Find(Topic.Outing), world.Clock.Day); i++) world.Tick(1f);
+            Assert.Greater(bond.Friendship, 50f, "même après une reconnexion");
+        }
+
+        [Test]
+        public void Neighbours_SurviveASave_AndInheritTheOldGauge()
+        {
+            World world = Hosting("clarisse", 62f);
+            Tell(world, "cadeau");
+            Bond bond = world.Neighbours.Present, copy = World.Load(Abidjan.City, world.Save(), 1).Neighbours.Find("clarisse");
+            Assert.AreEqual(bond.Friendship, copy.Friendship, 0.01f);
+            Assert.AreEqual(BondLevel.Friend, copy.Level);
+            Assert.AreEqual("Amie", copy.LevelLabel);
+            Assert.AreEqual(bond.Memories.Count, copy.Memories.Count);
+            Assert.IsTrue(copy.HasSaid(Topic.Find("cadeau"), world.Clock.Day));
+
+            var old = new SaveData { cityId = Abidjan.City.Id, playerName = "Awa", friendship = 80f };
+            foreach (Bond each in World.Load(Abidjan.City, old, 1).Neighbours.All) Assert.AreEqual(40f, each.Friendship);
+        }
     }
 }

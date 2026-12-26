@@ -16,6 +16,12 @@ namespace SimsBabi.Core
         public SimAgent Other { get; private set; }
         public Activity Activity { get; private set; }
 
+        /// <summary>Voisin que l'on retrouve pendant la sortie, ou null.</summary>
+        public Neighbour Company { get; private set; }
+
+        /// <summary>Ce que l'on vient dire à un voisin, une fois devant lui ; null pour une simple discussion.</summary>
+        internal Topic Topic { get; set; }
+
         /// <summary>Vrai si l'habitant a décidé seul ; un ordre du joueur passe alors devant.</summary>
         public bool Autonomous { get; private set; }
 
@@ -25,11 +31,11 @@ namespace SimsBabi.Core
         public static SimOrder Use(Furniture furniture, bool autonomous = false) =>
             new SimOrder { Kind = OrderKind.Use, Furniture = furniture, Autonomous = autonomous };
 
-        public static SimOrder TalkTo(SimAgent other, bool autonomous = false) =>
-            new SimOrder { Kind = OrderKind.Talk, Other = other, Autonomous = autonomous };
+        public static SimOrder TalkTo(SimAgent other, bool autonomous = false, Topic topic = null) =>
+            new SimOrder { Kind = OrderKind.Talk, Other = other, Autonomous = autonomous, Topic = topic };
 
-        public static SimOrder Do(Activity activity, bool autonomous = false) =>
-            new SimOrder { Kind = OrderKind.Activity, Activity = activity, Autonomous = autonomous };
+        public static SimOrder Do(Activity activity, bool autonomous = false, Neighbour company = null) =>
+            new SimOrder { Kind = OrderKind.Activity, Activity = activity, Autonomous = autonomous, Company = company };
 
         internal static SimOrder Work() => new SimOrder { Kind = OrderKind.Work };
     }
@@ -183,6 +189,23 @@ namespace SimsBabi.Core
             world.PoseVersion++;
             if (Current != null && Current.Autonomous) StopCurrent();
             return true;
+        }
+
+        /// <summary>Dit quelque chose à un voisin : tout de suite s'ils discutent déjà, sinon en arrivant devant lui.</summary>
+        internal bool Tell(SimAgent guest, Topic topic)
+        {
+            bool isWithHim = Current != null && Current.Kind == OrderKind.Talk && Current.Other == guest;
+            if (!isWithHim) return Command(SimOrder.TalkTo(guest, false, topic));
+            Current.Topic = topic;
+            if (State == SimState.Talking) SayTopic();
+            return true;
+        }
+
+        void SayTopic()
+        {
+            Topic topic = Current.Topic;
+            Current.Topic = null;
+            if (topic != null) world.Neighbours.Settle(world.Neighbours.Of(Current.Other), topic);
         }
 
         public void CancelAll()
@@ -441,6 +464,7 @@ namespace SimsBabi.Core
                     {
                         FaceTowards(other);
                         State = SimState.Talking;
+                        SayTopic();
                     }
                     else if (++talkChases > MaxTalkChases || !PlanPath())
                     {
@@ -484,7 +508,7 @@ namespace SimsBabi.Core
                 Needs[NeedType.Social] += 20f;
                 world.OnWorkDayDone();
             }
-            else world.OnActivityDone(done.Activity);
+            else world.OnActivityDone(done.Activity, done.Company);
         }
 
         void UseFurniture(float minutes)
@@ -543,21 +567,28 @@ namespace SimsBabi.Core
             float gain = TalkGainPerHour * minutes / 60f;
             Needs[NeedType.Social] += gain;
             other.Needs[NeedType.Social] += gain;
-            if (IsGuest || other.IsGuest) world.Friendship = Math.Min(100f, world.Friendship + FriendshipPerHour * minutes / 60f);
+            Bond bond = BondWith(other);
+            if (bond != null) world.Neighbours.Chat(bond, FriendshipPerHour * minutes / 60f);
             if (Needs[NeedType.Social] >= FullEnough || Needs[Needs.Lowest] < 10f) StopCurrent();
         }
+
+        /// <summary>La relation qui grandit quand l'habitant et son voisin discutent ; null entre joueurs, ou pour un ami en visite.</summary>
+        Bond BondWith(SimAgent other) =>
+            IsGuest && other.IsResident ? world.Neighbours.Of(this) : other.IsGuest && IsResident ? world.Neighbours.Of(other) : null;
 
         /// <summary>La discussion a duré : chacun en garde quelque chose, et on rit avec quelqu'un de drôle.</summary>
         void EnjoyTalk(SimAgent other)
         {
             Feelings?.Feel("entoure");
             other.Feelings?.Feel("entoure");
+            Bond bond = BondWith(other);
+            if (bond != null && Current.Autonomous) world.Neighbours.SayByNature(bond);
             if (!IsFunny && !other.IsFunny) return;
             Needs[NeedType.Fun] += LaughFun;
             other.Needs[NeedType.Fun] += LaughFun;
         }
 
-        bool IsFunny => !IsGuest && (Own ?? world).Traits.Has("drole");
+        bool IsFunny => IsGuest ? world.Neighbours.Of(this).Neighbour.Is("drole") : (Own ?? world).Traits.Has("drole");
 
         void HoldStill()
         {
@@ -636,6 +667,7 @@ namespace SimsBabi.Core
             if (State != SimState.Away) return;
             data.away = Current.Kind == OrderKind.Work ? "travail" : Current.Activity.Id;
             data.awayMinutes = awayMinutes;
+            data.awayWith = Current.Company != null ? Current.Company.Id : "";
         }
 
         internal void LoadFrom(SaveData data)
@@ -644,7 +676,7 @@ namespace SimsBabi.Core
             Teleport(world.Grid.IsFree(saved) ? saved : HomeTemplate.Entrance);
             if (string.IsNullOrEmpty(data.away)) return;
             Activity activity = Activity.Find(data.away);
-            Current = activity != null ? SimOrder.Do(activity) : SimOrder.Work();
+            Current = activity != null ? SimOrder.Do(activity, false, Neighbour.Find(data.awayWith)) : SimOrder.Work();
             State = SimState.Away;
             awayMinutes = data.awayMinutes;
         }

@@ -15,11 +15,11 @@ namespace SimsBabi.Game
         static readonly string[] Skeletons = { "personnage_f", "personnage_h" };
 
         /// <summary>Apparence stable pour un voisin, d'après son prénom.</summary>
-        public static PlayerLook ForNeighbour(string name)
+        public static PlayerLook ForNeighbour(Neighbour neighbour)
         {
             int seed = 0;
-            foreach (char c in name) seed = seed * 31 + c;
-            return AtRandom(name == "Aya" || name == "Adjoua" || name == "Fatou" ? 0 : 1, new System.Random(seed));
+            foreach (char c in neighbour.Name) seed = seed * 31 + c;
+            return AtRandom(neighbour.IsWoman ? 0 : 1, new System.Random(seed));
         }
 
         /// <summary>Passant de la rue, toujours le même pour une place donnée.</summary>

@@ -19,9 +19,8 @@ namespace SimsBabi.Core
         const int PowerBillPerDevice = 2500;
         const int WorkDaysPerRaise = 10;
         const float GuestArrives = 18f, GuestLeaves = 20.5f;
-        const float TableSocialPerHour = 60f, TableFunPerHour = 25f;
-
-        static readonly string[] NeighbourNames = { "Koffi", "Aya", "Moussa", "Adjoua", "Fatou", "Yao" };
+        const double InvitedMinutes = 150;
+        const float TableSocialPerHour = 60f, TableFunPerHour = 25f, SharedGestureSocial = 8f;
 
         readonly List<Furniture> furniture = new List<Furniture>();
         readonly List<SimAgent> sims = new List<SimAgent>();
@@ -37,6 +36,7 @@ namespace SimsBabi.Core
         int unpaidPay;
         int lastDay;
         int lastGuestDay;
+        double guestLeavesAt;
         int lastExamDay = -1;
         int money;
 
@@ -115,7 +115,9 @@ namespace SimsBabi.Core
         /// <summary>Compte de paiement, ouvert avec la première puce.</summary>
         public Wave Wave { get; }
         public Tontine Tontine { get; private set; } = new Tontine();
-        public float Friendship { get; internal set; }
+
+        /// <summary>Les huit voisins et l'histoire du joueur avec chacun.</summary>
+        public Neighbours Neighbours { get; }
 
         /// <summary>Caractère choisi à la création.</summary>
         public Persona Persona { get; private set; }
@@ -176,6 +178,7 @@ namespace SimsBabi.Core
             Clock = new GameClock(now);
             Random = new Random(seed);
             Feelings = new Feelings(this);
+            Neighbours = new Neighbours(this);
             Phone = new Phone(this);
             Wave = new Wave(this);
             Bag = new Bag(this);
@@ -731,9 +734,11 @@ namespace SimsBabi.Core
             return Player.Command(SimOrder.Do(activity));
         }
 
-        internal void OnActivityDone(Activity activity)
+        /// <param name="company">Voisin retrouvé sur place, ou null.</param>
+        internal void OnActivityDone(Activity activity, Neighbour company = null)
         {
             activity.ApplyTo(Player.Needs);
+            if (company != null) Neighbours.OnOuting(company);
             if (activity.IsHabit) Feelings.Feel("habitude");
             Report(activity.Id);
             Provisions += activity.Provisions;
@@ -762,6 +767,13 @@ namespace SimsBabi.Core
         {
             Player.Needs[NeedType.Social] += TableSocialPerHour * minutes / 60f;
             Player.Needs[NeedType.Fun] += TableFunPerHour * minutes / 60f;
+        }
+
+        /// <summary>Un salut ou une danse, rendus par un autre joueur.</summary>
+        public void ShareGesture()
+        {
+            Player.Needs[NeedType.Social] += SharedGestureSocial;
+            Feelings.Feel("ensemble");
         }
 
         public bool BuyGas()
@@ -821,7 +833,7 @@ namespace SimsBabi.Core
             float hour = Clock.HourOfDay;
             if (Guest != null)
             {
-                if (hour >= GuestLeaves || hour < GuestArrives || !Player.IsHome) RemoveGuest();
+                if (Clock.TotalMinutes >= guestLeavesAt || !Player.IsHome) RemoveGuest();
                 return;
             }
             if (lastGuestDay == Clock.Day || hour < GuestArrives || hour >= GuestLeaves - 1f) return;
@@ -829,13 +841,21 @@ namespace SimsBabi.Core
             lastGuestDay = Clock.Day;
             if (Random.NextDouble() < 0.4) return;
 
-            string name = NeighbourNames[Random.Next(NeighbourNames.Length)];
-            if (name == Player.Name || !Grid.IsFree(HomeTemplate.Entrance)) return;
-            Guest = new SimAgent(this, name, HomeTemplate.Entrance, true);
+            Bond visitor = Neighbours.Visitor();
+            if (visitor != null) Receive(visitor, false);
+        }
+
+        /// <summary>Un voisin entre. Faux si l'entrée est prise.</summary>
+        internal bool Receive(Bond bond, bool isInvited)
+        {
+            if (!Grid.IsFree(HomeTemplate.Entrance)) return false;
+            Guest = new SimAgent(this, bond.Neighbour.Name, HomeTemplate.Entrance, true);
+            guestLeavesAt = Clock.TotalMinutes + (isInvited ? InvitedMinutes : (GuestLeaves - Clock.HourOfDay) * 60);
             sims.Add(Guest);
             PoseVersion++;
             SimsChanged?.Invoke();
-            Notify($"{name} passe te saluer.");
+            Neighbours.Greet(bond, isInvited);
+            return true;
         }
 
         void RemoveGuest()
@@ -1133,7 +1153,7 @@ namespace SimsBabi.Core
                 communeId = HasHome ? Commune.Id : "", housing = (int)Housing, rent = Rent, deposit = Deposit,
                 debt = Debt, unpaidMonths = UnpaidMonths, monthsPaid = MonthsPaid,
                 jobId = Job != null ? Job.Id : "", jobLevel = JobLevel, daysWorked = DaysWorked, unpaidPay = unpaidPay,
-                tontine = Tontine, friendship = Friendship, persona = Persona.Id,
+                tontine = Tontine, persona = Persona.Id,
                 lastEventId = lastEventId ?? "", nextEventAt = nextEventAt, blackoutDay = blackoutDay,
                 pendingEventId = PendingEvent != null ? PendingEvent.Id : "",
                 lastWorkDay = Player.LastWorkDay, lastGuestDay = lastGuestDay, eventExpiresAt = eventExpiresAt
@@ -1150,6 +1170,7 @@ namespace SimsBabi.Core
             Pastimes.SaveTo(data);
             Garden.SaveTo(data);
             Feelings.SaveTo(data);
+            Neighbours.SaveTo(data);
             data.traits = Traits.Ids;
             data.isPassive = !IsFree;
             data.workBonus = workBonus;
@@ -1198,6 +1219,7 @@ namespace SimsBabi.Core
             };
             world.ShowLife(data);
             world.ShowPhone(data);
+            world.ShowNeighbours(data);
             world.waitingCash = data.waitingCash;
             world.workBonus = data.workBonus;
             world.ShowBag(data);
@@ -1236,7 +1258,6 @@ namespace SimsBabi.Core
             Job = Job.Find(data.jobId);
             JobLevel = data.jobLevel;
             Tontine = data.tontine ?? new Tontine();
-            Friendship = data.friendship;
             Persona = Persona.Find(data.persona);
             Traits.Set(Traits.Parse(data.traits));
             IsFree = !data.isPassive;
@@ -1265,6 +1286,9 @@ namespace SimsBabi.Core
             Phone.LoadFrom(data);
             Wave.LoadFrom(data);
         }
+
+        /// <summary>Reprend les relations avec les voisins.</summary>
+        public void ShowNeighbours(SaveData data) => Neighbours.LoadFrom(data);
 
         /// <summary>Reprend le sac, les reçus et la garde-robe.</summary>
         public void ShowBag(SaveData data)

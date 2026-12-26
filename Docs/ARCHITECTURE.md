@@ -43,6 +43,22 @@ Le serveur tire les souhaits, compte ce qui est fait (`World.Report`) et verse l
 
 Dans les paquets, traits et émotions voyagent par leur rang : on ajoute à la fin des listes, on ne change pas leur ordre. Côté jeu : `TraitPicker` (le choix), `CharacterPanel` (« Mon caractère ») et la pastille au-dessus de `LifeCard`.
 
+## Voisins
+
+`Core/Neighbour.cs` : les huit voisins (nom, métier, trois traits, répliques) et les sujets (`Topic`) avec les traits qu'ils touchent en bien ou en mal. Les mêmes voisins pour tout le monde.
+
+`Core/Bond.cs` : l'histoire de chaque joueur avec eux, gardée dans sa partie. `Bond` tient l'amitié de 0 à 100, les traits découverts et quatre souvenirs au plus. `Neighbours` décide de tout : ce qu'on peut dire (`WhyCannotSay`), le résultat (`Settle`), qui passe le soir, l'appel, l'invitation et la soirée au maquis.
+
+- Chances qu'un sujet plaise : 70 %, puis 22 points par trait du voisin concerné, 8 par trait en commun, 15 si le joueur a le bon trait, et un peu selon l'humeur et les souvenirs. Entre 8 et 96 %.
+- Chaque sujet compte une fois par jour de jeu et par voisin. Discuter sans rien choisir rapproche doucement.
+- Un reproche mal pris fâche trois jours. D'ici là, il ne reste que les excuses, sur place ou au téléphone.
+- « Prendre des nouvelles » découvre un trait de plus.
+- Le voisin vient de lui-même le soir. On l'invite dès 10 d'amitié, on le retrouve au maquis dès 30.
+
+Le téléphone reçoit les relations dans le paquet `Neighbours`, quand `Neighbours.Version` change. Voisins et sujets y voyagent par leur rang : on ajoute à la fin. Côté jeu : `NeighbourPanel` (en touchant le voisin chez soi) et `PhoneNeighbours` (les contacts).
+
+Entre joueurs, `Serveur/Gestures.cs` : saluer ou danser à six mètres au plus, jamais avec quelqu'un de bloqué. Le même geste rendu dans les vingt secondes fait du bien aux deux, une fois par minute au plus. `BodyGesture` ajoute le geste sur les os, par-dessus l'animation.
+
 ## Études et métiers
 
 Tout le monde commence avec `StartPoint.Default` : 300 000 F et le bac. Les diplômes, leurs prix et leurs hausses de salaire sont dans `Degrees.cs`, les métiers dans `Careers.cs`.
@@ -194,7 +210,7 @@ Après une coupure, la place est gardée 45 secondes. Le téléphone réessaie s
 ## Sécurité entre joueurs
 
 Filtre d'insultes (variantes comprises), liens et numéros de téléphone retirés, cinq messages par dix secondes.
-Un message n'est entendu qu'à 15 mètres. Le blocage vaut dans les deux sens, jusqu'à ce que le joueur débloque. Un joueur ne peut signaler le même joueur qu'une fois. Un signalement garde les 20 derniers messages reçus, pour un modérateur humain.
+Un message n'est entendu qu'à 15 mètres. Le blocage vaut dans les deux sens, jusqu'à ce que le joueur débloque. Un joueur ne peut signaler le même joueur qu'une fois. Un salut ou une danse compte comme un message. Un signalement garde les 20 derniers messages reçus, pour un modérateur humain.
 
 ## Mesures
 

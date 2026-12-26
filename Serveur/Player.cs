@@ -61,7 +61,7 @@ namespace SimsBabi.Server
         public long NextLife, NextFullLife;
 
         /// <summary>Dernières versions envoyées au téléphone ; -1 pour tout renvoyer.</summary>
-        public int SentHome = -1, SentPoses = -1, SentPhone = -1, SentBag = -1;
+        public int SentHome = -1, SentPoses = -1, SentPhone = -1, SentBag = -1, SentNeighbours = -1;
         public readonly Queue<long> RecentMessages = new Queue<long>();
         public readonly Queue<string> HeardMessages = new Queue<string>();
 
@@ -103,6 +103,11 @@ namespace SimsBabi.Server
 
         /// <summary>Salon annoncé à son téléphone, ou null juste après la connexion.</summary>
         public string VoiceRoom;
+
+        /// <summary>Dernier geste fait vers un joueur (ou vide), son heure, et celle où un geste partagé compte de nouveau.</summary>
+        public Gesture Gesture;
+        public string GestureTo = "";
+        public long GestureAt, NextShared;
 
         public bool IsConnected => Connection != null;
 

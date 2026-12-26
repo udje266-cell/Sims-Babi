@@ -234,6 +234,9 @@ namespace SimsBabi.Core.Online
         public event Action<RemotePlayer, string> ChatReceived;
         public event Action<string> NoticeReceived;
 
+        /// <summary>Un joueur de la rue fait un geste vers un autre : le premier, le geste, puis le second.</summary>
+        public event Action<string, Gesture, string> GestureReceived;
+
         /// <summary>Une voiture klaxonne.</summary>
         public event Action<RemoteCar> HonkReceived;
 
@@ -546,6 +549,14 @@ namespace SimsBabi.Core.Online
                     World.ShowBag(packet.Bag());
                     Look = packet.Look();
                     LookVersion++;
+                    break;
+                case ServerMessage.Neighbours:
+                    World.ShowNeighbours(packet.Neighbours());
+                    break;
+                case ServerMessage.Gesture:
+                    string performer = packet.Text();
+                    var gesture = (Gesture)packet.Byte();
+                    GestureReceived?.Invoke(performer, gesture, packet.Text());
                     break;
                 case ServerMessage.Shelves:
                     shelves.Clear();

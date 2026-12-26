@@ -156,7 +156,9 @@ namespace SimsBabi.Game
             bool canHear = voice.IsAvailable && voice.HearsAround;
             friends.Close();
             bag.Close();
-            RectTransform panel = OpenCard(new Vector2(480f, PlayerHeader + (first + (isWanted ? 4f : 3f) + (canHear ? 1f : 0f)) * RowHeight + 8f));
+            // Un salut ou une danse, entre joueurs de la même rue.
+            int gestures = isHere && !client.IsVisiting ? 1 : 0;
+            RectTransform panel = OpenCard(new Vector2(480f, PlayerHeader + (first + gestures + (isWanted ? 3f : 2f) + (canHear ? 1f : 0f)) * RowHeight + 8f));
             Job job = isHere ? Job.Find(player.JobId) : null;
             Ui.Fit(Ui.Label(panel, new Rect(26f, 14f, 340f, isHere ? 50f : 86f), name, Ui.Heading));
             if (isHere) Ui.Label(panel, new Rect(26f, 62f, 340f, 40f), Persona.Find(player.PersonaId).Name, Ui.Small, Ui.Muted);
@@ -170,22 +172,31 @@ namespace SimsBabi.Game
             void Act(int row, string label, Color color, string icon, ActionKind kind) =>
                 AddRow(panel, row, label, color, () => { client.Do(kind, id); CloseCard(); }, icon, PlayerHeader);
 
+            void Pair(int row, int side, string label, string icon, Color color, Action onClick) =>
+                Ui.Button(panel, new Rect(18f + side * 226f, PlayerHeader + row * RowHeight, 218f, Ui.Touch), label, color, onClick, Ui.Small, icon);
+
             if (client.IsVisiting) Act(0, "Discuter", Ui.Accent, "message", ActionKind.TalkTo);
             if (friend == null) Act(first, "Demander en ami", Ui.Accent, "coeur", ActionKind.AskFriend);
             else if (friend.State == FriendState.AskedMe) Act(first, "Accepter la demande", Ui.Accent, "ok", ActionKind.AcceptFriend);
             else Act(first, "Retirer de mes amis", Ui.Card, "fermer", ActionKind.RemoveFriend);
-            Act(first + 1, "Bloquer", Ui.Card, "alerte", ActionKind.Block);
-            AddRow(panel, first + 2, "Signaler", Ui.Red, () => ShowReport(id, name), "drapeau", PlayerHeader);
+            if (gestures > 0)
+            {
+                Pair(1, 0, "Saluer", "humeur", Ui.Card, () => client.Do(ActionKind.MakeGesture, id, (int)Gesture.Wave));
+                Pair(1, 1, "Danser", "radio", Ui.Card, () => client.Do(ActionKind.MakeGesture, id, (int)Gesture.Dance));
+            }
+            int last = first + gestures + 1;
+            Pair(last, 0, "Bloquer", "alerte", Ui.Card, () => { client.Do(ActionKind.Block, id); CloseCard(); });
+            Pair(last, 1, "Signaler", "drapeau", Ui.Red, () => ShowReport(id, name));
             if (canHear)
-                AddRow(panel, first + (isWanted ? 4 : 3), voice.IsMuted(id) ? "Réentendre sa voix" : "Couper sa voix", Ui.Card, () =>
+                AddRow(panel, last + (isWanted ? 2 : 1), voice.IsMuted(id) ? "Réentendre sa voix" : "Couper sa voix", Ui.Card, () =>
                 {
                     voice.Toggle(id);
                     CloseCard();
                 }, voice.IsMuted(id) ? "micro" : "micro_coupe", PlayerHeader);
             if (!isWanted) return;
             Job mine = client.World.Job;
-            if (mine != null && mine.IsPolice) Act(3, "Arrêter", Ui.Accent, "police", ActionKind.Arrest);
-            else Act(3, "Appeler la police", Ui.Card, "police", ActionKind.CallPolice);
+            if (mine != null && mine.IsPolice) Act(last + 1, "Arrêter", Ui.Accent, "police", ActionKind.Arrest);
+            else Act(last + 1, "Appeler la police", Ui.Card, "police", ActionKind.CallPolice);
         }
 
         static void AddRow(RectTransform panel, int row, string label, Color color, Action onClick, string icon = null, float header = HeaderHeight) =>

@@ -71,6 +71,13 @@ namespace SimsBabi.Core
             Lasting("noir", "Agacé", "Agacée", "Pas de courant à la maison", "coupure", -5, w => w.HasHome && !w.IsOutside && !w.HasPower),
             Lasting("matin", "Matinal", "Matinale", "Le calme du matin", "soleil", 6, w => w.Traits.Has("leve_tot") && w.Clock.HourOfDay >= 5f && w.Clock.HourOfDay < 10f),
             Lasting("nuit", "Bien réveillé", "Bien réveillée", "La nuit commence", "lune", 6, w => w.Traits.Has("couche_tard") && (w.Clock.HourOfDay >= 20f || w.Clock.HourOfDay < 2f)),
+
+            Moment("complice", "Complice", null, "Un bon moment avec un voisin", "humeur", 6, 180),
+            Moment("genereux", "Généreux", "Généreuse", "Un cadeau offert", "cadeau", 6, 200),
+            Moment("soulage", "Soulagé", "Soulagée", "Ce que tu avais sur le cœur", "ok", 5, 120),
+            Moment("gene", "Gêné", "Gênée", "Des mots mal choisis", "social", -4, 90),
+            Moment("dispute", "Contrarié", "Contrariée", "Une dispute avec un voisin", "alerte", -9, 240),
+            Moment("ensemble", "Joyeux", "Joyeuse", "Un geste partagé dans la rue", "groupe", 6, 150),
         };
 
         static bool Has(World world, NeedType need, float below) => world.Player.Needs[need] < below;

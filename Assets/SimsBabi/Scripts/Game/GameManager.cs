@@ -187,6 +187,10 @@ namespace SimsBabi.Game
             client.TokenReceived += SaveToken;
             overlay = new Overlay(messages, client, Restart);
             voice = new VoiceLine(client, overlay.Say);
+            client.GestureReceived += (id, gesture, targetId) =>
+            {
+                if (avatars.TryGetValue(id, out AvatarView performer) && avatars.TryGetValue(targetId, out AvatarView target)) performer.Perform(gesture, target.transform.localPosition);
+            };
             client.HonkReceived += car =>
             {
                 if (cars.TryGetValue(car.Id, out CarView shown)) shown.Honk();
@@ -252,8 +256,9 @@ namespace SimsBabi.Game
                 {
                     client.IsLinked = true;
                     overlay.Say("Ton compte est lié à Google.");
-                }), phone.Toggle);
+                }), phone.Toggle, home.Perform);
             home.FurnitureTapped = homeHud.Open;
+            home.GuestTapped = homeHud.ShowNeighbour;
             client.World.HomeChanged += CloseMap;
             isInStreet = false;
             home.Show(true);

@@ -408,7 +408,8 @@ namespace SimsBabi.Game
             }
             Gauge(128f, "gaz", "Gaz", $"{world.GasPercent} %", world.GasPercent / 100f);
             Gauge(222f, "courses", "Provisions", $"{world.Provisions} repas", world.Provisions / 10f);
-            Gauge(316f, "groupe", "Quartier", $"{world.Friendship:0} %", world.Friendship / 100f);
+            int friends = world.Neighbours.FriendCount;
+            Gauge(316f, "groupe", "Voisins", friends > 0 ? $"{friends} ami{(friends > 1 ? "s" : "")}" : world.Neighbours.Closest.LevelLabel, world.Neighbours.Closest.Friendship / Bond.Max);
             bool canBuyGas = world.Funds >= World.GasPrice && world.GasPercent < 100;
             Ui.Button(home, new Rect(28f, height - 232f, width - 56f, 96f), $"Changer le gaz, {Ui.Money(World.GasPrice)}",
                 canBuyGas ? Ui.Card : Ui.Disabled, canBuyGas ? () => { client.Do(ActionKind.BuyGas); Close(); } : (Action)null, Ui.Body, "gaz");

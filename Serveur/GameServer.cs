@@ -97,7 +97,7 @@ namespace SimsBabi.Server
                 };
                 players.Add(account.Id, player);
             }
-            player.SentHome = player.SentPoses = player.SentPhone = player.SentBag = -1;
+            player.SentHome = player.SentPoses = player.SentPhone = player.SentBag = player.SentNeighbours = -1;
 
             // Hors ligne jusqu'ici : la vie a continué sans lui.
             account.World.AdvanceTo(SharedTime.At(utcNow()), false);
@@ -326,7 +326,7 @@ namespace SimsBabi.Server
 
         static bool IsLight(ActionKind kind) => kind == ActionKind.Say || kind == ActionKind.WalkHome || kind == ActionKind.UseFurniture
             || kind == ActionKind.TalkTo || kind == ActionKind.CancelOrders || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.SayInCall || kind == ActionKind.AskVoice
-            || kind == ActionKind.Board || kind == ActionKind.LeaveCar || kind == ActionKind.Honk;
+            || kind == ActionKind.Board || kind == ActionKind.LeaveCar || kind == ActionKind.Honk || kind == ActionKind.MakeGesture;
 
         void Move(Player player, MapPoint target)
         {
@@ -543,6 +543,21 @@ namespace SimsBabi.Server
                     if (!world.ChooseTraits(action.Text)) player.Notify(world.Traits.AreChosen ? "Ton caractère est déjà choisi." : "Choisis trois traits qui vont ensemble.");
                     break;
                 case ActionKind.SetAutonomy: world.SetFree(action.Value == 1); break;
+                case ActionKind.SayToNeighbour:
+                    if (player.Host == null && player.Instance == null) world.Neighbours.Say(Topic.Find(action.Text));
+                    break;
+                case ActionKind.CallNeighbour:
+                case ActionKind.InviteNeighbour:
+                case ActionKind.MeetNeighbour:
+                    Bond bond = world.Neighbours.Find(action.Text);
+                    if (bond == null || !world.HasHome) break;
+                    if (action.Kind == ActionKind.CallNeighbour) world.Neighbours.Call(bond);
+                    // Chez un ami ou dans la rue, on rentre d'abord.
+                    else if (player.Host != null || player.Instance != null) player.Notify("Rentre d'abord chez toi.");
+                    else if (action.Kind == ActionKind.InviteNeighbour) world.Neighbours.Invite(bond);
+                    else world.Neighbours.Meet(bond);
+                    break;
+                case ActionKind.MakeGesture: Perform(player, action.Text, action.Value); break;
                 case ActionKind.Sit: Sit(player, action.Value); break;
                 case ActionKind.StandUp: StandUp(player); break;
                 case ActionKind.OrderDish: OrderDish(player, Dish.Find(action.Text), action.Value == 1); break;
@@ -797,6 +812,11 @@ namespace SimsBabi.Server
             {
                 player.SentBag = world.Bag.Version;
                 player.Send(new PacketWriter(ServerMessage.Bag).AddBag(world.Save()).Add(player.Account.Look));
+            }
+            if (player.SentNeighbours != world.Neighbours.Version)
+            {
+                player.SentNeighbours = world.Neighbours.Version;
+                player.Send(new PacketWriter(ServerMessage.Neighbours).AddNeighbours(world.Save()));
             }
             if (player.SentPoses == house.PoseVersion) return;
             player.SentPoses = house.PoseVersion;

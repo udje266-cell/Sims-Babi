@@ -27,7 +27,8 @@ namespace SimsBabi.Core
         public bool ComesFirst;
 
         const string Work = "travail", Raise = "augmentation", Earn = "gain", Rent = "loyer", Cook = "cuisine", Gas = "gaz",
-            Buy = "achat", Bigger = "logement", Friend = "ami", Say = "discussion", Enroll = "inscription", Graduate = "diplome";
+            Buy = "achat", Bigger = "logement", Friend = "ami", Say = "discussion", Enroll = "inscription", Graduate = "diplome",
+            Laugh = "rire", Feed = "repas_voisin";
 
         public static readonly IReadOnlyList<Wish> All = new[]
         {
@@ -65,7 +66,10 @@ namespace SimsBabi.Core
             new Wish { Id = "discuter", Text = "Discuter dans la rue", Icon = "social", Theme = WishTheme.Friends, Reward = 1000,
                 Deed = Say, Target = 3 },
             new Wish { Id = "voisin", Text = "Devenir proche d'un voisin", Icon = "coeur", Theme = WishTheme.Friends, Reward = 4000,
-                Measure = w => (int)w.Friendship, Target = 60, CanCome = w => w.Friendship < 60f },
+                Measure = w => (int)w.Neighbours.Closest.Friendship, Target = 60, CanCome = w => w.Neighbours.Closest.Friendship < 60f },
+            new Wish { Id = "rire", Text = "Faire rire un voisin", Icon = "humeur", Theme = WishTheme.Friends, Reward = 1000, Deed = Laugh },
+            new Wish { Id = "invite", Text = "Faire à manger à un voisin", Icon = "repas", Theme = WishTheme.Food, Reward = 2000,
+                Deed = Feed, CanCome = w => w.Owns("stove") },
 
             new Wish { Id = "ventilateur", Text = "Acheter un ventilateur", Icon = "ventilo", Theme = WishTheme.Home, Reward = 3000,
                 Measure = w => w.Owns("fan") ? 1 : 0, CanCome = w => !w.Owns("fan") },
@@ -92,6 +96,9 @@ namespace SimsBabi.Core
 
         /// <summary>Annoncés par le serveur, qui seul connaît les autres joueurs.</summary>
         public const string MadeFriend = Friend, SaidSomething = Say;
+
+        /// <summary>Annoncés par Topic.</summary>
+        internal const string MadeLaugh = Laugh, FedNeighbour = Feed;
 
         public static Wish Find(string id)
         {
