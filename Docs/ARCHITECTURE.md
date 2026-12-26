@@ -78,7 +78,9 @@ Tout le logement tient dans une grille (`HouseGrid`), un mètre par case, qui se
 - **Case** (`Cell`) : `X`, `Y` et `Level`, le niveau : 0 au sol, 1 et 2 pour les étages, -1 pour le sous-sol. `LowestLevel` et `HighestLevel` disent quels niveaux sont construits ; une maison de plain-pied garde 0 et 0. L'éditeur refuse de dessiner sur un niveau qui n'est pas construit, et à l'étage il faut une pièce dessous.
 - **Sol** : une case fait partie de la maison si elle a un sol (`SetFloor`). Aux autres niveaux que 0, on ne marche que sur un sol.
 - **Mur** (`WallEdge`) : le bord entre deux cases, avec son aspect (`WallLook`) : plein, porte ou fenêtre, le modèle, et la peinture de chaque côté. On passe par les portes.
-- **Passage d'un niveau à l'autre** : `Grid.Link(case, case)` relie deux cases, `Unlink` les sépare. Les trajets le suivent seuls. Il ne s'enregistre pas : le meuble qui l'ouvre (escalier, ascenseur) doit le remettre quand il est posé, y compris dans `ShowHome` et `Switch`.
+- **Passage d'un niveau à l'autre** : `Grid.Link(case, case)` relie deux cases, `Unlink` les sépare. Les trajets le suivent seuls. Il ne s'enregistre pas : `HomeTemplate.AddPassages` le remet d'après `World.Parts`, avec les marches et la trémie (`IsWell`, où l'on ne pose rien) et les arrêts de l'ascenseur (`Lift`, qui s'arrête sans courant). L'escalier est au même endroit dans toutes les maisons de luxe : on ajoute donc un étage sans toucher au reste.
+- **Terrasse** : un sol `Finish.Deck` est dehors (`IsRoom` faux) : ni toit, ni façade. Son bord est un mur `WallKind.Rail`.
+- **À l'écran** : le niveau montré est toujours à la hauteur zéro (`HouseView.HeightOf`). Les façades du dessous, le jardin et le quartier descendent ; rien d'autre n'a à connaître les hauteurs. `FloorPicker` choisit l'étage, chez soi, en visite et avant d'acheter
 - **Meuble** : `Origin.Level` donne son niveau.
 - **Enregistré et envoyé** : `SaveData` et `SaveData.Place` portent `floors`, `walls`, `roof`, `lowestLevel` et `highestLevel`. Chaque élément a un `level`.
 

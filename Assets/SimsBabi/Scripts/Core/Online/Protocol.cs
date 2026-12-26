@@ -644,7 +644,6 @@ namespace SimsBabi.Core.Online
             pose.Queued = Byte();
             pose.Facing = Protocol.DecodeCell(Int());
             pose.Walk = Walk();
-            pose.Walk.HasLevels = true;
             return pose;
         }
 

@@ -15,6 +15,39 @@ Relevés le 26 décembre 2026, en millions de francs CFA, à Abidjan. Ce sont de
 
 Un tiret veut dire qu'aucune annonce n'a été trouvée : le jeu n'en vend pas là.
 
+## Équipements
+
+Chaque maison a une partie seulement des équipements, jamais tous. Ce choix est le nôtre : les annonces ne parlent presque jamais de sous-sol ni d'ascenseur.
+
+| Maison | Sous-sol | Ascenseur | Grande piscine |
+|---|---|---|---|
+| Villa basse, piscine, Cocody | oui | – | oui |
+| Duplex, Cocody | oui | – | – |
+| Duplex, piscine, Bingerville | oui | – | oui |
+| Duplex, piscine, Cocody | – | oui | oui |
+| Duplex, piscine, Marcory | oui | oui | oui |
+| Triplex, Cocody | – | oui | – |
+| Triplex, piscine, Bingerville | – | oui | oui |
+| Triplex, piscine, Cocody | oui | – | oui |
+
+Les autres n'ont que leur jardin et leurs étages.
+
+## Déblocage
+
+Une maison s'ouvre quand le solde La Vague a atteint une fois **le quart de son prix** : 12,5 millions pour la première, 187,5 pour la dernière. Une fois ouverte, elle le reste.
+
+## Agrandir sa maison
+
+| Travaux | Prix | Durée | D'où ça vient |
+|---|---|---|---|
+| Un étage (126 m²) | 31,5 M | 4 jours de jeu | 250 000 F/m² : [Transivoire](https://transivoiregroupe.com/villas-duplex/) ; [Go Africa Online](https://www.goafricaonline.com/) donne 180 000 à 300 000 F/m² |
+| Un deuxième étage (72 m² et terrasse de 54 m²) | 24 M | 4 jours | le même prix, terrasse au tiers environ |
+| Un sous-sol (126 m²) | 38 M | 5 jours | **estimation** : le prix d'un étage, plus 20 % pour creuser |
+| Une piscine de 3 m sur 4 | 12 M | 2 jours | piscine en béton dès 12 M (Transivoire), dès 5,5 M (Aqahom) |
+| Un ascenseur | 20 M | 2 jours | **estimation** : aucun prix public trouvé à Abidjan, les installateurs répondent sur devis |
+
+L'agence reprend 85 % de ces travaux avec la maison. Une piscine coûte 40 000 F par mois à entretenir, une grande 60 000 F.
+
 ## D'où ça vient
 
 | Maison | Annonces trouvées | Source |
