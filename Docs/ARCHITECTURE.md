@@ -88,7 +88,15 @@ Un geste de l'éditeur est un `Stroke` : l'outil, le modèle, un départ et une 
 - Il faut toujours pouvoir entrer, et personne ne doit se retrouver enfermé.
 - Annuler et refaire (40 gestes, meubles compris) rendent l'argent là d'où il venait. L'historique vit sur le serveur ; il s'efface quand on change de logement, et un geste de plus de quatre heures de jeu ne s'annule plus.
 
-Le protocole passe à la version 13 : après la réunion des deux branches, il faudra au moins 14.
+## Maisons dans la rue
+
+Chaque commune a de 10 à une vingtaine de parcelles (`Core/Online/Plots.cs`), calculées à partir du plan de la rue : les cours, les villas, et le premier rang de bâtiments autour du plan quand on peut aller à pied devant. Aucun plan n'a été modifié.
+
+- Un joueur prend une parcelle en entrant dans la rue de sa commune (`Serveur/Facades.cs`), toujours la même si elle est libre. Il la garde quand il rentre chez lui, pour qu'on puisse venir frapper, et la perd en déménageant ou en quittant le jeu. Quand tout est pris, un propriétaire passe avant un locataire.
+- Le serveur n'envoie que le dehors (`Facade.Of`) : forme, murs extérieurs, ouvertures, peinture de la façade et toit. Cloisons, sols, meubles et sous-sol ne partent pas. Un joueur bloqué ne voit pas la maison.
+- Sur le téléphone, `StreetHouses` construit la maison avec `HouseShell`, comme chez soi, et la met à la place du bâtiment du décor. Une maison trop grande pour sa parcelle est montrée plus petite.
+
+Le protocole passe à la version 14 : après la réunion des deux branches, il faudra au moins 15.
 
 ## Conduite
 - `Drive` fait avancer une voiture par pas de 50 ms. Le téléphone du conducteur et le serveur font le même calcul : la voiture répond tout de suite, le serveur garde le dernier mot.

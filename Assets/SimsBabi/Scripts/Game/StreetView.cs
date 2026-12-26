@@ -17,6 +17,9 @@ namespace SimsBabi.Game
         sealed class Hideable
         {
             public GameObject Object;
+
+            /// <summary>Maison d'un joueur montrée à sa place, ou null.</summary>
+            public GameObject House;
             public StreetProp Prop;
             public PropSize Size;
         }
@@ -268,13 +271,26 @@ namespace SimsBabi.Game
             return true;
         }
 
+        /// <summary>Met la maison d'un joueur à la place du bâtiment du décor, ou le rend si house est null.</summary>
+        public void ShowHouse(Plot plot, GameObject house)
+        {
+            foreach (Hideable item in hideables)
+            {
+                if (item.Prop.X != plot.X || item.Prop.Y != plot.Y) continue;
+                item.Object.SetActive(house == null);
+                item.House = house;
+                return;
+            }
+        }
+
         public void Tick(Vector3 cameraPosition, Vector3 target)
         {
             foreach (ClipPlayer person in people) person.Tick(Time.deltaTime);
             foreach (Hideable item in hideables)
             {
                 bool visible = !Hides(item, cameraPosition, target);
-                if (item.Object.activeSelf != visible) item.Object.SetActive(visible);
+                GameObject shown = item.House != null ? item.House : item.Object;
+                if (shown.activeSelf != visible) shown.SetActive(visible);
             }
         }
 

@@ -149,8 +149,11 @@ namespace SimsBabi.Core
         {
             foreach (Cell direction in Directions)
                 if (CanStep(from, from + direction)) yield return from + direction;
-            if (links.TryGetValue(from, out Cell other)) yield return other;
+            if (LinkFrom(from) != from) yield return LinkFrom(from);
         }
+
+        /// <summary>La case d'un autre niveau où mène celle-ci, ou elle-même.</summary>
+        public Cell LinkFrom(Cell from) => links.TryGetValue(from, out Cell other) ? other : from;
 
         public void Link(Cell a, Cell b)
         {

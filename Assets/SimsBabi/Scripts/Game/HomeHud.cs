@@ -195,7 +195,7 @@ namespace SimsBabi.Game
                     else builder.SelectEdit(tool, style);
                 });
                 cards[i].Style = style;
-                if (tool == EditTool.Paint) Ui.Box(card, new Rect(66f, 10f, 70f, 70f), style == 0 ? HouseShell.OriginalPaint(world) : HouseShell.Paints[style], "_rond");
+                if (tool == EditTool.Paint) Ui.Box(card, new Rect(66f, 10f, 70f, 70f), style == 0 ? HouseShell.OriginalPaint(world.Commune?.Id) : HouseShell.Paints[style], "_rond");
                 else Ui.Picture(card, new Rect(56f, 6f, 90f, 78f), $"{Pictures[(int)tool]}_{style}");
             }
         }

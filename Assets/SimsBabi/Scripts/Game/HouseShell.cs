@@ -37,10 +37,11 @@ namespace SimsBabi.Game
         public bool IsClosed;
 
         /// <summary>La couleur des pièces tant que personne ne les a peintes : elle change d'une commune à l'autre.</summary>
-        public static Color OriginalPaint(World world)
+        public static Color OriginalPaint(string communeId)
         {
-            for (int i = 0; i < world.City.Communes.Count; i++)
-                if (world.City.Communes[i] == world.Commune) return CommunePaints[i % CommunePaints.Length];
+            IReadOnlyList<Commune> communes = Abidjan.City.Communes;
+            for (int i = 0; i < communes.Count; i++)
+                if (communes[i].Id == communeId) return CommunePaints[i % CommunePaints.Length];
             return CommunePaints[0];
         }
 

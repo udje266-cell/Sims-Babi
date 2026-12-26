@@ -20,9 +20,12 @@ namespace SimsBabi.Core
             while (frontier.Count > 0)
             {
                 Cell current = frontier.Dequeue();
-                foreach (Cell next in grid.StepsFrom(current))
+                // Quatre voisines, puis l'escalier s'il y en a un. Écrit sans itérateur : la rue compte des milliers de cases.
+                for (int i = 0; i <= HouseGrid.Directions.Length; i++)
                 {
-                    if (cameFrom.ContainsKey(next)) continue;
+                    bool isLink = i == HouseGrid.Directions.Length;
+                    Cell next = isLink ? grid.LinkFrom(current) : current + HouseGrid.Directions[i];
+                    if (cameFrom.ContainsKey(next) || (!isLink && !grid.CanStep(current, next))) continue;
                     cameFrom[next] = current;
                     if (goals.Contains(next)) return Rebuild(cameFrom, start, next);
                     frontier.Enqueue(next);

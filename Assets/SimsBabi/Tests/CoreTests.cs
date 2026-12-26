@@ -195,6 +195,22 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
+        public void Facade_KeepsOnlyTheOutside()
+        {
+            World world = NewWorld(type: HousingType.TwoRooms);
+            Assert.IsTrue(world.Draw(Line(EditTool.Paint, 0, 0, 0, 0, 3)));
+            Assert.IsTrue(world.Draw(Line(EditTool.Paint, 4, 4, 4, 4, 5)));
+            HouseGrid house = Online.Facade.Of(world.Grid);
+            Assert.AreEqual(world.Grid.Floors.Count, house.Floors.Count);
+            Assert.Less(house.Walls.Count, world.Grid.Walls.Count);
+            foreach (WallEdge wall in house.Walls)
+            {
+                Assert.AreNotEqual(house.IsIndoor(wall.SideA), house.IsIndoor(wall.SideB));
+                Assert.AreEqual(3, house.LookOf(wall).PaintA + house.LookOf(wall).PaintB);
+            }
+        }
+
+        [Test]
         public void Stairs_JoinTwoLevels()
         {
             var grid = new HouseGrid(6, 6) { HighestLevel = 1 };

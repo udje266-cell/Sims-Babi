@@ -695,6 +695,61 @@ namespace SimsBabi.Server.Tests
             return place.Text();
         }
 
+        static Facade HouseSeenBy(Phone phone, Phone owner) => phone.All(ServerMessage.Facade).Select(packet => packet.Facade()).LastOrDefault(house => house.Id == owner.Id);
+
+        [Test]
+        public void House_IsSeenFromTheStreet_WithoutItsInside()
+        {
+            (Phone aya, Phone koffi) = Neighbours();
+            Phone awa = JoinStreet("Awa");
+            Assert.That(HouseSeenBy(awa, aya), Is.Null, "elle n'est pas encore sortie");
+            Do(aya, ActionKind.GoOut);
+            Wait(1);
+            Facade house = HouseSeenBy(awa, aya);
+            Assert.That(house, Is.Not.Null);
+            Assert.That(house.Name, Is.EqualTo("Aya"));
+            Assert.That(house.Plot, Is.EqualTo(Plots.FavoriteOf(StreetMap.Of("yopougon"), aya.Id)));
+            Assert.That(house.House.Floors.Count, Is.EqualTo(aya.World.Grid.Floors.Count));
+            Assert.That(house.House.Walls.Count, Is.LessThan(aya.World.Grid.Walls.Count), "la cloison de la douche reste chez elle");
+            Assert.That(awa.All(ServerMessage.Home), Is.Empty);
+
+            // La façade repeinte arrive chez les voisins, la chambre non, même quand elle est rentrée.
+            Do(aya, ActionKind.GoHome);
+            awa.Packets.Clear();
+            Do(aya, ActionKind.EditHome, "6 5 4 4 4 4 0");
+            Wait(1);
+            Assert.That(awa.All(ServerMessage.Facade), Is.Empty);
+            Do(aya, ActionKind.EditHome, "6 8 0 0 0 0 0");
+            Wait(1);
+            Assert.That(HouseSeenBy(awa, aya).House.Walls.All(wall => HouseSeenBy(awa, aya).House.LookOf(wall).PaintA + HouseSeenBy(awa, aya).House.LookOf(wall).PaintB == 8));
+
+            // Bloquée, elle ne voit plus la maison ; celui qui arrive la voit.
+            Do(aya, ActionKind.Block, awa.Id);
+            Assert.That(awa.All(ServerMessage.Facade).Last().Facade().Id, Is.Empty);
+            Phone yao = JoinStreet("Yao");
+            Assert.That(HouseSeenBy(yao, aya), Is.Not.Null);
+
+            // Un déménagement libère la parcelle.
+            Do(aya, ActionKind.MoveHome, "abobo", (int)HousingType.Studio);
+            Wait(1);
+            Assert.That(yao.All(ServerMessage.Facade).Last().Facade().Id, Is.Empty);
+        }
+
+        [Test]
+        public void EveryCommune_HasPlotsYouCanWalkTo()
+        {
+            foreach (Commune commune in Abidjan.City.Communes)
+            {
+                StreetMap street = StreetMap.Of(commune.Id);
+                Assert.That(Plots.Of(street).Count, Is.GreaterThanOrEqualTo(8), commune.Name);
+                foreach (Plot plot in Plots.Of(street))
+                {
+                    Assert.That(street.FindPath(street.Spawn, plot.Door), Is.Not.Null, commune.Name);
+                    Assert.That(Plots.Of(street).Count(other => StreetMap.Distance(other.Door, plot.Door) < 1f), Is.EqualTo(1), commune.Name);
+                }
+            }
+        }
+
         [Test]
         public void Visit_IsForFriendsOnly_AndHidesTheInsideFromStrangers()
         {

@@ -5,8 +5,8 @@ using System.Collections.Generic;
 namespace SimsBabi.Core.Online
 {
     /// <summary>
-    /// Les portes des immeubles, des cours et des villas d'une rue. Chaque joueur qui habite la commune a la sienne,
-    /// toujours la même ; un immeuble en abrite plusieurs.
+    /// Les portes d'une rue : immeubles, cours, villas et parcelles. Chaque joueur qui habite la commune a la sienne, devant sa parcelle préférée ;
+    /// si un autre l'a prise avant lui, sa maison est montrée plus loin (voir Facade).
     /// </summary>
     public static class Doors
     {
@@ -19,11 +19,8 @@ namespace SimsBabi.Core.Online
         /// <summary>La porte d'un joueur dans la rue de sa commune.</summary>
         public static MapPoint Of(StreetMap street, string playerId)
         {
-            // Calcul maison : GetHashCode change d'un appareil à l'autre.
-            uint hash = 17;
-            foreach (char letter in playerId) hash = hash * 31 + letter;
-            IReadOnlyList<MapPoint> doors = Of(street);
-            return doors.Count > 0 ? doors[(int)(hash % (uint)doors.Count)] : street.Spawn;
+            int plot = Plots.FavoriteOf(street, playerId);
+            return plot >= 0 ? Plots.Of(street)[plot].Door : street.Spawn;
         }
 
         static List<MapPoint> Find(StreetMap street)
@@ -41,6 +38,8 @@ namespace SimsBabi.Core.Online
                     break;
                 }
             }
+            foreach (Plot plot in Plots.Of(street))
+                if (!doors.Exists(known => StreetMap.Distance(known, plot.Door) < 0.5f)) doors.Add(plot.Door);
             return doors;
         }
     }

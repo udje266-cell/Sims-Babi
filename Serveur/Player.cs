@@ -22,6 +22,12 @@ namespace SimsBabi.Server
         public Instance Instance;
         public District District;
 
+        /// <summary>Rue où sa maison est montrée, sa commune, la parcelle, et ce que les voisins en ont reçu. Voir Facades.cs.</summary>
+        public Instance Street;
+        public Commune StreetCommune;
+        public int Plot, HouseVersion = -1;
+        public byte[] ShownHouse;
+
         /// <summary>Ami chez qui il est en visite, et la commune de cette maison ; null sinon.</summary>
         public Player Host;
         public Commune HostCommune;

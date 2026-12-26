@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 13;
+        public const int Version = 14;
         public const int MaxPacketBytes = 16 * 1024;
         public const int MaxNameLength = 14;
         public const int MaxChatLength = 120;
@@ -197,7 +197,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Une voiture dans la rue, sa disparition, son mouvement et son klaxon.</summary>
         CarHere, CarGone, CarMoves, Honk,
         /// <summary>Sa course en cours, et une course proposée à un chauffeur.</summary>
-        Trip, Offer }
+        Trip, Offer,
+        /// <summary>La façade d'un voisin sur sa parcelle ; sans nom, la parcelle se libère.</summary>
+        Facade }
 
     /// <summary>Blocked n'est pas un ami : c'est un joueur que l'on a bloqué.</summary>
     public enum FriendState : byte { Offline, Online, AskedMe, Blocked }
@@ -440,6 +442,22 @@ namespace SimsBabi.Core.Online
                 .Add((byte)pose.Queued).Add(Protocol.Encode(pose.Facing)).Add(pose.Walk);
         }
 
+        public PacketWriter Add(Facade facade)
+        {
+            Add((byte)facade.Plot).Add(facade.Id);
+            if (facade.Id.Length == 0) return this;
+            HouseGrid house = facade.House;
+            Add(facade.Name).Add((byte)house.Width).Add((byte)house.Height).Add((byte)house.HighestLevel).Add(house.Roof).Add(house.Floors.Count);
+            foreach (Cell cell in house.Floors) Add(Protocol.Encode(cell));
+            Add(house.Walls.Count);
+            foreach (WallEdge wall in house.Walls)
+            {
+                WallLook look = house.LookOf(wall);
+                Add(Protocol.Encode(new Cell(wall.X, wall.Y, wall.Level), wall.Vertical ? 1 : 0)).Add((byte)((int)look.Kind | look.Style << 2)).Add(look.PaintA).Add(look.PaintB);
+            }
+            return this;
+        }
+
         public byte[] ToArray() => stream.ToArray();
     }
 
@@ -639,6 +657,23 @@ namespace SimsBabi.Core.Online
             pose.Facing = Protocol.DecodeCell(Int());
             pose.Walk = Walk();
             return pose;
+        }
+
+        public Facade Facade()
+        {
+            var facade = new Facade { Plot = Byte(), Id = Text() };
+            if (facade.Id.Length == 0) return facade;
+            facade.Name = Text();
+            var house = new HouseGrid(Byte(), Byte()) { HighestLevel = Byte(), Roof = Byte() };
+            for (int count = Int(); count > 0; count--) house.SetFloor(Protocol.DecodeCell(Int()), 0);
+            for (int count = Int(); count > 0; count--)
+            {
+                int place = Int(), opening = Byte();
+                Cell cell = Protocol.DecodeCell(place);
+                house.SetWall(new WallEdge(cell.X, cell.Y, Protocol.DecodeExtra(place) == 1, cell.Level), new WallLook((WallKind)(opening & 3), (byte)(opening >> 2), Byte(), Byte()));
+            }
+            facade.House = house;
+            return facade;
         }
 
         public List<SimPose> Poses()
