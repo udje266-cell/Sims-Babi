@@ -22,6 +22,16 @@ namespace SimsBabi.Core
             public bool vertical;
         }
 
+        /// <summary>Le vrai logement, mis de côté pendant un séjour en résidence.</summary>
+        [Serializable]
+        public sealed class Place
+        {
+            public string communeId = "";
+            public int housing, bill;
+            public List<Item> furniture = new List<Item>();
+            public List<Wall> walls = new List<Wall>();
+        }
+
         [Serializable]
         public sealed class WishState
         {
@@ -56,6 +66,11 @@ namespace SimsBabi.Core
         public int dirtyMoney;
         /// <summary>Porte ouverte aux amis, puis lit et douche prêtés.</summary>
         public bool homeOpen = true, lendsBedAndShower;
+        /// <summary>Logement acheté et son prix, puis fin du séjour en résidence ou 0 (voir Estate).</summary>
+        public bool isOwner;
+        public int homePrice;
+        public double stayUntil;
+        public Place main = new Place();
         public string handsetId = "";
         public List<SimCard> sims = new List<SimCard>();
         public int activeSim, freeDay;

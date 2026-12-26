@@ -34,6 +34,7 @@ namespace SimsBabi.Game
         {
             get
             {
+                if (world.IsStaying) return "Dans une résidence, on ne change rien.";
                 switch (Tool)
                 {
                     case BuildTool.Buy: return Problem ?? "Glisse le meuble, puis valide.";

@@ -127,7 +127,10 @@ namespace SimsBabi.Core
         public int PoseVersion { get; internal set; }
 
         public bool HasHome => Commune != null;
-        public bool HasPower => Clock.TotalMinutes >= powerBackAt;
+        public bool HasPower => Clock.TotalMinutes >= powerBackAt && !IsPowerCutForDebt;
+
+        /// <summary>On n'expulse pas un propriétaire : on lui coupe le courant jusqu'au paiement.</summary>
+        public bool IsPowerCutForDebt => IsOwner && !IsStaying && UnpaidMonths >= MaxUnpaidMonths;
         public IReadOnlyList<Furniture> Furniture => furniture;
         public IReadOnlyList<SimAgent> Sims => sims;
 
@@ -189,6 +192,9 @@ namespace SimsBabi.Core
         void Live(float step)
         {
             for (int i = sims.Count - 1; i >= 0; i--) sims[i].Tick(step);
+            UpdateStay();
+            // Fin d'un séjour sans logement où rentrer.
+            if (!HasHome) return;
             UpdateWork();
             UpdateGuest();
             UpdateWishes();
@@ -308,12 +314,16 @@ namespace SimsBabi.Core
         public int MovingBudget => Funds + Math.Max(0, Deposit - Debt);
 
         public bool CanAfford(Commune commune, HousingType type) =>
-            !Law.IsJailed && commune.Offers(type) && EntryCost(commune, type) <= MovingBudget;
+            !Law.IsJailed && WhyCannotMove == null && commune.Offers(type) && EntryCost(commune, type) <= MovingBudget;
+
+        /// <summary>Raison qui empêche de louer ailleurs, ou null.</summary>
+        public string WhyCannotMove => IsStaying ? "Termine d'abord ton séjour en résidence."
+            : IsOwner ? "Ton logement est à toi. Vends-le d'abord dans UrImmobilier." : null;
 
         /// <summary>Ce qu'il faut verser à l'entrée ; un propriétaire demande un mois de plus à qui a un casier.</summary>
         public int EntryCost(Commune commune, HousingType type) => commune.EntryCost(type) + (Law.RecordDaysLeft > 0 ? commune.Rent(type) : 0);
 
-        public bool LivesIn(Commune commune, HousingType type) => Commune == commune && Housing == type && Rent > 0;
+        public bool LivesIn(Commune commune, HousingType type) => MainCommune == commune && MainHousing == type && (Rent > 0 || IsOwner);
 
         public bool MoveTo(Commune commune, HousingType type)
         {
@@ -352,35 +362,52 @@ namespace SimsBabi.Core
         void LeaveHome()
         {
             if (!HasHome) return;
+            if (IsStaying) LoseMainHome();
+            else
+            {
+                EmptyRooms();
+                foreach (Furniture item in furniture)
+                    if (!item.Included) Money += item.Definition.ResaleValue;
+                Commune = null;
+                HomeVersion++;
+            }
+            Money += Math.Max(0, Deposit - Debt) + HomeResale;
+            Debt = Deposit = UnpaidMonths = Rent = HomePrice = 0;
+            IsOwner = false;
+        }
+
+        /// <summary>Tout le monde s'arrête et les invités partent, avant de changer de logement.</summary>
+        void EmptyRooms()
+        {
             Player.CancelAll();
             RemoveGuest();
             SeeEveryoneOff();
-            for (int i = furniture.Count - 1; i >= 0; i--)
-                if (!furniture[i].Included) Money += furniture[i].Definition.ResaleValue;
-            Money += Math.Max(0, Deposit - Debt);
-            Debt = Deposit = UnpaidMonths = 0;
-            Commune = null;
-            HomeVersion++;
         }
 
-        void Enter(Commune commune, HousingType type, int rent, int deposit)
+        void Enter(Commune commune, HousingType type, int rent, int deposit, Fitting fitting = Fitting.Rental)
+        {
+            Rent = rent;
+            Deposit = deposit;
+            Settle(commune, type, fitting);
+        }
+
+        /// <summary>S'installe dans un logement tout prêt, sans toucher au contrat.</summary>
+        void Settle(Commune commune, HousingType type, Fitting fitting)
         {
             Commune = commune;
             Housing = type;
-            Rent = rent;
-            Deposit = deposit;
             // D'abord devant la porte : personne ne doit se trouver là où un meuble va être posé.
             Player.Teleport(HomeTemplate.Entrance);
-            BuildLot(type);
+            BuildLot(type, fitting);
             HomeVersion++;
             HomeChanged?.Invoke();
         }
 
-        void BuildLot(HousingType type)
+        void BuildLot(HousingType type, Fitting fitting = Fitting.Rental)
         {
             furniture.Clear();
             Grid = new HouseGrid(HomeTemplate.LotWidth, HomeTemplate.LotHeight);
-            HomeTemplate.Build(this, type);
+            HomeTemplate.Build(this, type, fitting);
         }
 
         // ---------------------------------------------------------------- Fin de mois
@@ -392,7 +419,8 @@ namespace SimsBabi.Core
         {
             get
             {
-                if (Rent == 0) return 0;
+                if (IsStaying) return main.bill;
+                if (IsWithFamily || !HasHome) return 0;
                 int devices = 0;
                 foreach (Furniture item in furniture)
                     if (item.Definition.NeedsPower) devices++;
@@ -427,16 +455,17 @@ namespace SimsBabi.Core
             {
                 Debt = due;
                 UnpaidMonths = Math.Min(UnpaidMonths + 1, MaxUnpaidMonths);
-                Notify($"Impayé : {due} F. Le propriétaire s'impatiente.");
+                Notify(!IsOwner ? $"Impayé : {due} F. Le propriétaire s'impatiente."
+                    : IsPowerCutForDebt ? $"Impayé : {due} F. Le courant est coupé jusqu'au paiement." : $"Impayé : {due} F. Le mois prochain, le courant sera coupé.");
             }
 
             UpdateTontine();
 
-            if (isOnline && UnpaidMonths >= MaxUnpaidMonths)
+            if (isOnline && !IsOwner && UnpaidMonths >= MaxUnpaidMonths)
             {
                 LeaveHome();
-                Notify("Le propriétaire a repris le logement. Il faut en trouver un autre.");
-                HomeChanged?.Invoke();
+                Notify(IsStaying ? "Le propriétaire a repris ton logement. Tu gardes ta résidence jusqu'à la fin du séjour." : "Le propriétaire a repris le logement. Il faut en trouver un autre.");
+                if (!IsStaying) HomeChanged?.Invoke();
             }
         }
 
@@ -717,9 +746,12 @@ namespace SimsBabi.Core
 
         // ---------------------------------------------------------------- Construction
 
+        const string StayProblem = "Dans une résidence, on ne change rien.";
+
         /// <summary>Renvoie null si la pose est possible, sinon la raison du refus.</summary>
         public string WhyCannotPlace(FurnitureDefinition definition, Cell origin, int rotation)
         {
+            if (IsStaying) return StayProblem;
             var candidate = new Furniture(definition, origin, rotation);
             foreach (Cell c in candidate.Cells)
             {
@@ -766,7 +798,7 @@ namespace SimsBabi.Core
         {
             if (item.Included)
             {
-                Notify("Ça appartient au propriétaire.");
+                Notify(IsStaying ? StayProblem : IsOwner ? "Ça fait partie du logement." : "Ça appartient au propriétaire.");
                 return false;
             }
             if (!furniture.Remove(item)) return false;
@@ -807,6 +839,11 @@ namespace SimsBabi.Core
         public bool TryToggleWall(WallEdge edge)
         {
             if (!Grid.Contains(edge)) return false;
+            if (IsStaying)
+            {
+                Notify(StayProblem);
+                return false;
+            }
             if (Grid.HasWall(edge))
             {
                 Grid.SetWall(edge, false);
@@ -917,6 +954,10 @@ namespace SimsBabi.Core
             data.dirtyMoney = DirtyMoney;
             data.homeOpen = IsHomeOpen;
             data.lendsBedAndShower = LendsBedAndShower;
+            data.isOwner = IsOwner;
+            data.homePrice = HomePrice;
+            data.stayUntil = StayUntil;
+            data.main = main;
             data.lastExamDay = lastExamDay;
             foreach (ActiveWish active in wishes) data.wishes.Add(new SaveData.WishState { id = active.Wish.Id, done = active.Done });
             for (int i = 0; i < Needs.Count; i++) data.needs[i] = Player.Needs[(NeedType)i];
@@ -957,6 +998,10 @@ namespace SimsBabi.Core
             Money = data.money;
             DirtyMoney = data.dirtyMoney;
             SetAccess(data.homeOpen, data.lendsBedAndShower);
+            IsOwner = data.isOwner;
+            HomePrice = data.homePrice;
+            StayUntil = data.stayUntil;
+            main = data.main;
             Provisions = data.provisions;
             gas = data.gas;
             for (int i = 0; i < levels.Length; i++) levels[i] = (Education)data.diplomas[i];

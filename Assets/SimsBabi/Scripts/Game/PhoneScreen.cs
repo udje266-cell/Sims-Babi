@@ -25,6 +25,7 @@ namespace SimsBabi.Game
         readonly Text time, network;
         readonly Image[] bars = new Image[Phone.MaxSignal];
         readonly CallAlert alert;
+        readonly Action<World, string> onTour;
         readonly GameObject shop;
         /// <summary>Pages traversées pour arriver ici ; la dernière est affichée.</summary>
         readonly List<Action> path = new List<Action>();
@@ -36,9 +37,11 @@ namespace SimsBabi.Game
         public bool IsOpen => frame.gameObject.activeSelf;
         Phone Phone => world.Phone;
 
-        public PhoneScreen(RectTransform parent, OnlineClient client)
+        /// <param name="onTour">Fait visiter un logement avant l'achat : son plan, puis son titre.</param>
+        public PhoneScreen(RectTransform parent, OnlineClient client, Action<World, string> onTour)
         {
             this.client = client;
+            this.onTour = onTour;
             world = client.World;
             frame = Ui.Anchored(parent, new Vector2(1f, 0.5f), new Vector2(-Ui.Margin, 0f), new Vector2(Width, Height), new Color(0.05f, 0.05f, 0.07f), "Téléphone");
             frame.GetComponent<Glass>().Shape(58f, 4f, new Color(0.55f, 0.56f, 0.62f));
@@ -136,7 +139,7 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Ce qui fait refaire la page. Une conversation ne refait que ses lignes, pour garder ce que l'on tape.</summary>
-        string State => $"{Phone.Version} {client.FriendsVersion} {world.Money} {world.DirtyMoney}";
+        string State => $"{Phone.Version} {client.FriendsVersion} {world.Money} {world.DirtyMoney} {world.StayUntil} {world.Debt} {world.IsOwner} {world.Commune?.Id}";
 
         public void Tick(GameClock now)
         {
@@ -238,7 +241,7 @@ namespace SimsBabi.Game
             if (!hasSim) return;
             App("UriGo", "voiture", new Color(0.2f, 0.21f, 0.26f), () => ShowSoon("UriGo", "Un chauffeur, où que tu sois."), true);
             App("UriDeliver", "colis", new Color(0.62f, 0.42f, 0.16f), () => ShowSoon("UriDeliver", "Ton plat livré à la porte."), true);
-            App("Immo", "maison", new Color(0.45f, 0.36f, 0.24f), () => ShowSoon("UrImmobilier", "Acheter, louer, visiter."), true);
+            App("Immo", "maison", EstateColor, ShowEstate, true);
         }
 
         void ShowSoon(string name, string line)

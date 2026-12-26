@@ -723,7 +723,8 @@ namespace SimsBabi.Server.Tests
             (Phone aya, Phone koffi) = Neighbours();
             Do(koffi, ActionKind.Visit, aya.Id);
             Do(koffi, ActionKind.WalkHome, "", Protocol.Encode(new Cell(5, 5)));
-            Assert.That(aya.World.FindVisitor(koffi.Id).State, Is.Not.EqualTo(SimState.Idle));
+            Wait(0.5);
+            Assert.That(aya.World.FindVisitor(koffi.Id).State, Is.EqualTo(SimState.Walking));
 
             var before = aya.World.Furniture.Select(item => item.Definition.Id + item.Origin).ToList();
             int money = aya.World.Money;
@@ -737,9 +738,11 @@ namespace SimsBabi.Server.Tests
             Cell shower = aya.World.Furniture.First(item => item.Definition.Id == "shower").Origin;
             Do(koffi, ActionKind.CancelOrders);
             Do(koffi, ActionKind.UseFurniture, "", Protocol.Encode(shower));
+            Wait(0.5);
             Assert.That(aya.World.FindVisitor(koffi.Id).Current, Is.Null);
             Do(aya, ActionKind.SetAccess, "", 3);
             Do(koffi, ActionKind.UseFurniture, "", Protocol.Encode(shower));
+            Wait(0.5);
             Assert.That(aya.World.FindVisitor(koffi.Id).Current, Is.Not.Null);
         }
 
@@ -812,6 +815,57 @@ namespace SimsBabi.Server.Tests
             Assert.That(aya.World.VisitorCount, Is.Zero);
             Assert.That(koffi.World.IsOutside, Is.False);
             Assert.That(koffi.World.Player.IsHome);
+        }
+
+        static int Offer(HousingType type, int detail) => (int)type + 4 * detail;
+
+        [Test]
+        public void Home_IsBoughtThroughThePhone_AndShownToTheOwner()
+        {
+            Phone aya = Join("Aya");
+            Do(aya, ActionKind.MoveHome, "abobo", (int)HousingType.Studio);
+            aya.World.Earn(5000000);
+            Do(aya, ActionKind.BuyHome, "abobo", Offer(HousingType.TwoRooms, 1));
+            Assert.That(aya.World.IsOwner, Is.False, "il faut un téléphone et une puce");
+
+            aya.World.Phone.BuyHandset(Handset.All[1]);
+            aya.World.Phone.BuySim(Operator.Find("atn"));
+            Do(aya, ActionKind.BuyHome, "abobo", Offer(HousingType.TwoRooms, 1));
+            Assert.That(aya.World.IsOwner);
+            Wait(1);
+            World shown = Mirror(aya);
+            Assert.That(shown.IsOwner);
+            Assert.That(shown.HomeResale, Is.EqualTo(aya.World.HomeResale));
+            Assert.That(shown.Furniture, Has.Count.EqualTo(aya.World.Furniture.Count));
+        }
+
+        [Test]
+        public void Stay_EndsDuringTheAbsence_AndPutsVisitorsOutside()
+        {
+            (Phone aya, Phone koffi) = Neighbours();
+            aya.World.Earn(2000000);
+            aya.World.Phone.BuyHandset(Handset.All[1]);
+            aya.World.Phone.BuySim(Operator.Find("atn"));
+            int before = aya.World.Furniture.Count;
+            Do(aya, ActionKind.BookStay, "cocody", Offer(HousingType.TwoRooms, 1));
+            Assert.That(aya.World.IsStaying);
+            Do(koffi, ActionKind.Visit, aya.Id);
+            Assert.That(koffi.Player.HostCommune.Id, Is.EqualTo("cocody"));
+
+            // Une nuit dure une heure réelle. Aya quitte le jeu avant la fin.
+            Do(aya, ActionKind.EndStay);
+            Wait(1);
+            Assert.That(koffi.Player.Host, Is.Null);
+            Assert.That(aya.World.Commune.Id, Is.EqualTo("yopougon"));
+
+            Do(aya, ActionKind.BookStay, "cocody", Offer(HousingType.Studio, 1));
+            server.Disconnect(aya.Player, aya);
+            Wait(600);
+            now = now.AddHours(2);
+            Phone back = Join("", aya.Token);
+            Assert.That(back.World.IsStaying, Is.False);
+            Assert.That(back.World.Commune.Id, Is.EqualTo("yopougon"));
+            Assert.That(back.World.Furniture, Has.Count.EqualTo(before), "ses affaires sont là");
         }
 
         [Test]

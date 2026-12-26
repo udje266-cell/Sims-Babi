@@ -134,6 +134,17 @@ namespace SimsBabi.Core.Online
         SeeOff,
         /// <summary>Number = 1 pour une maison ouverte aux amis, plus 2 pour prêter le lit et la douche.</summary>
         SetAccess,
+
+        /// <summary>UrImmobilier. Text = commune, Number = type du logement, plus 4 s'il est meublé.</summary>
+        BuyHome,
+        SellHome,
+        /// <summary>Text = commune, Number = type du logement, plus 4 fois le nombre de nuits.</summary>
+        BookStay,
+        /// <summary>Une nuit de plus, puis départ avant l'heure.</summary>
+        ExtendStay,
+        EndStay,
+        /// <summary>Règle les factures en retard.</summary>
+        PayDebt,
     }
 
     /// <summary>Du serveur vers le téléphone.</summary>
@@ -285,6 +296,9 @@ namespace SimsBabi.Core.Online
             Add(data.money).Add(data.dirtyMoney).Add(data.provisions).Add(data.gas).Add((byte)(data.studyField + 1)).Add((byte)data.lessonsDone);
             foreach (int diploma in data.diplomas) Add((byte)diploma);
             Add(data.rent).Add(data.deposit).Add(data.debt).Add((byte)data.unpaidMonths);
+            Add((byte)(data.isOwner ? 1 : 0)).Add(data.homePrice);
+            writer.Write(data.stayUntil);
+            Add(data.main.communeId).Add((byte)data.main.housing).Add(data.main.bill);
             Add(data.jobId).Add(data.jobLevel);
             Add((byte)data.wanted).Add((byte)data.arrests).Add(data.recordUntilDay).Add(data.clues);
             writer.Write(data.jailUntil);
@@ -401,7 +415,9 @@ namespace SimsBabi.Core.Online
             var data = new SaveData
             {
                 totalMinutes = minutes, homeOpen = (access & 1) != 0, lendsBedAndShower = (access & 2) != 0, money = Int(), dirtyMoney = Int(), provisions = Int(), gas = Float(), studyField = Byte() - 1, lessonsDone = Byte(), diplomas = Diplomas(),
-                rent = Int(), deposit = Int(), debt = Int(), unpaidMonths = Byte(), jobId = Text(), jobLevel = Int(),
+                rent = Int(), deposit = Int(), debt = Int(), unpaidMonths = Byte(),
+                isOwner = Byte() == 1, homePrice = Int(), stayUntil = reader.ReadDouble(),
+                main = new SaveData.Place { communeId = Text(), housing = Byte(), bill = Int() }, jobId = Text(), jobLevel = Int(),
                 wanted = Byte(), arrests = Byte(), recordUntilDay = Int(), clues = Float(), jailUntil = reader.ReadDouble(),
                 tontine = new Tontine { IsActive = Byte() == 1, RoundsDone = Byte() },
                 friendship = Float(), persona = Text(), pendingEventId = Text(), powerBackAt = reader.ReadDouble()

@@ -79,8 +79,11 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void EveryHome_IsFullyReachable([Values] HousingType type)
         {
-            var world = Homeless(4000000);
-            Assert.IsTrue(world.MoveTo(Abidjan.City.Find("abobo"), type));
+            foreach (Fitting fitting in new[] { Fitting.Rental, Fitting.Empty, Fitting.Furnished }) CheckReachable(World.Plan(type, fitting));
+        }
+
+        static void CheckReachable(World world)
+        {
             foreach (Furniture item in world.Furniture)
                 Assert.IsNotNull(Pathfinder.Find(world.Grid, HomeTemplate.Entrance, item.AccessCells(world.Grid)),
                     $"{item.Definition.Name} inaccessible");
@@ -663,6 +666,118 @@ namespace SimsBabi.Core.Tests
             Visitor(world, out _);
             Assert.IsTrue(world.MoveTo(Abidjan.City.Find("yopougon"), HousingType.Studio));
             Assert.AreEqual(0, world.VisitorCount);
+        }
+
+        [Test]
+        public void Areas_MatchThePlans()
+        {
+            for (int i = 0; i < Housing.Count; i++)
+            {
+                HouseGrid grid = World.Plan((HousingType)i, Fitting.Empty).Grid;
+                int area = 0;
+                for (int x = 0; x < grid.Width; x++)
+                    for (int y = 0; y < grid.Height; y++)
+                        if (grid.IsIndoor(new Cell(x, y))) area++;
+                Assert.AreEqual(area, Estate.Area((HousingType)i));
+            }
+        }
+
+        [Test]
+        public void Owner_PaysNoRent_AndCanResell()
+        {
+            Commune abobo = Abidjan.City.Find("abobo");
+            World world = NewWorld(5000000);
+            int budget = world.BuyingBudget, price = Estate.Price(abobo, HousingType.TwoRooms, true);
+            Assert.IsTrue(world.BuyHome(abobo, HousingType.TwoRooms, true));
+            Assert.AreEqual(budget - price, world.Funds, "caution rendue, prix payé");
+            Assert.IsTrue(world.IsOwner);
+            Assert.AreEqual(0, world.Rent);
+            Assert.Greater(world.UtilityBill, 0, "l'eau et le courant restent à payer");
+            Assert.IsTrue(world.Sell(world.FurnitureAt(new Cell(3, 7))), "les meubles sont à lui");
+            Assert.IsFalse(world.MoveTo(abobo, HousingType.Studio), "il faut vendre avant de louer");
+            Assert.IsTrue(world.SellHome());
+            Assert.IsFalse(world.HasHome);
+            Assert.Less(world.Funds, budget, "revendre fait perdre un peu");
+        }
+
+        [Test]
+        public void EmptyHome_IsCheaper_AndHasNoBed()
+        {
+            Commune yop = Abidjan.City.Find("yopougon");
+            Assert.Less(Estate.Price(yop, HousingType.Studio, false), Estate.Price(yop, HousingType.Studio, true));
+            World world = NewWorld(5000000);
+            Assert.IsTrue(world.BuyHome(yop, HousingType.Studio, false));
+            Assert.IsFalse(world.Owns("bed"));
+            Assert.IsTrue(world.Owns("toilet"));
+        }
+
+        [Test]
+        public void Home_CannotBeBoughtWithDirtyMoney()
+        {
+            Commune abobo = Abidjan.City.Find("abobo");
+            SaveData data = NewWorld(400000).Save();
+            data.money += 3000000;
+            data.dirtyMoney = 3000000;
+            World world = World.Load(Abidjan.City, data, 1);
+            Assert.IsFalse(world.BuyHome(abobo, HousingType.Studio, false));
+            Assert.AreEqual(3000000, world.DirtyMoney);
+        }
+
+        [Test]
+        public void OwnerInDebt_LosesPower_NotTheHome()
+        {
+            World world = NewWorld(5000000);
+            Assert.IsTrue(world.BuyHome(Abidjan.City.Find("abobo"), HousingType.Studio, true));
+            world.TrySpend(world.Money);
+            for (int i = 0; i < World.MaxUnpaidMonths; i++)
+            {
+                world.Tick(7 * Day);
+                world.TrySpend(world.Money);
+            }
+            Assert.IsTrue(world.HasHome);
+            Assert.IsFalse(world.HasPower);
+            world.Earn(world.Debt);
+            Assert.IsTrue(world.PayDebt());
+            Assert.IsFalse(world.IsPowerCutForDebt);
+        }
+
+        [Test]
+        public void Stay_KeepsTheHomeAsItWas()
+        {
+            World world = NewWorld(2000000);
+            Assert.IsTrue(world.TryBuy(Def("tv"), new Cell(4, 7), 0));
+            int count = world.Furniture.Count, rent = world.Rent, bill = world.UtilityBill;
+            Commune cocody = Abidjan.City.Find("cocody");
+            Assert.IsTrue(world.BookStay(cocody, HousingType.TwoRooms, 2));
+            Assert.AreEqual(cocody, world.Commune);
+            Assert.AreEqual("abobo", world.MainCommune.Id);
+            Assert.AreEqual(bill, world.UtilityBill, "les factures sont celles du vrai logement");
+            Assert.IsFalse(world.TryBuy(Def("plant"), new Cell(4, 4), 0), "on ne change rien");
+            Assert.IsFalse(world.Sell(world.Furniture[0]));
+            Assert.IsNull(world.WhyCannotVisit(), "les amis peuvent venir");
+
+            // Enregistrée en plein séjour, la partie reprend au même point.
+            World copy = World.Load(Abidjan.City, world.Save(), 4);
+            copy.AdvanceTo(world.Clock.TotalMinutes + 2 * Day + 10, false);
+            Assert.IsFalse(copy.IsStaying);
+            Assert.AreEqual("abobo", copy.Commune.Id);
+            Assert.AreEqual(count, copy.Furniture.Count);
+            Assert.AreEqual(rent, copy.Rent);
+            Assert.IsNotNull(copy.FurnitureAt(new Cell(4, 7)));
+        }
+
+        [Test]
+        public void Stay_CanBeExtended_AndCostsLessByTheWeek()
+        {
+            Commune yop = Abidjan.City.Find("yopougon");
+            Assert.Less(Estate.StayPrice(yop, HousingType.Studio, 7), 7 * Estate.NightPrice(yop, HousingType.Studio));
+            World world = NewWorld(2000000);
+            Assert.IsTrue(world.BookStay(yop, HousingType.Studio, 1));
+            double until = world.StayUntil;
+            int before = world.Funds;
+            Assert.IsTrue(world.ExtendStay());
+            Assert.AreEqual(until + Day, world.StayUntil);
+            Assert.AreEqual(before - world.ExtraNightPrice, world.Funds);
         }
 
         [Test]

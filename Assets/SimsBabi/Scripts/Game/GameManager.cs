@@ -32,7 +32,8 @@ namespace SimsBabi.Game
         RectTransform screens, handheld, messages;
         StreetView street;
         StreetHud streetHud;
-        HomeScene home, visit;
+        HomeScene home, visit, tour;
+        GameObject tourBar;
         World visited;
         HomeHud homeHud;
         Texture face;
@@ -192,6 +193,7 @@ namespace SimsBabi.Game
                 MeshBuilder.Clear(home.gameObject);
             }
             LeaveVisit();
+            LeaveTour();
             foreach (AvatarView avatar in avatars.Values) Destroy(avatar.gameObject);
             avatars.Clear();
             home = null;
@@ -207,7 +209,7 @@ namespace SimsBabi.Game
         /// <summary>Le serveur vient d'envoyer la vie du joueur : on peut construire les écrans.</summary>
         void StartLife()
         {
-            phone = new PhoneScreen(handheld, client);
+            phone = new PhoneScreen(handheld, client, StartTour);
             streetHud = new StreetHud(screens, client, phone.Toggle);
             streetHud.Root.SetActive(false);
             home = CreateChild<HomeScene>("Maison");
@@ -253,17 +255,59 @@ namespace SimsBabi.Game
                     visit.Initialize(client, visited, shapes, cameraRig, gameCamera, ShowPerson);
                 }
             }
+            LeaveTour();
             sheet.Close();
             phone.Close();
-            if (street != null) street.gameObject.SetActive(isInStreet);
-            home.Show(!isInStreet && visit == null);
-            if (visit != null) visit.Show(true);
-            streetHud.Root.SetActive(isInStreet || visit != null);
+            ShowPlace();
             if (isInStreet && client.PlayerId != null && client.Players.TryGetValue(client.PlayerId, out RemotePlayer me))
             {
                 me.Walk.At(client.Now, out MapPoint start, out _);
                 cameraRig.LookAt(new Vector3(start.X, 0f, start.Y), 8f, 20f, 8.5f);
             }
+        }
+
+        void ShowPlace()
+        {
+            if (street != null) street.gameObject.SetActive(isInStreet);
+            home.Show(!isInStreet && visit == null);
+            if (visit != null) visit.Show(true);
+            streetHud.Root.SetActive(isInStreet || visit != null);
+        }
+
+        /// <summary>Fait visiter un logement d'UrImmobilier. Rien ne part au serveur : c'est un plan, pas une maison habitée.</summary>
+        void StartTour(World plan, string title)
+        {
+            LeaveTour();
+            tour = CreateChild<HomeScene>("Visite avant achat");
+            tour.Initialize(client, plan, shapes, cameraRig, gameCamera);
+            tour.IsTour = true;
+            if (street != null) street.gameObject.SetActive(false);
+            home.Show(false);
+            if (visit != null) visit.Show(false);
+            streetHud.Root.SetActive(false);
+            homeHud.Root.SetActive(false);
+            tour.Show(true);
+
+            RectTransform bar = Ui.Anchored(screens, new Vector2(0.5f, 1f), new Vector2(0f, -16f), new Vector2(760f, 120f), Ui.Panel, "Visite");
+            tourBar = bar.gameObject;
+            Ui.Icon(bar, new Rect(28f, 38f, 44f, 44f), "maison", Ui.GoldEdge);
+            Ui.Label(bar, new Rect(92f, 14f, 400f, 50f), title, Ui.Body);
+            Ui.Label(bar, new Rect(92f, 60f, 400f, 42f), "Visite avant achat", Ui.Small, Ui.Muted);
+            Ui.Button(bar, new Rect(520f, 14f, 226f, Ui.Touch), "Revenir", Ui.Accent, () =>
+            {
+                LeaveTour();
+                ShowPlace();
+                phone.Resume();
+            }, Ui.Body);
+        }
+
+        void LeaveTour()
+        {
+            if (tour == null) return;
+            tour.gameObject.SetActive(false);
+            MeshBuilder.Clear(tour.gameObject);
+            Destroy(tourBar);
+            tour = null;
         }
 
         void LeaveVisit()
@@ -304,7 +348,8 @@ namespace SimsBabi.Game
             SyncAvatars();
             ShowEvents();
             phone.Tick(clock);
-            if (isInStreet) TickStreet(clock);
+            if (tour != null) tour.Tick(gestures);
+            else if (isInStreet) TickStreet(clock);
             else if (visit != null) TickVisit(clock);
             else TickHome(clock);
         }

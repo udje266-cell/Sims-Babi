@@ -338,7 +338,8 @@ namespace SimsBabi.Game
             Ui.Label(bills, new Rect(28f, y, width - 56f, 48f), left >= 0 ? $"Il te restera {Ui.Money(left)}" : $"Il te manque {Ui.Money(-left)}", Ui.Body,
                 left >= 0 ? Ui.Gain : Ui.Warning);
             Ui.Label(bills, new Rect(28f, height - 172f, width - 56f, 160f),
-                "Un mois de jeu dure sept heures. Après deux mois impayés, le propriétaire reprend le logement.", Ui.Small, Ui.Muted, TextAnchor.LowerLeft);
+                world.IsOwner ? "Un mois de jeu dure sept heures. Après deux mois impayés, le courant est coupé."
+                    : "Un mois de jeu dure sept heures. Après deux mois impayés, le propriétaire reprend le logement.", Ui.Small, Ui.Muted, TextAnchor.LowerLeft);
 
             Transform home = Ui.Box(panel, new Rect(Pad + width + 16f, ContentTop, width, height), Ui.Card).transform;
             Ui.Label(home, new Rect(28f, 14f, width - 56f, 54f), Housing.Label(world.Housing), 32);

@@ -56,6 +56,20 @@ D'après une simulation de six mois, un métier illégal rapporte presque rien u
 
 Le protocole passe à la version 8 : les anciennes versions du jeu ne peuvent plus se connecter.
 
+## Visites entre amis
+- L'habitant d'une maison et ses visiteurs vivent dans la même partie (`World`) : celle de l'hôte, sur le serveur. Un visiteur est un `SimAgent` de plus, relié à sa propre partie (`Own`) pour ses besoins, son argent et ses messages (`Core/Visits.cs`).
+- Le plan et les meubles ne partent que vers ceux qui sont dans la maison (`Serveur/Visits.cs`). Un inconnu reçoit la rue et le nom de la commune, rien d'autre.
+- Un visiteur se sert des meubles, marche et parle. Meubler, vendre ou toucher aux murs agit toujours sur sa propre maison, jamais sur celle de l'hôte.
+- Une amitié retirée, un blocage, un déménagement ou le départ de l'hôte remettent les visiteurs dans la rue de la commune.
+- Les portes (`Core/Online/Doors.cs`) sont calculées des deux côtés à partir du plan de la rue et de l'identifiant du joueur : rien de plus à transmettre.
+
+## UrImmobilier
+- Les prix partent du loyer de la commune (`Core/Estate.cs`). Achat, vente et séjours passent par `Serveur/Housing.cs`.
+- Pendant un séjour en résidence, le vrai logement est mis de côté dans `SaveData.main`, avec ses murs, ses meubles et sa facture. Il revient tel quel à la fin, même si le joueur est absent.
+- La visite avant achat se fait sur le téléphone, avec un plan construit sur place : aucune donnée d'un autre joueur n'est utilisée.
+
+Le protocole passe à la version 9.
+
 ## Comptes
 
 Le téléphone garde un secret, dont le serveur ne connaît que l'empreinte. Pour ne pas tout perdre avec le téléphone, le joueur lie son compte à Google :

@@ -422,7 +422,7 @@ namespace SimsBabi.Server
                 SendLife(player);
                 return;
             }
-            if (ApplyPhone(player, action))
+            if (ApplyPhone(player, action) || ApplyHousing(player, action))
             {
                 SendLife(player);
                 return;
@@ -446,7 +446,7 @@ namespace SimsBabi.Server
                     if (commune == null || action.Value < 0 || action.Value >= Housing.Count) break;
                     if (world.LivesIn(commune, (HousingType)action.Value)) player.Notify("Tu habites déjà là.");
                     else if (!world.MoveTo(commune, (HousingType)action.Value))
-                        player.Notify("Ce logement n'est pas dans ton budget.");
+                        player.Notify(world.WhyCannotMove ?? "Ce logement n'est pas dans ton budget.");
                     else TellFriends(player);
                     break;
                 case ActionKind.TakeJob:

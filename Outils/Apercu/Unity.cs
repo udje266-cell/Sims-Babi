@@ -12,6 +12,7 @@ namespace UnityEngine
     {
         public const float Deg2Rad = MathF.PI / 180f;
         public static float Abs(float v) => MathF.Abs(v);
+        public static int Abs(int v) => Math.Abs(v);
         public static float Min(float a, float b) => MathF.Min(a, b);
         public static float Max(float a, float b) => MathF.Max(a, b);
         public static int Min(int a, int b) => Math.Min(a, b);

@@ -17,6 +17,9 @@ namespace SimsBabi.Game
         Shapes shapes;
         CameraRig cameraRig;
         Action<SimAgent> onPerson;
+
+        /// <summary>Visite avant achat : on regarde, on ne touche à rien.</summary>
+        public bool IsTour;
         Camera view;
         HouseView house;
         Neighbourhood neighbourhood;
@@ -93,7 +96,7 @@ namespace SimsBabi.Game
             {
                 if (simViews.Exists(existing => existing.Sim == sim)) continue;
                 SimView added = CreateChild<SimView>(sim.Name);
-                added.Initialize(sim, sim.IsGuest ? Look.ForNeighbour(sim.Name) : sim.Look ?? (world == client.World ? client.Look : client.HostLook), shapes);
+                added.Initialize(sim, sim.IsGuest ? Look.ForNeighbour(sim.Name) : sim.Look ?? (world == client.World || IsTour ? client.Look : client.HostLook), shapes);
                 simViews.Add(added);
             }
         }
@@ -105,7 +108,7 @@ namespace SimsBabi.Game
             Vector3? point = gestures.Held || gestures.Tapped ? GroundPoint(gestures.Position) : null;
             if (Build.Active) Build.Tick(gestures, point);
             cameraRig.Pan(gestures, Lot, !Build.IsMovingPreview);
-            if (!Build.Active && gestures.Tapped) Tap(view.ScreenPointToRay(gestures.Position), point);
+            if (!Build.Active && !IsTour && gestures.Tapped) Tap(view.ScreenPointToRay(gestures.Position), point);
 
             house.SetViewDirection(cameraRig.Forward);
             neighbourhood.Reveal(view.transform.position, cameraRig.Target);

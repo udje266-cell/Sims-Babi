@@ -110,9 +110,9 @@ namespace SimsBabi.Game
         {
             shownHome = HomeState;
             World world = client.World;
-            void Switch(float y, string label, string detail, bool isOn, bool open, bool lends)
+            void Switch(float at, string label, string detail, bool isOn, bool open, bool lends)
             {
-                Image row = Ui.Box(panel, new Rect(18f, y, Inside, RowStep - 10f), Ui.Card);
+                Image row = Ui.Box(panel, new Rect(18f, at, Inside, RowStep - 10f), Ui.Card);
                 Ui.Label(row.transform, new Rect(24f, 6f, 480f, 50f), label, Ui.Body);
                 Ui.Label(row.transform, new Rect(24f, 52f, 480f, 38f), detail, Ui.Small, Ui.Muted);
                 Ui.Button(row.transform, new Rect(Inside - 156f, 5f, 144f, Ui.Touch), isOn ? "Oui" : "Non", isOn ? Ui.Accent : Ui.Card, () =>
