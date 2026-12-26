@@ -6,10 +6,18 @@ ombres cuites dans une seule texture par modèle.
 ```
 python3.13 -m venv .venv && .venv/bin/pip install bpy==5.3.1 numpy
 .venv/bin/python Outils/blender/construire.py            # tout (compter une quinzaine de minutes)
-.venv/bin/python Outils/blender/construire.py gbaka taxi # quelques modèles
+.venv/bin/python Outils/blender/construire.py gbaka      # quelques modèles
 python3 Outils/lointains.py                              # versions allégées, affichées au-delà de 24 m
 ```
 
 - Le modèle va dans `Resources/Modeles`, sa texture dans `Resources/Textures/Modeles`.
 - L'avant regarde -z. Les dimensions doivent rester celles de `StreetModels.cs`, dont le serveur se sert pour bloquer le passage.
 - Les enseignes sont posées par `Landmarks.cs`. Ponts et viaducs sont dessinés par `LandmarksRoads.cs`, car leur forme dépend du plan.
+
+Voitures et deux-roues ont leur propre atelier (voir `Docs/VEHICULES.md`) :
+
+```
+.venv/bin/python -B Outils/blender/gamme.py              # toutes les voitures et la liste vehicules.txt
+.venv/bin/python -B Outils/blender/gamme.py ravi croise  # quelques-unes
+.venv/bin/python -B Outils/blender/deux_roues.py
+```

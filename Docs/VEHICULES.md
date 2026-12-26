@@ -5,7 +5,9 @@
 - Chauffeurs VTC : surtout de petites Suzuki ([Erooamba](https://erooamba.com/posts/devenir-chauffeur-vtc-abidjan-yango-heetch-2026), [Afrique IT News](https://afriqueitnews.com/tech-media/vtc-participent-discretement-rajeunissement-parc-automobile-ivoirien/)). La Soussouki Désiré est donc bien la voiture d'UriGo.
 - Taxis compteurs rouge orangé partout ; woro-woro jaunes à Cocody, bleus à Yopougon, verts à Marcory ([Seneweb](https://www.seneweb.com/fr/news/Video/transport-interurbain-a-abidjan-chaque-c_n_431658.html), [Le360](https://afrique.le360.ma/cote-divoire/economie/2021/12/27/36497-cote-divoire-les-woro-woro-ces-taxis-communaux-populaires-dabidjan-36497/)).
 
-## Trois sources comparées (choix du créateur attendu)
+## Trois sources comparées
+Le créateur a validé la Karité le 26 décembre 2026 et demandé le reste de la gamme, avec plusieurs couleurs par modèle : tout est donc fait dans le projet, sans dépense.
+
 | Source | Qualité | Licence | Prix |
 |---|---|---|---|
 | Libre ([OpenGameArt](https://opengameart.org/content/psx-style-cars), Kenney) | environ 450 triangles pour les berlines trouvées, aucun habitacle annoncé : trop simple | CC0 | 0 |
@@ -23,5 +25,38 @@
 | `karite_loin` | 3 423 | au-delà |
 
 Pièces séparées : quatre portes sur charnières, quatre roues, volant, habitacle, places. Matériaux `Peinture`, `Verre`, `Phare` et `Feu` à part, pour changer la couleur et allumer les feux.
+
+## La gamme
+Les voitures partagent l'atelier `voiture.py` ; `gamme.py` donne à chacune sa silhouette, ses mesures, ses phares, sa calandre, ses jantes et ses couleurs. Une version de près pèse 30 000 à 32 500 triangles, une moyenne 10 000, une lointaine 3 500. Deux-roues (`deux_roues.py`) : 8 000, 6 000 et 2 000.
+
+Le jeu lit marques, noms et couleurs dans `Resources/vehicules.txt` : on y ajoute une couleur sans refaire le modèle ni toucher au code. Relancer `gamme.py` réécrit ce fichier ; une couleur à garder se met aussi dans `gamme.py`.
+
+| Marque | Modèle | Genre | Couleurs |
+|---|---|---|---|
+| Tontonya | Karité | berline | 8 : rouge bissap, blanc, argent, gris bitume, noir, bleu lagune, sable, vert palmier |
+| Tontonya | Ravi | SUV | 7 : bleu lagune, blanc, nacre, gris bitume, noir, rouge bissap, vert forêt |
+| Tontonya | Hiluxe | pick-up | 7 : blanc, argent, gris bitume, rouge bissap, noir, bronze, kaki |
+| Tontonya | Croisé | 4x4 | 6 : sable, blanc, noir, argent, kaki, bordeaux |
+| Soussouki | Expresso | citadine | 6 : orange, blanc, argent, gris bitume, bleu ciel, jaune mangue |
+| Soussouki | Souple | compacte | 7 : jaune mangue, rouge bissap, blanc, bleu lagune, argent, noir, turquoise |
+| Soussouki | Désiré | berline | 6 : blanc, argent, gris bitume, rouge bissap, bleu lagune, cacao |
+| Yundemain | Élantard | berline | 6 : argent, blanc, noir, bleu nuit, bordeaux, gris bitume |
+| Yundemain | Toussotte | SUV | 6 : vert palmier, blanc, gris bitume, noir, orange, argent |
+| Kiadi | Cératée | berline | 6 : bordeaux, blanc, argent, bleu lagune, noir, nacre |
+| Kiadi | Sportagé | SUV | 6 : blanc, gris bitume, rouge bissap, bleu nuit, noir, bronze |
+| Repneau | Klaxio | citadine | 6 : turquoise, blanc, rouge bissap, gris bitume, orange, noir |
+| Repneau | Kangourou | utilitaire | 5 : blanc, argent, bleu lagune, jaune mangue, rouge bissap |
+| Peujo | 2-Sans-Huile | citadine | 6 : bleu lagune, blanc, jaune mangue, noir, argent, bordeaux |
+| Peujo | Partenerf | utilitaire | 5 : gris bitume, blanc, bleu ciel, rouge bissap, argent |
+| Mitsoubliée | Elle-Deux-Sans | pick-up | 6 : orange, blanc, argent, noir, bleu nuit, gris bitume |
+| Mitsoubliée | Pasjéro | 4x4 | 6 : vert forêt, blanc, argent, noir, sable, rouge bissap |
+| Mercidès | Classe Eh | haut de gamme | 6 : noir, argent, blanc, bleu nuit, gris bitume, bordeaux |
+| BMV | Série Noire | haut de gamme | 6 : bleu nuit, noir, blanc, gris bitume, rouge bissap, vert palmier |
+| Yamadja | Cryptonne | moto | 6 : rouge bissap, bleu lagune, noir, vert palmier, jaune mangue, blanc |
+| Yamadja | Au Max | scooter | 6 : bleu nuit, blanc, rouge bissap, gris bitume, turquoise, orange |
+
+Noms proposés, à valider : tous ceux de Yundemain, Kiadi, Repneau, Peujo, Mitsoubliée, Mercidès, BMV et Yamadja. Le cahier des charges ne donnait que la marque.
+
+Dans la rue, « voiture » tire au sort un modèle et une couleur, les mêmes sur tous les téléphones. Taxi compteur orange et woro-woro jaune, bleu ou vert : une Désiré avec lanterne.
 
 Pas encore fait : la version de près dépasse l'objectif de 25 000 triangles ; saleté, rayures, suspension, allumage des feux et ouverture des portes dans le jeu ; conduite (étape 6). La pose du conducteur n'existe que dans l'outil d'aperçu. Rien n'a été vu dans Unity ni sur téléphone.

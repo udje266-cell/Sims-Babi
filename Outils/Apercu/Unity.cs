@@ -387,6 +387,8 @@ namespace UnityEngine
         public bool Changed;
         public Material() { }
         public void SetFloat(string property, float value) { }
+        public bool HasProperty(string property) => false;
+        public void SetColor(string property, Color value) => color = value;
         public Material(Material source) { name = source.name; color = source.color; mainTexture = source.mainTexture; Changed = true; }
     }
 
@@ -548,7 +550,7 @@ namespace UnityEngine
             else if (typeof(T) == typeof(Material)) loaded = new Material();
             else if (File.Exists($"{Folder}/{path}.bytes")) loaded = new TextAsset { bytes = File.ReadAllBytes($"{Folder}/{path}.bytes") };
             else if (File.Exists($"{Folder}/{path}.jpg")) loaded = new Texture2D { Skin = path + ".jpg" };
-            else if (path.StartsWith("Textures/Modeles/") || path.EndsWith("_loin")) return null;
+            else if (path.StartsWith("Textures/Modeles/") || path.EndsWith("_loin") || path.EndsWith("_moyen")) return null;
             else if (File.Exists($"{Folder}/{path}.png")) loaded = new Texture2D { Skin = path.StartsWith("Textures/Personnage/") ? path + ".png" : null };
             else if (File.Exists($"{Folder}/{path}.txt")) loaded = new TextAsset { text = File.ReadAllText($"{Folder}/{path}.txt") };
             else if (File.Exists($"{Folder}/{path}.ttf") || File.Exists($"{Folder}/{path}.otf")) loaded = new Font();

@@ -1,4 +1,4 @@
-"""Véhicules d'Abidjan : gbaka, taxi compteur, wôrô-wôrô, 4x4 et car de ligne. L'avant regarde -z."""
+"""Véhicules d'Abidjan : gbaka et car de ligne. Voitures et deux-roues : `gamme.py`. L'avant regarde -z."""
 import math
 
 from atelier import Model
@@ -82,87 +82,6 @@ def gbaka(name, stripe, second, phrase):
     m.save()
 
 
-def sedan(name, paint, roof_sign=True, checker=False):
-    m = Model(name, 1024, 45, .6)
-    half, nose, tail = .88, -2.12, 2.12
-    body = [(nose + .08, .3), (nose, .42), (nose + .02, .7), (nose + .3, .85), (-.78, .97), (tail - .72, 1.), (tail - .06, .94), (tail, .64), (tail - .02, .34)] + wheel_arch(1.26, .37, .32) + wheel_arch(-1.3, .37, .32)
-    bulge = lambda y: .95 + .05 * math.sin(min(1, max(0, (y - .3) / .7)) * math.pi)
-    m.prism(paint, body, -half, half, .075, 3, bulge)
-    taper = lambda y: 1 - max(0, y - .95) * .42
-    cabin = [(-.86, .93), (-.1, 1.45), (.95, 1.47), (1.62, .97)]
-    m.prism(paint, cabin, -.8, .8, .07, 3, taper)
-    side_glass(m, [(.34, 1.0), (.34, 1.39), (-.08, 1.38), (-.62, 1.0)], taper, .8)
-    side_glass(m, [(1.36, 1.02), (.9, 1.39), (.42, 1.39), (.42, 1.0)], taper, .8)
-    m.panel('Glass', [(-.7, .99, -.795), (-.6, 1.4, -.2), (.6, 1.4, -.2), (.7, .99, -.795)], .02)
-    m.panel('Glass', [(.68, 1.02, 1.575), (.58, 1.41, 1.05), (-.58, 1.41, 1.05), (-.68, 1.02, 1.575)], .02)
-    for side in (-1, 1):
-        x = side * (half + .002)
-        for z in (-.68, .38, 1.12):
-            m.box('Black', (x, .74, z), (.012, .42, .012))
-        for z in (-.12, .92):
-            m.box('Chrome', (x + side * .012, .86, z), (.025, .035, .17), .008)
-        m.box('Black', (side * .88, .44, 0), (.05, .08, 1.75), .02)
-        m.box('Lamp', (side * .64, .69, nose + .03), (.36, .15, .12), .04, 2)
-        m.box('RedLamp', (side * .7, .8, tail - .02), (.3, .17, .08), .03, 2)
-        m.box(paint, (side * .92, 1.02, -.56), (.17, .13, .1), .04, 2)
-        if checker:
-            for i in range(14):
-                m.box('Black' if i % 2 else 'White', (x + side * .003, .6, -.84 + i * .125), (.012, .075, .125))
-    m.box('Black', (0, .62, nose - .005), (.72, .12, .04), .015)
-    m.box('Chrome', (0, .66, nose - .025), (.7, .016, .02))
-    m.box('Black', (0, .42, nose - .02), (1.5, .14, .07), .03, 2)
-    m.box('Black', (0, .42, tail + .015), (1.5, .14, .07), .03, 2)
-    for z in (nose - .06, tail + .055):
-        m.box('Cream', (0, .5, z), (.48, .1, .012))
-    m.beam('Black', (-.5, 1.0, -.82), (0, 1.12, -.655), .025, .02)
-    m.beam('Black', (.1, 1.0, -.82), (.58, 1.12, -.655), .025, .02)
-    if roof_sign:
-        m.box('White', (0, 1.55, .25), (.52, .17, .2), .04, 2)
-        for side in (-1, 1):
-            m.text('Black', 'TAXI', 0, 1.55, .25 + side * .105, .1, 0 if side < 0 else 180, .4)
-    for z in (-1.3, 1.26):
-        for x in (-.76, .76):
-            m.wheel(x, .32, z, .32, .22)
-    m.box('Void', (0, .38, 0), (1.5, .2, 3.6))
-    m.save()
-
-
-def suv(name, paint):
-    m = Model(name, 1024, 45, .6)
-    half, nose, tail = .95, -2.2, 2.2
-    body = [(nose + .06, .42), (nose, .6), (nose + .02, .98), (nose + .22, 1.1), (-.95, 1.18), (tail - .05, 1.2), (tail, .8), (tail, .45)] + wheel_arch(1.35, .47, .45) + wheel_arch(-1.38, .47, .45)
-    m.prism(paint, body, -half, half, .08, 3)
-    taper = lambda y: 1 - max(0, y - 1.15) * .22
-    m.prism(paint, [(-1.02, 1.12), (-.42, 1.76), (1.85, 1.78), (2.14, 1.14)], -.88, .88, .08, 3, taper)
-    for outline in ([(.12, 1.22), (.12, 1.68), (-.38, 1.68), (-.78, 1.22)], [(1.12, 1.22), (1.12, 1.68), (.22, 1.68), (.22, 1.22)], [(1.92, 1.22), (1.72, 1.68), (1.22, 1.68), (1.22, 1.22)]):
-        side_glass(m, outline, taper, .88)
-    m.panel('Glass', [(-.8, 1.2, -.965), (-.72, 1.7, -.495), (.72, 1.7, -.495), (.8, 1.2, -.965)], .02)
-    m.panel('Glass', [(.74, 1.26, 2.095), (.68, 1.7, 1.9), (-.68, 1.7, 1.9), (-.74, 1.26, 2.095)], .02)
-    m.box('Black', (0, .82, nose - .005), (.95, .24, .05), .03)
-    for i in range(5):
-        m.box('Chrome', (-.36 + i * .18, .82, nose - .035), (.03, .2, .02))
-    for side in (-1, 1):
-        m.box('Lamp', (side * .72, .86, nose + .02), (.34, .2, .1), .04, 2)
-        m.box('RedLamp', (side * .82, 1.02, tail - .01), (.16, .36, .07), .03, 2)
-        m.box(paint, (side * 1.03, 1.24, -.72), (.2, .17, .12), .05, 2)
-        m.box('DarkGrey', (side * .97, .5, 0), (.12, .06, 1.7), .02)
-        m.beam('Black', (side * .68, 1.86, -.3), (side * .68, 1.86, 1.7), .04, .04)
-        for z in (-.2, .75, 1.6):
-            m.beam('Black', (side * .68, 1.74, z), (side * .68, 1.86, z), .04, .04)
-        for z in (-.86, .17, 1.17):
-            m.box('Black', (side * (half + .002), .88, z), (.012, .5, .012))
-        for z in (-.02, 1.):
-            m.box('Chrome', (side * (half + .015), 1.06, z), (.025, .04, .18), .008)
-    for z in (nose - .03, tail + .03):
-        m.box('Black', (0, .56, z), (1.8, .18, .14), .05, 2)
-        m.box('Cream', (0, .6, z + (-.08 if z < 0 else .08)), (.48, .1, .012))
-    for z in (-1.38, 1.35):
-        for x in (-.82, .82):
-            m.wheel(x, .41, z, .41, .26)
-    m.box('Void', (0, .52, 0), (1.6, .2, 3.8))
-    m.save()
-
-
 def coach():
     m = Model('car', 1024, 40, .8)
     half, nose, tail = 1.25, -4.95, 4.95
@@ -205,11 +124,5 @@ def coach():
 MODELS = {
     'gbaka': lambda: gbaka('gbaka', 'Blue', 'Yellow', 'On va arriver'),
     'gbaka_b': lambda: gbaka('gbaka_b', 'DeepOrange', 'Green', 'Patience mon frère'),
-    'taxi': lambda: sedan('taxi', 'DeepOrange'),
-    'woro': lambda: sedan('woro', 'Yellow', True, True),
-    'woro_bleu': lambda: sedan('woro_bleu', 'Blue', True, True),
-    'woro_vert': lambda: sedan('woro_vert', 'Green', True, True),
-    'voiture': lambda: suv('voiture', 'Grey'),
-    'voiture_b': lambda: suv('voiture_b', 'Navy'),
     'car': coach,
 }

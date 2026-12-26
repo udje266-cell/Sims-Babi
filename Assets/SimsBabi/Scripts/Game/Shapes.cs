@@ -35,6 +35,7 @@ namespace SimsBabi.Game
         /// <summary>Instancie un modèle de Resources/Modeles, ou un cube s'il n'est pas importé.</summary>
         public GameObject AddModel(Transform parent, string model, Vector3 position, float yaw = 0f)
         {
+            Color? paint = Fleet.Resolve(ref model, position);
             GameObject source = Resources.Load<GameObject>("Modeles/" + model);
             GameObject instance;
             if (source != null)
@@ -44,6 +45,7 @@ namespace SimsBabi.Game
                 instance = distant == null ? Object.Instantiate(source, parent, false) : AddWithDistantVersion(source, Resources.Load<GameObject>("Modeles/" + model + "_moyen"), distant, parent);
                 if (skin != null)
                     foreach (Renderer part in instance.GetComponentsInChildren<Renderer>()) part.sharedMaterial = skin;
+                if (paint.HasValue) Paint(instance, paint.Value);
             }
             else
             {
@@ -91,6 +93,29 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Texture des modèles faits dans Blender, compressée par Unity à part du .glb. Null pour les autres modèles.</summary>
+        /// <summary>Repeint la carrosserie. Un seul matériau par couleur, partagé entre tous les véhicules.</summary>
+        public void Paint(GameObject vehicle, Color color)
+        {
+            foreach (Renderer part in vehicle.GetComponentsInChildren<Renderer>(true))
+            {
+                Material[] coats = part.sharedMaterials;
+                for (int i = 0; i < coats.Length; i++)
+                {
+                    if (!coats[i].name.StartsWith("Peinture")) continue;
+                    string key = "peinture" + color;
+                    if (!materials.TryGetValue(key, out Material coat))
+                    {
+                        coat = new Material(coats[i]);
+                        if (coat.HasProperty("baseColorFactor")) coat.SetColor("baseColorFactor", color);
+                        else coat.color = color;
+                        materials.Add(key, coat);
+                    }
+                    coats[i] = coat;
+                }
+                part.sharedMaterials = coats;
+            }
+        }
+
         Material SkinOf(string model)
         {
             if (!skins.TryGetValue(model, out Material skin))

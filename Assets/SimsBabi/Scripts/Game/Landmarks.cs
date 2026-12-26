@@ -23,7 +23,7 @@ namespace SimsBabi.Game
             s = sculptor;
             drawings = new Dictionary<string, Action<StreetProp>>
             {
-                ["gbaka"] = prop => Model(seed % 2 == 0 ? "gbaka" : "gbaka_b"), ["voiture"] = prop => Model(seed % 2 == 0 ? "voiture" : "voiture_b"),
+                ["gbaka"] = prop => Model(seed % 2 == 0 ? "gbaka" : "gbaka_b"),
                 ["maquis"] = DrawMaquis, ["comptoir"] = DrawCounter, ["tablee"] = DrawTable, ["gril"] = DrawGrill, ["garbadrome"] = DrawGarbadrome,
                 ["kiosque"] = DrawKiosk, ["etals_vivres"] = DrawStalls, ["etals_pagnes"] = DrawStalls, ["etals_telephones"] = DrawStalls,
                 ["immeuble_balcons"] = DrawBalconies, ["cour"] = DrawCourtyard, ["cloture"] = DrawFence, ["banc"] = DrawBench,
