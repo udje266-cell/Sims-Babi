@@ -164,6 +164,14 @@ namespace SimsBabi.Game
         public static Color On(Color background) =>
             background.a > 0.6f && background.r * 0.3f + background.g * 0.6f + background.b * 0.1f > 0.55f ? Ink : Color.white;
 
+        /// <summary>Réduit un texte trop long pour sa place, comme un nom complet, au lieu de le couper.</summary>
+        public static void Fit(Text text)
+        {
+            text.resizeTextMaxSize = text.fontSize;
+            text.resizeTextMinSize = Mathf.Min(20, text.fontSize);
+            text.resizeTextForBestFit = true;
+        }
+
         public static Text Label(Transform parent, Rect area, string content, int size, Color? color = null,
             TextAnchor alignment = TextAnchor.MiddleLeft)
         {

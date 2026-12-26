@@ -975,6 +975,17 @@ namespace SimsBabi.Server.Tests
             Assert.That(old.All(ServerMessage.Refused), Has.Count.EqualTo(1));
         }
 
+        [Test]
+        public void Names_KeepAFamilyName()
+        {
+            Assert.That(Join("Aya Kouassi").Player.Account.Name, Is.EqualTo("Aya Kouassi"));
+            Assert.That(Join("Marie Ange Koné").Player.Account.Name, Is.EqualTo("Marie Ange Koné"));
+            Assert.That(Join("Aya").Player.Account.Name, Is.EqualTo("Aya"));
+            Assert.That(Join(new string('a', 40) + " " + new string('b', 40)).Player.Account.Name.Length, Is.EqualTo(2 * Protocol.MaxNameLength + 1));
+            Assert.That(Protocol.FirstName("Marie Ange Koné"), Is.EqualTo("Marie Ange"));
+            Assert.That(Protocol.FullName("Aya", "Kouassi Bi"), Is.EqualTo("Aya Kouassi-Bi"));
+        }
+
         // ---------------------------------------------------------------- Supermarché
 
         void GoToHour(double hour)

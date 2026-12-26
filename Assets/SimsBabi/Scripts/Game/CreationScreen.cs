@@ -25,6 +25,11 @@ namespace SimsBabi.Game
             new[] { "Koffi", "Yao", "Moussa", "Kouadio", "Ibrahim", "Serge", "Kouamé", "Hervé" }
         };
 
+        static readonly string[] FamilyNames =
+        {
+            "Kouassi", "Konan", "Koné", "Traoré", "N'Guessan", "Coulibaly", "Bamba", "Diabaté", "Gnagne", "Zadi", "Dago", "Aka", "Touré", "Brou", "Tanoh", "Séri"
+        };
+
         const float PanelWidth = 820f, Side = 24f, Inside = PanelWidth - 2f * Side;
         const float Top = 124f, Bottom = 748f;
         const float SwatchStep = 88f;
@@ -39,7 +44,7 @@ namespace SimsBabi.Game
         readonly System.Random random = new System.Random();
         Persona persona = Persona.All[0];
         PlayerLook look;
-        string playerName;
+        string firstName, familyName;
         bool isNameTyped;
         Page page = Page.You;
         int section;
@@ -119,40 +124,51 @@ namespace SimsBabi.Game
 
         void BuildYou()
         {
-            Ui.Label(panel, new Rect(32f, Top + 8f, 150f, Ui.Touch), "Prénom", Ui.Body, Ui.Muted);
-            Image field = Ui.Box(panel, new Rect(190f, Top + 8f, 486f, Ui.Touch), Ui.Card);
-            field.raycastTarget = true;
-            var input = field.gameObject.AddComponent<InputField>();
-            input.textComponent = Ui.Label(field.transform, new Rect(26f, 0f, 434f, Ui.Touch), "", 34);
-            input.characterLimit = Protocol.MaxNameLength;
-            input.text = playerName;
-            input.onValueChanged.AddListener(value =>
+            AddName(Top, "Prénom", firstName, value => firstName = value, () =>
             {
-                playerName = value;
-                isNameTyped = true;
-            });
-            Ui.Button(panel, new Rect(692f, Top + 8f, 104f, Ui.Touch), null, Ui.Card, () =>
-            {
-                playerName = Any(Names[look.Sex]);
+                firstName = Any(Names[look.Sex]);
                 isNameTyped = false;
-                Rebuild();
-            }, Ui.Body, "hasard");
+            });
+            AddName(Top + 100f, "Nom", familyName, value => familyName = value, () => familyName = Any(FamilyNames));
 
             for (int i = 0; i < SexNames.Length; i++)
             {
                 int sex = i;
-                Ui.Tab(panel, new Rect(190f + i * 304f, Top + 118f, 296f, Ui.Touch), SexNames[i], look.Sex == i, () => { if (look.Sex != sex) Reshuffle(sex); });
+                Ui.Tab(panel, new Rect(190f + i * 304f, Top + 200f, 296f, Ui.Touch), SexNames[i], look.Sex == i, () => { if (look.Sex != sex) Reshuffle(sex); });
             }
-            Ui.Label(panel, new Rect(32f, Top + 118f, 150f, Ui.Touch), "Tu es", Ui.Body, Ui.Muted);
-            Ui.Label(panel, new Rect(32f, Top + 236f, 600f, 40f), "Teint", Ui.Body, Ui.Muted);
-            Swatches(Top + 280f, Wardrobe.Skins, look.Skin, i => look.Skin = i);
-            Ui.Label(panel, new Rect(32f, Top + 396f, 600f, 40f), "Yeux", Ui.Body, Ui.Muted);
+            Ui.Label(panel, new Rect(32f, Top + 200f, 150f, Ui.Touch), "Tu es", Ui.Body, Ui.Muted);
+            Ui.Label(panel, new Rect(32f, Top + 300f, 600f, 40f), "Teint", Ui.Body, Ui.Muted);
+            Swatches(Top + 340f, Wardrobe.Skins, look.Skin, i => look.Skin = i);
+            Ui.Label(panel, new Rect(32f, Top + 438f, 600f, 40f), "Yeux", Ui.Body, Ui.Muted);
             float width = Inside / Wardrobe.Eyes.Count;
             for (int i = 0; i < Wardrobe.Eyes.Count; i++)
             {
                 byte eyes = (byte)i;
-                Ui.Tab(panel, new Rect(Side + i * width, Top + 444f, width - 6f, 88f), Wardrobe.Eyes[i].Name, look.Eyes == i, () => Change(() => look.Eyes = eyes));
+                Ui.Tab(panel, new Rect(Side + i * width, Top + 480f, width - 6f, 88f), Wardrobe.Eyes[i].Name, look.Eyes == i, () => Change(() => look.Eyes = eyes));
             }
+            // Des mineurs joueront : personne ne doit donner son identité.
+            Ui.Label(panel, new Rect(Side, Top + 576f, Inside, 40f), "Invente un nom : ne donne pas le tien.", Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
+        }
+
+        void AddName(float y, string label, string value, Action<string> changed, Action draw)
+        {
+            Ui.Label(panel, new Rect(32f, y, 150f, Ui.Touch), label, Ui.Body, Ui.Muted);
+            Image field = Ui.Box(panel, new Rect(190f, y, 486f, Ui.Touch), Ui.Card);
+            field.raycastTarget = true;
+            var input = field.gameObject.AddComponent<InputField>();
+            input.textComponent = Ui.Label(field.transform, new Rect(26f, 0f, 434f, Ui.Touch), "", 34);
+            input.characterLimit = Protocol.MaxNameLength;
+            input.text = value;
+            input.onValueChanged.AddListener(typed =>
+            {
+                changed(typed);
+                isNameTyped = true;
+            });
+            Ui.Button(panel, new Rect(692f, y, 104f, Ui.Touch), null, Ui.Card, () =>
+            {
+                draw();
+                Rebuild();
+            }, Ui.Body, "hasard");
         }
 
         void BuildSliders(string group, float y, Action onChange = null)
@@ -296,7 +312,8 @@ namespace SimsBabi.Game
 
         void Shuffle(int sex)
         {
-            if (!isNameTyped && (look == null || look.Sex != sex)) playerName = Any(Names[sex]);
+            if (!isNameTyped && (look == null || look.Sex != sex)) firstName = Any(Names[sex]);
+            familyName ??= Any(FamilyNames);
             look = Look.AtRandom(sex, random);
             lookChanged(look);
         }
@@ -305,9 +322,9 @@ namespace SimsBabi.Game
 
         void Finish()
         {
-            string cleaned = playerName.Trim();
+            string cleaned = firstName.Trim();
             Dispose();
-            done(cleaned.Length > 0 ? cleaned : Names[look.Sex][0], look, persona);
+            done(Protocol.FullName(cleaned.Length > 0 ? cleaned : Names[look.Sex][0], familyName), look, persona);
         }
 
         public void Dispose() => UnityEngine.Object.Destroy(root);

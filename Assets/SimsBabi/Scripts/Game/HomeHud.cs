@@ -54,7 +54,7 @@ namespace SimsBabi.Game
             live = Ui.Fill(root, "Vie");
             build = Ui.Fill(root, "Aménagement");
 
-            life = new LifeCard(live, world.Player.Name, face, isCompact, () => friends.Toggle(), () => client.Do(ActionKind.CancelOrders));
+            life = new LifeCard(live, Protocol.FirstName(world.Player.Name), face, isCompact, () => friends.Toggle(), () => client.Do(ActionKind.CancelOrders));
             purse = new Purse(live, sheet.ShowBudget);
             stars = new WantedStars(live, new Vector2(0.5f, 1f), new Vector2(0f, -16f));
             wishes = new WishList(live, world, id => client.Do(ActionKind.DropWish, id));

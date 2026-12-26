@@ -10,7 +10,35 @@ namespace SimsBabi.Core.Online
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
         public const int Version = 11;
         public const int MaxPacketBytes = 16 * 1024;
+        /// <summary>Longueur du prénom, et du nom de famille.</summary>
         public const int MaxNameLength = 14;
+
+        /// <summary>« Prénom Nom ». Le nom de famille est toujours le dernier mot.</summary>
+        public static string FullName(string first, string family)
+        {
+            first = Cut(first);
+            family = Cut((family ?? "").Trim().Replace(' ', '-'));
+            return family.Length == 0 ? first : first + " " + family;
+        }
+
+        /// <summary>Le prénom seul, pour les étiquettes et les bulles.</summary>
+        public static string FirstName(string fullName)
+        {
+            int space = fullName.LastIndexOf(' ');
+            return space > 0 ? fullName.Substring(0, space) : fullName;
+        }
+
+        public static string FamilyName(string fullName)
+        {
+            int space = fullName.LastIndexOf(' ');
+            return space > 0 ? fullName.Substring(space + 1) : "";
+        }
+
+        static string Cut(string word)
+        {
+            word = (word ?? "").Trim();
+            return word.Length > MaxNameLength ? word.Substring(0, MaxNameLength).Trim() : word;
+        }
         public const int MaxChatLength = 120;
 
         /// <summary>Au-delà de cette distance, on n'entend plus quelqu'un parler dans la rue.</summary>

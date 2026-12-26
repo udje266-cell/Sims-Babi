@@ -143,7 +143,7 @@ namespace SimsBabi.Game
             if (showFriend != null && friend.State != FriendState.Blocked) Ui.MakeClickable(row, () => showFriend(friend));
             bool isOnline = friend.State == FriendState.Online;
             Ui.Box(row.transform, new Rect(24f, 40f, 22f, 22f), isOnline ? Ui.Gain : Ui.Disabled, "_rond");
-            Ui.Label(row.transform, new Rect(64f, 6f, 300f, 50f), friend.Name, 30);
+            Ui.Fit(Ui.Label(row.transform, new Rect(64f, 6f, 300f, 50f), friend.Name, 30));
             Ui.Label(row.transform, new Rect(64f, 52f, 320f, 38f), StateLabel(friend.State), Ui.Small, Ui.Muted);
 
             var area = new Rect(Inside - 206f, 5f, 194f, Ui.Touch);

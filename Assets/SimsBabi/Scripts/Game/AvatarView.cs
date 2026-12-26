@@ -31,7 +31,7 @@ namespace SimsBabi.Game
             RectTransform plate = Ui.Anchored(nameTag, Vector2.one * 0.5f, Vector2.zero, new Vector2(40f + remote.Name.Length * 15f, 38f),
                 isMe ? Ui.Accent : Ui.Panel);
             plate.GetComponent<Graphic>().raycastTarget = false;
-            Ui.Label(plate, new Rect(0f, 0f, plate.sizeDelta.x, 38f), remote.Name, Ui.Small, isMe ? Ui.Ink : Color.white, TextAnchor.MiddleCenter);
+            Ui.Label(plate, new Rect(0f, 0f, plate.sizeDelta.x, 38f), Protocol.FirstName(remote.Name), Ui.Small, isMe ? Ui.Ink : Color.white, TextAnchor.MiddleCenter);
 
             dish = Ui.Picture(nameTag, new Rect(-32f, -104f, 64f, 64f), MaquisMenu.PictureOf(Dish.All[0]));
             dish.gameObject.SetActive(false);

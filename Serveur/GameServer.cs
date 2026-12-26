@@ -118,8 +118,9 @@ namespace SimsBabi.Server
 
         Account CreateAccount(string name, PlayerLook look, string personaId, string tokenHash)
         {
+            // Le filtre voit le nom entier : un mot interdit coupé entre prénom et nom ne passe pas.
             name = filter.Clean(name);
-            if (name.Length > Protocol.MaxNameLength) name = name[..Protocol.MaxNameLength];
+            name = Protocol.FullName(Protocol.FirstName(name), Protocol.FamilyName(name));
             if (name.Length == 0 || name.Contains('•') || name.Contains('[')) name = "Voisin";
 
             var account = new Account

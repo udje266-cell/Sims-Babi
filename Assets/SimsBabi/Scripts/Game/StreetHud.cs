@@ -77,7 +77,7 @@ namespace SimsBabi.Game
             Doors = new DoorMenu(outside, client);
             Places = new PlaceMenu(outside, client);
             friends = new FriendsPanel(root, client, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 144f), friend => ShowPlayer(friend.Id, friend.Name), null);
-            client.ChatReceived += (author, text) => chat.Add(author.Name, text);
+            client.ChatReceived += (author, text) => chat.Add(Protocol.FirstName(author.Name), text);
             client.HomeChatReceived += (author, text) =>
             {
                 if (client.IsVisiting) chat.Add(author, text);
@@ -113,7 +113,7 @@ namespace SimsBabi.Game
             friends.Close();
             RectTransform panel = OpenCard(new Vector2(480f, PlayerHeader + (first + (isWanted ? 4f : 3f)) * RowHeight + 8f));
             Job job = isHere ? Job.Find(player.JobId) : null;
-            Ui.Label(panel, new Rect(26f, 14f, 340f, isHere ? 50f : 86f), name, Ui.Heading);
+            Ui.Fit(Ui.Label(panel, new Rect(26f, 14f, 340f, isHere ? 50f : 86f), name, Ui.Heading));
             if (isHere) Ui.Label(panel, new Rect(26f, 62f, 340f, 40f), Persona.Find(player.PersonaId).Name, Ui.Small, Ui.Muted);
             if (isWanted) Ui.Label(panel, new Rect(26f, 102f, 428f, 40f), $"Recherché, {player.Wanted} étoile{(player.Wanted > 1 ? "s" : "")}", Ui.Small, Ui.Warning);
             // Un métier illégal ne se lit pas sur la fiche.
@@ -157,7 +157,7 @@ namespace SimsBabi.Game
 
         public void Tick(GameClock now)
         {
-            string here = client.IsVisiting ? $"Chez {client.HostHome.Player.Name}" : client.InstanceName;
+            string here = client.IsVisiting ? $"Chez {Protocol.FirstName(client.HostHome.Player.Name)}" : client.InstanceName;
             if (lastPlace != here)
             {
                 lastPlace = here;
