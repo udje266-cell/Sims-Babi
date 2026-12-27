@@ -16,9 +16,9 @@ from rendu import rendu
 T = fb.RES + 'Textures/Personnage/'
 SKINS = [(.40, .32, .29), (.52, .42, .385), (.65, .54, .49)]
 AGES = {
-    'enfant': dict(height=1.18, face=1., back=.86, inside=.84, hips=.92, head=1.62, leg=.86, arm=.84, neck=(.8, .75, .8), fatness=.12,
+    'enfant': dict(height=1.18, face=1., smile=1., back=.86, inside=.84, hips=.92, head=1.62, leg=.86, arm=.84, neck=(.8, .75, .8), fatness=.12,
                    sliders=[.8, .5, .5, .25, .18, .5, .95, .6, .5, .66, .12, .35, .12, .55, .38, .5, 0, .15, .2]),
-    'ado': dict(height=1.58, face=.42, back=.95, inside=.9, hips=.96, head=1.2, leg=.98, arm=.95, neck=(.88, 1, .88), fatness=.06,
+    'ado': dict(height=1.58, face=.62, smile=.85, back=.95, inside=.9, hips=.96, head=1.2, leg=.98, arm=.95, neck=(.88, 1, .88), fatness=.06,
                 sliders=[.62, .5, .5, .36, .34, .5, .76, .5, .5, .58, .32, .42, .3, .5, .46, .5, .15, .3, .3]),
 }
 
@@ -27,20 +27,36 @@ def bump(d, w):
     return np.exp(-(d / w) ** 2)
 
 
-def remodel(points, face):
-    """Le visage : ChildBody.Remodel."""
+def smooth(a, b, v):
+    t = np.clip((v - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def remodel(points, face, smile, is_eye=False):
+    """Le visage : ChildBody.Remodel. Les hauteurs sont celles du modèle au repos : bouche 1,778, nez 1,808, yeux 1,853, sourcils 1,871."""
     x, y, z = points.T
-    low = np.clip((y - 1.6) / .135, 0, 1)
-    low = low * low * (3 - 2 * low)
-    front, side = np.clip((z + .03) / .06, 0, 1), np.abs(x)
-    nx = x * (1 + face * low * (.1 * bump(y - 1.812, .03) - .05 * bump(y - 1.755, .028))) * (1 + .05 * face * np.sin(np.pi * np.clip((y - 1.852) / .13, 0, 1)))
-    ny = y + np.where(y < 1.852, np.minimum(1.852 - y, .115) * .24 * face * low, 0)
-    nz = np.where(z > .085, .085 + (z - .085) * (1 - .42 * face * bump(x, .028) * bump(y - 1.818, .028)), z)
-    nz = nz + .01 * face * bump(y - 1.905, .035) * np.clip((z + .02) / .06, 0, 1)
-    across, up = side - .0345, y - 1.848
-    near = face * bump(across, .03) * bump(up, .024) * bump(z - .052, .05)
-    nx = nx + np.sign(x) * across * near * .3
-    ny = ny + up * near * .62 + .008 * face * front * bump(side - .026, .01) * bump(y - 1.792, .012)
+    low, front, side = smooth(1.6, 1.735, y), np.clip((z + .03) / .06, 0, 1), np.abs(x)
+    # Largeur : joues pleines, mâchoire douce, tempes et crâne ronds.
+    nx = x * (1 + face * low * (.12 * bump(y - 1.815, .032) - .11 * bump(y - 1.752, .03)) + .06 * face * np.sin(np.pi * np.clip((y - 1.852) / .13, 0, 1)))
+    # Hauteur : bas du visage plus court, front plus haut.
+    ny = y + np.where(y < 1.852, np.minimum(1.852 - y, .115) * .24 * face * low, 0) + .016 * face * smooth(1.875, 1.945, y)
+    # Profondeur : front bombé, nez court et peu saillant, pommettes d'un visage qui sourit.
+    nose = bump(x, .026) * bump(y - 1.818, .026)
+    nz = np.where(z > .085, .085 + (z - .085) * (1 - .5 * face * nose), z)
+    nz = nz + face * front * (.011 * bump(y - 1.91, .035) + .007 * bump(side - .043, .02) * bump(y - 1.808, .02))
+    ny = ny + .005 * face * front * bump(x, .024) * bump(y - 1.808, .014)
+    # Yeux plus grands et un peu plus écartés. Les paupières s'ouvrent plus que l'œil ne grandit : le regard est plus rond.
+    across, up = side - .0345, y - 1.853
+    near = face * bump(across, .03) * bump(up, .02) * bump(z - .06, .05)
+    nx = nx + np.sign(x) * near * (across * .3 + .0022)
+    ny = ny + up * near * (.45 if is_eye else 1.05)
+    # Sourcils relevés, en arc.
+    brow = smile * front * bump(y - 1.874, .012)
+    ny = ny + brow * (.0085 * bump(side, .03) + .0075 * bump(side - .043, .02))
+    # Léger sourire : les coins de la bouche montent et s'écartent.
+    corner = smile * front * bump(side - .027, .013) * bump(y - 1.779, .011)
+    ny = ny + .0095 * corner
+    nx = nx + np.sign(x) * .004 * corner
     return np.where((y > 1.6)[:, None], np.c_[nx, ny, nz], points)
 
 
@@ -81,19 +97,14 @@ def proportions(age, stance=None):
 
 
 def dress(top, bottom, shoes, hair, skin):
-    parts = [('h/corps', dict(tex=T + 'peau.png', c=SKINS[skin])), ('h/yeux', dict(tex=T + 'yeux_0.png', c=(1, 1, 1), brillant=.5))]
+    parts = [('h/corps', dict(tex=T + 'peau_jeune.png', c=SKINS[skin])), ('h/yeux', dict(tex=T + 'yeux_0.png', c=(1, 1, 1), brillant=.5))]
     parts += [(part, dict(tex=f'{T}{texture}.png', c=color)) for part, texture, color in (top, bottom, shoes)]
     return parts + [('tete/' + name, dict(tex=T + 'poils.png', c=(.075, .062, .058), poil=True, coupe=.35)) for name in (hair, 'Eyebrows_Thin')]
 
 
 def person(age, outfit, x=0., yaw=0., stance=None):
     age = AGES[age]
-    plain = jeu.morceau
-    jeu.morceau = lambda p: dict(plain(p), v=remodel(plain(p)['v'], age['face']))
-    try:
-        parts = jeu.assemble(outfit, 'h', age['sliders'] + [age['fatness']], 0, proportions(age, stance))[0]
-    finally:
-        jeu.morceau = plain
+    parts = jeu.assemble(outfit, 'h', age['sliders'] + [age['fatness']], 0, proportions(age, stance), lambda v, name: remodel(v, age['face'], age['smile'], name == 'h/yeux'))[0]
     low, high = min(m['v'][:, 1].min() for m in parts), parts[0]['v'][:, 1].max()
     c, s = np.cos(np.radians(yaw)), np.sin(np.radians(yaw))
     M = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])

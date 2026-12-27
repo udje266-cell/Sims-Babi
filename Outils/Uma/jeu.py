@@ -45,8 +45,13 @@ def regle(K,sexe,val):
             if k==0: b['s']=b['s']*(1+v*y)
             elif k==1: b['p']=b['p']+v*y
             else: a=np.linalg.norm(v)*y/2;b['r']=qm(b['r'],np.r_[v/np.linalg.norm(v)*np.sin(a),np.cos(a)])
-def assemble(P,sexe,val,niveau=1,pose=None):
-    """P : liste (chemin, matière). Renvoie les morceaux prêts à dessiner."""
+def sommes(m,v):
+    """Normales des faces, ajoutées par point ; les sommets doublés aux coutures partagent le même (BodyPart.SumNormals)."""
+    _,ou=np.unique(np.round(m['v'],5),axis=0,return_inverse=True);ou=ou.ravel();T=m['niv'][0];f=np.cross(v[T[:,1]]-v[T[:,0]],v[T[:,2]]-v[T[:,0]]);s=np.zeros((ou.max()+1,3))
+    for i in range(3): np.add.at(s,ou[T[:,i]],f)
+    return s[ou]/(np.linalg.norm(s[ou],axis=1,keepdims=True)+1e-12)
+def assemble(P,sexe,val,niveau=1,pose=None,remodele=None):
+    """P : liste (chemin, matière). Renvoie les morceaux prêts à dessiner. remodele : dernière retouche des points au repos (ChildBody.Remodel)."""
     K,W0=fb.monde_repos();import copy;K=copy.copy(K);K.b={h:dict(b) for h,b in K.b.items()}
     bind={K.b[h]['name']:np.linalg.inv(W0[h]) for h in K.b};regle(K,sexe,val)
     if pose: pose(K)
@@ -60,6 +65,9 @@ def assemble(P,sexe,val,niveau=1,pose=None):
         for (g,d,E),x in liste(sexe,val):
             for f,w in[(g,max(0,(.5-x)*2)),(d,max(0,(x-.5)*2))]+[(b,np.interp(x*8,range(9),l)) for k,b,_,l,_ in E if k==4]:
                 if w and f in m['formes']: I,D=m['formes'][f];v[I]+=D*w
+        if remodele:
+            v=remodele(v,p)
+            if not mat.get('poil'): n=n+sommes(m,v)-sommes(m,m['v']);n/=np.linalg.norm(n,axis=1,keepdims=True)+1e-9
         T=m['niv'][niveau]
         if c is not None: c=c[:len(v)];v=v-n*(.006 if 'corps' in p else .012)*c[:,None];T=T[~c[T].all(1)]
         M=np.array([W[K.i[b]]@bind[b] for b in m['os']]);B=np.einsum('ij,ijkl->ikl',m['bw'],M[m['bi']]);q=np.einsum('ikl,il->ik',B,np.c_[v,np.ones(len(v))])[:,:3]-[0,sol,0];r=np.einsum('ikl,il->ik',B[:,:3,:3],n);r/=np.linalg.norm(r,axis=1,keepdims=True)+1e-9

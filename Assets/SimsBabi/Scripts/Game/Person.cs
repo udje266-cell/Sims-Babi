@@ -146,7 +146,7 @@ namespace SimsBabi.Game
             string folder = sex == 0 ? "f/" : "h/";
             var outfit = new List<Worn>
             {
-                new Worn { Part = BodyPart.Load(folder + "corps"), Color = Pick(Wardrobe.Skins, look.Skin), Texture = "Personnage/peau" },
+                new Worn { Part = BodyPart.Load(folder + "corps"), Color = Pick(Wardrobe.Skins, look.Skin), Texture = child == null ? "Personnage/peau" : "Personnage/peau_jeune" },
                 new Worn { Part = BodyPart.Load(folder + "yeux"), Color = Color.white, Texture = Pick(Wardrobe.Eyes, look.Eyes).Texture }
             };
             if (child != null)
@@ -199,7 +199,7 @@ namespace SimsBabi.Game
                 byte[] covered = CoveredBy(part, outfit, isSkin);
                 Vector3[] positions = part.Vertices, partNormals = part.Normals;
                 if (part.Shapes.Count > 0) positions = Deform(part, strengths);
-                if (child != null) positions = ChildBody.Of(child).Remodel(positions);
+                if (child != null) positions = ChildBody.Of(child).Remodel(positions, part.Name == "yeux");
                 if (positions != part.Vertices && !worn.IsHair) partNormals = part.NormalsFor(positions);
 
                 Material material = worn.IsHair ? HairMaterial(worn.Color, level == Far) : part.Name == "yeux" ? EyeMaterial(worn.Texture) : shapes.GetMaterial(worn.Color, worn.Texture);
