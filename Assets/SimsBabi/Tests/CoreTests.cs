@@ -1569,7 +1569,7 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void Shops_EveryGoodIsUseful()
         {
-            Shop.Load(MapText.Shops());
+            AreaTests.LoadShops();
             Shop shop = Shop.At("yopougon", "Galaxie Yop");
             Assert.IsNotNull(shop);
             StreetMap plan = StreetMap.Of(shop.PlanId);
@@ -1592,7 +1592,7 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void Garments_AreReadAndWrittenTheSame()
         {
-            Shop.Load(MapText.Shops());
+            AreaTests.LoadShops();
             int clothes = 0;
             foreach (Shop shop in Shop.All)
                 foreach (Aisle aisle in shop.Aisles)
@@ -1616,7 +1616,7 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void Returns_NeverLaunderMoney()
         {
-            Shop.Load(MapText.Shops());
+            AreaTests.LoadShops();
             World world = NewWorld();
             SaveData data = world.Save();
             data.money = 10000;

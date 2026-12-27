@@ -66,7 +66,12 @@ namespace SimsBabi.Core.Online
     }
 
     /// <summary>Ce que l'on peut faire à un lieu, une fois devant.</summary>
-    public enum PlaceUse : byte { None, EnterStation, LeaveStation, Complain, VisitPrison, PrisonActivity, EnterShop, LeaveShop, Shelf, Checkout, Closed }
+    public enum PlaceUse : byte { None, EnterStation, LeaveStation, Complain, VisitPrison, PrisonActivity, EnterShop, LeaveShop, Shelf, Checkout, Closed,
+        /// <summary>Le pied d'un escalator ou la porte d'un ascenseur : on ressort à StreetPlace.Target.</summary>
+        Lift }
+
+    /// <summary>Les façons de changer de niveau.</summary>
+    public enum LiftKind : byte { EscalatorUp, EscalatorDown, Elevator, Stairs }
 
     /// <summary>Un lieu connu de la commune, et l'endroit où l'on se tient pour y être.</summary>
     public sealed class StreetPlace
@@ -81,6 +86,10 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Rayon d'un magasin (Aisle.Id), sinon null.</summary>
         public string AisleId;
+
+        /// <summary>Où mène l'escalator ou l'ascenseur (PlaceUse.Lift). Les niveaux d'un centre sont côte à côte sur le même plan.</summary>
+        public MapPoint Target;
+        public LiftKind Lift;
     }
 
     /// <summary>Une chaise libre à une table de maquis.</summary>
@@ -286,7 +295,7 @@ namespace SimsBabi.Core.Online
         public static bool IsSunken(Ground ground) => IsWet(ground) || ground == Ground.Trench;
 
         /// <summary>Le plan d'une commune, d'un quartier ou d'une cité.</summary>
-        public static StreetMap Of(string communeId) => Area.IsArea(communeId) ? AreaPlans.Of(communeId) : StreetPlans.Of(IsStation(communeId) ? StationId : communeId);
+        public static StreetMap Of(string communeId) => Area.IsArea(communeId) ? AreaPlans.Of(communeId) : StoreInteriors.IsStore(communeId) ? StoreInteriors.Of(communeId) : StreetPlans.Of(IsStation(communeId) ? StationId : communeId);
 
         void Block(StreetProp prop)
         {

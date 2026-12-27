@@ -27,6 +27,15 @@ namespace SimsBabi.Core.Online
             areas = read;
         }
 
+        /// <summary>Les quartiers et cités où ce magasin (clé de StoreLooks) a son bâtiment, dans l'ordre du fichier.</summary>
+        public static List<string> WithStore(string key)
+        {
+            var found = new List<string>();
+            foreach (KeyValuePair<string, List<string[]>> area in areas)
+                if (area.Value.Exists(words => words[0] == "magasin" && words[1] == key)) found.Add(area.Key);
+            return found;
+        }
+
         internal static bool TryFind(string areaId, out List<string[]> lines) => areas.TryGetValue(areaId, out lines);
     }
 }

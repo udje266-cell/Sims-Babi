@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 34;
+        public const int Version = 35;
         public const int MaxPacketBytes = 16 * 1024;
         /// <summary>Longueur du prénom, et du nom de famille.</summary>
         public const int MaxNameLength = 14;
@@ -311,6 +311,8 @@ namespace SimsBabi.Core.Online
         NameChild,
         /// <summary>Text = Child.Id. Number = rang dans CareAct.All ; puis 1 pour l'école privée, 0 pour la publique.</summary>
         CareForChild, ChooseSchool,
+        /// <summary>Au pied d'un escalator ou devant un ascenseur : change de niveau.</summary>
+        TakeLift,
     }
 
     /// <summary>Un geste du corps. Les joueurs s'adressent les deux premiers ; les voisins rient ou se ferment.</summary>

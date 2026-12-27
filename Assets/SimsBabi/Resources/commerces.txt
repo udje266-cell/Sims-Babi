@@ -203,3 +203,32 @@ habit;a_h_claquettes;a_chaussures;h;chaussures;1;Claquettes;500;1;0 1 9;4;1;Piè
 habit;a_h_baskets_basses;a_chaussures;h;chaussures;2;Baskets basses;3000;1;0 1 8;4;1;Pièce unique, à laver avant de porter.
 habit;a_h_baskets_montantes;a_chaussures;h;chaussures;3;Baskets montantes;4000;1;0 3 1;4;1;Pièce unique, à laver avant de porter.
 habit;a_h_chaussures_de_ville;a_chaussures;h;chaussures;4;Chaussures de ville;4000;1;12 1;4;1;Pièce unique, à laver avant de porter.
+
+# Le pain, servi par la boulangère : pas à Tombola, mais dans les enseignes qui ont leur four.
+rayon;boulangerie;Boulangerie;-;courses
+article;baguette;boulangerie;Baguette;150;120;1;1;0;0;9;0;0;1;0;Encore tiède. Elle n'arrivera pas entière.
+article;croissant;boulangerie;Croissant;500;60;1;1;0;0;10;0;0;4;0;Des miettes partout, aucun regret.
+article;pain_sucre;boulangerie;Pain sucré;300;60;1;2;0;0;8;0;0;2;0;Le goûter de tout le quartier.
+article;gateau;boulangerie;Gâteau d'anniversaire;8000;8;4;6;0;0;12;0;0;12;6;Six parts. Trouve-toi des amis.
+
+# Les enseignes : elles ouvrent dans chaque quartier où leur bâtiment est posé (lignes « magasin » de quartiers.txt).
+# enseigne ; clé (grandes_surfaces.txt) ; taille (Superette, Market, Hyper) ; ouverture ; fermeture ; prix en % ; rayons, le premier est à l'entrée
+# Tailles d'après les vraies surfaces, horaires arrondis à l'heure (Docs/COMMERCES.md). Niveaux de prix proposés.
+enseigne;hyper_eux;Hyper;8;21;105;frais boulangerie epicerie boissons hygiene menage
+enseigne;rond_point_hyper;Hyper;8;21;100;boulangerie frais epicerie boissons hygiene menage
+enseigne;hyper_hate;Hyper;8;21;95;frais epicerie boissons hygiene menage boulangerie
+enseigne;hyper_hate_plateau;Market;8;21;95;frais epicerie boissons hygiene menage
+enseigne;super_eux;Market;8;21;110;frais epicerie boulangerie boissons hygiene menage
+enseigne;casse_noix;Market;8;21;110;frais boulangerie epicerie boissons hygiene menage
+enseigne;rond_point_marche;Market;9;21;105;frais epicerie boissons boulangerie hygiene menage
+enseigne;oh_champ;Market;8;22;95;epicerie frais boissons hygiene menage
+enseigne;super_echo;Market;8;21;85;epicerie boissons frais hygiene menage
+enseigne;cash_sans_coeur;Market;8;20;90;epicerie boissons menage hygiene frais
+enseigne;leader_prise;Market;8;20;90;epicerie frais boissons hygiene menage
+enseigne;cash_eux;Superette;8;20;105;epicerie frais boissons hygiene menage
+enseigne;sokosse;Superette;8;20;100;epicerie boissons frais hygiene menage
+enseigne;mon_oh_champ;Superette;8;22;95;epicerie frais boissons hygiene menage
+enseigne;cite_deja;Superette;8;20;105;epicerie frais boissons hygiene menage
+enseigne;cest_dici;Superette;8;18;90;epicerie boissons frais hygiene menage
+enseigne;king_cache;Superette;8;20;90;epicerie boissons menage hygiene frais
+enseigne;bon_pris;Superette;8;20;90;epicerie frais boissons menage hygiene

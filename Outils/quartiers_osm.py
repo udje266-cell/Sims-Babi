@@ -58,7 +58,7 @@ def read_stores():
     looks, named = {}, {'adresse': {}, 'enseigne': {}}
     for line in open(os.path.join(ASSETS, 'Resources', 'grandes_surfaces.txt'), encoding='utf8'):
         part = line.strip().split(';')
-        if len(part) == 7 and line[0] != '#':
+        if len(part) in (7, 8) and line[0] != '#':
             looks[part[0]] = {'model': part[1], 'name': part[2], 'w': float(part[3]), 'd': float(part[4]), 'parking': part[6]}
     for line in open(os.path.join(HERE, 'grandes_surfaces.txt'), encoding='utf8'):
         part = line.strip().split(';')

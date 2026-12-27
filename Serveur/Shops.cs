@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using SimsBabi.Core;
 using SimsBabi.Core.Online;
@@ -19,12 +18,6 @@ namespace SimsBabi.Server
         const double DailyChoice = .22, BaleDayChoice = .5;
         const int MaxOffers = 3;
         const double LowestShare = .5, LowestSpread = .25;
-
-        static GameServer()
-        {
-            Shop.Load(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "commerces.txt")));
-            StoreLooks.Load(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "grandes_surfaces.txt")));
-        }
 
         /// <summary>Ce qui reste en rayon aujourd'hui.</summary>
         sealed class Shelves
@@ -54,7 +47,7 @@ namespace SimsBabi.Server
             foreach (Aisle aisle in shop.Aisles)
                 foreach (Good good in aisle.Goods)
                 {
-                    int price = good.Price;
+                    int price = shop.PriceOf(good);
                     if (shop.IsSecondHand)
                     {
                         bool isThere = luck.NextDouble() < (isBaleDay ? BaleDayChoice : DailyChoice);
@@ -98,17 +91,17 @@ namespace SimsBabi.Server
         bool IsBaleDay(Shop shop) => shop.BaleDays.Contains(GameTime.DayOfWeek);
 
         /// <summary>Le prix du jour, ou celui que ce joueur a obtenu en discutant.</summary>
-        int PriceFor(Player player, Good good)
+        int PriceFor(Player player, Shop shop, Good good)
         {
             if (player.Deals.TryGetValue(good, out Deal deal) && deal.Day == GameTime.Day) return deal.Price;
-            return ShelvesOf(good.Aisle.Shop).Prices.TryGetValue(good, out int price) ? price : good.Price;
+            return ShelvesOf(shop).Prices.TryGetValue(good, out int price) ? price : shop.PriceOf(good);
         }
 
         PacketWriter ShelvesPacket(Player player, Shop shop)
         {
             Shelves now = ShelvesOf(shop);
             var packet = new PacketWriter(ServerMessage.Shelves).Add((byte)now.Left.Count);
-            foreach (KeyValuePair<Good, int> left in now.Left) packet.Add(left.Key.Id).Add(PriceFor(player, left.Key)).Add(left.Value);
+            foreach (KeyValuePair<Good, int> left in now.Left) packet.Add(left.Key.Id).Add(PriceFor(player, shop, left.Key)).Add(left.Value);
             return packet;
         }
 
@@ -128,7 +121,7 @@ namespace SimsBabi.Server
             Bag bag = player.Account.World.Bag;
             // Double appui, ou réponse perdue pendant une coupure : ce panier est déjà réglé.
             if (bag.FindReceipt(basket.Ticket) != null) return;
-            string problem = WhyCannotBuy(player, shop, basket) ?? bag.Buy(shop, basket, good => PriceFor(player, good), withWave);
+            string problem = WhyCannotBuy(player, shop, basket) ?? bag.Buy(shop, basket, good => PriceFor(player, shop, good), withWave);
             if (problem != null)
             {
                 player.Notify($"{problem}.");
@@ -223,7 +216,7 @@ namespace SimsBabi.Server
         void Haggle(Player player, Good good, int offer)
         {
             Shop shop = ShopOf(player);
-            if (good == null || shop == null || !shop.IsSecondHand || good.Aisle.Shop != shop || offer <= 0) return;
+            if (good == null || shop == null || !shop.IsSecondHand || !shop.Sells(good) || offer <= 0) return;
             if (PlaceOf(player, place => place.Use == PlaceUse.Shelf) == null) return;
             Shelves now = ShelvesOf(shop);
             if (now.Left.GetValueOrDefault(good) == 0)
@@ -294,8 +287,8 @@ namespace SimsBabi.Server
         /// <summary>Un vendeur derrière chaque caisse ouverte, et un dernier qui remplit les rayons.</summary>
         void HireClerks(Instance instance, StreetMap plan)
         {
-            // La caisse de Tombola a son siège au milieu ; les autres vendeurs se tiennent derrière leur comptoir.
-            float behind = plan.CommuneId == "galaxie_yop" ? 1.6f : 3f;
+            // Une caisse de supermarché a son siège au milieu ; les autres vendeurs se tiennent derrière leur comptoir.
+            float behind = plan.Props.Any(prop => prop.Model == "caisse") ? 1.6f : 3f;
             foreach (StreetPlace till in plan.Places.Where(place => place.Use == PlaceUse.Checkout))
                 Hire(new MapPoint(till.Entrance.X + behind + .15f, till.Entrance.Y), new MapPoint(till.Entrance.X + behind, till.Entrance.Y));
             StreetPlace shelf = plan.Places.First(place => place.Use == PlaceUse.Shelf);

@@ -13,7 +13,17 @@ namespace SimsBabi.Core.Tests
         const string Papayes = "cocody/papayes", Angre = "cocody/angre";
 
         /// <summary>Les rues du fichier du jeu, comme sur le téléphone.</summary>
-        static AreaTests() => AreaFile.Load(File.ReadAllText(Path.Combine(Path.GetDirectoryName(Here()), "..", "Resources", "quartiers.txt")));
+        static AreaTests() => LoadShops();
+
+        static string ReadResource(string name) => File.ReadAllText(Path.Combine(Path.GetDirectoryName(Here()), "..", "Resources", name));
+
+        /// <summary>Comme le jeu au démarrage : les rues, l'allure des magasins, puis les magasins.</summary>
+        internal static void LoadShops()
+        {
+            AreaFile.Load(ReadResource("quartiers.txt"));
+            StoreLooks.Load(ReadResource("grandes_surfaces.txt"));
+            Shop.Load(ReadResource("commerces.txt"));
+        }
 
         static string Here([CallerFilePath] string path = "") => path;
 
@@ -52,12 +62,6 @@ namespace SimsBabi.Core.Tests
             Assert.Greater(stores, 20);
         }
 
-        /// <summary>Portes de magasin qui ne sont pas au milieu de la façade (Outils/blender/supermarches.py et centres.py).</summary>
-        static readonly Dictionary<string, float> DoorShifts = new Dictionary<string, float>
-        {
-            ["super_eux"] = -1.5f, ["oh_champ"] = -2.8f, ["hyper_hate"] = 8.8f, ["cite_deja"] = -1.2f, ["la_plasse_palmeraie"] = 2.6f
-        };
-
         static readonly HashSet<string> FreeInFrontOfADoor = new HashSet<string> { "passant", "passante", "passage_pieton", "passerelle", "parking_24", "parking_40" };
 
         [Test]
@@ -76,7 +80,7 @@ namespace SimsBabi.Core.Tests
                 {
                     if (store.Model != words[2]) continue;
                     doors++;
-                    DoorShifts.TryGetValue(store.Model, out float shift);
+                    float shift = StoreLooks.Of(words[1]).Door;
                     double angle = store.Yaw * Math.PI / 180, cos = Math.Cos(angle), sin = Math.Sin(angle);
                     MapPoint At(float x, float y) => new MapPoint((float)(store.X + x * cos + y * sin), (float)(store.Y + y * cos - x * sin));
                     // De la façade au bord opposé de la chaussée, plus le trottoir d'en face.

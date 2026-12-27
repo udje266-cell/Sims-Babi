@@ -76,9 +76,10 @@ namespace SimsBabi.Game
             Screen.autorotateToPortrait = Screen.autorotateToPortraitUpsideDown = false;
             Screen.autorotateToLandscapeLeft = Screen.autorotateToLandscapeRight = true;
 
-            Shop.Load(Resources.Load<TextAsset>("commerces").text);
+            // Dans cet ordre : une enseigne ouvre là où son bâtiment est posé.
             AreaFile.Load(Resources.Load<TextAsset>("quartiers").text);
             StoreLooks.Load(Resources.Load<TextAsset>("grandes_surfaces").text);
+            Shop.Load(Resources.Load<TextAsset>("commerces").text);
             shapes = new Shapes(baseMaterial);
             gameCamera.fieldOfView = 42f;
             cameraRig = gameCamera.gameObject.AddComponent<CameraRig>();

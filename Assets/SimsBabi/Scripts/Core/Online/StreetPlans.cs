@@ -413,7 +413,7 @@ namespace SimsBabi.Core.Online
             .Activity("cantine", 34, 27.2f, 0, 1).Activity("douche", 32, 38.5f, 0, 1).Activity("lecture", 33, 14, 1, 0).Activity("causerie", 39, 14, -1, 0).Build();
 
         /// <summary>Petit vocabulaire pour écrire un plan à la suite.</summary>
-        sealed class Plan
+        internal sealed class Plan
         {
             readonly string communeId;
             readonly int width, depth;

@@ -110,7 +110,7 @@ namespace SimsBabi.Core
             Receipt receipt = FindReceipt(ticket);
             ReceiptLine line = receipt?.lines.Find(l => l.id == id);
             if (line == null) return "Sans reçu, pas de retour";
-            if (Shop.FindGood(id)?.Aisle.Shop.IsSecondHand == true) return "Friperie : ni repris ni échangé";
+            if (Shop.FindGood(id)?.Aisle.IsSecondHand == true) return "Friperie : ni repris ni échangé";
             if (world.Clock.TotalMinutes - receipt.at > Shop.ReturnMinutes) return "Trop tard : les retours se font dans la journée";
             BagItem item = items.Find(i => i.ticket == ticket && i.id == id);
             if (item == null) return "Cet article n'est plus dans ton sac";
@@ -145,7 +145,7 @@ namespace SimsBabi.Core
         public string WhyCannotUse(Good good)
         {
             if (good == null || Count(good) == 0) return "Tu n'en as plus";
-            if (good.IsGarment && good.Aisle.Shop.IsSecondHand && (!world.HasHome || world.IsOutside)) return "À laver chez toi avant de le porter";
+            if (good.IsGarment && good.Aisle.IsSecondHand && (!world.HasHome || world.IsOutside)) return "À laver chez toi avant de le porter";
             if (good.IsForHome && (!world.HasHome || world.IsOutside)) return "À utiliser chez toi";
             return null;
         }

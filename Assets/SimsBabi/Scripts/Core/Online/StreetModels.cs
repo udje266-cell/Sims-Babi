@@ -187,6 +187,16 @@ namespace SimsBabi.Core.Online
             Solid("frigo_mural", 6f, 0.9f, 2.3f);
             Solid("enseigne_tombola", 7f, 0.4f, 4.4f);
 
+            // Murs aux couleurs d'une enseigne, son nom au fond du magasin, et le comptoir du boulanger.
+            Solid("mur_enseigne", 4f, 0.3f, 3.6f);
+            Open("porte_enseigne", 8f, 0.6f, 3.6f);
+            Open("bandeau_enseigne", 8f, 0.4f, 4.6f);
+            Solid("etal_pains", 6f, 1.5f, 1.7f);
+
+            // Pour changer de niveau (Outils/blender/galeries.py) : on monte par devant et l'on descend par derrière.
+            Solid("escalator", 3f, 9f, 5.4f);
+            Solid("ascenseur", 3f, 3f, 4f);
+
             // Magasins de vêtements et friperies.
             foreach (string store in new[] { "kiabien", "hugo" }) Solid("boutique_" + store, 6f, 1f, 4f);
             foreach (string wall in new[] { "mur_hauts", "mur_bas", "mur_chaussures", "luxe_costumes", "luxe_pantalons", "luxe_chaussures" }) Solid(wall, 4f, 0.7f, 2.9f);

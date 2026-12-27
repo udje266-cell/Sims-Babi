@@ -126,6 +126,7 @@ namespace SimsBabi.Core.Online
             float Number(string[] words, int at) => float.Parse(words[at], NumberStyles.Float, CultureInfo.InvariantCulture);
             T Kind<T>(string word) where T : struct => (T)Enum.Parse(typeof(T), word);
             string Sign(string word) => word == "-" ? null : word;
+            var stores = new List<string[]>();
             foreach (string[] words in lines)
                 switch (words[0])
                 {
@@ -141,7 +142,10 @@ namespace SimsBabi.Core.Online
                     case "objet": plan.Put(words[1], Number(words, 2), Number(words, 3), Number(words, 4), Sign(words[5])); break;
                     case "terrain": plan.Lot(Number(words, 1), Number(words, 2), Number(words, 3), Number(words, 4), Number(words, 5), new MapPoint(Number(words, 6), Number(words, 7))); break;
                     // « magasin clé modèle x y lacet » : la clé est celle de StoreLooks (Resources/grandes_surfaces.txt).
-                    case "magasin": plan.Put(words[2], Number(words, 3), Number(words, 4), Number(words, 5)); break;
+                    case "magasin":
+                        plan.Put(words[2], Number(words, 3), Number(words, 4), Number(words, 5));
+                        stores.Add(words);
+                        break;
                     case "endroit": plan.Place(string.Join(" ", words, 3, words.Length - 3), Number(words, 1), Number(words, 2)); break;
                     case "pont":
                         var points = new float[words.Length - 4];
@@ -150,6 +154,16 @@ namespace SimsBabi.Core.Online
                         break;
                     default: throw new FormatException(words[0]);
                 }
+            foreach (string[] words in stores)
+            {
+                StoreLook look = StoreLooks.Of(words[1]);
+                // L'enseigne n'ouvre qu'une fois par quartier.
+                if (Shop.At(plan.Area.Id, look?.Name) == null) continue;
+                const float step = 1.1f;
+                double angle = Number(words, 5) * Math.PI / 180;
+                float front = StreetModels.SizeOf(words[2]).Y / 2f + step, cos = (float)Math.Cos(angle), sin = (float)Math.Sin(angle);
+                plan.Door(look.Name, Number(words, 3) + look.Door * cos - front * sin, Number(words, 4) - front * cos - look.Door * sin);
+            }
             return plan.Build(width, depth, spawnX, spawnY);
         }
 
@@ -362,6 +376,13 @@ namespace SimsBabi.Core.Online
             {
                 places.Add(new StreetPlace { Name = name, Entrance = new MapPoint(x, y) });
                 return this;
+            }
+
+            /// <summary>La porte d'un magasin où l'on entre. Elle remplace le repère du même nom, pour que le GPS mène devant.</summary>
+            public void Door(string name, float x, float y)
+            {
+                places.RemoveAll(place => place.Name == name);
+                places.Add(new StreetPlace { Name = name, Entrance = new MapPoint(x, y), Use = PlaceUse.EnterShop });
             }
 
             public Built Build(int width, int depth, float spawnX, float spawnY) =>

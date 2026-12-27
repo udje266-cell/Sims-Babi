@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using SimsBabi.Core.Online;
 
 namespace SimsBabi.Core
 {
@@ -43,11 +44,17 @@ namespace SimsBabi.Core
     public sealed class Aisle
     {
         public string Id, Name, Icon;
-        public Shop Shop;
+
+        /// <summary>Rayon de friperie : pièces uniques, à laver avant de les porter.</summary>
+        public bool IsSecondHand;
         public readonly List<Good> Goods = new List<Good>();
     }
 
-    /// <summary>Un magasin où l'on entre. Tout vient de Resources/commerces.txt, chargé au démarrage par le jeu et par le serveur.</summary>
+    /// <summary>
+    /// Un magasin où l'on entre. Tout vient de Resources/commerces.txt, chargé au démarrage par le jeu et par le serveur,
+    /// après les rues (AreaFile) et l'allure des magasins (StoreLooks) : une enseigne ouvre partout où son bâtiment est posé.
+    /// Plusieurs magasins peuvent vendre le même rayon, chacun à son prix.
+    /// </summary>
     public sealed class Shop
     {
         /// <summary>Après la fermeture, on a encore ce temps (minutes de jeu) pour passer en caisse.</summary>
@@ -65,6 +72,13 @@ namespace SimsBabi.Core
         public string PlaceName, PlanId;
         public int Opens, Closes;
 
+        /// <summary>Le niveau de prix de l'enseigne : 100 = le prix écrit dans le rayon.</summary>
+        public int PricePercent = 100;
+
+        /// <summary>L'enseigne (clé de StoreLooks) et la taille de l'intérieur ; null pour un magasin au plan fait à la main.</summary>
+        public string Brand;
+        public StoreSize Size;
+
         /// <summary>Friperie : pièces uniques renouvelées chaque jour, prix à discuter, ni repris ni échangé.</summary>
         public bool IsSecondHand;
 
@@ -80,6 +94,10 @@ namespace SimsBabi.Core
         public static Shop InPlan(string planId) => Shops.Find(shop => shop.PlanId == planId);
         public static Shop At(string communeId, string placeName) => Shops.Find(shop => shop.CommuneId == communeId && shop.PlaceName == placeName);
         public Aisle FindAisle(string id) => Aisles.Find(aisle => aisle.Id == id);
+        public bool Sells(Good good) => Aisles.Contains(good.Aisle);
+
+        /// <summary>Le prix de l'enseigne, arrondi à 50 F.</summary>
+        public int PriceOf(Good good) => PricePercent == 100 ? good.Price : Math.Max(50, (good.Price * PricePercent / 100 + 25) / 50 * 50);
 
         public bool IsOpen(float hour) => hour >= Opens && hour < Closes;
 
@@ -94,6 +112,7 @@ namespace SimsBabi.Core
         {
             Shops.Clear();
             Goods.Clear();
+            StoreInteriors.Forget();
             var aisles = new Dictionary<string, Aisle>();
             foreach (string raw in text.Split('\n'))
             {
@@ -126,9 +145,14 @@ namespace SimsBabi.Core
                             Goods.Add(piece.Id, piece);
                         }
                         break;
+                    case "enseigne":
+                        Open(part, aisles);
+                        break;
                     case "rayon":
-                        var aisle = new Aisle { Id = part[1], Name = part[2], Shop = Shops.Find(shop => shop.Id == part[3]), Icon = part[4] };
-                        aisle.Shop.Aisles.Add(aisle);
+                        // « - » : un rayon que seules les enseignes proposent.
+                        Shop owner = Shops.Find(shop => shop.Id == part[3]);
+                        var aisle = new Aisle { Id = part[1], Name = part[2], IsSecondHand = owner?.IsSecondHand == true, Icon = part[4] };
+                        owner?.Aisles.Add(aisle);
                         aisles.Add(aisle.Id, aisle);
                         break;
                     case "article":
@@ -143,6 +167,21 @@ namespace SimsBabi.Core
                         break;
                     default: throw new FormatException("commerces.txt : " + line);
                 }
+            }
+        }
+
+        /// <summary>« enseigne ; clé ; taille ; ouverture ; fermeture ; prix en % ; rayons » : un magasin par quartier où son bâtiment est posé.</summary>
+        static void Open(string[] part, Dictionary<string, Aisle> aisles)
+        {
+            foreach (string areaId in AreaFile.WithStore(part[1]))
+            {
+                var shop = new Shop
+                {
+                    Id = part[1] + "@" + areaId, Name = StoreLooks.Of(part[1]).Name, CommuneId = areaId, PlaceName = StoreLooks.Of(part[1]).Name, PlanId = StoreInteriors.PlanOf(part[1], areaId),
+                    Opens = int.Parse(part[3]), Closes = int.Parse(part[4]), PricePercent = int.Parse(part[5]), Brand = part[1], Size = (StoreSize)Enum.Parse(typeof(StoreSize), part[2])
+                };
+                foreach (string aisle in part[6].Split(' ')) shop.Aisles.Add(aisles[aisle]);
+                Shops.Add(shop);
             }
         }
     }

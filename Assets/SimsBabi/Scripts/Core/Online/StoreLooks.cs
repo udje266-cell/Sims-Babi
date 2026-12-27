@@ -12,6 +12,9 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Le modèle de parking à poser devant la façade ; vide pour une supérette.</summary>
         public string Parking;
+
+        /// <summary>Décalage de la porte par rapport au milieu de la façade.</summary>
+        public float Door;
     }
 
     /// <summary>Lit Resources/grandes_surfaces.txt, le même fichier pour le téléphone et le serveur.</summary>
@@ -30,7 +33,7 @@ namespace SimsBabi.Core.Online
                 if (line.Length == 0 || line[0] == '#') continue;
                 string[] part = line.Split(';');
                 float Number(int i) => float.Parse(part[i], CultureInfo.InvariantCulture);
-                Known.Add(part[0], new StoreLook { Model = part[1], Name = part[2], Width = Number(3), Depth = Number(4), Height = Number(5), Parking = part[6] });
+                Known.Add(part[0], new StoreLook { Model = part[1], Name = part[2], Width = Number(3), Depth = Number(4), Height = Number(5), Parking = part[6], Door = part.Length > 7 ? Number(7) : 0f });
             }
         }
 
