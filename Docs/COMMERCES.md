@@ -92,6 +92,59 @@ La carte tirée d'OpenStreetMap n'affiche que les noms des communes. Sa mention 
 
 Ce que l'on sait de Cosmos Yopougon à l'ouverture : Jules, San Marina, Lacoste (source 1). Kiabien et Hugo Stagiaire y sont donc plausibles, pas exacts.
 
+## Supermarchés et centres commerciaux réels (demandé le 27 décembre 2026)
+
+Demande du créateur : y mettre tous ceux qui manquent, « comme ils sont dans la vraie vie et dans les endroits où ils sont ». L'allure et l'emplacement suivent le vrai magasin ; le nom et le logo sont des parodies.
+
+Emplacements : © les contributeurs d'OpenStreetMap, relevé du 27 décembre 2026. La carte peut oublier un magasin ou en garder un qui a fermé.
+
+| Vrai magasin | Nom dans le jeu (proposé) | Nombre relevé | Près de (quartier du jeu, distance) |
+|---|---|---|---|
+| Super U | Super Eux | 3 | marcory/zone-4 (195 m) ; plateau/commerce (302 m) ; yopougon/toits-rouges (2068 m) |
+| Hyper U | Hyper Eux | 1 | cocody/deux-plateaux (920 m) |
+| Cash Ivoire U | Cash Eux | 2 | cite/halama (941 m) ; cite/arts (1081 m) |
+| Auchan | Oh Champ | 7 | cite/papayers (650 m) ; cite/halama (983 m) ; yopougon/toits-rouges (1164 m) ; bingerville/gbagba (1409 m) ; cocody/deux-plateaux (1682 m) ; marcory/anoumabo (2638 m) ; … |
+| My Auchan | Mon Oh Champ | 2 | koumassi/prodomo (752 m) ; koumassi/remblais (1018 m) |
+| Carrefour | Rond-Point | 2 | marcory/champroux (335 m) ; bingerville/feh-kesse (2632 m) |
+| Carrefour Market | Rond-Point Marché | 6 | cocody/deux-plateaux (314 m) ; yopougon/siporex (560 m) ; marcory/bietry (613 m) ; cocody/riviera (1882 m) ; cite/star (2826 m) ; bingerville/feh-kesse (3151 m) |
+| Supeco | Super Écho | 4 | marcory/zone-4 (770 m) ; cite/grace (1021 m) ; yopougon/maroc (1717 m) ; yopougon/niangon (1943 m) |
+| Casino | Casse-Noix | 9 | cite/papayers (362 m) ; marcory/zone-4 (384 m) ; marcory/bietry (514 m) ; cite/220 (814 m) ; cocody/riviera (827 m) ; cite/halama (948 m) ; … |
+| Sococe | Sokossé | 12 | cocody/deux-plateaux (538 m) ; cite/arras (544 m) ; koumassi/remblais (597 m) ; cocody/angre (857 m) ; cocody/deux-plateaux (875 m) ; abobo/anador (997 m) ; … |
+| Cash Center | Cash Sans Cœur | 2 | marcory/zone-4 (688 m) ; cite/star (1678 m) |
+| Leader Price | Leader Prise | 1 | cocody/riviera (736 m) |
+| Citydia | Cité Déjà | 4 | koumassi/prodomo (312 m) ; cite/papayers (567 m) ; cite/hibiscus (939 m) ; cocody/riviera (3370 m) |
+| CDCI | C'est D'ici | 13 | cocody/angre (17 m) ; cite/147 (332 m) ; yopougon/siporex (563 m) ; treichville/france-amerique (609 m) ; cite/hibiscus (652 m) ; treichville/france-amerique (802 m) ; … |
+| King Cash | King Cache | 31 | cite/cafeiers (133 m) ; yopougon/siporex (157 m) ; adjame/williamsville (173 m) ; treichville/france-amerique (258 m) ; koumassi/remblais (306 m) ; cite/star (365 m) ; … |
+| Bon Prix | Bon Pris | 24 | cocody/blockhaus (47 m) ; plateau/plateau-sud (318 m) ; cite/cafeiers (433 m) ; marcory/bietry (456 m) ; adjame/bromakote (466 m) ; yopougon/siporex (505 m) ; … |
+| Hayat | Hyper Hâte | 2 | plateau/commerce (125 m) ; cite/hibiscus (605 m) |
+| Orca | Baleine Déco | 1 | koumassi/prodomo (503 m) |
+
+| Vrai centre | Nom dans le jeu | Près de | Position |
+|---|---|---|---|
+| Cap Nord | Cap Perdu | cocody/riviera (1387 m) | 5.356, -3.96662 |
+| Galerie Le Jeceda | Galerie Je Cède | plateau/commerce (115 m) | 5.32454, -4.01945 |
+| Centre Commercial Wakouboué | Galerie Wakoubouée | yopougon/siporex (1537 m) | 5.34032, -4.07381 |
+| Centre Commercial La Djibi | La Djembé | cite/star (1700 m) | 5.38597, -3.97521 |
+| BIG Bazard | Gros Bazar | cite/halama (994 m) | 5.28882, -3.96931 |
+| PlaYce Marcory | La Plasse | marcory/champroux (302 m) | 5.3024, -3.99218 |
+| Centre comercial Polygone | Le Pentagone | cite/hibiscus (322 m) | 5.29837, -3.98463 |
+| Centre Commercial du Dokui | Galerie du Dokui | cite/papayers (1054 m) | 5.39706, -4.00289 |
+| Abidjan Mall | Babi Mall | cocody/riviera (1900 m) | 5.36169, -3.96677 |
+| Centre Commercial Cap Sud | Cap Sous | cite/hibiscus (581 m) | 5.2984, -3.98701 |
+| Prima Center | Primo Center | marcory/zone-4 (438 m) | 5.2953, -3.98332 |
+| Square Center | Cercle Center | cite/hibiscus (771 m) | 5.29508, -3.98755 |
+| Centre Commercial Emero | Centre Éméché | cite/papayers (887 m) | 5.38839, -3.99298 |
+| Galerie du Parc | Galerie du Parking | plateau/commerce (86 m) | 5.32283, -4.01911 |
+| Cosmos Yopougon | Galaxie Yop | yopougon/siporex (549 m) | 5.34923, -4.07469 |
+| Centre commercial du soleil | Centre Coup de Soleil | port-bouet/phare (875 m) | 5.25636, -3.96362 |
+| Kokoh Mall | Cocorico Mall | cite/star (2838 m) | 5.39863, -3.95613 |
+| Mall Z4 | Mall Z Presque 5 | marcory/zone-4 (361 m) | 5.28865, -3.98161 |
+| Playce Palmeraie | La Plasse Palmeraie | bingerville/feh-kesse (2606 m) | 5.37356, -3.93361 |
+| Centre Commercial Riviera 3 | Galerie de la Riviera 3 | cocody/riviera (1876 m) | 5.35544, -3.96042 |
+| Garden Plaza | Jardin Placé | cite/papayers (636 m) | 5.39087, -3.99182 |
+
+Déjà fixés ou validés : Rond-Point, Baleine Déco, Hyper Hâte, Galaxie Yop, La Plasse, Cap Sous, Cap Perdu, Babi Mall, Primo Center. Les autres noms sont proposés.
+
 ## Sources
 
 1. https://www.financialafrik.com/2018/11/23/cote-divoire-inauguration-du-centre-commercial-cosmos-le-nouveau-temple-de-la-consommation-a-abidjan
