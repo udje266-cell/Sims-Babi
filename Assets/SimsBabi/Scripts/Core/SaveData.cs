@@ -71,6 +71,28 @@ namespace SimsBabi.Core
             public List<int> memories = new List<int>();
         }
 
+        /// <summary>La vie du quartier (voir Quarter). Les voisins, les métiers et les causes de dispute y sont par leur rang.</summary>
+        [Serializable]
+        public sealed class QuarterState
+        {
+            public int[] trades = { }, tradeDays = { }, spouses = { }, ties = { };
+            public List<FeudState> feuds = new List<FeudState>();
+            public List<NewsState> news = new List<NewsState>();
+            public int groom = -1, bride = -1, weddingDay, lastWeddingDay, away, unread, crossedDay = -1, askA = -1, askB = -1, askReason, askDay;
+        }
+
+        [Serializable]
+        public sealed class FeudState
+        {
+            public int a, b, reason;
+        }
+
+        [Serializable]
+        public sealed class NewsState
+        {
+            public int day, kind, a, b, detail;
+        }
+
         /// <summary>Compte La Vague (voir Wave).</summary>
         [Serializable]
         public sealed class WaveState
@@ -182,6 +204,7 @@ namespace SimsBabi.Core
         /// <summary>L'unique jauge du quartier, avant les huit voisins ; elle ne sert plus qu'à reprendre une ancienne partie.</summary>
         public float friendship;
         public List<BondState> bonds = new List<BondState>();
+        public QuarterState quarter = new QuarterState();
         public string persona;
         public List<WishState> wishes = new List<WishState>();
         public string lastEventId, pendingEventId;

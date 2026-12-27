@@ -6,7 +6,10 @@ namespace SimsBabi.Core
     /// <summary>Un habitant du quartier : les huit mêmes pour tout le monde, mais chaque joueur a sa propre histoire avec eux (voir Bond).</summary>
     public sealed class Neighbour
     {
-        public string Id, Name, Trade;
+        public string Id, Name;
+
+        /// <summary>Son premier métier ; il peut en changer (voir Quarter).</summary>
+        public string Trade;
         public bool IsWoman;
 
         /// <summary>Ses trois traits, dans l'ordre où le joueur les découvre.</summary>
@@ -29,8 +32,6 @@ namespace SimsBabi.Core
 
         public bool Is(string trait) => Array.IndexOf(Character, trait) >= 0;
 
-        /// <summary>« Voisine, couturière ».</summary>
-        public string Label => $"{(IsWoman ? "Voisine" : "Voisin")}, {Trade}";
         public string Pronoun => IsWoman ? "Elle" : "Il";
 
         /// <summary>Le rang sert dans les paquets : on ajoute à la fin, on ne change pas l'ordre.</summary>

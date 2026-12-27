@@ -119,6 +119,9 @@ namespace SimsBabi.Core
         /// <summary>Les huit voisins et l'histoire du joueur avec chacun.</summary>
         public Neighbours Neighbours { get; }
 
+        /// <summary>Ce que les voisins vivent entre eux : leurs journées, leurs métiers, leurs disputes et leurs mariages.</summary>
+        public Quarter Quarter { get; }
+
         /// <summary>Caractère choisi à la création.</summary>
         public Persona Persona { get; private set; }
 
@@ -183,6 +186,7 @@ namespace SimsBabi.Core
             Feelings = new Feelings(this);
             Dreams = new Dreams(this);
             Neighbours = new Neighbours(this);
+            Quarter = new Quarter(this, seed);
             Phone = new Phone(this);
             Wave = new Wave(this);
             Bag = new Bag(this);
@@ -247,10 +251,12 @@ namespace SimsBabi.Core
                 Wave.NewDay();
                 if (isOnline && !IsStaying) Repairs.NewDay(blackoutDay == Clock.Day - 1);
                 Neighbours.NewDay();
+                Quarter.NewDay(isOnline);
                 if (Garden.Crop != null && !Owns(Garden.FurnitureId)) Garden.Clear();
                 if (Clock.DayOfWeek == 0) CloseMonth();
                 if (UnpaidMonths > 0) Inspire("factures");
             }
+            if (isOnline) Quarter.TellAbsence();
             if (PendingEvent != null)
             {
                 // Le temps n'attend pas : sans réponse, le choix gratuit s'applique.
@@ -258,6 +264,7 @@ namespace SimsBabi.Core
                     Answer(Array.Find(PendingEvent.Choices, choice => choice.Cost == 0));
             }
             else if (isOnline && !Law.IsJailed && IsBlackout && blackoutDay != Clock.Day) TellBlackout();
+            else if (isOnline && !Law.IsJailed && IsAvailable && Quarter.Pending() is LifeEvent quarterEvent) StartEvent(quarterEvent);
             else if (isOnline && !Law.IsJailed && Clock.TotalMinutes >= nextEventAt) TryStartEvent();
         }
 
@@ -353,10 +360,12 @@ namespace SimsBabi.Core
         void ScheduleNextEvent() =>
             nextEventAt = Clock.TotalMinutes + GameClock.MinutesPerDay * (0.8 + Random.NextDouble());
 
+        bool IsAvailable => Player.State != SimState.Away && !Player.IsAsleep;
+
         void TryStartEvent()
         {
             float hour = Clock.HourOfDay;
-            if (hour < 8f || hour > 21f || Player.State == SimState.Away || Player.IsAsleep) return;
+            if (hour < 8f || hour > 21f || !IsAvailable) return;
             StartEvent(LifeEvents.Pick(this, lastEventId));
         }
 
@@ -387,10 +396,12 @@ namespace SimsBabi.Core
             needs[NeedType.Fun] += choice.Fun;
             needs[NeedType.Social] += choice.Social;
             Provisions += choice.Provisions;
+            // Avant l'effet : une fois mariés ou réconciliés, il ne saurait plus de qui l'on parle.
+            string result = Quarter.Fill(choice.Result);
             choice.Effect?.Invoke(this);
             PendingEvent = null;
             ScheduleNextEvent();
-            Notify(choice.Result);
+            if (result.Length > 0) Notify(result);
             return true;
         }
 
@@ -772,6 +783,8 @@ namespace SimsBabi.Core
         {
             activity.ApplyTo(Player.Needs);
             if (company != null) Neighbours.OnOuting(company);
+            if (activity.Id == "marche") Quarter.Cross(Spot.Market);
+            if (activity.Id == Topic.Outing) Quarter.Cross(Spot.Maquis, company);
             if (activity.IsHabit) Feelings.Feel("habitude");
             Report(activity.Id);
             Provisions += activity.Provisions;
@@ -792,6 +805,7 @@ namespace SimsBabi.Core
             dish.ApplyTo(Player.Needs);
             Report(dish.Id);
             if (!dish.IsDrink) Report("maquis");
+            Quarter.Cross(Spot.Maquis);
             return true;
         }
 
@@ -1205,6 +1219,7 @@ namespace SimsBabi.Core
             Feelings.SaveTo(data);
             Dreams.SaveTo(data);
             Neighbours.SaveTo(data);
+            Quarter.SaveTo(data);
             data.traits = Traits.Ids;
             data.isPassive = !IsFree;
             data.workBonus = workBonus;
@@ -1322,8 +1337,12 @@ namespace SimsBabi.Core
             Wave.LoadFrom(data);
         }
 
-        /// <summary>Reprend les relations avec les voisins.</summary>
-        public void ShowNeighbours(SaveData data) => Neighbours.LoadFrom(data);
+        /// <summary>Reprend les relations avec les voisins, et la vie du quartier.</summary>
+        public void ShowNeighbours(SaveData data)
+        {
+            Quarter.LoadFrom(data);
+            Neighbours.LoadFrom(data);
+        }
 
         /// <summary>Reprend le sac, les reçus et la garde-robe.</summary>
         public void ShowBag(SaveData data)

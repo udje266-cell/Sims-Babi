@@ -48,11 +48,11 @@ namespace SimsBabi.Game
             {
                 bool isUpset = world.Neighbours.IsUpset(bond);
                 string level = !isUpset ? bond.LevelLabel : bond.Neighbour.IsWoman ? "Fâchée" : "Fâché";
-                AddRow(list, y, bond.Neighbour.Name.Substring(0, 1), NeighbourColor, bond.Neighbour.Name, level, () =>
+                AddRow(list, y, bond.Neighbour.Name.Substring(0, 1), NeighbourColor, bond.Neighbour.Name, $"{level}, {world.Quarter.PlaceOf(bond.Neighbour)}", () =>
                 {
                     neighbourId = bond.Neighbour.Id;
                     Go(ShowNeighbour);
-                }, $"{Mathf.FloorToInt(bond.Friendship)} sur 100", isUpset ? Ui.GoldEdge : Ui.Muted);
+                }, $"{Mathf.FloorToInt(bond.Friendship)}/100", isUpset ? Ui.GoldEdge : Ui.Muted);
                 y += Row;
             }
         }
@@ -75,7 +75,7 @@ namespace SimsBabi.Game
             Neighbours neighbours = world.Neighbours;
             Head(bond.Neighbour.Name, NeighbourColor);
             const float top = TitleHeight;
-            Ui.Label(page, new Rect(Pad, top + 8f, Column, 40f), bond.Neighbour.Label, Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
+            Ui.Label(page, new Rect(Pad, top + 8f, Column, 40f), world.Quarter.LabelOf(bond.Neighbour), Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
             Ui.Fit(Ui.Label(page, new Rect(Pad, top + 58f, Column, 46f), CharacterOf(bond), Ui.Body, null, TextAnchor.MiddleCenter));
             NeighbourPanel.Friendship(page, bond, neighbours.IsUpset(bond), Pad + 6f, top + 120f, Column - 12f);
             Ui.Label(page, new Rect(Pad + 6f, top + 180f, Column - 12f, 76f), NeighbourPanel.Thought(world, bond), Ui.Small);

@@ -2023,13 +2023,14 @@ namespace SimsBabi.Core.Tests
 
         // ---------------------------------------------------------------- Les voisins
 
-        /// <summary>Chez soi, un matin, avec un téléphone et un voisin que l'on connaît déjà.</summary>
+        /// <summary>Chez soi, un dimanche, avec un téléphone et un voisin que l'on connaît déjà.</summary>
         static World Knowing(string neighbour, float friendship, string traits = "", int seed = 1, float hour = 10f)
         {
             World world = WithPhone();
             if (traits.Length > 0) Assert.IsTrue(world.ChooseTraits(traits));
             SaveData data = world.Save();
-            data.totalMinutes = hour * 60;
+            // Un dimanche : personne n'est au travail.
+            data.totalMinutes = 6 * Day + hour * 60;
             data.provisions = 4;
             SaveData.BondState state = data.bonds.Find(bond => bond.id == neighbour);
             state.friendship = friendship;
@@ -2210,6 +2211,188 @@ namespace SimsBabi.Core.Tests
 
             var old = new SaveData { cityId = Abidjan.City.Id, playerName = "Awa", friendship = 80f };
             foreach (Bond each in World.Load(Abidjan.City, old, 1).Neighbours.All) Assert.AreEqual(40f, each.Friendship);
+        }
+
+        // ---------------------------------------------------------------- Le quartier
+
+        /// <summary>Une partie où l'on connaît déjà tout le monde, retouchée avant d'être reprise.</summary>
+        static World InQuarter(double minutes, Action<SaveData> change = null, int seed = 1)
+        {
+            SaveData data = WithPhone().Save();
+            data.totalMinutes = minutes;
+            foreach (SaveData.BondState bond in data.bonds)
+            {
+                bond.hasMet = true;
+                bond.friendship = 40f;
+            }
+            change?.Invoke(data);
+            return World.Load(Abidjan.City, data, seed);
+        }
+
+        [Test]
+        public void Trades_StartWithTheNeighbours()
+        {
+            var world = NewWorld();
+            foreach (Neighbour neighbour in Neighbour.All) Assert.AreEqual(neighbour.Trade, world.Quarter.TradeOf(neighbour).NameFor(neighbour.IsWoman));
+            foreach (Trade trade in Trade.All)
+            {
+                Assert.Greater(trade.News.Length, 0, trade.Name);
+                Assert.Greater(trade.Until, trade.From, trade.Name);
+                foreach (string trait in trade.Suits) Assert.IsNotNull(Trait.Find(trait), trait);
+            }
+            foreach (string id in new[] { LifeEvents.Wedding, LifeEvents.Dispute }) Assert.IsNotNull(LifeEvents.Find(id));
+        }
+
+        [Test]
+        public void Neighbours_HaveTheirOwnDays()
+        {
+            World monday = InQuarter(10 * 60);
+            Assert.AreEqual(Spot.Market, monday.Quarter.WhereIs(Neighbour.Find("adjoua")), "elle y travaille");
+            Assert.AreEqual(Spot.Work, monday.Quarter.WhereIs(Neighbour.Find("koffi")));
+            Assert.IsNotNull(monday.Neighbours.WhyCannotInvite(monday.Neighbours.Find("koffi")), "il travaille");
+            Assert.IsTrue(InQuarter(3 * 60).Quarter.IsAsleep(Neighbour.Find("koffi")));
+            Assert.AreEqual(Spot.Home, InQuarter(6 * Day + 14 * 60).Quarter.WhereIs(Neighbour.Find("koffi")), "le dimanche, il se repose");
+            int outings = 0;
+            for (int day = 0; day < 14; day++)
+            {
+                World evening = InQuarter(day * Day + 20 * 60);
+                if (evening.Quarter.WhereIs(Neighbour.Find("moussa")) == Spot.Maquis) outings++;
+                Assert.AreNotEqual(Spot.Maquis, evening.Quarter.WhereIs(Neighbour.Find("yao")), "Yao est solitaire");
+            }
+            Assert.That(outings, Is.InRange(4, 10));
+        }
+
+        [Test]
+        public void Quarter_LivesByItself()
+        {
+            var seen = new List<NewsKind>();
+            for (int seed = 0; seed < 6; seed++)
+            {
+                World world = InQuarter(8 * 60, null, seed);
+                for (int day = 0; day < 120; day++)
+                {
+                    int today = world.Clock.Day;
+                    Live(world, Day);
+                    int count = 0;
+                    foreach (QuarterNews news in world.Quarter.News)
+                    {
+                        if (!seen.Contains(news.Kind)) seen.Add(news.Kind);
+                        if (news.Day == today + 1) count++;
+                        Assert.Greater(news.Text.Length, 10);
+                    }
+                    Assert.LessOrEqual(count, 3, "pas un feuilleton par heure");
+                }
+                Assert.LessOrEqual(world.Quarter.News.Count, Quarter.MaxNews);
+                var trades = new List<Trade>();
+                int married = 0;
+                foreach (Neighbour neighbour in Neighbour.All)
+                {
+                    Assert.IsFalse(trades.Contains(world.Quarter.TradeOf(neighbour)), "chacun son métier");
+                    trades.Add(world.Quarter.TradeOf(neighbour));
+                    Neighbour spouse = world.Quarter.SpouseOf(neighbour);
+                    if (spouse == null) continue;
+                    married++;
+                    Assert.AreEqual(neighbour, world.Quarter.SpouseOf(spouse));
+                }
+                Assert.LessOrEqual(married, 2 * Quarter.MaxCouples);
+            }
+            foreach (NewsKind kind in Enum.GetValues(typeof(NewsKind))) Assert.IsTrue(seen.Contains(kind), kind.ToString());
+        }
+
+        [Test]
+        public void Quarter_WaitsForThePlayer()
+        {
+            World world = InQuarter(8 * 60);
+            string message = "";
+            world.Message += text => message += text;
+            world.AdvanceTo(20 * Day, false);
+            Assert.AreEqual(Quarter.MaxAway, world.Quarter.News.Count);
+            Assert.AreEqual(Quarter.MaxAway, world.Quarter.Unread);
+            World copy = World.Load(Abidjan.City, world.Save(), 1);
+            copy.Message += text => message += text;
+            copy.AdvanceTo(20 * Day + 10, true);
+            StringAssert.Contains("Pendant ton absence", message);
+            copy.Quarter.MarkRead();
+            Assert.AreEqual(0, copy.Quarter.Unread);
+        }
+
+        [Test]
+        public void NeighboursWedding_InvitesThePlayer()
+        {
+            World world = InQuarter(5 * Day + 9 * 60, data =>
+            {
+                data.quarter.groom = 0;
+                data.quarter.bride = 1;
+                data.quarter.weddingDay = 6;
+            });
+            Neighbour koffi = Neighbour.Find("koffi"), aya = Neighbour.Find("aya");
+            for (int i = 0; i < 60 && world.PendingEvent == null; i++) world.Tick(1f);
+            Assert.AreEqual(LifeEvents.Wedding, world.PendingEvent.Id);
+            Assert.AreEqual("Le mariage de Koffi et Aya", world.Quarter.Fill(world.PendingEvent.Title));
+            string message = "";
+            world.Message += text => message += text;
+            Assert.IsTrue(world.Answer(world.PendingEvent.Choices[0]));
+            StringAssert.Contains("Koffi et Aya s'en souviendront", message);
+            Assert.AreEqual(aya, world.Quarter.SpouseOf(koffi));
+            Assert.AreEqual(52f, world.Neighbours.Find("aya").Friendship, 0.5f);
+            Assert.AreEqual("Couturière, mariée à Koffi", World.Load(Abidjan.City, world.Save(), 1).Quarter.LabelOf(aya));
+        }
+
+        /// <summary>Koffi et Yao viennent de se fâcher, et Koffi le raconte au joueur.</summary>
+        static World BetweenTwo(int seed = 1)
+        {
+            World world = InQuarter(6 * Day + 9 * 60, data =>
+            {
+                data.quarter.feuds.Add(new SaveData.FeudState { a = 0, b = 5, reason = 3 });
+                data.quarter.askA = 0;
+                data.quarter.askB = 5;
+                data.quarter.askReason = 3;
+                data.quarter.askDay = 7;
+            }, seed);
+            for (int i = 0; i < 60 && world.PendingEvent == null; i++) world.Tick(1f);
+            Assert.AreEqual(LifeEvents.Dispute, world.PendingEvent.Id);
+            return world;
+        }
+
+        [Test]
+        public void NeighboursDispute_LetsThePlayerChoose()
+        {
+            Neighbour koffi = Neighbour.Find("koffi"), yao = Neighbour.Find("yao");
+            World world = BetweenTwo();
+            Assert.AreEqual(yao, world.Quarter.RivalOf(koffi));
+            StringAssert.Contains("un coq qui chante", world.Quarter.Fill(world.PendingEvent.Text));
+            Assert.IsTrue(world.Answer(world.PendingEvent.Choices[0]));
+            Assert.IsNull(world.Quarter.RivalOf(koffi), "un repas réconcilie");
+            Assert.Greater(world.Neighbours.Find("yao").Friendship, 45f);
+            StringAssert.StartsWith("Grâce à toi", world.Quarter.News[0].Text);
+
+            world = BetweenTwo();
+            Assert.IsTrue(world.Answer(world.PendingEvent.Choices[3]));
+            Assert.AreEqual(yao, world.Quarter.RivalOf(koffi), "prendre parti n'arrange rien");
+            Assert.Greater(world.Neighbours.Find("koffi").Friendship, 45f);
+            Assert.Less(world.Neighbours.Find("yao").Friendship, 35f);
+
+            int calmed = 0;
+            for (int seed = 0; seed < 40; seed++)
+            {
+                world = BetweenTwo(seed);
+                world.Answer(world.PendingEvent.Choices[2]);
+                if (world.Quarter.RivalOf(koffi) == null) calmed++;
+            }
+            Assert.That(calmed, Is.InRange(8, 34));
+        }
+
+        [Test]
+        public void Market_IsAPlaceToMeetNeighbours()
+        {
+            SaveData data = WithPhone().Save();
+            data.totalMinutes = 9 * 60;
+            World world = World.Load(Abidjan.City, data, 1);
+            Assert.IsTrue(world.Do(Activity.Find("marche")));
+            for (int i = 0; i < 200 && world.Provisions < 8; i++) world.Tick(1f);
+            Bond adjoua = world.Neighbours.Find("adjoua");
+            Assert.IsTrue(adjoua.HasMet, "elle y vend ses tomates");
+            Assert.Greater(adjoua.Friendship, 2f);
         }
 
         // ---------------------------------------------------------------- Le rêve de vie

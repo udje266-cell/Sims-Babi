@@ -81,6 +81,8 @@ namespace SimsBabi.Core
             Moment("espoir", "Plein d'espoir", "Pleine d'espoir", "Un rêve à poursuivre", "etoile", 6, 240),
             Moment("progres", "Motivé", "Motivée", "Un pas vers ton rêve", "etoile", 10, 360),
             Moment("accompli", "Sur un nuage", null, "Un rêve réalisé", "etoile", 20, 1440),
+            Moment("noces", "Ému", "Émue", "Le mariage de tes voisins", "fete", 12, 480),
+            Moment("paix", "Apaisé", "Apaisée", "Deux voisins réconciliés", "ok", 8, 240),
         };
 
         static bool Has(World world, NeedType need, float below) => world.Player.Needs[need] < below;

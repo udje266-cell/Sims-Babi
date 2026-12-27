@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 24;
+        public const int Version = 25;
         public const int MaxPacketBytes = 16 * 1024;
         /// <summary>Longueur du prénom, et du nom de famille.</summary>
         public const int MaxNameLength = 14;
@@ -267,6 +267,8 @@ namespace SimsBabi.Core.Online
         ChooseDream,
         /// <summary>Text = avantage payé en bonheur (Perk).</summary>
         TakePerk,
+        /// <summary>Les nouvelles du quartier sont lues.</summary>
+        ReadNews,
     }
 
     /// <summary>Un geste du corps. Les joueurs s'adressent les deux premiers ; les voisins rient ou se ferment.</summary>
@@ -586,7 +588,20 @@ namespace SimsBabi.Core.Online
                 Add(bond.id).Add(bond.friendship).Add((byte)(bond.known | (bond.hasMet ? 4 : 0))).Add(bond.calmDay).Add(bond.invitedDay).Add(bond.saidDay).Add((short)bond.said).Add((byte)bond.memories.Count);
                 foreach (int memory in bond.memories) Add((byte)memory);
             }
-            return this;
+            return AddQuarter(data.quarter);
+        }
+
+        /// <summary>Ce que le téléphone montre du quartier : les amitiés entre voisins restent sur le serveur. Un rang absent vaut 255.</summary>
+        PacketWriter AddQuarter(SaveData.QuarterState quarter)
+        {
+            foreach (int trade in quarter.trades) Add((byte)trade);
+            foreach (int spouse in quarter.spouses) Add((byte)(spouse & 255));
+            Add((byte)quarter.feuds.Count);
+            foreach (SaveData.FeudState feud in quarter.feuds) Add((byte)feud.a).Add((byte)feud.b).Add((byte)feud.reason);
+            Add((byte)quarter.news.Count);
+            foreach (SaveData.NewsState news in quarter.news) Add(news.day).Add((byte)news.kind).Add((byte)news.a).Add((byte)news.b).Add((byte)news.detail);
+            return Add((byte)(quarter.groom & 255)).Add((byte)(quarter.bride & 255)).Add(quarter.weddingDay).Add((byte)quarter.unread)
+                .Add((byte)(quarter.askA & 255)).Add((byte)(quarter.askB & 255)).Add((byte)quarter.askReason);
         }
 
         public PacketWriter Add(PrivateMessage message) => Add((byte)(message.IsMine ? 1 : 0)).Add(message.Text).Add(message.At).Add(message.Amount);
@@ -881,7 +896,32 @@ namespace SimsBabi.Core.Online
                 for (int memories = Byte(); memories > 0; memories--) bond.memories.Add(Byte());
                 data.bonds.Add(bond);
             }
+            ReadQuarter(data.quarter);
             return data;
+        }
+
+        void ReadQuarter(SaveData.QuarterState quarter)
+        {
+            quarter.trades = new int[Neighbour.All.Count];
+            quarter.spouses = new int[Neighbour.All.Count];
+            for (int i = 0; i < quarter.trades.Length; i++) quarter.trades[i] = Byte();
+            for (int i = 0; i < quarter.spouses.Length; i++) quarter.spouses[i] = Rank();
+            for (int count = Byte(); count > 0; count--) quarter.feuds.Add(new SaveData.FeudState { a = Byte(), b = Byte(), reason = Byte() });
+            for (int count = Byte(); count > 0; count--) quarter.news.Add(new SaveData.NewsState { day = Int(), kind = Byte(), a = Byte(), b = Byte(), detail = Byte() });
+            quarter.groom = Rank();
+            quarter.bride = Rank();
+            quarter.weddingDay = Int();
+            quarter.unread = Byte();
+            quarter.askA = Rank();
+            quarter.askB = Rank();
+            quarter.askReason = Byte();
+        }
+
+        /// <summary>Un rang, ou -1.</summary>
+        int Rank()
+        {
+            int rank = Byte();
+            return rank == 255 ? -1 : rank;
         }
 
         public PrivateMessage Message() => new PrivateMessage { IsMine = Byte() == 1, Text = Text(), At = Long(), Amount = Int() };

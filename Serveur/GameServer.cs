@@ -326,7 +326,7 @@ namespace SimsBabi.Server
 
         static bool IsLight(ActionKind kind) => kind == ActionKind.Say || kind == ActionKind.WalkHome || kind == ActionKind.UseFurniture
             || kind == ActionKind.TalkTo || kind == ActionKind.CancelOrders || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.SayInCall || kind == ActionKind.AskVoice
-            || kind == ActionKind.Board || kind == ActionKind.LeaveCar || kind == ActionKind.Honk || kind == ActionKind.MakeGesture;
+            || kind == ActionKind.Board || kind == ActionKind.LeaveCar || kind == ActionKind.Honk || kind == ActionKind.MakeGesture || kind == ActionKind.ReadNews;
 
         void Move(Player player, MapPoint target)
         {
@@ -547,6 +547,7 @@ namespace SimsBabi.Server
                     if (!world.Dreams.Choose(action.Text)) player.Notify("Ce rêve n'est plus proposé.");
                     break;
                 case ActionKind.TakePerk: world.Dreams.Take(Perk.Find(action.Text)); break;
+                case ActionKind.ReadNews: world.Quarter.MarkRead(); break;
                 case ActionKind.SayToNeighbour:
                     if (player.Host == null && player.Instance == null) world.Neighbours.Say(Topic.Find(action.Text));
                     break;

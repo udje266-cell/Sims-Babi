@@ -306,6 +306,23 @@ namespace SimsBabi.Server.Tests
             Assert.That(shown.Memories.Count, Is.EqualTo(koffi.Memories.Count));
         }
 
+        [Test]
+        public void Quarter_ReachesThePhone_AndItsNewsAreRead()
+        {
+            Phone aya = Join("Aya");
+            Do(aya, ActionKind.MoveHome, "abobo", (int)HousingType.Studio);
+            aya.World.Quarter.Quarrel(0, 5);
+            aya.World.Quarter.Engage(2, 3);
+            Wait(1);
+            Quarter shown = Mirror(aya).Quarter;
+            Assert.That(shown.Unread, Is.EqualTo(2));
+            Assert.That(shown.News.Select(news => news.Text), Is.EqualTo(aya.World.Quarter.News.Select(news => news.Text)));
+            Assert.That(shown.RivalOf(Neighbour.Find("koffi")), Is.EqualTo(Neighbour.Find("yao")));
+            Do(aya, ActionKind.ReadNews);
+            Wait(1);
+            Assert.That(Mirror(aya).Quarter.Unread, Is.EqualTo(0));
+        }
+
         void Gather(params Phone[] phones)
         {
             foreach (Phone phone in phones) phone.Player.Walk = Walk.Standing(StreetMap.Of("yopougon").Places[0].Entrance, new DateTimeOffset(now).ToUnixTimeMilliseconds());

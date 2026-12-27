@@ -128,7 +128,7 @@ namespace SimsBabi.Game
             photo.texture = face;
             photo.raycastTarget = false;
             Ui.Label(panel, new Rect(Pad + Face + 24f, 14f, 330f, 58f), neighbour.Name, Ui.Title);
-            Ui.Label(panel, new Rect(Pad + Face + 24f, 70f, 360f, 40f), neighbour.Label, Ui.Small, Ui.Muted);
+            Ui.Label(panel, new Rect(Pad + Face + 24f, 70f, 360f, 40f), world.Quarter.LabelOf(neighbour), Ui.Small, Ui.Muted);
             Ui.CloseButton(panel, Width, Close);
             Traits(panel, bond, Pad + Face + 24f, 124f, Inside - Face - 24f);
             Friendship(panel, bond, world.Neighbours.IsUpset(bond), Pad, 200f, Inside);

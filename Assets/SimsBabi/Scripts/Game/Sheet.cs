@@ -30,6 +30,7 @@ namespace SimsBabi.Game
             { "delestage", "coupure" }, { "pluie", "pluie" }, { "eau", "hygiene" }, { "ecolage", "etudes" }, { "funerailles", "coeur" },
             { "mariage", "fete" }, { "tontine", "tontine" }, { "match", "trophee" }, { "arnaque", "alerte" }, { "riz", "courses" },
             { "plat", "repas" }, { "proprietaire", "maison" }, { "salubrite", "menage" }, { "independance", "drapeau" }, { "fin_annee", "cadeau" },
+            { LifeEvents.Wedding, "fete" }, { LifeEvents.Dispute, "alerte" },
         };
 
         const float WindowHeight = 856f, ContentTop = 112f, Pad = 20f;
@@ -423,8 +424,8 @@ namespace SimsBabi.Game
             Event = lifeEvent;
             Ui.Box(panel, new Rect(36f, 32f, 116f, 116f), new Color(1f, 1f, 1f, 0.14f), "_rond");
             Ui.Icon(panel, new Rect(63f, 59f, 62f, 62f), EventIcons[lifeEvent.Id]);
-            Ui.Label(panel, new Rect(176f, 32f, width - 200f, 116f), lifeEvent.Title, Ui.Title);
-            Ui.Label(panel, new Rect(44f, 168f, width - 88f, 136f), lifeEvent.Text, 29, Ui.Muted, TextAnchor.UpperLeft);
+            Ui.Label(panel, new Rect(176f, 32f, width - 200f, 116f), world.Quarter.Fill(lifeEvent.Title), Ui.Title);
+            Ui.Label(panel, new Rect(44f, 168f, width - 88f, 136f), world.Quarter.Fill(lifeEvent.Text), 29, Ui.Muted, TextAnchor.UpperLeft);
             for (int i = 0; i < lifeEvent.Choices.Length; i++)
             {
                 int index = i;
@@ -432,7 +433,7 @@ namespace SimsBabi.Game
                 bool affordable = choice.Cost <= world.Money;
                 Image button = Ui.Button(panel, new Rect(36f, choicesTop + i * (choiceHeight + choiceGap), width - 72f, choiceHeight), null,
                     affordable ? Ui.Card : Ui.Disabled, affordable ? () => { Close(); client.Do(ActionKind.AnswerEvent, lifeEvent.Id, index); } : (Action)null);
-                Ui.Label(button.transform, new Rect(28f, 0f, width - 270f, choiceHeight), choice.Label, 27, affordable ? Color.white : Ui.Muted);
+                Ui.Label(button.transform, new Rect(28f, 0f, width - 270f, choiceHeight), world.Quarter.Fill(choice.Label), 27, affordable ? Color.white : Ui.Muted);
                 Ui.Label(button.transform, new Rect(width - 240f, 0f, 144f, choiceHeight), choice.Cost > 0 ? Ui.Money(choice.Cost) : "Gratuit", 27,
                     !affordable ? Ui.Warning : choice.Cost > 0 ? Color.white : Ui.Gain, TextAnchor.MiddleRight);
             }

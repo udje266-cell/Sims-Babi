@@ -175,6 +175,9 @@ namespace SimsBabi.Core
         /// <summary>Voisins dont on a fait la connaissance.</summary>
         public int MetCount => bonds.FindAll(bond => bond.HasMet).Count;
 
+        /// <summary>Le quartier a changé : le téléphone doit le savoir.</summary>
+        internal void Touch() => Version++;
+
         internal bool HasSeen(Bond bond) => bond.LastDay == Today;
 
         /// <summary>Un ami que l'on n'a pas vu depuis longtemps.</summary>
@@ -303,7 +306,7 @@ namespace SimsBabi.Core
         void TellNews(Bond bond)
         {
             Neighbour neighbour = bond.Neighbour;
-            string news = $"{neighbour.Name} : « {neighbour.News[Today % neighbour.News.Length]} »";
+            string news = $"{neighbour.Name} : « {world.Quarter.StoryOf(neighbour)} »";
             if (bond.Known < Trait.PerPerson)
             {
                 Trait learned = neighbour.Traits[bond.Known];
@@ -370,7 +373,7 @@ namespace SimsBabi.Core
             if (world.Guest != null) return "Il y a déjà un voisin";
             float hour = world.Clock.HourOfDay;
             if (hour < InviteFrom || hour >= InviteUntil) return "Pas à cette heure-ci";
-            return bond.InvitedDay == Today ? "Déjà fait aujourd'hui" : null;
+            return bond.InvitedDay == Today ? "Déjà fait aujourd'hui" : world.Quarter.WhyBusy(bond.Neighbour);
         }
 
         public bool Invite(Bond bond)
@@ -391,7 +394,7 @@ namespace SimsBabi.Core
             if (bond.Level < BondLevel.Buddy) return "Pas encore assez proches";
             if (bond.HasSaid(Topic.Find(Topic.Outing), Today)) return "Déjà fait aujourd'hui";
             float hour = world.Clock.HourOfDay;
-            return hour < OutingFrom || hour >= OutingUntil ? "Pas à cette heure-ci" : world.WhyCannotDo(Maquis);
+            return hour < OutingFrom || hour >= OutingUntil ? "Pas à cette heure-ci" : world.Quarter.WhyBusy(bond.Neighbour) ?? world.WhyCannotDo(Maquis);
         }
 
         /// <summary>Le retrouve au maquis : la soirée compte pour l'amitié au retour.</summary>
@@ -418,7 +421,7 @@ namespace SimsBabi.Core
             return null;
         }
 
-        double WeightOf(Bond bond) => IsUpset(bond) || bond.Neighbour.Name == Protocol.FirstName(world.Player.Name) ? 0 : 1 + bond.Friendship / 25;
+        double WeightOf(Bond bond) => IsUpset(bond) || world.Quarter.WhyBusy(bond.Neighbour) != null || bond.Neighbour.Name == Protocol.FirstName(world.Player.Name) ? 0 : 1 + bond.Friendship / 25;
 
         /// <summary>Il arrive : on fait connaissance, ou il repense à la dernière fois.</summary>
         internal void Greet(Bond bond, bool isInvited)
@@ -426,7 +429,7 @@ namespace SimsBabi.Core
             Neighbour neighbour = bond.Neighbour;
             string arrival = isInvited ? $"{neighbour.Name} arrive chez toi." : $"{neighbour.Name} passe te saluer.";
             if (bond.Memories.Count > 0) arrival += $" {neighbour.Pronoun} se souvient : {bond.Memories[0].Text}.";
-            else if (!bond.HasMet) arrival += $" {neighbour.Label}.";
+            else if (!bond.HasMet) arrival += $" {world.Quarter.LabelOf(neighbour)}.";
             if (!bond.HasMet) Version++;
             bond.HasMet = true;
             world.Notify(arrival);

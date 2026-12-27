@@ -246,6 +246,7 @@ namespace SimsBabi.Game
                 count++;
             }
             App("Contacts", "groupe", ContactColor, ShowContacts);
+            App("Quartier", "social", QuarterColor, ShowQuarter, false, world.Quarter.Unread);
             App("Téléphone", "telephone", new Color(0.24f, 0.6f, 0.3f), ShowCallers);
             App("Messages", "message", new Color(0.23f, 0.43f, 0.72f), ShowTalks, false, client.Unread);
             App("La Vague", "crabe", ColorOf("vague"), ShowWave);
