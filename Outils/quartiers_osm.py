@@ -1101,7 +1101,10 @@ class Plan:
 
     def write(self):
         n = lambda v: f'{v:.2f}'.rstrip('0').rstrip('.')
-        out = [f'lieu {self.id} {self.w} {self.d} {n(self.spawn[0])} {n(self.spawn[1])} {self.base}']
+        out = [f'lieu {self.id} {self.w} {self.d} {n(self.spawn[0])} {n(self.spawn[1])} {"Laterite" if self.base == "Sand" else self.base}']
+        # Le sable s'arrête au bord : au-delà, le jeu ne bâtit rien sur du sable et le quartier flotterait dans un désert.
+        if self.base == 'Sand':
+            out.append(f'sol Sand 1 1 {self.w - 1} {self.d - 1} 0')
         out += [f'sol {g} {n(a)} {n(b)} {n(c)} {n(d)} {int(line)}' for g, a, b, c, d, line in self.zones]
         out += [f'rond {g} {n(x)} {n(y)} {n(radius)}' for g, x, y, radius in self.rounds]
         out += [f'sol {g} {n(a)} {n(b)} {n(c)} {n(d)} 0' for g, a, b, c, d in self.strips]
