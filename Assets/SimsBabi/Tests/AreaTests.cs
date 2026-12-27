@@ -298,6 +298,25 @@ namespace SimsBabi.Core.Tests
             Assert.IsNull(world.HomeLot);
         }
 
+        /// <summary>Une enseigne sans dessin arrête l'affichage de toute la rue.</summary>
+        [Test]
+        public void EverySign_IsDrawnOnABoard()
+        {
+            var drawn = new HashSet<string>();
+            foreach (string board in new[] { "enseignes", "enseignes_quartiers", "enseignes_magasins" })
+                foreach (string line in ReadResource(Path.Combine("Textures", board + "_plan.txt")).Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries)) drawn.Add(line.Split(' ')[0]);
+            var plans = new HashSet<string>();
+            foreach (Commune commune in Abidjan.City.Communes) plans.Add(commune.Id);
+            foreach (Area area in Area.All) plans.Add(area.Id);
+            foreach (Shop shop in Shop.All) plans.Add(shop.PlanId);
+            var missing = new SortedSet<string>();
+            foreach (string plan in plans)
+                foreach (StreetProp prop in StreetMap.Of(plan).Props)
+                    // Les murs et la porte portent la clé de leurs couleurs, pas une enseigne.
+                    if (prop.Sign != null && prop.Model != "mur_enseigne" && prop.Model != "porte_enseigne" && !drawn.Contains(prop.Sign)) missing.Add($"{prop.Model} {prop.Sign}");
+            Assert.IsEmpty(missing);
+        }
+
         [Test]
         public void LandInAQuarter_BecomesHome()
         {

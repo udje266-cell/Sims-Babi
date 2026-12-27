@@ -36,7 +36,7 @@ def places():
 def main():
     for commune, short, name in places():
         color, title = COLORS[commune], name.upper().replace("'", '’')
-        sign = (512, 128, '#f0e3c4', color, [(title, color, .62)]) if short[0].isupper() else (384, 96, color, W, [(title, W, .7)])
+        sign = (512, 128, '#f0e3c4', color, [(title, color, .62)]) if short[0].isupper() else (340, 85, color, W, [(title, W, .7)])
         SIGNS[f'lieu_{commune}_{short.lower()}'] = sign
     board = Image.new('RGB', (SIZE, SIZE), '#808080')
     x = y = row = 0
