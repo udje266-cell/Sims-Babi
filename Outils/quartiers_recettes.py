@@ -206,7 +206,7 @@ RECIPES = {
         ouvrages=[('cloture_nord',)], reperes=[('marche', -60, -60), ('chapelle', 55, -130), ('gare_woro', -130, -90), ('etals', -80, -10), ('mosquee', 90, -10)]),
     'port-bouet/phare': dict(
         extrait='port-bouet_phare', lieu=(5.2509, -3.9579), angle=-25, habitat='immeubles', vide=40, sol='Sand', source='vérifié', eau=[('S', 12, 'Sand', 14)], pirogues=5,
-        trait='Le phare blanc et rouge, la plage et les cocotiers, la rue qui descend à la mer',
+        trait='Le phare carré tout blanc et ses trois galeries, la plage et les cocotiers, la rue qui descend à la mer',
         h=[(81, N, N, 'T'), (-83, N, N, 'R')], v=[(-61, -83, N, 'R'), (150, -83, 81, 'R')], blocs=(28, 38), bords=(24, 24, 42, 24), carrefour=(-61, 81), arrivee=(-40, -60), arbres=['palmier_a', 'palmier_b'], verdure=22,
         reperes=[('phare', 0, 10), ('ecole', 105, 0), ('etals', -80, 100), ('apatam', 40, -100), ('maquis', 0, -100), ('chapelle', -100, 0)]),
 
