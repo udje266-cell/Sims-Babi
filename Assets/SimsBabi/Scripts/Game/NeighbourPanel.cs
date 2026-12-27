@@ -256,7 +256,7 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Le trait connu qui aide ou qui gêne ; sinon ce que ça coûte.</summary>
-        static string HintFor(Bond bond, Topic topic, out Color tint)
+        internal static string HintFor(Bond bond, Topic topic, out Color tint)
         {
             string cost = topic.Cost > 0 ? Ui.Money(topic.Cost) : topic.Meals > 0 ? $"{topic.Meals} repas" : "";
             tint = Ui.Muted;

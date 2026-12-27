@@ -21,7 +21,12 @@ FONT = os.path.join(ROOT, 'Assets/SimsBabi/Resources/Police/Baloo2.ttf')
 PAINTS = dict(re.findall(r'(\w+), // ([0-9A-F]{6})', open(os.path.join(ROOT, 'Assets/SimsBabi/Scripts/Game/Paint.cs')).read()))
 PAINTS.update(Tire='1B1B1E', Rim='9A9EA3', Chrome='C9CDD1', Lamp='FFF3C4', RedLamp='C6202A', Void='14161A', Skin='6B4630', Tile='B4552F',
               Roof='8C4A32', Cloth='D8D2C4', Leaf2='4C8A34', Leaf3='6FA53C', Leaf4='2F6B34',
-              RoseGlass='94697A', RoseShine='B48E98', DarkGlass='22282E', GoldGlass='A08A5C', Slate='8FA0A8', Brick='9C4A33', Straw='D9C45A', Travertine='D9CDB8', Bulb='FFF6DC')
+              RoseGlass='94697A', RoseShine='B48E98', DarkGlass='22282E', GoldGlass='A08A5C', Slate='8FA0A8', Brick='9C4A33', Straw='D9C45A', Travertine='D9CDB8', Bulb='FFF6DC',
+              # Enseignes des supermarchés : teintes voisines des vraies, jamais les mêmes.
+              EuxBlue='1B4C8C', EuxCoral='E2553F', FieldRed='C93A34', FieldGreen='5E9B3A', RingBlue='22509A', RingRed='D8413A', MarketGreen='3B8F5A',
+              EchoYellow='F2BE22', EchoViolet='4A2F7A', NutGreen='1F5B41', NutBrown='8A5630', SokoTerra='B9573A', CashBlue='23406B', HeartRed='D23A4A',
+              KingGold='EDB52A', KingPlum='5A2348', PrisOrange='EB7A25', IciGreen='2F7D4C', DejaSky='2E8FC0', DejaPink='D8437F', HasteRed='B82A2E',
+              Inside='F3E7CB', Cladding='D9DCDD', Anthracite='34383D', Asphalt='4A4B4E', Cardboard='B98B57', Olive='C3B93A')
 # Matières au fini particulier.
 LETTERS, SWATCH = 'lettres ', .04
 SHEETS, PANES = {'Tin', 'Rust'}, {'Glass', 'LightGlass', 'RoseGlass', 'DarkGlass', 'GoldGlass'}

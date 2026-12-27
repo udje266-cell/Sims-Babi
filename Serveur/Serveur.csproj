@@ -14,6 +14,7 @@
     <Compile Include="../Assets/SimsBabi/Scripts/Core/**/*.cs" LinkBase="Core" />
     <Content Include="../Assets/SimsBabi/Resources/commerces.txt" Link="commerces.txt" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="../Assets/SimsBabi/Resources/quartiers.txt" LogicalName="quartiers.txt" />
+    <Content Include="../Assets/SimsBabi/Resources/grandes_surfaces.txt" Link="grandes_surfaces.txt" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="mots_interdits.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

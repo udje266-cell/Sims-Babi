@@ -1,0 +1,45 @@
+# Relevé : quel vrai magasin devient quoi. Reste dans les outils : le jeu ne reçoit que les noms inventés (Resources/grandes_surfaces.txt).
+# enseigne ou adresse ; vrai nom dans le relevé (champ k, ou champ n qui passe avant) ; clé dans le jeu
+enseigne;Super U;super_eux
+enseigne;Hyper U;hyper_eux
+enseigne;Cash Ivoire U;cash_eux
+enseigne;Auchan;oh_champ
+enseigne;My Auchan;mon_oh_champ
+enseigne;Carrefour;rond_point_hyper
+enseigne;Carrefour Market;rond_point_marche
+enseigne;Supeco;super_echo
+enseigne;Casino;casse_noix
+enseigne;Sococe;sokosse
+enseigne;Cash Center;cash_sans_coeur
+enseigne;Leader Price;leader_prise
+enseigne;Citydia;cite_deja
+enseigne;CDCI;cest_dici
+enseigne;King Cash;king_cache
+enseigne;Bon Prix;bon_pris
+enseigne;Hayat;hyper_hate
+enseigne;Orca;baleine_deco
+adresse;Cap Nord;cap_perdu
+adresse;Galerie Le Jeceda;galerie_je_cede
+adresse;Centre Commercial Wakouboué;galerie_wakoubouee
+adresse;Centre Commercial La Djibi;la_djembe
+adresse;BIG Bazard;gros_bazar
+adresse;Superette du Dokui;superette_du_dokui
+adresse;PlaYce Marcory;la_plasse
+adresse;King soleil market;king_sommeil_market
+adresse;Centre comercial Polygone;le_pentagone
+adresse;Centre Commercial du Dokui;galerie_du_dokui
+adresse;Abidjan Mall;babi_mall
+adresse;Centre Commercial Cap Sud;cap_sous
+adresse;Prima Center;primo_center
+adresse;Square Center;cercle_center
+adresse;Centre Commercial Emero;centre_emeche
+adresse;Galerie du Parc;galerie_du_parking
+adresse;Cosmos Yopougon;galaxie_yop
+adresse;Centre commercial du soleil;centre_coup_de_soleil
+adresse;Kokoh Mall;cocorico_mall
+adresse;Mall Z4;mall_z_presque_5
+adresse;Playce Palmeraie;la_plasse_palmeraie
+adresse;Centre Commercial Riviera 3;galerie_de_la_riviera_3
+adresse;City Mall;cite_malle
+adresse;Garden Plaza;jardin_place
+adresse;Centre commercial Nour-Al Hayat;hyper_hate_plateau

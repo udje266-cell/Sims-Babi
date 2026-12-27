@@ -140,7 +140,7 @@ namespace SimsBabi.Core.Online
                     case "rond": plan.Round(Kind<Ground>(words[1]), Number(words, 2), Number(words, 3), Number(words, 4)); break;
                     case "objet": plan.Put(words[1], Number(words, 2), Number(words, 3), Number(words, 4), Sign(words[5])); break;
                     case "terrain": plan.Lot(Number(words, 1), Number(words, 2), Number(words, 3), Number(words, 4), Number(words, 5), new MapPoint(Number(words, 6), Number(words, 7))); break;
-                    // « magasin enseigne modèle x y lacet » : l'enseigne dit quel bâtiment remplacera le modèle provisoire.
+                    // « magasin clé modèle x y lacet » : la clé est celle de StoreLooks (Resources/grandes_surfaces.txt).
                     case "magasin": plan.Put(words[2], Number(words, 3), Number(words, 4), Number(words, 5)); break;
                     case "endroit": plan.Place(string.Join(" ", words, 3, words.Length - 3), Number(words, 1), Number(words, 2)); break;
                     case "pont":

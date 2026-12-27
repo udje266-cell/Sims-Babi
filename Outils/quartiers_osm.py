@@ -48,6 +48,23 @@ def read_sizes():
 
 
 SIZES = read_sizes()
+
+
+def read_stores():
+    """L'allure de chaque magasin d'après sa clé, et le relevé qui donne la clé d'un vrai magasin (il reste dans les outils)."""
+    looks, named = {}, {'adresse': {}, 'enseigne': {}}
+    for line in open(os.path.join(ASSETS, 'Resources', 'grandes_surfaces.txt'), encoding='utf8'):
+        part = line.strip().split(';')
+        if len(part) == 7 and line[0] != '#':
+            looks[part[0]] = {'model': part[1], 'name': part[2], 'w': float(part[3]), 'd': float(part[4]), 'parking': part[6]}
+    for line in open(os.path.join(HERE, 'grandes_surfaces.txt'), encoding='utf8'):
+        part = line.strip().split(';')
+        if len(part) == 3 and part[0] in named:
+            named[part[0]][part[1]] = part[2]
+    return looks, named
+
+
+STORES, NAMED = read_stores()
 WORO = {'cocody': 'woro', 'treichville': 'woro_bleu', 'yopougon': 'woro_bleu', 'adjame': 'woro_vert', 'attecoube': 'woro_vert', 'marcory': 'woro_vert', 'koumassi': 'woro_vert',
         'abobo': 'woro_beige', 'port-bouet': 'woro_bande', 'bingerville': 'woro_orange', 'plateau': 'taxi'}
 
@@ -168,8 +185,8 @@ class Knots:
 
 
 class Plan:
-    def __init__(self, id, recipe, folder, estate, lots, stores=(), grow=0):
-        self.grow = grow
+    def __init__(self, id, recipe, folder, estate, lots, stores=(), grow=0, parking=True):
+        self.grow, self.parking = grow, parking
         self.id, self.r, self.estate, self.sold = id, recipe, estate, lots
         self.commune = id.split('/')[0]
         self.dice = random.Random(id)
@@ -686,29 +703,29 @@ class Plan:
     # ------------------------------------------------------------ Commerces et parcelles
 
     def stores(self, stores):
-        """Les vrais supermarchés des environs, du bon côté : 24 x 16 m, le bâtiment au fond et un parking devant."""
+        """Les supermarchés et centres des environs, du bon côté, à la taille de grandes_surfaces.txt : le parking devant, s'il tient."""
         lat, lon = self.r['lieu']
         a = math.radians(self.r.get('angle', 0))
         for key, slat, slon in stores:
             x, y = (slon - lon) * 111320 * math.cos(math.radians(lat)), (slat - lat) * 110570
             x, y = x * math.cos(a) + y * math.sin(a), y * math.cos(a) - x * math.sin(a)
             gx, gy = max(0, min(self.w, self.x.to(x))), max(0, min(self.d, self.y.to(y)))
-            best = self.near(gx, gy, 24, 16, .2, runs='DTR')
+            look = STORES[key]
+            w, d = look['w'], look['d']
+            deep = 8 if look['parking'] and self.parking else 0
+            wide = max(w, SIZES[look['parking']][0]) if deep else w
+            best = self.near(gx, gy, wide, d + deep, .2, runs='DTR')
             if not best:
-                print(f'   {self.id} : pas de place pour le magasin {key}')
-                continue
+                raise NoRoom(f'{self.id} : pas de place pour {key}', key)
             _, px, py, yaw, front = best
-            self.take(px, py, 24, 16, yaw)
-            bx, by = turn(0, 2.9, yaw)
-            cx, cy = turn(0, -5., yaw)
-            w, d = (24, 5.6) if yaw in (0, 180) else (5.6, 24)
-            self.zone('Paving', px + cx - w / 2, py + cy - d / 2, px + cx + w / 2, py + cy + d / 2)
-            self.shops.append((key, 'mairie_adjame', px + bx, py + by, yaw))
-            for i, car in enumerate(('voiture', 'taxi', 'voiture')):
-                dx, dy = turn((-9, -5.6, 9)[i], -4.9, yaw)
-                self.put(car, px + dx, py + dy, yaw + 180 * (i % 2))
-            ex, ey = turn(1.5, -3.6, yaw)
-            self.places.append(('Le supermarché' if not key.startswith('mall') else 'Le centre commercial', px + ex, py + ey))
+            self.take(px, py, wide, d + deep, yaw)
+            bx, by = turn(0, deep / 2, yaw)
+            if deep:
+                cx, cy = turn(0, -d / 2, yaw)
+                self.shops.append(('-', look['parking'], px + cx, py + cy, yaw))
+            self.shops.append((key, look['model'], px + bx, py + by, yaw))
+            ex, ey = turn(1.5, deep / 2 - d / 2 - 1.2, yaw)
+            self.places.append((look['name'], px + ex, py + ey))
 
     def heart(self):
         """Le carrefour principal."""
@@ -1069,7 +1086,7 @@ class Plan:
                 raise NoRoom(f'{self.id} : parcelle {n + 1} sans accès')
             doors.append(lot[:5] + door)
         self.lots = doors
-        places = [('Le carrefour' if not self.estate else 'La rue principale',) + self.spawn] + self.places
+        places = [('Le carrefour' if not self.estate else 'La rue principale',) + self.spawn] + sorted(self.places, key=lambda p: p[0] not in {look['name'] for look in STORES.values()})
         self.places = []
         for name, x, y in places[:7]:
             spot = snap(max(1, min(self.w - 1, x)), max(1, min(self.d - 1, y)), 9.)
@@ -1117,7 +1134,7 @@ class Plan:
         out += [f'sol {g} {n(a)} {n(b)} {n(c)} {n(d)} 0' for g, a, b, c, d in self.strips]
         out += [f'pont {kind} {n(width)} {sign} ' + ' '.join(n(p) for p in points) for kind, width, sign, points in self.decks]
         out += [f'objet {m} {n(x)} {n(y)} {n(yaw)} {sign}' for m, x, y, yaw, sign in self.props]
-        out += [f'magasin {k} {m} {n(x)} {n(y)} {n((yaw + 180) % 360 - 180)}' for k, m, x, y, yaw in self.shops]
+        out += [f'objet {m} {n(x)} {n(y)} {n((yaw + 180) % 360 - 180)} -' if k == '-' else f'magasin {k} {m} {n(x)} {n(y)} {n((yaw + 180) % 360 - 180)}' for k, m, x, y, yaw in self.shops]
         out += ['terrain ' + ' '.join(n(v) for v in lot) for lot in self.lots]
         out += [f'endroit {n(x)} {n(y)} {name}' for name, x, y in self.places]
         return '\n'.join(out)
@@ -1145,10 +1162,13 @@ def nearby(folder, id):
         return []
     found = []
     for shop in sorted(json.load(open(path, encoding='utf8')), key=lambda s: s['m']):
-        key = shop['k'].lower().replace(' ', '_')
-        if key == 'mall':
-            key = 'mall_' + re.sub(r'[^a-z0-9]+', '_', unicodedata.normalize('NFD', shop['n'].lower()).encode('ascii', 'ignore').decode())
-        if shop['q'] == id and shop['m'] <= 900 and key not in [f[0] for f in found]:
+        if shop['q'] != id or shop['m'] > 900:
+            continue
+        # Le nom exact d'abord, l'enseigne ensuite.
+        key = NAMED['adresse'].get(shop['n']) or NAMED['enseigne'].get(shop['k'])
+        if not key:
+            print(f"   {id} : {shop['n']} n'a pas de clé dans grandes_surfaces.txt")
+        elif key not in [f[0] for f in found]:
             found.append((key, shop['lat'], shop['lon']))
     return found[:2]
 
@@ -1167,23 +1187,29 @@ def main():
     for id, recipe in RECIPES.items():
         if only and id not in only:
             continue
-        near, grow = [] if areas[id][0] else nearby(folder, id), 0
+        near, grow, parking = [] if areas[id][0] else nearby(folder, id), 0, True
         # Un magasin ne prend jamais la place d'une parcelle à vendre.
         while True:
             try:
-                plan = Plan(id, recipe, folder, *areas[id], near, grow)
+                plan = Plan(id, recipe, folder, *areas[id], near, grow, parking)
                 break
             except NoRoom as problem:
                 plan = None
-                # D'abord des pâtés un peu plus longs, puis un magasin de moins.
+                # D'abord des pâtés un peu plus longs, puis pas de parking, puis un magasin de moins.
                 grow += 1
                 if grow > 3 and not near:
                     print('ABANDON', problem)
                     break
-                if grow > 3:
-                    near, grow = near[:-1], 0
+                if grow > 3 and parking:
+                    grow, parking = 0, False
+                elif grow > 3:
+                    gone = problem.args[1] if len(problem.args) > 1 else near[-1][0]
+                    print(f'   {id} : {gone} ne tient pas')
+                    near, grow, parking = [shop for shop in near if shop[0] != gone], 0, True
         if not plan:
             continue
+        if near:
+            print(f"   {id} : {', '.join(k for k, *_ in near)}{'' if parking else ', sans parking'}")
         done[id] = plan.write()
         print(f'{id} : {plan.w} x {plan.d} m, {plan.placed} maisons, {len(plan.props)} objets, {len(plan.zones)} sols')
     head = '# Rues des quartiers et des cités. Données © les contributeurs d\'OpenStreetMap, licence ODbL. Générées par Outils/quartiers_osm.py.\n'

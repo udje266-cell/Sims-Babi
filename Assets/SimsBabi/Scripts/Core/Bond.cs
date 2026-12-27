@@ -218,6 +218,18 @@ namespace SimsBabi.Core
             return topics;
         }
 
+        /// <summary>Dans la rue : rien qui demande une cuisine, ni une plainte pour le bruit.</summary>
+        public List<Topic> TopicsOutside(Bond bond) => TopicsFor(bond).FindAll(topic => topic.Meals == 0 && !topic.IsHarsh);
+
+        /// <summary>Croisé dans la rue (voir Strolls) : le voisin réagit tout de suite.</summary>
+        public bool SayOutside(Bond bond, Topic topic)
+        {
+            if (bond == null || topic == null || !TopicsOutside(bond).Contains(topic) || Refuse(WhyCannotSay(bond, topic))) return false;
+            bond.HasMet = true;
+            Settle(bond, topic);
+            return true;
+        }
+
         /// <summary>Null si on peut aborder ce sujet, sinon la raison, assez courte pour un bouton.</summary>
         public string WhyCannotSay(Bond bond, Topic topic)
         {

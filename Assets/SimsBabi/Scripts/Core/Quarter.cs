@@ -123,7 +123,7 @@ namespace SimsBabi.Core
         public int Unread { get; private set; }
 
         int Today => world.Clock.Day;
-        static int RankOf(Neighbour neighbour)
+        internal static int RankOf(Neighbour neighbour)
         {
             for (int i = 0; i < Neighbour.All.Count; i++)
                 if (Neighbour.All[i] == neighbour) return i;
@@ -169,7 +169,7 @@ namespace SimsBabi.Core
         }
 
         /// <summary>Il a quitté son ancienne adresse pour celle du joueur.</summary>
-        bool LivesWithPlayer(Neighbour neighbour) => world.Household.Has(neighbour);
+        internal bool LivesWithPlayer(Neighbour neighbour) => world.Household.Has(neighbour);
 
         static string Capital(string text) => text.Substring(0, 1).ToUpperInvariant() + text.Substring(1);
 

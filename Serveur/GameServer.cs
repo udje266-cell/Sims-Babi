@@ -576,7 +576,8 @@ namespace SimsBabi.Server
                 case ActionKind.TakePerk: world.Dreams.Take(Perk.Find(action.Text)); break;
                 case ActionKind.ReadNews: world.Quarter.MarkRead(); break;
                 case ActionKind.SayToNeighbour:
-                    if (player.Host == null && player.Instance == null) world.Neighbours.Say(Topic.Find(action.Text), Household.At(action.Value - 1));
+                    if (player.Instance != null) SayInStreet(player, Household.At(action.Value - 1), Topic.Find(action.Text));
+                    else if (player.Host == null) world.Neighbours.Say(Topic.Find(action.Text), Household.At(action.Value - 1));
                     break;
                 case ActionKind.CallNeighbour:
                 case ActionKind.InviteNeighbour:

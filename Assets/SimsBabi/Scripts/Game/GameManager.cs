@@ -35,6 +35,7 @@ namespace SimsBabi.Game
         StreetHouses houses;
         LightsView lights;
         StreetCrowd crowd;
+        StreetNeighbours strollers;
         StreetHud streetHud;
         HomeScene home, visit, tour;
         GameObject tourBar;
@@ -77,6 +78,7 @@ namespace SimsBabi.Game
 
             Shop.Load(Resources.Load<TextAsset>("commerces").text);
             AreaFile.Load(Resources.Load<TextAsset>("quartiers").text);
+            StoreLooks.Load(Resources.Load<TextAsset>("grandes_surfaces").text);
             shapes = new Shapes(baseMaterial);
             gameCamera.fieldOfView = 42f;
             cameraRig = gameCamera.gameObject.AddComponent<CameraRig>();
@@ -117,6 +119,9 @@ namespace SimsBabi.Game
             crowd = CreateChild<StreetCrowd>("Passants");
             crowd.transform.SetParent(street.transform, false);
             crowd.Initialize(communeId, shapes);
+            strollers = CreateChild<StreetNeighbours>("Voisins");
+            strollers.transform.SetParent(street.transform, false);
+            strollers.Initialize(client, communeId, shapes);
             houses = CreateChild<StreetHouses>("Maisons");
             houses.transform.SetParent(street.transform, false);
             houses.Initialize(street, shapes);
@@ -487,6 +492,7 @@ namespace SimsBabi.Game
             lights.Tick(client.Now);
             houses.Tick(client);
             crowd.Tick(client.Now, clock.HourOfDay, cameraRig.Target);
+            strollers.Tick(streetHud.Strollers.Talking, cameraRig.Target);
             streetHud.Tick(clock);
             foreach (CarView car in cars.Values) car.Tick(client.Now, IsDark(clock.HourOfDay));
             Vector3 follow = avatars.TryGetValue(client.PlayerId, out AvatarView me) ? me.transform.position : cameraRig.Target;
@@ -500,6 +506,7 @@ namespace SimsBabi.Game
             foreach (AvatarView avatar in avatars.Values) avatar.Tick(client.Now, plan, gameCamera, labelScale, CarOf(avatar));
             streetHud.Maquis.Tick(gameCamera, labelScale);
             streetHud.Places.Tick(gameCamera, labelScale);
+            streetHud.Strollers.Tick(strollers, gameCamera, labelScale);
             streetHud.Kiosks.Tick(gameCamera, labelScale);
             streetHud.Doors.Tick(gameCamera, labelScale);
             streetHud.Lots.Tick(gameCamera, labelScale);

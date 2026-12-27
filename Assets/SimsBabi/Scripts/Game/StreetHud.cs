@@ -31,6 +31,7 @@ namespace SimsBabi.Game
         public GameObject Root { get; }
         public MaquisMenu Maquis { get; }
         public PlaceMenu Places { get; }
+        public StrollMenu Strollers { get; }
         public KioskMenu Kiosks { get; }
         public DoorMenu Doors { get; }
         public LotMenu Lots { get; }
@@ -124,6 +125,7 @@ namespace SimsBabi.Game
             Kiosks = new KioskMenu(outside, client);
             Doors = new DoorMenu(outside, client, openBusiness);
             Places = new PlaceMenu(outside, client, shapes);
+            Strollers = new StrollMenu(outside, client);
             Lots = new LotMenu(outside, client);
             Cars = new CarMenu(outside, client);
             areas = new AreaMenu(outside, client);

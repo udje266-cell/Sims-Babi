@@ -205,7 +205,7 @@ namespace SimsBabi.Core.Online
             .Put("parasol", 28, 33, 0).Put("parasol", 34, 32.6f, 20).Put("parasol", 39, 33, 50).Put("parasol", 48, 32.6f, 0).Put("parasol", 56, 33, 30)
             // Vieux immeubles à balcons.
             .Put("immeuble_balcons", 8, 30, 0).Put("immeuble_balcons", 8, 42, 180).Put("immeuble_balcons", 9, 11, 180).Put("mairie_treichville", 40, 3.5f, 180).Put("boutique_boulangerie", 55, 4.5f, 180)
-            .Police("Treichville", 78, 30, 0).Put("immeuble_balcons", 78, 8, 180)
+            .Police("Treichville", 78, 30, 0).Put("immeuble_balcons", 78, 8, 180).Put("king_cache", 91.5f, 6, 180)
             .Put("mosquee_carree", 80, 41, 0)
             // Rue 12.
             .Maquis(37, 13, 180, "le_12_bar").Put("tablee", 45, 15, 0).Put("tablee", 49, 13.5f, 0).Put("gril", 55, 15.5f, 0).Put("garbadrome", 69, 13, 180, "garba_choco")
@@ -264,7 +264,7 @@ namespace SimsBabi.Core.Online
             .Zone(Tiles, 6, 43, 34, 66).Zone(Grass, 9, 46, 16, 63).Zone(Grass, 24, 46, 31, 63).Put("monument", 20, 55, 0, "place_espoir")
             .Put("banc", 20, 47, 0).Put("banc", 17.5f, 62, 180).Put("banc", 22.5f, 62, 180).Put("arbre", 12, 50, 0).Put("arbre", 12, 59, 70).Put("arbre", 28, 50, 120).Put("arbre", 28, 59, 30)
             // Le grand marché.
-            .Put("halle", 69, 55, 0, "marche_koumassi").Put("etals_vivres", 54, 46.5f, 0).Put("etals_vivres", 84, 46.5f, 0).Put("parasol", 62, 46, 0).Put("parasol", 75, 46, 30).Put("parasol", 51, 53, 0).Put("parasol", 51, 57, 40)
+            .Put("cite_deja", 53, 65.5f, 90).Put("halle", 69, 55, 0, "marche_koumassi").Put("etals_vivres", 54, 46.5f, 0).Put("etals_vivres", 84, 46.5f, 0).Put("parasol", 62, 46, 0).Put("parasol", 75, 46, 30).Put("parasol", 51, 53, 0).Put("parasol", 51, 57, 40)
             // Le Djassa.
             .Put("panneau", 53, 28.5f, 0, "djassa").Market(53, 9, 3, 3, "etals_telephones").Put("kiosque", 83, 25, 0, "mandarine").Put("kiosque", 88, 25, 0, "vague").Put("garbadrome", 86, 12, 90, "garba_50").Put("tablee", 82, 10, 0).Put("tablee", 82, 14, 0)
             // Les ateliers : on expose dehors.
