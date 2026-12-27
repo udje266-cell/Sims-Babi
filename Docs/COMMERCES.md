@@ -145,6 +145,40 @@ Emplacements : © les contributeurs d'OpenStreetMap, relevé du 27 décembre 202
 
 Déjà fixés ou validés : Rond-Point, Baleine Déco, Hyper Hâte, Galaxie Yop, La Plasse, Cap Sous, Cap Perdu, Babi Mall, Primo Center. Les autres noms sont proposés.
 
+### Allure suivie et modèles
+
+Quelle allure pour quel magasin : `Resources/grandes_surfaces.txt` (enseigne ou nom exact → modèle, nom, taille en mètres, parking). Modèles : `Outils/blender/supermarches.py` et `centres.py`. Les photos ont servi de référence ; aucune n'est dans le jeu. Noms, dessins et slogans sont inventés.
+
+| Dans le jeu | Taille (m, trottoir compris) | Photo suivie | Ce qui est repris, ce qui est composé |
+|---|---|---|---|
+| Super Eux | 24 x 16 | https://www.koaci.com/article/2021/04/13/cote-divoire/societe/cote-divoire-plateau-super-u-flambant-neuf-et-chasse-aux-vendeurs-ambulants_150233.html (Plateau) | Pierre blanche, soubassement gris, vague de béton, bande bleue, lettres sur deux rues, antennes. |
+| Oh Champ | 24 x 16 | https://www.koaci.com/article/2022/06/14/cote-divoire/economie/cote-divoire-le-groupe-auchan-lance-ses-activites-a-cocody-et-promet-promouvoir-les-productions-agricoles-locales_160774.html (Cocody) | Panneaux blancs, piliers rouges, étage vert olive et blanc, bandeau de slogan. |
+| Mon Oh Champ | 12 x 10 | Photo d'un Auchan de la recherche, page et ville non notées | Bandeau gris en panneaux, poteaux orangés, débord de toit. Taille composée. |
+| Rond-Point Marché | 24 x 16 | https://news.abidjan.net/articles/713700/publireportage-grande-distribution-carrefour-market-ouvre-a-la-riviera-golf-ambassade | Haut bandeau blanc, lettres rouges, verre sombre. |
+| Rond-Point | 38 x 22 | Vue de haut de PlaYce Marcory, page non notée ; façade : https://news.abidjan.net/articles/574296/grande-distribution-cfao-retail-carrefour-devient-playce-marcory | Murs gris obliques, entrée noire penchée, lettres sur le toit. |
+| Super Écho | 24 x 16 | https://news.abidjan.net/articles/698796/cote-divoire-ouverture-dun-3e-supermarche-supeco-a-yopougon et https://www.cfaogroup.com/en/cfao-consumer-retail-opening-of-the-5th-supeco-in-cote-divoire | Jaune, soubassement noir, auvent de verre, réclames. |
+| Casse-Noix | 24 x 16 | https://www.financialafrik.com/2016/12/16/cote-divoire-prosuma-lance-son-deuxieme-supermarche-casino-mandarine/ | Prune, store orange, piliers orange. |
+| Cash Sans Cœur | 24 x 16 | https://groupeprosuma.com/en/?p=278 (magasin non nommé) | Toit de tôle sur poutres, vitres hautes, frise rouge, panneaux verts, grand panneau jaune, kiosque. |
+| Hyper Hâte | 38 x 22 | https://groupeprosuma.com/en/?p=278 et https://mercureinternationalgroup.com/en/actualites/superhayatt-abidjan-74 (Cap Sud) | Bardage bleu, lettres sur charpente, tour de verre, aile rouge, portique de tubes. |
+| Bon Pris | 12 x 10 | https://sagaciresearch.com/?p=29528 (Adjamé Liberté) | Mur jaune en trois pans, soubassement bleu et rouge, grilles. L'abeille de la vraie enseigne n'est pas reprise. |
+| Cocorico Mall | 34 x 22 | https://www.koaci.com/article/2020/10/16/cote-divoire/politique/cote-divoire-cocody-angre-kokoh-mall-nest-pas-la-propriete-du-porte-parole-du-rhdp-kobenan-adjoumani_145924.html (chantier) et https://www.cfaogroup.com/en/cfao-consumer-retail-opens-a-new-carrefour-market-store-in-cote-divoire/ (entrée) | Six niveaux, angles coupés, mur de verre, lames noires. Le haut fini est composé. |
+| C'est D'ici | 12 x 10 | Intérieur seulement : https://news.abidjan.net/articles/617663/ceremonie-douverture-du-magasin-demi-gros-vge-de-cdci | Couleurs et cartons empilés. Façade composée. |
+| La Plasse Palmeraie | 40 x 22 | Extérieur : sans photo trouvée | Même famille que La Plasse. Ouvert le 29 juin 2017, 29 000 m² en tout : https://www.toyota-tsusho.com/english/press/detail/170704_003995.html |
+| La Djembé | 32 x 20 | Sans photo trouvée | Supermarché en bas, une quinzaine de boutiques, étage de bureaux (goafricaonline, résumé). Façade composée. |
+| Hyper Eux | 38 x 22 | Sans photo trouvée | Composé, sur le modèle du Super Eux. Il occupe un supermarché rénové des Deux-Plateaux : https://www.mercureinternationalgroup.com/en/mimtv/inauguration-du-premier-hyper-u-dafrique-100 |
+| Sokossé (24 x 16), King Cache et Cité Déjà (12 x 10), Cash Eux, Leader Prise et Baleine Déco (24 x 16) | | Sans photo trouvée | Composé, non vérifié. |
+| Jardin Placé (32 x 20), Le Pentagone (30 x 30), Cercle Center (26 x 22), Mall Z Presque 5 (26 x 20), Hyper Hâte du Plateau (24 x 16), Galerie du Parking (28 x 20) | | Sans photo trouvée | Composé, non vérifié. |
+| Petites galeries (Je Cède, Wakoubouée, Dokui, Gros Bazar, Centre Éméché, Coup de Soleil, Riviera 3, King Sommeil Market, Cité Malle) | 24 x 15 | Sans photo trouvée | Un seul modèle commun, « Galerie ». Composé. |
+
+Les vrais hypermarchés et centres sont plus grands : dans le jeu, ils sont ramenés à 40 m de large au plus.
+
+Posés dans les plans de communes, là où il y avait de la place : King Cache à Treichville, Cité Déjà à Koumassi. Ailleurs, je n'ai pas trouvé de place nette au bord d'une rue sans déplacer un bâtiment. Les autres magasins attendent les plans des quartiers.
+
+Pour y entrer comme à Tombola :
+1. une ligne « magasin » par enseigne dans `commerces.txt` ; mais rayons et articles appartiennent aujourd'hui à un seul magasin : il faut pouvoir les partager, avec un prix par enseigne.
+2. un plan intérieur commun dans `StreetPlans.cs` (rayons, caisses, sortie, comme `GalaxieYop`), dont seule l'enseigne change.
+3. une porte dans la rue : un lieu (`StreetPlace`) devant chaque façade, que `Shop.At` relie au magasin ; le serveur gère ensuite stock, panier et caisse comme pour Tombola.
+
 ## Sources
 
 1. https://www.financialafrik.com/2018/11/23/cote-divoire-inauguration-du-centre-commercial-cosmos-le-nouveau-temple-de-la-consommation-a-abidjan

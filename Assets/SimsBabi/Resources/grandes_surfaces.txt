@@ -1,0 +1,47 @@
+# Supermarchés et centres commerciaux : quelle allure pour quel magasin du relevé. Modifiable sans toucher au code.
+# Les tailles sont celles du modèle, trottoir compris, en mètres ; le parking est un modèle à part, posé devant (8 m de profondeur).
+# enseigne ; nom de l'enseigne dans le relevé (champ k) ; modèle ; nom dans le jeu ; largeur ; profondeur ; hauteur ; parking
+enseigne;Super U;super_eux;Super Eux;24;16;12.4;parking_24
+enseigne;Hyper U;hyper_eux;Hyper Eux;38;22;9.4;parking_40
+enseigne;Cash Ivoire U;cash_eux;Cash Eux;24;16;8;parking_24
+enseigne;Auchan;oh_champ;Oh Champ;24;16;9.6;parking_24
+enseigne;My Auchan;mon_oh_champ;Mon Oh Champ;12;10;6.1;
+enseigne;Carrefour;rond_point_hyper;Rond-Point;38;22;10.9;parking_40
+enseigne;Carrefour Market;rond_point_marche;Rond-Point Marché;24;16;8.4;parking_24
+enseigne;Supeco;super_echo;Super Écho;24;16;7.9;parking_24
+enseigne;Casino;casse_noix;Casse-Noix;24;16;8.2;parking_24
+enseigne;Sococe;sokosse;Sokossé;24;16;8.4;parking_24
+enseigne;Cash Center;cash_sans_coeur;Cash Sans Cœur;24;16;10.6;parking_24
+enseigne;Leader Price;leader_prise;Leader Prise;24;16;8;parking_24
+enseigne;Citydia;cite_deja;Cité Déjà;12;10;9.4;
+enseigne;CDCI;cest_dici;C'est D'ici;12;10;7.2;
+enseigne;King Cash;king_cache;King Cache;12;10;12.4;
+enseigne;Bon Prix;bon_pris;Bon Pris;12;10;9.9;
+enseigne;Hayat;hyper_hate;Hyper Hâte;38;22;11.9;parking_40
+enseigne;Orca;baleine_deco;Baleine Déco;24;16;8;parking_24
+# adresse ; nom exact du magasin dans le relevé (champ n), qui passe avant son enseigne ; le reste comme au-dessus
+adresse;Cap Nord;cap_perdu;Cap Perdu;26.4;11.6;10;parking_24
+adresse;Galerie Le Jeceda;galerie_marchande;Galerie Je Cède;24;15;8.7;parking_24
+adresse;Centre Commercial Wakouboué;galerie_marchande;Galerie Wakoubouée;24;15;8.7;parking_24
+adresse;Centre Commercial La Djibi;la_djembe;La Djembé;32;20;10.7;parking_40
+adresse;BIG Bazard;galerie_marchande;Gros Bazar;24;15;8.7;parking_24
+adresse;Superette du Dokui;boutique_superette;Supérette du Dokui;8.4;6.2;5.8;
+adresse;PlaYce Marcory;la_plasse;La Plasse;30;15.6;12.6;parking_40
+adresse;King soleil market;galerie_marchande;King Sommeil Market;24;15;8.7;parking_24
+adresse;Centre comercial Polygone;le_pentagone;Le Pentagone;30;30;17.6;parking_40
+adresse;Centre Commercial du Dokui;galerie_marchande;Galerie du Dokui;24;15;8.7;parking_24
+adresse;Abidjan Mall;babi_mall;Babi Mall;35;15.8;15;parking_40
+adresse;Centre Commercial Cap Sud;cap_sous;Cap Sous;42;16;11.8;parking_40
+adresse;Prima Center;primo_center;Primo Center;20.4;11;14;parking_24
+adresse;Square Center;cercle_center;Cercle Center;26;22;16.4;parking_24
+adresse;Centre Commercial Emero;galerie_marchande;Centre Éméché;24;15;8.7;parking_24
+adresse;Galerie du Parc;galerie_du_parking;Galerie du Parking;28;20;14;parking_40
+adresse;Cosmos Yopougon;galaxie_yop;Galaxie Yop;28.4;15.6;11.5;parking_40
+adresse;Centre commercial du soleil;galerie_marchande;Centre Coup de Soleil;24;15;8.7;parking_24
+adresse;Kokoh Mall;cocorico_mall;Cocorico Mall;34;22;24.7;parking_40
+adresse;Mall Z4;mall_z_presque_5;Mall Z Presque 5;26;20;13.7;parking_24
+adresse;Playce Palmeraie;la_plasse_palmeraie;La Plasse Palmeraie;40;22;9.9;parking_40
+adresse;Centre Commercial Riviera 3;galerie_marchande;Galerie de la Riviera 3;24;15;8.7;parking_24
+adresse;City Mall;galerie_marchande;Cité Malle;24;15;8.7;parking_24
+adresse;Garden Plaza;jardin_place;Jardin Placé;32;20;9.2;parking_40
+adresse;Centre commercial Nour-Al Hayat;hyper_hate_plateau;Hyper Hâte;24;16;27.6;parking_24

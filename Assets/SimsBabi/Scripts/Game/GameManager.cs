@@ -75,6 +75,7 @@ namespace SimsBabi.Game
             Screen.autorotateToLandscapeLeft = Screen.autorotateToLandscapeRight = true;
 
             Shop.Load(Resources.Load<TextAsset>("commerces").text);
+            StoreLooks.Load(Resources.Load<TextAsset>("grandes_surfaces").text);
             shapes = new Shapes(baseMaterial);
             gameCamera.fieldOfView = 42f;
             cameraRig = gameCamera.gameObject.AddComponent<CameraRig>();
