@@ -29,9 +29,21 @@ namespace SimsBabi.Server
         public const int Capacity = 30, CapacityForFriends = 36;
 
         public readonly List<Instance> Instances = new List<Instance>();
-        public Commune Commune { get; }
 
-        public District(Commune commune) => Commune = commune;
+        /// <summary>Une commune, un quartier ou une cité.</summary>
+        public Commune Commune { get; }
+        public Area Area => Commune as Area;
+
+        /// <summary>La tranche d'une cité, ou l'îlot d'un quartier.</summary>
+        public int Block { get; }
+
+        public District(Commune commune, int block = 1)
+        {
+            Commune = commune;
+            Block = block;
+        }
+
+        public string NameOf(Instance instance) => Area != null ? Area.StreetName(Block) : $"{Commune.Name} {instance.Number}";
 
         public Instance Choose(Account account)
         {

@@ -19,7 +19,7 @@ namespace SimsBabi.Core.Online
         /// <summary>Le modèle aux couleurs de la commune, ou null s'il n'y a pas de woro-woro.</summary>
         public static string File(string communeId)
         {
-            switch (communeId)
+            switch (Area.ParentId(communeId))
             {
                 case "cocody": return Yellow;
                 case "treichville":

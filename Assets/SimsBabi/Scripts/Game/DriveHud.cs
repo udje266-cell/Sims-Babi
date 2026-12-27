@@ -33,7 +33,7 @@ namespace SimsBabi.Game
         bool isAuto;
         bool isHelped = PlayerPrefs.GetInt(HelpKey, 1) == 1;
 
-        public DriveHud(RectTransform parent, OnlineClient client)
+        public DriveHud(RectTransform parent, OnlineClient client, AreaMenu areas)
         {
             this.client = client;
             RectTransform root = Ui.Fill(parent, "Au volant");
@@ -96,7 +96,7 @@ namespace SimsBabi.Game
             RectTransform side = Ui.Fill(parent, "Passager");
             passenger = side.gameObject;
             AddExit(side, new Vector2(-Ui.Margin, 144f));
-            gps = new Gps(parent, client);
+            gps = new Gps(parent, client, areas);
             SetAuto(false);
             driver.SetActive(false);
             passenger.SetActive(false);
@@ -225,7 +225,7 @@ namespace SimsBabi.Game
                 signText.text = "Limite de ta commune";
                 return;
             }
-            signText.text = $"Vers {client.World.City.Find(next.To).Name}";
+            signText.text = $"Vers {client.World.City.FindPlace(next.To).Name}";
             if (next.To == prepared) return;
             // Le plan de la commune suivante se calcule avant d'y arriver, sans gêner l'image.
             string coming = prepared = next.To;

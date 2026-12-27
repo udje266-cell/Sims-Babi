@@ -7,16 +7,24 @@ namespace SimsBabi.Game
 {
     /// <summary>
     /// Dessine un objet dans son propre repère (façade vers -Z), puis le pose à sa place dans la rue.
-    /// Tout passe par deux matériaux : la palette de couleurs et la planche d'enseignes.
+    /// Tout passe par trois matériaux : la palette de couleurs et les deux planches d'enseignes, celle des communes et celle des quartiers.
     /// </summary>
     public sealed class Sculptor
     {
         const int PaletteColumns = 8;
 
-        static Dictionary<string, Rect> signs;
+        static readonly string[] Boards = { "enseignes", "enseignes_quartiers" };
+        static Dictionary<string, BoardSign> signs;
+
+        struct BoardSign
+        {
+            public int Board;
+            public Rect Place;
+        }
 
         readonly MeshBuilder builder;
-        readonly Material palette, signBoard;
+        readonly Material palette;
+        readonly Material[] signBoards = new Material[Boards.Length];
         Vector3 origin;
         Quaternion rotation = Quaternion.identity;
 
@@ -24,7 +32,7 @@ namespace SimsBabi.Game
         {
             this.builder = builder;
             palette = shapes.GetMaterial(Color.white, "palette");
-            signBoard = shapes.GetMaterial(Color.white, "enseignes");
+            for (int i = 0; i < Boards.Length; i++) signBoards[i] = shapes.GetMaterial(Color.white, Boards[i]);
         }
 
         public void PlaceAt(Vector3 position, float yaw)
@@ -132,34 +140,36 @@ namespace SimsBabi.Game
         /// <summary>Enseigne tournée vers -Z, à la largeur donnée ; la hauteur suit les proportions de l'image.</summary>
         public void Sign(string id, float x, float y, float z, float width, float yaw = 0f)
         {
-            Rect uv = FindSign(id);
+            BoardSign sign = FindSign(id);
+            Rect uv = sign.Place;
             float height = width * uv.height / uv.width;
             Quaternion turn = Quaternion.Euler(0f, yaw, 0f);
             var center = new Vector3(x, y, z);
             Vector3 right = turn * Vector3.right * width / 2f, up = Vector3.up * height / 2f;
-            builder.Face(signBoard, ToWorld(center - right - up), ToWorld(center - right + up), ToWorld(center + right + up), ToWorld(center + right - up),
+            builder.Face(signBoards[sign.Board], ToWorld(center - right - up), ToWorld(center - right + up), ToWorld(center + right + up), ToWorld(center + right - up),
                 new Vector2(uv.x, uv.y), new Vector2(uv.x, uv.y + uv.height), new Vector2(uv.x + uv.width, uv.y + uv.height), new Vector2(uv.x + uv.width, uv.y));
         }
 
         /// <summary>Hauteur d'une enseigne dessinée à cette largeur.</summary>
         public static float SignHeight(string id, float width)
         {
-            Rect uv = FindSign(id);
+            Rect uv = FindSign(id).Place;
             return width * uv.height / uv.width;
         }
 
-        /// <summary>Place d'une enseigne sur la planche, qui est carrée.</summary>
-        static Rect FindSign(string id)
+        /// <summary>La planche d'une enseigne et sa place dessus. Les planches sont carrées.</summary>
+        static BoardSign FindSign(string id)
         {
             if (signs == null)
             {
-                signs = new Dictionary<string, Rect>();
-                foreach (string line in Resources.Load<TextAsset>("Textures/enseignes_plan").text.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries))
-                {
-                    string[] parts = line.Trim().Split(' ');
-                    float Number(int i) => float.Parse(parts[i], CultureInfo.InvariantCulture);
-                    signs.Add(parts[0], new Rect(Number(1), Number(2), Number(3), Number(4)));
-                }
+                signs = new Dictionary<string, BoardSign>();
+                for (int board = 0; board < Boards.Length; board++)
+                    foreach (string line in Resources.Load<TextAsset>($"Textures/{Boards[board]}_plan").text.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        string[] parts = line.Trim().Split(' ');
+                        float Number(int i) => float.Parse(parts[i], CultureInfo.InvariantCulture);
+                        signs.Add(parts[0], new BoardSign { Board = board, Place = new Rect(Number(1), Number(2), Number(3), Number(4)) });
+                    }
             }
             return signs[id];
         }

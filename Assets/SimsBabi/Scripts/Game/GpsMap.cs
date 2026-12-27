@@ -17,6 +17,7 @@ namespace SimsBabi.Game
         readonly RectTransform parent;
         readonly OnlineClient client;
         readonly Gps gps;
+        readonly AreaMenu areas;
         RectTransform root, frame, content, side, car, goal;
         StreetPlan plan;
         Spot home;
@@ -27,11 +28,12 @@ namespace SimsBabi.Game
         int zoom;
         bool isElsewhere;
 
-        public GpsMap(RectTransform parent, OnlineClient client, Gps gps)
+        public GpsMap(RectTransform parent, OnlineClient client, Gps gps, AreaMenu areas)
         {
             this.parent = parent;
             this.client = client;
             this.gps = gps;
+            this.areas = areas;
         }
 
         bool CanChoose => client.Trip == null;
@@ -50,7 +52,7 @@ namespace SimsBabi.Game
             zoom = 0;
             root = MapScreen.Cover(parent, "Carte", out RectTransform page);
             root.GetComponent<Image>().color = Back;
-            Ui.Label(page, new Rect(32f, 6f, 700f, Ui.Touch), client.World.City.Find(commune).Name, Ui.Title);
+            Ui.Label(page, new Rect(32f, 6f, 700f, Ui.Touch), client.World.City.FindPlace(commune).Name, Ui.Title);
             view = new Vector2(Ui.Width - Side - 72f, Ui.Height - Header - Footer);
             frame = Ui.Place(Ui.Rect(page, "Cadre"), new Rect(24f, Header, view.x, view.y));
             Legend(page);
@@ -64,6 +66,7 @@ namespace SimsBabi.Game
         public void Close()
         {
             if (root != null) UnityEngine.Object.Destroy(root.gameObject);
+            if (root != null) areas.Close();
             root = null;
         }
 
@@ -103,7 +106,7 @@ namespace SimsBabi.Game
             scroll.movementType = ScrollRect.MovementType.Clamped;
             plan = new StreetPlan(content, size, StreetMap.Of(commune), Border, Touch);
             float spot = zoom == 0 ? 32f : 40f;
-            plan.AddExits(Roads.Of(commune).Exits, id => client.World.City.Find(id).Name);
+            plan.AddExits(Roads.Of(commune).Exits, id => client.World.City.FindPlace(id).Name);
             // Ma maison d'abord : son nom a toujours la place.
             if (home != null) plan.AddSpots(new[] { home }, spot + 8f, true);
             plan.AddSpots(Spots.Of(commune), spot, true);
@@ -137,7 +140,7 @@ namespace SimsBabi.Game
 
         /// <summary>Ce que dit le haut de la fiche, sans les mètres : elle ne se redessine pas à chaque seconde.</summary>
         string TextNow() => client.Trip != null ? TripHud.Headline(client.Trip, client.World)
-            : gps.ChosenSpot != null ? gps.ChosenSpot.Name : gps.Chosen.Length > 0 ? client.World.City.Find(gps.Chosen).Name : "Où veux-tu aller ?";
+            : gps.ChosenSpot != null ? gps.ChosenSpot.Name : gps.Chosen.Length > 0 ? client.World.City.FindPlace(gps.Chosen).Name : "Où veux-tu aller ?";
 
         void DrawSide()
         {
@@ -181,7 +184,7 @@ namespace SimsBabi.Game
             if (isElsewhere)
             {
                 foreach (Commune other in client.World.City.Communes)
-                    if (other.Id != commune) communes.Add(other);
+                    if (other.Id != Area.ParentId(commune)) communes.Add(other);
                 int Steps(Commune other) => Roads.Between(commune, other.Id).Count;
                 communes.Sort((a, b) => Steps(a) != Steps(b) ? Steps(a).CompareTo(Steps(b)) : string.CompareOrdinal(a.Name, b.Name));
             }
@@ -191,7 +194,7 @@ namespace SimsBabi.Game
                 spots.AddRange(Spots.Of(commune));
             }
             bool hasChoice = gps.Chosen.Length > 0;
-            int count = spots.Count + communes.Count + (hasChoice ? 1 : 0), index = 0;
+            int count = spots.Count + communes.Count + (hasChoice ? 1 : 0) + (client.IsDriving ? 1 : 0), index = 0;
             RectTransform rows = Ui.Scroll(side, area, new Vector2(area.width, count * Row));
             void Add(string label, string note, string icon, Color tint, bool isChosen, Action onClick)
             {
@@ -204,6 +207,8 @@ namespace SimsBabi.Game
                 if (note.Length > 0) Ui.Label(row.transform, new Rect(area.width - 100f, 0f, 84f, Row - 8f), note, Ui.Small, isChosen ? Ui.Ink : Ui.Muted, TextAnchor.MiddleRight);
             }
             if (hasChoice) Add("Sans destination", "", "fermer", Ui.Red, false, () => Choose("", null));
+            // On s'y rend tout de suite, voiture arrêtée : ces rues ne sont pas sur la carte.
+            if (client.IsDriving) Add("Quartiers et cités", "", "maison", Ui.GoldEdge, false, areas.Open);
             foreach (Spot spot in spots)
                 Add(spot.Name, $"{Mathf.RoundToInt(StreetMap.Distance(lastCar, spot.Front))} m", StreetPlan.IconOf(spot.Kind), StreetPlan.ColorOf(spot.Kind), IsChosen(spot), () => Choose(commune, spot));
             foreach (Commune other in communes)

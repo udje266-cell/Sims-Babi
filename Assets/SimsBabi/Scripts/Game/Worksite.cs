@@ -13,9 +13,8 @@ namespace SimsBabi.Game
         /// <summary>Parpaings nus, avant l'enduit.</summary>
         public static readonly Color Block = new Color(0.6f, 0.59f, 0.57f);
 
-        public static void Build(MeshBuilder builder, World plan, Shapes shapes)
+        public static void Build(MeshBuilder builder, HouseGrid grid, BuildStage stage, Shapes shapes)
         {
-            HouseGrid grid = plan.Grid;
             int minX = grid.Width, minY = grid.Height, maxX = 0, maxY = 0;
             for (int x = 0; x < grid.Width; x++)
                 for (int y = 0; y < grid.Height; y++)
@@ -29,7 +28,7 @@ namespace SimsBabi.Game
             Material cement = shapes.GetMaterial(Cement, "crepi"), wood = shapes.GetMaterial(Wood);
             builder.Floor(shapes.GetMaterial(Earth, "laterite"), minX - 1.5f, minY - 2.5f, maxX + 2.5f, maxY + 1.5f, 0.005f);
             AddSupplies(builder, shapes, new Vector3(maxX + 1.4f, 0f, minY - 0.6f));
-            if (plan.Stage == BuildStage.Land)
+            if (stage == BuildStage.Land)
             {
                 AddStakes(builder, wood, shapes.GetMaterial(Cord), minX - 0.5f, minY - 0.5f, maxX + 0.5f, maxY + 0.5f);
                 return;
@@ -38,7 +37,7 @@ namespace SimsBabi.Game
             for (int x = minX; x <= maxX; x++)
                 for (int y = minY; y <= maxY; y++)
                     if (grid.IsIndoor(new Cell(x, y))) builder.Floor(cement, x - 0.5f, y - 0.5f, x + 0.5f, y + 0.5f, 0.012f, 1f);
-            if (plan.Stage == BuildStage.Foundations)
+            if (stage == BuildStage.Foundations)
             {
                 // Le premier rang de parpaings dessine déjà les pièces.
                 foreach (WallEdge wall in grid.Walls)
@@ -48,7 +47,7 @@ namespace SimsBabi.Game
                         wall.Vertical ? new Vector3(0.16f, CurbHeight, 1.16f) : new Vector3(1.16f, CurbHeight, 0.16f));
                 }
             }
-            if (plan.Stage == BuildStage.Roof) AddFrame(builder, grid, wood, shapes.GetMaterial(Sheet), minX, minY, maxX, maxY);
+            if (stage == BuildStage.Roof) AddFrame(builder, grid, wood, shapes.GetMaterial(Sheet), minX, minY, maxX, maxY);
         }
 
         static void AddStakes(MeshBuilder builder, Material wood, Material cord, float minX, float minY, float maxX, float maxY)

@@ -31,10 +31,12 @@ namespace SimsBabi.Game
         public MaquisMenu Maquis { get; }
         public KioskMenu Kiosks { get; }
         public DoorMenu Doors { get; }
+        public LotMenu Lots { get; }
         public CarMenu Cars { get; }
         public TripHud Trips { get; }
         readonly DriveHud driving;
         readonly TravelMenu travel;
+        readonly AreaMenu areas;
         readonly TravelMap map;
         readonly DeskScreen desk;
         readonly FishScreen fishing;
@@ -90,6 +92,7 @@ namespace SimsBabi.Game
                 friends.Close();
                 Cars.Close();
                 travel.Close();
+                areas.Close();
                 map.Open();
             });
             Ui.DockButton(auto, 1, "Trajet", "voiture", () =>
@@ -104,9 +107,11 @@ namespace SimsBabi.Game
             Maquis = new MaquisMenu(outside, client);
             Kiosks = new KioskMenu(outside, client);
             Doors = new DoorMenu(outside, client);
+            Lots = new LotMenu(outside, client);
             Cars = new CarMenu(outside, client);
-            driving = new DriveHud(outside, client);
-            travel = new TravelMenu(outside, client, Cars);
+            areas = new AreaMenu(outside, client);
+            driving = new DriveHud(outside, client, areas);
+            travel = new TravelMenu(outside, client, Cars, areas);
             Trips = new TripHud(outside, client, openRides);
             desk = new DeskScreen(outside, client);
             fishing = new FishScreen(outside, client);
@@ -215,6 +220,7 @@ namespace SimsBabi.Game
                 CloseCard();
                 Cars.Close();
                 travel.Close();
+                areas.Close();
                 friends.Close();
             }
             if (outside.gameObject.activeSelf == client.IsVisiting) outside.gameObject.SetActive(!client.IsVisiting);
@@ -222,6 +228,7 @@ namespace SimsBabi.Game
             purse.Tick(life, now);
             law.Tick(life);
             driving.Tick();
+            areas.Tick();
             desk.Tick();
             fishing.Tick();
             // Au volant, ni téléphone ni clavier : les pédales prennent leur place. Au guichet et à la pêche non plus.

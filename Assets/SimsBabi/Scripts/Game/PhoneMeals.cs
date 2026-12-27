@@ -42,8 +42,8 @@ namespace SimsBabi.Game
                 return true;
             }
             if (client.IsInStreet || client.IsVisiting || !world.HasHome) return false;
-            communeId = world.Commune.Id;
-            place = Doors.Of(StreetMap.Of(communeId), client.PlayerId);
+            communeId = world.StreetId;
+            place = Doors.HomeOf(world, client.PlayerId);
             return true;
         }
 

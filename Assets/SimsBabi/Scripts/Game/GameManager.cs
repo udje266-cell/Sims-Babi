@@ -451,6 +451,7 @@ namespace SimsBabi.Game
             streetHud.Maquis.Tick(gameCamera, labelScale);
             streetHud.Kiosks.Tick(gameCamera, labelScale);
             streetHud.Doors.Tick(gameCamera, labelScale);
+            streetHud.Lots.Tick(gameCamera, labelScale);
             streetHud.Cars.Tick(gameCamera, labelScale);
             streetHud.Trips.Tick(gameCamera, labelScale);
         }

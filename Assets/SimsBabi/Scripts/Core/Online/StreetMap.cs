@@ -127,7 +127,7 @@ namespace SimsBabi.Core.Online
         readonly bool[] blocked;
 
         internal StreetMap(string communeId, int width, int depth, MapPoint spawn, Ground baseGround,
-            IReadOnlyList<StreetZone> zones, IReadOnlyList<StreetProp> props, IReadOnlyList<StreetPlace> places)
+            IReadOnlyList<StreetZone> zones, IReadOnlyList<StreetProp> props, IReadOnlyList<StreetPlace> places, IReadOnlyList<Plot> lots = null)
         {
             CommuneId = communeId;
             Width = width;
@@ -152,6 +152,10 @@ namespace SimsBabi.Core.Online
                 }
                 Block(prop);
             }
+            // Les parcelles d'une cité sont clôturées, bâties ou non.
+            if (lots != null)
+                foreach (Plot lot in lots)
+                    if (lot.Width > 0f) Block(new StreetProp { X = lot.X, Y = lot.Y, Yaw = lot.Yaw }, lot.Width, lot.Depth);
         }
 
         // Position des trois chaises du modèle « tablee », vues depuis la table.
@@ -237,18 +241,23 @@ namespace SimsBabi.Core.Online
         /// <summary>Plus bas que la rue : on n'y marche pas.</summary>
         public static bool IsSunken(Ground ground) => IsWet(ground) || ground == Ground.Trench;
 
-        public static StreetMap Of(string communeId) => StreetPlans.Of(communeId);
+        /// <summary>Le plan d'une commune, d'un quartier ou d'une cité.</summary>
+        public static StreetMap Of(string communeId) => Area.IsArea(communeId) ? AreaPlans.Of(communeId) : StreetPlans.Of(communeId);
 
         void Block(StreetProp prop)
         {
             PropSize size = prop.Size;
-            if (size.BlockX <= 0f) return;
-            int reach = (int)Math.Ceiling(size.BlockX + size.BlockY + 1f);
+            if (size.BlockX > 0f) Block(prop, size.BlockX, size.BlockY);
+        }
+
+        void Block(StreetProp prop, float width, float depth)
+        {
+            int reach = (int)Math.Ceiling(width + depth + 1f);
             for (int x = Math.Max(0, (int)prop.X - reach); x < Math.Min(Width, prop.X + reach); x++)
                 for (int y = Math.Max(0, (int)prop.Y - reach); y < Math.Min(Depth, prop.Y + reach); y++)
                 {
                     MapPoint local = prop.ToLocal(x + 0.5f, y + 0.5f);
-                    if (Math.Abs(local.X) < size.BlockX / 2f + Margin && Math.Abs(local.Y) < size.BlockY / 2f + Margin) Block(x, y);
+                    if (Math.Abs(local.X) < width / 2f + Margin && Math.Abs(local.Y) < depth / 2f + Margin) Block(x, y);
                 }
         }
 

@@ -20,6 +20,8 @@ namespace SimsBabi.Core.Online
             ["maquis_tchin"] = "Le Tchin-Tchin", ["bar_duchesse"] = "La Duchesse", ["maquis_rondpoint"] = "Le Tourne-en-Rond", ["maquis_lagune"] = "Vue sur Lagune",
             ["le_12_bar"] = "Le 12 Bar", ["poisson_braise"] = "Poisson Braisé", ["pieds_eau"] = "Les Pieds dans l'Eau",
             ["garba_50"] = "Garba 50 Degrés", ["garba_choco"] = "Garba Choco", ["garba_deluxe"] = "Garbadrome Deluxe",
+            ["maquis_coude"] = "Le Coude-à-Coude", ["maquis_virage"] = "Le Dernier Virage", ["maquis_manguier"] = "Sous le Manguier", ["maquis_pause"] = "La Pause-Kpakpato",
+            ["garba_minute"] = "Garba Minute", ["garba_voisin"] = "Chez le Voisin", ["garba_tonton"] = "Garba du Tonton",
         };
 
         /// <summary>Le nom d'une enseigne, ou null si l'on n'y mange pas.</summary>

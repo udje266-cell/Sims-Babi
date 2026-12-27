@@ -398,6 +398,7 @@ namespace SimsBabi.Core
             Money += Math.Max(0, Deposit - Debt) + HomeResale;
             Debt = Deposit = UnpaidMonths = Rent = HomePrice = 0;
             IsOwner = false;
+            HomeLot = null;
         }
 
         /// <summary>Tout le monde s'arrête et les invités partent, avant de changer de logement.</summary>
@@ -1029,6 +1030,7 @@ namespace SimsBabi.Core
             data.lendsBedAndShower = LendsBedAndShower;
             data.isOwner = IsOwner;
             data.homePrice = HomePrice;
+            data.homeLot = HomeLot?.Id ?? "";
             data.stayUntil = StayUntil;
             data.main = main;
             SaveSite(data);
@@ -1087,6 +1089,7 @@ namespace SimsBabi.Core
             SetAccess(data.homeOpen, data.lendsBedAndShower);
             IsOwner = data.isOwner;
             HomePrice = data.homePrice;
+            HomeLot = Lot.Parse(City, data.homeLot);
             StayUntil = data.stayUntil;
             main = data.main;
             ShowSite(data);

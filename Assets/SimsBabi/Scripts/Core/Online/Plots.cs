@@ -30,11 +30,14 @@ namespace SimsBabi.Core.Online
         const float Setback = 8f, Spacing = 13.5f, Room = 7f, LowHeight = 1.7f, FurthestDoor = 6f, SharedDoor = 2f;
         static readonly ConcurrentDictionary<string, List<Plot>> Known = new ConcurrentDictionary<string, List<Plot>>();
 
-        public static IReadOnlyList<Plot> Of(StreetMap street) => Known.GetOrAdd(street.CommuneId, _ => Find(street));
+        /// <summary>Dans un quartier ou une cité, ce sont les adresses à vendre, dans l'ordre des numéros.</summary>
+        public static IReadOnlyList<Plot> Of(StreetMap street) => Area.IsArea(street.CommuneId) ? AreaPlans.LotsOf(street.CommuneId) : Known.GetOrAdd(street.CommuneId, _ => Find(street));
 
         /// <summary>La parcelle qu'un joueur prend si elle est libre ; toujours la même, ou -1 s'il n'y en a pas dans cette rue.</summary>
         public static int FavoriteOf(StreetMap street, string playerId)
         {
+            // Une adresse s'achète : personne n'en a une sans la payer.
+            if (Area.IsArea(street.CommuneId)) return -1;
             // Calcul maison : GetHashCode change d'un appareil à l'autre.
             uint hash = 17;
             foreach (char letter in playerId) hash = hash * 31 + letter;

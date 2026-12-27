@@ -47,6 +47,15 @@ namespace SimsBabi.Core.Online
             ["yopougon"] = new[] { "", "attecoube", "", "abobo" },
         };
 
+        /// <summary>D'un quartier ou d'une cité, toutes les routes ramènent au centre de la commune.</summary>
+        static bool TryNeighbours(string id, out string[] neighbours)
+        {
+            if (!Area.IsArea(id)) return Neighbours.TryGetValue(id, out neighbours);
+            string parent = Area.ParentId(id);
+            neighbours = new[] { parent, parent, parent, parent };
+            return true;
+        }
+
         static readonly ConcurrentDictionary<string, Roads> Known = new ConcurrentDictionary<string, Roads>();
 
         readonly StreetMap map;
@@ -79,7 +88,7 @@ namespace SimsBabi.Core.Online
                     // Ni carrelage de galerie ni ponton : le reste se roule, au pas.
                     open[cell] = map.IsFree(middle) && ground != Ground.Tiles && ground != Ground.Wood;
                 }
-            if (Neighbours.TryGetValue(map.CommuneId, out string[] neighbours))
+            if (TryNeighbours(map.CommuneId, out string[] neighbours))
                 foreach (Side side in new[] { Side.West, Side.East, Side.South, Side.North })
                     if (neighbours[(int)side].Length > 0) FindExits(side, neighbours[(int)side].Split('|'));
             FindParkings();
@@ -444,7 +453,7 @@ namespace SimsBabi.Core.Online
             while (waiting.Count > 0 && !previous.ContainsKey(to))
             {
                 string here = waiting.Dequeue();
-                if (!Neighbours.TryGetValue(here, out string[] sides)) continue;
+                if (!TryNeighbours(here, out string[] sides)) continue;
                 foreach (string side in sides)
                     foreach (string next in side.Split('|'))
                     {

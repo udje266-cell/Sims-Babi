@@ -43,14 +43,20 @@ namespace SimsBabi.Server
             this.store = store;
             this.filter = filter;
             this.utcNow = utcNow;
+            LoadLots();
         }
 
-        public District DistrictOf(string communeId)
+        /// <param name="block">La tranche, dans un quartier ou une cité : chacune est une rue à part.</param>
+        public District DistrictOf(string communeId, int block = 1)
         {
-            if (!districts.TryGetValue(communeId, out District district))
-                districts.Add(communeId, district = new District(communeId == StreetMap.PrisonId ? Prison : Abidjan.City.Find(communeId)));
+            string key = block > 1 ? $"{communeId}/{block}" : communeId;
+            if (!districts.TryGetValue(key, out District district))
+                districts.Add(key, district = new District(communeId == StreetMap.PrisonId ? Prison : Abidjan.City.FindPlace(communeId), block));
             return district;
         }
+
+        /// <summary>La rue devant le logement de ce joueur.</summary>
+        District HomeStreetOf(World world) => DistrictOf(world.StreetId, world.StreetBlock);
 
         public int ConnectedCount => players.Values.Count(p => p.IsConnected);
         long Now => new DateTimeOffset(utcNow()).ToUnixTimeMilliseconds();
@@ -165,14 +171,14 @@ namespace SimsBabi.Server
         {
             if (player.Instance == null)
             {
-                var home = new PacketWriter(ServerMessage.Place).Add("").Add("");
+                var home = new PacketWriter(ServerMessage.Place).Add("").Add("").Add((short)1);
                 if (player.Host == null) home.Add("");
                 else home.Add(player.Host.Account.Id).Add(player.Host.Account.Name).Add(player.Host.Account.Look);
                 player.Send(home);
                 SendTrip(player);
                 return;
             }
-            player.Send(new PacketWriter(ServerMessage.Place).Add($"{player.District.Commune.Name} {player.Instance.Number}").Add(player.District.Commune.Id).Add(""));
+            player.Send(new PacketWriter(ServerMessage.Place).Add(player.District.NameOf(player.Instance)).Add(player.District.Commune.Id).Add((short)player.District.Block).Add(""));
             player.Send(Here(player));
             foreach (Car car in player.Instance.Cars) player.Send(Here(car, player));
             foreach (Player other in player.Instance.Players)
@@ -212,13 +218,14 @@ namespace SimsBabi.Server
 
         // ---------------------------------------------------------------- Quartier
 
-        void Enter(Player player, District district, Instance instance)
+        /// <param name="spot">Où il arrive ; à l'entrée de la rue si rien n'est donné.</param>
+        void Enter(Player player, District district, Instance instance, MapPoint? spot = null)
         {
             player.Seat = RemotePlayer.NoSeat;
             player.Dish = 0;
             player.District = district;
             player.Instance = instance;
-            player.Walk = Walk.Standing(StreetMap.Of(district.Commune.Id).FreeSpot(NewSeed()), Now);
+            player.Walk = Walk.Standing(spot ?? StreetMap.Of(district.Commune.Id).FreeSpot(NewSeed()), Now);
             player.Account.World.SetOutside(true);
             instance.Players.Add(player);
             Broadcast(player, Here(player));
@@ -244,7 +251,7 @@ namespace SimsBabi.Server
         {
             Id = player.Account.Id, Name = player.Account.Name, Look = player.Account.Look, Walk = player.Walk,
             PersonaId = player.Account.World.Persona.Id, JobId = player.Account.World.Job?.Id ?? "", Seat = player.Seat, Dish = player.Dish,
-            Wanted = player.ShownWanted, HomeId = player.Account.World.Commune?.Id ?? "",
+            Wanted = player.ShownWanted, HomeId = player.Account.World.StreetId,
             CarId = player.Car?.Id ?? "", CarSeat = (byte)(player.Car != null ? Array.IndexOf(player.Car.Riders, player) : 0)
         });
 
@@ -264,9 +271,10 @@ namespace SimsBabi.Server
             World world = player.Account.World;
             if (player.Instance != null || world.Law.IsJailed || (player.Host == null && !world.HasHome)) return;
             // Depuis la maison d'un ami, on sort dans sa rue.
-            District district = DistrictOf((player.Host != null ? player.HostCommune : world.Commune).Id);
+            bool isHome = player.Host == null;
+            District district = isHome ? HomeStreetOf(world) : DistrictOf(player.HostCommune.Id, player.HostBlock);
             Leave(player);
-            Enter(player, district, district.Choose(player.Account));
+            Enter(player, district, district.Choose(player.Account), isHome && world.StreetLot != null ? Doors.HomeOf(world, player.Account.Id) : (MapPoint?)null);
             SendPlace(player);
         }
 
@@ -732,7 +740,7 @@ namespace SimsBabi.Server
                 packet.Add(id).Add(other.Name).Add((byte)state).Add(sim?.operatorId).Add(sim?.number).Add((byte)me.Unread.GetValueOrDefault(id));
                 // La maison d'un ami ne se visite que quand il est là.
                 World life = me.Friends.Contains(id) && players.ContainsKey(id) ? other.World : null;
-                packet.Add(life?.Commune?.Id).Add((byte)(life != null && life.HasHome && life.IsHomeOpen ? 1 : 0));
+                packet.Add(life?.StreetId).Add((byte)(life != null && life.HasHome && life.IsHomeOpen ? 1 : 0));
             }
             foreach (string id in me.FriendRequests) Add(id, FriendState.AskedMe);
             foreach (string id in me.Friends) Add(id, players.ContainsKey(id) ? FriendState.Online : FriendState.Offline);
@@ -800,6 +808,7 @@ namespace SimsBabi.Server
                 player.Account.World.AdvanceTo(gameTime, true);
                 SyncPrison(player);
                 if (player.HouseVersion != player.Account.World.HomeVersion) ShowHouse(player);
+                SyncLots(player.Account);
                 if (IsSeated(player) && TableOf(player).Count > 0)
                     player.Account.World.ShareTable((float)(LifeMilliseconds / 1000.0 * SharedTime.GameMinutesPerSecond));
                 if (!isHome || now >= player.NextFullLife) SendLife(player);

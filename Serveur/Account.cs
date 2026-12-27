@@ -53,6 +53,7 @@ namespace SimsBabi.Server
         Account FindByToken(string tokenHash);
         Account Find(string id);
         Account FindByGoogle(string googleId);
+        IEnumerable<Account> All { get; }
         void Save(Account account);
         void Add(Report report);
     }

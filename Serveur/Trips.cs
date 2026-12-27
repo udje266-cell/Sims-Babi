@@ -105,6 +105,7 @@ namespace SimsBabi.Server
                 case ActionKind.RefuseRide: RefuseRide(player, action.Value); return true;
                 case ActionKind.TakeTransport: TakeTransport(player, (Service)action.Value, action.Text); return true;
                 case ActionKind.FastTravel: FastTravel(player, action.Text, action.Value == 1); return true;
+                case ActionKind.GoToArea: GoToArea(player, action.Text, action.Value); return true;
                 case ActionKind.StartLine: StartLine(player, action.Text); return true;
                 case ActionKind.OrderMeal: OrderMeal(player, action.Text, action.Value == 1); return true;
                 default: return false;
@@ -148,7 +149,8 @@ namespace SimsBabi.Server
         {
             StreetMap street = StreetMap.Of(commune.Id);
             World world = player.Account.World;
-            bool isHome = world.HasHome && world.Commune == commune;
+            // Une cité ou un quartier n'est pas sur sa route : il dépose au centre.
+            bool isHome = world.HasHome && world.StreetId == commune.Id;
             return Roads.Of(commune.Id).ParkNear(isHome ? Doors.Of(street, player.Account.Id) : street.Spawn).Place;
         }
 
@@ -245,6 +247,8 @@ namespace SimsBabi.Server
                 if (driver == trip.Client || trip.Asked.Contains(driver.Account.Id) || !IsFree(driver) || driver.Car.Model.IsMoto != trip.IsDelivery) continue;
                 if (trip.Client != null && !CanSee(driver, trip.Client) || trip.IsComfort && !driver.Account.World.Garage.HasComfort) continue;
                 string here = driver.District.Commune.Id;
+                // Dans un quartier ou une cité, seules les voitures du jeu viennent chercher les clients.
+                if (Area.IsArea(trip.From)) continue;
                 if (here != trip.From && Roads.Between(here, trip.From).Count > OfferSteps) continue;
                 trip.Asked.Add(driver.Account.Id);
                 driver.Offered = trip;
@@ -870,7 +874,7 @@ namespace SimsBabi.Server
             World world = player.Account.World;
             Commune commune = world.City.Find(to);
             if (commune == null || player.Instance == null || player.District.Commune == Prison) return;
-            string from = player.District.Commune.Id;
+            string from = Area.ParentId(player.District.Commune.Id);
             int price = from == to ? 0 : Fares.Fast(Fares.UriGo(Roads.Between(from, to).Count, world.Clock.HourOfDay, false, Roads.Toll(from, to)));
             string problem = from == to ? "Tu es déjà là-bas" : player.IsChased ? "Pas maintenant : la police te suit" : player.Car != null ? "Descends d'abord de voiture"
                 : TripOf(player) != null ? "Termine d'abord ta course ou ta commande en cours" : !world.CanPay(price, withWave) ? withWave ? "Solde La Vague insuffisant" : "Pas assez de liquide" : null;
@@ -880,15 +884,10 @@ namespace SimsBabi.Server
                 return;
             }
             world.PayRide(price, withWave, "Voyage rapide");
-            District district = DistrictOf(to);
-            Leave(player);
-            Enter(player, district, district.Choose(player.Account));
             bool isHome = world.HasHome && world.Commune == commune;
-            if (isHome)
-            {
-                player.Walk = Walk.Standing(Doors.Of(StreetMap.Of(to), player.Account.Id), Now);
-                ShowToAll(player);
-            }
+            District district = isHome ? HomeStreetOf(world) : DistrictOf(to);
+            Leave(player);
+            Enter(player, district, district.Choose(player.Account), isHome ? Doors.HomeOf(world, player.Account.Id) : (MapPoint?)null);
             SendPlace(player);
             SendTrip(player);
             player.Notify($"Te voilà {(isHome ? "devant chez toi" : $"à {commune.Name}")}. {price} F payés {(withWave ? "avec La Vague" : "en liquide")}.");
@@ -902,8 +901,9 @@ namespace SimsBabi.Server
         {
             string here = player.District.Commune.Id;
             StreetPlace place = WoroWoro.Find(here, to);
-            bool isDoor = to == WoroWoro.Door && player.Account.World.Commune?.Id == here;
-            stop = isDoor ? Doors.Of(StreetMap.Of(here), player.Account.Id) : place != null ? place.Entrance : default;
+            World world = player.Account.World;
+            bool isDoor = to == WoroWoro.Door && world.StreetId == here && world.StreetBlock == player.District.Block;
+            stop = isDoor ? Doors.HomeOf(world, player.Account.Id) : place != null ? place.Entrance : default;
             return isDoor || place != null;
         }
 

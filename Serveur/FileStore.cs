@@ -35,6 +35,7 @@ namespace SimsBabi.Server
 
         public Account FindByToken(string tokenHash) => byToken.GetValueOrDefault(tokenHash);
         public Account FindByGoogle(string googleId) => byGoogle.GetValueOrDefault(googleId);
+        public IEnumerable<Account> All => byId.Values;
         public Account Find(string id) => byId.GetValueOrDefault(id);
 
         public void Save(Account account)

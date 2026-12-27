@@ -1,3 +1,5 @@
+using SimsBabi.Core;
+
 namespace SimsBabi.Game
 {
     /// <summary>Allure des alentours d'une commune : sol du voisinage, bâtiments et circulation.</summary>
@@ -15,7 +17,7 @@ namespace SimsBabi.Game
 
         public static Decor Of(string communeId)
         {
-            switch (communeId)
+            switch (Area.ParentId(communeId))
             {
                 case "plateau":
                     return new Decor

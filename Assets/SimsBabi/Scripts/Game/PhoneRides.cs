@@ -88,7 +88,7 @@ namespace SimsBabi.Game
             y += 44f;
             var places = new List<Commune>();
             foreach (Commune commune in world.City.Communes)
-                if (commune.Id != client.StreetCommuneId) places.Add(commune);
+                if (commune.Id != Area.ParentId(client.StreetCommuneId)) places.Add(commune);
             int Steps(Commune commune) => Roads.Between(client.StreetCommuneId, commune.Id).Count;
             // Chez soi d'abord, puis du plus près au plus loin.
             places.Sort((a, b) => a == world.Commune ? -1 : b == world.Commune ? 1 : Steps(a) != Steps(b) ? Steps(a).CompareTo(Steps(b)) : string.CompareOrdinal(a.Name, b.Name));
@@ -140,7 +140,7 @@ namespace SimsBabi.Game
             Ui.Tab(page, new Rect(Pad, y, half, Ui.Touch), "La Vague", ridesWithWave, () => { ridesWithWave = true; Draw(); });
             Ui.Tab(page, new Rect(Pad + half + 10f, y, half, Ui.Touch), "Liquide", !ridesWithWave, () => { ridesWithWave = false; Draw(); });
             y += Ui.Touch + 14f;
-            PriceLine(ref y, "Départ", world.City.Find(client.StreetCommuneId).Name);
+            PriceLine(ref y, "Départ", world.City.FindPlace(client.StreetCommuneId).Name);
             PriceLine(ref y, "Arrivée", rideTo.Name);
             string reason = Fares.Reason(hour);
             if (reason.Length > 0) PriceLine(ref y, "Compris dans le prix", reason, Ui.GoldEdge);

@@ -30,8 +30,8 @@ namespace SimsBabi.Server
                 return true;
             }
             if (!world.HasHome) return false;
-            communeId = world.Commune.Id;
-            place = Doors.Of(StreetMap.Of(communeId), player.Account.Id);
+            communeId = world.StreetId;
+            place = Doors.HomeOf(world, player.Account.Id);
             return true;
         }
 

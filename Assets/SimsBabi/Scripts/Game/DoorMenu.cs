@@ -21,6 +21,9 @@ namespace SimsBabi.Game
             public string Id, Name;
             public Friend Friend;
             public bool IsMe;
+
+            /// <summary>Un terrain ou un chantier : personne n'y habite encore.</summary>
+            public bool IsSite;
         }
 
         readonly OnlineClient client;
@@ -62,12 +65,14 @@ namespace SimsBabi.Game
             if (pill.gameObject.activeSelf != isShown) pill.gameObject.SetActive(isShown);
             if (!isShown) return;
 
-            pillText.text = residents.Count > 1 ? $"{residents.Count} voisins ici" : residents[0].IsMe ? "Chez toi" : $"Chez {residents[0].Name}";
+            pillText.text = residents.Count > 1 ? $"{residents.Count} voisins ici" : NameOf(residents[0]);
             Vector3 screen = view.WorldToScreenPoint(new Vector3(door.X, SignHeight, door.Y));
             float x = Mathf.Clamp(screen.x * labelScale, PillWidth / 2f + Ui.Margin, Ui.Width - PillWidth / 2f - Ui.Margin);
             float y = Mathf.Clamp(screen.y * labelScale, 340f, Ui.Height - 350f);
             pill.anchoredPosition = new Vector2(x, y);
         }
+
+        static string NameOf(Resident resident) => resident.IsSite ? resident.IsMe ? "Ton chantier" : $"Chantier de {resident.Name}" : resident.IsMe ? "Chez toi" : $"Chez {resident.Name}";
 
         /// <summary>Les habitants de la porte la plus proche, s'il y en a une à portée.</summary>
         MapPoint FindResidents()
@@ -85,13 +90,21 @@ namespace SimsBabi.Game
             }
             if (reach >= ReachMeters) return nearest;
 
-            void Add(string id, string name, Friend friend, bool isMe)
+            void AddAt(MapPoint door, string id, string name, Friend friend, bool isMe, bool isSite)
             {
                 if (residents.Count == MaxRows || residents.Exists(known => known.Id == id)) return;
-                if (StreetMap.Distance(DoorOf(street, id), nearest) > 0.6f) return;
-                residents.Add(new Resident { Id = id, Name = name, Friend = friend, IsMe = isMe });
+                if (StreetMap.Distance(door, nearest) > 0.6f) return;
+                residents.Add(new Resident { Id = id, Name = name, Friend = friend, IsMe = isMe, IsSite = isSite });
             }
-            if (client.World.Commune?.Id == street.CommuneId) Add(client.PlayerId, client.Me.Name, null, true);
+            void Add(string id, string name, Friend friend, bool isMe) => AddAt(DoorOf(street, id), id, name, friend, isMe, false);
+            // Dans une cité, chaque adresse a son propriétaire, présent ou non : ses façades suffisent.
+            if (Area.IsArea(street.CommuneId))
+            {
+                foreach (Facade house in client.Facades.Values)
+                    if (house.Id != Facade.Someone) AddAt(Plots.Of(street)[house.Plot].Door, house.Id, house.Name, client.FindFriend(house.Id), house.Id == client.PlayerId, house.Stage != BuildStage.Finished);
+                return nearest;
+            }
+            if (client.World.StreetId == street.CommuneId) Add(client.PlayerId, client.Me.Name, null, true);
             foreach (Facade house in client.Facades.Values) Add(house.Id, house.Name, client.FindFriend(house.Id), false);
             foreach (Friend friend in client.Friends)
                 if (friend.HomeId == street.CommuneId) Add(friend.Id, friend.Name, friend, false);
@@ -113,7 +126,7 @@ namespace SimsBabi.Game
             get
             {
                 string state = "";
-                foreach (Resident resident in residents) state += $"{resident.Id} {resident.Friend?.State} {resident.Friend?.IsHomeOpen};";
+                foreach (Resident resident in residents) state += $"{resident.Id} {resident.IsSite} {resident.Friend?.State} {resident.Friend?.IsHomeOpen};";
                 return state;
             }
         }
@@ -133,8 +146,8 @@ namespace SimsBabi.Game
             Image row = Ui.Box(panel, new Rect(18f, y, Width - 36f, Row - 10f), Ui.Card);
             Friend friend = resident.Friend;
             bool isFriend = friend != null && friend.State != FriendState.AskedMe;
-            string detail = resident.IsMe ? "Ta porte" : !isFriend ? "Seuls ses amis peuvent entrer" : friend.IsHomeOpen ? "Sa porte est ouverte" : "Sa porte est fermée";
-            Ui.Label(row.transform, new Rect(22f, 4f, 370f, 48f), resident.IsMe ? "Chez toi" : resident.Name, Ui.Body);
+            string detail = resident.IsSite ? resident.IsMe ? "Suis-le dans UrImmobilier" : "Pas encore habité" : resident.IsMe ? "Ta porte" : !isFriend ? "Seuls ses amis peuvent entrer" : friend.IsHomeOpen ? "Sa porte est ouverte" : "Sa porte est fermée";
+            Ui.Label(row.transform, new Rect(22f, 4f, 370f, 48f), resident.IsSite || resident.IsMe ? NameOf(resident) : resident.Name, Ui.Body);
             Ui.Label(row.transform, new Rect(22f, 48f, 380f, 38f), detail, Ui.Small, Ui.Muted);
             var area = new Rect(Width - 36f - 196f, 1f, 194f, Ui.Touch);
             void Act(string label, Color color, ActionKind kind) => Ui.Button(row.transform, area, label, color, () =>
@@ -142,6 +155,7 @@ namespace SimsBabi.Game
                 client.Do(kind, resident.IsMe ? "" : resident.Id);
                 Close();
             });
+            if (resident.IsSite && (resident.IsMe || isFriend)) return;
             if (resident.IsMe) Act("Rentrer", Ui.Accent, ActionKind.GoHome);
             else if (friend == null) Act("Ami ?", Ui.Card, ActionKind.AskFriend);
             else if (!isFriend) Act("Accepter", Ui.Accent, ActionKind.AcceptFriend);

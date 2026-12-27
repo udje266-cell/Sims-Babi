@@ -16,15 +16,17 @@ namespace SimsBabi.Game
 
         readonly OnlineClient client;
         readonly CarMenu cars;
+        readonly AreaMenu areas;
         readonly RectTransform panel;
         Service? chosen;
 
         public bool IsOpen => panel.gameObject.activeSelf;
 
-        public TravelMenu(RectTransform parent, OnlineClient client, CarMenu cars)
+        public TravelMenu(RectTransform parent, OnlineClient client, CarMenu cars, AreaMenu areas)
         {
             this.client = client;
             this.cars = cars;
+            this.areas = areas;
             panel = Ui.Anchored(parent, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 144f), new Vector2(Width, Header + Row), Ui.Window, "Transport");
             panel.gameObject.SetActive(false);
         }
@@ -36,6 +38,11 @@ namespace SimsBabi.Game
             if (cars.IsOpen)
             {
                 cars.Close();
+                return;
+            }
+            if (areas.IsOpen)
+            {
+                areas.Close();
                 return;
             }
             if (IsOpen)
@@ -65,7 +72,7 @@ namespace SimsBabi.Game
 
         void DrawServices()
         {
-            Frame("Se déplacer", (Services.Length + 1) * Row);
+            Frame("Se déplacer", (Services.Length + 2) * Row);
             for (int i = 0; i < Services.Length; i++)
             {
                 Service service = Services[i];
@@ -83,6 +90,11 @@ namespace SimsBabi.Game
                 Ui.Label(row.transform, new Rect(94f, 46f, 500f, 38f), isHere ? Lines[i] : "Il n'y en a pas au Plateau", Ui.Small, Ui.Muted);
                 Ui.Label(row.transform, new Rect(Width - 2f * Pad - 210f, 6f, 190f, 44f), !isHere ? "" : $"{(isLocal ? "" : "dès ")}{Ui.Money(Fares.Street(service, 1))}", Ui.Small, Ui.GoldEdge, TextAnchor.MiddleRight);
             }
+            Ui.Button(panel, new Rect(Pad, Header + (Services.Length + 1) * Row, Width - 2f * Pad, Ui.Touch), "Quartiers et cités, à pied", Ui.Card, () =>
+            {
+                Close();
+                areas.Open();
+            }, Ui.Small, "maison");
             Ui.Button(panel, new Rect(Pad, Header + Services.Length * Row, Width - 2f * Pad, Ui.Touch), client.World.Garage.Car != null ? $"Ma {client.World.Garage.Car.Noun}" : "Avoir ma voiture ou ma moto", Ui.Accent, () =>
             {
                 Close();
@@ -113,7 +125,7 @@ namespace SimsBabi.Game
             }
             var places = new List<Commune>();
             foreach (Commune commune in client.World.City.Communes)
-                if (commune.Id != client.StreetCommuneId) places.Add(commune);
+                if (commune.Id != Area.ParentId(client.StreetCommuneId)) places.Add(commune);
             int Steps(Commune commune) => Roads.Between(client.StreetCommuneId, commune.Id).Count;
             places.Sort((a, b) => Steps(a) != Steps(b) ? Steps(a).CompareTo(Steps(b)) : string.CompareOrdinal(a.Name, b.Name));
             RectTransform list = Ui.Scroll(panel, new Rect(Pad, Header, Width - 2f * Pad, ListHeight), new Vector2(Width - 2f * Pad, places.Count * Row));
@@ -129,7 +141,7 @@ namespace SimsBabi.Game
         void DrawStops()
         {
             var stops = new List<string>();
-            if (client.World.Commune?.Id == client.StreetCommuneId) stops.Add(WoroWoro.Door);
+            if (client.World.StreetId == client.StreetCommuneId && client.World.StreetBlock == client.StreetBlock) stops.Add(WoroWoro.Door);
             foreach (StreetPlace place in StreetMap.Of(client.StreetCommuneId).Places) stops.Add(place.Name);
             RectTransform list = Ui.Scroll(panel, new Rect(Pad, Header, Width - 2f * Pad, ListHeight), new Vector2(Width - 2f * Pad, stops.Count * Row));
             for (int i = 0; i < stops.Count; i++) DrawTrip(list, i, Service.WoroWoro, stops[i], stops[i], Fares.Street(Service.WoroWoro, 1), stops[i] == WoroWoro.Door);

@@ -46,6 +46,9 @@ namespace SimsBabi.Core
         public Commune SiteCommune { get; private set; }
         public HousingType SiteHousing { get; private set; }
 
+        /// <summary>L'adresse du terrain, dans une cité ou un quartier ; null s'il est ailleurs dans la commune.</summary>
+        public Lot SiteLot { get; private set; }
+
         /// <summary>Dernière étape terminée.</summary>
         public BuildStage SiteStage { get; private set; }
 
@@ -89,7 +92,7 @@ namespace SimsBabi.Core
             return commune.Offers(type) ? WhyCannotPayClean(Works.Price(commune, type, BuildStage.Land)) : "Pas de terrain ici";
         }
 
-        public bool BuyLand(Commune commune, HousingType type)
+        public bool BuyLand(Commune commune, HousingType type, Lot lot = null)
         {
             string problem = WhyCannotBuyLand(commune, type);
             if (problem != null)
@@ -100,8 +103,9 @@ namespace SimsBabi.Core
             PayClean(Works.Price(commune, type, BuildStage.Land), $"Terrain, {commune.Name}");
             SiteCommune = commune;
             SiteHousing = type;
+            SiteLot = lot;
             SiteStage = BuildStage.Land;
-            Notify($"Le terrain de {commune.Name} est à toi. Les maçons attendent ton feu vert.");
+            Notify($"{(lot != null ? $"Terrain acheté : {lot.Address}" : $"Le terrain de {commune.Name} est à toi")}. Les maçons attendent ton feu vert.");
             return true;
         }
 
@@ -151,6 +155,7 @@ namespace SimsBabi.Core
         void ForgetSite()
         {
             SiteCommune = null;
+            SiteLot = null;
             SiteStage = BuildStage.Land;
             WorksUntil = 0;
         }
@@ -175,11 +180,13 @@ namespace SimsBabi.Core
             }
             Commune commune = SiteCommune;
             HousingType type = SiteHousing;
+            Lot lot = SiteLot;
             bool isBigger = HasHome && type > Housing;
             ForgetSite();
             LeaveHome();
             IsOwner = true;
             HomePrice = Estate.Price(commune, type, false);
+            HomeLot = lot;
             Enter(commune, type, 0, 0, Fitting.Empty);
             if (isBigger) Report(Wish.Deeds.MovedUp);
             Notify($"Bienvenue chez toi, à {commune.Name} ! Il reste à la meubler.");
@@ -190,6 +197,7 @@ namespace SimsBabi.Core
         {
             data.siteCommuneId = SiteCommune != null ? SiteCommune.Id : "";
             data.siteHousing = (int)SiteHousing;
+            data.siteLot = SiteLot?.Id ?? "";
             data.siteStage = (int)SiteStage;
             data.worksUntil = WorksUntil;
         }
@@ -198,6 +206,7 @@ namespace SimsBabi.Core
         {
             SiteCommune = City.Find(data.siteCommuneId);
             SiteHousing = (HousingType)data.siteHousing;
+            SiteLot = Lot.Parse(City, data.siteLot);
             SiteStage = (BuildStage)data.siteStage;
             WorksUntil = data.worksUntil;
         }

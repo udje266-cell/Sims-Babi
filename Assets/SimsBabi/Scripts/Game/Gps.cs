@@ -46,7 +46,7 @@ namespace SimsBabi.Game
         internal string Chosen => chosen;
         internal Spot ChosenSpot => chosenSpot;
 
-        public Gps(RectTransform parent, OnlineClient client)
+        public Gps(RectTransform parent, OnlineClient client, AreaMenu areas)
         {
             this.client = client;
             panel = Ui.Anchored(parent, Vector2.one, new Vector2(-Ui.Margin, Top), new Vector2(Width, Height), Ui.Panel, "GPS");
@@ -62,7 +62,7 @@ namespace SimsBabi.Game
             Ui.Icon(goal, new Rect(9f, 9f, GoalSize - 18f, GoalSize - 18f), "drapeau", Ui.Ink);
             caption = Ui.Label(panel, new Rect(20f, Height - Caption, Width - 40f, Caption), "", Ui.Small);
             panel.gameObject.SetActive(false);
-            map = new GpsMap(parent, client, this);
+            map = new GpsMap(parent, client, this, areas);
         }
 
         /// <summary>Ouvre la carte entière, pour voir la commune ou choisir où aller.</summary>
@@ -147,7 +147,7 @@ namespace SimsBabi.Game
             if (!hasGoal)
             {
                 if (Path != null) ShowPath(null, null);
-                caption.text = client.Trip == null ? "Touche pour choisir" : client.World.City.Find(here).Name;
+                caption.text = client.Trip == null ? "Touche pour choisir" : client.World.City.FindPlace(here).Name;
             }
             // Le chemin se calcule à côté, pour ne jamais retenir l'image.
             else if (search == null && Time.unscaledTime >= nextSearch)
@@ -166,7 +166,7 @@ namespace SimsBabi.Game
             {
                 // On annonce la prochaine commune, comme un panneau, puis la distance jusque-là.
                 int length = IsLeaving ? Path.Length - Roads.BeyondExit : Path.Length;
-                caption.text = $"{(exit != null ? $"Vers {client.World.City.Find(exit.To).Name}" : chosenSpot != null && client.Trip == null ? chosenSpot.Name : "Arrivée")}, {length} m";
+                caption.text = $"{(exit != null ? $"Vers {client.World.City.FindPlace(exit.To).Name}" : chosenSpot != null && client.Trip == null ? chosenSpot.Name : "Arrivée")}, {length} m";
             }
             // Au bout de la route, c'est le nom de la commune voisine qui sert d'arrivée.
             map.Tick(state, hasGoal && exit == null, place, line);
@@ -185,11 +185,12 @@ namespace SimsBabi.Game
             StreetMap street = StreetMap.Of(communeId);
             plan = StreetPlan.Close(ground, ground.sizeDelta, street, MetersAcross);
             plan.AddSpots(Spots.Of(communeId), SpotSize, false);
-            plan.AddExits(Roads.Of(communeId).Exits, id => client.World.City.Find(id).Name);
+            plan.AddExits(Roads.Of(communeId).Exits, id => client.World.City.FindPlace(id).Name);
             car = plan.AddCar(CarSize);
             // La première recherche des portes d'une commune est longue : elle se fait à côté.
             string me = client.PlayerId;
-            if (client.World.Commune?.Id == communeId) home = Task.Run(() => Doors.Of(street, me));
+            World world = client.World;
+            if (world.StreetId == communeId && world.StreetBlock == client.StreetBlock) home = Task.Run(() => Doors.HomeOf(world, me));
         }
 
         /// <summary>Le point à rejoindre dans cette rue : l'arrivée, ou la route qui y mène. Renvoie la commune visée, ou un texte vide.</summary>

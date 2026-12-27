@@ -224,7 +224,7 @@ namespace SimsBabi.Game
                 });
                 Ui.Icon(row.transform, new Rect(20f, 26f, 40f, 40f), model.IsMoto ? "moto" : "voiture");
                 Ui.Label(row.transform, new Rect(78f, 6f, 320f, 44f), model.Name, Ui.Small);
-                Ui.Label(row.transform, new Rect(78f, 46f, 420f, 38f), problem ?? (WoroWoro.StaysHome(model) ? $"{model.Places} passagers, à {client.World.City.Find(HereId)?.Name}" : $"{model.KilometersPerHour} km/h, {(model.IsMoto ? "coffre pour livrer" : model.IsWork ? $"{model.Places} passagers" : $"{model.Seats} places")}"), Ui.Small, problem != null ? Ui.Warning : Ui.Muted);
+                Ui.Label(row.transform, new Rect(78f, 46f, 420f, 38f), problem ?? (WoroWoro.StaysHome(model) ? $"{model.Places} passagers, à {client.World.City.Find(Area.ParentId(HereId))?.Name}" : $"{model.KilometersPerHour} km/h, {(model.IsMoto ? "coffre pour livrer" : model.IsWork ? $"{model.Places} passagers" : $"{model.Seats} places")}"), Ui.Small, problem != null ? Ui.Warning : Ui.Muted);
                 Ui.Label(row.transform, new Rect(Width - 2f * Pad - 250f, 0f, 230f, Ui.Touch), isRent ? $"{Ui.Money(model.RentPrice)} / jour" : Ui.Money(model.PriceOf(!IsNew)), Ui.Small, Ui.GoldEdge,
                     TextAnchor.MiddleRight);
                 y += Row;
@@ -333,7 +333,7 @@ namespace SimsBabi.Game
             void Cell(int index, string label, bool isActive, Color fill, Action onClick, string icon) =>
                 Button(index % 2 * (Half + 12f), gauges + index / 2 * Row, Half, label, isActive ? fill : Ui.Disabled, isActive ? onClick : () => { }, icon);
 
-            bool isJailed = client.World.Law.IsJailed, isFar = Garage.LineCommuneId.Length > 0 && client.IsInStreet && client.StreetCommuneId != Garage.LineCommuneId;
+            bool isJailed = client.World.Law.IsJailed, isFar = Garage.LineCommuneId.Length > 0 && client.IsInStreet && Area.ParentId(client.StreetCommuneId) != Garage.LineCommuneId;
             if (IsOutside) Cell(0, "Ranger", true, Ui.Card, () => client.Do(ActionKind.StoreCar), "maison");
             else Cell(0, isFar ? $"À {client.World.City.Find(Garage.LineCommuneId).Name}" : "Faire venir", !isFar && client.IsInStreet && !isJailed, Ui.Accent, () => client.Do(ActionKind.TakeCar), Garage.Car.IsMoto ? "moto" : "voiture");
             // La pompe est moins chère que le bidon, mais le téléphone ne sait pas s'il y a une station ici.

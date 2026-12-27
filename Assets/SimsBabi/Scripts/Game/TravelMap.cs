@@ -31,7 +31,7 @@ namespace SimsBabi.Game
         {
             Close();
             selected = null;
-            from = client.StreetCommuneId;
+            from = Area.ParentId(client.StreetCommuneId);
             root = MapScreen.Cover(parent, "Voyage rapide", out RectTransform content);
             graphic = MapScreen.AddMap(content, DetailWidth, client.World, ColorOf, Select);
             Ui.Label(content, new Rect(32f, 10f, 700f, 60f), "Où veux-tu aller ?", Ui.Title);
@@ -48,7 +48,7 @@ namespace SimsBabi.Game
         /// <summary>La carte se ferme d'elle-même dès que l'on n'est plus à pied dans la même rue.</summary>
         public void Tick(bool canTravel)
         {
-            if (IsOpen && (!canTravel || client.StreetCommuneId != from)) Close();
+            if (IsOpen && (!canTravel || Area.ParentId(client.StreetCommuneId) != from)) Close();
         }
 
         int Ride(Commune to) => Fares.UriGo(Roads.Between(from, to.Id).Count, client.World.Clock.HourOfDay, false, Roads.Toll(from, to.Id));

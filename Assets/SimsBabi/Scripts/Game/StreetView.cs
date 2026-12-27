@@ -274,13 +274,16 @@ namespace SimsBabi.Game
         /// <summary>Met la maison d'un joueur à la place du bâtiment du décor, ou le rend si house est null.</summary>
         public void ShowHouse(Plot plot, GameObject house)
         {
-            foreach (Hideable item in hideables)
+            Hideable place = hideables.Find(item => item.Prop.X == plot.X && item.Prop.Y == plot.Y);
+            if (place != null && place.Object != null)
             {
-                if (item.Prop.X != plot.X || item.Prop.Y != plot.Y) continue;
-                item.Object.SetActive(house == null);
-                item.House = house;
+                place.Object.SetActive(house == null);
+                place.House = house;
                 return;
             }
+            // Dans une cité, rien n'attend sur la parcelle.
+            if (place != null) hideables.Remove(place);
+            if (house != null) hideables.Add(new Hideable { House = house, Prop = new StreetProp { X = plot.X, Y = plot.Y, Yaw = plot.Yaw }, Size = new PropSize(plot.Width, plot.Depth, 4f, 0f, 0f) });
         }
 
         public void Tick(Vector3 cameraPosition, Vector3 target)
