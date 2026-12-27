@@ -296,9 +296,10 @@ namespace SimsBabi.Core
 
         bool IsPromised(int who) => who == groom || who == bride;
 
-        /// <summary>Deux ménages au plus : les autres restent libres.</summary>
+        /// <summary>Entre adultes seulement. Deux ménages au plus : les autres restent libres.</summary>
         bool CanMarry(int a, int b)
         {
+            if (!Neighbour.All[a].IsAdult || !Neighbour.All[b].IsAdult) return false;
             if (groom >= 0 || ties[a * count + b] < LoversFrom || Neighbour.All[a].IsWoman == Neighbour.All[b].IsWoman) return false;
             if (spouses[a] >= 0 || spouses[b] >= 0 || Today - lastWeddingDay < DaysBetweenWeddings) return false;
             int married = 0;

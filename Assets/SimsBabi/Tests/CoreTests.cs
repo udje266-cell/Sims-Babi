@@ -2031,6 +2031,8 @@ namespace SimsBabi.Core.Tests
             SaveData data = world.Save();
             // Un dimanche : personne n'est au travail.
             data.totalMinutes = 6 * Day + hour * 60;
+            // Le saut jusqu'au dimanche ne doit pas faire tomber un imprévu, comme un vol, au milieu du test.
+            data.nextEventAt = data.totalMinutes + Day;
             data.provisions = 4;
             SaveData.BondState state = data.bonds.Find(bond => bond.id == neighbour);
             state.friendship = friendship;
@@ -2297,6 +2299,49 @@ namespace SimsBabi.Core.Tests
                 Assert.LessOrEqual(married, 2 * Quarter.MaxCouples);
             }
             foreach (NewsKind kind in Enum.GetValues(typeof(NewsKind))) Assert.IsTrue(seen.Contains(kind), kind.ToString());
+        }
+
+        [Test]
+        public void Neighbours_MarryBetweenAdultsOnly()
+        {
+            foreach (Neighbour neighbour in Neighbour.All) Assert.IsTrue(neighbour.IsAdult, neighbour.Name);
+            Assert.Greater(CountCouples(), 0, "très proches, des adultes finissent par se marier");
+            try
+            {
+                foreach (Neighbour neighbour in Neighbour.All) neighbour.IsAdult = false;
+                Assert.AreEqual(0, CountCouples(), "jamais un enfant ni un adolescent");
+                // Un seul mineur : lui reste seul, avec qui que ce soit.
+                foreach (Neighbour neighbour in Neighbour.All) neighbour.IsAdult = neighbour.Id != "aya";
+                CountCouples("aya");
+            }
+            finally
+            {
+                foreach (Neighbour neighbour in Neighbour.All) neighbour.IsAdult = true;
+            }
+        }
+
+        /// <summary>Fiançailles et mariages en trente jours, quand tous les voisins sont au plus haut de leur amitié.</summary>
+        static int CountCouples(string minor = null)
+        {
+            int couples = 0;
+            for (int seed = 0; seed < 3; seed++)
+            {
+                World world = InQuarter(8 * 60, data =>
+                {
+                    for (int i = 0; i < data.quarter.ties.Length; i++) data.quarter.ties[i] = 100;
+                }, seed);
+                for (int day = 0; day < 30; day++)
+                {
+                    Live(world, Day);
+                    foreach (QuarterNews news in world.Quarter.News)
+                    {
+                        if (news.Kind != NewsKind.Engaged && news.Kind != NewsKind.Married) continue;
+                        couples++;
+                        if (minor != null) Assert.IsFalse(news.Concerns(Neighbour.Find(minor)));
+                    }
+                }
+            }
+            return couples;
         }
 
         [Test]

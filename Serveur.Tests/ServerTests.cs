@@ -1982,6 +1982,8 @@ namespace SimsBabi.Server.Tests
             Befriend(aya, koffi);
             GetCar(aya);
             Car car = aya.Player.OwnCar;
+            // Garée dans le sens de la rue : selon les policiers qui passent, elle peut l'être en travers, face à un mur.
+            car.State = Roads.Of("yopougon").ParkNear(new MapPoint(28.5f, 15.5f), car.Model);
             Board(yao, aya, false);
             Assert.That(yao.Player.Car, Is.Null, "seuls les amis montent");
             Board(koffi, aya, false);

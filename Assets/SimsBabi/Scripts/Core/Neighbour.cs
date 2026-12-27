@@ -12,6 +12,9 @@ namespace SimsBabi.Core
         public string Trade;
         public bool IsWoman;
 
+        /// <summary>À dire pour chaque voisin : sans cela, il ne se fiance ni ne se marie jamais (voir Quarter).</summary>
+        public bool IsAdult;
+
         /// <summary>Ses trois traits, dans l'ordre où le joueur les découvre.</summary>
         public string[] Character;
 
@@ -37,21 +40,21 @@ namespace SimsBabi.Core
         /// <summary>Le rang sert dans les paquets : on ajoute à la fin, on ne change pas l'ordre.</summary>
         public static readonly IReadOnlyList<Neighbour> All = new[]
         {
-            new Neighbour { Id = "koffi", Name = "Koffi", Trade = "mécanicien", Character = new[] { "travailleur", "bricoleur", "leve_tot" },
+            new Neighbour { Id = "koffi", Name = "Koffi", Trade = "mécanicien", IsAdult = true, Character = new[] { "travailleur", "bricoleur", "leve_tot" },
                 News = new[] { "Un gbaka est tombé en panne devant mon garage. Encore.", "J'ai trouvé un apprenti, il pose mille questions.", "À six heures, j'ai déjà les mains dans le moteur." } },
-            new Neighbour { Id = "aya", Name = "Aya", Trade = "couturière", IsWoman = true, Character = new[] { "drole", "tetu", "optimiste" },
+            new Neighbour { Id = "aya", Name = "Aya", Trade = "couturière", IsWoman = true, IsAdult = true, Character = new[] { "drole", "tetu", "optimiste" },
                 News = new[] { "J'ai dix robes à finir avant samedi. On va y arriver !", "Une cliente a voulu négocier le prix d'un bouton.", "Ma machine fait un bruit de vieux taxi." } },
-            new Neighbour { Id = "moussa", Name = "Moussa", Trade = "chauffeur de taxi", Character = new[] { "melomane", "couche_tard", "zen" },
+            new Neighbour { Id = "moussa", Name = "Moussa", Trade = "chauffeur de taxi", IsAdult = true, Character = new[] { "melomane", "couche_tard", "zen" },
                 News = new[] { "Deux heures de bouchon, trois albums écoutés.", "La nuit, la ville est à moi.", "Un client a chanté avec moi jusqu'à la gare." } },
-            new Neighbour { Id = "adjoua", Name = "Adjoua", Trade = "vendeuse au marché", IsWoman = true, Character = new[] { "sociable", "nerveux", "cordon_bleu" },
+            new Neighbour { Id = "adjoua", Name = "Adjoua", Trade = "vendeuse au marché", IsWoman = true, IsAdult = true, Character = new[] { "sociable", "nerveux", "cordon_bleu" },
                 News = new[] { "Le prix de la tomate me donne des palpitations.", "J'ai une nouvelle recette de kedjenou, tu vas goûter.", "Il a plu sur mon étal, j'ai couru partout." } },
-            new Neighbour { Id = "fatou", Name = "Fatou", Trade = "infirmière", IsWoman = true, Character = new[] { "maniaque", "travailleur", "zen" },
+            new Neighbour { Id = "fatou", Name = "Fatou", Trade = "infirmière", IsWoman = true, IsAdult = true, Character = new[] { "maniaque", "travailleur", "zen" },
                 News = new[] { "Garde de nuit, puis grand ménage. Une journée normale.", "Un petit garçon m'a offert un dessin.", "J'ai enfin un dimanche libre." } },
-            new Neighbour { Id = "yao", Name = "Yao", Trade = "jardinier", Character = new[] { "solitaire", "main_verte", "pessimiste" },
+            new Neighbour { Id = "yao", Name = "Yao", Trade = "jardinier", IsAdult = true, Character = new[] { "solitaire", "main_verte", "pessimiste" },
                 News = new[] { "Mes piments poussent. Ça ne va pas durer.", "Il va pleuvoir. Il pleut toujours quand j'arrose.", "Une chèvre a mangé mes salades." } },
-            new Neighbour { Id = "clarisse", Name = "Clarisse", Trade = "coiffeuse", IsWoman = true, Character = new[] { "aventurier", "sportif", "sociable" },
+            new Neighbour { Id = "clarisse", Name = "Clarisse", Trade = "coiffeuse", IsWoman = true, IsAdult = true, Character = new[] { "aventurier", "sportif", "sociable" },
                 News = new[] { "Dimanche, je monte à Man voir la cascade.", "J'ai coiffé une mariée et ses douze cousines.", "J'ai couru jusqu'à la lagune ce matin." } },
-            new Neighbour { Id = "drissa", Name = "Drissa", Trade = "menuisier", Character = new[] { "pantouflard", "cordon_bleu", "paresseux" },
+            new Neighbour { Id = "drissa", Name = "Drissa", Trade = "menuisier", IsAdult = true, Character = new[] { "pantouflard", "cordon_bleu", "paresseux" },
                 News = new[] { "J'ai fait un fauteuil. Je le teste depuis hier.", "Le feuilleton de ce soir, il ne faut pas le rater.", "Une armoire à livrer au quatrième. Sans ascenseur." } },
         };
 
