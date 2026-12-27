@@ -26,7 +26,7 @@ namespace SimsBabi.Game
                 ["gbaka"] = prop => Model(seed % 2 == 0 ? "gbaka" : "gbaka_b"),
                 ["maquis"] = DrawMaquis, ["comptoir"] = DrawCounter, ["tablee"] = DrawTable, ["gril"] = DrawGrill, ["garbadrome"] = DrawGarbadrome,
                 ["kiosque"] = DrawKiosk, ["etals_vivres"] = DrawStalls, ["etals_pagnes"] = DrawStalls, ["etals_telephones"] = DrawStalls,
-                ["immeuble_balcons"] = DrawBalconies, ["cour"] = DrawCourtyard, ["cloture"] = DrawFence, ["banc"] = DrawBench,
+                ["immeuble_balcons"] = DrawBalconies, ["cour"] = DrawCourtyard, ["cloture"] = DrawFence, ["muret"] = DrawLowWall, ["banc"] = DrawBench,
                 ["lampadaire"] = DrawLamp, ["poteau_bois"] = DrawPole, ["affiche"] = DrawBillboard, ["panneau"] = DrawPanel, ["passage_pieton"] = DrawCrossing,
                 ["garde_corps"] = DrawRailing, ["bambou"] = DrawBamboo, ["arbre"] = DrawTree, ["fromager"] = DrawGiantTree, ["quai_gare"] = DrawPlatform, ["car"] = DrawCoach,
                 ["halle"] = DrawMarketHall, ["mosquee"] = DrawMosque, ["mosquee_carree"] = DrawSquareMosque,
@@ -133,6 +133,14 @@ namespace SimsBabi.Game
         }
 
         void DrawFence(StreetProp prop) => Model("cloture");
+
+        /// <summary>Un muret bas et sa haie : il borde les villas sans cacher leur façade.</summary>
+        void DrawLowWall(StreetProp prop)
+        {
+            s.Block(Paint.White, 0f, 0f, 0f, 10f, 0.5f, 0.24f);
+            s.Block(Paint.Grey, 0f, 0.5f, 0f, 10f, 0.06f, 0.34f);
+            for (int i = 0; i < 9; i++) s.Dome(Paint.Green, -4.4f + i * 1.1f, 0.3f, 0.32f, 0.5f + (i + seed) % 3 * 0.06f, 0.55f, 7);
+        }
 
         void DrawBench(StreetProp prop) => Model("banc");
 

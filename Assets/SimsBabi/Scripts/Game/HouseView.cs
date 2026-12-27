@@ -93,11 +93,29 @@ namespace SimsBabi.Game
                 foreach (WallEdge edge in world.Grid.Walls)
                     if (edge.Level == Level) house.AddWall(edge, IsLow(edge));
             if (!isBare) MansionParts.AddPassages(builder, shapes, world.Grid, Level);
+            if (!isBare && Level == 0) AddCellarSteps(builder);
             // Autour du sous-sol, la terre.
             if (Level < 0) builder.Floor(shapes.GetMaterial(new Color(0.9f, 0.86f, 0.82f), "laterite"), -60f, -60f, 80f, 80f, -0.02f, 0.25f);
             if (world.Extension != HomeParts.None && Level == 0) Worksite.AddSupplies(builder, shapes, new Vector3(17f, 0f, 1.6f));
             builder.Build(shell.transform);
             for (int below = 0; below < Level; below++) AddStoreyBelow(below);
+        }
+
+        /// <summary>L'escalier du sous-sol, vu d'en haut : ses marches s'assombrissent, au lieu de laisser voir l'herbe.</summary>
+        void AddCellarSteps(MeshBuilder builder)
+        {
+            const int perCell = 3;
+            float top = HomeTemplate.StairHead(0).Y - 0.5f, length = top - HomeTemplate.StairFoot(0).Y - 0.5f;
+            foreach (Cell cell in world.Grid.Floors)
+            {
+                if (cell.Level != 0 || !world.Grid.IsWell(cell)) continue;
+                for (int i = 0; i < perCell; i++)
+                {
+                    float low = cell.Y - 0.5f + (float)i / perCell, high = low + 1f / perCell;
+                    float light = Mathf.Lerp(0.62f, 0.08f, (top - high) / length);
+                    builder.Floor(shapes.GetMaterial(new Color(light, light * 0.97f, light * 0.93f)), cell.X - 0.5f, low, cell.X + 0.5f, high, 0.012f);
+                }
+            }
         }
 
         /// <summary>Un étage du dessous, fermé : on n'en voit que la façade, et l'escalier par sa trémie.</summary>

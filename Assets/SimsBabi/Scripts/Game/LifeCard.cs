@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using SimsBabi.Core;
+using SimsBabi.Core.Online;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -57,7 +58,7 @@ namespace SimsBabi.Game
             photo.raycastTarget = false;
             ShowFace(face);
             Ui.Pane(portrait.transform, new Rect(14f, Height - 48f, Face - 28f, 40f), new Color(0.12f, 0.27f, 0.07f, 0.96f), 20f, Color.clear);
-            Ui.Label(portrait.transform, new Rect(56f, Height - 48f, Face - 74f, 40f), Shorten(playerName), Ui.Small, null, TextAnchor.MiddleCenter);
+            Ui.Label(portrait.transform, new Rect(56f, Height - 48f, Face - 74f, 40f), Shorten(Protocol.FirstName(playerName)), Ui.Small, null, TextAnchor.MiddleCenter);
             Ui.Icon(portrait.transform, new Rect(2f, Height - 54f, 52f, 52f), "_rond");
             smile = Ui.Icon(portrait.transform, new Rect(4f, Height - 52f, 48f, 48f), "humeur");
             Image dot = Ui.Box(portrait.transform, new Rect(Face - 46f, 8f, 38f, 38f), Ui.Red, "_rond");

@@ -491,7 +491,7 @@ namespace SimsBabi.Core.Online
 
             public Plan Fence(float x, float y, int count)
             {
-                for (int i = 0; i < count; i++) Put("cloture", x + 5 + i * 10, y, 180);
+                for (int i = 0; i < count; i++) Put("muret", x + 5 + i * 10, y, 180);
                 return this;
             }
 

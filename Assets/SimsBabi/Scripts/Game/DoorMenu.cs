@@ -12,7 +12,7 @@ namespace SimsBabi.Game
     /// </summary>
     public sealed class DoorMenu
     {
-        const float Width = 640f, Row = 104f, Header = 112f, PillWidth = 300f, ShopPillWidth = 400f, PillHeight = 72f, SignHeight = 2.4f, ShopSignHeight = 3.8f;
+        const float Width = 640f, Row = 104f, Header = 112f, PillWidth = 300f, ShopPillWidth = 400f, PillHeight = 72f, SignHeight = 2.9f, ShopSignHeight = 3.8f;
         const float ReachMeters = 3f;
         const int MaxRows = 4;
 
@@ -91,7 +91,7 @@ namespace SimsBabi.Game
         {
             Vector3 screen = view.WorldToScreenPoint(new Vector3(door.X, height, door.Y));
             float x = Mathf.Clamp(screen.x * labelScale, width / 2f + Ui.Margin, Ui.Width - width / 2f - Ui.Margin);
-            float y = Mathf.Clamp(screen.y * labelScale, 340f, Ui.Height - 350f);
+            float y = Mathf.Clamp(screen.y * labelScale, 340f, Ui.Height - 215f);
             sign.anchoredPosition = new Vector2(x, y);
         }
 
