@@ -40,6 +40,7 @@ namespace SimsBabi.Game
         readonly RectTransform live, build, tabs, strip, pages;
         readonly Text hint, buildMoney;
         readonly LifeCard life;
+        readonly HungerPill hunger;
         readonly WishList wishes;
         readonly Purse purse;
         readonly WantedStars stars;
@@ -74,6 +75,8 @@ namespace SimsBabi.Game
             build = Ui.Fill(root, "Aménagement");
 
             life = new LifeCard(live, Protocol.FirstName(world.Player.Name), face, isCompact, () => friends.Toggle(), () => client.Do(ActionKind.CancelOrders));
+            // Au-dessus de l'occupation et de la vessie ; la première sortie de la liste est un garba.
+            hunger = new HungerPill(live, Vector2.zero, new Vector2(Ui.Margin, LifeCard.Height + 122f), sheet.ShowActivities);
             purse = new Purse(live, sheet.ShowBudget);
             stars = new WantedStars(live, new Vector2(0.5f, 1f), new Vector2(0f, -16f));
             wishes = new WishList(live, world, id => client.Do(ActionKind.DropWish, id));
@@ -319,6 +322,7 @@ namespace SimsBabi.Game
             purse.Tick(world, now);
             stars.Tick(world.Law);
             life.Tick(world.Player, friends.HasRequest);
+            hunger.Tick(world.Hospital);
             friends.Tick();
             bag.Tick();
             closet.Tick();

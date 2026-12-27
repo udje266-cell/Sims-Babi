@@ -377,6 +377,8 @@ namespace SimsBabi.Game
             Line("Eau et électricité", Ui.Money(world.UtilityBill));
             if (world.Garage.LoanPayment > 0) Line($"Crédit auto, encore {world.Garage.LoanMonths} mois", Ui.Money(world.Garage.LoanPayment));
             if (world.Tontine.IsActive) Line($"Tontine, tour {world.Tontine.RoundsDone + 1} sur {Tontine.Members}", Ui.Money(Tontine.Contribution));
+            Hospital hospital = world.Hospital;
+            if (hospital.Debt > 0) Line("Hôpital, ce mois-ci", Ui.Money(hospital.Instalment));
             if (world.Debt > 0) Line("Impayés", Ui.Money(world.Debt), Ui.Warning);
             int total = world.MonthlyCharges + world.Debt;
             y += 8f;
@@ -391,7 +393,13 @@ namespace SimsBabi.Game
             y += 36f;
             Ui.Label(bills, new Rect(28f, y, width - 56f, 48f), left >= 0 ? $"Il te restera {Ui.Money(left)}" : $"Il te manque {Ui.Money(-left)}", Ui.Body,
                 left >= 0 ? Ui.Gain : Ui.Warning);
-            Ui.Label(bills, new Rect(28f, height - 172f, width - 56f, 160f),
+            if (hospital.Debt > 0)
+            {
+                bool canPay = world.Funds >= hospital.Debt;
+                Ui.Button(bills, new Rect(28f, height - 118f, width - 56f, Ui.Touch), $"Payer l'hôpital, {Ui.Money(hospital.Debt)}", canPay ? Ui.Accent : Ui.Disabled,
+                    canPay ? () => { client.Do(ActionKind.PayHospital); Close(); } : (Action)null, Ui.Body);
+            }
+            else Ui.Label(bills, new Rect(28f, height - 172f, width - 56f, 160f),
                 world.IsOwner ? "Un mois de jeu dure sept heures. Après deux mois impayés, le courant est coupé."
                     : "Un mois de jeu dure sept heures. Après deux mois impayés, le propriétaire reprend le logement.", Ui.Small, Ui.Muted, TextAnchor.LowerLeft);
 

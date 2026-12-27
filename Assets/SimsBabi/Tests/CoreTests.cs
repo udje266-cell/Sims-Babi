@@ -2003,5 +2003,162 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual(before - price, world.Wave.Balance);
             Assert.IsFalse(world.Businesses.Fix(business), "un double appui ne paie qu'une fois");
         }
+
+        // ---------------------------------------------------------------- Hôpital
+
+        /// <summary>Dehors et le ventre vide : personne ne mange à sa place.</summary>
+        static World Starving(World world)
+        {
+            world.SetOutside(true);
+            world.Player.Needs[NeedType.Hunger] = 0f;
+            return world;
+        }
+
+        static void Pass(World world, double minutes, bool isOnline = true) => world.AdvanceTo(world.Clock.TotalMinutes + minutes, isOnline);
+
+        [Test]
+        public void Hunger_LeadsToHospital_AfterTwelveHoursAndThreeWarnings()
+        {
+            World world = Starving(NewWorld());
+            var notices = new List<string>();
+            world.Message += notices.Add;
+            int Warnings() => notices.FindAll(text => text.Contains("hôpital dans") || text.Contains("évanouir")).Count;
+            foreach (NeedType need in new[] { NeedType.Energy, NeedType.Hygiene, NeedType.Social }) world.Player.Needs[need] = 10f;
+            Pass(world, 1);
+            Assert.AreEqual(1, Warnings());
+            Pass(world, 6 * 60);
+            Assert.AreEqual(2, Warnings());
+            Pass(world, 4 * 60);
+            Assert.AreEqual(3, Warnings());
+            Pass(world, 58);
+            Assert.IsTrue(world.Hospital.IsStarving);
+            Assert.IsFalse(world.Hospital.IsWakingUp);
+            Pass(world, 65);
+            Assert.IsTrue(world.Hospital.IsWakingUp);
+            Assert.IsFalse(world.Hospital.IsStarving);
+            Assert.AreEqual(3, Warnings());
+            Assert.Greater(world.Player.Needs[NeedType.Hunger], 55f);
+            Assert.Greater(world.Player.Needs[NeedType.Energy], 35f);
+            Assert.IsTrue(world.HasHome);
+            Assert.IsTrue(world.Hospital.TakePatient());
+            Assert.IsFalse(world.Hospital.TakePatient(), "une seule fois");
+        }
+
+        [Test]
+        public void Hunger_DoesNotCountOffline_InPrison_AtWork_NorAfterAMeal()
+        {
+            World world = Starving(NewWorld());
+            Pass(world, 60);
+            float left = world.Hospital.MinutesLeft;
+            Pass(world, 20 * 60, false);
+            Assert.AreEqual(left, world.Hospital.MinutesLeft, "hors connexion, rien n'avance");
+            Pass(world, 60);
+            Assert.Less(world.Hospital.MinutesLeft, left);
+
+            Dish.Find("garba").ApplyTo(world.Player.Needs);
+            Pass(world, 1);
+            Assert.AreEqual(Hospital.FatalMinutes, world.Hospital.MinutesLeft, "manger remet à zéro");
+
+            Starving(world);
+            Pass(world, 11 * 60);
+            world.Law.Arrest("test");
+            world.Player.Needs[NeedType.Hunger] = 0f;
+            Pass(world, 3 * 60);
+            Assert.IsTrue(world.Law.IsJailed);
+            Assert.IsFalse(world.Hospital.IsWakingUp, "nourri en prison");
+
+            World worker = NewWorld();
+            worker.Do(Activity.Find("bassam"));
+            Pass(worker, 10);
+            Assert.AreEqual(SimState.Away, worker.Player.State);
+            worker.Player.Needs[NeedType.Hunger] = 0f;
+            Pass(worker, 60);
+            Assert.IsFalse(worker.Hospital.IsStarving, "en sortie, on se dépanne");
+        }
+
+        [Test]
+        public void Hospital_TakesWhatThePlayerHas_AndNoMore()
+        {
+            World rich = WithPhone(700000);
+            Assert.IsTrue(rich.Wave.Deposit(100000));
+            Starving(rich);
+            int funds = rich.Funds;
+            Pass(rich, 12 * 60);
+            Assert.AreEqual(funds - Hospital.Bill, rich.Funds);
+            Assert.AreEqual(0, rich.Wave.Balance, "La Vague d'abord");
+            Assert.AreEqual(Hospital.Bill, rich.Hospital.Paid);
+            Assert.AreEqual(0, rich.Hospital.Debt);
+
+            World modest = NewWorld(300000);
+            int cash = modest.Money;
+            Pass(Starving(modest), 12 * 60);
+            Assert.AreEqual(0, modest.Money);
+            Assert.AreEqual(cash, modest.Hospital.Paid);
+            Assert.AreEqual(Hospital.Bill - cash, modest.Hospital.Debt);
+            Assert.AreEqual(0, modest.Debt, "rien dans les factures en retard");
+
+            World broke = Homeless(0);
+            Pass(Starving(broke), 12 * 60);
+            Assert.AreEqual(0, broke.Hospital.Paid);
+            Pass(Starving(broke), 12 * 60);
+            Assert.AreEqual(2 * Hospital.Bill, broke.Hospital.Debt, "la dette s'ajoute");
+        }
+
+        /// <summary>Passe la prochaine fin de mois en ligne.</summary>
+        static void CloseMonth(World world)
+        {
+            double month = GameClock.DaysPerMonth * GameClock.MinutesPerDay, now = world.Clock.TotalMinutes;
+            world.AdvanceTo((Math.Floor(now / month) + 1) * month - 5, false);
+            Pass(world, 10);
+        }
+
+        [Test]
+        public void HospitalDebt_IsRepaidEachMonth_AndNeverEvicts()
+        {
+            World world = Homeless(0);
+            world.StayWithFamily();
+            Pass(Starving(world), 12 * 60);
+            for (int month = 0; month < 3; month++)
+            {
+                world.TrySpend(world.Money);
+                CloseMonth(world);
+            }
+            Assert.AreEqual(Hospital.Bill, world.Hospital.Debt, "ni prélèvement ni pénalité sans argent");
+            Assert.AreEqual(0, world.Debt);
+            Assert.AreEqual(0, world.UnpaidMonths);
+            Assert.IsTrue(world.HasHome);
+
+            Assert.IsFalse(world.Hospital.PayAll(), "pas de quoi tout payer");
+            world.Earn(400000);
+            CloseMonth(world);
+            Assert.AreEqual(Hospital.Bill - Hospital.MonthlyPayment, world.Hospital.Debt);
+            int before = world.Funds, debt = world.Hospital.Debt;
+            Assert.IsTrue(world.Hospital.PayAll());
+            Assert.IsFalse(world.Hospital.PayAll(), "un double appui ne paie qu'une fois");
+            Assert.AreEqual(before - debt, world.Funds);
+        }
+
+        [Test]
+        public void Hospital_SurvivesASave_AndTheTripToThePhone()
+        {
+            World world = Homeless(0);
+            Pass(Starving(world), 12 * 60);
+            Pass(Starving(world), 90);
+            World copy = World.Load(Abidjan.City, world.Save(), 1);
+            byte[] data = new PacketWriter(ServerMessage.Life).AddLife(world.Save()).ToArray();
+            var packet = new PacketReader(data, data.Length);
+            packet.Byte();
+            World shown = Homeless(0);
+            shown.ShowLife(packet.Life());
+            foreach (World other in new[] { copy, shown })
+            {
+                Assert.IsTrue(other.Hospital.IsWakingUp);
+                Assert.AreEqual(Hospital.Bill, other.Hospital.Debt);
+                Assert.AreEqual(0, other.Hospital.Paid);
+                Assert.AreEqual(world.Hospital.MinutesLeft, other.Hospital.MinutesLeft);
+            }
+            copy.Hospital.Leave();
+            Assert.IsFalse(World.Load(Abidjan.City, copy.Save(), 1).Hospital.IsWakingUp);
+        }
     }
 }

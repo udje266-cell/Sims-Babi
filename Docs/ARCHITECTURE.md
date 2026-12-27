@@ -40,6 +40,13 @@ Le joueur a un niveau par filière : changer de filière ne retire rien, mais ob
 Les places viennent des tables du plan (`StreetMap.Seats`) ; leur numéro est le même sur tous les téléphones. Le serveur refuse une place prise, encaisse une seule fois et sert six secondes.
 Offrir à boire ne coûte qu'à celui qui offre. La carte est dans `Dishes.cs`, sans alcool.
 
+## Faim et hôpital
+
+Les règles et les réglages (facture, remboursement, délai) sont en haut de `Hospital.cs`. Le compteur n'avance que si le joueur est connecté, la faim à zéro, hors prison, travail et sortie.
+Dans la rue ou chez un ami, la faim peut donc descendre jusqu'à zéro ; au travail et en sortie, on se dépanne toujours (`SimAgent.KeepGoingOutside`). Chez soi, l'habitant sans ordre mange tout seul.
+`Serveur/Hospitals.cs` sort le joueur de là où il est et le ramène chez lui, ou dans la rue sans logement. Ses étoiles restent. La dette est à part de `World.Debt` : elle ne mène pas à l'expulsion. L'écran du réveil revient tant que `LeaveHospital` n'est pas arrivé.
+Le protocole passe à la version 26.
+
 ## Police et prison
 
 Les règles (indices, étoiles, peines, casier) sont dans `Law.cs`, calculées par le serveur. Chaque journée de métier illégal laisse des indices ; un témoin ou trop d'indices donnent une étoile, qui s'efface par journée tranquille.

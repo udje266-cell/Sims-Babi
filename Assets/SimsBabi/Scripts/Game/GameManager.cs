@@ -44,6 +44,7 @@ namespace SimsBabi.Game
         int shownLook;
         Sheet sheet;
         PhoneScreen phone;
+        HospitalScreen hospital;
         MapScreen map;
         CreationScreen creation;
         Overlay overlay;
@@ -256,6 +257,7 @@ namespace SimsBabi.Game
                     overlay.Say("Ton compte est lié à Google.");
                 }), phone.Toggle);
             home.FurnitureTapped = homeHud.Open;
+            hospital = new HospitalScreen(messages, client);
             client.World.HomeChanged += CloseMap;
             isInStreet = false;
             home.Show(true);
@@ -391,6 +393,7 @@ namespace SimsBabi.Game
             if (home == null) StartLife();
             ShowOutfit();
             SyncPlace();
+            hospital.Tick();
             SyncAvatars();
             SyncCars();
             ShowEvents();
@@ -429,7 +432,7 @@ namespace SimsBabi.Game
             LifeEvent current = client.World.PendingEvent;
             // Trop tard pour répondre : le serveur a tranché.
             if (sheet.Event != null && sheet.Event != current) sheet.Close();
-            if (current == shownEvent || sheet.IsOpen || home.Build.Active || map != null) return;
+            if (current == shownEvent || sheet.IsOpen || home.Build.Active || map != null || client.World.Hospital.IsWakingUp) return;
             shownEvent = current;
             if (current != null) sheet.ShowEvent(current);
         }

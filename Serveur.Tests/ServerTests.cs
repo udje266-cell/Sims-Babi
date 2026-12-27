@@ -595,11 +595,13 @@ namespace SimsBabi.Server.Tests
         [Test]
         public void Prison_HasInmates_Work_AndVisits()
         {
-            Phone aya = Join("Aya"), koffi = JoinStreet("Koffi");
-            Do(aya, ActionKind.AskFriend, koffi.Player.Account.Id);
-            Do(koffi, ActionKind.AcceptFriend, aya.Player.Account.Id);
+            Phone aya = Join("Aya");
             Do(aya, ActionKind.MoveHome, "yopougon", (int)HousingType.Studio);
             BecomeWanted(aya);
+            // Koffi n'arrive qu'après : des jours dans la rue sans manger l'enverraient à l'hôpital.
+            Phone koffi = JoinStreet("Koffi");
+            Do(aya, ActionKind.AskFriend, koffi.Player.Account.Id);
+            Do(koffi, ActionKind.AcceptFriend, aya.Player.Account.Id);
             Do(aya, ActionKind.Surrender);
             Wait(1);
             Assert.That(aya.Player.Instance.Inmates.Count, Is.EqualTo(9));
@@ -2671,6 +2673,109 @@ namespace SimsBabi.Server.Tests
             aya.World.TakeJob(Job.All.First(job => aya.World.WhyCannotTake(job) == null));
             Do(aya, ActionKind.QuitJob);
             Assert.That(aya.World.Job, Is.Null);
+        }
+
+        // ---------------------------------------------------------------- Hôpital
+
+        /// <summary>Plus que quelques secondes avant l'évanouissement.</summary>
+        static void Starve(Phone phone)
+        {
+            SaveData life = phone.World.Save();
+            life.needs[(int)NeedType.Hunger] = 0f;
+            life.hungryMinutes = Hospital.FatalMinutes - 0.5f;
+            phone.World.ShowLife(life);
+        }
+
+        [Test]
+        public void Hospital_BringsThePlayerHome_AndTheBillWaitsForHim()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
+            aya.World.TrySpend(aya.World.Money - 100000);
+            Starve(aya);
+            koffi.Packets.Clear();
+            Wait(3);
+            Assert.That(aya.Player.Instance, Is.Null);
+            Assert.That(aya.World.IsOutside, Is.False);
+            Assert.That(koffi.All(ServerMessage.PlayerGone), Has.Count.EqualTo(1));
+            Assert.That(aya.World.Hospital.Debt, Is.EqualTo(150000));
+
+            server.Disconnect(aya.Player, aya);
+            Wait(60);
+            GameServer restarted = NewServer();
+            Phone back = Join("", aya.Token, restarted);
+            SaveData seen = back.All(ServerMessage.Life).Last().Life();
+            Assert.That(seen.isWakingUp, "l'écran revient après une coupure");
+            Assert.That((seen.hospitalPaid, seen.hospitalDebt), Is.EqualTo((100000, 150000)));
+            Do(back, ActionKind.GoOut, on: restarted);
+            Assert.That(back.Player.Instance, Is.Null, "la facture d'abord");
+            Do(back, ActionKind.LeaveHospital, on: restarted);
+            Assert.That(back.All(ServerMessage.Life).Last().Life().isWakingUp, Is.False);
+
+            Do(back, ActionKind.PayHospital, on: restarted);
+            Assert.That(back.World.Hospital.Debt, Is.EqualTo(150000), "pas de quoi payer");
+            back.World.Earn(400000);
+            int money = back.World.Money;
+            Do(back, ActionKind.PayHospital, on: restarted);
+            Do(back, ActionKind.PayHospital, number: back.Actions, on: restarted);
+            Do(back, ActionKind.PayHospital, on: restarted);
+            Assert.That(back.World.Hospital.Debt, Is.Zero);
+            Assert.That(back.World.Money, Is.EqualTo(money - 150000), "payé une seule fois");
+        }
+
+        [Test]
+        public void Hospital_DoesNotClearAWantedPlayer()
+        {
+            Phone aya = Join("Aya");
+            Do(aya, ActionKind.MoveHome, "yopougon", (int)HousingType.Studio);
+            BecomeWanted(aya);
+            Do(aya, ActionKind.GoOut);
+            int wanted = aya.World.Law.Wanted;
+            aya.Player.ChasedUntil = new DateTimeOffset(now).ToUnixTimeMilliseconds() + 30000;
+            Starve(aya);
+            Wait(3);
+            Assert.That(aya.World.Hospital.IsWakingUp);
+            Assert.That(aya.Player.Instance, Is.Null);
+            Assert.That(aya.Player.IsChased, Is.False);
+            Assert.That(aya.World.Law.Wanted, Is.EqualTo(wanted), "la police le cherche toujours");
+        }
+
+        [Test]
+        public void Hospital_LeavesTheCarAndTheFriendsHouse()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
+            Befriend(aya, koffi);
+            GetCar(aya);
+            Car car = aya.Player.OwnCar;
+            Board(koffi, aya, false);
+            Board(aya, aya, true);
+            Starve(aya);
+            Wait(3);
+            Assert.That(aya.Player.Car, Is.Null);
+            Assert.That(aya.Player.Instance, Is.Null);
+            Assert.That(car.Driver, Is.Null);
+            Assert.That(aya.World.Garage.Car, Is.Not.Null, "on garde tout");
+            Assert.That(koffi.Player.Instance, Is.Not.Null, "le passager reste dans la rue");
+
+            Do(koffi, ActionKind.LeaveCar);
+            Do(koffi, ActionKind.Visit, aya.Id);
+            Assert.That(koffi.Player.Host, Is.SameAs(aya.Player));
+            Starve(koffi);
+            Wait(3);
+            Assert.That(koffi.Player.Host, Is.Null);
+            Assert.That(aya.World.VisitorCount, Is.Zero);
+        }
+
+        [Test]
+        public void Hospital_WithoutAHome_EndsInTheStreet()
+        {
+            Phone aya = Join("Aya");
+            Starve(aya);
+            Wait(3);
+            Assert.That(aya.World.Hospital.IsWakingUp);
+            Assert.That(aya.Player.Instance, Is.Not.Null);
+            Do(aya, ActionKind.LeaveHospital);
+            Do(aya, ActionKind.GoHome);
+            Assert.That(aya.Player.Instance, Is.Null, "il peut chercher un logement");
         }
     }
 }

@@ -18,12 +18,15 @@ namespace SimsBabi.Game
         readonly RectTransform[] chips = new RectTransform[Needs.Count];
         readonly Image[] icons = new Image[Needs.Count];
         readonly Image[] bars = new Image[Needs.Count];
+        readonly HungerPill hunger;
         readonly float top;
         readonly int perRow;
         bool isOpen;
 
-        public NeedChips(Transform parent, float top, int perRow)
+        /// <param name="onHunger">Touche de l'alerte de faim.</param>
+        public NeedChips(Transform parent, float top, int perRow, Action onHunger)
         {
+            hunger = new HungerPill(parent, new Vector2(0f, 1f), new Vector2(Ui.Margin, -top), onHunger);
             this.top = top;
             this.perRow = perRow;
             for (int i = 0; i < Needs.Count; i++)
@@ -39,22 +42,57 @@ namespace SimsBabi.Game
 
         public void Toggle() => isOpen = !isOpen;
 
-        public void Tick(Needs needs)
+        public void Tick(World world)
         {
+            Needs needs = world.Player.Needs;
+            hunger.Tick(world.Hospital);
+            // L'alerte prend la première rangée et remplace la pastille de la faim.
+            bool isStarving = world.Hospital.IsStarving;
+            float first = isStarving ? top + HungerPill.Height + Gap : top;
             int shown = 0;
             for (int i = 0; i < chips.Length; i++)
             {
                 float value = needs[(NeedType)i];
-                bool isVisible = isOpen || value < WatchedNeed;
+                bool isVisible = (isOpen || value < WatchedNeed) && !(isStarving && i == (int)NeedType.Hunger);
                 if (chips[i].gameObject.activeSelf != isVisible) chips[i].gameObject.SetActive(isVisible);
                 if (!isVisible) continue;
-                chips[i].anchoredPosition = new Vector2(Ui.Margin + shown % perRow * (ChipWidth + Gap), -top - shown / perRow * (ChipHeight + Gap));
+                chips[i].anchoredPosition = new Vector2(Ui.Margin + shown % perRow * (ChipWidth + Gap), -first - shown / perRow * (ChipHeight + Gap));
                 shown++;
                 Color color = Ui.Level(value);
                 bars[i].color = color;
                 bars[i].rectTransform.sizeDelta = new Vector2(BarWidth * value / Needs.Max, 5f);
                 icons[i].color = value < UrgentNeed ? Ui.Warning : Color.white;
             }
+        }
+    }
+
+    /// <summary>Faim à zéro : le temps de jeu qui reste avant l'hôpital, en rouge tant que rien n'est mangé.</summary>
+    public sealed class HungerPill
+    {
+        public const float Width = 376f, Height = 60f;
+
+        readonly GameObject root;
+        readonly Text left;
+
+        /// <param name="onClick">Mène à de quoi manger.</param>
+        public HungerPill(Transform parent, Vector2 anchor, Vector2 offset, Action onClick)
+        {
+            RectTransform pill = Ui.Capsule(parent, anchor, offset, new Vector2(Width, Height), "Faim");
+            pill.GetComponent<Glass>().color = Ui.Red;
+            root = pill.gameObject;
+            Ui.Icon(pill, new Rect(22f, 13f, 34f, 34f), "faim", Color.white);
+            left = Ui.Label(pill, new Rect(68f, 0f, Width - 80f, Height), "", Ui.Small);
+            // Zone à toucher plus haute que la pastille.
+            Ui.MakeClickable(Ui.Box(pill, new Rect(0f, (Height - Ui.Touch) / 2f, Width, Ui.Touch), Color.clear), onClick);
+            root.SetActive(false);
+        }
+
+        public void Tick(Hospital hospital)
+        {
+            if (root.activeSelf != hospital.IsStarving) root.SetActive(hospital.IsStarving);
+            if (!hospital.IsStarving) return;
+            int minutes = Mathf.CeilToInt(hospital.MinutesLeft);
+            left.text = $"Hôpital dans {minutes / 60} h {minutes % 60:00}";
         }
     }
 

@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 22;
+        public const int Version = 26;
         public const int MaxPacketBytes = 16 * 1024;
         /// <summary>Longueur du prénom, et du nom de famille.</summary>
         public const int MaxNameLength = 14;
@@ -261,6 +261,8 @@ namespace SimsBabi.Core.Online
         SetBusiness, SetManager,
         /// <summary>Devant le commerce : vider la caisse, remplir la réserve (Number = jours), régler un ennui, agrandir.</summary>
         CollectBusiness, StockBusiness, FixBusiness, UpgradeBusiness,
+        /// <summary>Règle toute la dette d'hôpital, puis ferme l'écran du réveil.</summary>
+        PayHospital, LeaveHospital,
     }
 
     /// <summary>Du serveur vers le téléphone.</summary>
@@ -487,6 +489,7 @@ namespace SimsBabi.Core.Online
                 Add(business.kindId).Add(business.communeId).Add((byte)business.level).Add((byte)business.option).Add(business.till).Add((byte)business.stock);
                 Add(business.visitDay).Add(business.optionDay).Add((byte)business.trouble).Add(business.troubleDay).Add((byte)(business.hasManager ? 1 : 0)).Add(business.lastProfit).Add(business.totalProfit);
             }
+            Add(data.hungryMinutes).Add(data.hospitalDebt).Add(data.hospitalPaid).Add((byte)(data.isWakingUp ? 1 : 0));
             return this;
         }
 
@@ -732,6 +735,10 @@ namespace SimsBabi.Core.Online
                     kindId = Text(), communeId = Text(), level = Byte(), option = Byte(), till = Int(), stock = Byte(), visitDay = Int(), optionDay = Int(),
                     trouble = Byte(), troubleDay = Int(), hasManager = Byte() == 1, lastProfit = Int(), totalProfit = Int()
                 });
+            data.hungryMinutes = Float();
+            data.hospitalDebt = Int();
+            data.hospitalPaid = Int();
+            data.isWakingUp = Byte() == 1;
             return data;
         }
 

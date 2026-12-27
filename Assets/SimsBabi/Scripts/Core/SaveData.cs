@@ -150,6 +150,11 @@ namespace SimsBabi.Core
         /// <summary>Vol subi, et plainte en cours (voir Law).</summary>
         public int stolen, complaintDay, complaintAmount, lastAccusationDay = -1;
         public double jailUntil;
+
+        /// <summary>Temps passé la faim à zéro, puis dette, part payée et écran du réveil (voir Hospital).</summary>
+        public float hungryMinutes;
+        public int hospitalDebt, hospitalPaid;
+        public bool isWakingUp;
         public Tontine tontine;
         public float friendship;
         public string persona;

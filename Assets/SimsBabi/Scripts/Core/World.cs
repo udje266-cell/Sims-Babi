@@ -105,6 +105,8 @@ namespace SimsBabi.Core
         public int DaysWorked { get; private set; }
         /// <summary>Recherche, prison et casier.</summary>
         public Law Law { get; }
+        /// <summary>La faim qui dure, l'hôpital et ce qu'on lui doit.</summary>
+        public Hospital Hospital { get; }
         public Garage Garage { get; }
         public Businesses Businesses { get; }
         public Skills Skills { get; }
@@ -171,6 +173,7 @@ namespace SimsBabi.Core
             Grid = new HouseGrid(HomeTemplate.LotWidth, HomeTemplate.LotHeight);
             Player = new SimAgent(this, playerName, HomeTemplate.Entrance, false);
             Law = new Law(this);
+            Hospital = new Hospital(this);
             Garage = new Garage(this);
             Businesses = new Businesses(this);
             Skills = new Skills(this);
@@ -209,6 +212,7 @@ namespace SimsBabi.Core
                 Businesses.Tick(isOnline);
                 if (HasHome) Live(step);
                 else lastDay = Clock.Day;
+                Hospital.Tick(step, isOnline);
             }
         }
 
@@ -449,7 +453,7 @@ namespace SimsBabi.Core
         // ---------------------------------------------------------------- Fin de mois
 
         /// <summary>Total estimé des charges de fin de mois, hors dettes.</summary>
-        public int MonthlyCharges => Rent + UtilityBill + Garage.LoanPayment + (Tontine.IsActive ? Tontine.Contribution : 0);
+        public int MonthlyCharges => Rent + UtilityBill + Garage.LoanPayment + Hospital.Instalment + (Tontine.IsActive ? Tontine.Contribution : 0);
 
         /// <summary>Salaire d'un mois plein ; 0 sans travail déclaré.</summary>
         public int Salary => Job == null || Job.IsIllegal ? 0 : PayFor(Job, JobLevel);
@@ -499,6 +503,8 @@ namespace SimsBabi.Core
 
             Garage.CloseMonth(isOnline);
             UpdateTontine();
+            // En dernier : l'hôpital ne doit faire manquer ni le loyer ni la tontine.
+            Hospital.CloseMonth();
 
             if (isOnline && !IsOwner && UnpaidMonths >= MaxUnpaidMonths)
             {
@@ -1084,6 +1090,7 @@ namespace SimsBabi.Core
             for (int i = 0; i < levels.Length; i++) data.diplomas[i] = (int)levels[i];
             Player.SaveTo(data);
             Law.SaveTo(data);
+            Hospital.SaveTo(data);
             Phone.SaveTo(data);
             Wave.SaveTo(data);
             Bag.SaveTo(data);
@@ -1178,6 +1185,7 @@ namespace SimsBabi.Core
             Friendship = data.friendship;
             Persona = Persona.Find(data.persona);
             Law.LoadFrom(data);
+            Hospital.LoadFrom(data);
             Garage.LoadFrom(data);
             Businesses.LoadFrom(data);
             Skills.LoadFrom(data);

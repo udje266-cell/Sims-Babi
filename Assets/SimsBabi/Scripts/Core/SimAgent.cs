@@ -448,10 +448,10 @@ namespace SimsBabi.Core
             }
         }
 
-        /// <summary>Dehors, on trouve toujours de quoi se dépanner.</summary>
+        /// <summary>Dehors, on trouve toujours des toilettes. Dans la rue, manger reste au joueur ; au travail et en sortie, on se dépanne.</summary>
         void KeepGoingOutside()
         {
-            Needs[NeedType.Hunger] = Math.Max(Needs[NeedType.Hunger], AwayFloor);
+            if (State == SimState.Away) Needs[NeedType.Hunger] = Math.Max(Needs[NeedType.Hunger], AwayFloor);
             Needs[NeedType.Bladder] = Math.Max(Needs[NeedType.Bladder], AwayFloor);
         }
 

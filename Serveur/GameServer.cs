@@ -275,7 +275,8 @@ namespace SimsBabi.Server
         void GoOut(Player player)
         {
             World world = player.Account.World;
-            if (player.Instance != null || world.Law.IsJailed || (player.Host == null && !world.HasHome)) return;
+            // Le téléphone ressort tout seul après une coupure : pas avant d'avoir lu la facture.
+            if (player.Instance != null || world.Law.IsJailed || world.Hospital.IsWakingUp || (player.Host == null && !world.HasHome)) return;
             // Depuis la maison d'un ami, on sort dans sa rue.
             District district = DistrictOf((player.Host != null ? player.HostCommune : world.Commune).Id);
             Leave(player);
@@ -316,6 +317,7 @@ namespace SimsBabi.Server
                     {
                         player.Account.LastAction = action.Number;
                         player.Account.World.AdvanceTo(SharedTime.At(utcNow()), true);
+                        SyncHospital(player);
                         Apply(player, action);
                         // Les gestes sans conséquence durable attendent la sauvegarde de chaque minute.
                         if (!IsLight(action.Kind)) Save(player.Account);
@@ -494,6 +496,8 @@ namespace SimsBabi.Server
                     if (refusal != null) player.Notify(refusal);
                     else world.TakeJob(job);
                     break;
+                case ActionKind.PayHospital: world.Hospital.PayAll(); break;
+                case ActionKind.LeaveHospital: world.Hospital.Leave(); break;
                 case ActionKind.QuitJob:
                     if (world.Job == null) break;
                     world.QuitJob();
@@ -841,6 +845,7 @@ namespace SimsBabi.Server
                 bool isHome = player.Instance == null || player.Account.World.VisitorCount > 0;
                 player.NextLife = now + (isHome ? HomeMilliseconds : LifeMilliseconds);
                 player.Account.World.AdvanceTo(gameTime, true);
+                SyncHospital(player);
                 SyncPrison(player);
                 if (player.HouseVersion != player.Account.World.HomeVersion) ShowHouse(player);
                 if (IsSeated(player) && TableOf(player).Count > 0)

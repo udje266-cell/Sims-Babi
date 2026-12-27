@@ -62,7 +62,12 @@ namespace SimsBabi.Game
             place = Ui.Label(where, new Rect(72f, 0f, 316f, Purse.Height), "", Ui.Body);
             // Zone à toucher plus haute que la pastille.
             Ui.MakeClickable(Ui.Box(where, new Rect(0f, -14f, 400f, Ui.Touch), Color.clear), () => needs.Toggle());
-            needs = new NeedChips(root, 152f, Ui.Width < 1500f ? 2 : 3);
+            needs = new NeedChips(root, 152f, Ui.Width < 1500f ? 2 : 3, () =>
+            {
+                CloseCard();
+                friends.Close();
+                bag.Toggle();
+            });
             purse = new Purse(root);
 
             chat = new ChatBox(root, client, Vector2.zero, new Vector2(Ui.Margin, 16f), "Écris aux gens autour…");
@@ -242,7 +247,7 @@ namespace SimsBabi.Game
             if (isBusy) friends.Close();
             voicePill.Tick(!client.IsDeskOpen && !fishing.IsBusy);
             if (leaveDock.activeSelf != client.IsVisiting) leaveDock.SetActive(client.IsVisiting);
-            if (life != null) needs.Tick(life.Player.Needs);
+            if (life != null) needs.Tick(life);
 
             friends.Tick();
             bag.Tick();
