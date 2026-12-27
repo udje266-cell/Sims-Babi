@@ -242,7 +242,7 @@ namespace SimsBabi.Game
             {
                 float value = mate.Needs[Shown[i]] / Needs.Max;
                 Ui.Label(panel, new Rect(Pad + i * each, 212f, each - 10f, 38f), Needs.Label(Shown[i]), Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
-                Ui.Bar(panel, new Rect(Pad + i * each + 6f, 254f, each - 22f, 14f), value, Ui.Level(value));
+                Ui.Bar(panel, new Rect(Pad + i * each + 6f, 254f, each - 22f, 14f), value, Ui.Level(value * 100f));
             }
 
             float y = 292f;

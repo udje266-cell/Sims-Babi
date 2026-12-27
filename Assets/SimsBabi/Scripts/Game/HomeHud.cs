@@ -200,6 +200,9 @@ namespace SimsBabi.Game
             character.Toggle();
         }
 
+        /// <summary>Un choix important est à l'écran : un événement attend son tour.</summary>
+        public bool IsAsking => dream.IsOpen || character.IsOpen && !world.Traits.AreChosen;
+
         void ShowDream()
         {
             bag.Close();

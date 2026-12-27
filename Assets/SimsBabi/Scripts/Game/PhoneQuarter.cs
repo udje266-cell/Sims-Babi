@@ -9,7 +9,7 @@ namespace SimsBabi.Game
     public sealed partial class PhoneScreen
     {
         static readonly Color QuarterColor = new Color(0.66f, 0.32f, 0.3f);
-        const float NewsHeight = 116f;
+        const float NewsHeight = 142f;
 
         void ShowQuarter()
         {
@@ -43,9 +43,9 @@ namespace SimsBabi.Game
         void AddNews(RectTransform list, float y, QuarterNews news)
         {
             var row = Ui.Box(list, new Rect(0f, y, Inside, NewsHeight - 8f), Ui.Card);
-            Ui.Icon(row.transform, new Rect(20f, 34f, 40f, 40f), news.Icon, news.Kind == NewsKind.Quarrel ? Ui.GoldEdge : Color.white);
-            Ui.Fit(Ui.Label(row.transform, new Rect(78f, 4f, Inside - 90f, 70f), news.Text, Ui.Small));
-            Ui.Label(row.transform, new Rect(78f, 70f, Inside - 90f, 34f), AgeOf(news.Day), Ui.Small, Ui.Muted);
+            Ui.Icon(row.transform, new Rect(20f, 47f, 40f, 40f), news.Icon, news.Kind == NewsKind.Quarrel ? Ui.GoldEdge : Color.white);
+            Ui.Fit(Ui.Label(row.transform, new Rect(78f, 4f, Inside - 90f, 94f), news.Text, Ui.Small));
+            Ui.Label(row.transform, new Rect(78f, 97f, Inside - 90f, 34f), AgeOf(news.Day), Ui.Small, Ui.Muted);
         }
 
         string AgeOf(int day)

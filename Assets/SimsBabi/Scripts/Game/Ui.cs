@@ -172,8 +172,10 @@ namespace SimsBabi.Game
         public static void Fit(Text text)
         {
             text.resizeTextMaxSize = text.fontSize;
-            text.resizeTextMinSize = Mathf.Min(20, text.fontSize);
+            text.resizeTextMinSize = Mathf.Min(18, text.fontSize);
             text.resizeTextForBestFit = true;
+            // Sans cette limite, Unity passe à la ligne au lieu de rétrécir, et le texte déborde sur ce qui suit.
+            text.verticalOverflow = VerticalWrapMode.Truncate;
         }
 
         public static Text Label(Transform parent, Rect area, string content, int size, Color? color = null,

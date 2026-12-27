@@ -55,7 +55,7 @@ namespace SimsBabi.Game
         public void Tick(bool isFree)
         {
             // Un ancien personnage choisit ses traits dès qu'il est chez lui. S'il ferme, la pastille le lui rappelle.
-            if (!wasOffered && isFree && !world.Traits.AreChosen && !client.IsWaitingFor(ActionKind.ChooseTraits))
+            if (!wasOffered && isFree && !client.AsksBirth && !world.Traits.AreChosen && !client.IsWaitingFor(ActionKind.ChooseTraits))
             {
                 wasOffered = true;
                 Draw();
@@ -109,7 +109,7 @@ namespace SimsBabi.Game
                 Ui.Icon(card, new Rect(16f, 17f, 56f, 56f), "_rond", new Color(1f, 1f, 1f, 0.12f));
                 Ui.Icon(card, new Rect(28f, 29f, 32f, 32f), trait.Icon);
                 Ui.Label(card, new Rect(92f, 6f, Inside - 110f, 42f), trait.NameFor(IsWoman), Ui.Body);
-                Ui.Label(card, new Rect(92f, 46f, Inside - 110f, 36f), trait.Description, Ui.Small, Ui.Muted);
+                Ui.Fit(Ui.Label(card, new Rect(92f, 46f, Inside - 110f, 36f), trait.Description, Ui.Small, Ui.Muted));
                 y += TraitRow;
             }
 
@@ -149,7 +149,7 @@ namespace SimsBabi.Game
                 Transform row = Ui.Box(feelings, new Rect(0f, i * FeelingRow, Inside, FeelingRow - 8f), Ui.Card).transform;
                 Ui.Pane(row, new Rect(12f, 12f, 12f, FeelingRow - 32f), color, 6f, Color.clear);
                 Ui.Label(row, new Rect(38f, 2f, 420f, 38f), emotion.NameFor(IsWoman), Ui.Small, color);
-                Ui.Label(row, new Rect(38f, 34f, 440f, 34f), emotion.Cause, Ui.Small);
+                Ui.Fit(Ui.Label(row, new Rect(38f, 34f, 440f, 34f), emotion.Cause, Ui.Small));
                 if (now[i].Left <= 0f) continue;
                 Ui.Icon(row, new Rect(Inside - 138f, 23f, 26f, 26f), "horloge", Ui.Muted);
                 Ui.Label(row, new Rect(Inside - 116f, 0f, 100f, FeelingRow - 8f), $"{MinutesLeft(now[i])} min", Ui.Small, Ui.Muted, TextAnchor.MiddleRight);

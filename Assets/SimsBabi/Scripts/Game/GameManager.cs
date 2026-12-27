@@ -459,7 +459,7 @@ namespace SimsBabi.Game
             LifeEvent current = client.World.PendingEvent;
             // Trop tard pour répondre : le serveur a tranché.
             if (sheet.Event != null && sheet.Event != current) sheet.Close();
-            if (current == shownEvent || sheet.IsOpen || home.Build.Active || map != null || client.World.Hospital.IsWakingUp || birth.IsOpen) return;
+            if (current == shownEvent || sheet.IsOpen || home.Build.Active || map != null || client.World.Hospital.IsWakingUp || birth.IsOpen || homeHud.Root.activeSelf && homeHud.IsAsking) return;
             shownEvent = current;
             if (current != null) sheet.ShowEvent(current);
         }

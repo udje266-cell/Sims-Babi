@@ -61,7 +61,7 @@ namespace SimsBabi.Game
                 Ui.Label(card.transform, new Rect(left, 6f, width, 40f), Mansions.Label(mansion.Type, mansion.Parts), Ui.Body, isOpen ? Color.white : Ui.Muted);
                 Ui.Label(card.transform, new Rect(left, 44f, width, 34f), commune.Name, Ui.Small, Ui.Muted);
                 ShowEquipment(card.transform, left + width - 4f, 48f, mansion.Parts);
-                Ui.Label(card.transform, new Rect(left, 86f, width, 38f), Ui.Money(mansion.Price), Ui.Small, !isOpen ? Ui.Muted : mansion.Price <= world.BuyingBudget ? Ui.Gain : Ui.Warning);
+                Ui.Label(card.transform, new Rect(left, 86f, width, 38f), "Dès " + Ui.Money(mansion.Price), Ui.Small, !isOpen ? Ui.Muted : mansion.Price <= world.BuyingBudget ? Ui.Gain : Ui.Warning);
             }
         }
 
