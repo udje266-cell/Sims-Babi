@@ -765,6 +765,409 @@ def g_cake(m):
         m.dome('Red', math.cos(a) * .09, .125, math.sin(a) * .09, .015, .024, 12)
 
 
+# ---------------------------------------------------------------- Marchés à étages
+
+def stairs():
+    """Un escalier de marché, raide, en béton : même place au sol que l'escalator, une file monte, l'autre descend."""
+    m = make('escalier_marche', dirt=.8)
+    flat, low, high, steps = 1.1, -HALF, HALF, 26
+    start, end = low + flat, high - flat
+    m.prism('Concrete', [(start, 0), (end, RISE - .2), (high, RISE - .2), (high, RISE - .5), (end + .2, RISE - .5), (start + .7, -.02), (start, -.02)], -1.6, 1.6)
+    for i in range(steps):
+        z, y = start + (i + .5) * (end - start) / steps, RISE * (i + 1) / steps
+        m.block('Concrete', 0, y - .22, z, 3.2, .22, (end - start) / steps + .02)
+        m.box('Cream', (0, y + .003, z - (end - start) / steps / 2 + .04), (3.2, .008, .06))
+    m.block('Concrete', 0, RISE - .2, high - flat / 2, 3.2, .2, flat)
+    for x in (-1.52, 0, 1.52):
+        for k in range(8):
+            z = start + k * (end - start) / 7
+            y = RISE * k / 7
+            m.beam('Green', (x, y, z), (x, y + .95, z), .05, .05)
+        for h in (.5, .95):
+            m.beam('Green', (x, h, start), (x, RISE + h, end), .06, .06, .01)
+            m.beam('Green', (x, RISE + h, end), (x, RISE + h, high - .1), .06, .06, .01)
+    m.save()
+
+
+def stall(name, cloth, second, decor):
+    """Un box de marché : murs de parpaings, auvent rayé, table en bois débordante. L'enseigne se pose au-dessus, comme sur les galeries."""
+    def build():
+        m = make('facade_marche_' + name, dirt=.7)
+        m.block('Beige', 0, 0, .5, 6, 4.1, .16)
+        for x in (-2.9, 2.9):
+            m.block('Concrete', x, 0, .05, .2, 4.1, .9, .02)
+        m.block('DarkWood', 0, 2.86, -.2, 6, 1.34, .5, .03)
+        m.beam('Bark', (-2.9, 2.75, .3), (2.9, 2.75, .3), .09, .09)
+        # L'auvent, une bande sur deux.
+        for i in range(12):
+            m.beam(cloth if i % 2 else second, (-2.75 + i * .5, 2.86, .1), (-2.75 + i * .5, 2.6, -.58), .5, .04)
+        # La table, une planche à gauche pour choisir, une à droite pour payer.
+        for x, w in ((-1.45, 2.5), (1.55, 2.3)):
+            m.block('Wood', x, .72, -.24, w, .08, .62, .01)
+            m.block(cloth, x, .3, -.53, w, .42, .03)
+            for s in (-1, 1):
+                m.block('Bark', x + s * (w / 2 - .1), 0, -.24, .08, .72, .5)
+        for k in range(2):
+            m.lathe('Bulb', (-1.4 + k * 2.8, 2.5, -.2), [(.001, -.1), (.05, -.06), (.03, 0)], 10)
+        decor(m)
+        m.save()
+    return build
+
+
+def basin(m, x, z, paint, heap, r=.25, y=.8):
+    """Une bassine en émail et son tas."""
+    m.lathe(paint, (x, y, z), [(r * .75, 0), (r, .13), (r * 1.06, .14), (r * .95, .12)], 18)
+    m.dome(heap, x, y + .11, z, r * .92, r * .62, 14)
+
+
+def foods(m):
+    for i, (paint, heap) in enumerate((('White', 'Red'), ('SkyBlue', 'Green'), ('White', 'Orange'), ('Pink', 'Purple'))):
+        basin(m, -2.4 + i * .62, -.24, paint, heap)
+    # Ignames empilées, régimes de banane pendus.
+    for k in range(9):
+        row = 0 if k < 4 else 1 if k < 7 else 2
+        x = .8 + (k - (0, 4, 7)[row]) * .3 + row * .15
+        m.lathe('Bark', (x, .92 + row * .17, -.24), [(.02, -.32), (.09, -.25), (.1, .2), (.03, .3)], 9, 'z')
+    for x in (-2.2, -.6, .7, 2.3):
+        for k in range(16):
+            a = k * 2.4
+            m.beam('Yellow' if k % 3 else 'LightLeaf', (x + math.cos(a) * .06, 2.5 - k * .045, .3 + math.sin(a) * .06), (x + math.cos(a) * .19, 2.62 - k * .045, .3 + math.sin(a) * .15), .085, .085, .02)
+    for x in (-1.4, 0, 1.5):
+        m.block('Ochre', x, 0, .2, .7, .5, .4, .02)
+        m.dome('Orange' if x else 'LightLeaf', x, .48, .2, .34, .2, 12)
+
+
+def spices(m):
+    for i in range(8):
+        for j in range(2):
+            basin(m, -2.5 + i * .29, -.42 + j * .3, 'Tin', ('Red', 'Orange', 'Ochre', 'Bronze', 'DarkGreen', 'Yellow', 'Cream', 'DarkRed')[(i + j * 3) % 8], .14)
+    shelves(m, 0, 5.4, ('Orange', 'Red', 'Bronze', 'Yellow', 'Ochre'), 3, .26, .13, .19)
+    for x in (.8, 1.2, 1.6, 2.):
+        m.lathe('Ochre', (x, .8, -.2), [(.09, 0), (.1, .2), (.05, .24)], 12)
+        m.lathe('Green', (x, 1.03, -.2), [(.06, 0), (.06, .04), (.001, .042)], 12)
+
+
+def butcher(m):
+    m.block('White', 0, .1, .4, 5.4, 2.4, .03)
+    m.beam('Tin', (-2.6, 2.3, .15), (2.6, 2.3, .15), .05, .05)
+    for k in range(6):
+        x = -2.3 + k * .92
+        m.beam('Tin', (x, 2.3, .15), (x, 2.05, .15), .02, .02)
+        if k % 2:
+            m.blob('Cream', (x, 1.72, .15), .17, 1.3, .1, k)
+            for s in (-1, 1):
+                m.beam('Yellow', (x + s * .06, 1.9, .15), (x + s * .05, 2.08, .15), .03, .03, .01)
+        else:
+            m.lathe('DarkRed', (x, 1.35, .15), [(.05, 0), (.17, .15), (.13, .45), (.04, .68)], 12)
+            m.lathe('Cream', (x, 1.33, .15), [(.03, 0), (.03, .1)], 8)
+    m.lathe('Bark', (-1.9, .8, -.24), [(.27, 0), (.27, .16), (.001, .162)], 18)
+    for k in range(5):
+        m.box('Red' if k % 2 else 'DarkRed', (-1.35 + k * .24, .86, -.24 + k % 2 * .14), (.2, .1, .22), .03, 2)
+    m.block('White', 1.8, .8, -.24, .4, .1, .3, .02)
+    m.block('White', 1.8, .9, -.1, .3, .3, .05, .02)
+    m.lathe('Tin', (1.8, .92, -.24), [(.12, 0), (.18, .03)], 14)
+
+
+def fishes(m):
+    m.block('SkyBlue', 0, .1, .4, 5.4, 1.4, .03)
+    m.block('Tin', -1.45, .8, -.24, 2.45, .1, .58, .01)
+    m.block('White', -1.45, .88, -.24, 2.3, .06, .5, .02)
+    for k in range(9):
+        x = -2.4 + k * .23
+        paint = ('Tin', 'Grey', 'Salmon')[k % 3]
+        m.lathe(paint, (x, .98, -.24), [(.01, -.24), (.055, -.14), (.07, 0), (.03, .16), (.07, .24)], 9, 'z', .55)
+    for x in (.9, 1.5, 2.1):
+        basin(m, x, -.24, 'SkyBlue', 'Salmon' if x == 1.5 else 'Grey')
+    for x in (-2., -.7, .7, 2.):
+        m.block('White', x, 0, .15, .9, .45, .5, .03)
+        m.block('Blue', x, .45, .15, .94, .06, .54, .02)
+    m.beam('Tin', (-2.4, 2.2, .3), (2.4, 2.2, .3), .03, .03)
+    for k in range(8):
+        m.lathe('Bronze', (-2.1 + k * .6, 1.75, .3), [(.01, 0), (.07, .12), (.05, .32), (.02, .42)], 8, 'y', .5)
+
+
+PRINTS = ('Orange', 'Teal', 'Purple', 'Red', 'Yellow', 'Blue', 'Pink', 'Green', 'Navy', 'Lemon')
+
+
+def cloths(m):
+    # Des pagnes pendus, avec leur motif, et des piles pliées.
+    for k in range(9):
+        x, a, b = -2.44 + k * .61, PRINTS[k], PRINTS[(k * 3 + 4) % 10]
+        m.block(a, x, 1.02, .34, .56, 1.6, .03)
+        for i in range(4):
+            for j in range(2):
+                m.lathe(b, (x - .13 + j * .26, 1.24 + i * .39 + j * .1, .322), [(.09, 0), (.09, -.006)], 10, 'z')
+                m.lathe('White', (x - .13 + j * .26, 1.24 + i * .39 + j * .1, .314), [(.035, 0), (.035, -.004)], 8, 'z')
+    for i in range(5):
+        for j in range(5):
+            m.block(PRINTS[(i * 3 + j) % 10], -2.4 + i * .48, .8 + j * .065, -.24, .42, .06, .45, .012)
+    for i in range(3):
+        for j in range(4):
+            m.block(PRINTS[(i * 2 + j * 3) % 10], .75 + i * .48, .8 + j * .065, -.24, .42, .06, .45, .012)
+
+
+def pots(m):
+    # Marmites en aluminium empilées, seaux et bassines pendus.
+    for i, x in enumerate((-2.3, -1.65, -1.05, -.55)):
+        y, r = .8, .27 - i * .035
+        for k in range(3):
+            m.lathe('Tin', (x, y, -.24), [(r * .7, 0), (r, r * .5), (r, r * 1.1), (r * 1.1, r * 1.15), (r * .9, r * 1.1)], 16)
+            y += r * 1.15
+            r *= .82
+        m.dome('Tin', x, y, -.24, r * 1.1, r * .5, 14)
+    for i, paint in enumerate(('Red', 'Blue', 'Green', 'Yellow', 'Pink', 'Teal', 'Orange')):
+        x = -2.4 + i * .8
+        m.lathe(paint, (x, 1.95, .28), [(.13, 0), (.19, .32), (.2, .34)], 14)
+        m.beam('Tin', (x, 2.26, .28), (x, 2.6, .28), .02, .02)
+    for i in range(6):
+        m.beam('Wood', (2.1 + i * .1, .1, .3), (2.05 + i * .1, 1.7, .38), .03, .03)
+        m.lathe('Straw', (2.1 + i * .1, .05, .3), [(.11, 0), (.04, .4)], 8)
+    for i, paint in enumerate(('Blue', 'Red', 'Green')):
+        m.lathe(paint, (.8 + i * .55, .8, -.24), [(.16, 0), (.25, .1), (.26, .11), (.22, .08)], 16)
+
+
+def shea(m):
+    shelves(m, 0, 5.4, ('Cream', 'Ochre', 'Pink', 'White', 'Bronze', 'Lemon'), 4, .2, .1, .16)
+    for i in range(4):
+        basin(m, -2.35 + i * .6, -.24, 'Ochre', ('Cream', 'Lemon', 'Cream', 'Black')[i])
+    for i in range(3):
+        for j in range(3 - i):
+            m.box('Black', (.8 + j * .2 + i * .1, .85 + i * .1, -.24), (.18, .09, .3), .02)
+    for i in range(5):
+        m.lathe('Ochre', (1.6 + i * .2, .8, -.24), [(.06, 0), (.07, .1), (.04, .16)], 12)
+        m.lathe('Copper', (1.6 + i * .2, .95, -.24), [(.045, 0), (.045, .04), (.001, .042)], 12)
+
+
+def beads(m):
+    m.block('Navy', 0, .9, .38, 5.4, 1.75, .04)
+    for k in range(18):
+        x, paint = -2.5 + k * .295, PRINTS[(k * 3) % 10]
+        for i in range(11):
+            a = math.pi * i / 10
+            m.lathe(paint if i % 2 else PRINTS[(k + 5) % 10], (x - math.cos(a) * .1, 2.35 - math.sin(a) * (.5 + k % 3 * .22), .33), [(.001, -.036), (.036, 0), (.001, .036)], 6)
+    for i in range(8):
+        m.block('Wood', -2.5 + i * .3, .8, -.24, .26, .06, .5)
+        for j in range(5):
+            m.lathe(PRINTS[(i + j * 2) % 10], (-2.5 + i * .3, .87, -.43 + j * .1), [(.07, 0), (.07, .025), (.05, .025)], 12)
+    m.lathe('Navy', (1.1, .8, -.24), [(.13, 0), (.11, .08), (.06, .22), (.06, .36), (.01, .37)], 16)
+    m.lathe('Yellow', (1.1, .92, -.24), [(.12, 0), (.125, .02), (.1, .04)], 16)
+    m.lathe('Red', (1.1, .98, -.24), [(.1, 0), (.105, .02), (.08, .04)], 16)
+
+
+def masks(m):
+    # Des masques inventés : un visage long, des cornes ou une crête, des couleurs différentes.
+    for k in range(9):
+        x, y = -2.4 + k * .6, 1.55 + k % 2 * .5
+        wood, mark = ('Bronze', 'DarkWood', 'Bark')[k % 3], ('White', 'Red', 'Ochre')[k % 3]
+        m.blob(wood, (x, y, .34), .16, 1.5, 0., k)
+        m.box(wood, (x, y + .03, .19), (.035, .2, .06), .012, 2)
+        for s in (-1, 1):
+            m.box('Black', (x + s * .065, y + .07, .2), (.06, .02, .03), .004)
+            m.box(mark, (x + s * .075, y - .04, .2), (.05, .018, .03), .004)
+            if k % 3 == 0:
+                m.beam(wood, (x + s * .08, y + .2, .34), (x + s * .17, y + .42, .34), .04, .04, .01)
+        m.box('Black', (x, y - .13, .21), (.07, .03, .03), .008)
+        if k % 3 == 1:
+            m.box(mark, (x, y + .29, .34), (.06, .16, .05), .015)
+    # Tam-tams sur le sol, statuettes sur la table.
+    for i, x in enumerate((-2.2, -1.3, .9, 1.9)):
+        m.lathe('Bronze' if i % 2 else 'DarkWood', (x, .8, -.24), [(.1, 0), (.08, .12), (.16, .36), (.15, .4)], 14)
+        m.lathe('Cream', (x, 1.19, -.24), [(.155, 0), (.15, .015), (.001, .017)], 14)
+    for x in (-1.8, -.8, 1.4, 2.4):
+        m.lathe('DarkWood', (x, .8, -.24), [(.07, 0), (.07, .03), (.035, .05), (.05, .2), (.06, .3), (.025, .33), (.05, .4), (.045, .47), (.005, .5)], 12)
+
+
+def g_yam(m):
+    for k, (x, z, turn) in enumerate(((-.07, 0, 8), (.07, .02, -6))):
+        with m.at(x, 0, z, turn):
+            m.lathe('Bark', (0, .055, 0), [(.01, -.22), (.045, -.19), (.055, -.05), (.05, .12), (.02, .2)], 14, 'z')
+    m.lathe('Cream', (-.095, .055, -.2), [(.043, 0), (.043, -.004), (.001, -.005)], 14, 'z')
+
+
+def g_okra(m):
+    m.lathe('SkyBlue', (0, 0, 0), [(.09, 0), (.14, .05), (.145, .055), (.12, .045)], 24)
+    for k in range(22):
+        a, r = k * 2.4, .1 * (k / 22) ** .5
+        x, z, y = math.cos(a) * r, math.sin(a) * r, .1 - r * .5
+        with m.at(x, 0, z, k * 47):
+            m.lathe('Green' if k % 3 else 'LightLeaf', (0, y, 0), [(.004, -.05), (.013, .02), (.014, .035), (.005, .05)], 6, 'z')
+
+
+def g_pineapple(m):
+    m.lathe('Ochre', (0, 0, 0), [(.04, 0), (.085, .05), (.095, .12), (.08, .2), (.045, .235)], 20)
+    for i in range(6):
+        for j in range(10):
+            a = 2 * math.pi * (j + i % 2 / 2) / 10
+            r = (.075, .089, .096, .094, .086, .068)[i]
+            m.blob('Yellow' if (i + j) % 3 else 'Orange', (math.cos(a) * r, .03 + i * .036, math.sin(a) * r), .014, .8, 0., 0, 1)
+    for k in range(14):
+        a, lean = k * 2.4, .02 + k * .006
+        m.beam('Green' if k % 2 else 'DarkGreen', (0, .22, 0), (math.cos(a) * lean, .43 - k * .009, math.sin(a) * lean), .03, .008)
+
+
+def g_paste(m):
+    m.lathe('Ochre', (0, 0, 0), [(.06, 0), (.066, .02), (.066, .12), (.055, .135)], 28)
+    m.lathe('Green', (0, .13, 0), [(.062, 0), (.062, .035), (.01, .037)], 28)
+    m.lathe('Cream', (0, .035, 0), [(.0675, 0), (.0675, .06)], 28)
+    for k in range(4):
+        m.lathe('Ochre', (.11 + k % 2 * .03, .016, -.05 + k * .028), [(.004, -.024), (.015, -.014), (.011, 0), (.015, .014), (.004, .024)], 10, 'x')
+
+
+def g_chili(m):
+    m.lathe('Tin', (0, 0, 0), [(.09, 0), (.13, .05), (.135, .055), (.11, .045)], 24)
+    for k in range(26):
+        a, r = k * 2.4, .1 * (k / 26) ** .5
+        with m.at(math.cos(a) * r, 0, math.sin(a) * r, k * 61):
+            m.lathe('Red' if k % 3 else 'DarkRed', (0, .095 - r * .5, 0), [(.002, -.045), (.01, 0), (.012, .025), (.003, .03)], 6, 'z')
+
+
+def g_beef(m):
+    m.box('White', (0, .008, 0), (.32, .016, .22), .006, 2)
+    m.blob('DarkRed', (-.05, .055, .01), .085, .55, .1, 2)
+    m.blob('Red', (.07, .05, -.02), .07, .6, .1, 5)
+    m.lathe('Cream', (-.05, .06, -.07), [(.026, 0), (.026, -.02), (.012, -.021)], 14, 'z')
+    for x in (-.02, .06):
+        m.box('Cream', (x, .095, -.01), (.012, .012, .1), .004)
+
+
+def g_hen(m):
+    m.blob('Bronze', (0, .12, .02), .1, .9, 0., 1)
+    m.blob('Bark', (0, .14, .09), .07, 1.1, 0., 2)
+    for k in range(4):
+        m.beam('Black', (0, .17, .12), (-.045 + k * .03, .29 - abs(k - 1.5) * .02, .2), .03, .014)
+    m.beam('Bronze', (0, .15, -.05), (0, .26, -.09), .06, .06, .02)
+    m.blob('Bronze', (0, .27, -.095), .036, 1., 0., 0)
+    m.box('Red', (0, .315, -.09), (.012, .035, .05), .004)
+    m.beam('Yellow', (0, .268, -.125), (0, .26, -.155), .015, .015)
+    for s in (-1, 1):
+        m.blob('Black', (s * .03, .278, -.112), .006, 1., 0., 0, 1)
+        m.blob('Bark', (s * .085, .13, .03), .055, .9, 0., 3)
+        m.beam('Yellow', (s * .035, .06, .01), (s * .035, .005, -.005), .012, .012)
+        m.box('Yellow', (s * .035, .005, -.02), (.035, .008, .05))
+
+
+def g_fish(paint, belly):
+    def build(m):
+        m.box('White', (0, .01, 0), (.44, .02, .2), .008, 2)
+        m.lathe(paint, (0, .055, 0), [(.01, -.19), (.04, -.15), (.062, -.05), (.05, .06), (.018, .13)], 18, 'x', .7)
+        for s in (-1, 1):
+            m.beam(paint, (.12, .055, 0), (.2, .055 + s * .045, 0), .035, .01)
+        m.beam(paint, (-.03, .1, 0), (.05, .115, 0), .04, .008)
+        m.lathe(belly, (-.13, .066, -.032), [(.011, 0), (.011, -.005), (.001, -.006)], 12, 'z')
+        m.lathe('Black', (-.13, .066, -.037), [(.006, 0), (.006, -.003), (.001, -.004)], 10, 'z')
+        m.lathe('Lemon', (.02, .025, -.07), [(.03, 0), (.03, .012), (.001, .013)], 16)
+    return build
+
+
+def g_shrimp(m):
+    m.lathe('White', (0, 0, 0), [(.1, 0), (.16, .03), (.165, .034), (.14, .028)], 28)
+    for k in range(9):
+        a = k * 2 * math.pi / 8 if k < 8 else 0
+        r = .085 if k < 8 else 0
+        for i in range(8):
+            b = a + math.pi * (-.55 + i * .16)
+            m.blob('Salmon' if i % 2 else 'Orange', (math.cos(a) * r + math.cos(b) * .032, .046 if k < 8 else .066, math.sin(a) * r + math.sin(b) * .032), .017 - i * .0014, .9, 0., 0, 1)
+
+
+def g_wax(m):
+    for k in range(3):
+        m.box(('Orange', 'Teal', 'Purple')[k], (0, .035 + k * .065, 0), (.3, .06, .22), .02, 3)
+    for i in range(4):
+        for j in range(3):
+            x, z = -.105 + i * .07, -.07 + j * .07
+            m.lathe('Yellow', (x, .195, z), [(.027, 0), (.027, .002), (.001, .0025)], 16)
+            m.lathe('White', (x, .1975, z), [(.012, 0), (.012, .001), (.001, .0015)], 12)
+
+
+def g_scarf(m):
+    m.lathe('Bark', (0, 0, 0), [(.05, 0), (.04, .06), (.06, .1), (.075, .17), (.06, .23)], 24)
+    m.lathe('Red', (0, .17, 0), [(.078, -.01), (.09, .03), (.085, .08), (.05, .11), (.01, .115)], 24)
+    m.lathe('Yellow', (0, .19, 0), [(.0905, 0), (.0915, .02)], 24)
+    for s in (-1, 1):
+        m.blob('Red', (s * .055, .29, -.03), .042, .7, .05, 3)
+    m.blob('Yellow', (0, .28, -.05), .024, 1., 0., 0)
+
+
+def g_pot(m):
+    m.lathe('Tin', (0, .02, 0), [(.08, 0), (.13, .05), (.135, .12), (.145, .125), (.13, .115)], 32)
+    m.lathe('Tin', (0, .145, 0), [(.142, 0), (.12, .03), (.03, .05), (.001, .051)], 32)
+    m.lathe('Tin', (0, .19, 0), [(.01, 0), (.018, .025), (.001, .035)], 14)
+    for s in (-1, 1):
+        m.beam('Tin', (s * .13, .11, -.03), (s * .175, .115, 0), .014, .014)
+        m.beam('Tin', (s * .175, .115, 0), (s * .13, .11, .03), .014, .014)
+    for k in range(3):
+        a = k * 2 * math.pi / 3
+        m.beam('Tin', (math.cos(a) * .06, .03, math.sin(a) * .06), (math.cos(a) * .085, 0, math.sin(a) * .085), .02, .02)
+
+
+def g_broom(m):
+    m.lathe('Blue', (-.06, 0, 0), [(.08, 0), (.115, .2), (.12, .205), (.1, .2)], 26)
+    m.beam('Tin', (-.175, .2, 0), (-.06, .31, 0), .007, .007)
+    m.beam('Tin', (.055, .2, 0), (-.06, .31, 0), .007, .007)
+    for k in range(24):
+        a, r = k * 2.4, .055 * (k / 24) ** .5
+        m.beam('Straw', (.13 + math.cos(a) * r, 0, math.sin(a) * r), (.13 + math.cos(a) * r * .3, .36, math.sin(a) * r * .3), .008, .008)
+    m.lathe('Red', (.13, .24, 0), [(.03, 0), (.028, .04)], 16)
+
+
+def g_black_soap(m):
+    for k in range(3):
+        m.box('Black' if k % 2 else 'DarkGrey', ((-.06, .06, 0)[k], .03 + (.06 if k == 2 else 0), 0), (.11, .058, .15), .014, 3)
+    m.lathe('White', (.1, .02, -.1), [(.018, -.018), (.018, .018)], 12)
+    m.box('Cream', (0, .121, 0), (.07, .002, .05))
+
+
+def g_shea(m):
+    m.lathe('Bronze', (0, 0, 0), [(.06, 0), (.11, .05), (.12, .085), (.11, .08)], 28)
+    m.dome('Cream', 0, .075, 0, .108, .055, 24)
+    for k in range(3):
+        m.blob('Bark', (.13 + k % 2 * .03, .018, -.08 + k * .035), .02, .8, .05, k)
+
+
+def ring_of(m, x, y, z, r, count, size, paints, flat=False):
+    for i in range(count):
+        a = 2 * math.pi * i / count
+        m.blob(paints[i % len(paints)], (x + math.cos(a) * r, y + (0 if flat else math.sin(a) * r), z + (math.sin(a) * r if flat else 0)), size, 1., 0., 0, 1)
+
+
+def g_bracelet(m):
+    ring_of(m, -.035, .014, 0, .055, 22, .0085, ('Red', 'Yellow', 'Teal'), True)
+    ring_of(m, .045, .014, .03, .055, 22, .0085, ('Blue', 'White'), True)
+    ring_of(m, .01, .03, .02, .055, 22, .0085, ('Orange', 'Black', 'Lemon'), True)
+
+
+def g_beads(m):
+    m.lathe('Bark', (0, 0, .03), [(.1, 0), (.09, .05), (.05, .16), (.05, .24), (.01, .245)], 28)
+    for ring in range(3):
+        for i in range(19):
+            a = math.pi * i / 18
+            m.blob(('Red', 'Yellow', 'Blue', 'White')[(i + ring) % 4], (math.cos(a) * (.066 + ring * .012), .2 - math.sin(a) * (.06 + ring * .032), -.02 - math.sin(a) * (.045 + ring * .016)), .0095, 1., 0., 0, 1)
+
+
+def g_mask(m):
+    m.blob('Bronze', (0, .2, .02), .1, 1.55, 0., 1)
+    m.box('Bronze', (0, .215, -.085), (.026, .13, .04), .01, 3)
+    m.box('White', (0, .3, -.065), (.12, .012, .02), .004)
+    for s in (-1, 1):
+        m.box('Black', (s * .042, .235, -.078), (.045, .013, .02), .005, 2)
+        m.box('White', (s * .05, .185, -.072), (.03, .01, .02), .003)
+        m.box('White', (s * .053, .165, -.066), (.024, .01, .02), .003)
+        m.beam('DarkWood', (s * .05, .33, .02), (s * .11, .42, .02), .03, .03, .008)
+        m.beam('DarkWood', (s * .11, .42, .02), (s * .07, .49, .02), .022, .022, .006)
+    m.box('Black', (0, .12, -.07), (.045, .022, .02), .008, 2)
+    m.lathe('DarkWood', (0, 0, .02), [(.07, 0), (.07, .02), (.015, .025), (.015, .07)], 20)
+
+
+def g_drum(m):
+    m.lathe('Bronze', (0, 0, 0), [(.075, 0), (.05, .12), (.055, .15), (.11, .29), (.11, .33)], 30)
+    m.lathe('Cream', (0, .33, 0), [(.113, -.012), (.113, .003), (.001, .005)], 30)
+    m.lathe('Red', (0, .3, 0), [(.113, 0), (.115, .012)], 30)
+    for i in range(12):
+        a, b = 2 * math.pi * i / 12, 2 * math.pi * (i + 1) / 12
+        m.beam('White', (math.cos(a) * .115, .305, math.sin(a) * .115), (math.cos((a + b) / 2) * .072, .17, math.sin((a + b) / 2) * .072), .005, .005)
+        m.beam('White', (math.cos(b) * .115, .305, math.sin(b) * .115), (math.cos((a + b) / 2) * .072, .17, math.sin((a + b) / 2) * .072), .005, .005)
+
+
 GOODS = {
     'burger_roi': g_burger, 'frites': g_fries, 'galette_kebab': g_wrap('White'), 'assiette_kebab': g_plate, 'pizza_part': g_pizza(1), 'pizza_entiere': g_pizza(8),
     'poulet_seau': g_bucket, 'poulet_menu': g_chicken, 'tacos_simple': g_tacos(1), 'tacos_geant': g_tacos(2), 'expresso': g_cup('White', 'DarkWood', 'White', True),
@@ -774,6 +1177,9 @@ GOODS = {
     'solaires': g_glasses, 'vitamines': g_vitamins, 'gel_mains': g_bottle('SkyBlue', 'White', 'White', .035, .16, .5), 'consultation': g_visit, 'maillot': g_sport, 'corde': g_rope,
     'bougie': g_candle, 'coussin': g_cushion, 'seance': g_ticket('Red', 'CINÉMA'), 'popcorn': g_popcorn, 'partie': g_joystick, 'bowling': g_bowling, 'tour_manege': g_ride, 'autos': g_bumper,
     'baguette': g_baguette, 'croissant': g_croissant, 'pain_sucre': g_loaf, 'gateau': g_cake,
+    'igname': g_yam, 'gombo_frais': g_okra, 'ananas': g_pineapple, 'arachide': g_paste, 'piment_sec': g_chili, 'gingembre': g_bottle('Lemon', 'Yellow', 'Green', .034, .2, .5), 'boeuf': g_beef,
+    'poulet_bicyclette': g_hen, 'capitaine': g_fish('Tin', 'Yellow'), 'crevettes': g_shrimp, 'pagne': g_wax, 'foulard': g_scarf, 'marmite': g_pot, 'balai': g_broom,
+    'savon_noir': g_black_soap, 'karite': g_shea, 'bracelet': g_bracelet, 'collier_perles': g_beads, 'masque': g_mask, 'tamtam': g_drum,
 }
 
 MODELS = {
@@ -783,6 +1189,10 @@ MODELS = {
     'facade_bijoux': front('bijoux', 'Black', 'Cream', jewels), 'facade_pharmacie': front('pharmacie', 'Green', 'White', drugs), 'facade_sport': front('sport', 'Navy', 'White', sport),
     'facade_maison': front('maison', 'Blue', 'Cream', home), 'facade_cinema': front('cinema', 'Navy', 'DarkRed', cinema), 'facade_jeux': front('jeux', 'Purple', 'Navy', games, False),
     'facade_mode': front('mode', 'Teal', 'White', fashion, False), 'facade_super': front('super', 'Red', 'White', market, False), 'facade_service': front('service', 'DarkGrey', 'White', service),
+    'escalier_marche': stairs, 'facade_marche_vivres': stall('vivres', 'Green', 'White', foods), 'facade_marche_epices': stall('epices', 'Orange', 'Cream', spices),
+    'facade_marche_viande': stall('viande', 'Red', 'White', butcher), 'facade_marche_poisson': stall('poisson', 'Blue', 'White', fishes), 'facade_marche_pagnes': stall('pagnes', 'Yellow', 'Navy', cloths),
+    'facade_marche_ustensiles': stall('ustensiles', 'Teal', 'White', pots), 'facade_marche_beaute': stall('beaute', 'Pink', 'Cream', shea), 'facade_marche_perles': stall('perles', 'Purple', 'Lemon', beads),
+    'facade_marche_masques': stall('masques', 'Ochre', 'DarkRed', masks),
     'facade_fermee': front('fermee', 'Grey', 'White', closed, False),
 }
 

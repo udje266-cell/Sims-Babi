@@ -1906,6 +1906,48 @@ namespace SimsBabi.Server.Tests
             Assert.That(aya.World.Bag.Items, Has.Count.EqualTo(1), "à jouer sur place");
         }
 
+        [Test]
+        public void Markets_HaveStairs_AndPricesToDiscuss()
+        {
+            GoToHour(10);
+            Phone aya = JoinStreet("Aya");
+            Do(aya, ActionKind.FastTravel, "adjame");
+            void StandAt(string name) => aya.Player.Walk = Walk.Standing(StreetMap.Of(aya.Player.District.Commune.Id).Places.First(place => place.Name == name).Entrance, new DateTimeOffset(now).ToUnixTimeMilliseconds());
+            StandAt("Foroum des Marchés");
+            Do(aya, ActionKind.EnterShop);
+            StreetMap plan = StreetMap.Of(aya.Player.District.Commune.Id);
+            Assert.That(plan.Levels, Is.EqualTo(3));
+            Assert.That(plan.Places.Any(place => place.Lift == LiftKind.StairsUp && place.Use == PlaceUse.Lift), Is.True);
+
+            // L'étiquette laisse de la marge ; la moitié du prix ne passe jamais du premier coup sous le plancher.
+            Good fish = Shop.FindGood("capitaine");
+            int label = PriceOf(aya, fish.Id);
+            Assert.That(label, Is.GreaterThan(fish.Price));
+            Do(aya, ActionKind.Haggle, fish.Id, label * 9 / 10);
+            Assert.That(PriceOf(aya, fish.Id), Is.EqualTo(label), "loin de l'étal, personne ne répond");
+            StandAt("Poisson Bien Réveillé");
+            Do(aya, ActionKind.Haggle, fish.Id, label * 9 / 10);
+            int price = PriceOf(aya, fish.Id);
+            Assert.That(price, Is.EqualTo(label * 9 / 10));
+            Do(aya, ActionKind.Haggle, "montre", 100);
+
+            StandAt("Poisson Bien Réveillé, caisse");
+            int money = aya.World.Money;
+            Do(aya, ActionKind.BuyBasket, new Basket { Ticket = 1, Total = price, Lines = { [fish] = 1 } }.Write());
+            Assert.That(aya.World.Money, Is.EqualTo(money - price));
+
+            // À l'étage, la friperie ; en sortant, on revient au marché.
+            StreetPlace up = plan.Places.First(place => place.Lift == LiftKind.StairsUp && place.Use == PlaceUse.Lift);
+            aya.Player.Walk = Walk.Standing(up.Entrance, new DateTimeOffset(now).ToUnixTimeMilliseconds());
+            Do(aya, ActionKind.TakeLift);
+            StandAt("Friperie Yougou-Yougou");
+            Do(aya, ActionKind.EnterShop);
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("friperie_adjame"));
+            Stand(aya, PlaceUse.LeaveShop);
+            Do(aya, ActionKind.LeaveShop);
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo(plan.CommuneId));
+        }
+
         static int PriceOf(Phone phone, string id)
         {
             PacketReader last = phone.All(ServerMessage.Shelves).Last();

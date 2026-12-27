@@ -27,7 +27,8 @@ namespace SimsBabi.Core.Online
             Shop shop = Shop.InPlan(id) ?? throw new ArgumentException(id);
             if (shop.Mall != null) return MallInteriors.Build(shop, shop.Mall);
             // Kiabien et Hugo Stagiaire ont la même boutique dans tous les centres.
-            return shop.Boutique == "kiabien" ? StreetPlans.Kiabien(id) : shop.Boutique == "hugo" ? StreetPlans.HugoStagiaire(id) : Build(shop);
+            return shop.Boutique == "kiabien" ? StreetPlans.Kiabien(id) : shop.Boutique == "hugo" ? StreetPlans.HugoStagiaire(id)
+                : shop.Boutique == "friperie_adj" ? StreetPlans.Thrift(id, "a", "portique_yougou", true) : Build(shop);
         });
 
         /// <summary>À vider quand on recharge les magasins.</summary>

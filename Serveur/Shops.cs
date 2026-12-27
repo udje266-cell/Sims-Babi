@@ -55,6 +55,8 @@ namespace SimsBabi.Server
                         price = Math.Max(100, (int)Math.Round(price * (.9 + luck.NextDouble() * .8) * (isBaleDay ? 1.15 : 1) / 50) * 50);
                         if (!isThere) continue;
                     }
+                    // Au marché, l'étiquette aussi laisse de la marge pour discuter.
+                    else if (shop.CanHaggle(good)) price = (int)Math.Round(price * (1.2 + luck.NextDouble() * .3) / 50) * 50;
                     found.Left[good] = good.Stock;
                     found.Prices[good] = price;
                 }
@@ -93,7 +95,7 @@ namespace SimsBabi.Server
         /// <summary>Le prix du jour, ou celui que ce joueur a obtenu en discutant.</summary>
         int PriceFor(Player player, Shop shop, Good good)
         {
-            if (player.Deals.TryGetValue(good, out Deal deal) && deal.Day == GameTime.Day) return deal.Price;
+            if (player.Deals.TryGetValue(good, out Deal deal) && deal.Day == GameTime.Day && deal.Shop == shop) return deal.Price;
             return ShelvesOf(shop).Prices.TryGetValue(good, out int price) ? price : shop.PriceOf(good);
         }
 
@@ -242,7 +244,7 @@ namespace SimsBabi.Server
         void Haggle(Player player, Good good, int offer)
         {
             Shop shop = ShopOf(player);
-            if (good == null || shop == null || !shop.IsSecondHand || !shop.Sells(good) || offer <= 0) return;
+            if (good == null || shop == null || !shop.CanHaggle(good) || !shop.Sells(good) || offer <= 0) return;
             if (PlaceOf(player, place => place.Use == PlaceUse.Shelf) == null) return;
             Shelves now = ShelvesOf(shop);
             if (now.Left.GetValueOrDefault(good) == 0)
@@ -252,7 +254,7 @@ namespace SimsBabi.Server
                 return;
             }
             int day = GameTime.Day, label = now.Prices[good];
-            if (!player.Deals.TryGetValue(good, out Deal deal) || deal.Day != day) player.Deals[good] = deal = new Deal { Day = day, Price = label };
+            if (!player.Deals.TryGetValue(good, out Deal deal) || deal.Day != day || deal.Shop != shop) player.Deals[good] = deal = new Deal { Day = day, Price = label, Shop = shop };
             if (offer >= deal.Price) return;
             if (deal.Tries >= MaxOffers)
             {

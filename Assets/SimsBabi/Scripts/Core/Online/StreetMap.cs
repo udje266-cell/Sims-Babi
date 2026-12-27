@@ -73,7 +73,7 @@ namespace SimsBabi.Core.Online
         Lift }
 
     /// <summary>Les façons de changer de niveau.</summary>
-    public enum LiftKind : byte { EscalatorUp, EscalatorDown, Elevator, Stairs }
+    public enum LiftKind : byte { EscalatorUp, EscalatorDown, Elevator, StairsUp, StairsDown }
 
     /// <summary>Un lieu connu de la commune, et l'endroit où l'on se tient pour y être.</summary>
     public sealed class StreetPlace

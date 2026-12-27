@@ -25,6 +25,9 @@ namespace SimsBabi.Game
         byte shownDish;
         PrisonActivity shownActivity;
 
+        /// <summary>Sur un escalier, on marche ; sur un escalator, on se laisse porter.</summary>
+        bool isClimbing;
+
         /// <summary>Le trajet en cours sur un escalator : d'où, vers où, et depuis quand.</summary>
         Vector3 rideFrom, rideTo;
         float rideAt = -RideSeconds;
@@ -166,12 +169,13 @@ namespace SimsBabi.Game
             if (from == to) return;
             foreach (StreetPlace place in street.Places)
             {
-                if (place.Lift != LiftKind.EscalatorUp && place.Lift != LiftKind.EscalatorDown || place.Use != PlaceUse.Lift || street.LevelOf(place.Target.Y) != to) continue;
+                if (place.Lift == LiftKind.Elevator || place.Use != PlaceUse.Lift || street.LevelOf(place.Target.Y) != to) continue;
                 var foot = new Vector3(place.Entrance.X, 0f, place.Entrance.Y);
                 if ((foot - transform.localPosition).sqrMagnitude > reach * reach) continue;
                 rideFrom = foot;
                 rideTo = new Vector3(place.Target.X, (to - from) * StreetMap.LevelHeight, place.Target.Y - (to - from) * street.LevelDepth);
                 rideAt = Time.time;
+                isClimbing = place.Lift == LiftKind.StairsUp || place.Lift == LiftKind.StairsDown;
                 return;
             }
         }
@@ -187,7 +191,7 @@ namespace SimsBabi.Game
             Vector3 way = rideTo - rideFrom;
             way.y = 0f;
             transform.localRotation = Quaternion.Slerp(transform.localRotation, Quaternion.LookRotation(way), 1f - Mathf.Exp(-10f * Time.deltaTime));
-            player.Play(t < flat / 2f || t > 1f - flat / 2f ? "Walk" : "Idle");
+            player.Play(isClimbing || t < flat / 2f || t > 1f - flat / 2f ? "Walk" : "Idle");
             player.Tick(Time.deltaTime);
         }
 

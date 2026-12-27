@@ -20,6 +20,10 @@ FRONTS = {
     'lunettes': (W, N, 'De près, de loin, de travers', R), 'pharma': (W, '#3e9b4f', 'Ça passe toujours', N), 'soins': ('#a9d6be', '#23603a', 'Assieds-toi, ça va aller', N),
     'sport': (N, W, 'Aujourd’hui on se repose', Y), 'maison': ('#2f6fbe', W, 'Grand choix, gros camion', Y), 'cinema': (N, W, 'Le grand écran, sans se vanter', Y),
     'arcade': ('#5b2a86', '#f2e36b', 'Encore une partie', W), 'manege': ('#e5765f', W, 'Ça tourne, ça tourne', Y), 'kiabien': ('#1f8a8c', W, 'Bien habillé, bien vu', Y),
+    'm_vivres': ('#3e9b4f', W, 'Goûte d’abord', Y), 'm_epices': ('#d9541e', Y, 'Ça pique, on prévient', W), 'm_viande': (R, W, 'L’os est offert', Y),
+    'm_poisson': ('#2f6fbe', W, 'Il dormait ce matin', Y), 'm_pagnes': ('#e5a12a', N, 'Six yards, zéro patience', R), 'm_ustensiles': ('#55585d', W, 'Fondue à la main', Y),
+    'm_beaute': ('#f0e3c4', '#6e4628', 'La peau dit merci', '#23603a'), 'm_perles': ('#5b2a86', Y, 'Enfilées une par une', W), 'm_masques': ('#6e4628', '#f0c67a', 'Ils te regardent aussi', W),
+    'friperie_adj': ('#23603a', Y, 'Premier choix, deuxième vie', W),
     'hugo': (K, W, 'Le stage est payé en costumes', '#e8c98a'),
 }
 SERVICES = {

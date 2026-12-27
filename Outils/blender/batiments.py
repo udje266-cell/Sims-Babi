@@ -262,6 +262,41 @@ def market_hall(name, band, wall):
     m.save()
 
 
+def craft_hall():
+    """Le marché à quatre niveaux de Cocody. Le nombre de niveaux vient d'OpenStreetMap ; sans photo trouvée, la façade est composée."""
+    m, r = Model('halle_kokody', 1024, 35, .9), random.Random(8)
+    m.block('Cream', 0, 0, .6, 25, 13.4, 14.4, .05)
+    for floor in range(4):
+        y = floor * 3.3
+        m.block('Ochre', 0, y + 2.7, 0, 26, .7, 16, .06)
+        for i in range(8):
+            x = -12.4 + i * 3.54
+            m.block('Concrete', x, y, -7.6, .45, 2.7, .45, .05)
+            if i == 7:
+                continue
+            if floor == 0 and i == 3:
+                m.block('Void', x + 1.77, 0, -6.62, 3., 2.6, .06)
+            elif floor == 0:
+                shutter(m, x + 1.77, 0, -6.62, 2.7, 2.4, r.choice(['Green', 'Red', 'Teal', 'Orange', 'Blue']), r.random() < .4)
+            else:
+                m.block('Void', x + 1.77, y + .2, -6.62, 3., 2.4, .06)
+                m.block('Cream', x + 1.77, y, -7.55, 3.1, .95, .14, .02)
+                for k in range(5):
+                    m.box('Ochre', (x + .75 + k * .5, y + .5, -7.64), (.24, .24, .04), .01, 1)
+                if r.random() < .6:
+                    m.box(r.choice(CLOTHES), (x + 1.77, y + 1.1, -7.66), (1., 1.1, .04), .01)
+        for side in (-1, 1):
+            with m.at(side * 12.5, 0, .6, -90 * side):
+                for i in range(5):
+                    window(m, -5.6 + i * 2.8, y + .8, 0, 1.5, 1.4, 'Ochre', False)
+    # Les escaliers raides, derrière leur claustra, à un bout de la façade.
+    m.block('Concrete', 0, 13.4, 0, 26, .2, 16)
+    parapet(m, 'Cream', 0, 13.5, 0, 26, 16, .75, .25)
+    for x, z in ((-8, 3), (7, 4)):
+        tank(m, x, 13.6, z)
+    m.save()
+
+
 def minaret(m, x, z, wall, roof, height):
     shaft = height * .78
     m.block(wall, x, 0, z, 2.1, shaft, 2.1, .06)
@@ -772,6 +807,7 @@ MODELS.update({
     'halle_orange': lambda: market_hall('halle_orange', 'DeepOrange', 'White'),
     'halle_verte': lambda: market_hall('halle_verte', 'Teal', 'Cream'),
     'halle_ocre': lambda: market_hall('halle_ocre', 'Ochre', 'Cream'),
+    'halle_kokody': craft_hall,
     'mosquee': mosque, 'mosquee_carree': square_mosque, 'cathedrale': cathedral,
     'tour_cuivre_0': lambda: tower('tour_cuivre_0', 'LightGlass', 'White', 'Stone'),
     'tour_cuivre_1': lambda: tower('tour_cuivre_1', 'Bronze', 'Copper', 'Beige'),

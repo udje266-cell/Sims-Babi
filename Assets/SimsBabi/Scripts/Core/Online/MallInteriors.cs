@@ -12,7 +12,13 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Longueur de la galerie, un multiple de 4 mètres.</summary>
         public int Width;
-        public bool HasEscalators, HasElevator;
+        public bool HasEscalators, HasStairs, HasElevator;
+
+        /// <summary>Un marché à étages : des étals au milieu, et des prix qui se discutent.</summary>
+        public bool IsMarket;
+
+        /// <summary>Escalators ou escaliers : les étages s'ouvrent sur un vide.</summary>
+        public bool HasFlights => HasEscalators || HasStairs;
 
         /// <summary>Au milieu de la galerie : un modèle de rue (fontaine, palmier…), ou null.</summary>
         public string Centerpiece;
@@ -57,7 +63,7 @@ namespace SimsBabi.Core.Online
         /// <summary>Pose l'étage au-dessus d'un rez-de-chaussée dessiné à la main, et l'escalator qui y mène.</summary>
         internal static void AddUpstairs(StreetPlans.Plan plan, Mall mall)
         {
-            Escalator(plan, EscalatorAt(mall, 0), 0f, Step);
+            Flight(plan, mall, EscalatorAt(mall, 0), 0f, Step);
             Floor(plan, mall, 1, Step, 0f);
         }
 
@@ -119,18 +125,18 @@ namespace SimsBabi.Core.Online
 
             // Le vide, bordé d'un garde-corps, d'où l'on voit l'étage du dessous.
             float center = width / 2f;
-            bool hasHole = level > 0 && mall.HasEscalators;
+            bool hasHole = level > 0 && mall.HasFlights;
             // Entre les deux escalators, en laissant de quoi en descendre.
             float half = Math.Min(5f, width * .2f - 7.9f);
             if (hasHole) plan.Zone(Atrium, center - half, y0 + Middle - 4f, center + half, y0 + Middle + 4f);
-            if (mall.HasEscalators)
+            if (mall.HasFlights)
             {
-                if (level + 1 < levels) Escalator(plan, EscalatorAt(mall, level), y0, y0 + Depth + Gap);
+                if (level + 1 < levels) Flight(plan, mall, EscalatorAt(mall, level), y0, y0 + Depth + Gap);
                 if (level > 0)
                 {
-                    // Le même escalator, vu d'en haut : il sort du vide.
+                    // Le même, vu d'en haut : il sort du vide.
                     float x = EscalatorAt(mall, level - 1);
-                    plan.Zone(Atrium, x - LiftLength / 2f, y0 + Middle - 2f, x + LiftLength / 2f, y0 + Middle + 2f, true).Under("escalator", x, y0 + Middle, 90f);
+                    plan.Zone(Atrium, x - LiftLength / 2f, y0 + Middle - 2f, x + LiftLength / 2f, y0 + Middle + 2f, true).Under(FlightOf(mall), x, y0 + Middle, 90f);
                 }
             }
             if (mall.Centerpiece != null)
@@ -170,9 +176,21 @@ namespace SimsBabi.Core.Online
             }
             for (; next < free.Count; next++) plan.Put(next % 2 == 0 ? "banc" : "bac_plante", free[next].X, free[next].IsNorth ? north : south, free[next].IsNorth ? 0f : 180f);
 
+            if (mall.IsMarket)
+            {
+                // Des étals au milieu des allées, et du monde qui discute les prix.
+                foreach (float x in new[] { center - width * .27f, center + width * .27f })
+                {
+                    plan.Put(level == 0 ? "etals_vivres" : "etals_pagnes", x, y0 + 8.4f, 0f).Put("vendeuse", x + 1f, y0 + 9.9f, 180f);
+                    plan.Put(level % 2 == 0 ? "etals_pagnes" : "etals_vivres", x, y0 + 19.6f, 180f).Put("vendeur", x - 1f, y0 + 18.1f, 0f);
+                }
+                plan.Put("passante", center - 2f, y0 + 20.4f, 130f).Put("passant", center + 2f, y0 + 7.6f, -40f);
+                return;
+            }
+
             // De quoi s'asseoir, et quelques promeneurs.
             foreach (float x in new[] { center - 8.4f, center + 8.4f })
-                if (!mall.HasEscalators) plan.Put("banc", x, y0 + Middle, 0f).Put("bac_plante", x + 2f, y0 + Middle, 0f);
+                if (!mall.HasFlights) plan.Put("banc", x, y0 + Middle, 0f).Put("bac_plante", x + 2f, y0 + Middle, 0f);
             if (width >= 40)
                 foreach (float x in new[] { center - width * .22f, center + width * .22f })
                 {
@@ -183,13 +201,15 @@ namespace SimsBabi.Core.Online
             plan.Put("passante", 7f, y0 + 18.4f, 60f).Put("passant", width - 9f, y0 + 7.4f, 200f);
         }
 
-        /// <summary>Un escalator et son voisin qui descend, le pied vers l'ouest.</summary>
-        static void Escalator(StreetPlans.Plan plan, float x, float y0, float above)
+        static string FlightOf(Mall mall) => mall.HasStairs ? "escalier_marche" : "escalator";
+
+        /// <summary>Un escalator et son voisin qui descend, ou un escalier à double sens, le pied vers l'ouest.</summary>
+        static void Flight(StreetPlans.Plan plan, Mall mall, float x, float y0, float above)
         {
             const float side = .8f, reach = LiftLength / 2f + 1.2f;
-            plan.Put("escalator", x, y0 + Middle, 90f);
-            plan.Lift(LiftKind.EscalatorUp, "Monter", x - reach, y0 + Middle - side, new MapPoint(x + reach, above + Middle - side));
-            plan.Lift(LiftKind.EscalatorDown, "Descendre", x + reach, above + Middle + side, new MapPoint(x - reach, y0 + Middle + side));
+            plan.Put(FlightOf(mall), x, y0 + Middle, 90f);
+            plan.Lift(mall.HasStairs ? LiftKind.StairsUp : LiftKind.EscalatorUp, "Monter", x - reach, y0 + Middle - side, new MapPoint(x + reach, above + Middle - side));
+            plan.Lift(mall.HasStairs ? LiftKind.StairsDown : LiftKind.EscalatorDown, "Descendre", x + reach, above + Middle + side, new MapPoint(x - reach, y0 + Middle + side));
         }
     }
 }

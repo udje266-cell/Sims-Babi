@@ -50,6 +50,9 @@ namespace SimsBabi.Core
 
         /// <summary>Rayon de friperie : pièces uniques, à laver avant de les porter.</summary>
         public bool IsSecondHand;
+
+        /// <summary>Un étal de marché : le prix se discute.</summary>
+        public bool IsMarket;
         public readonly List<Good> Goods = new List<Good>();
     }
 
@@ -91,6 +94,9 @@ namespace SimsBabi.Core
         /// <summary>Friperie : pièces uniques renouvelées chaque jour, prix à discuter, ni repris ni échangé.</summary>
         public bool IsSecondHand;
 
+        /// <summary>Le prix de cet article se discute ici : la friperie, et tous les étals d'un marché.</summary>
+        public bool CanHaggle(Good good) => IsSecondHand || good.Aisle.IsMarket;
+
         /// <summary>Jours où l'on ouvre les balles (0 = lundi) : beaucoup plus de choix.</summary>
         public readonly List<int> BaleDays = new List<int>();
         public readonly List<Aisle> Aisles = new List<Aisle>();
@@ -100,7 +106,7 @@ namespace SimsBabi.Core
         static readonly Dictionary<string, Counter> Counters = new Dictionary<string, Counter>();
 
         /// <summary>Les clés des boutiques de vêtements qui peuvent ouvrir dans plusieurs centres.</summary>
-        static readonly string[] Boutiques = { "kiabien", "hugo" };
+        static readonly string[] Boutiques = { "kiabien", "hugo", "friperie_adj" };
         internal static bool IsBoutique(string id) => Array.IndexOf(Boutiques, id) >= 0;
         internal static string BoutiqueName(string id) => Shops.Find(shop => shop.Id == id).Name;
         internal static Counter FindCounter(string id) => Counters.TryGetValue(id, out Counter counter) ? counter : null;
@@ -178,7 +184,7 @@ namespace SimsBabi.Core
                         foreach (string counter in part[2].Split(' ')) host.Aisles.Add(aisles[counter]);
                         break;
                     case "centre":
-                        mall = new Mall { Key = part[1], Width = int.Parse(part[2]), HasEscalators = part[3].Contains("E"), HasElevator = part[3].Contains("A"), Centerpiece = part[4] == "-" ? null : part[4] };
+                        mall = new Mall { Key = part[1], Width = int.Parse(part[2]), HasEscalators = part[3].Contains("E"), HasStairs = part[3].Contains("S"), IsMarket = part[3].Contains("M"), HasElevator = part[3].Contains("A"), Centerpiece = part[4] == "-" ? null : part[4] };
                         malls.Add((mall, part));
                         break;
                     case "niveau":
@@ -187,7 +193,7 @@ namespace SimsBabi.Core
                     case "rayon":
                         // « - » : un rayon que seules les enseignes proposent.
                         Shop owner = Shops.Find(shop => shop.Id == part[3]);
-                        var aisle = new Aisle { Id = part[1], Name = part[2], IsSecondHand = owner?.IsSecondHand == true, Icon = part[4] };
+                        var aisle = new Aisle { Id = part[1], Name = part[2], IsSecondHand = owner?.IsSecondHand == true, IsMarket = FindCounter(part[1])?.Model.StartsWith("facade_marche_", StringComparison.Ordinal) == true, Icon = part[4] };
                         owner?.Aisles.Add(aisle);
                         aisles.Add(aisle.Id, aisle);
                         break;
@@ -212,7 +218,7 @@ namespace SimsBabi.Core
             }
         }
 
-        /// <summary>« centre ; clé ; longueur ; E escalators, A ascenseur ; milieu ; ouverture ; fermeture ; commune » : la galerie, puis chaque magasin où l'on entre.</summary>
+        /// <summary>« centre ; clé ; longueur ; E escalators, S escaliers, A ascenseur, M marché ; milieu ; ouverture ; fermeture ; commune » : la galerie, puis chaque magasin où l'on entre.</summary>
         static void Open(Mall mall, string[] part, string areaId, Dictionary<string, Aisle> aisles, Dictionary<string, string[]> brands)
         {
             string name = StoreLooks.Of(mall.Key).Name;
@@ -229,11 +235,14 @@ namespace SimsBabi.Core
                     else if (IsBoutique(item))
                     {
                         Shop first = Shops.Find(shop => shop.Id == item);
+                        // Celui d'origine est déjà dans cette galerie.
+                        if (first.CommuneId == gallery.PlanId) continue;
                         var copy = new Shop
                         {
                             Id = item + "@" + gallery.PlanId, Name = first.Name, PlaceName = first.Name, CommuneId = gallery.PlanId, PlanId = StoreInteriors.PlanOf(item, gallery.PlanId),
-                            Opens = gallery.Opens, Closes = gallery.Closes, Boutique = item
+                            Opens = gallery.Opens, Closes = gallery.Closes, Boutique = item, IsSecondHand = first.IsSecondHand
                         };
+                        copy.BaleDays.AddRange(first.BaleDays);
                         copy.Aisles.AddRange(first.Aisles);
                         Shops.Add(copy);
                     }

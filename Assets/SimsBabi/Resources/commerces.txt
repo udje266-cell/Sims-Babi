@@ -34,7 +34,7 @@ article;lessive;menage;Lessive, 1 kg;1500;30;2;4;1;0;0;-2;14;5;0;Des habits prop
 magasin;kiabien;Kiabien;galaxie_yop;Kiabien;kiabien;8;22
 magasin;hugo;Hugo Stagiaire;galaxie_yop;Hugo Stagiaire;hugo_stagiaire;8;22
 magasin;friperie_yop;Friperie Troutrounou;yopougon;Friperie Troutrounou;friperie_yopougon;7;19;1 4
-magasin;friperie_adj;Friperie Yougou-Yougou;adjame;Foroum des Marchés;friperie_adjame;7;19;2 5
+magasin;friperie_adj;Friperie Yougou-Yougou;magasin-foroum-adjame;Friperie Yougou-Yougou;friperie_adjame;7;19;2 5
 rayon;k_hauts;Hauts et robes;kiabien;vetement
 rayon;k_bas;Pantalons et jupes;kiabien;pantalon
 rayon;k_chaussures;Chaussures;kiabien;chaussure
@@ -257,6 +257,15 @@ comptoir;maison;Baleine Déco;maison
 comptoir;cinema;Modestic;cinema
 comptoir;arcade;Paradis Pixel;jeux
 comptoir;manege;Le Petit Manège;jeux
+comptoir;m_vivres;Chez Tantie Igname;marche_vivres
+comptoir;m_epices;Épices Attention;marche_epices
+comptoir;m_viande;Boucherie Bon Morceau;marche_viande
+comptoir;m_poisson;Poisson Bien Réveillé;marche_poisson
+comptoir;m_pagnes;Pagne Contre La Montre;marche_pagnes
+comptoir;m_ustensiles;Marmite Sans Fond;marche_ustensiles
+comptoir;m_beaute;Karité Bien Ordonnée;marche_beaute
+comptoir;m_perles;Perles Rares;marche_perles
+comptoir;m_masques;Masques et Grimaces;marche_masques
 rayon;burger;Burger Roitelet;-;courses
 rayon;kebab;Irréel Kebab;-;courses
 rayon;pizza;Pizza Qui Penche;-;courses
@@ -279,6 +288,15 @@ rayon;maison;Baleine Déco;-;courses
 rayon;cinema;Modestic;-;courses
 rayon;arcade;Paradis Pixel;-;courses
 rayon;manege;Le Petit Manège;-;courses
+rayon;m_vivres;Chez Tantie Igname;-;courses
+rayon;m_epices;Épices Attention;-;courses
+rayon;m_viande;Boucherie Bon Morceau;-;courses
+rayon;m_poisson;Poisson Bien Réveillé;-;courses
+rayon;m_pagnes;Pagne Contre La Montre;-;vetement
+rayon;m_ustensiles;Marmite Sans Fond;-;menage
+rayon;m_beaute;Karité Bien Ordonnée;-;hygiene
+rayon;m_perles;Perles Rares;-;courses
+rayon;m_masques;Masques et Grimaces;-;courses
 # Dans la colonne « maison », 2 = se consomme sur place, dans le centre.
 article;burger_roi;burger;Burger du petit roi;3500;60;1;1;0;0;40;0;0;6;0;Une couronne en papier offerte.
 article;frites;burger;Grandes frites;1500;80;1;1;0;0;18;0;0;4;0;La dernière est toujours pour toi.
@@ -326,11 +344,33 @@ article;bowling;arcade;Bowling;5000;99;1;1;2;0;0;-5;0;34;14;La gouttière compte
 article;tour_manege;manege;Tour de manège;1500;99;1;1;2;0;0;0;0;20;6;Interdit de pleurer quand ça s'arrête.
 article;autos;manege;Autos tamponneuses;3000;99;1;1;2;0;0;-3;0;30;12;Ici, pas de constat.
 
+# Les étals des marchés à étages : un étal « marche_… » affiche plus cher et se discute. Prix proposés.
+article;igname;m_vivres;Igname;2000;40;2;1;1;4;0;0;0;0;0;Un bras de long. Prévoir une grande marmite.
+article;gombo_frais;m_vivres;Tas de gombo;500;50;1;1;1;1;0;0;0;0;0;La sauce va s'étirer jusqu'au palier.
+article;ananas;m_vivres;Ananas;800;40;1;3;0;0;12;2;0;5;0;Épluché devant toi en douze coups.
+article;arachide;m_epices;Pâte d'arachide;1200;40;1;1;1;3;0;0;0;0;0;Le début de toute bonne sauce.
+article;piment_sec;m_epices;Piment sec;500;50;1;1;1;1;0;0;0;0;0;Il ne plaisante pas.
+article;gingembre;m_epices;Jus de gingembre;700;50;1;2;0;0;2;14;0;4;0;Réveille même le vigile.
+article;boeuf;m_viande;Viande de bœuf, 1 kg;3500;30;2;1;1;5;0;0;0;0;0;Coupée au poids, avec un os en cadeau.
+article;poulet_bicyclette;m_viande;Poulet bicyclette;4500;25;2;1;1;6;0;0;0;0;0;Il a beaucoup pédalé, ça se sent.
+article;capitaine;m_poisson;Capitaine;4000;25;2;1;1;5;0;0;0;0;0;Il n'a pas quitté le navire de lui-même.
+article;crevettes;m_poisson;Crevettes;5000;20;1;1;1;4;0;0;0;0;0;Sorties de la lagune avant toi du lit.
+article;pagne;m_pagnes;Pagne, six yards;15000;20;1;20;1;0;0;0;0;5;5;Assez pour toi, et pour la cousine.
+article;foulard;m_pagnes;Foulard;2500;40;1;10;0;0;0;0;0;4;4;Se noue en trois tours ou en trois heures.
+article;marmite;m_ustensiles;Marmite en aluminium;8000;20;2;25;1;0;0;0;0;5;3;Fondue à la main, cabossée par l'usage.
+article;balai;m_ustensiles;Balai et seau;2000;40;2;8;1;0;0;-2;5;9;0;La cour avant le soleil.
+article;savon_noir;m_beaute;Savon noir;800;50;1;6;1;0;0;0;17;1;0;Il mousse gris et rend tout neuf.
+article;karite;m_beaute;Beurre de karité;1500;50;1;8;1;0;0;0;11;4;0;Pour les coudes, les genoux et l'harmattan.
+article;bracelet;m_perles;Bracelet de perles;3000;40;1;15;0;0;0;0;0;4;3;Aucune perle n'est tout à fait pareille.
+article;collier_perles;m_perles;Collier de perles;9000;25;1;20;0;0;0;0;0;5;5;Enfilé pendant qu'on discutait le prix.
+article;masque;m_masques;Masque en bois;20000;12;2;30;1;0;0;0;0;6;4;Il regarde qui entre au salon.
+article;tamtam;m_masques;Tam-tam;12000;15;2;20;0;0;0;-2;0;10;7;Les voisins finiront par danser. Ou par crier.
+
 # Galaxie Yop : ses comptoirs, en bas et à l'étage (plan dans StreetPlans.cs)
 galerie;tombola;burger kebab cinema pizza soins arcade manege
 
 # Les centres commerciaux (sources et vraies surfaces : Docs/COMMERCES.md). La longueur est environ le tiers ou le quart de la vraie.
-# centre ; clé (grandes_surfaces.txt) ; longueur de la galerie ; E = escalators, A = ascenseur, - = plain-pied ; au milieu ; ouverture ; fermeture ; commune dont la rue montre aussi le centre
+# centre ; clé (grandes_surfaces.txt) ; longueur de la galerie ; E = escalators, S = escaliers, A = ascenseur, M = marché (étals, prix à discuter), - = plain-pied ; au milieu ; ouverture ; fermeture ; commune dont la rue montre aussi le centre
 # niveau ; vitrines, côté nord puis côté sud (comptoir, boutique, grand:enseigne au bout, tables, + = rideau baissé, autre mot = service du décor)
 centre;la_plasse;64;E;palmier_galerie;8;22;marcory
 niveau;kiabien parfums sport lunettes bijoux jouets pharma accessoires chocolats banque pressing + grand:rond_point_hyper
@@ -388,3 +428,20 @@ centre;gros_bazar;32;-;-;9;19
 niveau;maison maison jouets accessoires maison
 centre;cite_malle;32;-;-;9;20
 niveau;kiabien parfums accessoires burger +
+
+# Les grands marchés à étages. Contenu et nombre de niveaux : Docs/COMMERCES.md ; la place de chaque étal est inventée.
+centre;foroum;48;SM;-;6;19;adjame
+niveau;m_vivres m_epices m_poisson m_viande banque pharma accessoires m_vivres
+niveau;friperie_adj m_pagnes m_ustensiles m_beaute m_perles m_pagnes coiffeur accessoires
+niveau;m_ustensiles + + + + + +
+centre;marche_treichville;44;SM;-;6;19;treichville
+niveau;m_vivres m_viande m_poisson m_epices m_viande m_vivres
+niveau;m_pagnes friperie_adj m_beaute m_pagnes m_ustensiles m_perles m_pagnes
+centre;marche_koumassi;52;SM;-;6;20;koumassi
+niveau;m_vivres m_viande m_poisson m_epices pharma banque m_vivres grand:bon_pris
+niveau;m_pagnes m_ustensiles m_beaute accessoires m_perles coiffeur m_pagnes +
+centre;marche_kokody;48;SM;-;7;19
+niveau;m_vivres m_epices m_poisson m_viande m_vivres m_beaute
+niveau;m_masques m_pagnes m_perles m_masques m_pagnes m_beaute m_masques
+niveau;m_masques m_perles m_ustensiles m_pagnes + + +
+niveau;m_ustensiles + + + + + +

@@ -15,6 +15,9 @@ namespace SimsBabi.Server
     public sealed class Deal
     {
         public int Day, Price, Tries;
+
+        /// <summary>Le prix ne vaut que dans le magasin où on l'a obtenu.</summary>
+        public Shop Shop;
     }
 
     /// <summary>Joueur présent dans un quartier. Il y reste un moment après une coupure, le temps de revenir.</summary>

@@ -40,7 +40,7 @@ L'aspect des façades et ses sources sont dans `RECHERCHES.md`, « Bâtiments à
 | Primo Center | Prima Center, Marcory | cinéma. Annuaire : mode homme, chaussures ; supermarché cité dans la même commune, sans preuve qu'il soit dans le centre | Modestic, mode homme, chaussures, petit supermarché | [9] [4] |
 | Foroum des Marchés et marché d'Adjamé | mêmes lieux | articles de toute sorte à bas prix ; petits box loués ; vivriers au marché Gouro ; téléphones et électroménager d'occasion au Black Market. Pagnes : non confirmé | vivres, pagnes, friperie, téléphones ; prix négociés | [10] [11] |
 | Marché de Treichville | grand marché | 2 niveaux : vivres, pagnes, volaille, viande, friperie | en bas vivres, viande et volaille ; en haut pagnes et friperie (répartition plausible) | [12] |
-| Marché de Kokody (à créer) | marché de Cocody Saint-Jean | sculptures, antiquités, bijoux, tissus ; un guide conseille de négocier ferme. État actuel du bâtiment non établi | artisanat, bijoux, pagnes, quelques vivres | [13] |
+| Marché de Kokody | marché de Cocody Saint-Jean | sculptures, antiquités, bijoux, tissus ; un guide conseille de négocier ferme. État actuel du bâtiment non établi | artisanat, bijoux, pagnes, quelques vivres | [13] |
 | Grand marché de Koumassi | même lieu (2024) | 1 582 stands, 8 chambres froides, 4 pharmacies, supermarché prévus au projet. Vivres moins chers qu'ailleurs | vivres, pharmacie | [14] |
 | Le Djassa | rien de fiable à Koumassi ; il en existe un à Treichville | téléphones et électronique (Treichville) | téléphones et petit high-tech d'occasion | [15] |
 | Marché de la Mairie | grand marché d'Abobo | détruit par un incendie en 2017 ; reconstruction annoncée en 2024, état actuel inconnu | vivres et pagnes (plausible) | [16] |
@@ -203,7 +203,20 @@ Pour les autres centres, la surface est estimée d'après le contour du bâtimen
 - Galaxie Yop : escalator, comptoirs en bas (burger, kebab, pizza, cinéma, clinique), jeux et services à l'étage, comme dans la liste officielle du vrai centre. Ses ascenseurs manquent encore.
 - Proposé : une caisse commune. On paie à n'importe quel comptoir d'un centre ce que l'on a pris dans les autres.
 - Au bout de deux galeries, l'enseigne relevée au même endroit sur la carte : Hyper Hâte à Cap Sous, Hyper Eux à Sauce Au Coco.
-- Pas encore faits : Ivoire Trade Center, Diamond Center (sans coordonnées trouvées) et les grands marchés à étages.
+- Pas encore faits : Ivoire Trade Center et Diamond Center (sans coordonnées trouvées).
+
+### Les grands marchés à étages
+
+| Marché | Niveaux | Ce qui est vérifié | Ce qui est composé |
+|---|---|---|---|
+| Foroum des Marchés, Adjamé | 3 | trois niveaux, escaliers raides sans escalator, dernier étage presque vide ; banques et pharmacie en bas, vêtements, ustensiles, cosmétiques et bijoux au premier | la place de chaque étal |
+| Marché de Treichville | 2 | deux niveaux ; vivres, viande, volaille, pagnes, friperie | la répartition entre les deux |
+| Grand Marché de Koumassi | 2 | plus de 1 000 étals, supermarché, banques, pharmacie ; un étage au moins | deux niveaux, la répartition, l'enseigne du supermarché |
+| Marché de Kokody, Cocody Saint-Jean | 4 | place et quatre niveaux d'après OpenStreetMap (emprise d'environ 60 m sur 31) ; artisanat, bijoux, tissus, marchandage | la façade : sans photo trouvée ; la répartition ; les deux derniers étages, presque vides |
+
+- Abobo reste une halle de rue : le nouveau marché n'est qu'un projet dans les sources trouvées.
+- Prix proposés : l'étiquette dépasse le prix normal de 20 à 50 %. On discute trois fois par article et par jour, comme à la friperie ; le vendeur descend jusqu'à un prix entre 50 et 75 % de l'étiquette. Un prix obtenu ne vaut que dans ce marché.
+- Neuf étals (`marche_…` dans `commerces.txt`), vingt articles, escaliers que l'on monte à pied. La friperie d'Adjamé est maintenant au premier étage du Foroum ; Treichville en a une aussi.
 
 ## Sources
 

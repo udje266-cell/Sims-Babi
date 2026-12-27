@@ -22,6 +22,7 @@ BLOCKS = {
     'cocody/djembe': ('centre_djibi', (5.38587, -3.97504), 'villas', 'Grass', [('la_djembe', 5.38587, -3.97504)]),
     'cocody/plasse-palmeraie': ('centre_palmeraie', (5.37353, -3.93359), 'villas', 'Grass', [('la_plasse_palmeraie', 5.37353, -3.93359)]),
     'cocody/socorico': ('centre_sococe', (5.37286, -3.99925), 'residences', 'Paving', [('sauce_au_coco', 5.37286, -3.99925)]),
+    'cocody/marche': ('centre_kokody', (5.33502, -4.00224), 'mixte', 'Paving', [('marche_kokody', 5.33502, -4.00224)]),
     'plateau/parking': ('centre_parc', (5.32282, -4.01918), 'bureaux', 'Paving', [('galerie_du_parking', 5.32282, -4.01918), ('hyper_hate_plateau', 5.3233, -4.01839)]),
     'marcory/cash-sans-coeur': ('centre_cashz4', (5.28702, -3.98516), 'residences', 'Paving', [('cash_sans_coeur', 5.28702, -3.98516)]),
     'koumassi/mon-oh-champ': ('centre_myauchan', (5.29856, -3.9571), 'mixte', 'Laterite', [('mon_oh_champ', 5.29856, -3.9571)]),

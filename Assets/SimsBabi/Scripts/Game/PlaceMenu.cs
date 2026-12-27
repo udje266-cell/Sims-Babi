@@ -82,7 +82,7 @@ namespace SimsBabi.Game
                 case PlaceUse.LeaveShop: Describe("Sortir", "sortie"); break;
                 case PlaceUse.Shelf: Describe(Here.FindAisle(near.AisleId).Name, Here.FindAisle(near.AisleId).Icon); break;
                 case PlaceUse.Checkout: Describe("Passer en caisse", "argent"); break;
-                case PlaceUse.Lift: Describe(near.Name, near.Lift == LiftKind.EscalatorUp ? "monter" : near.Lift == LiftKind.EscalatorDown ? "descendre" : "etage"); break;
+                case PlaceUse.Lift: Describe(near.Name, near.Lift == LiftKind.Elevator ? "etage" : near.Lift == LiftKind.EscalatorUp || near.Lift == LiftKind.StairsUp ? "monter" : "descendre"); break;
                 case PlaceUse.Closed: Describe($"{near.Name} : bientôt", "cadenas"); break;
             }
         }

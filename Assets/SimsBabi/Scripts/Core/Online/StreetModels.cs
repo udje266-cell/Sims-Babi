@@ -25,7 +25,8 @@ namespace SimsBabi.Core.Online
     {
         /// <summary>Les façades de galerie (modèles « facade_… » de Outils/blender/galeries.py).</summary>
         public static readonly string[] Fronts =
-        { "resto", "douceurs", "beaute", "livres", "jouets", "telephones", "bijoux", "pharmacie", "sport", "maison", "cinema", "jeux", "mode", "super", "service", "fermee" };
+        { "resto", "douceurs", "beaute", "livres", "jouets", "telephones", "bijoux", "pharmacie", "sport", "maison", "cinema", "jeux", "mode", "super", "service", "fermee",
+          "marche_vivres", "marche_epices", "marche_viande", "marche_poisson", "marche_pagnes", "marche_ustensiles", "marche_beaute", "marche_perles", "marche_masques" };
 
         static readonly Dictionary<string, PropSize> Sizes = new Dictionary<string, PropSize>();
 
@@ -96,6 +97,7 @@ namespace SimsBabi.Core.Online
             Solid("mairie_adjame", 22f, 9f, 9f);
             foreach (string trade in new[] { "pharmacie", "boulangerie", "superette", "quincaillerie" }) Solid("boutique_" + trade, 8.4f, 6.2f, 5.8f);
             Solid("halle", 22f, 12f, 11f);
+            Solid("halle_kokody", 26f, 16f, 14.4f);
             Solid("mosquee", 16f, 14f, 24f);
             Solid("mosquee_carree", 16f, 14f, 26f);
             Solid("cathedrale", 26f, 16f, 30f);
@@ -199,6 +201,7 @@ namespace SimsBabi.Core.Online
 
             // Pour changer de niveau (Outils/blender/galeries.py) : on monte par devant et l'on descend par derrière.
             Solid("escalator", 3.2f, 11f, 6.2f);
+            Solid("escalier_marche", 3.2f, 11f, 6.2f);
             Solid("ascenseur", 3f, 3f, 5f);
             // Les façades d'une galerie, larges de 6 m ; leur enseigne est posée par Landmarks.
             foreach (string front in Fronts) Solid("facade_" + front, 6f, 1.2f, 4.2f);

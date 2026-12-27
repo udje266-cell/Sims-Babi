@@ -129,7 +129,7 @@ namespace SimsBabi.Game
             string before = panel != null ? panel.name : "";
             if (panel != null) UnityEngine.Object.Destroy(panel.gameObject);
             bool isClothes = view == View.Shelf && aisle.Goods[0].IsGarment;
-            float height = isClothes ? ClothesHeight : view == View.Shelf ? Header + (aisle.Goods.Count + 1) / 2 * (CardHeight + Gap) + 116f : 668f;
+            float height = isClothes ? ClothesHeight : view == View.Shelf ? Header + (aisle.Goods.Count + 1) / 2 * (CardHeight + Gap) + 116f + (aisle.IsMarket ? TalkHeight : 0f) : 668f;
             panel = Ui.Anchored(root, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 144f), new Vector2(Width, height), Ui.Window, view.ToString());
             Ui.CloseButton(panel, Width, Close);
             if (!isClothes) fitting.Hide();
@@ -148,8 +148,31 @@ namespace SimsBabi.Game
             Ui.Icon(panel, new Rect(28f, 30f, 48f, 48f), aisle.Icon, Ui.GoldEdge);
             Ui.Label(panel, new Rect(92f, 8f, 600f, 92f), aisle.Name, Ui.Title);
             for (int i = 0; i < aisle.Goods.Count; i++) DrawGood(aisle.Goods[i], new Rect(18f + i % 2 * (CardWidth + Gap), Header + i / 2 * (CardHeight + Gap), CardWidth, CardHeight));
-
+            if (aisle.IsMarket) DrawTalk(height - 108f - TalkHeight);
             DrawBasket(height - 108f);
+        }
+
+        const float TalkHeight = 104f;
+
+        /// <summary>Au marché, on touche un article puis on propose son prix.</summary>
+        void DrawTalk(float y)
+        {
+            if (chosen == null || chosen.Aisle != aisle) chosen = aisle.Goods[0];
+            Transform row = Ui.Box(panel, new Rect(18f, y, Width - 36f, Ui.Touch + 8f), Ui.Card).transform;
+            Ui.Fit(Ui.Label(row, new Rect(16f, 4f, 300f, Ui.Touch), "Discuter : " + chosen.Name, Ui.Small));
+            if (client.ShelfOf(chosen).Stock > 0) Offers(row, chosen);
+        }
+
+        /// <summary>Trois prix à proposer au vendeur.</summary>
+        void Offers(Transform card, Good good)
+        {
+            bool isTalking = client.IsWaitingFor(ActionKind.Haggle);
+            for (int i = 0; i < Discounts.Length; i++)
+            {
+                int offer = Mathf.Max(50, Price(good) * (100 - Discounts[i]) / 100 / 50 * 50);
+                Ui.Button(card, new Rect(330f + i * 178f, 4f, 170f, Ui.Touch), Ui.Money(offer) + " ?", isTalking ? Ui.Disabled : Ui.Card, () => client.Do(ActionKind.Haggle, good.Id, offer), Ui.Small)
+                    .GetComponent<Button>().interactable = !isTalking;
+            }
         }
 
         void DrawBasket(float y)
@@ -227,16 +250,7 @@ namespace SimsBabi.Game
             string problem = WhyNotOneMore(good);
             Ui.Fit(Ui.Label(card, new Rect(22f, 6f, 300f, 46f), good.Name, Ui.Body));
             Ui.Label(card, new Rect(22f, 50f, 300f, 44f), Ui.Money(Price(good)), Ui.Body, Ui.Gain);
-            if (shop.IsSecondHand && problem == null)
-            {
-                bool isTalking = client.IsWaitingFor(ActionKind.Haggle);
-                for (int i = 0; i < Discounts.Length; i++)
-                {
-                    int offer = Mathf.Max(50, Price(good) * (100 - Discounts[i]) / 100 / 50 * 50);
-                    Ui.Button(card, new Rect(330f + i * 178f, 4f, 170f, Ui.Touch), Ui.Money(offer) + " ?", isTalking ? Ui.Disabled : Ui.Card, () => client.Do(ActionKind.Haggle, good.Id, offer), Ui.Small)
-                        .GetComponent<Button>().interactable = !isTalking;
-                }
-            }
+            if (shop.IsSecondHand && problem == null) Offers(card, good);
             else Ui.Label(card, new Rect(330f, 4f, 516f, Ui.Touch), problem ?? good.Description, Ui.Small, problem != null && count == 0 ? Ui.Warning : Ui.Muted, TextAnchor.MiddleRight);
 
             Wardrobe.Item item = Outfit.ItemOf(client.Look.Sex, good.Garment);
@@ -271,7 +285,8 @@ namespace SimsBabi.Game
         {
             int count = Count(good);
             string problem = WhyNotOneMore(good);
-            Transform card = Ui.Box(panel, area, Ui.Card).transform;
+            Transform card = !aisle.IsMarket ? Ui.Box(panel, area, Ui.Card).transform
+                : Ui.Button(panel, area, "", chosen == good ? Ui.Accent : Ui.Card, () => chosen = good, Ui.Small).transform;
             Photo(card, new Rect(8f, 14f, 108f, 108f), good, client.ShelfOf(good).Stock == 0);
             Ui.Fit(Ui.Label(card, new Rect(124f, 2f, 294f, 40f), good.Name, Ui.Small));
             Ui.Label(card, new Rect(124f, 40f, 108f, 46f), Ui.Money(Price(good)), Ui.Small, Ui.Gain);

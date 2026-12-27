@@ -110,6 +110,7 @@ namespace SimsBabi.Core
             "cocody|djembe|La Djembé|Un hall, un hypermarché et des bureaux au-dessus.",
             "cocody|plasse-palmeraie|La Plasse Palmeraie|Une longue galerie de plain-pied, au bout de la Palmeraie.",
             "cocody|socorico|Sauce Au Coco|Le vieux centre des Deux-Plateaux et sa fontaine.",
+            "cocody|marche|Marché de Kokody|Quatre niveaux d'étals, des masques, des pagnes et des prix à discuter.",
             "plateau|parking|Galerie du Parking|Quatre niveaux de boutiques entre deux bureaux.",
             "yopougon|wakoubouee|Galerie Wakoubouée|Des téléphones, des tresses et du monde."
         };

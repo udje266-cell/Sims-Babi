@@ -12181,6 +12181,154 @@ endroit 45.5 44.5 Sauce Au Coco
 endroit 91.5 67.1 Station-service
 endroit 80.5 67.1 La pharmacie
 endroit 123.5 27.1 L'église
+lieu cocody/marche 128 86 26.5 55.5 Paving
+sol Paving 0 16 128 28 0
+sol Paving 0 57 128 70 0
+sol Paving 16 0 29 86 0
+sol Paving 58 0 70 70 0
+sol Paving 99 0 112 86 0
+sol Tarmac 0 18.5 128 25.5 0
+sol Tarmac 0 59.5 128 67.5 1
+sol Tarmac 18.5 0 26.5 86 1
+sol Tarmac 60.5 0 67.5 67.5 0
+sol Tarmac 101.5 0 109.5 86 1
+objet pharmacie 74.5 52.9 -180 -
+objet station 85.5 51.8 -180 petroleo
+objet eglise_quartier 36.5 47.1 -180 -
+objet ecole 43.5 77.5 0 -
+objet arbre 35.5 71.8 0 -
+objet passant 46.5 71.9 40 -
+objet kiosque 13.8 55.1 -180 vague
+objet kiosque 9.5 55.1 -180 atn
+objet kiosque 5.2 55.1 -180 bouj
+objet garbadrome 12.5 76.8 0 garba_voisin
+objet tablee 10.6 72.2 0 -
+objet tablee 14.4 72.2 -180 -
+objet maquis 7.9 47.5 -90 maquis_coude
+objet comptoir 5.5 47.5 -90 -
+objet tablee 13.6 44.5 -90 -
+objet tablee 13.6 50.5 90 -
+objet assise 13.6 43.65 -180 -
+objet assis 13.6 45.35 0 -
+objet kiosque 6.5 71.8 0 cafe
+objet kiosque 14.2 81.5 -90 coiffure
+objet etals_telephones 47.5 55.4 -180 -
+objet etals_vivres 14.3 37.5 -90 -
+objet maison_basse_1 32.5 33.9 90 -
+objet maison_basse_1 95.5 48.9 -90 -
+objet maison_basse_1 51.9 12.5 -180 -
+objet immeuble_rue_3 79.56 9.5 -180 -
+objet maison_basse_1 92.74 12.5 -180 -
+objet maison_basse_1 39.9 31.5 0 -
+objet concession_1 49.93 33.5 0 -
+objet maison_etage_1 52.5 44.9 -90 -
+objet concession_0 7 7 -180 -
+objet concession_1 7 35.5 90 -
+objet concession_0 35.5 7 90 -
+objet concession_0 62.5 76 0 -
+objet concession_1 74.5 77.5 90 -
+objet concession_0 86.5 76 0 -
+objet maison_basse_1 4 77.5 90 -
+objet maison_basse_1 44.5 5.5 -90 -
+objet maison_basse_1 52 4 0 -
+objet maison_basse_1 94 4 0 -
+objet maison_basse_2 116.5 4 -180 -
+objet maison_basse_2 116.5 11.5 -180 -
+objet maison_basse_2 116.5 32.5 0 -
+objet maison_basse_2 116.5 40 90 -
+objet poteau_bois 10 26 0 -
+objet poteau_bois 34 26 0 -
+objet poteau_bois 58 26 0 -
+objet lampadaire 7 59 0 -
+objet lampadaire 41 59 0 -
+objet lampadaire 58 68 -180 -
+objet lampadaire 75 59 0 -
+objet lampadaire 92 68 -180 -
+objet lampadaire 18 7 90 -
+objet lampadaire 18 41 90 -
+objet lampadaire 18 75 90 -
+objet poteau_bois 68 10 90 -
+objet poteau_bois 68 34 90 -
+objet poteau_bois 68 58 90 -
+objet lampadaire 101 7 90 -
+objet lampadaire 101 41 90 -
+objet lampadaire 110 58 -90 -
+objet lampadaire 101 75 90 -
+objet panneau 29.4 54.5 90 lieu_cocody_marche
+objet passage_pieton 15.9 63.5 0 -
+objet passage_pieton 22.5 56.9 90 -
+objet palmier_a 124.5 80.5 150 -
+objet arbre 120.5 46.5 80 -
+objet palmier_a 114.5 74.5 -40 -
+objet arbre 124.5 32.5 150 -
+objet arbre 124.5 8.5 -90 -
+objet arbre 122.5 40.5 -120 -
+objet arbre 116.5 54.5 -120 -
+objet palmier_a 124.5 74.5 -40 -
+objet arbre 44.5 12.5 -120 -
+objet palmier_a 116.5 80.5 -140 -
+objet palmier_a 96.5 76.5 -80 -
+objet palmier_a 94.5 54.5 60 -
+objet arbre 74.5 46.5 -100 -
+objet arbre 54.5 54.5 150 -
+objet parasol 16.5 58.05 -180 -
+objet vendeur 14.95 58.05 -180 -
+objet parasol 28.5 58.05 -180 -
+objet vendeuse 26.95 58.05 -180 -
+objet parasol 16.5 68.95 0 -
+objet vendeuse 18.05 68.95 0 -
+objet parasol 28.5 68.95 0 -
+objet vendeur 30.05 68.95 0 -
+objet parasol 17.05 54.5 -90 -
+objet vendeuse 17.05 56.05 -90 -
+objet parasol 17.05 72.5 -90 -
+objet vendeuse 17.05 74.05 -90 -
+objet parasol 27.95 72.5 90 -
+objet vendeur 27.95 70.95 90 -
+objet parasol 12.5 58.05 -180 -
+objet vendeuse 10.95 58.05 -180 -
+objet parasol 32.5 58.05 -180 -
+objet vendeuse 30.95 58.05 -180 -
+objet parasol 12.5 68.95 0 -
+objet vendeur 14.05 68.95 0 -
+objet parasol 32.5 68.95 0 -
+objet vendeuse 34.05 68.95 0 -
+objet parasol 27.95 52.5 90 -
+objet vendeuse 27.95 50.95 90 -
+objet parasol 17.05 50.5 -90 -
+objet vendeur 17.05 52.05 -90 -
+objet parasol 27.95 76.5 90 -
+objet vendeuse 27.95 74.95 90 -
+objet passant 58.35 17.65 62 -
+objet passante 37.05 57.75 -151 -
+objet passant 5.16 58.42 -46 -
+objet passante 27.6 33.52 -168 -
+objet passant 17.51 39.51 -67 -
+objet passante 121.83 17.56 117 -
+objet passant 44.24 68.29 117 -
+objet passante 44.7 17.21 9 -
+objet passant 28.29 40.36 117 -
+objet passante 28.25 79.41 -164 -
+objet passant 27.39 84.76 -9 -
+objet passante 27.57 49.18 166 -
+objet passante 56.82 68.55 122 -
+objet passant 9.7 68.2 -179 -
+objet passante 9.04 58.57 134 -
+objet passant 37.99 16.39 80 -
+objet passante 28.15 35.22 -148 -
+objet passant 10.03 69.39 -176 -
+objet passante 94.17 17.4 -123 -
+objet passant 55.75 26.67 -79 -
+objet passante 27.31 43.75 27 -
+objet passant 17.9 38.5 114 -
+objet passante 54.07 16.7 -140 -
+magasin marche_kokody halle_kokody 83.5 36.2 0
+endroit 26.5 55.5 Le carrefour
+endroit 84.5 27.5 Marché de Kokody
+endroit 74.5 57.9 La pharmacie
+endroit 85.5 57.9 Station-service
+endroit 36.5 58.5 L'église
+endroit 43.5 69.1 L'école
 lieu plateau/parking 132 86 75.5 55.5 Paving
 sol Paving 0 16 132 28 0
 sol Paving 0 57 132 70 0

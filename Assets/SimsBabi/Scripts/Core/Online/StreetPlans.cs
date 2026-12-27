@@ -219,7 +219,7 @@ namespace SimsBabi.Core.Online
             .Lamps(27, 25.5f, 15, 0, 3).Lamps(8, 56, 20, 0, 3).Poles(16.5f, 8, 0, 2, 24)
             .Put("vendeuse", 31, 30, 180).Put("vendeuse", 42, 30, 180).Put("vendeuse", 53, 30, 180).Put("passant", 37, 34.2f, 90).Put("passante", 25.5f, 31, 180).Seated(45, 15)
             .Put("danseuse", 36, 16.6f, 180).Put("assis", 79, 58, 180).Put("passante", 40, 57, 0)
-            .Place("Grand marché", 42, 33).Place("Rue 12", 41, 17).Place("Mairie", 48, 9.3f).Place("Palais de la Kulture", 79, 60).Place("Échangeur de l'Amitié", 118, 36).Build();
+            .Place("Marché de Treichville", 42, 33, PlaceUse.EnterShop).Place("Rue 12", 41, 17).Place("Mairie", 48, 9.3f).Place("Palais de la Kulture", 79, 60).Place("Échangeur de l'Amitié", 118, 36).Build();
 
         /// <summary>Le grand boulevard et ses galeries marchandes, puis la rue des restos de la Zone 4.</summary>
         static StreetMap Marcory() => new Plan("marcory", 156, 62, 46, 23, Paving)
@@ -275,7 +275,7 @@ namespace SimsBabi.Core.Online
             .Put("passage_pieton", 35, 36.5f, 0).Put("passage_pieton", 48, 36.5f, 0).Put("passage_pieton", 41.5f, 29.5f, 90).Put("passage_pieton", 41.5f, 43.5f, 90)
             .Lamps(8, 42.2f, 12, 0, 3).Poles(5, 29.4f, 24, 4)
             .Put("vendeur", 63, 12, 180).Put("vendeur", 53, 17.4f, 0).Put("vendeuse", 54, 44.6f, 0).Put("vendeuse", 84, 44.6f, 0).Put("passant", 28, 15, 90).Put("assise", 20, 47, 0).Put("passante", 70, 43, 180).Put("passant", 35, 27.8f, 160)
-            .Place("Place de l'Espoir", 20, 50).Place("Grand marché", 69, 46).Place("Le Djassa", 58, 26).Place("Ateliers", 15, 17).Place("Mairie", 28, 9.5f).Place("Grand Carrefour", 41, 30).Build();
+            .Place("Place de l'Espoir", 20, 50).Place("Grand Marché de Koumassi", 69, 47.6f, PlaceUse.EnterShop).Place("Le Djassa", 58, 26).Place("Ateliers", 15, 17).Place("Mairie", 28, 9.5f).Place("Grand Carrefour", 41, 30).Build();
 
         /// <summary>Le front de mer : la route du phare, le sable, les maquis les pieds dans l'eau.</summary>
         static StreetMap PortBouet() => new Plan("port-bouet", 150, 58, 40, 26, Laterite)
@@ -377,7 +377,7 @@ namespace SimsBabi.Core.Online
         /// Une friperie : clôture de tôle, terre battue, balles ouvertes et tas où l'on fouille. Adjamé et Yopougon ont le même marché, en miroir.
         /// Sources dans Docs/RECHERCHES.md.
         /// </summary>
-        static StreetMap Thrift(string id, string aisle, string gate, bool isMirrored)
+        internal static StreetMap Thrift(string id, string aisle, string gate, bool isMirrored)
         {
             const float width = 26f;
             float At(float x) => isMirrored ? width - x : x;
