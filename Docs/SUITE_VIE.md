@@ -42,7 +42,7 @@ Accord du créateur donné pour tout ce qui suit. On ne supprime rien de ce qui 
    - contenu tout public : se tenir la main, un câlin, un bisou sur la joue.
    Le joueur choisit librement son partenaire, femme ou homme. Chacun dit oui, et peut rompre ou bloquer à tout moment.
 3. **Étape 7, les enfants.** Naissance ou adoption, puis enfant et adolescent. L'école, les devoirs, et des traits qui dépendent de la façon dont on s'en occupe. Un petit cousin peut aussi venir vivre chez soi, sans être en couple. L'enfant grandit seulement quand le joueur est connecté.
-4. **Mourir de soif.** Mourir de faim est fait (`Core/Hospital.cs`). La soif n'existe pas encore : c'est un septième besoin (`Needs.Count`, `NeedType`, paquets, sauvegarde, carte du joueur). Elle suivra la même règle : de longs avertissements, jamais hors connexion, puis le réveil à l'hôpital avec une facture. Attention à `AutonomyPlanner.EatOutside`, qui nourrit déjà le personnage quand il a très faim.
+4. **Pas de soif.** Le créateur l'a retirée le 27 décembre 2026 : boire va avec la faim. Mourir de faim est fait (`Core/Hospital.cs`).
 5. **Réunir** la branche des quartiers, seule restée à part.
 
 L'étape 8 (vieillir et transmettre) est mise de côté : personne ne vieillit.
