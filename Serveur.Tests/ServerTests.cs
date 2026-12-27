@@ -2582,5 +2582,95 @@ namespace SimsBabi.Server.Tests
             Assert.That(TripOf(koffi), Is.Null);
             Assert.That(koffi.Player.Instance.Npcs, Is.Empty);
         }
+
+        // ---------------------------------------------------------------- Commerces
+
+        static Facade ShopSeenBy(Phone phone, Phone owner) => phone.All(ServerMessage.Facade).Select(packet => packet.Facade()).LastOrDefault(shop => shop.Id == owner.Id && shop.IsBusiness);
+
+        void StandAt(Phone phone, MapPoint place) => phone.Player.Walk = Walk.Standing(place, new DateTimeOffset(now).ToUnixTimeMilliseconds());
+
+        [Test]
+        public void Business_IsBoughtOnce_SeenByAll_AndRunOnTheSpot()
+        {
+            Phone aya = JoinStreet("Aya"), awa = JoinStreet("Awa");
+            BuyPhone(aya);
+            Do(aya, ActionKind.BuyBusiness, "lavage yopougon");
+            Assert.That(aya.World.Businesses.Owned, Is.Empty, "une demande forgée ne passe pas avant l'ouverture");
+            aya.World.Earn(20000000);
+            Wait(5);
+            Assert.That(aya.World.Businesses.IsOpen);
+            foreach (string forged in new[] { "", "lavage", "lavage nulle-part", "rien yopougon", "lavage yopougon x" })
+                Assert.DoesNotThrow(() => Do(aya, ActionKind.BuyBusiness, forged));
+            Assert.That(aya.World.Businesses.Owned, Is.Empty);
+
+            int before = aya.World.Wave.Balance, number = ++aya.Actions;
+            Do(aya, ActionKind.BuyBusiness, "lavage yopougon", 0, number);
+            Do(aya, ActionKind.BuyBusiness, "lavage yopougon", 0, number);
+            Do(aya, ActionKind.BuyBusiness, "lavage yopougon");
+            Assert.That(before - aya.World.Wave.Balance, Is.EqualTo(4500000), "payé une seule fois");
+            Facade shop = ShopSeenBy(awa, aya);
+            Assert.That(shop, Is.Not.Null);
+            Assert.That(shop.BusinessId, Is.EqualTo("lavage"));
+            Assert.That(aya.Player.Instance.Houses.ContainsKey(shop.Plot), Is.False, "chacun sa parcelle");
+
+            // De loin, rien ne se passe ; devant, la caisse se vide.
+            StreetMap street = StreetMap.Of("yopougon");
+            MapPoint door = Plots.Of(street)[shop.Plot].Door;
+            Business wash = aya.World.Businesses.Find("lavage");
+            wash.till = 1000;
+            StandAt(aya, Plots.Of(street).OrderByDescending(plot => StreetMap.Distance(plot.Door, door)).First().Door);
+            Do(aya, ActionKind.CollectBusiness, "lavage");
+            Assert.That(wash.till, Is.EqualTo(1000));
+            StandAt(aya, door);
+            Do(aya, ActionKind.CollectBusiness, "lavage");
+            Assert.That(wash.till, Is.Zero);
+            Do(aya, ActionKind.StockBusiness, "lavage", 14);
+            Assert.That(wash.stock, Is.EqualTo(14));
+
+            // Celui qui arrive le voit, celui qui est bloqué non.
+            Phone yao = JoinStreet("Yao");
+            Assert.That(ShopSeenBy(yao, aya), Is.Not.Null);
+            Do(aya, ActionKind.Block, awa.Id);
+            Assert.That(awa.All(ServerMessage.Facade).Select(packet => packet.Facade()).Last(house => house.Plot == shop.Plot).Id, Is.Empty);
+
+            // Le téléphone reçoit le commerce tel qu'il est, et un autre joueur ne peut pas y toucher.
+            Business copy = aya.All(ServerMessage.Life).Last().Life().businesses.Single();
+            Assert.That((copy.kindId, copy.stock, copy.communeId), Is.EqualTo(("lavage", 14, "yopougon")));
+            Do(yao, ActionKind.SellBusiness, "lavage");
+            Assert.That(aya.World.Businesses.Owned.Count, Is.EqualTo(1));
+
+            Do(aya, ActionKind.SellBusiness, "lavage");
+            Assert.That(aya.World.Businesses.Owned, Is.Empty);
+            Assert.That(yao.All(ServerMessage.Facade).Last().Facade().Id, Is.Empty);
+        }
+
+        [Test]
+        public void Business_SurvivesARestart()
+        {
+            Phone aya = JoinStreet("Aya");
+            BuyPhone(aya);
+            aya.World.Earn(20000000);
+            Wait(5);
+            Do(aya, ActionKind.BuyBusiness, "maquis yopougon");
+            Do(aya, ActionKind.SetManager, "maquis", 1);
+            string id = aya.Id;
+            server.Disconnect(aya.Player, aya);
+            server = NewServer();
+            Account again = server.FindByToken(aya.Token);
+            Assert.That(again.Id, Is.EqualTo(id));
+            Phone back = Join("Aya", aya.Token);
+            Business business = back.World.Businesses.Find("maquis");
+            Assert.That(business, Is.Not.Null);
+            Assert.That(business.hasManager);
+        }
+
+        [Test]
+        public void Job_CanBeLeft()
+        {
+            Phone aya = JoinStreet("Aya");
+            aya.World.TakeJob(Job.All.First(job => aya.World.WhyCannotTake(job) == null));
+            Do(aya, ActionKind.QuitJob);
+            Assert.That(aya.World.Job, Is.Null);
+        }
     }
 }

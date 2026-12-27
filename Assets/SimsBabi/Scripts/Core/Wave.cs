@@ -56,10 +56,22 @@ namespace SimsBabi.Core
         readonly World world;
         readonly List<WaveEntry> history = new List<WaveEntry>();
         double openedAt, blockedUntil;
-        int nextId = 1, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
+        int nextId = 1, balance, gifts, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
 
         public bool IsOpen { get; private set; }
-        public int Balance { get; private set; }
+        public int Balance
+        {
+            get => balance;
+            private set
+            {
+                balance = value;
+                // Ce qui est dépensé l'est d'abord sur son propre argent.
+                gifts = Math.Max(0, Math.Min(gifts, balance));
+            }
+        }
+
+        /// <summary>Le solde sans l'argent reçu d'autres joueurs.</summary>
+        public int OwnBalance => Balance - gifts;
 
         /// <summary>Salaire versé ici plutôt qu'en liquide. L'argent illégal, lui, reste toujours en liquide.</summary>
         public bool GetsSalary { get; private set; }
@@ -242,6 +254,7 @@ namespace SimsBabi.Core
         public void Receive(int amount, string friendId, string friendName)
         {
             Add(WaveKind.Received, $"De {friendName}", amount, 0, friendId);
+            gifts += amount;
         }
 
         /// <summary>Envoi encore annulable, ou null.</summary>
@@ -257,6 +270,7 @@ namespace SimsBabi.Core
         public bool GiveBack(int amount, string friendName)
         {
             if (amount > Balance) return false;
+            gifts = Math.Max(0, gifts - amount);
             Add(WaveKind.Refund, $"Annulé par {friendName}", -amount);
             return true;
         }
@@ -275,6 +289,9 @@ namespace SimsBabi.Core
         }
 
         internal void EarnRide(int amount, string label) => Add(WaveKind.Received, label, amount);
+
+        /// <summary>La caisse d'un commerce, ou son prix de vente.</summary>
+        internal void EarnBusiness(int amount, string label) => Add(WaveKind.Received, label, amount);
 
         /// <summary>Le pot d'une tontine.</summary>
         public void ReceivePot(int amount, string label) => Add(WaveKind.Received, label, amount);
@@ -373,7 +390,7 @@ namespace SimsBabi.Core
         {
             data.wave = new SaveData.WaveState
             {
-                isOpen = IsOpen, balance = Balance, getsSalary = GetsSalary, hasFront = HasFront, openedAt = openedAt,
+                isOpen = IsOpen, balance = Balance, gifts = gifts, getsSalary = GetsSalary, hasFront = HasFront, openedAt = openedAt,
                 blockedUntil = blockedUntil, nextId = nextId, questionDay = questionDay, smallDeposits = smallDeposits,
                 frontDay = frontDay, frontAmount = frontAmount, middlemanDay = middlemanDay, history = new List<WaveEntry>(history)
             };
@@ -385,6 +402,7 @@ namespace SimsBabi.Core
             SaveData.WaveState state = data.wave ?? new SaveData.WaveState();
             IsOpen = state.isOpen;
             Balance = state.balance;
+            gifts = state.gifts;
             GetsSalary = state.getsSalary;
             HasFront = state.hasFront;
             openedAt = state.openedAt;

@@ -150,7 +150,7 @@ namespace SimsBabi.Game
         /// <summary>Ce qui fait refaire la page. Une conversation ne refait que ses lignes, pour garder ce que l'on tape.</summary>
         string State => $"{Phone.Version} {client.FriendsVersion} {client.CircleVersion} {world.Tontine.IsActive} {world.Tontine.RoundsDone} {world.Money} {world.DirtyMoney} {world.StayUntil} {world.Debt} {world.IsOwner} {world.Commune?.Id} "
             + $"{client.TripVersion} {client.StreetCommuneId} {client.IsDriving} {world.Garage.HasLicence} {world.Garage.HasMotor} {world.Garage.IsRented} {world.Garage.Color} {world.Garage.Car?.Id} {world.Garage.Rides} {world.Garage.Deliveries} {kitchens?.IsCompleted} "
-            + $"{world.SiteCommune?.Id} {world.SiteStage} {world.WorksUntil}";
+            + $"{world.SiteCommune?.Id} {world.SiteStage} {world.WorksUntil} {BusinessState}";
 
         public void Tick(GameClock now)
         {
@@ -256,6 +256,7 @@ namespace SimsBabi.Game
             App("Immo", "maison", EstateColor, ShowEstate, true);
             // Rien n'annonce UriMotor avant que le serveur l'ouvre.
             if (world.Garage.HasMotor) App("UriMotor", "voiture", MotorColor, ShowMotor, true);
+            if (Trades.IsOpen) App("Business", "travail", BusinessColor, ShowBusinesses, true, Troubled());
         }
 
         // ---------------------------------------------------------------- Contacts et appels

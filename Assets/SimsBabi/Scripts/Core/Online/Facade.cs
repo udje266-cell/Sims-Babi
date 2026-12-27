@@ -9,6 +9,10 @@ namespace SimsBabi.Core.Online
         /// <summary>Rang dans Plots.Of(rue).</summary>
         public int Plot;
         public string Id = "", Name = "";
+
+        /// <summary>Le commerce de ce joueur (BusinessKind), ou vide pour sa maison. Un commerce n'a pas de plan.</summary>
+        public string BusinessId = "";
+        public bool IsBusiness => BusinessId.Length > 0;
         public HouseGrid House;
 
         public static HouseGrid Of(HouseGrid home)

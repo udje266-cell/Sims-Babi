@@ -1865,5 +1865,143 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual(0, Online.Roads.Toll("yopougon", "abobo"));
             Assert.AreEqual(Fares.UriGo(1, 12f, false) + Online.Roads.TollPrice, Fares.UriGo(1, 12f, false, Online.Roads.TollPrice));
         }
+
+        // ---------------------------------------------------------------- Commerces
+
+        static World Boss(int onWave = 400000000)
+        {
+            World world = Rich(onWave, Education.Bac);
+            world.Tick(1f);
+            return world;
+        }
+
+        static Business Owned(World world, string kind, string commune)
+        {
+            Assert.IsTrue(world.Businesses.Buy(BusinessKind.Find(kind), Abidjan.City.Find(commune)), kind);
+            return world.Businesses.Find(kind);
+        }
+
+        static void NextDay(World world, int days = 1, bool isOnline = false) => world.AdvanceTo(world.Clock.TotalMinutes + days * GameClock.MinutesPerDay, isOnline);
+
+        [Test]
+        public void Businesses_OpenAtFiveMillion_WithoutMoneyFromOthers()
+        {
+            World world = Rich(4000000);
+            world.Wave.Receive(3000000, "ami", "Awa");
+            world.Tick(1f);
+            Assert.IsFalse(world.Businesses.IsOpen, "un cadeau ne compte pas");
+            Assert.IsNotNull(world.Businesses.WhyCannotBuy(BusinessKind.All[0]));
+            Assert.AreEqual(4000000, World.Load(Abidjan.City, world.Save(), 1).Wave.OwnBalance, "gardé dans la sauvegarde");
+            Assert.IsTrue(world.Wave.GiveBack(3000000, "Awa"));
+            Assert.AreEqual(4000000, world.Wave.OwnBalance);
+            world.Earn(2000000);
+            world.Tick(1f);
+            Assert.IsTrue(world.Businesses.IsOpen);
+            Assert.IsTrue(world.Wave.TryPay(world.Wave.Balance, "tout"));
+            Assert.IsTrue(World.Load(Abidjan.City, world.Save(), 1).Businesses.IsOpen, "ouvert pour toujours");
+        }
+
+        [Test]
+        public void Businesses_PayWhatTheirTableSays()
+        {
+            foreach (BusinessKind kind in BusinessKind.All)
+            {
+                Assert.AreEqual(3, kind.Options.Length, kind.Id);
+                Assert.AreEqual(kind.Monthly, kind.Takings - kind.Stock - kind.Wages - kind.Taxes, kind.Id);
+                foreach (string commune in kind.BestCommunes) Assert.IsNotNull(Abidjan.City.Find(commune), commune);
+                World world = Boss();
+                // Une commune de standing moyen, hors de ses préférées, avec la formule du milieu.
+                string place = Array.IndexOf(kind.BestCommunes, "koumassi") < 0 ? "koumassi" : "treichville";
+                Business business = Owned(world, kind.Id, place);
+                if (!kind.HasAsset(world)) Assert.AreEqual(kind.Monthly, business.MonthlyProfit(world), 1.0, kind.Id);
+                const int months = 60;
+                for (int day = 0; day < months * 7; day++)
+                {
+                    business.visitDay = world.Clock.Day;
+                    business.stock = 5;
+                    NextDay(world);
+                }
+                double expected = business.MonthlyProfit(world) * months;
+                Assert.AreEqual(expected, business.totalProfit, expected * (kind.Swing > 1f ? 0.25 : 0.05), kind.Id);
+                Assert.AreEqual(business.totalProfit + (long)business.StockPrice * months * 7, business.till, 1.0, kind.Id);
+            }
+        }
+
+        [Test]
+        public void Business_ClosesWithoutItsBoss_AndLosesNothing()
+        {
+            World world = Boss();
+            Business business = Owned(world, "lavage", "yopougon");
+            Assert.AreEqual(Business.StockGiven, business.stock);
+            Assert.IsTrue(world.Businesses.Restock(business, 14));
+            Assert.IsFalse(world.Businesses.Restock(business, 14), "déjà pleine");
+            NextDay(world, 10);
+            Assert.AreEqual(14 - Business.AloneDays, business.stock, "trois jours sans patron, puis fermé");
+            int till = business.till, before = world.Wave.Balance;
+            Assert.Greater(till, 0);
+            Assert.IsTrue(world.Businesses.Collect(business));
+            Assert.AreEqual(before + till, world.Wave.Balance);
+            Assert.AreEqual(0, business.till);
+
+            world.Businesses.SetManager(business, true);
+            NextDay(world, 30);
+            Assert.AreEqual(0, business.stock, "le gérant tient jusqu'au bout de la réserve");
+            Assert.IsNotNull(business.WhyClosed(world.Clock.Day));
+            Business copy = World.Load(Abidjan.City, world.Save(), 1).Businesses.Find("lavage");
+            Assert.AreEqual(business.till, copy.till);
+        }
+
+        [Test]
+        public void Business_RefusesWhatItMust()
+        {
+            World world = Boss(75000000);
+            Businesses all = world.Businesses;
+            Commune yopougon = Abidjan.City.Find("yopougon");
+            Assert.IsFalse(all.Buy(BusinessKind.Find("batiment"), yopougon), "trop cher");
+            Business wash = Owned(world, "lavage", "yopougon");
+            Assert.IsFalse(all.Buy(BusinessKind.Find("lavage"), yopougon), "un seul de chaque");
+            Owned(world, "coiffure", "treichville");
+            Owned(world, "maquis", "yopougon");
+            Assert.IsFalse(all.Buy(BusinessKind.Find("ferme"), yopougon), "trois au plus");
+            Assert.IsFalse(all.Choose(wash, 9));
+            Assert.IsTrue(all.Choose(wash, 0));
+            Assert.IsFalse(all.Choose(wash, 1), "une fois par jour");
+
+            Assert.IsTrue(all.Upgrade(wash));
+            Assert.AreEqual(1.5f, wash.Size);
+            Assert.AreEqual((int)(4500000 * 1.6 * 0.7), wash.ResaleValue, 1);
+            Assert.IsTrue(world.Wave.TryPay(world.Wave.Balance, "tout"));
+            Assert.IsFalse(all.Upgrade(wash));
+            Assert.IsFalse(all.Restock(wash, 14));
+            wash.till = -1000;
+            Assert.IsFalse(all.Collect(wash), "la perte se paie");
+            wash.till = 500;
+            Assert.IsTrue(all.Sell(wash));
+            Assert.AreEqual(wash.ResaleValue + 500, world.Wave.Balance);
+            Assert.IsFalse(all.Sell(wash), "déjà vendu");
+            Assert.AreEqual(2, all.Owned.Count);
+
+            world.Law.Arrest("test");
+            Assert.IsNotNull(all.WhyCannotBuy(BusinessKind.Find("lavage")), "pas en prison ni avec un casier");
+        }
+
+        [Test]
+        public void Business_TroubleCostsLessWithTheRightSkill_AndPasses()
+        {
+            World world = Boss();
+            Business business = Owned(world, "gbakas", "adjame");
+            business.trouble = 1;
+            business.troubleDay = world.Clock.Day;
+            int full = business.FixPrice(world);
+            PassExam(world);
+            Assert.AreEqual(full / 2, business.FixPrice(world), 1);
+            NextDay(world, 3);
+            Assert.IsNull(business.Trouble, "il passe tout seul après trois jours");
+            business.trouble = 2;
+            int before = world.Wave.Balance, price = business.FixPrice(world);
+            Assert.IsTrue(world.Businesses.Fix(business));
+            Assert.AreEqual(before - price, world.Wave.Balance);
+            Assert.IsFalse(world.Businesses.Fix(business), "un double appui ne paie qu'une fois");
+        }
     }
 }

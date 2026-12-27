@@ -47,6 +47,14 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - Le serveur décide de l'ouverture. Proposé : une fois ouverte, elle le reste, même si le solde redescend.
   - Proposé : achat comptant et neuf seulement, location à la journée de jeu, téléphone à applications et puce obligatoires. Une sportive a deux places.
   - Huit voitures, avec leurs noms et leurs prix, validées le 26 décembre 2026 : liste dans `Docs/VEHICULES.md`.
+- Business (les dix demandés le 26 décembre 2026) : le joueur achète un commerce et n'a plus besoin de travailler.
+  - Validés : les noms, les prix et les bénéfices ci-dessous, l'ouverture à 5 000 000 F sur La Vague, et le mois de jeu de 7 jours. Le reste est proposé.
+  - Bénéfice d'un mois de jeu, impôts et équipe payés : Tresses Sans Stress, coiffure (3 M, 300 000 F) ; Brille Quand Même, lavage auto (4,5 M, 430 000 F) ; Tantie Fait Crédit, maquis (7 M, 650 000 F) ; Cocorico Cash, poulets (10 M, 900 000 F) ; Wax Attitude, mode (15 M, 1 350 000 F) ; Au Pain Levé Tôt, boulangerie (30 M, 2 700 000 F) ; Trans-Secousse, cinq gbakas (40 M, 3 500 000 F) ; On Commence à 20 h, événements (50 M, 4 400 000 F en moyenne, certains jours en perte) ; Ça Charge Encore, applications (65 M, 5 500 000 F) ; Béton Armé de Patience, bâtiment (90 M, 7 500 000 F).
+  - L'argent reçu d'autres joueurs ne compte pas pour l'ouverture. Achat avec La Vague seulement, sans casier judiciaire, trois commerces au plus, tous différents.
+  - Le patron passe sur place vider la caisse, remplir la réserve (14 jours au plus), régler un ennui ou agrandir (trois niveaux). Sans lui, le commerce tourne 3 jours de jeu, ou 14 avec un gérant qui garde 20 % du bénéfice ; ensuite il ferme, sans rien perdre.
+  - Trois formules par commerce : populaire, moyenne ou chic, à accorder au quartier. Un atout (compétence, permis ou diplôme) ajoute 10 % et réduit de moitié le prix des ennuis.
+  - Reprise à 70 %. Son bâtiment se voit dans la rue tant que le patron joue. Prix et règles dans `Core/BusinessKind.cs` et `Core/Business.cs`.
+  - Reste à faire : embaucher des amis, servir les clients joueurs, faillite.
 - Écran de création : prénom et nom de famille.
 - Magasins (demandé le 26 décembre 2026) : pour chaque commerce, rechercher à quoi il ressemble et ce qu'il vend vraiment.
   - Les vêtements s'achètent, rejoignent la garde-robe et se portent : mode courante, luxe et friperie. Puis bijoux, télévisions, téléphones et le reste.

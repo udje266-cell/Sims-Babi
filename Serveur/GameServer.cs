@@ -188,6 +188,7 @@ namespace SimsBabi.Server
             if (ShopOf(player) is { } shop) player.Send(ShelvesPacket(player, shop));
             foreach (Npc npc in player.Instance.Npcs) player.Send(Here(npc));
             SendHouses(player);
+            SendStreetShops(player);
             SendChase(player);
             SendTrip(player);
         }
@@ -211,6 +212,7 @@ namespace SimsBabi.Server
             ForgetMeals(player);
             Leave(player);
             HideHouse(player);
+            HideShops(player);
             player.Account.World.SetOutside(player.Account.World.Law.IsJailed);
             players.Remove(player.Account.Id);
             Save(player.Account);
@@ -233,6 +235,7 @@ namespace SimsBabi.Server
             if (instance.Clerks.Count == 0 && ShopOf(player) != null) HireClerks(instance, StreetMap.Of(district.Commune.Id));
             Broadcast(player, Here(player));
             ShowHouse(player);
+            ShowShops(player);
         }
 
         void Leave(Player player)
@@ -457,7 +460,7 @@ namespace SimsBabi.Server
                 return;
             }
             if (ApplyPhone(player, action) || ApplyCircle(player, action) || ApplyDesk(player, action) || ApplyPastime(player, action)
-                || ApplyHousing(player, action) || ApplyCar(player, action) || ApplyTrip(player, action))
+                || ApplyHousing(player, action) || ApplyBusiness(player, action) || ApplyCar(player, action) || ApplyTrip(player, action))
             {
                 SendLife(player);
                 return;
@@ -490,6 +493,11 @@ namespace SimsBabi.Server
                     string refusal = world.WhyCannotTake(job);
                     if (refusal != null) player.Notify(refusal);
                     else world.TakeJob(job);
+                    break;
+                case ActionKind.QuitJob:
+                    if (world.Job == null) break;
+                    world.QuitJob();
+                    player.Notify("Tu as quitté ton travail.");
                     break;
                 case ActionKind.DoActivity:
                     Activity activity = Activity.All.FirstOrDefault(a => a.Id == action.Text);
@@ -683,7 +691,9 @@ namespace SimsBabi.Server
             if (online != null)
             {
                 ShowHouseTo(player, online);
+                ShowShopsTo(player, online);
                 ShowHouseTo(online, player);
+                ShowShopsTo(online, player);
             }
             SendFriends(online);
             SendFriends(player);
@@ -697,7 +707,9 @@ namespace SimsBabi.Server
             Player other = players.GetValueOrDefault(id);
             if (other == null) return;
             ShowHouseTo(player, other);
+            ShowShopsTo(player, other);
             ShowHouseTo(other, player);
+            ShowShopsTo(other, player);
             if (player.Instance == null || other.Instance != player.Instance || !CanSee(player, other)) return;
             player.Send(Here(other));
             other.Send(Here(player));

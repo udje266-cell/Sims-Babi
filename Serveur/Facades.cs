@@ -37,6 +37,7 @@ namespace SimsBabi.Server
             for (int i = 0; i < count; i++)
             {
                 int plot = (first + i) % count;
+                if (player.Instance.Shops.ContainsKey(plot)) continue;
                 if (!houses.ContainsKey(plot))
                 {
                     taken = plot;

@@ -106,6 +106,7 @@ namespace SimsBabi.Core
         /// <summary>Recherche, prison et casier.</summary>
         public Law Law { get; }
         public Garage Garage { get; }
+        public Businesses Businesses { get; }
         public Skills Skills { get; }
         public Pastimes Pastimes { get; }
         public Repairs Repairs { get; }
@@ -171,6 +172,7 @@ namespace SimsBabi.Core
             Player = new SimAgent(this, playerName, HomeTemplate.Entrance, false);
             Law = new Law(this);
             Garage = new Garage(this);
+            Businesses = new Businesses(this);
             Skills = new Skills(this);
             Pastimes = new Pastimes(this);
             Repairs = new Repairs(this);
@@ -204,6 +206,7 @@ namespace SimsBabi.Core
                 Law.Tick(before);
                 UpdateWorks();
                 Garage.CheckMotor();
+                Businesses.Tick(isOnline);
                 if (HasHome) Live(step);
                 else lastDay = Clock.Day;
             }
@@ -1086,6 +1089,7 @@ namespace SimsBabi.Core
             Bag.SaveTo(data);
             Closet.SaveTo(data);
             Garage.SaveTo(data);
+            Businesses.SaveTo(data);
             Skills.SaveTo(data);
             Pastimes.SaveTo(data);
             Garden.SaveTo(data);
@@ -1175,6 +1179,7 @@ namespace SimsBabi.Core
             Persona = Persona.Find(data.persona);
             Law.LoadFrom(data);
             Garage.LoadFrom(data);
+            Businesses.LoadFrom(data);
             Skills.LoadFrom(data);
             Pastimes.LoadFrom(data);
             Garden.LoadFrom(data);

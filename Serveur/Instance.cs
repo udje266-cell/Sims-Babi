@@ -22,6 +22,9 @@ namespace SimsBabi.Server
 
         /// <summary>Maisons montrées, par parcelle (Plots.Of). Leur habitant peut être rentré chez lui.</summary>
         public readonly Dictionary<int, Player> Houses = new Dictionary<int, Player>();
+
+        /// <summary>Commerces des joueurs, sur les mêmes parcelles que les maisons.</summary>
+        public readonly Dictionary<int, StreetShop> Shops = new Dictionary<int, StreetShop>();
     }
 
     /// <summary>
