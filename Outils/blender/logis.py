@@ -141,6 +141,53 @@ def concession(name, wall, paint, seed):
     m.save()
 
 
+def low_house(name, wall, paint, kind, seed):
+    """Petite maison basse en dur, 7 x 6 m, entre deux immeubles : logement, échoppe à rideau, ou logement à toit plat en attente d'un étage."""
+    m, r = Model(name, 1024, 35, 1.1), random.Random(seed)
+    flat, shop = kind == 2, kind == 1
+    front = -2.15
+    m.block(wall, 0, 0, .35, 6.6, 3., 5., .05)
+    m.block('Concrete', 0, 0, .35, 6.7, .3, 5.1)
+    if flat:
+        m.block('Concrete', 0, 2.95, .35, 6.8, .2, 5.2, .03)
+        parapet(m, wall, 0, 3.1, .35, 6.7, 5.1, .45)
+        for x in (-2.9, 2.9):
+            for z in (-1.75, 2.45):
+                m.block('Concrete', x, 3.1, z, .28, .9, .28)
+                for k in (-.07, .07):
+                    m.block('Rust', x + k, 4., z + k, .03, .55, .03)
+        tank(m, 1.4, 3.15, 1.2)
+    else:
+        for side in (-1, 1):
+            m.prism(wall, [(-2.1, 2.95), (2.8, 3.75), (2.8, 2.95)], side * 3.3 - .1, side * 3.3 + .1)
+        m.block(wall, 0, 2.95, 2.75, 6.6, .82, .16)
+        sheets(m, -3.45, 3.45, (3.92, 2.95), (2.98, -2.75), seed, 1.15)
+        for i in range(3):
+            m.box('Concrete', (r.uniform(-2.7, 2.7), 3.45, r.uniform(-.2, .8)), (.36, .16, .28), 0, 1, (r.uniform(0, 90), -9, 0))
+    m.block('Concrete', 0, 0, front - .42, 6.6, .15, .8)
+    if shop:
+        shutter(m, -1.35, .16, front, 2.9, 2.35, paint, seed % 2 == 0)
+        awning(m, -1.35, 2.8, front, 3.2, .85, paint)
+        leaf(m, 1.5, .16, front, 'DarkWood', .9)
+        pane(m, 2.65, 1.2, front, .7, .9, True, paint)
+    else:
+        leaf(m, -.2, .16, front, paint)
+        m.box(r.choice(CLOTHES), (-.05, 1.25, front - .16), (.5, 1.85, .04))
+        for x in (-2.1, 2.):
+            pane(m, x, 1.1, front, 1.2, 1.1, True, paint)
+        laundry(m, 2., 2.55, front - .5, 2.2, seed)
+        pot(m, -1.2, .16, front - .5, seed)
+    for side in (-1, 1):
+        with m.at(side * 3.3, 0, .4, -90 * side):
+            pane(m, .4 * side, 1.3, 0, 1., .85, True, paint)
+            m.block('Tin', 1.9, .1, -.06, .09, 2.9, .09)
+    with m.at(0, 0, 2.85, 180):
+        pane(m, -1.6, 1.5, 0, .8, .6, False, paint)
+        leaf(m, 1.3, .1, 0, 'Rust', .8, 1.95, 'Wood')
+    dish(m, 2.5, 3.3 if not flat else 3.6, -1.2, 25)
+    m.save()
+
+
 def upstairs(name, wall, trim, seed):
     """Maison à étage, 11 x 10 m : la boutique et le portail en bas, le grand balcon des propriétaires en haut."""
     m, r = Model(name, 1024, 35, 1.), random.Random(seed)
@@ -482,6 +529,8 @@ def _all():
     found = {}
     for i, (wall, paint) in enumerate((('Cream', 'Blue'), ('Salmon', 'DarkGreen'), ('Mint', 'DarkWood'), ('Beige', 'Teal'))):
         found[f'concession_{i}'] = lambda i=i, a=wall, b=paint: concession(f'concession_{i}', a, b, i + 1)
+    for i, (wall, paint, kind) in enumerate((('Beige', 'Teal', 0), ('SkyBlue', 'Red', 1), ('Cream', 'DarkGreen', 2))):
+        found[f'maison_basse_{i}'] = lambda i=i, a=wall, b=paint, k=kind: low_house(f'maison_basse_{i}', a, b, k, i + 1)
     for i, (wall, trim) in enumerate((('Cream', 'DeepOrange'), ('SkyBlue', 'White'), ('Ochre', 'Cream'))):
         found[f'maison_etage_{i}'] = lambda i=i, a=wall, b=trim: upstairs(f'maison_etage_{i}', a, b, i + 2)
     for i, (wall, trim, second, floors) in enumerate((('Salmon', 'White', 'Cream', 3), ('Cream', 'Teal', 'Ochre', 2), ('Mint', 'White', 'Teal', 3), ('Ochre', 'Cream', 'DeepOrange', 2), ('Concrete', 'Cream', 'Beige', 3))):

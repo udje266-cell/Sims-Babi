@@ -52,6 +52,60 @@ namespace SimsBabi.Core.Tests
             Assert.Greater(stores, 20);
         }
 
+        /// <summary>Portes de magasin qui ne sont pas au milieu de la façade (Outils/blender/supermarches.py et centres.py).</summary>
+        static readonly Dictionary<string, float> DoorShifts = new Dictionary<string, float>
+        {
+            ["super_eux"] = -1.5f, ["oh_champ"] = -2.8f, ["hyper_hate"] = 8.8f, ["cite_deja"] = -1.2f, ["la_plasse_palmeraie"] = 2.6f
+        };
+
+        static readonly HashSet<string> FreeInFrontOfADoor = new HashSet<string> { "passant", "passante", "passage_pieton", "passerelle", "parking_24", "parking_40" };
+
+        [Test]
+        public void NothingStands_InFrontOfAStoreDoor()
+        {
+            string folder = Path.Combine(Path.GetDirectoryName(Here()), "..", "Resources");
+            StoreLooks.Load(File.ReadAllText(Path.Combine(folder, "grandes_surfaces.txt")));
+            StreetMap street = null;
+            int doors = 0;
+            foreach (string raw in File.ReadAllLines(Path.Combine(folder, "quartiers.txt")))
+            {
+                string[] words = raw.Split(' ');
+                if (words[0] == "lieu") street = StreetMap.Of(words[1]);
+                if (words[0] != "magasin") continue;
+                foreach (StreetProp store in street.Props)
+                {
+                    if (store.Model != words[2]) continue;
+                    doors++;
+                    DoorShifts.TryGetValue(store.Model, out float shift);
+                    double angle = store.Yaw * Math.PI / 180, cos = Math.Cos(angle), sin = Math.Sin(angle);
+                    MapPoint At(float x, float y) => new MapPoint((float)(store.X + x * cos + y * sin), (float)(store.Y + y * cos - x * sin));
+                    // De la façade au bord opposé de la chaussée, plus le trottoir d'en face.
+                    float front = -store.Size.Y / 2f, reach = 0.5f;
+                    bool hasRoad = false;
+                    for (; reach < 40f; reach += 0.5f)
+                    {
+                        MapPoint point = At(shift, front - reach);
+                        bool isRoad = street.GroundAt(point.X, point.Y) == Ground.Tarmac;
+                        if (hasRoad && !isRoad) break;
+                        hasRoad |= isRoad;
+                    }
+                    Assert.IsTrue(hasRoad, $"{street.CommuneId} : {store.Model} ne donne pas sur une rue");
+                    reach += 2f;
+                    MapPoint middle = At(shift, front - reach / 2f);
+                    var aisle = new Block { X = middle.X, Y = middle.Y, Yaw = store.Yaw, Width = 6f, Depth = reach };
+                    foreach (StreetProp prop in street.Props)
+                    {
+                        if (prop == store || prop.Deck != null || FreeInFrontOfADoor.Contains(prop.Model)) continue;
+                        PropSize size = prop.Size;
+                        bool isTrunk = size.BlockX == 0.5f;
+                        var block = new Block { X = prop.X, Y = prop.Y, Yaw = prop.Yaw, Width = isTrunk ? 0.6f : size.X, Depth = isTrunk ? 0.6f : size.Y };
+                        Assert.IsFalse(aisle.Overlaps(block), $"{street.CommuneId} : {prop.Model} devant la porte de {store.Model}, en {prop.X}, {prop.Y}");
+                    }
+                }
+            }
+            Assert.Greater(doors, 20);
+        }
+
         [Test]
         public void EveryCommune_HasItsQuartersAndEstates()
         {
