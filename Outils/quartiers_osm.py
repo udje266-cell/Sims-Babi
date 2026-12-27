@@ -75,10 +75,15 @@ WORO = {'cocody': 'woro', 'treichville': 'woro_bleu', 'yopougon': 'woro_bleu', '
 def read_areas():
     """Id, est-ce une cité, et ce qui se vend : True pour un terrain, False pour une maison, None pour un appartement."""
     text = open(os.path.join(CORE, 'Quarters.cs'), encoding='utf8').read()
-    areas = {}
+    areas, centers = {}, {}
+    for commune, short in re.findall(r'"([a-z-]+)\|([a-z0-9-]+)\|', text[text.index('Centers ='):]):
+        centers.setdefault(commune, set()).add(short)
     for commune, short in re.findall(r'"([a-z-]+)\|([A-Za-z0-9-]+)\|', text):
         estate = short[0].isupper()
         lots = [True] * 4 if not estate else [None] * 10 if commune == 'plateau' else [i in (2, 5, 8) for i in range(10)]
+        # Le tableau Centers : les blocs des centres commerciaux, sans parcelle.
+        if short in centers.get(commune, ()):
+            lots = []
         areas[f'{commune}/{short.lower()}'] = (estate, lots)
     return areas
 
@@ -210,7 +215,7 @@ class Plan:
         self.shacks = self.homes == 'baraques' or len(areas) >= 30 and sum(a < 60 for a in areas) >= .15 * len(areas)
         self.shift = sum(map(ord, id))
         # Les villas ont besoin de place : des parcelles de 18 x 16 m dans les communes résidentielles et les cités.
-        self.roomy = lots[0] is not None and (estate or self.commune in ('cocody', 'bingerville', 'marcory'))
+        self.roomy = bool(lots) and lots[0] is not None and (estate or self.commune in ('cocody', 'bingerville', 'marcory'))
         self.layout()
         self.water()
         self.special()
@@ -772,8 +777,8 @@ class Plan:
         self.aisles.append((x + mx, y + my, AISLE, reach, yaw))
 
     def in_aisle(self, p):
-        """Un objet posé dans le couloir d'une porte de magasin ; les passants et le marquage au sol n'y gênent pas."""
-        if p[0] in FREE:
+        """Un objet posé dans le couloir d'une porte de magasin ; le marquage au sol n'y gêne pas."""
+        if p[0] in FREE and not p[0].startswith('passant'):
             return False
         size = SIZES[p[0]]
         # Un arbre ou un poteau compte pour son pied, le reste pour tout ce qu'on voit.
@@ -798,7 +803,9 @@ class Plan:
                 print(f'   {self.id} : pas de place pour {kind}')
 
     def sell(self):
-        """Les parcelles à vendre, numérotées en suivant les rues."""
+        """Les parcelles à vendre, numérotées en suivant les rues. Autour d'un centre commercial, il n'y en a pas."""
+        if not self.sold:
+            return
         chosen = []
         flats = self.sold[0] is None
         w, d = (18.4, 12.4) if flats else (18., 16.) if self.roomy else (14., 12.)
@@ -1268,6 +1275,8 @@ def main():
     sys.path.insert(0, HERE)
     from quartiers_recettes import RECIPES
     folder, only = sys.argv[1], sys.argv[2:]
+    from quartiers_centres import recipes
+    RECIPES.update(recipes(folder))
     path = os.path.join(ASSETS, 'Resources', 'quartiers.txt')
     done = {}
     if os.path.exists(path):
@@ -1278,7 +1287,7 @@ def main():
     for id, recipe in RECIPES.items():
         if only and id not in only:
             continue
-        near, grow, parking = [] if areas[id][0] else nearby(folder, id), 0, True
+        near, grow, parking = recipe.get('centres') or ([] if areas[id][0] else nearby(folder, id)), 0, True
         # Un magasin ne prend jamais la place d'une parcelle à vendre.
         while True:
             try:

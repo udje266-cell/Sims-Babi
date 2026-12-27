@@ -59,7 +59,7 @@ namespace SimsBabi.Server
         void SendLots(Player player, string placeId)
         {
             string communeId = Area.ParentId(placeId);
-            var sales = Abidjan.City.Areas.Where(area => area.Parent.Id == communeId).Select(SalesOf).ToList();
+            var sales = Abidjan.City.Areas.Where(area => area.Parent.Id == communeId && !area.IsCenter).Select(SalesOf).ToList();
             if (sales.Count == 0) return;
             foreach (AreaSales sale in sales)
                 if (sale.Free.Count > ShownLots) sale.Free.RemoveRange(ShownLots, sale.Free.Count - ShownLots);
@@ -152,7 +152,7 @@ namespace SimsBabi.Server
             Commune place = world.City.FindPlace(id);
             if (place == null || player.Instance == null || !IsOutside(player) || Area.ParentId(id) != Area.ParentId(player.District.Commune.Id)) return;
             if (!(place is Area area)) block = 1;
-            else if (block < 1 || block > SalesOf(area).Blocks) return;
+            else if (area.IsCenter ? block != 1 : block < 1 || block > SalesOf(area).Blocks) return;
             District district = DistrictOf(id, block);
             Car car = player.Car;
             string problem = district == player.District ? "Tu y es déjà" : player.IsChased || car != null && car.Riders.Any(rider => rider != null && rider.IsChased) ? "Pas maintenant : la police te suit"

@@ -54,7 +54,7 @@ def lift():
     m = make('ascenseur')
     for x in (-1.4, 1.4):
         for z in (-1.4, 1.4):
-            m.block('Tin', x, 0, z, .16, 4.9, .16, .02)
+            m.block('Chrome', x, 0, z, .16, 4.9, .16, .02)
     m.block('White', 0, 4.6, 0, 3, .4, 3, .04)
     m.block('Grey', 0, 2.62, -1.38, 2.8, .16, .16)
     for x in (-1.42, 1.42):
@@ -63,7 +63,7 @@ def lift():
     m.box('LightGlass', (0, 2.3, 1.42), (2.7, 4.5, .04))
     m.block('DarkGrey', 0, 0, 0, 2.8, .08, 2.8)
     for x in (-.5, .5):
-        m.box('Tin', (x, 1.33, -1.44), (.96, 2.5, .05), .01)
+        m.box('Chrome', (x, 1.33, -1.44), (.96, 2.5, .05), .01)
     m.box('Black', (0, 1.33, -1.47), (.025, 2.5, .01))
     m.box('Yellow', (1.2, 1.25, -1.47), (.14, .3, .04), .01)
     for y in (1.18, 1.32):
@@ -180,7 +180,7 @@ def jewels(m):
 def drugs(m):
     shelves(m, 0, 5.5, ('White', 'Mint', 'SkyBlue', 'Green', 'White'), 4, .22, .14, .19)
     for size in ((.24, .8), (.8, .24)):
-        m.box('Green', (-1.9, 1.7, -.2), (size[0], size[1], .1), .01)
+        m.box('Green', (-1.9, 1.7, -.2 - size[0] * .02), (size[0], size[1], .1), .01)
 
 
 def sport(m):
@@ -268,7 +268,7 @@ def closed(m):
 def fountain():
     m = make('fontaine_galerie', 1024)
     m.lathe('Cream', (0, 0, 0), [(2.45, 0), (2.5, .5), (2.2, .52), (2.15, .3), (.01, .3)], 40)
-    m.lathe('Pool', (0, .3, 0), [(2.15, .08), (.01, .08)], 40)
+    m.column('SkyBlue', 0, .26, 0, 2.17, 2.17, .13, 40)
     m.lathe('Cream', (0, .3, 0), [(.4, 0), (.22, .5), (.2, .9), (1.1, 1.15), (1.15, 1.25), (.2, 1.2), (.14, 1.7), (.5, 1.85), (.52, 1.92), (.01, 1.9)], 28)
     for k in range(16):
         a = k * math.pi / 8
@@ -286,7 +286,14 @@ def palm():
         x, z = math.cos(a), math.sin(a)
         points = [(.05, 3.45), (.45, 3.8 + up), (.85, 3.75 + up * .8), (1.15, 3.35 + up * .5)]
         for (r0, y0), (r1, y1) in zip(points, points[1:]):
-            m.beam('Leaf2' if i % 2 else 'Leaf4', (x * r0, y0, z * r0), (x * r1, y1, z * r1), .2, .015)
+            m.beam('Leaf2' if i % 2 else 'Leaf4', (x * r0, y0, z * r0), (x * r1, y1, z * r1), .025, .025)
+            # Les folioles, de chaque côté de la nervure.
+            for k in range(3):
+                f = (k + .5) / 3
+                r, y = r0 + (r1 - r0) * f, y0 + (y1 - y0) * f
+                for side in (-1, 1):
+                    long = .3 - .12 * abs(r - .55)
+                    m.beam('Leaf2' if i % 2 else 'Leaf4', (x * r, y, z * r), (x * (r + .16) - z * side * long, y - .1, z * (r + .16) + x * side * long), .07, .01)
     m.save()
 
 
@@ -742,7 +749,7 @@ MODELS = {
     'facade_livres': front('livres', 'Ochre', 'Cream', books), 'facade_jouets': front('jouets', 'Blue', 'Lemon', toys), 'facade_telephones': front('telephones', 'Teal', 'White', phones),
     'facade_bijoux': front('bijoux', 'Black', 'Cream', jewels), 'facade_pharmacie': front('pharmacie', 'Green', 'White', drugs), 'facade_sport': front('sport', 'Navy', 'White', sport),
     'facade_maison': front('maison', 'Blue', 'Cream', home), 'facade_cinema': front('cinema', 'Navy', 'DarkRed', cinema), 'facade_jeux': front('jeux', 'Purple', 'Navy', games, False),
-    'facade_mode': front('mode', 'Teal', 'White', fashion, False), 'facade_super': front('super', 'Tin', 'White', market, False), 'facade_service': front('service', 'DarkGrey', 'White', service),
+    'facade_mode': front('mode', 'Teal', 'White', fashion, False), 'facade_super': front('super', 'Red', 'White', market, False), 'facade_service': front('service', 'DarkGrey', 'White', service),
     'facade_fermee': front('fermee', 'Grey', 'White', closed, False),
 }
 

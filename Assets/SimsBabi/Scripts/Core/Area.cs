@@ -16,6 +16,9 @@ namespace SimsBabi.Core
         /// <summary>Une cité fermée, avec ses maisons à vendre. Sinon un quartier ouvert.</summary>
         public bool IsEstate;
 
+        /// <summary>Le bloc autour d'un centre commercial, à sa vraie place. On y vient faire ses courses ; rien n'y est à vendre.</summary>
+        public bool IsCenter;
+
         /// <summary>Ce qui se vend dans une tranche, dans l'ordre des numéros : une maison toute faite, ou null pour un terrain vierge.</summary>
         public IReadOnlyList<HousingType?> Lots;
 

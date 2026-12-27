@@ -58,13 +58,13 @@ namespace SimsBabi.Game
         {
             string here = client.StreetCommuneId;
             Commune commune = client.World.City.Find(Area.ParentId(here));
-            Ui.Label(panel, new Rect(26f, 14f, Width - 140f, 86f), $"Quartiers et cités, {commune.Name}", Ui.Heading);
+            Ui.Label(panel, new Rect(26f, 14f, Width - 140f, 86f), $"Quartiers et centres, {commune.Name}", Ui.Heading);
             var areas = new List<Area>();
             foreach (Area area in client.World.City.Areas)
                 if (area.Parent == commune) areas.Add(area);
             // D'abord chez soi, puis les cités : c'est là qu'on achète.
             Area home = client.World.HomeLot?.Area;
-            int Rank(Area area) => area == home ? 0 : area.IsEstate ? 1 : 2;
+            int Rank(Area area) => area == home ? 0 : area.IsEstate ? 1 : area.IsCenter ? 3 : 2;
             areas.Sort((a, b) => Rank(a) != Rank(b) ? Rank(a).CompareTo(Rank(b)) : string.CompareOrdinal(a.Name, b.Name));
             bool isAway = Area.IsArea(here);
             RectTransform list = Ui.Scroll(panel, new Rect(Pad, Header, Inside, ListHeight), new Vector2(Inside, (areas.Count + (isAway ? 1 : 0)) * Row));
@@ -75,7 +75,7 @@ namespace SimsBabi.Game
                 Area shown = area;
                 AreaSales sale = client.SalesOf(area.Id);
                 bool isOne = sale == null || sale.Blocks <= 1;
-                DrawRow(list, index++, area.IsEstate ? "maison" : "carte", area.Name, Stock(sale), area == home ? "Chez toi" : isOne && area.Id == here ? "Tu es ici" : isOne ? "" : area.IsEstate ? $"{sale.Blocks} tranches" : $"{sale.Blocks} îlots", () =>
+                DrawRow(list, index++, area.IsEstate ? "maison" : area.IsCenter ? "courses" : "carte", area.Name, area.IsCenter ? "Centre commercial" : Stock(sale), area == home ? "Chez toi" : isOne && area.Id == here ? "Tu es ici" : isOne ? "" : area.IsEstate ? $"{sale.Blocks} tranches" : $"{sale.Blocks} îlots", () =>
                 {
                     if (isOne)
                     {

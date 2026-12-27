@@ -339,6 +339,9 @@ centre;babi_mall;56;EA;palmier_galerie;9;22;cocody
 niveau;maison parfums chocolats kiabien lunettes banque accessoires bijoux grand:sokosse
 niveau;cafe_salon hugo jouets maison livres sport coiffeur assurance glaces burger tables
 niveau;manege arcade glaces pizza tacos jouets + + manege tables
+centre;sauce_au_coco;52;EA;fontaine_galerie;9;21
+niveau;pharma parfums chocolats burger banque lunettes coiffeur grand:casse_noix
+niveau;kiabien bijoux jouets pizza cinema glaces livres accessoires tables
 centre;cap_perdu;44;-;palmier_galerie;8;21;cocody
 niveau;livres sport kiabien parfums accessoires cafe_salon burger banque pressing grand:casse_noix
 centre;primo_center;48;-;palmier_galerie;9;21;marcory

@@ -42,5 +42,6 @@ mall_z_presque_5;mall_z_presque_5;Mall Z Presque 5;26;20;13.7;parking_24
 la_plasse_palmeraie;la_plasse_palmeraie;La Plasse Palmeraie;40;22;9.9;parking_40;2.6
 galerie_de_la_riviera_3;galerie_marchande;Galerie de la Riviera 3;24;15;8.7;parking_24
 cite_malle;galerie_marchande;Cité Malle;24;15;8.7;parking_24
+sauce_au_coco;galerie_marchande;Sauce Au Coco;24;15;8.7;parking_24
 jardin_place;jardin_place;Jardin Placé;32;20;9.2;parking_40
 hyper_hate_plateau;hyper_hate_plateau;Hyper Hâte;24;16;27.6;parking_24

@@ -179,6 +179,28 @@ Pour y entrer comme à Tombola :
 2. un plan intérieur commun dans `StreetPlans.cs` (rayons, caisses, sortie, comme `GalaxieYop`), dont seule l'enseigne change.
 3. une porte dans la rue : un lieu (`StreetPlace`) devant chaque façade, que `Shop.At` relie au magasin ; le serveur gère ensuite stock, panier et caisse comme pour Tombola.
 
+### Intérieurs, étages et position (demandé le 27 décembre 2026)
+
+Demande du créateur : la superficie réelle, ce que chaque lieu contient, les escalators, et « respecte aussi leur position dans la vraie ville ». Tout le relevé, avec ses sources et ce qui n'a pas été trouvé : `COMMERCES_RELEVE.md`.
+
+| Dans le jeu | Vraie surface | Niveaux dans le jeu | Pour monter | Bloc dans le jeu |
+|---|---|---|---|---|
+| La Plasse | 20 000 m², dont hypermarché 3 200 | 2 | escalators (relevés) | Champroux et Marcory |
+| Cap Sous | 14 000 à 20 700 m² selon la source | 2 | escalators (relevés) | marcory/cap-sous |
+| Babi Mall | 35 000 m² | 3 | escalators (un avis seulement) | cocody/babi-mall |
+| Sauce Au Coco | 20 000 m², dont hypermarché 3 016 | 2 | escalators et ascenseur (relevés) | cocody/socorico |
+| Cap Perdu | 4 700 à 5 700 m² | 1 | rien | cocody/cap-perdu |
+| Primo Center | 5 300 m² | 1 | rien | marcory/primo |
+| La Plasse Palmeraie | 16 000 m² | 1 (probable) | rien | cocody/plasse-palmeraie |
+| La Djembé | 5 400 m² | 1, bureaux au-dessus | rien | cocody/djembe |
+
+Pour les autres centres, la surface est estimée d'après le contour du bâtiment, ou introuvable : voir le relevé. Leur contenu et leurs étages sont dans `Resources/commerces.txt` (lignes `centre` et `niveau`).
+
+- Tailles réduites, mais dans l'ordre : le plus grand vrai centre reste le plus grand dans le jeu.
+- Position : `Outils/quartiers_centres.py` tire les rues autour de chaque centre d'OpenStreetMap et le pose à ses vraies coordonnées. On ne vend rien dans ces blocs.
+- Proposé, faute de source : le nombre d'escalators, de caisses et d'allées, l'étage de la plupart des boutiques, le nom des comptoirs et leurs prix.
+- Pas encore faits : l'étage de Galaxie Yop, Ivoire Trade Center, Diamond Center (sans coordonnées trouvées) et les grands marchés à étages.
+
 ## Sources
 
 1. https://www.financialafrik.com/2018/11/23/cote-divoire-inauguration-du-centre-commercial-cosmos-le-nouveau-temple-de-la-consommation-a-abidjan

@@ -95,7 +95,7 @@ namespace SimsBabi.Game
             ["cite_deja"] = (Paint.Cream, Paint.Purple), ["cest_dici"] = (Paint.Cream, Paint.Green), ["king_cache"] = (Paint.Lemon, Paint.Black), ["bon_pris"] = (Paint.White, Paint.Orange),
             ["hyper_hate"] = (Paint.White, Paint.Green), ["hyper_hate_plateau"] = (Paint.White, Paint.Green),
             ["la_plasse"] = (Paint.White, Paint.Black), ["cap_sous"] = (Paint.Cream, Paint.DarkWood), ["babi_mall"] = (Paint.White, Paint.Teal), ["cap_perdu"] = (Paint.Cream, Paint.Green),
-            ["primo_center"] = (Paint.White, Paint.Red), ["cocorico_mall"] = (Paint.Cream, Paint.Copper), ["la_plasse_palmeraie"] = (Paint.White, Paint.Leaf), ["la_djembe"] = (Paint.Cream, Paint.Ochre)
+            ["sauce_au_coco"] = (Paint.Cream, Paint.DarkWood), ["primo_center"] = (Paint.White, Paint.Red), ["cocorico_mall"] = (Paint.Cream, Paint.Copper), ["la_plasse_palmeraie"] = (Paint.White, Paint.Leaf), ["la_djembe"] = (Paint.Cream, Paint.Ochre)
         };
 
         static (Paint Wall, Paint Band) StoreOf(string brand) => brand != null && Stores.TryGetValue(brand, out (Paint, Paint) paints) ? paints : (Paint.White, Paint.Grey);

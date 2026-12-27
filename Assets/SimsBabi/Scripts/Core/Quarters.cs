@@ -92,6 +92,25 @@ namespace SimsBabi.Core
             "yopougon|An3000|Cité An 3000|Le futur y est arrivé en retard, comme tout le monde.",
         };
 
+        // Les blocs des centres commerciaux : commune, nom court (Outils/quartiers_centres.py), nom, description.
+        static readonly string[] Centers =
+        {
+            "marcory|cap-sous|Cap Sous|La grande galerie du boulevard, et Le Pentagone juste à côté.",
+            "marcory|primo|Primo Center|Primo Center d'un côté, Cercle Center de l'autre.",
+            "marcory|gros-bazar|Gros Bazar|On y entre pour une ampoule, on en sort avec un salon.",
+            "cocody|babi-mall|Babi Mall|Trois niveaux, des escalators et des manèges tout en haut.",
+            "cocody|cap-perdu|Cap Perdu|Des piliers verts, un hypermarché et le boulevard devant.",
+            "cocody|riviera-3|Riviera 3|La galerie du quartier, au milieu des villas.",
+            "cocody|jardin-place|Jardin Placé|Deux centres voisins, sur la route d'Angré.",
+            "cocody|dokui|Dokui|La petite galerie du plateau, entre marché et gbakas.",
+            "cocody|cocorico|Cocorico Mall|Tout neuf, et déjà un grand toit.",
+            "cocody|djembe|La Djembé|Un hall, un hypermarché et des bureaux au-dessus.",
+            "cocody|plasse-palmeraie|La Plasse Palmeraie|Une longue galerie de plain-pied, au bout de la Palmeraie.",
+            "cocody|socorico|Sauce Au Coco|Le vieux centre des Deux-Plateaux et sa fontaine.",
+            "plateau|parking|Galerie du Parking|Quatre niveaux de boutiques entre deux bureaux.",
+            "yopougon|wakoubouee|Galerie Wakoubouée|Des téléphones, des tresses et du monde."
+        };
+
         internal static List<Area> Of(City city)
         {
             var areas = new List<Area>();
@@ -108,6 +127,17 @@ namespace SimsBabi.Core
                     Rents = parent.Rents, FloodRisk = parent.FloodRisk, PowerCuts = parent.PowerCuts, X = parent.X, Y = parent.Y,
                     // Une cité est plus calme que la rue d'à côté.
                     Crowd = Math.Max(2, isEstate ? parent.Crowd / 3 : parent.Crowd * 2 / 3), NightLife = isEstate ? parent.NightLife / 3f : parent.NightLife
+                });
+            }
+            foreach (string row in Centers)
+            {
+                string[] parts = row.Split('|');
+                Commune parent = city.Find(parts[0]);
+                if (parent == null) continue;
+                areas.Add(new Area
+                {
+                    Id = $"{parent.Id}/{parts[1]}", Name = parts[2], Description = parts[3], Parent = parent, IsCenter = true, Lots = Array.Empty<HousingType?>(),
+                    Rents = parent.Rents, FloodRisk = parent.FloodRisk, PowerCuts = parent.PowerCuts, X = parent.X, Y = parent.Y, Crowd = parent.Crowd, NightLife = parent.NightLife
                 });
             }
             return areas;

@@ -580,6 +580,9 @@ namespace SimsBabi.Core.Online
                 float sin = (float)Math.Sin(angle), cos = (float)Math.Cos(angle);
                 const float step = 1.8f, side = 1.6f;
                 Put(counter.Model, x, y, yaw, counter.Sign);
+                // Entre les étagères et le comptoir, tourné vers les clients.
+                const float tillX = .9f, tillZ = .14f;
+                Put((int)(x + y) % 3 == 0 ? "vendeur" : "vendeuse", x + tillX * cos + tillZ * sin, y - tillX * sin + tillZ * cos, yaw);
                 Place(counter.Name, x - side * cos - step * sin, y + side * sin - step * cos, PlaceUse.Shelf);
                 places[places.Count - 1].AisleId = counter.Aisle;
                 return Place(counter.Name + ", caisse", x + side * cos - step * sin, y - side * sin - step * cos, PlaceUse.Checkout);

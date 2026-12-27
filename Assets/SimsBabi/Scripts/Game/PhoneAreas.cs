@@ -38,7 +38,7 @@ namespace SimsBabi.Game
 
             var areas = new List<Area>();
             foreach (Area area in world.City.Areas)
-                if (area.Parent == areaCommune) areas.Add(area);
+                if (area.Parent == areaCommune && !area.IsCenter) areas.Add(area);
             areas.Sort((a, b) => a.IsEstate != b.IsEstate ? b.IsEstate.CompareTo(a.IsEstate) : string.CompareOrdinal(a.Name, b.Name));
             const float row = 150f;
             RectTransform list = Ui.Scroll(page, new Rect(0f, y, Inside, Height - 2f * Edge - StatusHeight - y - 8f), new Vector2(Inside, areas.Count * row));
