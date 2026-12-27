@@ -96,6 +96,24 @@ namespace SimsBabi.Core
             public int day, kind, a, b, detail;
         }
 
+        /// <summary>Ceux qui habitent avec le joueur (voir Household). « who » : rang d'un voisin, ou 100 et plus pour un parent.</summary>
+        [Serializable]
+        public sealed class HouseholdState
+        {
+            public List<HousemateState> mates = new List<HousemateState>();
+            public int dishes, asker = -1, askDay, refused = -1, refusedDay = -1;
+            public string flatmateId = "", flatmateName = "";
+        }
+
+        [Serializable]
+        public sealed class HousemateState
+        {
+            public int who, since, leaves = -1, missed, choreDay = -1;
+            public bool ownChoice;
+            public float spirit;
+            public float[] needs = new float[Needs.Count];
+        }
+
         /// <summary>Compte La Vague (voir Wave).</summary>
         [Serializable]
         public sealed class WaveState
@@ -222,6 +240,7 @@ namespace SimsBabi.Core
         public float friendship;
         public List<BondState> bonds = new List<BondState>();
         public QuarterState quarter = new QuarterState();
+        public HouseholdState household = new HouseholdState();
         public string persona;
         public List<WishState> wishes = new List<WishState>();
         public string lastEventId, pendingEventId;

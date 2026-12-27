@@ -37,6 +37,9 @@ namespace SimsBabi.Core
         /// <summary>Le mariage et la dispute de deux voisins : le quartier les ouvre (voir Quarter), et y met leurs prénoms.</summary>
         public const string Wedding = "noces", Dispute = "brouille";
 
+        /// <summary>Un parent ou un voisin demande à venir habiter ici (voir Household).</summary>
+        public const string MovingIn = "installation";
+
         public static readonly IReadOnlyList<LifeEvent> All = new[]
         {
             new LifeEvent
@@ -249,6 +252,17 @@ namespace SimsBabi.Core
                     new EventChoice { Label = "Aller leur parler", Energy = -5, Social = 10, Effect = world => world.Quarter.TryPeace(4f), Result = "" },
                     new EventChoice { Label = "Donner raison à {a}", Social = 5, Effect = world => world.Quarter.TakeSide(7f),
                         Result = "{a} te remercie. {b} l'a su dans l'heure." },
+                }
+            },
+            new LifeEvent
+            {
+                Id = MovingIn, Title = "Une valise à la porte", Condition = world => false,
+                Text = "{qui} cherche où loger et te demande de l'héberger. Sa part des charges : {part} par mois.",
+                Choices = new[]
+                {
+                    // Le premier choix gratuit s'applique sans réponse : on ne s'installe jamais sans l'accord du joueur.
+                    new EventChoice { Label = "Dire que ce n'est pas possible", Effect = world => world.Household.DeclineAsker(), Result = "" },
+                    new EventChoice { Label = "Accepter", Social = 10, Effect = world => world.Household.AcceptAsker(), Result = "" },
                 }
             },
         };

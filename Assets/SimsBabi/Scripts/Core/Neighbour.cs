@@ -12,6 +12,9 @@ namespace SimsBabi.Core
         public string Trade;
         public bool IsWoman;
 
+        /// <summary>Pour un parent du joueur : « cousin », « tante »... Null pour un voisin.</summary>
+        public string Kin;
+
         /// <summary>À dire pour chaque voisin : sans cela, il ne se fiance ni ne se marie jamais (voir Quarter).</summary>
         public bool IsAdult;
 
@@ -56,6 +59,18 @@ namespace SimsBabi.Core
                 News = new[] { "Dimanche, je monte à Man voir la cascade.", "J'ai coiffé une mariée et ses douze cousines.", "J'ai couru jusqu'à la lagune ce matin." } },
             new Neighbour { Id = "drissa", Name = "Drissa", Trade = "menuisier", IsAdult = true, Character = new[] { "pantouflard", "cordon_bleu", "paresseux" },
                 News = new[] { "J'ai fait un fauteuil. Je le teste depuis hier.", "Le feuilleton de ce soir, il ne faut pas le rater.", "Une armoire à livrer au quatrième. Sans ascenseur." } },
+        };
+
+        /// <summary>
+        /// La famille, à part des voisins : elle ne vit pas dans le quartier, n'a pas de jauge d'amitié et peut venir habiter chez le joueur (voir Household).
+        /// Des adultes seulement. Le rang sert dans les sauvegardes : on ajoute à la fin.
+        /// </summary>
+        public static readonly IReadOnlyList<Neighbour> Family = new[]
+        {
+            new Neighbour { Id = "cousin_serge", Name = "Serge", Kin = "cousin", Trade = "livreur", IsAdult = true, Character = new[] { "melomane", "neglige", "optimiste" } },
+            new Neighbour { Id = "cousine_mariam", Name = "Mariam", Kin = "cousine", Trade = "photographe", IsWoman = true, IsAdult = true, Character = new[] { "aventurier", "travailleur", "drole" } },
+            new Neighbour { Id = "tante_rosalie", Name = "Rosalie", Kin = "tante", Trade = "couturière", IsWoman = true, IsAdult = true, Character = new[] { "maniaque", "cordon_bleu", "leve_tot" } },
+            new Neighbour { Id = "oncle_bernard", Name = "Bernard", Kin = "oncle", Trade = "électricien", IsAdult = true, Character = new[] { "pantouflard", "bricoleur", "zen" } },
         };
 
         /// <summary>Null si l'identifiant est inconnu.</summary>

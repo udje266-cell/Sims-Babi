@@ -181,7 +181,7 @@ namespace SimsBabi.Core
         internal bool HasSeen(Bond bond) => bond.LastDay == Today;
 
         /// <summary>Un ami que l'on n'a pas vu depuis longtemps.</summary>
-        internal bool IsMissed(Bond bond) => bond.Level >= BondLevel.Friend && bond.HasMet && !IsUpset(bond) && Today - bond.LastDay >= Wish.MissedDays;
+        internal bool IsMissed(Bond bond) => bond.Level >= BondLevel.Friend && bond.HasMet && !IsUpset(bond) && !LivesHere(bond) && Today - bond.LastDay >= Wish.MissedDays;
 
         /// <summary>Le premier ami perdu de vue lui revient en tête.</summary>
         internal void NewDay()
@@ -194,6 +194,7 @@ namespace SimsBabi.Core
         internal Bond Of(SimAgent guest) => bonds.Find(bond => bond.Neighbour.Name == guest.Name);
 
         int Today => world.Clock.Day;
+        bool LivesHere(Bond bond) => world.Household.Has(bond.Neighbour);
         public bool IsUpset(Bond bond) => bond.IsUpsetOn(Today);
 
         /// <summary>Traits en commun, moins les contraires.</summary>
@@ -230,12 +231,15 @@ namespace SimsBabi.Core
         }
 
         /// <summary>Aborde un sujet avec le voisin présent : le personnage le rejoint d'abord s'il le faut.</summary>
-        public bool Say(Topic topic)
+        /// <param name="housemate">Un voisin qui habite ici ; null pour celui qui est de passage.</param>
+        public bool Say(Topic topic, Neighbour housemate = null)
         {
-            Bond bond = Present;
+            SimAgent other = housemate != null ? world.FindBody(housemate) : world.Guest;
+            Bond bond = other != null ? Of(other) : null;
             if (bond == null || topic == null || topic.IsOuting) return false;
             string problem = WhyCannotSay(bond, topic);
-            if (problem == null) return world.Player.Tell(world.Guest, topic);
+            if (problem == null && (!other.IsHome || other.IsAsleep)) problem = $"{other.Name} n'est pas disponible";
+            if (problem == null) return world.Player.Tell(other, topic);
             world.Notify($"{topic.Label} : {problem.Substring(0, 1).ToLowerInvariant()}{problem.Substring(1)}.");
             return false;
         }
@@ -367,6 +371,7 @@ namespace SimsBabi.Core
         {
             string problem = WhyCannotReach(bond);
             if (problem != null) return problem;
+            if (LivesHere(bond)) return "Vous habitez ensemble";
             if (IsUpset(bond)) return "Excuse-toi d'abord";
             if (bond.Level < BondLevel.Acquaintance) return "Vous vous connaissez à peine";
             if (!world.HasHome || !world.Player.IsHome) return "Rentre d'abord chez toi";
@@ -390,6 +395,7 @@ namespace SimsBabi.Core
         {
             string problem = WhyCannotReach(bond);
             if (problem != null) return problem;
+            if (LivesHere(bond)) return "Vous habitez ensemble";
             if (IsUpset(bond)) return "Excuse-toi d'abord";
             if (bond.Level < BondLevel.Buddy) return "Pas encore assez proches";
             if (bond.HasSaid(Topic.Find(Topic.Outing), Today)) return "Déjà fait aujourd'hui";
@@ -421,7 +427,7 @@ namespace SimsBabi.Core
             return null;
         }
 
-        double WeightOf(Bond bond) => IsUpset(bond) || world.Quarter.WhyBusy(bond.Neighbour) != null || bond.Neighbour.Name == Protocol.FirstName(world.Player.Name) ? 0 : 1 + bond.Friendship / 25;
+        double WeightOf(Bond bond) => IsUpset(bond) || LivesHere(bond) || world.Quarter.WhyBusy(bond.Neighbour) != null || bond.Neighbour.Name == Protocol.FirstName(world.Player.Name) ? 0 : 1 + bond.Friendship / 25;
 
         /// <summary>Il arrive : on fait connaissance, ou il repense à la dernière fois.</summary>
         internal void Greet(Bond bond, bool isInvited)
