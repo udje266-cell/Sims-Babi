@@ -8,7 +8,7 @@ using SimsBabi.Core.Online;
 
 namespace SimsBabi.Server.Tests
 {
-    public class ServerTests
+    public partial class ServerTests
     {
         sealed class Phone : IConnection
         {

@@ -87,7 +87,7 @@ namespace SimsBabi.Core
             return Neighbour.Find(id);
         }
 
-        internal static int CodeOf(Neighbour person)
+        public static int CodeOf(Neighbour person)
         {
             for (int i = 0; i < Neighbour.Family.Count; i++)
                 if (Neighbour.Family[i] == person) return FamilyFrom + i;
@@ -96,7 +96,7 @@ namespace SimsBabi.Core
             return -1;
         }
 
-        internal static Neighbour At(int code)
+        public static Neighbour At(int code)
         {
             IReadOnlyList<Neighbour> list = code >= FamilyFrom ? Neighbour.Family : Neighbour.All;
             int rank = code >= FamilyFrom ? code - FamilyFrom : code;
@@ -123,13 +123,10 @@ namespace SimsBabi.Core
         public int FreeBeds => Beds - People;
 
         /// <summary>Null si quelqu'un peut encore s'installer, sinon la raison, assez courte pour un bouton.</summary>
-        public string WhyNoRoom()
-        {
-            if (!world.HasHome) return "Trouve d'abord un logement";
-            if (world.IsStaying) return "Pas dans une résidence";
-            if (world.IsWithFamily) return "Tu es toi-même hébergé";
-            return FreeBeds <= 0 ? "Il faut un lit libre" : null;
-        }
+        public string WhyNoRoom() => WhyIsNoHome() ?? (world.IsStaying ? "Pas dans une résidence" : FreeBeds <= 0 ? "Il faut un lit libre" : null);
+
+        /// <summary>Null si le joueur a un logement à lui, loué ou acheté.</summary>
+        public string WhyIsNoHome() => !world.HasHome ? "Trouve d'abord un logement" : world.IsWithFamily ? "Tu es toi-même hébergé" : null;
 
         /// <summary>Null si cette personne peut venir habiter ici, sinon la raison.</summary>
         public string WhyCannotHost(Neighbour person)
@@ -483,6 +480,9 @@ namespace SimsBabi.Core
         }
 
         // ---------------------------------------------------------------- L'autre joueur
+
+        /// <summary>La part de l'autre joueur : comme celle des autres, sans plafond de salaire. Elle s'affiche avant qu'il accepte.</summary>
+        public int FlatmateShare => (world.Rent + world.UtilityBill) / (People + (HasFlatmate ? 0 : 1)) / Rounding * Rounding;
 
         /// <summary>Décidé par le serveur, quand la colocation commence ou finit.</summary>
         public void SetFlatmate(string id, string name)

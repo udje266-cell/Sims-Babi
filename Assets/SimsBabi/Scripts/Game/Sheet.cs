@@ -30,7 +30,7 @@ namespace SimsBabi.Game
             { "delestage", "coupure" }, { "pluie", "pluie" }, { "eau", "hygiene" }, { "ecolage", "etudes" }, { "funerailles", "coeur" },
             { "mariage", "fete" }, { "tontine", "tontine" }, { "match", "trophee" }, { "arnaque", "alerte" }, { "riz", "courses" },
             { "plat", "repas" }, { "proprietaire", "maison" }, { "salubrite", "menage" }, { "independance", "drapeau" }, { "fin_annee", "cadeau" },
-            { LifeEvents.Wedding, "fete" }, { LifeEvents.Dispute, "alerte" },
+            { LifeEvents.Wedding, "fete" }, { LifeEvents.Dispute, "alerte" }, { LifeEvents.MovingIn, "maison" },
         };
 
         const float WindowHeight = 856f, ContentTop = 112f, Pad = 20f;
@@ -376,6 +376,7 @@ namespace SimsBabi.Game
             }
             Line("Loyer", world.Rent > 0 ? Ui.Money(world.Rent) : "Hébergé");
             Line("Eau et électricité", Ui.Money(world.UtilityBill));
+            if (world.Household.Contribution > 0) Line("Part de ta maisonnée", "- " + Ui.Money(world.Household.Contribution), Ui.Gain);
             if (world.Garage.LoanPayment > 0) Line($"Crédit auto, encore {world.Garage.LoanMonths} mois", Ui.Money(world.Garage.LoanPayment));
             if (world.Tontine.IsActive) Line($"Tontine, tour {world.Tontine.RoundsDone + 1} sur {Tontine.Members}", Ui.Money(Tontine.Contribution));
             Hospital hospital = world.Hospital;

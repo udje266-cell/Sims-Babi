@@ -68,7 +68,7 @@ namespace SimsBabi.Server
             || kind == ActionKind.RemoveFriend || kind == ActionKind.Block || kind == ActionKind.Unblock || kind == ActionKind.Report
             || kind == ActionKind.DropWish || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.DoInPrison
             || kind == ActionKind.PayBail || kind == ActionKind.LeaveHospital || kind == ActionKind.OpenTalk || kind == ActionKind.AskVoice
-            || kind == ActionKind.ChooseTraits || kind == ActionKind.SetAutonomy || kind == ActionKind.ChooseDream || kind == ActionKind.TakePerk;
+            || kind == ActionKind.EndFlat || kind == ActionKind.ChooseTraits || kind == ActionKind.SetAutonomy || kind == ActionKind.ChooseDream || kind == ActionKind.TakePerk;
 
         void Imprison(Player player, string reason, bool isSurrender = false)
         {
