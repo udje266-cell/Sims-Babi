@@ -53,7 +53,7 @@ namespace SimsBabi.Core.Online
         /// <summary>Chaussée avec une ligne médiane pointillée.</summary>
         public bool HasLine;
 
-        /// <summary>Un disque : MinX à MaxX est son diamètre. Les disques se posent après tous les rectangles.</summary>
+        /// <summary>Un disque : MinX à MaxX est son diamètre. Une chaussée qui le traverse est déclarée après lui.</summary>
         public bool IsRound;
 
         public bool Contains(float x, float y)

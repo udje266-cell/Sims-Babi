@@ -142,7 +142,7 @@ namespace SimsBabi.Core.Tests
                 {
                     if (prop.Deck != null) continue;
                     PropSize size = StreetModels.SizeOf(prop.Model);
-                    if (size.BlockX > 0f) blocks.Add(new Block { Name = prop.Model, X = prop.X, Y = prop.Y, Yaw = prop.Yaw, Width = size.BlockX, Depth = size.BlockY });
+                    if (size.BlockX > 0.6f) blocks.Add(new Block { Name = prop.Model, X = prop.X, Y = prop.Y, Yaw = prop.Yaw, Width = size.BlockX, Depth = size.BlockY });
                 }
                 foreach (Plot plot in Plots.Of(street))
                     if (plot.Width > 0f) blocks.Add(new Block { Name = "parcelle", X = plot.X, Y = plot.Y, Yaw = plot.Yaw, Width = plot.Width, Depth = plot.Depth });

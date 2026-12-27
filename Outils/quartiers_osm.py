@@ -168,8 +168,8 @@ class Plan:
         self.commune = id.split('/')[0]
         self.dice = random.Random(id)
         lat, lon = recipe['lieu']
-        self.real = Real(folder and os.path.join(folder, recipe['extrait'] + '.json'), lat, lon, recipe.get('angle', 0))
-        self.zones, self.props, self.places, self.lots, self.decks, self.shops, self.rounds = [], [], [], [], [], [], []
+        self.real = Real(folder and recipe['extrait'] and os.path.join(folder, recipe['extrait'] + '.json'), lat, lon, recipe.get('angle', 0))
+        self.zones, self.props, self.places, self.lots, self.decks, self.shops, self.rounds, self.strips = [], [], [], [], [], [], [], []
         self.over = None
         self.runs = []
         self.base = recipe.get('sol', 'Laterite')
@@ -202,7 +202,7 @@ class Plan:
         rows, columns = sorted(r['h'], key=lambda l: l[0]), sorted(r['v'], key=lambda l: l[0])
         # Une rue : (place, début, fin, genre) ; None = jusqu'au bord du plan.
         width = lambda line: WIDTH[line[3]] + (2 * WALK if line[3] != 'L' else 0)
-        w, e, s, n = r.get('bords', (14, 14, 14, 14))
+        w, e, s, n = r.get('bords', (24, 24, 24, 24) if self.roomy else (15, 15, 15, 15))
         self.x = Knots([(l[0], width(l)) for l in columns], k, low, high, w, e)
         self.y = Knots([(l[0], width(l)) for l in rows], k, low, high, s, n)
         self.w, self.d = self.x.size, self.y.size
@@ -268,7 +268,14 @@ class Plan:
         if x1 - x0 > .2 and y1 - y0 > .2:
             self.zones.append((ground, round(x0, 1), round(y0, 1), round(x1, 1), round(y1, 1), line))
 
+    def strip(self, ground, x0, y0, x1, y1):
+        """Un morceau de chaussée posé par-dessus un disque."""
+        self.strips.append((ground, max(0, round(x0, 1)), max(0, round(y0, 1)), min(self.w, round(x1, 1)), min(self.d, round(y1, 1))))
+
     def ground(self, x, y):
+        for g, x0, y0, x1, y1 in self.strips:
+            if x0 <= x < x1 and y0 <= y < y1:
+                return g
         for g, cx, cy, radius in reversed(self.rounds):
             if (x - cx) ** 2 + (y - cy) ** 2 < radius ** 2:
                 return g
@@ -391,16 +398,31 @@ class Plan:
             half = math.sqrt(max(0., (out + 2.5) ** 2 - (j - cy) ** 2))
             self.fill(cx - half, j, cx + half, j + STEP)
         self.ring = (cx, cy, out + 2.5)
+        # Chaque rue traverse le trottoir de l'anneau.
+        for run in self.runs:
+            along, across = (cx, cy) if run['row'] else (cy, cx)
+            if abs(run['at'] - across) > out / 2:
+                continue
+            for side in (-1, 1):
+                near, far = along + side * (out - 1.2), along + side * (out + 2.6)
+                if run['a'] - 1 < far < run['b'] + 1:
+                    lanes = ((-run['road'], -1.5), (1.5, run['road'])) if run['kind'] == 'D' else ((-run['road'], run['road']),)
+                    for lo, hi in lanes:
+                        box = (min(near, far), run['at'] + lo, max(near, far), run['at'] + hi)
+                        self.strip('Tarmac', *(box if run['row'] else (box[1], box[0], box[3], box[2])))
 
-    def do_echangeur(self, x, y, inner=13.5, lane=7.5):
-        """La voie rapide passe tout droit sur un pont ; la circulation du quartier tourne dessous, autour de l'îlot."""
+    def do_echangeur(self, x, y, inner=15., lane=7.5):
+        """La voie rapide passe tout droit, à plat, entre deux demi-îlots verts ; le quartier tourne dans l'anneau autour."""
         cx, cy = self.x.to(x), self.y.to(y)
         self.ring_road(cx, cy, inner, lane, 'Grass')
-        self.over = cx
-        self.decks.append(('Road', 8., '-', (cx, -150, 0, cx, -50, 6.5, cx, self.d / 2, 6.5, cx, self.d + 50, 6.5, cx, self.d + 150, 0)))
-        for i in range(8):
-            t = math.radians(22.5 + i * 45)
-            self.put('palmier_a' if i % 2 else 'arbre', cx + 9.5 * math.cos(t), cy + 9.5 * math.sin(t), i * 40)
+        half, reach = 5., inner + lane - 1
+        self.strip('Tarmac', cx - half, cy - reach, cx + half, cy + reach)
+        for side in (-1, 1):
+            for i, t in enumerate((-48, -16, 16, 48)):
+                r = 11.5
+                px = cx + side * r * math.cos(math.radians(t))
+                if abs(px - cx) > half + 2:
+                    self.put('palmier_a' if i % 2 else 'arbre', px, cy + r * math.sin(math.radians(t)), i * 40)
 
     def do_rondpoint(self, x, y, inner=6., model='giratoire', lane=6.5):
         cx, cy = self.x.to(x), self.y.to(y)
@@ -473,6 +495,103 @@ class Plan:
         self.zone(ground, x0, y0, x1, y1)
         if full:
             self.fill(x0, y0, x1, y1)
+
+    def do_pelouse(self, x, y, w, d):
+        """Un carré de verdure, à cheval sur rien : au plus près de sa vraie place."""
+        gx, gy = self.x.to(x), self.y.to(y)
+        spots = [(math.hypot(i - gx, j - gy), i, j) for i in np.arange(w / 2, self.w - w / 2 + .1) for j in np.arange(d / 2, self.d - d / 2 + .1) if self.fits(i, j, w, d, 0, .1)]
+        if not spots:
+            print('   pelouse sans place', self.id)
+            return
+        _, i, j = min(spots)
+        self.zone('Grass', i - w / 2, j - d / 2, i + w / 2, j + d / 2)
+        self.take(i, j, w, d, 0)
+        for k in range(max(3, int(w * d / 70))):
+            a = self.dice.uniform(-w / 2 + 2, w / 2 - 2), self.dice.uniform(-d / 2 + 2, d / 2 - 2)
+            if all(math.hypot(i + a[0] - p[1], j + a[1] - p[2]) > 4 for p in self.props):
+                self.put(self.dice.choice(['arbre', 'palmier_a', 'arbre', 'palmier_b']), i + a[0], j + a[1], k * 50)
+        self.put('banc', i, j - d / 2 + 1, 180)
+        self.put('banc', i + 3, j + d / 2 - 1, 0)
+
+    def do_golf(self):
+        """Le golf de la rive ouest : pelouse, bunkers de sable, mare et palmiers."""
+        wide = self.runs[2]['at'] - self.runs[2]['half'] - 1 if False else min(r['at'] - r['half'] for r in self.runs if not r['row']) - 1.5
+        keep = 20.
+        self.zone('Grass', 0, 0, wide - keep, self.d)
+        self.fill(0, 0, wide - keep, self.d)
+        middle = (wide - keep) / 2
+        for y, r in ((self.d * .28, 4.5), (self.d * .72, 5.5)):
+            self.round('Sand', middle, y, r)
+        for i in range(9):
+            self.put('palmier_a' if i % 3 else 'arbre', self.dice.uniform(2, wide - keep - 2), 5 + i * (self.d - 10) / 8, i * 40)
+        for y in np.arange(5.2, self.d - 5, 10.2):
+            self.put('cloture', wide - keep, y, 90)
+
+    def do_parc(self):
+        """Le grand parc à l'est : pelouse, allées et arbres."""
+        edge = max(r['at'] + r['half'] for r in self.runs if not r['row'])
+        low = max(r['at'] + r['half'] for r in self.runs if r['row'] and r['b'] >= self.w)
+        x0 = edge + 1
+        self.zone('Grass', x0, low + 14, self.w, self.d)
+        self.zone('Tiles', x0, low + 30, self.w, low + 32.5)
+        self.zone('Tiles', x0 + 18, low + 14, x0 + 20.5, self.d)
+        self.fill(x0, low + 14, self.w, self.d)
+        self.round('Tiles', x0 + 19.2, low + 31.2, 5)
+        self.put('monument', x0 + 19.2, low + 31.2, 0)
+        for i in range(60):
+            x, y = self.dice.uniform(x0 + 2, self.w - 2), self.dice.uniform(low + 16, self.d - 2)
+            if self.ground(x, y) == 'Grass' and all(math.hypot(x - p[1], y - p[2]) > 5 for p in self.props):
+                self.put(self.dice.choice(['arbre', 'palmier_a', 'arbre', 'palmier_b', 'bambou']), x, y, i * 30)
+        self.places.append(('Le parc', x0 + 19, low + 25))
+
+    def do_bassin(self, x, y, w, d):
+        cx, cy = self.x.to(x), self.y.to(y)
+        self.zone('Tiles', cx - w / 2 - 2, cy - d / 2 - 2, cx + w / 2 + 2, cy + d / 2 + 2)
+        self.zone('Pool', cx - w / 2, cy - d / 2, cx + w / 2, cy + d / 2)
+        self.fill(cx - w / 2 - 2, cy - d / 2 - 2, cx + w / 2 + 2, cy + d / 2 + 2)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                self.put('palmier_a', cx + sx * (w / 2 + 1.2), cy + sy * (d / 2 + 1.2), 0)
+
+    def do_viaduc(self, inset):
+        """Un pont qui longe le bord est, et ses piles."""
+        x = self.w - inset
+        self.zone('Laterite', x - 5, 0, x + 5, self.d)
+        for run in self.runs:
+            if run['row'] and run['b'] >= self.w:
+                self.zone('Paving', x - 5, run['at'] - run['half'], x + 5, run['at'] + run['half'])
+                self.zone('Tarmac', x - 5, run['at'] - run['road'], x + 5, run['at'] + run['road'], run['kind'] == 'T')
+        self.fill(x - 5, 0, x + 5, self.d)
+        self.decks.append(('Road', 8., '-', (x, -190, 0, x, -70, 7, x, self.d / 2, 7, x, self.d + 70, 7, x, self.d + 190, 0)))
+
+    def do_quai(self):
+        """Le quai de la petite gare, au nord de la cité."""
+        w, d = SIZES['quai_gare'][:2]
+        self.take(self.w / 2, self.d - d / 2 - .5, w, d, 0)
+        self.put('quai_gare', self.w / 2, self.d - d / 2 - .5, 0)
+        self.places.append(('La petite gare', self.w / 2, self.d - d - 3))
+
+    def do_cloture_nord(self):
+        for x in np.arange(5.2, self.w - 5, 10.1):
+            self.wall(x, self.d - .6, 0.)
+
+    def do_flanc(self, stairs):
+        """La colline au nord : deux rangs de terrasses, le second plus haut, et le grand escalier qui les traverse."""
+        road = max((r for r in self.runs if r['row']), key=lambda r: r['at'])
+        y = road['at'] + road['half'] + .3
+        sx = self.x.to(stairs)
+        for level, (houses, steps) in enumerate((('pente_maisons', 'escalier_pente'), ('pente_haute', 'escalier_haut'))):
+            w, d = SIZES[houses][:2]
+            self.take(sx, y + d / 2, SIZES[steps][0], d, 0)
+            self.put(steps, sx, y + d / 2, 0)
+            for side in (-1, 1):
+                x = sx + side * (SIZES[steps][0] / 2 + w / 2)
+                while w / 2 - 3 < x < self.w - w / 2 + 3:
+                    self.put(houses, x, y + d / 2, 0)
+                    self.fill(x - w / 2, y, x + w / 2, y + d)
+                    x += side * w
+            y += d
+        self.places.append(('Le grand escalier', sx, road['at']))
 
     def do_pont(self, kind, width, sign, *points):
         self.decks.append((kind, width, sign or '-', points))
@@ -888,7 +1007,7 @@ class Plan:
         # Personne ne se tient dans un meuble ni sur la chaussée.
         folk = ('passant', 'passante', 'vendeur', 'vendeuse', 'danseur')
         solid = [p for p in self.props if p[0] not in folk + ('assis', 'assise') and SIZES[p[0]][3] > .6]
-        self.props = [p for p in self.props if p[0] not in folk or self.ground(p[1], p[2]) != 'Tarmac'
+        self.props = [p for p in self.props if p[0] not in folk + ('poteau_bois',) or all(self.ground(p[1] + i, p[2] + j) != 'Tarmac' for i in (-.35, .35) for j in (-.35, .35))
                       and not any(math.hypot(p[1] - q[1], p[2] - q[2]) < 12 and overlap(self.corners(p[1], p[2], .5, .5, p[3]), self.corners(q[1], q[2], *SIZES[q[0]][3:5], q[3])) for q in solid)]
         cells = self.blocked()
         hx, hy = self.heart()
@@ -974,6 +1093,7 @@ class Plan:
         out = [f'lieu {self.id} {self.w} {self.d} {n(self.spawn[0])} {n(self.spawn[1])} {self.base}']
         out += [f'sol {g} {n(a)} {n(b)} {n(c)} {n(d)} {int(line)}' for g, a, b, c, d, line in self.zones]
         out += [f'rond {g} {n(x)} {n(y)} {n(radius)}' for g, x, y, radius in self.rounds]
+        out += [f'sol {g} {n(a)} {n(b)} {n(c)} {n(d)} 0' for g, a, b, c, d in self.strips]
         out += [f'pont {kind} {n(width)} {sign} ' + ' '.join(n(p) for p in points) for kind, width, sign, points in self.decks]
         out += [f'objet {m} {n(x)} {n(y)} {n(yaw)} {sign}' for m, x, y, yaw, sign in self.props]
         out += [f'magasin {k} {m} {n(x)} {n(y)} {n((yaw + 180) % 360 - 180)}' for k, m, x, y, yaw in self.shops]
@@ -1033,9 +1153,13 @@ def main():
                 plan = Plan(id, recipe, folder, *areas[id], near)
                 break
             except NoRoom as problem:
+                plan = None
                 if not near:
-                    raise SystemExit(str(problem))
+                    print('ABANDON', problem)
+                    break
                 near = near[:-1]
+        if not plan:
+            continue
         done[id] = plan.write()
         print(f'{id} : {plan.w} x {plan.d} m, {plan.placed} maisons, {len(plan.props)} objets, {len(plan.zones)} sols')
     head = '# Rues des quartiers et des cités. Données © les contributeurs d\'OpenStreetMap, licence ODbL. Générées par Outils/quartiers_osm.py.\n'

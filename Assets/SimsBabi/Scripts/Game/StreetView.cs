@@ -91,7 +91,14 @@ namespace SimsBabi.Game
             float height = 0f;
             foreach (StreetZone zone in map.Zones)
             {
-                if (!zone.IsRound) continue;
+                if (!zone.IsRound)
+                {
+                    // Une chaussée déclarée après un disque passe par-dessus lui.
+                    if (height <= 0f) continue;
+                    height += layer;
+                    builder.Floor(MaterialOf(zone.Ground), zone.MinX, zone.MinY, zone.MaxX, zone.MaxY, height, 0.25f);
+                    continue;
+                }
                 height += layer;
                 float radius = (zone.MaxX - zone.MinX) / 2f, x = zone.MinX + radius, y = zone.MinY + radius;
                 Vector3 On(float r, int side, float up)
@@ -124,6 +131,8 @@ namespace SimsBabi.Game
                 }
             }
         }
+
+        bool hasRounds;
 
         List<float> Cuts(bool alongX, bool withRounds = false)
         {
@@ -167,6 +176,8 @@ namespace SimsBabi.Game
         /// <summary>Bordures de trottoir, quais et écume, là où deux sols se touchent.</summary>
         void BuildEdges(MeshBuilder builder)
         {
+            // Les disques empilés montent un peu : la bordure les dépasse.
+            foreach (StreetZone zone in map.Zones) hasRounds |= zone.IsRound;
             List<float> xs = Cuts(true), ys = Cuts(false), fineX = Cuts(true, true), fineY = Cuts(false, true);
             foreach (float x in xs)
                 for (int i = 0; i + 1 < fineY.Count; i++)
@@ -208,7 +219,7 @@ namespace SimsBabi.Game
                 else Strip(MaterialOf(land == Ground.Wood ? Ground.Wood : Ground.Paving), side * 0.2f, 0.4f, WaterLevel - 0.1f, land == Ground.Wood ? 0.02f : 0.12f);
             }
             else if (before == Ground.Tarmac || after == Ground.Tarmac)
-                Strip(MaterialOf(Ground.Paving), before == Ground.Tarmac ? 0.15f : -0.15f, 0.3f, 0f, 0.1f);
+                Strip(MaterialOf(Ground.Paving), before == Ground.Tarmac ? 0.15f : -0.15f, 0.3f, 0f, hasRounds ? 0.2f : 0.1f);
         }
 
         /// <summary>Mur de tranchée et son parapet. Au bout, la route disparaît sous un portail sombre.</summary>

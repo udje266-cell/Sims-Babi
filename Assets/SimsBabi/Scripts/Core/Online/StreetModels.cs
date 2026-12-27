@@ -116,6 +116,8 @@ namespace SimsBabi.Core.Online
             Solid("giratoire", 10f, 10f, 11f);
             Solid("pente_maisons", 14f, 10f, 9.5f);
             Solid("escalier_pente", 4f, 10f, 6.2f);
+            Solid("pente_haute", 14f, 10f, 14.7f);
+            Solid("escalier_haut", 4f, 10f, 11.4f);
             Open("apatam", 8f, 8f, 5.3f);
             Solid("entrepot", 22f, 13f, 8.7f);
             Solid("but", 5.4f, 1.6f, 2.1f);

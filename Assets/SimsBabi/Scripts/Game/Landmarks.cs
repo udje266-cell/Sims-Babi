@@ -35,6 +35,7 @@ namespace SimsBabi.Game
                 ["phare"] = DrawLighthouse, ["palais"] = DrawPalace, ["scene"] = DrawStage, ["chapelle"] = DrawChapel, ["station"] = DrawStation,
                 ["gare_lagunaire"] = DrawFerryStop, ["bateau_bus"] = DrawFerry, ["pirogue"] = DrawCanoe, ["pont_haubans"] = DrawCableBridge,
                 ["tablier"] = DrawDeck, ["portique"] = DrawGantry, ["peage"] = DrawToll, ["grue"] = DrawCrane,
+                ["bande_rouge"] = DrawStalls, ["pente_maisons"] = DrawStalls, ["pente_haute"] = DrawStalls, ["baraque"] = prop => Model($"baraque_{seed % 3}"),
                 ["loin_immeuble"] = DrawFarBlock, ["loin_cour"] = DrawFarHouse, ["loin_arbre"] = DrawFarTree, ["loin_villa"] = DrawFarVilla, ["loin_tour"] = DrawFarTower,
             };
         }

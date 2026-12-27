@@ -66,9 +66,9 @@ def big_block():
             w, x = x1 - x0, (x0 + x1) / 2
             n = 2 if w > 5 else 1
             if floor:
-                m.block('Concrete', x, y - .16, -3.5, w, .18, 1.1, .03)
+                m.block('Concrete', x, y - .16, -3.5, w, .18, 1.1)
                 paint = ('Ochre', 'White', 'Salmon', 'White')[floor % 4]
-                m.block(paint, x, y + .02, -4., w, .85, .1, .02)
+                m.block(paint, x, y + .02, -4., w, .85, .1)
                 m.block('White', x, y + .87, -4., w + .04, .08, .18)
             for i in range(n):
                 cx = x0 + w * (i + .5) / n
@@ -79,24 +79,24 @@ def big_block():
                 m.block(r.choice(['DarkWood', 'Wood', 'DarkGreen']), cx - .75, y, -3.02, .85, 2.05, .08)
                 m.block('White', cx + .65, y + .82, -3.0, 1.25, 1.3, .06)
                 m.block('Glass', cx + .65, y + .9, -3.05, 1.05, 1.1, .06)
-            if floor and r.random() < .5:
+            if floor % 2 and r.random() < .25:
                 laundry(m, x + r.uniform(-.6, .6), y + 2.3, -3.85, min(w - .8, 2.6), floor * 9 + int(x0))
         # Arrière et pignons.
         with m.at(0, 0, 4.4, 180):
             for i in range(9):
-                m.block('White', -13 + i * 3.25, y + .87, 0, 1.2, 1.26, .06)
-                m.block('Glass', -13 + i * 3.25, y + .95, -.04, 1., 1.1, .06)
-                if (i + floor) % 9 == 4:
+                if i < 8:
+                    m.block('Glass', -11.4 + i * 3.25, y + .95, -.01, 1.2, 1.1, .06)
+                if (i * 2 + floor * 3) % 22 == 4:
                     cooler(m, -13 + i * 3.25 + 1.3, y + 1., 0)
         for s in (-1, 1):
             with m.at(s * 14.8, 0, .7, -90 * s):
-                m.block('Ochre', 0, y - .1, -.01, 1.5, 2.8, .1, .02)
+                m.block('Ochre', 0, y - .1, -.01, 1.5, 2.8, .1)
                 m.block('Glass', 0, y + .9, -.05, .8, 1.1, .08)
     m.block('Concrete', 0, top, .3, 30, .2, 8.6, .04)
     parapet(m, 'Cream', 0, top + .2, .7, 29.6, 7.4, .5)
-    for x, z in ((-12, 2), (-3.5, 2.4), (6, 1.6)):
+    for x, z in ((-12, 2),):
         tank(m, x, top + .2, z)
-    for i, x in enumerate((-7.5, 3, 12.6)):
+    for i, x in enumerate((7.5,)):
         dish(m, x, top + .2, 0, 20 - i * 25)
     m.save()
 
@@ -143,7 +143,7 @@ def red_row(name, wall, trim, seed):
             window(m, 0, 1.15, 0, 1.1, 1.1, 'White', True)
     with m.at(0, 0, 4.1, 180):
         for i in range(8):
-            window(m, -10.2 + i * 2.92, 1.35, 0, .8, .8, 'White', True, False, False)
+            window(m, -10.2 + i * 2.92, 1.35, 0, .8, .8, 'White', False, False, False)
     m.save()
 
 
@@ -396,56 +396,70 @@ def roundabout():
     m.save()
 
 
-def slope_houses(name, seed, walls):
+def slope_houses(name, seed, walls, lift=0.):
     """Un bout de pente : mur de soutènement en pierres, pneus et sacs, et des maisons accrochées sur deux terrasses."""
     m, r = Model(name, 1024, 30, 1.2), random.Random(seed)
-    # Le talus : terre rouge, deux terrasses.
-    m.prism('Rust', [(-4.6, 0), (-4.3, 2.3), (-.4, 2.6), (.1, 5.), (4.9, 5.2), (4.9, 0)], -7, 7, .05)
-    for i in range(14):
-        for k in range(3):
-            w = r.uniform(.8, 1.15)
-            m.box(r.choice(['Stone', 'Concrete', 'Beige']), (-6.5 + i + r.uniform(-.08, .08), .4 + k * .72, -4.62 + k * .1), (w, .7, .5), .1, 1, (r.uniform(-6, 6), 0, 0))
-    # Pneus empilés en gradins sous la terrasse haute.
-    for i in range(12):
-        m.lathe('Tire', (-6.4 + i * 1.16, 2.65 + (i % 2) * .22, -.62), [(.2, 0), (.42, .02), (.42, .24), (.2, .26)], 10)
-        m.lathe('Tire', (-6.2 + i * 1.16, 3.25 + (i % 2) * .22, -.3), [(.2, 0), (.42, .02), (.42, .24), (.2, .26)], 10)
 
     def hut(x, y, z, w, d, h, wall, tin):
         m.block(wall, x, y, z, w, h, d, .05)
         sheets(m, x - w / 2 - .25, x + w / 2 + .25, (y + h + .55, z + d / 2 + .3), (y + h + .02, z - d / 2 - .55), tin, .9)
         door(m, x - w * .22, y, z - d / 2 - .02, .85, 1.95, r.choice(['Blue', 'DarkGreen', 'Wood']), 'Wood')
         window(m, x + w * .24, y + .95, z - d / 2 - .02, .9, .85, 'White', True)
-        for i in range(3):
-            m.box(r.choice(['Tire', 'Concrete']), (x + r.uniform(-w * .4, w * .4), y + h + .42, z + r.uniform(-.4, .8)), (.32, .16, .26), .03)
+        for i in range(2):
+            m.box(r.choice(['Tire', 'Concrete']), (x + r.uniform(-w * .4, w * .4), y + h + .42, z + r.uniform(-.4, .8)), (.32, .16, .26))
 
-    hut(-3.7, 2.45, -1.95, 4.6, 2.6, 2.35, walls[0], 1)
-    hut(3.4, 2.45, -1.95, 5.2, 2.6, 2.35, walls[1], 2)
-    hut(-3.2, 5.1, 2.7, 5.6, 3.4, 2.5, walls[2], 3)
-    hut(3.8, 5.1, 2.9, 4.8, 3.2, 2.9, walls[0], 4)
-    laundry(m, 0, 4.6, -3.2, 2.6, seed)
-    for x in (-1.35, 1.35):
-        m.beam('Rust', (x, 2.4, -3.2), (x, 4.65, -3.2), .05, .05)
-    laundry(m, .5, 7.1, .8, 2.4, seed + 3)
-    for i in range(5):
-        x = r.uniform(-6.5, 6.5)
-        m.blob('Leaf2' if i % 2 else 'Leaf3', (x, 5.3 if i < 3 else 2.7, .5 if i < 3 else -3.9), r.uniform(.4, .65), .8, .4, i + seed, 1)
-    dish(m, 1.6, 8., 3.2, 20)
+    if lift:
+        # Le rang du haut repose sur la même colline.
+        m.block('Rust', 0, 0, .15, 14, lift, 9.5)
+    with m.at(0, lift, 0):
+        # Le talus : terre rouge, deux terrasses.
+        m.prism('Rust', [(-4.6, 0), (-4.3, 2.3), (-.4, 2.6), (.1, 5.), (4.9, 5.2), (4.9, 0)], -7, 7, .05)
+        for i in range(10):
+            for k in range(3):
+                w = r.uniform(1.15, 1.55)
+                m.box(r.choice(['Stone', 'Concrete', 'Beige']), (-6.3 + i * 1.4 + r.uniform(-.08, .08), .4 + k * .72, -4.62 + k * .1), (w, .7, .5), .1 if k == 2 else 0, 1, (r.uniform(-6, 6), 0, 0))
+        # Pneus empilés en gradins sous la terrasse haute.
+        for i in range(10):
+            for k in range(2):
+                m.lathe('Tire', (-6.4 + i * 1.4 + k * .3, 2.65 + k * .6 + (i % 2) * .22, -.62 + k * .32), [(.2, 0), (.44, .02), (.44, .24), (.2, .26)], 8)
+        hut(-3.7, 2.45, -1.95, 4.6, 2.6, 2.35, walls[0], 1)
+        hut(3.4, 2.45, -1.95, 5.2, 2.6, 2.35, walls[1], 2)
+        hut(-3.2, 5.1, 2.7, 5.6, 3.4, 2.5, walls[2], 3)
+        hut(3.8, 5.1, 2.9, 4.8, 3.2, 2.9, walls[0], 4)
+        laundry(m, 0, 4.6, -3.2, 2.6, seed)
+        for x in (-1.35, 1.35):
+            m.beam('Rust', (x, 2.4, -3.2), (x, 4.65, -3.2), .05, .05)
+        laundry(m, .5, 7.1, .8, 2.4, seed + 3)
+        for i in range(5):
+            x = r.uniform(-6.5, 6.5)
+            m.blob('Leaf2' if i % 2 else 'Leaf3', (x, 5.3 if i < 3 else 2.7, .5 if i < 3 else -3.9), r.uniform(.4, .65), .8, .4, i + seed, 1)
+        dish(m, 1.6, 8., 3.2, 20)
+        # Citerne noire sur son socle.
+        m.block('Concrete', -.2, 5.1, 3.2, 1.3, .9, 1.3)
+        m.lathe('Tire', (-.2, 6., 3.2), [(.55, 0), (.55, 1.), (.4, 1.2), (.15, 1.28)], 12)
+        if lift:
+            # La crête : le vert de la colline ferme l'horizon.
+            for i in range(6):
+                m.blob('Leaf2' if i % 2 else 'Leaf3', (-6 + i * 2.4 + r.uniform(-.4, .4), 6.2 + r.uniform(0, .8), 4.6), r.uniform(1.1, 1.5), .9, .35, i + seed + 7, 1)
     m.save()
 
 
-def stairs():
+def stairs(name, lift=0.):
     """Escalier de béton qui grimpe la pente, rampe et caniveau."""
-    m = Model('escalier_pente', 512, 30, 1.2)
-    for i in range(18):
-        m.block('Concrete' if i % 3 else 'Stone', 0, 0, -4.6 + i * .52, 2.4, .28 + i * .28, .56, .02)
-    for s in (-1, 1):
-        m.prism('Rust', [(-4.7, 0), (-4.7, .5), (4.7, 5.5), (4.7, 0)], s * 1.6 - .4, s * 1.6 + .4, .04)
-        m.beam('Beige', (s * 1.25, .5, -4.75), (s * 1.25, 5.6, 4.7), .2, .3, .03)
+    m = Model(name, 512, 30, 1.2)
+    if lift:
+        m.block('Rust', 0, 0, .15, 4, lift, 9.5)
+    with m.at(0, lift, 0):
+        for i in range(18):
+            m.block('Concrete' if i % 3 else 'Stone', 0, 0, -4.6 + i * .52, 2.4, .28 + i * .28, .56, .02)
+        for s in (-1, 1):
+            m.prism('Rust', [(-4.7, 0), (-4.7, .5), (4.7, 5.5), (4.7, 0)], s * 1.6 - .4, s * 1.6 + .4, .04)
+            m.beam('Beige', (s * 1.25, .5, -4.75), (s * 1.25, 5.6, 4.7), .2, .3, .03)
+            for i in range(7):
+                m.blob('Leaf2' if i % 2 else 'Leaf3', (s * 1.75, .75 + i * .76, -4.2 + i * 1.42), .34, .8, .4, i + s, 1)
         for i in range(7):
-            m.blob('Leaf2' if i % 2 else 'Leaf3', (s * 1.75, .75 + i * .76, -4.2 + i * 1.42), .34, .8, .4, i + s, 1)
-    for i in range(7):
-        m.block('Teal', 1.2, .6 + i * .77, -4.5 + i * 1.44, .06, .95, .06)
-    m.beam('Teal', (1.2, 1.55, -4.5), (1.2, 6.15, 4.15), .07, .07)
+            m.block('Teal', 1.2, .6 + i * .77, -4.5 + i * 1.44, .06, .95, .06)
+        m.beam('Teal', (1.2, 1.55, -4.5), (1.2, 6.15, 4.15), .07, .07)
     m.save()
 
 
@@ -569,9 +583,9 @@ def freighter():
                 x, z, y = -12.6 + i * 6.2, -2.7 + j * 2.7, 4.2 + k * 2.5
                 c = r.choice(['Red', 'Blue', 'DarkGreen', 'Orange', 'Teal', 'Ochre', 'White'])
                 m.block(c, x, y, z, 5.9, 2.42, 2.5, .04)
-                for n in range(7):
+                for n in range(5):
                     for s in (-1, 1):
-                        m.block(c, x - 2.55 + n * .85, y + .15, z + s * 1.27, .22, 2.1, .06)
+                        m.block(c, x - 2.4 + n * 1.2, y + .15, z + s * 1.27, .22, 2.1, .06)
     # Château arrière et cheminée.
     m.block('White', 15.8, 4.1, 0, 6.6, 6., 7.8, .08)
     m.block('White', 15., 10.1, 0, 4.6, 2.5, 9., .08)
@@ -595,8 +609,9 @@ def freighter():
 
 MODELS = {
     'chateau_eau': water_tower, 'grand_bloc': big_block, 'marche_quartier': market, 'eglise_quartier': church, 'mosquee_quartier': mosque, 'ecole': school,
-    'pharmacie': pharmacy, 'gare_taxis': taxi_stand, 'giratoire': roundabout, 'escalier_pente': stairs, 'apatam': palaver_hut, 'entrepot': warehouse, 'but': goal, 'cargo': freighter,
+    'pharmacie': pharmacy, 'gare_taxis': taxi_stand, 'giratoire': roundabout, 'escalier_pente': lambda: stairs('escalier_pente'), 'escalier_haut': lambda: stairs('escalier_haut', 5.2), 'apatam': palaver_hut, 'entrepot': warehouse, 'but': goal, 'cargo': freighter,
     'bande_rouge_0': lambda: red_row('bande_rouge_0', 'Cream', 'Beige', 1), 'bande_rouge_1': lambda: red_row('bande_rouge_1', 'White', 'SkyBlue', 2),
     'pente_maisons_0': lambda: slope_houses('pente_maisons_0', 4, ('Cream', 'SkyBlue', 'Pink')), 'pente_maisons_1': lambda: slope_houses('pente_maisons_1', 8, ('Mint', 'Beige', 'Ochre')),
+    'pente_haute_0': lambda: slope_houses('pente_haute_0', 12, ('Salmon', 'Cream', 'Mint'), 5.2), 'pente_haute_1': lambda: slope_houses('pente_haute_1', 15, ('Beige', 'Teal', 'Cream'), 5.2),
     'baraque_0': lambda: shack('baraque_0', 1, ['SkyBlue', 'Teal']), 'baraque_1': lambda: shack('baraque_1', 2, ['Green', 'Ochre']), 'baraque_2': lambda: shack('baraque_2', 3, ['Blue', 'Salmon']),
 }
