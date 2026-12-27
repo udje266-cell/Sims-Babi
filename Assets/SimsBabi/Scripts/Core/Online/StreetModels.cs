@@ -123,6 +123,38 @@ namespace SimsBabi.Core.Online
             Open("peage", 26f, 7f, 8f);
             Solid("grue", 3f, 3f, 26f);
 
+            // Supermarchés et centres (Outils/blender/supermarches.py et centres.py), trottoir compris ; le parking se pose devant, à part.
+            Solid("super_eux", 24f, 16f, 12.4f);
+            Solid("oh_champ", 24f, 16f, 9.6f);
+            Solid("rond_point_marche", 24f, 16f, 8.4f);
+            Solid("super_echo", 24f, 16f, 7.9f);
+            Solid("casse_noix", 24f, 16f, 8.2f);
+            Solid("cash_sans_coeur", 24f, 16f, 10.6f);
+            Solid("sokosse", 24f, 16f, 8.4f);
+            Solid("cash_eux", 24f, 16f, 8f);
+            Solid("leader_prise", 24f, 16f, 8f);
+            Solid("baleine_deco", 24f, 16f, 8f);
+            Solid("hyper_eux", 38f, 22f, 9.4f);
+            Solid("rond_point_hyper", 38f, 22f, 10.9f);
+            Solid("hyper_hate", 38f, 22f, 11.9f);
+            Solid("mon_oh_champ", 12f, 10f, 6.1f);
+            Solid("king_cache", 12f, 10f, 12.4f);
+            Solid("bon_pris", 12f, 10f, 9.9f);
+            Solid("cest_dici", 12f, 10f, 7.2f);
+            Solid("cite_deja", 12f, 10f, 9.4f);
+            Solid("la_plasse_palmeraie", 40f, 22f, 9.9f);
+            Solid("jardin_place", 32f, 20f, 9.2f);
+            Solid("la_djembe", 32f, 20f, 10.7f);
+            Solid("cocorico_mall", 34f, 22f, 24.7f);
+            Solid("le_pentagone", 30f, 30f, 17.6f);
+            Solid("cercle_center", 26f, 22f, 16.4f);
+            Solid("mall_z_presque_5", 26f, 20f, 13.7f);
+            Solid("hyper_hate_plateau", 24f, 16f, 27.6f);
+            Solid("galerie_du_parking", 28f, 20f, 14f);
+            Solid("galerie_marchande", 24f, 15f, 8.7f);
+            Open("parking_24", 24f, 8f, 2.8f);
+            Open("parking_40", 40f, 8f, 2.8f);
+
             // Commissariat et prison.
             Solid("commissariat", 12f, 8f, 7f);
             Solid("prison_porte", 12f, 8f, 6.4f);

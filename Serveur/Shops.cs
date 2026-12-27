@@ -20,7 +20,11 @@ namespace SimsBabi.Server
         const int MaxOffers = 3;
         const double LowestShare = .5, LowestSpread = .25;
 
-        static GameServer() => Shop.Load(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "commerces.txt")));
+        static GameServer()
+        {
+            Shop.Load(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "commerces.txt")));
+            StoreLooks.Load(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "grandes_surfaces.txt")));
+        }
 
         /// <summary>Ce qui reste en rayon aujourd'hui.</summary>
         sealed class Shelves

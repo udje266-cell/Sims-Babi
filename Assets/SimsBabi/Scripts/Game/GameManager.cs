@@ -78,6 +78,7 @@ namespace SimsBabi.Game
 
             Shop.Load(Resources.Load<TextAsset>("commerces").text);
             AreaFile.Load(Resources.Load<TextAsset>("quartiers").text);
+            StoreLooks.Load(Resources.Load<TextAsset>("grandes_surfaces").text);
             shapes = new Shapes(baseMaterial);
             gameCamera.fieldOfView = 42f;
             cameraRig = gameCamera.gameObject.AddComponent<CameraRig>();

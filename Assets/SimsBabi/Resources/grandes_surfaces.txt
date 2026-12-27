@@ -1,0 +1,46 @@
+# Supermarchés et centres commerciaux. Modifiable sans toucher au code.
+# Les tailles sont celles du modèle, trottoir compris, en mètres ; le parking est un modèle à part, posé devant (8 m de profondeur).
+# clé ; modèle ; nom dans le jeu ; largeur ; profondeur ; hauteur ; parking
+super_eux;super_eux;Super Eux;24;16;12.4;parking_24
+hyper_eux;hyper_eux;Hyper Eux;38;22;9.4;parking_40
+cash_eux;cash_eux;Cash Eux;24;16;8;parking_24
+oh_champ;oh_champ;Oh Champ;24;16;9.6;parking_24
+mon_oh_champ;mon_oh_champ;Mon Oh Champ;12;10;6.1;
+rond_point_hyper;rond_point_hyper;Rond-Point;38;22;10.9;parking_40
+rond_point_marche;rond_point_marche;Rond-Point Marché;24;16;8.4;parking_24
+super_echo;super_echo;Super Écho;24;16;7.9;parking_24
+casse_noix;casse_noix;Casse-Noix;24;16;8.2;parking_24
+sokosse;sokosse;Sokossé;24;16;8.4;parking_24
+cash_sans_coeur;cash_sans_coeur;Cash Sans Cœur;24;16;10.6;parking_24
+leader_prise;leader_prise;Leader Prise;24;16;8;parking_24
+cite_deja;cite_deja;Cité Déjà;12;10;9.4;
+cest_dici;cest_dici;C'est D'ici;12;10;7.2;
+king_cache;king_cache;King Cache;12;10;12.4;
+bon_pris;bon_pris;Bon Pris;12;10;9.9;
+hyper_hate;hyper_hate;Hyper Hâte;38;22;11.9;parking_40
+baleine_deco;baleine_deco;Baleine Déco;24;16;8;parking_24
+cap_perdu;cap_perdu;Cap Perdu;26.4;11.6;10;parking_24
+galerie_je_cede;galerie_marchande;Galerie Je Cède;24;15;8.7;parking_24
+galerie_wakoubouee;galerie_marchande;Galerie Wakoubouée;24;15;8.7;parking_24
+la_djembe;la_djembe;La Djembé;32;20;10.7;parking_40
+gros_bazar;galerie_marchande;Gros Bazar;24;15;8.7;parking_24
+superette_du_dokui;boutique_superette;Supérette du Dokui;8.4;6.2;5.8;
+la_plasse;la_plasse;La Plasse;30;15.6;12.6;parking_40
+king_sommeil_market;galerie_marchande;King Sommeil Market;24;15;8.7;parking_24
+le_pentagone;le_pentagone;Le Pentagone;30;30;17.6;parking_40
+galerie_du_dokui;galerie_marchande;Galerie du Dokui;24;15;8.7;parking_24
+babi_mall;babi_mall;Babi Mall;35;15.8;15;parking_40
+cap_sous;cap_sous;Cap Sous;42;16;11.8;parking_40
+primo_center;primo_center;Primo Center;20.4;11;14;parking_24
+cercle_center;cercle_center;Cercle Center;26;22;16.4;parking_24
+centre_emeche;galerie_marchande;Centre Éméché;24;15;8.7;parking_24
+galerie_du_parking;galerie_du_parking;Galerie du Parking;28;20;14;parking_40
+galaxie_yop;galaxie_yop;Galaxie Yop;28.4;15.6;11.5;parking_40
+centre_coup_de_soleil;galerie_marchande;Centre Coup de Soleil;24;15;8.7;parking_24
+cocorico_mall;cocorico_mall;Cocorico Mall;34;22;24.7;parking_40
+mall_z_presque_5;mall_z_presque_5;Mall Z Presque 5;26;20;13.7;parking_24
+la_plasse_palmeraie;la_plasse_palmeraie;La Plasse Palmeraie;40;22;9.9;parking_40
+galerie_de_la_riviera_3;galerie_marchande;Galerie de la Riviera 3;24;15;8.7;parking_24
+cite_malle;galerie_marchande;Cité Malle;24;15;8.7;parking_24
+jardin_place;jardin_place;Jardin Placé;32;20;9.2;parking_40
+hyper_hate_plateau;hyper_hate_plateau;Hyper Hâte;24;16;27.6;parking_24
