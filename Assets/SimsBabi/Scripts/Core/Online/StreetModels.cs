@@ -213,6 +213,7 @@ namespace SimsBabi.Core.Online
             Open("marche_quartier", 20f, 12f, 6.6f);
             Solid("eglise_quartier", 12f, 18f, 17f);
             foreach (string mosque in new[] { "mosquee_quartier", "mosquee_coupoles", "mosquee_minarets" }) Solid(mosque, 13f, 12f, 15.6f);
+            Solid("tribune", 19.6f, 5.8f, 7f);
             Open("passerelle", 28f, 2.4f, 6.6f);
             Open("terrain_nu", 13.4f, 11.4f, 0.4f);
             Open("terrain_herbe", 17.4f, 15.4f, 0.4f);
@@ -228,6 +229,7 @@ namespace SimsBabi.Core.Online
             Solid("entrepot", 22f, 13f, 8.7f);
             Solid("but_quartier", 5.4f, 1.6f, 2.1f);
             Solid("baraque", 7f, 6f, 3f);
+            for (int i = 0; i < 3; i++) Solid("maison_basse_" + i, 7f, 6f, 4.7f);
             Solid("cargo", 44f, 9f, 17f);
 
             // Maisons et immeubles à leur vraie taille (Outils/blender/logis.py).

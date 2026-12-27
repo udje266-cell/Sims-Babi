@@ -331,6 +331,35 @@ def footbridge():
     m.save()
 
 
+def grandstand():
+    """Tribune de stade : six gradins de béton, escalier au milieu, toit de tôle sur poteaux. Le terrain est du côté de la façade."""
+    m, r = Model('tribune', 1024, 30, 1.), random.Random(4)
+    for i in range(6):
+        m.block('Concrete', 0, 0, -2.1 + i * .85, 19, .75 + i * .45, .87, .02)
+        for x in (-5.3, 5.3):
+            m.block(('Orange', 'White', 'Green')[i % 3], x, .75 + i * .45, -2.1 + i * .85, 7.6, .07, .42, .02)
+        for k in (-.22, .22):
+            m.block('Stone', 0, .75 + (i - .5 + k) * .45, -2.45 + i * .85 + k * .5, 1.5, .24, .4, .01)
+    m.block('Concrete', 0, 0, 2.85, 19, 4.3, .22, .02)
+    for i in range(7):
+        x = -9.3 + i * 3.1
+        m.block('White', x, 0, 2.7, .22, 6.1, .22, .02)
+        m.beam('White', (x, 6.05, 2.8), (x, 6.75, -2.3), .12, .16)
+        m.beam('White', (x, 4.6, 2.7), (x, 6.35, .6), .08, .08)
+    sheets(m, -9.8, 9.8, (6.9, -2.6), (6.15, 3.1), 3, 1.2)
+    m.beam('Blue', (-9.4, 1.35, -2.55), (9.4, 1.35, -2.55), .07, .07)
+    for i in range(13):
+        m.block('Blue', -9.4 + i * 1.567, 0, -2.55, .06, 1.35, .06)
+    for i in range(9):
+        k = r.randrange(6)
+        x, y, z = r.choice((-1, 1)) * r.uniform(2, 8.6), .82 + k * .45, -2.05 + k * .85
+        shirt = CLOTHES[i % len(CLOTHES)]
+        m.block(shirt, x, y, z, .42, .55, .26, .06)
+        m.block('Navy', x, y, z - .3, .38, .16, .45, .04)
+        m.lathe('Skin', (x, y + .57, z), [(.05, 0), (.13, .08), (.13, .2), (.05, .28)], 8)
+    m.save()
+
+
 def patch(m, paint, x, z, rx, rz, y, r, points=22, rim=None, spread=1.4):
     """Tache de sol aux bords irréguliers, presque plate."""
     waves = [(r.uniform(.05, .16) / (k * .6 + .6), k + 2, r.uniform(0, 6.3)) for k in range(5)]
@@ -726,7 +755,7 @@ def freighter():
 
 MODELS = {
     'chateau_eau': water_tower, 'grand_bloc': big_block, 'marche_quartier': market, 'eglise_quartier': church, 'mosquee_quartier': mosque, 'mosquee_coupoles': lambda: mosque('mosquee_coupoles', 'Cream', 'SkyBlue', 'Blue', 1), 'mosquee_minarets': lambda: mosque('mosquee_minarets', 'Beige', 'White', 'Ochre', 2),
-    'passerelle': footbridge, 'terrain_nu': lambda: bare_land('terrain_nu', 13.4, 11.4, None, 13, 3), 'terrain_herbe': lambda: bare_land('terrain_herbe', 17.4, 15.4, 'Laterite', 12, 9), 'ecole': school,
+    'passerelle': footbridge, 'tribune': grandstand, 'terrain_nu': lambda: bare_land('terrain_nu', 13.4, 11.4, None, 13, 3), 'terrain_herbe': lambda: bare_land('terrain_herbe', 17.4, 15.4, 'Laterite', 12, 9), 'ecole': school,
     'pharmacie': pharmacy, 'gare_taxis': taxi_stand, 'giratoire': roundabout, 'escalier_pente': lambda: stairs('escalier_pente'), 'escalier_haut': lambda: stairs('escalier_haut', 5.6), 'apatam': palaver_hut, 'entrepot': warehouse, 'but_quartier': goal, 'cargo': freighter,
     'bande_rouge_0': lambda: red_row('bande_rouge_0', 'Cream', 'Beige', 1), 'bande_rouge_1': lambda: red_row('bande_rouge_1', 'White', 'SkyBlue', 2),
     'pente_maisons_0': lambda: slope_houses('pente_maisons_0', 4, ('Cream', 'SkyBlue', 'Pink')), 'pente_maisons_1': lambda: slope_houses('pente_maisons_1', 8, ('Mint', 'Beige', 'Ochre')),

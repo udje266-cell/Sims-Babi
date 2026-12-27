@@ -140,6 +140,10 @@ LESS = {'cours': ['maison_etage', 'baraque'], 'mixte': ['maison_etage', 'baraque
         'pavillons': ['maison_etage'], 'bureaux': ['residence', 'maison_etage'], 'baraques': [], 'rouges': ['maison_etage'], 'village': ['maison_etage', 'baraque'], 'port': ['baraque']}
 FILL = {'villas': ['maison_etage'], 'residences': ['maison_etage'], 'pavillons': ['maison_etage'], 'bureaux': ['maison_etage'], 'rouges': ['bande_rouge', 'maison_etage'],
         'immeubles': ['immeuble_rue', 'maison_etage', 'concession', 'baraque']}
+AISLE = 6.            # largeur du couloir laissé libre devant la porte d'un magasin
+# Portes qui ne sont pas au milieu de la façade (Outils/blender/supermarches.py et centres.py).
+DOORS = {'super_eux': -1.5, 'oh_champ': -2.8, 'hyper_hate': 8.8, 'cite_deja': -1.2, 'la_plasse_palmeraie': 2.6}
+FREE = ('passant', 'passante', 'passage_pieton', 'passerelle')
 MOSQUES = ['mosquee_quartier', 'mosquee_coupoles', 'mosquee_minarets']
 BARS = ['maquis_coude', 'maquis_virage', 'maquis_manguier', 'maquis_pause']
 SNACKS = ['garba_minute', 'garba_voisin', 'garba_tonton']
@@ -197,10 +201,13 @@ class Plan:
         lat, lon = recipe['lieu']
         self.real = Real(folder and recipe['extrait'] and os.path.join(folder, recipe['extrait'] + '.json'), lat, lon, recipe.get('angle', 0))
         self.zones, self.props, self.places, self.lots, self.decks, self.shops, self.rounds, self.strips = [], [], [], [], [], [], [], []
-        self.over, self.lands = None, []
+        self.over, self.lands, self.aisles = None, [], []
         self.runs = []
         self.base = recipe.get('sol', 'Laterite')
         self.homes = recipe.get('habitat', 'cours')
+        # Des baraques seulement là où l'on en a une raison : quartier de baraques, ou au moins 15 % de très petits bâtiments sur la carte.
+        areas = [b[2] for b in self.real.buildings]
+        self.shacks = self.homes == 'baraques' or len(areas) >= 30 and sum(a < 60 for a in areas) >= .15 * len(areas)
         self.shift = sum(map(ord, id))
         # Les villas ont besoin de place : des parcelles de 18 x 16 m dans les communes résidentielles et les cités.
         self.roomy = lots[0] is not None and (estate or self.commune in ('cocody', 'bingerville', 'marcory'))
@@ -610,6 +617,21 @@ class Plan:
             self.take(px, run['at'] + side * 13, 21, 2.4, 0)
         self.places.append(('La passerelle', px, run['at'] - 11))
 
+    def do_stade(self, x, y, w=40., d=18.):
+        """Un terrain entre deux tribunes, comme sur la carte."""
+        gx, gy = self.x.to(x), self.y.to(y)
+        self.zone('Grass', gx - w / 2, gy - d / 2, gx + w / 2, gy + d / 2)
+        self.take(gx, gy, w, d, 0)
+        for side in (-1, 1):
+            self.put('but_quartier', gx + side * (w / 2 - 1.6), gy, side * 90)
+            for i in (-.5, .5):
+                tx, ty = gx + i * SIZES['tribune'][0], gy + side * (d / 2 + .6 + SIZES['tribune'][1] / 2)
+                self.take(tx, ty, *SIZES['tribune'][:2], 0)
+                self.put('tribune', tx, ty, 0 if side > 0 else 180)
+        for k in range(4):
+            self.put('passant' if k else 'danseur', gx + self.dice.uniform(-w / 4, w / 4), gy + self.dice.uniform(-d / 4, d / 4), self.dice.uniform(0, 360))
+        self.places.append(('Le stade', gx - w / 2 - 1.5, gy))
+
     def do_quai(self):
         """Le quai de la petite gare, au nord de la cité."""
         w, d = SIZES['quai_gare'][:2]
@@ -741,6 +763,22 @@ class Plan:
             self.shops.append((key, look['model'], px + bx, py + by, yaw))
             ex, ey = turn(1.5, deep / 2 - d / 2 - 1.2, yaw)
             self.places.append((look['name'], px + ex, py + ey))
+            # Le couloir de la porte : 6 m de large, de la façade au trottoir d'en face.
+            run = front[0]
+            self.aisle(px + bx, py + by, d, yaw, DOORS.get(look['model'], 0.), deep + .2 + run['half'] + run['road'] + (WALK if run['kind'] != 'L' else 0))
+
+    def aisle(self, x, y, depth, yaw, door, reach):
+        mx, my = turn(door, -depth / 2 - reach / 2, yaw)
+        self.aisles.append((x + mx, y + my, AISLE, reach, yaw))
+
+    def in_aisle(self, p):
+        """Un objet posé dans le couloir d'une porte de magasin ; les passants et le marquage au sol n'y gênent pas."""
+        if p[0] in FREE:
+            return False
+        size = SIZES[p[0]]
+        # Un arbre ou un poteau compte pour son pied, le reste pour tout ce qu'on voit.
+        w, d = (.6, .6) if size[3] == .5 else size[:2]
+        return any(overlap(self.corners(p[1], p[2], w, d, p[3]), self.corners(*a)) for a in self.aisles)
 
     def heart(self):
         """Le carrefour principal."""
@@ -837,6 +875,13 @@ class Plan:
 
     # ------------------------------------------------------------ Les bâtiments ordinaires
 
+    def small(self, usual):
+        found = []
+        for m in self.r.get('petits') or usual:
+            # Sans raison d'y mettre des baraques, de petites maisons basses en dur, à la même taille.
+            found += ['maison_basse_0', 'maison_basse_1', 'maison_basse_2'][self.shift % 3:] + ['maison_basse_0', 'maison_basse_1', 'maison_basse_2'][:self.shift % 3] if m == 'baraque' and not self.shacks else [m]
+        return found
+
     def pick(self, building):
         small, medium, large = HOMES[self.homes]
         area = building[2] if building else 180
@@ -862,7 +907,7 @@ class Plan:
                         s += 3
                         continue
                     done = False
-                    models = [self.pick(building)] + self.r.get('petits', LESS[self.homes])
+                    models = [self.pick(building)] + self.small(LESS[self.homes])
                     for model in models:
                         w, d = SIZES[model][:2]
                         cx, cy = (s + w / 2, edge) if run['row'] else (edge, s + w / 2)
@@ -898,12 +943,13 @@ class Plan:
                 self.put(model, x, y, yaw)
                 placed += 1
         # Les derniers vides entre les pâtés : petites maisons et baraques, serrées.
-        r_small = self.r.get('petits', FILL.get(self.homes, ['concession', 'maison_etage', 'baraque']))
+        r_small = self.small(FILL.get(self.homes, ['concession', 'maison_etage', 'baraque']))
         extra = 0 if self.r.get('aere') else self.r.get('serre', 6 if self.homes in ('villas', 'residences', 'pavillons', 'bureaux') else 22)
         for model in r_small:
             w, d = SIZES[model][:2]
+            share = extra - max(4, extra // 3) if model.startswith('maison_basse') and model != r_small[-1] else 0
             for x, y in tries:
-                if extra <= 0:
+                if extra <= share:
                     break
                 yaw = self.toward(x, y)
                 for turned in (yaw, yaw + 90):
@@ -1064,6 +1110,9 @@ class Plan:
         solid = [p for p in self.props if p[0] not in folk + ('assis', 'assise') and SIZES[p[0]][3] > .6]
         self.props = [p for p in self.props if p[0] not in folk + ('poteau_bois',) or all(self.ground(p[1] + i, p[2] + j) != 'Tarmac' for i in (-.35, .35) for j in (-.35, .35))
                       and not any(math.hypot(p[1] - q[1], p[2] - q[2]) < 12 and overlap(self.corners(p[1], p[2], .5, .5, p[3]), self.corners(q[1], q[2], *SIZES[q[0]][3:5], q[3])) for q in solid)]
+        self.props = [p for p in self.props if not self.in_aisle(p)]
+        # Une pirogue flotte : aucune n'est posée sur un ponton.
+        self.props = [p for p in self.props if p[0] != 'pirogue' or all(self.ground(p[1] + i, p[2]) != 'Wood' for i in (-3.2, 0, 3.2))]
         cells = self.blocked()
         hx, hy = self.heart()
         # Arrivée : sur un trottoir, près du carrefour, avec un repère en vue.
@@ -1160,9 +1209,9 @@ class Plan:
     def write(self):
         self.colours()
         self.props = [[m, x, y, round((yaw + 180) % 360 - 180, 1), '-'] for m, x, y, yaw in self.lands] + self.props
-        # Le téléphone supporte 220 objets, magasins compris : les derniers passants restent chez eux.
+        # Le téléphone supporte 220 objets, magasins et tronçons de pont compris (36 par pont) : les derniers passants restent chez eux.
         for i in range(len(self.props) - 1, -1, -1):
-            if len(self.props) + len(self.shops) <= 216:
+            if len(self.props) + len(self.shops) <= 216 - 36 * len(self.decks):
                 break
             if self.props[i][0] in ('passant', 'passante'):
                 del self.props[i]

@@ -161,9 +161,9 @@ RECIPES = {
         reperes=[('marche', -140, -90), ('scene', 10, -140), ('ecole', 95, 15), ('apatam', 70, -140), ('mosquee', -110, 100)]),
     'marcory/champroux': dict(
         extrait='marcory_champroux', lieu=(5.3051, -3.9926), angle=18, habitat='immeubles', sol='Paving', source='vérifié',
-        trait='Le grand stade vert qui remplit tout un pâté de maisons, les rangées d\'immeubles au nord',
-        h=[(77, N, N, 'R'), (-81, N, N, 'R')], v=[(-102, N, N, 'R'), (117, N, N, 'T')], blocs=(38, 48), bords=(24, 24, 24, 24), carrefour=(117, 77), ouvrages=[('terrain', 0, 0, 40, 28)],
-        reperes=[('mosquee', 60, -120), ('ecole', -140, -105), ('gare_woro', 140, 40)]),
+        trait='Le stade entre ses deux tribunes, au milieu ; les longs entrepôts au nord, l\'hypermarché en face',
+        h=[(77, N, N, 'R'), (-81, N, N, 'R')], v=[(-102, N, N, 'R'), (117, N, N, 'T')], blocs=(38, 48), bords=(24, 24, 24, 24), carrefour=(117, 77), ouvrages=[('stade', 0, 0)], petits=['maison_etage'],
+        reperes=[('entrepot', 180, 130), ('mosquee', 58, -161), ('ecole', -155, -106), ('gare_woro', 140, 40)]),
 
     # ------------------------------------------------------------ Plateau
     'plateau/commerce': dict(
