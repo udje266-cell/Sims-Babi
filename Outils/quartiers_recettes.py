@@ -252,7 +252,8 @@ RECIPES = {
         extrait='yopougon_toits-rouges', lieu=(5.3313, -4.055), angle=-45, habitat='rouges', vide=60, serre=16, source='vérifié (rues, terrain, repères) ; rangées composées',
         trait='Les rangées de logements bas à toit rouge, le grand terrain au milieu, la mosquée et la pharmacie',
         h=[(34, N, N, 'R'), (-40, N, N, 'R'), (-190, N, N, 'R')], v=[(-80, N, N, 'T'), (79, -190, N, 'R')], blocs=(26, 32), bords=(24, 24, 16, 24), carrefour=(-80, -40), arrivee=(-60, -25),
-        ouvrages=[('terrain', 0, -115, 26, 18)], reperes=[('pharmacie', -60, -15), ('mosquee', 105, -107), ('etals', -100, 55), ('ecole', -110, -120)]),
+        ouvrages=[('terrain', 0, -115, 26, 18)], couleurs={'maison_etage': (0,)},
+        reperes=[('pharmacie', -60, -15), ('mosquee', 105, -107), ('etals', -100, 55), ('ecole', -110, -120), ('rouge', -40, 48), ('rouge', 20, 48), ('rouge', -30, 0), ('rouge', 30, 0), ('rouge', 100, 0), ('rouge', -30, -60), ('rouge', 40, -60), ('rouge', 100, -60)]),
 
     # ------------------------------------------------------------ Les cités. portail : la rue qui entre et le côté du plan.
     'abobo/grace': dict(
