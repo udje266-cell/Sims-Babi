@@ -102,13 +102,13 @@ namespace SimsBabi.Game
             }
             if (trip.Phase == TripPhase.Riding) return $"{Ui.Money(trip.Price)} à l'arrivée";
             string model = CarModel.Find(trip.ModelId)?.Name ?? "";
-            return trip.CarCommuneId != client.StreetCommuneId && trip.CarCommuneId.Length > 0 ? $"{model}, encore à {client.World.City.Find(trip.CarCommuneId).Name}" : $"{model}, à {Meters(client)} m";
+            return trip.CarCommuneId != client.StreetCommuneId && trip.CarCommuneId.Length > 0 ? $"Encore à {client.World.City.FindPlace(trip.CarCommuneId).Name}" : $"{model}, à {Meters(client)} m";
         }
 
         static string NextTo(OnlineClient client)
         {
             var way = Roads.Between(client.StreetCommuneId, client.Trip.TargetCommuneId);
-            return way.Count > 0 ? client.World.City.Find(way[0]).Name : "";
+            return way.Count > 0 ? client.World.City.FindPlace(way[0]).Name : "";
         }
 
         /// <summary>Distance qui compte : jusqu'au but pour le chauffeur, jusqu'à la voiture pour le client.</summary>

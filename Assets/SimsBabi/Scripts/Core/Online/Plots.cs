@@ -30,11 +30,14 @@ namespace SimsBabi.Core.Online
         const float Setback = 8f, Spacing = 13.5f, Room = 7f, LowHeight = 1.7f, FurthestDoor = 6f, SharedDoor = 2f;
         static readonly ConcurrentDictionary<string, List<Plot>> Known = new ConcurrentDictionary<string, List<Plot>>();
 
-        public static IReadOnlyList<Plot> Of(StreetMap street) => Known.GetOrAdd(street.CommuneId, _ => Find(street));
+        /// <summary>Dans un quartier ou une cité, ce sont les adresses à vendre, dans l'ordre des numéros.</summary>
+        public static IReadOnlyList<Plot> Of(StreetMap street) => Area.IsArea(street.CommuneId) ? AreaPlans.LotsOf(street.CommuneId) : Known.GetOrAdd(street.CommuneId, _ => Find(street));
 
         /// <summary>La parcelle qu'un joueur prend si elle est libre ; toujours la même, ou -1 s'il n'y en a pas dans cette rue.</summary>
         public static int FavoriteOf(StreetMap street, string playerId)
         {
+            // Une adresse s'achète : personne n'en a une sans la payer.
+            if (Area.IsArea(street.CommuneId)) return -1;
             // Calcul maison : GetHashCode change d'un appareil à l'autre.
             uint hash = 17;
             foreach (char letter in playerId) hash = hash * 31 + letter;
@@ -63,18 +66,24 @@ namespace SimsBabi.Core.Online
 
         static void Add(StreetMap street, List<Plot> plots, float x, float y, float yaw)
         {
+            if (HasRoom(street, x, y)) AddFront(street, plots, x, y, yaw, EdgeWidth, EdgeDepth, Setback - EdgeDepth / 2f + 0.6f);
+        }
+
+        /// <summary>Vrai si le décor pose un bâtiment à cet endroit, autour du plan : jamais sur une route, dans l'eau ou contre un autre.</summary>
+        public static bool HasRoom(StreetMap street, float x, float y)
+        {
             for (float dx = -Room; dx <= Room; dx += Room)
                 for (float dy = -Room; dy <= Room; dy += Room)
                 {
                     Ground ground = street.GroundAt(x + dx, y + dy);
-                    if (ground == Ground.Tarmac || StreetMap.IsSunken(ground) || ground == Ground.Sand) return;
+                    if (ground == Ground.Tarmac || StreetMap.IsSunken(ground) || ground == Ground.Sand) return false;
                 }
             foreach (StreetProp prop in street.Props)
             {
                 MapPoint local = prop.ToLocal(x, y);
-                if (Math.Abs(local.X) < prop.Size.X / 2f + Room && Math.Abs(local.Y) < prop.Size.Y / 2f + Room && prop.Size.Height > LowHeight) return;
+                if (Math.Abs(local.X) < prop.Size.X / 2f + Room && Math.Abs(local.Y) < prop.Size.Y / 2f + Room && prop.Size.Height > LowHeight) return false;
             }
-            AddFront(street, plots, x, y, yaw, EdgeWidth, EdgeDepth, Setback - EdgeDepth / 2f + 0.6f);
+            return true;
         }
 
         /// <summary>Cherche devant la façade, à partir de cet écart, un endroit où l'on peut aller à pied.</summary>

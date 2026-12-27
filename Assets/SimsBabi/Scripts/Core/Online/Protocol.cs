@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 28;
+        public const int Version = 30;
         public const int MaxPacketBytes = 16 * 1024;
         /// <summary>Longueur du prénom, et du nom de famille.</summary>
         public const int MaxNameLength = 14;
@@ -291,6 +291,14 @@ namespace SimsBabi.Core.Online
         WashDishes,
         /// <summary>Habiter avec un autre joueur. Text = ami à inviter ; puis Number = 1 pour accepter l'invitation, 0 pour refuser ; puis fin de la colocation.</summary>
         InviteFlatmate, AnswerFlatmate, EndFlat,
+        /// <summary>Voyage rapide depuis la rue. Text = commune, Number = 1 pour payer avec La Vague.</summary>
+        FastTravel,
+        /// <summary>UrImmobilier, à une adresse précise. Text = Lot.Id, Number = type du logement ou de la maison à construire, meublé ou non (Estate.Encode).</summary>
+        BuyLot,
+        /// <summary>Text = commune ou quartier : demande les adresses libres de tous les quartiers et cités de cette commune.</summary>
+        AskLots,
+        /// <summary>Changer de quartier dans la commune, à pied ou au volant. Text = commune, quartier ou cité ; Number = tranche.</summary>
+        GoToArea,
     }
 
     /// <summary>Un geste du corps. Les joueurs s'adressent les deux premiers ; les voisins rient ou se ferment.</summary>
@@ -315,7 +323,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Les relations avec les huit voisins, puis le geste d'un joueur vers un autre.</summary>
         Neighbours, Gesture,
         /// <summary>L'autre joueur avec qui l'on habite, et l'invitation reçue.</summary>
-        Flat }
+        Flat,
+        /// <summary>Les adresses libres des quartiers et des cités d'une commune (voir AreaSales).</summary>
+        Lots }
 
     public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 
@@ -376,7 +386,7 @@ namespace SimsBabi.Core.Online
         /// <summary>Niveau de recherche, de 0 à 3 (voir Law).</summary>
         public byte Wanted;
 
-        /// <summary>Commune où il habite ; vide sans logement.</summary>
+        /// <summary>Rue où il habite : sa commune, ou son quartier s'il y a une adresse ; vide sans logement.</summary>
         public string HomeId = "";
 
         /// <summary>Occupation en prison (PrisonActivity.Number), ou 0.</summary>
@@ -492,9 +502,9 @@ namespace SimsBabi.Core.Online
             Add(data.money).Add(data.dirtyMoney).Add(data.provisions).Add(data.gas).Add((byte)(data.studyField + 1)).Add((byte)data.lessonsDone);
             foreach (int diploma in data.diplomas) Add((byte)diploma);
             Add(data.rent).Add(data.deposit).Add(data.debt).Add((byte)data.unpaidMonths);
-            Add((byte)(data.isOwner ? 1 : 0)).Add(data.homePrice);
+            Add((byte)(data.isOwner ? 1 : 0)).Add(data.homePrice).Add(data.homeLot);
             writer.Write(data.stayUntil);
-            Add(data.siteCommuneId).Add((byte)data.siteHousing).Add((byte)data.siteStage);
+            Add(data.siteCommuneId).Add((byte)data.siteHousing).Add((byte)data.siteStage).Add(data.siteLot);
             writer.Write(data.worksUntil);
             Add((byte)data.extension);
             writer.Write(data.extensionUntil);
@@ -683,6 +693,7 @@ namespace SimsBabi.Core.Online
             if (facade.Id.Length == 0) return this;
             Add(facade.BusinessId);
             if (facade.IsBusiness) return Add(facade.Name);
+            Add((byte)facade.Stage);
             HouseGrid house = facade.House;
             Add(facade.Name).Add((byte)house.Width).Add((byte)house.Height).Add((byte)house.HighestLevel).Add(house.Roof).Add(house.Floors.Count);
             foreach (Cell cell in house.Floors) Add(Protocol.Encode(cell, house.IsRoom(cell) ? 0 : 1));
@@ -691,6 +702,17 @@ namespace SimsBabi.Core.Online
             {
                 WallLook look = house.LookOf(wall);
                 Add(Protocol.Encode(new Cell(wall.X, wall.Y, wall.Level), wall.Vertical ? 1 : 0)).Add((byte)((int)look.Kind | look.Style << 2)).Add(look.PaintA).Add(look.PaintB);
+            }
+            return this;
+        }
+
+        public PacketWriter Add(IReadOnlyList<AreaSales> sales)
+        {
+            Add((byte)sales.Count);
+            foreach (AreaSales sale in sales)
+            {
+                Add(sale.AreaId).Add((short)sale.Blocks).Add((byte)sale.Free.Count);
+                foreach (Lot lot in sale.Free) Add((short)lot.Block).Add((byte)lot.Number);
             }
             return this;
         }
@@ -708,6 +730,7 @@ namespace SimsBabi.Core.Online
         }
 
         public byte Byte() => reader.ReadByte();
+        public short Short() => reader.ReadInt16();
         public int Int() => reader.ReadInt32();
         public long Long() => reader.ReadInt64();
         public float Float() => reader.ReadSingle();
@@ -805,8 +828,8 @@ namespace SimsBabi.Core.Online
             {
                 totalMinutes = minutes, homeOpen = (access & 1) != 0, lendsBedAndShower = (access & 2) != 0, money = Int(), dirtyMoney = Int(), provisions = Int(), gas = Float(), studyField = Byte() - 1, lessonsDone = Byte(), diplomas = Diplomas(),
                 rent = Int(), deposit = Int(), debt = Int(), unpaidMonths = Byte(),
-                isOwner = Byte() == 1, homePrice = Int(), stayUntil = reader.ReadDouble(),
-                siteCommuneId = Text(), siteHousing = Byte(), siteStage = Byte(), worksUntil = reader.ReadDouble(),
+                isOwner = Byte() == 1, homePrice = Int(), homeLot = Text(), stayUntil = reader.ReadDouble(),
+                siteCommuneId = Text(), siteHousing = Byte(), siteStage = Byte(), siteLot = Text(), worksUntil = reader.ReadDouble(),
                 extension = Byte(), extensionUntil = reader.ReadDouble(),
                 main = new SaveData.Place { communeId = Text(), housing = Byte(), bill = Int(), parts = Byte() }, jobId = Text(), jobLevel = Int(), daysWorked = Int(),
                 wanted = Byte(), arrests = Byte(), recordUntilDay = Int(), clues = Float(), stolen = Int(), complaintDay = Int(), jailUntil = reader.ReadDouble(),
@@ -1044,6 +1067,7 @@ namespace SimsBabi.Core.Online
             var facade = new Facade { Plot = Byte(), Id = Text() };
             if (facade.Id.Length == 0) return facade;
             facade.BusinessId = Text();
+            if (!facade.IsBusiness) facade.Stage = (BuildStage)Byte();
             facade.Name = Text();
             if (facade.IsBusiness) return facade;
             var house = new HouseGrid(Byte(), Byte()) { HighestLevel = Byte(), Roof = Byte() };
@@ -1060,6 +1084,19 @@ namespace SimsBabi.Core.Online
             }
             facade.House = house;
             return facade;
+        }
+
+        public List<AreaSales> Sales(City city)
+        {
+            var sales = new List<AreaSales>();
+            for (int count = Byte(); count > 0; count--)
+            {
+                var sale = new AreaSales { AreaId = Text(), Blocks = Short() };
+                var area = (Area)city.FindPlace(sale.AreaId);
+                for (int free = Byte(); free > 0; free--) sale.Free.Add(new Lot(area, Short(), Byte()));
+                sales.Add(sale);
+            }
+            return sales;
         }
 
         public List<SimPose> Poses()

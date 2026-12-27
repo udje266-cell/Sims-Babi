@@ -23,6 +23,13 @@ namespace SimsBabi.Core.Online
             return plot >= 0 ? Plots.Of(street)[plot].Door : street.Spawn;
         }
 
+        /// <summary>La porte de ce joueur : à son adresse s'il en a une, sinon dans la rue de sa commune.</summary>
+        public static MapPoint HomeOf(World world, string playerId)
+        {
+            StreetMap street = StreetMap.Of(world.StreetId);
+            return world.StreetLot != null ? Plots.Of(street)[world.StreetLot.Number - 1].Door : Of(street, playerId);
+        }
+
         static List<MapPoint> Find(StreetMap street)
         {
             var doors = new List<MapPoint>();

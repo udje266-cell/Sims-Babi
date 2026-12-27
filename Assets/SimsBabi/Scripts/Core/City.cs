@@ -44,7 +44,7 @@ namespace SimsBabi.Core
     }
 
     /// <summary>Une commune et ses prix. Les loyers sont mensuels, en francs CFA.</summary>
-    public sealed class Commune
+    public class Commune
     {
         public string Id;
         public string Name;
@@ -83,6 +83,21 @@ namespace SimsBabi.Core
         {
             foreach (Commune commune in Communes)
                 if (commune.Id == id) return commune;
+            return null;
+        }
+
+        IReadOnlyList<Area> areas;
+
+        /// <summary>Les quartiers et les cités de toute la ville.</summary>
+        public IReadOnlyList<Area> Areas => areas ?? (areas = Quarters.Of(this));
+
+        /// <summary>Une commune, un quartier ou une cité ; null si le lieu n'existe pas.</summary>
+        public Commune FindPlace(string id)
+        {
+            Commune commune = Find(id);
+            if (commune != null) return commune;
+            foreach (Area area in Areas)
+                if (area.Id == id) return area;
             return null;
         }
 

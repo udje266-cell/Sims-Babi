@@ -88,7 +88,7 @@ namespace SimsBabi.Game
             y += 44f;
             var places = new List<Commune>();
             foreach (Commune commune in world.City.Communes)
-                if (commune.Id != client.StreetCommuneId) places.Add(commune);
+                if (commune.Id != Area.ParentId(client.StreetCommuneId)) places.Add(commune);
             int Steps(Commune commune) => Roads.Between(client.StreetCommuneId, commune.Id).Count;
             // Chez soi d'abord, puis du plus près au plus loin.
             places.Sort((a, b) => a == world.Commune ? -1 : b == world.Commune ? 1 : Steps(a) != Steps(b) ? Steps(a).CompareTo(Steps(b)) : string.CompareOrdinal(a.Name, b.Name));
@@ -140,7 +140,7 @@ namespace SimsBabi.Game
             Ui.Tab(page, new Rect(Pad, y, half, Ui.Touch), "La Vague", ridesWithWave, () => { ridesWithWave = true; Draw(); });
             Ui.Tab(page, new Rect(Pad + half + 10f, y, half, Ui.Touch), "Liquide", !ridesWithWave, () => { ridesWithWave = false; Draw(); });
             y += Ui.Touch + 14f;
-            PriceLine(ref y, "Départ", world.City.Find(client.StreetCommuneId).Name);
+            PriceLine(ref y, "Départ", world.City.FindPlace(client.StreetCommuneId).Name);
             PriceLine(ref y, "Arrivée", rideTo.Name);
             string reason = Fares.Reason(hour);
             if (reason.Length > 0) PriceLine(ref y, "Compris dans le prix", reason, Ui.GoldEdge);
@@ -188,7 +188,7 @@ namespace SimsBabi.Game
 
         string Headline(RemoteTrip ride) => TripHud.Headline(ride, world);
 
-        /// <summary>Le plan de la rue : les routes, l'eau, moi et la voiture.</summary>
+        /// <summary>La carte de la commune, moi et la voiture.</summary>
         void DrawMap(RemoteTrip ride, float y)
         {
             Image frameBox = Ui.Box(page, new Rect(Pad, y, Column, MapHeight), StreetPlan.Land);
@@ -196,9 +196,10 @@ namespace SimsBabi.Game
             myDot = carDot = null;
             if (!client.IsInStreet && !ride.IsDelivery) return;
             plan = new StreetPlan(frameBox.transform, new Vector2(Column, MapHeight), StreetMap.Of(ride.IsDelivery ? ride.To : client.StreetCommuneId));
-            if (ride.TargetCommuneId == plan.CommuneId) plan.Move(plan.AddDot(DotSize, Ui.GoldEdge), ride.Target);
+            if (ride.TargetCommuneId == plan.CommuneId) plan.Move(plan.AddDot(DotSize, Ui.GoldEdge, "drapeau"), ride.Target);
             carDot = plan.AddDot(ride.IsDelivery ? DotSize + 8f : DotSize, Ui.Accent, ride.IsDelivery ? "moto" : "voiture");
-            myDot = plan.AddDot(DotSize, Color.white);
+            // Bleu : le blanc se perdait sur les trottoirs clairs.
+            myDot = plan.AddDot(DotSize, new Color(0.08f, 0.36f, 0.86f));
             TickRide();
         }
 

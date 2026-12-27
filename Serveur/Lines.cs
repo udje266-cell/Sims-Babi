@@ -50,7 +50,7 @@ namespace SimsBabi.Server
         {
             Car car = player.Car;
             string problem = car == null || car.Driver != player || !car.Model.IsWork ? "Prends d'abord le volant d'un gbaka ou d'un woro-woro"
-                : car.Garage.IsRentOver ? "Ta journée de location est finie" : player.IsChased ? "Personne ne monte : la police te suit" : null;
+                : car.Garage.IsRentOver ? "Ta journée de location est finie" : car.District.Area != null ? "Les lignes partent du centre de la commune" : player.IsChased ? "Personne ne monte : la police te suit" : null;
             if (problem != null)
             {
                 player.Notify(problem + ".");

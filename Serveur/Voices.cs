@@ -73,7 +73,12 @@ namespace SimsBabi.Server
             meters = 0;
             if (player.Call != null && player.Call.AnsweredAt > 0) return "appel-" + player.Call.VoiceId;
             meters = Protocol.VoiceMeters;
-            if (player.Instance != null) return $"rue-{player.District.Commune.Id}-{player.Instance.Number}";
+            if (player.Instance != null)
+            {
+                // Pas de barre dans un nom de salon.
+                string street = player.District.Area != null ? $"{player.District.Commune.Id.Replace('/', '.')}.{player.District.Block}" : player.District.Commune.Id;
+                return $"rue-{street}-{player.Instance.Number}";
+            }
             Player host = player.Host ?? player;
             if (player.Host == null && player.Account.World.VisitorCount == 0) return "";
             // Bloqué par quelqu'un de la maison : il ne l'entend plus et n'est plus entendu.

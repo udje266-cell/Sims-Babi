@@ -36,6 +36,7 @@ namespace SimsBabi.Server
         /// <summary>Ami chez qui il est en visite, et la commune de cette maison ; null sinon.</summary>
         public Player Host;
         public Commune HostCommune;
+        public int HostBlock = 1;
         public Walk Walk;
 
         /// <summary>Chaise de maquis (rang dans StreetMap.Seats), ou RemotePlayer.NoSeat.</summary>

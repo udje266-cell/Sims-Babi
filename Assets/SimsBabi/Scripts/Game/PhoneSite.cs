@@ -21,8 +21,8 @@ namespace SimsBabi.Game
             OfferButtons("Acheter", world.WhyCannotBuyLand(offer.Commune, offer.Type), () => Go(ShowLandConfirm));
         }
 
-        void ShowLandConfirm() => Confirm("Acheter ce terrain ?", $"{ShortLabel(offer.Type)} à construire, {offer.Commune.Name}", offer.Price,
-            "Tu gardes ton logement pendant les travaux. Ils durent cinq jours de jeu, et chaque étape se paie avant de commencer.", "Acheter", () => client.Do(ActionKind.BuyLand, offer.Commune.Id, (int)offer.Type));
+        void ShowLandConfirm() => Confirm("Acheter ce terrain ?", $"{ShortLabel(offer.Type)} à construire, {OfferPlace}", offer.Price,
+            "Tu gardes ton logement pendant les travaux. Ils durent cinq jours de jeu, et chaque étape se paie avant de commencer.", "Acheter", () => client.Do(offer.Lot != null ? ActionKind.BuyLot : ActionKind.BuyLand, offer.Lot != null ? offer.Lot.Id : offer.Commune.Id, (int)offer.Type));
 
         void ShowSellLandConfirm() => Confirm("Vendre le terrain ?", $"{ShortLabel(world.SiteHousing)}, {world.SiteCommune.Name}", world.SiteResale,
             "L'agence reprend le terrain et les travaux déjà payés, un peu moins cher.", "Vendre", () => client.Do(ActionKind.SellLand));
@@ -43,7 +43,7 @@ namespace SimsBabi.Game
             BuildStage done = world.SiteStage;
             Ui.Picture(page, new Rect(Pad, y, Column, 214f), done == BuildStage.Finished ? PhotoOf(world.SiteHousing, false) : $"chantier_{(int)done}");
             y += 222f;
-            Ui.Label(page, new Rect(Pad + 6f, y, Column, 44f), $"{ShortLabel(world.SiteHousing)}, {world.SiteCommune.Name}", Ui.Heading);
+            Ui.Label(page, new Rect(Pad + 6f, y, Column, 44f), $"{ShortLabel(world.SiteHousing)}, {(world.SiteLot != null ? world.SiteLot.Area.Name : world.SiteCommune.Name)}", Ui.Heading);
             y += 50f;
             for (var stage = BuildStage.Land; stage <= BuildStage.Finished; stage++)
             {

@@ -16,7 +16,8 @@ namespace SimsBabi.Server
         {
             World world = player.Account.World;
             player.HouseVersion = world.HomeVersion;
-            bool livesHere = world.HasHome && !world.IsStaying;
+            // Une maison qui a une adresse se montre là-bas (voir Lots.cs).
+            bool livesHere = world.HasHome && !world.IsStaying && world.HomeLot == null;
             if (player.Street != null && (!livesHere || world.Commune != player.StreetCommune)) HideHouse(player);
             if (livesHere && player.Instance != null && player.Instance != player.Street && player.District.Commune == world.Commune) TakePlot(player);
             if (player.Street == null) return;
@@ -71,15 +72,25 @@ namespace SimsBabi.Server
         }).ToArray();
 
         /// <summary>Toutes les maisons de la rue, pour celui qui arrive.</summary>
-        static void SendHouses(Player player)
+        void SendHouses(Player player)
         {
+            if (player.District.Area != null)
+            {
+                SendLotHouses(player);
+                return;
+            }
             foreach (Player owner in player.Instance.Houses.Values)
                 if (owner.ShownHouse != null && CanSee(player, owner)) player.Connection?.Send(owner.ShownHouse);
         }
 
         /// <summary>Après un blocage ou un pardon : montre ou cache la maison de l'un dans la rue de l'autre.</summary>
-        static void ShowHouseTo(Player owner, Player viewer)
+        void ShowHouseTo(Player owner, Player viewer)
         {
+            if (viewer.Instance != null && viewer.District.Area != null)
+            {
+                SendLotHouses(viewer);
+                return;
+            }
             if (owner.Street == null || viewer.Instance != owner.Street || owner.ShownHouse == null) return;
             if (CanSee(owner, viewer)) viewer.Connection?.Send(owner.ShownHouse);
             else viewer.Send(EmptyPlot(owner.Plot));

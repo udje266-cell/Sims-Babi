@@ -1946,6 +1946,62 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
+        public void Map_ShowsTheUsefulPlaces_OfEveryCommune()
+        {
+            foreach (Commune commune in Abidjan.City.Communes)
+            {
+                Online.StreetMap street = Online.StreetMap.Of(commune.Id);
+                IReadOnlyList<Online.Spot> spots = Online.Spots.Of(commune.Id);
+                int CountOf(Online.SpotKind kind)
+                {
+                    int count = 0;
+                    foreach (Online.Spot spot in spots)
+                        if (spot.Kind == kind) count++;
+                    return count;
+                }
+                Assert.GreaterOrEqual(CountOf(Online.SpotKind.Agency), Operator.All.Count, commune.Id);
+                Assert.Greater(CountOf(Online.SpotKind.Wave), 0, commune.Id);
+                Assert.Greater(CountOf(Online.SpotKind.Food), 0, commune.Id);
+                Assert.Greater(CountOf(Online.SpotKind.Place), 0, commune.Id);
+                foreach (Online.Spot spot in spots)
+                {
+                    string name = $"{commune.Id}, {spot.Name}";
+                    Assert.IsTrue(spot.Mark.X >= 0f && spot.Mark.X <= street.Width && spot.Mark.Y >= 0f && spot.Mark.Y <= street.Depth, name);
+                    // Le GPS y mène : une voiture peut s'arrêter à quelques pas.
+                    Assert.Less(Online.StreetMap.Distance(Online.Roads.Of(commune.Id).ParkNear(spot.Front).Place, spot.Front), 40f, name);
+                }
+            }
+        }
+
+        [Test]
+        public void RouteLine_StaysOnTheRoad_AndIsStraightOnAStraightRoad()
+        {
+            foreach (Commune commune in Abidjan.City.Communes)
+            {
+                Online.StreetMap street = Online.StreetMap.Of(commune.Id);
+                Online.Roads roads = Online.Roads.Of(commune.Id);
+                foreach (Online.RoadExit exit in roads.Exits)
+                {
+                    // Le GPS ne choisit jamais une sortie que la chaussée n'atteint pas.
+                    if (!exit.IsOnRoad) continue;
+                    string name = $"{commune.Id} vers {exit.To}";
+                    MapPoint[] path = roads.RouteOut(street.Spawn, exit);
+                    MapPoint[] line = Online.RouteLine.Of(street, roads, path, roads.KeepRight(path, CarModel.All[0], true));
+                    Assert.Greater(line.Length, 1, name);
+                    for (int i = 0; i < line.Length; i++)
+                    {
+                        bool isInside = line[i].X >= 0f && line[i].X < street.Width && line[i].Y >= 0f && line[i].Y < street.Depth;
+                        Assert.IsTrue(!isInside || roads.IsTarmac(line[i].X, line[i].Y), name);
+                        if (i > 0) Assert.Less(Online.StreetMap.Distance(line[i - 1], line[i]), 2.1f, name);
+                    }
+                    // Une fois sur la route de sortie, plus aucun écart.
+                    MapPoint end = line[line.Length - 1], before = line[line.Length - 5];
+                    Assert.Less(System.Math.Min(System.Math.Abs(end.X - before.X), System.Math.Abs(end.Y - before.Y)), 0.01f, name);
+                }
+            }
+        }
+
+        [Test]
         public void Kitchens_AreInEveryCommune_AndReadTheirMenu()
         {
             foreach (Commune commune in Abidjan.City.Communes)
@@ -2060,6 +2116,16 @@ namespace SimsBabi.Core.Tests
                     Assert.Less(Online.StreetMap.Distance(car.Place, roads.ParkNear(place).Place), 6f, $"{commune.Id}, depuis {exit.To}");
                 }
             }
+        }
+
+        [Test]
+        public void WideVan_NeverStandsAcrossAPost()
+        {
+            // À Adjamé, un étal d'un mètre de large : un gbaka se glissait par-dessus et y restait coincé.
+            CarModel van = CarModel.Find("gbaka");
+            Online.Roads roads = Online.Roads.Of("adjame");
+            for (float x = 49f; x <= 51f; x += 0.05f)
+                Assert.IsFalse(roads.IsClear(new Online.CarState { X = x, Y = 4f, Heading = 180f }, van.HalfWidth, van.HalfLength), $"x = {x}");
         }
 
         [Test]

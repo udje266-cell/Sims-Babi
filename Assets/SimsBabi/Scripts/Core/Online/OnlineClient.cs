@@ -82,6 +82,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Nom de la rue où l'on est ; vide à la maison.</summary>
         public string InstanceName { get; private set; } = "";
         public string StreetCommuneId { get; private set; } = "";
+
+        /// <summary>La tranche, dans une cité ou un quartier.</summary>
+        public int StreetBlock { get; private set; } = 1;
         public bool IsInStreet => InstanceName.Length > 0;
 
         /// <summary>Ami chez qui l'on est en visite, sa maison (à lire seulement) et son apparence ; vide et null sinon.</summary>
@@ -110,6 +113,18 @@ namespace SimsBabi.Core.Online
         /// <summary>Maisons des voisins, par parcelle (Plots.Of), et un nombre qui augmente quand l'une change.</summary>
         public IReadOnlyDictionary<int, Facade> Facades => facades;
         public int FacadesVersion { get; private set; }
+
+        /// <summary>Ce qui se vend dans les quartiers et les cités de la dernière commune demandée (ActionKind.AskLots), et un nombre qui augmente quand la réponse arrive.</summary>
+        public IReadOnlyList<AreaSales> Sales { get; private set; } = Array.Empty<AreaSales>();
+        public int SalesVersion { get; private set; }
+
+        /// <summary>Null tant que le serveur n'a pas répondu pour ce quartier.</summary>
+        public AreaSales SalesOf(string areaId)
+        {
+            foreach (AreaSales sale in Sales)
+                if (sale.AreaId == areaId) return sale;
+            return null;
+        }
 
         /// <summary>Voitures de la rue, par propriétaire.</summary>
         public IReadOnlyDictionary<string, RemoteCar> Cars => cars;
@@ -474,6 +489,11 @@ namespace SimsBabi.Core.Online
                     else facades.Remove(facade.Plot);
                     FacadesVersion++;
                     break;
+                case ServerMessage.Lots:
+                    packet.Text();
+                    Sales = packet.Sales(Abidjan.City);
+                    SalesVersion++;
+                    break;
                 case ServerMessage.CarHere:
                     string owner = packet.Text();
                     bool isKnown = cars.TryGetValue(owner, out RemoteCar shown);
@@ -533,6 +553,7 @@ namespace SimsBabi.Core.Online
                 case ServerMessage.Place:
                     InstanceName = packet.Text();
                     StreetCommuneId = packet.Text();
+                    StreetBlock = packet.Short();
                     HostId = packet.Text();
                     // Toujours une copie neuve : le serveur renvoie toute la maison à l'entrée.
                     HostHome = HostId.Length > 0 ? new World(Abidjan.City, packet.Text(), 0) : null;

@@ -75,6 +75,7 @@ namespace SimsBabi.Game
             Screen.autorotateToLandscapeLeft = Screen.autorotateToLandscapeRight = true;
 
             Shop.Load(Resources.Load<TextAsset>("commerces").text);
+            AreaFile.Load(Resources.Load<TextAsset>("quartiers").text);
             shapes = new Shapes(baseMaterial);
             gameCamera.fieldOfView = 42f;
             cameraRig = gameCamera.gameObject.AddComponent<CameraRig>();
@@ -490,6 +491,7 @@ namespace SimsBabi.Game
             streetHud.Places.Tick(gameCamera, labelScale);
             streetHud.Kiosks.Tick(gameCamera, labelScale);
             streetHud.Doors.Tick(gameCamera, labelScale);
+            streetHud.Lots.Tick(gameCamera, labelScale);
             streetHud.Cars.Tick(gameCamera, labelScale);
             streetHud.Trips.Tick(gameCamera, labelScale);
         }

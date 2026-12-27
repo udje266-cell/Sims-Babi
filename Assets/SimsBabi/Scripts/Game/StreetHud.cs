@@ -33,10 +33,13 @@ namespace SimsBabi.Game
         public PlaceMenu Places { get; }
         public KioskMenu Kiosks { get; }
         public DoorMenu Doors { get; }
+        public LotMenu Lots { get; }
         public CarMenu Cars { get; }
         public TripHud Trips { get; }
         readonly DriveHud driving;
         readonly TravelMenu travel;
+        readonly AreaMenu areas;
+        readonly TravelMap map;
         readonly DeskScreen desk;
         readonly FishScreen fishing;
         readonly VoiceLine voice;
@@ -97,9 +100,18 @@ namespace SimsBabi.Game
             leaveDock = leave.gameObject;
             Ui.DockButton(leave, 0, "Rue", "carte", () => client.Do(ActionKind.GoOut));
 
-            RectTransform auto = Ui.Dock(root, 1f, -Ui.Margin - Ui.DockWidth(4) - 12f, 1);
+            RectTransform auto = Ui.Dock(root, 1f, -Ui.Margin - Ui.DockWidth(4) - 12f, 2);
             carDock = auto.gameObject;
-            Ui.DockButton(auto, 0, "Trajet", "voiture", () =>
+            Ui.DockButton(auto, 0, "Carte", "carte", () =>
+            {
+                CloseCard();
+                friends.Close();
+                Cars.Close();
+                travel.Close();
+                areas.Close();
+                map.Open();
+            });
+            Ui.DockButton(auto, 1, "Trajet", "voiture", () =>
             {
                 CloseCard();
                 friends.Close();
@@ -112,12 +124,15 @@ namespace SimsBabi.Game
             Kiosks = new KioskMenu(outside, client);
             Doors = new DoorMenu(outside, client, openBusiness);
             Places = new PlaceMenu(outside, client, shapes);
+            Lots = new LotMenu(outside, client);
             Cars = new CarMenu(outside, client);
-            driving = new DriveHud(outside, client);
-            travel = new TravelMenu(outside, client, Cars);
+            areas = new AreaMenu(outside, client);
+            driving = new DriveHud(outside, client, areas);
+            travel = new TravelMenu(outside, client, Cars, areas);
             Trips = new TripHud(outside, client, openRides);
             desk = new DeskScreen(outside, client);
             fishing = new FishScreen(outside, client);
+            map = new TravelMap(outside, client);
             friends = new FriendsPanel(root, client, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 144f), friend => ShowPlayer(friend.Id, friend.Name), null);
             bag = new BagPanel(root, client);
             client.ChatReceived += (author, text) =>
@@ -235,6 +250,7 @@ namespace SimsBabi.Game
                 CloseCard();
                 Cars.Close();
                 travel.Close();
+                areas.Close();
                 friends.Close();
                 bag.Close();
             }
@@ -243,14 +259,16 @@ namespace SimsBabi.Game
             purse.Tick(life, now);
             law.Tick(life);
             driving.Tick();
+            areas.Tick();
             desk.Tick();
             fishing.Tick();
             // Au volant, ni téléphone ni clavier : les pédales prennent leur place. Au guichet et à la pêche non plus.
             bool isBusy = client.IsDriving || client.IsDeskOpen || fishing.IsBusy, isFree = life == null || !life.Law.IsJailed;
             if (freeDock.activeSelf != (isFree && !isBusy)) freeDock.SetActive(isFree && !isBusy);
             // Ni dans un magasin ni dans un commissariat : on y entre à pied.
-            bool canTravel = isFree && client.IsInStreet && client.MyCar == null && !isBusy && Abidjan.City.Find(client.StreetCommuneId) != null;
+            bool canTravel = isFree && client.IsInStreet && client.MyCar == null && !isBusy && Abidjan.City.FindPlace(client.StreetCommuneId) != null;
             if (carDock.activeSelf != canTravel) carDock.SetActive(canTravel);
+            map.Tick(canTravel);
             // Quand on se parle de vive voix, la discussion écrite se range derrière son bouton.
             bool isChatShown = !isBusy && (isWriting || !voice.IsAvailable || !voice.HearsAround);
             if (chat.Root.activeSelf != isChatShown) chat.Root.SetActive(isChatShown);

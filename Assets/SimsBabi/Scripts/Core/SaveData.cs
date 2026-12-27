@@ -186,6 +186,9 @@ namespace SimsBabi.Core
         /// <summary>Logement acheté et son prix, puis fin du séjour en résidence ou 0 (voir Estate).</summary>
         public bool isOwner;
         public int homePrice;
+
+        /// <summary>Adresse du logement et du terrain dans une cité ou un quartier (Lot.Id), ou vide.</summary>
+        public string homeLot = "", siteLot = "";
         public double stayUntil;
         /// <summary>Terrain et chantier (voir Land).</summary>
         public string siteCommuneId = "";

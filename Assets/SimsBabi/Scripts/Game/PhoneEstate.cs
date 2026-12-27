@@ -22,6 +22,9 @@ namespace SimsBabi.Game
             public Commune Commune;
             public HousingType Type;
             public int Price;
+
+            /// <summary>L'adresse précise, dans une cité ou un quartier ; null pour un logement quelque part dans la commune.</summary>
+            public Lot Lot;
         }
 
         int estateTab, nights = 1;
@@ -39,7 +42,7 @@ namespace SimsBabi.Game
         int EstateBudget => IsStayTab ? world.Funds : world.BuyingBudget;
 
         static string PhotoOf(HousingType type, bool furnished) => $"logement_{(int)type}_{(furnished ? "meuble" : "vide")}";
-        static string ShortLabel(HousingType type) => type == HousingType.Studio ? "Studio" : Housing.Label(type);
+        internal static string ShortLabel(HousingType type) => type == HousingType.Studio ? "Studio" : Housing.Label(type);
 
         void ShowEstate()
         {
@@ -69,6 +72,16 @@ namespace SimsBabi.Game
             if (!IsStayTab && !IsLand)
             {
                 ShowMansionsCard(y);
+                y += Ui.Touch + 10f;
+            }
+            if (!IsStayTab)
+            {
+                Ui.Button(page, new Rect(Pad, y, Column, Ui.Touch), "Cités et terrains", Ui.GoldEdge, () =>
+                {
+                    areaCommune = wantedCommune ?? world.Commune ?? world.City.Communes[0];
+                    client.Do(ActionKind.AskLots, areaCommune.Id);
+                    Go(ShowAreas);
+                }, Ui.Small, "maison");
                 y += Ui.Touch + 10f;
             }
 
@@ -175,14 +188,14 @@ namespace SimsBabi.Game
         void ShowOffer()
         {
             bool isStay = IsStayTab, furnished = isStay || IsFurnished;
-            Head(offer.Commune.Name, EstateColor);
+            Head(offer.Lot != null ? offer.Lot.Area.Name : offer.Commune.Name, EstateColor);
             // Un séjour a une ligne de plus à montrer : la durée.
             float y = TitleHeight, photo = isStay ? 176f : Column * PhotoRatio;
             Ui.Picture(page, new Rect(Pad, y, Column, photo), PhotoOf(offer.Type, furnished));
             y += photo + 8f;
             int rooms = Estate.Rooms(offer.Type);
             Ui.Label(page, new Rect(Pad + 6f, y, Column, 44f), IsLand ? "Terrain et plan" : $"{ShortLabel(offer.Type)}{(furnished ? ", meublé" : ", vide")}", Ui.Heading);
-            Ui.Label(page, new Rect(Pad + 6f, y + 46f, Column, 38f), isStay ? $"{Estate.Area(offer.Type)} m². 1 nuit = 1 heure réelle"
+            Ui.Label(page, new Rect(Pad + 6f, y + 46f, Column, 38f), offer.Lot != null ? $"{PlaceIn(offer.Lot)}, {Estate.Area(offer.Type)} m²" : isStay ? $"{Estate.Area(offer.Type)} m². 1 nuit = 1 heure réelle"
                 : $"{Estate.Area(offer.Type)} m², {rooms} pièce{(rooms > 1 ? "s" : "")} et salle d'eau", Ui.Small, Ui.Muted);
             y += 92f;
             if (isStay) ShowStayPrice(y);
@@ -217,12 +230,12 @@ namespace SimsBabi.Game
             if (world.IsOwner) PriceLine(ref y, "Reprise du mien", "−" + Ui.Money(world.HomeResale), Ui.Gain);
             else PriceLine(ref y, "Loyer évité", Ui.Money(offer.Commune.Rent(offer.Type)) + " / mois", Ui.Gain);
             PriceLine(ref y, "J'ai", Ui.Money(world.BuyingBudget));
-            OfferButtons("Acheter", world.WhyCannotBuyHome(offer.Commune, offer.Type, IsFurnished), () => Go(ShowBuyConfirm));
+            OfferButtons("Acheter", world.WhyCannotBuyHome(offer.Commune, offer.Type, IsFurnished, offer.Lot), () => Go(ShowBuyConfirm));
         }
 
-        void ShowBuyConfirm() => Confirm("Acheter ce logement ?", $"{LabelOf(offer)}, {offer.Commune.Name}", offer.Price,
+        void ShowBuyConfirm() => Confirm("Acheter ce logement ?", $"{LabelOf(offer)}, {OfferPlace}", offer.Price,
             world.IsOwner ? $"L'agence reprend l'actuel pour {Ui.Money(world.HomeResale)}. Tes meubles y sont revendus." : "Tes meubles actuels sont revendus et ta caution t'est rendue.",
-            "Acheter", () => client.Do(ActionKind.BuyHome, offer.Commune.Id, Estate.Encode(offer.Type, IsFurnished ? 1 : 0)));
+            "Acheter", () => client.Do(offer.Lot != null ? ActionKind.BuyLot : ActionKind.BuyHome, offer.Lot != null ? offer.Lot.Id : offer.Commune.Id, Estate.Encode(offer.Type, IsFurnished ? 1 : 0)));
 
         void ShowSellConfirm() => Confirm("Vendre mon logement ?", $"{HomeLabel}, {world.MainCommune.Name}", world.HomeResale,
             "Tes meubles sont revendus avec. Il te faudra tout de suite un autre logement.", "Vendre", () => client.Do(ActionKind.SellHome));
@@ -231,7 +244,7 @@ namespace SimsBabi.Game
         {
             Head("Confirmer", color ?? EstateColor);
             Ui.Label(page, new Rect(Pad, TitleHeight + 60f, Column, 50f), question, Ui.Body, null, TextAnchor.MiddleCenter);
-            Ui.Label(page, new Rect(Pad, TitleHeight + 116f, Column, 44f), what, Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
+            Ui.Label(page, new Rect(Pad, TitleHeight + 112f, Column, 64f), what, Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
             Ui.Label(page, new Rect(Pad, TitleHeight + 176f, Column, 70f), Ui.Money(amount), Ui.Title, Ui.GoldEdge, TextAnchor.MiddleCenter);
             Ui.Label(page, new Rect(Pad + 16f, TitleHeight + 270f, Column - 32f, 160f), consequence, Ui.Small, Ui.Muted, TextAnchor.UpperCenter);
             float bottom = Height - 2f * Edge - StatusHeight - Ui.Touch - 14f;
@@ -300,7 +313,7 @@ namespace SimsBabi.Game
             if (world.HasSite)
             {
                 Image site = Ui.Button(page, new Rect(Pad, y, Column, Ui.Touch), null, Ui.Card, () => Go(ShowSite));
-                Ui.Label(site.transform, new Rect(20f, 6f, Column - 90f, 42f), $"Mon chantier, {world.SiteCommune.Name}", Ui.Small);
+                Ui.Label(site.transform, new Rect(20f, 6f, Column - 90f, 42f), $"Mon chantier, {(world.SiteLot != null ? world.SiteLot.Area.Name : world.SiteCommune.Name)}", Ui.Small);
                 Ui.Label(site.transform, new Rect(20f, 46f, Column - 90f, 38f), SiteState, Ui.Small, Ui.GoldEdge);
                 Ui.Icon(site.transform, new Rect(Column - 58f, 28f, 36f, 36f), "suivant");
                 y += Ui.Touch + 10f;
@@ -313,7 +326,7 @@ namespace SimsBabi.Game
             }
             Ui.Label(page, new Rect(Pad + 6f, y, Column, 44f), $"{HomeLabel}, {commune.Name}", Ui.Heading);
             ShowEquipment(page, Pad + Column, y + 50f, world.MainParts);
-            Ui.Label(page, new Rect(Pad + 6f, y + 46f, Column, 38f), world.IsOwner ? "Il est à toi" : world.Rent > 0 ? "En location" : "Chez un parent", Ui.Small, Ui.Muted);
+            Ui.Label(page, new Rect(Pad + 6f, y + 46f, Column, 38f), world.HomeLot != null ? world.HomeLot.Address : world.IsOwner ? "Il est à toi" : world.Rent > 0 ? "En location" : "Chez un parent", Ui.Small, Ui.Muted);
             y += 96f;
             if (world.IsOwner) PriceLine(ref y, "Valeur", Ui.Money(world.HomeResale), Ui.GoldEdge);
             else PriceLine(ref y, "Loyer", Ui.Money(world.Rent));

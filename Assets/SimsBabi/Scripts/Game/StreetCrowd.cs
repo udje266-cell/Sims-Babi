@@ -25,7 +25,7 @@ namespace SimsBabi.Game
 
         public void Initialize(string communeId, Shapes shapes)
         {
-            commune = Abidjan.City.Find(communeId);
+            commune = Abidjan.City.FindPlace(communeId);
             // La cour de la prison n'est pas une commune.
             if (commune == null) return;
             foreach (Passer passer in Passers.Of(commune))

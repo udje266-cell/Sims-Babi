@@ -30,8 +30,6 @@ namespace SimsBabi.Server
         public Pilot Pilot;
         public byte PilotColor;
 
-        /// <summary>Depuis quand quelqu'un lui barre la route, ou 0.</summary>
-        public long HeldSince;
         public long NextSend;
 
         /// <summary>Voiture de la circulation : ni propriétaire ni chauffeur visible. Vide pour les autres.</summary>
@@ -44,6 +42,9 @@ namespace SimsBabi.Server
         /// <summary>Gbaka ou woro-woro en ligne, ou null.</summary>
         public Line Line;
         public long CloseSince, NextPath;
+
+        /// <summary>Voiture du jeu : depuis quand quelqu'un sur la chaussée l'arrête, ou 0.</summary>
+        public long HeldSince;
         public MapPoint Aim;
 
         /// <summary>La course UriGo en cours, ou null.</summary>
@@ -115,7 +116,7 @@ namespace SimsBabi.Server
         }
 
         /// <summary>Là où l'on est, ou sa commune quand on est à la maison.</summary>
-        static string PlaceIdOf(Player player) => player.Instance != null ? player.District.Commune.Id : player.Account.World.Commune?.Id ?? "";
+        static string PlaceIdOf(Player player) => player.Instance != null ? Area.ParentId(player.District.Commune.Id) : player.Account.World.Commune?.Id ?? "";
 
         static bool CanWorkHere(Player player, CarModel model)
         {
@@ -140,7 +141,7 @@ namespace SimsBabi.Server
         {
             if (player.Account.World.Garage.Car == null || player.Instance == null || !IsOutside(player)) return;
             string station = player.Account.World.Garage.LineCommuneId;
-            if (station.Length > 0 && station != player.District.Commune.Id)
+            if (station.Length > 0 && station != Area.ParentId(player.District.Commune.Id))
             {
                 player.Notify($"Ton woro-woro reste à {player.Account.World.City.Find(station).Name}.");
                 return;
@@ -433,7 +434,7 @@ namespace SimsBabi.Server
             MoveCar(car, exit.To, Roads.Of(exit.To).ArriveFrom(car.District.Commune.Id, Math.Min(car.State.Speed, SpeedingSpeed)));
         }
 
-        void MoveCar(Car car, string to, CarState arrived)
+        void MoveCar(Car car, string to, CarState arrived, int block = 1)
         {
             Instance left = car.Instance;
             string from = car.District.Commune.Id;
@@ -450,7 +451,7 @@ namespace SimsBabi.Server
             }
             PutAwayForgotten(left);
 
-            car.District = DistrictOf(to);
+            car.District = DistrictOf(to, block);
             car.Instance = car.District.Choose(riders[0].Account);
             car.State = arrived;
             car.Time = Now;
@@ -471,7 +472,7 @@ namespace SimsBabi.Server
             {
                 Broadcast(rider, Here(rider));
                 SendPlace(rider);
-                rider.Notify($"Bienvenue à {car.District.Commune.Name}.");
+                rider.Notify(car.District.Area != null ? $"Te voilà ici : {car.District.NameOf(car.Instance)}." : $"Bienvenue à {car.District.Commune.Name}.");
             }
         }
 

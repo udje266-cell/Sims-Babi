@@ -20,7 +20,7 @@ namespace SimsBabi.Server
             if (world.HasHome) world.SetOutside(false);
             else
             {
-                Commune last = player.District != null ? world.City.Find(player.District.Commune.Id) : null;
+                Commune last = player.District != null ? world.City.Find(Area.ParentId(player.District.Commune.Id)) : null;
                 District district = DistrictOf((last ?? world.City.Communes[0]).Id);
                 Enter(player, district, district.Choose(player.Account));
             }

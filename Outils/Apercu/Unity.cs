@@ -21,6 +21,7 @@ namespace UnityEngine
         public static int Clamp(int v, int a, int b) => v < a ? a : v > b ? b : v;
         public static float Clamp01(float v) => Clamp(v, 0f, 1f);
         public static float Lerp(float a, float b, float t) => a + (b - a) * Clamp01(t);
+        public static float DeltaAngle(float a, float b) => ((b - a + 180f) % 360f + 360f) % 360f - 180f;
         public static float InverseLerp(float a, float b, float v) => Clamp01((v - a) / (b - a));
         public static float Exp(float v) => MathF.Exp(v);
         public static float Ceil(float v) => MathF.Ceiling(v);
@@ -46,6 +47,7 @@ namespace UnityEngine
         public static Vector2 zero => default;
         public static Vector2 one => new(1, 1);
         public Vector2 normalized => magnitude > 1e-6f ? this / magnitude : zero;
+        public static float Dot(Vector2 a, Vector2 b) => a.x * b.x + a.y * b.y;
         public static Vector2 Min(Vector2 a, Vector2 b) => new(MathF.Min(a.x, b.x), MathF.Min(a.y, b.y));
         public static Vector2 Max(Vector2 a, Vector2 b) => new(MathF.Max(a.x, b.x), MathF.Max(a.y, b.y));
         public static Vector2 operator -(Vector2 a) => new(-a.x, -a.y);
@@ -177,6 +179,7 @@ namespace UnityEngine
         public Rect(float x, float y, float width, float height) { this.x = x; this.y = y; this.width = width; this.height = height; }
         public Rect(Vector2 position, Vector2 size) : this(position.x, position.y, size.x, size.y) { }
         public Vector2 size => new(width, height);
+        public Vector2 min => new(x, y);
         public Vector2 center => new(x + width / 2f, y + height / 2f);
         public float xMin => x; public float yMin => y; public float xMax => x + width; public float yMax => y + height;
         public bool Contains(Vector2 p) => p.x >= x && p.x <= xMax && p.y >= y && p.y <= yMax;
@@ -674,8 +677,9 @@ namespace UnityEngine.UI
         }
     }
     public class RawImage : Graphic { public Texture texture; }
-    public class ScrollRect : Behaviour { public RectTransform viewport, content; public bool horizontal, vertical; public float scrollSensitivity; }
+    public class ScrollRect : Behaviour { public enum MovementType { Unrestricted, Elastic, Clamped } public RectTransform viewport, content; public bool horizontal, vertical; public float scrollSensitivity; public MovementType movementType; }
     public class RectMask2D : Behaviour { }
+    public class Mask : Behaviour { public bool showMaskGraphic = true; }
     public class Shadow : Behaviour { public Color effectColor; public Vector2 effectDistance; }
     public class Outline : Shadow { }
     public class VertexHelper

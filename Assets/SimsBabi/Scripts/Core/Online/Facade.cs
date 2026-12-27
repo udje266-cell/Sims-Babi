@@ -13,6 +13,12 @@ namespace SimsBabi.Core.Online
         /// <summary>Le commerce de ce joueur (BusinessKind), ou vide pour sa maison. Un commerce n'a pas de plan.</summary>
         public string BusinessId = "";
         public bool IsBusiness => BusinessId.Length > 0;
+
+        /// <summary>Avancement du chantier ; Finished pour une maison habitée.</summary>
+        public BuildStage Stage = BuildStage.Finished;
+
+        /// <summary>L'Id d'un propriétaire que l'on ne doit pas voir : l'adresse est prise, sans dire par qui.</summary>
+        public const string Someone = "voisin";
         public HouseGrid House;
 
         public static HouseGrid Of(HouseGrid home)

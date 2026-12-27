@@ -153,4 +153,5 @@ def main():
     print(len(plan), 'enseignes, hauteur utilisée', y + row)
 
 
-main()
+if __name__ == '__main__':
+    main()

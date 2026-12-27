@@ -285,6 +285,10 @@ Le serveur tient chaque course (`Serveur/Trips.cs`) : recherche, approche, atten
 - Fin payée : la voiture s'arrête à l'arrivée avec le client à bord, ou le client déjà monté descend ou quitte le jeu avant. Si c'est le chauffeur qui lâche, le client ne paie rien et le chauffeur ne touche rien.
 - Ni les offres, ni les courses en cours ne sont sauvegardées : si le serveur redémarre, elles s'arrêtent sans paiement.
 
+## Voyage rapide
+
+Depuis la carte (`TravelMap`, dans la rue), une seule demande : `FastTravel`. Le serveur (`Trips.cs`) refait le prix avec `Fares.Fast`, le double d'un UriGo simple à la même heure, péage compris, puis change le joueur de rue. Refusé en voiture, pendant une course ou une commande, et avec la police derrière soi. Protocole 18.
+
 ## UriDeliver
 
 Une livraison est une course (`Trip`) avec un maquis et des plats : recherche, annulation, note et partage des gains sont ceux d'UriGo. Le reste est dans `Serveur/Deliveries.cs`.
@@ -295,9 +299,19 @@ Une livraison est une course (`Trip`) avec un maquis et des plats : recherche, a
 
 Le protocole passe à la version 12.
 
+## Carte du GPS
+
+`PlanGraphic` dessine la carte à partir de `StreetMap`, le plan qui sert aussi à construire la rue en 3D : la carte ne peut donc pas s'écarter de ce que l'on voit. Il reprend les règles de `StreetView` pour ce qui n'est pas dans le plan : une route qui touche le bord continue, et les premiers rangs de bâtiments autour viennent de `Decor` et de `Plots.HasRoom`. Tout tient dans un seul maillage de couleurs unies, aux bords adoucis (`FlatGraphic`).
+
+- `StreetPlan` pose dessus les lieux (`Spots`), les sorties, le trajet et la voiture. De près, c'est la carte qui tourne et les icônes restent droites ; en entier, le nord est en haut.
+- `Spots` ne lit que le plan : un maquis ou un kiosque ajouté dans `StreetPlans.cs` ou `Kiosks.cs` apparaît seul sur la carte et dans la liste « Où veux-tu aller ? ».
+- `Gps` calcule le trajet à côté de l'image, puis montre son trait (`RouteLine`). `GpsMap` est la carte en plein écran.
+
+Le trait bleu vient de `Core/Online/RouteLine.cs` : droit au milieu de la voie de droite, virages nets. La voiture, elle, suit `Roads.KeepRight`, qui contourne ce qui est garé ; ces écarts ne sont pas dessinés.
+
 ## Conduite automatique
 
-Elle se passe sur le téléphone : elle produit les mêmes gestes qu'un doigt, que le serveur rejoue comme d'habitude. Elle suit le trajet du GPS avec `Pilot`, le même code que les voitures du jeu : il garde sa droite, s'arrête aux feux, essaie chaque geste 0,7 seconde d'avance pour éviter les murs, et cherche une marche arrière quand elle est coincée. Le serveur ne la distingue pas d'un joueur.
+Elle se passe sur le téléphone : elle produit les mêmes gestes qu'un doigt, que le serveur rejoue comme d'habitude. Elle suit le trajet du GPS avec `Pilot`, le même code que les voitures du jeu : il garde sa droite, s'arrête aux feux, essaie chaque geste 0,7 seconde d'avance pour éviter les murs, et cherche une marche arrière quand elle est coincée. Si cela ne suffit pas, il essaie d'avance des suites de marches avant et arrière (`PlanEscape`) jusqu'à en trouver une qui le remet sur son chemin. Le serveur ne la distingue pas d'un joueur.
 
 ## Pourquoi un serveur .NET
 

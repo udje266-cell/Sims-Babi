@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
         const float Reach = 3.5f;
         const string SeaCommune = "port-bouet";
 
-        public static bool IsSea(string communeId) => communeId == SeaCommune;
+        public static bool IsSea(string communeId) => Area.ParentId(communeId) == SeaCommune;
 
         public static bool IsNear(StreetMap street, MapPoint point)
         {

@@ -18,7 +18,7 @@ namespace SimsBabi.Core.Online
         public string To;
 
         /// <summary>Faux si un obstacle coupe la chaussée avant elle.</summary>
-        internal bool IsOnRoad;
+        public bool IsOnRoad { get; internal set; }
     }
 
     /// <summary>Ce qu'une voiture peut faire d'une rue : où elle roule, où elle se gare, et par où elle en sort.</summary>
@@ -46,6 +46,15 @@ namespace SimsBabi.Core.Online
             ["treichville"] = new[] { "plateau", "marcory", "port-bouet", "plateau" },
             ["yopougon"] = new[] { "", "attecoube", "", "abobo" },
         };
+
+        /// <summary>D'un quartier ou d'une cité, toutes les routes ramènent au centre de la commune.</summary>
+        static bool TryNeighbours(string id, out string[] neighbours)
+        {
+            if (!Area.IsArea(id)) return Neighbours.TryGetValue(id, out neighbours);
+            string parent = Area.ParentId(id);
+            neighbours = new[] { parent, parent, parent, parent };
+            return true;
+        }
 
         static readonly ConcurrentDictionary<string, Roads> Known = new ConcurrentDictionary<string, Roads>();
 
@@ -79,7 +88,7 @@ namespace SimsBabi.Core.Online
                     // Ni carrelage de galerie ni ponton : le reste se roule, au pas.
                     open[cell] = map.IsFree(middle) && ground != Ground.Tiles && ground != Ground.Wood;
                 }
-            if (Neighbours.TryGetValue(map.CommuneId, out string[] neighbours))
+            if (TryNeighbours(map.CommuneId, out string[] neighbours))
                 foreach (Side side in new[] { Side.West, Side.East, Side.South, Side.North })
                     if (neighbours[(int)side].Length > 0) FindExits(side, neighbours[(int)side].Split('|'));
             FindParkings();
@@ -194,11 +203,12 @@ namespace SimsBabi.Core.Online
         public bool IsClear(CarState state, float halfWidth, float halfLength)
         {
             MapPoint ahead = CarState.Direction(state.Heading);
-            // Moins d'un mètre entre deux points : un poteau ne passe pas au travers.
+            // Moins d'un mètre entre deux points, même pour un gbaka : un poteau ne passe pas au travers.
+            int sides = halfWidth > 1f ? 3 : 2;
             for (int along = -LengthPoints; along <= LengthPoints; along++)
-                for (int across = -1; across <= 1; across++)
+                for (int across = 0; across <= sides; across++)
                 {
-                    float forward = along * halfLength / LengthPoints, right = across * halfWidth;
+                    float forward = along * halfLength / LengthPoints, right = (across * 2f / sides - 1f) * halfWidth;
                     if (!CanRoll(state.X + ahead.X * forward + ahead.Y * right, state.Y + ahead.Y * forward - ahead.X * right)) return false;
                 }
             return true;
@@ -444,7 +454,7 @@ namespace SimsBabi.Core.Online
             while (waiting.Count > 0 && !previous.ContainsKey(to))
             {
                 string here = waiting.Dequeue();
-                if (!Neighbours.TryGetValue(here, out string[] sides)) continue;
+                if (!TryNeighbours(here, out string[] sides)) continue;
                 foreach (string side in sides)
                     foreach (string next in side.Split('|'))
                     {

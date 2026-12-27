@@ -115,23 +115,24 @@ namespace SimsBabi.Core
         public int BuyingBudget => Francs.Sum(Funds - DirtyMoney, HomeResale, Math.Max(0, Deposit - Debt));
 
         /// <summary>Renvoie null si l'achat est possible, sinon la raison.</summary>
-        public string WhyCannotBuyHome(Commune commune, HousingType type, bool isFurnished)
+        /// <param name="lot">L'adresse précise, dans une cité ; null pour un logement quelque part dans la commune.</param>
+        public string WhyCannotBuyHome(Commune commune, HousingType type, bool isFurnished, Lot lot = null)
         {
             if (Law.IsJailed) return "Pas depuis la prison";
             if (IsStaying) return "Termine d'abord ton séjour en résidence";
-            if (!Estate.Sells(commune, type)) return "Rien à vendre ici";
-            Mansion mansion = Mansions.Find(commune, type);
+            if (lot != null ? !commune.Offers(type) : !Estate.Sells(commune, type)) return "Rien à vendre ici";
+            Mansion mansion = lot == null ? Mansions.Find(commune, type) : null;
             if (mansion != null && !IsUnlocked(mansion)) return $"Se débloque à {Francs.Of(mansion.UnlockAt)} sur La Vague";
-            if (IsOwner && Commune == commune && Housing == type) return "Tu as déjà ce logement";
+            if (IsOwner && (lot != null ? lot.Equals(HomeLot) : HomeLot == null && Commune == commune && Housing == type)) return "Tu as déjà ce logement";
             if (IsOwner && Debt > 0) return "Paie d'abord tes factures en retard";
             int missing = Estate.Price(commune, type, isFurnished) - BuyingBudget;
             if (missing <= 0) return null;
             return missing <= DirtyMoney ? "Le notaire refuse l'argent sans origine connue" : $"Il manque {Francs.Of(missing)}";
         }
 
-        public bool BuyHome(Commune commune, HousingType type, bool isFurnished)
+        public bool BuyHome(Commune commune, HousingType type, bool isFurnished, Lot lot = null)
         {
-            string problem = WhyCannotBuyHome(commune, type, isFurnished);
+            string problem = WhyCannotBuyHome(commune, type, isFurnished, lot);
             if (problem != null)
             {
                 Notify(problem + ".");
@@ -144,9 +145,10 @@ namespace SimsBabi.Core
             EndDeal();
             IsOwner = true;
             HomePrice = Estate.Price(commune, type, false);
+            HomeLot = lot;
             Enter(commune, type, 0, 0, isFurnished ? Fitting.Furnished : Fitting.Empty);
             if (isBigger) Report(Wish.Deeds.MovedUp);
-            Notify($"Les clés sont à toi ! Bienvenue à {commune.Name}.");
+            Notify(lot != null ? $"Les clés sont à toi ! Ton adresse : {lot.Address}." : $"Les clés sont à toi ! Bienvenue à {commune.Name}.");
             return true;
         }
 

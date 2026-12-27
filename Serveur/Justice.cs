@@ -68,7 +68,7 @@ namespace SimsBabi.Server
         /// <summary>Dans une rue, et non dans un magasin, un commissariat ou en prison. Prévient le joueur sinon.</summary>
         static bool IsOutside(Player player)
         {
-            if (Abidjan.City.Find(player.District.Commune.Id) != null) return true;
+            if (Abidjan.City.FindPlace(player.District.Commune.Id) != null) return true;
             player.Notify("Sors d'abord dans la rue.");
             return false;
         }

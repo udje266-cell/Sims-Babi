@@ -32,7 +32,7 @@ namespace SimsBabi.Game
             if (world.Stage != BuildStage.Finished)
             {
                 var site = new MeshBuilder();
-                Worksite.Build(site, world, shapes);
+                Worksite.Build(site, world.Grid, world.Stage, shapes);
                 site.Build(transform);
             }
             foreach (Furniture item in world.Furniture) AddFurniture(item);

@@ -511,6 +511,7 @@ namespace SimsBabi.Core
             Debt = Deposit = UnpaidMonths = Rent = HomePrice = 0;
             IsOwner = false;
             ForgetExtension();
+            HomeLot = null;
             if (!wasInDeal) EndDeal();
         }
 
@@ -1351,6 +1352,7 @@ namespace SimsBabi.Core
             data.lendsBedAndShower = LendsBedAndShower;
             data.isOwner = IsOwner;
             data.homePrice = HomePrice;
+            data.homeLot = HomeLot?.Id ?? "";
             data.stayUntil = StayUntil;
             data.main = main;
             SaveSite(data);
@@ -1410,6 +1412,7 @@ namespace SimsBabi.Core
             SetAccess(data.homeOpen, data.lendsBedAndShower);
             IsOwner = data.isOwner;
             HomePrice = data.homePrice;
+            HomeLot = Lot.Parse(City, data.homeLot);
             StayUntil = data.stayUntil;
             main = data.main;
             ShowSite(data);

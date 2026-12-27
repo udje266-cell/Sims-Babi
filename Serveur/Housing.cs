@@ -23,6 +23,12 @@ namespace SimsBabi.Server
                 case ActionKind.SellHome:
                 case ActionKind.ExtendStay:
                 case ActionKind.EndStay: break;
+                case ActionKind.AskLots:
+                    SendLots(player, action.Text);
+                    return true;
+                case ActionKind.BuyLot:
+                    if (action.Value >= 0) BuyLot(player, action.Text, Estate.DecodeType(action.Value), Estate.DecodeDetail(action.Value) == 1);
+                    return true;
                 default: return false;
             }
             if (!world.Phone.HasSim || !world.Phone.UseApp()) return true;
@@ -54,6 +60,7 @@ namespace SimsBabi.Server
                 case ActionKind.ExtendStay: world.ExtendStay(); break;
                 case ActionKind.EndStay: world.EndStay(); break;
             }
+            SyncLots(player.Account);
             // Son adresse a pu changer : ses amis ne doivent pas frapper à l'ancienne porte.
             TellFriends(player);
             return true;
