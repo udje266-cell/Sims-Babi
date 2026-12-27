@@ -29,16 +29,10 @@ namespace SimsBabi.Server.Tests
         {
             phone.World.EarnSale(900000, "Test");
             Do(phone, ActionKind.MoveHome, "yopougon", (int)HousingType.ThreeRooms);
-            SaveData data = phone.World.Save();
             int rank = Household.CodeOf(Fatou);
-            data.love.hearts[rank] = 90f;
-            data.love.outings[rank] = 1;
-            data.love.partner = rank;
-            data.love.stage = (int)LoveStage.Couple;
-            data.love.careDay = data.love.since = phone.World.Clock.Day;
+            SaveData data = phone.World.Save();
             data.bonds[rank].hasMet = true;
             data.bonds[rank].friendship = 100f;
-            phone.World.ShowLove(data);
             phone.World.ShowNeighbours(data);
             for (int day = 0; day < 30 && !phone.World.Household.Has(Fatou); day++)
             {
@@ -47,6 +41,14 @@ namespace SimsBabi.Server.Tests
             }
             Assert.That(phone.World.Household.Has(Fatou));
             for (int minutes = 0; minutes < 200 && !phone.World.Love.IsHere(Fatou); minutes++) Wait(60);
+            // En couple une fois installée : une dispute ne doit pas tomber pendant ces préparatifs.
+            data = phone.World.Save();
+            data.love.hearts[rank] = 90f;
+            data.love.outings[rank] = 1;
+            data.love.partner = rank;
+            data.love.stage = (int)LoveStage.Couple;
+            data.love.careDay = data.love.since = phone.World.Clock.Day;
+            phone.World.ShowLove(data);
             Feed(phone);
         }
 
