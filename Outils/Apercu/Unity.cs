@@ -26,6 +26,7 @@ namespace UnityEngine
         public static float Exp(float v) => MathF.Exp(v);
         public static float Ceil(float v) => MathF.Ceiling(v);
         public static float Floor(float v) => MathF.Floor(v);
+        public static float Round(float v) => MathF.Round(v);
         public static float Tan(float v) => MathF.Tan(v);
         public static float Sin(float v) => MathF.Sin(v);
         public static float Sqrt(float v) => MathF.Sqrt(v);
@@ -74,6 +75,7 @@ namespace UnityEngine
         public static Vector3 zero => default;
         public static Vector3 one => new(1, 1, 1);
         public static Vector3 up => new(0, 1, 0);
+        public static Vector3 down => new(0, -1, 0);
         public static Vector3 right => new(1, 0, 0);
         public static Vector3 forward => new(0, 0, 1);
         public float magnitude => MathF.Sqrt(Dot(this, this));
@@ -344,6 +346,7 @@ namespace UnityEngine
             parent = newParent;
             newParent?.Children.Add(this);
         }
+        public void SetAsFirstSibling() { parent.Children.Remove(this); parent.Children.Insert(0, this); }
         public void SetAsLastSibling() { parent.Children.Remove(this); parent.Children.Add(this); }
         public Quaternion rotation
         {
@@ -569,7 +572,7 @@ namespace UnityEngine
             else if (typeof(T) == typeof(Material)) loaded = new Material();
             else if (File.Exists($"{Folder}/{path}.bytes")) loaded = new TextAsset { bytes = File.ReadAllBytes($"{Folder}/{path}.bytes") };
             else if (File.Exists($"{Folder}/{path}.jpg")) loaded = new Texture2D { Skin = path + ".jpg" };
-            else if (path.StartsWith("Textures/Modeles/") || path.EndsWith("_loin")) return null;
+            else if (path.StartsWith("Textures/Modeles/") || path.EndsWith("_loin") || path.EndsWith("_moyen")) return null;
             else if (File.Exists($"{Folder}/{path}.png")) loaded = new Texture2D { Skin = path.StartsWith("Textures/Personnage/") ? path + ".png" : null };
             else if (File.Exists($"{Folder}/{path}.txt")) loaded = new TextAsset { text = File.ReadAllText($"{Folder}/{path}.txt") };
             else if (File.Exists($"{Folder}/{path}.ttf") || File.Exists($"{Folder}/{path}.otf")) loaded = new Font();

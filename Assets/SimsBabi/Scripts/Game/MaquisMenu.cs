@@ -140,7 +140,7 @@ namespace SimsBabi.Game
         void RefreshMenu(RemotePlayer me)
         {
             RefreshPayment();
-            int money = withWave ? client.World.Wave.Balance : client.World.Money;
+            long money = withWave ? client.World.Wave.Total : client.World.Money;
             for (int i = 0; i < cards.Length; i++)
             {
                 prices[i].color = Dish.All[i].Price <= money ? Ui.Gain : Ui.Warning;

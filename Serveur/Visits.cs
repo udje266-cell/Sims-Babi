@@ -31,7 +31,7 @@ namespace SimsBabi.Server
             if (host != null && player.Host == host) return;
             string problem = player.IsChased ? "Pas maintenant : la police te suit"
                 : host == null || !host.IsConnected ? $"{friend.Name} n'est pas là, sa porte est fermée"
-                : friend.World.WhyCannotVisit();
+                : friend.World.WhyCannotVisit(me.Id);
             // Deux joueurs dont l'un a bloqué l'autre ne se retrouvent pas dans la même pièce ; on ne dit pas pourquoi.
             if (problem == null && Housemates(host).Exists(other => !CanSee(player, other))) problem = $"Il y a déjà trop de monde chez {friend.Name}";
             if (problem != null)
@@ -115,12 +115,12 @@ namespace SimsBabi.Server
             }
         }
 
-        /// <summary>Parle à quelqu'un dans la maison où l'on se trouve. Vide : le voisin de passage.</summary>
+        /// <summary>Parle à quelqu'un dans la maison où l'on se trouve. Vide : le voisin de passage. Sinon un joueur, ou quelqu'un du jeu qui habite là.</summary>
         void TalkTo(Player player, string id)
         {
             World house = HouseOf(player);
             SimAgent other = id.Length == 0 ? house.Guest
-                : id == (player.Host ?? player).Account.Id ? house.Player : house.FindVisitor(id);
+                : id == (player.Host ?? player).Account.Id ? house.Player : house.FindVisitor(id) ?? house.FindBody(Household.Person(id));
             if (other != null && other != BodyOf(player)) Order(player, SimOrder.TalkTo(other));
         }
 

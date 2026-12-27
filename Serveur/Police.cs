@@ -9,12 +9,15 @@ namespace SimsBabi.Server
     /// <summary>Policier géré par le serveur : il patrouille, repère, poursuit et arrête.</summary>
     public sealed class Officer
     {
-        public string Id;
+        public string Id, Name = "Police";
         public PlayerLook Look;
         public Walk Walk;
 
         /// <summary>Prochaine décision : nouvelle ronde, ou trajet corrigé pendant une poursuite.</summary>
         public long NextMove;
+
+        /// <summary>L'agent d'accueil ne quitte son guichet que pour arrêter quelqu'un.</summary>
+        public bool IsAtDesk;
 
         /// <summary>Joueur poursuivi, et depuis quand il est à portée de main (0 s'il ne l'est pas).</summary>
         public Player Target;
@@ -27,7 +30,7 @@ namespace SimsBabi.Server
         const float SightMeters = 20f, ArrestMeters = 1.8f, CuffMeters = 3f, SearchMeters = 6f, HideMeters = 5f;
         const int PoliceMilliseconds = 500, PathMilliseconds = 1000, HoldMilliseconds = 3000, LoseMilliseconds = 30000;
         const int SearchPauseMilliseconds = 180000, CallPauseMilliseconds = 60000;
-        const int MaxOfficers = 4, PrisonGuards = 2, ArrestReward = 20000;
+        const int MaxOfficers = 4, PrisonGuards = 2, StationOfficers = 2, ArrestReward = 20000;
 
         /// <summary>On court plus vite qu'eux, mais ils tiennent plus longtemps.</summary>
         const float RunSpeed = 3.2f, OfficerSpeed = 2.6f;
@@ -47,6 +50,7 @@ namespace SimsBabi.Server
             if (isJailed == isInside) return;
             player.ChasedUntil = 0;
             Leave(player);
+            foreach (string friend in player.Account.Friends) SendFriends(players.GetValueOrDefault(friend));
             if (isJailed)
             {
                 EndCall(player, "Appel coupé.");
@@ -62,8 +66,10 @@ namespace SimsBabi.Server
 
         static bool IsAllowedInPrison(ActionKind kind) => kind == ActionKind.Say || kind == ActionKind.AskFriend || kind == ActionKind.AcceptFriend
             || kind == ActionKind.RemoveFriend || kind == ActionKind.Block || kind == ActionKind.Unblock || kind == ActionKind.Report
-            || kind == ActionKind.DropWish || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.WorkInPrison
-            || kind == ActionKind.PayBail || kind == ActionKind.OpenTalk || kind == ActionKind.AskVoice;
+            || kind == ActionKind.DropWish || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.DoInPrison
+            || kind == ActionKind.PayBail || kind == ActionKind.LeaveHospital || kind == ActionKind.OpenTalk || kind == ActionKind.AskVoice
+            || kind == ActionKind.EndFlat || kind == ActionKind.ChooseTraits || kind == ActionKind.SetAutonomy || kind == ActionKind.ChooseDream || kind == ActionKind.TakePerk
+            || kind == ActionKind.TellBirth || kind == ActionKind.BreakUp;
 
         void Imprison(Player player, string reason, bool isSurrender = false)
         {
@@ -136,7 +142,7 @@ namespace SimsBabi.Server
 
         static PacketWriter Here(Officer officer) => new PacketWriter(ServerMessage.PlayerHere).Add(new RemotePlayer
         {
-            Id = officer.Id, Name = "Police", Look = officer.Look, Walk = officer.Walk, JobId = Job.PoliceId
+            Id = officer.Id, Name = officer.Name, Look = officer.Look, Walk = officer.Walk, JobId = Job.PoliceId
         });
 
         static void SendAll(Instance instance, PacketWriter packet)
@@ -154,7 +160,15 @@ namespace SimsBabi.Server
                     if (now < instance.NextPolice) continue;
                     instance.NextPolice = now + PoliceMilliseconds;
                     foreach (Player player in instance.Players) ShowWanted(player);
-                    KeepOfficers(instance, street, district.Commune == Prison);
+                    bool isPrison = district.Commune == Prison;
+                    KeepOfficers(instance, street, isPrison, StreetMap.IsStation(district.Commune.Id));
+                    if (isPrison) KeepInmates(instance, street, now);
+                    foreach (Player player in instance.Players)
+                        if (player.Doing != 0 && now >= player.DoingUntil)
+                        {
+                            player.Doing = 0;
+                            ShowToAll(player);
+                        }
                     foreach (Officer officer in instance.Officers.ToArray()) Patrol(instance, street, officer, now);
                     TickPatrols(instance, now);
                     foreach (Player player in instance.Players) KeepRunning(player, now);
@@ -171,15 +185,22 @@ namespace SimsBabi.Server
         }
 
         /// <summary>Un policier en ronde, et un de plus par étoile du joueur le plus recherché du quartier.</summary>
-        void KeepOfficers(Instance instance, StreetMap street, bool isPrison)
+        void KeepOfficers(Instance instance, StreetMap street, bool isPrison, bool isStation)
         {
             int worst = instance.Players.Count > 0 ? instance.Players.Max(player => player.ShownWanted) : 0;
-            int needed = isPrison ? PrisonGuards : Math.Min(MaxOfficers, 1 + worst);
+            int needed = isPrison ? PrisonGuards : isStation ? StationOfficers : Shop.InPlan(street.CommuneId) != null ? Math.Min(MaxOfficers, worst) : Math.Min(MaxOfficers, 1 + worst);
             while (instance.Officers.Count < needed)
             {
                 int number = 1;
                 while (instance.Officers.Exists(other => other.Id == RemotePlayer.OfficerPrefix + number)) number++;
                 var officer = new Officer { Id = RemotePlayer.OfficerPrefix + number, Look = Uniform(number), Walk = Walk.Standing(PatrolPoint(street), Now) };
+                if (isPrison) officer.Name = "Garde";
+                if (isStation && number == 1)
+                {
+                    officer.IsAtDesk = true;
+                    // Un pas vers le guichet, pour faire face au public.
+                    officer.Walk = new Walk(new[] { new MapPoint(DeskPost.X, DeskPost.Y + 0.4f), DeskPost }, Now);
+                }
                 instance.Officers.Add(officer);
                 SendAll(instance, Here(officer));
             }
@@ -236,7 +257,8 @@ namespace SimsBabi.Server
             }
             if (isWalking || now < officer.NextMove) return;
             officer.NextMove = now + 4000 + dice.Next(8000);
-            Send(instance, officer, PatrolPoint(street), Walk.MetersPerSecond);
+            if (!officer.IsAtDesk) Send(instance, officer, PatrolPoint(street), Walk.MetersPerSecond);
+            else if (StreetMap.Distance(position, DeskPost) > 0.5f) Send(instance, officer, DeskPost, Walk.MetersPerSecond);
         }
 
         Player Nearest(Instance instance, MapPoint from, float reach, Predicate<Player> match)

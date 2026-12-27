@@ -6,6 +6,8 @@ using SimsBabi.Core.Online;
 using UnityEngine;
 using UnityEngine.UI;
 
+using Spot = SimsBabi.Core.Online.Spot;
+
 namespace SimsBabi.Game
 {
     /// <summary>

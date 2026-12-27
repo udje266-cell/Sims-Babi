@@ -17,19 +17,27 @@ namespace SimsBabi.Core
             var frontier = new Queue<Cell>();
             frontier.Enqueue(start);
 
+            // Vrai quand la case est une arrivée.
+            bool Reach(Cell from, Cell next)
+            {
+                if (cameFrom.ContainsKey(next)) return false;
+                cameFrom[next] = from;
+                frontier.Enqueue(next);
+                return goals.Contains(next);
+            }
+
             while (frontier.Count > 0)
             {
                 Cell current = frontier.Dequeue();
-                // Quatre voisines, puis l'escalier s'il y en a un. Écrit sans itérateur : la rue compte des milliers de cases.
-                for (int i = 0; i <= HouseGrid.Directions.Length; i++)
+                // Écrit sans itérateur : la rue compte des milliers de cases, et presque aucune ne change de niveau.
+                foreach (Cell direction in HouseGrid.Directions)
                 {
-                    bool isLink = i == HouseGrid.Directions.Length;
-                    Cell next = isLink ? grid.LinkFrom(current) : current + HouseGrid.Directions[i];
-                    if (cameFrom.ContainsKey(next) || (!isLink && !grid.CanStep(current, next))) continue;
-                    cameFrom[next] = current;
-                    if (goals.Contains(next)) return Rebuild(cameFrom, start, next);
-                    frontier.Enqueue(next);
+                    Cell next = current + direction;
+                    if (!cameFrom.ContainsKey(next) && grid.CanStep(current, next) && Reach(current, next)) return Rebuild(cameFrom, start, next);
                 }
+                if (!grid.IsPassage(current)) continue;
+                foreach (Cell other in grid.LevelsFrom(current))
+                    if (Reach(current, other)) return Rebuild(cameFrom, start, other);
             }
             return null;
         }

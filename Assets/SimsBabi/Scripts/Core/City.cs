@@ -3,11 +3,20 @@ using System.Collections.Generic;
 
 namespace SimsBabi.Core
 {
-    public enum HousingType { Studio, TwoRooms, ThreeRooms, Villa }
+    public enum HousingType
+    {
+        Studio, TwoRooms, ThreeRooms, Villa,
+        /// <summary>Maisons de luxe : à vendre seulement (voir Mansions).</summary>
+        LowVilla, LowVillaPool, Duplex, DuplexPool, Triplex, TriplexPool
+    }
 
     public static class Housing
     {
+        /// <summary>Logements qui se louent, dans l'ordre de HousingType.</summary>
         public const int Count = 4;
+
+        /// <summary>Avec les maisons de luxe.</summary>
+        public const int TotalCount = 10;
 
         // Entrée dans le logement : 2 mois de caution et 2 mois d'avance (plafond légal), 1 mois d'agence.
         public const int DepositMonths = 2;
@@ -23,6 +32,12 @@ namespace SimsBabi.Core
                 case HousingType.TwoRooms: return "2 pièces";
                 case HousingType.ThreeRooms: return "3 pièces";
                 case HousingType.Villa: return "Villa 4 pièces";
+                case HousingType.LowVilla: return "Villa basse";
+                case HousingType.LowVillaPool: return "Villa basse, piscine";
+                case HousingType.Duplex: return "Duplex";
+                case HousingType.DuplexPool: return "Duplex, piscine";
+                case HousingType.Triplex: return "Triplex";
+                case HousingType.TriplexPool: return "Triplex, piscine";
                 default: throw new ArgumentOutOfRangeException(nameof(type));
             }
         }
@@ -51,7 +66,7 @@ namespace SimsBabi.Core
         /// <summary>Position réelle, en kilomètres.</summary>
         public float X, Y;
 
-        public int Rent(HousingType type) => Rents[(int)type];
+        public int Rent(HousingType type) => (int)type < Rents.Length ? Rents[(int)type] : 0;
         public bool Offers(HousingType type) => Rent(type) > 0;
         public int EntryCost(HousingType type) => Rent(type) * Housing.EntryMonths;
     }

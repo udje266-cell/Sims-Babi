@@ -23,7 +23,7 @@ namespace SimsBabi.Game
             Ui.Icon(page, new Rect(Inside - 78f, 14f, 56f, 56f), "crabe");
             Glass card = Ui.Pane(page, new Rect(Pad, TitleHeight + 4f, Column, 124f), ColorOf("vague"), 30f, Color.clear);
             Ui.Label(card.transform, new Rect(24f, 8f, Column - 48f, 36f), Wave.IsBlocked ? "Compte bloqué pour vérification" : Wave.Slogan, Ui.Small);
-            Ui.Label(card.transform, new Rect(24f, 44f, Column - 48f, 64f), Ui.Money(Wave.Balance), Ui.Title);
+            Ui.Label(card.transform, new Rect(24f, 44f, Column - 48f, 64f), Ui.Money(Wave.Total), Ui.Title);
 
             float half = (Column - 10f) / 2f, y = TitleHeight + 138f;
             Ui.Button(page, new Rect(Pad, y, half, Ui.Touch), "Envoyer", Ui.Accent, () => Pick(false), Ui.Body);
@@ -39,7 +39,7 @@ namespace SimsBabi.Game
             y += 40f;
             IReadOnlyList<WaveEntry> history = Wave.History;
             if (history.Count == 0)
-                Ui.Label(page, new Rect(30f, y + 20f, Inside - 60f, 160f), "Dépose du liquide chez un agent La Vague, dans la rue.", Ui.Small, Ui.Muted, TextAnchor.UpperCenter);
+                Ui.Label(page, new Rect(30f, y + 20f, Inside - 60f, 160f), "Dépose tes espèces dans une agence La Vague, dans la rue.", Ui.Small, Ui.Muted, TextAnchor.UpperCenter);
             const float step = Ui.Touch + 6f;
             RectTransform list = Ui.Scroll(page, new Rect(0f, y, Inside, Height - 2f * Edge - StatusHeight - y - 8f), new Vector2(Inside, history.Count * step));
             for (int i = 0; i < history.Count; i++)
@@ -106,12 +106,7 @@ namespace SimsBabi.Game
             Ui.Label(page, new Rect(Pad + 6f, y, Column, 40f), "Recevoir mon salaire", Ui.Body);
             Ui.Tab(page, new Rect(Pad, y + 48f, half, Ui.Touch), "En liquide", !Wave.GetsSalary, () => client.Do(ActionKind.ChooseSalary, "", 0));
             Ui.Tab(page, new Rect(Pad + half + 10f, y + 48f, half, Ui.Touch), "La Vague", Wave.GetsSalary, () => client.Do(ActionKind.ChooseSalary, "", 1));
-            y += 176f;
-            Ui.Label(page, new Rect(Pad + 6f, y, Column, 40f), "Plafond du mois", Ui.Body);
-            Ui.Bar(page, new Rect(Pad + 6f, y + 52f, Column - 12f, 22f), 1f - Wave.CeilingLeft / (float)Wave.Ceiling, ColorOf("vague"));
-            Ui.Label(page, new Rect(Pad + 6f, y + 82f, Column, 40f), $"Reste {Ui.Money(Wave.CeilingLeft)}", Ui.Small, Ui.Muted);
-            Ui.Label(page, new Rect(Pad + 6f, y + 130f, Column, 140f),
-                Wave.IsVerified ? "Compte vérifié." : $"Fais vérifier ton compte dans une agence : le plafond passe à {Ui.Money(Wave.VerifiedCeiling)}.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
+            Ui.Label(page, new Rect(Pad + 6f, y + 164f, Column, 180f), $"Ton compte n'a pas de plafond. En espèces, tu portes {Ui.Money(World.CashLimit)} au plus : ce que tu reçois en plus est perdu. Dépose avant, dans une agence La Vague.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
             // Cette ligne n'apparaît qu'à ceux qui ont de l'argent à cacher.
             if (world.DirtyMoney == 0 && !Wave.HasFront) return;
             Ui.Button(page, new Rect(Pad, Height - 2f * Edge - StatusHeight - Ui.Touch - 20f, Column, Ui.Touch), "Numéro masqué", Ui.Card, () => Go(ShowLaundering), Ui.Body, "alerte");
@@ -143,7 +138,7 @@ namespace SimsBabi.Game
         {
             Head(isAsking ? "Combien demander ?" : "Combien envoyer ?", ColorOf("vague"));
             Text amount = Ui.Label(page, new Rect(Pad, TitleHeight + 10f, Column, 80f), Ui.Money(sendAmount), 52, null, TextAnchor.MiddleCenter);
-            Ui.Label(page, new Rect(Pad, TitleHeight + 88f, Column, 40f), $"Solde : {Ui.Money(Wave.Balance)}", Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
+            Ui.Label(page, new Rect(Pad, TitleHeight + 88f, Column, 40f), $"Solde : {Ui.Money(Wave.Total)}", Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
             Keypad(TitleHeight + 140f, amount, () => sendAmount, value => sendAmount = value);
             Ui.Button(page, new Rect(Pad, Height - 2f * Edge - StatusHeight - Ui.Touch - 12f, Column, Ui.Touch), "Continuer", Ui.Accent, () =>
             {
@@ -164,7 +159,7 @@ namespace SimsBabi.Game
                 {
                     long value = get();
                     value = key == "<" ? value / 10 : key == "000" ? value * 1000 : value * 10 + int.Parse(key);
-                    if (value > Wave.VerifiedCeiling) return;
+                    if (value > 999999999) return;
                     set((int)value);
                     shown.text = Ui.Money((int)value);
                 }, Ui.Heading, key == "<" ? "precedent" : null);
@@ -294,7 +289,7 @@ namespace SimsBabi.Game
                 Ui.Label(row.transform, new Rect(20f, 56f, Column - 36f, 50f), Contents(plan), Ui.Small, Ui.Muted);
             }
             Ui.Label(page, new Rect(Pad + 6f, TitleHeight + 104f + plans.Count * 126f, Column - 12f, 76f),
-                $"Payé avec La Vague : {Ui.Money(Wave.Balance)}.\nEn liquide, va en agence.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
+                $"Payé avec La Vague : {Ui.Money(Wave.Total)}.\nEn liquide, va en agence.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
         }
 
         /// <summary>« 40 SMS · 15 min · 80 Mo ».</summary>
@@ -311,7 +306,7 @@ namespace SimsBabi.Game
         {
             SimCard sim = Phone.Sim;
             Head($"Crédit {sim.Operator.Name}", ColorOf(sim.operatorId));
-            Ui.Label(page, new Rect(Pad + 6f, TitleHeight + 8f, Column, 90f), $"Sert quand il n'y a plus de forfait.\nLa Vague : {Ui.Money(Wave.Balance)}", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
+            Ui.Label(page, new Rect(Pad + 6f, TitleHeight + 8f, Column, 90f), $"Sert quand il n'y a plus de forfait.\nLa Vague : {Ui.Money(Wave.Total)}", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
             for (int i = 0; i < Phone.Recharges.Length; i++)
             {
                 int amount = Phone.Recharges[i];

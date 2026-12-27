@@ -23,15 +23,15 @@ namespace SimsBabi.Game
             s = sculptor;
             drawings = new Dictionary<string, Action<StreetProp>>
             {
-                ["gbaka"] = prop => Model(seed % 2 == 0 ? "gbaka" : "gbaka_b"), ["voiture"] = prop => Model(seed % 2 == 0 ? "voiture" : "voiture_b"),
+                ["gbaka"] = prop => Model(seed % 2 == 0 ? "gbaka" : "gbaka_b"),
                 ["maquis"] = DrawMaquis, ["comptoir"] = DrawCounter, ["tablee"] = DrawTable, ["gril"] = DrawGrill, ["garbadrome"] = DrawGarbadrome,
                 ["kiosque"] = DrawKiosk, ["etals_vivres"] = DrawStalls, ["etals_pagnes"] = DrawStalls, ["etals_telephones"] = DrawStalls,
-                ["immeuble_balcons"] = DrawBalconies, ["cour"] = DrawCourtyard, ["cloture"] = DrawFence, ["banc"] = DrawBench,
+                ["immeuble_balcons"] = DrawBalconies, ["cour"] = DrawCourtyard, ["cloture"] = DrawFence, ["muret"] = DrawLowWall, ["banc"] = DrawBench,
                 ["lampadaire"] = DrawLamp, ["poteau_bois"] = DrawPole, ["affiche"] = DrawBillboard, ["panneau"] = DrawPanel, ["passage_pieton"] = DrawCrossing,
                 ["garde_corps"] = DrawRailing, ["bambou"] = DrawBamboo, ["arbre"] = DrawTree, ["fromager"] = DrawGiantTree, ["quai_gare"] = DrawPlatform, ["car"] = DrawCoach,
-                ["centre_commercial"] = DrawMall, ["halle"] = DrawMarketHall, ["mosquee"] = DrawMosque, ["mosquee_carree"] = DrawSquareMosque,
-                ["cathedrale"] = DrawCathedral, ["pyramide"] = DrawPyramid, ["tour_cuivre"] = DrawCopperTower, ["hotel"] = DrawHotel,
-                ["universite"] = DrawUniversity, ["mairie"] = DrawTownHall, ["rond_point"] = DrawRoundabout, ["monument"] = DrawMonument,
+                ["halle"] = DrawMarketHall, ["mosquee"] = DrawMosque, ["mosquee_carree"] = DrawSquareMosque,
+                ["cathedrale"] = DrawCathedral, ["tour_cuivre"] = DrawCopperTower, ["hotel"] = DrawHotel,
+                ["universite"] = DrawUniversity, ["rond_point"] = DrawRoundabout, ["monument"] = DrawMonument,
                 ["phare"] = DrawLighthouse, ["palais"] = DrawPalace, ["scene"] = DrawStage, ["chapelle"] = DrawChapel, ["station"] = DrawStation,
                 ["gare_lagunaire"] = DrawFerryStop, ["bateau_bus"] = DrawFerry, ["pirogue"] = DrawCanoe, ["pont_haubans"] = DrawCableBridge,
                 ["tablier"] = DrawDeck, ["portique"] = DrawGantry, ["peage"] = DrawToll, ["grue"] = DrawCrane,
@@ -136,6 +136,14 @@ namespace SimsBabi.Game
         }
 
         void DrawFence(StreetProp prop) => Model("cloture");
+
+        /// <summary>Un muret bas et sa haie : il borde les villas sans cacher leur façade.</summary>
+        void DrawLowWall(StreetProp prop)
+        {
+            s.Block(Paint.White, 0f, 0f, 0f, 10f, 0.5f, 0.24f);
+            s.Block(Paint.Grey, 0f, 0.5f, 0f, 10f, 0.06f, 0.34f);
+            for (int i = 0; i < 9; i++) s.Dome(Paint.Green, -4.4f + i * 1.1f, 0.3f, 0.32f, 0.5f + (i + seed) % 3 * 0.06f, 0.55f, 7);
+        }
 
         void DrawBench(StreetProp prop) => Model("banc");
 

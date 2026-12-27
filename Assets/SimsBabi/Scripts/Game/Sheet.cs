@@ -30,6 +30,8 @@ namespace SimsBabi.Game
             { "delestage", "coupure" }, { "pluie", "pluie" }, { "eau", "hygiene" }, { "ecolage", "etudes" }, { "funerailles", "coeur" },
             { "mariage", "fete" }, { "tontine", "tontine" }, { "match", "trophee" }, { "arnaque", "alerte" }, { "riz", "courses" },
             { "plat", "repas" }, { "proprietaire", "maison" }, { "salubrite", "menage" }, { "independance", "drapeau" }, { "fin_annee", "cadeau" },
+            { LifeEvents.Wedding, "fete" }, { LifeEvents.Dispute, "alerte" }, { LifeEvents.MovingIn, "maison" },
+            { "coeur_orage", "alerte" }, { "coeur_mairie", "fete" },
         };
 
         const float WindowHeight = 856f, ContentTop = 112f, Pad = 20f;
@@ -82,7 +84,7 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Ce que l'on peut dépenser : le liquide, et le solde La Vague quand il y en a un.</summary>
-        string Pockets => world.Wave.Balance > 0 ? $"Avec La Vague : {Ui.Money(world.Funds)}" : $"En poche : {Ui.Money(world.Money)}";
+        string Pockets => world.Wave.Balance > 0 ? $"Avec La Vague : {Ui.Money(world.Wealth)}" : $"En poche : {Ui.Money(world.Money)}";
 
         static float WindowWidth => Mathf.Min(1380f, Ui.Width - 2f * Ui.Margin);
         static float ContentWidth => WindowWidth - 2f * Pad;
@@ -375,8 +377,13 @@ namespace SimsBabi.Game
             }
             Line("Loyer", world.Rent > 0 ? Ui.Money(world.Rent) : "Hébergé");
             Line("Eau et électricité", Ui.Money(world.UtilityBill));
+            if (world.Household.Contribution > 0) Line("Part de ta maisonnée", "- " + Ui.Money(world.Household.Contribution), Ui.Gain);
+            // Payé à part, sur La Vague : hors du total.
+            if (client.FlatmateId.Length > 0) Line(client.IsFlatHost ? "Loyer partagé, reçu à part" : "Loyer partagé, payé à part", Ui.Money(client.FlatShare), client.IsFlatHost ? Ui.Gain : (Color?)null);
             if (world.Garage.LoanPayment > 0) Line($"Crédit auto, encore {world.Garage.LoanMonths} mois", Ui.Money(world.Garage.LoanPayment));
             if (world.Tontine.IsActive) Line($"Tontine, tour {world.Tontine.RoundsDone + 1} sur {Tontine.Members}", Ui.Money(Tontine.Contribution));
+            Hospital hospital = world.Hospital;
+            if (hospital.Debt > 0) Line("Hôpital, ce mois-ci", Ui.Money(hospital.Instalment));
             if (world.Debt > 0) Line("Impayés", Ui.Money(world.Debt), Ui.Warning);
             int total = world.MonthlyCharges + world.Debt;
             y += 8f;
@@ -391,12 +398,18 @@ namespace SimsBabi.Game
             y += 36f;
             Ui.Label(bills, new Rect(28f, y, width - 56f, 48f), left >= 0 ? $"Il te restera {Ui.Money(left)}" : $"Il te manque {Ui.Money(-left)}", Ui.Body,
                 left >= 0 ? Ui.Gain : Ui.Warning);
-            Ui.Label(bills, new Rect(28f, height - 172f, width - 56f, 160f),
+            if (hospital.Debt > 0)
+            {
+                bool canPay = world.Funds >= hospital.Debt;
+                Ui.Button(bills, new Rect(28f, height - 118f, width - 56f, Ui.Touch), $"Payer l'hôpital, {Ui.Money(hospital.Debt)}", canPay ? Ui.Accent : Ui.Disabled,
+                    canPay ? () => { client.Do(ActionKind.PayHospital); Close(); } : (Action)null, Ui.Body);
+            }
+            else Ui.Label(bills, new Rect(28f, height - 172f, width - 56f, 160f),
                 world.IsOwner ? "Un mois de jeu dure sept heures. Après deux mois impayés, le courant est coupé."
                     : "Un mois de jeu dure sept heures. Après deux mois impayés, le propriétaire reprend le logement.", Ui.Small, Ui.Muted, TextAnchor.LowerLeft);
 
             Transform home = Ui.Box(panel, new Rect(Pad + width + 16f, ContentTop, width, height), Ui.Card).transform;
-            Ui.Label(home, new Rect(28f, 14f, width - 56f, 54f), Housing.Label(world.Housing), 32);
+            Ui.Label(home, new Rect(28f, 14f, width - 56f, 54f), Mansions.Label(world.Housing, world.Parts), 32);
             string place = world.Commune.Name + (world.Deposit > 0 ? $" · caution {Ui.Money(world.Deposit)}" : "");
             Ui.Label(home, new Rect(28f, 64f, width - 56f, 44f), place, Ui.Small, Ui.Muted);
             void Gauge(float top, string icon, string label, string value, float amount)
@@ -408,7 +421,8 @@ namespace SimsBabi.Game
             }
             Gauge(128f, "gaz", "Gaz", $"{world.GasPercent} %", world.GasPercent / 100f);
             Gauge(222f, "courses", "Provisions", $"{world.Provisions} repas", world.Provisions / 10f);
-            Gauge(316f, "groupe", "Quartier", $"{world.Friendship:0} %", world.Friendship / 100f);
+            int friends = world.Neighbours.FriendCount;
+            Gauge(316f, "groupe", "Voisins", friends > 0 ? $"{friends} ami{(friends > 1 ? "s" : "")}" : world.Neighbours.Closest.LevelLabel, world.Neighbours.Closest.Friendship / Bond.Max);
             bool canBuyGas = world.Funds >= World.GasPrice && world.GasPercent < 100;
             Ui.Button(home, new Rect(28f, height - 232f, width - 56f, 96f), $"Changer le gaz, {Ui.Money(World.GasPrice)}",
                 canBuyGas ? Ui.Card : Ui.Disabled, canBuyGas ? () => { client.Do(ActionKind.BuyGas); Close(); } : (Action)null, Ui.Body, "gaz");
@@ -421,9 +435,9 @@ namespace SimsBabi.Game
             RectTransform panel = Open(new Vector2(width, choicesTop + lifeEvent.Choices.Length * (choiceHeight + choiceGap) + 14f));
             Event = lifeEvent;
             Ui.Box(panel, new Rect(36f, 32f, 116f, 116f), new Color(1f, 1f, 1f, 0.14f), "_rond");
-            Ui.Icon(panel, new Rect(63f, 59f, 62f, 62f), EventIcons[lifeEvent.Id]);
-            Ui.Label(panel, new Rect(176f, 32f, width - 200f, 116f), lifeEvent.Title, Ui.Title);
-            Ui.Label(panel, new Rect(44f, 168f, width - 88f, 136f), lifeEvent.Text, 29, Ui.Muted, TextAnchor.UpperLeft);
+            Ui.Icon(panel, new Rect(63f, 59f, 62f, 62f), EventIcons.TryGetValue(lifeEvent.Id, out string icon) ? icon : "coeur");
+            Ui.Label(panel, new Rect(176f, 32f, width - 200f, 116f), world.Quarter.Fill(lifeEvent.Title), Ui.Title);
+            Ui.Label(panel, new Rect(44f, 168f, width - 88f, 136f), world.Quarter.Fill(lifeEvent.Text), 29, Ui.Muted, TextAnchor.UpperLeft);
             for (int i = 0; i < lifeEvent.Choices.Length; i++)
             {
                 int index = i;
@@ -431,7 +445,7 @@ namespace SimsBabi.Game
                 bool affordable = choice.Cost <= world.Money;
                 Image button = Ui.Button(panel, new Rect(36f, choicesTop + i * (choiceHeight + choiceGap), width - 72f, choiceHeight), null,
                     affordable ? Ui.Card : Ui.Disabled, affordable ? () => { Close(); client.Do(ActionKind.AnswerEvent, lifeEvent.Id, index); } : (Action)null);
-                Ui.Label(button.transform, new Rect(28f, 0f, width - 270f, choiceHeight), choice.Label, 27, affordable ? Color.white : Ui.Muted);
+                Ui.Label(button.transform, new Rect(28f, 0f, width - 270f, choiceHeight), world.Quarter.Fill(choice.Label), 27, affordable ? Color.white : Ui.Muted);
                 Ui.Label(button.transform, new Rect(width - 240f, 0f, 144f, choiceHeight), choice.Cost > 0 ? Ui.Money(choice.Cost) : "Gratuit", 27,
                     !affordable ? Ui.Warning : choice.Cost > 0 ? Color.white : Ui.Gain, TextAnchor.MiddleRight);
             }

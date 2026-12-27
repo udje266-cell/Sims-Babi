@@ -1,0 +1,11 @@
+fileFormatVersion: 2
+guid: 555af01088c245da83896e0c42abff30
+PluginImporter:
+  externalObjects: {}
+  serializedVersion: 3
+  isPreloaded: 0
+  isOverridable: 0
+  platformData:
+    WebGL:
+      enabled: 1
+      settings: {}

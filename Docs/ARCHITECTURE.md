@@ -27,8 +27,63 @@ Les morceaux sont préparés par `Outils/Uma` (voir son LISEZMOI).
 
 ## Souhaits
 
-Le persona choisi à la création pèse sur le tirage : ses deux thèmes reviennent cinq et trois fois plus souvent (`Wishes.cs`).
+Le persona choisi à la création pèse sur le tirage : ses deux thèmes reviennent cinq et trois fois plus souvent, et ceux des traits un peu plus (`Wishes.cs`).
 Le serveur tire les souhaits, compte ce qui est fait (`World.Report`) et verse la récompense. Le téléphone affiche et peut demander à en changer un.
+
+Certains souhaits ne sont jamais tirés : ils naissent d'un événement (`World.Inspire`), passent devant et prennent la place du souhait ordinaire le moins avancé. Deux au plus à la fois. `Wish.ByFeeling` relie une émotion à son souhait ; une dispute, une panne, un impayé et un ami perdu de vue les appellent directement. Quand `CanCome` devient faux, le souhait s'efface sans récompense.
+
+## Rêve de vie
+
+`Core/Dream.cs` : douze rêves, chacun en trois pas. Un pas se compte (`Deed`, annoncé à `World.Report`) ou se constate (`Measure`), et reste acquis une fois franchi. `Dreams.Proposals` en propose trois selon le persona et les traits, de thèmes différents ; le calcul ne dépend que de la partie, donc le téléphone et le serveur trouvent les mêmes.
+
+- Chaque souhait, chaque pas (40) et chaque rêve (150) donnent du bonheur. Les pas déjà vrais au moment du choix ne rapportent rien : changer de rêve n'enrichit pas.
+- Le bonheur achète des avantages (`Perk`), pour toujours, sauf « Journée de rêve », qui se reprend chaque jour. Jamais d'argent en échange.
+- Un rêve réalisé en appelle un autre. Quand tous sont vécus, les plus anciens reviennent : pas de fin.
+
+Actions : `ChooseDream` et `TakePerk`. Rêves et avantages voyagent par leur rang : on ajoute à la fin. Côté jeu : `DreamPanel` et la première ligne de `WishList`.
+
+Le protocole est à la version 27 depuis la réunion des commerces, de l'hôpital, des maisons de luxe et de la vie des personnages.
+
+Un rêve, un trait ou une émotion qui parle d'un meuble regarde son `Kind`, jamais son `Id` : une enceinte de luxe vaut une radio.
+
+## Caractère et émotions
+
+`Core/Trait.cs` : 21 traits, dont huit couples de contraires. Le joueur en choisit trois, une seule fois (`World.ChooseTraits`, `ActionKind.ChooseTraits`) : à la création, ou à la première connexion pour un personnage d'avant. Un trait peut changer la vitesse d'un besoin, l'apprentissage, la durée ou la force des émotions, et le tirage des souhaits. Chacun a une habitude, une `Activity` que le joueur ne peut pas commander.
+
+`Core/Emotion.cs` : une émotion a une cause, des points d'humeur et une durée. Celles sans durée (`While`) tiennent tant que leur condition est vraie ; le téléphone les recalcule lui-même. Les autres naissent dans `World.Report`, à la fin d'un meuble, d'une discussion ou d'un mini-jeu. Quatre au plus à la fois.
+
+- Rien n'existe avant le choix des traits : un ancien personnage vit comme avant.
+- Les émotions n'avancent et ne comptent que lorsque le joueur est connecté.
+- Humeur d'au moins 80 : compétences une fois et quart plus vite, et 10 % de plus sur la journée de travail, fixés au départ. Moins de 40 : compétences plus lentes d'un quart.
+- `AutonomyPlanner` : les besoins d'abord, puis les meubles aimés et les habitudes, une toutes les deux heures de jeu au plus. Autonomie coupée (`World.IsFree`) : seulement les besoins sous 30, tant que le joueur est là.
+
+Dans les paquets, traits et émotions voyagent par leur rang : on ajoute à la fin des listes, on ne change pas leur ordre. Côté jeu : `TraitPicker` (le choix), `CharacterPanel` (« Mon caractère ») et la pastille au-dessus de `LifeCard`.
+
+## Voisins
+
+`Core/Neighbour.cs` : les huit voisins (nom, métier, trois traits, répliques) et les sujets (`Topic`) avec les traits qu'ils touchent en bien ou en mal. Les mêmes voisins pour tout le monde.
+
+`Core/Bond.cs` : l'histoire de chaque joueur avec eux, gardée dans sa partie. `Bond` tient l'amitié de 0 à 100, les traits découverts et quatre souvenirs au plus. `Neighbours` décide de tout : ce qu'on peut dire (`WhyCannotSay`), le résultat (`Settle`), qui passe le soir, l'appel, l'invitation et la soirée au maquis.
+
+- Chances qu'un sujet plaise : 70 %, puis 22 points par trait du voisin concerné, 8 par trait en commun, 15 si le joueur a le bon trait, et un peu selon l'humeur et les souvenirs. Entre 8 et 96 %.
+- Chaque sujet compte une fois par jour de jeu et par voisin. Discuter sans rien choisir rapproche doucement.
+- Un reproche mal pris fâche trois jours. D'ici là, il ne reste que les excuses, sur place ou au téléphone.
+- « Prendre des nouvelles » découvre un trait de plus.
+- Le voisin vient de lui-même le soir. On l'invite dès 10 d'amitié, on le retrouve au maquis dès 30.
+
+Le téléphone reçoit les relations dans le paquet `Neighbours`, quand `Neighbours.Version` change. Voisins et sujets y voyagent par leur rang : on ajoute à la fin. Côté jeu : `NeighbourPanel` (en touchant le voisin chez soi) et `PhoneNeighbours` (les contacts).
+
+Entre joueurs, `Serveur/Gestures.cs` : saluer ou danser à six mètres au plus, jamais avec quelqu'un de bloqué. Le même geste rendu dans les vingt secondes fait du bien aux deux, une fois par minute au plus. `BodyGesture` ajoute le geste sur les os, par-dessus l'animation.
+
+## Quartier
+
+`Core/Quarter.cs` : ce que les voisins vivent entre eux, sans le joueur. `Core/Trade.cs` : leurs métiers.
+
+- **Journées** : `WhereIs` ne dépend que du jour, de l'heure et du voisin. Le téléphone et le serveur trouvent la même chose sans rien s'envoyer.
+- **Décisions** : `NewDay`, sur le serveur, une par voisin et par jour. Des dés à part (`dice`) : la vie du quartier ne change pas les autres tirages. Une seule nouvelle par jour ; hors connexion, trois en tout, puis le quartier attend.
+- **Événements** : `Pending` ouvre `noces` ou `brouille` quand le joueur est disponible. Les prénoms y sont mis par `Fill`. L'effet d'un choix passe par `Celebrate`, `MakePeace`, `TryPeace`, `TakeSide` ou `Forget`.
+- **Rencontres** : `Cross`, après le marché ou le maquis, une fois par jour.
+- **Paquet** : à la suite de `Neighbours`. Voisins, métiers et causes de dispute y voyagent par leur rang : on ajoute à la fin. Les amitiés entre voisins restent sur le serveur.
 
 ## Études et métiers
 
@@ -40,21 +95,48 @@ Le joueur a un niveau par filière : changer de filière ne retire rien, mais ob
 Les places viennent des tables du plan (`StreetMap.Seats`) ; leur numéro est le même sur tous les téléphones. Le serveur refuse une place prise, encaisse une seule fois et sert six secondes.
 Offrir à boire ne coûte qu'à celui qui offre. La carte est dans `Dishes.cs`, sans alcool.
 
+## Faim et hôpital
+
+Les règles et les réglages (facture, remboursement, délai) sont en haut de `Hospital.cs`. Le compteur n'avance que si le joueur est connecté, la faim à zéro, hors prison, travail et sortie.
+Dans la rue ou chez un ami, la faim peut donc descendre jusqu'à zéro ; au travail et en sortie, on se dépanne toujours (`SimAgent.KeepGoingOutside`). Chez soi, l'habitant sans ordre mange tout seul.
+`Serveur/Hospitals.cs` sort le joueur de là où il est et le ramène chez lui, ou dans la rue sans logement. Ses étoiles restent. La dette est à part de `World.Debt` : elle ne mène pas à l'expulsion. L'écran du réveil revient tant que `LeaveHospital` n'est pas arrivé.
+Le bénéfice des commerces et les ventes trop grosses vont sur La Vague ; la facture prend dans les deux soldes, puis devient une dette.
+
 ## Police et prison
 
 Les règles (indices, étoiles, peines, casier) sont dans `Law.cs`, calculées par le serveur. Chaque journée de métier illégal laisse des indices ; un témoin ou trop d'indices donnent une étoile, qui s'efface par journée tranquille.
 `Serveur/Police.cs` fait patrouiller un policier par rue, plus un par étoile du joueur le plus recherché. Ils voient à 20 mètres, arrêtent en trois secondes à portée de main, et n'arrêtent que quelqu'un que le serveur a déclaré recherché.
 Les policiers passent par les mêmes messages que les joueurs (`RemotePlayer.IsOfficer`). La prison est un plan de plus, `StreetMap.PrisonId`.
+
+### Commissariats et prison
+
+Chaque commune a son commissariat. Le bâtiment est dans la rue ; l'intérieur est un plan commun (`StreetPlans.Station`), avec un quartier par commune (« commissariat-yopougon »). `StreetPlace.Use` dit ce qu'un lieu permet : le téléphone affiche une pastille (`PlaceMenu`), le serveur vérifie la distance (`Serveur/Justice.cs`).
+
+- Plainte pour vol : gratuite, réponse le lendemain, 45 % de chances de retrouver l'argent. Elle suit l'arnaque et le vol à la tire (`LifeEvents`).
+- Plainte contre un joueur croisé récemment : une par jour. Elle ajoute des indices seulement s'il y en a déjà contre lui ; un innocent ne risque rien et n'est pas prévenu. Le plaignant reçoit toujours la même réponse.
+- Une personne recherchée peut se rendre à l'accueil. On n'entre ni ne sort en pleine poursuite.
+- En prison (`PrisonActivity`) : menuiserie, couture et potager enlèvent une minute de peine, avec une pause commune ; football, cantine, douche, lecture et causerie entretiennent les besoins. Neuf détenus gérés par le serveur font de même.
+- Visite d'un ami détenu : devant la maison d'arrêt, à Yopougon, avec un repas à 2 000 F.
+
+Pas encore fait : caution, avocat, plainte par téléphone, animations propres à chaque occupation (un travail reprend le geste des mains existant).
 D'après une simulation de six mois, un métier illégal rapporte presque rien une fois comptées les arrestations.
 
 ## Téléphone et La Vague
-`Core/Telecom.cs` contient les données : trois opérateurs, trois appareils et les forfaits. `Core/Phone.cs` tient l'appareil, les puces, le quota gratuit du jour, le forfait et le crédit. `Core/Wave.cs` tient le solde, le plafond du mois, les frais, l'annulation et le blanchiment. Ces règles tournent sur le serveur ; le téléphone du joueur ne fait que les afficher.
+`Core/Telecom.cs` contient les données : trois opérateurs, trois appareils et les forfaits. `Core/Phone.cs` tient l'appareil, les puces, le quota gratuit du jour, le forfait et le crédit. `Core/Wave.cs` tient le solde (sans plafond), les frais, l'annulation et le blanchiment. Ces règles tournent sur le serveur ; le téléphone du joueur ne fait que les afficher.
 
-`Core/Online/Kiosks.cs` place dans chaque commune trois agences et un agent La Vague. Acheter un appareil, une puce, déposer ou retirer exige d'être à moins de 4,5 mètres du comptoir. Un forfait et du crédit s'achètent aussi à distance, avec La Vague.
+`Core/Online/Kiosks.cs` place dans chaque commune trois agences d'opérateur et une agence La Vague. Acheter un appareil, une puce, déposer ou retirer exige d'être à moins de 4,5 mètres du comptoir. Un forfait et du crédit s'achètent aussi à distance, avec La Vague.
 
 `Serveur/Phones.cs` relie deux joueurs : messages privés gardés pour un ami hors ligne (40 par conversation), appels en texte facturés à la minute, envois d'argent. Un envoi écrit les deux comptes dans la foulée, refuse la même somme au même ami pendant dix secondes et s'annule pendant cinq minutes si l'ami n'a pas dépensé l'argent. La voix viendra remplacer le texte des appels quand un service sera choisi.
 
-Le protocole passe à la version 8 : les anciennes versions du jeu ne peuvent plus se connecter.
+Le liquide porté sur soi s'arrête à 1 000 000 F (`World.CashLimit`). Des espèces reçues passent par `World.Earn` : ce qui dépasse est perdu, et le joueur en est averti une fois par heure de jeu au plus. Une vente ou un remboursement passe par `World.EarnSale` : en espèces si la somme tient sur soi, sinon payée en entier sur La Vague, ou gardée dans `waitingCash` tant que le joueur n'a pas de compte. Pendant un déménagement, la limite est levée le temps de payer l'entrée avec la caution rendue.
+
+## Magasins
+
+`Resources/commerces.txt` décrit magasins, rayons et articles ; le jeu et le serveur lisent le même fichier. Le serveur (`Serveur/Shops.cs`) tient un stock commun à tous les exemplaires du magasin, vérifie sac, stock, prix et solde, puis encaisse. Le panier reste sur le téléphone ; il porte un numéro tiré au moment de payer, si bien qu'un double appui ou une coupure ne le fait pas payer deux fois. Côté jeu : `ShopMenu` (rayon, caisse, retours) et `BagPanel` (le sac, 12 places).
+
+Les vêtements (lignes `habit`) sont des articles comme les autres, écrits « emplacement.modèle.couleur » (`Garment`). `Closet` retient ce que le joueur possède ; le serveur refuse de porter autre chose (`ActionKind.Wear`) et envoie la nouvelle tenue à ceux qui sont autour. En friperie, il tire le stock du jour et le prix secret du vendeur, et compte les offres (`ActionKind.Haggle`). Côté jeu : `Outfit` (photos teintes), `FittingRoom` (essayage) et `ClosetPanel` (garde-robe, à la maison).
+
+Le protocole est à la version 12 : les anciennes versions du jeu ne peuvent plus se connecter.
 
 ## Tontines et guichet
 
@@ -95,7 +177,9 @@ Tout le logement tient dans une grille (`HouseGrid`), un mètre par case, qui se
 - **Case** (`Cell`) : `X`, `Y` et `Level`, le niveau : 0 au sol, 1 et 2 pour les étages, -1 pour le sous-sol. `LowestLevel` et `HighestLevel` disent quels niveaux sont construits ; une maison de plain-pied garde 0 et 0. L'éditeur refuse de dessiner sur un niveau qui n'est pas construit, et à l'étage il faut une pièce dessous.
 - **Sol** : une case fait partie de la maison si elle a un sol (`SetFloor`). Aux autres niveaux que 0, on ne marche que sur un sol.
 - **Mur** (`WallEdge`) : le bord entre deux cases, avec son aspect (`WallLook`) : plein, porte ou fenêtre, le modèle, et la peinture de chaque côté. On passe par les portes.
-- **Passage d'un niveau à l'autre** : `Grid.Link(case, case)` relie deux cases, `Unlink` les sépare. Les trajets le suivent seuls. Il ne s'enregistre pas : le meuble qui l'ouvre (escalier, ascenseur) doit le remettre quand il est posé, y compris dans `ShowHome` et `Switch`.
+- **Passage d'un niveau à l'autre** : `Grid.Link(case, case)` relie deux cases, `Unlink` les sépare. Les trajets le suivent seuls. Il ne s'enregistre pas : `HomeTemplate.AddPassages` le remet d'après `World.Parts`, avec les marches et la trémie (`IsWell`, où l'on ne pose rien) et les arrêts de l'ascenseur (`Lift`, qui s'arrête sans courant). L'escalier est au même endroit dans toutes les maisons de luxe : on ajoute donc un étage sans toucher au reste.
+- **Terrasse** : un sol `Finish.Deck` est dehors (`IsRoom` faux) : ni toit, ni façade. Son bord est un mur `WallKind.Rail`.
+- **À l'écran** : le niveau montré est toujours à la hauteur zéro (`HouseView.HeightOf`). Les façades du dessous, le jardin et le quartier descendent ; rien d'autre n'a à connaître les hauteurs. `FloorPicker` choisit l'étage, chez soi, en visite et avant d'acheter
 - **Meuble** : `Origin.Level` donne son niveau.
 - **Enregistré et envoyé** : `SaveData` et `SaveData.Place` portent `floors`, `walls`, `roof`, `lowestLevel` et `highestLevel`. Chaque élément a un `level`.
 
@@ -103,6 +187,9 @@ Un geste de l'éditeur est un `Stroke` : l'outil, le modèle, un départ et une 
 
 - Un locataire change murs, portes, fenêtres, sols et peinture. Agrandir et changer le toit demande d'être propriétaire. Le terrain gagné se paie au prix de la commune, avec de l'argent propre, et s'ajoute à la valeur du logement.
 - Il faut toujours pouvoir entrer, et personne ne doit se retrouver enfermé.
+- Le choix d'un escalier ou d'un ascenseur est un geste comme un autre (`EditTool.Stairs`, `EditTool.Lift`), payé par volée ou par cabine et gardé dans `HouseGrid`.
+- Un objet accroché (`Furniture.IsLoose`) ne prend pas la case : un meuble peut être dessous. Il faut un mur plein derrière lui, et le décrocher avant de casser ce mur.
+- La couleur d'un meuble est un rang dans `FurnitureDefinition.Shades`, 0 = celle du modèle. Elle voyage avec la rotation (`Protocol.TurnAndShade`). Au dessin, seule la matière `Dye` du modèle est changée (`Shapes.Dyed`).
 - Annuler et refaire (40 gestes, meubles compris) rendent l'argent là d'où il venait. L'historique vit sur le serveur ; il s'efface quand on change de logement, et un geste de plus de quatre heures de jeu ne s'annule plus.
 
 ## Maisons dans la rue
@@ -110,10 +197,11 @@ Un geste de l'éditeur est un `Stroke` : l'outil, le modèle, un départ et une 
 Chaque commune a de 10 à une vingtaine de parcelles (`Core/Online/Plots.cs`), calculées à partir du plan de la rue : les cours, les villas, et le premier rang de bâtiments autour du plan quand on peut aller à pied devant. Aucun plan n'a été modifié.
 
 - Un joueur prend une parcelle en entrant dans la rue de sa commune (`Serveur/Facades.cs`), toujours la même si elle est libre. Il la garde quand il rentre chez lui, pour qu'on puisse venir frapper, et la perd en déménageant ou en quittant le jeu. Quand tout est pris, un propriétaire passe avant un locataire.
+- Les commerces des joueurs prennent des parcelles de la même façon (`Serveur/Businesses.cs`), quand leur patron arrive dans la rue. Ils passent avant la maison d'un locataire. Leur bâtiment est un modèle (`commerce_…`) ; le serveur n'envoie que son nom et celui du patron, jamais ses comptes.
 - Le serveur n'envoie que le dehors (`Facade.Of`) : forme, murs extérieurs, ouvertures, peinture de la façade et toit. Cloisons, sols, meubles et sous-sol ne partent pas. Un joueur bloqué ne voit pas la maison.
 - Sur le téléphone, `StreetHouses` construit la maison avec `HouseShell`, comme chez soi, et la met à la place du bâtiment du décor. Une maison trop grande pour sa parcelle est montrée plus petite.
 
-Le protocole passe à la version 14 : après la réunion des deux branches, il faudra au moins 15.
+Le protocole passe à la version 14, puis 17 avec les maisons de luxe et 18 avec les couleurs de la boutique. La façade garde les étages, les terrasses et les garde-corps ; la piscine et le sous-sol ne se voient pas de la rue.
 
 ## Conduite
 - `Drive` fait avancer une voiture par pas de 50 ms. Le téléphone du conducteur et le serveur font le même calcul : la voiture répond tout de suite, le serveur garde le dernier mot.
@@ -161,9 +249,22 @@ Après une coupure, la place est gardée 45 secondes. Le téléphone réessaie s
 ## Sécurité entre joueurs
 
 Filtre d'insultes (variantes comprises), liens et numéros de téléphone retirés, cinq messages par dix secondes.
-Un message n'est entendu qu'à 15 mètres. Le blocage vaut dans les deux sens, jusqu'à ce que le joueur débloque. Un joueur ne peut signaler le même joueur qu'une fois. Un signalement garde les 20 derniers messages reçus, pour un modérateur humain.
+Un message n'est entendu qu'à 15 mètres. Le blocage vaut dans les deux sens, jusqu'à ce que le joueur débloque. Un joueur ne peut signaler le même joueur qu'une fois. Un salut ou une danse compte comme un message. Un signalement garde les 20 derniers messages reçus, pour un modérateur humain.
+
+## Jeu web
+
+« Le téléphone », dans ce document, désigne le jeu ouvert dans le navigateur du joueur.
+
+- Une seule adresse : le serveur sert la page (`Serveur/WebPage.cs`) et la partie (`/jeu`). Le jeu déduit l'adresse de la page.
+- Un navigateur n'a ni `ClientWebSocket`, ni `Task.Run`, ni `Task.Delay`. `OnlineClient` y passe par `IWire`, interrogée à chaque image (`WebWire.cs` et `Plugins/Web/Liaison.jslib`) ; les longs calculs passent par `Background.Run`.
+- Les modèles 3D se téléchargent un par un, quand on en a besoin (`ModelStore.cs`). `Editor/WebModels.cs` en fait des paquets compressés, avec des points deux fois plus légers. `Shapes.AddModel` rend tout de suite un objet, et le modèle s'y pose à son arrivée : ce qui doit fouiller le modèle passe par `placed`.
+- Un nouveau réglage d'image se fait dans `Editor/TextureSettings.cs`, qui a une version web plus légère.
+- Le nom de chaque fichier change avec son contenu : le navigateur garde tout, et ne redemande que la page et la liste des modèles.
 
 ## Mesures
+
+Jeu web, 26 décembre 2026 : 34 Mo au premier lancement, puis environ 12 Mo de modèles pour l'écran de création, la maison et la rue de Yopougon ; 52 Mo de modèles en tout. Ensuite le navigateur garde tout.
+Essayé dans Chromium à la taille d'un téléphone, avec deux joueurs et une coupure du serveur. Pas encore mesuré : les images par seconde sur un vrai téléphone, l'iPhone, la voix dans le navigateur.
 
 Avec `Outils/Robots`, 1 000 joueurs simulés (la moitié dans la rue, l'autre à la maison) sur la même machine que le serveur : environ 10 % d'un cœur et 270 Mo de mémoire,
 0,5 Ko/s par joueur dans les deux sens. Une seule mesure, sur un réseau local parfait : à refaire sur le serveur loué, en 4G.

@@ -144,7 +144,7 @@ namespace SimsBabi.Game
             PriceLine(ref y, "Arrivée", rideTo.Name);
             string reason = Fares.Reason(hour);
             if (reason.Length > 0) PriceLine(ref y, "Compris dans le prix", reason, Ui.GoldEdge);
-            PriceLine(ref y, "J'ai", Ui.Money(ridesWithWave ? Wave.Balance : world.Money));
+            PriceLine(ref y, "J'ai", Ui.Money(ridesWithWave ? Wave.Total : world.Money));
             Ui.Label(page, new Rect(Pad + 6f, y + 6f, Column - 12f, 80f), "Tu paies à l'arrivée. Tes amis peuvent monter avec toi.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
             bool canPay = world.CanPay(total, ridesWithWave);
             Ui.Button(page, new Rect(Pad, Bottom, Column, Ui.Touch), canPay ? $"Commander, {Ui.Money(total)}" : ridesWithWave ? "Solde insuffisant" : "Pas assez de liquide", canPay ? Ui.Accent : Ui.Disabled, () =>
@@ -165,7 +165,7 @@ namespace SimsBabi.Game
             if (ride.PartnerName.Length > 0)
             {
                 Image card = Ui.Box(page, new Rect(Pad, y, Column, 104f), Ui.Card);
-                Ui.Box(card.transform, new Rect(18f, 22f, 60f, 60f), CarMenu.Paints[ride.Color % CarMenu.Paints.Length], "_rond");
+                Ui.Box(card.transform, new Rect(18f, 22f, 60f, 60f), CarMenu.PaintOf(CarModel.Find(ride.ModelId), ride.Color), "_rond");
                 Ui.Icon(card.transform, new Rect(32f, 36f, 32f, 32f), ride.IsDelivery ? "moto" : "voiture", ride.Color == 0 || ride.Color == 1 || ride.Color == 5 ? Ui.Ink : Color.white);
                 Ui.Label(card.transform, new Rect(94f, 10f, Column - 190f, 44f), ride.PartnerName, Ui.Body);
                 Ui.Label(card.transform, new Rect(94f, 52f, Column - 110f, 40f), ride.IsDelivery ? "Livreur à moto" : CarModel.Find(ride.ModelId)?.Name ?? "", Ui.Small, Ui.Muted);

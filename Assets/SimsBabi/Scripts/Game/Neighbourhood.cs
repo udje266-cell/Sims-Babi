@@ -17,11 +17,14 @@ namespace SimsBabi.Game
             public float Speed;
         }
 
+        int extra;
         readonly List<Vehicle> vehicles = new List<Vehicle>();
         readonly List<GameObject> surroundings = new List<GameObject>();
 
-        public void Initialize(Commune commune, Shapes shapes)
+        /// <param name="lotWidth">Largeur du terrain : une maison de luxe a un jardin plus grand.</param>
+        public void Initialize(Commune commune, Shapes shapes, int lotWidth = HomeTemplate.LotWidth)
         {
+            extra = lotWidth - HomeTemplate.LotWidth;
             Decor decor = Decor.Of(commune.Id);
             BuildGround(shapes, decor.Ground, commune.Id == "port-bouet");
             BuildSurroundings(shapes, decor.Buildings, decor.Skyline);
@@ -56,7 +59,7 @@ namespace SimsBabi.Game
 
             // Mur de clôture à l'arrière et sur les côtés du terrain.
             Material fence = shapes.GetMaterial(new Color(0.93f, 0.86f, 0.74f), "crepi");
-            float right = HomeTemplate.LotWidth - 0.4f, back = HomeTemplate.LotHeight - 0.4f;
+            float right = HomeTemplate.LotWidth + extra - 0.4f, back = HomeTemplate.LotHeight - 0.4f;
             builder.Box(fence, new Vector3((right - 0.6f) / 2f, 0.45f, back), new Vector3(right + 0.8f, 0.9f, 0.16f));
             builder.Box(fence, new Vector3(-0.6f, 0.45f, back / 2f), new Vector3(0.16f, 0.9f, back));
             builder.Box(fence, new Vector3(right, 0.45f, back / 2f), new Vector3(0.16f, 0.9f, back));
@@ -78,16 +81,16 @@ namespace SimsBabi.Game
                 Add(buildings[(i + 2) % buildings.Length], x + 4f, -15.5f, 180f);
             }
             Add(buildings[1 % buildings.Length], -10f, 6f, 0f);
-            Add(buildings[0], 26f, 6f, 0f);
+            Add(buildings[0], 26f + extra, 6f, 0f);
             for (int i = 0; i < 5; i++) Add(skyline[i % skyline.Length], -38f + i * 23f, 44f, 0f);
 
             Add("palmier_a", -2.6f, 11f, 40f);
-            Add("palmier_b", 17.5f, 10.5f, 200f);
-            Add("palmier_a", 18.2f, 0.8f, 100f);
+            Add("palmier_b", 17.5f + extra, 10.5f, 200f);
+            Add("palmier_a", 18.2f + extra, 0.8f, 100f);
             Add("palmier_b", -3f, 0.6f, 10f);
             Add("buisson", 0.4f, 11.6f, 0f);
-            Add("buisson", 14.5f, 11.7f, 70f);
-            Add("buisson", 14.6f, 0.4f, 150f);
+            Add("buisson", 14.5f + extra, 11.7f, 70f);
+            Add("buisson", 14.6f + extra, 0.4f, 150f);
             Add("parasol", 21f, -11f, 0f);
             for (int i = 0; i < 6; i++) Add("poteau_bois", -30f + i * 15f, RoadMinZ - 1.2f, 0f);
         }
@@ -104,7 +107,7 @@ namespace SimsBabi.Game
                 Vector3 offset = item.transform.position - target;
                 float ahead = Vector3.Dot(offset, direction);
                 float side = Mathf.Abs(Vector3.Dot(offset, new Vector3(-direction.z, 0f, direction.x)));
-                bool visible = ahead < 4f || side > 9f + ahead * 0.6f;
+                bool visible = ahead < 4f || side > 9f + extra * 0.5f + ahead * 0.6f;
                 if (item.activeSelf != visible) item.SetActive(visible);
             }
         }

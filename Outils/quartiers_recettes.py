@@ -28,8 +28,8 @@ RECIPES = {
         carrefour=(-200, 85), arrivee=(-120, 60), ouvrages=[('echangeur', -200, 85, 11, 7), ('arc', 'maison_etage', 14.4, 60), ('terrain', -40, 230, 32, 22)],
         reperes=[('eglise', 24, -122), ('pharmacie', 100, 60), ('mosquee', 246, 41)]),
     'abobo/ndotre': dict(
-        extrait='abobo_ndotre', lieu=(5.4456, -4.072), angle=13, habitat='cours', source='vérifié',
-        trait='La grande voie nord-sud, le petit marché et la gare de taxis à son bord, les ruelles vers l\'ouest',
+        extrait='abobo_ndotre', lieu=(5.4456, -4.072), angle=13, habitat='cours', source='vérifié ; pont d\'après photos',
+        trait='Le pont en béton au-dessus de la grande voie, le petit marché et la gare de taxis à son pied, les ruelles vers l\'ouest', ouvrages=[('pont_axe',)],
         h=[(190, N, N, 'T'), (-140, N, N, 'R')], v=[(-43, N, 190, 'R'), (85, -140, 190, 'R'), (212, N, N, 'D')], bords=(18, 24, 22, 20), carrefour=(212, -140), arrivee=(190, -165),
         reperes=[('gare_woro', 175, -196), ('petitmarche', 235, -224), ('etals', 235, -157), ('gare_gbaka', 235, 160), ('ecole', -140, 200), ('pharmacie', 15, -250), ('chapelle', -60, -220)]),
 

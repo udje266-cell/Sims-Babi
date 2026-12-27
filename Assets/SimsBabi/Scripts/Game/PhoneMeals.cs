@@ -125,7 +125,7 @@ namespace SimsBabi.Game
             y += Ui.Touch + 10f;
             int food = Kitchen.PriceOf(basket), delivery = DeliveryPrice(kitchen, place), total = food + delivery;
             PriceLine(ref y, "Livraison", Ui.Money(delivery));
-            PriceLine(ref y, "J'ai", Ui.Money(ridesWithWave ? Wave.Balance : world.Money));
+            PriceLine(ref y, "J'ai", Ui.Money(ridesWithWave ? Wave.Total : world.Money));
             bool canPay = world.CanPay(total, ridesWithWave), canOrder = basket.Count > 0 && canPay;
             Ui.Button(page, new Rect(Pad, Bottom, Column, Ui.Touch), basket.Count == 0 ? $"Choisis {Kitchen.MaxDishes} plats au plus" : !canPay ? ridesWithWave ? "Solde insuffisant" : "Pas assez de liquide" : $"Commander, {Ui.Money(total)}",
                 canOrder ? Ui.Accent : Ui.Disabled, () =>

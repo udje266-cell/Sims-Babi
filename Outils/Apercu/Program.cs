@@ -156,7 +156,8 @@ void Save(string file)
         var image = graphic as Image;
         var text = graphic as Text;
         VertexHelper shape = (graphic as MaskableGraphic)?.Draw();
-        Vector2 origin = r.center;
+        // Une forme se dessine autour du pivot de son cadre.
+        Vector2 pivot = graphic.rectTransform.pivot, origin = new Vector2(r.x + r.width * pivot.x, r.y + r.height * pivot.y);
         Transform mask = go.transform.parent;
         while (mask is not null && mask.GetComponent<RectMask2D>() is null) mask = mask.parent;
         UnityEngine.Rect? clip = (mask as RectTransform)?.World;

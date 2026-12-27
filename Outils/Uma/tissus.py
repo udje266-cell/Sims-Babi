@@ -54,6 +54,61 @@ def bande(P,un,deux):
     """La bande suit la pièce de tissu latérale du patron d'origine."""
     a=np.asarray(Image.open(slot('male_sportpants_blueWhite').tex()).convert('RGB').resize((N,N),Image.LANCZOS).filter(ImageFilter.MedianFilter(9)),float)/255
     k=(a.min(2)>.55)&((np.abs(P[...,3])>.35)|(P[...,1]<1.0));o=np.tile(un,(*P.shape[:2],1));o[k]=deux;return o
+def teinte(f):
+    """Marque un dessin en gris clair : le jeu y met la couleur choisie."""
+    f.teinte=True;return f
+def trait(d,l): return np.clip(1-np.abs(d)/l,0,1)
+def gris(v): return np.dstack([np.clip(v,0,1)]*3)
+def devant(P): return P[...,5]>.1
+def encolure(P):
+    """Hauteur du tissu au milieu du devant, juste sous le cou."""
+    return P[...,1][devant(P)&(np.abs(P[...,0])<.02)].max()
+def bouton(P,y0,y1,pas=.085,r=.007,x=0):
+    y=P[...,1];return devant(P)&(np.hypot(P[...,0]-x,(y-y0+pas/2)%pas-pas/2)<r)&(y>y0-.01)&(y<y1)
+@teinte
+def chemise(P,m,f):
+    """Patte de boutonnage, col rabattu, poche et ourlets."""
+    x,y=P[...,0],P[...,1];v=np.full(x.shape,.90);d=devant(P);v-=.20*d*np.maximum(trait(x-.018,.004),trait(x+.018,.004))
+    n=encolure(P);e=y-(n-.045+np.abs(np.abs(x)-.045)*.75);v+=.08*(d&(e>0)&(np.abs(x)<.12));v-=.30*d*trait(e,.006)*(np.abs(x)<.12)
+    p=(np.abs(x-.085)<.042)&(np.abs(y-1.235)<.048)&d;q=(np.abs(x-.085)<.038)&(np.abs(y-1.235)<.044)&d;v-=.22*(p&~q);v-=.45*bouton(P,.95,1.36);return gris(v)
+@teinte
+def polo(P,m,f):
+    x,y=P[...,0],P[...,1];d=devant(P);v=np.full(x.shape,.86);v-=.25*d*np.maximum(trait(x-.017,.004),trait(x+.017,.004))*(y>encolure(P)-.16);v-=.4*bouton(P,encolure(P)-.14,encolure(P)-.03,.05)
+    e=y-(encolure(P)-.035+np.abs(np.abs(x)-.045)*.75);v=np.where(d&(e>0)&(np.abs(x)<.12),.55,v);v=np.where((np.abs(x)>.345)&(np.abs(x)<.362),.5,v);return gris(v)
+def costume(c,cravate):
+    """Veste à revers, chemise blanche et cravate. cravate=None : col ouvert."""
+    def g(P,m,f):
+        x,y=np.abs(P[...,0]),P[...,1];d=devant(P);o=np.tile(c,(*x.shape,1));o*=(.97+.05*((P[...,1]*400+P[...,0]*400)%2<1))[...,None]
+        w=np.clip((y-1.08)/.34,0,1);v=.060*w**1.1;ch=d&(x<v)&(y>1.08);r=d&(x>=v)&(x<v+.052*np.clip(np.sin(np.pi*np.clip((y-1.08)/.42,0,1)),0,1)**.6)&(y>1.08);o[r]=np.clip(c*1.15+.07,0,1)
+        k=trait(x-v-.052*np.clip(np.sin(np.pi*np.clip((y-1.08)/.42,0,1)),0,1)**.6,.005)*d*(y>1.08);o*=(1-.55*k)[...,None];o*=(1-.6*trait(P[...,0],.004)*d*(y<=1.08))[...,None];o[ch]=C('f3f1ec')
+        if cravate is not None: o[ch&(x<.020+.010*np.clip((1.35-y)/.25,0,1))]=cravate
+        o[bouton(P,.98,1.09,.09,.010,.014)]=C('15151a');p=d&(np.abs(x-.115)<.05)&(np.abs(y-1.0)<.006);o[p]=c*.5;z=d&(np.abs(P[...,0]-.12)<.028)&(np.abs(y-1.27)<.007);o[z]=C('f3f1ec');return o
+    return g
+def bazin(c,fil):
+    """Tissu damassé brillant, broderie autour du col et sur le devant. Dessin original."""
+    def g(P,m,f):
+        a,b=cyl(P);u,v=a/.06,b/.06;j=np.floor(v);u=u+.5*(j%2);r=np.hypot(u%1-.5,v%1-.5);t=np.arctan2(v%1-.5,u%1-.5);o=np.tile(c,(*r.shape,1))*(1+.13*(r<.30+.10*np.cos(6*t)))[...,None]
+        x,y=np.abs(P[...,0]),P[...,1];d=devant(P);z=np.sin(y*95)*.012;w=.020+.028*np.clip((y-1.05)/.3,0,1)
+        k=d&(y>1.05)&((np.abs(x-w-z*.5)<.0055)|(np.abs(x-w*.35)<.004)|(np.hypot(x-w*.70,(y%.05)-.025)<.007));e=np.hypot(P[...,0],(y-1.44)*.8);k|=(y>1.2)&((np.abs(e-.135-.006*np.sin(np.arctan2(P[...,0],y-1.44)*22))<.005)|(np.abs(e-.155)<.003));o[k]=fil;h=np.abs(P[...,0])>.35;o[h&((P[...,0]*60%1)<.35)]=fil;return o
+    return g
+def soiree(c,fil):
+    """Robe satinée, semée de paillettes qui se resserrent vers le bas."""
+    def g(P,m,f):
+        r=np.random.default_rng(8).random(P.shape[:2]);y=P[...,1];o=np.tile(c,(*y.shape,1))*(.9+.35*np.clip(P[...,5],0,1)**4)[...,None];k=r<np.clip((1.0-y)/.5,0,1)*.34+.015;o[k]=fil*(.75+.4*r[k]*3)[:,None];b=np.abs(y-1.12)<.010;o[b]=fil;return o
+    return g
+@teinte
+def pinces(P,m,f):
+    """Pantalon habillé : pli marqué devant, poches et braguette."""
+    x,y=np.abs(P[...,0]),P[...,1];v=np.full(x.shape,.80);v+=.16*trait(x-.105,.006)*(P[...,5]>0)*(y<.88);v-=.16*trait(x-.113,.006)*(P[...,5]>0)*(y<.88);v-=.3*trait(y-(1.02-(x-.09)*1.3),.004)*devant(P)*(x>.09);return gris(v)
+@teinte
+def plisse(P,m,f):
+    a,_=cyl(P);t=(a/.022)%1;return gris(.62+.34*t)
+def dechire(P,m,f):
+    """Jean usé, fendu aux genoux : on voit les fils blancs."""
+    o=jean(P,m,f)*1.12;x,y=np.abs(P[...,0]),P[...,1];n=flou(np.random.default_rng(4).random((N,N)),2);n=(n-n.mean())/n.std()
+    for yy,l in((.52,.020),(.60,.014),(.75,.010)):
+        k=(P[...,5]>.3)&(np.abs(y-yy+n*.003)<l)&(np.abs(x-.105)<.045+n*.006);o[k]=np.where(((y*330)%1<.45)[...,None],C('e9edf2'),C('b4c0d0'))[k]
+    return o
 def ecrit(nom,rgb,m,dossier,n=N):
     a=deborde(np.clip(rgb,0,1),m)
     if a.ndim==2: a=np.dstack([a]*3)

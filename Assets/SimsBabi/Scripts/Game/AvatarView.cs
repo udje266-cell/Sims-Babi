@@ -8,7 +8,8 @@ namespace SimsBabi.Game
     /// <summary>Un joueur visible dans la rue, avec son prénom et sa bulle.</summary>
     public sealed class AvatarView : MonoBehaviour
     {
-        const float BubbleSeconds = 6f;
+        const float LowFit = 0.82f, LowRecline = 16f;
+        const float BubbleSeconds = 6f, FacingSeconds = 7f;
         const float LabelHeight = 1.95f, SeatedLabelHeight = 1.6f, SitDrop = 0.02f;
         const float CushionHeight = 0.45f, CabinHeight = 150f, RearDrop = 0.07f, RoofLabelHeight = 1.9f, RoofLabelStep = 0.42f;
 
@@ -16,10 +17,12 @@ namespace SimsBabi.Game
         GameObject body;
         RectTransform nameTag, bubble;
         Text bubbleText;
-        float bubbleUntil;
+        float bubbleUntil, facesUntil;
+        MapPoint facing;
         Image dish;
         GameObject voice;
         byte shownDish;
+        PrisonActivity shownActivity;
 
         public RemotePlayer Player { get; private set; }
 
@@ -35,7 +38,7 @@ namespace SimsBabi.Game
             RectTransform plate = Ui.Anchored(nameTag, Vector2.one * 0.5f, Vector2.zero, new Vector2(40f + remote.Name.Length * 15f, 38f),
                 isMe ? Ui.Accent : Ui.Panel);
             plate.GetComponent<Graphic>().raycastTarget = false;
-            Ui.Label(plate, new Rect(0f, 0f, plate.sizeDelta.x, 38f), remote.Name, Ui.Small, isMe ? Ui.Ink : Color.white, TextAnchor.MiddleCenter);
+            Ui.Label(plate, new Rect(0f, 0f, plate.sizeDelta.x, 38f), Protocol.FirstName(remote.Name), Ui.Small, isMe ? Ui.Ink : Color.white, TextAnchor.MiddleCenter);
 
             // Une pastille à côté du prénom quand il parle de vive voix.
             Image wave = Ui.Box(nameTag, new Rect(plate.sizeDelta.x / 2f + 6f, -19f, 38f, 38f), Ui.Accent, "_rond");
@@ -55,7 +58,11 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Le serveur renvoie un nouvel objet à chaque reconnexion : l'avatar, lui, reste.</summary>
-        public void Refresh(RemotePlayer remote) => Player = remote;
+        public void Refresh(RemotePlayer remote)
+        {
+            if (Player != null && Player != remote && !Outfit.IsSame(Player.Look, remote.Look)) player.Body.GetComponent<Person>().Show(remote.Look);
+            Player = remote;
+        }
 
         public void Say(string text)
         {
@@ -66,6 +73,15 @@ namespace SimsBabi.Game
             bubbleUntil = Time.unscaledTime + BubbleSeconds;
             bubble.gameObject.SetActive(true);
             nameTag.SetAsLastSibling();
+        }
+
+        /// <summary>Fait un geste, tourné vers quelqu'un.</summary>
+        public void Perform(Gesture gesture, Vector3 target)
+        {
+            player.Perform(gesture);
+            Vector3 toward = target - transform.localPosition;
+            facing = new MapPoint(toward.x, toward.z);
+            facesUntil = Time.unscaledTime + FacingSeconds;
         }
 
         public void ShowVoice(bool isTalking)
@@ -88,10 +104,10 @@ namespace SimsBabi.Game
                 {
                     // Un peu plus petit et plus bas que debout, pour que les têtes passent sous le toit.
                     bool isMoto = car.Car.Model.IsMoto;
-                    float fit = isMoto ? 1f : Mathf.Min(1f, CabinHeight / Player.Look.Height);
+                    float fit = isMoto ? 1f : Mathf.Min(1f, CabinHeight / Player.Look.Height) * (car.Car.Model.IsLow ? LowFit : 1f);
                     transform.localScale = Vector3.one * fit;
                     // Sur une moto, on penche avec elle ; le modèle, lui, regarde vers l'arrière.
-                    transform.rotation = isMoto ? cushion.rotation * Quaternion.Euler(0f, 180f, 0f) : car.transform.rotation;
+                    transform.rotation = isMoto ? cushion.rotation * Quaternion.Euler(0f, 180f, 0f) : car.transform.rotation * Quaternion.Euler(car.Car.Model.IsLow ? -LowRecline : 0f, 0f, 0f);
                     transform.position = cushion.position - transform.up * (CushionHeight * fit + (Player.CarSeat > 1 ? RearDrop : 0f));
                     player.Play(isMoto ? "Ride" : "Sit");
                     player.Tick(Time.deltaTime);
@@ -110,14 +126,19 @@ namespace SimsBabi.Game
                 goal = new Vector3(seat.Place.X, SitDrop, seat.Place.Y);
                 direction = seat.Facing;
             }
-            ShowDish(isSeated ? Player.Dish : (byte)0);
+            else if (!walking && Time.unscaledTime < facesUntil) direction = facing;
+            PrisonActivity activity = walking ? null : PrisonActivity.At(Player.Doing);
+            if (activity != null)
+                direction = street.NearestUse(position, float.MaxValue, place => place.Activity == activity)?.Facing ?? direction;
+            if (shownActivity == null && activity == null) ShowDish(isSeated ? Player.Dish : (byte)0);
+            else ShowActivity(activity);
             // Une correction du serveur se fait en glissant ; un vrai saut (changement d'instance) est immédiat.
             float gap = (goal - transform.localPosition).magnitude;
             transform.localPosition = gap > 4f ? goal : Vector3.Lerp(transform.localPosition, goal, 1f - Mathf.Exp(-15f * Time.deltaTime));
             if (direction.X != 0f || direction.Y != 0f)
                 transform.localRotation = Quaternion.Slerp(transform.localRotation,
                     Quaternion.LookRotation(new Vector3(direction.X, 0f, direction.Y)), 1f - Mathf.Exp(-10f * Time.deltaTime));
-            player.Play(walking ? "Walk" : isSeated ? "Sit" : "Idle", walking ? 1.25f : 1f);
+            player.Play(walking ? "Walk" : isSeated ? "Sit" : activity != null && activity.IsWork ? "Clap" : "Idle", walking ? 1.25f : 1f);
             player.Tick(Time.deltaTime);
 
             ShowLabels(view, labelScale, isSeated ? SeatedLabelHeight : LabelHeight);
@@ -139,6 +160,14 @@ namespace SimsBabi.Game
             shownDish = number;
             dish.gameObject.SetActive(number > 0);
             if (number > 0) dish.sprite = Ui.Sprite("Objets/" + MaquisMenu.PictureOf(Dish.All[number - 1]));
+        }
+
+        void ShowActivity(PrisonActivity activity)
+        {
+            if (activity == shownActivity) return;
+            shownActivity = activity;
+            dish.gameObject.SetActive(activity != null);
+            if (activity != null) dish.sprite = Ui.Sprite("Icones/" + activity.Icon);
         }
 
         public bool IsHit(Ray ray, out float distance)

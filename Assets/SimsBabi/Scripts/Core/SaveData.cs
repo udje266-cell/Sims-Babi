@@ -13,6 +13,9 @@ namespace SimsBabi.Core
             public string id;
             public int x, y, level, rotation;
             public bool included, broken;
+
+            /// <summary>Couleur choisie (Furniture.Shade).</summary>
+            public int shade;
             public Cell At() => new Cell(x, y, level);
         }
 
@@ -37,11 +40,11 @@ namespace SimsBabi.Core
         public sealed class Place
         {
             public string communeId = "";
-            public int housing, bill;
+            public int housing, bill, parts;
             public List<Item> furniture = new List<Item>();
             public List<Wall> walls = new List<Wall>();
             public List<Floor> floors = new List<Floor>();
-            public int roof, lowestLevel, highestLevel;
+            public int roof, stairs, lift, lowestLevel, highestLevel;
         }
 
         [Serializable]
@@ -51,13 +54,87 @@ namespace SimsBabi.Core
             public int done;
         }
 
+        [Serializable]
+        public sealed class FeelingState
+        {
+            public string id;
+
+            /// <summary>Minutes de jeu qui restent.</summary>
+            public float minutes;
+        }
+
+        /// <summary>Relation avec un voisin (voir Bond). Un souvenir = rang du sujet fois deux, plus 1 s'il est bon.</summary>
+        [Serializable]
+        public sealed class BondState
+        {
+            public string id;
+            public float friendship;
+            public int known, calmDay, invitedDay = -1, saidDay = -1, said;
+            public bool hasMet;
+            public List<int> memories = new List<int>();
+        }
+
+        /// <summary>La vie du quartier (voir Quarter). Les voisins, les métiers et les causes de dispute y sont par leur rang.</summary>
+        [Serializable]
+        public sealed class QuarterState
+        {
+            public int[] trades = { }, tradeDays = { }, spouses = { }, ties = { };
+            public List<FeudState> feuds = new List<FeudState>();
+            public List<NewsState> news = new List<NewsState>();
+            public int groom = -1, bride = -1, weddingDay, lastWeddingDay, away, unread, crossedDay = -1, askA = -1, askB = -1, askReason, askDay;
+        }
+
+        [Serializable]
+        public sealed class FeudState
+        {
+            public int a, b, reason;
+        }
+
+        [Serializable]
+        public sealed class NewsState
+        {
+            public int day, kind, a, b, detail;
+        }
+
+        /// <summary>Ceux qui habitent avec le joueur (voir Household). « who » : rang d'un voisin, ou 100 et plus pour un parent.</summary>
+        [Serializable]
+        public sealed class HouseholdState
+        {
+            public List<HousemateState> mates = new List<HousemateState>();
+            public int dishes, asker = -1, askDay, refused = -1, refusedDay = -1;
+            public string flatmateId = "", flatmateName = "";
+        }
+
+        /// <summary>L'histoire d'amour (voir Love). Le droit d'y jouer n'est pas ici : il est dans le compte.</summary>
+        [Serializable]
+        public sealed class LoveState
+        {
+            /// <summary>Un nombre par voisin.</summary>
+            public float[] hearts = new float[0];
+            public int[] outings = new int[0], askedDay = new int[0], actDay = new int[0], acts = new int[0];
+            public int partner = -1, stage, since, careDay, weddingDay, former = -1, coolUntil, dateWith = -1, sceneWith = -1, datePlace, quarrel = -1;
+            public bool isSceneDone;
+        }
+
+        [Serializable]
+        public sealed class HousemateState
+        {
+            public int who, since, leaves = -1, missed, choreDay = -1;
+            public bool ownChoice;
+            public float spirit;
+            public float[] needs = new float[Needs.Count];
+        }
+
         /// <summary>Compte La Vague (voir Wave).</summary>
         [Serializable]
         public sealed class WaveState
         {
-            public bool isOpen, isVerified, getsSalary, hasFront, hasDesk;
+            public bool isOpen, getsSalary, hasFront, hasDesk;
             public int deskServed, deskTrust = 50, deskEarned;
-            public int balance, nextId = 1, moved, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
+            /// <summary>Part du solde reçue d'autres joueurs.</summary>
+            public int gifts;
+            public long balance;
+            public int best, nextId = 1, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
             public double openedAt, blockedUntil;
             public List<WaveEntry> history = new List<WaveEntry>();
         }
@@ -66,7 +143,7 @@ namespace SimsBabi.Core
         [Serializable]
         public sealed class GarageState
         {
-            public bool hasLicence, isLent;
+            public bool hasLicence, isLent, hasMotor;
             public int examStep, mistakes, examSeed, color;
             public string car = "";
 
@@ -100,6 +177,22 @@ namespace SimsBabi.Core
 
         /// <summary>Part du liquide gagnée illégalement.</summary>
         public int dirtyMoney;
+
+        /// <summary>Les trois traits, séparés par des virgules, ou vide tant qu'ils ne sont pas choisis (voir Traits).</summary>
+        public string traits = "";
+        /// <summary>Le personnage ne fait rien de lui-même, sauf en cas de besoin pressant.</summary>
+        public bool isPassive;
+        public List<FeelingState> feelings = new List<FeelingState>();
+        public int workBonus;
+
+        /// <summary>Le rêve en cours ou vide, où en sont ses trois pas, ceux déjà vécus, puis le bonheur et ses avantages (voir Dreams).</summary>
+        public string dream = "";
+        public int[] dreamSteps = new int[Dream.StepCount];
+        public List<string> dreamsLived = new List<string>(), perks = new List<string>();
+        public int joy, treatDay = -1;
+
+        /// <summary>Reste d'une vente, sans place pour le porter ni compte La Vague.</summary>
+        public int waitingCash;
         /// <summary>Porte ouverte aux amis, puis lit et douche prêtés.</summary>
         public bool homeOpen = true, lendsBedAndShower;
         /// <summary>Logement acheté et son prix, puis fin du séjour en résidence ou 0 (voir Estate).</summary>
@@ -113,6 +206,9 @@ namespace SimsBabi.Core
         public string siteCommuneId = "";
         public int siteHousing, siteStage;
         public double worksUntil;
+        /// <summary>Niveaux et équipements de la maison, puis l'agrandissement en cours et sa fin (voir Mansions).</summary>
+        public int homeParts, extension;
+        public double extensionUntil;
         public Place main = new Place();
         public string handsetId = "";
         public List<SimCard> sims = new List<SimCard>();
@@ -120,6 +216,17 @@ namespace SimsBabi.Core
         public int[] freeUsed = new int[3];
         public WaveState wave = new WaveState();
         public GarageState garage = new GarageState();
+
+        /// <summary>Les commerces du joueur, et s'il a le droit d'en acheter (voir Businesses).</summary>
+        public bool hasBusinesses;
+        public List<Business> businesses = new List<Business>();
+
+        /// <summary>Courses pas encore rangées et derniers reçus (voir Bag).</summary>
+        public List<BagItem> bag = new List<BagItem>();
+
+        /// <summary>Vêtements possédés (voir Garment).</summary>
+        public List<string> closet = new List<string>();
+        public List<Receipt> receipts = new List<Receipt>();
 
         /// <summary>Niveau (Education) dans chaque filière, puis la filière en cours, ou -1.</summary>
         public int[] diplomas = new int[StudyField.All.Count];
@@ -133,9 +240,23 @@ namespace SimsBabi.Core
         /// <summary>Recherche et prison (voir Law) ; lastExamDay = dernier concours passé.</summary>
         public int wanted, arrests, recordUntilDay, lastCrimeDay, lastExamDay = -1;
         public float clues;
+
+        /// <summary>Vol subi, et plainte en cours (voir Law).</summary>
+        public int stolen, complaintDay, complaintAmount, lastAccusationDay = -1;
         public double jailUntil;
+
+        /// <summary>Temps passé la faim à zéro, puis dette, part payée et écran du réveil (voir Hospital).</summary>
+        public float hungryMinutes;
+        public int hospitalDebt, hospitalPaid;
+        public bool isWakingUp;
         public Tontine tontine;
+
+        /// <summary>L'unique jauge du quartier, avant les huit voisins ; elle ne sert plus qu'à reprendre une ancienne partie.</summary>
         public float friendship;
+        public List<BondState> bonds = new List<BondState>();
+        public QuarterState quarter = new QuarterState();
+        public HouseholdState household = new HouseholdState();
+        public LoveState love = new LoveState();
         public string persona;
         public List<WishState> wishes = new List<WishState>();
         public string lastEventId, pendingEventId;
@@ -157,13 +278,15 @@ namespace SimsBabi.Core
         /// <summary>Absence en cours : "", "travail" ou l'identifiant d'une activité.</summary>
         public string away = "";
         public float awayMinutes;
+        /// <summary>Voisin retrouvé au maquis, ou vide.</summary>
+        public string awayWith = "";
 
         public List<Item> furniture = new List<Item>();
         public List<Wall> walls = new List<Wall>();
         public List<Floor> floors = new List<Floor>();
 
         /// <summary>Le toit, puis les travaux que l'on peut annuler ou refaire ; ces deux-là ne servent qu'au téléphone.</summary>
-        public int roof, undoCount, redoCount;
+        public int roof, stairs, lift, undoCount, redoCount;
 
         /// <summary>Niveaux construits : 0 et 0 pour une maison de plain-pied, -1 et 1 avec un sous-sol et un étage.</summary>
         public int lowestLevel, highestLevel;

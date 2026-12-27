@@ -573,6 +573,13 @@ class Plan:
         self.fill(x - 5, 0, x + 5, self.d)
         self.decks.append(('Road', 8., '-', (x, -190, 0, x, -70, 7, x, self.d / 2, 7, x, self.d + 70, 7, x, self.d + 190, 0)))
 
+    def do_pont_axe(self):
+        """Un pont en béton au-dessus de la double voie, ses piles sur le terre-plein pavé, et le petit commerce dessous."""
+        run = next(r for r in self.runs if r['kind'] == 'D' and not r['row'])
+        x = self.over = run['at']
+        self.zones = [('Paving' if z[0] == 'Grass' and abs((z[1] + z[3]) / 2 - x) < .1 and z[3] - z[1] < 3.2 else z[0], *z[1:]) for z in self.zones]
+        self.decks.append(('Road', 8., '-', (x, -190, 0, x, -70, 7, x, self.d / 2, 7, x, self.d + 70, 7, x, self.d + 190, 0)))
+
     def do_quai(self):
         """Le quai de la petite gare, au nord de la cité."""
         w, d = SIZES['quai_gare'][:2]
@@ -623,7 +630,7 @@ class Plan:
         'chateau': (13, 13, [('chateau_eau', 0, 0, 0, None)]), 'bloc': (30.6, 10.8, [('grand_bloc', 0, 0, 0, None)]), 'station': (12.6, 9.6, [('station', 0, 0, 0, 'petroleo')]),
         'phare': (9, 9, [('phare', 0, 0, 0, None)]), 'apatam': (9, 9, [('apatam', 0, 0, 0, None), ('assis', -1.6, 0, -90, None), ('assise', 1.7, .4, 90, None)]),
         'entrepot': (22.6, 13.6, [('entrepot', 0, 0, 0, None)]), 'tour': (17, 17, [('tour_a', 0, 0, 0, None)]), 'tour2': (17, 17.4, [('tour_c', 0, 0, 0, None)]), 'tourc': (13.6, 13.6, [('tour_cuivre', 0, 0, 0, None)]),
-        'mairie': (22.6, 9.6, [('mairie', 0, 0, 0, None)]), 'balcons': (18.4, 12.4, [('immeuble_rue', 0, 0, 0, None)]), 'rouge': (24.6, 9, [('bande_rouge', 0, 0, 0, None)]),
+        'mairie': (22.6, 9.6, [('mairie_adjame', 0, 0, 0, None)]), 'balcons': (18.4, 12.4, [('immeuble_rue', 0, 0, 0, None)]), 'rouge': (24.6, 9, [('bande_rouge', 0, 0, 0, None)]),
         'fromager': (9, 9, [('fromager', 0, 0, 0, None), ('banc', -2.6, -2.8, 0, None), ('banc', 2.6, -2.8, 0, None)]), 'jardin': (12, 9, [('arbre', -4, 2, 0, None), ('palmier_b', 4, 2, 90, None), ('arbre', 0, 3, 60, None), ('banc', -2.4, -1.5, 0, None), ('banc', 2.4, -1.5, 0, None)]),
         'escalier': (4.6, 14.6, [('escalier_pente', 0, 0, 0, None)]), 'pente': (16.4, 14.4, [('pente_maisons', 0, 0, 0, None)]),
         'cinqtours': (24.4, 13.4, [('tour_logis', 0, 0, 0, None)]), 'grue': (5, 5, [('grue', 0, 0, 0, None)]), 'scene': (18.6, 12.6, [('scene', 0, 0, 0, None)]), 'hotel': (34.6, 14.6, [('hotel', 0, 0, 0, None)]),
@@ -696,7 +703,7 @@ class Plan:
             cx, cy = turn(0, -5., yaw)
             w, d = (24, 5.6) if yaw in (0, 180) else (5.6, 24)
             self.zone('Paving', px + cx - w / 2, py + cy - d / 2, px + cx + w / 2, py + cy + d / 2)
-            self.shops.append((key, 'mairie', px + bx, py + by, yaw))
+            self.shops.append((key, 'mairie_adjame', px + bx, py + by, yaw))
             for i, car in enumerate(('voiture', 'taxi', 'voiture')):
                 dx, dy = turn((-9, -5.6, 9)[i], -4.9, yaw)
                 self.put(car, px + dx, py + dy, yaw + 180 * (i % 2))

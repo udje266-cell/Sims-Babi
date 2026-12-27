@@ -16,7 +16,16 @@ namespace SimsBabi.Core
         /// <summary>Une moto : une seule place, et un coffre pour livrer avec UriDeliver.</summary>
         public bool IsMoto;
         /// <summary>Une voiture de la circulation, qui ne se vend pas.</summary>
-        public bool IsPassing => UsedPrice == 0;
+        public bool IsPassing => Price == 0 && UsedPrice == 0;
+
+        /// <summary>Une voiture de prestige : neuve ou louée, et seulement dans UriMotor.</summary>
+        public bool IsPrestige;
+
+        /// <summary>Un toit de sportive : on s'y assoit couché en arrière.</summary>
+        public bool IsLow => IsPrestige && Seats == 2;
+
+        /// <summary>Nombre de peintures.</summary>
+        public int Colors = Garage.ColorCount;
         public bool IsPolice => this == Police;
         public string Noun => IsMoto ? "moto" : "voiture";
 
@@ -76,6 +85,26 @@ namespace SimsBabi.Core
             },
         };
 
+        /// <summary>La gamme d'UriMotor, de la moins chère à la plus chère. Prix validés par le créateur.</summary>
+        public static readonly CarModel[] Prestige =
+        {
+            Luxury("neufsansonze", "Porchiche Neuf-Sans-Onze", 85000000, 250000, 2, 20f, 6.4f, 64f, 1.4f, 0.95f, 2.265f, 7),
+            Luxury("classegbe", "Mercidès Classe Gbê", 110000000, 350000, 4, 18f, 5.2f, 90f, 0.9f, 1.075f, 2.41f, 7),
+            Luxury("bientaillee", "Bentlente Bien-Taillée", 135000000, 400000, 4, 19f, 5.6f, 85f, 0.9f, 1.005f, 2.565f, 7),
+            Luxury("dbrouille", "Astique-Matin Dé-Brouille", 150000000, 450000, 2, 20f, 6.2f, 78f, 1.1f, 0.98f, 2.37f, 7),
+            Luxury("septvains", "McLarmes Sept-Vains", 180000000, 550000, 2, 21f, 7f, 72f, 1.1f, 0.99f, 2.215f, 7),
+            Luxury("testarouillee", "Ferraille Testa-Rouillée", 210000000, 650000, 2, 21f, 7f, 78f, 1f, 1.01f, 2.27f, 7),
+            Luxury("fantoche", "Roule-Roi Fantoche", 330000000, 1000000, 4, 18.5f, 5f, 90f, 0.8f, 1.005f, 2.815f, 6),
+            Luxury("aventadort", "Lembourbini Aventa-Dort", 340000000, 1000000, 2, 22f, 7.4f, 85f, 0.8f, 1.05f, 2.33f, 8),
+        };
+
+        static CarModel Luxury(string file, string name, int price, int rent, int seats, float topSpeed, float acceleration, float tank, float kilometersPerLitre,
+            float halfWidth, float halfLength, int colors) => new CarModel
+        {
+            Id = file, Name = name, File = file, Price = price, RentPrice = rent, Seats = seats, TopSpeed = topSpeed, Acceleration = acceleration, Tank = tank,
+            KilometersPerLitre = kilometersPerLitre, HalfWidth = halfWidth, HalfLength = halfLength, Colors = colors, IsPrestige = true
+        };
+
         /// <summary>La circulation, qui ne se vend pas.</summary>
         public static readonly CarModel[] Street =
         {
@@ -92,6 +121,8 @@ namespace SimsBabi.Core
         public static CarModel Find(string id)
         {
             foreach (CarModel model in All)
+                if (model.Id == id) return model;
+            foreach (CarModel model in Prestige)
                 if (model.Id == id) return model;
             foreach (CarModel model in Street)
                 if (model.Id == id) return model;
@@ -190,6 +221,9 @@ namespace SimsBabi.Core
         public const int MaxMissed = 2;
         const float UsedWear = 30f;
 
+        /// <summary>Le solde La Vague qui ouvre UriMotor, une fois pour toutes.</summary>
+        public const int MotorBalance = 100000000;
+
         public const float MaxWear = 100f, WornOut = 70f;
         const float KilometersPerWear = 2f, WearPerShock = 0.6f, HarmlessShock = 2.5f;
 
@@ -199,6 +233,20 @@ namespace SimsBabi.Core
         public Garage(World owner) => world = owner;
 
         public bool HasLicence { get; private set; }
+
+        /// <summary>UriMotor est sur son téléphone. Avant, rien ne doit l'annoncer.</summary>
+        public bool HasMotor { get; private set; }
+
+        internal void CheckMotor()
+        {
+            if (HasMotor || !world.Wave.IsOpen || world.Wave.Balance < MotorBalance) return;
+            HasMotor = true;
+            world.Notify("Une nouvelle application est arrivée sur ton téléphone : UriMotor.");
+        }
+
+        /// <summary>Ce qui ferme UriMotor à ce joueur, ou null.</summary>
+        string WhyNoPrestige(CarModel model) => !model.IsPrestige ? null : !HasMotor ? "Elle n'est pas à vendre"
+            : !world.Phone.IsSmart || !world.Phone.HasSim ? "Il faut un téléphone à applications et une puce" : null;
 
         /// <summary>Question en cours, de 1 à ExamQuestions, ou 0 hors examen.</summary>
         public int ExamStep { get; private set; }
@@ -289,6 +337,9 @@ namespace SimsBabi.Core
         public string WhyCannotBuy(CarModel model, int deal)
         {
             if (model.IsPassing) return "Elle ne se vend pas";
+            string closed = WhyNoPrestige(model);
+            if (closed != null) return closed;
+            if (model.IsPrestige && deal != CarLoan.Encode(CarLoan.ColorOf(deal), false, 0, 0)) return "Elle se paie comptant, et neuve";
             if (model.PriceOf(CarLoan.IsUsed(deal)) == 0) return "Il ne se vend que d'occasion";
             if (!HasLicence) return "Il faut le permis";
             if (Car != null) return IsRented ? $"Rends d'abord la {Car.Noun} louée" : $"Vends d'abord ta {Car.Noun}";
@@ -331,7 +382,7 @@ namespace SimsBabi.Core
         {
             Car = model;
             LineCommuneId = "";
-            Color = Clamp(color);
+            Color = Clamp(model, color);
             Fuel = model.Tank / 2f;
             Kilometers = 0f;
             IsLent = false;
@@ -366,7 +417,7 @@ namespace SimsBabi.Core
                 return false;
             }
             int left = Resale - LoanLeft;
-            if (left >= 0) world.Earn(left);
+            if (left >= 0) world.EarnSale(left, "Vente de la voiture");
             else world.TryPay(-left, "Solde du crédit auto");
             world.Notify(LoanLeft > 0 ? $"Vente faite et crédit soldé : {(left >= 0 ? "+" : "−")}{Francs.Of(Math.Abs(left))}." : $"Vente faite : {Francs.Of(left)}.");
             Lose();
@@ -420,13 +471,15 @@ namespace SimsBabi.Core
         /// <summary>Renvoie null si la location est possible, sinon la raison. Garder le même véhicule un jour de plus l'est aussi.</summary>
         public string WhyCannotRent(CarModel model)
         {
+            string closed = Car == model ? null : WhyNoPrestige(model);
+            if (closed != null) return closed;
             if (!HasLicence) return "Il faut le permis";
             if (Car != null && (!IsRented || Car != model)) return IsRented ? $"Rends d'abord la {Car.Noun} louée" : $"Tu as déjà ta {Car.Noun}";
             return world.Funds < model.RentPrice ? $"Il faut {Francs.Of(model.RentPrice)}" : null;
         }
 
         /// <summary>Loue un véhicule pour une journée de jeu, ou garde celui que l'on a un jour de plus.</summary>
-        public bool Rent(CarModel model)
+        public bool Rent(CarModel model, int color = 0)
         {
             if (model.RentPrice == 0) return false;
             string problem = WhyCannotRent(model);
@@ -438,9 +491,9 @@ namespace SimsBabi.Core
             world.TryPay(model.RentPrice, $"Location de {model.Noun}");
             if (!IsRented)
             {
-                Receive(model, 0);
-                IsUsed = true;
-                Wear = UsedWear;
+                Receive(model, color);
+                IsUsed = !model.IsPrestige;
+                Wear = IsUsed ? UsedWear : 0f;
                 rentedUntil = world.Clock.TotalMinutes;
             }
             rentedUntil += GameClock.MinutesPerDay;
@@ -502,19 +555,19 @@ namespace SimsBabi.Core
 
         public bool Paint(int color)
         {
-            if (Car == null || IsRented || Car.IsWork || Clamp(color) == Color) return false;
+            if (Car == null || IsRented || Car.IsWork || Clamp(Car, color) == Color) return false;
             if (!world.TryPay(PaintPrice, "Peinture"))
             {
                 world.Notify($"La peinture coûte {Francs.Of(PaintPrice)}.");
                 return false;
             }
-            Color = Clamp(color);
+            Color = Clamp(Car, color);
             return true;
         }
 
         public void Lend(bool isLent) => IsLent = isLent && Car != null && !IsRented;
 
-        static int Clamp(int color) => Math.Max(0, Math.Min(ColorCount - 1, color));
+        static int Clamp(CarModel model, int color) => Math.Max(0, Math.Min((model?.Colors ?? ColorCount) - 1, color));
 
         // ---------------------------------------------------------------- Sur la route
 
@@ -541,7 +594,7 @@ namespace SimsBabi.Core
 
         internal void SaveTo(SaveData data) => data.garage = new SaveData.GarageState
         {
-            hasLicence = HasLicence, examStep = ExamStep, mistakes = Mistakes, examSeed = examSeed, car = Car?.Id ?? "", color = Color, fuel = Fuel, wear = Wear,
+            hasLicence = HasLicence, hasMotor = HasMotor, examStep = ExamStep, mistakes = Mistakes, examSeed = examSeed, car = Car?.Id ?? "", color = Color, fuel = Fuel, wear = Wear,
             kilometers = Kilometers, isLent = IsLent, isUsed = IsUsed, loanLeft = LoanLeft, loanPayment = LoanPayment, loanMonths = LoanMonths, loanMissed = LoanMissed,
             rentedUntil = rentedUntil, rides = Rides, deliveries = Deliveries, stars = stars, rated = rated, lineCommuneId = LineCommuneId
         };
@@ -550,11 +603,12 @@ namespace SimsBabi.Core
         {
             SaveData.GarageState saved = data.garage ?? new SaveData.GarageState();
             HasLicence = saved.hasLicence;
+            HasMotor = saved.hasMotor;
             ExamStep = saved.examStep;
             Mistakes = saved.mistakes;
             examSeed = saved.examSeed;
             Car = CarModel.Find(saved.car);
-            Color = Clamp(saved.color);
+            Color = Clamp(Car, saved.color);
             Fuel = saved.fuel;
             Wear = saved.wear;
             Kilometers = saved.kilometers;

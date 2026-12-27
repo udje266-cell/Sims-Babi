@@ -536,7 +536,7 @@ objet passant 40.86 93.65 -37 -
 objet passante 21.18 66.85 -113 -
 objet passant 48.43 69.67 -82 -
 objet passante 116.16 69.06 138 -
-magasin bon_prix mairie 123.1 101 90
+magasin bon_prix mairie_adjame 123.1 101 90
 terrain 7.5 34.4 0 14 12 7.5 26.7
 terrain 12.5 9.6 180 14 12 12.5 17.3
 terrain 49.5 9.6 180 14 12 49.5 17.3
@@ -553,7 +553,7 @@ sol Paving 0 63 146 76 0
 sol Paving 18 0 30 76 0
 sol Paving 59 22 71 76 0
 sol Paving 100 0 122 96 0
-sol Grass 109.5 0 112.5 96 0
+sol Paving 109.5 0 112.5 96 0
 sol Tarmac 0 24.5 146 31.5 0
 sol Tarmac 0 65.5 146 73.5 1
 sol Tarmac 20.5 0 27.5 73.5 0
@@ -564,6 +564,7 @@ sol Grass 71.1 46 83.7 60 0
 sol Grass 60.5 9.3 74.5 21.9 0
 sol Grass 46.3 35 58.9 49 0
 sol Grass 36.5 9.3 50.5 21.9 0
+pont Road 8 - 111 -190 0 111 -70 7 111 48 7 111 166 7 111 286 0
 objet gare_taxis 91.8 11.5 -90 -
 objet woro_beige 97 5.5 90 -
 objet woro_beige 96.8 9.5 90 -
@@ -672,15 +673,6 @@ objet poteau_bois 28 34 90 -
 objet poteau_bois 28 58 90 -
 objet poteau_bois 69 34.5 90 -
 objet poteau_bois 69 58.5 90 -
-objet palmier_a 111 6 90 -
-objet lampadaire 111 14 90 -
-objet palmier_a 111 22 90 -
-objet lampadaire 111 38 90 -
-objet palmier_a 111 46 90 -
-objet lampadaire 111 54 90 -
-objet palmier_a 111 62 90 -
-objet lampadaire 111 78 90 -
-objet palmier_a 111 86 90 -
 objet panneau 97.5 21.6 -180 lieu_abobo_ndotre
 objet passage_pieton 106 21.9 90 -
 objet passage_pieton 116 21.9 90 -
@@ -1164,7 +1156,7 @@ objet passant 67.31 52.62 -81 -
 objet passante 67.87 41.79 -43 -
 objet passant 67.29 53.99 14 -
 objet passante 76.66 41.68 -168 -
-magasin king_cash mairie 8.9 15.5 -90
+magasin king_cash mairie_adjame 8.9 15.5 -90
 terrain 13.6 56.5 -90 14 12 21.3 56.5
 terrain 49.5 93.4 0 14 12 49.5 85.7
 terrain 25.5 93.4 0 14 12 25.5 85.7
@@ -1330,7 +1322,7 @@ objet passant 45.15 72.24 138 -
 objet passante 63.64 61.44 22 -
 objet passant 39.26 81.41 -125 -
 objet passante 38.26 15.79 179 -
-magasin bon_prix mairie 92.1 46.5 90
+magasin bon_prix mairie_adjame 92.1 46.5 90
 terrain 7.5 15.6 180 14 12 7.5 23.3
 terrain 76.5 80.4 0 14 12 76.5 72.7
 terrain 87.4 14.5 90 14 12 79.7 14.5
@@ -1498,7 +1490,7 @@ objet passant 77.93 42.81 97 -
 objet passante 77.65 29.04 160 -
 objet passant 17.25 32.93 -45 -
 objet passante 17.42 15.5 80 -
-magasin bon_prix mairie 92 6.9 -180
+magasin bon_prix mairie_adjame 92 6.9 -180
 terrain 101 36.4 0 14 12 101.5 28.5
 terrain 46 36.4 0 14 12 45.5 28.5
 terrain 59 11.6 180 14 12 58.5 19.5
@@ -3098,7 +3090,7 @@ objet passant 24.78 58.05 44 -
 objet passante 59.86 72.84 -113 -
 objet passant 25.52 62.23 8 -
 objet passante 48.36 82.23 69 -
-magasin king_cash mairie 60.9 59.5 -90
+magasin king_cash mairie_adjame 60.9 59.5 -90
 terrain 45.5 44.4 0 18 16 45.5 34.7
 terrain 14.5 15.6 180 18 16 14.5 25.3
 terrain 92.4 62.5 90 18 16 82.7 62.5
@@ -3605,8 +3597,8 @@ objet passant 71.1 75.89 160 -
 objet passante 82.65 70.49 -53 -
 objet passant 90.78 80.55 23 -
 objet passante 82.63 111.91 34 -
-magasin cdci mairie 18.9 66 -90
-magasin king_cash mairie 12.5 46.1 0
+magasin cdci mairie_adjame 18.9 66 -90
+magasin king_cash mairie_adjame 12.5 46.1 0
 terrain 60.5 43.4 0 18 16 60.5 33.7
 terrain 92.5 43.4 0 18 16 92.5 34.5
 terrain 92.5 13.6 180 18 16 92.5 23.3
@@ -3737,8 +3729,8 @@ objet passant 92.47 19.57 -58 -
 objet passante 43.02 72.45 -172 -
 objet passant 73.88 47.74 7 -
 objet passante 64.13 34.66 -38 -
-magasin carrefour_market mairie 53.5 95.1 0
-magasin sococe mairie 28.5 95.1 0
+magasin carrefour_market mairie_adjame 53.5 95.1 0
+magasin sococe mairie_adjame 28.5 95.1 0
 terrain 43.5 15.6 180 18 16 43.5 25.3
 terrain 44.4 47 90 18 16 34.5 46.5
 terrain 108.5 63.6 180 18 16 108.5 73.3
@@ -3876,8 +3868,8 @@ objet passant 106.58 1.32 111 -
 objet passante 57.24 100.01 -103 -
 objet passant 46.76 50.97 39 -
 objet passante 58.58 105.89 159 -
-magasin leader_price mairie 34.9 12.5 -90
-magasin casino mairie 34.9 37.5 -90
+magasin leader_price mairie_adjame 34.9 12.5 -90
+magasin casino mairie_adjame 34.9 37.5 -90
 terrain 86.6 53.5 -90 18 16 96.3 53.5
 terrain 86.6 98.5 -90 18 16 96.3 98.5
 terrain 69 15.6 180 18 16 68.5 25.5
@@ -4052,7 +4044,7 @@ objet passante 24.05 38.57 95 -
 objet passante 109.07 48.55 121 -
 objet passant 91.43 96.91 -80 -
 objet passante 75.54 48.19 -1 -
-magasin bon_prix mairie 62 74.9 -180
+magasin bon_prix mairie_adjame 62 74.9 -180
 terrain 81.5 29.6 180 18 16 81.5 39.3
 terrain 59 106.4 0 18 16 58.5 96.5
 terrain 105.5 29.6 180 18 16 105.5 39.3
@@ -4608,8 +4600,8 @@ objet passant 82.98 80.89 -26 -
 objet passante 111.41 75.86 -99 -
 objet passant 64.65 85.33 -118 -
 objet passante 12.47 34.12 -148 -
-magasin king_cash mairie 12.9 52.5 -90
-magasin sococe mairie 48.5 12.9 -180
+magasin king_cash mairie_adjame 12.9 52.5 -90
+magasin sococe mairie_adjame 48.5 12.9 -180
 terrain 71.4 44 90 14 12 63.5 43.5
 terrain 102.5 17.6 180 14 12 102.5 25.3
 terrain 74.5 17.6 180 14 12 74.5 25.3
@@ -4929,8 +4921,8 @@ objet passant 49.06 36 -116 -
 objet passante 7.78 25.65 9 -
 objet passant 66.8 24.72 45 -
 objet passante 23.52 35.81 47 -
-magasin citydia mairie 68.5 12.9 -180
-magasin orca mairie 46.5 89.1 0
+magasin citydia mairie_adjame 68.5 12.9 -180
+magasin orca mairie_adjame 46.5 89.1 0
 terrain 55.5 59.6 180 14 12 55.5 67.3
 terrain 73.4 45 90 14 12 65.5 44.5
 terrain 14.5 84.4 0 14 12 14.5 76.7
@@ -5432,8 +5424,8 @@ objet passant 26.86 59.38 -86 -
 objet passante 27.58 21.03 -154 -
 objet passant 16.98 75.61 -178 -
 objet passante 46.72 27.69 156 -
-magasin super_u mairie 50.1 13.5 90
-magasin mall_mall_z4 mairie 98.1 12.5 90
+magasin super_u mairie_adjame 50.1 13.5 90
+magasin mall_mall_z4 mairie_adjame 98.1 12.5 90
 terrain 66.6 55.5 -90 18 16 76.3 55.5
 terrain 66.6 102.5 -90 18 16 76.3 102.5
 terrain 9.5 46.4 0 18 16 9.5 37.5
@@ -5560,8 +5552,8 @@ objet passant 55.4 19.42 -20 -
 objet passante 69.74 35.25 -108 -
 objet passant 24.19 25.64 170 -
 objet passante 55.12 104.04 -12 -
-magasin bon_prix mairie 117.5 12.9 -180
-magasin casino mairie 80.5 47.1 0
+magasin bon_prix mairie_adjame 117.5 12.9 -180
+magasin casino mairie_adjame 80.5 47.1 0
 terrain 25.5 63.6 180 18 16 25.5 73.3
 terrain 75.5 63.6 180 18 16 75.5 73.3
 terrain 84.6 9.5 -90 18 16 94.3 9.5
@@ -5895,8 +5887,8 @@ objet passant 78.55 81.28 -64 -
 objet passante 25.86 57.67 71 -
 objet passant 84.65 78.95 165 -
 objet passante 79.65 91.51 -152 -
-magasin mall_playce_marcory mairie 48.5 12.9 -180
-magasin carrefour mairie 108.1 48.5 90
+magasin mall_playce_marcory mairie_adjame 48.5 12.9 -180
+magasin carrefour mairie_adjame 108.1 48.5 90
 terrain 51.5 100.4 0 18 16 51.5 90.7
 terrain 106.5 15.6 180 18 16 106.5 25.3
 terrain 15.6 101.5 -90 18 16 25.3 101.5
@@ -6681,7 +6673,7 @@ objet passant 52.26 36.96 76 -
 objet passante 52.82 58.65 68 -
 objet passant 70.42 64.58 -61 -
 objet passante 62.56 74.15 65 -
-magasin bon_prix mairie 113.5 12.9 -180
+magasin bon_prix mairie_adjame 113.5 12.9 -180
 terrain 81.6 91.5 -90 14 12 89.3 91.5
 terrain 66.5 42.4 0 14 12 66.5 34.7
 terrain 24.5 17.6 180 14 12 24.5 25.3
@@ -7697,7 +7689,7 @@ objet passant 17.81 93.67 -28 -
 objet passante 3.63 103.45 164 -
 objet passant 46.06 53.53 -123 -
 objet passante 63.85 104.07 -71 -
-magasin mall_centre_commercial_du_soleil mairie 68.5 116.1 0
+magasin mall_centre_commercial_du_soleil mairie_adjame 68.5 116.1 0
 terrain 47.5 60.4 0 14 12 47.5 52.7
 terrain 12.5 60.4 0 14 12 12.5 52.7
 terrain 29.5 35.6 180 14 12 29.5 43.3
@@ -8730,8 +8722,8 @@ objet passant 55.84 35.58 75 -
 objet passante 86.3 15.9 109 -
 objet passant 32.83 48.27 12 -
 objet passante 91.03 25.73 -23 -
-magasin king_cash mairie 53.5 92.1 0
-magasin cdci mairie 10.9 56.5 -90
+magasin king_cash mairie_adjame 53.5 92.1 0
+magasin cdci mairie_adjame 10.9 56.5 -90
 terrain 104.5 62.6 180 14 12 104.5 70.3
 terrain 95.5 87.4 0 14 12 95.5 79.7
 terrain 15.6 16.5 -90 14 12 23.3 16.5
@@ -9241,8 +9233,8 @@ objet passant 68.85 61.22 56 -
 objet passante 111.53 9.35 -108 -
 objet passant 64.77 84.19 -5 -
 objet passante 40.56 63.99 99 -
-magasin king_cash mairie 55.9 12.5 -90
-magasin bon_prix mairie 132.5 96.1 0
+magasin king_cash mairie_adjame 55.9 12.5 -90
+magasin bon_prix mairie_adjame 132.5 96.1 0
 terrain 104.6 41.5 -90 14 12 112.3 41.5
 terrain 44.4 45.5 90 14 12 36.7 45.5
 terrain 129.4 55.5 90 14 12 121.7 55.5
@@ -9593,7 +9585,7 @@ objet passant 63.43 22.77 143 -
 objet passante 13.26 64.18 69 -
 objet passant 33.53 45.05 -77 -
 objet passante 34.03 80.73 -81 -
-magasin cdci mairie 100.5 86.1 0
+magasin cdci mairie_adjame 100.5 86.1 0
 terrain 57.6 41.5 -90 14 12 65.3 41.5
 terrain 57.6 95.5 -90 14 12 65.3 95.5
 terrain 7.5 40.4 0 14 12 7.5 32.7
@@ -9761,7 +9753,7 @@ objet passant 79.68 72.47 -44 -
 objet passante 9.45 71.11 -115 -
 objet passant 19.75 26.22 48 -
 objet passante 24.56 84.26 -107 -
-magasin king_cash mairie 92.1 85 90
+magasin king_cash mairie_adjame 92.1 85 90
 terrain 61.5 91.6 180 14 12 61.5 99.3
 terrain 7.5 91.6 180 14 12 7.5 99.3
 terrain 44.5 116.4 0 14 12 44.5 108.7

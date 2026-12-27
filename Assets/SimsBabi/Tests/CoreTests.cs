@@ -86,12 +86,13 @@ namespace SimsBabi.Core.Tests
         static void CheckReachable(World world)
         {
             foreach (Furniture item in world.Furniture)
-                Assert.IsNotNull(Pathfinder.Find(world.Grid, HomeTemplate.Entrance, item.AccessCells(world.Grid)),
-                    $"{item.Definition.Name} inaccessible");
-            for (int x = 0; x < world.Grid.Width; x++)
-                for (int y = 0; y < world.Grid.Height; y++)
-                    if (world.Grid.IsFree(new Cell(x, y)))
-                        Assert.IsNotNull(Pathfinder.Find(world.Grid, HomeTemplate.Entrance, new[] { new Cell(x, y) }), $"case {x},{y}");
+                if (!item.Definition.IsLoose)
+                    Assert.IsNotNull(Pathfinder.Find(world.Grid, HomeTemplate.Entrance, item.AccessCells(world.Grid)), $"{item.Definition.Name} inaccessible");
+            for (int level = world.Grid.LowestLevel; level <= world.Grid.HighestLevel; level++)
+                for (int x = 0; x < world.Grid.Width; x++)
+                    for (int y = 0; y < world.Grid.Height; y++)
+                        if (world.Grid.IsFree(new Cell(x, y, level)))
+                            Assert.IsNotNull(Pathfinder.Find(world.Grid, HomeTemplate.Entrance, new[] { new Cell(x, y, level) }), $"case {x},{y}, niveau {level}");
         }
 
         [Test]
@@ -107,6 +108,92 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
+        public void Shop_HasEveryScreenSize_AndEveryItemHasItsPlace()
+        {
+            foreach (int inches in new[] { 24, 32, 40, 50, 55, 58, 65, 75, 85 }) Assert.AreEqual("tv", Def($"tv_{inches}").Kind);
+            int count = 0;
+            for (int i = 0; i < HomeStore.DepartmentCount; i++)
+            {
+                List<FurnitureDefinition> items = HomeStore.In((Department)i);
+                Assert.IsNotEmpty(items, HomeStore.NameOf((Department)i));
+                count += items.Count;
+                for (int j = 0; j < items.Count; j++)
+                {
+                    Assert.IsFalse(string.IsNullOrEmpty(items[j].Brand), items[j].Name);
+                    if (j > 0 && items[j].Group == items[j - 1].Group) Assert.GreaterOrEqual(items[j].Price, items[j - 1].Price, items[j].Name);
+                }
+            }
+            Assert.AreEqual(FurnitureCatalog.All.Count, count);
+            var ids = new HashSet<string>();
+            foreach (FurnitureDefinition item in FurnitureCatalog.All)
+            {
+                Assert.IsTrue(ids.Add(item.Id), item.Id);
+                Assert.Less(item.Shades.Count, 25, "la couleur doit tenir dans Protocol.TurnAndShade");
+            }
+        }
+
+        [Test]
+        public void Furniture_KeepsItsColor_ThroughSavesAndUndo()
+        {
+            World world = NewWorld(900000);
+            var place = new Cell(4, 5);
+            int shade = Def("sofa").Shades.Count - 1;
+            Assert.IsTrue(world.TryBuy(Def("sofa"), place, 0, shade));
+            Assert.AreEqual(shade, world.FurnitureAt(place).Shade);
+            Assert.AreEqual(shade, World.Load(Abidjan.City, world.Save(), 1).FurnitureAt(place).Shade);
+            Assert.IsTrue(world.UndoEdit());
+            Assert.IsNull(world.FurnitureAt(place));
+            Assert.IsTrue(world.RedoEdit());
+            Assert.AreEqual(shade, world.FurnitureAt(place).Shade);
+
+            int sent = Online.Protocol.Encode(new Cell(4, 5, -1), Online.Protocol.TurnAndShade(3, 9));
+            Assert.AreEqual(new Cell(4, 5, -1), Online.Protocol.DecodeCell(sent));
+            Assert.AreEqual(39, Online.Protocol.DecodeExtra(sent));
+        }
+
+        [Test]
+        public void Pictures_NeedAWall_AndLeaveTheFloorFree()
+        {
+            World world = NewWorld(900000);
+            var place = new Cell(-1, -1);
+            int turn = 0;
+            for (int x = 0; x < world.Grid.Width; x++)
+                for (int y = 0; y < world.Grid.Height; y++)
+                    for (int rotation = 0; rotation < 4 && place.X < 0; rotation++)
+                        if (world.Grid.IsIndoor(new Cell(x, y)) && world.Grid.IsFree(new Cell(x, y)) && world.WhyCannotPlace(Def("painting"), new Cell(x, y), rotation) == null)
+                        {
+                            place = new Cell(x, y);
+                            turn = rotation;
+                        }
+            Assert.GreaterOrEqual(place.X, 0);
+            Assert.IsTrue(world.TryBuy(Def("painting"), place, turn));
+            Assert.IsTrue(world.Grid.IsFree(place), "on passe dessous");
+            Assert.IsFalse(world.TryBuy(Def("wall_clock"), place, turn), "déjà pris");
+            Assert.IsTrue(world.TryBuy(Def("ceiling_light"), place, 0), "le plafond reste libre");
+            Furniture painting = null;
+            foreach (Furniture item in world.Furniture)
+                if (item.Definition.Id == "painting") painting = item;
+            WallEdge wall = WallEdge.Between(place, place + painting.Back);
+            StringAssert.Contains("Décroche", world.Prepare(Stroke.On(EditTool.Break, 0, wall)).Problem);
+        }
+
+        [Test]
+        public void StairsAndLift_ChangeForTheWholeHouse()
+        {
+            World world = OwnerWorld();
+            Assert.IsFalse(world.Draw(Line(EditTool.Stairs, 0, 0, 0, 0, 1)), "pas d'étage");
+            world = Rich(1500000000);
+            Assert.IsTrue(world.BuyHome(Abidjan.City.Find("cocody"), HousingType.Triplex, false), "achat");
+            int style = (world.Grid.StairStyle + 1) % Finish.Stairs.Length, before = world.Funds;
+            Assert.IsTrue(world.Draw(Line(EditTool.Stairs, 0, 0, 0, 0, style)), "escalier");
+            Assert.AreEqual(before - 2 * Finish.Stairs[style].Price, world.Funds, "deux volées");
+            Assert.IsTrue(world.Draw(Line(EditTool.Lift, 0, 0, 0, 0, 1)), "ascenseur");
+            World copy = World.Load(Abidjan.City, world.Save(), 1);
+            Assert.AreEqual(style, copy.Grid.StairStyle);
+            Assert.AreEqual(1, copy.Grid.LiftStyle);
+        }
+
+        [Test]
         public void LandlordFurniture_CannotBeSold()
         {
             World world = NewWorld();
@@ -117,7 +204,7 @@ namespace SimsBabi.Core.Tests
 
         static World OwnerWorld()
         {
-            World world = NewWorld(90000000);
+            World world = Rich(90000000);
             Assert.IsTrue(world.BuyHome(Abidjan.City.Find("yopougon"), HousingType.TwoRooms, false));
             return world;
         }
@@ -332,7 +419,6 @@ namespace SimsBabi.Core.Tests
             World world = NewWorld();
             world.Phone.BuyHandset(Handset.All[0]);
             world.Phone.BuySim(Operator.All[0]);
-            world.Wave.Verify();
             Assert.IsTrue(world.Wave.Desk.Buy());
             Assert.IsTrue(world.Wave.Deposit(200000));
             return world;
@@ -594,15 +680,15 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void Degrees_ArePaid_RaiseTheSalary_AndOpenOnlyTheirField()
         {
-            World world = NewWorld(1600000, Education.Bac);
+            World world = Rich(1600000, Education.Bac);
             Job accountant = Job.Find("comptable"), controller = Job.Find("controleur"), nurse = Job.Find("infirmier"), cashier = Job.Find("caisse");
             Assert.IsFalse(world.TakeJob(accountant), "sans BTS");
             Assert.IsFalse(world.Do(Activity.Find(Activity.Course)), "pas encore inscrit");
             Assert.AreEqual(110000, world.PayFor(cashier, 1));
 
-            int before = world.Money;
+            int before = world.Funds;
             Assert.IsTrue(world.Enroll(StudyField.Finance));
-            Assert.AreEqual(before - 300000, world.Money);
+            Assert.AreEqual(before - 300000, world.Funds);
             Assert.IsFalse(world.Enroll(StudyField.Health), "une seule inscription à la fois");
             Study(world);
             Assert.AreEqual(Education.Bts, world.LevelIn(StudyField.Finance));
@@ -831,7 +917,8 @@ namespace SimsBabi.Core.Tests
             world.Law.Arrest("Test.");
             Assert.AreEqual(600, world.Law.JailSeconds, 1);
             Assert.AreEqual(0, world.Money);
-            world.Law.WorkInPrison();
+            Assert.IsTrue(world.Law.DoInPrison(PrisonActivity.Find("couture")));
+            Assert.IsFalse(world.Law.DoInPrison(PrisonActivity.Find("menuiserie")), "une seule remise de peine à la fois");
             Assert.AreEqual(540, world.Law.JailSeconds, 1);
             Assert.AreEqual("Tu es en prison", world.WhyCannotTake(Job.Find("livreur")));
             world.Tick(world.Law.JailSeconds * (float)SharedTime.GameMinutesPerSecond + 1f);
@@ -856,12 +943,20 @@ namespace SimsBabi.Core.Tests
         const int Day = 24 * 60;
 
         /// <summary>Un joueur équipé : téléphone, puce Mandarine et compte La Vague.</summary>
-        static World WithPhone(int money = 700000)
+        static World WithPhone(int money = 700000, Education education = Education.Master)
         {
-            World world = NewWorld(money);
+            World world = NewWorld(money, education);
             Assert.IsTrue(world.Phone.BuyHandset(Handset.Find("brique")));
             Assert.IsTrue(world.Phone.BuySim(Operator.Find("mandarine")));
             return world;
+        }
+
+        /// <summary>Un joueur aisé : l'essentiel est sur La Vague, puisqu'on ne porte qu'un million.</summary>
+        static World Rich(int onWave, Education education = Education.Master)
+        {
+            SaveData data = WithPhone(700000, education).Save();
+            data.wave.balance = onWave;
+            return World.Load(Abidjan.City, data, 1);
         }
 
         [Test]
@@ -909,11 +1004,10 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
-        public void Wave_HasACeiling_AndSendingCostsOnePercent()
+        public void Wave_SendingCostsOnePercent()
         {
             World world = WithPhone();
             Wave wave = world.Wave;
-            Assert.IsFalse(wave.Deposit(Wave.StartCeiling + 1), "plafond du mois");
             Assert.IsTrue(wave.Deposit(200000));
             Assert.AreEqual(200000, wave.Balance);
             Assert.IsNotNull(wave.WhyCannotSend(1000), "un compte neuf attend une journée");
@@ -929,11 +1023,54 @@ namespace SimsBabi.Core.Tests
             wave.Cancel(sent);
             Assert.AreEqual(200000, wave.Balance);
             Assert.IsNull(wave.Cancelable(sent.id), "une seule annulation");
-            Live(world, 10);
+        }
 
-            Assert.IsNotNull(wave.WhyCannotDeposit(100000), "le plafond compte ce qui est déjà passé");
-            wave.Verify();
-            Assert.IsNull(wave.WhyCannotDeposit(100000));
+        [Test]
+        public void Cash_StopsAtOneMillion_AndTheRestIsLost()
+        {
+            World world = WithPhone();
+            int before = world.Wave.Balance;
+            string message = "";
+            world.Message += text => message = text;
+            world.Earn(150000000);
+            Assert.AreEqual(World.CashLimit, world.Money);
+            Assert.AreEqual(before, world.Wave.Balance, "rien ne part tout seul sur La Vague");
+            StringAssert.Contains("perdus", message);
+            Assert.IsTrue(world.Wave.Deposit(World.CashLimit), "en agence, le dépôt fait de la place");
+            world.Earn(World.CashLimit);
+            Assert.AreEqual(before + 2 * World.CashLimit, world.Money + world.Wave.Balance);
+            world.EarnSale(150000000, "Vente");
+            Assert.AreEqual(before + World.CashLimit + 150000000, world.Wave.Balance, "une vente trop grosse est payée sur La Vague, sans plafond");
+            Assert.IsFalse(world.Wave.Withdraw(1), "plus de place en liquide");
+            Assert.IsTrue(world.TrySpend(200000));
+            Assert.IsFalse(world.Wave.Withdraw(200001));
+            Assert.IsTrue(world.Wave.Withdraw(200000));
+            Assert.IsNotNull(world.Wave.WhyCannotSend(int.MaxValue));
+
+            World without = NewWorld();
+            int start = without.Money;
+            without.EarnSale(World.CashLimit, "Vente");
+            Assert.AreEqual(World.CashLimit, without.Money);
+            Assert.IsTrue(without.TrySpend(100000));
+            Assert.AreEqual(World.CashLimit, without.Money, "ce qui attendait reprend la place");
+            Assert.IsTrue(without.TrySpend(World.CashLimit));
+            Assert.AreEqual(start - 100000, without.Money);
+        }
+
+        [Test]
+        public void Moving_WithFullPockets_UsesTheDeposit_AndNeverGoesBelowZero()
+        {
+            World world = NewWorld();
+            world.Earn(World.CashLimit);
+            int before = world.MovingBudget;
+            Commune cocody = Abidjan.City.Find("cocody");
+            HousingType type = HousingType.Studio;
+            foreach (HousingType other in System.Enum.GetValues(typeof(HousingType)))
+                if (world.CanAfford(cocody, other)) type = other;
+            int cost = world.EntryCost(cocody, type);
+            Assert.IsTrue(world.MoveTo(cocody, type));
+            Assert.LessOrEqual(world.Money, World.CashLimit);
+            Assert.GreaterOrEqual(world.Money, Math.Min(World.CashLimit, before - cost), "l'entrée est payée une fois, le reste est rendu");
         }
 
         [Test]
@@ -1073,7 +1210,7 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void Moving_SendsVisitorsAway()
         {
-            World world = NewWorld(2000000);
+            World world = Rich(1500000);
             Visitor(world, out _);
             Assert.IsTrue(world.MoveTo(Abidjan.City.Find("yopougon"), HousingType.Studio));
             Assert.AreEqual(0, world.VisitorCount);
@@ -1093,12 +1230,191 @@ namespace SimsBabi.Core.Tests
             }
         }
 
+        /// <summary>Riche, avec ce solde sur La Vague au moins une fois.</summary>
+        static World Rich(int cash, int best)
+        {
+            SaveData data = NewWorld().Save();
+            data.money = cash;
+            data.wave.best = best;
+            return World.Load(Abidjan.City, data, 1);
+        }
+
+        [Test]
+        public void Mansions_AreSortedByPrice_AndNoneHasEverything()
+        {
+            int before = 0;
+            foreach (Mansion mansion in Mansions.All)
+            {
+                Commune commune = Abidjan.City.Find(mansion.CommuneId);
+                Assert.IsNotNull(commune);
+                Assert.IsFalse(commune.Offers(mansion.Type), "une maison de luxe ne se loue pas");
+                Assert.GreaterOrEqual(mansion.Price, before);
+                before = mansion.Price;
+                int missing = 0;
+                foreach (HomeParts part in new[] { HomeParts.Storey, HomeParts.SecondStorey, HomeParts.Basement, HomeParts.Lift, HomeParts.Pool })
+                    if (!Mansions.Has(mansion.Parts, part)) missing++;
+                Assert.Greater(missing, 0);
+            }
+        }
+
+        [Test]
+        public void Mansion_PlansAreReachable()
+        {
+            // Les 16 maisons du catalogue partagent quelques plans ; on essaie aussi celui qui a tout.
+            var seen = new HashSet<HomeParts> { HomeParts.Storey | HomeParts.SecondStorey | HomeParts.Basement | HomeParts.Lift | HomeParts.SmallPool };
+            foreach (Mansion mansion in Mansions.All) seen.Add(mansion.Parts);
+            foreach (HomeParts parts in seen) CheckReachable(World.Plan(HousingType.LowVilla, Fitting.Furnished, null, parts));
+        }
+
+        [Test]
+        public void Facade_ShowsTheStoreysAndTerraces_ButNotTheBasement()
+        {
+            HomeParts parts = HomeParts.Storey | HomeParts.SecondStorey | HomeParts.Basement;
+            HouseGrid home = World.Plan(HousingType.Triplex, Fitting.Empty, Abidjan.City.Find("cocody"), parts).Grid;
+            byte[] packet = new Online.PacketWriter(Online.ServerMessage.Facade).Add(new Online.Facade { Plot = 2, Id = "aya", Name = "Aya", House = Online.Facade.Of(home) }).ToArray();
+            Assert.Less(packet.Length, Online.Protocol.MaxPacketBytes);
+
+            var reader = new Online.PacketReader(packet, packet.Length);
+            reader.Byte();
+            HouseGrid house = reader.Facade().House;
+            Assert.AreEqual(2, house.HighestLevel);
+            foreach (Cell cell in home.Floors)
+            {
+                Assert.AreEqual(cell.Level >= 0, house.IsIndoor(cell));
+                if (cell.Level >= 0) Assert.AreEqual(home.IsRoom(cell), house.IsRoom(cell));
+            }
+            foreach (WallEdge wall in house.Walls)
+                Assert.IsTrue(house.LookOf(wall).Kind == WallKind.Rail || house.IsRoom(wall.SideA) != house.IsRoom(wall.SideB));
+        }
+
+        [Test]
+        public void Luxury_ReplacesTheBasics_AndRugsStayWalkable()
+        {
+            World world = World.Plan(HousingType.LowVilla, Fitting.Furnished);
+            foreach (string kind in new[] { "tv", "stove", "fridge", "shower", "toilet", "sofa", "bigbed" }) Assert.IsTrue(world.Owns(kind), kind);
+            var basics = new HashSet<string> { "tv", "stove", "fridge", "shower", "toilet", "sofa", "bigbed" };
+            foreach (Furniture item in world.Furniture)
+                if (basics.Contains(item.Definition.Kind)) Assert.IsTrue(item.Definition.IsLuxury, item.Definition.Name);
+
+            World home = NewWorld(3000000);
+            var place = new Cell(4, 4);
+            Assert.IsTrue(home.TryBuy(Def("big_rug"), place, 0));
+            Assert.IsTrue(home.Grid.IsFree(place), "on marche sur le tapis");
+            Assert.IsFalse(home.TryBuy(Def("soft_rug"), place, 0), "un seul tapis");
+            Assert.IsTrue(home.TryBuy(Def("plant"), place, 0));
+            Assert.AreEqual("plant", home.FurnitureAt(place).Definition.Id, "le meuble passe avant le tapis");
+            Assert.IsTrue(home.Sell(home.FurnitureAt(place)));
+            Assert.AreEqual("big_rug", home.FurnitureAt(place).Definition.Id);
+        }
+
+        [Test]
+        public void Mansion_OpensWithTheWave()
+        {
+            Commune bingerville = Abidjan.City.Find("bingerville");
+            World poor = Rich(100000000, 12499999);
+            poor.Wave.Receive(50000000, "ami", "Awa");
+            Assert.AreEqual(12499999, poor.Wave.Best, "un cadeau ne compte pas");
+            Assert.IsFalse(poor.BuyHome(bingerville, HousingType.LowVilla, false));
+            Assert.AreEqual(HousingType.LowVilla, poor.NextMansion.Type);
+            World world = Rich(100000000, 12500000);
+            Assert.IsTrue(world.BuyHome(bingerville, HousingType.LowVilla, true));
+            Assert.AreEqual("Villa basse", world.MainLabel);
+            Assert.IsNull(world.WhyCannotVisit());
+        }
+
+        [Test]
+        public void Extension_IsPaid_Built_AndKeepsTheFurniture()
+        {
+            World world = Rich(200000000);
+            Assert.IsTrue(world.BuyHome(Abidjan.City.Find("bingerville"), HousingType.LowVilla, true));
+            ExtensionOffer storey = Mansions.OfferOf(HomeParts.Storey);
+            Assert.IsNotNull(world.WhyCannotExtend(Mansions.OfferOf(HomeParts.SecondStorey)), "pas de deuxième étage sans le premier");
+            Assert.IsNotNull(world.WhyCannotExtend(Mansions.OfferOf(HomeParts.Lift)));
+
+            Assert.IsTrue(world.TryBuy(Def("plant"), new Cell(9, 8), 0));
+            Assert.IsFalse(world.Extend(storey), "la plante est à la place de l'escalier");
+            Assert.IsTrue(world.Sell(world.FurnitureAt(new Cell(9, 8))));
+            int count = world.Furniture.Count, funds = world.Funds, value = world.HomeResale;
+            Assert.IsTrue(world.Extend(storey));
+            Assert.AreEqual(funds - storey.Price, world.Funds);
+            Assert.Greater(world.HomeResale, value);
+            Assert.IsNotNull(world.WhyCannotPlace(Def("plant"), new Cell(9, 8), 0), "réservé aux travaux");
+            Assert.IsNotNull(world.WhyCannotExtend(Mansions.OfferOf(HomeParts.SmallPool)), "un seul chantier à la fois");
+
+            World copy = World.Load(Abidjan.City, world.Save(), 2);
+            copy.AdvanceTo(world.Clock.TotalMinutes + storey.Days * Day + 1, false);
+            Assert.AreEqual(HomeParts.Storey, copy.Parts);
+            Assert.AreEqual("Duplex", copy.MainLabel);
+            Assert.AreEqual(count + 4, copy.Furniture.Count, "les meubles restent, une salle d'eau arrive");
+            CheckReachable(copy);
+            Assert.IsNull(copy.WhyCannotExtend(Mansions.OfferOf(HomeParts.Lift)));
+        }
+
+        [Test]
+        public void Stairs_TakeTime_AndTheLiftStopsWithoutPower()
+        {
+            World world = Rich(400000000);
+            Assert.IsTrue(world.BuyHome(Abidjan.City.Find("cocody"), HousingType.Triplex, true));
+            Cell stop = HomeTemplate.LiftStop(0), up = HomeTemplate.LiftStop(2);
+            Assert.AreEqual(1, world.Route(stop, new[] { up }).Count);
+            SaveData data = world.Save();
+            data.unpaidMonths = World.MaxUnpaidMonths;
+            world = World.Load(Abidjan.City, data, 1);
+            Assert.IsFalse(world.HasPower);
+            Assert.Greater(world.Route(stop, new[] { up }).Count, 3, "sans courant, on prend l'escalier");
+
+            // Trois mètres à plat, puis les quatre de l'escalier.
+            Cell foot = HomeTemplate.StairFoot(0), head = HomeTemplate.StairHead(1);
+            var walk = new Online.Walk(new[] { new MapPoint(foot.X, foot.Y - 3), new MapPoint(foot.X, foot.Y), new MapPoint(head.X, head.Y) }, 0);
+            Assert.AreEqual(0f, walk.LastStep(1000, out float length));
+            Assert.AreEqual(4f, length, 0.01f);
+            Assert.AreEqual((1.6f * 3f - 3f) / 4f, walk.LastStep(3000, out _), 0.01f);
+            Assert.AreEqual(1f, walk.LastStep(9000, out _));
+        }
+
+        [Test]
+        public void Editor_WorksUpstairs_AndKeepsTheStairs()
+        {
+            World world = Rich(300000000);
+            Assert.IsTrue(world.BuyHome(Abidjan.City.Find("bingerville"), HousingType.Duplex, false));
+            Assert.IsNull(world.Prepare(new Stroke(EditTool.Wall, 0, new Cell(4, 4, 1), new Cell(4, 7, 1))).Problem);
+            Assert.IsNotNull(world.Prepare(new Stroke(EditTool.Wall, 0, new Cell(9, 8, 1), new Cell(10, 8, 1))).Problem, "l'escalier passe là");
+            Assert.IsNotNull(world.Prepare(Stroke.At(EditTool.Floor, 0, new Cell(5, 5, 2))).Problem, "pas de deuxième étage");
+            Assert.IsTrue(world.Draw(new Stroke(EditTool.Wall, 0, new Cell(4, 4, 1), new Cell(4, 7, 1))));
+            Assert.IsNotNull(world.Route(HomeTemplate.Entrance, new[] { new Cell(3, 5, 1) }));
+            Assert.IsTrue(world.UndoEdit());
+            Assert.IsNotNull(world.Route(HomeTemplate.Entrance, new[] { new Cell(3, 5, 1) }));
+        }
+
+        [Test]
+        public void VeryRichPlayer_HasNoCeilingOnLaVague()
+        {
+            Commune abobo = Abidjan.City.Find("abobo");
+            World world = Rich(4500000);
+            Assert.IsTrue(world.BuyHome(abobo, HousingType.TwoRooms, true));
+            for (int i = 0; i < 4; i++) world.EarnSale(700000000, "Vente");
+            long total = world.Wave.Total;
+            Assert.GreaterOrEqual(total, 2800000000);
+            Assert.AreEqual(int.MaxValue, world.Funds, "les prix se comparent sans devenir négatifs");
+            Assert.Greater(world.BuyingBudget, total);
+            // Au-delà de deux milliards, dépenser et recevoir comptent toujours au franc près.
+            Assert.IsTrue(world.TryPay(1000000 + world.Money, "Test"));
+            Assert.IsTrue(world.Wave.Total + world.Money < total);
+            world.EarnSale(700000000, "Vente");
+            Assert.Greater(world.Wave.Total, total);
+            total = world.Wave.Total;
+            World again = World.Load(Abidjan.City, world.Save(), 1);
+            Assert.AreEqual(total, again.Wave.Total, "la partie enregistrée garde tout");
+            Assert.IsTrue(world.BuyHome(Abidjan.City.Find("yopougon"), HousingType.TwoRooms, true));
+            Assert.Greater(world.Wave.Total, 2147483647L);
+        }
+
         [Test]
         public void Owner_PaysNoRent_AndCanResell()
         {
             Commune abobo = Abidjan.City.Find("abobo");
-            World world = NewWorld(5000000);
-            int budget = world.BuyingBudget, price = Estate.Price(abobo, HousingType.TwoRooms, true);
+            World world = Rich(4500000);
+            int budget = (int)world.BuyingBudget, price = Estate.Price(abobo, HousingType.TwoRooms, true);
             Assert.IsTrue(world.BuyHome(abobo, HousingType.TwoRooms, true));
             Assert.AreEqual(budget - price, world.Funds, "caution rendue, prix payé");
             Assert.IsTrue(world.IsOwner);
@@ -1116,7 +1432,7 @@ namespace SimsBabi.Core.Tests
         {
             Commune yop = Abidjan.City.Find("yopougon");
             Assert.Less(Estate.Price(yop, HousingType.Studio, false), Estate.Price(yop, HousingType.Studio, true));
-            World world = NewWorld(5000000);
+            World world = Rich(4500000);
             Assert.IsTrue(world.BuyHome(yop, HousingType.Studio, false));
             Assert.IsFalse(world.Owns("bed"));
             Assert.IsTrue(world.Owns("toilet"));
@@ -1137,13 +1453,13 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void OwnerInDebt_LosesPower_NotTheHome()
         {
-            World world = NewWorld(5000000);
+            World world = Rich(4500000);
             Assert.IsTrue(world.BuyHome(Abidjan.City.Find("abobo"), HousingType.Studio, true));
-            world.TrySpend(world.Money);
+            world.TryPay(world.Funds, "Test");
             for (int i = 0; i < World.MaxUnpaidMonths; i++)
             {
                 world.Tick(7 * Day);
-                world.TrySpend(world.Money);
+                world.TryPay(world.Funds, "Test");
             }
             Assert.IsTrue(world.HasHome);
             Assert.IsFalse(world.HasPower);
@@ -1155,7 +1471,7 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void Stay_KeepsTheHomeAsItWas()
         {
-            World world = NewWorld(2000000);
+            World world = Rich(1500000);
             Assert.IsTrue(world.TryBuy(Def("tv"), new Cell(4, 7), 0));
             int count = world.Furniture.Count, rent = world.Rent, bill = world.UtilityBill;
             Commune cocody = Abidjan.City.Find("cocody");
@@ -1182,7 +1498,7 @@ namespace SimsBabi.Core.Tests
         {
             Commune yop = Abidjan.City.Find("yopougon");
             Assert.Less(Estate.StayPrice(yop, HousingType.Studio, 7), 7 * Estate.NightPrice(yop, HousingType.Studio));
-            World world = NewWorld(2000000);
+            World world = Rich(1500000);
             Assert.IsTrue(world.BookStay(yop, HousingType.Studio, 1));
             double until = world.StayUntil;
             int before = world.Funds;
@@ -1197,12 +1513,118 @@ namespace SimsBabi.Core.Tests
             var look = new Online.PlayerLook { Sex = 1, Height = 186, Weight = 75 };
             BodyMeasures.Clamp(look);
             Assert.AreEqual(75, look.Weight);
-            Assert.AreEqual(0.5f, BodyMeasures.FatnessOf(look), 0.05f, "corps moyen");
+            Assert.That(BodyMeasures.FatnessOf(look), Is.InRange(0.15f, 0.45f), "21,7 kg/m² : ni maigre, ni rond");
             look.Height = 250;
             look.Weight = 255;
             BodyMeasures.Clamp(look);
             Assert.AreEqual(BodyMeasures.MaxHeight, look.Height);
             Assert.AreEqual(1f, BodyMeasures.FatnessOf(look), 0.02f);
+        }
+
+        [Test]
+        public void Complaint_IsAnsweredTheNextDay_AndNeverPaysTwice()
+        {
+            int solved = 0;
+            for (int seed = 0; seed < 40; seed++)
+            {
+                var world = new World(Abidjan.City, "Awa", seed);
+                world.MoveTo(Abidjan.City.Find("yopougon"), HousingType.Studio);
+                Assert.IsFalse(world.Law.ReportTheft(), "rien n'a été volé");
+                LifeEvents.Find("sac").OnStart(world);
+                Assert.AreEqual(15000, world.Law.Stolen);
+                Assert.IsTrue(world.Law.ReportTheft());
+                Assert.IsFalse(world.Law.ReportTheft());
+                bool isFound = false;
+                world.Message += text => isFound |= text.StartsWith("Ta plainte a abouti");
+                world.Tick((float)(2 * GameClock.MinutesPerDay));
+                Assert.AreEqual(0, world.Law.ComplaintDay);
+                if (isFound) solved++;
+            }
+            Assert.That(solved, Is.InRange(8, 28));
+        }
+
+        [Test]
+        public void StationsAndPrison_AreReachable()
+        {
+            foreach (Commune commune in Abidjan.City.Communes)
+            {
+                StreetMap street = StreetMap.Of(commune.Id);
+                StreetPlace door = street.NearestUse(street.Spawn, float.MaxValue, place => place.Use == PlaceUse.EnterStation);
+                Assert.IsNotNull(door, commune.Id);
+                Assert.IsNotNull(street.FindPath(street.Spawn, door.Entrance), commune.Id);
+            }
+            foreach (string id in new[] { StreetMap.PrisonId, StreetMap.StationOf("yopougon") })
+            {
+                StreetMap inside = StreetMap.Of(id);
+                foreach (StreetPlace place in inside.Places) Assert.IsNotNull(inside.FindPath(inside.Spawn, place.Entrance), id + " " + place.Name);
+            }
+            foreach (PrisonActivity activity in PrisonActivity.All)
+                Assert.IsNotNull(StreetMap.Of(StreetMap.PrisonId).NearestUse(new MapPoint(0f, 0f), float.MaxValue, place => place.Activity == activity), activity.Id);
+        }
+
+        [Test]
+        public void Shops_EveryGoodIsUseful()
+        {
+            Shop.Load(MapText.Shops());
+            Shop shop = Shop.At("yopougon", "Galaxie Yop");
+            Assert.IsNotNull(shop);
+            StreetMap plan = StreetMap.Of(shop.PlanId);
+            foreach (Aisle aisle in shop.Aisles)
+            {
+                Assert.IsNotNull(plan.NearestUse(plan.Spawn, float.MaxValue, place => place.AisleId == aisle.Id), aisle.Id);
+                foreach (Good good in aisle.Goods)
+                {
+                    Assert.Greater(good.Meals + good.Hunger + good.Energy + good.Hygiene + good.Fun + good.Social, 0f, good.Id);
+                    Assert.LessOrEqual(good.Size, Bag.Capacity);
+                    Assert.Greater(good.Price * good.Stock * good.Uses, 0, good.Id);
+                    // Un repas du magasin coûte à peu près celui du marché (625 F).
+                    if (good.Meals > 0) Assert.That(good.Price / good.Meals, Is.InRange(450, 700), good.Id);
+                }
+            }
+            foreach (StreetPlace place in plan.Places)
+                if (place.AisleId != null) Assert.IsNotNull(shop.FindAisle(place.AisleId), place.AisleId);
+        }
+
+        [Test]
+        public void Garments_AreReadAndWrittenTheSame()
+        {
+            Shop.Load(MapText.Shops());
+            int clothes = 0;
+            foreach (Shop shop in Shop.All)
+                foreach (Aisle aisle in shop.Aisles)
+                    foreach (Good good in aisle.Goods)
+                    {
+                        if (!good.IsGarment) continue;
+                        clothes++;
+                        Assert.IsTrue(Garment.TryParse(good.Garment.ToString(), out Garment read), good.Id);
+                        Assert.AreEqual(good.Garment, read);
+                        Assert.AreEqual(1, good.Size);
+                        // Une friperie coûte toujours moins cher que le neuf.
+                        if (!shop.IsSecondHand) continue;
+                        foreach (Aisle other in Shop.All[1].Aisles)
+                            foreach (Good fresh in other.Goods)
+                                if (fresh.Sex == good.Sex && fresh.Garment.Equals(good.Garment)) Assert.Less(good.Price, fresh.Price, good.Id);
+                    }
+            Assert.Greater(clothes, 300);
+            foreach (string broken in new[] { "", "3.0.0", "0.256.0", "0.0", "a.b.c", "0.0.0.0" }) Assert.IsFalse(Garment.TryParse(broken, out _), broken);
+        }
+
+        [Test]
+        public void Returns_NeverLaunderMoney()
+        {
+            Shop.Load(MapText.Shops());
+            World world = NewWorld();
+            SaveData data = world.Save();
+            data.money = 10000;
+            data.dirtyMoney = 10000;
+            world.ShowLife(data);
+            var basket = new Basket { Ticket = 1, Total = 3500 };
+            basket.Lines.Add(Shop.FindGood("riz"), 1);
+            Assert.IsNull(world.Bag.Buy(Shop.All[0], basket, good => good.Price, false));
+            Assert.AreEqual(6500, world.DirtyMoney);
+            Assert.IsNull(world.Bag.Return(1, "riz"));
+            Assert.AreEqual(10000, world.Money);
+            Assert.AreEqual(10000, world.DirtyMoney);
         }
 
         // ---------------------------------------------------------------- Permis et voiture
@@ -1244,7 +1666,7 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void Car_IsBoughtWithCleanMoney_AndIsSaved()
         {
-            World world = NewWorld(6000000);
+            World world = Rich(6000000);
             PassExam(world);
             Assert.IsNotNull(world.Garage.WhyCannotBuy(CarModel.All[0], CarLoan.Encode(4, false, 0, 0)), "trop chère neuve");
             Assert.IsTrue(world.Garage.Buy(CarModel.All[0], Used));
@@ -1256,17 +1678,80 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual(4, again.Garage.Color);
             Assert.AreEqual(world.Garage.Fuel, again.Garage.Fuel);
             Assert.IsTrue(again.Garage.IsLent);
-            int before = world.Money, resale = world.Garage.Resale;
+            int before = world.Funds, resale = world.Garage.Resale;
             Assert.Less(resale, CarModel.All[0].UsedPrice);
             Assert.IsTrue(world.Garage.Sell());
-            Assert.AreEqual(before + resale, world.Money);
+            Assert.AreEqual(before + resale, world.Funds);
             Assert.IsNull(world.Garage.Car);
         }
 
         [Test]
+        public void UriMotor_OpensAtAHundredMillion_AndStaysOpen()
+        {
+            CarModel cheapest = CarModel.Prestige[0], next = CarModel.Prestige[1];
+            int cash = CarLoan.Encode(6, false, 0, 0);
+            World world = Rich(Garage.MotorBalance - 1000000);
+            PassExam(world);
+            world.Tick(1f);
+            Assert.IsFalse(world.Garage.HasMotor);
+            Assert.IsNotNull(world.Garage.WhyCannotBuy(cheapest, cash), "assez d'argent, mais pas encore d'application");
+            Assert.IsFalse(world.Garage.Rent(cheapest));
+
+            world.Wave.Receive(2000000, "ami", "Awa");
+            world.Tick(1f);
+            Assert.IsTrue(world.Garage.HasMotor, "ouverte");
+            Assert.IsNotNull(world.Garage.WhyCannotBuy(cheapest, cash), "La Brique n'a pas d'applications");
+            Assert.IsTrue(world.Phone.BuyHandset(Handset.Find("occasion")));
+            Assert.IsNotNull(world.Garage.WhyCannotBuy(cheapest, CarLoan.Encode(6, true, 0, 0)), "jamais d'occasion");
+            Assert.IsNotNull(world.Garage.WhyCannotBuy(cheapest, CarLoan.Encode(6, false, 1, 3)), "jamais à crédit");
+            Assert.IsFalse(world.Garage.Buy(next, cash), "trop chère");
+            int before = world.Funds;
+            Assert.IsNull(world.Garage.WhyCannotBuy(cheapest, cash));
+            Assert.IsTrue(world.Garage.Buy(cheapest, cash));
+            Assert.AreEqual(before - cheapest.Price, world.Funds);
+            Assert.AreEqual(6, world.Garage.Color, "la septième couleur");
+
+            // Le solde est redescendu : l'application reste, après une sauvegarde et chez le joueur aussi.
+            world.Tick(1f);
+            World again = World.Load(Abidjan.City, world.Save(), 1);
+            Assert.IsTrue(again.Garage.HasMotor);
+            Assert.AreEqual(cheapest, again.Garage.Car);
+            Assert.AreEqual(6, again.Garage.Color);
+            Assert.IsTrue(again.Garage.Sell());
+            int funds = again.Funds;
+            Assert.IsNull(again.Garage.WhyCannotRent(next));
+            Assert.IsTrue(again.Garage.Rent(next, 5));
+            Assert.AreEqual(funds - next.RentPrice, again.Funds);
+            Assert.AreEqual(5, again.Garage.Color);
+            Assert.AreEqual(0f, again.Garage.Wear);
+            Assert.IsNotNull(again.Garage.WhyCannotBuy(cheapest, cash), "il faut d'abord la rendre");
+        }
+
+        [Test]
+        public void PrestigeCars_AreNowhereElse()
+        {
+            foreach (CarModel model in CarModel.Prestige)
+            {
+                Assert.IsFalse(new List<CarModel>(CarModel.All).Contains(model), model.Name);
+                Assert.IsFalse(model.IsPassing, model.Name);
+                Assert.AreSame(model, CarModel.Find(model.Id));
+                foreach (Commune commune in Abidjan.City.Communes)
+                {
+                    Online.Roads roads = Online.Roads.Of(commune.Id);
+                    Online.CarState car = roads.ParkNear(Online.StreetMap.Of(commune.Id).Spawn, model);
+                    Assert.IsTrue(roads.IsClear(car, model.HalfWidth, model.HalfLength), $"{model.Name}, {commune.Id}");
+                }
+            }
+        }
+
+        /// <summary>La plus longue et la plus rapide sortent de chaque commune.</summary>
+        [Test]
+        public void PrestigeCars_CrossEveryCommune() => CrossEveryCommune(CarModel.Find("fantoche"), CarModel.Find("aventadort"));
+
+        [Test]
         public void Car_BurnsFuelWearsOutAndIsRepaired()
         {
-            World world = NewWorld(6000000);
+            World world = Rich(6000000);
             PassExam(world);
             world.Garage.Buy(CarModel.All[0], Used);
             float fuel = world.Garage.Fuel;
@@ -1300,7 +1785,7 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void CarLoan_NeedsASalary_AndTheBankTakesTheCarBack()
         {
-            World world = NewWorld(1200000);
+            World world = Rich(1200000);
             PassExam(world);
             int deal = CarLoan.Encode(2, true, 1, 3);
             CarModel model = CarModel.All[0];
@@ -1330,7 +1815,7 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual(59, world.Garage.LoanMonths);
             Assert.Less(world.Garage.LoanLeft, 3600000);
 
-            world.TrySpend(world.Money);
+            world.TryPay(world.Funds, "tout");
             world.Garage.CloseMonth(true);
             Assert.AreEqual(1, world.Garage.LoanMissed);
             Assert.IsNotNull(world.Garage.Car, "un mois de retard ne suffit pas");
@@ -1344,7 +1829,7 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void Land_IsBuiltStepByStep()
         {
-            World world = NewWorld(200000000);
+            World world = Rich(200000000);
             Commune commune = Abidjan.City.Find("bingerville");
             int price = Estate.Price(commune, HousingType.Villa, false), before = world.Funds;
             Assert.IsNotNull(world.WhyCannotBuild(), "pas encore de terrain");
@@ -1373,10 +1858,11 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void Land_RefusesDirtyMoney_AndCanBeSold()
         {
-            World world = NewWorld(200000000);
+            World world = Rich(200000000);
             Commune commune = Abidjan.City.Find("bingerville");
             SaveData data = world.Save();
             data.dirtyMoney = data.money;
+            data.wave.balance = 0;
             World thief = World.Load(Abidjan.City, data, 1);
             Assert.IsFalse(thief.BuyLand(commune, HousingType.Villa));
             Assert.IsTrue(world.BuyLand(commune, HousingType.Villa));
@@ -1408,7 +1894,7 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void WorkVehicles_AreRentedOrBoughtUsed()
         {
-            World world = Homeless(5000000);
+            World world = Rich(5000000);
             PassExam(world);
             CarModel woro = CarModel.Find("ligne_woro"), gbaka = CarModel.Find("ligne_gbaka");
             Assert.IsTrue(woro.IsWork);
@@ -1652,12 +2138,14 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
-        public void AutoDrive_CrossesEveryCommune_ToEveryExit()
+        public void AutoDrive_CrossesEveryCommune_ToEveryExit() => CrossEveryCommune(CarModel.Find("desire"), CarModel.Find("cryptonne"), CarModel.Find("gbaka"));
+
+        static void CrossEveryCommune(params CarModel[] models)
         {
             foreach (Commune commune in Abidjan.City.Communes)
             {
                 Online.Roads roads = Online.Roads.Of(commune.Id);
-                foreach (CarModel model in new[] { CarModel.Find("desire"), CarModel.Find("cryptonne"), CarModel.Find("gbaka") })
+                foreach (CarModel model in models)
                     foreach (Online.RoadExit exit in roads.Exits)
                     {
                         Online.CarState car = roads.ParkNear(Online.StreetMap.Of(commune.Id).Spawn, model);
@@ -1716,6 +2204,1106 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual(Online.Roads.TollPrice, Online.Roads.Toll("marcory", "cocody"));
             Assert.AreEqual(0, Online.Roads.Toll("yopougon", "abobo"));
             Assert.AreEqual(Fares.UriGo(1, 12f, false) + Online.Roads.TollPrice, Fares.UriGo(1, 12f, false, Online.Roads.TollPrice));
+        }
+
+        // ---------------------------------------------------------------- Commerces
+
+        static World Boss(int onWave = 400000000)
+        {
+            World world = Rich(onWave, Education.Bac);
+            world.Tick(1f);
+            return world;
+        }
+
+        static Business Owned(World world, string kind, string commune)
+        {
+            Assert.IsTrue(world.Businesses.Buy(BusinessKind.Find(kind), Abidjan.City.Find(commune)), kind);
+            return world.Businesses.Find(kind);
+        }
+
+        static void NextDay(World world, int days = 1, bool isOnline = false) => world.AdvanceTo(world.Clock.TotalMinutes + days * GameClock.MinutesPerDay, isOnline);
+
+        [Test]
+        public void Businesses_OpenAtFiveMillion_WithoutMoneyFromOthers()
+        {
+            World world = Rich(4000000);
+            world.Wave.Receive(3000000, "ami", "Awa");
+            world.Tick(1f);
+            Assert.IsFalse(world.Businesses.IsOpen, "un cadeau ne compte pas");
+            Assert.IsNotNull(world.Businesses.WhyCannotBuy(BusinessKind.All[0]));
+            Assert.AreEqual(4000000, World.Load(Abidjan.City, world.Save(), 1).Wave.OwnBalance, "gardé dans la sauvegarde");
+            Assert.IsTrue(world.Wave.GiveBack(3000000, "Awa"));
+            Assert.AreEqual(4000000, world.Wave.OwnBalance);
+            world.EarnSale(2000000, "Vente");
+            world.Tick(1f);
+            Assert.IsTrue(world.Businesses.IsOpen);
+            Assert.IsTrue(world.Wave.TryPay(world.Wave.Balance, "tout"));
+            Assert.IsTrue(World.Load(Abidjan.City, world.Save(), 1).Businesses.IsOpen, "ouvert pour toujours");
+        }
+
+        [Test]
+        public void Businesses_PayWhatTheirTableSays()
+        {
+            foreach (BusinessKind kind in BusinessKind.All)
+            {
+                Assert.AreEqual(3, kind.Options.Length, kind.Id);
+                Assert.AreEqual(kind.Monthly, kind.Takings - kind.Stock - kind.Wages - kind.Taxes, kind.Id);
+                foreach (string commune in kind.BestCommunes) Assert.IsNotNull(Abidjan.City.Find(commune), commune);
+                World world = Boss();
+                // Une commune de standing moyen, hors de ses préférées, avec la formule du milieu.
+                string place = Array.IndexOf(kind.BestCommunes, "koumassi") < 0 ? "koumassi" : "treichville";
+                Business business = Owned(world, kind.Id, place);
+                if (!kind.HasAsset(world)) Assert.AreEqual(kind.Monthly, business.MonthlyProfit(world), 1.0, kind.Id);
+                const int months = 60;
+                for (int day = 0; day < months * 7; day++)
+                {
+                    business.visitDay = world.Clock.Day;
+                    business.stock = 5;
+                    NextDay(world);
+                }
+                double expected = business.MonthlyProfit(world) * months;
+                Assert.AreEqual(expected, business.totalProfit, expected * (kind.Swing > 1f ? 0.25 : 0.05), kind.Id);
+                Assert.AreEqual(business.totalProfit + (long)business.StockPrice * months * 7, business.till, 1.0, kind.Id);
+            }
+        }
+
+        [Test]
+        public void Business_ClosesWithoutItsBoss_AndLosesNothing()
+        {
+            World world = Boss();
+            Business business = Owned(world, "lavage", "yopougon");
+            Assert.AreEqual(Business.StockGiven, business.stock);
+            Assert.IsTrue(world.Businesses.Restock(business, 14));
+            Assert.IsFalse(world.Businesses.Restock(business, 14), "déjà pleine");
+            NextDay(world, 10);
+            Assert.AreEqual(14 - Business.AloneDays, business.stock, "trois jours sans patron, puis fermé");
+            int till = business.till, before = world.Wave.Balance;
+            Assert.Greater(till, 0);
+            Assert.IsTrue(world.Businesses.Collect(business));
+            Assert.AreEqual(before + till, world.Wave.Balance);
+            Assert.AreEqual(0, business.till);
+
+            world.Businesses.SetManager(business, true);
+            NextDay(world, 30);
+            Assert.AreEqual(0, business.stock, "le gérant tient jusqu'au bout de la réserve");
+            Assert.IsNotNull(business.WhyClosed(world.Clock.Day));
+            Business copy = World.Load(Abidjan.City, world.Save(), 1).Businesses.Find("lavage");
+            Assert.AreEqual(business.till, copy.till);
+        }
+
+        [Test]
+        public void Business_RefusesWhatItMust()
+        {
+            World world = Boss(75000000);
+            Businesses all = world.Businesses;
+            Commune yopougon = Abidjan.City.Find("yopougon");
+            Assert.IsFalse(all.Buy(BusinessKind.Find("batiment"), yopougon), "trop cher");
+            Business wash = Owned(world, "lavage", "yopougon");
+            Assert.IsFalse(all.Buy(BusinessKind.Find("lavage"), yopougon), "un seul de chaque");
+            Owned(world, "coiffure", "treichville");
+            Owned(world, "maquis", "yopougon");
+            Assert.IsFalse(all.Buy(BusinessKind.Find("ferme"), yopougon), "trois au plus");
+            Assert.IsFalse(all.Choose(wash, 9));
+            Assert.IsTrue(all.Choose(wash, 0));
+            Assert.IsFalse(all.Choose(wash, 1), "une fois par jour");
+
+            Assert.IsTrue(all.Upgrade(wash));
+            Assert.AreEqual(1.5f, wash.Size);
+            Assert.AreEqual((int)(4500000 * 1.6 * 0.7), wash.ResaleValue, 1);
+            Assert.IsTrue(world.Wave.TryPay(world.Wave.Balance, "tout"));
+            Assert.IsFalse(all.Upgrade(wash));
+            Assert.IsFalse(all.Restock(wash, 14));
+            wash.till = -1000;
+            Assert.IsFalse(all.Collect(wash), "la perte se paie");
+            wash.till = 500;
+            Assert.IsTrue(all.Sell(wash));
+            Assert.AreEqual(wash.ResaleValue + 500, world.Wave.Balance);
+            Assert.IsFalse(all.Sell(wash), "déjà vendu");
+            Assert.AreEqual(2, all.Owned.Count);
+
+            world.Law.Arrest("test");
+            Assert.IsNotNull(all.WhyCannotBuy(BusinessKind.Find("lavage")), "pas en prison ni avec un casier");
+        }
+
+        [Test]
+        public void Business_TroubleCostsLessWithTheRightSkill_AndPasses()
+        {
+            World world = Boss();
+            Business business = Owned(world, "gbakas", "adjame");
+            business.trouble = 1;
+            business.troubleDay = world.Clock.Day;
+            int full = business.FixPrice(world);
+            PassExam(world);
+            Assert.AreEqual(full / 2, business.FixPrice(world), 1);
+            NextDay(world, 3);
+            Assert.IsNull(business.Trouble, "il passe tout seul après trois jours");
+            business.trouble = 2;
+            int before = world.Wave.Balance, price = business.FixPrice(world);
+            Assert.IsTrue(world.Businesses.Fix(business));
+            Assert.AreEqual(before - price, world.Wave.Balance);
+            Assert.IsFalse(world.Businesses.Fix(business), "un double appui ne paie qu'une fois");
+        }
+
+        // ---------------------------------------------------------------- Hôpital
+
+        /// <summary>Dehors et le ventre vide : personne ne mange à sa place.</summary>
+        static World Starving(World world)
+        {
+            world.SetOutside(true);
+            world.Player.Needs[NeedType.Hunger] = 0f;
+            return world;
+        }
+
+        static void Pass(World world, double minutes, bool isOnline = true) => world.AdvanceTo(world.Clock.TotalMinutes + minutes, isOnline);
+
+        [Test]
+        public void Hunger_LeadsToHospital_AfterTwelveHoursAndThreeWarnings()
+        {
+            World world = Starving(NewWorld());
+            var notices = new List<string>();
+            world.Message += notices.Add;
+            int Warnings() => notices.FindAll(text => text.Contains("hôpital dans") || text.Contains("évanouir")).Count;
+            foreach (NeedType need in new[] { NeedType.Energy, NeedType.Hygiene, NeedType.Social }) world.Player.Needs[need] = 10f;
+            Pass(world, 1);
+            Assert.AreEqual(1, Warnings());
+            Pass(world, 6 * 60);
+            Assert.AreEqual(2, Warnings());
+            Pass(world, 4 * 60);
+            Assert.AreEqual(3, Warnings());
+            Pass(world, 58);
+            Assert.IsTrue(world.Hospital.IsStarving);
+            Assert.IsFalse(world.Hospital.IsWakingUp);
+            Pass(world, 65);
+            Assert.IsTrue(world.Hospital.IsWakingUp);
+            Assert.IsFalse(world.Hospital.IsStarving);
+            Assert.AreEqual(3, Warnings());
+            Assert.Greater(world.Player.Needs[NeedType.Hunger], 55f);
+            Assert.Greater(world.Player.Needs[NeedType.Energy], 35f);
+            Assert.IsTrue(world.HasHome);
+            Assert.IsTrue(world.Hospital.TakePatient());
+            Assert.IsFalse(world.Hospital.TakePatient(), "une seule fois");
+        }
+
+        [Test]
+        public void Hunger_DoesNotCountOffline_InPrison_AtWork_NorAfterAMeal()
+        {
+            World world = Starving(NewWorld());
+            Pass(world, 60);
+            float left = world.Hospital.MinutesLeft;
+            Pass(world, 20 * 60, false);
+            Assert.AreEqual(left, world.Hospital.MinutesLeft, "hors connexion, rien n'avance");
+            Pass(world, 60);
+            Assert.Less(world.Hospital.MinutesLeft, left);
+
+            Dish.Find("garba").ApplyTo(world.Player.Needs);
+            Pass(world, 1);
+            Assert.AreEqual(Hospital.FatalMinutes, world.Hospital.MinutesLeft, "manger remet à zéro");
+
+            Starving(world);
+            Pass(world, 11 * 60);
+            world.Law.Arrest("test");
+            world.Player.Needs[NeedType.Hunger] = 0f;
+            Pass(world, 3 * 60);
+            Assert.IsTrue(world.Law.IsJailed);
+            Assert.IsFalse(world.Hospital.IsWakingUp, "nourri en prison");
+
+            World worker = NewWorld();
+            worker.Do(Activity.Find("bassam"));
+            Pass(worker, 10);
+            Assert.AreEqual(SimState.Away, worker.Player.State);
+            worker.Player.Needs[NeedType.Hunger] = 0f;
+            Pass(worker, 60);
+            Assert.IsFalse(worker.Hospital.IsStarving, "en sortie, on se dépanne");
+        }
+
+        [Test]
+        public void Hospital_TakesWhatThePlayerHas_AndNoMore()
+        {
+            World rich = WithPhone(700000);
+            Assert.IsTrue(rich.Wave.Deposit(100000));
+            Starving(rich);
+            int funds = rich.Funds;
+            Pass(rich, 12 * 60);
+            Assert.AreEqual(funds - Hospital.Bill, rich.Funds);
+            Assert.AreEqual(0, rich.Wave.Balance, "La Vague d'abord");
+            Assert.AreEqual(Hospital.Bill, rich.Hospital.Paid);
+            Assert.AreEqual(0, rich.Hospital.Debt);
+
+            World modest = NewWorld(300000);
+            int cash = modest.Money;
+            Pass(Starving(modest), 12 * 60);
+            Assert.AreEqual(0, modest.Money);
+            Assert.AreEqual(cash, modest.Hospital.Paid);
+            Assert.AreEqual(Hospital.Bill - cash, modest.Hospital.Debt);
+            Assert.AreEqual(0, modest.Debt, "rien dans les factures en retard");
+
+            World broke = Homeless(0);
+            Pass(Starving(broke), 12 * 60);
+            Assert.AreEqual(0, broke.Hospital.Paid);
+            Pass(Starving(broke), 12 * 60);
+            Assert.AreEqual(2 * Hospital.Bill, broke.Hospital.Debt, "la dette s'ajoute");
+        }
+
+        /// <summary>Passe la prochaine fin de mois en ligne.</summary>
+        static void CloseMonth(World world)
+        {
+            double month = GameClock.DaysPerMonth * GameClock.MinutesPerDay, now = world.Clock.TotalMinutes;
+            world.AdvanceTo((Math.Floor(now / month) + 1) * month - 5, false);
+            Pass(world, 10);
+        }
+
+        [Test]
+        public void HospitalDebt_IsRepaidEachMonth_AndNeverEvicts()
+        {
+            World world = Homeless(0);
+            world.StayWithFamily();
+            Pass(Starving(world), 12 * 60);
+            for (int month = 0; month < 3; month++)
+            {
+                world.TrySpend(world.Money);
+                CloseMonth(world);
+            }
+            Assert.AreEqual(Hospital.Bill, world.Hospital.Debt, "ni prélèvement ni pénalité sans argent");
+            Assert.AreEqual(0, world.Debt);
+            Assert.AreEqual(0, world.UnpaidMonths);
+            Assert.IsTrue(world.HasHome);
+
+            Assert.IsFalse(world.Hospital.PayAll(), "pas de quoi tout payer");
+            world.Earn(400000);
+            CloseMonth(world);
+            Assert.AreEqual(Hospital.Bill - Hospital.MonthlyPayment, world.Hospital.Debt);
+            int before = world.Funds, debt = world.Hospital.Debt;
+            Assert.IsTrue(world.Hospital.PayAll());
+            Assert.IsFalse(world.Hospital.PayAll(), "un double appui ne paie qu'une fois");
+            Assert.AreEqual(before - debt, world.Funds);
+        }
+
+        [Test]
+        public void Hospital_SurvivesASave_AndTheTripToThePhone()
+        {
+            World world = Homeless(0);
+            Pass(Starving(world), 12 * 60);
+            Pass(Starving(world), 90);
+            World copy = World.Load(Abidjan.City, world.Save(), 1);
+            byte[] data = new PacketWriter(ServerMessage.Life).AddLife(world.Save()).ToArray();
+            var packet = new PacketReader(data, data.Length);
+            packet.Byte();
+            World shown = Homeless(0);
+            shown.ShowLife(packet.Life());
+            foreach (World other in new[] { copy, shown })
+            {
+                Assert.IsTrue(other.Hospital.IsWakingUp);
+                Assert.AreEqual(Hospital.Bill, other.Hospital.Debt);
+                Assert.AreEqual(0, other.Hospital.Paid);
+                Assert.AreEqual(world.Hospital.MinutesLeft, other.Hospital.MinutesLeft);
+            }
+            copy.Hospital.Leave();
+            Assert.IsFalse(World.Load(Abidjan.City, copy.Save(), 1).Hospital.IsWakingUp);
+        }
+
+        // ---------------------------------------------------------------- Caractère et émotions
+
+        /// <summary>Un personnage qui a choisi ses trois traits, bien installé et comblé.</summary>
+        static World WithTraits(string ids)
+        {
+            World world = NewWorld();
+            Assert.IsTrue(world.ChooseTraits(ids));
+            foreach (NeedType need in Enum.GetValues(typeof(NeedType))) world.Player.Needs[need] = 90f;
+            return world;
+        }
+
+        [Test]
+        public void Traits_AreThree_GoTogether_AndAreChosenOnce()
+        {
+            World world = NewWorld();
+            Assert.IsFalse(world.Traits.AreChosen);
+            Assert.IsFalse(world.ChooseTraits("drole,tetu"), "il en faut trois");
+            Assert.IsFalse(world.ChooseTraits("drole,drole,tetu"), "trois différents");
+            Assert.IsFalse(world.ChooseTraits("drole,zen,nerveux"), "deux contraires");
+            Assert.IsFalse(world.ChooseTraits("drole,tetu,inconnu"));
+            Assert.IsFalse(world.ChooseTraits(""));
+            Assert.IsTrue(world.ChooseTraits("drole,tetu,melomane"));
+            Assert.IsTrue(world.Traits.Has("tetu"));
+            Assert.IsFalse(world.ChooseTraits("zen,sociable,sportif"), "on ne change pas de caractère");
+            Assert.IsFalse(world.Traits.Has("zen"));
+        }
+
+        [Test]
+        public void EveryTrait_HasAHabitAndAnIcon()
+        {
+            var seen = new List<string>();
+            foreach (Trait trait in Trait.All)
+            {
+                Assert.IsFalse(seen.Contains(trait.Id), trait.Id);
+                seen.Add(trait.Id);
+                Assert.IsTrue(trait.Habit.IsHabit && !trait.Habit.Outside && trait.Habit.Cost == 0, trait.Id);
+                Assert.AreSame(trait.Habit, Activity.Find(trait.Habit.Id), "le téléphone doit pouvoir la montrer");
+                Assert.IsNotNull(trait.Icon);
+                foreach (string id in trait.Likes) Assert.IsNotNull(FurnitureCatalog.Get(id));
+                Assert.IsFalse(trait.IsOpposite(trait));
+            }
+            foreach (Activity activity in Activity.All) Assert.IsFalse(activity.IsHabit, "une habitude ne se commande pas");
+            foreach (Emotion emotion in Emotion.All)
+            {
+                Assert.AreEqual(emotion.While == null, emotion.Minutes > 0, emotion.Id);
+                Assert.AreNotEqual(0, emotion.Points, emotion.Id);
+            }
+        }
+
+        [Test]
+        public void Emotions_ChangeTheMood_ThenFade()
+        {
+            World world = WithTraits("drole,tetu,bricoleur");
+            float before = world.Player.Mood;
+            world.Report("augmentation");
+            Assert.AreEqual("promu", world.Feelings.Now[0].Emotion.Id);
+            Assert.Greater(world.Player.Mood, before);
+            float left = world.Feelings.Now[0].Left;
+            world.Tick(60f);
+            Assert.AreEqual(left - 60f, world.Feelings.Now.Find(f => f.Emotion.Id == "promu").Left, 1f);
+            for (int hour = 0; hour < 9; hour++) world.Tick(60f);
+            Assert.IsFalse(world.Feelings.Now.Exists(f => f.Emotion.Id == "promu"), "elle finit par passer");
+        }
+
+        [Test]
+        public void Emotions_WaitForThePlayer()
+        {
+            World world = WithTraits("optimiste,tetu,bricoleur");
+            world.Report("augmentation");
+            float left = world.Feelings.Now[0].Left;
+            Assert.AreEqual(Emotion.Find("promu").Minutes * 1.5f, left, 0.01f, "un optimiste en profite plus longtemps");
+            world.AdvanceTo(world.Clock.TotalMinutes + Day, false);
+            Assert.AreEqual(0, world.Feelings.Now.Count);
+            Assert.AreEqual(0f, world.Feelings.Points);
+            world.AdvanceTo(world.Clock.TotalMinutes, true);
+            Assert.AreEqual(left, world.Feelings.Now.Find(f => f.Emotion.Id == "promu").Left, 0.01f, "rien ne s'use en son absence");
+        }
+
+        [Test]
+        public void Emotions_FollowTheTraits()
+        {
+            World clean = WithTraits("maniaque,tetu,bricoleur"), careless = WithTraits("neglige,tetu,bricoleur");
+            foreach (World world in new[] { clean, careless }) world.Player.Needs[NeedType.Hygiene] = 20f;
+            Assert.IsTrue(clean.Feelings.Now.Exists(f => f.Emotion.Id == "sale"));
+            Assert.IsFalse(careless.Feelings.Now.Exists(f => f.Emotion.Id == "sale"), "ça ne le gêne pas");
+
+            World calm = WithTraits("zen,tetu,bricoleur"), edgy = WithTraits("nerveux,tetu,bricoleur");
+            foreach (World world in new[] { calm, edgy }) world.Law.Robbed(10000);
+            Assert.AreEqual(-6f, calm.Feelings.Points, 0.01f);
+            Assert.Less(edgy.Feelings.Points, -16f);
+
+            World none = NewWorld();
+            none.Law.Robbed(10000);
+            Assert.AreEqual(0f, none.Feelings.Points, "pas d'émotion avant d'avoir choisi son caractère");
+        }
+
+        [Test]
+        public void GoodMood_TeachesFaster_AndPaysMore()
+        {
+            World happy = WithTraits("drole,travailleur,cordon_bleu"), sad = WithTraits("drole,optimiste,zen"), stubborn = WithTraits("drole,tetu,zen");
+            Assert.AreEqual(Spirit.High, happy.Feelings.Spirit);
+            Assert.AreEqual(1.25f, happy.Feelings.LearningOf(Skill.Repair), 0.001f);
+            Assert.AreEqual(1.25f * 1.5f, happy.Feelings.LearningOf(Skill.Cooking), 0.001f, "un cordon-bleu apprend plus vite en cuisine");
+            Assert.AreEqual(15, happy.Feelings.WorkBonus);
+            foreach (World world in new[] { sad, stubborn })
+                foreach (NeedType need in Enum.GetValues(typeof(NeedType))) world.Player.Needs[need] = 22f;
+            Assert.AreEqual(Spirit.Low, sad.Feelings.Spirit);
+            Assert.AreEqual(0.75f, sad.Feelings.LearningOf(Skill.Repair), 0.001f);
+            Assert.AreEqual(1f, stubborn.Feelings.LearningOf(Skill.Repair), 0.001f, "un têtu ne se laisse pas ralentir");
+            Assert.AreEqual(1f, NewWorld().Feelings.LearningOf(Skill.Repair));
+        }
+
+        [Test]
+        public void Character_ActsOnItsTraits_OnlyWhenFree()
+        {
+            World free = WithTraits("melomane,zen,sportif"), held = WithTraits("melomane,zen,sportif");
+            held.SetFree(false);
+            Assert.IsTrue(HasHabit(free), "il se laisse aller à ses habitudes");
+            Assert.IsFalse(HasHabit(held), "il attend ce qu'on lui demande");
+
+            bool HasHabit(World world)
+            {
+                for (int i = 0; i < 180; i++)
+                {
+                    world.Tick(1f);
+                    if (world.Player.Current?.Activity != null && world.Player.Current.Activity.IsHabit) return true;
+                }
+                return false;
+            }
+        }
+
+        [Test]
+        public void Character_SurvivesASave()
+        {
+            World world = WithTraits("melomane,zen,sportif");
+            world.Report("diplome");
+            world.SetFree(false);
+            World copy = World.Load(Abidjan.City, world.Save(), 1);
+            Assert.IsTrue(copy.Traits.AreChosen && copy.Traits.Has("zen"));
+            Assert.IsFalse(copy.IsFree);
+            Assert.AreEqual("diplome", copy.Feelings.Now[0].Emotion.Id);
+            Assert.AreEqual(world.Feelings.Points, copy.Feelings.Points, 0.01f);
+
+            var old = new SaveData { cityId = Abidjan.City.Id, playerName = "Awa" };
+            Assert.IsFalse(World.Load(Abidjan.City, old, 1).Traits.AreChosen, "un ancien personnage choisira à sa connexion");
+        }
+
+        // ---------------------------------------------------------------- Les voisins
+
+        /// <summary>Chez soi, un dimanche, avec un téléphone et un voisin que l'on connaît déjà.</summary>
+        static World Knowing(string neighbour, float friendship, string traits = "", int seed = 1, float hour = 10f)
+        {
+            World world = WithPhone();
+            if (traits.Length > 0) Assert.IsTrue(world.ChooseTraits(traits));
+            SaveData data = world.Save();
+            // Un dimanche : personne n'est au travail.
+            data.totalMinutes = 6 * Day + hour * 60;
+            // Le saut jusqu'au dimanche ne doit pas faire tomber un imprévu, comme un vol, au milieu du test.
+            data.nextEventAt = data.totalMinutes + Day;
+            data.provisions = 4;
+            SaveData.BondState state = data.bonds.Find(bond => bond.id == neighbour);
+            state.friendship = friendship;
+            state.hasMet = true;
+            return World.Load(Abidjan.City, data, seed);
+        }
+
+        /// <summary>Le voisin invité est là, et les deux discutent.</summary>
+        static World Hosting(string neighbour, float friendship, string traits = "", int seed = 1)
+        {
+            World world = Knowing(neighbour, friendship, traits, seed);
+            Assert.IsTrue(world.Neighbours.Invite(world.Neighbours.Find(neighbour)));
+            return world;
+        }
+
+        static void Tell(World world, string topic)
+        {
+            Assert.IsNull(world.Neighbours.WhyCannotSay(world.Neighbours.Present, Topic.Find(topic)), topic);
+            Assert.IsTrue(world.Neighbours.Say(Topic.Find(topic)));
+            for (int i = 0; i < 40 && !world.Neighbours.Present.HasSaid(Topic.Find(topic), world.Clock.Day); i++) world.Tick(0.5f);
+            Assert.IsTrue(world.Neighbours.Present.HasSaid(Topic.Find(topic), world.Clock.Day), topic);
+        }
+
+        [Test]
+        public void EightNeighbours_HaveAJobACharacterAndNews()
+        {
+            Assert.AreEqual(8, Neighbour.All.Count);
+            var names = new List<string>();
+            foreach (Neighbour neighbour in Neighbour.All)
+            {
+                Assert.IsFalse(names.Contains(neighbour.Name), neighbour.Name);
+                names.Add(neighbour.Name);
+                Assert.IsNotNull(neighbour.Trade);
+                Assert.Greater(neighbour.News.Length, 0);
+                Assert.AreEqual(Trait.PerPerson, neighbour.Traits.Count);
+                foreach (Trait trait in neighbour.Traits)
+                {
+                    Assert.IsNotNull(trait, neighbour.Name);
+                    foreach (Trait other in neighbour.Traits) Assert.IsFalse(trait.IsOpposite(other), neighbour.Name);
+                }
+            }
+            foreach (Topic topic in Topic.All)
+            {
+                Assert.IsNotNull(Emotion.Find(topic.Joy), topic.Id);
+                if (topic.Talent != null) Assert.IsNotNull(Trait.Find(topic.Talent), topic.Id);
+                foreach (string id in topic.Likes) Assert.IsNotNull(Trait.Find(id), id);
+                foreach (string id in topic.Dislikes) Assert.IsNotNull(Trait.Find(id), id);
+            }
+        }
+
+        [Test]
+        public void SameJoke_DependsOnBothCharacters()
+        {
+            int amused = Laughs("aya", "drole,tetu,sportif"), polite = Laughs("yao", "drole,tetu,sportif"), clumsy = Laughs("yao", "optimiste,tetu,sportif");
+            Assert.Greater(amused, polite, "Aya aime rire, pas Yao");
+            Assert.Greater(polite, clumsy, "un personnage drôle s'y prend mieux");
+
+            int Laughs(string neighbour, string traits)
+            {
+                int count = 0;
+                for (int seed = 0; seed < 100; seed++)
+                {
+                    World world = Hosting(neighbour, 40f, traits, seed);
+                    Tell(world, "blague");
+                    if (world.Neighbours.Present.Memories.Count > 0 && world.Neighbours.Present.Memories[0].IsGood) count++;
+                }
+                return count;
+            }
+        }
+
+        [Test]
+        public void News_RevealTheCharacter_OnceADay()
+        {
+            World world = null;
+            for (int seed = 0; seed < 20 && (world == null || world.Neighbours.Present.Known == 0); seed++)
+            {
+                world = Hosting("adjoua", 40f, "sociable,zen,sportif", seed);
+                Tell(world, Topic.News);
+            }
+            Bond bond = world.Neighbours.Present;
+            Assert.AreEqual(1, bond.Known);
+            Assert.AreEqual("tu as pris de ses nouvelles", bond.Memories[0].Text);
+            Assert.IsNotNull(world.Neighbours.WhyCannotSay(bond, Topic.Find(Topic.News)), "une fois par jour");
+            Assert.IsNull(world.Neighbours.WhyCannotSay(bond, Topic.Find("blague")));
+        }
+
+        [Test]
+        public void Meals_AndGifts_CostSomething()
+        {
+            World world = Hosting("drissa", 40f);
+            Bond bond = world.Neighbours.Present;
+            int meals = world.Provisions, money = world.Funds;
+            Tell(world, "cadeau");
+            Assert.AreEqual(money - Topic.Find("cadeau").Cost, world.Funds);
+            Tell(world, "manger");
+            Assert.AreEqual(meals - 2, world.Provisions);
+            Assert.Greater(bond.Friendship, 40f);
+        }
+
+        [Test]
+        public void Complaint_CanUpset_UntilTheApology()
+        {
+            World world = null;
+            for (int seed = 0; seed < 30 && (world == null || !world.Neighbours.IsUpset(world.Neighbours.Present)); seed++)
+            {
+                world = Hosting("aya", 50f, "nerveux,tetu,sportif", seed);
+                Tell(world, "plainte");
+            }
+            Bond bond = world.Neighbours.Present;
+            Assert.IsTrue(world.Neighbours.IsUpset(bond));
+            Assert.Less(bond.Friendship, 41f);
+            Assert.AreEqual("tu lui as reproché le bruit", bond.Memories[0].Text);
+            Assert.IsNotNull(world.Neighbours.WhyCannotSay(bond, Topic.Find("blague")));
+            Assert.IsNotNull(world.Neighbours.WhyCannotInvite(bond));
+            Assert.AreEqual(Topic.Sorry, world.Neighbours.CallTopic(bond).Id);
+            Assert.AreEqual("Me réconcilier avec Aya", world.Wishes[0].Wish.Text, "la dispute lui reste en tête");
+
+            World later = World.Load(Abidjan.City, world.Save(), 1);
+            Live(later, 4 * Day);
+            Assert.IsFalse(later.Neighbours.IsUpset(later.Neighbours.Find("aya")), "ça finit par passer");
+
+            bool isForgiven = false;
+            for (int seed = 0; seed < 30 && !isForgiven; seed++)
+            {
+                World copy = World.Load(Abidjan.City, world.Save(), seed);
+                Bond aya = copy.Neighbours.Find("aya");
+                copy.Neighbours.Call(aya);
+                isForgiven = !copy.Neighbours.IsUpset(aya);
+                if (isForgiven) Assert.IsNull(copy.Neighbours.WhyCannotSay(aya, Topic.Find("blague")));
+            }
+            Assert.IsTrue(isForgiven, "on peut s'excuser par téléphone");
+        }
+
+        [Test]
+        public void Invitation_NeedsAnAcquaintance_AndADecentHour()
+        {
+            World world = Knowing("koffi", 5f);
+            Assert.IsNotNull(world.Neighbours.WhyCannotInvite(world.Neighbours.Find("koffi")), "vous vous connaissez à peine");
+            Assert.IsNotNull(world.Neighbours.WhyCannotCall(world.Neighbours.Find("yao")), "jamais rencontré");
+            world = Knowing("koffi", 40f, hour: 23f);
+            Assert.IsFalse(world.Neighbours.Invite(world.Neighbours.Find("koffi")), "il dort");
+
+            world = Hosting("koffi", 40f);
+            Assert.AreEqual("Koffi", world.Guest.Name);
+            Assert.IsNotNull(world.Neighbours.WhyCannotInvite(world.Neighbours.Find("koffi")));
+            for (int i = 0; i < 155; i++) world.Tick(1f);
+            Assert.IsNull(world.Guest, "il repart");
+            Assert.IsFalse(world.Neighbours.Invite(world.Neighbours.Find("koffi")), "une fois par jour");
+        }
+
+        [Test]
+        public void Maquis_WithANeighbour_IsRemembered()
+        {
+            World world = Knowing("moussa", 20f, hour: 18f);
+            Assert.IsNotNull(world.Neighbours.WhyCannotMeet(world.Neighbours.Find("moussa")), "pas encore assez proches");
+            world = Knowing("moussa", 50f, "melomane,zen,sociable", 3, 18f);
+            Bond bond = world.Neighbours.Find("moussa");
+            Assert.IsTrue(world.Neighbours.Meet(bond), world.Neighbours.WhyCannotMeet(bond));
+            for (int i = 0; i < 60 && world.Player.State != SimState.Away; i++) world.Tick(1f);
+            Assert.AreEqual(SimState.Away, world.Player.State);
+            world = World.Load(Abidjan.City, world.Save(), 3);
+            bond = world.Neighbours.Find("moussa");
+            for (int i = 0; i < 300 && !bond.HasSaid(Topic.Find(Topic.Outing), world.Clock.Day); i++) world.Tick(1f);
+            Assert.Greater(bond.Friendship, 50f, "même après une reconnexion");
+        }
+
+        [Test]
+        public void Neighbours_SurviveASave_AndInheritTheOldGauge()
+        {
+            World world = Hosting("clarisse", 62f);
+            Tell(world, "cadeau");
+            Bond bond = world.Neighbours.Present, copy = World.Load(Abidjan.City, world.Save(), 1).Neighbours.Find("clarisse");
+            Assert.AreEqual(bond.Friendship, copy.Friendship, 0.01f);
+            Assert.AreEqual(BondLevel.Friend, copy.Level);
+            Assert.AreEqual("Amie", copy.LevelLabel);
+            Assert.AreEqual(bond.Memories.Count, copy.Memories.Count);
+            Assert.IsTrue(copy.HasSaid(Topic.Find("cadeau"), world.Clock.Day));
+
+            var old = new SaveData { cityId = Abidjan.City.Id, playerName = "Awa", friendship = 80f };
+            foreach (Bond each in World.Load(Abidjan.City, old, 1).Neighbours.All) Assert.AreEqual(40f, each.Friendship);
+        }
+
+        // ---------------------------------------------------------------- Le quartier
+
+        /// <summary>Une partie où l'on connaît déjà tout le monde, retouchée avant d'être reprise.</summary>
+        static World InQuarter(double minutes, Action<SaveData> change = null, int seed = 1)
+        {
+            SaveData data = WithPhone().Save();
+            data.totalMinutes = minutes;
+            foreach (SaveData.BondState bond in data.bonds)
+            {
+                bond.hasMet = true;
+                bond.friendship = 40f;
+            }
+            change?.Invoke(data);
+            return World.Load(Abidjan.City, data, seed);
+        }
+
+        [Test]
+        public void Trades_StartWithTheNeighbours()
+        {
+            var world = NewWorld();
+            foreach (Neighbour neighbour in Neighbour.All) Assert.AreEqual(neighbour.Trade, world.Quarter.TradeOf(neighbour).NameFor(neighbour.IsWoman));
+            foreach (Trade trade in Trade.All)
+            {
+                Assert.Greater(trade.News.Length, 0, trade.Name);
+                Assert.Greater(trade.Until, trade.From, trade.Name);
+                foreach (string trait in trade.Suits) Assert.IsNotNull(Trait.Find(trait), trait);
+            }
+            foreach (string id in new[] { LifeEvents.Wedding, LifeEvents.Dispute }) Assert.IsNotNull(LifeEvents.Find(id));
+        }
+
+        [Test]
+        public void Neighbours_HaveTheirOwnDays()
+        {
+            World monday = InQuarter(10 * 60);
+            Assert.AreEqual(Spot.Market, monday.Quarter.WhereIs(Neighbour.Find("adjoua")), "elle y travaille");
+            Assert.AreEqual(Spot.Work, monday.Quarter.WhereIs(Neighbour.Find("koffi")));
+            Assert.IsNotNull(monday.Neighbours.WhyCannotInvite(monday.Neighbours.Find("koffi")), "il travaille");
+            Assert.IsTrue(InQuarter(3 * 60).Quarter.IsAsleep(Neighbour.Find("koffi")));
+            Assert.AreEqual(Spot.Home, InQuarter(6 * Day + 14 * 60).Quarter.WhereIs(Neighbour.Find("koffi")), "le dimanche, il se repose");
+            int outings = 0;
+            for (int day = 0; day < 14; day++)
+            {
+                World evening = InQuarter(day * Day + 20 * 60);
+                if (evening.Quarter.WhereIs(Neighbour.Find("moussa")) == Spot.Maquis) outings++;
+                Assert.AreNotEqual(Spot.Maquis, evening.Quarter.WhereIs(Neighbour.Find("yao")), "Yao est solitaire");
+            }
+            Assert.That(outings, Is.InRange(4, 10));
+        }
+
+        [Test]
+        public void Quarter_LivesByItself()
+        {
+            var seen = new List<NewsKind>();
+            for (int seed = 0; seed < 4; seed++)
+            {
+                World world = InQuarter(8 * 60, null, seed);
+                for (int day = 0; day < 60; day++)
+                {
+                    int today = world.Clock.Day;
+                    Live(world, Day);
+                    int count = 0;
+                    foreach (QuarterNews news in world.Quarter.News)
+                    {
+                        if (!seen.Contains(news.Kind)) seen.Add(news.Kind);
+                        if (news.Day == today + 1) count++;
+                        Assert.Greater(news.Text.Length, 10);
+                    }
+                    Assert.LessOrEqual(count, 3, "pas un feuilleton par heure");
+                }
+                Assert.LessOrEqual(world.Quarter.News.Count, Quarter.MaxNews);
+                var trades = new List<Trade>();
+                int married = 0;
+                foreach (Neighbour neighbour in Neighbour.All)
+                {
+                    Assert.IsFalse(trades.Contains(world.Quarter.TradeOf(neighbour)), "chacun son métier");
+                    trades.Add(world.Quarter.TradeOf(neighbour));
+                    Neighbour spouse = world.Quarter.SpouseOf(neighbour);
+                    if (spouse == null) continue;
+                    married++;
+                    Assert.AreEqual(neighbour, world.Quarter.SpouseOf(spouse));
+                }
+                Assert.LessOrEqual(married, 2 * Quarter.MaxCouples);
+            }
+            // L'histoire du joueur ne s'écrit jamais toute seule (voir LoveTests).
+            foreach (NewsKind kind in Enum.GetValues(typeof(NewsKind))) Assert.AreEqual(kind < NewsKind.Together, seen.Contains(kind), kind.ToString());
+        }
+
+        [Test]
+        public void Neighbours_MarryBetweenAdultsOnly()
+        {
+            foreach (Neighbour neighbour in Neighbour.All) Assert.IsTrue(neighbour.IsAdult, neighbour.Name);
+            Assert.Greater(CountCouples(), 0, "très proches, des adultes finissent par se marier");
+            try
+            {
+                foreach (Neighbour neighbour in Neighbour.All) neighbour.IsAdult = false;
+                Assert.AreEqual(0, CountCouples(), "jamais un enfant ni un adolescent");
+                // Un seul mineur : lui reste seul, avec qui que ce soit.
+                foreach (Neighbour neighbour in Neighbour.All) neighbour.IsAdult = neighbour.Id != "aya";
+                CountCouples("aya");
+            }
+            finally
+            {
+                foreach (Neighbour neighbour in Neighbour.All) neighbour.IsAdult = true;
+            }
+        }
+
+        /// <summary>Fiançailles et mariages en trente jours, quand tous les voisins sont au plus haut de leur amitié.</summary>
+        static int CountCouples(string minor = null)
+        {
+            int couples = 0;
+            for (int seed = 0; seed < 3; seed++)
+            {
+                World world = InQuarter(8 * 60, data =>
+                {
+                    for (int i = 0; i < data.quarter.ties.Length; i++) data.quarter.ties[i] = 100;
+                }, seed);
+                for (int day = 0; day < 30; day++)
+                {
+                    Live(world, Day);
+                    foreach (QuarterNews news in world.Quarter.News)
+                    {
+                        if (news.Kind != NewsKind.Engaged && news.Kind != NewsKind.Married) continue;
+                        couples++;
+                        if (minor != null) Assert.IsFalse(news.Concerns(Neighbour.Find(minor)));
+                    }
+                }
+            }
+            return couples;
+        }
+
+        [Test]
+        public void Quarter_WaitsForThePlayer()
+        {
+            World world = InQuarter(8 * 60);
+            string message = "";
+            world.Message += text => message += text;
+            world.AdvanceTo(20 * Day, false);
+            Assert.AreEqual(Quarter.MaxAway, world.Quarter.News.Count);
+            Assert.AreEqual(Quarter.MaxAway, world.Quarter.Unread);
+            World copy = World.Load(Abidjan.City, world.Save(), 1);
+            copy.Message += text => message += text;
+            copy.AdvanceTo(20 * Day + 10, true);
+            StringAssert.Contains("Pendant ton absence", message);
+            copy.Quarter.MarkRead();
+            Assert.AreEqual(0, copy.Quarter.Unread);
+        }
+
+        [Test]
+        public void NeighboursWedding_InvitesThePlayer()
+        {
+            World world = InQuarter(5 * Day + 9 * 60, data =>
+            {
+                data.quarter.groom = 0;
+                data.quarter.bride = 1;
+                data.quarter.weddingDay = 6;
+            });
+            Neighbour koffi = Neighbour.Find("koffi"), aya = Neighbour.Find("aya");
+            for (int i = 0; i < 60 && world.PendingEvent == null; i++) world.Tick(1f);
+            Assert.AreEqual(LifeEvents.Wedding, world.PendingEvent.Id);
+            Assert.AreEqual("Le mariage de Koffi et Aya", world.Quarter.Fill(world.PendingEvent.Title));
+            string message = "";
+            world.Message += text => message += text;
+            Assert.IsTrue(world.Answer(world.PendingEvent.Choices[0]));
+            StringAssert.Contains("Koffi et Aya s'en souviendront", message);
+            Assert.AreEqual(aya, world.Quarter.SpouseOf(koffi));
+            Assert.AreEqual(52f, world.Neighbours.Find("aya").Friendship, 0.5f);
+            Assert.AreEqual("Couturière, mariée à Koffi", World.Load(Abidjan.City, world.Save(), 1).Quarter.LabelOf(aya));
+        }
+
+        /// <summary>Koffi et Yao viennent de se fâcher, et Koffi le raconte au joueur.</summary>
+        static World BetweenTwo(int seed = 1)
+        {
+            World world = InQuarter(6 * Day + 9 * 60, data =>
+            {
+                data.quarter.feuds.Add(new SaveData.FeudState { a = 0, b = 5, reason = 3 });
+                data.quarter.askA = 0;
+                data.quarter.askB = 5;
+                data.quarter.askReason = 3;
+                data.quarter.askDay = 7;
+            }, seed);
+            for (int i = 0; i < 60 && world.PendingEvent == null; i++) world.Tick(1f);
+            Assert.AreEqual(LifeEvents.Dispute, world.PendingEvent.Id);
+            return world;
+        }
+
+        [Test]
+        public void NeighboursDispute_LetsThePlayerChoose()
+        {
+            Neighbour koffi = Neighbour.Find("koffi"), yao = Neighbour.Find("yao");
+            World world = BetweenTwo();
+            Assert.AreEqual(yao, world.Quarter.RivalOf(koffi));
+            StringAssert.Contains("un coq qui chante", world.Quarter.Fill(world.PendingEvent.Text));
+            Assert.IsTrue(world.Answer(world.PendingEvent.Choices[0]));
+            Assert.IsNull(world.Quarter.RivalOf(koffi), "un repas réconcilie");
+            Assert.Greater(world.Neighbours.Find("yao").Friendship, 45f);
+            StringAssert.StartsWith("Grâce à toi", world.Quarter.News[0].Text);
+
+            world = BetweenTwo();
+            Assert.IsTrue(world.Answer(world.PendingEvent.Choices[3]));
+            Assert.AreEqual(yao, world.Quarter.RivalOf(koffi), "prendre parti n'arrange rien");
+            Assert.Greater(world.Neighbours.Find("koffi").Friendship, 45f);
+            Assert.Less(world.Neighbours.Find("yao").Friendship, 35f);
+
+            int calmed = 0;
+            for (int seed = 0; seed < 40; seed++)
+            {
+                world = BetweenTwo(seed);
+                world.Answer(world.PendingEvent.Choices[2]);
+                if (world.Quarter.RivalOf(koffi) == null) calmed++;
+            }
+            Assert.That(calmed, Is.InRange(8, 34));
+        }
+
+        [Test]
+        public void Market_IsAPlaceToMeetNeighbours()
+        {
+            SaveData data = WithPhone().Save();
+            data.totalMinutes = 9 * 60;
+            World world = World.Load(Abidjan.City, data, 1);
+            Assert.IsTrue(world.Do(Activity.Find("marche")));
+            for (int i = 0; i < 200 && world.Provisions < 8; i++) world.Tick(1f);
+            Bond adjoua = world.Neighbours.Find("adjoua");
+            Assert.IsTrue(adjoua.HasMet, "elle y vend ses tomates");
+            Assert.Greater(adjoua.Friendship, 2f);
+        }
+
+        // ---------------------------------------------------------------- Le rêve de vie
+
+        static World Dreaming(string traits, string dream)
+        {
+            World world = NewWorld();
+            Assert.IsTrue(world.ChooseTraits(traits));
+            Assert.IsTrue(world.Dreams.Choose(dream), dream);
+            return world;
+        }
+
+        [Test]
+        public void Dreams_AreThree_AndFollowTheCharacter()
+        {
+            foreach (Dream dream in Dream.All) Assert.AreEqual(Dream.StepCount, dream.Steps.Length, dream.Id);
+            foreach (Trait trait in Trait.All)
+                Assert.IsTrue(new List<Dream>(Dream.All).Exists(dream => Array.IndexOf(dream.Suits, trait.Id) >= 0), trait.Id + " ne rêve de rien");
+
+            World world = NewWorld();
+            Assert.IsFalse(world.Dreams.Choose("quartier"), "sans caractère, pas de rêve");
+            Assert.IsTrue(world.ChooseTraits("sociable,optimiste,drole"));
+            List<Dream> proposed = world.Dreams.Proposals();
+            Assert.AreEqual(Dreams.Choices, proposed.Count);
+            Assert.AreEqual("quartier", proposed[0].Id);
+            Assert.AreEqual("sociable", world.Dreams.ReasonFor(proposed[0]).Id);
+            Assert.IsTrue(proposed[0].Theme != proposed[1].Theme && proposed[1].Theme != proposed[2].Theme && proposed[0].Theme != proposed[2].Theme, "trois envies différentes");
+            foreach (Dream dream in Dream.All)
+                if (!proposed.Contains(dream)) Assert.IsFalse(world.Dreams.Choose(dream.Id), "pas proposé");
+            Assert.IsTrue(world.Dreams.Choose("quartier"));
+            Assert.IsFalse(world.Dreams.Proposals().Contains(world.Dreams.Current));
+        }
+
+        [Test]
+        public void Dream_ComesTrueInThreeSteps_ThenAnotherCalls()
+        {
+            World world = Dreaming("sportif,neglige,couche_tard", "terrain");
+            string news = "";
+            world.Message += text => news += text;
+            for (int i = 0; i < 15; i++) world.Report("football");
+            Assert.AreEqual(1, world.Dreams.StepsDone);
+            Assert.AreEqual(Dreams.StepJoy, world.Dreams.Joy);
+            StringAssert.Contains("Un pas vers ton rêve", news);
+            world.Report("garba", 9);
+            Assert.AreEqual(9, world.Dreams.DoneOf(1));
+            world.Report("garba");
+            world.Report("maquis", 5);
+            int joy = world.Dreams.Joy;
+            world.Tick(0.25f);
+            Assert.IsNull(world.Dreams.Current);
+            Assert.GreaterOrEqual(world.Dreams.Joy, joy + Dreams.DreamJoy);
+            Assert.AreEqual("terrain", world.Dreams.Lived[0].Id);
+            StringAssert.Contains("Rêve réalisé : La légende du maracana", news);
+            Assert.AreEqual(Dreams.Choices, world.Dreams.Proposals().Count);
+            Assert.IsFalse(world.Dreams.Proposals().Contains(Dream.Find("terrain")));
+        }
+
+        [Test]
+        public void DreamSteps_AlreadyTrue_AreKeptButGiveNothing()
+        {
+            World world = NewWorld();
+            Assert.IsTrue(world.ChooseTraits("tetu,solitaire,pessimiste"));
+            SaveData data = world.Save();
+            data.money = 1000000;
+            world = World.Load(Abidjan.City, data, 1);
+            Assert.IsTrue(world.Dreams.Choose("libre"));
+            Assert.IsTrue(world.Dreams.IsStepDone(0));
+            Assert.AreEqual(0, world.Dreams.Joy, "changer de rêve n'enrichit pas");
+            Assert.IsTrue(world.BuyGas());
+            world.Tick(0.25f);
+            Assert.IsTrue(world.Dreams.IsStepDone(0), "un pas franchi le reste");
+
+            World copy = World.Load(Abidjan.City, world.Save(), 1);
+            Assert.AreEqual("libre", copy.Dreams.Current.Id);
+            Assert.AreEqual(1, copy.Dreams.StepsDone);
+        }
+
+        [Test]
+        public void Dreams_NeverRunOut()
+        {
+            World world = NewWorld();
+            Assert.IsTrue(world.ChooseTraits("zen,main_verte,sociable"));
+            SaveData data = world.Save();
+            foreach (Dream dream in Dream.All) data.dreamsLived.Add(dream.Id);
+            world = World.Load(Abidjan.City, data, 1);
+            Assert.AreEqual(Dreams.Choices, world.Dreams.Proposals().Count, "les plus anciens reviennent");
+            Assert.IsTrue(world.Dreams.Choose(world.Dreams.Proposals()[0].Id));
+        }
+
+        [Test]
+        public void Perks_CostJoy_AndLast()
+        {
+            World world = NewWorld();
+            Assert.IsNotNull(world.Dreams.WhyCannotTake(Perk.Find("appetit")), "pas encore de bonheur");
+            SaveData data = world.Save();
+            data.joy = 400;
+            World happy = World.Load(Abidjan.City, data, 1), plain = World.Load(Abidjan.City, data, 1);
+            Assert.IsTrue(happy.Dreams.Take(Perk.Find("appetit")));
+            Assert.IsFalse(happy.Dreams.Take(Perk.Find("appetit")), "une seule fois");
+            Assert.AreEqual(250, happy.Dreams.Joy);
+            var slow = new Needs(80f);
+            var fast = new Needs(80f);
+            slow.Decay(5f, happy);
+            fast.Decay(5f, plain);
+            Assert.AreEqual(65f, slow[NeedType.Hunger], 0.01f);
+            Assert.AreEqual(60f, fast[NeedType.Hunger], 0.01f);
+            Assert.AreEqual(fast[NeedType.Energy], slow[NeedType.Energy]);
+
+            World copy = World.Load(Abidjan.City, happy.Save(), 1);
+            Assert.IsTrue(copy.Dreams.Has(Perk.Find("appetit")));
+            Perk treat = Perk.Find("journee");
+            Assert.IsTrue(copy.Dreams.Take(treat));
+            Assert.AreEqual(Needs.Max, copy.Player.Needs[copy.Player.Needs.Lowest]);
+            Assert.IsFalse(copy.Dreams.Take(treat), "une fois par jour");
+            Assert.IsFalse(copy.Dreams.Has(treat), "elle se reprend un autre jour");
+            Assert.AreEqual(150, copy.Dreams.Joy);
+        }
+
+        [Test]
+        public void Wishes_AreBornFromWhatHappens()
+        {
+            World world = NewWorld();
+            Assert.IsTrue(world.ChooseTraits("zen,melomane,drole"));
+            world.Tick(0.25f);
+            world.Law.Robbed(5000);
+            Assert.AreEqual("plainte", world.Wishes[0].Wish.Id);
+            Assert.AreEqual(Wish.MaxActive, world.Wishes.Count);
+            Assert.IsTrue(new List<ActiveWish>(world.Wishes).Exists(active => active.Wish.Id == "emploi"), "l'essentiel garde sa place");
+            int money = world.Money;
+            Assert.IsTrue(world.Law.ReportTheft());
+            world.Tick(0.25f);
+            Assert.AreNotEqual("plainte", world.Wishes[0].Wish.Id);
+            Assert.AreEqual(Wish.Find("plainte").Joy, world.Dreams.Joy);
+            Assert.AreEqual(money, world.Money, "du bonheur, pas d'argent");
+        }
+
+        [Test]
+        public void MissedFriend_ComesToMind()
+        {
+            World world = Knowing("aya", 70f);
+            SaveData data = world.Save();
+            data.totalMinutes = 7 * GameClock.MinutesPerDay - 5;
+            world = World.Load(Abidjan.City, data, 1);
+            for (int i = 0; i < 10; i++) world.Tick(1f);
+            Assert.AreEqual("Prendre des nouvelles d'Aya", world.Wishes[0].Wish.Text);
+        }
+
+        // ---------------------------------------------------------------- Quand les règles se croisent
+
+        [Test]
+        public void Traits_LikeEveryModelOfTheShop()
+        {
+            // Une enceinte de luxe vaut une radio, une télé du catalogue vaut une télé.
+            World world = WithTraits("melomane,zen,sportif");
+            FurnitureDefinition speaker = null;
+            foreach (FurnitureDefinition item in FurnitureCatalog.All)
+                if (item.Kind == "radio" && item.Id != "radio" && (speaker == null || item.Price < speaker.Price)) speaker = item;
+            Assert.IsTrue(world.TryBuy(speaker, FreePlace(world, speaker.Id), 0));
+            world.Player.Needs[NeedType.Fun] = 30f;
+            Assert.IsTrue(world.Player.Command(SimOrder.Use(world.Furniture[world.Furniture.Count - 1])));
+            bool Hears() => world.Feelings.Now.Exists(feeling => feeling.Emotion.Id == "musique");
+            for (int i = 0; i < 180 && !Hears(); i++) world.Tick(1f);
+            Assert.IsTrue(Hears(), speaker.Name);
+        }
+
+        [Test]
+        public void Dream_OfAVilla_ComesTrueInAMansion()
+        {
+            World world = Rich(100000000);
+            Assert.IsTrue(world.BuyHome(Abidjan.City.Find("bingerville"), HousingType.LowVilla, false));
+            DreamStep villa = Array.Find(Dream.Find("maison").Steps, step => step.Text.Contains("villa"));
+            Assert.AreEqual(villa.Target, villa.Measure(world));
+        }
+
+        [Test]
+        public void Till_IsNeverLost_EvenWithFullPockets()
+        {
+            World world = Boss();
+            Business business = Owned(world, "batiment", "cocody");
+            world.Earn(World.CashLimit);
+            Assert.AreEqual(0, world.CashRoom);
+            business.till = 7500000;
+            int before = world.Wave.Balance;
+            Assert.IsTrue(world.Businesses.Collect(business));
+            Assert.AreEqual(before + 7500000, world.Wave.Balance);
+            Assert.AreEqual(World.CashLimit, world.Money);
+        }
+
+        [Test]
+        public void Hospital_LeavesTheMansionItsWorksAndTheCharacter()
+        {
+            World world = Rich(200000000);
+            Assert.IsTrue(world.ChooseTraits("drole,tetu,bricoleur"));
+            Assert.IsTrue(world.BuyHome(Abidjan.City.Find("bingerville"), HousingType.LowVilla, true));
+            Assert.IsTrue(world.Extend(Mansions.OfferOf(HomeParts.Storey)));
+            int before = world.Funds, furniture = world.Furniture.Count;
+            Pass(Starving(world), Hospital.FatalMinutes + 5);
+            Assert.IsTrue(world.Hospital.IsWakingUp);
+            Assert.AreEqual(before - Hospital.Bill, world.Funds);
+            Assert.AreEqual(0, world.Hospital.Debt);
+            Assert.AreEqual(HousingType.LowVilla, world.Housing);
+            Assert.AreEqual(HomeParts.Storey, world.Extension);
+            Assert.AreEqual(furniture, world.Furniture.Count);
+            Assert.IsTrue(world.Traits.Has("tetu"));
+        }
+
+        [Test]
+        public void Life_ReachesThePhoneWhole()
+        {
+            World world = Boss();
+            Owned(world, "lavage", "yopougon");
+            Owned(world, "ferme", "cocody").till = -5000;
+            Assert.IsTrue(world.ChooseTraits("melomane,zen,sportif"));
+            Assert.IsTrue(world.Dreams.Choose(world.Dreams.Proposals()[0].Id));
+            world.Report("diplome");
+            SaveData data = world.Save();
+            data.hungryMinutes = 90f;
+            data.hospitalDebt = 125000;
+            data.hospitalPaid = 1000;
+            data.isWakingUp = true;
+            data.extension = (int)HomeParts.Lift;
+            byte[] packet = new Online.PacketWriter(Online.ServerMessage.Life).AddLife(data).ToArray();
+            Assert.Less(packet.Length, Online.Protocol.MaxPacketBytes);
+            var reader = new Online.PacketReader(packet, packet.Length);
+            reader.Byte();
+            SaveData read = reader.Life();
+            Assert.Throws<System.IO.EndOfStreamException>(() => reader.Byte(), "tout est lu, rien de trop");
+            Assert.AreEqual(2, read.businesses.Count);
+            Assert.AreEqual(-5000, read.businesses[1].till);
+            Assert.AreEqual(90f, read.hungryMinutes);
+            Assert.AreEqual(125000, read.hospitalDebt);
+            Assert.AreEqual(1000, read.hospitalPaid);
+            Assert.IsTrue(read.isWakingUp);
+            Assert.AreEqual((int)HomeParts.Lift, read.extension);
+            Assert.AreEqual(data.traits, read.traits);
+            Assert.AreEqual(data.dream, read.dream);
+            Assert.AreEqual(data.feelings.Count, read.feelings.Count);
+            Assert.AreEqual(data.dreamSteps, read.dreamSteps);
         }
     }
 }

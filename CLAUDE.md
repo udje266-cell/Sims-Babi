@@ -5,13 +5,15 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
 
 # DÉCISIONS PRISES DEPUIS
 - Une journée de jeu dure une heure réelle (validé le 26 décembre 2026).
-- Pas d'APK avant que tout le jeu soit construit. L'essai sur téléphone vient donc à la fin, et non après chaque étape. Pas d'ordinateur disponible : l'APK sera fabriqué en ligne.
+- Jeu web (26 décembre 2026) : BabiSims se joue dans le navigateur, plutôt qu'en APK. Les versions APK se verront plus tard. Le créateur n'a pas d'ordinateur : tout se fabrique en ligne.
 - Serveur .NET gardé, plutôt que Netcode for GameObjects ou Photon Fusion. Comparaison et coûts dans `Docs/ARCHITECTURE.md`.
 - Voix : Vivox. Les appels passent par le téléphone du jeu, même de loin. Entre joueurs côte à côte (rue, voiture, maison), on se parle directement, à quelques mètres, sans écrire. Détails dans `Docs/ARCHITECTURE.md`.
 - Création de personnage : UMA, lu et préparé par `Outils/Uma`. Taille et poids se tapent en vraies valeurs (186 cm, 75 kg).
 - Interface « allégée », choisie le 26 décembre 2026 d'après une image du créateur : panneaux gris foncé cerclés, icônes pleines, portrait et besoins en bas à gauche, une seule barre de menus en bas à droite, un seul souhait affiché. Un menu ne s'ajoute que quand il marche.
 - Besoins affichés : faim, sommeil, hygiène, social, moral. La vessie n'apparaît que quand elle presse.
 - Des captures à chaque étape.
+- Noms parodiques des commerces (`Docs/COMMERCES.md`) et « Maison d'Arrêt et de Réflexion » : validés le 26 décembre 2026.
+- Véhicules : modelés dans le projet, sans achat. La Karité est validée comme référence. Chaque modèle existe en plusieurs couleurs. Détails dans `Docs/VEHICULES.md`.
 - Quartiers et cités, validés le 27 décembre 2026 : 44 quartiers sous leur vrai nom, 22 cités au nom parodié. Une cité s'agrandit par tranches de sept maisons et trois terrains vierges, tous à vendre ; il y a aussi des terrains dans les quartiers. Liste, règles et reste à faire dans `Docs/QUARTIERS.md`.
 - Même départ pour tous : 300 000 F et le bac. Rien à choisir.
 - Université : on s'inscrit dans une filière (finance, santé, informatique, droit, enseignement) et on suit des cours. BTS 300 000 F, licence 750 000 F, master 1 500 000 F, doctorat 2 500 000 F. Salaires : +20 %, +35 %, +60 %, doublé. Chaque diplôme ouvre un métier de sa filière. Changer de filière oblige à repartir du BTS et à repayer.
@@ -36,8 +38,50 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - Un logement vide coûte 48 mois de loyer ; meublé, on ajoute le prix des meubles. L'agence le reprend à 85 %.
   - Le notaire refuse l'argent d'origine illégale.
   - Un propriétaire ne paie que l'eau et le courant. Après deux mois impayés, on lui coupe le courant ; on ne l'expulse pas.
+  - Maisons de luxe (détails et sources : `Docs/PRIX_MAISONS.md`) : villas basses, duplex et triplex, avec ou sans piscine, dans 4 communes, de 50 à 750 millions. Au début aucune n'est ouverte : chacune se débloque quand le compte La Vague a atteint une fois le quart de son prix, et le reste.
+  - Gamme de luxe (cartes à contour doré dans la boutique, `IsLuxury`) : écran 98 pouces, jacuzzi, cuisine équipée… dessinée par `Outils/meubles_luxe.py`. `Kind` dit quel meuble de base elle remplace ; `IsFlat` = tapis, on marche dessus. Les maisons de luxe n'ont jamais les télés, lits, canapés, cuisinières ou douches de base.
+  - Ces maisons ne se ressemblent pas : cinq styles (`HomeStyle` : contemporain, chic africain, nature, glamour, coloré) changent les meubles, les couleurs, les sols, les murs, l'escalier et la disposition.
+- Boutique (demandée par le créateur, prix et sources : `Docs/PRIX_BOUTIQUE.md`) : 210 articles rangés par pièce comme dans les Sims (`Department`, dans `HomeStore`), puis par famille (`Group`), du moins cher au plus cher. Télés de 24 à 98 pouces, ordinateurs du portable simple à l'installation complète, vrai rayon décoration (tableaux, statues, vases). À ne pas confondre avec `Shop`, les magasins de la rue où l'on entre.
+  - Marques toujours inventées (`Brand`). Beaucoup d'articles ont plusieurs couleurs (`Shades`), au même prix.
+  - Tableaux, horloges, clims et lampes s'accrochent au mur (`OnWall`) ou au plafond (`OnCeiling`) et laissent le sol libre.
+  - 15 sols, 7 escaliers et 5 ascenseurs se changent dans l'éditeur ; l'escalier et l'ascenseur changent à tous les niveaux.
+  - Chacune a déjà une partie des équipements (sous-sol, ascenseur, grande piscine), jamais tous. Son propriétaire l'agrandit depuis « Chez moi » : étage, deuxième étage avec terrasse, sous-sol, piscine, ascenseur. Il y habite pendant les travaux, un seul chantier à la fois. L'éditeur sert ensuite à déplacer les murs, à chaque niveau.
+  - L'ascenseur s'arrête pendant les délestages : il reste l'escalier.
   - Résidences à la nuit, une nuit = une journée de jeu. Remise de 10 % dès 3 nuits, 20 % dès 7, 14 nuits au plus. Partir plus tôt n'est pas remboursé.
-  - Terrain et construction par étapes (terrain, fondations, murs, toit, finitions) : 90 % du prix du logement vide, payés étape par étape, avec un délai à chaque fois. Règles et écrans écrits ; l'éditeur complet sur grille est écrit (murs, portes, fenêtres, sols, peinture, toit, annuler et refaire), à compiler. Les maisons des joueurs se voient dans la rue, sur des parcelles, avec leur façade seulement ; à compiler aussi.
+  - Terrain et construction par étapes (terrain, fondations, murs, toit, finitions) : 90 % du prix du logement vide, payés étape par étape, avec un délai à chaque fois. Règles et écrans écrits, l'éditeur complet sur grille aussi (murs, portes, fenêtres, sols, peinture, toit, annuler et refaire). Les maisons des joueurs se voient dans la rue, sur des parcelles, avec leur façade seulement. Compilé et testé.
+- Argent (26 décembre 2026) : La Vague n'a pas de plafond ; la vérification d'identité en agence n'a donc plus de raison d'être et disparaît. En espèces, on porte 1 000 000 F au plus. La Vague est le compte bancaire du jeu : elle reste.
+  - Décidé le 26 décembre 2026 : au-delà de 1 000 000 F, les espèces reçues sont perdues, et le jeu le dit. Rien ne part tout seul sur La Vague : on va déposer dans une « agence La Vague ». Un retrait qui dépasse est refusé.
+  - Proposé : une vente ou un remboursement trop gros pour être porté (logement, terrain, voiture, meuble) est payé en entier sur La Vague, ou attend l'ouverture d'un compte.
+- Vie des personnages (demandé le 26 décembre 2026) : le jeu revient à l'esprit des Sims 3, en huit étapes. On garde tout ce qui existe déjà.
+  - Étape 1, acceptée : trois traits par personnage, des émotions avec leur cause et leur durée, et un personnage qui suit son caractère quand on ne lui demande rien. Compilée et testée.
+  - Étape 2, acceptée : huit voisins avec un visage, un métier et un caractère. Le joueur choisit quoi leur dire, le résultat dépend des deux caractères, et chacun s'en souvient. Entre joueurs : saluer et danser. Compilée et testée.
+  - Étape 3, acceptée le 27 décembre 2026 : un rêve de vie parmi trois, des souhaits nés de ce qui arrive au personnage, et des points de bonheur qui débloquent de petits avantages. Compilée et testée. Les étoiles servent aux points de bonheur (confirmé).
+  - Étape 4, acceptée le 27 décembre 2026 : un quartier qui vit. Compilée et testée ; reste à croiser les voisins dans la rue. Étapes 5, 6 et 7 acceptées, pas commencées. Étape 8 (vieillir) mise de côté : on ne meurt que de faim ou de soif, et on se réveille à l'hôpital avec une facture. Tout le détail est dans `Docs/SUITE_VIE.md`.
+  - Proposé, que le créateur peut changer : les douze rêves et leurs trois pas ; les neuf avantages et leurs prix ; les souhaits d'avant gardent leur petite récompense en argent, en plus du bonheur.
+  - Proposé, que le créateur peut changer : les noms, métiers et répliques des voisins ; un cadeau à 2 000 F ; un voisin fâché pendant trois jours, sauf excuses ; une ancienne partie garde au plus 40 d'amitié avec chacun.
+  - Couples : avec un habitant du jeu, ou entre deux joueurs si les deux sont d'accord. Règle validée le 27 décembre 2026 : adultes seulement, d'après la date de naissance ; entre deux joueurs, bloqué par le serveur tant qu'un vrai contrôle d'âge n'est pas en place pour les deux, car des mineurs joueront.
+- Pas de fin (26 décembre 2026) : comme dans Les Sims, le jeu ne se termine pas et ne se « complète » pas. On y devient riche, et la vie continue.
+- UriMotor (demandé le 26 décembre 2026) : application du téléphone pour commander ou louer des véhicules de luxe et de sport. Ces véhicules ne s'obtiennent que là.
+  - Elle n'apparaît que lorsque le joueur atteint 100 000 000 F sur son compte La Vague. Avant, rien ne l'annonce, même pas « Bientôt disponible ».
+  - Le serveur décide de l'ouverture. Proposé : une fois ouverte, elle le reste, même si le solde redescend.
+  - Proposé : achat comptant et neuf seulement, location à la journée de jeu, téléphone à applications et puce obligatoires. Une sportive a deux places.
+  - Huit voitures, avec leurs noms et leurs prix, validées le 26 décembre 2026 : liste dans `Docs/VEHICULES.md`.
+- Business (les dix demandés le 26 décembre 2026) : le joueur achète un commerce et n'a plus besoin de travailler.
+  - Validés : les noms, les prix et les bénéfices ci-dessous, l'ouverture à 5 000 000 F sur La Vague, et le mois de jeu de 7 jours. Le reste est proposé.
+  - Bénéfice d'un mois de jeu, impôts et équipe payés : Tresses Sans Stress, coiffure (3 M, 300 000 F) ; Brille Quand Même, lavage auto (4,5 M, 430 000 F) ; Tantie Fait Crédit, maquis (7 M, 650 000 F) ; Cocorico Cash, poulets (10 M, 900 000 F) ; Wax Attitude, mode (15 M, 1 350 000 F) ; Au Pain Levé Tôt, boulangerie (30 M, 2 700 000 F) ; Trans-Secousse, cinq gbakas (40 M, 3 500 000 F) ; On Commence à 20 h, événements (50 M, 4 400 000 F en moyenne, certains jours en perte) ; Ça Charge Encore, applications (65 M, 5 500 000 F) ; Béton Armé de Patience, bâtiment (90 M, 7 500 000 F).
+  - L'argent reçu d'autres joueurs ne compte pas pour l'ouverture. Achat avec La Vague seulement, sans casier judiciaire, trois commerces au plus, tous différents.
+  - Le patron passe sur place vider la caisse, remplir la réserve (14 jours au plus), régler un ennui ou agrandir (trois niveaux). Sans lui, le commerce tourne 3 jours de jeu, ou 14 avec un gérant qui garde 20 % du bénéfice ; ensuite il ferme, sans rien perdre.
+  - Trois formules par commerce : populaire, moyenne ou chic, à accorder au quartier. Un atout (compétence, permis ou diplôme) ajoute 10 % et réduit de moitié le prix des ennuis.
+  - Reprise à 70 %. Son bâtiment se voit dans la rue tant que le patron joue. Prix et règles dans `Core/BusinessKind.cs` et `Core/Business.cs`.
+  - Reste à faire : embaucher des amis, servir les clients joueurs, faillite.
+- Mourir (décidé le 27 décembre 2026) : on ne meurt que de faim. Il n'y a pas de besoin « soif » : boire va avec la faim. La vieillesse est mise de côté pour le moment.
+  - Le même personnage se réveille à l'hôpital, avec une facture de 250 000 F. Il garde tout le reste.
+  - Proposé : la faim reste à zéro 12 heures de jeu (30 minutes réelles) avant l'hôpital, avec trois avertissements. Jamais hors connexion, en prison ou au travail. Ce qu'on ne peut pas payer tout de suite se rembourse 25 000 F par mois de jeu, sans expulsion.
+- Écran de création : prénom et nom de famille.
+- Magasins (demandé le 26 décembre 2026) : pour chaque commerce, rechercher à quoi il ressemble et ce qu'il vend vraiment.
+  - Les vêtements s'achètent, rejoignent la garde-robe et se portent : mode courante, luxe et friperie. Puis bijoux, télévisions, téléphones et le reste.
+  - Tombola : 8 h à 22 h, sac de 12 places, retour pendant une journée de jeu.
+- Une voiture de la circulation bloquée 20 secondes par quelqu'un sur la chaussée s'efface.
 - Conduite (étape 6) : prix et réglages proposés, que le créateur peut changer.
   - Permis : cinq questions, une erreur permise, 25 000 F l'essai.
   - Les véhicules se vendent aux vrais prix d'Abidjan (demandé par le créateur), neufs ou d'occasion : Expresso 8,5 et 4,5 millions, Désiré 10 et 5, Karité 16,5 et 6,5. Sources et reste de la gamme dans `Docs/PRIX_VEHICULES.md`. Une seule voiture par joueur, reprise à 70 % moins l'usure. En attendant les concessionnaires, on achète depuis la rue.
@@ -77,7 +121,7 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - Guichet : 150 000 F. Commission de 1 à 2 %, erreurs de caisse à sa charge.
 
 # VISION
-Jeu mobile Android en 3D, en ligne, toujours en paysage, sous Unity 6. Une simulation de vie à Abidjan : créer son personnage, se loger, travailler, conduire, se faire des amis. Référence de style et de profondeur : Les Sims 3 sur mobile. Personnages, objets, logos et noms originaux, aucune marque réelle.
+Jeu web en 3D, pensé pour le téléphone, en ligne, toujours en paysage, sous Unity 6. Une simulation de vie à Abidjan : créer son personnage, se loger, travailler, conduire, se faire des amis. Référence de style et de profondeur : Les Sims 3 sur mobile. Personnages, objets, logos et noms originaux, aucune marque réelle.
 
 # INTERFACE
 - Style « Verre » : menus sombres et transparents, y compris dans le téléphone du jeu.
@@ -103,7 +147,7 @@ Jeu mobile Android en 3D, en ligne, toujours en paysage, sous Unity 6. Une simul
 # PERSONNAGE
 - Création complète, basée sur UMA : visage, corps, teint, coiffure, tenue et persona (débrouillard, ambianceur, ambitieux...). Vérifie la fluidité avec 30 personnages à l'écran.
 - Besoins : faim, sommeil, hygiène, social, moral.
-- Le persona influence les souhaits. Quatre souhaits actifs au maximum, avec récompenses.
+- Le persona influence les souhaits. Quatre souhaits actifs au maximum, dont deux nés d'un événement, avec récompenses.
 - Compétences améliorées par la pratique et par des mini-jeux : cuisine et pêche d'abord, réparation et jardinage ensuite.
 
 # ARGENT ET COMMUNES
@@ -153,7 +197,7 @@ Jeu mobile Android en 3D, en ligne, toujours en paysage, sous Unity 6. Une simul
 # LA VAGUE
 - Application de paiement, parodie originale : nom, logo, couleurs et mascotte différents de la vraie marque. Slogan : « Ton argent va et vient. »
 - Marche avec les trois opérateurs, sans supplément entre réseaux. Compte gratuit, ouvert dès l'achat d'une puce.
-- Dépôt et retrait gratuits chez un agent. Réception gratuite. Envoi à un ami : 1 % de frais, affichés avant de valider.
+- Dépôt et retrait gratuits dans une agence La Vague. Réception gratuite. Envoi à un ami : 1 % de frais, affichés avant de valider.
 - Paiement sans frais par QR code dans les commerces et maquis.
 - Paie aussi : loyer, courant, eau, télé, crédit et forfaits, UriGo, UriDeliver, UrImmobilier. Fournisseurs aux noms fictifs. Salaires reçus au choix en liquide ou sur La Vague.
 - Gbaka, woro-woro et petits étals : liquide seulement.
@@ -210,7 +254,7 @@ Plus tard : appels vocaux, colocation, mariage, enfants.
 
 # MÉTHODE
 - Une étape à la fois.
-- À chaque étape : captures en paysage, et ce qui ne marche pas encore. À la fin : APK à tester et images par seconde mesurées.
+- À chaque étape : captures en paysage, et ce qui ne marche pas encore. À la fin : jeu web à tester et images par seconde mesurées.
 - Teste les refus autant que les réussites :
   Maison : inconnu à la porte, ami qui déplace un meuble, ami retiré pendant la visite, fin de séjour pendant l'absence du joueur.
   Téléphone : joueur sans puce, forfait épuisé, message vers un autre réseau, destinataire hors ligne.

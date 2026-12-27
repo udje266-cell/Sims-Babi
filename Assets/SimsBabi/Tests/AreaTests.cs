@@ -21,9 +21,12 @@ namespace SimsBabi.Core.Tests
 
         static World NewWorld(int money)
         {
-            var world = new World(Abidjan.City, "Aya", 1, start: new StartPoint { Money = money, Education = Education.Master });
+            var world = new World(Abidjan.City, "Aya", 1, start: new StartPoint { Money = 700000, Education = Education.Master });
             Assert.IsTrue(world.MoveTo(Abidjan.City.Find("abobo"), HousingType.Studio));
-            return world;
+            // On ne porte qu'un million : le reste vient d'une ancienne sauvegarde.
+            SaveData data = world.Save();
+            data.money = money;
+            return World.Load(Abidjan.City, data, 1);
         }
 
         [Test]

@@ -224,59 +224,6 @@ def courtyard(name, wall, paint, seed):
 
 # ---------------------------------------------------------------- Lieux connus
 
-def mall(name, accent, second):
-    m = Model(name, 1024, 35, .6)
-    m.block('White', 0, 0, .6, 28, 8.6, 12.8, .1)
-    m.block(accent, 0, 8.45, .6, 28.3, .75, 13.1, .08)
-    parapet(m, accent, 0, 9.1, .6, 28.2, 13, .5, .25)
-    m.block('Concrete', 0, 0, -6.2, 28, .18, 1.5, .04)
-    # Hall vitré à structure fine, coiffé d'un volume coloré.
-    m.block('LightGlass', 0, .18, -5.4, 9, 8.9, 2.55)
-    for i in range(7):
-        m.block('White', -4.5 + i * 1.5, 0, -6.72, .13, 9, .12)
-    for k in range(6):
-        m.block('White', 0, 1.5 * k + 1.4, -6.72, 9, .1, .1)
-    for side in (-1, 1):
-        for z in (-6, -5, -4.4):
-            m.block('White', side * 4.52, 0, z, .1, 9, .1)
-    m.block(accent, 0, 9, -5.4, 9.8, 2.1, 2.85, .12, 2)
-    m.block('White', 0, 8.95, -5.4, 10, .14, 3.0, .03)
-    # Portes coulissantes et marquise.
-    m.block('Void', 0, .18, -6.76, 3.1, 2.3, .08)
-    for x in (-1.15, 0, 1.15):
-        m.block('Glass', x, .2, -6.8, .95, 2.2, .04)
-    m.block(accent, 0, 2.62, -6.42, 5.4, .22, 1.1, .05)
-    for x in (-2.4, 2.4):
-        m.beam('Chrome', (x, 2.8, -6.85), (x, 4.1, -6.72), .05, .05)
-    for side in (-1, 1):
-        # Vitrines avec mannequins et marchandises.
-        m.block('Glass', side * 9.3, .35, -5.84, 8.4, 2.65, .08)
-        for i in range(5):
-            m.block('White', side * (5.1 + i * 2.1), .25, -5.9, .12, 2.85, .12)
-        m.block('DarkGrey', side * 9.3, .18, -5.88, 8.5, .2, .16)
-        awning(m, side * 9.3, 3.6, -5.85, 8.7, .85, accent)
-        for i, x in enumerate((6.8, 11.8)):
-            color = (second, accent)[i]
-            m.block('Grey', side * x, 4.45, -5.86, 2.9, 3.5, .1, .03)
-            m.block(color, side * x, 4.6, -5.92, 2.6, 3.2, .06)
-            m.lathe('White', (side * x, 6.4, -5.96), [(.8, 0), (.8, -.03)], 18, 'z')
-            m.lathe(('Yellow', 'SkyBlue')[i], (side * x, 6.4, -6.0), [(.5, 0), (.5, -.03)], 18, 'z')
-            m.block('White', side * x, 4.9, -5.96, 1.9, .28, .03)
-        m.block(accent, side * 9.3, 4.6, -5.86, 1.4, 3.2, .08)
-        # Bacs plantés et potelets.
-        for x in (5.3, 13.2):
-            m.block('Stone', side * x, 0, -6.55, .95, .5, .6, .06)
-            m.blob('Leaf2', (side * x, .75, -6.55), .48, .8, .4, x, 1)
-        with m.at(side * 14, 0, .6, -90 * side):
-            for i in range(4):
-                m.block(('Stone', accent)[i % 2], -4.5 + i * 3, 4.6, -.02, 2.2, 2.8, .1, .03)
-            m.block('Grey', 3.8, 0, -.03, 2.4, 2.6, .1)
-    for x, z in ((-9, 3), (-3, 4), (7, 3), (3, 1)):
-        m.block('Grey', x, 9.2, z, 2.2, 1.15, 1.8, .06)
-        m.lathe('DarkGrey', (x, 10.35, z), [(.6, 0), (.6, .1), (.1, .1)], 14)
-    m.save()
-
-
 def market_hall(name, band, wall):
     m, r = Model(name, 1024, 35, 1.), random.Random(3)
     m.block(wall, 0, 0, .4, 21, 10, 10.8, .05)
@@ -498,47 +445,6 @@ def cathedral():
     m.save()
 
 
-def pyramid():
-    m = Model('pyramide', 1024, 30, 1.)
-    m.block('DarkGrey', 0, 0, 0, 23.6, 3, 23.6)
-    floors = 9
-    for yaw in range(0, 360, 90):
-        with m.at(0, 0, 0, yaw):
-            for i in range(8):
-                m.block('Concrete', -11.2 + i * 3.2, 0, -12., .6, 3, .8, .05)
-                if i < 7:
-                    m.block('Glass', -9.6 + i * 3.2, .3, -11.83, 2.4, 2.4, .08)
-    for i in range(floors):
-        y, w = 3 + i * 2.6, 24.5 - i * 1.95
-        m.block('Glass', 0, y, 0, w - 1.4, 2.6, w - 1.4)
-        m.block('Concrete', 0, y, 0, w, .85, w, .07)
-        m.block('Stone', 0, y + .85, 0, w + .1, .1, w + .1)
-        for yaw in range(0, 360, 90):
-            with m.at(0, 0, 0, yaw):
-                # Lames brise-soleil de bronze, posées en biais.
-                for k in range(3):
-                    m.beam('Bronze', (-w / 2 + .4, y + 1.35 + k * .38, -w / 2 + .3), (w / 2 - .4, y + 1.35 + k * .38, -w / 2 + .3), .34, .06)
-                for k in range(int(w / 2.2) + 1):
-                    m.block('Copper', -w / 2 + .5 + k * (w - 1) / int(w / 2.2), y + .9, -w / 2 + .35, .1, 1.7, .4)
-    top = 3 + floors * 2.6
-    m.block('Concrete', 0, top, 0, 7.5, 3.4, 7.5, .12)
-    m.block('Void', 0, top + 1., 0, 7.56, 1.1, 7.56)
-    for i in range(9):
-        for yaw in range(0, 360, 90):
-            with m.at(0, 0, 0, yaw):
-                m.block('Concrete', -3.4 + i * .85, top + .95, -3.8, .16, 1.2, .1)
-    for yaw in range(0, 360, 90):
-        with m.at(0, 0, 0, yaw):
-            for i in (-1, 0, 1):
-                m.beam('Stone', (i * 7, 0, -12.7), (i * 2.6, top + 1, -3.9), .7, 1., .08)
-    m.block('Void', 0, 0, -12.35, 8, 2.9, .5)
-    for i in range(6):
-        m.block('Glass', -3.3 + i * 1.32, .1, -12.62, 1.2, 2.6, .06)
-    m.block('Concrete', 0, 2.95, -12.55, 9.2, 1.7, .7, .06)
-    m.beam('Grey', (1.5, top + 3.4, 1), (1.5, top + 5.2, 1), .12, .12)
-    m.save()
-
-
 def tower(name, glass, fin, base):
     m = Model(name, 1024, 30, .5)
     m.block(base, 0, 0, 0, 13, 4, 13, .1)
@@ -647,40 +553,6 @@ def university():
     for i in range(3):
         m.block('Concrete', 0, 0, -4.1 - i * .15, 9.4 - i * .1, .3 - i * .1, .9)
     flag(m, 0, -4.2, 9, -1)
-    m.save()
-
-
-def town_hall():
-    m = Model('mairie', 1024, 35, .9)
-    m.block('Cream', 0, 0, .6, 21, 7, 7, .06)
-    m.block('Stone', 0, 0, .6, 21.2, .7, 7.2, .05)
-    m.block('White', 0, 3.3, .6, 21.15, .22, 7.15, .03)
-    m.block('Orange', 0, 6.8, .4, 21.7, .5, 7.9, .07)
-    parapet(m, 'Cream', 0, 7.3, .5, 21, 7.2, .55)
-    for floor in range(2):
-        for i in range(8):
-            x = -9.2 + i * 2.63
-            if abs(x) < 2.6 and floor == 0:
-                continue
-            window(m, x, 1. + floor * 3.1, -2.92, 1.4, 1.65, 'White', floor == 0)
-            m.block('Orange', x, 2.78 + floor * 3.1, -3.05, 1.8, .12, .5, .02)
-            if (i + floor) % 3 == 0:
-                cooler(m, x + 1.3, .8 + floor * 3.1, -2.9)
-    m.block('Void', 0, .4, -2.95, 3.4, 3., .06)
-    for x in (-1.1, 0, 1.1):
-        door(m, x, .4, -3., .95, 2.5, 'DarkWood')
-    for i in range(4):
-        m.lathe('White', (-2.7 + i * 1.8, .4, -3.9), [(.34, 0), (.34, .14), (.22, .25), (.19, 4.6), (.32, 4.85), (.32, 5.)], 14)
-        m.block('Stone', 0, 0, -3.2 - i * .16, 6.9 - i * .1, .4 - i * .1, 2.1)
-    m.block('White', 0, 5.4, -3.4, 6.7, 2.15, 1.7, .06)
-    m.front('White', [(-3.5, 7.55), (0, 8.6), (3.5, 7.55)], -4.3, -2.6, .04)
-    m.lathe('Orange', (0, 7.95, -4.33), [(.24, 0), (.24, -.05)], 14, 'z')
-    for side in (-1, 1):
-        with m.at(side * 10.5, 0, .6, -90 * side):
-            for i in range(3):
-                for floor in range(2):
-                    window(m, -2.2 + i * 2.2, 1. + floor * 3.1, 0, 1.2, 1.6, 'White', False)
-    flag(m, -7, -4, 8.5, 1)
     m.save()
 
 
@@ -895,15 +767,12 @@ MODELS = {f'immeuble_balcons_{i}': (lambda i=i, w=w: balconies(f'immeuble_balcon
 MODELS.update({f'cour_{i}': (lambda i=i, w=w: courtyard(f'cour_{i}', *w, i + 1)) for i, w in enumerate(
     [('Beige', 'Blue'), ('Mint', 'DarkRed'), ('Pink', 'DarkGreen'), ('Ochre', 'Teal')])})
 MODELS.update({
-    'centre_commercial_rouge': lambda: mall('centre_commercial_rouge', 'Red', 'Orange'),
-    'centre_commercial_violet': lambda: mall('centre_commercial_violet', 'Purple', 'Pink'),
-    'centre_commercial_vert': lambda: mall('centre_commercial_vert', 'Teal', 'Green'),
     'halle_orange': lambda: market_hall('halle_orange', 'DeepOrange', 'White'),
     'halle_verte': lambda: market_hall('halle_verte', 'Teal', 'Cream'),
     'halle_ocre': lambda: market_hall('halle_ocre', 'Ochre', 'Cream'),
-    'mosquee': mosque, 'mosquee_carree': square_mosque, 'cathedrale': cathedral, 'pyramide': pyramid,
+    'mosquee': mosque, 'mosquee_carree': square_mosque, 'cathedrale': cathedral,
     'tour_cuivre_0': lambda: tower('tour_cuivre_0', 'LightGlass', 'White', 'Stone'),
     'tour_cuivre_1': lambda: tower('tour_cuivre_1', 'Bronze', 'Copper', 'Beige'),
-    'hotel': hotel, 'universite': university, 'mairie': town_hall, 'phare': lighthouse, 'palais': palace,
+    'hotel': hotel, 'universite': university, 'phare': lighthouse, 'palais': palace,
     'scene': stage, 'chapelle': chapel, 'station': station,
 })

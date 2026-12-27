@@ -51,5 +51,14 @@ namespace SimsBabi.Core.Online
             position = End;
             return false;
         }
+
+        /// <summary>Part déjà faite du dernier pas, de 0 à 1, et la longueur de ce pas : c'est celui qui change d'étage.</summary>
+        public float LastStep(long now, out float length)
+        {
+            float left = Math.Max(0L, now - StartedAt) / 1000f * Speed;
+            for (int i = 1; i < Points.Length - 1; i++) left -= StreetMap.Distance(Points[i - 1], Points[i]);
+            length = Points.Length < 2 ? 0f : StreetMap.Distance(Points[Points.Length - 2], End);
+            return left < 0f ? 0f : length < 0.001f ? 1f : Math.Min(1f, left / length);
+        }
     }
 }

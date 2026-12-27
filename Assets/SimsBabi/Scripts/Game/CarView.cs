@@ -62,28 +62,42 @@ namespace SimsBabi.Game
             {
                 if (body != null) Destroy(body.gameObject);
                 // Les objets du jeu regardent vers -Z, la voiture avance vers +Z.
-                body = shapes.AddModel(transform, file, Vector3.zero, 180f).transform;
+                body = null;
                 shownModel = file;
-                shownColor = -1;
                 wheels.Clear();
                 steering.Clear();
                 System.Array.Clear(seats, 0, seats.Length);
-                FindParts(body);
-                siren = car.Model.IsPolice ? new GameObject("Sirène").AddComponent<SirenView>() : null;
-                if (siren != null) siren.Initialize(body, shapes);
+                tail = null;
+                siren = null;
+                body = shapes.AddModel(transform, file, Vector3.zero, 180f, model =>
+                {
+                    body = model.transform;
+                    shownColor = -1;
+                    FindParts(body);
+                    siren = Car.Model.IsPolice ? new GameObject("Sirène").AddComponent<SirenView>() : null;
+                    if (siren != null) siren.Initialize(body, shapes);
+                    ShowColor();
+                }).transform;
+                return;
             }
-            if (car.Color == shownColor) return;
+            ShowColor();
+        }
+
+        void ShowColor()
+        {
+            if (Car.Color == shownColor) return;
             // La couleur d'une voiture de police ne dit que l'état de sa sirène.
-            bool isPainted = shownColor >= 0 && car.Model.IsPolice;
-            shownColor = car.Color;
+            bool isPainted = shownColor >= 0 && Car.Model.IsPolice;
+            shownColor = Car.Color;
             if (isPainted) return;
-            Paint(car.Model.IsPolice ? Color.white : CarMenu.Paints[car.Color % CarMenu.Paints.Length]);
+            // Un taxi, un gbaka et un woro-woro gardent la livrée de leur modèle.
+            Paint(Car.Model.IsPolice ? Color.white : Car.Model.IsPassing || Car.Model.IsWork ? (Color?)null : CarMenu.PaintOf(Car.Model, Car.Color));
         }
 
         /// <summary>Repeint la carrosserie, et garde les feux à part pour les allumer au freinage.</summary>
-        void Paint(Color color)
+        void Paint(Color? color)
         {
-            Material coat = null, doors = null;
+            Material coat = null, doors = null, letters = null;
             tail = null;
             ClearPaint();
             foreach (Renderer part in body.gameObject.GetComponentsInChildren<Renderer>())
@@ -93,7 +107,8 @@ namespace SimsBabi.Game
                 {
                     if (skins[i] == null) continue;
                     if (Car.Model.IsPolice && part.name.StartsWith("porte_") && skins[i].name.StartsWith("Peinture")) skins[i] = doors = doors != null ? doors : Copy(skins[i], SirenView.Doors);
-                    else if (skins[i].name.StartsWith("Peinture")) skins[i] = coat = coat != null ? coat : Copy(skins[i], color);
+                    else if (color.HasValue && skins[i].name.StartsWith("Peinture")) skins[i] = coat = coat != null ? coat : Copy(skins[i], color.Value);
+                    else if (color.HasValue && skins[i].name.StartsWith("Lettrage")) skins[i] = letters = letters != null ? letters : Copy(skins[i], Shapes.LetteringOn(color.Value));
                     else if (skins[i].name.StartsWith("Feu")) skins[i] = tail = tail != null ? tail : Copy(skins[i], TailOff);
                 }
                 part.sharedMaterials = skins;

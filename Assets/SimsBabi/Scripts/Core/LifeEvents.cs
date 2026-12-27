@@ -34,6 +34,26 @@ namespace SimsBabi.Core
     /// </summary>
     public static class LifeEvents
     {
+        /// <summary>Le mariage et la dispute de deux voisins : le quartier les ouvre (voir Quarter), et y met leurs prénoms.</summary>
+        public const string Wedding = "noces", Dispute = "brouille";
+
+        /// <summary>Un parent ou un voisin demande à venir habiter ici (voir Household).</summary>
+        public const string MovingIn = "installation";
+
+        /// <summary>Un rendez-vous, une dispute à deux ou le mariage du joueur : Love les ouvre, seulement pour un adulte.</summary>
+        internal const string LovePrefix = "coeur_";
+        internal const string LoveQuarrel = LovePrefix + "orage", LoveWedding = LovePrefix + "mairie";
+        internal static bool IsLove(LifeEvent lifeEvent) => lifeEvent.Id.StartsWith(LovePrefix, StringComparison.Ordinal);
+
+        /// <summary>Une scène de rendez-vous : trois façons de répondre, et l'autre réagit selon son caractère.</summary>
+        static LifeEvent Scene(string id, string title, string text, string first, LoveTone firstTone, string second, LoveTone secondTone, string third, LoveTone thirdTone) => new LifeEvent
+        {
+            Id = LovePrefix + id, Title = title, Text = text, Condition = world => false,
+            Choices = new[] { Answer(first, firstTone), Answer(second, secondTone), Answer(third, thirdTone) }
+        };
+
+        static EventChoice Answer(string label, LoveTone tone) => new EventChoice { Label = label, Result = "", Effect = world => world.Love.Reply(tone) };
+
         public static readonly IReadOnlyList<LifeEvent> All = new[]
         {
             new LifeEvent
@@ -138,7 +158,22 @@ namespace SimsBabi.Core
                 Choices = new[]
                 {
                     new EventChoice { Label = "Bloquer le numéro", Result = "Bien vu : personne ne paie pour recevoir un gain." },
-                    new EventChoice { Label = "Envoyer les 20 000 F", Cost = 20000, Fun = -25, Result = "Le numéro ne répond plus. C'était une arnaque." },
+                    new EventChoice { Label = "Envoyer les 20 000 F", Cost = 20000, Fun = -25, Effect = world => world.Law.Robbed(20000),
+                        Result = "C'était une arnaque. Tu peux porter plainte au commissariat." },
+                }
+            },
+            new LifeEvent
+            {
+                Id = "sac", Title = "Au voleur !", Weight = 6, Condition = world => world.Money >= 15000,
+                Text = "Dans la bousculade du gbaka, une main est passée dans ta poche. 15 000 F ont disparu.",
+                OnStart = world =>
+                {
+                    if (world.TrySpend(15000)) world.Law.Robbed(15000);
+                },
+                Choices = new[]
+                {
+                    new EventChoice { Label = "Garder son calme", Fun = -10, Result = "Tu peux porter plainte au commissariat, c'est gratuit." },
+                    new EventChoice { Label = "Tout raconter à la voisine", Fun = -5, Social = 10, Result = "Elle te conseille d'aller au commissariat." },
                 }
             },
             new LifeEvent
@@ -203,6 +238,86 @@ namespace SimsBabi.Core
                 {
                     new EventChoice { Label = "Offrir des cadeaux et cuisiner", Cost = 15000, Hunger = 70, Fun = 50, Social = 50, Result = "La cour n'avait jamais été aussi pleine." },
                     new EventChoice { Label = "Fêter simplement avec les voisins", Fun = 25, Social = 30, Result = "Pas besoin de plus." },
+                }
+            },
+            new LifeEvent
+            {
+                Id = Wedding, Title = "Le mariage de {a} et {b}", Condition = world => false,
+                Text = "La cour est décorée, la musique a commencé. {a} et {b} se marient aujourd'hui, et ta place est gardée.",
+                Choices = new[]
+                {
+                    new EventChoice { Label = "Y aller avec une enveloppe", Cost = 10000, Hunger = 60, Fun = 45, Social = 45, Energy = -20,
+                        Effect = world => world.Quarter.Celebrate(12f), Result = "Tu as dansé avec tout le quartier. {a} et {b} s'en souviendront." },
+                    new EventChoice { Label = "Féliciter les mariés par message", Social = 5, Effect = world => world.Quarter.Celebrate(2f),
+                        Result = "{a} et {b} te remercient. Tu verras les photos." },
+                    new EventChoice { Label = "Y aller et aider à servir", Hunger = 40, Fun = 25, Social = 35, Energy = -35,
+                        Effect = world => world.Quarter.Celebrate(8f), Result = "Tu as porté des plats toute la soirée, et bien ri en cuisine." },
+                }
+            },
+            new LifeEvent
+            {
+                Id = Dispute, Title = "Dispute entre {a} et {b}", Condition = world => false,
+                Text = "{a} vient te raconter sa version : {cause}. {b} en a une autre, et chacun boude de son côté.",
+                Choices = new[]
+                {
+                    new EventChoice { Label = "Les réunir autour d'un repas", Cost = 3000, Hunger = 40, Social = 20, Fun = 5,
+                        Effect = world => world.Quarter.MakePeace(6f), Result = "Au dessert, {a} et {b} riaient déjà." },
+                    new EventChoice { Label = "Ne pas s'en mêler", Effect = world => world.Quarter.Forget(), Result = "Le temps fera son travail." },
+                    new EventChoice { Label = "Aller leur parler", Energy = -5, Social = 10, Effect = world => world.Quarter.TryPeace(4f), Result = "" },
+                    new EventChoice { Label = "Donner raison à {a}", Social = 5, Effect = world => world.Quarter.TakeSide(7f),
+                        Result = "{a} te remercie. {b} l'a su dans l'heure." },
+                }
+            },
+            new LifeEvent
+            {
+                Id = MovingIn, Title = "Une valise à la porte", Condition = world => false,
+                Text = "{qui} cherche où loger et te demande de l'héberger. Sa part des charges : {part} par mois.",
+                Choices = new[]
+                {
+                    // Le premier choix gratuit s'applique sans réponse : on ne s'installe jamais sans l'accord du joueur.
+                    new EventChoice { Label = "Dire que ce n'est pas possible", Effect = world => world.Household.DeclineAsker(), Result = "" },
+                    new EventChoice { Label = "Accepter", Social = 10, Effect = world => world.Household.AcceptAsker(), Result = "" },
+                }
+            },
+            Scene("maquis", "Au maquis avec {qui}", "Le poulet arrive avec un seul piment. {qui} le regarde. Toi aussi.",
+                "Le lui laisser sans hésiter", LoveTone.Caring, "Proposer un duel de fourchettes", LoveTone.Funny, "Dire que tu passes une belle soirée", LoveTone.Sincere),
+            Scene("danse", "Une chanson pour {qui}", "Le DJ lance un vieux zouglou. {qui} tape du pied sous la table.",
+                "L'inviter à danser", LoveTone.Bold, "Imiter ton oncle aux mariages", LoveTone.Funny, "Lui garder la meilleure chaise", LoveTone.Caring),
+            Scene("plage", "La plage avec {qui}", "Vous marchez pieds nus, les chaussures à la main. {qui} ne dit rien depuis un moment.",
+                "Demander : « Tu penses à quoi ? »", LoveTone.Sincere, "Courir jusqu'aux pirogues", LoveTone.Bold, "Offrir ton chapeau contre le soleil", LoveTone.Caring),
+            Scene("vague", "Une vague de trop", "Une vague vient de tremper ta tenue du dimanche. {qui} se retient de rire.",
+                "Saluer la mer, très digne", LoveTone.Funny, "L'inviter à te rejoindre dans l'eau", LoveTone.Bold, "Avouer que tu voulais faire bonne impression", LoveTone.Sincere),
+            Scene("marche", "Au marché avec {qui}", "{qui} négocie un pagne depuis dix minutes. La vendeuse ne lâche pas 500 F.",
+                "Entrer dans la négociation", LoveTone.Bold, "Porter tous les sacs", LoveTone.Caring, "Prendre l'accent d'un grand commerçant", LoveTone.Funny),
+            Scene("mangue", "La dernière mangue", "Il reste une seule belle mangue sur l'étal. {qui} l'a vue en même temps que toi.",
+                "La partager sur un banc", LoveTone.Sincere, "La choisir bien mûre pour {qui}", LoveTone.Caring, "Demander l'avis de la mangue", LoveTone.Funny),
+            Scene("cinema", "Au cinéma avec {qui}", "Le film fait peur. {qui} affirme que non, mais tient ton bras depuis le générique.",
+                "Dire que toi aussi, tu as eu peur", LoveTone.Sincere, "Crier avant tout le monde", LoveTone.Funny, "Lui passer le reste du pop-corn", LoveTone.Caring),
+            Scene("film", "Après la séance", "Dehors, {qui} refait toute la fin du film avec les mains.",
+                "Rejouer la scène en pleine rue", LoveTone.Bold, "Écouter jusqu'au bout", LoveTone.Sincere, "Avouer que tu as dormi au milieu", LoveTone.Funny),
+            new LifeEvent
+            {
+                Id = LoveQuarrel, Title = "{qui} boude", Condition = world => false,
+                Text = "Il y a de l'orage : {cause}. {qui} range des affaires déjà rangées.",
+                Choices = new[]
+                {
+                    new EventChoice { Label = "Laisser passer l'orage", Effect = world => world.Love.MakeUp(0), Result = "" },
+                    new EventChoice { Label = "T'excuser, tout simplement", Effect = world => world.Love.MakeUp(0.65), Result = "" },
+                    new EventChoice { Label = "Revenir avec son plat préféré", Cost = 3000, Hunger = 25, Effect = world => world.Love.MakeUp(0.85), Result = "" },
+                }
+            },
+            new LifeEvent
+            {
+                Id = LoveWedding, Title = "Le grand jour avec {qui}", Condition = world => false,
+                Text = "{invites} t'attendent devant la mairie. {qui} vérifie sa tenue pour la dixième fois.",
+                Choices = new[]
+                {
+                    // Le premier choix gratuit s'applique sans réponse : on ne se marie jamais sans l'avoir dit.
+                    new EventChoice { Label = "Reporter à samedi prochain", Effect = world => world.Love.Postpone(), Result = "{qui} comprend. Le gâteau, un peu moins." },
+                    new EventChoice { Label = "Dire oui, puis un verre entre amis", Fun = 40, Social = 40, Effect = world => world.Love.Marry(),
+                        Result = "Vous avez dit oui. {qui} a pleuré, puis a accusé la poussière." },
+                    new EventChoice { Label = "Dire oui, et fêter dans la cour", Cost = Love.PartyCost, Hunger = 60, Fun = 70, Social = 70, Energy = -20, Effect = world => world.Love.Marry(),
+                        Result = "Vous avez dit oui. On a dansé si tard que le coq a raté son heure." },
                 }
             },
         };

@@ -1,0 +1,34 @@
+# identifiant ; marque ; nom ; genre ; noms dans la rue ; couleurs. Écrit par Outils/blender/gamme.py
+karite;Tontonya;Karité;berline;voiture,voiture_b;Rouge bissap=780E13,Blanc=E9E8E2,Argent=A9AEB2,Gris bitume=4B4F54,Noir=101114,Bleu lagune=1D4F86,Sable=B8A582,Vert palmier=1F5A3A
+ravi;Tontonya;Ravi;SUV;voiture,voiture_b;Bleu lagune=1D4F86,Blanc=E9E8E2,Nacre=DAD5C8,Gris bitume=4B4F54,Noir=101114,Rouge bissap=780E13,Vert forêt=1B3528
+hiluxe;Tontonya;Hiluxe;pick-up;;Blanc=E9E8E2,Argent=A9AEB2,Gris bitume=4B4F54,Rouge bissap=780E13,Noir=101114,Bronze=6E563C,Kaki=5A5B3C
+croise;Tontonya;Croisé;4x4;;Sable=B8A582,Blanc=E9E8E2,Noir=101114,Argent=A9AEB2,Kaki=5A5B3C,Bordeaux=45101A
+expresso;Soussouki;Expresso;citadine;voiture,voiture_b;Orange=C4521A,Blanc=E9E8E2,Argent=A9AEB2,Gris bitume=4B4F54,Bleu ciel=6F9FBF,Jaune mangue=D9A21C
+souple;Soussouki;Souple;compacte;voiture,voiture_b;Jaune mangue=D9A21C,Rouge bissap=780E13,Blanc=E9E8E2,Bleu lagune=1D4F86,Argent=A9AEB2,Noir=101114,Turquoise=1F8C8C
+desire;Soussouki;Désiré;berline;voiture,voiture_b;Blanc=E9E8E2,Argent=A9AEB2,Gris bitume=4B4F54,Rouge bissap=780E13,Bleu lagune=1D4F86,Cacao=3B2A20
+elantard;Yundemain;Élantard;berline;;Argent=A9AEB2,Blanc=E9E8E2,Noir=101114,Bleu nuit=14233F,Bordeaux=45101A,Gris bitume=4B4F54
+toussotte;Yundemain;Toussotte;SUV;voiture,voiture_b;Vert palmier=1F5A3A,Blanc=E9E8E2,Gris bitume=4B4F54,Noir=101114,Orange=C4521A,Argent=A9AEB2
+ceratee;Kiadi;Cératée;berline;;Bordeaux=45101A,Blanc=E9E8E2,Argent=A9AEB2,Bleu lagune=1D4F86,Noir=101114,Nacre=DAD5C8
+sportage;Kiadi;Sportagé;SUV;voiture,voiture_b;Blanc=E9E8E2,Gris bitume=4B4F54,Rouge bissap=780E13,Bleu nuit=14233F,Noir=101114,Bronze=6E563C
+klaxio;Repneau;Klaxio;citadine;voiture,voiture_b;Turquoise=1F8C8C,Blanc=E9E8E2,Rouge bissap=780E13,Gris bitume=4B4F54,Orange=C4521A,Noir=101114
+kangourou;Repneau;Kangourou;utilitaire;voiture,voiture_b;Blanc=E9E8E2,Argent=A9AEB2,Bleu lagune=1D4F86,Jaune mangue=D9A21C,Rouge bissap=780E13
+sanshuile;Peujo;2-Sans-Huile;citadine;voiture,voiture_b;Bleu lagune=1D4F86,Blanc=E9E8E2,Jaune mangue=D9A21C,Noir=101114,Argent=A9AEB2,Bordeaux=45101A
+partenerf;Peujo;Partenerf;utilitaire;voiture,voiture_b;Gris bitume=4B4F54,Blanc=E9E8E2,Bleu ciel=6F9FBF,Rouge bissap=780E13,Argent=A9AEB2
+elledeuxsans;Mitsoubliée;Elle-Deux-Sans;pick-up;;Orange=C4521A,Blanc=E9E8E2,Argent=A9AEB2,Noir=101114,Bleu nuit=14233F,Gris bitume=4B4F54
+pasjero;Mitsoubliée;Pasjéro;4x4;;Vert forêt=1B3528,Blanc=E9E8E2,Argent=A9AEB2,Noir=101114,Sable=B8A582,Rouge bissap=780E13
+classeeh;Mercidès;Classe Eh;haut de gamme;;Noir=101114,Argent=A9AEB2,Blanc=E9E8E2,Bleu nuit=14233F,Gris bitume=4B4F54,Bordeaux=45101A
+serienoire;BMV;Série Noire;haut de gamme;;Bleu nuit=14233F,Noir=101114,Blanc=E9E8E2,Gris bitume=4B4F54,Rouge bissap=780E13,Vert palmier=1F5A3A
+testarouillee;Ferraille;Testa-Rouillée;supercar;voiture_chic;Rouge piment=B3120F,Jaune mangue=D9A21C,Noir=101114,Blanc=E9E8E2,Argent=A9AEB2,Bleu électrique=1746B0,Gris fumée=3C3F45
+aventadort;Lembourbini;Aventa-Dort;supercar;voiture_chic;Vert citron=7FB81E,Or mangue=E0A81A,Noir=101114,Blanc=E9E8E2,Violet aubergine=3D1A5B,Gris fumée=3C3F45,Orange braise=D0410F,Bleu électrique=1746B0
+septvains;McLarmes;Sept-Vains;supercar;voiture_chic;Papaye=E8731A,Blanc=E9E8E2,Bleu électrique=1746B0,Gris fumée=3C3F45,Noir=101114,Argent=A9AEB2,Turquoise=1F8C8C
+neufsansonze;Porchiche;Neuf-Sans-Onze;coupé sport;voiture_chic;Crème=DCD3B8,Rouge piment=B3120F,Noir=101114,Argent=A9AEB2,Vert bouteille=123B2A,Bleu nuit=14233F,Jaune mangue=D9A21C
+dbrouille;Astique-Matin;Dé-Brouille;grand tourisme;voiture_chic;Vert bouteille=123B2A,Argent=A9AEB2,Noir=101114,Bleu nuit=14233F,Bordeaux=45101A,Blanc=E9E8E2,Bronze=6E563C
+fantoche;Roule-Roi;Fantoche;grande berline;voiture_chic;Noir=101114,Nacre=DAD5C8,Bleu nuit=14233F,Bordeaux=45101A,Argent=A9AEB2,Vert forêt=1B3528
+bientaillee;Bentlente;Bien-Taillée;SUV de prestige;voiture_chic;Vert bouteille=123B2A,Noir=101114,Nacre=DAD5C8,Argent=A9AEB2,Bronze=6E563C,Bleu nuit=14233F,Bordeaux=45101A
+classegbe;Mercidès;Classe Gbê;4x4 de prestige;voiture_chic;Noir mat=1A1B1D,Blanc=E9E8E2,Argent=A9AEB2,Kaki=5A5B3C,Bleu nuit=14233F,Rouge piment=B3120F,Sable=B8A582
+cryptonne;Yamadja;Cryptonne;moto;;Rouge bissap=780E13,Bleu lagune=1D4F86,Noir=101114,Vert palmier=1F5A3A,Jaune mangue=D9A21C,Blanc=E9E8E2
+aumax;Yamadja;Au Max;scooter;;Bleu nuit=14233F,Blanc=E9E8E2,Rouge bissap=780E13,Gris bitume=4B4F54,Turquoise=1F8C8C,Orange=C4521A
+taxi;desire_taxi;;taxi;;Orange=C4521A
+woro;desire_taxi;;taxi;;Jaune mangue=D9A21C
+woro_bleu;desire_taxi;;taxi;;Bleu lagune=1D4F86
+woro_vert;desire_taxi;;taxi;;Vert palmier=1F5A3A

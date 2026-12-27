@@ -30,6 +30,15 @@ namespace SimsBabi.Server
         public Circle Circle { get; set; }
         public string CircleId { get; set; } = "";
         public string CircleInvite { get; set; } = "";
+
+        /// <summary>L'ami qui habite chez ce compte, ou null ; puis celui chez qui ce compte habite, et l'invitation reçue avec sa part du loyer.</summary>
+        public Flat Flat { get; set; }
+        public string FlatId { get; set; } = "";
+        public string FlatInvite { get; set; } = "";
+        public int FlatInviteShare { get; set; }
+        /// <summary>Adulte d'après sa date de naissance, demandée une seule fois. La date elle-même n'est jamais gardée. Sans réponse : pas adulte.</summary>
+        public bool IsAdult { get; set; }
+        public bool HasToldBirth { get; set; }
         public SaveData Life { get; set; }
 
         /// <summary>Partie en mémoire pendant que le joueur est connecté.</summary>

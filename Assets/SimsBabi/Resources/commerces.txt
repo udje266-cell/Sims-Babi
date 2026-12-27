@@ -1,0 +1,205 @@
+# Magasins, rayons et articles. Modifiable sans toucher au code ; le serveur lit ce fichier au démarrage.
+# magasin ; identifiant ; nom ; commune ; lieu dans la rue ; plan intérieur ; ouverture ; fermeture
+magasin;tombola;Tombola;yopougon;Galaxie Yop;galaxie_yop;8;22
+# rayon ; identifiant ; nom ; magasin ; icône
+rayon;epicerie;Épicerie;tombola;courses
+rayon;frais;Produits frais;tombola;frigo
+rayon;boissons;Boissons;tombola;eau
+rayon;hygiene;Hygiène;tombola;hygiene
+rayon;menage;Ménage;tombola;menage
+# article ; identifiant ; rayon ; nom ; prix ; stock du jour ; place dans le sac ; usages ; maison (1 = seulement chez soi) ; repas ; faim ; sommeil ; hygiène ; moral ; social ; description
+article;riz;epicerie;Riz local, 5 kg;3500;40;3;1;1;6;0;0;0;0;0;Le sac qui sauve la fin du mois.
+article;pates;epicerie;Pâtes;600;60;1;1;1;1;0;0;0;0;0;Prêtes en dix minutes.
+article;huile;epicerie;Huile, 1,5 litre;1900;40;1;1;1;3;0;0;0;0;0;Pour l'alloco et tout le reste.
+article;tomate;epicerie;Tomate concentrée;500;60;1;1;1;1;0;0;0;0;0;La base de la sauce.
+article;biscuits;epicerie;Biscuits;400;60;1;2;0;0;12;0;0;4;0;À grignoter n'importe où.
+article;attieke;frais;Attiéké, 1 kg;1000;40;1;1;1;2;0;0;0;0;0;Bien aéré, à réchauffer.
+article;oeufs;frais;Plateau d'œufs;3000;25;2;1;1;5;0;0;0;0;0;Trente œufs, à porter à plat.
+article;poulet;frais;Poulet entier;3300;20;2;1;1;5;0;0;0;0;0;Prêt à braiser.
+article;poisson;frais;Poisson frais;2500;20;2;1;1;4;0;0;0;0;0;Arrivé ce matin de Port-Bouët.
+article;banane;frais;Banane plantain;1000;40;1;1;1;2;0;0;0;0;0;Mûre à point pour l'alloco.
+article;mangue;frais;Mangues;700;40;1;2;0;0;15;0;0;5;0;Deux belles, juteuses.
+article;eau;boissons;Eau, 1,5 litre;400;80;1;3;0;0;2;5;0;1;0;Trois bonnes gorgées de courage.
+article;bissap;boissons;Bissap en bouteille;800;50;1;2;0;0;5;0;0;7;0;Fleur d'hibiscus, bien frais.
+article;cafe;boissons;Café glacé;900;50;1;1;0;0;4;16;0;2;0;Pour tenir jusqu'au soir.
+article;savon;hygiene;Savon;500;60;1;5;1;0;0;0;18;0;0;Une toilette au seau, même sans eau courante.
+article;dentifrice;hygiene;Dentifrice;1000;50;1;6;1;0;0;0;8;2;0;Sourire de candidat.
+article;shampoing;hygiene;Shampoing;1800;30;1;4;1;0;0;0;22;3;0;Mousse comme dans la publicité.
+article;deodorant;hygiene;Déodorant;1500;40;1;8;0;0;0;0;10;0;2;Tes voisins de gbaka te remercient.
+article;javel;menage;Eau de Javel, 2 litres;1100;30;2;3;1;0;0;0;4;10;0;La maison sent le propre.
+article;eponges;menage;Éponges;600;40;1;2;1;0;0;0;2;8;0;Vaisselle faite, esprit léger.
+article;lessive;menage;Lessive, 1 kg;1500;30;2;4;1;0;0;-2;14;5;0;Des habits propres pour la semaine.
+
+# magasin de friperie : une colonne de plus, les jours où l'on ouvre les balles (0 = lundi). Pièces tirées au sort chaque jour, prix à discuter.
+magasin;kiabien;Kiabien;galaxie_yop;Kiabien;kiabien;8;22
+magasin;hugo;Hugo Stagiaire;galaxie_yop;Hugo Stagiaire;hugo_stagiaire;8;22
+magasin;friperie_yop;Friperie Troutrounou;yopougon;Friperie Troutrounou;friperie_yopougon;7;19;1 4
+magasin;friperie_adj;Friperie Yougou-Yougou;adjame;Foroum des Marchés;friperie_adjame;7;19;2 5
+rayon;k_hauts;Hauts et robes;kiabien;vetement
+rayon;k_bas;Pantalons et jupes;kiabien;pantalon
+rayon;k_chaussures;Chaussures;kiabien;chaussure
+rayon;h_hauts;Hauts et robes;hugo;vetement
+rayon;h_bas;Pantalons et jupes;hugo;pantalon
+rayon;h_chaussures;Chaussures;hugo;chaussure
+rayon;y_hauts;Hauts et robes;friperie_yop;vetement
+rayon;y_bas;Pantalons et jupes;friperie_yop;pantalon
+rayon;y_chaussures;Chaussures;friperie_yop;chaussure
+rayon;a_hauts;Hauts et robes;friperie_adj;vetement
+rayon;a_bas;Pantalons et jupes;friperie_adj;pantalon
+rayon;a_chaussures;Chaussures;friperie_adj;chaussure
+# depart ; coupe (f, h) ; emplacement ; nombre de modèles offerts à la création du personnage, les premiers du catalogue
+depart;f;haut;9
+depart;f;bas;6
+depart;f;chaussures;4
+depart;h;haut;8
+depart;h;bas;6
+depart;h;chaussures;4
+# habit ; identifiant ; rayon ; coupe ; emplacement ; modèle (rang dans Personnage/catalogue.txt, à partir de 0) ; nom ; prix ; stock du jour ; couleurs (rang du tissu) ; moral ; social ; description
+habit;k_f_debardeur;k_hauts;f;haut;0;Débardeur;2500;12;0 1 3 11;3;1;Neuf, encore étiqueté.
+habit;k_f_tee_shirt;k_hauts;f;haut;1;Tee-shirt;3500;12;0 1 5 7 8 11;3;1;Neuf, encore étiqueté.
+habit;k_f_tee_shirt_raye;k_hauts;f;haut;2;Tee-shirt rayé;4500;12;0;3;1;Neuf, encore étiqueté.
+habit;k_f_haut_en_pagne;k_hauts;f;haut;3;Haut en pagne;8000;12;0;3;1;Neuf, encore étiqueté.
+habit;k_f_robe;k_hauts;f;haut;4;Robe;12000;12;1 3 6 8 11;3;1;Neuf, encore étiqueté.
+habit;k_f_robe_en_pagne;k_hauts;f;haut;5;Robe en pagne;15000;12;0;3;1;Neuf, encore étiqueté.
+habit;k_f_haut_court;k_hauts;f;haut;6;Haut court;4000;12;0 1 5 10;3;1;Neuf, encore étiqueté.
+habit;k_f_sweat_a_capuche;k_hauts;f;haut;7;Sweat à capuche;11000;12;2 9 11;3;1;Neuf, encore étiqueté.
+habit;k_f_veste_zippee;k_hauts;f;haut;8;Veste zippée;15000;12;1 3 9 13;3;1;Neuf, encore étiqueté.
+habit;k_f_chemisier;k_hauts;f;haut;9;Chemisier;9000;12;0 11 8 13;3;1;Neuf, encore étiqueté.
+habit;k_f_jean;k_bas;f;bas;0;Jean;12000;12;0;3;1;Neuf, encore étiqueté.
+habit;k_f_pantalon;k_bas;f;bas;1;Pantalon;9000;12;1 9 12 13;3;1;Neuf, encore étiqueté.
+habit;k_f_jupe;k_bas;f;bas;2;Jupe;7000;12;1 3 9 5;3;1;Neuf, encore étiqueté.
+habit;k_f_jupe_en_pagne;k_bas;f;bas;3;Jupe en pagne;9000;12;0;3;1;Neuf, encore étiqueté.
+habit;k_f_legging;k_bas;f;bas;4;Legging;5000;12;1 2 10;3;1;Neuf, encore étiqueté.
+habit;k_f_short;k_bas;f;bas;5;Short;5000;12;0 1 8;3;1;Neuf, encore étiqueté.
+habit;k_f_jean_dechire;k_bas;f;bas;7;Jean déchiré;14000;12;0;3;1;Neuf, encore étiqueté.
+habit;k_f_jupe_plissee;k_bas;f;bas;8;Jupe plissée;10000;12;11 13 6;3;1;Neuf, encore étiqueté.
+habit;k_f_claquettes;k_chaussures;f;chaussures;1;Claquettes;2500;12;0 1 11;3;1;Neuf, encore étiqueté.
+habit;k_f_baskets_basses;k_chaussures;f;chaussures;2;Baskets basses;15000;12;0 1 11;3;1;Neuf, encore étiqueté.
+habit;k_f_baskets_montantes;k_chaussures;f;chaussures;3;Baskets montantes;22000;12;0 3 10;3;1;Neuf, encore étiqueté.
+habit;k_h_tee_shirt;k_hauts;h;haut;0;Tee-shirt;3500;12;0 1 3 6 8 9;3;1;Neuf, encore étiqueté.
+habit;k_h_tee_shirt_raye;k_hauts;h;haut;1;Tee-shirt rayé;4500;12;0;3;1;Neuf, encore étiqueté.
+habit;k_h_maillot_de_foot;k_hauts;h;haut;2;Maillot de foot;6000;12;0;3;1;Neuf, encore étiqueté.
+habit;k_h_haut_en_pagne;k_hauts;h;haut;3;Haut en pagne;8000;12;0;3;1;Neuf, encore étiqueté.
+habit;k_h_debardeur;k_hauts;h;haut;4;Débardeur;2500;12;0 1 4;3;1;Neuf, encore étiqueté.
+habit;k_h_sweat_a_capuche;k_hauts;h;haut;5;Sweat à capuche;11000;12;2 1 8;3;1;Neuf, encore étiqueté.
+habit;k_h_sweat_zippe;k_hauts;h;haut;6;Sweat zippé;12000;12;2 9 6;3;1;Neuf, encore étiqueté.
+habit;k_h_veste;k_hauts;h;haut;7;Veste;16000;12;1 9 12;3;1;Neuf, encore étiqueté.
+habit;k_h_chemise;k_hauts;h;haut;8;Chemise;8000;12;0 7 9 11;3;1;Neuf, encore étiqueté.
+habit;k_h_polo;k_hauts;h;haut;9;Polo;4500;12;0 3 6 9 5;3;1;Neuf, encore étiqueté.
+habit;k_h_jean;k_bas;h;bas;0;Jean;12000;12;0;3;1;Neuf, encore étiqueté.
+habit;k_h_pantalon;k_bas;h;bas;1;Pantalon;9000;12;1 9 12 13;3;1;Neuf, encore étiqueté.
+habit;k_h_jogging;k_bas;h;bas;2;Jogging;8000;12;2 1 9;3;1;Neuf, encore étiqueté.
+habit;k_h_jogging_a_bande;k_bas;h;bas;3;Jogging à bande;9000;12;0;3;1;Neuf, encore étiqueté.
+habit;k_h_short;k_bas;h;bas;4;Short;5000;12;1 9 13;3;1;Neuf, encore étiqueté.
+habit;k_h_short_de_sport;k_bas;h;bas;5;Short de sport;4500;12;3 6 8;3;1;Neuf, encore étiqueté.
+habit;k_h_jean_dechire;k_bas;h;bas;7;Jean déchiré;14000;12;0;3;1;Neuf, encore étiqueté.
+habit;k_h_claquettes;k_chaussures;h;chaussures;1;Claquettes;2500;12;0 1 9;3;1;Neuf, encore étiqueté.
+habit;k_h_baskets_basses;k_chaussures;h;chaussures;2;Baskets basses;15000;12;0 1 8;3;1;Neuf, encore étiqueté.
+habit;k_h_baskets_montantes;k_chaussures;h;chaussures;3;Baskets montantes;22000;12;0 3 1;3;1;Neuf, encore étiqueté.
+habit;h_f_chemisier_de_soie;h_hauts;f;haut;9;Chemisier de soie;45000;4;0 13 11;6;4;Coupe droite, boutons de nacre.
+habit;h_f_robe_de_soiree;h_hauts;f;haut;10;Robe de soirée;180000;4;0;12;8;Mille paillettes cousues à la main.
+habit;h_f_robe_en_bazin;h_hauts;f;haut;11;Robe en bazin;120000;4;0;10;8;Bazin brodé de fil doré, amidonné.
+habit;h_f_blazer;h_hauts;f;haut;12;Blazer;130000;4;0;8;6;Pour entrer en réunion sans frapper.
+habit;h_f_pantalon_a_pinces;h_bas;f;bas;6;Pantalon à pinces;60000;4;0 1 9 13;6;4;Le pli reste, même en gbaka.
+habit;h_f_jupe_plissee;h_bas;f;bas;8;Jupe plissée;55000;4;1 9 13;6;4;Plissée à la main.
+habit;h_f_chaussures_de_ville;h_chaussures;f;chaussures;4;Chaussures de ville;90000;4;0 12 1 3;6;4;Cuir ciré, semelle silencieuse.
+habit;h_h_chemise_de_ville;h_hauts;h;haut;8;Chemise de ville;45000;4;0 8 13;6;4;Col qui tient toute la journée.
+habit;h_h_costume_bleu_nuit;h_hauts;h;haut;10;Costume bleu nuit;150000;4;0;12;8;Veste, chemise blanche et cravate rouge.
+habit;h_h_costume_sable;h_hauts;h;haut;11;Costume sable;150000;4;0;12;8;Veste légère, pour les mariages du samedi.
+habit;h_h_chemise_en_bazin;h_hauts;h;haut;12;Chemise en bazin;90000;4;0;10;8;Bazin brodé, tenue de cérémonie.
+habit;h_h_pantalon_a_pinces;h_bas;h;bas;6;Pantalon à pinces;60000;4;9 13 1 2;6;4;Va avec la veste.
+habit;h_h_chaussures_de_ville;h_chaussures;h;chaussures;4;Chaussures de ville;90000;4;12 1 0;6;4;Cuir ciré, semelle silencieuse.
+habit;y_f_debardeur;y_hauts;f;haut;0;Débardeur;300;1;0 1 3 11 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;y_f_tee_shirt;y_hauts;f;haut;1;Tee-shirt;500;1;0 1 5 7 8 11 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;y_f_tee_shirt_raye;y_hauts;f;haut;2;Tee-shirt rayé;500;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;y_f_haut_en_pagne;y_hauts;f;haut;3;Haut en pagne;1000;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;y_f_robe;y_hauts;f;haut;4;Robe;1500;1;1 3 6 8 11 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;y_f_robe_en_pagne;y_hauts;f;haut;5;Robe en pagne;2000;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;y_f_haut_court;y_hauts;f;haut;6;Haut court;400;1;0 1 5 10 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;y_f_sweat_a_capuche;y_hauts;f;haut;7;Sweat à capuche;1500;1;2 9 11 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;y_f_veste_zippee;y_hauts;f;haut;8;Veste zippée;2500;1;1 3 9 13 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;y_f_chemisier;y_hauts;f;haut;9;Chemisier;1000;1;0 11 8 13 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;y_f_blazer;y_hauts;f;haut;12;Blazer;4000;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;y_f_robe_de_soiree;y_hauts;f;haut;10;Robe de soirée;6000;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;y_f_jean;y_bas;f;bas;0;Jean;2000;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;y_f_pantalon;y_bas;f;bas;1;Pantalon;1200;1;1 9 12 13 2 4;4;1;Pièce unique, à laver avant de porter.
+habit;y_f_jupe;y_bas;f;bas;2;Jupe;800;1;1 3 9 5 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;y_f_jupe_en_pagne;y_bas;f;bas;3;Jupe en pagne;1000;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;y_f_legging;y_bas;f;bas;4;Legging;600;1;1 2 10 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;y_f_short;y_bas;f;bas;5;Short;600;1;0 1 8 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;y_f_jean_dechire;y_bas;f;bas;7;Jean déchiré;2000;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;y_f_jupe_plissee;y_bas;f;bas;8;Jupe plissée;1200;1;11 13 6 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;y_f_claquettes;y_chaussures;f;chaussures;1;Claquettes;500;1;0 1 11;4;1;Pièce unique, à laver avant de porter.
+habit;y_f_baskets_basses;y_chaussures;f;chaussures;2;Baskets basses;3000;1;0 1 11;4;1;Pièce unique, à laver avant de porter.
+habit;y_f_baskets_montantes;y_chaussures;f;chaussures;3;Baskets montantes;4000;1;0 3 10;4;1;Pièce unique, à laver avant de porter.
+habit;y_f_chaussures_de_ville;y_chaussures;f;chaussures;4;Chaussures de ville;4000;1;1 3;4;1;Pièce unique, à laver avant de porter.
+habit;y_h_tee_shirt;y_hauts;h;haut;0;Tee-shirt;500;1;0 1 3 6 8 9 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;y_h_tee_shirt_raye;y_hauts;h;haut;1;Tee-shirt rayé;500;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;y_h_maillot_de_foot;y_hauts;h;haut;2;Maillot de foot;800;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;y_h_haut_en_pagne;y_hauts;h;haut;3;Haut en pagne;1000;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;y_h_debardeur;y_hauts;h;haut;4;Débardeur;300;1;0 1 4 2 12;4;1;Pièce unique, à laver avant de porter.
+habit;y_h_sweat_a_capuche;y_hauts;h;haut;5;Sweat à capuche;1500;1;2 1 8 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;y_h_sweat_zippe;y_hauts;h;haut;6;Sweat zippé;1500;1;2 9 6 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;y_h_veste;y_hauts;h;haut;7;Veste;2500;1;1 9 12 2 4;4;1;Pièce unique, à laver avant de porter.
+habit;y_h_chemise;y_hauts;h;haut;8;Chemise;1000;1;0 7 9 11 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;y_h_polo;y_hauts;h;haut;9;Polo;700;1;0 3 6 9 5 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;y_h_costume_sable;y_hauts;h;haut;11;Costume sable;6000;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;y_h_chemise_en_bazin;y_hauts;h;haut;12;Chemise en bazin;5000;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;y_h_jean;y_bas;h;bas;0;Jean;2000;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;y_h_pantalon;y_bas;h;bas;1;Pantalon;1200;1;1 9 12 13 2 4;4;1;Pièce unique, à laver avant de porter.
+habit;y_h_jogging;y_bas;h;bas;2;Jogging;1000;1;2 1 9 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;y_h_jogging_a_bande;y_bas;h;bas;3;Jogging à bande;1200;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;y_h_short;y_bas;h;bas;4;Short;600;1;1 9 13 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;y_h_short_de_sport;y_bas;h;bas;5;Short de sport;500;1;3 6 8 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;y_h_jean_dechire;y_bas;h;bas;7;Jean déchiré;2000;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;y_h_claquettes;y_chaussures;h;chaussures;1;Claquettes;500;1;0 1 9;4;1;Pièce unique, à laver avant de porter.
+habit;y_h_baskets_basses;y_chaussures;h;chaussures;2;Baskets basses;3000;1;0 1 8;4;1;Pièce unique, à laver avant de porter.
+habit;y_h_baskets_montantes;y_chaussures;h;chaussures;3;Baskets montantes;4000;1;0 3 1;4;1;Pièce unique, à laver avant de porter.
+habit;y_h_chaussures_de_ville;y_chaussures;h;chaussures;4;Chaussures de ville;4000;1;12 1;4;1;Pièce unique, à laver avant de porter.
+habit;a_f_debardeur;a_hauts;f;haut;0;Débardeur;300;1;0 1 3 11 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;a_f_tee_shirt;a_hauts;f;haut;1;Tee-shirt;500;1;0 1 5 7 8 11 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;a_f_tee_shirt_raye;a_hauts;f;haut;2;Tee-shirt rayé;500;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;a_f_haut_en_pagne;a_hauts;f;haut;3;Haut en pagne;1000;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;a_f_robe;a_hauts;f;haut;4;Robe;1500;1;1 3 6 8 11 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;a_f_robe_en_pagne;a_hauts;f;haut;5;Robe en pagne;2000;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;a_f_haut_court;a_hauts;f;haut;6;Haut court;400;1;0 1 5 10 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;a_f_sweat_a_capuche;a_hauts;f;haut;7;Sweat à capuche;1500;1;2 9 11 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;a_f_veste_zippee;a_hauts;f;haut;8;Veste zippée;2500;1;1 3 9 13 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;a_f_chemisier;a_hauts;f;haut;9;Chemisier;1000;1;0 11 8 13 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;a_f_blazer;a_hauts;f;haut;12;Blazer;4000;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;a_f_robe_de_soiree;a_hauts;f;haut;10;Robe de soirée;6000;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;a_f_jean;a_bas;f;bas;0;Jean;2000;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;a_f_pantalon;a_bas;f;bas;1;Pantalon;1200;1;1 9 12 13 2 4;4;1;Pièce unique, à laver avant de porter.
+habit;a_f_jupe;a_bas;f;bas;2;Jupe;800;1;1 3 9 5 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;a_f_jupe_en_pagne;a_bas;f;bas;3;Jupe en pagne;1000;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;a_f_legging;a_bas;f;bas;4;Legging;600;1;1 2 10 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;a_f_short;a_bas;f;bas;5;Short;600;1;0 1 8 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;a_f_jean_dechire;a_bas;f;bas;7;Jean déchiré;2000;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;a_f_jupe_plissee;a_bas;f;bas;8;Jupe plissée;1200;1;11 13 6 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;a_f_claquettes;a_chaussures;f;chaussures;1;Claquettes;500;1;0 1 11;4;1;Pièce unique, à laver avant de porter.
+habit;a_f_baskets_basses;a_chaussures;f;chaussures;2;Baskets basses;3000;1;0 1 11;4;1;Pièce unique, à laver avant de porter.
+habit;a_f_baskets_montantes;a_chaussures;f;chaussures;3;Baskets montantes;4000;1;0 3 10;4;1;Pièce unique, à laver avant de porter.
+habit;a_f_chaussures_de_ville;a_chaussures;f;chaussures;4;Chaussures de ville;4000;1;1 3;4;1;Pièce unique, à laver avant de porter.
+habit;a_h_tee_shirt;a_hauts;h;haut;0;Tee-shirt;500;1;0 1 3 6 8 9 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;a_h_tee_shirt_raye;a_hauts;h;haut;1;Tee-shirt rayé;500;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;a_h_maillot_de_foot;a_hauts;h;haut;2;Maillot de foot;800;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;a_h_haut_en_pagne;a_hauts;h;haut;3;Haut en pagne;1000;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;a_h_debardeur;a_hauts;h;haut;4;Débardeur;300;1;0 1 4 2 12;4;1;Pièce unique, à laver avant de porter.
+habit;a_h_sweat_a_capuche;a_hauts;h;haut;5;Sweat à capuche;1500;1;2 1 8 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;a_h_sweat_zippe;a_hauts;h;haut;6;Sweat zippé;1500;1;2 9 6 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;a_h_veste;a_hauts;h;haut;7;Veste;2500;1;1 9 12 2 4;4;1;Pièce unique, à laver avant de porter.
+habit;a_h_chemise;a_hauts;h;haut;8;Chemise;1000;1;0 7 9 11 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;a_h_polo;a_hauts;h;haut;9;Polo;700;1;0 3 6 9 5 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;a_h_costume_sable;a_hauts;h;haut;11;Costume sable;6000;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;a_h_chemise_en_bazin;a_hauts;h;haut;12;Chemise en bazin;5000;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;a_h_jean;a_bas;h;bas;0;Jean;2000;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;a_h_pantalon;a_bas;h;bas;1;Pantalon;1200;1;1 9 12 13 2 4;4;1;Pièce unique, à laver avant de porter.
+habit;a_h_jogging;a_bas;h;bas;2;Jogging;1000;1;2 1 9 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;a_h_jogging_a_bande;a_bas;h;bas;3;Jogging à bande;1200;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;a_h_short;a_bas;h;bas;4;Short;600;1;1 9 13 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;a_h_short_de_sport;a_bas;h;bas;5;Short de sport;500;1;3 6 8 2 4 12;4;1;Pièce unique, à laver avant de porter.
+habit;a_h_jean_dechire;a_bas;h;bas;7;Jean déchiré;2000;1;0;4;1;Pièce unique, à laver avant de porter.
+habit;a_h_claquettes;a_chaussures;h;chaussures;1;Claquettes;500;1;0 1 9;4;1;Pièce unique, à laver avant de porter.
+habit;a_h_baskets_basses;a_chaussures;h;chaussures;2;Baskets basses;3000;1;0 1 8;4;1;Pièce unique, à laver avant de porter.
+habit;a_h_baskets_montantes;a_chaussures;h;chaussures;3;Baskets montantes;4000;1;0 3 1;4;1;Pièce unique, à laver avant de porter.
+habit;a_h_chaussures_de_ville;a_chaussures;h;chaussures;4;Chaussures de ville;4000;1;12 1;4;1;Pièce unique, à laver avant de porter.

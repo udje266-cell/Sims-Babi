@@ -14,8 +14,10 @@ namespace SimsBabi.Server.Tests
         Phone JoinCocody(string name)
         {
             Phone phone = Join(name);
-            phone.World.Earn(200000000);
             Equip(phone);
+            // On ne porte qu'un million : le reste est sur La Vague.
+            phone.World.Wave.ReceivePot(200000000, "Test");
+            phone.World.Earn(200000);
             Do(phone, ActionKind.MoveHome, "cocody", (int)HousingType.TwoRooms);
             Do(phone, ActionKind.GoOut);
             Assert.That(phone.Player.District.Commune.Id, Is.EqualTo("cocody"));
@@ -148,6 +150,7 @@ namespace SimsBabi.Server.Tests
             Do(aya, ActionKind.RateRide, "", 5);
 
             Do(aya, ActionKind.OrderRide, "abobo");
+            Assert.That(TripOf(aya), Is.Not.Null, LastNotice(aya));
             WaitFor(() => TripOf(aya).Phase == TripPhase.Waiting, 210, "la voiture entre dans la cité");
             Do(aya, ActionKind.Board, TripOf(aya).CarId);
             WaitFor(() => TripOf(aya).Phase == TripPhase.Riding, 60, "à bord");

@@ -13,7 +13,7 @@ namespace SimsBabi.Server
     public sealed partial class GameServer
     {
         const int CookMilliseconds = 12000, DeliverMilliseconds = 90000, LateMilliseconds = 180000, PlaceMilliseconds = 1500;
-        const float HandMeters = 10f, MotoMetersPerSecond = 7f;
+        const float DropMeters = 10f, MotoMetersPerSecond = 7f;
         const string MotoId = "cryptonne";
 
         /// <summary>Où livrer ce client : sa porte s'il est chez lui, sa place dans la rue sinon. Faux en visite et en prison.</summary>
@@ -157,7 +157,7 @@ namespace SimsBabi.Server
                 trip.Driver.Notify($"Commande prise : {MealText(trip.Meal)}.");
                 TakeAway(trip, now);
             }
-            else if (Near(car, trip.Drop, HandMeters)) HandOver(trip);
+            else if (Near(car, trip.Drop, DropMeters)) HandOver(trip);
         }
 
         /// <summary>Le client est dans la rue : il voit la moto venir.</summary>
@@ -194,7 +194,7 @@ namespace SimsBabi.Server
             trip.Place = trip.Car.State.Place;
             if (trip.Car.Pilot != null) return;
             // Trop long pour un livreur du jeu, ou déjà arrivé : le plat est remis.
-            if (Near(trip.Car, trip.Drop, HandMeters) || now > trip.Until + LateMilliseconds) HandOver(trip);
+            if (Near(trip.Car, trip.Drop, DropMeters) || now > trip.Until + LateMilliseconds) HandOver(trip);
             else SetRoute(trip.Car);
         }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SimsBabi.Core;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -47,7 +48,7 @@ namespace SimsBabi.Game
         /// <summary>Largeur utile de l'écran : 1200 sur une tablette, 1600 en 16:9, 2000 sur un téléphone allongé.</summary>
         public static float Width => Height * Screen.safeArea.width / Screen.height;
 
-        public static string Money(int amount) => Core.Francs.Of(amount);
+        public static string Money(long amount) => Core.Francs.Of(amount);
 
         /// <summary>Canevas en paysage : la hauteur vaut toujours 900 unités, la largeur suit l'écran.</summary>
         public static RectTransform CreateRoot(GameObject host)
@@ -160,9 +161,20 @@ namespace SimsBabi.Game
             return image;
         }
 
+        /// <summary>Couleur d'un meuble, pour sa pastille et pour sa matière.</summary>
+        public static Color ColorOf(Shade shade) => ColorUtility.TryParseHtmlString(shade.Hex, out Color color) ? color : Color.white;
+
         /// <summary>Texte lisible sur ce fond : sombre sur une couleur claire, blanc sur une vitre.</summary>
         public static Color On(Color background) =>
             background.a > 0.6f && background.r * 0.3f + background.g * 0.6f + background.b * 0.1f > 0.55f ? Ink : Color.white;
+
+        /// <summary>Réduit un texte trop long pour sa place, comme un nom complet, au lieu de le couper.</summary>
+        public static void Fit(Text text)
+        {
+            text.resizeTextMaxSize = text.fontSize;
+            text.resizeTextMinSize = Mathf.Min(20, text.fontSize);
+            text.resizeTextForBestFit = true;
+        }
 
         public static Text Label(Transform parent, Rect area, string content, int size, Color? color = null,
             TextAnchor alignment = TextAnchor.MiddleLeft)

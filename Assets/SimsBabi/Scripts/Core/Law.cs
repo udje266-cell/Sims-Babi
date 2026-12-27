@@ -27,12 +27,15 @@ namespace SimsBabi.Core
         const int FirstFine = 25000, MaxFine = 200000, MaxDoublings = 4;
         const int BailPerMinute = 6000;
         const int RecordDays = 3 * GameClock.DaysPerMonth;
-        /// <summary>L'atelier : une minute de peine en moins, au plus une fois par demi-heure de jeu.</summary>
-        const double WorkshopPause = 30.0;
+        /// <summary>Un travail retire une minute de peine, au plus une fois par demi-heure de jeu. Le reste revient plus vite.</summary>
+        const double WorkshopPause = 30.0, LeisurePause = 8.0;
+        const double SolvedChance = 0.45;
+        const float TestimonyClues = 15f;
         const float PrisonFloor = 30f;
 
         readonly World world;
-        double nextWorkshop;
+        double nextWorkshop, nextLeisure;
+        int complaintAmount, lastAccusationDay = -1;
         int lastCrimeDay;
 
         /// <summary>De 0 (libre) à 3 (très recherché).</summary>
@@ -45,6 +48,12 @@ namespace SimsBabi.Core
         /// <summary>Heure de sortie, en minutes de jeu.</summary>
         public double JailUntil { get; private set; }
         public int RecordUntilDay { get; private set; }
+
+        /// <summary>Somme volée au joueur, pour laquelle il peut encore porter plainte.</summary>
+        public int Stolen { get; private set; }
+
+        /// <summary>Jour de la réponse à la plainte en cours ; 0 sans plainte.</summary>
+        public int ComplaintDay { get; private set; }
 
         internal Law(World world) => this.world = world;
 
@@ -85,6 +94,7 @@ namespace SimsBabi.Core
 
         internal void NewDay(bool isOnline)
         {
+            CloseComplaint();
             Clues = Math.Max(0f, Clues - CluesLostPerDay);
             if (Wanted == 0) return;
             if (Wanted == MaxWanted && isOnline && !world.IsOutside)
@@ -96,6 +106,67 @@ namespace SimsBabi.Core
             if (world.Clock.Day <= lastCrimeDay + 1) return;
             Wanted--;
             if (Wanted == 0) world.Notify("La police ne te cherche plus.");
+        }
+
+        // ---------------------------------------------------------------- Plaintes
+
+        /// <summary>On vient de voler ou d'arnaquer le joueur : l'argent est déjà parti.</summary>
+        public void Robbed(int amount)
+        {
+            Stolen = amount;
+            world.Feelings.Feel("vole");
+        }
+
+        /// <summary>Plainte contre X pour le dernier vol. C'est gratuit ; la réponse tombe le lendemain.</summary>
+        public bool ReportTheft()
+        {
+            string problem = ComplaintDay > 0 ? "Ta plainte est déjà en cours." : Stolen == 0 ? "On ne t'a rien volé récemment." : null;
+            if (problem != null)
+            {
+                world.Notify(problem);
+                return false;
+            }
+            complaintAmount = Stolen;
+            Stolen = 0;
+            ComplaintDay = world.Clock.Day + 1;
+            world.Notify("Plainte enregistrée, et c'est gratuit. Réponse demain.");
+            return true;
+        }
+
+        /// <summary>Une plainte par jour contre quelqu'un. Vrai si elle est reçue.</summary>
+        public bool Accuse()
+        {
+            if (lastAccusationDay == world.Clock.Day)
+            {
+                world.Notify("Une seule plainte par jour contre quelqu'un.");
+                return false;
+            }
+            lastAccusationDay = world.Clock.Day;
+            // Même réponse pour un innocent : le plaignant n'apprend rien sur lui.
+            world.Notify("Plainte enregistrée. La police va vérifier.");
+            return true;
+        }
+
+        /// <summary>Quelqu'un a porté plainte contre ce joueur. Sans aucun indice contre lui, rien ne se passe.</summary>
+        public void Accused()
+        {
+            if (IsJailed || Clues <= 0f && Wanted == 0) return;
+            Clues = Math.Min(MaxClues, Clues + TestimonyClues);
+            if (Clues >= KnownClues && Wanted == 0) Raise("Une plainte a donné ton nom à la police.");
+            else world.Notify("Quelqu'un a porté plainte contre toi. Fais-toi discret.");
+        }
+
+        void CloseComplaint()
+        {
+            if (ComplaintDay == 0 || world.Clock.Day < ComplaintDay) return;
+            ComplaintDay = 0;
+            if (world.Random.NextDouble() < SolvedChance)
+            {
+                world.Earn(complaintAmount);
+                world.Notify($"Ta plainte a abouti : {complaintAmount} F retrouvés.");
+            }
+            else world.Notify("Ta plainte est classée sans suite : aucun coupable trouvé.");
+            complaintAmount = 0;
         }
 
         // ---------------------------------------------------------------- Prison
@@ -111,7 +182,7 @@ namespace SimsBabi.Core
             int seized = world.SeizeAll(fine);
             world.Wave.LoseFront();
             JailUntil = world.Clock.TotalMinutes + minutes * GameMinutesPerMinute;
-            nextWorkshop = 0;
+            nextWorkshop = nextLeisure = 0;
             Arrests++;
             Wanted = 0;
             Clues = 0f;
@@ -152,18 +223,30 @@ namespace SimsBabi.Core
             world.Notify("Tu es libre. Ton casier ferme certains métiers pendant trois mois de jeu.");
         }
 
-        /// <summary>Un moment à l'atelier contre une minute de peine.</summary>
-        public void WorkInPrison()
+        /// <summary>S'occupe dans la cour. Renvoie faux s'il faut encore attendre.</summary>
+        public bool DoInPrison(PrisonActivity activity)
         {
-            if (!IsJailed) return;
-            if (world.Clock.TotalMinutes < nextWorkshop)
+            if (!IsJailed) return false;
+            double now = world.Clock.TotalMinutes;
+            if (now < (activity.IsWork ? nextWorkshop : nextLeisure))
             {
-                world.Notify("L'atelier est plein. Reviens dans une minute.");
-                return;
+                world.Notify(activity.IsWork ? "Les ateliers sont pleins. Reviens dans une minute." : "Souffle un peu avant de recommencer.");
+                return false;
             }
-            nextWorkshop = world.Clock.TotalMinutes + WorkshopPause;
-            JailUntil -= GameMinutesPerMinute;
-            world.Notify("Travail fait : une minute de prison en moins.");
+            Needs needs = world.Player.Needs;
+            needs[NeedType.Hunger] += activity.Hunger;
+            needs[NeedType.Energy] += activity.Energy;
+            needs[NeedType.Hygiene] += activity.Hygiene;
+            needs[NeedType.Fun] += activity.Fun;
+            needs[NeedType.Social] += activity.Social;
+            if (activity.IsWork)
+            {
+                nextWorkshop = now + WorkshopPause;
+                JailUntil -= GameMinutesPerMinute;
+            }
+            else nextLeisure = now + LeisurePause;
+            world.Notify(activity.Result + (activity.IsWork ? " Une minute de prison en moins." : ""));
+            return true;
         }
 
         /// <summary>En prison, on est nourri et logé, sans plus.</summary>
@@ -184,6 +267,10 @@ namespace SimsBabi.Core
             data.jailUntil = JailUntil;
             data.recordUntilDay = RecordUntilDay;
             data.lastCrimeDay = lastCrimeDay;
+            data.stolen = Stolen;
+            data.complaintDay = ComplaintDay;
+            data.complaintAmount = complaintAmount;
+            data.lastAccusationDay = lastAccusationDay;
         }
 
         internal void LoadFrom(SaveData data)
@@ -194,6 +281,10 @@ namespace SimsBabi.Core
             JailUntil = data.jailUntil;
             RecordUntilDay = data.recordUntilDay;
             lastCrimeDay = data.lastCrimeDay;
+            Stolen = data.stolen;
+            ComplaintDay = data.complaintDay;
+            complaintAmount = data.complaintAmount;
+            lastAccusationDay = data.lastAccusationDay;
         }
     }
 }

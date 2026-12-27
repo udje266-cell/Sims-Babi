@@ -150,7 +150,7 @@ namespace SimsBabi.Server
         {
             World world = player.Account.World;
             Commune place = world.City.FindPlace(id);
-            if (place == null || player.Instance == null || player.District.Commune == Prison || Area.ParentId(id) != Area.ParentId(player.District.Commune.Id)) return;
+            if (place == null || player.Instance == null || !IsOutside(player) || Area.ParentId(id) != Area.ParentId(player.District.Commune.Id)) return;
             if (!(place is Area area)) block = 1;
             else if (block < 1 || block > SalesOf(area).Blocks) return;
             District district = DistrictOf(id, block);

@@ -54,7 +54,7 @@ namespace SimsBabi.Game
             Ui.Icon(cell, new Rect(24f, 36f, 50f, 50f), "cadenas", Ui.GoldEdge);
             Ui.Label(cell, new Rect(92f, 14f, 210f, 42f), "Sortie dans", Ui.Small, Ui.Muted);
             timeLeft = Ui.Label(cell, new Rect(92f, 54f, 210f, 52f), "", Ui.Heading);
-            Ui.Button(cell, new Rect(306f, 17f, 296f, Ui.Touch), "Travailler", Ui.Accent, () => client.Do(ActionKind.WorkInPrison), Ui.Body, "travail");
+            Ui.Label(cell, new Rect(280f, 14f, 264f, 94f), "Travailler enlève\n1 minute de peine", Ui.Small, Ui.Muted);
             Image pay = Ui.Button(cell, new Rect(18f, 119f, 584f, Ui.Touch), null, Ui.Card, () => client.Do(ActionKind.PayBail));
             Ui.Icon(pay.transform, new Rect(24f, 24f, 44f, 44f), "crabe");
             bail = Ui.Label(pay.transform, new Rect(86f, 0f, 480f, Ui.Touch), "", Ui.Body);

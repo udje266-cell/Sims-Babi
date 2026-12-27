@@ -118,7 +118,7 @@ namespace SimsBabi.Game
             string reason = Fares.Reason(world.Clock.HourOfDay);
             if (reason.Length > 0) Line("Compris dans le prix", reason);
             if (Roads.Toll(from, selected.Id) > 0) Line("Péage du pont", "compris");
-            Line("J'ai", Ui.Money(withWave ? world.Wave.Balance : world.Money));
+            Line("J'ai", Ui.Money(withWave ? world.Wave.Total : world.Money));
 
             float half = (DetailWidth - 50f) / 2f;
             Ui.Tab(detail, new Rect(20f, DetailHeight - 2f * Ui.Touch - 34f, half, Ui.Touch), "La Vague", withWave, () => Pay(true));

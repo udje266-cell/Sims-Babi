@@ -20,9 +20,11 @@ SKINS = os.path.join(ROOT, 'Assets/SimsBabi/Resources/Textures/Modeles')
 FONT = os.path.join(ROOT, 'Assets/SimsBabi/Resources/Police/Baloo2.ttf')
 PAINTS = dict(re.findall(r'(\w+), // ([0-9A-F]{6})', open(os.path.join(ROOT, 'Assets/SimsBabi/Scripts/Game/Paint.cs')).read()))
 PAINTS.update(Tire='1B1B1E', Rim='9A9EA3', Chrome='C9CDD1', Lamp='FFF3C4', RedLamp='C6202A', Void='14161A', Skin='6B4630', Tile='B4552F',
-              Roof='8C4A32', Cloth='D8D2C4', Leaf2='4C8A34', Leaf3='6FA53C', Leaf4='2F6B34')
+              Roof='8C4A32', Cloth='D8D2C4', Leaf2='4C8A34', Leaf3='6FA53C', Leaf4='2F6B34',
+              RoseGlass='94697A', RoseShine='B48E98', DarkGlass='22282E', GoldGlass='A08A5C', Slate='8FA0A8', Brick='9C4A33', Straw='D9C45A', Travertine='D9CDB8', Bulb='FFF6DC')
 # Matières au fini particulier.
-SHEETS, PANES = {'Tin', 'Rust'}, {'Glass', 'LightGlass'}
+LETTERS, SWATCH = 'lettres ', .04
+SHEETS, PANES = {'Tin', 'Rust'}, {'Glass', 'LightGlass', 'RoseGlass', 'DarkGlass', 'GoldGlass'}
 
 
 def point(p):
@@ -35,9 +37,9 @@ def linear(value):
 
 
 class Model:
-    def __init__(self, name, size=1024, smooth=35, dirt=1.0):
+    def __init__(self, name, size=1024, smooth=35, dirt=1.0, tall=False):
         bpy.ops.wm.read_factory_settings(use_empty=True)
-        self.name, self.size, self.smooth, self.dirt = name, size, smooth, dirt
+        self.name, self.size, self.smooth, self.dirt, self.tall = name, size, smooth, dirt, tall
         self.parts, self.materials = [], {}
         self.frame = Matrix.Identity(4)
 
@@ -93,9 +95,12 @@ class Model:
             # Reflet du ciel, en bandes obliques.
             slant = node('Math', {0: times(axes.outputs[0], .5), 1: times(axes.outputs[1], .5)}, operation='ADD').outputs[0]
             slant = node('Math', {0: slant, 1: times(height, .55)}, operation='ADD').outputs[0]
-            wave = node('Math', {0: times(slant, 2.1)}, operation='SINE').outputs[0]
-            color = mix(times(scale(wave, .25, .75), .45), color, tuple(linear('BFE0F0')))
-        elif paint not in ('Void', 'Lamp', 'RedLamp'):
+            # Sur une tour, un reflet large et doux : des bandes serrées feraient des rayures.
+            wide = paint in ('RoseGlass', 'DarkGlass') or self.tall
+            wave = node('Math', {0: times(slant, .16 if wide else 2.1)}, operation='SINE').outputs[0]
+            shine = times(scale(wave, -.6, 1.), .3) if wide else times(scale(wave, .25, .75), .45)
+            color = mix(shine, color, tuple(linear('BFE0F0' if paint != 'RoseGlass' else 'D9B4BC')))
+        elif paint not in ('Void', 'Lamp', 'RedLamp', 'Bulb'):
             color = mix(1., color, node('CombineColor', {i: scale(noise(1.3), .3, .7, .9, 1.06) for i in range(3)}).outputs[0], 'MULTIPLY')
             if paint in SHEETS:
                 # Ondes de la tôle et coulures de rouille.
@@ -249,7 +254,11 @@ class Model:
         data.transform(Matrix.Translation(point(self.frame @ Vector((x, y, z)))) @ base.to_4x4() @ Matrix.Scale(fit, 4))
         bm = bmesh.new()
         bm.from_mesh(data)
-        self.keep(bm, paint)
+        # Matière à part : save() leur réserve une couleur nette dans la texture.
+        letters = self.keep(bm, paint).data
+        plain = bpy.data.materials.get(LETTERS + paint) or self.material(paint).copy()
+        plain.name = LETTERS + paint
+        letters.materials[0] = plain
 
     def blob(self, paint, center, radius, squash=.8, rough=.28, seed=0, detail=2):
         """Touffe de feuillage bosselée."""
@@ -269,6 +278,19 @@ class Model:
                    [(radius * .62, 0), (radius * .55, -.02), (radius * .2, .03), (radius * .12, -.03)], 14, 'x')
 
     # ------------------------------------------------------------ Sortie
+
+    @staticmethod
+    def reserve_letters(mesh):
+        """Une lettre ne couvre que quelques pixels et se brouille : toutes visent une pastille unie, en haut de la texture."""
+        paints = [m.name[len(LETTERS):] if m.name.startswith(LETTERS) else None for m in mesh.materials]
+        signs = [p for p in paints if p]
+        if signs:
+            uv = mesh.uv_layers.active.data
+            for face in mesh.polygons:
+                paint = paints[face.material_index]
+                for k in face.loop_indices:
+                    uv[k].uv = ((signs.index(paint) + .5) * SWATCH, 1 - SWATCH * .4) if paint else (uv[k].uv[0], uv[k].uv[1] * (1 - SWATCH))
+        return signs
 
     def save(self, keep_blend=False):
         scene = bpy.context.scene
@@ -291,6 +313,7 @@ class Model:
         bpy.ops.mesh.select_all(action='SELECT')
         bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=.0015, area_weight=.3, scale_to_bounds=False)
         bpy.ops.object.mode_set(mode='OBJECT')
+        signs = self.reserve_letters(body.data)
 
         # Un sol provisoire donne l'ombre de contact.
         reach = max(body.dimensions) * 3
@@ -312,6 +335,14 @@ class Model:
         body.select_set(True)
         bpy.context.view_layer.objects.active = body
         bpy.ops.object.bake(type='EMIT')
+
+        if signs:
+            pixels = np.array(image.pixels[:], dtype=np.float32).reshape(self.size, self.size, 4)
+            for i, paint in enumerate(signs):
+                left = int(i * SWATCH * self.size)
+                pixels[int((1 - SWATCH * .8) * self.size):, left:left + int(SWATCH * self.size)] = [int(PAINTS[paint][k:k + 2], 16) / 255 for k in (0, 2, 4)] + [1]
+            image.pixels.foreach_set(pixels.ravel())
+            image.update()
 
         final = bpy.data.materials.new(self.name)
         os.makedirs(SKINS, exist_ok=True)

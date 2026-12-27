@@ -17,12 +17,12 @@ namespace SimsBabi.Game
         // En mètres.
         const float Height = 1.9f;
         const float NearDistance = 9f;
-        const float SkinPush = 0.02f, ClothPush = 0.012f;
+        const float SkinPush = 0.006f, ClothPush = 0.012f;
         const float FarHairCutoff = 0.2f;
         const string HairSheet = "Personnage/poils";
         static readonly Color BrowColor = new Color(0.1f, 0.08f, 0.075f);
 
-        static readonly Dictionary<string, Material> HairMaterials = new Dictionary<string, Material>();
+        static readonly Dictionary<string, Material> OwnMaterials = new Dictionary<string, Material>();
 
         /// <summary>Morceau porté, et la matière qui le couvre.</summary>
         struct Worn
@@ -82,7 +82,7 @@ namespace SimsBabi.Game
             transform.localScale = Vector3.one * (look.Height / BodyMeasures.ModelHeight);
             List<Worn> outfit = OutfitOf(look);
             Pose(look, outfit);
-            Dictionary<int, float> strengths = BodyTuning.ShapesOf(look.Shape);
+            Dictionary<int, float> strengths = BodyTuning.ShapesOf(look.Shape, BodyMeasures.FatnessOf(look), look.Sex % 2);
             for (int i = 0; i < renderers.Count; i++)
             {
                 Destroy(renderers[i].sharedMesh);
@@ -121,7 +121,7 @@ namespace SimsBabi.Game
                 bone.Key.localRotation = bone.Value.Rotation;
                 bone.Key.localScale = bone.Value.Scale;
             }
-            BodyTuning.Apply(look.Shape, BodyMeasures.FatnessOf(look), bones);
+            BodyTuning.Apply(look.Shape, BodyMeasures.FatnessOf(look), look.Sex % 2, bones);
             float sole = float.MaxValue;
             foreach (Worn worn in outfit) sole = Mathf.Min(sole, worn.Part.Bottom);
             Transform root = bones["Position"];
@@ -180,10 +180,14 @@ namespace SimsBabi.Game
                 BodyPart part = worn.Part;
                 bool isSkin = part.Name == "corps";
                 byte[] covered = CoveredBy(part, outfit, isSkin);
-                Vector3[] positions = part.Vertices;
-                if (part.Shapes.Count > 0) positions = Deform(part, strengths);
+                Vector3[] positions = part.Vertices, partNormals = part.Normals;
+                if (part.Shapes.Count > 0)
+                {
+                    positions = Deform(part, strengths);
+                    if (!worn.IsHair) partNormals = part.NormalsFor(positions);
+                }
 
-                Material material = worn.IsHair ? HairMaterial(worn.Color, level == Far) : shapes.GetMaterial(worn.Color, worn.Texture);
+                Material material = worn.IsHair ? HairMaterial(worn.Color, level == Far) : part.Name == "yeux" ? EyeMaterial(worn.Texture) : shapes.GetMaterial(worn.Color, worn.Texture);
                 int slot = materials.IndexOf(material);
                 if (slot < 0)
                 {
@@ -214,8 +218,8 @@ namespace SimsBabi.Game
                         {
                             // Au bord du tissu, la peau rentre un peu pour ne pas le traverser.
                             float push = IsCovered(covered, v) ? isSkin ? SkinPush : ClothPush : 0f;
-                            vertices.Add(positions[v] - part.Normals[v] * push);
-                            normals.Add(part.Normals[v]);
+                            vertices.Add(positions[v] - partNormals[v] * push);
+                            normals.Add(partNormals[v]);
                             uvs.Add(part.Uvs[v]);
                             weights.Add(WeightOf(part, v, boneOf));
                             copied[v] = vertices.Count;
@@ -287,15 +291,28 @@ namespace SimsBabi.Game
             };
         }
 
+        /// <summary>Sur un œil sombre, le reflet du ciel suffit à griser l'iris : ici le reflet prend la couleur de l'œil.</summary>
+        Material EyeMaterial(string texture)
+        {
+            string key = "yeux" + texture;
+            if (!OwnMaterials.TryGetValue(key, out Material material))
+            {
+                material = new Material(shapes.GetMaterial(Color.white, texture));
+                material.SetFloat("_Metallic", 0.6f);
+                OwnMaterials.Add(key, material);
+            }
+            return material;
+        }
+
         /// <summary>De loin, la texture réduite devient floue : le seuil baisse pour que les cheveux ne disparaissent pas.</summary>
         static Material HairMaterial(Color color, bool isFar)
         {
             string key = $"{color}{isFar}";
-            if (!HairMaterials.TryGetValue(key, out Material material))
+            if (!OwnMaterials.TryGetValue(key, out Material material))
             {
                 material = new Material(Resources.Load<Material>("Materiaux/Cheveux")) { color = color, mainTexture = Resources.Load<Texture2D>("Textures/" + HairSheet) };
                 if (isFar) material.SetFloat("_Cutoff", FarHairCutoff);
-                HairMaterials.Add(key, material);
+                OwnMaterials.Add(key, material);
             }
             return material;
         }

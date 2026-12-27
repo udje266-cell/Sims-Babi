@@ -7,7 +7,7 @@ namespace SimsBabi.Server
     /// <summary>Un fichier JSON par compte, tous chargés au démarrage.</summary>
     public sealed class FileStore : IStore
     {
-        static readonly JsonSerializerOptions Options = new JsonSerializerOptions { IncludeFields = true };
+        static readonly JsonSerializerOptions Options = new JsonSerializerOptions { IncludeFields = true, IgnoreReadOnlyProperties = true };
 
         readonly string folder;
         readonly Dictionary<string, Account> byId = new Dictionary<string, Account>();

@@ -22,6 +22,10 @@ namespace SimsBabi.Game
             new Color(0.47f, 0.055f, 0.075f), new Color(0.11f, 0.31f, 0.53f), new Color(0.85f, 0.64f, 0.11f),
         };
 
+        /// <summary>Les voitures de prestige ont leurs propres teintes, dans vehicules.txt.</summary>
+        public static Color PaintOf(CarModel model, int color) =>
+            model != null && model.IsPrestige ? Fleet.Vehicles[model.Id].Colors[color % model.Colors].Color : Paints[color % Paints.Length];
+
         enum Page { Garage, Paint, Sell, Door, Deal, Loan }
         enum ShopTab { Used, New, Rent }
 
@@ -246,7 +250,7 @@ namespace SimsBabi.Game
             float height = swatches + Row + (loan.IsLoan ? Row + 3f * line : line) + 10f + Row;
             Frame($"{wanted.Name}", height);
             float y = 0f;
-            if (!wanted.IsWork) DrawSwatches(y, color, pick => color = pick);
+            if (!wanted.IsWork) DrawSwatches(y, wanted, color, pick => color = pick);
             y += swatches;
             const float third = (Width - 2f * Pad - 24f) / 3f, quarter = (Width - 2f * Pad - 36f) / 4f;
             for (int i = 0; i < CarLoan.Deposits.Length; i++)
@@ -307,14 +311,15 @@ namespace SimsBabi.Game
             });
         }
 
-        void DrawSwatches(float y, int current, Action<int> onPick)
+        void DrawSwatches(float y, CarModel model, int current, Action<int> onPick)
         {
-            const float step = (Width - 2f * Pad) / Garage.ColorCount, size = 62f;
-            for (int i = 0; i < Garage.ColorCount; i++)
+            const float size = 62f;
+            float step = (Width - 2f * Pad) / model.Colors;
+            for (int i = 0; i < model.Colors; i++)
             {
                 int pick = i;
                 if (i == current) Ui.Box(panel, new Rect(Pad + i * step + (step - size) / 2f - 6f, Header + y + 9f, size + 12f, size + 12f), Ui.Accent, "_rond");
-                Ui.Box(panel, new Rect(Pad + i * step + (step - size) / 2f, Header + y + 15f, size, size), Paints[i], "_rond");
+                Ui.Box(panel, new Rect(Pad + i * step + (step - size) / 2f, Header + y + 15f, size, size), PaintOf(model, i), "_rond");
                 Ui.MakeClickable(Ui.Box(panel, new Rect(Pad + i * step, Header + y, step, Ui.Touch), Color.clear), () => onPick(pick));
             }
         }
@@ -366,7 +371,7 @@ namespace SimsBabi.Game
         void DrawPaint()
         {
             Frame("Repeindre", 112f + Row);
-            DrawSwatches(0f, color, pick => color = pick);
+            DrawSwatches(0f, Garage.Car, color, pick => color = pick);
             bool isNew = color != Garage.Color;
             Button(0f, 112f, Half, "Revenir", Ui.Card, () => Open(Page.Garage));
             Button(Half + 12f, 112f, Half, isNew ? $"Peindre, {Ui.Money(Garage.PaintPrice)}" : "Couleur actuelle", isNew ? Ui.Accent : Ui.Disabled, () =>
@@ -381,7 +386,7 @@ namespace SimsBabi.Game
             Frame($"Vendre ta {Garage.Car.Noun} ?", 100f + Row);
             string problem = Garage.WhyCannotSell();
             Line(0f, Garage.LoanLeft > 0 ? $"Reprise {Ui.Money(Garage.Resale)}, moins {Ui.Money(Garage.LoanLeft)} de crédit. {problem}"
-                : $"Le garage t'en donne {Ui.Money(Garage.Resale)}, payés en liquide. Le permis reste à toi.", 88f);
+                : $"Le garage t'en donne {Ui.Money(Garage.Resale)}, {(Garage.Resale <= client.World.CashRoom ? "en liquide" : "sur La Vague")}. Le permis reste à toi.", 88f);
             Button(0f, 100f, Half, "Non, garder", Ui.Card, () => Open(Page.Garage));
             Button(Half + 12f, 100f, Half, "Vendre", problem == null ? Ui.Red : Ui.Disabled, () =>
             {

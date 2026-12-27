@@ -34,7 +34,6 @@ namespace SimsBabi.Core
     public sealed class Wave
     {
         public const string Slogan = "Ton argent va et vient.";
-        public const int StartCeiling = 300000, VerifiedCeiling = 3000000;
         public const int FeePercent = 1;
         const double GameMinutesPerMinute = GameClock.MinutesPerDay / 60;
         /// <summary>Cinq minutes réelles pour annuler un envoi.</summary>
@@ -57,11 +56,31 @@ namespace SimsBabi.Core
         readonly World world;
         readonly List<WaveEntry> history = new List<WaveEntry>();
         double openedAt, blockedUntil;
-        int nextId = 1, movedThisMonth, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
+        long total;
+        int nextId = 1, gifts, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
 
         public bool IsOpen { get; private set; }
-        public int Balance { get; private set; }
-        public bool IsVerified { get; private set; }
+
+        /// <summary>Tout le solde, sans plafond : c'est lui que l'on affiche et que l'on garde.</summary>
+        public long Total
+        {
+            get => total;
+            private set
+            {
+                total = value;
+                // Ce qui est dépensé l'est d'abord sur son propre argent.
+                gifts = Francs.Sum(Math.Max(0, Math.Min(gifts, total)), 0);
+            }
+        }
+
+        /// <summary>Le solde pour payer et comparer : aucun prix ne dépasse ce qui tient dans un int.</summary>
+        public int Balance => Francs.Sum(total, 0);
+
+        /// <summary>Le solde sans l'argent reçu d'autres joueurs.</summary>
+        public int OwnBalance => Francs.Sum(total, -gifts);
+
+        /// <summary>Le plus haut solde jamais atteint avec son propre argent : c'est lui qui ouvre les maisons de luxe (voir Mansions).</summary>
+        public int Best { get; private set; }
 
         /// <summary>Salaire versé ici plutôt qu'en liquide. L'argent illégal, lui, reste toujours en liquide.</summary>
         public bool GetsSalary { get; private set; }
@@ -81,39 +100,37 @@ namespace SimsBabi.Core
             Desk = new WaveDesk(world);
         }
 
-        public int Ceiling => IsVerified ? VerifiedCeiling : StartCeiling;
-
-        /// <summary>Ce qui peut encore entrer ou être envoyé ce mois-ci.</summary>
-        public int CeilingLeft => Math.Max(0, Ceiling - movedThisMonth);
         public bool IsBlocked => world.Clock.TotalMinutes < blockedUntil;
         public bool IsNew => world.Clock.TotalMinutes < openedAt + NewAccountMinutes;
 
         /// <summary>1 %, arrondi au franc supérieur.</summary>
-        public static int FeeOf(int amount) => (amount * FeePercent + 99) / 100;
+        public static int FeeOf(int amount) => (int)(((long)amount * FeePercent + 99) / 100);
 
         internal void Open()
         {
             IsOpen = true;
             openedAt = world.Clock.TotalMinutes;
+            world.ClaimWaiting();
         }
 
         /// <summary>Au guichet, les échanges ne passent pas dans l'historique un par un.</summary>
         internal void MoveForDesk(int amount)
         {
-            Balance += amount;
+            Total += amount;
             world.Phone.Version++;
         }
 
         internal void CloseDesk(int net, int earned, int customers)
         {
-            Balance -= net;
+            Total -= net;
             if (net != 0) Add(WaveKind.Payment, $"Guichet, {customers} client{(customers > 1 ? "s" : "")}", net);
             if (earned > 0) Add(WaveKind.Received, "Commission d'agent", earned);
         }
 
         WaveEntry Add(WaveKind kind, string label, int amount, int fee = 0, string friendId = "")
         {
-            Balance += amount;
+            Total += amount;
+            Best = Math.Max(Best, OwnBalance);
             var entry = new WaveEntry { id = nextId++, kind = (byte)kind, label = label, amount = amount, fee = fee, at = world.Clock.TotalMinutes, friendId = friendId };
             history.Insert(0, entry);
             if (history.Count > HistoryKept) history.RemoveAt(history.Count - 1);
@@ -121,14 +138,13 @@ namespace SimsBabi.Core
             return entry;
         }
 
-        // ---------------------------------------------------------------- Chez l'agent
+        // ---------------------------------------------------------------- À l'agence
 
         public string WhyCannotDeposit(int amount)
         {
             if (!IsOpen) return "Achète d'abord une puce";
             if (IsBlocked) return "Compte bloqué pour vérification";
             if (amount <= 0 || amount > world.Money) return "Pas assez de liquide";
-            if (amount > CeilingLeft) return $"Plafond du mois : il reste {Francs.Of(CeilingLeft)}";
             return null;
         }
 
@@ -160,8 +176,7 @@ namespace SimsBabi.Core
             smallDeposits += dirty;
             world.Law.AddClues(SmallDepositClues * dirty / SmallDeposit);
             world.TakeCash(amount, dirty);
-            movedThisMonth += amount;
-            Add(WaveKind.Deposit, "Dépôt chez un agent", amount);
+            Add(WaveKind.Deposit, "Dépôt en agence", amount);
             world.Notify($"{Francs.Of(amount)} déposés sur La Vague.");
             return true;
         }
@@ -174,19 +189,15 @@ namespace SimsBabi.Core
                 world.Notify(IsBlocked ? "Compte bloqué pour vérification." : "Solde La Vague insuffisant.");
                 return false;
             }
-            Add(WaveKind.Withdrawal, "Retrait chez un agent", -amount);
+            if (amount > world.CashRoom)
+            {
+                world.Notify($"Pas plus de {Francs.Of(World.CashLimit)} en espèces sur toi.");
+                return false;
+            }
+            Add(WaveKind.Withdrawal, "Retrait en agence", -amount);
             world.Earn(amount);
             world.Notify($"{Francs.Of(amount)} retirés en liquide.");
             return true;
-        }
-
-        /// <summary>Vérification fictive, en agence : aucun vrai document n'est demandé.</summary>
-        public void Verify()
-        {
-            if (!IsOpen || IsVerified) return;
-            IsVerified = true;
-            world.Phone.Version++;
-            world.Notify($"Compte vérifié. Ton plafond passe à {Francs.Of(VerifiedCeiling)} par mois.");
         }
 
         // ---------------------------------------------------------------- Payer et envoyer
@@ -201,14 +212,16 @@ namespace SimsBabi.Core
             return true;
         }
 
+        /// <summary>Un commerçant rend l'argent d'un achat.</summary>
+        internal void Refund(int amount, string label) => Add(WaveKind.Refund, label, amount);
+
         public string WhyCannotSend(int amount)
         {
             if (!IsOpen) return "Achète d'abord une puce";
             if (IsBlocked) return "Compte bloqué pour vérification";
             if (IsNew) return "Compte trop récent : envois possibles après un jour de jeu";
             if (amount <= 0) return "Choisis un montant";
-            if (amount + FeeOf(amount) > Balance) return "Solde insuffisant, frais compris";
-            if (amount > CeilingLeft) return $"Plafond du mois : il reste {Francs.Of(CeilingLeft)}";
+            if (amount > Balance || FeeOf(amount) > Balance - amount) return "Solde insuffisant, frais compris";
             return null;
         }
 
@@ -228,7 +241,6 @@ namespace SimsBabi.Core
         /// <summary>Côté expéditeur. Le serveur crédite l'ami dans le même geste.</summary>
         public WaveEntry Send(int amount, string friendId, string friendName)
         {
-            movedThisMonth += amount;
             int fee = FeeOf(amount);
             return Add(WaveKind.Sent, $"À {friendName}", -amount - fee, fee, friendId);
         }
@@ -236,7 +248,7 @@ namespace SimsBabi.Core
         /// <summary>Côté ami. Toujours gratuit.</summary>
         public void Receive(int amount, string friendId, string friendName)
         {
-            movedThisMonth += amount;
+            gifts += amount;
             Add(WaveKind.Received, $"De {friendName}", amount, 0, friendId);
         }
 
@@ -253,6 +265,7 @@ namespace SimsBabi.Core
         public bool GiveBack(int amount, string friendName)
         {
             if (amount > Balance) return false;
+            gifts = Math.Max(0, gifts - amount);
             Add(WaveKind.Refund, $"Annulé par {friendName}", -amount);
             return true;
         }
@@ -270,10 +283,12 @@ namespace SimsBabi.Core
             world.Phone.Version++;
         }
 
-        internal void Refund(int amount, string label) => Add(WaveKind.Refund, label, amount);
         internal void EarnRide(int amount, string label) => Add(WaveKind.Received, label, amount);
 
-        /// <summary>L'argent d'une tontine ne compte pas dans le plafond du mois.</summary>
+        /// <summary>La caisse d'un commerce, ou son prix de vente.</summary>
+        internal void EarnBusiness(int amount, string label) => Add(WaveKind.Received, label, amount);
+
+        /// <summary>Le pot d'une tontine, ou le prix d'une vente.</summary>
         public void ReceivePot(int amount, string label) => Add(WaveKind.Received, label, amount);
 
         internal void PaySalary(int amount) => Add(WaveKind.Salary, "Salaire", amount);
@@ -354,7 +369,6 @@ namespace SimsBabi.Core
             frontAmount = 0;
         }
 
-        internal void NewMonth() => movedThisMonth = 0;
 
         /// <summary>L'arrestation ferme le commerce et garde ce qui était en route. Le solde, lui, reste.</summary>
         internal void LoseFront()
@@ -371,8 +385,8 @@ namespace SimsBabi.Core
         {
             data.wave = new SaveData.WaveState
             {
-                isOpen = IsOpen, balance = Balance, isVerified = IsVerified, getsSalary = GetsSalary, hasFront = HasFront, openedAt = openedAt,
-                blockedUntil = blockedUntil, nextId = nextId, moved = movedThisMonth, questionDay = questionDay, smallDeposits = smallDeposits,
+                isOpen = IsOpen, balance = Total, best = Best, gifts = gifts, getsSalary = GetsSalary, hasFront = HasFront, openedAt = openedAt,
+                blockedUntil = blockedUntil, nextId = nextId, questionDay = questionDay, smallDeposits = smallDeposits,
                 frontDay = frontDay, frontAmount = frontAmount, middlemanDay = middlemanDay, history = new List<WaveEntry>(history)
             };
             Desk.SaveTo(data.wave);
@@ -382,14 +396,14 @@ namespace SimsBabi.Core
         {
             SaveData.WaveState state = data.wave ?? new SaveData.WaveState();
             IsOpen = state.isOpen;
-            Balance = state.balance;
-            IsVerified = state.isVerified;
+            Total = state.balance;
+            gifts = state.gifts;
+            Best = Math.Max(state.best, OwnBalance);
             GetsSalary = state.getsSalary;
             HasFront = state.hasFront;
             openedAt = state.openedAt;
             blockedUntil = state.blockedUntil;
             nextId = state.nextId;
-            movedThisMonth = state.moved;
             questionDay = state.questionDay;
             smallDeposits = state.smallDeposits;
             frontDay = state.frontDay;

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace SimsBabi.Core
@@ -16,6 +17,10 @@ namespace SimsBabi.Core
 
         public float Hunger, Energy, Hygiene, Fun, Social;
         public int Provisions;
+
+        /// <summary>Ce que le personnage fait de lui-même, selon ses traits. Jamais dans le menu.</summary>
+        public bool IsHabit => Id.StartsWith(HabitPrefix, StringComparison.Ordinal);
+        public const string HabitPrefix = "habitude_";
 
         /// <summary>Un cours : il faut être inscrit à l'université.</summary>
         public bool IsLesson;
@@ -56,11 +61,32 @@ namespace SimsBabi.Core
             Id = "voisin", Name = "Manger chez le voisin", Minutes = 45, Hunger = 55, Social = 10
         };
 
+        /// <summary>La vaisselle que la maisonnée a laissée (voir Household).</summary>
+        public static readonly Activity Dishes = new Activity
+        {
+            Id = "vaisselle", Name = "Fait la vaisselle", Minutes = 20, Outside = false, Energy = -4, Hygiene = -4
+        };
+
+        /// <summary>Deux sorties qui ne se font qu'à deux (voir Love). Leur nom ne dit rien de plus à un ami en visite.</summary>
+        public static readonly Activity Stroll = new Activity
+        {
+            Id = "balade", Name = "Balade au marché", Cost = 2000, Minutes = 90, Hunger = 20, Energy = -8, Fun = 30, Social = 30
+        };
+        public static readonly Activity Cinema = new Activity
+        {
+            Id = "cinema", Name = "Au cinéma", Cost = 6000, Minutes = 150, Hunger = 15, Fun = 55, Social = 25
+        };
+
         public static Activity Find(string id)
         {
+            if (id == Stroll.Id) return Stroll;
+            if (id == Cinema.Id) return Cinema;
+            if (id == Dishes.Id) return Dishes;
             if (id == NeighbourMeal.Id) return NeighbourMeal;
             foreach (Activity activity in All)
                 if (activity.Id == id) return activity;
+            foreach (Trait trait in Trait.All)
+                if (trait.Habit.Id == id) return trait.Habit;
             return null;
         }
     }

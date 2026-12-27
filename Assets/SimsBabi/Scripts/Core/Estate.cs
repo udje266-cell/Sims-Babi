@@ -29,22 +29,39 @@ namespace SimsBabi.Core
         static readonly int[] Areas = { 31, 45, 72, 108 };
         static readonly int[] FurniturePrices = new int[Housing.Count];
 
+        /// <summary>Type et détail (meublé, nuits) d'une demande, dans un seul nombre.</summary>
+        const int DetailStep = 16;
+        public static int Encode(HousingType type, int detail) => (int)type + DetailStep * detail;
+        public static HousingType DecodeType(int value) => (HousingType)(value % DetailStep);
+        public static int DecodeDetail(int value) => value / DetailStep;
+
         /// <summary>Surface en mètres carrés ; une case du plan en fait un.</summary>
         public static int Area(HousingType type) => Areas[(int)type];
         public static int Rooms(HousingType type) => (int)type + 1;
 
-        public static int Price(Commune commune, HousingType type, bool isFurnished) =>
-            commune.Rent(type) * PriceMonths + (isFurnished ? FurniturePrice(type) : 0);
+        public static bool Sells(Commune commune, HousingType type) => commune.Offers(type) || Mansions.Find(commune, type) != null;
+
+        public static int Price(Commune commune, HousingType type, bool isFurnished)
+        {
+            Mansion mansion = Mansions.Find(commune, type);
+            if (mansion != null) return mansion.Price + (isFurnished ? mansion.FurniturePrice : 0);
+            return commune.Rent(type) * PriceMonths + (isFurnished ? FurniturePrice(type) : 0);
+        }
 
         public static int ResaleOf(int price) => (int)(price * (long)ResalePercent / 100);
 
         static int FurniturePrice(HousingType type)
         {
             if (FurniturePrices[(int)type] > 0) return FurniturePrices[(int)type];
+            return FurniturePrices[(int)type] = PriceOf(World.Plan(type, Fitting.Furnished));
+        }
+
+        internal static int PriceOf(World furnished)
+        {
             int total = 0;
-            foreach (Furniture item in World.Plan(type, Fitting.Furnished).Furniture)
+            foreach (Furniture item in furnished.Furniture)
                 if (!item.Included) total += item.Definition.Price;
-            return FurniturePrices[(int)type] = total;
+            return total;
         }
 
         public static int NightPrice(Commune commune, HousingType type) =>
@@ -81,9 +98,10 @@ namespace SimsBabi.Core
         public HousingType MainHousing => IsStaying ? (HousingType)main.housing : Housing;
 
         /// <summary>Un logement de démonstration, meublé ou non : pour les prix et pour la visite avant achat.</summary>
-        public static World Plan(HousingType type, Fitting fitting, Commune commune = null)
+        /// <param name="parts">Niveaux et équipements ; null pour ceux du catalogue.</param>
+        public static World Plan(HousingType type, Fitting fitting, Commune commune = null, HomeParts? parts = null)
         {
-            var plan = new World(Abidjan.City, "", 0) { Commune = commune, Housing = type };
+            var plan = new World(Abidjan.City, "", 0) { Commune = commune, Housing = type, Parts = parts ?? Mansions.PartsOf(commune, type) };
             plan.BuildLot(type, fitting);
             return plan;
         }
@@ -94,7 +112,7 @@ namespace SimsBabi.Core
         public int HomeResale => IsOwner ? Estate.ResaleOf(HomePrice) : 0;
 
         /// <summary>Le notaire refuse l'argent dont l'origine est illégale.</summary>
-        public int BuyingBudget => Funds - DirtyMoney + HomeResale + Math.Max(0, Deposit - Debt);
+        public long BuyingBudget => Wealth - DirtyMoney + HomeResale + Math.Max(0, Deposit - Debt);
 
         /// <summary>Renvoie null si l'achat est possible, sinon la raison.</summary>
         /// <param name="lot">L'adresse précise, dans une cité ; null pour un logement quelque part dans la commune.</param>
@@ -102,10 +120,12 @@ namespace SimsBabi.Core
         {
             if (Law.IsJailed) return "Pas depuis la prison";
             if (IsStaying) return "Termine d'abord ton séjour en résidence";
-            if (!commune.Offers(type)) return "Rien à vendre ici";
+            if (lot != null ? !commune.Offers(type) : !Estate.Sells(commune, type)) return "Rien à vendre ici";
+            Mansion mansion = lot == null ? Mansions.Find(commune, type) : null;
+            if (mansion != null && !IsUnlocked(mansion)) return $"Se débloque à {Francs.Of(mansion.UnlockAt)} sur La Vague";
             if (IsOwner && (lot != null ? lot.Equals(HomeLot) : HomeLot == null && Commune == commune && Housing == type)) return "Tu as déjà ce logement";
             if (IsOwner && Debt > 0) return "Paie d'abord tes factures en retard";
-            int missing = Estate.Price(commune, type, isFurnished) - BuyingBudget;
+            long missing = Estate.Price(commune, type, isFurnished) - BuyingBudget;
             if (missing <= 0) return null;
             return missing <= DirtyMoney ? "Le notaire refuse l'argent sans origine connue" : $"Il manque {Francs.Of(missing)}";
         }
@@ -119,8 +139,10 @@ namespace SimsBabi.Core
                 return false;
             }
             bool isBigger = HasHome && type > Housing;
+            isInDeal = true;
             LeaveHome();
             PayClean(Estate.Price(commune, type, isFurnished), $"Achat, {commune.Name}");
+            EndDeal();
             IsOwner = true;
             HomePrice = Estate.Price(commune, type, false);
             HomeLot = lot;
@@ -188,8 +210,8 @@ namespace SimsBabi.Core
             SaveData place = Save();
             main = new SaveData.Place
             {
-                communeId = place.communeId, housing = place.housing, bill = UtilityBill, furniture = place.furniture, walls = place.walls, floors = place.floors, roof = place.roof,
-                lowestLevel = place.lowestLevel, highestLevel = place.highestLevel
+                communeId = place.communeId, housing = place.housing, bill = UtilityBill, furniture = place.furniture, walls = place.walls, floors = place.floors, roof = place.roof, stairs = place.stairs, lift = place.lift,
+                parts = place.homeParts, lowestLevel = place.lowestLevel, highestLevel = place.highestLevel
             };
             EmptyRooms();
             Settle(commune, type, Fitting.Residence);
@@ -247,8 +269,8 @@ namespace SimsBabi.Core
             {
                 ShowHome(new SaveData
                 {
-                    communeId = home.communeId, housing = home.housing, furniture = home.furniture, walls = home.walls, floors = home.floors, roof = home.roof,
-                    lowestLevel = home.lowestLevel, highestLevel = home.highestLevel
+                    communeId = home.communeId, housing = home.housing, furniture = home.furniture, walls = home.walls, floors = home.floors, roof = home.roof, stairs = home.stairs, lift = home.lift,
+                    homeParts = home.parts, lowestLevel = home.lowestLevel, highestLevel = home.highestLevel
                 });
                 Notify("Ton séjour est fini : te voilà rentré à la maison.");
             }
@@ -265,7 +287,7 @@ namespace SimsBabi.Core
         void LoseMainHome()
         {
             foreach (SaveData.Item item in main.furniture)
-                if (!item.included) Money += FurnitureCatalog.Get(item.id).ResaleValue;
+                if (!item.included) Earn(FurnitureCatalog.Get(item.id).ResaleValue);
             main = new SaveData.Place();
         }
     }

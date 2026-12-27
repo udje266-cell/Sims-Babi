@@ -118,7 +118,7 @@ namespace SimsBabi.Server
         {
             World world = player.Account.World;
             Commune commune = world.City.Find(to);
-            if (commune == null || player.Instance == null || player.District.Commune == Prison) return;
+            if (commune == null || player.Instance == null || !IsOutside(player)) return;
             if (TripOf(player) != null)
             {
                 player.Notify("Termine d'abord ta course ou ta commande en cours.");
@@ -151,7 +151,7 @@ namespace SimsBabi.Server
             World world = player.Account.World;
             // Une cité ou un quartier n'est pas sur sa route : il dépose au centre.
             bool isHome = world.HasHome && world.StreetId == commune.Id;
-            return Roads.Of(commune.Id).ParkNear(isHome ? Doors.Of(street, player.Account.Id) : street.Spawn).Place;
+            return Roads.Of(commune.Id).ParkNear(isHome ? Doors.HomeOf(world, player.Account.Id) : street.Spawn).Place;
         }
 
         void Search(Trip trip)
@@ -412,7 +412,7 @@ namespace SimsBabi.Server
             SendTrip(trip);
         }
 
-        const int HeldMilliseconds = 12000;
+        const int HeldMilliseconds = 20000;
 
         /// <summary>Fait rouler les voitures du jeu, au rythme de l'horloge.</summary>
         void DrivePilots(long now)
@@ -437,12 +437,18 @@ namespace SimsBabi.Server
                 for (; car.Time + Drive.StepMilliseconds <= now; car.Time += Drive.StepMilliseconds)
                 {
                     bool mustBrake = Drive.IsBlockedBy(car.State, car.Model, people);
+                    if (!mustBrake) car.HeldSince = 0;
+                    else if (car.HeldSince == 0) car.HeldSince = car.Time;
+                    // Un joueur immobile sur la chaussée : elle s'efface, sinon la rue se viderait.
+                    if (car.IsTraffic && car.Suspect == null && car.HeldSince > 0 && car.Time - car.HeldSince > HeldMilliseconds)
+                    {
+                        Stop(car);
+                        break;
+                    }
                     float room = RoomAhead(car, out bool isLight);
                     CarState before = car.State;
                     car.Pilot.Advance(ref car.State, car.Model, roads, car.Time, mustBrake, room, isLight);
                     WoroWoro.Hold(ref car.State, before, car.Model, roads);
-                    if (!mustBrake || car.State.Speed != 0f) car.HeldSince = 0;
-                    else if (car.HeldSince == 0) car.HeldSince = car.Time;
                     isRolling = true;
                     // Son client est juste devant : inutile d'aller plus loin.
                     if (car.Trip != null && (car.Trip.Phase == TripPhase.Coming || car.Trip.IsDelivery) && mustBrake && car.State.Speed == 0f && StreetMap.Distance(car.State.Place, PlaceOf(car.Trip.Client.Walk)) < MeetMeters) Stop(car);
@@ -468,9 +474,8 @@ namespace SimsBabi.Server
                 }
                 foreach (Player rider in car.Riders)
                     if (rider != null) rider.Walk = Walk.Standing(car.State.Place, now);
-                // Bloquée avant sa sortie, une voiture de la circulation s'efface. Un joueur immobile sur la chaussée n'arrête pas toute la rue.
-                bool isHeld = car.HeldSince > 0 && now - car.HeldSince > HeldMilliseconds;
-                if (car.IsTraffic && car.Suspect == null && (car.Pilot == null || isHeld) && pilots.Contains(car))
+                // Bloquée avant sa sortie, une voiture de la circulation s'efface.
+                if (car.IsTraffic && car.Suspect == null && car.Pilot == null && pilots.Contains(car))
                 {
                     RemovePilot(car);
                     continue;
@@ -853,7 +858,7 @@ namespace SimsBabi.Server
         {
             bool isLocal = service == Service.WoroWoro;
             Commune commune = player.Account.World.City.Find(to);
-            if (!isLocal && commune == null || !Fares.IsStreet(service) || service > Service.Taxi || player.Instance == null || player.Car != null || player.District.Commune == Prison) return;
+            if (!isLocal && commune == null || !Fares.IsStreet(service) || service > Service.Taxi || player.Instance == null || player.Car != null || !IsOutside(player)) return;
             if (commune == player.District.Commune || TripOf(player) != null) return;
             if (isLocal && (!WoroWoro.IsIn(player.District.Commune.Id) || !TryStop(player, to, out _))) return;
             int price = StreetPrice(player, service, to);
@@ -873,7 +878,7 @@ namespace SimsBabi.Server
         {
             World world = player.Account.World;
             Commune commune = world.City.Find(to);
-            if (commune == null || player.Instance == null || player.District.Commune == Prison) return;
+            if (commune == null || player.Instance == null || !IsOutside(player)) return;
             string from = Area.ParentId(player.District.Commune.Id);
             int price = from == to ? 0 : Fares.Fast(Fares.UriGo(Roads.Between(from, to).Count, world.Clock.HourOfDay, false, Roads.Toll(from, to)));
             string problem = from == to ? "Tu es déjà là-bas" : player.IsChased ? "Pas maintenant : la police te suit" : player.Car != null ? "Descends d'abord de voiture"

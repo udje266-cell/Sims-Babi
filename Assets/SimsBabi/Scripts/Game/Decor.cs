@@ -10,6 +10,7 @@ namespace SimsBabi.Game
 
         public string Ground = "laterite";
         public string[] Buildings = Popular;
+        /// <summary>« voiture_chic » donne une voiture de prestige : réservé à Cocody et au Plateau.</summary>
         public string[] Traffic = { "gbaka", "taxi", "woro", "gbaka" };
 
         /// <summary>Silhouettes des rangs du fond.</summary>
@@ -23,10 +24,10 @@ namespace SimsBabi.Game
                     return new Decor
                     {
                         Ground = "trottoir", Buildings = new[] { "immeuble_a", "immeuble_h", "tour_cuivre", "immeuble_c" },
-                        Skyline = new[] { "loin_tour", "loin_immeuble", "loin_tour" }, Traffic = new[] { "taxi", "voiture", "taxi", "voiture" }
+                        Skyline = new[] { "loin_tour", "loin_immeuble", "loin_tour" }, Traffic = new[] { "taxi", "voiture", "taxi", "voiture_chic" }
                     };
                 case "cocody":
-                    return new Decor { Ground = "herbe", Buildings = Villas, Skyline = new[] { "loin_villa", "loin_arbre", "loin_villa", "loin_arbre" }, Traffic = new[] { "woro", "voiture", "taxi", "woro" } };
+                    return new Decor { Ground = "herbe", Buildings = Villas, Skyline = new[] { "loin_villa", "loin_arbre", "loin_villa", "loin_arbre" }, Traffic = new[] { "woro", "voiture_chic", "taxi", "woro" } };
                 case "bingerville":
                     return new Decor { Ground = "herbe", Buildings = new[] { "maison_n", "arbre", "concession", "maison_s" }, Skyline = new[] { "loin_arbre", "loin_arbre", "loin_villa" } };
                 case "attecoube":

@@ -165,6 +165,9 @@ namespace SimsBabi.Game
 
         // ---------------------------------------------------------------- Laissez-passer
 
+        /// <summary>Un navigateur n'a pas de minuterie en arrière-plan : Task.Delay n'y finirait jamais.</summary>
+        static async Task Pause() => await UnityEngine.Awaitable.WaitForSecondsAsync(PassMilliseconds / 1000f);
+
         public async Task<string> GetTokenAsync(string issuer = null, TimeSpan? expiration = null, string targetUserUri = null, string action = null,
             string channelUri = null, string fromUserUri = null, string realm = null)
         {
@@ -172,7 +175,7 @@ namespace SimsBabi.Game
             var answer = new TaskCompletionSource<string>();
             waiting[ticket] = answer;
             client.Do(ActionKind.AskVoice, $"{action} {fromUserUri} {channelUri}", ticket);
-            await Task.WhenAny(answer.Task, Task.Delay(PassMilliseconds));
+            await Task.WhenAny(answer.Task, Pause());
             waiting.Remove(ticket);
             if (answer.Task.IsCompleted && answer.Task.Result.Length > 0) return answer.Task.Result;
             throw new InvalidOperationException("Le serveur n'a pas donné de laissez-passer.");

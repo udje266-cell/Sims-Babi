@@ -9,7 +9,7 @@ namespace SimsBabi.Game
 {
     /// <summary>
     /// Le téléphone du jeu, tenu à droite de l'écran, dans la maison comme dans la rue.
-    /// Ce fichier : le cadre, l'accueil, les contacts, les messages et les appels. L'argent et le réseau sont dans PhoneMoney.cs.
+    /// Ce fichier : le cadre, l'accueil, les messages et les appels. L'argent et le réseau sont dans PhoneMoney.cs, les contacts dans PhoneNeighbours.cs.
     /// </summary>
     public sealed partial class PhoneScreen
     {
@@ -38,9 +38,11 @@ namespace SimsBabi.Game
         public bool IsOpen => frame.gameObject.activeSelf;
         Phone Phone => world.Phone;
 
+        /// <param name="shapes">Pour photographier les voitures d'UriMotor.</param>
         /// <param name="onTour">Fait visiter un logement avant l'achat : son plan, puis son titre.</param>
-        public PhoneScreen(RectTransform parent, OnlineClient client, VoiceLine voice, Action<World, string> onTour)
+        public PhoneScreen(RectTransform parent, OnlineClient client, VoiceLine voice, Shapes shapes, Action<World, string> onTour)
         {
+            cars = new CarPicture(shapes);
             this.client = client;
             this.voice = voice;
             this.onTour = onTour;
@@ -109,6 +111,9 @@ namespace SimsBabi.Game
             shop.SetActive(false);
         }
 
+        /// <summary>Rend la mémoire des photos.</summary>
+        public void Release() => cars.Release();
+
         void Go(Action next)
         {
             path.Add(next);
@@ -144,8 +149,8 @@ namespace SimsBabi.Game
 
         /// <summary>Ce qui fait refaire la page. Une conversation ne refait que ses lignes, pour garder ce que l'on tape.</summary>
         string State => $"{Phone.Version} {client.FriendsVersion} {client.CircleVersion} {world.Tontine.IsActive} {world.Tontine.RoundsDone} {world.Money} {world.DirtyMoney} {world.StayUntil} {world.Debt} {world.IsOwner} {world.Commune?.Id} "
-            + $"{client.TripVersion} {client.StreetCommuneId} {client.IsDriving} {world.Garage.HasLicence} {world.Garage.Car?.Id} {world.Garage.Rides} {world.Garage.Deliveries} {kitchens?.IsCompleted} "
-            + $"{world.SiteCommune?.Id} {world.SiteStage} {world.WorksUntil} {client.SalesVersion}";
+            + $"{client.TripVersion} {client.StreetCommuneId} {client.IsDriving} {world.Garage.HasLicence} {world.Garage.HasMotor} {world.Garage.IsRented} {world.Garage.Color} {world.Garage.Car?.Id} {world.Garage.Rides} {world.Garage.Deliveries} {kitchens?.IsCompleted} "
+            + $"{world.SiteCommune?.Id} {world.SiteStage} {world.WorksUntil} {world.Extension} {world.MainParts} {world.Wave.Best} {BusinessState} {NeighbourState} {client.SalesVersion}";
 
         public void Tick(GameClock now)
         {
@@ -240,7 +245,8 @@ namespace SimsBabi.Game
                 }
                 count++;
             }
-            App("Contacts", "groupe", new Color(0.33f, 0.36f, 0.46f), ShowContacts);
+            App("Contacts", "groupe", ContactColor, ShowContacts);
+            App("Quartier", "social", QuarterColor, ShowQuarter, false, world.Quarter.Unread);
             App("Téléphone", "telephone", new Color(0.24f, 0.6f, 0.3f), ShowCallers);
             App("Messages", "message", new Color(0.23f, 0.43f, 0.72f), ShowTalks, false, client.Unread);
             App("La Vague", "crabe", ColorOf("vague"), ShowWave);
@@ -249,6 +255,9 @@ namespace SimsBabi.Game
             App("UriGo", "voiture", RideColor, ShowRides, true, client.Trip != null && client.Trip.Service == Service.UriGo ? 1 : 0);
             App("UriDeliver", "colis", MealColor, ShowMeals, true, client.Trip != null && client.Trip.IsDelivery ? 1 : 0);
             App("Immo", "maison", EstateColor, ShowEstate, true);
+            // Rien n'annonce UriMotor avant que le serveur l'ouvre.
+            if (world.Garage.HasMotor) App("UriMotor", "voiture", MotorColor, ShowMotor, true);
+            if (Trades.IsOpen) App("Business", "travail", BusinessColor, ShowBusinesses, true, Troubled());
         }
 
         // ---------------------------------------------------------------- Contacts et appels
@@ -282,12 +291,6 @@ namespace SimsBabi.Game
         static string NumberOf(Friend friend) => friend.HasPhone ? friend.Number : "Pas de puce";
 
         const string NoFriends = "Pas encore d'amis.\nDans la rue, touche un joueur pour le demander en ami.";
-
-        void ShowContacts() => AddContacts("Contacts", new Color(0.33f, 0.36f, 0.46f), NoFriends, NumberOf, friend => friend.State == FriendState.Online ? "En ligne" : "", friend =>
-        {
-            chosenId = friend.Id;
-            Go(ShowContact);
-        });
 
         void ShowContact()
         {

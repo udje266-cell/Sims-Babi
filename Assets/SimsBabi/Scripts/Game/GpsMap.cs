@@ -5,6 +5,8 @@ using SimsBabi.Core.Online;
 using UnityEngine;
 using UnityEngine.UI;
 
+using Spot = SimsBabi.Core.Online.Spot;
+
 namespace SimsBabi.Game
 {
     /// <summary>La carte entière d'une commune, en plein écran : on la glisse, on la grossit, et l'on touche un lieu pour y aller.</summary>

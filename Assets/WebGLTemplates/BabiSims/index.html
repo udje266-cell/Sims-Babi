@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#231f20">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>{{{ PRODUCT_NAME }}}</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #231f20; color: #fff; font-family: system-ui, sans-serif; touch-action: none; -webkit-user-select: none; user-select: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+  .voile { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; text-align: center; padding: 24px; box-sizing: border-box; background: #231f20; }
+  .voile h1 { margin: 0; font-size: 40px; }
+  .voile p { margin: 0; font-size: 19px; color: #c9c6d1; max-width: 34em; }
+  #barre { width: min(420px, 70vw); height: 12px; border-radius: 6px; background: #4a4651; overflow: hidden; }
+  #plein { width: 0; height: 100%; background: #6ddc37; }
+  button { font: 600 22px system-ui, sans-serif; padding: 18px 44px; border: 0; border-radius: 22px; background: #6ddc37; color: #1b1b1b; }
+  [hidden] { display: none !important; }
+  #debout { display: none; z-index: 2; }
+  @media (orientation: portrait) and (pointer: coarse) { #debout { display: flex; } }
+</style>
+</head>
+<body>
+<canvas id="unity-canvas" tabindex="-1"></canvas>
+<div class="voile" id="attente">
+  <h1>{{{ PRODUCT_NAME }}}</h1>
+  <div id="barre"><div id="plein"></div></div>
+  <p id="texte">Chargement…</p>
+  <button id="jouer" hidden>Jouer</button>
+</div>
+<div class="voile" id="debout"><h1>Tourne ton téléphone</h1><p>Le jeu se joue à l'horizontale.</p></div>
+<script src="Build/{{{ LOADER_FILENAME }}}"></script>
+<script>
+  const by = id => document.getElementById(id);
+  const isPhone = matchMedia('(pointer: coarse)').matches;
+  const config = {
+    dataUrl: 'Build/{{{ DATA_FILENAME }}}',
+    frameworkUrl: 'Build/{{{ FRAMEWORK_FILENAME }}}',
+    codeUrl: 'Build/{{{ CODE_FILENAME }}}',
+    streamingAssetsUrl: 'StreamingAssets',
+    companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+    productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+    productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+    // Un écran de téléphone a trop de points pour son processeur graphique.
+    devicePixelRatio: Math.min(window.devicePixelRatio || 1, isPhone ? 1.5 : 2),
+  };
+
+  // Plein écran à l'horizontale : le navigateur ne l'accepte qu'après un appui. L'iPhone le refuse, le jeu marche quand même.
+  async function fill() {
+    try {
+      await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      await screen.orientation.lock('landscape');
+    } catch (error) { }
+  }
+
+  createUnityInstance(by('unity-canvas'), config, part => { by('plein').style.width = 100 * part + '%'; })
+    .then(() => {
+      if (!isPhone) { by('attente').remove(); return; }
+      by('barre').hidden = true;
+      by('texte').hidden = true;
+      by('jouer').hidden = false;
+      by('jouer').onclick = () => { fill(); by('attente').remove(); };
+    })
+    .catch(error => {
+      console.error(error);
+      by('barre').hidden = true;
+      by('texte').textContent = "Le jeu n'a pas pu démarrer. Recharge la page, ou essaie avec une version récente de Chrome ou de Safari.";
+    });
+</script>
+</body>
+</html>

@@ -54,7 +54,7 @@ namespace SimsBabi.Server
         {
             Kiosk kiosk = CounterOf(player);
             if (kiosk != null && kiosk.IsWaveAgent) return true;
-            player.Notify("Va voir un agent La Vague.");
+            player.Notify("Va dans une agence La Vague.");
             return false;
         }
 
@@ -86,9 +86,6 @@ namespace SimsBabi.Server
                 case ActionKind.BuyCredit:
                     bool withWave = action.Text == "vague";
                     if (world.Phone.HasSim && (withWave || IsAtAgency(player, world.Phone.Sim.Operator))) world.Phone.BuyCredit(action.Value, withWave);
-                    return true;
-                case ActionKind.VerifyWave:
-                    if (IsAtAgency(player)) world.Wave.Verify();
                     return true;
                 case ActionKind.Deposit:
                     if (IsAtAgent(player) && world.Wave.Deposit(action.Value)) PayAgent(player, action.Value);
@@ -192,7 +189,7 @@ namespace SimsBabi.Server
         void AskMoney(Player player, string id, int amount)
         {
             Account friend = FriendWithPhone(player, id);
-            if (friend == null || amount <= 0 || amount > Wave.VerifiedCeiling || !IsCalm(player) || !player.Account.World.Phone.UseApp()) return;
+            if (friend == null || amount <= 0 || !IsCalm(player) || !player.Account.World.Phone.UseApp()) return;
             Deliver(player, friend, $"Tu peux m'envoyer {Francs.Of(amount)} sur La Vague ?", amount);
         }
 
@@ -353,7 +350,6 @@ namespace SimsBabi.Server
             Wave wave = me.World.Wave;
             string problem = wave.WhyCannotSend(amount);
             if (problem == null && wave.IsRepeat(id, amount)) problem = "Cet envoi vient de partir";
-            if (problem == null && With(friend, world => world.Wave.CeilingLeft) < amount) problem = $"{friend.Name} a atteint son plafond du mois";
             if (problem != null)
             {
                 player.Notify($"{problem}.");

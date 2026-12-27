@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using SimsBabi.Core;
+using SimsBabi.Core.Online;
 
 namespace SimsBabi.Server
 {
@@ -10,6 +11,10 @@ namespace SimsBabi.Server
         public int Number;
         public readonly List<Player> Players = new List<Player>();
         public readonly List<Officer> Officers = new List<Officer>();
+        public readonly List<Inmate> Inmates = new List<Inmate>();
+        public readonly List<RemotePlayer> Clerks = new List<RemotePlayer>();
+        public long NextPolice, NextClerk, NextTraffic;
+
         public readonly List<Car> Cars = new List<Car>();
 
         /// <summary>Chauffeurs et clients gérés par le jeu.</summary>
@@ -17,7 +22,9 @@ namespace SimsBabi.Server
 
         /// <summary>Maisons montrées, par parcelle (Plots.Of). Leur habitant peut être rentré chez lui.</summary>
         public readonly Dictionary<int, Player> Houses = new Dictionary<int, Player>();
-        public long NextPolice, NextTraffic;
+
+        /// <summary>Commerces des joueurs, sur les mêmes parcelles que les maisons.</summary>
+        public readonly Dictionary<int, StreetShop> Shops = new Dictionary<int, StreetShop>();
     }
 
     /// <summary>
