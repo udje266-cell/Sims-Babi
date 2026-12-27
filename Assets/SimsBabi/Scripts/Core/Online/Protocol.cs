@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 21;
+        public const int Version = 23;
         public const int MaxPacketBytes = 16 * 1024;
         /// <summary>Longueur du prénom, et du nom de famille.</summary>
         public const int MaxNameLength = 14;
@@ -259,6 +259,14 @@ namespace SimsBabi.Core.Online
         PlantCrop, WaterGarden, Harvest,
         /// <summary>Laissez-passer pour la voix. Text = « login » ou « join », une espace, l'adresse du joueur, une espace, celle du salon ; Number = le ticket.</summary>
         AskVoice,
+        /// <summary>Quitter son travail sans en prendre un autre.</summary>
+        QuitJob,
+        /// <summary>Text = commerce (BusinessKind), et pour l'achat une espace puis la commune.</summary>
+        BuyBusiness, SellBusiness,
+        /// <summary>Number = la formule, puis 1 pour prendre un gérant et 0 pour s'en passer.</summary>
+        SetBusiness, SetManager,
+        /// <summary>Devant le commerce : vider la caisse, remplir la réserve (Number = jours), régler un ennui, agrandir.</summary>
+        CollectBusiness, StockBusiness, FixBusiness, UpgradeBusiness,
     }
 
     /// <summary>Du serveur vers le téléphone.</summary>
@@ -481,6 +489,12 @@ namespace SimsBabi.Core.Online
             foreach (SaveData.Item item in broken) Add(Protocol.Encode(item.At(), FurnitureCatalog.Get(item.id).IsHung ? 1 : 0));
             Add((byte)data.wishes.Count);
             foreach (SaveData.WishState wish in data.wishes) Add(wish.id).Add(wish.done);
+            Add((byte)(data.hasBusinesses ? 1 : 0)).Add((byte)data.businesses.Count);
+            foreach (Business business in data.businesses)
+            {
+                Add(business.kindId).Add(business.communeId).Add((byte)business.level).Add((byte)business.option).Add(business.till).Add((byte)business.stock);
+                Add(business.visitDay).Add(business.optionDay).Add((byte)business.trouble).Add(business.troubleDay).Add((byte)(business.hasManager ? 1 : 0)).Add(business.lastProfit).Add(business.totalProfit);
+            }
             return this;
         }
 
@@ -513,7 +527,7 @@ namespace SimsBabi.Core.Online
             SaveData.WaveState wave = data.wave;
             Add((byte)((wave.isOpen ? 1 : 0) | (wave.getsSalary ? 2 : 0) | (wave.hasFront ? 4 : 0) | (wave.hasDesk ? 8 : 0)));
             Add(wave.deskServed).Add((byte)wave.deskTrust).Add(wave.deskEarned);
-            Add(wave.balance).Add(wave.best).Add(wave.frontDay).Add(wave.frontAmount).Add(wave.middlemanDay);
+            Add(wave.balance).Add(wave.best).Add(wave.gifts).Add(wave.frontDay).Add(wave.frontAmount).Add(wave.middlemanDay);
             writer.Write(wave.openedAt);
             writer.Write(wave.blockedUntil);
             Add((byte)wave.history.Count);
@@ -575,6 +589,8 @@ namespace SimsBabi.Core.Online
         {
             Add((byte)facade.Plot).Add(facade.Id);
             if (facade.Id.Length == 0) return this;
+            Add(facade.BusinessId);
+            if (facade.IsBusiness) return Add(facade.Name);
             HouseGrid house = facade.House;
             Add(facade.Name).Add((byte)house.Width).Add((byte)house.Height).Add((byte)house.HighestLevel).Add(house.Roof).Add(house.Floors.Count);
             foreach (Cell cell in house.Floors) Add(Protocol.Encode(cell, house.IsRoom(cell) ? 0 : 1));
@@ -719,6 +735,13 @@ namespace SimsBabi.Core.Online
                 data.furniture.Add(new SaveData.Item { x = cell.X, y = cell.Y, level = cell.Level, rotation = Protocol.DecodeExtra(place), broken = true });
             }
             for (int count = Byte(); count > 0; count--) data.wishes.Add(new SaveData.WishState { id = Text(), done = Int() });
+            data.hasBusinesses = Byte() == 1;
+            for (int count = Byte(); count > 0; count--)
+                data.businesses.Add(new Business
+                {
+                    kindId = Text(), communeId = Text(), level = Byte(), option = Byte(), till = Int(), stock = Byte(), visitDay = Int(), optionDay = Int(),
+                    trouble = Byte(), troubleDay = Int(), hasManager = Byte() == 1, lastProfit = Int(), totalProfit = Int()
+                });
             return data;
         }
 
@@ -777,7 +800,7 @@ namespace SimsBabi.Core.Online
             {
                 isOpen = (flags & 1) != 0, getsSalary = (flags & 2) != 0, hasFront = (flags & 4) != 0, hasDesk = (flags & 8) != 0,
                 deskServed = Int(), deskTrust = Byte(), deskEarned = Int(),
-                balance = Int(), best = Int(), frontDay = Int(), frontAmount = Int(), middlemanDay = Int(), openedAt = reader.ReadDouble(), blockedUntil = reader.ReadDouble()
+                balance = Int(), best = Int(), gifts = Int(), frontDay = Int(), frontAmount = Int(), middlemanDay = Int(), openedAt = reader.ReadDouble(), blockedUntil = reader.ReadDouble()
             };
             for (int count = Byte(); count > 0; count--)
                 data.wave.history.Add(new WaveEntry
@@ -841,7 +864,9 @@ namespace SimsBabi.Core.Online
         {
             var facade = new Facade { Plot = Byte(), Id = Text() };
             if (facade.Id.Length == 0) return facade;
+            facade.BusinessId = Text();
             facade.Name = Text();
+            if (facade.IsBusiness) return facade;
             var house = new HouseGrid(Byte(), Byte()) { HighestLevel = Byte(), Roof = Byte() };
             for (int count = Int(); count > 0; count--)
             {

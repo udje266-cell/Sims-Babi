@@ -8,10 +8,11 @@ namespace SimsBabi.Game
 {
     /// <summary>
     /// Devant une porte de la rue : qui habite là, et ce qu'on peut faire. Un ami fait entrer, un inconnu se demande en ami.
+    /// Devant le commerce d'un joueur : son nom, et la gestion si c'est le sien.
     /// </summary>
     public sealed class DoorMenu
     {
-        const float Width = 640f, Row = 104f, Header = 112f, PillWidth = 300f, PillHeight = 72f, SignHeight = 2.4f;
+        const float Width = 640f, Row = 104f, Header = 112f, PillWidth = 300f, ShopPillWidth = 400f, PillHeight = 72f, SignHeight = 2.4f, ShopSignHeight = 3.1f;
         const float ReachMeters = 3f;
         const int MaxRows = 4;
 
@@ -24,14 +25,26 @@ namespace SimsBabi.Game
         }
 
         readonly OnlineClient client;
-        readonly RectTransform pill, panel;
-        readonly Text pillText;
+        readonly RectTransform pill, shopPill, panel;
+        readonly Text pillText, shopText;
+        readonly System.Action<string> openBusiness;
+
+        /// <summary>Le commerce devant lequel on se tient, ou null.</summary>
+        Facade shop;
         readonly List<Resident> residents = new List<Resident>();
         string drawn = "";
 
-        public DoorMenu(Transform parent, OnlineClient client)
+        /// <param name="openBusiness">Ouvre son commerce sur le téléphone.</param>
+        public DoorMenu(Transform parent, OnlineClient client, System.Action<string> openBusiness)
         {
             this.client = client;
+            this.openBusiness = openBusiness;
+            shopPill = Ui.Capsule(parent, Vector2.zero, Vector2.zero, new Vector2(ShopPillWidth, PillHeight), "Commerce");
+            shopPill.pivot = new Vector2(0.5f, 0f);
+            Ui.Icon(shopPill, new Rect(22f, 16f, 40f, 40f), "travail", Ui.GoldEdge);
+            shopText = Ui.Label(shopPill, new Rect(74f, 0f, ShopPillWidth - 86f, PillHeight), "", Ui.Small);
+            Ui.MakeClickable(Ui.Box(shopPill, new Rect(0f, -10f, ShopPillWidth, Ui.Touch), Color.clear), OpenShop);
+            shopPill.gameObject.SetActive(false);
             pill = Ui.Capsule(parent, Vector2.zero, Vector2.zero, new Vector2(PillWidth, PillHeight), "Porte");
             pill.pivot = new Vector2(0.5f, 0f);
             Ui.Icon(pill, new Rect(22f, 16f, 40f, 40f), "maison", Ui.GoldEdge);
@@ -53,6 +66,7 @@ namespace SimsBabi.Game
         public void Tick(Camera view, float labelScale)
         {
             residents.Clear();
+            shop = null;
             MapPoint door = default;
             if (client.Me != null && !client.World.Law.IsJailed) door = FindResidents();
             bool isOpen = panel.gameObject.activeSelf;
@@ -60,13 +74,30 @@ namespace SimsBabi.Game
             else if (isOpen && drawn != State) Draw();
             bool isShown = residents.Count > 0 && !panel.gameObject.activeSelf;
             if (pill.gameObject.activeSelf != isShown) pill.gameObject.SetActive(isShown);
+            if (shopPill.gameObject.activeSelf != (shop != null)) shopPill.gameObject.SetActive(shop != null);
+            if (shop != null)
+            {
+                bool isMine = shop.Id == client.PlayerId;
+                shopText.text = isMine ? "Mon commerce" : $"{BusinessKind.Find(shop.BusinessId)?.Trade}, à {Protocol.FirstName(shop.Name)}";
+                Follow(shopPill, ShopPillWidth, door, view, labelScale, ShopSignHeight);
+            }
             if (!isShown) return;
 
             pillText.text = residents.Count > 1 ? $"{residents.Count} voisins ici" : residents[0].IsMe ? "Chez toi" : $"Chez {Protocol.FirstName(residents[0].Name)}";
-            Vector3 screen = view.WorldToScreenPoint(new Vector3(door.X, SignHeight, door.Y));
-            float x = Mathf.Clamp(screen.x * labelScale, PillWidth / 2f + Ui.Margin, Ui.Width - PillWidth / 2f - Ui.Margin);
+            Follow(pill, PillWidth, door, view, labelScale);
+        }
+
+        static void Follow(RectTransform sign, float width, MapPoint door, Camera view, float labelScale, float height = SignHeight)
+        {
+            Vector3 screen = view.WorldToScreenPoint(new Vector3(door.X, height, door.Y));
+            float x = Mathf.Clamp(screen.x * labelScale, width / 2f + Ui.Margin, Ui.Width - width / 2f - Ui.Margin);
             float y = Mathf.Clamp(screen.y * labelScale, 340f, Ui.Height - 350f);
-            pill.anchoredPosition = new Vector2(x, y);
+            sign.anchoredPosition = new Vector2(x, y);
+        }
+
+        void OpenShop()
+        {
+            if (shop != null && shop.Id == client.PlayerId) openBusiness(shop.BusinessId);
         }
 
         /// <summary>Les habitants de la porte la plus proche, s'il y en a une à portée.</summary>
@@ -84,6 +115,12 @@ namespace SimsBabi.Game
                 nearest = door;
             }
             if (reach >= ReachMeters) return nearest;
+            foreach (Facade house in client.Facades.Values)
+            {
+                if (!house.IsBusiness || StreetMap.Distance(Plots.Of(street)[house.Plot].Door, nearest) > 0.6f) continue;
+                shop = house;
+                return nearest;
+            }
 
             void Add(string id, string name, Friend friend, bool isMe)
             {
@@ -92,7 +129,8 @@ namespace SimsBabi.Game
                 residents.Add(new Resident { Id = id, Name = name, Friend = friend, IsMe = isMe });
             }
             if (client.World.Commune?.Id == street.CommuneId) Add(client.PlayerId, client.Me.Name, null, true);
-            foreach (Facade house in client.Facades.Values) Add(house.Id, house.Name, client.FindFriend(house.Id), false);
+            foreach (Facade house in client.Facades.Values)
+                if (!house.IsBusiness) Add(house.Id, house.Name, client.FindFriend(house.Id), false);
             foreach (Friend friend in client.Friends)
                 if (friend.HomeId == street.CommuneId) Add(friend.Id, friend.Name, friend, false);
             foreach (RemotePlayer player in client.Players.Values)
@@ -104,7 +142,7 @@ namespace SimsBabi.Game
         MapPoint DoorOf(StreetMap street, string id)
         {
             foreach (Facade house in client.Facades.Values)
-                if (house.Id == id) return Plots.Of(street)[house.Plot].Door;
+                if (house.Id == id && !house.IsBusiness) return Plots.Of(street)[house.Plot].Door;
             return Doors.Of(street, id);
         }
 

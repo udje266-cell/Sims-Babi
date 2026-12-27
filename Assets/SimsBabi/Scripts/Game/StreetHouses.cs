@@ -5,10 +5,13 @@ using UnityEngine;
 
 namespace SimsBabi.Game
 {
-    /// <summary>Les maisons des joueurs, chacune sur sa parcelle : portes fermées et toit posé, vues de la rue.</summary>
+    /// <summary>Les maisons des joueurs, chacune sur sa parcelle : portes fermées et toit posé, vues de la rue. Leurs commerces aussi.</summary>
     public sealed class StreetHouses : MonoBehaviour
     {
         const float Overhang = 0.8f;
+
+        /// <summary>Taille des dix bâtiments « commerce_ », la même pour tous (Outils/blender/commerces.py).</summary>
+        const float ShopWidth = 10f, ShopDepth = 8f;
 
         sealed class Built
         {
@@ -49,10 +52,37 @@ namespace SimsBabi.Game
             foreach (KeyValuePair<int, Facade> entry in client.Facades)
             {
                 if (houses.ContainsKey(entry.Key) || entry.Key >= plots.Count) continue;
-                GameObject house = Build(entry.Value.House, plots[entry.Key]);
+                GameObject house = entry.Value.IsBusiness ? BuildShop(entry.Value.BusinessId, plots[entry.Key]) : Build(entry.Value.House, plots[entry.Key]);
                 street.ShowHouse(plots[entry.Key], house);
                 houses.Add(entry.Key, new Built { Facade = entry.Value, Object = house });
             }
+        }
+
+        GameObject BuildShop(string kindId, Plot plot)
+        {
+            float scale = Mathf.Min(1f, plot.Width / ShopWidth, plot.Depth / ShopDepth);
+            GameObject shop = Place("Commerce", plot);
+            var body = new GameObject("Bâtiment");
+            body.transform.SetParent(shop.transform, false);
+            body.transform.localScale = Vector3.one * scale;
+            body.transform.localPosition = new Vector3(0f, 0f, (ShopDepth * scale - plot.Depth) / 2f);
+            shapes.AddModel(body.transform, "commerce_" + kindId, Vector3.zero);
+            if (kindId == "lavage") shapes.AddModel(body.transform, "karite", new Vector3(-3.1f, 0.06f, 0.2f), 180f);
+            if (kindId == "gbakas")
+            {
+                shapes.AddModel(body.transform, "gbaka", new Vector3(-3.3f, 0.06f, 0.5f));
+                shapes.AddModel(body.transform, "gbaka_b", new Vector3(-0.2f, 0.06f, 0.9f));
+            }
+            return shop;
+        }
+
+        GameObject Place(string label, Plot plot)
+        {
+            var place = new GameObject(label);
+            place.transform.SetParent(transform, false);
+            place.transform.localPosition = new Vector3(plot.X, 0f, plot.Y);
+            place.transform.localRotation = Quaternion.Euler(0f, plot.Yaw, 0f);
+            return place;
         }
 
         GameObject Build(HouseGrid grid, Plot plot)
@@ -67,10 +97,7 @@ namespace SimsBabi.Game
             }
             float scale = Mathf.Min(1f, Mathf.Min(plot.Width / (maxX - minX + Overhang), plot.Depth / (maxY - minY + Overhang)));
 
-            var house = new GameObject("Maison");
-            house.transform.SetParent(transform, false);
-            house.transform.localPosition = new Vector3(plot.X, 0f, plot.Y);
-            house.transform.localRotation = Quaternion.Euler(0f, plot.Yaw, 0f);
+            GameObject house = Place("Maison", plot);
             for (int level = 0; level <= grid.HighestLevel; level++)
             {
                 var builder = new MeshBuilder();

@@ -34,7 +34,7 @@ Les autres n'ont que leur jardin et leurs étages.
 
 ## Déblocage
 
-Une maison s'ouvre quand le solde La Vague a atteint une fois **le quart de son prix** : 12,5 millions pour la première, 187,5 pour la dernière. Une fois ouverte, elle le reste.
+Une maison s'ouvre quand le solde La Vague a atteint une fois **le quart de son prix** : 12,5 millions pour la première, 187,5 pour la dernière. L'argent reçu d'autres joueurs ne compte pas, comme pour les business. Une fois ouverte, elle le reste.
 
 ## Agrandir sa maison
 

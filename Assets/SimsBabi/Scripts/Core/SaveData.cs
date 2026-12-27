@@ -60,6 +60,8 @@ namespace SimsBabi.Core
         {
             public bool isOpen, getsSalary, hasFront, hasDesk;
             public int deskServed, deskTrust = 50, deskEarned;
+            /// <summary>Part du solde reçue d'autres joueurs.</summary>
+            public int gifts;
             public int balance, best, nextId = 1, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
             public double openedAt, blockedUntil;
             public List<WaveEntry> history = new List<WaveEntry>();
@@ -126,6 +128,10 @@ namespace SimsBabi.Core
         public int[] freeUsed = new int[3];
         public WaveState wave = new WaveState();
         public GarageState garage = new GarageState();
+
+        /// <summary>Les commerces du joueur, et s'il a le droit d'en acheter (voir Businesses).</summary>
+        public bool hasBusinesses;
+        public List<Business> businesses = new List<Business>();
 
         /// <summary>Courses pas encore rangées et derniers reçus (voir Bag).</summary>
         public List<BagItem> bag = new List<BagItem>();
