@@ -62,6 +62,9 @@ namespace SimsBabi.Core
         public int DirtyMoney { get; private set; }
 
         /// <summary>Tout ce que le joueur peut dépenser là où La Vague est acceptée.</summary>
+        /// <summary>Tout ce qu'il a, à afficher ; Funds s'arrête à ce qu'un prix peut atteindre.</summary>
+        public long Wealth => Money + (Wave.IsBlocked ? 0L : Wave.Total);
+
         public int Funds => Francs.Sum(Money, Wave.IsBlocked ? 0 : Wave.Balance);
         public int Provisions { get; private set; }
 

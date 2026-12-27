@@ -84,7 +84,7 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Ce que l'on peut dépenser : le liquide, et le solde La Vague quand il y en a un.</summary>
-        string Pockets => world.Wave.Balance > 0 ? $"Avec La Vague : {Ui.Money(world.Funds)}" : $"En poche : {Ui.Money(world.Money)}";
+        string Pockets => world.Wave.Balance > 0 ? $"Avec La Vague : {Ui.Money(world.Wealth)}" : $"En poche : {Ui.Money(world.Money)}";
 
         static float WindowWidth => Mathf.Min(1380f, Ui.Width - 2f * Ui.Margin);
         static float ContentWidth => WindowWidth - 2f * Pad;

@@ -1387,17 +1387,26 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
-        public void VeryRichPlayer_NeverSeesANegativeBudget()
+        public void VeryRichPlayer_HasNoCeilingOnLaVague()
         {
             Commune abobo = Abidjan.City.Find("abobo");
             World world = Rich(4500000);
             Assert.IsTrue(world.BuyHome(abobo, HousingType.TwoRooms, true));
             for (int i = 0; i < 4; i++) world.EarnSale(700000000, "Vente");
-            Assert.AreEqual(int.MaxValue, world.Wave.Balance);
-            Assert.AreEqual(int.MaxValue, world.Funds);
-            Assert.AreEqual(int.MaxValue, world.BuyingBudget);
+            long total = world.Wave.Total;
+            Assert.GreaterOrEqual(total, 2800000000);
+            Assert.AreEqual(int.MaxValue, world.Funds, "les prix se comparent sans devenir négatifs");
+            Assert.Greater(world.BuyingBudget, total);
+            // Au-delà de deux milliards, dépenser et recevoir comptent toujours au franc près.
+            Assert.IsTrue(world.TryPay(1000000 + world.Money, "Test"));
+            Assert.IsTrue(world.Wave.Total + world.Money < total);
+            world.EarnSale(700000000, "Vente");
+            Assert.Greater(world.Wave.Total, total);
+            total = world.Wave.Total;
+            World again = World.Load(Abidjan.City, world.Save(), 1);
+            Assert.AreEqual(total, again.Wave.Total, "la partie enregistrée garde tout");
             Assert.IsTrue(world.BuyHome(Abidjan.City.Find("yopougon"), HousingType.TwoRooms, true));
-            Assert.Greater(world.Funds, 2000000000);
+            Assert.Greater(world.Wave.Total, 2147483647L);
         }
 
         [Test]
@@ -1405,7 +1414,7 @@ namespace SimsBabi.Core.Tests
         {
             Commune abobo = Abidjan.City.Find("abobo");
             World world = Rich(4500000);
-            int budget = world.BuyingBudget, price = Estate.Price(abobo, HousingType.TwoRooms, true);
+            int budget = (int)world.BuyingBudget, price = Estate.Price(abobo, HousingType.TwoRooms, true);
             Assert.IsTrue(world.BuyHome(abobo, HousingType.TwoRooms, true));
             Assert.AreEqual(budget - price, world.Funds, "caution rendue, prix payé");
             Assert.IsTrue(world.IsOwner);

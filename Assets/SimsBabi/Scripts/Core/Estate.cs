@@ -112,7 +112,7 @@ namespace SimsBabi.Core
         public int HomeResale => IsOwner ? Estate.ResaleOf(HomePrice) : 0;
 
         /// <summary>Le notaire refuse l'argent dont l'origine est illégale.</summary>
-        public int BuyingBudget => Francs.Sum(Funds - DirtyMoney, HomeResale, Math.Max(0, Deposit - Debt));
+        public long BuyingBudget => Wealth - DirtyMoney + HomeResale + Math.Max(0, Deposit - Debt);
 
         /// <summary>Renvoie null si l'achat est possible, sinon la raison.</summary>
         /// <param name="lot">L'adresse précise, dans une cité ; null pour un logement quelque part dans la commune.</param>
@@ -125,7 +125,7 @@ namespace SimsBabi.Core
             if (mansion != null && !IsUnlocked(mansion)) return $"Se débloque à {Francs.Of(mansion.UnlockAt)} sur La Vague";
             if (IsOwner && (lot != null ? lot.Equals(HomeLot) : HomeLot == null && Commune == commune && Housing == type)) return "Tu as déjà ce logement";
             if (IsOwner && Debt > 0) return "Paie d'abord tes factures en retard";
-            int missing = Estate.Price(commune, type, isFurnished) - BuyingBudget;
+            long missing = Estate.Price(commune, type, isFurnished) - BuyingBudget;
             if (missing <= 0) return null;
             return missing <= DirtyMoney ? "Le notaire refuse l'argent sans origine connue" : $"Il manque {Francs.Of(missing)}";
         }

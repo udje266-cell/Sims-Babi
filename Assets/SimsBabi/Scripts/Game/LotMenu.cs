@@ -90,7 +90,7 @@ namespace SimsBabi.Game
             return found;
         }
 
-        string State => $"{World.Money} {World.DirtyMoney} {World.Wave.Balance} {World.HasSite} {World.IsOwner} {World.IsStaying}";
+        string State => $"{World.Money} {World.DirtyMoney} {World.Wave.Total} {World.HasSite} {World.IsOwner} {World.IsStaying}";
 
         void Draw()
         {
@@ -137,7 +137,7 @@ namespace SimsBabi.Game
             Line(open.IsLand ? "Terrain" : "Prix", Ui.Money(price), Ui.GoldEdge);
             if (open.IsLand) Line("Travaux, en 4 fois", Ui.Money(Works.Spent(commune, type, BuildStage.Finished) - price));
             else if (World.IsOwner) Line("Reprise du mien", "−" + Ui.Money(World.HomeResale), Ui.Gain);
-            Line("J'ai", Ui.Money(open.IsLand ? World.Funds - World.DirtyMoney : World.BuyingBudget));
+            Line("J'ai", Ui.Money(open.IsLand ? World.Wealth - World.DirtyMoney : World.BuyingBudget));
 
             string problem = open.IsLand ? World.WhyCannotBuyLand(commune, type) : World.WhyCannotBuyHome(commune, type, isFurnished, open);
             string warning = problem ?? (!isSure ? null : open.IsLand ? "Tu gardes ton logement pendant les travaux." : World.IsOwner ? "L'agence reprend ton logement actuel, meubles compris." : "Tes meubles actuels sont revendus et ta caution t'est rendue.");

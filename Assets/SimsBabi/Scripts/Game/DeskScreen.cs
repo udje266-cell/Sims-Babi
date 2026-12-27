@@ -81,7 +81,7 @@ namespace SimsBabi.Game
                 Ui.Label(box.transform, new Rect(18f, 42f, tile - 26f, 48f), value, 32, color);
             }
             Tile(0, "En liquide", Ui.Money(world.Money - world.DirtyMoney));
-            Tile(1, "Sur La Vague", Ui.Money(world.Wave.Balance));
+            Tile(1, "Sur La Vague", Ui.Money(world.Wave.Total));
             Tile(2, "Commission", Ui.Money(desk.Earned), Ui.Gain);
             Tile(3, "Confiance", $"{desk.Trust} %", desk.Trust < 30 ? Ui.Warning : Color.white);
 

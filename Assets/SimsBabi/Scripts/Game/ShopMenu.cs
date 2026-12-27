@@ -351,7 +351,7 @@ namespace SimsBabi.Game
                 Ui.Tab(panel, new Rect(18f, payment, 190f, Ui.Touch), "Liquide", !withWave, () => withWave = false);
                 Ui.Tab(panel, new Rect(216f, payment, 230f, Ui.Touch), "La Vague", withWave, () => withWave = true, "qr");
             }
-            int balance = withWave ? wave.Balance : client.World.Money;
+            long balance = withWave ? wave.Total : client.World.Money;
             bool isEnough = balance >= total;
             Ui.Label(panel, new Rect(460f, payment, 412f, 48f), $"{(withWave ? "Solde" : "En poche")} : {Ui.Money(balance)}", Ui.Small, isEnough ? Ui.Muted : Ui.Warning, TextAnchor.MiddleRight);
             BagRoom(new Rect(460f, payment + 46f, 412f, 44f));

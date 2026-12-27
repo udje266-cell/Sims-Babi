@@ -8,9 +8,9 @@ namespace SimsBabi.Core
     {
         static readonly NumberFormatInfo Numbers = new NumberFormatInfo { NumberGroupSeparator = "\u00A0", NumberDecimalDigits = 0 };
 
-        /// <summary>Additionne sans jamais devenir négatif : un joueur très riche s'arrête au plus grand nombre possible.</summary>
+        /// <summary>Additionne sans jamais devenir négatif : sert aux prix et aux comparaisons, qui tiennent dans un int. Le solde de La Vague, lui, n'a pas de plafond (Wave.Total).</summary>
         public static int Sum(long a, long b, long c = 0) => (int)Math.Max(int.MinValue, Math.Min(int.MaxValue, a + b + c));
 
-        public static string Of(int amount) => amount.ToString("N0", Numbers) + "\u00A0F";
+        public static string Of(long amount) => amount.ToString("N0", Numbers) + "\u00A0F";
     }
 }

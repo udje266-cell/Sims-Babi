@@ -391,7 +391,7 @@ namespace SimsBabi.Game
             if (builder.Active)
             {
                 hint.text = builder.Hint;
-                buildMoney.text = Ui.Money(world.Funds);
+                buildMoney.text = Ui.Money(world.Wealth);
                 Show(placing, builder.Tool == BuildTool.Buy);
                 if (builder.Tool == BuildTool.Buy) confirm.color = builder.Problem == null ? Ui.Accent : Ui.Disabled;
                 DrawShades();

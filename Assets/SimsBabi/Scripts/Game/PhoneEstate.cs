@@ -39,7 +39,7 @@ namespace SimsBabi.Game
         Offer offer;
 
         bool IsStayTab => estateTab == StayTab;
-        int EstateBudget => IsStayTab ? world.Funds : world.BuyingBudget;
+        long EstateBudget => IsStayTab ? world.Wealth : world.BuyingBudget;
 
         static string PhotoOf(HousingType type, bool furnished) => $"logement_{(int)type}_{(furnished ? "meuble" : "vide")}";
         internal static string ShortLabel(HousingType type) => type == HousingType.Studio ? "Studio" : Housing.Label(type);

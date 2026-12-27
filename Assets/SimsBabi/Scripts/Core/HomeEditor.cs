@@ -330,10 +330,11 @@ namespace SimsBabi.Core
 
         void Pay(Edit edit, int price, string label = "Travaux")
         {
-            int cash = Money, wave = Wave.Balance, dirty = DirtyMoney;
+            int cash = Money, dirty = DirtyMoney;
+            long wave = Wave.Total;
             if (edit.LandPrice > 0) PayClean(price, label);
             else TryPay(price, label);
-            edit.Paid = new Payment { Cash = cash - Money, Wave = wave - Wave.Balance, Dirty = dirty - DirtyMoney };
+            edit.Paid = new Payment { Cash = cash - Money, Wave = (int)(wave - Wave.Total), Dirty = dirty - DirtyMoney };
         }
 
         void Refund(Payment paid)

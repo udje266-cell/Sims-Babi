@@ -48,7 +48,7 @@ namespace SimsBabi.Game
         /// <summary>Largeur utile de l'écran : 1200 sur une tablette, 1600 en 16:9, 2000 sur un téléphone allongé.</summary>
         public static float Width => Height * Screen.safeArea.width / Screen.height;
 
-        public static string Money(int amount) => Core.Francs.Of(amount);
+        public static string Money(long amount) => Core.Francs.Of(amount);
 
         /// <summary>Canevas en paysage : la hauteur vaut toujours 900 unités, la largeur suit l'écran.</summary>
         public static RectTransform CreateRoot(GameObject host)

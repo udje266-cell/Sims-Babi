@@ -144,7 +144,7 @@ namespace SimsBabi.Game
             PriceLine(ref y, "Arrivée", rideTo.Name);
             string reason = Fares.Reason(hour);
             if (reason.Length > 0) PriceLine(ref y, "Compris dans le prix", reason, Ui.GoldEdge);
-            PriceLine(ref y, "J'ai", Ui.Money(ridesWithWave ? Wave.Balance : world.Money));
+            PriceLine(ref y, "J'ai", Ui.Money(ridesWithWave ? Wave.Total : world.Money));
             Ui.Label(page, new Rect(Pad + 6f, y + 6f, Column - 12f, 80f), "Tu paies à l'arrivée. Tes amis peuvent monter avec toi.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
             bool canPay = world.CanPay(total, ridesWithWave);
             Ui.Button(page, new Rect(Pad, Bottom, Column, Ui.Touch), canPay ? $"Commander, {Ui.Money(total)}" : ridesWithWave ? "Solde insuffisant" : "Pas assez de liquide", canPay ? Ui.Accent : Ui.Disabled, () =>

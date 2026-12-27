@@ -87,7 +87,7 @@ Relevés sur Jumia Côte d'Ivoire le 26 déc. 2026 (canapé : page gardée du 23
 
 Construire une piscine : à partir de 5,5 millions en béton, 8,5 à débordement, 9,5 en miroir ; entretien à partir de 60 000 F par mois ([Aqahom](https://aqahom.com/prix-piscine-abidjan/), sans date). L'écart entre une maison avec et sans piscine est bien plus grand dans les annonces, parce que le terrain et le quartier changent aussi.
 
-Au-dessus : des villas de 1,3 à 4,5 milliards à la Riviera Golf. Le jeu s'arrête avant, car il compte l'argent jusqu'à 2,1 milliards.
+Au-dessus : des villas de 1,3 à 4,5 milliards à la Riviera Golf. Le jeu s'arrête avant : un prix ne peut pas dépasser 2,1 milliards. Le solde de La Vague, lui, n'a pas de plafond.
 
 ## Façades
 

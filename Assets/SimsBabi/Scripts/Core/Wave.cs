@@ -56,22 +56,28 @@ namespace SimsBabi.Core
         readonly World world;
         readonly List<WaveEntry> history = new List<WaveEntry>();
         double openedAt, blockedUntil;
-        int nextId = 1, balance, gifts, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
+        long total;
+        int nextId = 1, gifts, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
 
         public bool IsOpen { get; private set; }
-        public int Balance
+
+        /// <summary>Tout le solde, sans plafond : c'est lui que l'on affiche et que l'on garde.</summary>
+        public long Total
         {
-            get => balance;
+            get => total;
             private set
             {
-                balance = value;
+                total = value;
                 // Ce qui est dépensé l'est d'abord sur son propre argent.
-                gifts = Math.Max(0, Math.Min(gifts, balance));
+                gifts = Francs.Sum(Math.Max(0, Math.Min(gifts, total)), 0);
             }
         }
 
+        /// <summary>Le solde pour payer et comparer : aucun prix ne dépasse ce qui tient dans un int.</summary>
+        public int Balance => Francs.Sum(total, 0);
+
         /// <summary>Le solde sans l'argent reçu d'autres joueurs.</summary>
-        public int OwnBalance => Balance - gifts;
+        public int OwnBalance => Francs.Sum(total, -gifts);
 
         /// <summary>Le plus haut solde jamais atteint avec son propre argent : c'est lui qui ouvre les maisons de luxe (voir Mansions).</summary>
         public int Best { get; private set; }
@@ -110,20 +116,20 @@ namespace SimsBabi.Core
         /// <summary>Au guichet, les échanges ne passent pas dans l'historique un par un.</summary>
         internal void MoveForDesk(int amount)
         {
-            Balance = Francs.Sum(Balance, amount);
+            Total += amount;
             world.Phone.Version++;
         }
 
         internal void CloseDesk(int net, int earned, int customers)
         {
-            Balance -= net;
+            Total -= net;
             if (net != 0) Add(WaveKind.Payment, $"Guichet, {customers} client{(customers > 1 ? "s" : "")}", net);
             if (earned > 0) Add(WaveKind.Received, "Commission d'agent", earned);
         }
 
         WaveEntry Add(WaveKind kind, string label, int amount, int fee = 0, string friendId = "")
         {
-            Balance = Francs.Sum(Balance, amount);
+            Total += amount;
             Best = Math.Max(Best, OwnBalance);
             var entry = new WaveEntry { id = nextId++, kind = (byte)kind, label = label, amount = amount, fee = fee, at = world.Clock.TotalMinutes, friendId = friendId };
             history.Insert(0, entry);
@@ -379,7 +385,7 @@ namespace SimsBabi.Core
         {
             data.wave = new SaveData.WaveState
             {
-                isOpen = IsOpen, balance = Balance, best = Best, gifts = gifts, getsSalary = GetsSalary, hasFront = HasFront, openedAt = openedAt,
+                isOpen = IsOpen, balance = Total, best = Best, gifts = gifts, getsSalary = GetsSalary, hasFront = HasFront, openedAt = openedAt,
                 blockedUntil = blockedUntil, nextId = nextId, questionDay = questionDay, smallDeposits = smallDeposits,
                 frontDay = frontDay, frontAmount = frontAmount, middlemanDay = middlemanDay, history = new List<WaveEntry>(history)
             };
@@ -390,7 +396,7 @@ namespace SimsBabi.Core
         {
             SaveData.WaveState state = data.wave ?? new SaveData.WaveState();
             IsOpen = state.isOpen;
-            Balance = state.balance;
+            Total = state.balance;
             gifts = state.gifts;
             Best = Math.Max(state.best, OwnBalance);
             GetsSalary = state.getsSalary;

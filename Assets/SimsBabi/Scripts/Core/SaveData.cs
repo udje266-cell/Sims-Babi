@@ -133,7 +133,8 @@ namespace SimsBabi.Core
             public int deskServed, deskTrust = 50, deskEarned;
             /// <summary>Part du solde reçue d'autres joueurs.</summary>
             public int gifts;
-            public int balance, best, nextId = 1, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
+            public long balance;
+            public int best, nextId = 1, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
             public double openedAt, blockedUntil;
             public List<WaveEntry> history = new List<WaveEntry>();
         }

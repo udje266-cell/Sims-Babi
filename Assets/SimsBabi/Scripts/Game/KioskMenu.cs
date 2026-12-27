@@ -136,14 +136,14 @@ namespace SimsBabi.Game
                 return;
             }
             float half = (Inside - 12f) / 2f;
-            void Balance(float x, string label, int amount)
+            void Balance(float x, string label, long amount)
             {
                 Image tile = Ui.Box(panel, new Rect(x, Header + 4f, half, 96f), Ui.Card);
                 Ui.Label(tile.transform, new Rect(20f, 6f, half - 30f, 38f), label, Ui.Small, Ui.Muted);
                 Ui.Label(tile.transform, new Rect(20f, 42f, half - 30f, 48f), Ui.Money(amount), Ui.Heading);
             }
             Balance(Pad, "En espèces", world.Money);
-            Balance(Pad + half + 12f, "Sur La Vague", wave.Balance);
+            Balance(Pad + half + 12f, "Sur La Vague", wave.Total);
             bool isDeposit = tab == 0;
             Ui.Tab(panel, new Rect(Pad, Header + 112f, half, Ui.Touch), "Déposer", isDeposit, () => Choose(0));
             Ui.Tab(panel, new Rect(Pad + half + 12f, Header + 112f, half, Ui.Touch), "Retirer", !isDeposit, () => Choose(1));

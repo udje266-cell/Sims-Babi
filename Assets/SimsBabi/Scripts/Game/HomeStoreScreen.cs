@@ -160,7 +160,7 @@ namespace SimsBabi.Game
         public void Tick()
         {
             if (!IsOpen) return;
-            money.text = Ui.Money(world.Funds);
+            money.text = Ui.Money(world.Wealth);
             foreach (KeyValuePair<Text, int> price in prices) price.Key.color = price.Value <= world.Funds ? Ui.Gain : Ui.Warning;
         }
     }
