@@ -50,13 +50,16 @@ namespace SimsBabi.Game
         static byte Any<T>(List<T> list, System.Random random) => (byte)random.Next(list.Count);
 
         /// <summary>Crée le personnage, l'habille et le renvoie avec son lecteur d'animations.</summary>
-        public static ClipPlayer Create(PlayerLook look, Transform parent, Shapes shapes, bool isPortrait = false, float hideBeyond = 0f)
+        /// <param name="child">Un enfant ou un adolescent du jeu ; null pour un adulte. Le bébé a son modèle (voir SimView).</param>
+        public static ClipPlayer Create(PlayerLook look, Transform parent, Shapes shapes, bool isPortrait = false, float hideBeyond = 0f, Child child = null, bool isInUniform = false)
         {
             int sex = look.Sex % 2;
             string model = "Modeles/" + Skeletons[sex];
             GameObject body = UnityEngine.Object.Instantiate(Resources.Load<GameObject>(model), parent, false);
             body.name = Skeletons[sex];
-            body.AddComponent<Person>().Initialize(look, shapes, isPortrait, hideBeyond);
+            var person = body.AddComponent<Person>();
+            person.SetChild(child, isInUniform);
+            person.Initialize(look, shapes, isPortrait, hideBeyond);
             return new ClipPlayer(body, model);
         }
     }

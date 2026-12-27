@@ -25,6 +25,10 @@ namespace SimsBabi.Core
         /// <summary>Un mot ou un geste tendre à la place (voir Love).</summary>
         internal LoveAct Act { get; set; }
 
+        /// <summary>S'occuper d'un enfant, une fois devant lui (voir Family).</summary>
+        internal CareAct Care { get; private set; }
+        internal Child Child { get; private set; }
+
         /// <summary>Vrai si l'habitant a décidé seul ; un ordre du joueur passe alors devant.</summary>
         public bool Autonomous { get; private set; }
 
@@ -40,6 +44,11 @@ namespace SimsBabi.Core
         public static SimOrder Do(Activity activity, bool autonomous = false, Neighbour company = null) =>
             new SimOrder { Kind = OrderKind.Activity, Activity = activity, Autonomous = autonomous, Company = company };
 
+        internal static SimOrder Tend(SimAgent child, CareAct act) => new SimOrder { Kind = OrderKind.Talk, Other = child, Care = act, Child = child.Child };
+
+        /// <summary>Arrivé devant l'enfant : l'ordre devient le geste lui-même.</summary>
+        internal SimOrder Started() => new SimOrder { Kind = OrderKind.Activity, Activity = Care.Activity, Care = Care, Child = Child };
+
         internal static SimOrder Work() => new SimOrder { Kind = OrderKind.Work };
     }
 
@@ -51,6 +60,9 @@ namespace SimsBabi.Core
 
         /// <summary>Le parent ou le voisin qui habite ici, ou null.</summary>
         public Neighbour Housemate;
+
+        /// <summary>L'enfant de la maison, ou null.</summary>
+        public Child Child;
 
         /// <summary>Joueur en visite et son apparence ; vide et null pour l'habitant et le voisin.</summary>
         public string Id = "";
@@ -110,7 +122,8 @@ namespace SimsBabi.Core
         int shownNextLevel;
         int shownQueue;
 
-        public string Name { get; }
+        readonly string name;
+        public string Name => Child != null ? Child.Name : name;
         public Needs Needs { get; }
 
         /// <summary>Joueur en visite ; vide pour l'habitant et le voisin de passage.</summary>
@@ -121,6 +134,13 @@ namespace SimsBabi.Core
         /// <summary>Le parent ou le voisin qui habite ici, géré par le jeu ; null pour les autres.</summary>
         public Neighbour Housemate { get; }
         public bool IsHousemate => Housemate != null;
+
+        /// <summary>L'enfant de la maison, géré par le jeu ; null pour les autres.</summary>
+        public Child Child { get; }
+        public bool IsChild => Child != null;
+
+        /// <summary>Vit ici, mais ce n'est pas un joueur : il ne paie rien et ne reçoit pas de message.</summary>
+        bool IsOfTheHouse => IsHousemate || IsChild;
 
         /// <summary>Partie du visiteur, sur le serveur : c'est lui qui paie et qui reçoit les messages.</summary>
         internal World Own { get; }
@@ -154,7 +174,7 @@ namespace SimsBabi.Core
         public bool IsMoving { get; private set; }
 
         /// <summary>Présent dans la maison.</summary>
-        public bool IsHome => State != SimState.Away && (IsGuest || IsVisitor || IsHousemate || !world.IsOutside);
+        public bool IsHome => State != SimState.Away && (IsGuest || IsVisitor || IsOfTheHouse || !world.IsOutside);
 
         /// <summary>Voisin de passage : il discute et se promène, mais ne se sert pas des meubles.</summary>
         public bool IsGuest { get; }
@@ -165,24 +185,25 @@ namespace SimsBabi.Core
         public float Mood => Math.Max(0f, Math.Min(100f, Needs.Mood + world.DecorBonus + (IsResident ? world.Feelings.Points : 0f)));
 
         /// <summary>Le joueur, chez lui.</summary>
-        bool IsResident => !IsGuest && !IsVisitor && !IsHousemate;
+        bool IsResident => !IsGuest && !IsVisitor && !IsOfTheHouse;
 
         /// <summary>Les émotions de celui qui joue ce personnage ; null pour un voisin du jeu.</summary>
-        Feelings Feelings => IsGuest || IsHousemate ? null : (Own ?? world).Feelings;
+        Feelings Feelings => IsGuest || IsOfTheHouse ? null : (Own ?? world).Feelings;
 
         /// <summary>Case vers laquelle il fait un pas, ou sa case actuelle.</summary>
         public Cell NextCell => State == SimState.Walking && pathIndex < path.Count ? path[pathIndex] : Cell;
 
         public bool IsAsleep => State == SimState.Using && Current.Furniture.Definition.Pose == UsePose.Lie;
 
-        internal SimAgent(World world, string name, Cell cell, bool isGuest, World own = null, Housemate housemate = null)
+        internal SimAgent(World world, string name, Cell cell, bool isGuest, World own = null, Housemate housemate = null, Child child = null)
         {
+            Child = child;
             Housemate = housemate?.Person;
             IsGuest = isGuest;
             Own = own;
             this.world = world;
-            Name = name;
-            Needs = own != null ? own.Player.Needs : housemate != null ? housemate.Needs : new Needs();
+            this.name = name;
+            Needs = own != null ? own.Player.Needs : housemate != null ? housemate.Needs : child != null ? child.Needs : new Needs();
             Cell = cell;
             X = cell.X;
             Y = cell.Y;
@@ -300,6 +321,12 @@ namespace SimsBabi.Core
                 Household.KeepAlive(Needs);
                 GoToWork();
             }
+            else if (IsChild)
+            {
+                Needs.Decay(minutes / 60f * (IsHome ? 1f : AwayDecay));
+                world.Family.KeepSafe(Child);
+                if (State != SimState.Away && world.Family.GoesToSchool(Child)) LeaveForSchool();
+            }
 
             switch (State)
             {
@@ -318,6 +345,25 @@ namespace SimsBabi.Core
             Trade trade = world.Household.TradeOf(Housemate);
             float hour = world.Clock.HourOfDay;
             if (State != SimState.Away && world.Clock.IsWorkDay && LastWorkDay != world.Clock.Day && trade.IsOpenAt(hour)) LeaveForWork((trade.Until - hour) * 60f);
+        }
+
+        void LeaveForSchool()
+        {
+            world.Family.OnSchoolStarts(Child);
+            queue.Clear();
+            StopCurrent();
+            Current = SimOrder.Do(CareAct.School);
+            State = SimState.Away;
+            awayMinutes = world.Family.MinutesOfSchool;
+        }
+
+        /// <summary>Un adulte s'occupe de lui : il reste là, et joue ou écoute avec lui.</summary>
+        void Join(Activity together)
+        {
+            if (together == null || Child.Stage == ChildStage.Baby) return;
+            queue.Clear();
+            StopCurrent();
+            Begin(SimOrder.Do(together));
         }
 
         void Idle(float minutes)
@@ -353,7 +399,7 @@ namespace SimsBabi.Core
             if (order.Kind == OrderKind.Activity)
             {
                 // Celui qui habite ici paie ses sorties de sa poche.
-                if (!IsHousemate && !world.TrySpend(order.Activity.Cost))
+                if (!IsOfTheHouse && !world.TrySpend(order.Activity.Cost))
                 {
                     Fail("Pas assez d'argent.");
                     return;
@@ -406,7 +452,7 @@ namespace SimsBabi.Core
             }
         }
 
-        SimAgent Visitor => IsVisitor || IsHousemate ? this : null;
+        SimAgent Visitor => IsVisitor || IsOfTheHouse ? this : null;
 
         /// <summary>Cases d'où se servir du meuble, sans celles des autres quand il en reste.</summary>
         List<Cell> FreeCells(Furniture furniture)
@@ -529,6 +575,11 @@ namespace SimsBabi.Core
                     else if (TalkCells(other).Contains(Cell))
                     {
                         FaceTowards(other);
+                        if (Current.Care != null)
+                        {
+                            BeginCare(other);
+                            break;
+                        }
                         State = SimState.Talking;
                         SayTopic();
                     }
@@ -544,6 +595,15 @@ namespace SimsBabi.Core
             }
         }
 
+        void BeginCare(SimAgent child)
+        {
+            Current = Current.Started();
+            awayMinutes = Current.Activity.Minutes;
+            State = SimState.Busy;
+            child.Join(Current.Care.Together);
+            child.FaceTowards(this);
+        }
+
         /// <summary>Dehors, on trouve toujours des toilettes. Dans la rue, manger reste au joueur ; au travail et en sortie, on se dépanne.</summary>
         void KeepGoingOutside()
         {
@@ -555,6 +615,7 @@ namespace SimsBabi.Core
         {
             awayMinutes -= minutes;
             if (State == SimState.Away) KeepGoingOutside();
+            if (Current.Child != null) world.FindBody(Current.Child)?.HoldStill();
             if (awayMinutes > 0f) return;
 
             SimOrder done = Current;
@@ -566,6 +627,13 @@ namespace SimsBabi.Core
                 Cell = HomeTemplate.Entrance;
                 X = Cell.X;
                 Y = Cell.Y;
+            }
+            if (IsChild)
+            {
+                if (done.Activity == CareAct.School) world.Family.OnSchoolDone(Child);
+                else done.Activity.ApplyTo(Needs);
+                if (done.Activity == CareAct.DoingHomework) world.Family.OnStudied(Child);
+                return;
             }
             if (IsHousemate)
             {
@@ -586,6 +654,11 @@ namespace SimsBabi.Core
                 Needs[NeedType.Social] += 20f;
                 world.OnWorkDayDone();
             }
+            else if (done.Care != null)
+            {
+                done.Activity.ApplyTo(Needs);
+                world.Family.OnCared(done.Care, done.Child);
+            }
             else world.OnActivityDone(done.Activity, done.Company);
         }
 
@@ -603,7 +676,7 @@ namespace SimsBabi.Core
             int payable = (int)unpaidIncome;
             if (payable > 0)
             {
-                if (!IsHousemate) (Own ?? world).Earn(payable);
+                if (!IsOfTheHouse) (Own ?? world).Earn(payable);
                 unpaidIncome -= payable;
             }
 
@@ -666,7 +739,7 @@ namespace SimsBabi.Core
             other.Needs[NeedType.Fun] += LaughFun;
         }
 
-        bool IsFunny => IsHousemate ? Housemate.Is("drole") : IsGuest ? world.Neighbours.Of(this).Neighbour.Is("drole") : (Own ?? world).Traits.Has("drole");
+        bool IsFunny => IsHousemate ? Housemate.Is("drole") : IsChild ? Child.Has("drole") : IsGuest ? world.Neighbours.Of(this).Neighbour.Is("drole") : (Own ?? world).Traits.Has("drole");
 
         void HoldStill()
         {
@@ -682,7 +755,7 @@ namespace SimsBabi.Core
 
         void Fail(string message)
         {
-            bool tellPlayer = !Current.Autonomous && !IsHousemate;
+            bool tellPlayer = !Current.Autonomous && !IsOfTheHouse;
             StopCurrent();
             if (tellPlayer) (Own ?? world).Notify(message);
         }
@@ -704,7 +777,7 @@ namespace SimsBabi.Core
 
             var pose = new SimPose
             {
-                Name = Name, IsGuest = IsGuest, Housemate = Housemate, Id = Id, Look = Look, State = State, Level = Cell.Level, NextLevel = nextLevel, Queued = queue.Count, Facing = Facing, Walk = new Walk(points.ToArray(), now)
+                Name = Name, IsGuest = IsGuest, Housemate = Housemate, Child = Child, Id = Id, Look = Look, State = State, Level = Cell.Level, NextLevel = nextLevel, Queued = queue.Count, Facing = Facing, Walk = new Walk(points.ToArray(), now)
             };
             if (Current?.Activity != null) pose.Activity = Current.Activity.Id;
             for (int i = 0; i < world.Furniture.Count; i++)

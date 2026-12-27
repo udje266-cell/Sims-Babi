@@ -87,6 +87,9 @@ namespace SimsBabi.Core
             return poses;
         }
 
+        /// <summary>Le même enfant, au même âge : en grandissant, il change de personnage.</summary>
+        static bool IsSame(Child one, Child other) => one == null || other == null ? one == other : one.Slot == other.Slot && one.Stage == other.Stage;
+
         /// <summary>Reprend les habitants envoyés par le serveur. Un habitant déjà affiché garde son objet.</summary>
         public void ShowPoses(bool outside, List<SimPose> poses)
         {
@@ -95,9 +98,9 @@ namespace SimsBabi.Core
             sims.Clear();
             foreach (SimPose pose in poses)
             {
-                SimAgent sim = before.Find(agent => agent.IsGuest == pose.IsGuest && agent.Id == pose.Id && agent.Housemate == pose.Housemate && (agent == Player || agent.Name == pose.Name));
+                SimAgent sim = before.Find(agent => agent.IsGuest == pose.IsGuest && agent.Id == pose.Id && agent.Housemate == pose.Housemate && IsSame(agent.Child, pose.Child) && (agent == Player || agent.Name == pose.Name));
                 if (sim == null)
-                    sim = new SimAgent(this, pose.Name, HomeTemplate.Entrance, pose.IsGuest, null, pose.Housemate != null ? Household.Find(pose.Housemate) ?? new Housemate { Person = pose.Housemate } : null)
+                    sim = new SimAgent(this, pose.Name, HomeTemplate.Entrance, pose.IsGuest, null, pose.Housemate != null ? Household.Find(pose.Housemate) ?? new Housemate { Person = pose.Housemate } : null, pose.Child)
                     {
                         Id = pose.Id, Look = pose.Look
                     };

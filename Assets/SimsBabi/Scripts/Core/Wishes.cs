@@ -125,6 +125,10 @@ namespace SimsBabi.Core
                 Measure = w => w.Love.Stage == LoveStage.Married ? 1 : 0, CanCome = w => w.Love.IsOpen && w.Love.Stage >= LoveStage.Engaged },
             new Wish { Id = "changer_idees", Text = "Me changer les idées au maquis", Icon = "fete", Theme = WishTheme.Party, Cause = "Après votre rupture",
                 Deed = "maquis", CanCome = w => w.Love.IsOpen },
+            new Wish { Id = "histoire", Text = "Lire une histoire à un enfant", Icon = "etudes", Theme = WishTheme.Home, Cause = "Après son arrivée",
+                Deed = "enfant_lire", CanCome = w => w.Family.HasLittleOnes },
+            new Wish { Id = "devoirs", Text = "Aider deux fois aux devoirs", Icon = "etudes", Theme = WishTheme.Home, Cause = "Après le bulletin",
+                Deed = "enfant_devoirs", Target = 2, CanCome = w => w.Family.HasPupils },
         };
 
         /// <summary>Un ami que l'on n'a pas vu depuis tant de jours manque au personnage.</summary>

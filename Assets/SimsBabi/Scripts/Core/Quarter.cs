@@ -6,7 +6,9 @@ namespace SimsBabi.Core
     /// <summary>Le rang sert dans les paquets et les sauvegardes : on ajoute à la fin.</summary>
     public enum NewsKind : byte { Friends, Quarrel, Peace, NewTrade, Engaged, Married,
         /// <summary>L'histoire du joueur avec A : ensemble, fiancés, mariés, séparés (voir Love).</summary>
-        Together, Betrothed, Wed, Parted }
+        Together, Betrothed, Wed, Parted,
+        /// <summary>Le joueur et A ont accueilli un enfant (voir Family).</summary>
+        NewChild }
 
     /// <summary>Une nouvelle du quartier : elle concerne un ou deux voisins.</summary>
     public sealed class QuarterNews
@@ -37,6 +39,7 @@ namespace SimsBabi.Core
                     case NewsKind.Betrothed: return $"{A.Name} et toi, vous allez vous marier.";
                     case NewsKind.Wed: return $"{A.Name} et toi, vous êtes mariés.";
                     case NewsKind.Parted: return $"{A.Name} et toi, vous n'êtes plus ensemble.";
+                    case NewsKind.NewChild: return $"{A.Name} et toi, vous avez accueilli un enfant.";
                     default: return $"{pair} se sont mariés.";
                 }
             }
@@ -446,6 +449,7 @@ namespace SimsBabi.Core
         {
             if (world.PendingEvent != null && world.PendingEvent.Id == LifeEvents.MovingIn) return world.Household.Fill(text);
             if (world.PendingEvent != null && LifeEvents.IsLove(world.PendingEvent)) return world.Love.Fill(text);
+            if (world.PendingEvent != null && Family.IsFamily(world.PendingEvent)) return world.Family.Fill(text);
             bool isWedding = world.PendingEvent != null && world.PendingEvent.Id == LifeEvents.Wedding;
             int a = isWedding ? groom : askA, b = isWedding ? bride : askB;
             if (a < 0 || b < 0) return text;

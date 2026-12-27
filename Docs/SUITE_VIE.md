@@ -8,6 +8,53 @@
 - Étape 4 (un quartier qui vit) : compilée et testée, elle aussi. Écrans jamais vus dans le jeu lancé.
 - Étape 5 (vivre à plusieurs) : compilée et testée. Écrans jamais vus dans le jeu lancé.
 - Étape 6 (l'amour) : compilée et testée. Écrans et gestes jamais vus dans le jeu lancé.
+- Étape 7 (les enfants) : compilée et testée. Écrans, uniformes et bébé jamais vus dans le jeu lancé ; les corps ont été vus en images, hors du jeu.
+
+## Étape 7 : ce qui est écrit
+
+- `Core/Child.cs` : le bébé, l'enfant, l'adolescent, et les gestes du joueur (`CareAct`). `Child.Person` est toujours mineur (`IsAdult` à faux) et n'entre dans aucune liste de voisins ou de famille adulte.
+- `Core/Family.cs` : arrivée, âge, école, devoirs, traits, nounou, dépenses et événements.
+- `SimAgent.Child` : l'enfant dans la maison. Il mange, dort, joue et part à l'école tout seul ; le bébé reste dans son lit. Il n'utilise ni gaz, ni piscine, ni douche. `SimOrder.Tend` envoie le joueur vers lui.
+- `LifeEvents` : sept événements `enfant_…`. Sans réponse, c'est le premier choix gratuit, toujours sans conséquence.
+- `Serveur/Children.cs` : `PlanBaby` et `AdoptChild` sont ignorées sans un mot si le compte n'est pas adulte. Le prénom passe par le filtre des autres noms.
+- `Game/ChildBody.cs` : proportions, visage et tenues. Le bébé est un modèle à part (`Outils/blender/bebe.py`), toujours en grenouillère. Images : `Outils/Uma/enfants.py`.
+- `Game/HouseholdPanel.cs` : la section « Les enfants » de « Ma maisonnée », et une fiche par enfant. On l'ouvre aussi en touchant l'enfant.
+- `Protocol.Version` = 32. Une ancienne sauvegarde s'ouvre sans enfant.
+- Tests : `Tests/FamilyTests.cs` pour les règles, `Serveur.Tests/FamilyTests.cs` pour le serveur.
+
+Ce qui ne change pas, pour protéger les joueurs :
+
+- un enfant n'est jamais dans l'amour : les règles et le serveur refusent, même une action fabriquée ;
+- la naissance et l'adoption demandent un compte adulte. Rien ne naît entre deux joueurs. Le petit cousin est ouvert à tous ;
+- un enfant ne meurt pas et n'est jamais en danger : ses besoins ne descendent pas sous 25 sur 100 ;
+- pas de punition violente : on félicite, ou on parle calmement. Le bain est dit, jamais montré.
+
+Choix proposés, que le créateur peut changer :
+
+- trois enfants au plus, petit cousin compris ;
+- bébé 5 jours de jeu, enfant 14 jours, puis adolescent pour toujours. Seuls comptent les jours passés connecté et chez soi ;
+- pour un bébé à deux : un compagnon du jeu qui vit ici. On lui en parle une fois par jour, il peut répondre « pas encore ». Trois jours d'attente ;
+- adoption : seul ou en couple, 75 000 F de dossier, quatre jours, un bébé ou un enfant ;
+- petit cousin : la famille appelle, ou le joueur propose. Il garde son prénom et peut rentrer chez ses parents ;
+- un « Lit bébé » pour un bébé, un vrai lit pour les autres. Un enfant qui grandit sans lit dort sur une natte et ne chasse personne ;
+- école du lundi au vendredi, de 7 h 30 à 16 h, sauf en juillet et en août. Rentrée en septembre. Notes de 5 à 20 ;
+- un trait à chaque nouvel âge, puis un troisième une semaine après, selon les soins les plus fréquents : tendresse, jeu, travail, règles, ou solitude ;
+- joueur absent de la maison pendant la journée : une nounou à 2 000 F, une fois par jour au plus. Sans argent, une voisine garde l'enfant gratuitement ;
+- joueur déconnecté, en résidence ou sans logement : les enfants sont chez leur grand-mère, et rien n'avance ;
+- un mois impossible à payer est pris en charge par la famille, sans dette.
+
+Dépenses par mois de jeu, et prix réels relevés le 27 décembre 2026 :
+
+| Dépense | Dans le jeu | Ce qui a été trouvé |
+|---|---|---|
+| Couches et lait | 20 000 F | Couches de 3 150 F les 40 à 11 105 F les 56 ([Joya, 68 couches, environ 6 500 F](https://www.jumia.ci/joya-couches-bebe-jumbo-taille-4-9-18kg-68-couches-12787365.html), [Pampers](https://jumia.ci/pampers-baby-dry-maxi-taille-4-56-couches-28315970.html)) |
+| École privée | 25 000 F | Un parent de Marcory paie 200 000 F par an, inscription et scolarité ([AIP](https://www.aip.ci/cote-divoire-aip-rentree-scolaire-2026-2027-entre-calculs-et-sacrifices-le-quotidien-des-parents-reportage/)) |
+| Fournitures et uniforme | 30 000 F, à la rentrée | 25 000 F de fournitures (même article) ; prix de l'uniforme non trouvé |
+| Cantine | 5 000 F | Repas à 25 F dans les cantines publiques ([Abidjan.net](https://news.abidjan.net/articles/730456/)). Prix du jeu proposé |
+| École publique | 3 000 F | Proposé, pas de source fiable |
+| Nounou, adoption | 2 000 F, 75 000 F | Proposés, pas de source fiable |
+
+Reste de l'étape 7 : voir le tout dans le jeu, sur téléphone ; entendre le bébé ; croiser les enfants dans la rue ou à l'école, qui n'a pas de bâtiment ; les emmener dehors ou en voiture.
 
 ## Étape 6 : ce qui est écrit
 
@@ -90,7 +137,7 @@ Accord du créateur donné pour tout ce qui suit. On ne supprime rien de ce qui 
 
 1. **Étape 5, vivre à plusieurs** : écrite, voir plus haut.
 2. **Étape 6, l'amour** : écrite, voir plus haut. Entre deux joueurs, tout reste bloqué tant qu'un service spécialisé (selfie ou pièce d'identité) n'a pas vérifié l'âge des deux : une date de naissance ne suffit pas. En attendant : meilleurs amis, et habiter ensemble.
-3. **Étape 7, les enfants.** Naissance ou adoption, puis enfant et adolescent. L'école, les devoirs, et des traits qui dépendent de la façon dont on s'en occupe. Un petit cousin peut aussi venir vivre chez soi, sans être en couple. L'enfant grandit seulement quand le joueur est connecté.
+3. **Étape 7, les enfants** : écrite, voir plus haut. Demande du créateur : naissance ou adoption, puis enfant et adolescent. L'école, les devoirs, et des traits qui dépendent de la façon dont on s'en occupe. Un petit cousin peut aussi venir vivre chez soi, sans être en couple. L'enfant grandit seulement quand le joueur est connecté.
 4. **Pas de soif.** Le créateur l'a retirée le 27 décembre 2026 : boire va avec la faim. Mourir de faim est fait (`Core/Hospital.cs`).
 5. **Réunir** la branche des quartiers, seule restée à part.
 

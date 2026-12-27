@@ -137,6 +137,9 @@ namespace SimsBabi.Core
         /// <summary>L'amour ; fermé tant que le serveur ne l'ouvre pas (voir Love).</summary>
         public Love Love { get; }
 
+        /// <summary>Les enfants du joueur.</summary>
+        public Family Family { get; }
+
         /// <summary>Quelqu'un d'autre est dans la maison en ce moment.</summary>
         internal bool HasCompany => sims.Exists(sim => sim != Player && sim.IsHome);
 
@@ -207,6 +210,7 @@ namespace SimsBabi.Core
             Quarter = new Quarter(this, seed);
             Household = new Household(this, seed);
             Love = new Love(this, seed);
+            Family = new Family(this, seed);
             Phone = new Phone(this);
             Wave = new Wave(this);
             Bag = new Bag(this);
@@ -259,6 +263,7 @@ namespace SimsBabi.Core
                 {
                     lastDay = Clock.Day;
                     Household.Tick();
+                    Family.Tick(step);
                 }
                 Hospital.Tick(step, isOnline);
             }
@@ -269,6 +274,7 @@ namespace SimsBabi.Core
             for (int i = sims.Count - 1; i >= 0; i--) sims[i].Tick(step);
             UpdateStay();
             Household.Tick();
+            Family.Tick(step);
             // Fin d'un séjour sans logement où rentrer.
             if (!HasHome) return;
             UpdateWork();
@@ -284,6 +290,7 @@ namespace SimsBabi.Core
                 Quarter.NewDay(isOnline);
                 Household.NewDay(isOnline);
                 Love.NewDay(isOnline);
+                Family.NewDay(isOnline);
                 if (Garden.Crop != null && !Owns(Garden.FurnitureId)) Garden.Clear();
                 if (Clock.DayOfWeek == 0) CloseMonth();
                 if (UnpaidMonths > 0) Inspire("factures");
@@ -296,7 +303,7 @@ namespace SimsBabi.Core
                     Answer(Array.Find(PendingEvent.Choices, choice => choice.Cost == 0));
             }
             else if (isOnline && !Law.IsJailed && IsBlackout && blackoutDay != Clock.Day) TellBlackout();
-            else if (isOnline && !Law.IsJailed && IsAvailable && (Quarter.Pending() ?? Household.Pending()) is LifeEvent quarterEvent) StartEvent(quarterEvent);
+            else if (isOnline && !Law.IsJailed && IsAvailable && (Quarter.Pending() ?? Household.Pending() ?? Family.Pending()) is LifeEvent quarterEvent) StartEvent(quarterEvent);
             else if (isOnline && !Law.IsJailed && Love.Pending() is LifeEvent loveEvent) StartEvent(loveEvent);
             else if (isOnline && !Law.IsJailed && Clock.TotalMinutes >= nextEventAt) TryStartEvent();
         }
@@ -540,6 +547,7 @@ namespace SimsBabi.Core
             SeeEveryoneOff();
             // Ceux qui habitent ici suivent : ils reviennent une fois les meubles posés.
             foreach (Housemate mate in Household.All) RemoveBody(mate.Person);
+            foreach (Child child in Family.All) RemoveBody(child);
         }
 
         void Enter(Commune commune, HousingType type, int rent, int deposit, Fitting fitting = Fitting.Rental)
@@ -573,7 +581,7 @@ namespace SimsBabi.Core
         // ---------------------------------------------------------------- Fin de mois
 
         /// <summary>Total estimé des charges de fin de mois, hors dettes.</summary>
-        public int MonthlyCharges => Rent + UtilityBill - Household.Contribution + Garage.LoanPayment + Hospital.Instalment + (Tontine.IsActive ? Tontine.Contribution : 0);
+        public int MonthlyCharges => Rent + UtilityBill - Household.Contribution + Family.DueNow + Garage.LoanPayment + Hospital.Instalment + (Tontine.IsActive ? Tontine.Contribution : 0);
 
         /// <summary>Salaire d'un mois plein ; 0 sans travail déclaré.</summary>
         public int Salary => Job == null || Job.IsIllegal ? 0 : PayFor(Job, JobLevel);
@@ -627,6 +635,7 @@ namespace SimsBabi.Core
 
             Garage.CloseMonth(isOnline);
             UpdateTontine();
+            Family.CloseMonth(isOnline);
             // En dernier : l'hôpital ne doit faire manquer ni le loyer ni la tontine.
             Hospital.CloseMonth();
 
@@ -893,7 +902,7 @@ namespace SimsBabi.Core
         public string WhyCannotUse(FurnitureDefinition definition, SimAgent visitor = null)
         {
             if (!definition.IsUsable) return $"{definition.Name} : c'est pour l'ambiance.";
-            bool isHousemate = visitor != null && visitor.IsHousemate;
+            bool isHousemate = visitor != null && (visitor.IsHousemate || visitor.IsChild);
             if (visitor != null && !isHousemate && definition.IsPrivate && !LendsBedAndShower && visitor.Id != Household.FlatmateId) return $"{Player.Name} n'a pas prêté son lit ni sa douche.";
             if (definition.NeedsPower && !HasPower) return IsBlackout ? $"Délestage : le courant revient vers {new GameClock(PowerGrid.EndOfCut(Commune, Clock.TotalMinutes)).TimeLabel}." : "Pas de courant.";
             // Ceux qui habitent ici mangent ce qu'ils achètent eux-mêmes.
@@ -905,6 +914,8 @@ namespace SimsBabi.Core
 
         public void Consume(FurnitureDefinition definition, SimAgent visitor)
         {
+            // Un goûter d'enfant est compté avec la cantine.
+            if (visitor != null && visitor.IsChild) return;
             if (visitor != null && visitor.IsHousemate)
             {
                 if (definition.UsesGas) gas = Math.Max(0f, gas - 1f / MealsPerGasBottle);
@@ -991,7 +1002,22 @@ namespace SimsBabi.Core
 
         internal void RemoveBody(Neighbour person)
         {
-            SimAgent body = FindBody(person);
+            RemoveBody(FindBody(person));
+        }
+
+        public SimAgent FindBody(Child child) => sims.Find(sim => child != null && sim.Child != null && sim.Child.Slot == child.Slot);
+
+        internal void AddBody(Child child)
+        {
+            sims.Add(new SimAgent(this, child.Name, Family.PlaceOf(child), false, null, null, child));
+            PoseVersion++;
+            SimsChanged?.Invoke();
+        }
+
+        internal void RemoveBody(Child child) => RemoveBody(FindBody(child));
+
+        void RemoveBody(SimAgent body)
+        {
             if (body == null) return;
             foreach (SimAgent sim in sims) sim.OnSimRemoved(body);
             body.Teleport(HomeTemplate.Entrance);
@@ -1361,6 +1387,7 @@ namespace SimsBabi.Core
             Quarter.SaveTo(data);
             Household.SaveTo(data);
             Love.SaveTo(data);
+            Family.SaveTo(data);
             data.traits = Traits.Ids;
             data.isPassive = !IsFree;
             data.workBonus = workBonus;
@@ -1463,6 +1490,7 @@ namespace SimsBabi.Core
             Pastimes.LoadFrom(data);
             Garden.LoadFrom(data);
             Household.LoadFrom(data);
+            Family.LoadFrom(data);
             foreach (Furniture item in furniture) item.IsBroken = data.furniture.Exists(saved => saved.broken && saved.At() == item.Origin && IsSame(saved, item));
             ChangeLooks();
             wishes.Clear();

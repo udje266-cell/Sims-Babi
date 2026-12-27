@@ -27,3 +27,4 @@ python3 fabrique.py squelettes          # squelettes et gestes : Resources/Model
 - `garderobe.py` : `CURSEURS` donne pour chaque curseur la part de sa course qui reste propre. `OS_FIXES`, `VISAGE_FIXE` et `FORMES_FIXES` distinguent la femme et l'homme.
 - Refaire une partie seulement : `fabrique.py habits`, `tetes`, `corps`, `visage`, `mailles`, `textures` ou `squelettes`.
 - Après un changement de corpulence, remesurer les tables de `Core/BodyMeasures.cs`.
+- `enfants.py` puis `enfants_rendu.py` : images de l'enfant et de l'adolescent, avec les mêmes valeurs que `Game/ChildBody.cs`. Changer les deux ensemble.

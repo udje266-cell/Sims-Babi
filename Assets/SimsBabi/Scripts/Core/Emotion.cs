@@ -94,6 +94,10 @@ namespace SimsBabi.Core
             Moment("rateau", "Déçu", "Déçue", "Un « pas encore »", "humeur", -5, 120),
             Moment("orage", "Contrarié", "Contrariée", "Une dispute à deux", "alerte", -9, 360),
             Moment("peine", "Le cœur gros", null, "Une histoire finie", "humeur", -14, 2880),
+            Moment("parent", "Bouleversé de joie", "Bouleversée de joie", "Un enfant arrive à la maison", "maison", 18, 1440),
+            Moment("famille", "Attendri", "Attendrie", "Un moment avec ton enfant", "humeur", 6, 180),
+            Moment("fier", "Fier", "Fière", "Un très bon bulletin", "etudes", 12, 720),
+            Moment("porte", "Contrarié", "Contrariée", "Une porte qui claque", "alerte", -6, 240),
         };
 
         static bool Has(World world, NeedType need, float below) => world.Player.Needs[need] < below;

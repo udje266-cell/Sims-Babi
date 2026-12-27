@@ -16,6 +16,19 @@ namespace SimsBabi.Game
         readonly Dictionary<string, Transform> bones = new Dictionary<string, Transform>();
         Gesture gesture;
         float time;
+        bool isHolding, isGesturing;
+        float hold;
+
+        /// <summary>Les bras repliés devant soi, tant qu'il porte un bébé.</summary>
+        public bool IsHolding
+        {
+            set
+            {
+                if (isHolding == value) return;
+                isHolding = value;
+                enabled = true;
+            }
+        }
 
         public static BodyGesture Add(Transform body)
         {
@@ -29,20 +42,37 @@ namespace SimsBabi.Game
         {
             gesture = newGesture;
             time = 0f;
+            isGesturing = true;
             enabled = true;
         }
 
         /// <summary>Après l'animation, qui remet chaque os à sa place à chaque image.</summary>
         void LateUpdate()
         {
+            hold = Mathf.MoveTowards(hold, isHolding ? 1f : 0f, Time.deltaTime / Ease);
+            if (hold > 0f) Cradle(Mathf.SmoothStep(0f, 1f, hold));
+            else if (!isGesturing && !isHolding) enabled = false;
+            if (!isGesturing) return;
             time += Time.deltaTime;
             float left = Seconds[(int)gesture] - time;
             if (left <= 0f)
             {
-                enabled = false;
+                isGesturing = false;
                 return;
             }
             Pose(gesture, time, Mathf.SmoothStep(0f, 1f, Mathf.Min(time, left) / Ease));
+        }
+
+        /// <summary>Le bras gauche fait le berceau, la main droite soutient.</summary>
+        void Cradle(float strength)
+        {
+            Turn("LeftArm", Vector3.right, -22f * strength);
+            Turn("RightArm", Vector3.right, -22f * strength);
+            Turn("LeftForeArm", Vector3.right, -72f * strength);
+            Turn("RightForeArm", Vector3.right, -72f * strength);
+            Turn("LeftForeArm", Vector3.up, 52f * strength);
+            Turn("RightForeArm", Vector3.up, -52f * strength);
+            Turn("Head", Vector3.right, 14f * strength);
         }
 
         void Pose(Gesture shown, float at, float strength)
