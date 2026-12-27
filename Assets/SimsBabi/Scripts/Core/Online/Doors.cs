@@ -10,7 +10,7 @@ namespace SimsBabi.Core.Online
     /// </summary>
     public static class Doors
     {
-        static readonly string[] Homes = { "cour", "immeuble_", "maison_", "tour_" };
+        static readonly string[] Homes = { "cour", "concession", "immeuble_", "maison_", "villa_close", "residence", "bureaux", "tour_" };
         static readonly ConcurrentDictionary<string, List<MapPoint>> Known = new ConcurrentDictionary<string, List<MapPoint>>();
 
         /// <summary>Le pas de chaque porte, là où l'on s'arrête pour frapper.</summary>

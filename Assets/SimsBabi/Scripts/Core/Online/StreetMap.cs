@@ -265,7 +265,7 @@ namespace SimsBabi.Core.Online
         /// <summary>Les endroits où l'on échappe aux regards si l'on ne bouge plus.</summary>
         static readonly HashSet<string> Shelters = new HashSet<string>
         {
-            "maquis", "cour", "halle", "garbadrome", "etals_vivres", "etals_pagnes", "etals_telephones", "buisson", "bambou"
+            "maquis", "cour", "concession", "halle", "garbadrome", "etals_vivres", "etals_pagnes", "etals_telephones", "buisson", "bambou"
         };
 
         public bool IsShelter(MapPoint point)

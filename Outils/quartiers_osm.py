@@ -26,7 +26,7 @@ CORE = os.path.join(ASSETS, 'Scripts', 'Core')
 STEP = .5            # finesse de la grille d'occupation, en mètres
 MARGIN = .3          # comme StreetMap.Margin
 WALK = 2.5           # largeur d'un trottoir
-WIDTH = {'D': 17., 'T': 8., 'R': 7., 'L': 5.}
+WIDTH = {'D': 17., 'T': 8., 'R': 7., 'L': 4.}
 
 
 # ---------------------------------------------------------------- Tailles, lues dans le jeu
@@ -48,6 +48,23 @@ def read_sizes():
 
 
 SIZES = read_sizes()
+
+
+def read_stores():
+    """L'allure de chaque magasin d'après sa clé, et le relevé qui donne la clé d'un vrai magasin (il reste dans les outils)."""
+    looks, named = {}, {'adresse': {}, 'enseigne': {}}
+    for line in open(os.path.join(ASSETS, 'Resources', 'grandes_surfaces.txt'), encoding='utf8'):
+        part = line.strip().split(';')
+        if len(part) == 7 and line[0] != '#':
+            looks[part[0]] = {'model': part[1], 'name': part[2], 'w': float(part[3]), 'd': float(part[4]), 'parking': part[6]}
+    for line in open(os.path.join(HERE, 'grandes_surfaces.txt'), encoding='utf8'):
+        part = line.strip().split(';')
+        if len(part) == 3 and part[0] in named:
+            named[part[0]][part[1]] = part[2]
+    return looks, named
+
+
+STORES, NAMED = read_stores()
 WORO = {'cocody': 'woro', 'treichville': 'woro_bleu', 'yopougon': 'woro_bleu', 'adjame': 'woro_vert', 'attecoube': 'woro_vert', 'marcory': 'woro_vert', 'koumassi': 'woro_vert',
         'abobo': 'woro_beige', 'port-bouet': 'woro_bande', 'bingerville': 'woro_orange', 'plateau': 'taxi'}
 
@@ -101,20 +118,25 @@ class Real:
 # ---------------------------------------------------------------- Un plan
 
 HOMES = {
-    # Petit, moyen, grand, d'après la surface du vrai bâtiment.
-    'cours': (['cour'], ['cour', 'cour', 'maison_h', 'cour', 'immeuble_balcons'], ['immeuble_balcons', 'cour']),
-    'mixte': (['cour'], ['cour', 'immeuble_balcons', 'cour', 'immeuble_c'], ['immeuble_balcons']),
-    'immeubles': (['cour', 'immeuble_c'], ['immeuble_balcons', 'immeuble_c', 'immeuble_balcons'], ['immeuble_balcons']),
-    'villas': (['maison_k', 'maison_a'], ['maison_a', 'maison_e', 'maison_s', 'maison_a'], ['maison_n', 'maison_s', 'immeuble_e']),
-    'residences': (['maison_k', 'immeuble_c'], ['maison_e', 'immeuble_c', 'immeuble_e', 'maison_s'], ['immeuble_e', 'immeuble_a', 'immeuble_h']),
-    'pavillons': (['maison_h', 'maison_a'], ['maison_h', 'maison_a', 'maison_h'], ['maison_a', 'cour']),
-    'bureaux': (['immeuble_c', 'immeuble_e'], ['immeuble_a', 'immeuble_h', 'immeuble_e'], ['immeuble_h', 'immeuble_a', 'tour_cuivre']),
-    'baraques': (['baraque'], ['baraque', 'baraque', 'cour'], ['cour', 'baraque']),
+    # Petit, moyen, grand, d'après la surface du vrai bâtiment. Vraies tailles : cour 12 x 10 m, maison à étage 11 x 10,
+    # immeuble 18 x 12, villa et sa clôture 18 x 15, résidence et bureaux 20 x 12 à 14.
+    'cours': (['concession'], ['concession', 'concession', 'maison_etage', 'concession', 'immeuble_rue'], ['immeuble_rue', 'maison_etage']),
+    'mixte': (['concession'], ['concession', 'maison_etage', 'immeuble_rue'], ['immeuble_rue']),
+    'immeubles': (['concession', 'maison_etage'], ['immeuble_rue', 'maison_etage', 'immeuble_rue'], ['immeuble_rue']),
+    'villas': (['villa_close'], ['villa_close'], ['villa_close', 'villa_close', 'residence']),
+    'residences': (['villa_close'], ['villa_close', 'residence', 'maison_etage'], ['residence', 'immeuble_rue']),
+    'pavillons': (['concession', 'maison_n'], ['maison_n', 'maison_etage', 'maison_n'], ['maison_n', 'villa_close']),
+    'bureaux': (['maison_etage', 'residence'], ['bureaux', 'residence', 'bureaux'], ['bureaux', 'bureaux', 'tour_cuivre']),
+    'baraques': (['baraque'], ['baraque', 'baraque', 'concession'], ['concession', 'baraque']),
     'rouges': (['bande_rouge'], ['bande_rouge'], ['bande_rouge']),
-    'village': (['cour', 'maison_h'], ['cour', 'maison_h', 'cour'], ['maison_a', 'cour']),
-    'port': (['cour'], ['entrepot', 'cour'], ['entrepot']),
-    'pente': (['pente_maisons'], ['pente_maisons'], ['pente_maisons']),
+    'village': (['concession'], ['concession', 'concession', 'maison_etage'], ['maison_etage', 'concession']),
+    'port': (['concession'], ['entrepot', 'concession'], ['entrepot']),
 }
+# Quand le modèle voulu ne tient pas : de plus petits, puis ce qui bouche les derniers vides.
+LESS = {'cours': ['maison_etage', 'baraque'], 'mixte': ['maison_etage', 'baraque'], 'immeubles': ['maison_etage', 'baraque'], 'villas': ['maison_n', 'maison_etage'], 'residences': ['maison_etage'],
+        'pavillons': ['maison_etage'], 'bureaux': ['residence', 'maison_etage'], 'baraques': [], 'rouges': ['maison_etage'], 'village': ['maison_etage', 'baraque'], 'port': ['baraque']}
+FILL = {'villas': ['maison_etage'], 'residences': ['maison_etage'], 'pavillons': ['maison_etage'], 'bureaux': ['maison_etage'], 'rouges': ['bande_rouge', 'maison_etage'],
+        'immeubles': ['immeuble_rue', 'maison_etage', 'concession', 'baraque']}
 BARS = ['maquis_coude', 'maquis_virage', 'maquis_manguier', 'maquis_pause']
 SNACKS = ['garba_minute', 'garba_voisin', 'garba_tonton']
 SHOPS = ['mandarine', 'atn', 'bouj']
@@ -163,7 +185,8 @@ class Knots:
 
 
 class Plan:
-    def __init__(self, id, recipe, folder, estate, lots, stores=()):
+    def __init__(self, id, recipe, folder, estate, lots, stores=(), grow=0, parking=True):
+        self.grow, self.parking = grow, parking
         self.id, self.r, self.estate, self.sold = id, recipe, estate, lots
         self.commune = id.split('/')[0]
         self.dice = random.Random(id)
@@ -202,7 +225,10 @@ class Plan:
         rows, columns = sorted(r['h'], key=lambda l: l[0]), sorted(r['v'], key=lambda l: l[0])
         # Une rue : (place, début, fin, genre) ; None = jusqu'au bord du plan.
         width = lambda line: WIDTH[line[3]] + (2 * WALK if line[3] != 'L' else 0)
-        w, e, s, n = r.get('bords', (24, 24, 24, 24) if self.roomy else (15, 15, 15, 15))
+        w, e, s, n = r.get('bords', (24, 24, 24, 24) if self.roomy else (16, 16, 16, 16))
+        # Assez de fond pour un rang de vraies maisons au bord du plan, et deux rangs dos à dos dans un pâté.
+        w, e, s, n = (v if v < 11 else max(v, 16) for v in (w, e, s, n))
+        low, high = max(low, 17 if low > 14 else low) + 4 * self.grow, max(high, 29) + 4 * self.grow
         self.x = Knots([(l[0], width(l)) for l in columns], k, low, high, w, e)
         self.y = Knots([(l[0], width(l)) for l in rows], k, low, high, s, n)
         self.w, self.d = self.x.size, self.y.size
@@ -419,7 +445,7 @@ class Plan:
         self.strip('Tarmac', cx - half, cy - reach, cx + half, cy + reach)
         for side in (-1, 1):
             for i, t in enumerate((-48, -16, 16, 48)):
-                r = 11.5
+                r = inner * .75
                 px = cx + side * r * math.cos(math.radians(t))
                 if abs(px - cx) > half + 2:
                     self.put('palmier_a' if i % 2 else 'arbre', px, cy + r * math.sin(math.radians(t)), i * 40)
@@ -445,16 +471,16 @@ class Plan:
         self.zone(ground, i - w / 2, j - d / 2, i + w / 2, j + d / 2)
         self.take(i, j, w, d, 0)
         if w > d:
-            self.put('but', i - w / 2 + 1.6, j, -90)
-            self.put('but', i + w / 2 - 1.6, j, 90)
+            self.put('but_quartier', i - w / 2 + 1.6, j, -90)
+            self.put('but_quartier', i + w / 2 - 1.6, j, 90)
         else:
-            self.put('but', i, j - d / 2 + 1.6, 180)
-            self.put('but', i, j + d / 2 - 1.6, 0)
+            self.put('but_quartier', i, j - d / 2 + 1.6, 180)
+            self.put('but_quartier', i, j + d / 2 - 1.6, 0)
         for k in range(3):
             self.put('passant' if k else 'danseur', i + self.dice.uniform(-w / 4, w / 4), j + self.dice.uniform(-d / 4, d / 4), self.dice.uniform(0, 360))
         self.places.append(('Le terrain', i, j))
 
-    def do_arc(self, model, start, end, gap=2.6):
+    def do_arc(self, model, start, end, gap=5.):
         """Un long bâtiment courbe autour du rond-point, fait de pans tournés vers lui ; angles comptés depuis l'est."""
         cx, cy, out = self.ring
         w, d = SIZES[model][:2]
@@ -564,6 +590,13 @@ class Plan:
         self.fill(x - 5, 0, x + 5, self.d)
         self.decks.append(('Road', 8., '-', (x, -190, 0, x, -70, 7, x, self.d / 2, 7, x, self.d + 70, 7, x, self.d + 190, 0)))
 
+    def do_pont_axe(self):
+        """Un pont en béton au-dessus de la double voie, ses piles sur le terre-plein pavé, et le petit commerce dessous."""
+        run = next(r for r in self.runs if r['kind'] == 'D' and not r['row'])
+        x = self.over = run['at']
+        self.zones = [('Paving' if z[0] == 'Grass' and abs((z[1] + z[3]) / 2 - x) < .1 and z[3] - z[1] < 3.2 else z[0], *z[1:]) for z in self.zones]
+        self.decks.append(('Road', 8., '-', (x, -190, 0, x, -70, 7, x, self.d / 2, 7, x, self.d + 70, 7, x, self.d + 190, 0)))
+
     def do_quai(self):
         """Le quai de la petite gare, au nord de la cité."""
         w, d = SIZES['quai_gare'][:2]
@@ -612,12 +645,12 @@ class Plan:
         'pharmacie': (8.4, 7.4, [('pharmacie', 0, 0, 0, None)]), 'eglise': (13, 19, [('eglise_quartier', 0, 0, 0, None)]), 'chapelle': (8.6, 13.6, [('chapelle', 0, 0, 0, None)]),
         'mosquee': (13.4, 12.6, [('mosquee_quartier', 0, 0, 0, None)]), 'ecole': (24.6, 11.6, [('ecole', 0, 1.3, 0, None), ('arbre', -8, -4.4, 0, None), ('passant', 3, -4.3, 40, None)]),
         'chateau': (13, 13, [('chateau_eau', 0, 0, 0, None)]), 'bloc': (30.6, 10.8, [('grand_bloc', 0, 0, 0, None)]), 'station': (12.6, 9.6, [('station', 0, 0, 0, 'petroleo')]),
-        'phare': (8, 8, [('phare', 0, 0, 0, None)]), 'apatam': (9, 9, [('apatam', 0, 0, 0, None), ('assis', -1.6, 0, -90, None), ('assise', 1.7, .4, 90, None)]),
+        'phare': (9, 9, [('phare', 0, 0, 0, None)]), 'apatam': (9, 9, [('apatam', 0, 0, 0, None), ('assis', -1.6, 0, -90, None), ('assise', 1.7, .4, 90, None)]),
         'entrepot': (22.6, 13.6, [('entrepot', 0, 0, 0, None)]), 'tour': (17, 17, [('tour_a', 0, 0, 0, None)]), 'tour2': (17, 17.4, [('tour_c', 0, 0, 0, None)]), 'tourc': (13.6, 13.6, [('tour_cuivre', 0, 0, 0, None)]),
-        'mairie': (22.6, 9.6, [('mairie_adjame', 0, 0, 0, None)]), 'balcons': (12.4, 8.4, [('immeuble_balcons', 0, 0, 0, None)]), 'rouge': (24.6, 9, [('bande_rouge', 0, 0, 0, None)]),
+        'mairie': (22.6, 9.6, [('mairie_adjame', 0, 0, 0, None)]), 'balcons': (18.4, 12.4, [('immeuble_rue', 0, 0, 0, None)]), 'rouge': (24.6, 9, [('bande_rouge', 0, 0, 0, None)]),
         'fromager': (9, 9, [('fromager', 0, 0, 0, None), ('banc', -2.6, -2.8, 0, None), ('banc', 2.6, -2.8, 0, None)]), 'jardin': (12, 9, [('arbre', -4, 2, 0, None), ('palmier_b', 4, 2, 90, None), ('arbre', 0, 3, 60, None), ('banc', -2.4, -1.5, 0, None), ('banc', 2.4, -1.5, 0, None)]),
-        'escalier': (4.6, 10.6, [('escalier_pente', 0, 0, 0, None)]), 'pente': (14.4, 10.4, [('pente_maisons', 0, 0, 0, None)]),
-        'grue': (5, 5, [('grue', 0, 0, 0, None)]), 'scene': (18.6, 12.6, [('scene', 0, 0, 0, None)]), 'hotel': (34.6, 14.6, [('hotel', 0, 0, 0, None)]),
+        'escalier': (4.6, 14.6, [('escalier_pente', 0, 0, 0, None)]), 'pente': (16.4, 14.4, [('pente_maisons', 0, 0, 0, None)]),
+        'cinqtours': (24.4, 13.4, [('tour_logis', 0, 0, 0, None)]), 'grue': (5, 5, [('grue', 0, 0, 0, None)]), 'scene': (18.6, 12.6, [('scene', 0, 0, 0, None)]), 'hotel': (34.6, 14.6, [('hotel', 0, 0, 0, None)]),
         'garba': (6.4, 8.6, [('garbadrome', 0, 2.2, 0, 'SNACK'), ('tablee', -1.9, -2.4, 0, None), ('tablee', 1.9, -2.4, 180, None)]),
         'maquis': (10.6, 11.6, [('maquis', 0, 2, 0, 'BAR'), ('comptoir', 0, 4.4, 0, None), ('tablee', -3, -3.7, 0, None), ('tablee', 3, -3.7, 180, None), ('assise', -3.85, -3.7, -90, None), ('assis', -2.15, -3.7, 90, None)]),
         'kiosques': (12.4, 3.2, [('kiosque', -4.3, 0, 0, 'vague'), ('kiosque', 0, 0, 0, 'SHOP0'), ('kiosque', 4.3, 0, 0, 'SHOP1')]),
@@ -625,7 +658,7 @@ class Plan:
         'kiosque': (3.8, 3, [('kiosque', 0, 0, 0, 'cafe')]), 'coiffure': (3.8, 3, [('kiosque', 0, 0, 0, 'coiffure')]), 'telephones': (8.4, 2.6, [('etals_telephones', 0, 0, 0, None)]),
     }
     NAMES = {'marche': 'Le marché', 'etals': 'Les étals', 'petitmarche': 'Le petit marché', 'gare_gbaka': 'La gare des gbakas', 'gare_woro': 'La gare des woro-woros', 'taxis': 'La gare de taxis', 'pharmacie': 'La pharmacie', 'eglise': 'L\'église',
-             'chapelle': 'La chapelle', 'mosquee': 'La mosquée', 'ecole': 'L\'école', 'chateau': 'Le château d\'eau', 'bloc': 'Le grand bloc', 'station': 'Station-service', 'phare': 'Le phare', 'apatam': 'L\'apatam', 'escalier': 'Le grand escalier',
+             'chapelle': 'La chapelle', 'mosquee': 'La mosquée', 'ecole': 'L\'école', 'chateau': 'Le château d\'eau', 'bloc': 'Le grand bloc', 'cinqtours': 'Les grandes tours', 'station': 'Station-service', 'phare': 'Le phare', 'apatam': 'L\'apatam', 'escalier': 'Le grand escalier',
              'tour': 'La tour', 'tour2': 'La grande tour', 'tourc': 'La tour de cuivre', 'mairie': 'La mairie', 'fromager': 'Le fromager', 'jardin': 'Le jardin', 'hotel': 'Le grand hôtel', 'scene': 'La scène', 'entrepot': 'Les entrepôts'}
 
     def spot(self, kind, x, y, yaw):
@@ -670,29 +703,29 @@ class Plan:
     # ------------------------------------------------------------ Commerces et parcelles
 
     def stores(self, stores):
-        """Les vrais supermarchés des environs, du bon côté : 24 x 16 m, le bâtiment au fond et un parking devant."""
+        """Les supermarchés et centres des environs, du bon côté, à la taille de grandes_surfaces.txt : le parking devant, s'il tient."""
         lat, lon = self.r['lieu']
         a = math.radians(self.r.get('angle', 0))
         for key, slat, slon in stores:
             x, y = (slon - lon) * 111320 * math.cos(math.radians(lat)), (slat - lat) * 110570
             x, y = x * math.cos(a) + y * math.sin(a), y * math.cos(a) - x * math.sin(a)
             gx, gy = max(0, min(self.w, self.x.to(x))), max(0, min(self.d, self.y.to(y)))
-            best = self.near(gx, gy, 24, 16, .2, runs='DTR')
+            look = STORES[key]
+            w, d = look['w'], look['d']
+            deep = 8 if look['parking'] and self.parking else 0
+            wide = max(w, SIZES[look['parking']][0]) if deep else w
+            best = self.near(gx, gy, wide, d + deep, .2, runs='DTR')
             if not best:
-                print(f'   {self.id} : pas de place pour le magasin {key}')
-                continue
+                raise NoRoom(f'{self.id} : pas de place pour {key}', key)
             _, px, py, yaw, front = best
-            self.take(px, py, 24, 16, yaw)
-            bx, by = turn(0, 2.9, yaw)
-            cx, cy = turn(0, -5., yaw)
-            w, d = (24, 5.6) if yaw in (0, 180) else (5.6, 24)
-            self.zone('Paving', px + cx - w / 2, py + cy - d / 2, px + cx + w / 2, py + cy + d / 2)
-            self.shops.append((key, 'mairie_adjame', px + bx, py + by, yaw))
-            for i, car in enumerate(('voiture', 'taxi', 'voiture')):
-                dx, dy = turn((-9, -5.6, 9)[i], -4.9, yaw)
-                self.put(car, px + dx, py + dy, yaw + 180 * (i % 2))
-            ex, ey = turn(1.5, -3.6, yaw)
-            self.places.append(('Le supermarché' if not key.startswith('mall') else 'Le centre commercial', px + ex, py + ey))
+            self.take(px, py, wide, d + deep, yaw)
+            bx, by = turn(0, deep / 2, yaw)
+            if deep:
+                cx, cy = turn(0, -d / 2, yaw)
+                self.shops.append(('-', look['parking'], px + cx, py + cy, yaw))
+            self.shops.append((key, look['model'], px + bx, py + by, yaw))
+            ex, ey = turn(1.5, deep / 2 - d / 2 - 1.2, yaw)
+            self.places.append((look['name'], px + ex, py + ey))
 
     def heart(self):
         """Le carrefour principal."""
@@ -715,7 +748,7 @@ class Plan:
         """Les parcelles à vendre, numérotées en suivant les rues."""
         chosen = []
         flats = self.sold[0] is None
-        w, d = (12.4, 8.4) if flats else (18., 16.) if self.roomy else (11.4, 11.4)
+        w, d = (18.4, 12.4) if flats else (18., 16.) if self.roomy else (14., 12.)
         wanted = 5 if flats else len(self.sold)
         hx, hy = self.heart()
         avoid = self.r.get('loin', 0)
@@ -723,7 +756,9 @@ class Plan:
             def score(px, py, front):
                 near = min((math.hypot(px - c[0], py - c[1]) for c in chosen), default=99)
                 spread = max(0., 24 - near) * 1.5 if not self.estate else 0.
-                return (0 if front[0]['quiet'] else 25) + spread + self.dice.random() * .01
+                # Le carrefour garde ses commerces : les terrains nus sont dans les petites rues.
+                centre = 0. if self.estate else max(0., 42 - math.hypot(px - hx, py - hy)) * 2
+                return (0 if front[0]['quiet'] else 25) + spread + centre + self.dice.random() * .01
             # Dans une cité, les adresses se suivent ; dans un quartier, elles sont dispersées.
             tx, ty = (chosen[-1][0], chosen[-1][1]) if self.estate and chosen else (hx, hy)
             best = self.near(tx, ty, w, d, .4, score, .1)
@@ -736,9 +771,9 @@ class Plan:
             px, py, yaw = chosen[i // 2 if flats else i]
             if flats:
                 if i % 2 == 0:
-                    self.put('immeuble_balcons', px, py, yaw)
-                dx, dy = turn(-3. if i % 2 == 0 else 3., -d / 2 - 1.6, yaw)
-                ox, oy = turn(-3. if i % 2 == 0 else 3., 0, yaw)
+                    self.put('immeuble_rue', px, py, yaw)
+                dx, dy = turn(-4.5 if i % 2 == 0 else 4.5, -d / 2 - 1.6, yaw)
+                ox, oy = turn(-4.5 if i % 2 == 0 else 4.5, 0, yaw)
                 self.lots.append((px + ox, py + oy, yaw, 0, 0, px + dx, py + dy))
                 continue
             if land:
@@ -792,9 +827,9 @@ class Plan:
 
     def settle(self):
         """Borde chaque rue d'après les vrais bâtiments, puis remplit le cœur des îlots."""
-        empty = self.r.get('vide', 16.)
+        empty = self.r.get('vide', 40. if self.homes in ('cours', 'mixte', 'immeubles', 'baraques') else 22.)
         most = self.r.get('maisons', 58)
-        gap = self.r.get('ecart', (.5, 1.4))
+        gap = self.r.get('ecart', (.15, .7))
         order = sorted(self.runs, key=lambda run: 'DTRL'.index(run['kind']))
         placed = 0
         for run in order:
@@ -809,7 +844,7 @@ class Plan:
                         s += 3
                         continue
                     done = False
-                    models = [self.pick(building)] + self.r.get('petits', ['cour', 'immeuble_c'] if self.homes in ('cours', 'mixte', 'immeubles') else ['maison_k'] if self.homes in ('villas', 'residences', 'pavillons') else ['immeuble_c'] if self.homes == 'bureaux' else [])
+                    models = [self.pick(building)] + self.r.get('petits', LESS[self.homes])
                     for model in models:
                         w, d = SIZES[model][:2]
                         cx, cy = (s + w / 2, edge) if run['row'] else (edge, s + w / 2)
@@ -845,7 +880,7 @@ class Plan:
                 self.put(model, x, y, yaw)
                 placed += 1
         # Les derniers vides entre les pâtés : petites maisons et baraques, serrées.
-        r_small = self.r.get('petits', ['maison_k'] if self.homes in ('villas', 'residences', 'pavillons') else ['immeuble_c'] if self.homes == 'bureaux' else ['bande_rouge', 'maison_h'] if self.homes == 'rouges' else ['immeuble_balcons', 'cour', 'immeuble_c', 'baraque'] if self.homes == 'immeubles' else ['cour', 'immeuble_c', 'baraque'])
+        r_small = self.r.get('petits', FILL.get(self.homes, ['concession', 'maison_etage', 'baraque']))
         extra = 0 if self.r.get('aere') else self.r.get('serre', 6 if self.homes in ('villas', 'residences', 'pavillons', 'bureaux') else 22)
         for model in r_small:
             w, d = SIZES[model][:2]
@@ -1051,7 +1086,7 @@ class Plan:
                 raise NoRoom(f'{self.id} : parcelle {n + 1} sans accès')
             doors.append(lot[:5] + door)
         self.lots = doors
-        places = [('Le carrefour' if not self.estate else 'La rue principale',) + self.spawn] + self.places
+        places = [('Le carrefour' if not self.estate else 'La rue principale',) + self.spawn] + sorted(self.places, key=lambda p: p[0] not in {look['name'] for look in STORES.values()})
         self.places = []
         for name, x, y in places[:7]:
             spot = snap(max(1, min(self.w - 1, x)), max(1, min(self.d - 1, y)), 9.)
@@ -1090,13 +1125,16 @@ class Plan:
 
     def write(self):
         n = lambda v: f'{v:.2f}'.rstrip('0').rstrip('.')
-        out = [f'lieu {self.id} {self.w} {self.d} {n(self.spawn[0])} {n(self.spawn[1])} {self.base}']
+        out = [f'lieu {self.id} {self.w} {self.d} {n(self.spawn[0])} {n(self.spawn[1])} {"Laterite" if self.base == "Sand" else self.base}']
+        # Le sable s'arrête au bord : au-delà, le jeu ne bâtit rien sur du sable et le quartier flotterait dans un désert.
+        if self.base == 'Sand':
+            out.append(f'sol Sand 1 1 {self.w - 1} {self.d - 1} 0')
         out += [f'sol {g} {n(a)} {n(b)} {n(c)} {n(d)} {int(line)}' for g, a, b, c, d, line in self.zones]
         out += [f'rond {g} {n(x)} {n(y)} {n(radius)}' for g, x, y, radius in self.rounds]
         out += [f'sol {g} {n(a)} {n(b)} {n(c)} {n(d)} 0' for g, a, b, c, d in self.strips]
         out += [f'pont {kind} {n(width)} {sign} ' + ' '.join(n(p) for p in points) for kind, width, sign, points in self.decks]
         out += [f'objet {m} {n(x)} {n(y)} {n(yaw)} {sign}' for m, x, y, yaw, sign in self.props]
-        out += [f'magasin {k} {m} {n(x)} {n(y)} {n((yaw + 180) % 360 - 180)}' for k, m, x, y, yaw in self.shops]
+        out += [f'objet {m} {n(x)} {n(y)} {n((yaw + 180) % 360 - 180)} -' if k == '-' else f'magasin {k} {m} {n(x)} {n(y)} {n((yaw + 180) % 360 - 180)}' for k, m, x, y, yaw in self.shops]
         out += ['terrain ' + ' '.join(n(v) for v in lot) for lot in self.lots]
         out += [f'endroit {n(x)} {n(y)} {name}' for name, x, y in self.places]
         return '\n'.join(out)
@@ -1124,10 +1162,13 @@ def nearby(folder, id):
         return []
     found = []
     for shop in sorted(json.load(open(path, encoding='utf8')), key=lambda s: s['m']):
-        key = shop['k'].lower().replace(' ', '_')
-        if key == 'mall':
-            key = 'mall_' + re.sub(r'[^a-z0-9]+', '_', unicodedata.normalize('NFD', shop['n'].lower()).encode('ascii', 'ignore').decode())
-        if shop['q'] == id and shop['m'] <= 900 and key not in [f[0] for f in found]:
+        if shop['q'] != id or shop['m'] > 900:
+            continue
+        # Le nom exact d'abord, l'enseigne ensuite.
+        key = NAMED['adresse'].get(shop['n']) or NAMED['enseigne'].get(shop['k'])
+        if not key:
+            print(f"   {id} : {shop['n']} n'a pas de clé dans grandes_surfaces.txt")
+        elif key not in [f[0] for f in found]:
             found.append((key, shop['lat'], shop['lon']))
     return found[:2]
 
@@ -1146,20 +1187,29 @@ def main():
     for id, recipe in RECIPES.items():
         if only and id not in only:
             continue
-        near = [] if areas[id][0] else nearby(folder, id)
+        near, grow, parking = [] if areas[id][0] else nearby(folder, id), 0, True
         # Un magasin ne prend jamais la place d'une parcelle à vendre.
         while True:
             try:
-                plan = Plan(id, recipe, folder, *areas[id], near)
+                plan = Plan(id, recipe, folder, *areas[id], near, grow, parking)
                 break
             except NoRoom as problem:
                 plan = None
-                if not near:
+                # D'abord des pâtés un peu plus longs, puis pas de parking, puis un magasin de moins.
+                grow += 1
+                if grow > 3 and not near:
                     print('ABANDON', problem)
                     break
-                near = near[:-1]
+                if grow > 3 and parking:
+                    grow, parking = 0, False
+                elif grow > 3:
+                    gone = problem.args[1] if len(problem.args) > 1 else near[-1][0]
+                    print(f'   {id} : {gone} ne tient pas')
+                    near, grow, parking = [shop for shop in near if shop[0] != gone], 0, True
         if not plan:
             continue
+        if near:
+            print(f"   {id} : {', '.join(k for k, *_ in near)}{'' if parking else ', sans parking'}")
         done[id] = plan.write()
         print(f'{id} : {plan.w} x {plan.d} m, {plan.placed} maisons, {len(plan.props)} objets, {len(plan.zones)} sols')
     head = '# Rues des quartiers et des cités. Données © les contributeurs d\'OpenStreetMap, licence ODbL. Générées par Outils/quartiers_osm.py.\n'

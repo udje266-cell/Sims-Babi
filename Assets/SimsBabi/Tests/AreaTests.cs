@@ -30,6 +30,29 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
+        public void EveryStore_HasItsOwnBuildingAndItsInventedName()
+        {
+            string folder = Path.Combine(Path.GetDirectoryName(Here()), "..", "Resources");
+            StoreLooks.Load(File.ReadAllText(Path.Combine(folder, "grandes_surfaces.txt")));
+            StreetMap street = null;
+            int stores = 0;
+            foreach (string raw in File.ReadAllLines(Path.Combine(folder, "quartiers.txt")))
+            {
+                string[] words = raw.Split(' ');
+                if (words[0] == "lieu") street = StreetMap.Of(words[1]);
+                if (words[0] != "magasin") continue;
+                StoreLook look = StoreLooks.Of(words[1]);
+                Assert.IsNotNull(look, raw);
+                Assert.AreEqual(look.Model, words[2], raw);
+                bool isNamed = false;
+                foreach (StreetPlace place in street.Places) isNamed |= place.Name == look.Name;
+                Assert.IsTrue(isNamed, $"{street.CommuneId} : {look.Name}");
+                stores++;
+            }
+            Assert.Greater(stores, 20);
+        }
+
+        [Test]
         public void EveryCommune_HasItsQuartersAndEstates()
         {
             int quarters = 0, estates = 0;

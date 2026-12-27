@@ -110,7 +110,7 @@ namespace SimsBabi.Core.Online
             Solid("universite", 26f, 9f, 11f);
             Solid("rond_point", 10f, 10f, 9f);
             Solid("monument", 6f, 6f, 8f);
-            Solid("phare", 5f, 5f, 21f);
+            Solid("phare", 6.8f, 6.8f, 25f);
             Solid("palais", 24f, 11f, 13f);
             Solid("scene", 18f, 12f, 11f);
             Solid("chapelle", 8f, 13f, 12f);
@@ -217,14 +217,24 @@ namespace SimsBabi.Core.Online
             Solid("pharmacie", 8f, 7f, 5.6f);
             Solid("gare_taxis", 12f, 4f, 3.8f);
             Solid("giratoire", 10f, 10f, 11f);
-            Solid("pente_maisons", 14f, 10f, 9.5f);
-            Solid("escalier_pente", 4f, 10f, 6.2f);
-            Solid("pente_haute", 14f, 10f, 14.7f);
-            Solid("escalier_haut", 4f, 10f, 11.4f);
+            Solid("pente_maisons", 16f, 14f, 10.2f);
+            Solid("escalier_pente", 4f, 14f, 6.8f);
+            Solid("pente_haute", 16f, 14f, 15.8f);
+            Solid("escalier_haut", 4f, 14f, 12.4f);
             Open("apatam", 8f, 8f, 5.3f);
             Solid("entrepot", 22f, 13f, 8.7f);
+            Solid("but_quartier", 5.4f, 1.6f, 2.1f);
             Solid("baraque", 7f, 6f, 3f);
             Solid("cargo", 44f, 9f, 17f);
+
+            // Maisons et immeubles à leur vraie taille (Outils/blender/logis.py).
+            Solid("concession", 12f, 10f, 4.2f);
+            Solid("maison_etage", 11f, 10f, 8.4f);
+            Solid("immeuble_rue", 18f, 12f, 15.5f);
+            Solid("villa_close", 18f, 15f, 9.2f);
+            Solid("residence", 20f, 12f, 19f);
+            Solid("bureaux", 20f, 14f, 36f);
+            Solid("tour_logis", 24f, 13f, 43f);
 
             // Silhouettes simplifiées pour l'horizon.
             Solid("loin_immeuble", 12f, 8f, 14f);
