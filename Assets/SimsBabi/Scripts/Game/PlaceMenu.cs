@@ -25,6 +25,9 @@ namespace SimsBabi.Game
         string street = "";
         RectTransform panel;
 
+        /// <summary>Le temps d'un trajet en escalator, rien ne s'affiche.</summary>
+        float quietUntil;
+
         public PlaceMenu(RectTransform parent, OnlineClient client, Shapes shapes)
         {
             this.client = client;
@@ -49,7 +52,7 @@ namespace SimsBabi.Game
             }
             StreetPlace found = null;
             RemotePlayer me = client.Me;
-            if (me != null && me.Seat == RemotePlayer.NoSeat && me.Doing == 0 && !me.Walk.At(client.Now, out MapPoint position, out _))
+            if (Time.time > quietUntil && me != null && me.Seat == RemotePlayer.NoSeat && me.Doing == 0 && !me.Walk.At(client.Now, out MapPoint position, out _))
                 found = StreetMap.Of(client.StreetCommuneId).NearestUse(position, NearMeters);
             if (found != near)
             {
@@ -79,6 +82,7 @@ namespace SimsBabi.Game
                 case PlaceUse.LeaveShop: Describe("Sortir", "sortie"); break;
                 case PlaceUse.Shelf: Describe(Here.FindAisle(near.AisleId).Name, Here.FindAisle(near.AisleId).Icon); break;
                 case PlaceUse.Checkout: Describe("Passer en caisse", "argent"); break;
+                case PlaceUse.Lift: Describe(near.Name, near.Lift == LiftKind.EscalatorUp ? "monter" : near.Lift == LiftKind.EscalatorDown ? "descendre" : "etage"); break;
                 case PlaceUse.Closed: Describe($"{near.Name} : bientôt", "cadenas"); break;
             }
         }
@@ -109,6 +113,14 @@ namespace SimsBabi.Game
                 case PlaceUse.VisitPrison: ShowVisits(); break;
                 case PlaceUse.EnterShop: client.Do(ActionKind.EnterShop); break;
                 case PlaceUse.LeaveShop: client.Do(ActionKind.LeaveShop); break;
+                case PlaceUse.Lift:
+                    if (near.Lift == LiftKind.Elevator) ShowLevels();
+                    else
+                    {
+                        client.Do(ActionKind.TakeLift);
+                        quietUntil = Time.time + AvatarView.RideSeconds;
+                    }
+                    break;
                 case PlaceUse.Shelf: shopping.ShowShelf(Here, near.AisleId); break;
                 case PlaceUse.Checkout: shopping.ShowTill(Here); break;
             }
@@ -121,6 +133,25 @@ namespace SimsBabi.Game
         {
             if (panel != null) UnityEngine.Object.Destroy(panel.gameObject);
             panel = null;
+        }
+
+        void ShowLevels()
+        {
+            StreetMap plan = StreetMap.Of(client.StreetCommuneId);
+            int here = plan.LevelOf(near.Entrance.Y);
+            Open("Ascenseur", plan.Levels);
+            for (int i = 0; i < plan.Levels; i++)
+            {
+                // Le plus haut en premier, comme sur les vrais boutons.
+                int level = plan.Levels - 1 - i;
+                string name = level == 0 ? "Rez-de-chaussée" : level == 1 ? "1er étage" : level + "e étage";
+                if (level == here) Note(i, name + " · tu es ici");
+                else Button(i, name, Ui.Card, "ascenseur", () =>
+                {
+                    client.Do(ActionKind.TakeLift, "", level);
+                    Close();
+                });
+            }
         }
 
         RectTransform Open(string title, int rows)

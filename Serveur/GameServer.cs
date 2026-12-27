@@ -603,6 +603,7 @@ namespace SimsBabi.Server
                 case ActionKind.LeaveStation: LeaveStation(player); break;
                 case ActionKind.EnterShop: EnterShop(player); break;
                 case ActionKind.LeaveShop: LeaveShop(player); break;
+                case ActionKind.TakeLift: TakeLift(player, action.Value); break;
                 case ActionKind.BuyBasket: BuyBasket(player, action.Text, action.Value == 1); break;
                 case ActionKind.ReturnGood: ReturnGood(player, action.Text, action.Value); break;
                 case ActionKind.UseGood: UseGood(player, action.Text); break;

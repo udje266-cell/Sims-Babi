@@ -38,8 +38,10 @@ namespace SimsBabi.Game
                 ["bande_rouge"] = DrawStalls, ["pente_maisons"] = DrawStalls, ["pente_haute"] = DrawStalls, ["baraque"] = prop => Model($"baraque_{seed % 3}"),
                 ["concession"] = prop => Model($"concession_{seed % 4}"), ["maison_etage"] = prop => Model($"maison_etage_{seed % 3}"), ["immeuble_rue"] = prop => Model($"immeuble_rue_{seed % 5}"),
                 ["villa_close"] = prop => Model($"villa_close_{seed % 3}"), ["residence"] = DrawStalls, ["bureaux"] = DrawStalls,
+                ["mur_enseigne"] = DrawStoreWall, ["porte_enseigne"] = DrawStoreDoor, ["bandeau_enseigne"] = DrawStoreSign,
                 ["loin_immeuble"] = DrawFarBlock, ["loin_cour"] = DrawFarHouse, ["loin_arbre"] = DrawFarTree, ["loin_villa"] = DrawFarVilla, ["loin_tour"] = DrawFarTower,
             };
+            foreach (string front in StreetModels.Fronts) drawings.Add("facade_" + front, DrawFront);
         }
 
         /// <summary>Crée un objet de rue, qu'il vienne d'un modèle importé ou d'un dessin d'ici.</summary>
@@ -81,6 +83,61 @@ namespace SimsBabi.Game
         void Model(string file) => Riders.Add(new Rider { Model = file, Position = s.PointOf(Vector3.zero), Rotation = s.Turn });
 
         Paint Pick(Paint[] paints, int offset = 0) => paints[(seed + offset) % paints.Length];
+
+        // ---------------------------------------------------------------- Intérieurs des magasins et des centres
+
+        /// <summary>Le mur, la bande de couleur et la peinture des poteaux de chaque enseigne ; blanc et gris pour les autres.</summary>
+        static readonly Dictionary<string, (Paint Wall, Paint Band)> Stores = new Dictionary<string, (Paint, Paint)>
+        {
+            ["super_eux"] = (Paint.White, Paint.Blue), ["hyper_eux"] = (Paint.White, Paint.Blue), ["cash_eux"] = (Paint.White, Paint.Teal), ["oh_champ"] = (Paint.White, Paint.Red),
+            ["mon_oh_champ"] = (Paint.Cream, Paint.Red), ["rond_point_hyper"] = (Paint.White, Paint.Navy), ["rond_point_marche"] = (Paint.Cream, Paint.Red), ["super_echo"] = (Paint.White, Paint.Yellow),
+            ["casse_noix"] = (Paint.Cream, Paint.DarkGreen), ["sokosse"] = (Paint.White, Paint.DeepOrange), ["cash_sans_coeur"] = (Paint.White, Paint.Red), ["leader_prise"] = (Paint.White, Paint.Red),
+            ["cite_deja"] = (Paint.Cream, Paint.Purple), ["cest_dici"] = (Paint.Cream, Paint.Green), ["king_cache"] = (Paint.Lemon, Paint.Black), ["bon_pris"] = (Paint.White, Paint.Orange),
+            ["hyper_hate"] = (Paint.White, Paint.Green), ["hyper_hate_plateau"] = (Paint.White, Paint.Green),
+            ["la_plasse"] = (Paint.White, Paint.Black), ["cap_sous"] = (Paint.Cream, Paint.DarkWood), ["babi_mall"] = (Paint.White, Paint.Teal), ["cap_perdu"] = (Paint.Cream, Paint.Green),
+            ["primo_center"] = (Paint.White, Paint.Red), ["cocorico_mall"] = (Paint.Cream, Paint.Copper), ["la_plasse_palmeraie"] = (Paint.White, Paint.Leaf), ["la_djembe"] = (Paint.Cream, Paint.Ochre)
+        };
+
+        static (Paint Wall, Paint Band) StoreOf(string brand) => brand != null && Stores.TryGetValue(brand, out (Paint, Paint) paints) ? paints : (Paint.White, Paint.Grey);
+
+        void DrawStoreWall(StreetProp prop)
+        {
+            (Paint wall, Paint band) = StoreOf(prop.Sign);
+            s.Block(wall, 0f, 0f, 0f, 4f, 3.5f, 0.2f);
+            s.Block(band, 0f, 0f, 0f, 4.01f, 0.3f, 0.26f);
+            s.Block(band, 0f, 3.05f, 0f, 4.01f, 0.22f, 0.24f);
+        }
+
+        void DrawStoreDoor(StreetProp prop)
+        {
+            Paint band = StoreOf(prop.Sign).Band;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                s.Block(band, side * 3.9f, 0f, 0f, 0.2f, 3.4f, 0.4f);
+                s.Block(Paint.LightGlass, side * 3.1f, 0.05f, 0.1f, 1.3f, 2.5f, 0.05f);
+                s.Block(Paint.Tin, side * 3.1f, 2.55f, 0.1f, 1.35f, 0.08f, 0.08f);
+            }
+            s.Block(band, 0f, 3f, 0f, 8f, 0.45f, 0.4f);
+        }
+
+        /// <summary>Le nom du magasin, pendu au-dessus des caisses.</summary>
+        void DrawStoreSign(StreetProp prop)
+        {
+            const float width = 5f, bottom = 3.1f;
+            float height = Sculptor.SignHeight(prop.Sign, width);
+            for (int side = -1; side <= 1; side += 2) s.Block(Paint.Tin, side * 3.7f, 0f, 0f, 0.14f, bottom + height, 0.14f);
+            s.Block(Paint.Tin, 0f, bottom - 0.12f, 0f, 7.5f, 0.12f, 0.14f);
+            s.Block(Paint.White, 0f, bottom, 0f, width + 0.2f, height + 0.1f, 0.12f);
+            s.Sign(prop.Sign, 0f, bottom + 0.05f + height / 2f, -0.08f, width);
+        }
+
+        /// <summary>Une boutique de galerie : le modèle, et l'enseigne sur son bandeau.</summary>
+        void DrawFront(StreetProp prop)
+        {
+            const float width = 5.1f, middle = 3.53f;
+            Model(prop.Model);
+            if (prop.Sign != null) s.Sign(prop.Sign, 0f, middle, -0.5f, width);
+        }
 
         // ---------------------------------------------------------------- Manger et boire
 

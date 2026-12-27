@@ -29,6 +29,11 @@ namespace SimsBabi.Game
         Shapes shapes;
         StreetMap map;
 
+        /// <summary>Un parent par niveau d'un centre commercial ; un seul partout ailleurs. On ne montre que celui du joueur.</summary>
+        GameObject[] levels;
+        MeshBuilder[] grounds;
+        Transform LevelAt(float y) => levels[map.LevelOf(y)].transform;
+
         public string CommuneId => map.CommuneId;
         public bool Shows(StreetMap street) => map == street;
 
@@ -36,18 +41,28 @@ namespace SimsBabi.Game
         {
             map = street;
             shapes = sharedShapes;
-            var builder = new MeshBuilder();
-            BuildGround(builder);
+            levels = new GameObject[map.Levels];
+            grounds = new MeshBuilder[map.Levels];
+            for (int i = 0; i < levels.Length; i++)
+            {
+                levels[i] = new GameObject("Niveau " + i);
+                levels[i].transform.SetParent(transform, false);
+                grounds[i] = new MeshBuilder();
+            }
+            // Ce qui n'existe que dans la rue : ronds-points, lignes et alentours.
+            MeshBuilder builder = grounds[0];
+            BuildGround();
             BuildRounds(builder);
-            BuildEdges(builder);
+            BuildEdges();
             BuildRoadLines(builder);
             var lowProps = new Landmarks(new Sculptor(builder, shapes));
             foreach (StreetProp prop in map.Props)
-                if (lowProps.Knows(prop.Model) && (prop.Size.Height < LowHeight || IsFar(prop))) lowProps.Draw(prop, true);
+                if (map.LevelDepth == 0 && lowProps.Knows(prop.Model) && (prop.Size.Height < LowHeight || IsFar(prop))) lowProps.Draw(prop, true);
                 else Add(prop);
-            BuildHorizon(lowProps);
+            // Dans un magasin, pas de ville autour des murs.
+            if (!StoreInteriors.IsStore(map.CommuneId)) BuildHorizon(lowProps);
             lowProps.PlaceRiders(shapes, transform);
-            builder.Build(transform);
+            for (int i = 0; i < levels.Length; i++) grounds[i].Build(levels[i].transform);
         }
 
         /// <summary>Hors de portée de la caméra du joueur : ne cachera jamais personne.</summary>
@@ -60,19 +75,20 @@ namespace SimsBabi.Game
         void Add(StreetProp prop)
         {
             if (AddPerson(prop)) return;
-            GameObject item = Landmarks.Create(shapes, transform, prop);
+            GameObject item = Landmarks.Create(shapes, LevelAt(prop.Y), prop);
             if (prop.Size.Height >= LowHeight) hideables.Add(new Hideable { Object = item, Prop = prop, Size = prop.Size });
         }
 
         // ---------------------------------------------------------------- Sol
 
         /// <summary>Découpe le sol le long des bords de zones : une seule couche, donc aucun scintillement.</summary>
-        void BuildGround(MeshBuilder builder)
+        void BuildGround()
         {
             List<float> xs = Cuts(true), ys = Cuts(false);
             for (int row = 0; row + 1 < ys.Count; row++)
             {
                 float middle = (ys[row] + ys[row + 1]) / 2f;
+                MeshBuilder builder = grounds[map.LevelOf(middle)];
                 int start = 0;
                 for (int column = 1; column < xs.Count; column++)
                 {
@@ -155,7 +171,7 @@ namespace SimsBabi.Game
             return new List<float>(cuts);
         }
 
-        static float HeightOf(Ground ground) => ground == Ground.Water ? WaterLevel : ground == Ground.Pool ? -0.12f : ground == Ground.Trench ? -StreetMap.TrenchDepth : 0f;
+        static float HeightOf(Ground ground) => ground == Ground.Water ? WaterLevel : ground == Ground.Pool ? -0.12f : ground == Ground.Trench ? -StreetMap.TrenchDepth : ground == Ground.Atrium ? -StreetMap.LevelHeight : 0f;
 
         Material MaterialOf(Ground ground)
         {
@@ -168,6 +184,7 @@ namespace SimsBabi.Game
                 case Ground.Sand: return shapes.GetMaterial(new Color(1f, 0.91f, 0.72f), "crepi");
                 case Ground.Water: return shapes.GetMaterial(Color.white, "eau");
                 case Ground.Pool: return shapes.GetMaterial(new Color(0.3f, 0.8f, 0.84f), "crepi");
+                case Ground.Atrium:
                 case Ground.Tiles: return shapes.GetMaterial(Color.white, "carrelage");
                 case Ground.Wood: return shapes.GetMaterial(new Color(0.62f, 0.44f, 0.28f), "trottoir");
                 default: return shapes.GetMaterial(Color.white, "laterite");
@@ -175,27 +192,39 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Bordures de trottoir, quais et écume, là où deux sols se touchent.</summary>
-        void BuildEdges(MeshBuilder builder)
+        void BuildEdges()
         {
             // Les disques empilés montent un peu : la bordure les dépasse.
             foreach (StreetZone zone in map.Zones) hasRounds |= zone.IsRound;
             List<float> xs = Cuts(true), ys = Cuts(false), fineX = Cuts(true, true), fineY = Cuts(false, true);
             foreach (float x in xs)
                 for (int i = 0; i + 1 < fineY.Count; i++)
-                    Edge(builder, map.GroundAt(x - 0.01f, (fineY[i] + fineY[i + 1]) / 2f), map.GroundAt(x + 0.01f, (fineY[i] + fineY[i + 1]) / 2f), x, fineY[i], fineY[i + 1], true);
+                    Edge(map.GroundAt(x - 0.01f, (fineY[i] + fineY[i + 1]) / 2f), map.GroundAt(x + 0.01f, (fineY[i] + fineY[i + 1]) / 2f), x, fineY[i], fineY[i + 1], true);
             foreach (float y in ys)
                 for (int i = 0; i + 1 < fineX.Count; i++)
-                    Edge(builder, map.GroundAt((fineX[i] + fineX[i + 1]) / 2f, y - 0.01f), map.GroundAt((fineX[i] + fineX[i + 1]) / 2f, y + 0.01f), y, fineX[i], fineX[i + 1], false);
+                    Edge(map.GroundAt((fineX[i] + fineX[i + 1]) / 2f, y - 0.01f), map.GroundAt((fineX[i] + fineX[i + 1]) / 2f, y + 0.01f), y, fineX[i], fineX[i + 1], false);
         }
 
-        void Edge(MeshBuilder builder, Ground before, Ground after, float at, float from, float to, bool alongY)
+        void Edge(Ground before, Ground after, float at, float from, float to, bool alongY)
         {
             if (before == after) return;
+            MeshBuilder builder = grounds[map.LevelOf(alongY ? (from + to) / 2f : at)];
             void Strip(Material material, float offset, float width, float bottom, float top)
             {
                 float middle = (from + to) / 2f, length = to - from, y = (bottom + top) / 2f;
                 builder.Box(material, alongY ? new Vector3(at + offset, y, middle) : new Vector3(middle, y, at + offset),
                     alongY ? new Vector3(width, top - bottom, length) : new Vector3(length, top - bottom, width));
+            }
+
+            if (before == Ground.Atrium || after == Ground.Atrium)
+            {
+                // La tranche du plancher, puis une vitre et sa main courante, sauf là où l'escalator arrive.
+                float side = before == Ground.Atrium ? 0.1f : -0.1f;
+                Strip(shapes.GetMaterial(new Color(0.93f, 0.92f, 0.88f), "crepi"), side, 0.2f, -0.6f, 0.01f);
+                if (alongY && before == Ground.Atrium && IsLanding(at, (from + to) / 2f)) return;
+                Strip(shapes.GetMaterial(new Color(0.62f, 0.82f, 0.86f)), side, 0.05f, 0.08f, 0.95f);
+                Strip(shapes.GetMaterial(new Color(0.75f, 0.76f, 0.78f)), side, 0.1f, 0.95f, 1.03f);
+                return;
             }
 
             if (before == Ground.Trench || after == Ground.Trench)
@@ -223,6 +252,14 @@ namespace SimsBabi.Game
                 Strip(MaterialOf(Ground.Paving), before == Ground.Tarmac ? 0.15f : -0.15f, 0.3f, 0f, hasRounds ? 0.2f : 0.1f);
         }
 
+        /// <summary>Le bout d'un escalator, au bord du vide.</summary>
+        bool IsLanding(float x, float y)
+        {
+            foreach (StreetZone zone in map.Zones)
+                if (zone.Ground == Ground.Atrium && zone.HasLine && Mathf.Abs(zone.MaxX - x) < 0.01f && y > zone.MinY && y < zone.MaxY) return true;
+            return false;
+        }
+
         /// <summary>Mur de tranchée et son parapet. Au bout, la route disparaît sous un portail sombre.</summary>
         void BuildTrenchWall(MeshBuilder builder, float side, float at, float from, float to, bool isPortal)
         {
@@ -243,7 +280,7 @@ namespace SimsBabi.Game
             Material line = shapes.GetMaterial(new Color(0.95f, 0.93f, 0.85f));
             foreach (StreetZone road in map.Zones)
             {
-                if (!road.HasLine) continue;
+                if (!road.HasLine || road.Ground == Ground.Atrium) continue;
                 bool alongX = road.MaxX - road.MinX > road.MaxY - road.MinY;
                 float middle = alongX ? (road.MinY + road.MaxY) / 2f : (road.MinX + road.MaxX) / 2f;
                 float low = alongX ? road.MinX : road.MinY, high = alongX ? road.MaxX : road.MaxY;
@@ -324,7 +361,7 @@ namespace SimsBabi.Game
 
             int seed = Mathf.RoundToInt(prop.X * 7f + prop.Y * 3f);
             var person = new GameObject(prop.Model);
-            person.transform.SetParent(transform, false);
+            person.transform.SetParent(LevelAt(prop.Y), false);
             person.transform.localPosition = new Vector3(prop.X, 0f, prop.Y);
             // Les personnages regardent vers +Z, les objets vers -Z.
             person.transform.localRotation = Quaternion.Euler(0f, prop.Yaw + 180f, 0f);
@@ -351,6 +388,8 @@ namespace SimsBabi.Game
 
         public void Tick(Vector3 cameraPosition, Vector3 target)
         {
+            for (int i = 0; i < levels.Length && levels.Length > 1; i++)
+                if (levels[i].activeSelf != (i == map.LevelOf(target.z))) levels[i].SetActive(!levels[i].activeSelf);
             foreach (ClipPlayer person in people) person.Tick(Time.deltaTime);
             foreach (Hideable item in hideables)
             {

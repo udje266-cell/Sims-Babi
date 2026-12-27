@@ -504,7 +504,7 @@ namespace SimsBabi.Game
 
             float labelScale = Ui.Height / Screen.height;
             StreetMap plan = StreetMap.Of(client.StreetCommuneId);
-            foreach (AvatarView avatar in avatars.Values) avatar.Tick(client.Now, plan, gameCamera, labelScale, CarOf(avatar));
+            foreach (AvatarView avatar in avatars.Values) avatar.Tick(client.Now, plan, gameCamera, labelScale, CarOf(avatar), plan.LevelOf(cameraRig.Target.z));
             streetHud.Maquis.Tick(gameCamera, labelScale);
             streetHud.Places.Tick(gameCamera, labelScale);
             streetHud.Strollers.Tick(strollers, gameCamera, labelScale);

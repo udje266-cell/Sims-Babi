@@ -7,13 +7,13 @@ namespace SimsBabi.Game
 {
     /// <summary>
     /// Dessine un objet dans son propre repère (façade vers -Z), puis le pose à sa place dans la rue.
-    /// Tout passe par trois matériaux : la palette de couleurs et les deux planches d'enseignes, celle des communes et celle des quartiers.
+    /// Tout passe par quatre matériaux : la palette de couleurs et les trois planches d'enseignes, celles des communes, des quartiers et des magasins.
     /// </summary>
     public sealed class Sculptor
     {
         const int PaletteColumns = 8;
 
-        static readonly string[] Boards = { "enseignes", "enseignes_quartiers" };
+        static readonly string[] Boards = { "enseignes", "enseignes_quartiers", "enseignes_magasins" };
         static Dictionary<string, BoardSign> signs;
 
         struct BoardSign

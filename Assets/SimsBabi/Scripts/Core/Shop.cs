@@ -24,6 +24,9 @@ namespace SimsBabi.Core
 
         /// <summary>Ne sert que chez soi.</summary>
         public bool IsForHome;
+
+        /// <summary>Se consomme sur place : une séance, une partie, une coupe.</summary>
+        public bool IsOnSpot;
         public float Hunger, Energy, Hygiene, Fun, Social;
 
         /// <summary>Pour un vêtement : la coupe (0 = femme, 1 = homme) et ce qu'il devient dans la garde-robe.</summary>
@@ -79,6 +82,12 @@ namespace SimsBabi.Core
         public string Brand;
         public StoreSize Size;
 
+        /// <summary>Le centre commercial dont ce magasin est la galerie et ses comptoirs, ou null.</summary>
+        public Mall Mall;
+
+        /// <summary>Le magasin de vêtements d'origine, pour ses copies dans les autres centres ; sinon null.</summary>
+        public string Boutique;
+
         /// <summary>Friperie : pièces uniques renouvelées chaque jour, prix à discuter, ni repris ni échangé.</summary>
         public bool IsSecondHand;
 
@@ -88,6 +97,13 @@ namespace SimsBabi.Core
 
         static readonly List<Shop> Shops = new List<Shop>();
         static readonly Dictionary<string, Good> Goods = new Dictionary<string, Good>();
+        static readonly Dictionary<string, Counter> Counters = new Dictionary<string, Counter>();
+
+        /// <summary>Les clés des boutiques de vêtements qui peuvent ouvrir dans plusieurs centres.</summary>
+        static readonly string[] Boutiques = { "kiabien", "hugo" };
+        internal static bool IsBoutique(string id) => Array.IndexOf(Boutiques, id) >= 0;
+        internal static string BoutiqueName(string id) => Shops.Find(shop => shop.Id == id).Name;
+        internal static Counter FindCounter(string id) => Counters.TryGetValue(id, out Counter counter) ? counter : null;
         public static IReadOnlyList<Shop> All => Shops;
 
         public static Good FindGood(string id) => Goods.TryGetValue(id, out Good good) ? good : null;
@@ -112,6 +128,10 @@ namespace SimsBabi.Core
         {
             Shops.Clear();
             Goods.Clear();
+            Counters.Clear();
+            Mall mall = null;
+            var malls = new List<(Mall Mall, string[] Line)>();
+            var brands = new Dictionary<string, string[]>();
             StoreInteriors.Forget();
             var aisles = new Dictionary<string, Aisle>();
             foreach (string raw in text.Split('\n'))
@@ -146,7 +166,18 @@ namespace SimsBabi.Core
                         }
                         break;
                     case "enseigne":
-                        Open(part, aisles);
+                        brands.Add(part[1], part);
+                        foreach (string areaId in AreaFile.WithStore(part[1])) Open(part, areaId, aisles);
+                        break;
+                    case "comptoir":
+                        Counters.Add(part[1], new Counter { Aisle = part[1], Name = part[2], Model = "facade_" + part[3] });
+                        break;
+                    case "centre":
+                        mall = new Mall { Key = part[1], Width = int.Parse(part[2]), HasEscalators = part[3].Contains("E"), HasElevator = part[3].Contains("A"), Centerpiece = part[4] == "-" ? null : part[4] };
+                        malls.Add((mall, part));
+                        break;
+                    case "niveau":
+                        mall.Levels.Add(part[1].Split(' '));
                         break;
                     case "rayon":
                         // « - » : un rayon que seules les enseignes proposent.
@@ -160,7 +191,7 @@ namespace SimsBabi.Core
                         var good = new Good
                         {
                             Id = part[1], Aisle = aisles[part[2]], Name = part[3], Price = int.Parse(part[4]), Stock = int.Parse(part[5]), Size = int.Parse(part[6]), Uses = int.Parse(part[7]),
-                            IsForHome = part[8] == "1", Meals = int.Parse(part[9]), Hunger = Number(10), Energy = Number(11), Hygiene = Number(12), Fun = Number(13), Social = Number(14), Description = part[15]
+                            IsForHome = part[8] == "1", IsOnSpot = part[8] == "2", Meals = int.Parse(part[9]), Hunger = Number(10), Energy = Number(11), Hygiene = Number(12), Fun = Number(13), Social = Number(14), Description = part[15]
                         };
                         good.Aisle.Goods.Add(good);
                         Goods.Add(good.Id, good);
@@ -168,21 +199,53 @@ namespace SimsBabi.Core
                     default: throw new FormatException("commerces.txt : " + line);
                 }
             }
+            foreach ((Mall built, string[] words) in malls)
+            {
+                foreach (string areaId in AreaFile.WithStore(built.Key)) Open(built, words, areaId, aisles, brands);
+                // Le même centre se voit aussi dans la rue de sa commune.
+                if (words.Length > 7) Open(built, words, words[7], aisles, brands);
+            }
         }
 
-        /// <summary>« enseigne ; clé ; taille ; ouverture ; fermeture ; prix en % ; rayons » : un magasin par quartier où son bâtiment est posé.</summary>
-        static void Open(string[] part, Dictionary<string, Aisle> aisles)
+        /// <summary>« centre ; clé ; longueur ; E escalators, A ascenseur ; milieu ; ouverture ; fermeture ; commune » : la galerie, puis chaque magasin où l'on entre.</summary>
+        static void Open(Mall mall, string[] part, string areaId, Dictionary<string, Aisle> aisles, Dictionary<string, string[]> brands)
         {
-            foreach (string areaId in AreaFile.WithStore(part[1]))
+            string name = StoreLooks.Of(mall.Key).Name;
+            var gallery = new Shop
             {
-                var shop = new Shop
+                Id = mall.Key + "@" + areaId, Name = name, PlaceName = name, CommuneId = areaId, PlanId = StoreInteriors.PlanOf(mall.Key, areaId), Opens = int.Parse(part[5]), Closes = int.Parse(part[6]), Mall = mall
+            };
+            Shops.Add(gallery);
+            foreach (string[] level in mall.Levels)
+                foreach (string item in level)
                 {
-                    Id = part[1] + "@" + areaId, Name = StoreLooks.Of(part[1]).Name, CommuneId = areaId, PlaceName = StoreLooks.Of(part[1]).Name, PlanId = StoreInteriors.PlanOf(part[1], areaId),
-                    Opens = int.Parse(part[3]), Closes = int.Parse(part[4]), PricePercent = int.Parse(part[5]), Brand = part[1], Size = (StoreSize)Enum.Parse(typeof(StoreSize), part[2])
-                };
-                foreach (string aisle in part[6].Split(' ')) shop.Aisles.Add(aisles[aisle]);
-                Shops.Add(shop);
-            }
+                    if (Counters.ContainsKey(item)) gallery.Aisles.Add(aisles[item]);
+                    else if (item.StartsWith("grand:", StringComparison.Ordinal)) Open(brands[item.Substring(6)], gallery.PlanId, aisles);
+                    else if (IsBoutique(item))
+                    {
+                        Shop first = Shops.Find(shop => shop.Id == item);
+                        var copy = new Shop
+                        {
+                            Id = item + "@" + gallery.PlanId, Name = first.Name, PlaceName = first.Name, CommuneId = gallery.PlanId, PlanId = StoreInteriors.PlanOf(item, gallery.PlanId),
+                            Opens = gallery.Opens, Closes = gallery.Closes, Boutique = item
+                        };
+                        copy.Aisles.AddRange(first.Aisles);
+                        Shops.Add(copy);
+                    }
+                }
+        }
+
+        /// <summary>« enseigne ; clé ; taille ; ouverture ; fermeture ; prix en % ; rayons ». Elle ouvre dans un quartier, ou au bout d'une galerie.</summary>
+        static void Open(string[] part, string areaId, Dictionary<string, Aisle> aisles)
+        {
+            string name = StoreLooks.Of(part[1]).Name;
+            var shop = new Shop
+            {
+                Id = part[1] + "@" + areaId, Name = name, CommuneId = areaId, PlaceName = name, PlanId = StoreInteriors.PlanOf(part[1], areaId),
+                Opens = int.Parse(part[3]), Closes = int.Parse(part[4]), PricePercent = int.Parse(part[5]), Brand = part[1], Size = (StoreSize)Enum.Parse(typeof(StoreSize), part[2])
+            };
+            foreach (string aisle in part[6].Split(' ')) shop.Aisles.Add(aisles[aisle]);
+            Shops.Add(shop);
         }
     }
 

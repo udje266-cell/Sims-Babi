@@ -23,6 +23,10 @@ namespace SimsBabi.Core.Online
     /// <summary>Tailles des objets de rue. Le téléphone les dessine à ces dimensions, le serveur bloque le passage.</summary>
     public static class StreetModels
     {
+        /// <summary>Les façades de galerie (modèles « facade_… » de Outils/blender/galeries.py).</summary>
+        public static readonly string[] Fronts =
+        { "resto", "douceurs", "beaute", "livres", "jouets", "telephones", "bijoux", "pharmacie", "sport", "maison", "cinema", "jeux", "mode", "super", "service", "fermee" };
+
         static readonly Dictionary<string, PropSize> Sizes = new Dictionary<string, PropSize>();
 
         static StreetModels()
@@ -174,7 +178,7 @@ namespace SimsBabi.Core.Online
             Solid("douches", 4f, 1.1f, 3f);
 
             // Galerie marchande et supermarché.
-            Solid("mur_magasin", 4f, 0.3f, 3.6f);
+            Wall("mur_magasin");
             Open("porte_galerie", 8f, 0.6f, 3.6f);
             foreach (string store in new[] { "burger", "kebab", "cinema", "jeux", "mode", "clinique" }) Solid("vitrine_" + store, 6f, 1f, 4.2f);
             Solid("bac_plante", 1f, 1f, 1.7f);
@@ -188,14 +192,18 @@ namespace SimsBabi.Core.Online
             Solid("enseigne_tombola", 7f, 0.4f, 4.4f);
 
             // Murs aux couleurs d'une enseigne, son nom au fond du magasin, et le comptoir du boulanger.
-            Solid("mur_enseigne", 4f, 0.3f, 3.6f);
+            Wall("mur_enseigne");
             Open("porte_enseigne", 8f, 0.6f, 3.6f);
             Open("bandeau_enseigne", 8f, 0.4f, 4.6f);
             Solid("etal_pains", 6f, 1.5f, 1.7f);
 
             // Pour changer de niveau (Outils/blender/galeries.py) : on monte par devant et l'on descend par derrière.
-            Solid("escalator", 3f, 9f, 5.4f);
-            Solid("ascenseur", 3f, 3f, 4f);
+            Solid("escalator", 3.2f, 11f, 6.2f);
+            Solid("ascenseur", 3f, 3f, 5f);
+            // Les façades d'une galerie, larges de 6 m ; leur enseigne est posée par Landmarks.
+            foreach (string front in Fronts) Solid("facade_" + front, 6f, 1.2f, 4.2f);
+            Solid("fontaine_galerie", 5f, 5f, 2.6f);
+            Solid("palmier_galerie", 2.4f, 2.4f, 5f);
 
             // Magasins de vêtements et friperies.
             foreach (string store in new[] { "kiabien", "hugo" }) Solid("boutique_" + store, 6f, 1f, 4f);
@@ -272,6 +280,9 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Large en l'air, mais seul le pied gêne le passage.</summary>
         static void Trunk(string model, float width, float height) => Sizes.Add(model, new PropSize(width, width, height, 0.5f, 0.5f));
+
+        /// <summary>Un panneau de mur, posé entre deux cases : il ferme celles des deux côtés, sinon on le traverserait.</summary>
+        static void Wall(string model) => Sizes.Add(model, new PropSize(4f, 0.3f, 3.6f, 4f, 1f));
 
         public static PropSize SizeOf(string model) => Sizes[model];
     }

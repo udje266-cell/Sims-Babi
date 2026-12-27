@@ -232,3 +232,153 @@ enseigne;cite_deja;Superette;8;20;105;epicerie frais boissons hygiene menage
 enseigne;cest_dici;Superette;8;18;90;epicerie boissons frais hygiene menage
 enseigne;king_cache;Superette;8;20;90;epicerie boissons menage hygiene frais
 enseigne;bon_pris;Superette;8;20;90;epicerie frais boissons menage hygiene
+
+# Les comptoirs des centres commerciaux : on choisit et on paie sans changer de lieu. Chaque comptoir vend le rayon du même identifiant.
+# comptoir ; rayon ; enseigne ; façade (Outils/blender/galeries.py)
+comptoir;burger;Burger Roitelet;resto
+comptoir;kebab;Irréel Kebab;resto
+comptoir;pizza;Pizza Qui Penche;resto
+comptoir;poulet_frit;Poulet Sprinteur;resto
+comptoir;tacos;Tacos Patient;resto
+comptoir;cafe_salon;Café Debout;douceurs
+comptoir;glaces;Glace Hésitante;douceurs
+comptoir;chocolats;Choco Là;douceurs
+comptoir;parfums;Sent-Bon Demain;beaute
+comptoir;coiffeur;Tête Bien Faite;beaute
+comptoir;livres;Fracas;livres
+comptoir;jouets;La Longue Récré;jouets
+comptoir;accessoires;Allô Qui ?;telephones
+comptoir;bijoux;Carats Bobo;bijoux
+comptoir;lunettes;On Voit Mieux;bijoux
+comptoir;pharma;Pharmacie Ça Passe;pharmacie
+comptoir;soins;Clinique Ça Va Aller;pharmacie
+comptoir;sport;Sport Demain;sport
+comptoir;maison;Baleine Déco;maison
+comptoir;cinema;Modestic;cinema
+comptoir;arcade;Paradis Pixel;jeux
+comptoir;manege;Le Petit Manège;jeux
+rayon;burger;Burger Roitelet;-;courses
+rayon;kebab;Irréel Kebab;-;courses
+rayon;pizza;Pizza Qui Penche;-;courses
+rayon;poulet_frit;Poulet Sprinteur;-;courses
+rayon;tacos;Tacos Patient;-;courses
+rayon;cafe_salon;Café Debout;-;courses
+rayon;glaces;Glace Hésitante;-;courses
+rayon;chocolats;Choco Là;-;courses
+rayon;parfums;Sent-Bon Demain;-;hygiene
+rayon;coiffeur;Tête Bien Faite;-;hygiene
+rayon;livres;Fracas;-;courses
+rayon;jouets;La Longue Récré;-;courses
+rayon;accessoires;Allô Qui ?;-;telephone
+rayon;bijoux;Carats Bobo;-;courses
+rayon;lunettes;On Voit Mieux;-;courses
+rayon;pharma;Pharmacie Ça Passe;-;hygiene
+rayon;soins;Clinique Ça Va Aller;-;hygiene
+rayon;sport;Sport Demain;-;courses
+rayon;maison;Baleine Déco;-;courses
+rayon;cinema;Modestic;-;courses
+rayon;arcade;Paradis Pixel;-;courses
+rayon;manege;Le Petit Manège;-;courses
+# Dans la colonne « maison », 2 = se consomme sur place, dans le centre.
+article;burger_roi;burger;Burger du petit roi;3500;60;1;1;0;0;40;0;0;6;0;Une couronne en papier offerte.
+article;frites;burger;Grandes frites;1500;80;1;1;0;0;18;0;0;4;0;La dernière est toujours pour toi.
+article;galette_kebab;kebab;Galette kebab;3000;60;1;1;0;0;38;0;0;5;0;Trop bonne pour être vraie.
+article;assiette_kebab;kebab;Assiette kebab;4500;40;1;1;0;0;50;0;0;6;0;Avec un attiéké, puisqu'on est à Abidjan.
+article;pizza_part;pizza;Part de pizza;1500;60;1;1;0;0;20;0;0;4;0;Le fromage arrive après toi.
+article;pizza_entiere;pizza;Grande pizza;7000;30;3;4;0;0;22;0;0;5;4;Quatre parts, donc zéro ami de trop.
+article;poulet_seau;poulet_frit;Seau de poulet;9000;30;3;4;0;0;28;0;0;5;4;Il a couru jusqu'à la friture.
+article;poulet_menu;poulet_frit;Menu trois morceaux;4000;50;1;1;0;0;45;0;0;5;0;Croustillant à deux rues.
+article;tacos_simple;tacos;Tacos une viande;3000;50;1;1;0;0;40;0;0;4;0;Fermé des quatre côtés, comme une enveloppe.
+article;tacos_geant;tacos;Tacos géant;5000;30;1;1;0;0;60;0;0;4;0;À finir assis, et à regretter couché.
+article;expresso;cafe_salon;Petit noir;1000;80;1;1;0;0;0;18;0;3;0;Debout, comme le nom l'indique.
+article;chocolat_chaud;cafe_salon;Chocolat chaud;1500;60;1;1;0;0;6;8;0;8;0;Avec la clim, ça passe.
+article;tarte;cafe_salon;Tarte aux fruits;2500;40;1;1;0;0;16;0;0;9;0;Mangue, papaye et bonne humeur.
+article;glace_cornet;glaces;Cornet deux boules;2000;60;1;1;0;0;10;0;0;12;0;Une heure pour choisir, une minute pour fondre.
+article;glace_pot;glaces;Pot familial;6500;25;2;4;0;0;10;0;0;10;4;Quatre cuillères, ou une grande.
+article;chocolat_tablette;chocolats;Tablette de cacao d'ici;2500;50;1;4;0;0;5;2;0;7;0;Récolté, grillé et moulu au pays.
+article;chocolat_boite;chocolats;Boîte de chocolats;12000;20;1;12;0;0;3;0;0;5;3;À offrir. Ou pas.
+article;parfum;parfums;Parfum;35000;20;1;15;0;0;0;0;8;4;6;On te sent avant de te voir.
+article;creme;parfums;Crème de karité;6000;40;1;8;1;0;0;0;12;4;0;La peau dit merci.
+article;coupe;coiffeur;Coupe et soin;5000;99;1;1;2;0;0;0;20;18;6;Le même que sur la photo, à peu près.
+article;tresses;coiffeur;Tresses;12000;99;1;1;2;0;0;-4;22;30;12;Trois heures de nouvelles du quartier comprises.
+article;roman;livres;Roman;7000;30;1;5;0;0;0;0;0;14;0;L'histoire d'un gbaka qui n'arrive jamais.
+article;bd;livres;Bande dessinée;5000;40;1;3;0;0;0;0;0;16;0;Elle se lit en une panne de courant.
+article;casque;livres;Casque audio;25000;15;1;20;0;0;0;0;0;8;0;Pour ne plus entendre le voisin.
+article;peluche;jouets;Éléphant en peluche;8000;30;1;10;0;0;0;0;0;7;2;Il n'oublie jamais un câlin.
+article;ballon;jouets;Ballon;5000;40;1;12;0;0;0;-2;0;9;6;La cour devient un stade.
+article;jeu_societe;jouets;Jeu de société;12000;20;2;12;0;0;0;0;0;9;9;Le perdant fait la vaisselle.
+article;ecouteurs;accessoires;Écouteurs;4000;50;1;12;0;0;0;0;0;7;0;L'un des deux marche très bien.
+article;batterie;accessoires;Batterie de secours;15000;30;1;20;0;0;0;0;0;4;4;Pour les jours de délestage.
+article;montre;bijoux;Montre;45000;15;1;30;0;0;0;0;0;4;5;Elle est à l'heure. Toi, moins.
+article;collier;bijoux;Collier doré;80000;10;1;30;0;0;0;0;0;7;6;Il brille même dans le noir.
+article;solaires;lunettes;Lunettes de soleil;18000;25;1;20;0;0;0;0;0;5;5;Star, même au feu rouge.
+article;vitamines;pharma;Vitamines;4500;40;1;8;0;0;0;14;0;2;0;Un comprimé, et l'escalier paraît plus court.
+article;gel_mains;pharma;Gel pour les mains;1500;60;1;10;0;0;0;0;8;0;0;Avant l'alloco, toujours.
+article;consultation;soins;Consultation;15000;99;1;1;2;0;0;35;25;8;0;Ouvre la bouche et dis « ça va aller ».
+article;maillot;sport;Gourde et serviette;9000;30;1;12;0;0;0;4;6;5;0;Le sport, c'est demain. L'équipement, c'est prêt.
+article;corde;sport;Corde à sauter;4000;30;1;12;0;0;0;-4;-3;14;0;Trois sauts, deux photos.
+article;bougie;maison;Bougie parfumée;6000;40;1;6;1;0;0;0;4;11;0;Belle ambiance, utile les soirs de délestage.
+article;coussin;maison;Coussin brodé;9000;30;2;15;1;0;0;6;0;6;0;Le canapé n'attendait que lui.
+article;seance;cinema;Place de cinéma;4000;99;1;1;2;0;0;4;0;40;8;Les bandes-annonces durent plus que le film.
+article;popcorn;cinema;Grand pop-corn;2000;80;1;1;0;0;12;0;0;8;0;Fini avant le générique du début.
+article;partie;arcade;Partie d'arcade;1000;99;1;1;2;0;0;-2;0;18;5;Encore une et on y va.
+article;bowling;arcade;Bowling;5000;99;1;1;2;0;0;-5;0;34;14;La gouttière compte aussi, non ?
+article;tour_manege;manege;Tour de manège;1500;99;1;1;2;0;0;0;0;20;6;Interdit de pleurer quand ça s'arrête.
+article;autos;manege;Autos tamponneuses;3000;99;1;1;2;0;0;-3;0;30;12;Ici, pas de constat.
+
+# Les centres commerciaux (sources et vraies surfaces : Docs/COMMERCES.md). La longueur est environ le tiers ou le quart de la vraie.
+# centre ; clé (grandes_surfaces.txt) ; longueur de la galerie ; E = escalators, A = ascenseur, - = plain-pied ; au milieu ; ouverture ; fermeture ; commune dont la rue montre aussi le centre
+# niveau ; vitrines, côté nord puis côté sud (comptoir, boutique, grand:enseigne au bout, tables, + = rideau baissé, autre mot = service du décor)
+centre;la_plasse;64;E;palmier_galerie;8;22;marcory
+niveau;kiabien parfums sport lunettes bijoux jouets pharma accessoires chocolats banque pressing + grand:rond_point_hyper
+niveau;burger pizza tacos cafe_salon arcade livres hugo maison assurance glaces poulet_frit coiffeur tables
+centre;cap_sous;68;E;palmier_galerie;8;22;marcory
+niveau;livres parfums chocolats lunettes bijoux accessoires pharma banque kiabien cafe_salon + grand:casse_noix
+niveau;hugo maison burger pizza glaces cinema jouets sport coiffeur kebab poulet_frit voyage tables
+centre;babi_mall;56;EA;palmier_galerie;9;22;cocody
+niveau;maison parfums chocolats kiabien lunettes banque accessoires bijoux grand:sokosse
+niveau;cafe_salon hugo jouets maison livres sport coiffeur assurance glaces burger tables
+niveau;manege arcade glaces pizza tacos jouets + + manege tables
+centre;cap_perdu;44;-;palmier_galerie;8;21;cocody
+niveau;livres sport kiabien parfums accessoires cafe_salon burger banque pressing grand:casse_noix
+centre;primo_center;48;-;palmier_galerie;9;21;marcory
+niveau;cinema burger sport lunettes manege arcade coiffeur soins pizza glaces grand:casse_noix
+centre;cocorico_mall;60;A;palmier_galerie;8;21
+niveau;pharma livres accessoires kiabien parfums banque assurance cafe_salon coiffeur grand:rond_point_marche
+niveau;burger pizza maison sport jouets lunettes hugo bijoux voyage + tables
+centre;mall_z_presque_5;36;A;-;9;20
+niveau;maison bijoux cafe_salon arcade parfums
+niveau;maison jouets maison soins lunettes
+niveau;maison maison tacos burger + tables
+centre;le_pentagone;40;A;-;9;20
+niveau;maison maison parking banque accessoires
+niveau;maison manege arcade animalerie jouets glaces
+niveau;jouets jouets livres + cafe_salon tables
+centre;la_plasse_palmeraie;72;-;palmier_galerie;8;21
+niveau;sport kiabien maison lunettes accessoires livres jouets cafe_salon parfums burger pizza glaces manege banque coiffeur poulet_frit tables grand:rond_point_hyper
+centre;la_djembe;44;-;palmier_galerie;8;21
+niveau;accessoires maison chocolats lunettes glaces cafe_salon banque parfums burger grand:casse_noix
+centre;jardin_place;40;-;palmier_galerie;9;21
+niveau;sport accessoires cafe_salon burger parfums banque grand:rond_point_marche
+centre;cercle_center;36;-;palmier_galerie;9;20
+niveau;pharma banque chocolats tacos voyage grand:super_echo
+centre;galerie_du_parking;40;A;-;8;19
+niveau;livres maison banque accessoires cafe_salon
+niveau;maison coiffeur bijoux burger assurance tables
+centre;galerie_je_cede;36;-;-;8;19
+niveau;banque banque accessoires soins voyage cafe_salon +
+centre;galerie_wakoubouee;32;-;-;8;20
+niveau;accessoires livres pharma soins tacos
+centre;galerie_du_dokui;32;-;-;8;20
+niveau;accessoires coiffeur pharma cafe_salon +
+centre;centre_emeche;28;A;-;8;19
+niveau;banque accessoires
+niveau;tacos voyage coiffeur
+centre;centre_coup_de_soleil;36;-;-;8;20
+niveau;accessoires poulet_frit pharma glaces coiffeur +
+centre;galerie_de_la_riviera_3;36;-;-;8;21
+niveau;cafe_salon pressing banque glaces grand:rond_point_marche
+centre;gros_bazar;32;-;-;9;19
+niveau;maison maison jouets accessoires maison
+centre;cite_malle;32;-;-;9;20
+niveau;kiabien parfums accessoires burger +

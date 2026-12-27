@@ -111,6 +111,23 @@ namespace SimsBabi.Server
                 foreach (Player player in instance.Players) player.Send(ShelvesPacket(player, shop));
         }
 
+        /// <summary>Escalator ou ascenseur. Pour l'ascenseur, level est le niveau demandé.</summary>
+        void TakeLift(Player player, int level)
+        {
+            StreetPlace foot = PlaceOf(player, place => place.Use == PlaceUse.Lift);
+            if (foot == null) return;
+            StreetMap plan = StreetMap.Of(player.District.Commune.Id);
+            MapPoint target = foot.Target;
+            if (foot.Lift == LiftKind.Elevator)
+            {
+                if (level < 0 || level >= plan.Levels || level == plan.LevelOf(foot.Entrance.Y)) return;
+                target = new MapPoint(foot.Entrance.X, foot.Entrance.Y + (level - plan.LevelOf(foot.Entrance.Y)) * plan.LevelDepth);
+            }
+            player.Walk = Walk.Standing(target, Now);
+            Broadcast(player, Here(player));
+            player.Send(Here(player));
+        }
+
         // ---------------------------------------------------------------- Caisse
 
         void BuyBasket(Player player, string text, bool withWave)
@@ -168,7 +185,7 @@ namespace SimsBabi.Server
         void UseGood(Player player, string id)
         {
             Good good = Shop.FindGood(id);
-            string problem = player.Account.World.Bag.Use(good);
+            string problem = good?.IsOnSpot == true && ShopOf(player)?.Sells(good) != true ? "À utiliser sur place, dans un centre qui le propose" : player.Account.World.Bag.Use(good);
             if (problem == null && good.IsGarment)
             {
                 Dress(player, good.Garment);
@@ -287,6 +304,8 @@ namespace SimsBabi.Server
         /// <summary>Un vendeur derrière chaque caisse ouverte, et un dernier qui remplit les rayons.</summary>
         void HireClerks(Instance instance, StreetMap plan)
         {
+            // Les comptoirs d'une galerie ont leurs vendeuses dans le décor.
+            if (Shop.InPlan(plan.CommuneId)?.Mall != null) return;
             // Une caisse de supermarché a son siège au milieu ; les autres vendeurs se tiennent derrière leur comptoir.
             float behind = plan.Props.Any(prop => prop.Model == "caisse") ? 1.6f : 3f;
             foreach (StreetPlace till in plan.Places.Where(place => place.Use == PlaceUse.Checkout))

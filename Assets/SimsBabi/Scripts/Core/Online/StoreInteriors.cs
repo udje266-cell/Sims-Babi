@@ -19,12 +19,15 @@ namespace SimsBabi.Core.Online
         static readonly ConcurrentDictionary<string, StreetMap> Known = new ConcurrentDictionary<string, StreetMap>();
 
         public static string PlanOf(string brand, string areaId) => Prefix + brand + "-" + areaId.Replace('/', '.');
+
         public static bool IsStore(string planId) => planId.StartsWith(Prefix, StringComparison.Ordinal);
 
         internal static StreetMap Of(string planId) => Known.GetOrAdd(planId, id =>
         {
             Shop shop = Shop.InPlan(id) ?? throw new ArgumentException(id);
-            return Build(shop);
+            if (shop.Mall != null) return MallInteriors.Build(shop, shop.Mall);
+            // Kiabien et Hugo Stagiaire ont la même boutique dans tous les centres.
+            return shop.Boutique == "kiabien" ? StreetPlans.Kiabien(id) : shop.Boutique == "hugo" ? StreetPlans.HugoStagiaire(id) : Build(shop);
         });
 
         /// <summary>À vider quand on recharge les magasins.</summary>
@@ -64,7 +67,8 @@ namespace SimsBabi.Core.Online
             plan.Put("caddies", 4.4f, 5f, 0f);
 
             // Les rayons tournent dans l'ordre du fichier ; le froid et les boissons finissent le long du mur du fond.
-            float step = (width - 6f) / columns, first = 3f + step / 2f;
+            // Dans une supérette, les gondoles se touchent au milieu : on passe des deux côtés, le long des murs.
+            float step = shop.Size == StoreSize.Superette ? 6f : (width - 6f) / columns, first = width / 2f - step * (columns - 1) / 2f;
             var gondolas = new List<string>();
             foreach (Aisle aisle in shop.Aisles)
                 // Une supérette n'a la place que pour le frais et les boissons du mur.

@@ -162,7 +162,7 @@ namespace SimsBabi.Core.Online
             .Put("voiture", 14, 18.6f, 90).Put("woro", 70, 18.6f, 90).Put("taxi", 40, 7.4f, -90).Put("voiture", 80, 7.4f, -90).Put("voiture", 56.5f, 50, 180).Put("woro", 53.5f, 36, 0)
             .Put("passage_pieton", 48, 9, 0).Put("passage_pieton", 48, 17, 0).Put("passage_pieton", 55, 25, 90).Lamps(14, 21.5f, 24, 0, 2).Lamps(70, 21.5f, 14, 0, 2)
             .Put("vendeuse", 68, 38, 0).Put("vendeuse", 78, 38, 0).Put("vendeur", 86.3f, 34, 90).Seated(71, 34).Seated(76, 34).Seated(73.5f, 28).Put("passante", 24, 25, 200).Put("passant", 74, 50, 160)
-            .Place("Hôtel Ivoiro", 27, 42).Place("Allokodrome", 74, 31).Place("Université", 76, 51).Place("Babi Mall", 175, 36).Place("Cap Perdu", 160, 2.5f).Place("Mairie", 187, 2.5f).Place("Péage du 3e pont", 104.5f, 44).Build();
+            .Place("Hôtel Ivoiro", 27, 42).Place("Allokodrome", 74, 31).Place("Université", 76, 51).Place("Babi Mall", 175, 36, PlaceUse.EnterShop).Place("Cap Perdu", 160, 2.5f, PlaceUse.EnterShop).Place("Mairie", 187, 2.5f).Place("Péage du 3e pont", 104.5f, 44).Build();
 
         /// <summary>Les affaires : deux avenues, la pyramide, la cathédrale, les tours et leurs parvis.</summary>
         static StreetMap Plateau() => new Plan("plateau", 96, 100, 39, 24, Paving)
@@ -252,7 +252,7 @@ namespace SimsBabi.Core.Online
             .Put("voiture", 18, 16.6f, 90).Put("taxi", 74, 16.6f, 90).Put("gbaka", 32, 5.4f, -90).Put("voiture", 86, 5.4f, -90).Put("voiture", 54.5f, 34, 0).Put("taxi", 51.5f, 50, 180)
             .Put("passage_pieton", 47, 15, 0).Put("passage_pieton", 47, 7, 0).Put("passage_pieton", 53, 21.5f, 90).Lamps(8, 19.2f, 18, 0, 3).Lamps(62, 19.2f, 18, 0, 2)
             .Put("passante", 24, 36, 190).Put("passant", 31, 35.5f, 150).Seated(58.5f, 31).Seated(58.5f, 42).Put("vendeur", 78, 33, 200).Put("danseuse", 61, 40, 60).Put("passante", 48, 28, 200)
-            .Place("Cap Sous", 25, 36).Place("La Plasse", 82, 37).Place("Primo Center", 106, 2.8f).Place("Mairie", 26, 2.8f).Place("Zone 4", 60, 36).Place("Station Pétroléo", 80, 33).Place("L'échangeur", 109, 31.5f).Build();
+            .Place("Cap Sous", 25, 36, PlaceUse.EnterShop).Place("La Plasse", 82, 37, PlaceUse.EnterShop).Place("Primo Center", 106, 2.8f, PlaceUse.EnterShop).Place("Mairie", 26, 2.8f).Place("Zone 4", 60, 36).Place("Station Pétroléo", 80, 33).Place("L'échangeur", 109, 31.5f).Build();
 
         /// <summary>Le Grand Carrefour : place, marché neuf aux bandeaux orange, Djassa et ateliers d'artisans.</summary>
         static StreetMap Koumassi() => new Plan("koumassi", 92, 72, 33, 29, Laterite)
@@ -350,7 +350,7 @@ namespace SimsBabi.Core.Online
             .Place("Sortie", 22, 3.6f, PlaceUse.LeaveShop).Build();
 
         /// <summary>La mode de tous les jours : portants au milieu, murs pleins, cabines au fond.</summary>
-        static StreetMap Kiabien() => new Plan("kiabien", 28, 20, 14, 5.5f, Paving)
+        internal static StreetMap Kiabien(string id = "kiabien") => new Plan(id, 28, 20, 14, 5.5f, Paving)
             .Zone(Tiles, 2, 2, 26, 18)
             .Row("mur_magasin", 4, 2, 4, 0, 2, 180).Row("mur_magasin", 20, 2, 4, 0, 2, 180).Put("porte_galerie", 14, 2, 0)
             .Row("mur_magasin", 2, 4, 0, 4, 4, -90).Row("mur_magasin", 26, 4, 0, 4, 4, 90).Row("mur_magasin", 4, 18, 4, 0, 6, 0)
@@ -362,7 +362,7 @@ namespace SimsBabi.Core.Online
             .Place("Sortie", 14, 3.6f, PlaceUse.LeaveShop).Build();
 
         /// <summary>Le luxe : peu de pièces, du bois sombre, des fauteuils pour attendre.</summary>
-        static StreetMap HugoStagiaire() => new Plan("hugo_stagiaire", 20, 16, 10, 5, Paving)
+        internal static StreetMap HugoStagiaire(string id = "hugo_stagiaire") => new Plan(id, 20, 16, 10, 5, Paving)
             .Zone(Wood, 2, 2, 18, 14)
             .Put("mur_magasin", 4, 2, 180).Put("mur_magasin", 16, 2, 180).Put("porte_galerie", 10, 2, 0)
             .Row("mur_magasin", 2, 4, 0, 4, 3, -90).Row("mur_magasin", 18, 4, 0, 4, 3, 90).Row("mur_magasin", 4, 14, 4, 0, 4, 0)
@@ -422,6 +422,9 @@ namespace SimsBabi.Core.Online
             readonly List<StreetZone> zones = new List<StreetZone>();
             readonly List<StreetProp> props = new List<StreetProp>();
             readonly List<StreetPlace> places = new List<StreetPlace>();
+
+            /// <summary>Voir StreetMap.LevelDepth.</summary>
+            public int LevelDepth;
 
             public Plan(string communeId, int width, int depth, float spawnX, float spawnY, Ground ground)
             {
@@ -562,6 +565,43 @@ namespace SimsBabi.Core.Online
                 return this;
             }
 
+            /// <summary>Une vitrine de galerie et sa porte.</summary>
+            public Plan Front(string model, string sign, string name, float x, float y, float yaw, PlaceUse use)
+            {
+                double angle = yaw * Math.PI / 180;
+                const float step = 1.8f;
+                return Put(model, x, y, yaw, sign).Place(name, x - step * (float)Math.Sin(angle), y - step * (float)Math.Cos(angle), use);
+            }
+
+            /// <summary>Un comptoir de galerie : on choisit à gauche, on paie à droite, et la vendeuse attend derrière.</summary>
+            public Plan Counter(Counter counter, float x, float y, float yaw)
+            {
+                double angle = yaw * Math.PI / 180;
+                float sin = (float)Math.Sin(angle), cos = (float)Math.Cos(angle);
+                const float step = 1.8f, side = 1.6f;
+                Put(counter.Model, x, y, yaw, counter.Sign);
+                Place(counter.Name, x - side * cos - step * sin, y + side * sin - step * cos, PlaceUse.Shelf);
+                places[places.Count - 1].AisleId = counter.Aisle;
+                return Place(counter.Name + ", caisse", x + side * cos - step * sin, y - side * sin - step * cos, PlaceUse.Checkout);
+            }
+
+            /// <summary>Un objet du niveau du dessous, aperçu par le vide d'un étage.</summary>
+            public Plan Under(string model, float x, float y, float yaw)
+            {
+                Put(model, x, y, yaw);
+                props[props.Count - 1].Z = -StreetMap.LevelHeight;
+                return this;
+            }
+
+            /// <summary>Le pied d'un escalator ou la porte d'un ascenseur.</summary>
+            public Plan Lift(LiftKind kind, string name, float x, float y, MapPoint target)
+            {
+                Place(name, x, y, PlaceUse.Lift);
+                places[places.Count - 1].Lift = kind;
+                places[places.Count - 1].Target = target;
+                return this;
+            }
+
             /// <summary>Une caisse : le client à gauche du tapis, le vendeur à droite.</summary>
             public Plan Till(string model, float x, float y) => Put(model, x, y, 0).Place("Caisse", x - 1.6f, y, PlaceUse.Checkout);
 
@@ -577,7 +617,7 @@ namespace SimsBabi.Core.Online
             public StreetMap Build()
             {
                 foreach (StreetProp prop in props) prop.Model = WoroWoro.Repaint(communeId, prop.Model);
-                return new StreetMap(communeId, width, depth, spawn, ground, zones, Kiosk.Complete(communeId, props), places);
+                return new StreetMap(communeId, width, depth, spawn, ground, zones, Kiosk.Complete(communeId, props), places) { LevelDepth = LevelDepth };
             }
         }
     }

@@ -42,7 +42,9 @@ namespace SimsBabi.Core.Online
         }
     }
 
-    public enum Ground : byte { Laterite, Tarmac, Paving, Grass, Sand, Water, Tiles, Wood, Pool, Trench }
+    public enum Ground : byte { Laterite, Tarmac, Paving, Grass, Sand, Water, Tiles, Wood, Pool, Trench,
+        /// <summary>Le vide au milieu d'un étage : on voit le niveau du dessous, on n'y marche pas.</summary>
+        Atrium }
 
     /// <summary>Rectangle ou disque de sol. Un rectangle qui touche le bord du plan est prolongé au loin par le décor.</summary>
     public sealed class StreetZone
@@ -50,7 +52,7 @@ namespace SimsBabi.Core.Online
         public Ground Ground;
         public float MinX, MinY, MaxX, MaxY;
 
-        /// <summary>Chaussée avec une ligne médiane pointillée.</summary>
+        /// <summary>Chaussée avec une ligne médiane pointillée. Pour un vide (Atrium) : ouvert du côté de MaxX, où arrive l'escalator.</summary>
         public bool HasLine;
 
         /// <summary>Un disque : MinX à MaxX est son diamètre. Une chaussée qui le traverse est déclarée après lui.</summary>
@@ -151,6 +153,14 @@ namespace SimsBabi.Core.Online
         public readonly IReadOnlyList<StreetZone> Zones;
         public readonly IReadOnlyList<StreetProp> Props;
         public readonly IReadOnlyList<StreetPlace> Places;
+
+        /// <summary>La hauteur que montent les escalators.</summary>
+        public const float LevelHeight = 5f;
+
+        /// <summary>Écart entre deux niveaux d'un centre commercial, posés l'un derrière l'autre ; 0 quand tout est de plain-pied.</summary>
+        public int LevelDepth { get; internal set; }
+        public int Levels => LevelDepth == 0 ? 1 : (Depth + LevelDepth - 1) / LevelDepth;
+        public int LevelOf(float y) => LevelDepth == 0 ? 0 : Math.Max(0, Math.Min(Levels - 1, (int)(y / LevelDepth)));
 
         /// <summary>Tables où il reste une chaise, et ces chaises. Le numéro d'une chaise est son rang ici.</summary>
         public IReadOnlyList<StreetProp> Tables
@@ -292,7 +302,7 @@ namespace SimsBabi.Core.Online
         public static bool IsWet(Ground ground) => ground == Ground.Water || ground == Ground.Pool;
 
         /// <summary>Plus bas que la rue : on n'y marche pas.</summary>
-        public static bool IsSunken(Ground ground) => IsWet(ground) || ground == Ground.Trench;
+        public static bool IsSunken(Ground ground) => IsWet(ground) || ground == Ground.Trench || ground == Ground.Atrium;
 
         /// <summary>Le plan d'une commune, d'un quartier ou d'une cité.</summary>
         public static StreetMap Of(string communeId) => Area.IsArea(communeId) ? AreaPlans.Of(communeId) : StoreInteriors.IsStore(communeId) ? StoreInteriors.Of(communeId) : StreetPlans.Of(IsStation(communeId) ? StationId : communeId);

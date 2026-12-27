@@ -9,6 +9,7 @@ namespace SimsBabi.Game
     public sealed class AvatarView : MonoBehaviour
     {
         const float LowFit = 0.82f, LowRecline = 16f;
+        public const float RideSeconds = 5.5f;
         const float BubbleSeconds = 6f, FacingSeconds = 7f;
         const float LabelHeight = 1.95f, SeatedLabelHeight = 1.6f, SitDrop = 0.02f;
         const float CushionHeight = 0.45f, CabinHeight = 150f, RearDrop = 0.07f, RoofLabelHeight = 1.9f, RoofLabelStep = 0.42f;
@@ -23,6 +24,11 @@ namespace SimsBabi.Game
         GameObject voice;
         byte shownDish;
         PrisonActivity shownActivity;
+
+        /// <summary>Le trajet en cours sur un escalator : d'où, vers où, et depuis quand.</summary>
+        Vector3 rideFrom, rideTo;
+        float rideAt = -RideSeconds;
+        bool IsRiding => Time.time < rideAt + RideSeconds;
 
         public RemotePlayer Player { get; private set; }
 
@@ -91,11 +97,12 @@ namespace SimsBabi.Game
 
         /// <param name="street">Rue où l'on est : elle dit où sont les chaises.</param>
         /// <param name="car">Voiture où il est assis, ou null.</param>
-        public void Tick(long now, StreetMap street, Camera view, float labelScale, CarView car)
+        /// <param name="level">Le niveau du centre commercial que l'on regarde : on ne voit pas les gens des autres.</param>
+        public void Tick(long now, StreetMap street, Camera view, float labelScale, CarView car, int level)
         {
             Transform cushion = car == null ? null : car.SeatOf(Player.CarSeat);
             // Un modèle sans habitacle cache ses passagers.
-            bool isShown = car == null || cushion != null;
+            bool isShown = (car == null || cushion != null) && street.LevelOf(transform.localPosition.z) == level;
             if (body.activeSelf != isShown) body.SetActive(isShown);
             if (car != null)
             {
@@ -132,6 +139,13 @@ namespace SimsBabi.Game
                 direction = street.NearestUse(position, float.MaxValue, place => place.Activity == activity)?.Facing ?? direction;
             if (shownActivity == null && activity == null) ShowDish(isSeated ? Player.Dish : (byte)0);
             else ShowActivity(activity);
+            if (!IsRiding) TakeEscalator(street, goal);
+            if (IsRiding)
+            {
+                Ride();
+                ShowLabels(view, labelScale, LabelHeight);
+                return;
+            }
             // Une correction du serveur se fait en glissant ; un vrai saut (changement d'instance) est immédiat.
             float gap = (goal - transform.localPosition).magnitude;
             transform.localPosition = gap > 4f ? goal : Vector3.Lerp(transform.localPosition, goal, 1f - Mathf.Exp(-15f * Time.deltaTime));
@@ -144,10 +158,43 @@ namespace SimsBabi.Game
             ShowLabels(view, labelScale, isSeated ? SeatedLabelHeight : LabelHeight);
         }
 
+        /// <summary>Le serveur l'a déjà posé à l'autre niveau : à l'écran, il prend le temps de monter ou de descendre.</summary>
+        void TakeEscalator(StreetMap street, Vector3 goal)
+        {
+            const float reach = 4f;
+            int from = street.LevelOf(transform.localPosition.z), to = street.LevelOf(goal.z);
+            if (from == to) return;
+            foreach (StreetPlace place in street.Places)
+            {
+                if (place.Lift != LiftKind.EscalatorUp && place.Lift != LiftKind.EscalatorDown || place.Use != PlaceUse.Lift || street.LevelOf(place.Target.Y) != to) continue;
+                var foot = new Vector3(place.Entrance.X, 0f, place.Entrance.Y);
+                if ((foot - transform.localPosition).sqrMagnitude > reach * reach) continue;
+                rideFrom = foot;
+                rideTo = new Vector3(place.Target.X, (to - from) * StreetMap.LevelHeight, place.Target.Y - (to - from) * street.LevelDepth);
+                rideAt = Time.time;
+                return;
+            }
+        }
+
+        void Ride()
+        {
+            // La pente ne commence qu'après le palier.
+            const float flat = 0.17f;
+            float t = (Time.time - rideAt) / RideSeconds;
+            Vector3 place = Vector3.Lerp(rideFrom, rideTo, t);
+            place.y = rideTo.y * Mathf.Clamp01((t - flat) / (1f - 2f * flat));
+            transform.localPosition = place;
+            Vector3 way = rideTo - rideFrom;
+            way.y = 0f;
+            transform.localRotation = Quaternion.Slerp(transform.localRotation, Quaternion.LookRotation(way), 1f - Mathf.Exp(-10f * Time.deltaTime));
+            player.Play(t < flat / 2f || t > 1f - flat / 2f ? "Walk" : "Idle");
+            player.Tick(Time.deltaTime);
+        }
+
         void ShowLabels(Camera view, float labelScale, float height)
         {
             Vector3 screen = view.WorldToScreenPoint(transform.position + Vector3.up * height);
-            bool visible = screen.z > 0f && screen.z < 45f;
+            bool visible = body.activeSelf && screen.z > 0f && screen.z < 45f;
             if (nameTag.gameObject.activeSelf != visible) nameTag.gameObject.SetActive(visible);
             nameTag.anchoredPosition = new Vector2(screen.x, screen.y) * labelScale;
             if (bubble.gameObject.activeSelf && Time.unscaledTime > bubbleUntil) bubble.gameObject.SetActive(false);

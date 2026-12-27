@@ -1846,6 +1846,59 @@ namespace SimsBabi.Server.Tests
             Assert.That(Garment.WornBy(back.Player.Account.Look, piece.Garment.Slot), Is.EqualTo(piece.Garment));
         }
 
+        [Test]
+        public void Malls_LetPlayersRide_BuyAtCounters_AndRefuseTheRest()
+        {
+            GoToHour(10);
+            Phone aya = JoinStreet("Aya");
+            Do(aya, ActionKind.FastTravel, "marcory");
+            StreetPlace Find(Func<StreetPlace, bool> match) => StreetMap.Of(aya.Player.District.Commune.Id).Places.First(match);
+            void StandAt(StreetPlace place) => aya.Player.Walk = Walk.Standing(place.Entrance, new DateTimeOffset(now).ToUnixTimeMilliseconds());
+            MapPoint Here()
+            {
+                aya.Player.Walk.At(new DateTimeOffset(now).ToUnixTimeMilliseconds(), out MapPoint place, out _);
+                return place;
+            }
+            StandAt(Find(place => place.Name == "La Plasse" && place.Use == PlaceUse.EnterShop));
+            Do(aya, ActionKind.EnterShop);
+            StreetMap plan = StreetMap.Of(aya.Player.District.Commune.Id);
+            Assert.That(plan.Levels, Is.EqualTo(2));
+
+            // Loin de l'escalator, rien ne bouge ; à son pied, on monte. Aucun ascenseur ici : l'étage demandé ne compte pas.
+            Do(aya, ActionKind.TakeLift);
+            Assert.That(plan.LevelOf(Here().Y), Is.EqualTo(0));
+            StandAt(Find(place => place.Lift == LiftKind.EscalatorUp && place.Use == PlaceUse.Lift));
+            Do(aya, ActionKind.TakeLift, "", 7);
+            Assert.That(plan.LevelOf(Here().Y), Is.EqualTo(1));
+
+            // Au comptoir : on paie une partie d'arcade, elle se joue ici et pas ailleurs.
+            StandAt(Find(place => place.Name == "Paradis Pixel, caisse"));
+            int money = aya.World.Money;
+            Do(aya, ActionKind.BuyBasket, BasketOf(1, ("partie", 2)));
+            Assert.That(aya.World.Money, Is.EqualTo(money - 2 * Shop.FindGood("partie").Price));
+            Do(aya, ActionKind.BuyBasket, BasketOf(2, ("riz", 1)));
+            Assert.That(aya.World.Bag.Items, Has.Count.EqualTo(2), "le riz se vend à l'hypermarché, pas ici");
+            Do(aya, ActionKind.UseGood, "partie");
+            Assert.That(aya.World.Bag.Items, Has.Count.EqualTo(1));
+
+            StandAt(Find(place => place.Lift == LiftKind.EscalatorDown && place.Use == PlaceUse.Lift));
+            Do(aya, ActionKind.TakeLift);
+            Assert.That(plan.LevelOf(Here().Y), Is.EqualTo(0));
+
+            // Un magasin dans le centre : on en ressort dans la galerie, puis dans la rue.
+            StandAt(Find(place => place.Name == StoreLooks.Of("rond_point_hyper").Name && place.Use == PlaceUse.EnterShop));
+            Do(aya, ActionKind.EnterShop);
+            Assert.That(aya.Player.District.Commune.Id, Does.StartWith("magasin-rond_point_hyper"));
+            Stand(aya, PlaceUse.LeaveShop);
+            Do(aya, ActionKind.LeaveShop);
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo(plan.CommuneId));
+            Stand(aya, PlaceUse.LeaveShop);
+            Do(aya, ActionKind.LeaveShop);
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("marcory"));
+            Do(aya, ActionKind.UseGood, "partie");
+            Assert.That(aya.World.Bag.Items, Has.Count.EqualTo(1), "à jouer sur place");
+        }
+
         static int PriceOf(Phone phone, string id)
         {
             PacketReader last = phone.All(ServerMessage.Shelves).Last();
@@ -1859,18 +1912,34 @@ namespace SimsBabi.Server.Tests
             return -1;
         }
 
+        /// <summary>Un point d'arrivée par niveau, en montant par les escalators, l'ascenseur ou les deux.</summary>
+        static List<MapPoint> Landings(StreetMap plan)
+        {
+            var starts = new List<MapPoint> { plan.Spawn };
+            for (int i = 0; i < starts.Count; i++)
+                foreach (StreetPlace lift in plan.Places.Where(place => place.Use == PlaceUse.Lift && plan.FindPath(starts[i], place.Entrance) != null))
+                    for (int level = 0; level < plan.Levels; level++)
+                    {
+                        MapPoint target = lift.Lift == LiftKind.Elevator ? new MapPoint(lift.Entrance.X, lift.Entrance.Y + (level - plan.LevelOf(lift.Entrance.Y)) * plan.LevelDepth) : lift.Target;
+                        if (!starts.Any(start => plan.FindPath(start, target) != null)) starts.Add(target);
+                    }
+            return starts;
+        }
+
         [Test]
         public void ClothesShops_AreReachable_EverywhereInside()
         {
             foreach (Shop shop in Shop.All)
             {
                 StreetMap plan = StreetMap.Of(shop.PlanId);
+                List<MapPoint> starts = Landings(plan);
+                Assert.That(starts.Count, Is.EqualTo(plan.Levels), $"{shop.Name} : tous les niveaux, et seulement par là");
                 foreach (StreetPlace place in plan.Places)
-                    Assert.That(plan.FindPath(plan.Spawn, place.Entrance), Is.Not.Null, $"{shop.Name} : {place.Name} {place.Entrance.X} {place.Entrance.Y}");
+                    Assert.That(starts.Any(start => plan.FindPath(start, place.Entrance) != null), Is.True, $"{shop.Name} : {place.Name} {place.Entrance.X} {place.Entrance.Y}");
                 foreach (Aisle aisle in shop.Aisles) Assert.That(plan.Places.Any(place => place.AisleId == aisle.Id), Is.True, aisle.Id);
                 StreetMap street = StreetMap.Of(shop.CommuneId);
                 StreetPlace door = street.Places.First(place => place.Name == shop.PlaceName && place.Use == PlaceUse.EnterShop);
-                Assert.That(street.FindPath(street.Spawn, door.Entrance), Is.Not.Null, shop.PlaceName);
+                Assert.That(Landings(street).Any(start => street.FindPath(start, door.Entrance) != null), Is.True, shop.PlaceName);
             }
         }
 
