@@ -367,6 +367,7 @@ namespace SimsBabi.Core
         public string LabelOf(Neighbour person)
         {
             string trade = TradeOf(person).NameFor(person.IsWoman);
+            if (person == world.Love.Partner) return $"{(world.Love.Stage == LoveStage.Married ? "Marié" : world.Love.Stage == LoveStage.Engaged ? "Fiancé" : "En couple")}{(person.IsWoman && world.Love.Stage > LoveStage.Couple ? "e" : "")} avec toi, {trade}";
             return $"{(person.Kin == null ? person.IsWoman ? "Voisine" : "Voisin" : char.ToUpperInvariant(person.Kin[0]) + person.Kin.Substring(1))}, {trade}";
         }
 

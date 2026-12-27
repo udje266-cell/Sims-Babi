@@ -137,7 +137,7 @@ namespace SimsBabi.Game
             if (page == Page.Talk)
             {
                 foreach (Topic topic in world.Neighbours.TopicsFor(bond)) cells.Add(area => AddTopic(bond, topic, area));
-                if (HasLove(bond)) cells.Add(area => AddCell(area, "Tous les deux", "coeur", world.Love.LabelOf(bond.Neighbour), null, Ui.Card, () => Show(Page.Love)));
+                if (HasLove(bond)) cells.Add(area => AddCell(area, "Tous les deux", "coeur", "", null, Ui.Card, () => Show(Page.Love)));
             }
             else AddLove(bond.Neighbour, cells);
             float height = Card + (cells.Count + 1) / 2 * Step + 6f;

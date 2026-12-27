@@ -69,7 +69,7 @@ namespace SimsBabi.Game
             {
                 float x = Face + 14f + i * step;
                 rings[i] = Ui.Ring(card, new Rect(x + (step - ring) / 2f, isCompact ? (Height - ring) / 2f : 24f, ring, ring), Icons[(int)Shown[i]]);
-                names[i] = Ui.Label(card, new Rect(x + 4f, 110f, step - 8f, 38f), isCompact ? "" : Needs.Label(Shown[i]), Ui.Small, null, TextAnchor.MiddleCenter);
+                names[i] = Ui.Label(card, new Rect(x + 4f, 110f, step - 8f, 38f), isCompact ? "" : Needs.Label(Shown[i]), Ui.Small - 3, null, TextAnchor.MiddleCenter);
                 Ui.Fit(names[i]);
             }
 
