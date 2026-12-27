@@ -332,7 +332,7 @@ namespace SimsBabi.Game
             {
                 float value = shown.Needs[Shown[i]] / Needs.Max;
                 Ui.Label(panel, new Rect(Pad + i * each, 212f, each - 10f, 38f), Needs.Label(Shown[i]), Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
-                Ui.Bar(panel, new Rect(Pad + i * each + 6f, 254f, each - 22f, 14f), value, Ui.Level(value));
+                Ui.Bar(panel, new Rect(Pad + i * each + 6f, 254f, each - 22f, 14f), value, Ui.Level(value * 100f));
             }
 
             // Ce que l'on peut faire maintenant d'abord, sur deux colonnes.
@@ -356,11 +356,14 @@ namespace SimsBabi.Game
                 DrawName(content, y, shown);
                 y += Down;
             }
+            // Une même raison pour tout (il dort, il est à l'école) se lit déjà en haut : les gestes gardent leur nom.
+            string reason = acts.Count > 0 ? family.WhyCannot(acts[0], shown) : null;
+            bool isSame = reason != null && acts.TrueForAll(act => family.WhyCannot(act, shown) == reason);
             for (int i = 0; i < acts.Count; i++)
             {
                 CareAct act = acts[i];
                 string problem = family.WhyCannot(act, shown);
-                Ui.Button(content, new Rect(i % 2 * (Half + Gap), y + i / 2 * Down, Half, Ui.Touch), problem == null ? act.Label : problem, problem == null ? Ui.Accent : Ui.Disabled,
+                Ui.Button(content, new Rect(i % 2 * (Half + Gap), y + i / 2 * Down, Half, Ui.Touch), problem == null || isSame ? act.Label : problem, problem == null ? Ui.Accent : Ui.Disabled,
                     problem == null ? () => client.Do(ActionKind.CareForChild, id, CareAct.IndexOf(act)) : (Action)null, Ui.Small, act.Icon);
             }
             y += (acts.Count + 1) / 2 * Down;

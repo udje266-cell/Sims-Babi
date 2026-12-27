@@ -190,7 +190,7 @@ namespace SimsBabi.Core
 
         /// <summary>Null si la famille peut confier un petit cousin au joueur.</summary>
         public string WhyCannotHostCousin() =>
-            children.Exists(child => child.Origin == ChildOrigin.Cousin) ? "Déjà là" : cousin >= 0 ? "La famille va t'appeler" : WhyNoPlace(ChildStage.Child);
+            children.Exists(child => child.Origin == ChildOrigin.Cousin) ? "Déjà là" : cousin >= 0 ? "La famille va t'appeler" : Today - cousinDay < CousinEvery ? "Pas avant quelques jours" : WhyNoPlace(ChildStage.Child);
 
         /// <summary>Le joueur propose son aide à la famille ; elle rappelle avec un prénom.</summary>
         public bool OfferCousin()
@@ -230,6 +230,9 @@ namespace SimsBabi.Core
         public bool TakeCousinHome(Child child)
         {
             if (child == null || child.Origin != ChildOrigin.Cousin || !children.Contains(child)) return false;
+            if (child.Due > 0) world.Notify(world.TryPay(child.Due, "Enfants : école et cantine") ? $"École et cantine de {child.Name} : {Francs.Of(child.Due)}." : "Ta famille a payé l'école et la cantine.");
+            // Sa famille le garde un moment : sans ce délai, l'accueillir en boucle donnerait du bonheur sans fin.
+            cousinDay = Today;
             world.RemoveBody(child);
             children.Remove(child);
             Forget(child.Slot);
@@ -328,7 +331,16 @@ namespace SimsBabi.Core
             if (crib != null)
                 foreach (Cell cell in crib.AccessCells(world.Grid))
                     if (world.Grid.IsFree(cell)) return cell;
-            return HomeTemplate.Entrance;
+            // Sans lit, le couffin se pose à l'intérieur, au plus près de la porte : l'entrée, elle, est dehors.
+            Cell best = HomeTemplate.Entrance;
+            for (int far = 1; far < 12; far++)
+                for (int x = -far; x <= far; x++)
+                    for (int y = 1; y <= far; y++)
+                    {
+                        var cell = new Cell(best.X + x, best.Y + y + 1);
+                        if (world.Grid.IsFree(cell) && world.Grid.IsIndoor(cell)) return cell;
+                    }
+            return best;
         }
 
         /// <summary>Son lit à barreaux, ou null : il dort alors dans un couffin.</summary>

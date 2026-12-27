@@ -410,6 +410,28 @@ namespace SimsBabi.Core.Tests
         // ---------------------------------------------------------------- Maison et sauvegarde
 
         [Test]
+        public void Cousin_GoingHome_PaysWhatWasDue()
+        {
+            World world = Home();
+            Child cousin = WithCousin(world);
+            cousin.Due = 3000;
+            long before = world.Wealth;
+            Assert.IsTrue(world.Family.TakeCousinHome(cousin));
+            Assert.AreEqual(before - 3000, world.Wealth);
+        }
+
+        [Test]
+        public void Basket_WithoutACrib_StaysInside()
+        {
+            World world = Home();
+            Child baby = Baby(world);
+            foreach (Furniture crib in new System.Collections.Generic.List<Furniture>(world.Furniture))
+                if (crib.Definition.Kind == Family.CribId) Assert.IsTrue(world.Sell(crib));
+            Assert.IsNull(world.Family.CribOf(baby));
+            Assert.IsTrue(world.Grid.IsIndoor(world.Family.PlaceOf(baby)));
+        }
+
+        [Test]
         public void Cousin_CanGoHome_OwnChildrenStay()
         {
             World world = Home();
@@ -418,6 +440,8 @@ namespace SimsBabi.Core.Tests
             Assert.IsFalse(world.Family.TakeCousinHome(baby));
             Assert.IsTrue(world.Family.TakeCousinHome(cousin));
             Assert.IsNull(world.FindBody(cousin));
+            Assert.IsNotNull(world.Family.WhyCannotHostCousin(), "pas deux fois dans la même semaine");
+            Assert.IsFalse(world.Family.OfferCousin());
             Assert.AreEqual(1, world.Family.All.Count);
         }
 

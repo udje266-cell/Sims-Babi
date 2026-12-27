@@ -4,7 +4,7 @@ using System.IO;
 
 namespace UnityEngine
 {
-    public sealed class TextAsset
+    public class TextAsset
     {
         public string text;
     }
