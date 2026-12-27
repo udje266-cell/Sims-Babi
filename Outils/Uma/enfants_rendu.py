@@ -79,3 +79,4 @@ def shot(name, eye, target, lens, size):
 
 shot('groupe.png', (0, 1.2, 7.2), (0, .80, 0), 62, (1400, 700))
 shot('visages.png', (1.05, 1.15, 2.6), (1.05, .92, 0), 50, (1100, 600))
+shot('visages_ados.png', (-1.4, 1.55, 2.6), (-1.4, 1.34, 0), 50, (1100, 600))

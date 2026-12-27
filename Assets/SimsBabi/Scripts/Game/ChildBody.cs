@@ -7,7 +7,7 @@ namespace SimsBabi.Game
 {
     /// <summary>
     /// Le corps d'un enfant et d'un adolescent. Le squelette et les animations sont ceux des adultes, mais pas les proportions :
-    /// tête plus grande, membres et buste plus courts, épaules étroites, et un visage remodelé (menton court, joues rondes, grands yeux).
+    /// tête plus grande, membres et buste plus courts, épaules étroites, et un visage remodelé (front haut, joues rondes, grands yeux, léger sourire).
     /// Filles et garçons ont le même corps, sans formes d'adulte ; le bébé, lui, a son propre modèle (Outils/blender/bebe.py).
     /// Mêmes valeurs dans Outils/Uma/enfants.py, qui en fait des images.
     /// </summary>
@@ -22,7 +22,7 @@ namespace SimsBabi.Game
         /// <summary>De combien le relever sur un siège fait pour un adulte, en mètres.</summary>
         public float SeatLift;
 
-        float face, back, inside, hips, head, leg, arm;
+        float face, smile, back, inside, hips, head, leg, arm;
         Vector3 neck;
 
         /// <summary>Curseurs du visage et du corps, de 0 à 1, dans l'ordre de Wardrobe.Sliders.</summary>
@@ -33,15 +33,15 @@ namespace SimsBabi.Game
 
         static readonly ChildBody Small = new ChildBody
         {
-            Height = 118f, ModelHeight = 182.9f, Eyes = 0.904f, SeatLift = 0.18f, Fatness = 0.12f,
-            face = 1f, back = 0.86f, inside = 0.84f, hips = 0.92f, head = 1.62f, leg = 0.86f, arm = 0.84f, neck = new Vector3(0.8f, 0.75f, 0.8f),
+            Height = 118f, ModelHeight = 185.4f, Eyes = 0.896f, SeatLift = 0.18f, Fatness = 0.12f,
+            face = 1f, smile = 1f, back = 0.86f, inside = 0.84f, hips = 0.92f, head = 1.62f, leg = 0.86f, arm = 0.84f, neck = new Vector3(0.8f, 0.75f, 0.8f),
             sliders = new[] { 0.8f, 0.5f, 0.5f, 0.25f, 0.18f, 0.5f, 0.95f, 0.6f, 0.5f, 0.66f, 0.12f, 0.35f, 0.12f, 0.55f, 0.38f, 0.5f, 0f, 0.15f, 0.2f }
         };
 
         static readonly ChildBody Tall = new ChildBody
         {
-            Height = 158f, ModelHeight = 202.5f, Eyes = 0.915f, SeatLift = 0.04f, Fatness = 0.06f,
-            face = 0.42f, back = 0.95f, inside = 0.9f, hips = 0.96f, head = 1.2f, leg = 0.98f, arm = 0.95f, neck = new Vector3(0.88f, 1f, 0.88f),
+            Height = 158f, ModelHeight = 204.3f, Eyes = 0.912f, SeatLift = 0.04f, Fatness = 0.06f,
+            face = 0.62f, smile = 0.85f, back = 0.95f, inside = 0.9f, hips = 0.96f, head = 1.2f, leg = 0.98f, arm = 0.95f, neck = new Vector3(0.88f, 1f, 0.88f),
             sliders = new[] { 0.62f, 0.5f, 0.5f, 0.36f, 0.34f, 0.5f, 0.76f, 0.5f, 0.5f, 0.58f, 0.32f, 0.42f, 0.3f, 0.5f, 0.46f, 0.5f, 0.15f, 0.3f, 0.3f }
         };
 
@@ -134,33 +134,45 @@ namespace SimsBabi.Game
         static void Scale(Transform bone, Vector3 by) => bone.localScale = Vector3.Scale(bone.localScale, by);
 
         /// <summary>
-        /// Remodèle la tête, au repos : le bas du visage raccourcit, les joues et le crâne s'arrondissent, le nez recule, les yeux grandissent.
-        /// La peau, les yeux, les sourcils et les cheveux suivent la même règle, donc rien ne se décolle.
+        /// Remodèle la tête, au repos : front plus haut, joues pleines, mâchoire douce, nez court, grands yeux, sourcils relevés et léger sourire.
+        /// La peau, les sourcils, les cheveux et le col suivent la même règle, donc rien ne se décolle.
         /// </summary>
-        public Vector3[] Remodel(Vector3[] rest)
+        /// <param name="isEye">L'œil lui-même : il grandit moins que les paupières ne s'ouvrent, ce qui arrondit le regard.</param>
+        public Vector3[] Remodel(Vector3[] rest, bool isEye)
         {
             var points = new Vector3[rest.Length];
-            for (int i = 0; i < rest.Length; i++) points[i] = rest[i].y > NeckLine ? Remodel(rest[i]) : rest[i];
+            for (int i = 0; i < rest.Length; i++) points[i] = rest[i].y > NeckLine ? Remodel(rest[i], isEye) : rest[i];
             return points;
         }
 
+        // Hauteurs du modèle au repos : bouche 1,778, nez 1,808, yeux 1,853, sourcils 1,871.
         const float NeckLine = 1.6f, EyeLine = 1.852f, Jaw = 1.735f, NoseDepth = 0.085f;
 
-        Vector3 Remodel(Vector3 p)
+        Vector3 Remodel(Vector3 p, bool isEye)
         {
-            float low = Mathf.SmoothStep(0f, 1f, (p.y - NeckLine) / (Jaw - NeckLine)), front = Mathf.Clamp01((p.z + 0.03f) / 0.06f), side = Mathf.Abs(p.x);
-            float x = p.x * (1f + face * low * (0.1f * Bump(p.y - 1.812f, 0.03f) - 0.05f * Bump(p.y - 1.755f, 0.028f)))
-                * (1f + 0.05f * face * Mathf.Sin(Mathf.PI * Mathf.Clamp01((p.y - EyeLine) / 0.13f)));
-            float y = p.y, z = p.z;
+            float low = Smooth(NeckLine, Jaw, p.y), front = Mathf.Clamp01((p.z + 0.03f) / 0.06f), side = Mathf.Abs(p.x), outward = p.x < 0f ? -1f : p.x > 0f ? 1f : 0f;
+            // Largeur : joues pleines, mâchoire douce, tempes et crâne ronds.
+            float x = p.x * (1f + face * low * (0.12f * Bump(p.y - 1.815f, 0.032f) - 0.11f * Bump(p.y - 1.752f, 0.03f))
+                + 0.06f * face * Mathf.Sin(Mathf.PI * Mathf.Clamp01((p.y - EyeLine) / 0.13f)));
+            // Hauteur : bas du visage plus court, front plus haut.
+            float y = p.y + 0.016f * face * Smooth(1.875f, 1.945f, p.y), z = p.z;
             if (p.y < EyeLine) y += Mathf.Min(EyeLine - p.y, 0.115f) * 0.24f * face * low;
-            if (p.z > NoseDepth) z = NoseDepth + (p.z - NoseDepth) * (1f - 0.42f * face * Bump(p.x, 0.028f) * Bump(p.y - 1.818f, 0.028f));
-            z += 0.01f * face * Bump(p.y - 1.905f, 0.035f) * Mathf.Clamp01((p.z + 0.02f) / 0.06f);
-            // L'œil du même côté, puis le coin de la bouche, un peu relevé.
-            float across = side - 0.0345f, up = p.y - 1.848f, near = face * Bump(across, 0.03f) * Bump(up, 0.024f) * Bump(p.z - 0.052f, 0.05f);
-            x += Mathf.Sign(p.x) * across * near * 0.3f;
-            y += up * near * 0.62f + 0.008f * face * front * Bump(side - 0.026f, 0.01f) * Bump(p.y - 1.792f, 0.012f);
-            return new Vector3(x, y, z);
+            // Profondeur : front bombé, nez court et peu saillant, pommettes d'un visage qui sourit.
+            if (p.z > NoseDepth) z = NoseDepth + (p.z - NoseDepth) * (1f - 0.5f * face * Bump(p.x, 0.026f) * Bump(p.y - 1.818f, 0.026f));
+            z += face * front * (0.011f * Bump(p.y - 1.91f, 0.035f) + 0.007f * Bump(side - 0.043f, 0.02f) * Bump(p.y - 1.808f, 0.02f));
+            y += 0.005f * face * front * Bump(p.x, 0.024f) * Bump(p.y - 1.808f, 0.014f);
+            // Yeux plus grands et un peu plus écartés.
+            float across = side - 0.0345f, up = p.y - 1.853f, near = face * Bump(across, 0.03f) * Bump(up, 0.02f) * Bump(p.z - 0.06f, 0.05f);
+            x += outward * near * (across * 0.3f + 0.0022f);
+            y += up * near * (isEye ? 0.45f : 1.05f);
+            // Sourcils relevés, en arc.
+            y += smile * front * Bump(p.y - 1.874f, 0.012f) * (0.0085f * Bump(side, 0.03f) + 0.0075f * Bump(side - 0.043f, 0.02f));
+            // Léger sourire : les coins de la bouche montent et s'écartent.
+            float corner = smile * front * Bump(side - 0.027f, 0.013f) * Bump(p.y - 1.779f, 0.011f);
+            return new Vector3(x + outward * 0.004f * corner, y + 0.0095f * corner, z);
         }
+
+        static float Smooth(float from, float to, float value) => Mathf.SmoothStep(0f, 1f, (value - from) / (to - from));
 
         static float Bump(float distance, float width) => Mathf.Exp(-distance * distance / (width * width));
     }
