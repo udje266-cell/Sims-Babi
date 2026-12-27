@@ -180,11 +180,11 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Le nez de la dalle, au-dessus d'un mur de façade.</summary>
-        public static void AddSlab(MeshBuilder builder, Shapes shapes, WallEdge edge)
+        public static void AddSlab(MeshBuilder builder, Shapes shapes, WallEdge edge, Color? color = null)
         {
             const float height = 0.24f, depth = 0.22f;
             var center = new Vector3(edge.X + (edge.Vertical ? 0.5f : 0f), Shapes.StoreyHeight - height / 2f, edge.Y + (edge.Vertical ? 0f : 0.5f));
-            builder.Box(shapes.GetMaterial(Metal), center, edge.Vertical ? new Vector3(depth, height, 1.16f) : new Vector3(1.16f, height, depth));
+            builder.Box(shapes.GetMaterial(color ?? Metal), center, edge.Vertical ? new Vector3(depth, height, 1.16f) : new Vector3(1.16f, height, depth));
         }
 
         /// <summary>La cabine choisie (Finish.Lifts) et ses portes ouvertes, face à -Y.</summary>

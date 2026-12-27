@@ -89,5 +89,18 @@ Construire une piscine : à partir de 5,5 millions en béton, 8,5 à débordemen
 
 Au-dessus : des villas de 1,3 à 4,5 milliards à la Riviera Golf. Le jeu s'arrête avant, car il compte l'argent jusqu'à 2,1 milliards.
 
+## Façades
+
+Photos regardées le 27 décembre 2026, pour les traits seulement ; aucune maison réelle n'est copiée.
+
+- [Villa de Riviera Golf, Beverly Hills](https://www.expat.com/fr/immobilier/afrique/cote-d-ivoire/42-maisons-a-vendre/788187-a-vendre-prestigieuse-villa-8-pieces-plus-piscine-cocody-riviera-golf-4-beverly-hills-abidjan.html) : murs pêche, colonnes blanches, balustres, toit de tuiles. C'est le style « glamour ».
+- [Triplex de Feh Kessé, Bingerville](https://www.expat.com/fr/immobilier/afrique/cote-d-ivoire/42-maisons-a-vendre/808350-mise-en-vente-dun-triplex-haut-standing-de-07-pieces-a-bingerville-feh-kesse.html) : grandes baies, garde-corps en verre, lames de bois. Styles « contemporain » et « nature ».
+- [Triplex de 1 200 m², Bingerville](https://www.expat.com/fr/immobilier/afrique/cote-d-ivoire/42-maisons-a-vendre/801059-mise-en-vente-dun-magnifique-triplex-bati-sur-une-superficie-de-1200-m2-a-bingerville.html) : balcon sur de gros poteaux, rambarde noire. Style « chic africain ». La même page montre une maison basse aux murs orange et au toit rouge, pour le style « coloré ».
+- [Duplex de Riviera Faya](https://www.expat.com/fr/immobilier/afrique/cote-d-ivoire/42-maisons-a-vendre/778174-a-vendre-duplex-8-pieces-plus-piscine-cocody-riviera-faya-ephrata-abidjan.html) : pierre d'ardoise au bord de la piscine.
+
+Claustras, haies et couleurs des murs de clôture sont notre choix. Dans la rue, la maison est à vraie taille sur une parcelle de 26 m sur 14, à la place de deux bâtiments ordinaires (`Plots.cs`, `EstateGarden.cs`). S'il n'en reste pas, elle va sur une parcelle ordinaire, en plus petit et sans jardin.
+
+Les photos d'UrImmobilier se refont avec le menu BabiSims > Photographier les maisons de luxe (`Editor/MansionPhotos.cs`).
+
 ## Le temps qu'il faut
 Un mois de jeu dure 7 heures réelles et le travail continue hors ligne. Au plus haut salaire (médecine, doctorat, dernier échelon : 2 100 000 F par mois), sans rien dépenser : 50 millions en une semaine réelle, 350 en sept semaines, 750 en quinze semaines environ.

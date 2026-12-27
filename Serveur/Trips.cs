@@ -151,7 +151,7 @@ namespace SimsBabi.Server
             World world = player.Account.World;
             // Une cité ou un quartier n'est pas sur sa route : il dépose au centre.
             bool isHome = world.HasHome && world.StreetId == commune.Id;
-            return Roads.Of(commune.Id).ParkNear(isHome ? Doors.Of(street, player.Account.Id) : street.Spawn).Place;
+            return Roads.Of(commune.Id).ParkNear(isHome ? Doors.HomeOf(world, player.Account.Id) : street.Spawn).Place;
         }
 
         void Search(Trip trip)

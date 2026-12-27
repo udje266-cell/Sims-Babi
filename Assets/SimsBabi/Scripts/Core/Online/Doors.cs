@@ -27,7 +27,8 @@ namespace SimsBabi.Core.Online
         public static MapPoint HomeOf(World world, string playerId)
         {
             StreetMap street = StreetMap.Of(world.StreetId);
-            return world.StreetLot != null ? Plots.Of(street)[world.StreetLot.Number - 1].Door : Of(street, playerId);
+            return world.StreetLot != null ? Plots.Of(street)[world.StreetLot.Number - 1].Door
+                : Mansions.IsMansion(world.MainHousing) && Plots.EstateOf(street, playerId) is int estate && estate >= 0 ? Plots.Of(street)[estate].Door : Of(street, playerId);
         }
 
         static List<MapPoint> Find(StreetMap street)

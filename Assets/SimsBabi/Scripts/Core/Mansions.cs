@@ -83,6 +83,20 @@ namespace SimsBabi.Core
 
         static Mansion New(string commune, HousingType type, int price, HomeParts parts) => new Mansion { CommuneId = commune, Type = type, Price = price, Parts = parts };
 
+        /// <summary>Vrai si une maison de luxe se vend dans cette commune.</summary>
+        public static bool AreIn(string communeId)
+        {
+            foreach (Mansion mansion in All)
+                if (mansion.CommuneId == communeId) return true;
+            return false;
+        }
+
+        /// <summary>La photo de cette maison, dans Resources/Objets (faite par Editor/MansionPhotos).</summary>
+        public static string PhotoOf(Mansion mansion) => $"maison_{mansion.CommuneId}_{(int)mansion.Type}";
+
+        /// <summary>Style de la maison (contemporain, chic africain, nature, glamour, coloré), compté à partir de 1 ; 0 pour un logement ordinaire.</summary>
+        public static byte LookOf(World world) => IsMansion(world.Housing) ? HomeStyle.NumberOf(world) : (byte)0;
+
         public static bool IsMansion(HousingType type) => type > HousingType.Villa;
 
         public static Mansion Find(Commune commune, HousingType type)

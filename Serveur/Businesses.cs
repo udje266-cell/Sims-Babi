@@ -93,11 +93,11 @@ namespace SimsBabi.Server
         {
             Instance street = player.Instance;
             StreetMap map = StreetMap.Of(business.communeId);
-            int count = Plots.Of(map).Count, first = Plots.FavoriteOf(map, player.Account.Id + business.kindId), taken = -1;
+            int count = Plots.CommonCount(map), first = Plots.FavoriteOf(map, player.Account.Id + business.kindId), taken = -1;
             for (int i = 0; i < count; i++)
             {
                 int plot = (first + i) % count;
-                if (street.Shops.ContainsKey(plot)) continue;
+                if (street.Shops.ContainsKey(plot) || IsCovered(street, map, plot)) continue;
                 if (!street.Houses.TryGetValue(plot, out Player resident))
                 {
                     taken = plot;

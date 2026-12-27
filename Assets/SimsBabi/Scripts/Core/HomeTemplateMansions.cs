@@ -51,8 +51,8 @@ namespace SimsBabi.Core
             HomeParts parts = world.Parts;
             grid.LowestLevel = LowestLevel(parts);
             grid.HighestLevel = HighestLevel(parts);
-            grid.Roof = 3;
             HomeStyle style = HomeStyle.Of(world);
+            grid.Roof = style.Roof;
             grid.StairStyle = style.Stairs;
             grid.LiftStyle = style.Lift;
             for (int level = grid.LowestLevel; level <= grid.HighestLevel; level++) BuildLevel(world, level);
@@ -60,7 +60,7 @@ namespace SimsBabi.Core
             AddPassages(grid, parts);
             // La gaine de l'ascenseur : fermée partout, sauf la porte.
             foreach (Cell stop in grid.Lift) grid.SetWall(WallEdge.Between(stop, stop + new Cell(1, 0)), true);
-            FinishFacade(grid);
+            FinishFacade(grid, style.Outside);
 
             bool isFurnished = fitting == Fitting.Furnished || fitting == Fitting.Residence;
             for (int level = grid.LowestLevel; level <= grid.HighestLevel; level++)
@@ -76,8 +76,8 @@ namespace SimsBabi.Core
                 }
         }
 
-        /// <summary>Tout en blanc ; de grandes baies sur la rue et le jardin, des fenêtres derrière. Rien au sous-sol.</summary>
-        static void FinishFacade(HouseGrid grid)
+        /// <summary>Blanc dedans, la couleur du style dehors ; de grandes baies sur la rue et le jardin, des fenêtres derrière. Rien au sous-sol.</summary>
+        static void FinishFacade(HouseGrid grid, byte outside)
         {
             const byte white = 1, bay = 2;
             foreach (WallEdge edge in new List<WallEdge>(grid.Walls))
@@ -90,7 +90,7 @@ namespace SimsBabi.Core
                 int rank = edge.Vertical ? edge.Y : edge.X;
                 bool isFront = edge.Vertical ? isRoomA : isRoomB;
                 if (look.Kind == WallKind.Plain && (isFront ? rank % 3 != 0 : rank % 3 == 1)) look = look.With(WallKind.Window, isFront ? bay : (byte)1);
-                grid.SetWall(edge, new WallLook(look.Kind, look.Style, white, white));
+                grid.SetWall(edge, new WallLook(look.Kind, look.Style, isRoomA ? white : outside, isRoomA ? outside : white));
             }
         }
 

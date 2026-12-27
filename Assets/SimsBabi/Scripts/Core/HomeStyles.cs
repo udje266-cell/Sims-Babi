@@ -10,6 +10,9 @@ namespace SimsBabi.Core
     {
         public byte Main = Finish.Marble, Bedroom = Finish.Parquet, Wet = Finish.Granito, Stairs, Lift;
 
+        /// <summary>Dehors : le rang de la peinture dans Finish.Paints et celui du toit dans Finish.Roofs (2 : tuiles, 3 : terrasse).</summary>
+        public byte Outside = 1, Roof = 3;
+
         /// <summary>Meuble de base, puis « remplaçant couleur couleur… ». Les couleurs tournent d'une maison et d'un étage à l'autre.</summary>
         public Dictionary<string, string> Swaps = new Dictionary<string, string>();
         public string[] LivingArt, BedroomArt, LandingArt;
@@ -38,7 +41,7 @@ namespace SimsBabi.Core
             // Chic africain : bois sculpté, pagne, bogolan et masques.
             new HomeStyle
             {
-                Main = Finish.Herringbone, Stairs = 3, Lift = 2, Ceiling = "wicker_pendant",
+                Outside = 2, Main = Finish.Herringbone, Stairs = 3, Lift = 2, Ceiling = "wicker_pendant",
                 Swaps = new Dictionary<string, string>
                 {
                     { "leather_sofa", "wax_sofa orange emeraude rubis" }, { "big_rug", "bogolan_rug terre brique" }, { "soft_rug", "bogolan_rug terre rubis" }, { "king_bed", "carved_bed acajou noyer" },
@@ -62,7 +65,7 @@ namespace SimsBabi.Core
             // Glamour : velours capitonné, marbre noir et doré.
             new HomeStyle
             {
-                Main = Finish.BlackMarble, Wet = Finish.Checkered, Stairs = 5, Lift = 4, Ceiling = "chandelier",
+                Outside = 4, Roof = 2, Main = Finish.BlackMarble, Wet = Finish.Checkered, Stairs = 5, Lift = 4, Ceiling = "chandelier",
                 Swaps = new Dictionary<string, string>
                 {
                     { "leather_sofa", "chesterfield emeraude rubis noir" }, { "big_rug", "big_rug noir rubis emeraude" }, { "soft_rug", "soft_rug gris blanc" }, { "king_bed", "king_bed rubis noir emeraude" },
@@ -74,7 +77,7 @@ namespace SimsBabi.Core
             // Coloré : grands carreaux clairs, couleurs franches et maillot au mur.
             new HomeStyle
             {
-                IsSideways = true, Main = Finish.LargeTiles, Stairs = 4, Ceiling = "wicker_pendant",
+                IsSideways = true, Outside = 3, Roof = 2, Main = Finish.LargeTiles, Stairs = 4, Ceiling = "wicker_pendant",
                 Swaps = new Dictionary<string, string>
                 {
                     { "leather_sofa", "corner_sofa jean jaune emeraude" }, { "big_rug", "big_rug jaune jean brique" }, { "soft_rug", "soft_rug jaune rose" }, { "king_bed", "king_bed jaune jean rose" },
@@ -93,6 +96,7 @@ namespace SimsBabi.Core
             return 0;
         }
 
+        public static byte NumberOf(World world) => (byte)(RankOf(world) % All.Length + 1);
         public static HomeStyle Of(World world) => All[RankOf(world) % All.Length];
 
         /// <summary>Le meuble de ce style et sa couleur.</summary>

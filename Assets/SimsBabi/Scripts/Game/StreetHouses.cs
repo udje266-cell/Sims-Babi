@@ -60,6 +60,7 @@ namespace SimsBabi.Game
             foreach (int plot in gone)
             {
                 street.ShowHouse(plots[plot], null);
+                foreach (MapPoint slot in plots[plot].Slots) street.ShowHouse(PlaceOf(slot), null);
                 MeshBuilder.Clear(houses[plot].Object);
                 houses.Remove(plot);
             }
@@ -71,8 +72,22 @@ namespace SimsBabi.Game
                 bool isLand = shown.House == null && !shown.IsBusiness;
                 GameObject house = isLand ? BuildLand(plots[i]) : shown.IsBusiness ? BuildShop(shown.BusinessId, plots[i]) : Build(shown, plots[i]);
                 // Un terrain vide ne cache personne.
-                if (!isLand && shown.Stage > BuildStage.Foundations) street.ShowHouse(plots[i], house);
+                if (!isLand && shown.Stage > BuildStage.Foundations) Show(plots[i], house);
                 houses.Add(i, new Built { Facade = shown, Object = house });
+            }
+        }
+
+        static Plot PlaceOf(MapPoint slot) => new Plot { X = slot.X, Y = slot.Y };
+
+        void Show(Plot plot, GameObject house)
+        {
+            street.ShowHouse(plot, house);
+            foreach (MapPoint slot in plot.Slots)
+            {
+                // Rien à la place des deux bâtiments ordinaires.
+                var nothing = new GameObject("Vide");
+                nothing.transform.SetParent(house.transform, false);
+                street.ShowHouse(PlaceOf(slot), nothing);
             }
         }
 
@@ -114,13 +129,13 @@ namespace SimsBabi.Game
                 }
                 builder.Box(cord, new Vector3(side * x, height * 0.8f, 0f), new Vector3(0.035f, 0.035f, 2f * y));
             }
-            AddSaleSign(builder, 0f, -y + 0.5f, 3.4f);
+            AddSaleSign(builder, shapes, 0f, -y + 0.5f, 3.4f);
             builder.Build(land.transform);
             return land;
         }
 
         /// <summary>« À vendre », tourné vers la rue et lisible des deux côtés.</summary>
-        void AddSaleSign(MeshBuilder builder, float x, float z, float width)
+        static void AddSaleSign(MeshBuilder builder, Shapes shapes, float x, float z, float width)
         {
             const string sign = "a_vendre";
             const float bottom = 0.75f;
@@ -131,16 +146,21 @@ namespace SimsBabi.Game
             sculptor.Sign(sign, x, bottom + 0.04f + height / 2f, z - 0.12f, width);
         }
 
-        GameObject Child(Plot plot)
+        GameObject Child(Plot plot) => Child(transform, plot);
+
+        static GameObject Child(Transform parent, Plot plot)
         {
             var child = new GameObject("Maison");
-            child.transform.SetParent(transform, false);
+            child.transform.SetParent(parent, false);
             child.transform.localPosition = new Vector3(plot.X, 0f, plot.Y);
             child.transform.localRotation = Quaternion.Euler(0f, plot.Yaw, 0f);
             return child;
         }
 
-        GameObject Build(Facade facade, Plot plot)
+        GameObject Build(Facade facade, Plot plot) => Draw(transform, shapes, facade, plot, original);
+
+        /// <summary>Une maison vue de la rue, sur sa parcelle. Sert aussi aux photos d'UrImmobilier (Editor/MansionPhotos).</summary>
+        public static GameObject Draw(Transform parent, Shapes shapes, Facade facade, Plot plot, Color original)
         {
             HouseGrid grid = facade.House;
             bool isBare = facade.Stage != BuildStage.Finished;
@@ -152,20 +172,31 @@ namespace SimsBabi.Game
                 minY = Mathf.Min(minY, cell.Y - 0.5f);
                 maxY = Mathf.Max(maxY, cell.Y + 0.5f);
             }
-            float scale = Mathf.Min(1f, Mathf.Min(plot.Width / (maxX - minX + Overhang), plot.Depth / (maxY - minY + Overhang)));
+            bool isEstate = plot.IsEstate && facade.Look > 0;
+            // Sur une grande parcelle, la maison est à vraie taille, au fond de son jardin et à gauche de sa piscine.
+            float scale = isEstate ? 1f : Mathf.Min(1f, Mathf.Min(plot.Width / (maxX - minX + Overhang), plot.Depth / (maxY - minY + Overhang)));
 
-            GameObject house = Child(plot);
+            GameObject house = Child(parent, plot);
+            Vector3 corner = isEstate ? new Vector3(EstateGarden.Side - plot.Width / 2f - minX, 0f, EstateGarden.Front - plot.Depth / 2f - minY)
+                : new Vector3(-(minX + maxX) / 2f * scale, 0f, (Overhang / 2f - minY) * scale - plot.Depth / 2f);
+            if (isEstate) new EstateGarden(house.transform, shapes, facade.Look, plot.Width, plot.Depth).Build(corner.x + maxX, corner.z + minY, corner.x + FrontDoorOf(grid), facade.Pool, grid.HighestLevel == 0);
             for (int level = 0; level <= grid.HighestLevel; level++)
             {
                 var builder = new MeshBuilder();
                 var shell = new HouseShell(builder, shapes, grid, original) { IsClosed = true, IsBare = isBare };
+                if (facade.Look > 0)
+                {
+                    shell.Outside = EstateGarden.PaintOf(facade.Look);
+                    shell.Joinery = EstateGarden.JoineryOf(facade.Look);
+                    if (!isBare) EstateGarden.Dress(builder, shapes, facade.Look, grid, level, FrontDoorOf(grid));
+                }
                 if (isBare && level == 0) Worksite.Build(builder, grid, facade.Stage, shapes);
                 if (facade.Stage >= BuildStage.Walls)
                     foreach (WallEdge edge in grid.Walls)
                     {
                         if (edge.Level != level) continue;
                         shell.AddWall(edge, false);
-                        if (level < grid.HighestLevel && grid.LookOf(edge).Kind != WallKind.Rail) MansionParts.AddSlab(builder, shapes, edge);
+                        if (level < grid.HighestLevel && grid.LookOf(edge).Kind != WallKind.Rail) MansionParts.AddSlab(builder, shapes, edge, facade.Look > 0 ? EstateGarden.TrimOf(facade.Look) : (Color?)null);
                     }
                 // Une terrasse se voit d'en face : son sol ferme la maison du dessous.
                 if (level > 0 && !isBare) shell.AddFloors(level);
@@ -174,17 +205,30 @@ namespace SimsBabi.Game
                 floor.transform.SetParent(house.transform, false);
                 floor.transform.localScale = Vector3.one * scale;
                 // La façade vient au bord de la parcelle, côté rue.
-                floor.transform.localPosition = new Vector3(-(minX + maxX) / 2f * scale, level * Shapes.StoreyHeight * scale, (Overhang / 2f - minY) * scale - plot.Depth / 2f);
+                floor.transform.localPosition = corner + Vector3.up * (level * Shapes.StoreyHeight * scale);
                 builder.Build(floor.transform);
             }
             if (facade.Id.Length == 0)
             {
                 // À côté de la porte, au bord du trottoir.
                 var sign = new MeshBuilder();
-                AddSaleSign(sign, plot.Width / 2f - 1.3f, -plot.Depth / 2f + 0.2f, 2f);
+                AddSaleSign(sign, shapes, plot.Width / 2f - 1.3f, -plot.Depth / 2f + 0.2f, 2f);
                 sign.Build(house.transform);
             }
             return house;
+        }
+
+        /// <summary>La porte la plus proche de la rue, le long de la façade.</summary>
+        static float FrontDoorOf(HouseGrid grid)
+        {
+            float x = 0f, nearest = float.MaxValue;
+            foreach (WallEdge edge in grid.Walls)
+            {
+                if (edge.Level != 0 || edge.Vertical || edge.Y >= nearest || grid.LookOf(edge).Kind != WallKind.Door) continue;
+                nearest = edge.Y;
+                x = edge.X;
+            }
+            return x;
         }
     }
 }

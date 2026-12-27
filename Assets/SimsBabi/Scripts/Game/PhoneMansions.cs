@@ -55,7 +55,7 @@ namespace SimsBabi.Game
                     Go(ShowMansion);
                 });
                 var photo = new Rect(10f, 10f, photoWidth, photoWidth * PhotoRatio);
-                Ui.Picture(card.transform, photo, PhotoOf(mansion.Type, true), !isOpen);
+                Ui.Picture(card.transform, photo, Mansions.PhotoOf(mansion), !isOpen);
                 if (!isOpen) Ui.Icon(card.transform, new Rect(photo.x + photo.width / 2f - 24f, photo.y + photo.height / 2f - 24f, 48f, 48f), "cadenas");
                 float left = photoWidth + 22f, width = Column - left - 8f;
                 Ui.Label(card.transform, new Rect(left, 6f, width, 40f), Mansions.Label(mansion.Type, mansion.Parts), Ui.Body, isOpen ? Color.white : Ui.Muted);
@@ -81,7 +81,7 @@ namespace SimsBabi.Game
             Mansion mansion = Mansions.Find(offer.Commune, offer.Type);
             Head(offer.Commune.Name, EstateColor);
             float y = TitleHeight, photo = 180f;
-            Ui.Picture(page, new Rect(Pad, y, Column, photo), PhotoOf(offer.Type, IsFurnished));
+            Ui.Picture(page, new Rect(Pad, y, Column, photo), Mansions.PhotoOf(mansion));
             y += photo + 6f;
             Ui.Label(page, new Rect(Pad + 6f, y, Column, 42f), LabelOf(offer), Ui.Heading);
             Ui.Label(page, new Rect(Pad + 6f, y + 42f, Column, 34f), $"{Mansions.Area(mansion.Parts)} m², {Mansions.Rooms(mansion.Parts)} pièces", Ui.Small, Ui.Muted);

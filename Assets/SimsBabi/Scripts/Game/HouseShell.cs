@@ -34,6 +34,12 @@ namespace SimsBabi.Game
         /// <summary>Murs en parpaings et ouvertures vides, sur un chantier.</summary>
         public bool IsBare;
 
+        /// <summary>Couleur des murs extérieurs que personne n'a repeints.</summary>
+        public Color Outside = Facade;
+
+        /// <summary>Couleur des montants de fenêtre.</summary>
+        public Color Joinery = Frame;
+
         /// <summary>Portes fermées, pour la rue ; chez soi elles restent entrouvertes.</summary>
         public bool IsClosed;
 
@@ -125,7 +131,7 @@ namespace SimsBabi.Game
         Material PaintOf(byte paint, bool isIndoor)
         {
             if (IsBare) return shapes.GetMaterial(Worksite.Block, "crepi");
-            return shapes.GetMaterial(paint > 0 && paint < Paints.Length ? Paints[paint] : isIndoor ? inside : Facade, "crepi");
+            return shapes.GetMaterial(paint > 0 && paint < Paints.Length ? Paints[paint] : isIndoor ? inside : Outside, "crepi");
         }
 
         /// <summary>Un morceau de mur, de from à to le long du bord et de bottom à top en hauteur.</summary>
@@ -157,7 +163,7 @@ namespace SimsBabi.Game
 
         void AddWindow(Panel panel, byte style, float half, float sill, float top)
         {
-            Material frame = shapes.GetMaterial(Frame), glass = shapes.GetMaterial(Pane), bars = shapes.GetMaterial(Bars);
+            Material frame = shapes.GetMaterial(Joinery), glass = shapes.GetMaterial(Pane), bars = shapes.GetMaterial(Bars);
             Vector3 middle = Vector3.up * ((sill + top) / 2f);
             float width = half * 2f, height = top - sill;
             Bar(glass, panel, middle, width, height, 0.03f);

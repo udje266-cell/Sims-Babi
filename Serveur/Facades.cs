@@ -32,26 +32,59 @@ namespace SimsBabi.Server
         void TakePlot(Player player)
         {
             HideHouse(player);
+            Instance instance = player.Instance;
             StreetMap street = StreetMap.Of(player.District.Commune.Id);
-            int count = Plots.Of(street).Count, first = Plots.FavoriteOf(street, player.Account.Id), taken = -1;
-            Dictionary<int, Player> houses = player.Instance.Houses;
+            // Une maison de luxe prend d'abord une grande parcelle ; s'il n'en reste pas, une ordinaire.
+            int taken = Mansions.IsMansion(player.Account.World.Housing) ? FreeEstate(instance, street, player.Account.Id) : -1;
+            if (taken < 0) taken = FreePlot(instance, street, player);
+            if (taken < 0) return;
+            var moved = new List<Player>();
+            foreach (int plot in Plots.Of(street)[taken].Covers.Append(taken))
+            {
+                if (!instance.Houses.TryGetValue(plot, out Player tenant)) continue;
+                HideHouse(tenant);
+                if (plot != taken) moved.Add(tenant);
+            }
+            instance.Houses[taken] = player;
+            player.Street = instance;
+            player.StreetCommune = player.District.Commune;
+            player.Plot = taken;
+            // Les voisins délogés par la grande parcelle se retrouvent un peu plus loin.
+            foreach (Player tenant in moved)
+                if (tenant.Instance == instance) ShowHouse(tenant);
+        }
+
+        static int FreePlot(Instance instance, StreetMap street, Player player)
+        {
+            int count = Plots.CommonCount(street), first = Plots.FavoriteOf(street, player.Account.Id), taken = -1;
             for (int i = 0; i < count; i++)
             {
                 int plot = (first + i) % count;
-                if (player.Instance.Shops.ContainsKey(plot)) continue;
-                if (!houses.ContainsKey(plot))
-                {
-                    taken = plot;
-                    break;
-                }
-                if (taken < 0 && player.Account.World.IsOwner && !houses[plot].Account.World.IsOwner) taken = plot;
+                if (instance.Shops.ContainsKey(plot) || IsCovered(instance, street, plot)) continue;
+                if (!instance.Houses.TryGetValue(plot, out Player resident)) return plot;
+                if (taken < 0 && player.Account.World.IsOwner && !resident.Account.World.IsOwner) taken = plot;
             }
-            if (taken < 0) return;
-            if (houses.TryGetValue(taken, out Player tenant)) HideHouse(tenant);
-            houses[taken] = player;
-            player.Street = player.Instance;
-            player.StreetCommune = player.District.Commune;
-            player.Plot = taken;
+            return taken;
+        }
+
+        /// <summary>Une grande parcelle où personne n'habite et qu'aucun commerce ne gêne, ou -1.</summary>
+        static int FreeEstate(Instance instance, StreetMap street, string playerId)
+        {
+            IReadOnlyList<Plot> plots = Plots.Of(street);
+            int common = Plots.CommonCount(street), count = plots.Count - common, first = Plots.EstateOf(street, playerId) - common;
+            for (int i = 0; i < count; i++)
+            {
+                int estate = common + (first + i) % count;
+                if (!instance.Houses.ContainsKey(estate) && !plots[estate].Covers.Any(instance.Shops.ContainsKey)) return estate;
+            }
+            return -1;
+        }
+
+        /// <summary>Vrai si une maison de luxe occupe déjà cette place.</summary>
+        static bool IsCovered(Instance instance, StreetMap street, int plot)
+        {
+            int estate = Plots.Of(street)[plot].CoveredBy;
+            return estate >= 0 && instance.Houses.ContainsKey(estate);
         }
 
         void HideHouse(Player player)
@@ -68,7 +101,8 @@ namespace SimsBabi.Server
 
         static byte[] PacketOf(Player player) => new PacketWriter(ServerMessage.Facade).Add(new Facade
         {
-            Plot = player.Plot, Id = player.Account.Id, Name = player.Account.Name, House = Facade.Of(player.Account.World.Grid)
+            Plot = player.Plot, Id = player.Account.Id, Name = player.Account.Name, House = Facade.Of(player.Account.World.Grid),
+            Look = Mansions.LookOf(player.Account.World), Pool = player.Account.World.Parts & (HomeParts.Pool | HomeParts.SmallPool)
         }).ToArray();
 
         /// <summary>Toutes les maisons de la rue, pour celui qui arrive.</summary>
