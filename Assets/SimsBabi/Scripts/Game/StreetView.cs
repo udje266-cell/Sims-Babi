@@ -65,6 +65,7 @@ namespace SimsBabi.Game
             // Dans un magasin, pas de ville autour des murs.
             if (!StoreInteriors.IsStore(map.CommuneId)) BuildHorizon(lowProps);
             lowProps.PlaceRiders(shapes, transform);
+            for (int i = 1; i < levels.Length; i++) BuildBelow(i);
             for (int i = 0; i < levels.Length; i++) grounds[i].Build(levels[i].transform);
             if (Shop.InPlan(map.CommuneId) != null) ceiling = new ShopCeiling(map, shapes, levels);
         }
@@ -98,10 +99,24 @@ namespace SimsBabi.Game
                 {
                     Ground ground = map.GroundAt((xs[start] + xs[start + 1]) / 2f, middle, false);
                     if (column + 1 < xs.Count && map.GroundAt((xs[column] + xs[column + 1]) / 2f, middle, false) == ground) continue;
-                    builder.Floor(MaterialOf(ground), xs[start], ys[row], xs[column], ys[row + 1], HeightOf(ground), ground == Ground.Water ? 0.1f : 0.25f);
+                    if (ground != Ground.Atrium) builder.Floor(MaterialOf(ground), xs[start], ys[row], xs[column], ys[row + 1], HeightOf(ground), ground == Ground.Water ? 0.1f : 0.25f);
                     start = column;
                 }
             }
+        }
+
+        /// <summary>L'étage du dessous, vu par le vide : de biais, le regard va jusqu'à ses murs.</summary>
+        void BuildBelow(int level)
+        {
+            if (!ShopCeiling.FindRoom(map, level, out Rect room)) return;
+            const float floor = -StreetMap.LevelHeight, middle = floor / 2f;
+            grounds[level].Floor(MaterialOf(Ground.Atrium), room.xMin, room.yMin, room.xMax, room.yMax, floor, 0.25f);
+            Material wall = shapes.GetMaterial(new Color(0.95f, 0.94f, 0.9f), "crepi");
+            Vector3 up = Vector3.down * middle, along = Vector3.right * room.width / 2f, across = Vector3.forward * room.height / 2f;
+            grounds[level].Quad(wall, new Vector3(room.center.x, middle, room.yMax), along, up);
+            grounds[level].Quad(wall, new Vector3(room.center.x, middle, room.yMin), -along, up);
+            grounds[level].Quad(wall, new Vector3(room.xMax, middle, room.center.y), -across, up);
+            grounds[level].Quad(wall, new Vector3(room.xMin, middle, room.center.y), across, up);
         }
 
         /// <summary>Les ronds-points : des disques lisses l'un sur l'autre, avec une bordure arrondie là où le trottoir ou l'herbe touche la chaussée.</summary>

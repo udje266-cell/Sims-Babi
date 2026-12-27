@@ -215,6 +215,12 @@ namespace SimsBabi.Core.Online
                 }
                 Block(prop);
             }
+            // La porte d'un magasin est ouverte, mais on ne sort que par « Sortie » : le seuil est fermé sur toute la largeur.
+            foreach (StreetPlace place in places)
+                if (place.Use == PlaceUse.LeaveShop)
+                    for (int x = 0; x < width; x++)
+                        for (int back = 2; back <= 3; back++)
+                            if ((int)place.Entrance.Y - back >= 0) Block(x, (int)place.Entrance.Y - back);
             // Les parcelles d'une cité sont clôturées, bâties ou non.
             if (lots != null)
                 foreach (Plot lot in lots)

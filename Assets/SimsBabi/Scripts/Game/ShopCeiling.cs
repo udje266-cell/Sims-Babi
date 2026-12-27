@@ -50,7 +50,7 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Le sol carrelé d'un niveau, d'un mur à l'autre.</summary>
-        static bool FindRoom(StreetMap map, int level, out Rect room)
+        public static bool FindRoom(StreetMap map, int level, out Rect room)
         {
             room = default;
             bool isFound = false;

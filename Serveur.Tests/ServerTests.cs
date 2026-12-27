@@ -1026,7 +1026,7 @@ namespace SimsBabi.Server.Tests
             // Sa parcelle préférée, ou la suivante si un voisin l'a déjà prise.
             StreetMap street = StreetMap.Of("yopougon");
             int plot = Plots.FavoriteOf(street, aya.Id);
-            while (aya.Player.Instance.Houses[plot] != aya.Player) plot = (plot + 1) % Plots.Of(street).Count;
+            while (aya.Player.Instance.Houses[plot] != aya.Player) plot = (plot + 1) % Plots.CommonCount(street);
             Assert.That(house.Plot, Is.EqualTo(plot));
             Assert.That(house.House.Floors.Count, Is.EqualTo(aya.World.Grid.Floors.Count));
             Assert.That(house.House.Walls.Count, Is.LessThan(aya.World.Grid.Walls.Count), "la cloison de la douche reste chez elle");
@@ -1904,6 +1904,23 @@ namespace SimsBabi.Server.Tests
             Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("marcory"));
             Do(aya, ActionKind.UseGood, "partie");
             Assert.That(aya.World.Bag.Items, Has.Count.EqualTo(1), "à jouer sur place");
+        }
+
+        [Test]
+        public void NobodyWalksOutOfAShop_ThroughTheWalls()
+        {
+            foreach (Shop shop in Shop.All.GroupBy(shop => shop.PlanId).Select(group => group.First()))
+            {
+                StreetMap plan = StreetMap.Of(shop.PlanId);
+                float door = plan.Places.First(place => place.Use == PlaceUse.LeaveShop).Entrance.Y;
+                for (float x = 0.5f; x < plan.Width; x++)
+                    Assert.That(plan.FindPath(plan.Spawn, new MapPoint(x, door - 2.6f)), Is.Null, $"{shop.PlanId} : {x}, devant la porte");
+                for (float y = 0.5f; y < plan.Depth; y++)
+                {
+                    Assert.That(plan.FindPath(plan.Spawn, new MapPoint(0.5f, y)), Is.Null, $"{shop.PlanId} : à l'ouest, {y}");
+                    Assert.That(plan.FindPath(plan.Spawn, new MapPoint(plan.Width - 0.5f, y)), Is.Null, $"{shop.PlanId} : à l'est, {y}");
+                }
+            }
         }
 
         [Test]

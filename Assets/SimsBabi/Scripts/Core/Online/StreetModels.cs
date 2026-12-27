@@ -227,7 +227,8 @@ namespace SimsBabi.Core.Online
             Solid("etal_friperie", 5f, 0.8f, 2.5f);
             Solid("chaussures_friperie", 3.4f, 1.7f, 1f);
             Solid("table_friperie", 1.2f, 1.8f, 0.9f);
-            Solid("mur_tole", 4f, 0.2f, 2.5f);
+            // Trop fine pour tomber sur le milieu d'une case : elle barre un mètre, comme un mur.
+            Sizes.Add("mur_tole", new PropSize(4f, 0.2f, 2.5f, 4f, 1f));
             Open("portique_troutrounou", 5.4f, 0.2f, 3.4f);
             Open("portique_yougou", 5.4f, 0.2f, 3.4f);
 
