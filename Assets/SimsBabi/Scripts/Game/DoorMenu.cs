@@ -12,7 +12,7 @@ namespace SimsBabi.Game
     /// </summary>
     public sealed class DoorMenu
     {
-        const float Width = 640f, Row = 104f, Header = 112f, PillWidth = 300f, ShopPillWidth = 400f, PillHeight = 72f, SignHeight = 2.4f, ShopSignHeight = 3.1f;
+        const float Width = 640f, Row = 104f, Header = 112f, PillWidth = 300f, ShopPillWidth = 400f, PillHeight = 72f, SignHeight = 2.4f, ShopSignHeight = 3.8f;
         const float ReachMeters = 3f;
         const int MaxRows = 4;
 
