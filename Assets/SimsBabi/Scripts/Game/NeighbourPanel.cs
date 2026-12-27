@@ -44,16 +44,23 @@ namespace SimsBabi.Game
 
         public bool IsOpen => panel != null;
 
+        /// <summary>La relation avec celui à qui l'on parle : le voisin de passage, ou celui qui habite ici.</summary>
+        Bond Current => guest == null ? null : guest.IsHousemate ? world.Neighbours.Find(guest.Housemate.Id) : world.Neighbours.Present;
+
         /// <summary>Ouvre la fiche du voisin présent et va lui parler.</summary>
         public void Open(SimAgent neighbour)
         {
             Close();
-            if (world.Neighbours.Present == null) return;
             guest = neighbour;
-            face = FacePicture.Take(Look.ForNeighbour(world.Neighbours.Present.Neighbour), shapes);
-            shownFriendship = world.Neighbours.Present.Friendship;
+            if (Current == null)
+            {
+                guest = null;
+                return;
+            }
+            face = FacePicture.Take(Look.ForNeighbour(Current.Neighbour), shapes);
+            shownFriendship = Current.Friendship;
             // Ils discutent peut-être déjà.
-            if (world.Player.Current?.Other != guest) client.Do(ActionKind.TalkTo);
+            if (world.Player.Current?.Other != guest) client.Do(ActionKind.TalkTo, guest.IsHousemate ? guest.Housemate.Id : "");
             Draw();
         }
 
@@ -71,14 +78,14 @@ namespace SimsBabi.Game
         {
             if (!IsOpen) return;
             // Il est reparti.
-            if (world.Guest != guest)
+            if (guest.IsHousemate ? world.FindBody(guest.Housemate) != guest || !guest.IsHome : world.Guest != guest)
             {
                 Close();
                 return;
             }
             if (felt.gameObject.activeSelf && Time.unscaledTime > feltUntil) felt.gameObject.SetActive(false);
-            Feel(world.Neighbours.Present.Friendship - shownFriendship);
-            shownFriendship = world.Neighbours.Present.Friendship;
+            Feel(Current.Friendship - shownFriendship);
+            shownFriendship = Current.Friendship;
             if (Time.unscaledTime < nextLook) return;
             nextLook = Time.unscaledTime + 0.25f;
             if (State != drawn) Draw();
@@ -100,7 +107,7 @@ namespace SimsBabi.Game
         {
             get
             {
-                Bond bond = world.Neighbours.Present;
+                Bond bond = Current;
                 string state = $"{world.Neighbours.Version} {bond.Friendship:0} {world.Neighbours.IsUpset(bond)}";
                 foreach (Topic topic in world.Neighbours.TopicsFor(bond)) state += " " + world.Neighbours.WhyCannotSay(bond, topic);
                 return state;
@@ -111,7 +118,7 @@ namespace SimsBabi.Game
         {
             if (panel != null) UnityEngine.Object.Destroy(panel.gameObject);
             drawn = State;
-            Bond bond = world.Neighbours.Present;
+            Bond bond = Current;
             List<Topic> topics = world.Neighbours.TopicsFor(bond);
             float height = Card + (topics.Count + 1) / 2 * Step + 6f;
             panel = Ui.Anchored(parent, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 16f), new Vector2(Width, height), Ui.Window, "Voisin");
@@ -171,7 +178,7 @@ namespace SimsBabi.Game
             Color color = !isFree ? Ui.Disabled : topic.Id == Topic.Sorry ? Ui.Accent : topic.IsHarsh ? new Color(0.45f, 0.27f, 0.16f) : Ui.Card;
             Color ink = isFree ? Ui.On(color) : Ui.Muted;
             Image button = Ui.Box(panel, area, color);
-            Ui.MakeClickable(button, isFree ? () => client.Do(ActionKind.SayToNeighbour, topic.Id) : (Action)null);
+            Ui.MakeClickable(button, isFree ? () => client.Do(ActionKind.SayToNeighbour, topic.Id, guest.IsHousemate ? Household.CodeOf(guest.Housemate) + 1 : 0) : (Action)null);
             string hint = HintFor(bond, topic, out Color tint);
             bool hasHint = !isFree || hint.Length > 0;
             Ui.Icon(button.transform, new Rect(16f, (area.height - 38f) / 2f, 38f, 38f), topic.Icon, ink);

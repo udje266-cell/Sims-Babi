@@ -41,9 +41,11 @@ namespace SimsBabi.Core
         public SimAgent FindVisitor(string id) => sims.Find(sim => sim.IsVisitor && sim.Id == id);
 
         /// <summary>Renvoie null si un ami peut entrer, sinon la raison du refus.</summary>
-        public string WhyCannotVisit()
+        /// <param name="id">Celui qui frappe : l'autre joueur qui habite ici a toujours sa clé.</param>
+        public string WhyCannotVisit(string id = "")
         {
             if (!HasHome) return $"{Player.Name} n'a pas de logement en ce moment";
+            if (id.Length > 0 && id == Household.FlatmateId) return null;
             if (!IsHomeOpen) return $"{Player.Name} ne reçoit pas en ce moment";
             if (VisitorCount >= MaxVisitors) return $"Il y a déjà trop de monde chez {Player.Name}";
             return null;
@@ -93,8 +95,12 @@ namespace SimsBabi.Core
             sims.Clear();
             foreach (SimPose pose in poses)
             {
-                SimAgent sim = before.Find(agent => agent.IsGuest == pose.IsGuest && agent.Id == pose.Id && (agent == Player || agent.Name == pose.Name));
-                if (sim == null) sim = new SimAgent(this, pose.Name, HomeTemplate.Entrance, pose.IsGuest) { Id = pose.Id, Look = pose.Look };
+                SimAgent sim = before.Find(agent => agent.IsGuest == pose.IsGuest && agent.Id == pose.Id && agent.Housemate == pose.Housemate && (agent == Player || agent.Name == pose.Name));
+                if (sim == null)
+                    sim = new SimAgent(this, pose.Name, HomeTemplate.Entrance, pose.IsGuest, null, pose.Housemate != null ? Household.Find(pose.Housemate) ?? new Housemate { Person = pose.Housemate } : null)
+                    {
+                        Id = pose.Id, Look = pose.Look
+                    };
                 sims.Add(sim);
             }
             Guest = sims.Find(sim => sim.IsGuest);

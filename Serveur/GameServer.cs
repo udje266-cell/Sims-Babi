@@ -159,6 +159,7 @@ namespace SimsBabi.Server
             SendPlace(player);
             SendLife(player);
             SendCircle(player);
+            SendFlat(player);
             SendDesk(player);
             DropPastime(player);
             player.VoiceRoom = null;
@@ -461,7 +462,7 @@ namespace SimsBabi.Server
                 SendLife(player);
                 return;
             }
-            if (ApplyPhone(player, action) || ApplyCircle(player, action) || ApplyDesk(player, action) || ApplyPastime(player, action)
+            if (ApplyPhone(player, action) || ApplyCircle(player, action) || ApplyHousehold(player, action) || ApplyDesk(player, action) || ApplyPastime(player, action)
                 || ApplyHousing(player, action) || ApplyBusiness(player, action) || ApplyCar(player, action) || ApplyTrip(player, action))
             {
                 SendLife(player);
@@ -561,7 +562,7 @@ namespace SimsBabi.Server
                 case ActionKind.TakePerk: world.Dreams.Take(Perk.Find(action.Text)); break;
                 case ActionKind.ReadNews: world.Quarter.MarkRead(); break;
                 case ActionKind.SayToNeighbour:
-                    if (player.Host == null && player.Instance == null) world.Neighbours.Say(Topic.Find(action.Text));
+                    if (player.Host == null && player.Instance == null) world.Neighbours.Say(Topic.Find(action.Text), Household.At(action.Value - 1));
                     break;
                 case ActionKind.CallNeighbour:
                 case ActionKind.InviteNeighbour:
@@ -693,6 +694,7 @@ namespace SimsBabi.Server
             if (other == null) return;
             me.FriendRequests.Remove(id);
             if (player.Call != null && player.Call.Other(player).Account.Id == id) EndCall(player, "Appel terminé.");
+            ForgetFlat(me, other);
             if (me.Friends.Remove(id))
             {
                 EndVisits(player, id);
@@ -797,7 +799,7 @@ namespace SimsBabi.Server
                 packet.Add(id).Add(other.Name).Add((byte)state).Add(sim?.operatorId).Add(sim?.number).Add((byte)me.Unread.GetValueOrDefault(id));
                 // La maison d'un ami ne se visite que quand il est là.
                 World life = me.Friends.Contains(id) && players.ContainsKey(id) ? other.World : null;
-                packet.Add(life?.Commune?.Id).Add((byte)(life != null && life.HasHome && life.IsHomeOpen ? 1 : 0));
+                packet.Add(life?.Commune?.Id).Add((byte)(life != null && life.HasHome && (life.IsHomeOpen || life.Household.FlatmateId == me.Id) ? 1 : 0));
             }
             foreach (string id in me.FriendRequests) Add(id, FriendState.AskedMe);
             foreach (string id in me.Friends) Add(id, StateOf(id));
@@ -861,6 +863,7 @@ namespace SimsBabi.Server
             TickVisits();
             TickShops(now);
             TickCircles();
+            TickFlats();
             TickDesks(now);
             foreach (Player player in players.Values.ToArray())
             {

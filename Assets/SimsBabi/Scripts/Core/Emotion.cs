@@ -64,7 +64,7 @@ namespace SimsBabi.Core
             Lasting("impeccable", "Impeccable", null, "Tout est propre", "hygiene", 6, w => w.Traits.Has("maniaque") && !Has(w, NeedType.Hygiene, SpotlessFrom)),
             Lasting("seul", "Seul", "Seule", "Personne à qui parler", "social", -7,
                 w => Has(w, NeedType.Social, w.Traits.Has("sociable") ? LonelyForSociable : w.Traits.Has("solitaire") ? LonelyForSolitary : Low)),
-            Lasting("envahi", "Envahi", "Envahie", "Trop de monde à la maison", "groupe", -6, w => w.Traits.Has("solitaire") && !w.IsOutside && w.Sims.Count > 1),
+            Lasting("envahi", "Envahi", "Envahie", "Trop de monde à la maison", "groupe", -6, w => w.Traits.Has("solitaire") && !w.IsOutside && w.HasCompany),
             Lasting("ennui", "Lassé", "Lassée", "Rien d'amusant depuis longtemps", "loisirs", -6, w => Has(w, NeedType.Fun, Low)),
             Lasting("dettes", "Inquiet", "Inquiète", "Des factures en retard", "argent", -8, w => w.UnpaidMonths > 0),
             Lasting("recherche", "Sur ses gardes", null, "La police te cherche", "police", -8, w => w.Law.Wanted > 0),
@@ -83,6 +83,7 @@ namespace SimsBabi.Core
             Moment("accompli", "Sur un nuage", null, "Un rêve réalisé", "etoile", 20, 1440),
             Moment("noces", "Ému", "Émue", "Le mariage de tes voisins", "fete", 12, 480),
             Moment("paix", "Apaisé", "Apaisée", "Deux voisins réconciliés", "ok", 8, 240),
+            Lasting("vaisselle", "Agacé", "Agacée", "De la vaisselle sale partout", "menage", -5, w => w.Household.IsMessy && !w.Traits.Has("neglige") && !w.IsOutside && !w.IsStaying),
         };
 
         static bool Has(World world, NeedType need, float below) => world.Player.Needs[need] < below;

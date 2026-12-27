@@ -6,6 +6,30 @@
 
 - Étapes 1 à 3 (caractère, huit voisins, rêve de vie) : compilées et testées. Écrans jamais vus dans le jeu lancé.
 - Étape 4 (un quartier qui vit) : compilée et testée, elle aussi. Écrans jamais vus dans le jeu lancé.
+- Étape 5 (vivre à plusieurs) : compilée et testée. Écrans jamais vus dans le jeu lancé.
+
+## Étape 5 : ce qui est écrit
+
+- `Core/Household.cs` : trois habitants du jeu au plus, un lit chacun. Installation, départ, part des charges, vaisselle, corvée, demande spontanée (événement `installation`).
+- `Neighbour.Family` : Serge, Mariam, Rosalie et Bernard, quatre parents adultes, à part des huit voisins. `Trade.Pay` donne les salaires.
+- `Serveur/Colocations.cs` : actions sur les habitants, et colocation entre deux joueurs amis (`Flat`, dans le compte de celui qui reçoit).
+- `Game/HouseholdPanel.cs` : « Ma maisonnée », ouverte chez soi par Amis puis Porte, ou en touchant un habitant.
+- `Protocol.Version` = 28. Le ménage voyage dans `Life`, la colocation dans `ServerMessage.Flat`.
+- Tests : `HouseholdTests.cs` et `ColocationTests.cs`. `Core/Visibility.cs` ouvre aux tests de règles les membres internes.
+
+Choix proposés, que le créateur peut changer :
+
+- part d'un habitant : charges divisées par le nombre de personnes, un quart de son salaire au plus, arrondie à 500 F ; chacun ajoute 2 000 F d'eau et de courant ;
+- un retard de paiement 4 fois sur 100 (12 pour un paresseux ou un négligé), jamais hors connexion ; deux de suite, et il s'en va ;
+- deux jours de jeu pour partir quand on le lui demande, et on peut le retenir ;
+- une demande spontanée tous les cinq jours au plus ; un refus à une invitation vaut jusqu'au lendemain ;
+- douze assiettes sales au plus, la gêne commence à quatre ;
+- entre joueurs : un seul colocataire, qui garde son propre logement. Sa part est montrée avant l'accord, ne monte jamais, et se paie avec La Vague tous les sept jours de jeu, quand il joue. Deux mois impayés de suite arrêtent la colocation ;
+- le colocataire entre même porte fermée, mais seulement quand le propriétaire est là, comme pour une visite.
+
+Reste de l'étape 5 : voir les écrans dans le jeu ; un petit cousin mineur (étape 7, il n'existe ni taille ni règles d'enfant) ; plus de deux joueurs, ou un colocataire sans logement à lui ; entrer quand le propriétaire est hors ligne ; proposer d'habiter ensemble depuis le téléphone.
+
+Pour l'étape 6 : `Household.MoveIn` et `Housemate.Spirit` pour vivre en couple, `Household.TitleOf` pour le lien, `Neighbour.Kin` pour écarter la famille de tout ce qui touche à l'amour.
 
 ## Étape 4 : ce qui est écrit
 
@@ -32,7 +56,7 @@ Croiser les voisins **dans la rue** : à faire après la réunion, sur les nouve
 
 Accord du créateur donné pour tout ce qui suit. On ne supprime rien de ce qui existe.
 
-1. **Étape 5, vivre à plusieurs.** Un cousin, un parent ou un voisin ami s'installe chez soi. Il a ses besoins et son humeur, participe au loyer, ou laisse traîner sa vaisselle. Point de départ : `World.sims` accepte déjà plusieurs personnes (`Visits.cs`), mais `SimAgent` ne connaît que l'habitant, le voisin de passage (`IsGuest`) et l'ami en visite (`IsVisitor`). Deux joueurs amis peuvent aussi habiter ensemble.
+1. **Étape 5, vivre à plusieurs** : écrite, voir plus haut.
 2. **Étape 6, l'amour.** La règle de protection des mineurs est validée, à coder avant le premier rendez-vous :
    - date de naissance demandée une fois à la création du compte, sans dire pourquoi ; le serveur garde seulement « adulte » ou « pas adulte » ;
    - moins de 18 ans, ou pas de réponse : l'amour n'apparaît nulle part ;

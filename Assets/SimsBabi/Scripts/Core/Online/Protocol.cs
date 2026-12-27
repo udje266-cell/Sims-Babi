@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 27;
+        public const int Version = 28;
         public const int MaxPacketBytes = 16 * 1024;
         /// <summary>Longueur du prénom, et du nom de famille.</summary>
         public const int MaxNameLength = 14;
@@ -108,7 +108,7 @@ namespace SimsBabi.Core.Online
         EditHome, UndoEdit, RedoEdit,
         /// <summary>Number = case de la maison.</summary>
         WalkHome,
-        /// <summary>Text = joueur présent dans la maison, ou vide pour le voisin de passage.</summary>
+        /// <summary>Text = joueur présent dans la maison, parent ou voisin qui y habite, ou vide pour le voisin de passage.</summary>
         TalkTo,
         /// <summary>Arrête ce que l'habitant fait.</summary>
         CancelOrders,
@@ -273,7 +273,7 @@ namespace SimsBabi.Core.Online
         ChooseTraits,
         /// <summary>Number = 1 si le personnage suit ses goûts quand on ne lui demande rien, 0 sinon.</summary>
         SetAutonomy,
-        /// <summary>Text = ce que l'on dit ou offre au voisin présent chez soi (Topic).</summary>
+        /// <summary>Text = ce que l'on dit ou offre au voisin présent chez soi (Topic) ; Number = rang plus un de celui qui habite ici, ou 0.</summary>
         SayToNeighbour,
         /// <summary>Text = voisin (Neighbour), pour les trois actions suivantes : l'appeler, l'inviter chez soi, le retrouver au maquis.</summary>
         CallNeighbour, InviteNeighbour, MeetNeighbour,
@@ -285,6 +285,12 @@ namespace SimsBabi.Core.Online
         TakePerk,
         /// <summary>Les nouvelles du quartier sont lues.</summary>
         ReadNews,
+        /// <summary>Text = parent ou voisin (Household.Person), pour les quatre actions suivantes : lui proposer d'habiter ici, lui demander de partir, le retenir, lui demander la vaisselle.</summary>
+        InviteHousemate, SendHousemateAway, KeepHousemate, AskChore,
+        /// <summary>Faire soi-même la vaisselle.</summary>
+        WashDishes,
+        /// <summary>Habiter avec un autre joueur. Text = ami à inviter ; puis Number = 1 pour accepter l'invitation, 0 pour refuser ; puis fin de la colocation.</summary>
+        InviteFlatmate, AnswerFlatmate, EndFlat,
     }
 
     /// <summary>Un geste du corps. Les joueurs s'adressent les deux premiers ; les voisins rient ou se ferment.</summary>
@@ -307,7 +313,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Le salon où l'on peut se parler de vive voix, puis un laissez-passer demandé.</summary>
         Voice, VoicePass,
         /// <summary>Les relations avec les huit voisins, puis le geste d'un joueur vers un autre.</summary>
-        Neighbours, Gesture }
+        Neighbours, Gesture,
+        /// <summary>L'autre joueur avec qui l'on habite, et l'invitation reçue.</summary>
+        Flat }
 
     public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 
@@ -519,7 +527,19 @@ namespace SimsBabi.Core.Online
                 Add(business.visitDay).Add(business.optionDay).Add((byte)business.trouble).Add(business.troubleDay).Add((byte)(business.hasManager ? 1 : 0)).Add(business.lastProfit).Add(business.totalProfit);
             }
             Add(data.hungryMinutes).Add(data.hospitalDebt).Add(data.hospitalPaid).Add((byte)(data.isWakingUp ? 1 : 0));
-            return AddFeelings(data).AddDreams(data);
+            return AddFeelings(data).AddDreams(data).AddHousehold(data.household);
+        }
+
+        /// <summary>Ceux qui habitent ici. Un rang absent vaut 255.</summary>
+        PacketWriter AddHousehold(SaveData.HouseholdState household)
+        {
+            Add((byte)household.mates.Count);
+            foreach (SaveData.HousemateState mate in household.mates)
+            {
+                Add((byte)mate.who).Add(mate.since).Add(mate.leaves).Add((byte)(mate.ownChoice ? 1 : 0)).Add((byte)Math.Round(mate.spirit)).Add((byte)Math.Min(255, mate.missed)).Add(mate.choreDay);
+                foreach (float need in mate.needs) Add((byte)Math.Round(need));
+            }
+            return Add((byte)household.dishes).Add((byte)(household.asker & 255)).Add((byte)(household.refused & 255)).Add(household.refusedDay).Add(household.flatmateId).Add(household.flatmateName);
         }
 
         PacketWriter AddDreams(SaveData data)
@@ -633,7 +653,7 @@ namespace SimsBabi.Core.Online
 
         public PacketWriter Add(SimPose pose)
         {
-            Add(pose.Name).Add((byte)(pose.IsGuest ? 1 : 0)).Add(pose.Id);
+            Add(pose.Name).Add((byte)(pose.IsGuest ? 1 : 0)).Add((byte)(Household.CodeOf(pose.Housemate) & 255)).Add(pose.Id);
             if (pose.Id.Length > 0) Add(pose.Look);
             return Add((byte)pose.State).Add((byte)(pose.Level + 1)).Add((byte)(pose.NextLevel + 1)).Add(pose.Activity).Add(pose.Furniture).Add((byte)(pose.Other + 1))
                 .Add((byte)pose.Queued).Add(Protocol.Encode(pose.Facing)).Add(pose.Walk);
@@ -820,7 +840,24 @@ namespace SimsBabi.Core.Online
             data.isWakingUp = Byte() == 1;
             ReadFeelings(data);
             ReadDreams(data);
+            ReadHousehold(data.household);
             return data;
+        }
+
+        void ReadHousehold(SaveData.HouseholdState household)
+        {
+            for (int count = Byte(); count > 0; count--)
+            {
+                var mate = new SaveData.HousemateState { who = Byte(), since = Int(), leaves = Int(), ownChoice = Byte() == 1, spirit = Byte(), missed = Byte(), choreDay = Int() };
+                for (int i = 0; i < mate.needs.Length; i++) mate.needs[i] = Byte();
+                household.mates.Add(mate);
+            }
+            household.dishes = Byte();
+            household.asker = Rank();
+            household.refused = Rank();
+            household.refusedDay = Int();
+            household.flatmateId = Text();
+            household.flatmateName = Text();
         }
 
         void ReadDreams(SaveData data)
@@ -970,7 +1007,7 @@ namespace SimsBabi.Core.Online
 
         public SimPose Pose()
         {
-            var pose = new SimPose { Name = Text(), IsGuest = Byte() == 1, Id = Text() };
+            var pose = new SimPose { Name = Text(), IsGuest = Byte() == 1, Housemate = Household.At(Rank()), Id = Text() };
             if (pose.Id.Length > 0) pose.Look = Look();
             pose.State = (SimState)Byte();
             pose.Level = Byte() - 1;

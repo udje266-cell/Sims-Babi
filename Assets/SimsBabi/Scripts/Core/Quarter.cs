@@ -156,10 +156,14 @@ namespace SimsBabi.Core
         public string LabelOf(Neighbour neighbour)
         {
             string trade = TradeOf(neighbour).NameFor(neighbour.IsWoman);
+            if (LivesWithPlayer(neighbour)) return $"{Capital(trade)}, habite chez toi";
             Neighbour spouse = SpouseOf(neighbour);
             if (spouse == null) return $"{(neighbour.IsWoman ? "Voisine" : "Voisin")}, {trade}";
             return $"{Capital(trade)}, marié{(neighbour.IsWoman ? "e" : "")} à {spouse.Name}";
         }
+
+        /// <summary>Il a quitté son ancienne adresse pour celle du joueur.</summary>
+        bool LivesWithPlayer(Neighbour neighbour) => world.Household.Has(neighbour);
 
         static string Capital(string text) => text.Substring(0, 1).ToUpperInvariant() + text.Substring(1);
 
@@ -172,6 +176,8 @@ namespace SimsBabi.Core
             float hour = world.Clock.HourOfDay;
             Trade trade = TradeOf(neighbour);
             if (world.Clock.IsWorkDay && trade.IsOpenAt(hour)) return trade.Place;
+            // Chez le joueur, on le voit vivre : il est là où est son personnage.
+            if (LivesWithPlayer(neighbour)) return Spot.Home;
             // Chaque voisin a ses jours à lui, toujours les mêmes pour tous ceux qui regardent.
             int habit = Today * 5 + RankOf(neighbour) * 3;
             bool isWeekend = !world.Clock.IsWorkDay;
@@ -193,6 +199,7 @@ namespace SimsBabi.Core
         /// <summary>« au marché », « au travail », « chez elle », « dort ».</summary>
         public string PlaceOf(Neighbour neighbour)
         {
+            if (LivesWithPlayer(neighbour)) return WhereIs(neighbour) == Spot.Home ? "chez toi" : "au travail";
             if (IsAsleep(neighbour)) return "dort";
             switch (WhereIs(neighbour))
             {
@@ -295,11 +302,13 @@ namespace SimsBabi.Core
         }
 
         bool IsPromised(int who) => who == groom || who == bride;
+        internal bool IsPromised(Neighbour neighbour) => IsPromised(RankOf(neighbour));
 
         /// <summary>Entre adultes seulement. Deux ménages au plus : les autres restent libres.</summary>
         bool CanMarry(int a, int b)
         {
             if (!Neighbour.All[a].IsAdult || !Neighbour.All[b].IsAdult) return false;
+            if (LivesWithPlayer(Neighbour.All[a]) || LivesWithPlayer(Neighbour.All[b])) return false;
             if (groom >= 0 || ties[a * count + b] < LoversFrom || Neighbour.All[a].IsWoman == Neighbour.All[b].IsWoman) return false;
             if (spouses[a] >= 0 || spouses[b] >= 0 || Today - lastWeddingDay < DaysBetweenWeddings) return false;
             int married = 0;
@@ -417,9 +426,10 @@ namespace SimsBabi.Core
             return null;
         }
 
-        /// <summary>Met les prénoms du moment dans le texte d'un événement : {a}, {b} et {cause}.</summary>
+        /// <summary>Met les prénoms du moment dans le texte d'un événement : {a}, {b} et {cause}, ou celui qui veut s'installer.</summary>
         public string Fill(string text)
         {
+            if (world.PendingEvent != null && world.PendingEvent.Id == LifeEvents.MovingIn) return world.Household.Fill(text);
             bool isWedding = world.PendingEvent != null && world.PendingEvent.Id == LifeEvents.Wedding;
             int a = isWedding ? groom : askA, b = isWedding ? bride : askB;
             if (a < 0 || b < 0) return text;

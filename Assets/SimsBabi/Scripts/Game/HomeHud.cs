@@ -42,6 +42,7 @@ namespace SimsBabi.Game
         readonly CharacterPanel character;
         readonly DreamPanel dream;
         readonly NeighbourPanel neighbour;
+        readonly HouseholdPanel household;
         readonly Sheet sheet;
         readonly WishList wishes;
         readonly Purse purse;
@@ -94,7 +95,7 @@ namespace SimsBabi.Game
             unread = StreetHud.AddUnread(Ui.DockButton(dock, 1, "Mobile", "telephone", onPhone));
             Ui.DockButton(dock, 2, "Sorties", "sortie", sheet.ShowActivities);
             Ui.DockButton(dock, 3, "Meubler", "meuble", () => builder.SetActive(true));
-            Ui.DockButton(dock, 4, "Sac", "courses", () => { closet.Close(); character.Close(); dream.Close(); neighbour.Close(); bag.Toggle(); });
+            Ui.DockButton(dock, 4, "Sac", "courses", () => { closet.Close(); character.Close(); dream.Close(); neighbour.Close(); household.Close(); bag.Toggle(); });
             if (!isNarrow) Ui.DockButton(dock, 5, "Tenue", "garderobe", OpenCloset);
             Ui.DockButton(dock, isNarrow ? 5 : 6, "Rue", "carte", () => client.Do(ActionKind.GoOut));
 
@@ -130,6 +131,8 @@ namespace SimsBabi.Game
             character = new CharacterPanel(live, client);
             dream = new DreamPanel(live, client);
             neighbour = new NeighbourPanel(live, client, shapes, onReaction);
+            household = new HouseholdPanel(live, client, shapes, OpenTalk);
+            friends.OnHousehold = () => ShowHousehold(null);
 
             // Aménagement : outils en haut, catalogue en bas, couleurs et validation à gauche : le meuble en main reste visible au milieu.
             RectTransform tools = Ui.Anchored(build, new Vector2(0f, 1f), new Vector2(Ui.Margin, -16f), new Vector2(780f, 124f), Ui.Panel);
@@ -192,6 +195,7 @@ namespace SimsBabi.Game
             closet.Close();
             chat.Root.SetActive(false);
             neighbour.Close();
+            household.Close();
             dream.Close();
             character.Toggle();
         }
@@ -202,13 +206,34 @@ namespace SimsBabi.Game
             closet.Close();
             chat.Root.SetActive(false);
             neighbour.Close();
+            household.Close();
             character.Close();
             dream.Toggle();
         }
 
-        /// <summary>Le joueur touche le voisin de passage : sa fiche, et ce qu'on peut lui dire.</summary>
+        /// <summary>Le joueur touche le voisin de passage : sa fiche, et ce qu'on peut lui dire. Celui qui habite ici a la sienne.</summary>
         public void ShowNeighbour(SimAgent guest)
         {
+            if (guest.IsHousemate) ShowHousehold(guest.Housemate);
+            else OpenTalk(guest);
+        }
+
+        /// <param name="person">Celui dont on ouvre la fiche ; null pour toute la maisonnée.</param>
+        void ShowHousehold(Neighbour person)
+        {
+            bag.Close();
+            closet.Close();
+            character.Close();
+            dream.Close();
+            neighbour.Close();
+            friends.Close();
+            chat.Root.SetActive(false);
+            household.Open(person);
+        }
+
+        void OpenTalk(SimAgent guest)
+        {
+            household.Close();
             bag.Close();
             closet.Close();
             character.Close();
@@ -222,6 +247,7 @@ namespace SimsBabi.Game
             character.Close();
             dream.Close();
             neighbour.Close();
+            household.Close();
             bag.Close();
             closet.Toggle();
         }
@@ -387,10 +413,11 @@ namespace SimsBabi.Game
             hunger.Tick(world.Hospital);
             bool isFree = !builder.Active && !sheet.IsOpen && world.PendingEvent == null;
             character.Tick(isFree);
-            dream.Tick(isFree && !character.IsOpen && !neighbour.IsOpen);
+            dream.Tick(isFree && !character.IsOpen && !neighbour.IsOpen && !household.IsOpen);
             neighbour.Tick();
+            household.Tick();
             // Sa fiche prend la place des boutons du bas.
-            dock.gameObject.SetActive(!neighbour.IsOpen);
+            dock.gameObject.SetActive(!neighbour.IsOpen && !household.IsOpen);
             friends.Tick();
             bag.Tick();
             closet.Tick();

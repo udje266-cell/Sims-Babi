@@ -127,7 +127,7 @@ namespace SimsBabi.Game
             {
                 if (simViews.Exists(existing => existing.Sim == sim)) continue;
                 SimView added = CreateChild<SimView>(sim.Name);
-                added.Initialize(sim, sim.IsGuest ? Look.ForNeighbour(Neighbour.Named(sim.Name)) : sim.Look ?? (world == client.World || IsTour ? client.Look : client.HostLook), shapes);
+                added.Initialize(sim, sim.IsHousemate ? Look.ForNeighbour(sim.Housemate) : sim.IsGuest ? Look.ForNeighbour(Neighbour.Named(sim.Name)) : sim.Look ?? (world == client.World || IsTour ? client.Look : client.HostLook), shapes);
                 simViews.Add(added);
             }
         }
@@ -190,7 +190,8 @@ namespace SimsBabi.Game
                 SimAgent person = touched.Sim;
                 // Soi-même : rien à faire. Le voisin de passage n'est pas un joueur.
                 if (IsMe(person)) return;
-                if (person.IsGuest && world == client.World && GuestTapped != null) GuestTapped(person);
+                if ((person.IsGuest || person.IsHousemate) && world == client.World && GuestTapped != null) GuestTapped(person);
+                else if (person.IsHousemate) client.Do(ActionKind.TalkTo, person.Housemate.Id);
                 else if (person.IsGuest || onPerson == null) client.Do(ActionKind.TalkTo, person.Id);
                 else onPerson(person);
             }

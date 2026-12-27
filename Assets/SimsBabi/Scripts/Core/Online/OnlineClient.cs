@@ -134,6 +134,18 @@ namespace SimsBabi.Core.Online
         public int CircleOffer { get; private set; }
         public int CircleVersion { get; private set; }
 
+        /// <summary>L'autre joueur avec qui l'on habite : son identifiant, ou vide ; chez soi ou chez lui ; la part du loyer et les mois impayés.</summary>
+        public string FlatmateId { get; private set; } = "";
+        public string FlatmateName { get; private set; } = "";
+        public bool IsFlatHost { get; private set; }
+        public int FlatShare { get; private set; }
+        public int FlatMissed { get; private set; }
+
+        /// <summary>Celui qui propose d'habiter ensemble, ou vide, et la part demandée.</summary>
+        public string FlatAsker { get; private set; } = "";
+        public int FlatOffer { get; private set; }
+        public int FlatVersion { get; private set; }
+
         /// <summary>Mini-jeu en cours : la recette ou le poisson, et l'heure du départ ou de la touche.</summary>
         public PastimeKind Pastime { get; private set; }
         public string PastimeId { get; private set; } = "";
@@ -444,6 +456,17 @@ namespace SimsBabi.Core.Online
                     CircleOffer = packet.Int();
                     Circle = packet.Circle();
                     CircleVersion++;
+                    break;
+                case ServerMessage.Flat:
+                    FlatAsker = packet.Text();
+                    FlatOffer = packet.Int();
+                    FlatmateId = packet.Text();
+                    bool isShared = FlatmateId.Length > 0;
+                    FlatmateName = isShared ? packet.Text() : "";
+                    IsFlatHost = isShared && packet.Byte() == 1;
+                    FlatShare = isShared ? packet.Int() : 0;
+                    FlatMissed = isShared ? packet.Byte() : 0;
+                    FlatVersion++;
                     break;
                 case ServerMessage.Facade:
                     Facade facade = packet.Facade();

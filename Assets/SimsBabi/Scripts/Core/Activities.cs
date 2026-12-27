@@ -61,8 +61,15 @@ namespace SimsBabi.Core
             Id = "voisin", Name = "Manger chez le voisin", Minutes = 45, Hunger = 55, Social = 10
         };
 
+        /// <summary>La vaisselle que la maisonnée a laissée (voir Household).</summary>
+        public static readonly Activity Dishes = new Activity
+        {
+            Id = "vaisselle", Name = "Fait la vaisselle", Minutes = 20, Outside = false, Energy = -4, Hygiene = -4
+        };
+
         public static Activity Find(string id)
         {
+            if (id == Dishes.Id) return Dishes;
             if (id == NeighbourMeal.Id) return NeighbourMeal;
             foreach (Activity activity in All)
                 if (activity.Id == id) return activity;
