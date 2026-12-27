@@ -1884,6 +1884,11 @@ namespace SimsBabi.Server.Tests
             Assert.That(aya.World.Bag.Items, Has.Count.EqualTo(1));
 
             StandAt(Find(place => place.Lift == LiftKind.EscalatorDown && place.Use == PlaceUse.Lift));
+            now = now.AddSeconds(4);
+            aya.Player.ChasedUntil = new DateTimeOffset(now).ToUnixTimeMilliseconds() + 30000;
+            Do(aya, ActionKind.TakeLift);
+            Assert.That(plan.LevelOf(Here().Y), Is.EqualTo(1), "on ne sème pas la police par l'escalator");
+            aya.Player.ChasedUntil = 0;
             Do(aya, ActionKind.TakeLift);
             Assert.That(plan.LevelOf(Here().Y), Is.EqualTo(0));
 

@@ -97,6 +97,9 @@ namespace SimsBabi.Core
         {
             "marcory|cap-sous|Cap Sous|La grande galerie du boulevard, et Le Pentagone juste à côté.",
             "marcory|primo|Primo Center|Primo Center d'un côté, Cercle Center de l'autre.",
+            "marcory|cash-sans-coeur|Cash Sans Cœur|Des cartons jusqu'au plafond et des prix de gros.",
+            "koumassi|mon-oh-champ|Mon Oh Champ|La supérette du coin, ouverte tard.",
+            "yopougon|cite-malle|Cité Malle|Une galerie de quartier, avec tout ce qu'on oublie d'acheter.",
             "marcory|gros-bazar|Gros Bazar|On y entre pour une ampoule, on en sort avec un salon.",
             "cocody|babi-mall|Babi Mall|Trois niveaux, des escalators et des manèges tout en haut.",
             "cocody|cap-perdu|Cap Perdu|Des piliers verts, un hypermarché et le boulevard devant.",

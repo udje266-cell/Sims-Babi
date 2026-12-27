@@ -12,17 +12,20 @@ N = None
 BLOCKS = {
     'marcory/cap-sous': ('centre_marcory', (5.2970, -3.9855), 'residences', 'Paving', [('cap_sous', 5.2989, -3.9866), ('le_pentagone', 5.29835, -3.98463)]),
     'marcory/primo': ('centre_marcory', (5.2970, -3.9855), 'residences', 'Paving', [('primo_center', 5.29526, -3.98342), ('cercle_center', 5.29508, -3.98755)]),
-    'marcory/gros-bazar': ('centre_big', (5.28882, -3.96931), 'residences', 'Paving', [('gros_bazar', 5.28882, -3.96931)]),
+    'marcory/gros-bazar': ('centre_big', (5.28882, -3.96931), 'residences', 'Paving', [('gros_bazar', 5.28882, -3.96931), ('cash_eux', 5.28839, -3.96878)]),
     'cocody/babi-mall': ('centre_babi', (5.36170, -3.96678), 'villas', 'Grass', [('babi_mall', 5.36170, -3.96678)]),
     'cocody/cap-perdu': ('centre_capnord', (5.35610, -3.96647), 'villas', 'Grass', [('cap_perdu', 5.35610, -3.96647)]),
     'cocody/riviera-3': ('centre_riviera3', (5.35557, -3.96032), 'villas', 'Grass', [('galerie_de_la_riviera_3', 5.35557, -3.96032)]),
-    'cocody/jardin-place': ('centre_emero', (5.3896, -3.9924), 'residences', 'Paving', [('jardin_place', 5.39075, -3.99184), ('centre_emeche', 5.38839, -3.99298)]),
+    'cocody/jardin-place': ('centre_emero', (5.3896, -3.9924), 'residences', 'Paving', [('jardin_place', 5.39075, -3.99184), ('centre_emeche', 5.38839, -3.99298), ('oh_champ', 5.3908, -3.99159)]),
     'cocody/dokui': ('centre_dokui', (5.39716, -4.00290), 'mixte', 'Laterite', [('galerie_du_dokui', 5.39716, -4.00290)]),
     'cocody/cocorico': ('centre_kokoh', (5.39855, -3.95636), 'residences', 'Paving', [('cocorico_mall', 5.39855, -3.95636)]),
     'cocody/djembe': ('centre_djibi', (5.38587, -3.97504), 'villas', 'Grass', [('la_djembe', 5.38587, -3.97504)]),
     'cocody/plasse-palmeraie': ('centre_palmeraie', (5.37353, -3.93359), 'villas', 'Grass', [('la_plasse_palmeraie', 5.37353, -3.93359)]),
     'cocody/socorico': ('centre_sococe', (5.37286, -3.99925), 'residences', 'Paving', [('sauce_au_coco', 5.37286, -3.99925)]),
-    'plateau/parking': ('centre_parc', (5.32282, -4.01918), 'bureaux', 'Paving', [('galerie_du_parking', 5.32282, -4.01918)]),
+    'plateau/parking': ('centre_parc', (5.32282, -4.01918), 'bureaux', 'Paving', [('galerie_du_parking', 5.32282, -4.01918), ('hyper_hate_plateau', 5.3233, -4.01839)]),
+    'marcory/cash-sans-coeur': ('centre_cashz4', (5.28702, -3.98516), 'residences', 'Paving', [('cash_sans_coeur', 5.28702, -3.98516)]),
+    'koumassi/mon-oh-champ': ('centre_myauchan', (5.29856, -3.9571), 'mixte', 'Laterite', [('mon_oh_champ', 5.29856, -3.9571)]),
+    'yopougon/cite-malle': ('centre_citymall', (5.3459, -4.06363), 'mixte', 'Laterite', [('cite_malle', 5.3459, -4.06363)]),
     'yopougon/wakoubouee': ('centre_wakou', (5.34032, -4.07381), 'mixte', 'Laterite', [('galerie_wakoubouee', 5.34032, -4.07381)]),
 }
 # Deux centres de chaque côté du boulevard : ces rues-là sont relevées à la main sur la même carte (axe de -29 degrés).
@@ -32,6 +35,7 @@ HAND = {
 }
 # Le fond laissé au bord du plan et la longueur des pâtés : 17 000 m² au plus, pour les téléphones.
 SPACE = {
+    'marcory/cash-sans-coeur': dict(bords=(34, 34, 34, 34)),
     'marcory/cap-sous': dict(bords=(52, 52, 22, 22), blocs=(40, 44)),
     'cocody/babi-mall': dict(bords=(18, 18, 30, 30), blocs=(18, 30)),
     'cocody/cocorico': dict(bords=(18, 18, 30, 30), blocs=(18, 28)),

@@ -84,6 +84,9 @@ namespace SimsBabi.Server
         public byte ShownWanted;
         public long NextSearch, NextCall, NextVisit;
 
+        /// <summary>Quand il pourra reprendre un escalator ou un ascenseur.</summary>
+        public long NextLift;
+
         /// <summary>Occupation en prison (PrisonActivity.Number), jusqu'à cette heure.</summary>
         public byte Doing;
         public long DoingUntil;

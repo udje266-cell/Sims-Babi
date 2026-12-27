@@ -127,7 +127,7 @@ namespace SimsBabi.Core.Tests
             }
             Assert.AreEqual(44, quarters);
             Assert.AreEqual(22, estates);
-            Assert.AreEqual(14, centers, "les blocs des centres commerciaux");
+            Assert.AreEqual(17, centers, "les blocs des centres commerciaux");
         }
 
         [Test]
@@ -175,7 +175,7 @@ namespace SimsBabi.Core.Tests
                 Assert.IsTrue(Has(street, prop => prop.Model == "kiosque" && (prop.Sign == "mandarine" || prop.Sign == "atn" || prop.Sign == "bouj")), $"{area.Id}, un opérateur");
                 Assert.IsTrue(Has(street, prop => prop.Model == "garbadrome" || prop.Model == "maquis"), $"{area.Id}, un repas");
             }
-            Assert.AreEqual(80, AreaFile.Count, "les plans provisoires ne servent plus");
+            Assert.AreEqual(83, AreaFile.Count, "les plans provisoires ne servent plus");
         }
 
         static bool Has(StreetMap street, Predicate<StreetProp> match)

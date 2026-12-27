@@ -390,7 +390,9 @@ namespace SimsBabi.Game
         {
             for (int i = 0; i < levels.Length && levels.Length > 1; i++)
                 if (levels[i].activeSelf != (i == map.LevelOf(target.z))) levels[i].SetActive(!levels[i].activeSelf);
-            foreach (ClipPlayer person in people) person.Tick(Time.deltaTime);
+            // Ceux des autres étages ne bougent pas : on ne les voit pas.
+            foreach (ClipPlayer person in people)
+                if (person.Body.gameObject.activeInHierarchy) person.Tick(Time.deltaTime);
             foreach (Hideable item in hideables)
             {
                 bool visible = !Hides(item, cameraPosition, target);

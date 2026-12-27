@@ -111,11 +111,19 @@ namespace SimsBabi.Server
                 foreach (Player player in instance.Players) player.Send(ShelvesPacket(player, shop));
         }
 
+        /// <summary>Un trajet à la fois : il dure 5,5 secondes à l'écran.</summary>
+        const long LiftPauseMilliseconds = 3000;
+
         /// <summary>Escalator ou ascenseur. Pour l'ascenseur, level est le niveau demandé.</summary>
         void TakeLift(Player player, int level)
         {
             StreetPlace foot = PlaceOf(player, place => place.Use == PlaceUse.Lift);
-            if (foot == null) return;
+            if (foot == null || Now < player.NextLift) return;
+            if (player.IsChased)
+            {
+                player.Notify("Le vigile bloque le passage : la police te suit.");
+                return;
+            }
             StreetMap plan = StreetMap.Of(player.District.Commune.Id);
             MapPoint target = foot.Target;
             if (foot.Lift == LiftKind.Elevator)
@@ -123,6 +131,7 @@ namespace SimsBabi.Server
                 if (level < 0 || level >= plan.Levels || level == plan.LevelOf(foot.Entrance.Y)) return;
                 target = new MapPoint(foot.Entrance.X, foot.Entrance.Y + (level - plan.LevelOf(foot.Entrance.Y)) * plan.LevelDepth);
             }
+            player.NextLift = Now + LiftPauseMilliseconds;
             player.Walk = Walk.Standing(target, Now);
             Broadcast(player, Here(player));
             player.Send(Here(player));

@@ -201,6 +201,8 @@ Pour les autres centres, la surface est estimée d'après le contour du bâtimen
 - Position : `Outils/quartiers_centres.py` tire les rues autour de chaque centre d'OpenStreetMap et le pose à ses vraies coordonnées. On ne vend rien dans ces blocs.
 - Proposé, faute de source : le nombre d'escalators, de caisses et d'allées, l'étage de la plupart des boutiques, le nom des comptoirs et leurs prix.
 - Galaxie Yop : escalator, comptoirs en bas (burger, kebab, pizza, cinéma, clinique), jeux et services à l'étage, comme dans la liste officielle du vrai centre. Ses ascenseurs manquent encore.
+- Proposé : une caisse commune. On paie à n'importe quel comptoir d'un centre ce que l'on a pris dans les autres.
+- Au bout de deux galeries, l'enseigne relevée au même endroit sur la carte : Hyper Hâte à Cap Sous, Hyper Eux à Sauce Au Coco.
 - Pas encore faits : Ivoire Trade Center, Diamond Center (sans coordonnées trouvées) et les grands marchés à étages.
 
 ## Sources

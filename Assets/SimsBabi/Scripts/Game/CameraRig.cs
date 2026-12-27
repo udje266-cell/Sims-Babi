@@ -36,7 +36,8 @@ namespace SimsBabi.Game
 
         public void Follow(Vector3 newTarget, Gestures gestures)
         {
-            target = Vector3.Lerp(target, newTarget, 1f - Mathf.Exp(-8f * Time.deltaTime));
+            // Un autre étage : on y est d'un coup, sans traverser le vide entre les deux.
+            target = (newTarget - target).magnitude > JumpMeters ? newTarget : Vector3.Lerp(target, newTarget, 1f - Mathf.Exp(-8f * Time.deltaTime));
             yaw += gestures.Drag.x / Screen.height * DegreesPerScreen + gestures.Twist;
             pitch = Mathf.Clamp(pitch - gestures.Drag.y / Screen.height * DegreesPerScreen * 0.5f, MinPitch, MaxPitch);
             distance = Mathf.Clamp(distance / gestures.Pinch, MinDistance, MaxDistance);

@@ -117,8 +117,25 @@ namespace SimsBabi.Server
             player.NextCall = Now + CallPauseMilliseconds;
             target.Walk.At(Now, out MapPoint seen, out _);
             foreach (Officer officer in player.Instance.Officers)
-                if (officer.Target == null) Send(player.Instance, officer, seen, OfficerSpeed);
+                if (officer.Target == null)
+                {
+                    TakeSameLift(player.Instance, officer, seen);
+                    Send(player.Instance, officer, seen, OfficerSpeed);
+                }
             player.Notify("La police arrive.");
+        }
+
+        /// <summary>Appelé à un autre étage d'un centre commercial, le policier y arrive par l'escalator ou l'ascenseur.</summary>
+        void TakeSameLift(Instance instance, Officer officer, MapPoint goal)
+        {
+            StreetMap plan = StreetMap.Of(instance.Players[0].District.Commune.Id);
+            officer.Walk.At(Now, out MapPoint position, out _);
+            int level = plan.LevelOf(goal.Y);
+            if (plan.Levels < 2 || plan.LevelOf(position.Y) == level) return;
+            StreetPlace landing = plan.Places.FirstOrDefault(place => place.Use == PlaceUse.Lift && plan.LevelOf(place.Entrance.Y) == level);
+            if (landing == null) return;
+            officer.Walk = Walk.Standing(landing.Entrance, Now);
+            SendAll(instance, Here(officer));
         }
 
         // ---------------------------------------------------------------- Rondes et poursuites

@@ -336,14 +336,14 @@ centre;la_plasse;64;E;palmier_galerie;8;22;marcory
 niveau;kiabien parfums sport lunettes bijoux jouets pharma accessoires chocolats banque pressing + grand:rond_point_hyper
 niveau;burger pizza tacos cafe_salon arcade livres hugo maison assurance glaces poulet_frit coiffeur tables
 centre;cap_sous;68;E;palmier_galerie;8;22;marcory
-niveau;livres parfums chocolats lunettes bijoux accessoires pharma banque kiabien cafe_salon + grand:casse_noix
+niveau;livres parfums chocolats lunettes bijoux accessoires pharma banque kiabien cafe_salon + grand:hyper_hate
 niveau;hugo maison burger pizza glaces cinema jouets sport coiffeur kebab poulet_frit voyage tables
 centre;babi_mall;56;EA;palmier_galerie;9;22;cocody
 niveau;maison parfums chocolats kiabien lunettes banque accessoires bijoux grand:sokosse
 niveau;cafe_salon hugo jouets maison livres sport coiffeur assurance glaces burger tables
 niveau;manege arcade glaces pizza tacos jouets + + manege tables
 centre;sauce_au_coco;52;EA;fontaine_galerie;9;21
-niveau;pharma parfums chocolats burger banque lunettes coiffeur grand:casse_noix
+niveau;pharma parfums chocolats burger banque lunettes coiffeur grand:hyper_eux
 niveau;kiabien bijoux jouets pizza cinema glaces livres accessoires tables
 centre;cap_perdu;44;-;palmier_galerie;8;21;cocody
 niveau;livres sport kiabien parfums accessoires cafe_salon burger banque pressing grand:casse_noix
