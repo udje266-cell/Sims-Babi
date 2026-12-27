@@ -1,0 +1,430 @@
+# Rues des quartiers et des cités. Données © les contributeurs d'OpenStreetMap, licence ODbL. Générées par Outils/quartiers_osm.py.
+lieu abobo/anador 128 112 50.5 53.5 Laterite
+sol Paving 0 14 128 26 0
+sol Paving 0 55 128 68 0
+sol Paving 20 0 42 112 0
+sol Paving 71 0 83 68 0
+sol Paving 98 55 110 112 0
+sol Grass 29.5 0 32.5 112 0
+sol Tarmac 0 16.5 128 23.5 0
+sol Tarmac 0 57.5 128 65.5 1
+sol Tarmac 22.5 0 29.5 112 1
+sol Tarmac 32.5 0 39.5 112 1
+sol Tarmac 73.5 0 80.5 65.5 0
+sol Tarmac 100.5 57.5 107.5 112 0
+sol Grass 52 89 84 111 0
+sol Paving 110.4 87 116 111 0
+sol Grass 4.8 26.1 16.2 38.1 0
+sol Grass 7.8 1.9 19.2 13.9 0
+sol Grass 42.8 1.9 54.2 13.9 0
+sol Grass 83.1 42.8 95.1 54.2 0
+rond Paving 31 61.5 23.5
+rond Tarmac 31 61.5 21
+rond Grass 31 61.5 13.5
+pont Road 8 - 31 -150 0 31 -50 6.5 31 56 6.5 31 162 6.5 31 262 0
+objet arbre 39.78 65.14 0 -
+objet palmier_a 34.64 70.28 40 -
+objet arbre 27.36 70.28 80 -
+objet palmier_a 22.22 65.14 120 -
+objet arbre 22.22 57.86 160 -
+objet palmier_a 27.36 52.72 -160 -
+objet arbre 34.64 52.72 -120 -
+objet palmier_a 39.78 57.86 -80 -
+objet immeuble_c 58.9 72.26 68.9 -
+objet immeuble_c 55.4 78.78 54.7 -
+objet immeuble_c 50.42 84.23 40.5 -
+objet but 53.6 100 -90 -
+objet but 82.4 100 90 -
+objet danseur 74.81 104.7 -22.8 -
+objet passant 66.58 100.39 134.8 -
+objet passant 74.8 103.56 89.5 -
+objet eglise_quartier 63.5 35.9 0 -
+objet pharmacie 117.5 50.9 -180 -
+objet mosquee_quartier 120.5 74.7 0 -
+objet kiosque 18.1 30.2 -90 vague
+objet kiosque 18.1 34.5 -90 mandarine
+objet kiosque 18.1 38.8 -90 atn
+objet garbadrome 48.8 37.5 90 garba_minute
+objet tablee 44.2 39.4 90 -
+objet tablee 44.2 35.6 -90 -
+objet maquis 11.9 88.5 -90 maquis_pause
+objet comptoir 9.5 88.5 -90 -
+objet tablee 17.6 85.5 -90 -
+objet tablee 17.6 91.5 90 -
+objet assise 17.6 84.65 -180 -
+objet assis 17.6 86.35 0 -
+objet kiosque 5.5 53.2 -180 cafe
+objet kiosque 56.5 53.2 -180 coiffure
+objet etals_telephones 43.6 88.5 90 -
+objet etals_vivres 63.5 53.3 -180 -
+objet voiture 113.3 108 90 -
+objet taxi 113.3 104.6 -90 -
+objet voiture 113.3 90 90 -
+objet immeuble_balcons 15.5 100.4 -90 -
+objet immeuble_c 46.49 29.5 93.5 -
+objet immeuble_balcons 47.11 99.61 84.2 -
+objet immeuble_balcons 101.4 50.5 -180 -
+objet immeuble_c 3.5 72.42 2.3 -
+objet immeuble_balcons 82.88 72.5 0 -
+objet immeuble_c 92.73 72.3 0 -
+objet cour 65.4 9.82 -177.9 -
+objet immeuble_balcons 89.19 9.5 -180 -
+objet immeuble_balcons 102.23 9.5 -180 -
+objet immeuble_balcons 115.43 9.5 -180 -
+objet immeuble_balcons 89.4 30.74 2.3 -
+objet immeuble_balcons 102.73 30.74 2.3 -
+objet immeuble_balcons 115.86 30.74 2.3 -
+objet immeuble_c 87.48 38.5 86.7 -
+objet immeuble_c 93.7 80 -90 -
+objet immeuble_balcons 93.5 90.42 -90 -
+objet cour 94 102.4 -90 -
+objet immeuble_c 77.5 85 90 -
+objet immeuble_c 107.5 41.5 90 -
+objet immeuble_c 119.5 40 90 -
+objet immeuble_balcons 5.5 44.5 -90 -
+objet immeuble_balcons 5.5 101.5 -90 -
+objet immeuble_balcons 67 80.5 -90 -
+objet immeuble_c 4 82 0 -
+objet baraque 4 5.5 -90 -
+objet baraque 4 91 -90 -
+objet baraque 98.5 40 -90 -
+objet poteau_bois 10 24 0 -
+objet poteau_bois 58 24 0 -
+objet poteau_bois 82 24 0 -
+objet poteau_bois 106 24 0 -
+objet lampadaire 7 57 0 -
+objet lampadaire 58 66 -180 -
+objet lampadaire 92 66 -180 -
+objet lampadaire 109 57 0 -
+objet poteau_bois 81 10 90 -
+objet poteau_bois 81 34 90 -
+objet poteau_bois 108 67.5 90 -
+objet poteau_bois 108 91.5 90 -
+objet panneau 62.5 68.4 0 lieu_abobo_anador
+objet palmier_a 112.5 2.5 -110 -
+objet palmier_a 12.5 40.5 -70 -
+objet palmier_a 60.5 48.5 170 -
+objet arbre 62.5 2.5 150 -
+objet arbre 10.5 80.5 120 -
+objet arbre 54.5 34.5 70 -
+objet palmier_a 86.5 90.5 -100 -
+objet palmier_a 124.5 32.5 -60 -
+objet palmier_a 2.5 30.5 70 -
+objet arbre 60.5 84.5 -180 -
+objet palmier_a 124.5 10.5 130 -
+objet arbre 90.5 2.5 120 -
+objet palmier_a 114.5 84.5 110 -
+objet palmier_a 120.5 84.5 -160 -
+objet parasol 53.5 56.05 -180 -
+objet vendeur 51.95 56.05 -180 -
+objet parasol 8.5 66.95 0 -
+objet vendeuse 10.05 66.95 0 -
+objet parasol 53.5 66.95 0 -
+objet vendeuse 55.05 66.95 0 -
+objet parasol 21.05 40.5 -90 -
+objet vendeur 21.05 42.05 -90 -
+objet parasol 21.05 82.5 -90 -
+objet vendeuse 21.05 84.05 -90 -
+objet parasol 40.95 40.5 90 -
+objet vendeuse 40.95 38.95 90 -
+objet parasol 40.95 82.5 90 -
+objet vendeur 40.95 80.95 90 -
+objet parasol 4.5 56.05 -180 -
+objet vendeuse 2.95 56.05 -180 -
+objet parasol 57.5 56.05 -180 -
+objet vendeuse 55.95 56.05 -180 -
+objet parasol 4.5 66.95 0 -
+objet vendeur 6.05 66.95 0 -
+objet parasol 21.05 36.5 -90 -
+objet vendeuse 21.05 38.05 -90 -
+objet parasol 21.05 86.5 -90 -
+objet vendeuse 21.05 88.05 -90 -
+objet parasol 40.95 36.5 90 -
+objet vendeur 40.95 34.95 90 -
+objet parasol 60.5 66.95 0 -
+objet vendeuse 62.05 66.95 0 -
+objet passant 7.34 56 -180 -
+objet passante 41.24 59.58 178 -
+objet passant 26.1 67.28 -134 -
+objet passante 40.96 89.39 -40 -
+objet passant 29.7 67.57 -150 -
+objet passante 41.08 94.78 -7 -
+objet passant 40.96 66.84 -72 -
+objet passante 37.17 56.12 19 -
+objet passant 31.43 66.85 1 -
+objet passante 20.42 64.55 -105 -
+objet passant 19.97 56.23 -102 -
+objet passante 72.04 6.86 101 -
+objet passant 24 55.81 153 -
+objet passante 28.71 55.96 -119 -
+objet passant 67.92 66.42 -50 -
+objet passante 77.4 66.82 96 -
+objet passant 51.85 66.19 -57 -
+objet passante 25 66.93 -109 -
+objet passant 62.62 55.71 113 -
+objet passante 36.18 55.37 137 -
+objet passant 24.09 56.82 88 -
+objet passante 117.45 56.44 36 -
+objet passant 21.39 68.21 -85 -
+objet passante 40.56 64.19 66 -
+magasin bon_prix mairie 121.1 99 90
+terrain 10.5 32.1 0 11.4 11.4 10.5 25.5
+terrain 13.5 7.9 180 11.4 11.4 13.5 15.3
+terrain 48.5 7.9 180 11.4 11.4 48.5 15.3
+terrain 89.1 48.5 90 11.4 11.4 81.7 48.5
+endroit 50.5 53.5 Le carrefour
+endroit 67.5 99.5 Le terrain
+endroit 63.5 25.1 L'église
+endroit 117.5 55.9 La pharmacie
+endroit 120.5 67.1 La mosquée
+endroit 114.6 97.5 Le supermarché
+lieu yopougon/siporex 145 115 65.5 82.5 Laterite
+sol Paving 67 22 145 34 0
+sol Paving 0 63 145 85 0
+sol Paving 26 0 38 85 0
+sol Paving 67 0 89 115 0
+sol Paving 111 0 123 85 0
+sol Grass 0 72.5 145 75.5 0
+sol Grass 76.5 0 79.5 115 0
+sol Tarmac 69.5 24.5 145 31.5 0
+sol Tarmac 0 65.5 145 72.5 1
+sol Tarmac 0 75.5 145 82.5 1
+sol Tarmac 28.5 0 35.5 82.5 0
+sol Tarmac 69.5 0 76.5 115 1
+sol Tarmac 79.5 0 86.5 115 1
+sol Tarmac 113.5 0 120.5 82.5 0
+sol Tarmac 76.5 72.5 79.5 75.5 0
+sol Paving 61 0.5 66.6 24.5 0
+sol Paving 120.5 85.4 144.5 91 0
+sol Grass 98.9 41.8 110.9 53.2 0
+sol Grass 38.1 41.8 50.1 53.2 0
+sol Grass 123.1 50.8 135.1 62.2 0
+sol Grass 89.3 9.9 100.7 21.9 0
+objet pharmacie 62.5 58.9 -180 -
+objet gbaka 58.1 87.9 90 -
+objet gbaka 57.75 90.65 90 -
+objet gbaka 57.4 93.4 90 -
+objet gbaka 58.1 96.15 90 -
+objet gbaka 57.75 98.9 90 -
+objet gbaka 57.4 101.65 90 -
+objet gbaka 58.1 104.4 90 -
+objet kiosque 55.9 108.8 -90 cafe
+objet banc 60.1 108.7 -90 -
+objet parasol 64.5 89.5 -90 -
+objet parasol 65 92.9 -50 -
+objet parasol 64.8 103.1 -20 -
+objet passant 62.8 88 -90 -
+objet passant 63.35 94.3 141 -
+objet passante 64.45 96.4 -142 -
+objet vendeuse 62.8 98.5 -65 -
+objet passant 63.9 100.6 12 -
+objet vendeuse 63.35 104.8 166 -
+objet passant 64.45 106.9 -117 -
+objet marche_quartier 22.5 91.9 0 -
+objet etals_vivres 17.8 88.7 0 -
+objet etals_pagnes 27.2 88.7 0 -
+objet etals_vivres 27.2 94.5 0 -
+objet etals_telephones 17.8 94.5 0 -
+objet vendeuse 19.5 91.1 0 -
+objet passante 25.9 91.6 80 -
+objet etals_vivres 94.9 86.7 0 -
+objet etals_pagnes 104.1 86.7 0 -
+objet etals_telephones 94.9 92.5 0 -
+objet etals_vivres 104.1 92.5 0 -
+objet vendeuse 97.5 89.3 0 -
+objet passante 102.5 89.5 130 -
+objet vendeur 105.5 89.3 0 -
+objet gare_taxis 96.5 59.5 -180 -
+objet passant 99.5 62 -10 -
+objet etals_vivres 52.1 61.3 -180 -
+objet etals_pagnes 42.9 61.3 -180 -
+objet etals_telephones 52.1 55.5 -180 -
+objet etals_vivres 42.9 55.5 -180 -
+objet vendeuse 49.5 58.7 -180 -
+objet passante 44.5 58.5 -50 -
+objet vendeur 41.5 58.7 -180 -
+objet etals_vivres 90.7 99.5 90 -
+objet etals_pagnes 94.6 99.5 90 -
+objet vendeuse 92.7 98 90 -
+objet etals_vivres 90.7 47.5 90 -
+objet etals_pagnes 94.6 47.5 90 -
+objet vendeuse 92.7 46 90 -
+objet kiosque 65.1 44.2 -90 vague
+objet kiosque 65.1 48.5 -90 bouj
+objet kiosque 65.1 52.8 -90 mandarine
+objet garbadrome 106.5 56.2 -180 garba_tonton
+objet tablee 108.4 60.8 -180 -
+objet tablee 104.6 60.8 0 -
+objet maquis 47.5 93.1 0 maquis_virage
+objet comptoir 47.5 95.5 0 -
+objet tablee 44.5 87.4 0 -
+objet tablee 50.5 87.4 -180 -
+objet assise 43.65 87.4 -90 -
+objet assis 45.35 87.4 90 -
+objet kiosque 90.8 54.5 90 cafe
+objet kiosque 90.8 106.5 90 coiffure
+objet etals_telephones 113.5 86.6 0 -
+objet etals_vivres 90.7 38.5 90 -
+objet voiture 63.7 3.5 -90 -
+objet taxi 63.7 6.9 90 -
+objet voiture 63.7 21.5 -90 -
+objet voiture 123.5 88.3 0 -
+objet taxi 126.9 88.3 -180 -
+objet voiture 141.5 88.3 0 -
+objet immeuble_balcons 15.4 58.5 -180 -
+objet immeuble_c 138.64 58.7 -180 -
+objet immeuble_c 36.5 89.3 0 -
+objet immeuble_balcons 62.5 31.4 -90 -
+objet immeuble_c 93.3 3.5 90 -
+objet immeuble_c 105 17.7 -180 -
+objet immeuble_balcons 129.1 17.5 -180 -
+objet immeuble_c 138.75 17.7 -180 -
+objet immeuble_balcons 129.9 38.5 0 -
+objet immeuble_balcons 21.5 6.4 -90 -
+objet immeuble_balcons 21.5 19.62 -90 -
+objet immeuble_balcons 21.5 32.92 -90 -
+objet immeuble_balcons 21.5 46.21 -90 -
+objet immeuble_balcons 42.5 6.4 90 -
+objet cour 42 18.13 90 -
+objet immeuble_balcons 42.5 30.19 90 -
+objet immeuble_balcons 106.5 6.4 -90 -
+objet immeuble_c 106.7 37.28 -90 -
+objet immeuble_balcons 127.5 6.4 90 -
+objet immeuble_balcons 7 5.5 -180 -
+objet immeuble_balcons 7 17.5 -180 -
+objet immeuble_balcons 7 28 -180 -
+objet immeuble_balcons 7 38.5 0 -
+objet immeuble_balcons 7 49 0 -
+objet immeuble_c 20.5 103 -90 -
+objet immeuble_balcons 41.5 104.5 90 -
+objet immeuble_c 103 98.5 -90 -
+objet immeuble_c 113.5 94 -90 -
+objet immeuble_c 113.5 101.5 -90 -
+objet immeuble_c 115 109 -90 -
+objet immeuble_c 137.5 4 90 -
+objet immeuble_balcons 5.5 92.5 90 -
+objet immeuble_balcons 5.5 106 -90 -
+objet immeuble_balcons 29.5 106 -90 -
+objet immeuble_balcons 52 31 90 -
+objet immeuble_balcons 55 44.5 90 -
+objet immeuble_balcons 100 109 0 -
+objet immeuble_balcons 127 106 -180 -
+objet cour 16 110.5 0 -
+objet cour 137.5 107.5 90 -
+objet cour 139 49 90 -
+objet immeuble_c 4 58 -180 -
+objet immeuble_c 140.5 38.5 0 -
+objet poteau_bois 103.5 32 0 -
+objet palmier_a 6 74 0 -
+objet lampadaire 14 74 0 -
+objet palmier_a 22 74 0 -
+objet lampadaire 38 74 0 -
+objet palmier_a 46 74 0 -
+objet lampadaire 54 74 0 -
+objet palmier_a 62 74 0 -
+objet lampadaire 94 74 0 -
+objet palmier_a 102 74 0 -
+objet lampadaire 110 74 0 -
+objet palmier_a 126 74 0 -
+objet lampadaire 134 74 0 -
+objet poteau_bois 36 10 90 -
+objet poteau_bois 36 34 90 -
+objet poteau_bois 36 58 90 -
+objet palmier_a 78 6 90 -
+objet lampadaire 78 14 90 -
+objet palmier_a 78 22 90 -
+objet lampadaire 78 38 90 -
+objet palmier_a 78 46 90 -
+objet lampadaire 78 54 90 -
+objet palmier_a 78 62 90 -
+objet lampadaire 78 86 90 -
+objet palmier_a 78 94 90 -
+objet lampadaire 78 102 90 -
+objet palmier_a 78 110 90 -
+objet poteau_bois 121 10 90 -
+objet poteau_bois 121 34 90 -
+objet poteau_bois 121 58 90 -
+objet panneau 64.5 85.4 0 lieu_yopougon_siporex
+objet passage_pieton 66.9 69 0 -
+objet passage_pieton 66.9 79 0 -
+objet passage_pieton 73 62.9 90 -
+objet passage_pieton 83 62.9 90 -
+objet palmier_a 94.5 40.5 100 -
+objet arbre 122.5 112.5 -160 -
+objet palmier_a 138.5 10.5 -10 -
+objet palmier_a 48.5 14.5 70 -
+objet palmier_a 128.5 48.5 -130 -
+objet arbre 50.5 104.5 130 -
+objet arbre 12.5 100.5 -10 -
+objet palmier_a 130.5 112.5 150 -
+objet palmier_a 48.5 110.5 30 -
+objet arbre 48.5 20.5 -130 -
+objet palmier_a 40.5 38.5 -160 -
+objet palmier_a 96.5 54.5 130 -
+objet palmier_a 100.5 38.5 -20 -
+objet arbre 108.5 112.5 170 -
+objet parasol 96.5 64.05 -180 -
+objet vendeur 94.95 64.05 -180 -
+objet parasol 87.95 44.5 90 -
+objet vendeuse 87.95 42.95 90 -
+objet parasol 87.95 50.5 90 -
+objet vendeuse 87.95 48.95 90 -
+objet parasol 87.95 96.5 90 -
+objet vendeur 87.95 94.95 90 -
+objet parasol 87.95 102.5 90 -
+objet vendeuse 87.95 100.95 90 -
+objet parasol 47.5 64.05 -180 -
+objet vendeuse 45.95 64.05 -180 -
+objet parasol 99.5 83.95 0 -
+objet vendeur 101.05 83.95 0 -
+objet parasol 92.5 64.05 -180 -
+objet vendeuse 90.95 64.05 -180 -
+objet parasol 100.5 64.05 -180 -
+objet vendeuse 98.95 64.05 -180 -
+objet parasol 68.05 98.5 -90 -
+objet vendeur 68.05 100.05 -90 -
+objet parasol 22.5 83.95 0 -
+objet vendeuse 24.05 83.95 0 -
+objet parasol 87.95 59.5 90 -
+objet vendeuse 87.95 57.95 90 -
+objet parasol 87.95 54.5 90 -
+objet vendeur 87.95 52.95 90 -
+objet parasol 87.95 92.5 90 -
+objet vendeuse 87.95 90.95 90 -
+objet passant 67.2 83.88 -67 -
+objet passante 78.29 63.86 -35 -
+objet passant 87.44 74.25 43 -
+objet passante 93.37 83.28 -156 -
+objet passant 68.7 64.89 50 -
+objet passante 68.42 85.66 -1 -
+objet passant 95.95 84.53 94 -
+objet passante 37.53 33.69 55 -
+objet passant 76.9 84.03 -103 -
+objet passante 63.96 63.46 -135 -
+objet passant 68.41 92.51 -173 -
+objet passante 67.98 87.25 152 -
+objet passant 130.07 64.06 75 -
+objet passante 97.47 83.37 -19 -
+objet passant 88.58 111.89 117 -
+objet passante 68.91 84.44 -72 -
+objet passant 67.85 61.25 102 -
+objet passante 67.93 90.18 -148 -
+objet passant 47.66 84.69 135 -
+objet passante 87.13 83.29 44 -
+objet passant 68.87 56.55 -119 -
+objet passante 107.31 83.33 -136 -
+objet passant 67.95 104.21 116 -
+objet passante 60.77 84.04 -154 -
+magasin king_cash mairie 55.9 12.5 -90
+magasin bon_prix mairie 132.5 96.1 0
+terrain 104.9 47.5 -90 11.4 11.4 112.3 47.5
+terrain 44.1 47.5 90 11.4 11.4 36.7 47.5
+terrain 129.1 56.5 90 11.4 11.4 121.7 56.5
+terrain 95 15.9 180 11.4 11.4 94.5 23.5
+endroit 65.5 82.5 Le carrefour
+endroit 62.5 63.9 La pharmacie
+endroit 66.5 98.5 La gare des gbakas
+endroit 22.5 85.5 Le marché
+endroit 99.5 85.5 Les étals
+endroit 96.5 62.5 La gare de taxis
+endroit 88.1 99.5 Le petit marché

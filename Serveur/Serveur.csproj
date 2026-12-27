@@ -12,6 +12,7 @@
   <ItemGroup>
     <!-- Les règles du jeu sont celles du projet Unity : un seul code pour les deux. -->
     <Compile Include="../Assets/SimsBabi/Scripts/Core/**/*.cs" LinkBase="Core" />
+    <EmbeddedResource Include="../Assets/SimsBabi/Resources/quartiers.txt" LogicalName="quartiers.txt" />
     <Content Include="mots_interdits.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

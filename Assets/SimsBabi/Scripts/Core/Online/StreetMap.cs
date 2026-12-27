@@ -44,7 +44,7 @@ namespace SimsBabi.Core.Online
 
     public enum Ground : byte { Laterite, Tarmac, Paving, Grass, Sand, Water, Tiles, Wood, Pool, Trench }
 
-    /// <summary>Rectangle de sol. S'il touche le bord du plan, le décor le prolonge au loin.</summary>
+    /// <summary>Rectangle ou disque de sol. Un rectangle qui touche le bord du plan est prolongé au loin par le décor.</summary>
     public sealed class StreetZone
     {
         public Ground Ground;
@@ -53,7 +53,16 @@ namespace SimsBabi.Core.Online
         /// <summary>Chaussée avec une ligne médiane pointillée.</summary>
         public bool HasLine;
 
-        public bool Contains(float x, float y) => x >= MinX && x < MaxX && y >= MinY && y < MaxY;
+        /// <summary>Un disque : MinX à MaxX est son diamètre. Les disques se posent après tous les rectangles.</summary>
+        public bool IsRound;
+
+        public bool Contains(float x, float y)
+        {
+            if (x < MinX || x >= MaxX || y < MinY || y >= MaxY) return false;
+            if (!IsRound) return true;
+            float radius = (MaxX - MinX) / 2f, dx = x - MinX - radius, dy = y - MinY - radius;
+            return dx * dx + dy * dy < radius * radius;
+        }
     }
 
     /// <summary>Un lieu connu de la commune, et l'endroit où l'on se tient pour y être.</summary>
@@ -268,12 +277,15 @@ namespace SimsBabi.Core.Online
         }
 
         /// <summary>Le sol en un point, y compris hors du plan. La dernière zone posée l'emporte.</summary>
-        public Ground GroundAt(float x, float y)
+        public Ground GroundAt(float x, float y) => GroundAt(x, y, true);
+
+        /// <param name="withRounds">Faux pour le sol qui se trouve sous les disques.</param>
+        public Ground GroundAt(float x, float y, bool withRounds)
         {
             x = Math.Max(0f, Math.Min(Width - 0.001f, x));
             y = Math.Max(0f, Math.Min(Depth - 0.001f, y));
             for (int i = Zones.Count - 1; i >= 0; i--)
-                if (Zones[i].Contains(x, y)) return Zones[i].Ground;
+                if ((withRounds || !Zones[i].IsRound) && Zones[i].Contains(x, y)) return Zones[i].Ground;
             return BaseGround;
         }
 

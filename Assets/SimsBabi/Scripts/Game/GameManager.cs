@@ -65,6 +65,7 @@ namespace SimsBabi.Game
             Screen.autorotateToPortrait = Screen.autorotateToPortraitUpsideDown = false;
             Screen.autorotateToLandscapeLeft = Screen.autorotateToLandscapeRight = true;
 
+            AreaFile.Load(Resources.Load<TextAsset>("quartiers").text);
             shapes = new Shapes(baseMaterial);
             gameCamera.fieldOfView = 42f;
             cameraRig = gameCamera.gameObject.AddComponent<CameraRig>();

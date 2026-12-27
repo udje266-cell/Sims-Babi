@@ -1,4 +1,7 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Runtime.CompilerServices;
 using NUnit.Framework;
 using SimsBabi.Core.Online;
 
@@ -8,6 +11,11 @@ namespace SimsBabi.Core.Tests
     public class AreaTests
     {
         const string Papayes = "cocody/papayes", Angre = "cocody/angre";
+
+        /// <summary>Les rues du fichier du jeu, comme sur le téléphone.</summary>
+        static AreaTests() => AreaFile.Load(File.ReadAllText(Path.Combine(Path.GetDirectoryName(Here()), "..", "Resources", "quartiers.txt")));
+
+        static string Here([CallerFilePath] string path = "") => path;
 
         static Area AreaOf(string id) => (Area)Abidjan.City.FindPlace(id);
 
@@ -65,6 +73,85 @@ namespace SimsBabi.Core.Tests
                 Assert.IsTrue(roads.IsClear(car, 1f, 2.2f), area.Id);
                 Assert.IsNotNull(roads.RouteOut(car.Place, roads.ExitTo(area.Parent.Id, car.Place)), area.Id);
                 Assert.AreEqual(area.Parent.Id, Roads.Between(area.Id, "abobo").Count > 0 ? Roads.Between(area.Id, "abobo")[0] : area.Parent.Id);
+            }
+        }
+
+        [Test]
+        public void EveryArea_IsInTheFile_AndFitsTheMap()
+        {
+            foreach (Area area in Abidjan.City.Areas)
+            {
+                StreetMap street = StreetMap.Of(area.Id);
+                Assert.IsTrue(street.Props.Count > 30 && street.Props.Count <= 220, $"{area.Id} : {street.Props.Count} objets");
+                Assert.IsTrue(street.Width * street.Depth <= 17000, $"{area.Id} : {street.Width} x {street.Depth}");
+                Assert.GreaterOrEqual(street.Places.Count, 2, area.Id);
+                Assert.IsTrue(Has(street, prop => prop.Model == "kiosque" && prop.Sign == "vague"), $"{area.Id}, La Vague");
+                Assert.IsTrue(Has(street, prop => prop.Model == "kiosque" && (prop.Sign == "mandarine" || prop.Sign == "atn" || prop.Sign == "bouj")), $"{area.Id}, un opérateur");
+                Assert.IsTrue(Has(street, prop => prop.Model == "garbadrome" || prop.Model == "maquis"), $"{area.Id}, un repas");
+            }
+            Assert.AreEqual(66, AreaFile.Count, "les plans provisoires ne servent plus");
+        }
+
+        static bool Has(StreetMap street, Predicate<StreetProp> match)
+        {
+            foreach (StreetProp prop in street.Props)
+                if (match(prop)) return true;
+            return false;
+        }
+
+        /// <summary>Un objet plein ou une parcelle, à son orientation réelle.</summary>
+        struct Block
+        {
+            public string Name;
+            public float X, Y, Yaw, Width, Depth;
+
+            public MapPoint Corner(int i)
+            {
+                double angle = Yaw * Math.PI / 180, cos = Math.Cos(angle), sin = Math.Sin(angle);
+                double x = (i == 0 || i == 3 ? -0.5 : 0.5) * (Width - 0.1), y = (i < 2 ? -0.5 : 0.5) * (Depth - 0.1);
+                return new MapPoint((float)(X + x * cos + y * sin), (float)(Y + y * cos - x * sin));
+            }
+
+            public bool Overlaps(Block other) => !IsApart(this, other) && !IsApart(other, this);
+
+            static bool IsApart(Block a, Block b)
+            {
+                for (int i = 0; i < 2; i++)
+                {
+                    MapPoint from = a.Corner(i), to = a.Corner(i + 1);
+                    float nx = to.X - from.X, ny = to.Y - from.Y, minA = float.MaxValue, maxA = float.MinValue, minB = float.MaxValue, maxB = float.MinValue;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        float onA = a.Corner(k).X * nx + a.Corner(k).Y * ny, onB = b.Corner(k).X * nx + b.Corner(k).Y * ny;
+                        minA = Math.Min(minA, onA); maxA = Math.Max(maxA, onA); minB = Math.Min(minB, onB); maxB = Math.Max(maxB, onB);
+                    }
+                    if (maxA <= minB || maxB <= minA) return true;
+                }
+                return false;
+            }
+        }
+
+        [Test]
+        public void Buildings_NeverOverlap_NorStandOnTheRoad()
+        {
+            foreach (Area area in Abidjan.City.Areas)
+            {
+                StreetMap street = StreetMap.Of(area.Id);
+                var blocks = new List<Block>();
+                foreach (StreetProp prop in street.Props)
+                {
+                    if (prop.Deck != null) continue;
+                    PropSize size = StreetModels.SizeOf(prop.Model);
+                    if (size.BlockX > 0f) blocks.Add(new Block { Name = prop.Model, X = prop.X, Y = prop.Y, Yaw = prop.Yaw, Width = size.BlockX, Depth = size.BlockY });
+                }
+                foreach (Plot plot in Plots.Of(street))
+                    if (plot.Width > 0f) blocks.Add(new Block { Name = "parcelle", X = plot.X, Y = plot.Y, Yaw = plot.Yaw, Width = plot.Width, Depth = plot.Depth });
+                for (int i = 0; i < blocks.Count; i++)
+                {
+                    for (int j = 0; j < i; j++) Assert.IsFalse(blocks[i].Overlaps(blocks[j]), $"{area.Id} : {blocks[i].Name} sur {blocks[j].Name}, en {blocks[i].X}, {blocks[i].Y}");
+                    if (blocks[i].Name != "giratoire")
+                        for (int k = 0; k < 4; k++) Assert.AreNotEqual(Ground.Tarmac, street.GroundAt(blocks[i].Corner(k).X, blocks[i].Corner(k).Y), $"{area.Id} : {blocks[i].Name} sur la chaussée, en {blocks[i].X}, {blocks[i].Y}");
+                }
             }
         }
 

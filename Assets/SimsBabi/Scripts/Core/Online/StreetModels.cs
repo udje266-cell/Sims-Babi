@@ -103,6 +103,25 @@ namespace SimsBabi.Core.Online
             Open("peage", 26f, 7f, 8f);
             Solid("grue", 3f, 3f, 26f);
 
+            // Repères des quartiers et des cités (Outils/blender/quartiers.py).
+            Solid("chateau_eau", 11f, 11f, 24f);
+            Solid("grand_bloc", 30f, 10f, 17.5f);
+            Solid("bande_rouge", 24f, 8.5f, 5.2f);
+            Open("marche_quartier", 20f, 12f, 6.6f);
+            Solid("eglise_quartier", 12f, 18f, 17f);
+            Solid("mosquee_quartier", 13f, 12f, 15.6f);
+            Solid("ecole", 24f, 8.5f, 5.6f);
+            Solid("pharmacie", 8f, 7f, 5.6f);
+            Solid("gare_taxis", 12f, 4f, 3.8f);
+            Solid("giratoire", 10f, 10f, 11f);
+            Solid("pente_maisons", 14f, 10f, 9.5f);
+            Solid("escalier_pente", 4f, 10f, 6.2f);
+            Open("apatam", 8f, 8f, 5.3f);
+            Solid("entrepot", 22f, 13f, 8.7f);
+            Solid("but", 5.4f, 1.6f, 2.1f);
+            Solid("baraque", 7f, 6f, 3f);
+            Solid("cargo", 44f, 9f, 17f);
+
             // Silhouettes simplifiées pour l'horizon.
             Solid("loin_immeuble", 12f, 8f, 14f);
             Solid("loin_cour", 10f, 7f, 3.6f);

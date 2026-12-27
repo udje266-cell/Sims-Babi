@@ -67,6 +67,18 @@ namespace SimsBabi.Game
             AddBox(mesh, -Beyond, -Beyond, street.Width + Beyond, street.Depth + Beyond, ColorOf(street.BaseGround));
             foreach (StreetZone zone in street.Zones)
             {
+                if (zone.IsRound)
+                {
+                    float radius = (zone.MaxX - zone.MinX) / 2f;
+                    var circle = new Vector2[40];
+                    for (int i = 0; i < circle.Length; i++)
+                    {
+                        float angle = i * 2f * Mathf.PI / circle.Length;
+                        circle[i] = At(zone.MinX + radius + radius * Mathf.Cos(angle), zone.MinY + radius + radius * Mathf.Sin(angle));
+                    }
+                    AddShape(mesh, circle, ColorOf(zone.Ground));
+                    continue;
+                }
                 Spread(zone, out float minX, out float minY, out float maxX, out float maxY);
                 AddBox(mesh, minX, minY, maxX, maxY, ColorOf(zone.Ground));
             }

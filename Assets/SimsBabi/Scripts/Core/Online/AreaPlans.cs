@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Globalization;
 using static SimsBabi.Core.Online.Ground;
 
 namespace SimsBabi.Core.Online
 {
     /// <summary>
-    /// Les rues des quartiers et des cités, montées à partir de deux trames et des objets de rue existants, en attendant leur vraie modélisation.
+    /// Les rues des quartiers et des cités, lues dans quartiers.txt (Outils/quartiers_osm.py, d'après OpenStreetMap).
+    /// Un lieu absent du fichier est monté à partir de deux trames et des objets de rue existants.
     /// Toutes les tranches d'une cité ont le même plan. Les parcelles à vendre sont dans l'ordre de Area.Lots.
     /// </summary>
     static class AreaPlans
@@ -111,9 +113,45 @@ namespace SimsBabi.Core.Online
         static Built Build(string areaId) => Known.GetOrAdd(areaId, id =>
         {
             var area = (Area)Abidjan.City.FindPlace(id);
+            if (AreaFile.TryFind(id, out List<string[]> lines)) return Read(new AreaPlan(area, Laterite), lines);
             var plan = new AreaPlan(area, Looks[id].Base);
             return area.IsEstate ? Estate(plan, Looks[id]) : Quarter(plan, Looks[id]);
         });
+
+        /// <summary>Un lieu du fichier. Chaque ligne commence par son genre : lieu, sol, rond, pont, objet, terrain, magasin ou endroit.</summary>
+        static Built Read(AreaPlan plan, List<string[]> lines)
+        {
+            int width = 0, depth = 0;
+            float spawnX = 0f, spawnY = 0f;
+            float Number(string[] words, int at) => float.Parse(words[at], NumberStyles.Float, CultureInfo.InvariantCulture);
+            T Kind<T>(string word) where T : struct => (T)Enum.Parse(typeof(T), word);
+            string Sign(string word) => word == "-" ? null : word;
+            foreach (string[] words in lines)
+                switch (words[0])
+                {
+                    case "lieu":
+                        width = (int)Number(words, 2);
+                        depth = (int)Number(words, 3);
+                        spawnX = Number(words, 4);
+                        spawnY = Number(words, 5);
+                        plan.Ground = Kind<Ground>(words[6]);
+                        break;
+                    case "sol": plan.Zone(Kind<Ground>(words[1]), Number(words, 2), Number(words, 3), Number(words, 4), Number(words, 5), words[6] == "1"); break;
+                    case "rond": plan.Round(Kind<Ground>(words[1]), Number(words, 2), Number(words, 3), Number(words, 4)); break;
+                    case "objet": plan.Put(words[1], Number(words, 2), Number(words, 3), Number(words, 4), Sign(words[5])); break;
+                    case "terrain": plan.Lot(Number(words, 1), Number(words, 2), Number(words, 3), Number(words, 4), Number(words, 5), new MapPoint(Number(words, 6), Number(words, 7))); break;
+                    // « magasin enseigne modèle x y lacet » : l'enseigne dit quel bâtiment remplacera le modèle provisoire.
+                    case "magasin": plan.Put(words[2], Number(words, 3), Number(words, 4), Number(words, 5)); break;
+                    case "endroit": plan.Place(string.Join(" ", words, 3, words.Length - 3), Number(words, 1), Number(words, 2)); break;
+                    case "pont":
+                        var points = new float[words.Length - 4];
+                        for (int i = 0; i < points.Length; i++) points[i] = Number(words, i + 4);
+                        plan.Viaduct(Kind<DeckKind>(words[1]), Number(words, 2), Sign(words[3]), points);
+                        break;
+                    default: throw new FormatException(words[0]);
+                }
+            return plan.Build(width, depth, spawnX, spawnY);
+        }
 
         // ---------------------------------------------------------------- Une tranche de cité
 
@@ -272,7 +310,7 @@ namespace SimsBabi.Core.Online
         sealed class AreaPlan
         {
             public readonly Area Area;
-            readonly Ground ground;
+            public Ground Ground;
             readonly List<StreetZone> zones = new List<StreetZone>();
             readonly List<StreetProp> props = new List<StreetProp>();
             readonly List<StreetPlace> places = new List<StreetPlace>();
@@ -281,7 +319,7 @@ namespace SimsBabi.Core.Online
             public AreaPlan(Area area, Ground ground)
             {
                 Area = area;
-                this.ground = ground;
+                Ground = ground;
             }
 
             public AreaPlan Zone(Ground kind, float minX, float minY, float maxX, float maxY, bool hasLine = false)
@@ -290,9 +328,21 @@ namespace SimsBabi.Core.Online
                 return this;
             }
 
+            public AreaPlan Round(Ground kind, float x, float y, float radius)
+            {
+                zones.Add(new StreetZone { Ground = kind, MinX = x - radius, MinY = y - radius, MaxX = x + radius, MaxY = y + radius, IsRound = true });
+                return this;
+            }
+
             public AreaPlan Put(string model, float x, float y, float yaw, string sign = null)
             {
                 props.Add(new StreetProp { Model = model, X = x, Y = y, Yaw = yaw, Sign = sign });
+                return this;
+            }
+
+            public AreaPlan Viaduct(DeckKind kind, float width, string sign, params float[] points)
+            {
+                props.AddRange(StreetDeck.Along(kind, width, sign, points));
                 return this;
             }
 
@@ -315,7 +365,7 @@ namespace SimsBabi.Core.Online
             }
 
             public Built Build(int width, int depth, float spawnX, float spawnY) =>
-                new Built { Map = new StreetMap(Area.Id, width, depth, new MapPoint(spawnX, spawnY), ground, zones, props, places, lots), Lots = lots };
+                new Built { Map = new StreetMap(Area.Id, width, depth, new MapPoint(spawnX, spawnY), Ground, zones, props, places, lots), Lots = lots };
         }
     }
 }

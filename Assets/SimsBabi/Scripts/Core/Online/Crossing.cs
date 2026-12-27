@@ -13,6 +13,7 @@ namespace SimsBabi.Core.Online
     {
         const long GreenMilliseconds = 9000, OrangeMilliseconds = 2000, ShiftMilliseconds = 3000;
         const long HalfTurn = GreenMilliseconds + OrangeMilliseconds;
+        const float TwinMeters = 21f;
         const float MinWidth = 2f, MaxWidth = 12f, MinArm = 8f, Touching = 0.5f;
 
         /// <summary>On s'arrête un peu avant le carrefour, là où est la ligne.</summary>
@@ -102,7 +103,7 @@ namespace SimsBabi.Core.Online
             var found = new List<Crossing>();
             var roads = new List<StreetZone>();
             foreach (StreetZone zone in street.Zones)
-                if (zone.Ground == Ground.Tarmac) roads.Add(zone);
+                if (zone.Ground == Ground.Tarmac && !zone.IsRound) roads.Add(zone);
             foreach (StreetZone across in roads)
                 foreach (StreetZone up in roads)
                 {
@@ -115,6 +116,9 @@ namespace SimsBabi.Core.Online
                     if (Array.FindAll(crossing.arms, arm => arm).Length < 3) continue;
                     // Décalés l'un après l'autre, comme une petite onde verte.
                     crossing.shift = found.Count * ShiftMilliseconds;
+                    // Les deux chaussées d'un boulevard passent au vert ensemble.
+                    Crossing twin = found.Find(other => Math.Abs(other.MinX - crossing.MinX) + Math.Abs(other.MinY - crossing.MinY) < TwinMeters);
+                    if (twin != null) crossing.shift = twin.shift;
                     found.Add(crossing);
                 }
             return found;
@@ -122,8 +126,10 @@ namespace SimsBabi.Core.Online
 
         static bool IsRoundabout(StreetMap street, Crossing crossing)
         {
+            foreach (StreetZone zone in street.Zones)
+                if (zone.IsRound && zone.Ground == Ground.Tarmac && zone.Contains((crossing.MinX + crossing.MaxX) / 2f, (crossing.MinY + crossing.MaxY) / 2f)) return true;
             foreach (StreetProp prop in street.Props)
-                if (prop.Model == "rond_point" && prop.X > crossing.MinX && prop.X < crossing.MaxX && prop.Y > crossing.MinY && prop.Y < crossing.MaxY) return true;
+                if ((prop.Model == "rond_point" || prop.Model == "giratoire") && prop.X > crossing.MinX && prop.X < crossing.MaxX && prop.Y > crossing.MinY && prop.Y < crossing.MaxY) return true;
             return false;
         }
     }

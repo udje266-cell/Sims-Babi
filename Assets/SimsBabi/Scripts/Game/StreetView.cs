@@ -37,6 +37,7 @@ namespace SimsBabi.Game
             shapes = sharedShapes;
             var builder = new MeshBuilder();
             BuildGround(builder);
+            BuildRounds(builder);
             BuildEdges(builder);
             BuildRoadLines(builder);
             var lowProps = new Landmarks(new Sculptor(builder, shapes));
@@ -74,23 +75,73 @@ namespace SimsBabi.Game
                 int start = 0;
                 for (int column = 1; column < xs.Count; column++)
                 {
-                    Ground ground = map.GroundAt((xs[start] + xs[start + 1]) / 2f, middle);
-                    if (column + 1 < xs.Count && map.GroundAt((xs[column] + xs[column + 1]) / 2f, middle) == ground) continue;
+                    Ground ground = map.GroundAt((xs[start] + xs[start + 1]) / 2f, middle, false);
+                    if (column + 1 < xs.Count && map.GroundAt((xs[column] + xs[column + 1]) / 2f, middle, false) == ground) continue;
                     builder.Floor(MaterialOf(ground), xs[start], ys[row], xs[column], ys[row + 1], HeightOf(ground), ground == Ground.Water ? 0.1f : 0.25f);
                     start = column;
                 }
             }
         }
 
-        List<float> Cuts(bool alongX)
+        /// <summary>Les ronds-points : des disques lisses l'un sur l'autre, avec une bordure arrondie là où le trottoir ou l'herbe touche la chaussée.</summary>
+        void BuildRounds(MeshBuilder builder)
         {
+            const int sides = 64;
+            const float layer = 0.02f, tiles = 0.25f;
+            float height = 0f;
+            foreach (StreetZone zone in map.Zones)
+            {
+                if (!zone.IsRound) continue;
+                height += layer;
+                float radius = (zone.MaxX - zone.MinX) / 2f, x = zone.MinX + radius, y = zone.MinY + radius;
+                Vector3 On(float r, int side, float up)
+                {
+                    float angle = side * 2f * Mathf.PI / sides;
+                    return new Vector3(x + r * Mathf.Sin(angle), up, y + r * Mathf.Cos(angle));
+                }
+                Vector2 Uv(Vector3 p) => new Vector2(p.x, p.z) * tiles;
+                Material material = MaterialOf(zone.Ground);
+                var center = new Vector3(x, height, y);
+                for (int i = 0; i < sides; i += 2)
+                {
+                    Vector3 a = On(radius, i, height), b = On(radius, i + 1, height), c = On(radius, i + 2, height);
+                    builder.Face(material, center, a, b, c, Uv(center), Uv(a), Uv(b), Uv(c));
+                }
+                for (int i = 0; i < sides; i++)
+                {
+                    Vector3 outside = On(radius + 0.05f, i, 0f) / 2f + On(radius + 0.05f, i + 1, 0f) / 2f, inside = On(radius - 0.1f, i, 0f) / 2f + On(radius - 0.1f, i + 1, 0f) / 2f;
+                    Ground around = map.GroundAt(outside.x, outside.z), within = map.GroundAt(inside.x, inside.z);
+                    if (around == within || around != Ground.Tarmac && within != Ground.Tarmac) continue;
+                    // Le dessus de la bordure, puis ses deux côtés.
+                    const float wide = 0.3f, tall = 0.12f;
+                    float low = within == Ground.Tarmac ? radius : radius - wide, high = low + wide;
+                    Material curb = MaterialOf(Ground.Paving);
+                    Vector3 a = On(low, i, height + tall), b = On(high, i, height + tall), c = On(high, i + 1, height + tall), d = On(low, i + 1, height + tall);
+                    builder.Face(curb, a, b, c, d, Uv(a), Uv(b), Uv(c), Uv(d));
+                    Vector3 down = Vector3.down * (tall + layer);
+                    builder.Face(curb, b + down, c + down, c, b, Uv(b), Uv(c), Uv(c), Uv(b));
+                    builder.Face(curb, d + down, a + down, a, d, Uv(d), Uv(a), Uv(a), Uv(d));
+                }
+            }
+        }
+
+        List<float> Cuts(bool alongX, bool withRounds = false)
+        {
+            var roundCuts = new List<float>();
             float size = alongX ? map.Width : map.Depth;
             var cuts = new SortedSet<float> { -Beyond, 0f, size, size + Beyond };
             foreach (StreetZone zone in map.Zones)
             {
+                if (zone.IsRound)
+                {
+                    // Des bords coupés fin, pour qu'aucune bordure droite ne dépasse sous un disque.
+                    for (float at = alongX ? zone.MinX : zone.MinY; at < (alongX ? zone.MaxX : zone.MaxY); at += 0.8f) roundCuts.Add(at);
+                    continue;
+                }
                 cuts.Add(alongX ? zone.MinX : zone.MinY);
                 cuts.Add(alongX ? zone.MaxX : zone.MaxY);
             }
+            if (withRounds) cuts.UnionWith(roundCuts);
             return new List<float>(cuts);
         }
 
@@ -116,13 +167,13 @@ namespace SimsBabi.Game
         /// <summary>Bordures de trottoir, quais et écume, là où deux sols se touchent.</summary>
         void BuildEdges(MeshBuilder builder)
         {
-            List<float> xs = Cuts(true), ys = Cuts(false);
+            List<float> xs = Cuts(true), ys = Cuts(false), fineX = Cuts(true, true), fineY = Cuts(false, true);
             foreach (float x in xs)
-                for (int i = 0; i + 1 < ys.Count; i++)
-                    Edge(builder, map.GroundAt(x - 0.01f, (ys[i] + ys[i + 1]) / 2f), map.GroundAt(x + 0.01f, (ys[i] + ys[i + 1]) / 2f), x, ys[i], ys[i + 1], true);
+                for (int i = 0; i + 1 < fineY.Count; i++)
+                    Edge(builder, map.GroundAt(x - 0.01f, (fineY[i] + fineY[i + 1]) / 2f), map.GroundAt(x + 0.01f, (fineY[i] + fineY[i + 1]) / 2f), x, fineY[i], fineY[i + 1], true);
             foreach (float y in ys)
-                for (int i = 0; i + 1 < xs.Count; i++)
-                    Edge(builder, map.GroundAt((xs[i] + xs[i + 1]) / 2f, y - 0.01f), map.GroundAt((xs[i] + xs[i + 1]) / 2f, y + 0.01f), y, xs[i], xs[i + 1], false);
+                for (int i = 0; i + 1 < fineX.Count; i++)
+                    Edge(builder, map.GroundAt((fineX[i] + fineX[i + 1]) / 2f, y - 0.01f), map.GroundAt((fineX[i] + fineX[i + 1]) / 2f, y + 0.01f), y, fineX[i], fineX[i + 1], false);
         }
 
         void Edge(MeshBuilder builder, Ground before, Ground after, float at, float from, float to, bool alongY)

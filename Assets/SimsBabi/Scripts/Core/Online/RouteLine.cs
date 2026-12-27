@@ -96,6 +96,9 @@ namespace SimsBabi.Core.Online
             float x = to.X - from.X, y = to.Y - from.Y, length = StreetMap.Distance(from, to);
             if (length <= 0f || Math.Max(Math.Abs(x), Math.Abs(y)) < Straight * length) return null;
             bool isAcross = Math.Abs(x) > Math.Abs(y);
+            // Autour d'un rond-point, on suit le trajet tel quel.
+            foreach (StreetZone zone in street.Zones)
+                if (zone.IsRound && zone.Contains(here.X, here.Y)) return null;
             StreetZone best = null;
             foreach (StreetZone zone in street.Zones)
             {
