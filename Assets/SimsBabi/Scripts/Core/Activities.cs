@@ -85,6 +85,7 @@ namespace SimsBabi.Core
             if (id == NeighbourMeal.Id) return NeighbourMeal;
             foreach (Activity activity in All)
                 if (activity.Id == id) return activity;
+            if (CareAct.FindActivity(id) is Activity care) return care;
             foreach (Trait trait in Trait.All)
                 if (trait.Habit.Id == id) return trait.Habit;
             return null;

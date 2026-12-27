@@ -120,7 +120,7 @@ namespace SimsBabi.Core
         int People => 1 + mates.Count + (HasFlatmate ? 1 : 0);
 
         /// <summary>Lits libres une fois que chacun a le sien, le joueur compris.</summary>
-        public int FreeBeds => Beds - People;
+        public int FreeBeds => Beds - People - world.Family.BedsNeeded;
 
         /// <summary>Null si quelqu'un peut encore s'installer, sinon la raison, assez courte pour un bouton.</summary>
         public string WhyNoRoom() => WhyIsNoHome() ?? (world.IsStaying ? "Pas dans une résidence" : FreeBeds <= 0 ? "Il faut un lit libre" : null);
@@ -282,12 +282,12 @@ namespace SimsBabi.Core
         {
             if (!isPlaying) return;
             for (int i = mates.Count - 1; i >= 0; i--) Judge(mates[i]);
-            // Un lit vendu, ou un logement plus petit : le dernier arrivé cherche ailleurs.
-            if (!world.IsStaying && FreeBeds < 0)
+            // Un lit vendu, ou un logement plus petit : le dernier arrivé cherche ailleurs. Un enfant qui grandit ne chasse personne.
+            if (!world.IsStaying && Beds < People)
             {
                 Housemate last = mates.FindLast(mate => !mate.IsLeaving);
                 int leaving = mates.FindAll(mate => mate.IsLeaving).Count;
-                if (last != null && FreeBeds + leaving < 0) GiveNotice(last, "il n'y a plus de lit pour tout le monde");
+                if (last != null && Beds - People + leaving < 0) GiveNotice(last, "il n'y a plus de lit pour tout le monde");
             }
             if (asker != null || Today - askDay < AskEvery || mates.Count >= MaxHousemates || WhyNoRoom() != null || dice.NextDouble() >= AskChance) return;
             var candidates = new List<Neighbour>();

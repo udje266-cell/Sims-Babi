@@ -125,6 +125,30 @@ namespace SimsBabi.Core
             public float[] needs = new float[Needs.Count];
         }
 
+        /// <summary>Les enfants, celui que l'on attend, et ce qu'il reste à raconter (voir Family).</summary>
+        [Serializable]
+        public sealed class FamilyState
+        {
+            public List<ChildState> children = new List<ChildState>();
+            public bool isExpecting, hasNanny;
+            public int expectedOrigin, expectedStage, told = -1, cousin = -1, cousinDay = -6, askedDay = -1, fussDay = -3, nannyDay = -1;
+            public double expectedMinutes;
+            public List<int> stories = new List<int>();
+        }
+
+        [Serializable]
+        public sealed class ChildState
+        {
+            public int slot, stage, origin, homework, schoolDay = -1, schoolDays, praiseDay = -1, scoldDay = -1, due;
+            public byte look;
+            public string name = "", traits = "";
+            public bool isGirl, isNamed, isPrivate;
+            public double minutes;
+            public float closeness = 50f, grade = 12f;
+            public int[] cares = new int[5];
+            public float[] needs = new float[Needs.Count];
+        }
+
         /// <summary>Compte La Vague (voir Wave).</summary>
         [Serializable]
         public sealed class WaveState
@@ -256,6 +280,7 @@ namespace SimsBabi.Core
         public QuarterState quarter = new QuarterState();
         public HouseholdState household = new HouseholdState();
         public LoveState love = new LoveState();
+        public FamilyState family = new FamilyState();
         public string persona;
         public List<WishState> wishes = new List<WishState>();
         public string lastEventId, pendingEventId;

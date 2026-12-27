@@ -14,12 +14,19 @@ namespace SimsBabi.Core
         const float ChattyBelow = 85f, QuietBelow = 25f;
         const float LikesBelow = 85f, LikesChance = 0.35f;
         const float LateBedtime = 1f;
-        const double HabitChance = 0.08;
+        const double HabitChance = 0.08, PlayChance = 0.2;
+        const float PlaysBelow = 80f;
 
         public static SimOrder Choose(World world, SimAgent sim)
         {
             // Un ami en visite attend ce que son joueur demande.
             if (sim.IsVisitor) return null;
+            if (sim.IsChild)
+            {
+                // Un bébé attend qu'on vienne à lui.
+                if (sim.Child.Stage == ChildStage.Baby) return null;
+                if (world.Family.WantsToStudy(sim.Child)) return SimOrder.Do(CareAct.DoingHomework, true);
+            }
             if (sim.IsHousemate && world.Household.WantsToWash(sim.Housemate)) return SimOrder.Do(Activity.Dishes, true);
             var options = new List<KeyValuePair<float, SimOrder>>();
 
@@ -28,7 +35,7 @@ namespace SimsBabi.Core
                 foreach (Furniture furniture in world.Furniture)
                 {
                     FurnitureDefinition definition = furniture.Definition;
-                    if (furniture.IsFull || !definition.Need.HasValue || world.WhyCannotUse(furniture, UserOf(sim)) != null) continue;
+                    if (furniture.IsFull || !definition.Need.HasValue || sim.IsChild && !world.Family.MayUse(definition) || world.WhyCannotUse(furniture, UserOf(sim)) != null) continue;
                     float urgency = Urgency(world, sim, definition.Need.Value);
                     if (urgency <= 0f) continue;
                     // À besoin égal, le meilleur meuble puis le plus proche.
@@ -44,24 +51,29 @@ namespace SimsBabi.Core
                 if (social > 0f) options.Add(new KeyValuePair<float, SimOrder>(social + 10f, SimOrder.TalkTo(other, true)));
             }
 
-            SimOrder meal = EatOutside(world, sim);
+            SimOrder meal = sim.IsChild ? null : EatOutside(world, sim);
             if (meal != null) options.Add(new KeyValuePair<float, SimOrder>(Urgency(world, sim, NeedType.Hunger), meal));
 
             options.Sort((a, b) => b.Key.CompareTo(a.Key));
             foreach (KeyValuePair<float, SimOrder> option in options)
                 if (option.Value.Furniture == null || IsReachable(world, sim, option.Value.Furniture)) return option.Value;
 
+            if (sim.IsChild) return Play(world, sim) ?? Wander(world, sim);
             if (!sim.IsGuest && !sim.IsHousemate && IsHeld(world)) return null;
             return CallFamily(world, sim) ?? FollowTraits(world, sim) ?? Wander(world, sim);
         }
 
         /// <summary>Celui qui habite ici ne se sert pas comme le joueur : il a ses propres courses (voir World.WhyCannotUse).</summary>
-        static SimAgent UserOf(SimAgent sim) => sim.IsHousemate ? sim : null;
+        static SimAgent UserOf(SimAgent sim) => sim.IsHousemate || sim.IsChild ? sim : null;
+
+        /// <summary>Un enfant qui s'ennuie un peu trouve toujours un jeu.</summary>
+        static SimOrder Play(World world, SimAgent sim) =>
+            !world.Clock.IsNight && sim.Needs[NeedType.Fun] < PlaysBelow && world.Random.NextDouble() < PlayChance ? SimOrder.Do(CareAct.Playing, true) : null;
 
         /// <summary>0 si le besoin peut attendre, sinon de plus en plus grand quand il baisse.</summary>
         static float Urgency(World world, SimAgent sim, NeedType need)
         {
-            float threshold = sim.IsGuest ? ActBelow : sim.IsHousemate ? HousemateThreshold(world, need) : ThresholdOf(world, need);
+            float threshold = sim.IsGuest ? ActBelow : sim.IsHousemate || sim.IsChild ? HousemateThreshold(world, need) : ThresholdOf(world, need);
             float value = sim.Needs[need];
             if (value >= threshold) return 0f;
             float missing = Needs.Max - value;

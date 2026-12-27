@@ -320,6 +320,82 @@ namespace SimsBabi.Core
                         Result = "Vous avez dit oui. On a dansé si tard que le coq a raté son heure." },
                 }
             },
+            // Les enfants : Family les ouvre. Le premier choix gratuit ne décide jamais rien à la place du joueur.
+            new LifeEvent
+            {
+                Id = "enfant_cousin", Title = "Un coup de fil de ta tante", Condition = world => false,
+                Text = "{enfant}, {lien}, change d'école et cherche une maison pour quelque temps. Chez toi, ce serait parfait.",
+                Choices = new[]
+                {
+                    new EventChoice { Label = "Dire que ce n'est pas possible", Effect = world => world.Family.DeclineCousin(), Result = "Ta tante comprend. {enfant} ira chez un autre parent." },
+                    new EventChoice { Label = "Accueillir {enfant}", Social = 15, Effect = world => world.Family.AcceptCousin(), Result = "" },
+                }
+            },
+            new LifeEvent
+            {
+                Id = "enfant_arrivee", Title = "Bienvenue {enfant} !", Condition = world => false,
+                Text = "{accueil} Tu peux encore choisir son prénom dans « Ma maisonnée ».",
+                Choices = new[]
+                {
+                    new EventChoice { Label = "Lui faire visiter la maison", Social = 25, Fun = 15, Effect = world => world.Family.React(CareKind.Tender, 5f), Result = "{enfant} a tout regardé, surtout le ventilo." },
+                    new EventChoice { Label = "Fêter ça avec le quartier", Cost = 10000, Social = 50, Fun = 40, Hunger = 30, Effect = world => world.Family.React(CareKind.Tender, 8f, 20f),
+                        Result = "Tout le monde a trouvé que {enfant} te ressemble. Même le boutiquier." },
+                }
+            },
+            new LifeEvent
+            {
+                Id = "enfant_anniversaire", Title = "{enfant} a grandi", Condition = world => false,
+                Text = "Les vêtements d'hier sont déjà trop courts. {enfant} est maintenant {age}.",
+                Choices = new[]
+                {
+                    new EventChoice { Label = "Un gros câlin et une chanson", Social = 20, Fun = 10, Effect = world => world.Family.React(CareKind.Tender, 5f, 20f), Result = "Tu as chanté faux. {enfant} a adoré." },
+                    new EventChoice { Label = "Un gâteau à la maison", Cost = 5000, Hunger = 25, Fun = 20, Effect = world => world.Family.React(CareKind.Play, 7f, 40f), Result = "Il ne reste que les bougies." },
+                    new EventChoice { Label = "Une fête avec les copains", Cost = 20000, Energy = -10, Fun = 40, Social = 30, Effect = world => world.Family.React(CareKind.Play, 10f, 100f), Result = "Quinze enfants, un seul ballon. Un souvenir pour la vie." },
+                }
+            },
+            new LifeEvent
+            {
+                Id = "enfant_rentree", Title = "La rentrée de {enfant}", Condition = world => false,
+                Text = "La liste fait deux pages : cahiers, livres, uniforme, et une équerre que personne n'utilisera.",
+                Choices = new[]
+                {
+                    new EventChoice { Label = "Reprendre ce que les cousins ont laissé", Effect = world => world.Family.React(CareKind.Rules, 0f), Result = "L'uniforme est un peu grand. {enfant} aussi le sera bientôt." },
+                    new EventChoice { Label = "Tout acheter neuf", Cost = Family.SuppliesCost, Effect = world => world.Family.React(CareKind.Mind, 5f, 15f, 1f), Result = "{enfant} a rangé ses crayons trois fois." },
+                }
+            },
+            new LifeEvent
+            {
+                Id = "enfant_bulletin", Title = "Le bulletin de {enfant}", Condition = world => false,
+                Text = "Moyenne : {note} sur 20. {avis}", OnStart = world => world.Family.OnReport(),
+                Choices = new[]
+                {
+                    new EventChoice { Label = "L'encourager pour la suite", Social = 10, Effect = world => world.Family.React(CareKind.Tender, 4f, 10f), Result = "{enfant} a accroché ton mot au-dessus de son lit." },
+                    new EventChoice { Label = "Revoir ses cahiers ensemble", Energy = -8, Effect = world => world.Family.React(CareKind.Mind, 3f, 0f, 0.5f), Result = "Vous avez enfin compris les fractions. Tous les deux." },
+                    new EventChoice { Label = "Offrir un livre d'aventures", Cost = 5000, Effect = world => world.Family.React(CareKind.Mind, 7f, 30f), Result = "La lampe est restée allumée tard." },
+                }
+            },
+            new LifeEvent
+            {
+                Id = "enfant_betise", Title = "Une œuvre d'art de {enfant}", Condition = world => false,
+                Text = "Un grand soleil au feutre couvre le mur du salon. {enfant} attend ton avis.",
+                Choices = new[]
+                {
+                    new EventChoice { Label = "Nettoyer ensemble en bavardant", Energy = -5, Social = 10, Effect = world => world.Family.React(CareKind.Tender, 3f), Result = "Le mur est propre. Presque." },
+                    new EventChoice { Label = "Expliquer calmement où l'on dessine", Effect = world => world.Family.React(CareKind.Rules, 1f), Result = "{enfant} promet : seulement sur les feuilles." },
+                    new EventChoice { Label = "Dessiner un palmier à côté", Fun = 25, Effect = world => world.Family.React(CareKind.Play, 5f, 25f), Result = "Le salon a maintenant une plage." },
+                }
+            },
+            new LifeEvent
+            {
+                Id = "enfant_dispute", Title = "Porte fermée", Condition = world => false, OnStart = world => world.Feelings.Fail("porte"),
+                Text = "{enfant} veut rentrer plus tard samedi. Tu as dit non. La porte de la chambre a donné son avis.",
+                Choices = new[]
+                {
+                    new EventChoice { Label = "Laisser passer un peu de temps", Effect = world => world.Family.React(CareKind.Alone, -3f), Result = "Au dîner, {enfant} a demandé le sel. C'est un début." },
+                    new EventChoice { Label = "Frapper à la porte et écouter", Social = 15, Effect = world => world.Family.React(CareKind.Tender, 6f), Result = "Vous avez parlé une heure. Pas du tout de samedi." },
+                    new EventChoice { Label = "Garder la règle, sans crier", Effect = world => world.Family.React(CareKind.Rules, 1f), Result = "{enfant} n'est pas d'accord, mais a compris pourquoi." },
+                }
+            },
         };
 
         public static LifeEvent Find(string id)

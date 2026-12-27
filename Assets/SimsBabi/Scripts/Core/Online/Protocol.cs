@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 31;
+        public const int Version = 32;
         public const int MaxPacketBytes = 16 * 1024;
         /// <summary>Longueur du prénom, et du nom de famille.</summary>
         public const int MaxNameLength = 14;
@@ -303,6 +303,14 @@ namespace SimsBabi.Core.Online
         TellBirth,
         /// <summary>Avec un voisin du jeu (Text), pour un joueur adulte : un mot ou un geste, un rendez-vous (Number = rang dans LoveAct.All ou DatePlace.All), puis rompre.</summary>
         LoveAct, AskOnDate, BreakUp,
+        /// <summary>Fonder une famille, pour un joueur adulte : en parler avec son compagnon, ou déposer un dossier d'adoption (Number = âge, ChildStage).</summary>
+        PlanBaby, AdoptChild,
+        /// <summary>Le petit cousin, ouvert à tous : proposer de l'accueillir, puis le raccompagner (Text = Child.Id).</summary>
+        OfferCousin, TakeCousinHome,
+        /// <summary>Text = Child.Id et prénom, séparés par une espace.</summary>
+        NameChild,
+        /// <summary>Text = Child.Id. Number = rang dans CareAct.All ; puis 1 pour l'école privée, 0 pour la publique.</summary>
+        CareForChild, ChooseSchool,
     }
 
     /// <summary>Un geste du corps. Les joueurs s'adressent les deux premiers ; les voisins rient ou se ferment.</summary>
@@ -547,7 +555,21 @@ namespace SimsBabi.Core.Online
                 Add(business.visitDay).Add(business.optionDay).Add((byte)business.trouble).Add(business.troubleDay).Add((byte)(business.hasManager ? 1 : 0)).Add(business.lastProfit).Add(business.totalProfit);
             }
             Add(data.hungryMinutes).Add(data.hospitalDebt).Add(data.hospitalPaid).Add((byte)(data.isWakingUp ? 1 : 0));
-            return AddFeelings(data).AddDreams(data).AddHousehold(data.household);
+            return AddFeelings(data).AddDreams(data).AddHousehold(data.household).AddFamily(data.family);
+        }
+
+        PacketWriter AddFamily(SaveData.FamilyState family)
+        {
+            Add((byte)family.children.Count);
+            foreach (SaveData.ChildState child in family.children)
+            {
+                Add((byte)child.slot).Add((byte)child.stage).Add((byte)child.origin).Add((byte)((child.isGirl ? 1 : 0) | (child.isNamed ? 2 : 0) | (child.isPrivate ? 4 : 0))).Add(child.look).Add(child.name).Add(child.traits)
+                    .Add((float)child.minutes).Add((byte)Math.Round(child.closeness)).Add(child.grade).Add((byte)child.homework).Add(child.schoolDay).Add(child.praiseDay).Add(child.scoldDay).Add(child.due);
+                foreach (float need in child.needs) Add((byte)Math.Round(need));
+            }
+            Add((byte)((family.isExpecting ? 1 : 0) | (family.hasNanny ? 2 : 0)));
+            if (family.isExpecting) Add((byte)family.expectedOrigin).Add((byte)family.expectedStage).Add((float)family.expectedMinutes);
+            return Add((byte)(family.told & 255)).Add((byte)(family.cousin & 255)).Add(family.askedDay);
         }
 
         /// <summary>Ceux qui habitent ici. Un rang absent vaut 255.</summary>
@@ -680,9 +702,13 @@ namespace SimsBabi.Core.Online
 
         public PacketWriter Add(PrivateMessage message) => Add((byte)(message.IsMine ? 1 : 0)).Add(message.Text).Add(message.At).Add(message.Amount);
 
+        /// <summary>L'enfant de la maison, tel qu'on le voit : sa place, son âge, d'où il vient et son visage ; 255 s'il n'y en a pas.</summary>
+        PacketWriter Add(Child child) =>
+            child == null ? Add((byte)255) : Add((byte)(child.Slot | (int)child.Stage << 2 | (int)child.Origin << 4 | (child.IsGirl ? 64 : 0))).Add(child.LookSeed);
+
         public PacketWriter Add(SimPose pose)
         {
-            Add(pose.Name).Add((byte)(pose.IsGuest ? 1 : 0)).Add((byte)(Household.CodeOf(pose.Housemate) & 255)).Add(pose.Id);
+            Add(pose.Name).Add((byte)(pose.IsGuest ? 1 : 0)).Add((byte)(Household.CodeOf(pose.Housemate) & 255)).Add(pose.Child).Add(pose.Id);
             if (pose.Id.Length > 0) Add(pose.Look);
             return Add((byte)pose.State).Add((byte)(pose.Level + 1)).Add((byte)(pose.NextLevel + 1)).Add(pose.Activity).Add(pose.Furniture).Add((byte)(pose.Other + 1))
                 .Add((byte)pose.Queued).Add(Protocol.Encode(pose.Facing)).Add(pose.Walk);
@@ -883,7 +909,54 @@ namespace SimsBabi.Core.Online
             ReadFeelings(data);
             ReadDreams(data);
             ReadHousehold(data.household);
+            ReadFamily(data.family);
             return data;
+        }
+
+        void ReadFamily(SaveData.FamilyState family)
+        {
+            for (int count = Byte(); count > 0; count--)
+            {
+                var child = new SaveData.ChildState { slot = Byte(), stage = Byte(), origin = Byte() };
+                int flags = Byte();
+                child.isGirl = (flags & 1) != 0;
+                child.isNamed = (flags & 2) != 0;
+                child.isPrivate = (flags & 4) != 0;
+                child.look = Byte();
+                child.name = Text();
+                child.traits = Text();
+                child.minutes = Float();
+                child.closeness = Byte();
+                child.grade = Float();
+                child.homework = Byte();
+                child.schoolDay = Int();
+                child.praiseDay = Int();
+                child.scoldDay = Int();
+                child.due = Int();
+                for (int i = 0; i < child.needs.Length; i++) child.needs[i] = Byte();
+                family.children.Add(child);
+            }
+            int state = Byte();
+            family.isExpecting = (state & 1) != 0;
+            family.hasNanny = (state & 2) != 0;
+            if (family.isExpecting)
+            {
+                family.expectedOrigin = Byte();
+                family.expectedStage = Byte();
+                family.expectedMinutes = Float();
+            }
+            family.told = Rank();
+            family.cousin = Rank();
+            family.askedDay = Int();
+        }
+
+        Child Child()
+        {
+            int seen = Byte();
+            return seen == 255 ? null : new Child
+            {
+                Slot = seen & 3, Stage = (ChildStage)(seen >> 2 & 3), Origin = (ChildOrigin)(seen >> 4 & 3), IsGirl = (seen & 64) != 0, LookSeed = Byte()
+            };
         }
 
         void ReadHousehold(SaveData.HouseholdState household)
@@ -1072,7 +1145,8 @@ namespace SimsBabi.Core.Online
 
         public SimPose Pose()
         {
-            var pose = new SimPose { Name = Text(), IsGuest = Byte() == 1, Housemate = Household.At(Rank()), Id = Text() };
+            var pose = new SimPose { Name = Text(), IsGuest = Byte() == 1, Housemate = Household.At(Rank()), Child = Child(), Id = Text() };
+            if (pose.Child != null) pose.Child.Name = pose.Name;
             if (pose.Id.Length > 0) pose.Look = Look();
             pose.State = (SimState)Byte();
             pose.Level = Byte() - 1;
