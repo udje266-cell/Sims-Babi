@@ -349,6 +349,16 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
+        public void Quarrel_ForgottenDuringAnAbsence_DoesNotBlockTheWedding()
+        {
+            World world = Home(true, With(Aya, LoveStage.Engaged, 90f, love => { love.weddingDay = 1; love.quarrel = 1; }));
+            Assert.IsFalse(world.Neighbours.IsUpset(world.Neighbours.Find("aya")), "le temps a passé");
+            world.AdvanceTo((world.Clock.Day - 1) * Day + 11 * 60 + (world.Clock.HourOfDay >= 11f ? Day : 0), true);
+            for (int i = 0; i < 48 && world.Love.Pending()?.Id != LifeEvents.LoveWedding; i++) world.AdvanceTo(world.Clock.TotalMinutes + 30, true);
+            Assert.AreEqual(LifeEvents.LoveWedding, world.Love.Pending()?.Id);
+        }
+
+        [Test]
         public void Absence_IsNotNeglect()
         {
             World world = Home(true, With(Aya, LoveStage.Couple, 40f));

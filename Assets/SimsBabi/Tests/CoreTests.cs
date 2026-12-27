@@ -1314,6 +1314,10 @@ namespace SimsBabi.Core.Tests
             World poor = Rich(100000000, 12499999);
             poor.Wave.Receive(50000000, "ami", "Awa");
             Assert.AreEqual(12499999, poor.Wave.Best, "un cadeau ne compte pas");
+            poor.Wave.ReceiveShare(50000000, "Loyer partagé");
+            poor.Wave.Receive(int.MaxValue, "ami", "Awa");
+            poor.Wave.Receive(int.MaxValue, "ami", "Awa");
+            Assert.AreEqual(12499999, poor.Wave.Best, "ni un loyer partagé, ni un cadeau énorme");
             Assert.IsFalse(poor.BuyHome(bingerville, HousingType.LowVilla, false));
             Assert.AreEqual(HousingType.LowVilla, poor.NextMansion.Type);
             World world = Rich(100000000, 12500000);

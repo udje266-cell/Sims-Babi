@@ -553,6 +553,7 @@ namespace SimsBabi.Core
                 return;
             }
             if (isUpset) return;
+            quarrel = -1;
             bool isDirty = world.Household.Has(Partner) && world.Household.IsMessy;
             double chance = QuarrelChance + (isNeglected ? 0.25 : 0) + (isDirty ? 0.15 : 0) + (Partner.Is("nerveux") || Partner.Is("tetu") ? 0.02 : 0);
             // La veille de la noce, tout le monde fait un effort.
@@ -579,7 +580,12 @@ namespace SimsBabi.Core
                 return LifeEvents.Find(scenes[dice.Next(scenes.Length)]);
             }
             if (Partner == null || !world.IsAvailable) return null;
-            if (quarrel >= 0) return world.Neighbours.IsUpset(BondOf(Partner)) ? LifeEvents.Find(LifeEvents.LoveQuarrel) : null;
+            if (quarrel >= 0)
+            {
+                if (world.Neighbours.IsUpset(BondOf(Partner))) return LifeEvents.Find(LifeEvents.LoveQuarrel);
+                // La fâcherie est passée toute seule, pendant une absence : la vie reprend, noce comprise.
+                quarrel = -1;
+            }
             float hour = world.Clock.HourOfDay;
             bool isTime = Stage == LoveStage.Engaged && Today >= weddingDay && hour >= WedFrom && hour < WedUntil && !world.Neighbours.IsUpset(BondOf(Partner));
             return isTime ? LifeEvents.Find(LifeEvents.LoveWedding) : null;

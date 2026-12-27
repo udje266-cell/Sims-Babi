@@ -52,7 +52,7 @@ namespace SimsBabi.Server
                     if (isAtHome) world.Household.Wash();
                     return true;
                 case ActionKind.InviteFlatmate: InviteFlatmate(player, action.Text); return true;
-                case ActionKind.AnswerFlatmate: AnswerFlatmate(player, action.Value == 1); return true;
+                case ActionKind.AnswerFlatmate: AnswerFlatmate(player, action.Text, action.Value); return true;
                 case ActionKind.EndFlat:
                     Account host = HostOfFlat(player.Account);
                     if (host != null) EndFlat(host, $"{player.Account.Name} met fin à la colocation.");
@@ -95,11 +95,21 @@ namespace SimsBabi.Server
             SendFlat(online);
         }
 
-        void AnswerFlatmate(Player player, bool accepts)
+        /// <param name="asker">Le nom affiché sur la proposition.</param>
+        /// <param name="answer">0 pour refuser ; sinon la part affichée, plus un.</param>
+        void AnswerFlatmate(Player player, string asker, int answer)
         {
             Account me = player.Account, host = store.Find(me.FlatInvite);
             int share = me.FlatInviteShare;
             if (host == null) return;
+            bool accepts = answer > 0;
+            // Une autre proposition est arrivée pendant qu'il lisait : on n'engage personne sans qu'il l'ait vue.
+            if (accepts && (asker != host.Name || answer != share + 1))
+            {
+                player.Notify("La proposition a changé : relis-la avant de répondre.");
+                SendFlat(player);
+                return;
+            }
             me.FlatInvite = "";
             me.FlatInviteShare = 0;
             Player other = players.GetValueOrDefault(host.Id);
@@ -210,7 +220,7 @@ namespace SimsBabi.Server
                 if (amount > 0)
                     With(host, world =>
                     {
-                        world.Wave.ReceivePot(amount, $"Loyer partagé, {player.Account.Name}");
+                        world.Wave.ReceiveShare(amount, $"Loyer partagé, {player.Account.Name}");
                         return true;
                     });
                 Save(player.Account);

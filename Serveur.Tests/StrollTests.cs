@@ -64,9 +64,11 @@ namespace SimsBabi.Server.Tests
             Assert.That(bond.HasSaid(Topic.Find("manger"), day), Is.False, "on ne cuisine pas dans la rue");
             Do(aya, ActionKind.SayToNeighbour, compliment.Id, 999);
             Do(aya, ActionKind.SayToNeighbour, "inconnu", code);
-            aya.Player.Walk = Walk.Standing(new MapPoint(place.X + Strolls.TalkMeters + 5f, place.Y), Moment());
+            aya.Player.Walk = Walk.Standing(new MapPoint(place.X + 90f, place.Y), Moment());
             Do(aya, ActionKind.SayToNeighbour, compliment.Id, code);
             Assert.That(bond.HasSaid(compliment, day), Is.False, "trop loin");
+            // On peut lire son menu pendant une minute et demie : il attend.
+            Assert.That(Strolls.CanTalk(aya.World, met, Moment() + 90000, place));
 
             aya.Player.Walk = Walk.Standing(place, Moment());
             Do(aya, ActionKind.SayToNeighbour, compliment.Id, code);

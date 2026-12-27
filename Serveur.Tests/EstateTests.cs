@@ -84,5 +84,48 @@ namespace SimsBabi.Server.Tests
                 Assert.That(Plots.Of(street)[estate].Covers, Has.No.Member(other.Player.Plot));
             }
         }
+
+        [Test]
+        public void Mansion_BoughtInTheSameCommune_GetsItsEstate_AndGivesItBack()
+        {
+            Phone aya = Join("Aya"), koffi = JoinStreet("Koffi");
+            foreach (Phone phone in new[] { aya, koffi })
+            {
+                Do(phone, ActionKind.GoHome);
+                Do(phone, ActionKind.MoveHome, "bingerville", (int)HousingType.Studio);
+                Do(phone, ActionKind.GoOut);
+            }
+            Wait(1);
+            StreetMap street = StreetMap.Of("bingerville");
+            Instance instance = aya.Player.Street;
+            Assert.That(Plots.Of(street)[aya.Player.Plot].IsEstate, Is.False);
+            int estate = Plots.EstateOf(street, aya.Id);
+            // Koffi habite là où la maison va se dresser, et il est chez lui.
+            instance.Houses.Remove(koffi.Player.Plot);
+            koffi.Player.Plot = Plots.Of(street)[estate].Covers[0];
+            instance.Houses[koffi.Player.Plot] = koffi.Player;
+            Do(koffi, ActionKind.GoHome);
+            Do(aya, ActionKind.GoHome);
+
+            Mansion mansion = Mansions.All.First(one => one.CommuneId == "bingerville");
+            aya.World.Phone.BuyHandset(Handset.All[1]);
+            aya.World.Phone.BuySim(Operator.Find("atn"));
+            aya.World.EarnSale(2 * mansion.Price, "Vente");
+            Do(aya, ActionKind.BuyHome, "bingerville", Offer(mansion.Type, 0));
+            Assert.That(aya.World.Housing, Is.EqualTo(mansion.Type));
+            Wait(8);
+            Assert.That(aya.Player.Plot, Is.EqualTo(estate));
+            Assert.That(koffi.Player.Street, Is.SameAs(instance), "sa maison reste visible, même s'il est chez lui");
+            Assert.That(Plots.Of(street)[estate].Covers, Has.No.Member(koffi.Player.Plot));
+            Assert.That(instance.Houses.Values.Count(owner => owner == aya.Player), Is.EqualTo(1));
+
+            Do(aya, ActionKind.SellHome);
+            Do(aya, ActionKind.MoveHome, "bingerville", (int)HousingType.Studio);
+            Do(aya, ActionKind.GoOut);
+            Wait(8);
+            Assert.That(aya.World.Housing, Is.EqualTo(HousingType.Studio));
+            Assert.That(Plots.Of(street)[aya.Player.Plot].IsEstate, Is.False, "la grande parcelle est rendue");
+            Assert.That(instance.Houses.ContainsKey(estate), Is.False);
+        }
     }
 }

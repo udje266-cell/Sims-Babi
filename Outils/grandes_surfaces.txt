@@ -23,7 +23,7 @@ adresse;Galerie Le Jeceda;galerie_je_cede
 adresse;Centre Commercial Wakouboué;galerie_wakoubouee
 adresse;Centre Commercial La Djibi;la_djembe
 adresse;BIG Bazard;gros_bazar
-adresse;Superette du Dokui;superette_du_dokui
+adresse;Superette du Dokui;superette_dos_cuit
 adresse;PlaYce Marcory;la_plasse
 adresse;King soleil market;king_sommeil_market
 adresse;Centre comercial Polygone;le_pentagone

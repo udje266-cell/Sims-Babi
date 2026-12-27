@@ -171,7 +171,7 @@ namespace SimsBabi.Game
         void DrawInvitation(RectTransform list, float y)
         {
             Image row = Line(list, y, $"{client.FlatAsker} te propose d'habiter ensemble", $"Ta part : {Ui.Money(client.FlatOffer)} par mois", Ui.GoldEdge, 316f);
-            Button(row, "Accepter", Ui.Accent, () => client.Do(ActionKind.AnswerFlatmate, "", 1));
+            Button(row, "Accepter", Ui.Accent, () => client.Do(ActionKind.AnswerFlatmate, client.FlatAsker, client.FlatOffer + 1));
             Ui.Button(row.transform, new Rect(Inside - 314f, (Row - Ui.Touch) / 2f, 94f, Ui.Touch), null, Ui.Card, () => client.Do(ActionKind.AnswerFlatmate), Ui.Body, "fermer");
         }
 

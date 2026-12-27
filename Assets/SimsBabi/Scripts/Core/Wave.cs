@@ -56,8 +56,8 @@ namespace SimsBabi.Core
         readonly World world;
         readonly List<WaveEntry> history = new List<WaveEntry>();
         double openedAt, blockedUntil;
-        long total;
-        int nextId = 1, gifts, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
+        long total, gifts;
+        int nextId = 1, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
 
         public bool IsOpen { get; private set; }
 
@@ -69,7 +69,7 @@ namespace SimsBabi.Core
             {
                 total = value;
                 // Ce qui est dépensé l'est d'abord sur son propre argent.
-                gifts = Francs.Sum(Math.Max(0, Math.Min(gifts, total)), 0);
+                gifts = Math.Max(0, Math.Min(gifts, total));
             }
         }
 
@@ -287,6 +287,13 @@ namespace SimsBabi.Core
 
         /// <summary>La caisse d'un commerce, ou son prix de vente.</summary>
         internal void EarnBusiness(int amount, string label) => Add(WaveKind.Received, label, amount);
+
+        /// <summary>De l'argent d'un autre joueur, pour un service : comme un cadeau, il n'ouvre ni maison de luxe ni commerce.</summary>
+        public void ReceiveShare(int amount, string label)
+        {
+            gifts += amount;
+            Add(WaveKind.Received, label, amount);
+        }
 
         /// <summary>Le pot d'une tontine, ou le prix d'une vente.</summary>
         public void ReceivePot(int amount, string label) => Add(WaveKind.Received, label, amount);

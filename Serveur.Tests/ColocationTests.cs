@@ -36,7 +36,7 @@ namespace SimsBabi.Server.Tests
         {
             (Phone aya, Phone koffi) = Friends();
             Do(aya, ActionKind.InviteFlatmate, koffi.Id);
-            Do(koffi, ActionKind.AnswerFlatmate, "", 1);
+            Accept(koffi, aya);
             Assert.That(aya.Player.Account.Flat?.TenantId, Is.EqualTo(koffi.Id));
             Assert.That(koffi.Player.Account.FlatId, Is.EqualTo(aya.Id));
             return (aya, koffi);
@@ -67,6 +67,13 @@ namespace SimsBabi.Server.Tests
             }
         }
 
+        /// <summary>Accepte ce qui est affiché.</summary>
+        void Accept(Phone phone, Phone host)
+        {
+            Account me = phone.Player.Account;
+            Do(phone, ActionKind.AnswerFlatmate, host.Player.Account.Name, me.FlatInviteShare + 1);
+        }
+
         [Test]
         public void Flat_ShowsTheShare_ThenNeedsBothToAgree()
         {
@@ -78,8 +85,8 @@ namespace SimsBabi.Server.Tests
             Assert.That(aya.Player.Account.Flat, Is.Null, "rien sans son accord");
             Assert.That(FlatSeenBy(koffi), Is.EqualTo(("Aya", share, "")));
 
-            Do(koffi, ActionKind.AnswerFlatmate, "", 1);
-            Do(koffi, ActionKind.AnswerFlatmate, "", 1);
+            Accept(koffi, aya);
+            Accept(koffi, aya);
             Assert.That(FlatSeenBy(koffi), Is.EqualTo(("", 0, aya.Id)));
             Assert.That(FlatSeenBy(aya), Is.EqualTo(("", 0, koffi.Id)));
             Assert.That(aya.World.Household.FlatmateId, Is.EqualTo(koffi.Id));
@@ -103,7 +110,7 @@ namespace SimsBabi.Server.Tests
             Do(aya, ActionKind.InviteFlatmate, "inconnu");
             Do(aya, ActionKind.InviteFlatmate, aya.Id);
             Assert.That(awa.Player.Account.FlatInvite, Is.Empty, "seulement entre amis");
-            Do(koffi, ActionKind.AnswerFlatmate, "", 1);
+            Accept(koffi, aya);
             Assert.That(koffi.Player.Account.FlatId, Is.Empty, "personne ne l'a invité");
 
             Do(koffi, ActionKind.InviteFlatmate, aya.Id);
@@ -116,25 +123,39 @@ namespace SimsBabi.Server.Tests
         }
 
         [Test]
+        public void Flat_NeverBindsToAnOfferNobodyRead()
+        {
+            (Phone aya, Phone koffi) = Friends();
+            Do(aya, ActionKind.InviteFlatmate, koffi.Id);
+            Account me = koffi.Player.Account;
+            Do(koffi, ActionKind.AnswerFlatmate, "Yao", me.FlatInviteShare + 1);
+            Do(koffi, ActionKind.AnswerFlatmate, aya.Player.Account.Name, me.FlatInviteShare + 501);
+            AssertApart(aya, koffi);
+            Assert.That(me.FlatInvite, Is.EqualTo(aya.Id), "la proposition attend toujours");
+            Accept(koffi, aya);
+            Assert.That(me.FlatId, Is.EqualTo(aya.Id));
+        }
+
+        [Test]
         public void Flat_IsCheckedAgain_WhenAccepted()
         {
             (Phone aya, Phone koffi) = Friends();
             Do(aya, ActionKind.InviteFlatmate, koffi.Id);
             Do(aya, ActionKind.MoveHome, "yopougon", (int)HousingType.Studio);
-            Do(koffi, ActionKind.AnswerFlatmate, "", 1);
+            Accept(koffi, aya);
             AssertApart(aya, koffi);
 
             Do(aya, ActionKind.MoveHome, "yopougon", (int)HousingType.ThreeRooms);
             Do(aya, ActionKind.InviteFlatmate, koffi.Id);
             Do(aya, ActionKind.RemoveFriend, koffi.Id);
             Assert.That(koffi.Player.Account.FlatInvite, Is.Empty, "l'invitation tombe avec l'amitié");
-            Do(koffi, ActionKind.AnswerFlatmate, "", 1);
+            Accept(koffi, aya);
             AssertApart(aya, koffi);
 
             Befriend(aya, koffi);
             Do(aya, ActionKind.InviteFlatmate, koffi.Id);
             server.Disconnect(aya.Player, aya);
-            Do(koffi, ActionKind.AnswerFlatmate, "", 1);
+            Accept(koffi, aya);
             Assert.That(koffi.Player.Account.FlatId, Is.Empty, "il faut être là pour donner la clé");
         }
 
@@ -193,7 +214,7 @@ namespace SimsBabi.Server.Tests
             Assert.That(koffi.Player.Host, Is.Null);
 
             Do(aya, ActionKind.InviteFlatmate, koffi.Id);
-            Do(koffi, ActionKind.AnswerFlatmate, "", 1);
+            Accept(koffi, aya);
             Account host = aya.Player.Account;
             server.Disconnect(aya.Player, aya);
             Wait(600);

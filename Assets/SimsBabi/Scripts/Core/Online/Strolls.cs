@@ -10,8 +10,10 @@ namespace SimsBabi.Core.Online
     /// </summary>
     public static class Strolls
     {
-        /// <summary>Le voisin marche pendant que l'on parle : le serveur laisse de la marge.</summary>
-        public const float TalkMeters = 25f;
+        /// <summary>De quoi se parler, avec un peu de marge pour la connexion.</summary>
+        public const float TalkMeters = 12f;
+        /// <summary>Menu ouvert, le voisin s'arrête sur l'écran du joueur, mais sa promenade continue ici.</summary>
+        const long TalkMilliseconds = 120000, TalkStep = 3000;
         const float WalkHours = 1.5f, Doorstep = 1.2f, Spacing = 1.4f;
         const long Shift = 91000, Pause = 9000;
         static readonly string[] Stalls = { "etals_vivres", "etals_pagnes", "etals_telephones", "etal_friperie", "halle" };
@@ -48,6 +50,17 @@ namespace SimsBabi.Core.Online
                     return true;
                 default: return false;
             }
+        }
+
+        /// <summary>Vrai s'il est assez près pour lui parler, ou s'il l'était il y a moins de deux minutes.</summary>
+        public static bool CanTalk(World world, Neighbour neighbour, long now, MapPoint player)
+        {
+            for (long ago = 0; ago <= TalkMilliseconds; ago += TalkStep)
+            {
+                if (!At(world, neighbour, now - ago, out MapPoint place, out _, out bool isWalking)) return false;
+                if (StreetMap.Distance(player, place) <= TalkMeters) return true;
+            }
+            return false;
         }
 
         /// <summary>Libre et réveillé, il fait un tour une fois sur trois ; un solitaire, une fois sur cinq.</summary>

@@ -19,7 +19,9 @@ namespace SimsBabi.Server
             // Une maison qui a une adresse se montre là-bas (voir Lots.cs).
             bool livesHere = world.HasHome && !world.IsStaying && world.HomeLot == null;
             if (player.Street != null && (!livesHere || world.Commune != player.StreetCommune)) HideHouse(player);
-            if (livesHere && player.Instance != null && player.Instance != player.Street && player.District.Commune == world.Commune) TakePlot(player);
+            // Il a acheté une maison de luxe sans changer de commune, ou l'a quittée : la parcelle suit.
+            if (player.Street != null && NeedsOtherPlot(player)) TakePlot(player, player.Street, player.StreetCommune);
+            if (livesHere && player.Instance != null && player.Instance != player.Street && player.District.Commune == world.Commune) TakePlot(player, player.Instance, player.District.Commune);
             if (player.Street == null) return;
 
             byte[] packet = PacketOf(player);
@@ -29,11 +31,19 @@ namespace SimsBabi.Server
                 if (CanSee(player, neighbour)) neighbour.Connection?.Send(packet);
         }
 
-        void TakePlot(Player player)
+        /// <summary>Une maison de luxe sur une petite parcelle alors qu'une grande est libre, ou l'inverse.</summary>
+        static bool NeedsOtherPlot(Player player)
+        {
+            StreetMap street = StreetMap.Of(player.StreetCommune.Id);
+            bool isMansion = Mansions.IsMansion(player.Account.World.Housing);
+            return Plots.Of(street)[player.Plot].IsEstate != isMansion && (!isMansion || FreeEstate(player.Street, street, player.Account.Id) >= 0);
+        }
+
+        /// <summary>Il peut être chez lui : sa maison se montre quand même dans sa rue.</summary>
+        void TakePlot(Player player, Instance instance, Commune commune)
         {
             HideHouse(player);
-            Instance instance = player.Instance;
-            StreetMap street = StreetMap.Of(player.District.Commune.Id);
+            StreetMap street = StreetMap.Of(commune.Id);
             // Une maison de luxe prend d'abord une grande parcelle ; s'il n'en reste pas, une ordinaire.
             int taken = Mansions.IsMansion(player.Account.World.Housing) ? FreeEstate(instance, street, player.Account.Id) : -1;
             if (taken < 0) taken = FreePlot(instance, street, player);
@@ -47,11 +57,14 @@ namespace SimsBabi.Server
             }
             instance.Houses[taken] = player;
             player.Street = instance;
-            player.StreetCommune = player.District.Commune;
+            player.StreetCommune = commune;
             player.Plot = taken;
             // Les voisins délogés par la grande parcelle se retrouvent un peu plus loin.
             foreach (Player tenant in moved)
-                if (tenant.Instance == instance) ShowHouse(tenant);
+            {
+                TakePlot(tenant, instance, commune);
+                ShowHouse(tenant);
+            }
         }
 
         static int FreePlot(Instance instance, StreetMap street, Player player)
