@@ -700,6 +700,8 @@ def chapel():
     m.block('Stone', 0, 0, .8, 7.8, .5, 11.2, .04)
     for side in (-1, 1):
         for i in range(6):
+            if i == 0 and side > 0:
+                continue  # une seule plaque au faîtage : deux au même endroit se noircissent
             t = i / 6
             m.beam('Tile' if i % 2 else 'Rust', (side * 4.05 * t, 7.45 - 1.4 * t, -4.6), (side * 4.05 * t, 7.45 - 1.4 * t, 6.5), .85, .14)
     m.front('Pink', [(-3.8, 6), (0, 7.3), (3.8, 6)], 6.1, 6.3)
