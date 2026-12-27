@@ -172,6 +172,11 @@ namespace SimsBabi.Core
                     case "comptoir":
                         Counters.Add(part[1], new Counter { Aisle = part[1], Name = part[2], Model = "facade_" + part[3] });
                         break;
+                    // Les comptoirs d'un magasin dont le plan est dessiné à la main.
+                    case "galerie":
+                        Shop host = Shops.Find(shop => shop.Id == part[1]);
+                        foreach (string counter in part[2].Split(' ')) host.Aisles.Add(aisles[counter]);
+                        break;
                     case "centre":
                         mall = new Mall { Key = part[1], Width = int.Parse(part[2]), HasEscalators = part[3].Contains("E"), HasElevator = part[3].Contains("A"), Centerpiece = part[4] == "-" ? null : part[4] };
                         malls.Add((mall, part));

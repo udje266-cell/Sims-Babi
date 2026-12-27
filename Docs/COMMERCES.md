@@ -188,6 +188,7 @@ Demande du créateur : la superficie réelle, ce que chaque lieu contient, les e
 | La Plasse | 20 000 m², dont hypermarché 3 200 | 2 | escalators (relevés) | Champroux et Marcory |
 | Cap Sous | 14 000 à 20 700 m² selon la source | 2 | escalators (relevés) | marcory/cap-sous |
 | Babi Mall | 35 000 m² | 3 | escalators (un avis seulement) | cocody/babi-mall |
+| Galaxie Yop | 17 000 m², dont supermarché 3 000 | 2 | escalators (relevés) | rue de Yopougon |
 | Sauce Au Coco | 20 000 m², dont hypermarché 3 016 | 2 | escalators et ascenseur (relevés) | cocody/socorico |
 | Cap Perdu | 4 700 à 5 700 m² | 1 | rien | cocody/cap-perdu |
 | Primo Center | 5 300 m² | 1 | rien | marcory/primo |
@@ -199,7 +200,8 @@ Pour les autres centres, la surface est estimée d'après le contour du bâtimen
 - Tailles réduites, mais dans l'ordre : le plus grand vrai centre reste le plus grand dans le jeu.
 - Position : `Outils/quartiers_centres.py` tire les rues autour de chaque centre d'OpenStreetMap et le pose à ses vraies coordonnées. On ne vend rien dans ces blocs.
 - Proposé, faute de source : le nombre d'escalators, de caisses et d'allées, l'étage de la plupart des boutiques, le nom des comptoirs et leurs prix.
-- Pas encore faits : l'étage de Galaxie Yop, Ivoire Trade Center, Diamond Center (sans coordonnées trouvées) et les grands marchés à étages.
+- Galaxie Yop : escalator, comptoirs en bas (burger, kebab, pizza, cinéma, clinique), jeux et services à l'étage, comme dans la liste officielle du vrai centre. Ses ascenseurs manquent encore.
+- Pas encore faits : Ivoire Trade Center, Diamond Center (sans coordonnées trouvées) et les grands marchés à étages.
 
 ## Sources
 

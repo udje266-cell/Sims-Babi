@@ -326,6 +326,9 @@ article;bowling;arcade;Bowling;5000;99;1;1;2;0;0;-5;0;34;14;La gouttière compte
 article;tour_manege;manege;Tour de manège;1500;99;1;1;2;0;0;0;0;20;6;Interdit de pleurer quand ça s'arrête.
 article;autos;manege;Autos tamponneuses;3000;99;1;1;2;0;0;-3;0;30;12;Ici, pas de constat.
 
+# Galaxie Yop : ses comptoirs, en bas et à l'étage (plan dans StreetPlans.cs)
+galerie;tombola;burger kebab cinema pizza soins arcade manege
+
 # Les centres commerciaux (sources et vraies surfaces : Docs/COMMERCES.md). La longueur est environ le tiers ou le quart de la vraie.
 # centre ; clé (grandes_surfaces.txt) ; longueur de la galerie ; E = escalators, A = ascenseur, - = plain-pied ; au milieu ; ouverture ; fermeture ; commune dont la rue montre aussi le centre
 # niveau ; vitrines, côté nord puis côté sud (comptoir, boutique, grand:enseigne au bout, tables, + = rideau baissé, autre mot = service du décor)

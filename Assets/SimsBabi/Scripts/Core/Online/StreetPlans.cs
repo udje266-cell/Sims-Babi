@@ -331,15 +331,13 @@ namespace SimsBabi.Core.Online
         /// L'intérieur de Galaxie Yop : une galerie, le supermarché Tombola au fond, Kiabien et Hugo Stagiaire. Les autres boutiques ont leur rideau baissé.
         /// Sans toit ni bandeau au-dessus de l'entrée, pour que la caméra y voie.
         /// </summary>
-        static StreetMap GalaxieYop() => new Plan("galaxie_yop", 52, 36, 22, 6.5f, Paving)
+        static StreetMap GalaxieYop() => new Plan("galaxie_yop", 52, MallInteriors.Depth + MallInteriors.Step, 22, 6.5f + MallInteriors.UpstairsShift, Paving) { LevelDepth = MallInteriors.Step }
             .Zone(Tiles, 2, 2, 50, 34)
             .Row("mur_magasin", 4, 2, 4, 0, 4, 180).Row("mur_magasin", 28, 2, 4, 0, 6, 180).Put("porte_galerie", 22, 2, 0)
             .Row("mur_magasin", 2, 4, 0, 4, 8, -90).Row("mur_magasin", 50, 4, 0, 4, 8, 90).Row("mur_magasin", 4, 34, 4, 0, 12, 0)
-            .Shut("vitrine_burger", "Burger Roitelet", 3, 6, -90).Shut("vitrine_kebab", "Irréel Kebab", 3, 12, -90)
-            .Shut("vitrine_cinema", "Modestic", 49, 6, 90).Shut("vitrine_jeux", "Paradis Pixel", 49, 12, 90)
-            .Store("boutique_kiabien", "Kiabien", 6, 16.5f, 0).Store("boutique_hugo", "Hugo Stagiaire", 38, 16.5f, 0).Shut("vitrine_clinique", "Clinique Ça Va Aller", 46, 16.5f, 0).Put("mur_magasin", 42, 16.9f, 0)
-            .Put("banc", 14, 10, 0).Put("banc", 30, 10, 0).Put("bac_plante", 17, 10, 0).Put("bac_plante", 27, 10, 0).Put("bac_plante", 11, 10, 0).Put("bac_plante", 33, 10, 0).Put("banc", 40, 10, 0).Put("bac_plante", 43, 10, 0)
-            .Put("assise", 14.4f, 10, 0).Put("passant", 34.5f, 7, 60)
+            .Store("boutique_kiabien", "Kiabien", 6, 16.5f, 0).Store("boutique_hugo", "Hugo Stagiaire", 38, 16.5f, 0).Put("mur_magasin", 42, 16.9f, 0)
+            .Put("banc", 30, 10, 0).Put("bac_plante", 27, 10, 0).Put("bac_plante", 33, 10, 0).Put("banc", 40, 10, 0).Put("bac_plante", 43, 10, 0)
+            .Put("assise", 30.4f, 10, 0).Put("passant", 34.5f, 7, 60)
             // Le supermarché.
             .Put("totem_tombola", 10.2f, 16, 0).Put("totem_tombola", 33.8f, 16, 0).Put("caddies", 28, 17.5f, 0)
             .Till("caisse", 13, 19.5f).Till("caisse", 18, 19.5f).Put("caisse_fermee", 31, 19.5f, 0)
@@ -347,7 +345,10 @@ namespace SimsBabi.Core.Online
             .Shelf("etal_frais", "frais", 8, 28.3f).Shelf("etal_frais", "frais", 17, 28.3f).Shelf("rayon_boissons", "boissons", 27, 28.3f).Shelf("rayon_boissons", "boissons", 36, 28.3f).Shelf("rayon_epicerie", "epicerie", 45, 28.3f)
             .Shelf("frigo_mural", "frais", 8, 33.1f).Shelf("frigo_mural", "frais", 15, 33.1f).Shelf("frigo_mural", "boissons", 29, 33.1f).Shelf("frigo_mural", "boissons", 36, 33.1f).Shelf("frigo_mural", "frais", 45, 33.1f)
             .Put("enseigne_tombola", 22, 33.6f, 0).Put("passante", 23.6f, 28.6f, 100).Put("passant", 32, 26.3f, 0)
-            .Place("Sortie", 22, 3.6f, PlaceUse.LeaveShop).Build();
+            .Place("Sortie", 22, 3.6f, PlaceUse.LeaveShop)
+            // Les comptoirs de la galerie, puis l'étage.
+            .Counter("burger", 3, 6.2f, -90).Counter("kebab", 3, 12.6f, -90).Counter("cinema", 49, 6.2f, 90).Counter("pizza", 49, 12.6f, 90).Counter("soins", 45.6f, 16.9f, 0)
+            .Shift(MallInteriors.UpstairsShift).Upstairs(MallInteriors.GalaxieYop).Build();
 
         /// <summary>La mode de tous les jours : portants au milieu, murs pleins, cabines au fond.</summary>
         internal static StreetMap Kiabien(string id = "kiabien") => new Plan(id, 28, 20, 14, 5.5f, Paving)
@@ -586,6 +587,27 @@ namespace SimsBabi.Core.Online
                 Place(counter.Name, x - side * cos - step * sin, y + side * sin - step * cos, PlaceUse.Shelf);
                 places[places.Count - 1].AisleId = counter.Aisle;
                 return Place(counter.Name + ", caisse", x + side * cos - step * sin, y - side * sin - step * cos, PlaceUse.Checkout);
+            }
+
+            public Plan Counter(string id, float x, float y, float yaw) => Counter(Shop.FindCounter(id), x, y, yaw);
+
+            /// <summary>Recule tout ce qui est déjà posé, pour que l'étage tombe juste au-dessus. Le point d'arrivée, lui, ne bouge pas.</summary>
+            public Plan Shift(float y)
+            {
+                foreach (StreetZone zone in zones)
+                {
+                    zone.MinY += y;
+                    zone.MaxY += y;
+                }
+                foreach (StreetProp prop in props) prop.Y += y;
+                foreach (StreetPlace place in places) place.Entrance = new MapPoint(place.Entrance.X, place.Entrance.Y + y);
+                return this;
+            }
+
+            public Plan Upstairs(Mall mall)
+            {
+                MallInteriors.AddUpstairs(this, mall);
+                return this;
             }
 
             /// <summary>Un objet du niveau du dessous, aperçu par le vide d'un étage.</summary>

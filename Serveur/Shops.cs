@@ -308,7 +308,7 @@ namespace SimsBabi.Server
             if (Shop.InPlan(plan.CommuneId)?.Mall != null) return;
             // Une caisse de supermarché a son siège au milieu ; les autres vendeurs se tiennent derrière leur comptoir.
             float behind = plan.Props.Any(prop => prop.Model == "caisse") ? 1.6f : 3f;
-            foreach (StreetPlace till in plan.Places.Where(place => place.Use == PlaceUse.Checkout))
+            foreach (StreetPlace till in plan.Places.Where(place => place.Use == PlaceUse.Checkout && place.Name == "Caisse"))
                 Hire(new MapPoint(till.Entrance.X + behind + .15f, till.Entrance.Y), new MapPoint(till.Entrance.X + behind, till.Entrance.Y));
             StreetPlace shelf = plan.Places.First(place => place.Use == PlaceUse.Shelf);
             Hire(shelf.Entrance, shelf.Entrance);

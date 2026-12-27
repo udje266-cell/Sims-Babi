@@ -1678,7 +1678,9 @@ namespace SimsBabi.Server.Tests
         {
             GoToHour(10);
             StreetMap plan = StreetMap.Of("galaxie_yop");
-            foreach (StreetPlace place in plan.Places) Assert.That(plan.FindPath(plan.Spawn, place.Entrance), Is.Not.Null, $"{place.Name} {place.Entrance.X} {place.Entrance.Y}");
+            List<MapPoint> starts = Landings(plan);
+            Assert.That(starts, Has.Count.EqualTo(2), "le rez-de-chaussée et l'étage");
+            foreach (StreetPlace place in plan.Places) Assert.That(starts.Any(start => plan.FindPath(start, place.Entrance) != null), Is.True, $"{place.Name} {place.Entrance.X} {place.Entrance.Y}");
             Phone aya = JoinShop("Aya"), koffi = JoinStreet("Koffi");
             Befriend(aya, koffi);
             Do(koffi, ActionKind.JoinFriend, aya.Id);

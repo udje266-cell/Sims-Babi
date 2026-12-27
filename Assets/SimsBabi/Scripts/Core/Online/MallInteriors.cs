@@ -40,7 +40,27 @@ namespace SimsBabi.Core.Online
     /// </summary>
     static class MallInteriors
     {
-        public const int Depth = 28, Gap = 14;
+        public const int Depth = 28, Gap = 14, Step = Depth + Gap;
+
+        /// <summary>La galerie de Galaxie Yop, dessinée à la main, passe à 10 mètres du mur ; celles d'ici, à 14.</summary>
+        public const float UpstairsShift = 4f;
+
+        /// <summary>L'étage de Galaxie Yop : les jeux et les services, comme dans le vrai centre. Le rez-de-chaussée est dans StreetPlans.</summary>
+        internal static readonly Mall GalaxieYop = new Mall { Key = "galaxie_yop", Width = 52, HasEscalators = true };
+
+        static MallInteriors()
+        {
+            GalaxieYop.Levels.Add(Array.Empty<string>());
+            GalaxieYop.Levels.Add(new[] { "arcade", "manege", "voyage", "assurance", "banque", "+" });
+        }
+
+        /// <summary>Pose l'étage au-dessus d'un rez-de-chaussée dessiné à la main, et l'escalator qui y mène.</summary>
+        internal static void AddUpstairs(StreetPlans.Plan plan, Mall mall)
+        {
+            Escalator(plan, EscalatorAt(mall, 0), 0f, Step);
+            Floor(plan, mall, 1, Step, 0f);
+        }
+
         const float Slot = 6.6f, Middle = 14f;
 
         /// <summary>Longueur au sol d'un escalator, et où il se trouve : au tiers de la galerie, puis aux deux tiers pour l'étage suivant.</summary>
@@ -52,7 +72,7 @@ namespace SimsBabi.Core.Online
         {
             // Une galerie trop courte pour ses vitrines s'allonge d'un panneau de mur à la fois.
             while (!Fits(mall)) mall.Width += 4;
-            int step = Depth + Gap, levels = mall.Levels.Count, width = mall.Width;
+            int step = Step, levels = mall.Levels.Count, width = mall.Width;
             float door = DoorAt(mall);
             var plan = new StreetPlans.Plan(shop.PlanId, width, levels * step - Gap, door, 6.5f, Paving) { LevelDepth = levels > 1 ? step : 0 };
             for (int level = 0; level < levels; level++) Floor(plan, mall, level, level * step, door);
