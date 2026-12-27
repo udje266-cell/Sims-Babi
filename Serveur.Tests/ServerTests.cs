@@ -224,6 +224,7 @@ namespace SimsBabi.Server.Tests
                 {
                     case ServerMessage.Life: world.ShowLife(reader.Life()); break;
                     case ServerMessage.Home: world.ShowHome(reader.Home()); break;
+                    case ServerMessage.Neighbours: world.ShowNeighbours(reader.Neighbours()); break;
                     case ServerMessage.Sims:
                         bool outside = reader.Byte() == 1;
                         world.ShowPoses(outside, reader.Poses());
@@ -231,6 +232,143 @@ namespace SimsBabi.Server.Tests
                 }
             }
             return world;
+        }
+
+        [Test]
+        public void Character_IsChosenOnce_AndShownToThePlayer()
+        {
+            Phone aya = Join("Aya");
+            Do(aya, ActionKind.MoveHome, "abobo", (int)HousingType.Studio);
+            Do(aya, ActionKind.ChooseTraits, "zen,nerveux,drole");
+            Assert.That(aya.World.Traits.AreChosen, Is.False, "deux contraires");
+            Do(aya, ActionKind.ChooseTraits, "zen,melomane,drole");
+            Assert.That(aya.World.Traits.Has("melomane"));
+            Do(aya, ActionKind.ChooseTraits, "tetu,sportif,sociable");
+            Assert.That(aya.World.Traits.Has("tetu"), Is.False, "on ne change pas de caractère");
+
+            aya.World.Report(Wish.MadeFriend);
+            Do(aya, ActionKind.SetAutonomy);
+            Wait(1);
+            World shown = Mirror(aya);
+            Assert.That(shown.Traits.Has("zen") && shown.Traits.Has("melomane") && shown.Traits.Has("drole"));
+            Assert.That(shown.IsFree, Is.False);
+            Assert.That(shown.Feelings.Now.Exists(feeling => feeling.Emotion.Id == "ami" && feeling.Left > 0f));
+            Assert.That(shown.Player.Mood, Is.EqualTo(aya.World.Player.Mood).Within(1f));
+        }
+
+        [Test]
+        public void Dream_IsChosenAmongThree_AndShownToThePlayer()
+        {
+            Phone aya = Join("Aya");
+            Do(aya, ActionKind.MoveHome, "abobo", (int)HousingType.Studio);
+            Do(aya, ActionKind.ChooseDream, "quartier");
+            Assert.That(aya.World.Dreams.Current, Is.Null, "il faut d'abord un caractère");
+            Do(aya, ActionKind.ChooseTraits, "sociable,optimiste,drole");
+            Do(aya, ActionKind.ChooseDream, "inconnu");
+            Assert.That(aya.World.Dreams.Current, Is.Null);
+            Do(aya, ActionKind.ChooseDream, "quartier");
+            aya.World.Dreams.Gain(200);
+            Do(aya, ActionKind.TakePerk, "frais");
+            Do(aya, ActionKind.TakePerk, "inconnu");
+            Wait(1);
+            World shown = Mirror(aya);
+            Assert.That(shown.Dreams.Current.Id, Is.EqualTo("quartier"));
+            Assert.That(shown.Dreams.Has(Perk.Find("frais")));
+            Assert.That(shown.Dreams.Joy, Is.EqualTo(aya.World.Dreams.Joy));
+            Assert.That(shown.Dreams.Proposals().ConvertAll(dream => dream.Id), Is.EqualTo(aya.World.Dreams.Proposals().ConvertAll(dream => dream.Id)));
+        }
+
+        [Test]
+        public void Neighbour_HearsTheTopic_AndThePlayerSeesTheBond()
+        {
+            Phone aya = Join("Aya");
+            Do(aya, ActionKind.MoveHome, "abobo", (int)HousingType.Studio);
+            Bond koffi = aya.World.Neighbours.Find("koffi");
+            koffi.Grow(40f);
+            Assert.That(aya.World.Receive(koffi, true));
+            Assert.That(Mirror(aya).Neighbours.Find("koffi").HasMet, Is.False, "rien n'est encore parti");
+            int money = aya.World.Funds;
+            Topic gift = Topic.Find("cadeau");
+            Do(aya, ActionKind.SayToNeighbour, gift.Id);
+            for (int i = 0; i < 40 && !koffi.HasSaid(gift, aya.World.Clock.Day); i++) Wait(0.5);
+            Wait(1);
+            Assert.That(aya.World.Funds, Is.EqualTo(money - gift.Cost));
+            Do(aya, ActionKind.SayToNeighbour, gift.Id);
+            Do(aya, ActionKind.SayToNeighbour, "inconnu");
+            Do(aya, ActionKind.CallNeighbour, "inconnu");
+            Wait(1);
+            Assert.That(aya.World.Funds, Is.EqualTo(money - gift.Cost), "un seul cadeau par jour");
+
+            Bond shown = Mirror(aya).Neighbours.Find("koffi");
+            Assert.That(shown.HasMet);
+            Assert.That(shown.Friendship, Is.EqualTo(koffi.Friendship).Within(1f));
+            Assert.That(shown.HasSaid(gift, aya.World.Clock.Day));
+            Assert.That(shown.Memories.Count, Is.EqualTo(koffi.Memories.Count));
+        }
+
+        [Test]
+        public void Quarter_ReachesThePhone_AndItsNewsAreRead()
+        {
+            Phone aya = Join("Aya");
+            Do(aya, ActionKind.MoveHome, "abobo", (int)HousingType.Studio);
+            aya.World.Quarter.Quarrel(0, 5);
+            aya.World.Quarter.Engage(2, 3);
+            Wait(1);
+            Quarter shown = Mirror(aya).Quarter;
+            Assert.That(shown.Unread, Is.EqualTo(2));
+            Assert.That(shown.News.Select(news => news.Text), Is.EqualTo(aya.World.Quarter.News.Select(news => news.Text)));
+            Assert.That(shown.RivalOf(Neighbour.Find("koffi")), Is.EqualTo(Neighbour.Find("yao")));
+            Do(aya, ActionKind.ReadNews);
+            Wait(1);
+            Assert.That(Mirror(aya).Quarter.Unread, Is.EqualTo(0));
+        }
+
+        void Gather(params Phone[] phones)
+        {
+            foreach (Phone phone in phones) phone.Player.Walk = Walk.Standing(StreetMap.Of("yopougon").Places[0].Entrance, new DateTimeOffset(now).ToUnixTimeMilliseconds());
+        }
+
+        [Test]
+        public void Gesture_Answered_IsAMomentShared()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi"), awa = JoinStreet("Awa");
+            Gather(aya, koffi);
+            foreach (Phone phone in new[] { aya, koffi }) phone.World.Player.Needs[NeedType.Social] = 40f;
+            Do(aya, ActionKind.MakeGesture, koffi.Id, (int)Gesture.Dance);
+            Do(aya, ActionKind.MakeGesture, koffi.Id, (int)Gesture.Dance);
+            Assert.That(koffi.All(ServerMessage.Notice).Select(p => p.Text()).Count(t => t.Contains("danser")), Is.EqualTo(1), "insister ne sert à rien");
+            Assert.That(koffi.World.Player.Needs[NeedType.Social], Is.LessThan(41f), "il n'a pas encore répondu");
+            Do(koffi, ActionKind.MakeGesture, aya.Id, (int)Gesture.Dance);
+            foreach (Phone phone in new[] { aya, koffi }) Assert.That(phone.World.Player.Needs[NeedType.Social], Is.GreaterThan(47f));
+
+            PacketReader seen = awa.All(ServerMessage.Gesture).Last();
+            Assert.That(seen.Text(), Is.EqualTo(koffi.Id));
+            Assert.That((Gesture)seen.Byte(), Is.EqualTo(Gesture.Dance));
+            Assert.That(seen.Text(), Is.EqualTo(aya.Id));
+
+            // Le même moment ne se compte pas en boucle.
+            float social = aya.World.Player.Needs[NeedType.Social];
+            Do(aya, ActionKind.MakeGesture, koffi.Id, (int)Gesture.Dance);
+            Do(koffi, ActionKind.MakeGesture, aya.Id, (int)Gesture.Dance);
+            Assert.That(aya.World.Player.Needs[NeedType.Social], Is.EqualTo(social).Within(0.5f));
+        }
+
+        [Test]
+        public void Gesture_NeedsToBeClose_AndNotBlocked()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
+            Gather(aya, koffi);
+            Do(aya, ActionKind.MakeGesture, koffi.Id, (int)Gesture.Refuse);
+            Do(aya, ActionKind.MakeGesture, aya.Id, (int)Gesture.Wave);
+            Do(aya, ActionKind.MakeGesture, koffi.Id, -1);
+            MapPoint place = StreetMap.Of("yopougon").Places[0].Entrance;
+            koffi.Player.Walk = Walk.Standing(new MapPoint(place.X + 20f, place.Y), new DateTimeOffset(now).ToUnixTimeMilliseconds());
+            Do(aya, ActionKind.MakeGesture, koffi.Id, (int)Gesture.Wave);
+            Assert.That(koffi.All(ServerMessage.Gesture), Is.Empty, "trop loin, ou pas un geste à faire");
+            Gather(aya, koffi);
+            Do(koffi, ActionKind.Block, aya.Id);
+            Do(aya, ActionKind.MakeGesture, koffi.Id, (int)Gesture.Wave);
+            Assert.That(koffi.All(ServerMessage.Gesture), Is.Empty);
         }
 
         [Test]
@@ -684,7 +822,7 @@ namespace SimsBabi.Server.Tests
             Assert.That(aya.World.Phone.HasSim);
             Assert.That(aya.World.Money, Is.EqualTo(money - Handset.Find("brique").Price - agency.Operator.SimPrice));
             Do(aya, ActionKind.Deposit, "", 10000);
-            Assert.That(aya.World.Wave.Balance, Is.Zero, "le dépôt se fait chez l'agent La Vague");
+            Assert.That(aya.World.Wave.Balance, Is.Zero, "le dépôt se fait à l'agence La Vague");
         }
 
         [Test]
@@ -1206,7 +1344,7 @@ namespace SimsBabi.Server.Tests
         {
             Phone aya = Join("Aya");
             Do(aya, ActionKind.MoveHome, "abobo", (int)HousingType.Studio);
-            aya.World.Earn(5000000);
+            aya.World.EarnSale(5000000, "Test");
             Do(aya, ActionKind.BuyHome, "abobo", Offer(HousingType.TwoRooms, 1));
             Assert.That(aya.World.IsOwner, Is.False, "il faut un téléphone et une puce");
 
@@ -1226,7 +1364,7 @@ namespace SimsBabi.Server.Tests
         {
             Phone aya = Join("Aya");
             Do(aya, ActionKind.MoveHome, "abobo", (int)HousingType.Studio);
-            aya.World.Earn(5000000);
+            aya.World.EarnSale(5000000, "Test");
             Do(aya, ActionKind.BuyLand, "abobo", (int)HousingType.Studio);
             Assert.That(aya.World.HasSite, Is.False, "il faut un téléphone et une puce");
             aya.World.Phone.BuyHandset(Handset.All[1]);
@@ -1254,8 +1392,8 @@ namespace SimsBabi.Server.Tests
             Do(aya, ActionKind.BuyHome, "bingerville", Offer(HousingType.LowVilla, 0));
             Assert.That(aya.World.IsOwner, Is.False, "l'argent d'un ami n'ouvre pas une maison de luxe");
 
-            // Au-delà d'un million en liquide, un gain honnête va sur La Vague : le quart du prix y est.
-            aya.World.Earn(13500000);
+            // Une vente trop grosse pour être portée arrive sur La Vague : le quart du prix y est.
+            aya.World.EarnSale(13500000, "Vente");
             Do(aya, ActionKind.BuyHome, "bingerville", Offer(HousingType.LowVilla, 0));
             Assert.That(aya.World.Housing, Is.EqualTo(HousingType.LowVilla));
             Do(aya, ActionKind.Extend, "", (int)HomeParts.Lift);
@@ -1276,7 +1414,7 @@ namespace SimsBabi.Server.Tests
         public void Stay_EndsDuringTheAbsence_AndPutsVisitorsOutside()
         {
             (Phone aya, Phone koffi) = Neighbours();
-            aya.World.Earn(2000000);
+            aya.World.EarnSale(2000000, "Test");
             aya.World.Phone.BuyHandset(Handset.All[1]);
             aya.World.Phone.BuySim(Operator.Find("atn"));
             int before = aya.World.Furniture.Count;
@@ -1804,7 +1942,7 @@ namespace SimsBabi.Server.Tests
         {
             Phone aya = JoinStreet("Aya");
             GetLicence(aya);
-            aya.World.Earn(CarModel.Find("desire").RentPrice);
+            aya.World.EarnSale(CarModel.Find("desire").RentPrice, "Test");
             Do(aya, ActionKind.RentCar, "desire");
             Do(aya, ActionKind.TakeCar);
             Assert.That(aya.Player.OwnCar, Is.Not.Null);
@@ -1815,7 +1953,7 @@ namespace SimsBabi.Server.Tests
             Assert.That(aya.Player.OwnCar, Is.Null, "plus rien à sortir");
         }
 
-        /// <summary>Un téléphone et une puce : La Vague garde ce qu'on ne peut pas porter.</summary>
+        /// <summary>Un téléphone et une puce : les grosses sommes sont payées sur La Vague.</summary>
         static void BuyPhone(Phone phone)
         {
             if (phone.World.Wave.IsOpen) return;
@@ -1829,7 +1967,7 @@ namespace SimsBabi.Server.Tests
         {
             Garage garage = phone.World.Garage;
             BuyPhone(phone);
-            phone.World.Earn(6000000);
+            phone.World.EarnSale(6000000, "Test");
             GetLicence(phone);
             Do(phone, ActionKind.BuyCar, "expresso", CarLoan.Encode(3, true, 0, 0));
             Assert.That(garage.Car, Is.Not.Null);
@@ -1875,6 +2013,8 @@ namespace SimsBabi.Server.Tests
             Befriend(aya, koffi);
             GetCar(aya);
             Car car = aya.Player.OwnCar;
+            // Garée dans le sens de la rue : selon les policiers qui passent, elle peut l'être en travers, face à un mur.
+            car.State = Roads.Of("yopougon").ParkNear(new MapPoint(28.5f, 15.5f), car.Model);
             Board(yao, aya, false);
             Assert.That(yao.Player.Car, Is.Null, "seuls les amis montent");
             Board(koffi, aya, false);
@@ -2451,7 +2591,7 @@ namespace SimsBabi.Server.Tests
         public void Toll_IsPaidOnTheBridge()
         {
             Phone aya = Join("Aya");
-            aya.World.Earn(3000000);
+            aya.World.EarnSale(3000000, "Test");
             Do(aya, ActionKind.MoveHome, "cocody", (int)HousingType.Studio);
             Do(aya, ActionKind.GoOut);
             Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("cocody"));
@@ -2627,7 +2767,7 @@ namespace SimsBabi.Server.Tests
             BuyPhone(aya);
             Do(aya, ActionKind.BuyBusiness, "lavage yopougon");
             Assert.That(aya.World.Businesses.Owned, Is.Empty, "une demande forgée ne passe pas avant l'ouverture");
-            aya.World.Earn(20000000);
+            aya.World.EarnSale(20000000, "Vente");
             Wait(5);
             Assert.That(aya.World.Businesses.IsOpen);
             foreach (string forged in new[] { "", "lavage", "lavage nulle-part", "rien yopougon", "lavage yopougon x" })
@@ -2680,7 +2820,7 @@ namespace SimsBabi.Server.Tests
         {
             Phone aya = JoinStreet("Aya");
             BuyPhone(aya);
-            aya.World.Earn(20000000);
+            aya.World.EarnSale(20000000, "Vente");
             Wait(5);
             Do(aya, ActionKind.BuyBusiness, "maquis yopougon");
             Do(aya, ActionKind.SetManager, "maquis", 1);
@@ -2702,6 +2842,39 @@ namespace SimsBabi.Server.Tests
             aya.World.TakeJob(Job.All.First(job => aya.World.WhyCannotTake(job) == null));
             Do(aya, ActionKind.QuitJob);
             Assert.That(aya.World.Job, Is.Null);
+        }
+
+        [Test]
+        public void OldAccount_FromBeforeTheMerge_StillOpens()
+        {
+            Phone aya = Join("Aya");
+            Do(aya, ActionKind.MoveHome, "yopougon", (int)HousingType.Studio);
+            int money = aya.World.Money, furniture = aya.World.Furniture.Count;
+            server.Disconnect(aya.Player, aya);
+
+            // Le même compte, sans rien de ce que les maisons de luxe, les commerces, l'hôpital, le caractère et le quartier ont ajouté.
+            string file = Directory.GetFiles(Path.Combine(folder, "comptes"), "*.json").Single();
+            var account = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file)).AsObject();
+            var life = account["Life"].AsObject();
+            foreach (string added in new[] { "traits", "isPassive", "feelings", "workBonus", "dream", "dreamSteps", "dreamsLived", "perks", "joy", "treatDay", "bonds", "quarter", "awayWith",
+                "homeParts", "extension", "extensionUntil", "stairs", "lift", "hasBusinesses", "businesses", "hungryMinutes", "hospitalDebt", "hospitalPaid", "isWakingUp" })
+                Assert.That(life.Remove(added), added);
+            foreach (string added in new[] { "best", "gifts" }) Assert.That(life["wave"].AsObject().Remove(added), added);
+            foreach (var item in life["furniture"].AsArray()) Assert.That(item.AsObject().Remove("shade"));
+            life["friendship"] = 30;
+            File.WriteAllText(file, account.ToJsonString());
+
+            GameServer restarted = NewServer();
+            Phone back = Join("", aya.Token, restarted);
+            Assert.That(back.World.Money, Is.EqualTo(money));
+            Assert.That(back.World.Furniture, Has.Count.EqualTo(furniture));
+            Assert.That(back.World.Traits.AreChosen, Is.False);
+            Assert.That(back.World.Hospital.Debt, Is.Zero);
+            Assert.That(back.World.Neighbours.Closest.Friendship, Is.GreaterThan(0), "l'amitié du quartier est gardée");
+            World shown = Mirror(back);
+            Assert.That(shown.Furniture, Has.Count.EqualTo(furniture));
+            Do(back, ActionKind.ChooseTraits, "drole,tetu,melomane", on: restarted);
+            Assert.That(back.World.Traits.AreChosen);
         }
 
         // ---------------------------------------------------------------- Hôpital

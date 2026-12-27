@@ -417,7 +417,7 @@ namespace SimsBabi.Core
                 return false;
             }
             int left = Resale - LoanLeft;
-            if (left >= 0) world.Earn(left);
+            if (left >= 0) world.EarnSale(left, "Vente de la voiture");
             else world.TryPay(-left, "Solde du crédit auto");
             world.Notify(LoanLeft > 0 ? $"Vente faite et crédit soldé : {(left >= 0 ? "+" : "−")}{Francs.Of(Math.Abs(left))}." : $"Vente faite : {Francs.Of(left)}.");
             Lose();

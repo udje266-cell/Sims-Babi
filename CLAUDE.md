@@ -48,8 +48,17 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - L'ascenseur s'arrête pendant les délestages : il reste l'escalier.
   - Résidences à la nuit, une nuit = une journée de jeu. Remise de 10 % dès 3 nuits, 20 % dès 7, 14 nuits au plus. Partir plus tôt n'est pas remboursé.
   - Terrain et construction par étapes (terrain, fondations, murs, toit, finitions) : 90 % du prix du logement vide, payés étape par étape, avec un délai à chaque fois. Règles et écrans écrits, l'éditeur complet sur grille aussi (murs, portes, fenêtres, sols, peinture, toit, annuler et refaire). Les maisons des joueurs se voient dans la rue, sur des parcelles, avec leur façade seulement. Compilé et testé.
-- Argent (26 décembre 2026) : La Vague n'a pas de plafond ; la vérification d'identité en agence n'a donc plus de raison d'être et disparaît. En liquide, on porte 1 000 000 F au plus.
-  - Proposé : un gain honnête qui dépasse va sur La Vague, ou attend si le joueur n'a pas de compte. De l'argent illégal qui dépasse est perdu. Un retrait qui dépasse est refusé.
+- Argent (26 décembre 2026) : La Vague n'a pas de plafond ; la vérification d'identité en agence n'a donc plus de raison d'être et disparaît. En espèces, on porte 1 000 000 F au plus. La Vague est le compte bancaire du jeu : elle reste.
+  - Décidé le 26 décembre 2026 : au-delà de 1 000 000 F, les espèces reçues sont perdues, et le jeu le dit. Rien ne part tout seul sur La Vague : on va déposer dans une « agence La Vague ». Un retrait qui dépasse est refusé.
+  - Proposé : une vente ou un remboursement trop gros pour être porté (logement, terrain, voiture, meuble) est payé en entier sur La Vague, ou attend l'ouverture d'un compte.
+- Vie des personnages (demandé le 26 décembre 2026) : le jeu revient à l'esprit des Sims 3, en huit étapes. On garde tout ce qui existe déjà.
+  - Étape 1, acceptée : trois traits par personnage, des émotions avec leur cause et leur durée, et un personnage qui suit son caractère quand on ne lui demande rien. Compilée et testée.
+  - Étape 2, acceptée : huit voisins avec un visage, un métier et un caractère. Le joueur choisit quoi leur dire, le résultat dépend des deux caractères, et chacun s'en souvient. Entre joueurs : saluer et danser. Compilée et testée.
+  - Étape 3, acceptée le 27 décembre 2026 : un rêve de vie parmi trois, des souhaits nés de ce qui arrive au personnage, et des points de bonheur qui débloquent de petits avantages. Compilée et testée. Les étoiles servent aux points de bonheur (confirmé).
+  - Étape 4, acceptée le 27 décembre 2026 : un quartier qui vit. Compilée et testée ; reste à croiser les voisins dans la rue. Étapes 5, 6 et 7 acceptées, pas commencées. Étape 8 (vieillir) mise de côté : on ne meurt que de faim ou de soif, et on se réveille à l'hôpital avec une facture. Tout le détail est dans `Docs/SUITE_VIE.md`.
+  - Proposé, que le créateur peut changer : les douze rêves et leurs trois pas ; les neuf avantages et leurs prix ; les souhaits d'avant gardent leur petite récompense en argent, en plus du bonheur.
+  - Proposé, que le créateur peut changer : les noms, métiers et répliques des voisins ; un cadeau à 2 000 F ; un voisin fâché pendant trois jours, sauf excuses ; une ancienne partie garde au plus 40 d'amitié avec chacun.
+  - Couples : avec un habitant du jeu, ou entre deux joueurs si les deux sont d'accord. Règle validée le 27 décembre 2026 : adultes seulement, d'après la date de naissance ; entre deux joueurs, bloqué par le serveur tant qu'un vrai contrôle d'âge n'est pas en place pour les deux, car des mineurs joueront.
 - Pas de fin (26 décembre 2026) : comme dans Les Sims, le jeu ne se termine pas et ne se « complète » pas. On y devient riche, et la vie continue.
 - UriMotor (demandé le 26 décembre 2026) : application du téléphone pour commander ou louer des véhicules de luxe et de sport. Ces véhicules ne s'obtiennent que là.
   - Elle n'apparaît que lorsque le joueur atteint 100 000 000 F sur son compte La Vague. Avant, rien ne l'annonce, même pas « Bientôt disponible ».
@@ -136,7 +145,7 @@ Jeu web en 3D, pensé pour le téléphone, en ligne, toujours en paysage, sous U
 # PERSONNAGE
 - Création complète, basée sur UMA : visage, corps, teint, coiffure, tenue et persona (débrouillard, ambianceur, ambitieux...). Vérifie la fluidité avec 30 personnages à l'écran.
 - Besoins : faim, sommeil, hygiène, social, moral.
-- Le persona influence les souhaits. Quatre souhaits actifs au maximum, avec récompenses.
+- Le persona influence les souhaits. Quatre souhaits actifs au maximum, dont deux nés d'un événement, avec récompenses.
 - Compétences améliorées par la pratique et par des mini-jeux : cuisine et pêche d'abord, réparation et jardinage ensuite.
 
 # ARGENT ET COMMUNES
@@ -186,7 +195,7 @@ Jeu web en 3D, pensé pour le téléphone, en ligne, toujours en paysage, sous U
 # LA VAGUE
 - Application de paiement, parodie originale : nom, logo, couleurs et mascotte différents de la vraie marque. Slogan : « Ton argent va et vient. »
 - Marche avec les trois opérateurs, sans supplément entre réseaux. Compte gratuit, ouvert dès l'achat d'une puce.
-- Dépôt et retrait gratuits chez un agent. Réception gratuite. Envoi à un ami : 1 % de frais, affichés avant de valider.
+- Dépôt et retrait gratuits dans une agence La Vague. Réception gratuite. Envoi à un ami : 1 % de frais, affichés avant de valider.
 - Paiement sans frais par QR code dans les commerces et maquis.
 - Paie aussi : loyer, courant, eau, télé, crédit et forfaits, UriGo, UriDeliver, UrImmobilier. Fournisseurs aux noms fictifs. Salaires reçus au choix en liquide ou sur La Vague.
 - Gbaka, woro-woro et petits étals : liquide seulement.

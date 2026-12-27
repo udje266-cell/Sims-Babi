@@ -33,6 +33,8 @@ namespace SimsBabi.Game
 
         public void Dress(PlayerLook look) => player.Body.GetComponent<Person>().Show(look);
 
+        public void Perform(Gesture gesture) => player.Perform(gesture);
+
         void OnDestroy() => player?.Dispose();
 
         /// <param name="now">Heure du serveur, en millisecondes.</param>

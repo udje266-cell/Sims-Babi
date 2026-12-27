@@ -72,6 +72,7 @@ namespace SimsBabi.Game
         public const float Width = 376f, Height = 60f;
 
         readonly GameObject root;
+        readonly RectTransform place;
         readonly Text left;
 
         /// <param name="onClick">Mène à de quoi manger.</param>
@@ -79,6 +80,7 @@ namespace SimsBabi.Game
         {
             RectTransform pill = Ui.Capsule(parent, anchor, offset, new Vector2(Width, Height), "Faim");
             pill.GetComponent<Glass>().color = Ui.Red;
+            place = pill;
             root = pill.gameObject;
             Ui.Icon(pill, new Rect(22f, 13f, 34f, 34f), "faim", Color.white);
             left = Ui.Label(pill, new Rect(68f, 0f, Width - 80f, Height), "", Ui.Small);
@@ -86,6 +88,9 @@ namespace SimsBabi.Game
             Ui.MakeClickable(Ui.Box(pill, new Rect(0f, (Height - Ui.Touch) / 2f, Width, Ui.Touch), Color.clear), onClick);
             root.SetActive(false);
         }
+
+        /// <summary>Hauteur de la pastille dans son coin, quand ce qui l'entoure bouge.</summary>
+        public void MoveTo(float y) => place.anchoredPosition = new Vector2(place.anchoredPosition.x, y);
 
         public void Tick(Hospital hospital)
         {

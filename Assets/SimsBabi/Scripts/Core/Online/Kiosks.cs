@@ -4,17 +4,17 @@ using System.Collections.Generic;
 
 namespace SimsBabi.Core.Online
 {
-    /// <summary>Un kiosque où l'on est servi : l'agence d'un opérateur, ou un agent La Vague.</summary>
+    /// <summary>Un kiosque où l'on est servi : l'agence d'un opérateur, ou une agence La Vague.</summary>
     public sealed class Kiosk
     {
         const string Model = "kiosque", WaveSign = "vague";
 
         public StreetProp Prop { get; private set; }
 
-        /// <summary>Opérateur de l'agence ; null chez l'agent La Vague.</summary>
+        /// <summary>Opérateur de l'agence ; null à l'agence La Vague.</summary>
         public Operator Operator { get; private set; }
         public bool IsWaveAgent => Operator == null;
-        public string Name => IsWaveAgent ? "Agent La Vague" : $"Agence {Operator.Name}";
+        public string Name => IsWaveAgent ? "Agence La Vague" : $"Agence {Operator.Name}";
 
         /// <summary>Devant le comptoir.</summary>
         public MapPoint Counter

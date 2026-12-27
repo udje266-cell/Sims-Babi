@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using SimsBabi.Core;
 using UnityEngine;
 using UnityEngine.UI;
@@ -13,6 +14,8 @@ namespace SimsBabi.Game
     {
         public const float Height = 172f;
         const float Face = 170f, Urgent = 40f;
+        const float LowRow = Height + 26f, HighRow = LowRow + 88f, FeelingWidth = 372f;
+        static readonly Color Bad = new Color(1f, 0.8f, 0.24f);
 
         static readonly NeedType[] Shown = { NeedType.Hunger, NeedType.Energy, NeedType.Hygiene, NeedType.Social, NeedType.Fun };
         static readonly string[] Icons = { "faim", "lit", "douche", "vessie", "humeur", "groupe" };
@@ -23,9 +26,15 @@ namespace SimsBabi.Game
         readonly Image smile;
         readonly Text activity;
         readonly RectTransform doing;
+        readonly RectTransform feeling;
+        float nextFeeling;
+        readonly Text feelingText;
         readonly GameObject cancel, bladder, thought, request;
-        readonly Image thoughtIcon;
+        readonly Image thoughtIcon, feelingIcon;
         readonly RawImage photo;
+
+        /// <summary>Première hauteur libre au-dessus de la carte : l'occupation, la vessie et l'émotion restent visibles.</summary>
+        public float FreeRow => feeling.gameObject.activeSelf ? feeling.anchoredPosition.y + 94f : HighRow + 8f;
 
         public void ShowFace(Texture face)
         {
@@ -34,7 +43,8 @@ namespace SimsBabi.Game
         }
 
         /// <param name="onFace">Touche du portrait : amis, joueurs bloqués et compte.</param>
-        public LifeCard(Transform parent, string playerName, Texture face, bool isCompact, Action onFace, Action onCancel)
+        /// <param name="onCharacter">Touche des besoins ou de l'émotion : les traits et ce qu'il ressent.</param>
+        public LifeCard(Transform parent, string playerName, Texture face, bool isCompact, Action onFace, Action onCharacter, Action onCancel)
         {
             // Sur tablette, les menus prennent la place des noms : les icônes suffisent.
             float step = isCompact ? 68f : 108f, ring = isCompact ? 62f : 76f, width = Face + Shown.Length * step + 26f;
@@ -60,6 +70,15 @@ namespace SimsBabi.Game
                 rings[i] = Ui.Ring(card, new Rect(x + (step - ring) / 2f, isCompact ? (Height - ring) / 2f : 24f, ring, ring), Icons[(int)Shown[i]]);
                 names[i] = Ui.Label(card, new Rect(x - 6f, 110f, step + 12f, 38f), isCompact ? "" : Needs.Label(Shown[i]), Ui.Small, null, TextAnchor.MiddleCenter);
             }
+
+            Ui.MakeClickable(Ui.Box(card, new Rect(Face, 0f, width - Face, Height), Color.clear), onCharacter);
+
+            // L'émotion la plus forte, au-dessus de l'occupation quand il y en a une.
+            feeling = Ui.Capsule(parent, Vector2.zero, new Vector2(Ui.Margin, LowRow), new Vector2(FeelingWidth, 62f), "Émotion");
+            feelingIcon = Ui.Icon(feeling, new Rect(22f, 13f, 36f, 36f), "humeur");
+            feelingText = Ui.Label(feeling, new Rect(70f, 0f, FeelingWidth - 86f, 62f), "", Ui.Small);
+            Ui.Fit(feelingText);
+            Ui.MakeClickable(Ui.Box(feeling, new Rect(0f, -15f, FeelingWidth, Ui.Touch), Color.clear), onCharacter);
 
             // La vessie, en pastille au bord de la carte.
             RectTransform alert = Ui.Capsule(parent, Vector2.zero, new Vector2(Ui.Margin + width - 176f, Height + 26f), new Vector2(176f, 54f), "Vessie");
@@ -111,6 +130,29 @@ namespace SimsBabi.Game
             bool isLacking = !isBusy && player.Needs[lowest] < Urgent;
             Show(thought, isLacking);
             if (isLacking) thoughtIcon.sprite = Ui.Sprite(Icons[(int)lowest]);
+            feeling.anchoredPosition = new Vector2(Ui.Margin, isBusy || isLacking ? HighRow : LowRow);
+        }
+
+        /// <summary>L'émotion la plus forte, et combien d'autres avec elle.</summary>
+        public void ShowFeeling(World world, bool isWoman)
+        {
+            // Deux fois par seconde suffit : une émotion ne change pas à chaque image.
+            if (Time.unscaledTime < nextFeeling) return;
+            nextFeeling = Time.unscaledTime + 0.5f;
+            List<Feeling> now = world.Feelings.Now;
+            bool isAsking = !world.Traits.AreChosen;
+            Show(feeling.gameObject, isAsking || now.Count > 0);
+            if (isAsking)
+            {
+                feelingText.text = "Choisis ton caractère";
+                feelingText.color = Ui.GoldEdge;
+                feelingIcon.sprite = Ui.Sprite("humeur");
+            }
+            if (isAsking || now.Count == 0) return;
+            Emotion first = now[0].Emotion;
+            feelingText.text = first.NameFor(isWoman) + (now.Count > 1 ? $" (+{now.Count - 1})" : "");
+            feelingText.color = first.IsGood ? Color.white : Bad;
+            feelingIcon.sprite = Ui.Sprite(first.Icon);
         }
 
         static void Show(GameObject target, bool isVisible)

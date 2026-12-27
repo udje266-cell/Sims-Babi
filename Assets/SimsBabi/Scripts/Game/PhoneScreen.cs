@@ -9,7 +9,7 @@ namespace SimsBabi.Game
 {
     /// <summary>
     /// Le téléphone du jeu, tenu à droite de l'écran, dans la maison comme dans la rue.
-    /// Ce fichier : le cadre, l'accueil, les contacts, les messages et les appels. L'argent et le réseau sont dans PhoneMoney.cs.
+    /// Ce fichier : le cadre, l'accueil, les messages et les appels. L'argent et le réseau sont dans PhoneMoney.cs, les contacts dans PhoneNeighbours.cs.
     /// </summary>
     public sealed partial class PhoneScreen
     {
@@ -150,7 +150,7 @@ namespace SimsBabi.Game
         /// <summary>Ce qui fait refaire la page. Une conversation ne refait que ses lignes, pour garder ce que l'on tape.</summary>
         string State => $"{Phone.Version} {client.FriendsVersion} {client.CircleVersion} {world.Tontine.IsActive} {world.Tontine.RoundsDone} {world.Money} {world.DirtyMoney} {world.StayUntil} {world.Debt} {world.IsOwner} {world.Commune?.Id} "
             + $"{client.TripVersion} {client.StreetCommuneId} {client.IsDriving} {world.Garage.HasLicence} {world.Garage.HasMotor} {world.Garage.IsRented} {world.Garage.Color} {world.Garage.Car?.Id} {world.Garage.Rides} {world.Garage.Deliveries} {kitchens?.IsCompleted} "
-            + $"{world.SiteCommune?.Id} {world.SiteStage} {world.WorksUntil} {world.Extension} {world.MainParts} {world.Wave.Best} {BusinessState}";
+            + $"{world.SiteCommune?.Id} {world.SiteStage} {world.WorksUntil} {world.Extension} {world.MainParts} {world.Wave.Best} {BusinessState} {NeighbourState}";
 
         public void Tick(GameClock now)
         {
@@ -245,7 +245,8 @@ namespace SimsBabi.Game
                 }
                 count++;
             }
-            App("Contacts", "groupe", new Color(0.33f, 0.36f, 0.46f), ShowContacts);
+            App("Contacts", "groupe", ContactColor, ShowContacts);
+            App("Quartier", "social", QuarterColor, ShowQuarter, false, world.Quarter.Unread);
             App("Téléphone", "telephone", new Color(0.24f, 0.6f, 0.3f), ShowCallers);
             App("Messages", "message", new Color(0.23f, 0.43f, 0.72f), ShowTalks, false, client.Unread);
             App("La Vague", "crabe", ColorOf("vague"), ShowWave);
@@ -290,12 +291,6 @@ namespace SimsBabi.Game
         static string NumberOf(Friend friend) => friend.HasPhone ? friend.Number : "Pas de puce";
 
         const string NoFriends = "Pas encore d'amis.\nDans la rue, touche un joueur pour le demander en ami.";
-
-        void ShowContacts() => AddContacts("Contacts", new Color(0.33f, 0.36f, 0.46f), NoFriends, NumberOf, friend => friend.State == FriendState.Online ? "En ligne" : "", friend =>
-        {
-            chosenId = friend.Id;
-            Go(ShowContact);
-        });
 
         void ShowContact()
         {

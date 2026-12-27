@@ -34,6 +34,9 @@ namespace SimsBabi.Core
     /// </summary>
     public static class LifeEvents
     {
+        /// <summary>Le mariage et la dispute de deux voisins : le quartier les ouvre (voir Quarter), et y met leurs prénoms.</summary>
+        public const string Wedding = "noces", Dispute = "brouille";
+
         public static readonly IReadOnlyList<LifeEvent> All = new[]
         {
             new LifeEvent
@@ -218,6 +221,34 @@ namespace SimsBabi.Core
                 {
                     new EventChoice { Label = "Offrir des cadeaux et cuisiner", Cost = 15000, Hunger = 70, Fun = 50, Social = 50, Result = "La cour n'avait jamais été aussi pleine." },
                     new EventChoice { Label = "Fêter simplement avec les voisins", Fun = 25, Social = 30, Result = "Pas besoin de plus." },
+                }
+            },
+            new LifeEvent
+            {
+                Id = Wedding, Title = "Le mariage de {a} et {b}", Condition = world => false,
+                Text = "La cour est décorée, la musique a commencé. {a} et {b} se marient aujourd'hui, et ta place est gardée.",
+                Choices = new[]
+                {
+                    new EventChoice { Label = "Y aller avec une enveloppe", Cost = 10000, Hunger = 60, Fun = 45, Social = 45, Energy = -20,
+                        Effect = world => world.Quarter.Celebrate(12f), Result = "Tu as dansé avec tout le quartier. {a} et {b} s'en souviendront." },
+                    new EventChoice { Label = "Féliciter les mariés par message", Social = 5, Effect = world => world.Quarter.Celebrate(2f),
+                        Result = "{a} et {b} te remercient. Tu verras les photos." },
+                    new EventChoice { Label = "Y aller et aider à servir", Hunger = 40, Fun = 25, Social = 35, Energy = -35,
+                        Effect = world => world.Quarter.Celebrate(8f), Result = "Tu as porté des plats toute la soirée, et bien ri en cuisine." },
+                }
+            },
+            new LifeEvent
+            {
+                Id = Dispute, Title = "Dispute entre {a} et {b}", Condition = world => false,
+                Text = "{a} vient te raconter sa version : {cause}. {b} en a une autre, et chacun boude de son côté.",
+                Choices = new[]
+                {
+                    new EventChoice { Label = "Les réunir autour d'un repas", Cost = 3000, Hunger = 40, Social = 20, Fun = 5,
+                        Effect = world => world.Quarter.MakePeace(6f), Result = "Au dessert, {a} et {b} riaient déjà." },
+                    new EventChoice { Label = "Ne pas s'en mêler", Effect = world => world.Quarter.Forget(), Result = "Le temps fera son travail." },
+                    new EventChoice { Label = "Aller leur parler", Energy = -5, Social = 10, Effect = world => world.Quarter.TryPeace(4f), Result = "" },
+                    new EventChoice { Label = "Donner raison à {a}", Social = 5, Effect = world => world.Quarter.TakeSide(7f),
+                        Result = "{a} te remercie. {b} l'a su dans l'heure." },
                 }
             },
         };

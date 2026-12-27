@@ -133,10 +133,11 @@ namespace SimsBabi.Game
             previewStage.transform.localRotation = Quaternion.Euler(0f, 195f, 0f);
             ShowFace(false);
             SetDaylight(10f);
-            creation = new CreationScreen(screens, ShowLook, ShowFace, (playerName, look, persona) =>
+            creation = new CreationScreen(screens, ShowLook, ShowFace, (playerName, look, persona, traits) =>
             {
                 EndCreation();
                 Connect("", playerName, look, persona.Id);
+                client.Do(ActionKind.ChooseTraits, traits);
             }, () => new AccountScreen(screens, serverAddress, "", false, token =>
             {
                 creation.Dispose();
@@ -191,6 +192,10 @@ namespace SimsBabi.Game
             client.TokenReceived += SaveToken;
             overlay = new Overlay(messages, client, Restart);
             voice = new VoiceLine(client, overlay.Say);
+            client.GestureReceived += (id, gesture, targetId) =>
+            {
+                if (avatars.TryGetValue(id, out AvatarView performer) && avatars.TryGetValue(targetId, out AvatarView target)) performer.Perform(gesture, target.transform.localPosition);
+            };
             client.HonkReceived += car =>
             {
                 if (cars.TryGetValue(car.Id, out CarView shown)) shown.Honk();
@@ -257,10 +262,11 @@ namespace SimsBabi.Game
                 {
                     client.IsLinked = true;
                     overlay.Say("Ton compte est lié à Google.");
-                }), phone.Toggle);
+                }), phone.Toggle, home.Perform);
             floors = new FloorPicker(screens);
             home.FurnitureTapped = homeHud.Open;
             hospital = new HospitalScreen(messages, client);
+            home.GuestTapped = homeHud.ShowNeighbour;
             client.World.HomeChanged += CloseMap;
             isInStreet = false;
             home.Show(true);

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace SimsBabi.Core
@@ -16,6 +17,10 @@ namespace SimsBabi.Core
 
         public float Hunger, Energy, Hygiene, Fun, Social;
         public int Provisions;
+
+        /// <summary>Ce que le personnage fait de lui-même, selon ses traits. Jamais dans le menu.</summary>
+        public bool IsHabit => Id.StartsWith(HabitPrefix, StringComparison.Ordinal);
+        public const string HabitPrefix = "habitude_";
 
         /// <summary>Un cours : il faut être inscrit à l'université.</summary>
         public bool IsLesson;
@@ -61,6 +66,8 @@ namespace SimsBabi.Core
             if (id == NeighbourMeal.Id) return NeighbourMeal;
             foreach (Activity activity in All)
                 if (activity.Id == id) return activity;
+            foreach (Trait trait in Trait.All)
+                if (trait.Habit.Id == id) return trait.Habit;
             return null;
         }
     }

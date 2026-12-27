@@ -20,6 +20,9 @@ namespace SimsBabi.Game
         /// <summary>Chez soi, toucher un meuble : vrai si un écran s'en charge. Null chez un ami, où l'on se sert sans jouer.</summary>
         public Func<Furniture, bool> FurnitureTapped;
 
+        /// <summary>Appelé quand le joueur touche, chez lui, le voisin de passage.</summary>
+        public Action<SimAgent> GuestTapped;
+
         /// <summary>Visite avant achat : on regarde, on ne touche à rien.</summary>
         public bool IsTour;
         Camera view;
@@ -104,6 +107,12 @@ namespace SimsBabi.Game
                 if (sim.Sim == world.Player) sim.Dress(look);
         }
 
+        public void Perform(SimAgent person, Gesture gesture)
+        {
+            foreach (SimView sim in simViews)
+                if (sim.Sim == person) sim.Perform(gesture);
+        }
+
         void RefreshSims()
         {
             for (int i = simViews.Count - 1; i >= 0; i--)
@@ -118,7 +127,7 @@ namespace SimsBabi.Game
             {
                 if (simViews.Exists(existing => existing.Sim == sim)) continue;
                 SimView added = CreateChild<SimView>(sim.Name);
-                added.Initialize(sim, sim.IsGuest ? Look.ForNeighbour(sim.Name) : sim.Look ?? (world == client.World || IsTour ? client.Look : client.HostLook), shapes);
+                added.Initialize(sim, sim.IsGuest ? Look.ForNeighbour(Neighbour.Named(sim.Name)) : sim.Look ?? (world == client.World || IsTour ? client.Look : client.HostLook), shapes);
                 simViews.Add(added);
             }
         }
@@ -181,7 +190,8 @@ namespace SimsBabi.Game
                 SimAgent person = touched.Sim;
                 // Soi-même : rien à faire. Le voisin de passage n'est pas un joueur.
                 if (IsMe(person)) return;
-                if (person.IsGuest || onPerson == null) client.Do(ActionKind.TalkTo, person.Id);
+                if (person.IsGuest && world == client.World && GuestTapped != null) GuestTapped(person);
+                else if (person.IsGuest || onPerson == null) client.Do(ActionKind.TalkTo, person.Id);
                 else onPerson(person);
             }
             else if (furniture != null && FurnitureTapped != null && FurnitureTapped(furniture)) return;

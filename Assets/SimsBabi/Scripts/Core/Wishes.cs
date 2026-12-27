@@ -3,12 +3,16 @@ using System.Collections.Generic;
 
 namespace SimsBabi.Core
 {
-    /// <summary>Une envie du personnage. Elle rapporte un peu d'argent et du moral quand elle se réalise.</summary>
+    /// <summary>Une envie du personnage. Elle rapporte du bonheur, du moral et parfois un peu d'argent quand elle se réalise.</summary>
     public sealed class Wish
     {
         /// <summary>Souhaits suivis en même temps.</summary>
         public const int MaxActive = 4;
         public const float MoralGain = 20f;
+
+        /// <summary>Souhaits nés d'un événement, en même temps : il reste de la place pour les autres.</summary>
+        public const int MaxBorn = 2;
+        const int MinJoy = 10, MaxJoy = 50, FrancsPerJoy = 200, BornJoy = 30;
 
         public string Id, Text, Icon;
         public WishTheme Theme;
@@ -20,16 +24,25 @@ namespace SimsBabi.Core
         /// <summary>État actuel de la vie du joueur, pour les souhaits qui ne se comptent pas.</summary>
         public Func<World, int> Measure;
 
-        /// <summary>Vrai si le souhait a un sens maintenant ; null = toujours.</summary>
+        /// <summary>Ce qui l'a fait naître, à l'écran. Null pour les souhaits de tous les jours, tirés au hasard.</summary>
+        public string Cause;
+        public bool IsBorn => Cause != null;
+
+        /// <summary>Points de bonheur, dépensés en avantages (voir Dreams).</summary>
+        public int Joy => IsBorn ? BornJoy : Math.Max(MinJoy, Math.Min(MaxJoy, Reward / FrancsPerJoy));
+
+        /// <summary>Vrai si le souhait a un sens maintenant ; null = toujours. Un souhait né d'un événement s'efface quand il n'en a plus.</summary>
         public Func<World, bool> CanCome;
 
         /// <summary>Passe avant tous les autres : sans travail ni téléphone, le reste attendra.</summary>
         public bool ComesFirst;
 
         const string Work = "travail", Raise = "augmentation", Earn = "gain", Rent = "loyer", Cook = "cuisine", Gas = "gaz",
-            Buy = "achat", Bigger = "logement", Friend = "ami", Say = "discussion", Enroll = "inscription", Graduate = "diplome";
+            Buy = "achat", Bigger = "logement", Friend = "ami", Say = "discussion", Enroll = "inscription", Graduate = "diplome",
+            Laugh = "rire", Feed = "repas_voisin",
+            Repair = "reparation", Harvest = "recolte", GoodMeal = "bon_plat", Pardon = "pardon_";
 
-        public static readonly IReadOnlyList<Wish> All = new[]
+        static readonly Wish[] Everyday =
         {
             new Wish { Id = "emploi", Text = "Trouver un travail", Icon = "travail", Theme = WishTheme.Career, Reward = 5000, ComesFirst = true,
                 Measure = w => w.Job != null ? 1 : 0, CanCome = w => w.Job == null },
@@ -65,7 +78,10 @@ namespace SimsBabi.Core
             new Wish { Id = "discuter", Text = "Discuter dans la rue", Icon = "social", Theme = WishTheme.Friends, Reward = 1000,
                 Deed = Say, Target = 3 },
             new Wish { Id = "voisin", Text = "Devenir proche d'un voisin", Icon = "coeur", Theme = WishTheme.Friends, Reward = 4000,
-                Measure = w => (int)w.Friendship, Target = 60, CanCome = w => w.Friendship < 60f },
+                Measure = w => (int)w.Neighbours.Closest.Friendship, Target = 60, CanCome = w => w.Neighbours.Closest.Friendship < 60f },
+            new Wish { Id = "rire", Text = "Faire rire un voisin", Icon = "humeur", Theme = WishTheme.Friends, Reward = 1000, Deed = Laugh },
+            new Wish { Id = "invite", Text = "Faire à manger à un voisin", Icon = "repas", Theme = WishTheme.Food, Reward = 2000,
+                Deed = Feed, CanCome = w => w.Owns("stove") },
 
             new Wish { Id = "ventilateur", Text = "Acheter un ventilateur", Icon = "ventilo", Theme = WishTheme.Home, Reward = 3000,
                 Measure = w => w.Owns("fan") ? 1 : 0, CanCome = w => !w.Owns("fan") },
@@ -83,6 +99,59 @@ namespace SimsBabi.Core
                 Deed = Gas, CanCome = w => w.GasPercent < 30 },
         };
 
+        /// <summary>Ceux qui naissent de ce qui arrive au personnage (World.Inspire). Jamais tirés au hasard.</summary>
+        static readonly Wish[] Born =
+        {
+            new Wish { Id = "plainte", Text = "Porter plainte pour le vol", Icon = "police", Theme = WishTheme.Money, Cause = "Après le vol",
+                Measure = w => w.Law.ComplaintDay > 0 ? 1 : 0, CanCome = w => w.Law.Stolen > 0 && w.Law.ComplaintDay == 0 },
+            new Wish { Id = "rattraper", Text = "Réussir mon prochain plat", Icon = "cuisine", Theme = WishTheme.Food, Cause = "Après le plat brûlé",
+                Deed = GoodMeal },
+            new Wish { Id = "revanche", Text = "Décrocher un poste sur concours", Icon = "etudes", Theme = WishTheme.Career, Cause = "Après le concours raté",
+                Measure = w => w.Job != null && w.Job.ExamFee > 0 ? 1 : 0, CanCome = w => w.Job == null || w.Job.ExamFee == 0 },
+            new Wish { Id = "annoncer", Text = "Annoncer mon diplôme à la famille", Icon = "telephone", Theme = WishTheme.Friends, Cause = "Après ton diplôme",
+                Deed = "appel" },
+            new Wish { Id = "arroser", Text = "Fêter mon augmentation au maquis", Icon = "fete", Theme = WishTheme.Party, Cause = "Après ton augmentation",
+                Deed = "maquis" },
+            new Wish { Id = "amenager", Text = "Décorer mon nouveau chez-moi", Icon = "meuble", Theme = WishTheme.Home, Cause = "Après le déménagement",
+                Deed = Buy, Target = 2 },
+            new Wish { Id = "panne", Text = "Réparer ce qui est en panne", Icon = "coupure", Theme = WishTheme.Home, Cause = "Après la panne",
+                Measure = w => w.HasBreakdown ? 0 : 1, CanCome = w => w.HasBreakdown },
+            new Wish { Id = "factures", Text = "Payer mes factures en retard", Icon = "argent", Theme = WishTheme.Money, Cause = "Après l'impayé",
+                Measure = w => w.UnpaidMonths == 0 ? 1 : 0, CanCome = w => w.UnpaidMonths > 0 },
+        };
+
+        /// <summary>Un ami que l'on n'a pas vu depuis tant de jours manque au personnage.</summary>
+        internal const int MissedDays = 5;
+
+        public static readonly IReadOnlyList<Wish> All = Gather();
+
+        static List<Wish> Gather()
+        {
+            var all = new List<Wish>(Everyday);
+            all.AddRange(Born);
+            foreach (Neighbour neighbour in Neighbour.All)
+            {
+                string id = neighbour.Id;
+                all.Add(new Wish { Id = ReconcileWith(neighbour), Text = $"Me réconcilier avec {neighbour.Name}", Icon = "coeur", Theme = WishTheme.Friends,
+                    Cause = "Après votre dispute", Deed = PardonOf(neighbour), CanCome = w => w.Neighbours.IsUpset(w.Neighbours.Find(id)) });
+                all.Add(new Wish { Id = Miss(neighbour), Text = $"Prendre des nouvelles {(StartsWithVowel(neighbour.Name) ? "d'" : "de ")}{neighbour.Name}", Icon = "message", Theme = WishTheme.Friends,
+                    Cause = "Ça fait longtemps", Measure = w => w.Neighbours.HasSeen(w.Neighbours.Find(id)) ? 1 : 0, CanCome = w => w.Neighbours.IsMissed(w.Neighbours.Find(id)) });
+            }
+            return all;
+        }
+
+        static bool StartsWithVowel(string name) => "AEIOUÉÈ".Contains(name.Substring(0, 1));
+
+        internal static string ReconcileWith(Neighbour neighbour) => "reconcilier_" + neighbour.Id;
+        internal static string Miss(Neighbour neighbour) => "manque_" + neighbour.Id;
+        internal static string PardonOf(Neighbour neighbour) => Pardon + neighbour.Id;
+
+        /// <summary>L'émotion, puis le souhait qu'elle fait naître.</summary>
+        internal static readonly Dictionary<string, string> ByFeeling = new Dictionary<string, string>
+        {
+            ["vole"] = "plainte", ["rate"] = "rattraper", ["concours"] = "revanche", ["diplome"] = "annoncer", ["promu"] = "arroser", ["demenage"] = "amenager"
+        };
+
         /// <summary>Actions annoncées par World ; les sorties utilisent leur propre identifiant.</summary>
         internal static class Deeds
         {
@@ -93,6 +162,12 @@ namespace SimsBabi.Core
         /// <summary>Annoncés par le serveur, qui seul connaît les autres joueurs.</summary>
         public const string MadeFriend = Friend, SaidSomething = Say;
 
+        /// <summary>Annoncés par Topic.</summary>
+        internal const string MadeLaugh = Laugh, FedNeighbour = Feed;
+
+        /// <summary>Annoncés par Repairs, Garden et Pastimes.</summary>
+        internal const string Repaired = Repair, Harvested = Harvest, CookedWell = GoodMeal;
+
         public static Wish Find(string id)
         {
             foreach (Wish wish in All)
@@ -100,12 +175,12 @@ namespace SimsBabi.Core
             return null;
         }
 
-        /// <summary>Tire un souhait qui a un sens maintenant, plus souvent dans les thèmes du persona.</summary>
+        /// <summary>Tire un souhait qui a un sens maintenant, plus souvent dans les thèmes du persona et des traits.</summary>
         /// <param name="avoid">Souhait qui vient de partir, pour ne pas le revoir aussitôt.</param>
         public static Wish Pick(World world, string avoid)
         {
             int total = 0;
-            foreach (Wish wish in All)
+            foreach (Wish wish in Everyday)
             {
                 if (!CanAdd(wish)) continue;
                 if (wish.ComesFirst) return wish;
@@ -113,7 +188,7 @@ namespace SimsBabi.Core
             }
             if (total == 0) return null;
             int draw = world.Random.Next(total);
-            foreach (Wish wish in All)
+            foreach (Wish wish in Everyday)
             {
                 if (!CanAdd(wish)) continue;
                 draw -= WeightOf(wish);
@@ -129,18 +204,27 @@ namespace SimsBabi.Core
                 return true;
             }
 
-            int WeightOf(Wish wish) => wish.Theme == world.Persona.First ? 5 : wish.Theme == world.Persona.Second ? 3 : 1;
+            int WeightOf(Wish wish)
+            {
+                int weight = wish.Theme == world.Persona.First ? 5 : wish.Theme == world.Persona.Second ? 3 : 1;
+                foreach (Trait trait in world.Traits.Chosen)
+                    if (trait.Theme == wish.Theme) weight += 2;
+                return weight;
+            }
         }
     }
 
     /// <summary>Souhait en cours, avec ce qui est déjà fait.</summary>
     public sealed class ActiveWish
     {
+        /// <summary>Au-delà, on montre un pourcentage plutôt qu'un compte.</summary>
+        public const int CountedUpTo = 25;
+
         public Wish Wish;
         public int Done;
 
         public float Share => Math.Min(1f, Done / (float)Wish.Target);
         /// <summary>« 1/3 », ou un pourcentage pour les grands nombres.</summary>
-        public string Label => Wish.Target > 20 ? $"{(int)(Share * 100f)} %" : $"{Done}/{Wish.Target}";
+        public string Label => Wish.Target > CountedUpTo ? $"{(int)(Share * 100f)} %" : $"{Done}/{Wish.Target}";
     }
 }

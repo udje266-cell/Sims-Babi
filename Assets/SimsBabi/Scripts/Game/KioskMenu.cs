@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace SimsBabi.Game
 {
     /// <summary>
-    /// Devant une agence ou un agent La Vague : une pastille, puis le comptoir.
+    /// Devant une agence, La Vague comprise : une pastille, puis le comptoir.
     /// Tant que le joueur n'a pas de puce, la pastille montre aussi le chemin de l'agence la plus proche.
     /// </summary>
     public sealed class KioskMenu
@@ -142,7 +142,7 @@ namespace SimsBabi.Game
                 Ui.Label(tile.transform, new Rect(20f, 6f, half - 30f, 38f), label, Ui.Small, Ui.Muted);
                 Ui.Label(tile.transform, new Rect(20f, 42f, half - 30f, 48f), Ui.Money(amount), Ui.Heading);
             }
-            Balance(Pad, "En liquide", world.Money);
+            Balance(Pad, "En espèces", world.Money);
             Balance(Pad + half + 12f, "Sur La Vague", wave.Balance);
             bool isDeposit = tab == 0;
             Ui.Tab(panel, new Rect(Pad, Header + 112f, half, Ui.Touch), "Déposer", isDeposit, () => Choose(0));
@@ -159,9 +159,9 @@ namespace SimsBabi.Game
             for (int i = 0; i < Amounts.Length; i++) Amount(i, Amounts[i], Ui.Money(Amounts[i]));
             Amount(Amounts.Length, limit, "Tout");
             Ui.Label(panel, new Rect(Pad + 8f, Header + 444f, Inside - 16f, 140f), isDeposit
-                ? "Gratuit, et sans plafond."
+                ? $"Gratuit, et sans plafond. Garde de la place : au-delà de {Ui.Money(World.CashLimit)} en espèces, ce que tu reçois est perdu."
                     + (world.DirtyMoney > 0 ? $"\nTu ne peux pas justifier {Ui.Money(world.DirtyMoney)} : au-delà de {Ui.Money(Wave.SmallDeposit)} par jour, l'agent pose des questions." : "")
-                : $"Gratuit. Pas plus de {Ui.Money(World.CashLimit)} en liquide sur toi.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
+                : $"Gratuit. Pas plus de {Ui.Money(World.CashLimit)} en espèces sur toi.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
             Ui.Button(panel, new Rect(Pad, Height - Ui.Touch - 16f, Inside, Ui.Touch), "Travailler ici", Ui.Card, () => Choose(DeskTab), Ui.Body, "travail");
         }
 

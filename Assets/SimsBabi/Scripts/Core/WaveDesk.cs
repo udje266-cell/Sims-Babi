@@ -137,6 +137,7 @@ namespace SimsBabi.Core
         /// <summary>Ce qui manque à l'agent pour servir ce client, ou null.</summary>
         public string WhyCannotServe(DeskCustomer customer)
         {
+            if (customer.IsDeposit && customer.Amount > world.CashRoom) return $"Tu portes déjà presque {Francs.Of(World.CashLimit)} en espèces";
             if (customer.IsDeposit) return customer.Amount > world.Wave.Balance ? "Solde La Vague insuffisant" : null;
             // L'argent sale ne sort pas par ce guichet : La Vague compare les caisses chaque soir.
             return customer.Amount > world.Money - world.DirtyMoney ? "Pas assez de liquide propre" : null;

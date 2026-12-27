@@ -386,7 +386,7 @@ namespace SimsBabi.Game
             Frame($"Vendre ta {Garage.Car.Noun} ?", 100f + Row);
             string problem = Garage.WhyCannotSell();
             Line(0f, Garage.LoanLeft > 0 ? $"Reprise {Ui.Money(Garage.Resale)}, moins {Ui.Money(Garage.LoanLeft)} de crédit. {problem}"
-                : $"Le garage t'en donne {Ui.Money(Garage.Resale)}, payés en liquide. Le permis reste à toi.", 88f);
+                : $"Le garage t'en donne {Ui.Money(Garage.Resale)}, {(Garage.Resale <= client.World.CashRoom ? "en liquide" : "sur La Vague")}. Le permis reste à toi.", 88f);
             Button(0f, 100f, Half, "Non, garder", Ui.Card, () => Open(Page.Garage));
             Button(Half + 12f, 100f, Half, "Vendre", problem == null ? Ui.Red : Ui.Disabled, () =>
             {

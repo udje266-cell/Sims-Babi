@@ -19,9 +19,8 @@ namespace SimsBabi.Core
         const int PowerBillPerDevice = 2500;
         const int WorkDaysPerRaise = 10;
         const float GuestArrives = 18f, GuestLeaves = 20.5f;
-        const float TableSocialPerHour = 60f, TableFunPerHour = 25f;
-
-        static readonly string[] NeighbourNames = { "Koffi", "Aya", "Moussa", "Adjoua", "Fatou", "Yao" };
+        const double InvitedMinutes = 150;
+        const float TableSocialPerHour = 60f, TableFunPerHour = 25f, SharedGestureSocial = 8f;
 
         readonly List<Furniture> furniture = new List<Furniture>();
         readonly List<SimAgent> sims = new List<SimAgent>();
@@ -37,6 +36,7 @@ namespace SimsBabi.Core
         int unpaidPay;
         int lastDay;
         int lastGuestDay;
+        double guestLeavesAt;
         int lastExamDay = -1;
         int money;
 
@@ -121,10 +121,31 @@ namespace SimsBabi.Core
         /// <summary>Compte de paiement, ouvert avec la première puce.</summary>
         public Wave Wave { get; }
         public Tontine Tontine { get; private set; } = new Tontine();
-        public float Friendship { get; internal set; }
+
+        /// <summary>Les huit voisins et l'histoire du joueur avec chacun.</summary>
+        public Neighbours Neighbours { get; }
+
+        /// <summary>Ce que les voisins vivent entre eux : leurs journées, leurs métiers, leurs disputes et leurs mariages.</summary>
+        public Quarter Quarter { get; }
 
         /// <summary>Caractère choisi à la création.</summary>
         public Persona Persona { get; private set; }
+
+        /// <summary>Trois traits choisis une fois pour toutes, et ce que le personnage ressent.</summary>
+        public Traits Traits { get; } = new Traits();
+        public Feelings Feelings { get; }
+
+        /// <summary>Son rêve de vie, son bonheur et les avantages qu'il en a tirés.</summary>
+        public Dreams Dreams { get; }
+
+        /// <summary>Vrai s'il suit ses goûts quand le joueur ne demande rien. Sinon, il ne s'occupe que des besoins pressants.</summary>
+        public bool IsFree { get; private set; } = true;
+
+        /// <summary>Vrai tant que le joueur est connecté.</summary>
+        internal bool IsPlaying => isOnline;
+
+        /// <summary>Prime de bonne humeur de la journée de travail en cours, en pour cent.</summary>
+        int workBonus;
 
         /// <summary>Souhaits en cours, quatre au plus.</summary>
         public IReadOnlyList<ActiveWish> Wishes => wishes;
@@ -168,6 +189,10 @@ namespace SimsBabi.Core
             City = city;
             Clock = new GameClock(now);
             Random = new Random(seed);
+            Feelings = new Feelings(this);
+            Dreams = new Dreams(this);
+            Neighbours = new Neighbours(this);
+            Quarter = new Quarter(this, seed);
             Phone = new Phone(this);
             Wave = new Wave(this);
             Bag = new Bag(this);
@@ -210,6 +235,7 @@ namespace SimsBabi.Core
                 double before = Clock.TotalMinutes;
                 Clock.Advance(step);
                 Law.Tick(before);
+                Feelings.Tick(step);
                 UpdateWorks();
                 UpdateExtension();
                 Garage.CheckMotor();
@@ -235,9 +261,13 @@ namespace SimsBabi.Core
                 Law.NewDay(isOnline);
                 Wave.NewDay();
                 if (isOnline && !IsStaying) Repairs.NewDay(blackoutDay == Clock.Day - 1);
+                Neighbours.NewDay();
+                Quarter.NewDay(isOnline);
                 if (Garden.Crop != null && !Owns(Garden.FurnitureId)) Garden.Clear();
                 if (Clock.DayOfWeek == 0) CloseMonth();
+                if (UnpaidMonths > 0) Inspire("factures");
             }
+            if (isOnline) Quarter.TellAbsence();
             if (PendingEvent != null)
             {
                 // Le temps n'attend pas : sans réponse, le choix gratuit s'applique.
@@ -245,6 +275,7 @@ namespace SimsBabi.Core
                     Answer(Array.Find(PendingEvent.Choices, choice => choice.Cost == 0));
             }
             else if (isOnline && !Law.IsJailed && IsBlackout && blackoutDay != Clock.Day) TellBlackout();
+            else if (isOnline && !Law.IsJailed && IsAvailable && Quarter.Pending() is LifeEvent quarterEvent) StartEvent(quarterEvent);
             else if (isOnline && !Law.IsJailed && Clock.TotalMinutes >= nextEventAt) TryStartEvent();
         }
 
@@ -258,15 +289,41 @@ namespace SimsBabi.Core
                 ActiveWish active = wishes[i];
                 Wish wish = active.Wish;
                 if (wish.Measure != null) active.Done = Math.Min(wish.Target, wish.Measure(this));
-                if (active.Done < wish.Target) continue;
+                bool isOver = wish.IsBorn && wish.CanCome != null && !wish.CanCome(this);
+                if (active.Done < wish.Target && !isOver) continue;
                 wishes.RemoveAt(i);
                 gone = wish.Id;
-                Earn(wish.Reward);
+                // L'affaire s'est réglée sans lui : le souhait s'en va, sans récompense.
+                if (active.Done < wish.Target) continue;
+                if (wish.Reward > 0) Earn(wish.Reward);
+                Dreams.Gain(wish.Joy);
                 Player.Needs[NeedType.Fun] += Wish.MoralGain;
-                Notify($"Souhait réalisé : {wish.Text}. +{wish.Reward} F et du moral !");
+                Feelings.Feel("reve");
+                Notify($"Souhait réalisé : {wish.Text}. +{wish.Joy} bonheur{(wish.Reward > 0 ? $" et {wish.Reward} F" : "")}.");
             }
             FillWishes(gone);
+            Dreams.Update();
         }
+
+        /// <summary>Un événement fait naître un souhait : il passe devant, à la place du souhait ordinaire le moins avancé.</summary>
+        internal void Inspire(string id)
+        {
+            Wish wish = Wish.Find(id);
+            if (!isOnline || wish.CanCome != null && !wish.CanCome(this)) return;
+            if (wishes.Exists(active => active.Wish == wish) || wishes.FindAll(active => active.Wish.IsBorn).Count >= Wish.MaxBorn) return;
+            if (wishes.Count >= Wish.MaxActive)
+            {
+                ActiveWish least = null;
+                foreach (ActiveWish active in wishes)
+                    if (!active.Wish.IsBorn && !active.Wish.ComesFirst && (least == null || active.Share < least.Share)) least = active;
+                if (least == null) return;
+                wishes.Remove(least);
+            }
+            wishes.Insert(0, new ActiveWish { Wish = wish });
+        }
+
+        /// <summary>Un appareil ne marche plus à la maison.</summary>
+        internal bool HasBreakdown => furniture.Exists(item => item.IsBroken);
 
         void FillWishes(string avoid)
         {
@@ -278,11 +335,14 @@ namespace SimsBabi.Core
             }
         }
 
-        /// <summary>Annonce une action qui peut faire avancer un souhait.</summary>
+        /// <summary>Annonce une action qui peut faire avancer un souhait ou donner une émotion.</summary>
         public void Report(string deed, int amount = 1)
         {
             foreach (ActiveWish active in wishes)
                 if (active.Wish.Deed == deed) active.Done = Math.Min(active.Wish.Target, active.Done + amount);
+            Dreams.OnDeed(deed, amount);
+            // En dernier : une émotion peut faire naître un souhait, que cette action-ci ne doit pas faire avancer.
+            Feelings.OnDeed(deed);
         }
 
         /// <summary>Abandonne un souhait ; un autre prend sa place. « Trouver un travail » reste tant qu'il n'y a pas de travail.</summary>
@@ -294,13 +354,29 @@ namespace SimsBabi.Core
             FillWishes(id);
         }
 
+        // ---------------------------------------------------------------- Caractère
+
+        /// <summary>Choisit les trois traits, une seule fois. Faux si la liste ne va pas ou s'ils sont déjà choisis.</summary>
+        /// <param name="ids">Identifiants séparés par des virgules.</param>
+        public bool ChooseTraits(string ids)
+        {
+            List<Trait> traits = Traits.AreChosen ? null : Traits.Parse(ids);
+            if (traits == null) return false;
+            Traits.Set(traits);
+            return true;
+        }
+
+        public void SetFree(bool isFree) => IsFree = isFree;
+
         void ScheduleNextEvent() =>
             nextEventAt = Clock.TotalMinutes + GameClock.MinutesPerDay * (0.8 + Random.NextDouble());
+
+        bool IsAvailable => Player.State != SimState.Away && !Player.IsAsleep;
 
         void TryStartEvent()
         {
             float hour = Clock.HourOfDay;
-            if (hour < 8f || hour > 21f || Player.State == SimState.Away || Player.IsAsleep) return;
+            if (hour < 8f || hour > 21f || !IsAvailable) return;
             StartEvent(LifeEvents.Pick(this, lastEventId));
         }
 
@@ -331,10 +407,12 @@ namespace SimsBabi.Core
             needs[NeedType.Fun] += choice.Fun;
             needs[NeedType.Social] += choice.Social;
             Provisions += choice.Provisions;
+            // Avant l'effet : une fois mariés ou réconciliés, il ne saurait plus de qui l'on parle.
+            string result = Quarter.Fill(choice.Result);
             choice.Effect?.Invoke(this);
             PendingEvent = null;
             ScheduleNextEvent();
-            Notify(choice.Result);
+            if (result.Length > 0) Notify(result);
             return true;
         }
 
@@ -405,6 +483,8 @@ namespace SimsBabi.Core
         void LeaveHome()
         {
             if (!HasHome) return;
+            bool wasInDeal = isInDeal;
+            isInDeal = true;
             if (IsStaying) LoseMainHome();
             else
             {
@@ -418,6 +498,7 @@ namespace SimsBabi.Core
             Debt = Deposit = UnpaidMonths = Rent = HomePrice = 0;
             IsOwner = false;
             ForgetExtension();
+            if (!wasInDeal) EndDeal();
         }
 
         /// <summary>Tout le monde s'arrête et les invités partent, avant de changer de logement.</summary>
@@ -593,6 +674,7 @@ namespace SimsBabi.Core
             TryPay(job.ExamFee, "Concours");
             lastExamDay = Clock.Day;
             if (Random.NextDouble() < ExamChance) return true;
+            Feelings.Fail("concours");
             Notify("Concours raté. Retente demain ; un diplôme plus élevé aide.");
             return false;
         }
@@ -660,13 +742,16 @@ namespace SimsBabi.Core
                 Notify("Trop de fatigue pour aller travailler aujourd'hui.");
                 return;
             }
+            workBonus = Job.IsIllegal ? 0 : Feelings.WorkBonus;
             Player.LeaveForWork((Job.EndHour - hour) * 60f + CommuteMinutes);
         }
 
         internal void OnWorkDayDone()
         {
             if (Job == null) return;
-            int pay = PayFor(Job, JobLevel) / Job.WorkDaysPerMonth;
+            int pay = PayFor(Job, JobLevel) / Job.WorkDaysPerMonth, bonus = pay / 100 * workBonus;
+            workBonus = 0;
+            pay += bonus;
             if (Job.IsIllegal) EarnDirty(pay);
             else if (Job.PaidDaily) ReceivePay(pay);
             else unpaidPay += pay;
@@ -681,7 +766,8 @@ namespace SimsBabi.Core
                 Report(Wish.Deeds.GotRaise);
                 Notify($"Augmentation ! {PayFor(Job, JobLevel)} F par mois");
             }
-            else if (Job.PaidDaily) Notify($"Journée finie : +{pay} F");
+            else if (Job.PaidDaily) Notify($"Journée finie : +{pay} F" + (bonus > 0 ? $", dont {bonus} F parce que tu as bien travaillé." : ""));
+            else if (bonus > 0) Notify($"Tu as bien travaillé : +{bonus} F sur ton salaire.");
 
             if (Job.IsIllegal) Law.Commit(Job);
             Law.CheckAtWork(isOnline);
@@ -710,9 +796,14 @@ namespace SimsBabi.Core
             return Player.Command(SimOrder.Do(activity));
         }
 
-        internal void OnActivityDone(Activity activity)
+        /// <param name="company">Voisin retrouvé sur place, ou null.</param>
+        internal void OnActivityDone(Activity activity, Neighbour company = null)
         {
             activity.ApplyTo(Player.Needs);
+            if (company != null) Neighbours.OnOuting(company);
+            if (activity.Id == "marche") Quarter.Cross(Spot.Market);
+            if (activity.Id == Topic.Outing) Quarter.Cross(Spot.Maquis, company);
+            if (activity.IsHabit) Feelings.Feel("habitude");
             Report(activity.Id);
             Provisions += activity.Provisions;
             if (!activity.IsLesson || Study == null || ++LessonsDone < Study.Lessons) return;
@@ -732,6 +823,7 @@ namespace SimsBabi.Core
             dish.ApplyTo(Player.Needs);
             Report(dish.Id);
             if (!dish.IsDrink) Report("maquis");
+            Quarter.Cross(Spot.Maquis);
             return true;
         }
 
@@ -740,6 +832,13 @@ namespace SimsBabi.Core
         {
             Player.Needs[NeedType.Social] += TableSocialPerHour * minutes / 60f;
             Player.Needs[NeedType.Fun] += TableFunPerHour * minutes / 60f;
+        }
+
+        /// <summary>Un salut ou une danse, rendus par un autre joueur.</summary>
+        public void ShareGesture()
+        {
+            Player.Needs[NeedType.Social] += SharedGestureSocial;
+            Feelings.Feel("ensemble");
         }
 
         public bool BuyGas()
@@ -799,7 +898,7 @@ namespace SimsBabi.Core
             float hour = Clock.HourOfDay;
             if (Guest != null)
             {
-                if (hour >= GuestLeaves || hour < GuestArrives || !Player.IsHome) RemoveGuest();
+                if (Clock.TotalMinutes >= guestLeavesAt || !Player.IsHome) RemoveGuest();
                 return;
             }
             if (lastGuestDay == Clock.Day || hour < GuestArrives || hour >= GuestLeaves - 1f) return;
@@ -807,13 +906,21 @@ namespace SimsBabi.Core
             lastGuestDay = Clock.Day;
             if (Random.NextDouble() < 0.4) return;
 
-            string name = NeighbourNames[Random.Next(NeighbourNames.Length)];
-            if (name == Player.Name || !Grid.IsFree(HomeTemplate.Entrance)) return;
-            Guest = new SimAgent(this, name, HomeTemplate.Entrance, true);
+            Bond visitor = Neighbours.Visitor();
+            if (visitor != null) Receive(visitor, false);
+        }
+
+        /// <summary>Un voisin entre. Faux si l'entrée est prise.</summary>
+        internal bool Receive(Bond bond, bool isInvited)
+        {
+            if (!Grid.IsFree(HomeTemplate.Entrance)) return false;
+            Guest = new SimAgent(this, bond.Neighbour.Name, HomeTemplate.Entrance, true);
+            guestLeavesAt = Clock.TotalMinutes + (isInvited ? InvitedMinutes : (GuestLeaves - Clock.HourOfDay) * 60);
             sims.Add(Guest);
             PoseVersion++;
             SimsChanged?.Invoke();
-            Notify($"{name} passe te saluer.");
+            Neighbours.Greet(bond, isInvited);
+            return true;
         }
 
         void RemoveGuest()
@@ -895,7 +1002,7 @@ namespace SimsBabi.Core
             }
             if (!furniture.Contains(item)) return false;
             TakeAway(item);
-            Earn(item.Definition.ResaleValue);
+            EarnSale(item.Definition.ResaleValue, item.Definition.Name);
             Remember(new Edit { Item = item, IsSale = true });
             return true;
         }
@@ -994,38 +1101,58 @@ namespace SimsBabi.Core
             return TrySpend(amount - fromWave);
         }
 
-        /// <summary>Le plus que l'on porte en liquide sur soi. La Vague, elle, n'a pas de limite.</summary>
+        /// <summary>Le plus que l'on porte en espèces sur soi ; le surplus est perdu. La Vague, elle, n'a pas de limite.</summary>
         public const int CashLimit = 1000000;
         public int CashRoom => Math.Max(0, (isInDeal ? int.MaxValue : CashLimit) - Money);
 
         /// <summary>Le temps d'un déménagement : la caution rendue sert à payer l'entrée, même au-delà de la limite.</summary>
         bool isInDeal;
 
-        /// <summary>Argent gagné sans place pour le porter ni compte La Vague : il attend, rien n'est perdu.</summary>
+        /// <summary>Le prix d'une vente, sans place pour le porter ni compte La Vague : il attend l'un ou l'autre.</summary>
         int waitingCash;
 
-        /// <summary>De l'argent honnête. Ce qui dépasse la limite va sur La Vague.</summary>
+        /// <summary>Espèces perdues que le joueur ne sait pas encore, et l'heure où on peut le redire.</summary>
+        int lostCash;
+        double nextLossNotice;
+        const double LossNoticeMinutes = 60;
+
+        /// <summary>Des espèces honnêtes. Ce qui dépasse la limite est perdu : il faut déposer avant, dans une agence La Vague.</summary>
         public void Earn(int amount)
         {
-            int kept = Math.Min(amount, CashRoom), over = amount - kept;
+            int kept = Math.Min(amount, CashRoom);
             Money += kept;
-            if (over == 0) return;
-            if (Wave.IsOpen) Wave.AddOverflow(over);
-            else
-            {
-                if (waitingCash == 0) Notify($"Tu portes déjà {Francs.Of(CashLimit)}. Le reste t'attend : ouvre un compte La Vague ou fais de la place.");
-                waitingCash += over;
-            }
+            if (kept == amount) return;
+            lostCash += amount - kept;
+            if (Clock.TotalMinutes < nextLossNotice) return;
+            Notify($"Tu portes déjà {Francs.Of(CashLimit)} : {Francs.Of(lostCash)} perdus. Dépose tes espèces dans une agence La Vague.");
+            lostCash = 0;
+            nextLossNotice = Clock.TotalMinutes + LossNoticeMinutes;
         }
 
-        /// <summary>Le déménagement est payé : ce qui dépasse la limite part sur La Vague.</summary>
+        /// <summary>Une vente ou un remboursement : en espèces si elles tiennent sur soi, sinon payé en entier sur La Vague.</summary>
+        public void EarnSale(int amount, string label)
+        {
+            if (amount <= CashRoom) Earn(amount);
+            else if (Wave.IsOpen) Wave.ReceivePot(amount, label);
+            else Hold(amount);
+        }
+
+        void Hold(int amount)
+        {
+            int kept = Math.Min(amount, CashRoom);
+            Money += kept;
+            if (waitingCash == 0) Notify($"Tu portes déjà {Francs.Of(CashLimit)}. Le reste de la vente t'attend : ouvre un compte La Vague.");
+            waitingCash += amount - kept;
+        }
+
+        /// <summary>Le logement est rendu ou vendu : ce qui dépasse la limite est payé sur La Vague.</summary>
         void EndDeal()
         {
             isInDeal = false;
             int over = Money - CashLimit;
             if (over <= 0) return;
             TakeCash(over, 0);
-            Earn(over);
+            EarnSale(over, "Ancien logement");
         }
 
         /// <summary>De l'argent illégal. Ce qu'on ne peut pas porter est perdu : aucun compte ne le prendrait.</summary>
@@ -1043,7 +1170,7 @@ namespace SimsBabi.Core
             if (waitingCash == 0 || CashRoom == 0 && !Wave.IsOpen) return;
             int amount = Wave.IsOpen ? waitingCash : Math.Min(waitingCash, CashRoom);
             waitingCash -= amount;
-            Earn(amount);
+            EarnSale(amount, "Vente en attente");
         }
 
         internal void Store(int meals) => Provisions += meals;
@@ -1052,7 +1179,7 @@ namespace SimsBabi.Core
         internal void TakeBack(int amount, int dirty)
         {
             EarnDirty(dirty);
-            Earn(amount - dirty);
+            EarnSale(amount - dirty, "Remboursement");
         }
 
         /// <summary>Le salaire arrive là où le joueur l'a choisi.</summary>
@@ -1138,7 +1265,7 @@ namespace SimsBabi.Core
                 communeId = HasHome ? Commune.Id : "", housing = (int)Housing, homeParts = (int)Parts, rent = Rent, deposit = Deposit,
                 debt = Debt, unpaidMonths = UnpaidMonths, monthsPaid = MonthsPaid,
                 jobId = Job != null ? Job.Id : "", jobLevel = JobLevel, daysWorked = DaysWorked, unpaidPay = unpaidPay,
-                tontine = Tontine, friendship = Friendship, persona = Persona.Id,
+                tontine = Tontine, persona = Persona.Id,
                 lastEventId = lastEventId ?? "", nextEventAt = nextEventAt, blackoutDay = blackoutDay,
                 pendingEventId = PendingEvent != null ? PendingEvent.Id : "",
                 lastWorkDay = Player.LastWorkDay, lastGuestDay = lastGuestDay, eventExpiresAt = eventExpiresAt
@@ -1156,6 +1283,13 @@ namespace SimsBabi.Core
             Skills.SaveTo(data);
             Pastimes.SaveTo(data);
             Garden.SaveTo(data);
+            Feelings.SaveTo(data);
+            Dreams.SaveTo(data);
+            Neighbours.SaveTo(data);
+            Quarter.SaveTo(data);
+            data.traits = Traits.Ids;
+            data.isPassive = !IsFree;
+            data.workBonus = workBonus;
             data.dirtyMoney = DirtyMoney;
             data.waitingCash = waitingCash;
             data.homeOpen = IsHomeOpen;
@@ -1198,7 +1332,9 @@ namespace SimsBabi.Core
             };
             world.ShowLife(data);
             world.ShowPhone(data);
+            world.ShowNeighbours(data);
             world.waitingCash = data.waitingCash;
+            world.workBonus = data.workBonus;
             world.ShowBag(data);
             world.ShowHome(data);
             world.ForgetEdits();
@@ -1237,8 +1373,11 @@ namespace SimsBabi.Core
             Job = Job.Find(data.jobId);
             JobLevel = data.jobLevel;
             Tontine = data.tontine ?? new Tontine();
-            Friendship = data.friendship;
             Persona = Persona.Find(data.persona);
+            Traits.Set(Traits.Parse(data.traits));
+            IsFree = !data.isPassive;
+            Feelings.LoadFrom(data);
+            Dreams.LoadFrom(data);
             Law.LoadFrom(data);
             Hospital.LoadFrom(data);
             Garage.LoadFrom(data);
@@ -1264,6 +1403,13 @@ namespace SimsBabi.Core
         {
             Phone.LoadFrom(data);
             Wave.LoadFrom(data);
+        }
+
+        /// <summary>Reprend les relations avec les voisins, et la vie du quartier.</summary>
+        public void ShowNeighbours(SaveData data)
+        {
+            Quarter.LoadFrom(data);
+            Neighbours.LoadFrom(data);
         }
 
         /// <summary>Reprend le sac, les reçus et la garde-robe.</summary>

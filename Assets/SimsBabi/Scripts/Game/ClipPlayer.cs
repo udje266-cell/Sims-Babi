@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using SimsBabi.Core.Online;
 using UnityEngine;
 using UnityEngine.Animations;
 using UnityEngine.Playables;
@@ -14,6 +15,7 @@ namespace SimsBabi.Game
         PlayableGraph graph;
         AnimationMixerPlayable mixer;
         int current;
+        BodyGesture gestures;
 
         public Transform Body { get; }
 
@@ -62,6 +64,13 @@ namespace SimsBabi.Game
             float weight = Mathf.MoveTowards(mixer.GetInputWeight(index), index == current ? 1f : 0f, FadePerSecond * seconds);
             mixer.SetInputWeight(index, weight);
             return weight;
+        }
+
+        /// <summary>Ajoute un geste par-dessus l'animation en cours.</summary>
+        public void Perform(Gesture gesture)
+        {
+            if (gestures == null) gestures = BodyGesture.Add(Body);
+            gestures.Play(gesture);
         }
 
         public void Dispose()

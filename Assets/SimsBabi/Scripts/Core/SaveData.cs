@@ -54,6 +54,48 @@ namespace SimsBabi.Core
             public int done;
         }
 
+        [Serializable]
+        public sealed class FeelingState
+        {
+            public string id;
+
+            /// <summary>Minutes de jeu qui restent.</summary>
+            public float minutes;
+        }
+
+        /// <summary>Relation avec un voisin (voir Bond). Un souvenir = rang du sujet fois deux, plus 1 s'il est bon.</summary>
+        [Serializable]
+        public sealed class BondState
+        {
+            public string id;
+            public float friendship;
+            public int known, calmDay, invitedDay = -1, saidDay = -1, said;
+            public bool hasMet;
+            public List<int> memories = new List<int>();
+        }
+
+        /// <summary>La vie du quartier (voir Quarter). Les voisins, les métiers et les causes de dispute y sont par leur rang.</summary>
+        [Serializable]
+        public sealed class QuarterState
+        {
+            public int[] trades = { }, tradeDays = { }, spouses = { }, ties = { };
+            public List<FeudState> feuds = new List<FeudState>();
+            public List<NewsState> news = new List<NewsState>();
+            public int groom = -1, bride = -1, weddingDay, lastWeddingDay, away, unread, crossedDay = -1, askA = -1, askB = -1, askReason, askDay;
+        }
+
+        [Serializable]
+        public sealed class FeudState
+        {
+            public int a, b, reason;
+        }
+
+        [Serializable]
+        public sealed class NewsState
+        {
+            public int day, kind, a, b, detail;
+        }
+
         /// <summary>Compte La Vague (voir Wave).</summary>
         [Serializable]
         public sealed class WaveState
@@ -106,7 +148,20 @@ namespace SimsBabi.Core
         /// <summary>Part du liquide gagnée illégalement.</summary>
         public int dirtyMoney;
 
-        /// <summary>Gagné, mais sans place pour le porter.</summary>
+        /// <summary>Les trois traits, séparés par des virgules, ou vide tant qu'ils ne sont pas choisis (voir Traits).</summary>
+        public string traits = "";
+        /// <summary>Le personnage ne fait rien de lui-même, sauf en cas de besoin pressant.</summary>
+        public bool isPassive;
+        public List<FeelingState> feelings = new List<FeelingState>();
+        public int workBonus;
+
+        /// <summary>Le rêve en cours ou vide, où en sont ses trois pas, ceux déjà vécus, puis le bonheur et ses avantages (voir Dreams).</summary>
+        public string dream = "";
+        public int[] dreamSteps = new int[Dream.StepCount];
+        public List<string> dreamsLived = new List<string>(), perks = new List<string>();
+        public int joy, treatDay = -1;
+
+        /// <summary>Reste d'une vente, sans place pour le porter ni compte La Vague.</summary>
         public int waitingCash;
         /// <summary>Porte ouverte aux amis, puis lit et douche prêtés.</summary>
         public bool homeOpen = true, lendsBedAndShower;
@@ -162,7 +217,11 @@ namespace SimsBabi.Core
         public int hospitalDebt, hospitalPaid;
         public bool isWakingUp;
         public Tontine tontine;
+
+        /// <summary>L'unique jauge du quartier, avant les huit voisins ; elle ne sert plus qu'à reprendre une ancienne partie.</summary>
         public float friendship;
+        public List<BondState> bonds = new List<BondState>();
+        public QuarterState quarter = new QuarterState();
         public string persona;
         public List<WishState> wishes = new List<WishState>();
         public string lastEventId, pendingEventId;
@@ -184,6 +243,8 @@ namespace SimsBabi.Core
         /// <summary>Absence en cours : "", "travail" ou l'identifiant d'une activité.</summary>
         public string away = "";
         public float awayMinutes;
+        /// <summary>Voisin retrouvé au maquis, ou vide.</summary>
+        public string awayWith = "";
 
         public List<Item> furniture = new List<Item>();
         public List<Wall> walls = new List<Wall>();
