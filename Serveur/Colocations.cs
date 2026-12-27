@@ -91,7 +91,7 @@ namespace SimsBabi.Server
             Save(friend);
             player.Notify($"Proposition envoyée à {friend.Name} : {Francs.Of(friend.FlatInviteShare)} par mois.");
             Player online = players.GetValueOrDefault(id);
-            online?.Notify($"{me.Name} te propose d'habiter ensemble : {Francs.Of(friend.FlatInviteShare)} par mois. Réponds dans Amis, puis Porte.");
+            online?.Notify($"{me.Name} te propose d'habiter ensemble : {Francs.Of(friend.FlatInviteShare)} par mois. Réponds chez toi, dans Amis, puis Porte.");
             SendFlat(online);
         }
 

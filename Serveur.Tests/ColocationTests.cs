@@ -11,7 +11,7 @@ namespace SimsBabi.Server.Tests
     {
         const double FlatMonth = GameClock.DaysPerMonth * 3600.0;
 
-        static void Equip(Phone phone, int wave = 200000)
+        static void GiveWave(Phone phone, int wave = 200000)
         {
             phone.World.EarnSale(900000, "Test");
             phone.World.Phone.BuyHandset(Handset.All[0]);
@@ -23,8 +23,8 @@ namespace SimsBabi.Server.Tests
         (Phone Host, Phone Tenant) Friends()
         {
             Phone aya = Join("Aya"), koffi = JoinStreet("Koffi");
-            Equip(aya);
-            Equip(koffi);
+            GiveWave(aya);
+            GiveWave(koffi);
             aya.World.EarnSale(3000000, "Test");
             Do(aya, ActionKind.MoveHome, "yopougon", (int)HousingType.ThreeRooms);
             Assert.That(aya.World.Household.FreeBeds, Is.EqualTo(1));
@@ -241,6 +241,8 @@ namespace SimsBabi.Server.Tests
         {
             (Phone aya, Phone koffi) = Flatmates();
             int share = aya.Player.Account.Flat.Share;
+            // De quoi payer aussi son propre loyer pendant dix mois de jeu.
+            koffi.World.Wave.ReceivePot(5000000, "Test");
             Account tenant = koffi.Player.Account;
             server.Disconnect(koffi.Player, koffi);
             Wait(600);
