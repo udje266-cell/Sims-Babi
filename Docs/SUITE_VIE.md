@@ -82,7 +82,7 @@ Choix faits, que le créateur peut changer :
 
 ## Reste de l'étape 4
 
-Croiser les voisins **dans la rue** : à faire après la réunion, sur les nouveaux quartiers. `Quarter.WhereIs` dit déjà où ils sont ; `StreetCrowd` et `Passers` dessinent les passants.
+Croiser les voisins **dans la rue** : écrit et testé, pas encore vu à l'écran. Dans la commune du joueur, ils se tiennent devant les étals quand ils sont au marché, devant un maquis le soir, et se promènent quand ils sont libres (`Strolls`). On s'approche, on touche leur prénom, et on leur parle : blague, nouvelles, compliment, cadeau ou excuses, une fois par jour chacun, comme à la maison.
 
 ## À coder ensuite
 

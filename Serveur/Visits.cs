@@ -124,6 +124,18 @@ namespace SimsBabi.Server
             if (other != null && other != BodyOf(player)) Order(player, SimOrder.TalkTo(other));
         }
 
+        /// <summary>Parle à un voisin croisé dans la rue de sa commune. Lui aussi doit y être, et assez près.</summary>
+        void SayInStreet(Player player, Neighbour neighbour, Topic topic)
+        {
+            World world = player.Account.World;
+            Bond bond = neighbour == null ? null : world.Neighbours.Find(neighbour.Id);
+            if (bond == null || player.Car != null || player.District?.Commune.Id != world.StreetId) return;
+            player.Walk.At(Now, out MapPoint mine, out _);
+            if (!Strolls.At(world, neighbour, Now, out MapPoint place, out _, out _) || StreetMap.Distance(mine, place) > Strolls.TalkMeters) player.Notify($"{neighbour.Name} est déjà loin.");
+            else if (player.IsChased) player.Notify("La police te suit : ce n'est pas le moment.");
+            else world.Neighbours.SayOutside(bond, topic);
+        }
+
         /// <summary>L'habitant a déménagé ou perdu son logement : ses visiteurs se retrouvent dehors.</summary>
         void TickVisits()
         {
