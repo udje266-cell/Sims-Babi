@@ -41,6 +41,7 @@ namespace SimsBabi.Game
         readonly Text hint, buildMoney;
         readonly LifeCard life;
         readonly CharacterPanel character;
+        readonly DreamPanel dream;
         readonly NeighbourPanel neighbour;
         readonly Sheet sheet;
         readonly WishList wishes;
@@ -81,14 +82,14 @@ namespace SimsBabi.Game
             life = new LifeCard(live, Protocol.FirstName(world.Player.Name), face, isCompact, () => friends.Toggle(), ShowCharacter, () => client.Do(ActionKind.CancelOrders));
             purse = new Purse(live, sheet.ShowBudget);
             stars = new WantedStars(live, new Vector2(0.5f, 1f), new Vector2(0f, -16f));
-            wishes = new WishList(live, world, id => client.Do(ActionKind.DropWish, id));
+            wishes = new WishList(live, world, id => client.Do(ActionKind.DropWish, id), ShowDream);
 
             dock = Ui.Dock(live, 1f, -Ui.Margin, isNarrow ? 6 : 7);
             Ui.DockButton(dock, 0, "Travail", "travail", sheet.ShowJobs);
             unread = StreetHud.AddUnread(Ui.DockButton(dock, 1, "Mobile", "telephone", onPhone));
             Ui.DockButton(dock, 2, "Sorties", "sortie", sheet.ShowActivities);
             Ui.DockButton(dock, 3, "Meubler", "meuble", () => builder.SetActive(true));
-            Ui.DockButton(dock, 4, "Sac", "courses", () => { closet.Close(); character.Close(); neighbour.Close(); bag.Toggle(); });
+            Ui.DockButton(dock, 4, "Sac", "courses", () => { closet.Close(); character.Close(); dream.Close(); neighbour.Close(); bag.Toggle(); });
             if (!isNarrow) Ui.DockButton(dock, 5, "Tenue", "garderobe", OpenCloset);
             Ui.DockButton(dock, isNarrow ? 5 : 6, "Rue", "carte", () => client.Do(ActionKind.GoOut));
 
@@ -122,6 +123,7 @@ namespace SimsBabi.Game
             repair = new RepairScreen(live, client);
             garden = new GardenScreen(live, client);
             character = new CharacterPanel(live, client);
+            dream = new DreamPanel(live, client);
             neighbour = new NeighbourPanel(live, client, shapes, onReaction);
 
             // Aménagement : outils en haut, catalogue en bas, le terrain reste libre au milieu.
@@ -164,7 +166,18 @@ namespace SimsBabi.Game
             closet.Close();
             chat.Root.SetActive(false);
             neighbour.Close();
+            dream.Close();
             character.Toggle();
+        }
+
+        void ShowDream()
+        {
+            bag.Close();
+            closet.Close();
+            chat.Root.SetActive(false);
+            neighbour.Close();
+            character.Close();
+            dream.Toggle();
         }
 
         /// <summary>Le joueur touche le voisin de passage : sa fiche, et ce qu'on peut lui dire.</summary>
@@ -173,6 +186,7 @@ namespace SimsBabi.Game
             bag.Close();
             closet.Close();
             character.Close();
+            dream.Close();
             chat.Root.SetActive(false);
             neighbour.Open(guest);
         }
@@ -180,6 +194,7 @@ namespace SimsBabi.Game
         void OpenCloset()
         {
             character.Close();
+            dream.Close();
             neighbour.Close();
             bag.Close();
             closet.Toggle();
@@ -349,7 +364,9 @@ namespace SimsBabi.Game
             stars.Tick(world.Law);
             life.Tick(world.Player, friends.HasRequest);
             life.ShowFeeling(world, client.Look.Sex == 0);
-            character.Tick(!builder.Active && !sheet.IsOpen && world.PendingEvent == null);
+            bool isFree = !builder.Active && !sheet.IsOpen && world.PendingEvent == null;
+            character.Tick(isFree);
+            dream.Tick(isFree && !character.IsOpen && !neighbour.IsOpen);
             neighbour.Tick();
             // Sa fiche prend la place des boutons du bas.
             dock.gameObject.SetActive(!neighbour.IsOpen);

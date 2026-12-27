@@ -128,6 +128,12 @@ namespace SimsBabi.Core
         public List<FeelingState> feelings = new List<FeelingState>();
         public int workBonus;
 
+        /// <summary>Le rêve en cours ou vide, où en sont ses trois pas, ceux déjà vécus, puis le bonheur et ses avantages (voir Dreams).</summary>
+        public string dream = "";
+        public int[] dreamSteps = new int[Dream.StepCount];
+        public List<string> dreamsLived = new List<string>(), perks = new List<string>();
+        public int joy, treatDay = -1;
+
         /// <summary>Reste d'une vente, sans place pour le porter ni compte La Vague.</summary>
         public int waitingCash;
         /// <summary>Porte ouverte aux amis, puis lit et douche prêtés.</summary>

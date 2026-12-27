@@ -48,6 +48,9 @@ namespace SimsBabi.Core
 
         public string LevelLabel => (Neighbour.IsWoman ? Feminine : Labels)[(int)Level];
 
+        /// <summary>Jour de la dernière vraie discussion, ou -1.</summary>
+        internal int LastDay => saidDay;
+
         public bool IsUpsetOn(int day) => day < CalmDay;
         public bool HasSaid(Topic topic, int day) => saidDay == day && (said & 1 << Topic.IndexOf(topic)) != 0;
 
@@ -169,6 +172,21 @@ namespace SimsBabi.Core
             }
         }
 
+        /// <summary>Voisins dont on a fait la connaissance.</summary>
+        public int MetCount => bonds.FindAll(bond => bond.HasMet).Count;
+
+        internal bool HasSeen(Bond bond) => bond.LastDay == Today;
+
+        /// <summary>Un ami que l'on n'a pas vu depuis longtemps.</summary>
+        internal bool IsMissed(Bond bond) => bond.Level >= BondLevel.Friend && bond.HasMet && !IsUpset(bond) && Today - bond.LastDay >= Wish.MissedDays;
+
+        /// <summary>Le premier ami perdu de vue lui revient en tête.</summary>
+        internal void NewDay()
+        {
+            Bond missed = bonds.Find(IsMissed);
+            if (missed != null) world.Inspire(Wish.Miss(missed.Neighbour));
+        }
+
         public Bond Find(string id) => bonds.Find(bond => bond.Neighbour.Id == id);
         internal Bond Of(SimAgent guest) => bonds.Find(bond => bond.Neighbour.Name == guest.Name);
 
@@ -230,8 +248,13 @@ namespace SimsBabi.Core
             if (world.Random.NextDouble() < ChanceOf(bond, topic, fit, likeness))
             {
                 float points = topic.Points * (topic.IsHarsh ? 1f : 1f + PerLikenessGain * Math.Max(-2, Math.Min(2, likeness)));
+                if (points > 0f) points *= world.Dreams.Friendship;
                 bond.Grow(points);
-                if (topic.Id == Topic.Sorry) bond.Forgive();
+                if (topic.Id == Topic.Sorry)
+                {
+                    world.Report(Wish.PardonOf(bond.Neighbour));
+                    bond.Forgive();
+                }
                 bond.Remember(topic, true);
                 world.Feelings.Feel(topic.Joy);
                 if (topic.Deed.Length > 0) world.Report(topic.Deed);
@@ -246,6 +269,7 @@ namespace SimsBabi.Core
                 if (topic.IsHarsh) bond.Upset(Today + UpsetDays);
                 world.Feelings.Fail(topic.IsHarsh ? "dispute" : "gene");
                 world.Notify($"{name} {topic.Bad} {Signed(points)}");
+                if (topic.IsHarsh) world.Inspire(Wish.ReconcileWith(bond.Neighbour));
             }
             else
             {

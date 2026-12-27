@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 22;
+        public const int Version = 24;
         public const int MaxPacketBytes = 16 * 1024;
         /// <summary>Longueur du prénom, et du nom de famille.</summary>
         public const int MaxNameLength = 14;
@@ -263,6 +263,10 @@ namespace SimsBabi.Core.Online
         CallNeighbour, InviteNeighbour, MeetNeighbour,
         /// <summary>Text = joueur de la même rue, Number = geste (Gesture) : saluer ou danser.</summary>
         MakeGesture,
+        /// <summary>Text = l'un des rêves que le caractère propose (Dream).</summary>
+        ChooseDream,
+        /// <summary>Text = avantage payé en bonheur (Perk).</summary>
+        TakePerk,
     }
 
     /// <summary>Un geste du corps. Les joueurs s'adressent les deux premiers ; les voisins rient ou se ferment.</summary>
@@ -488,7 +492,18 @@ namespace SimsBabi.Core.Online
             foreach (SaveData.Item item in broken) Add(Protocol.Encode(item.At()));
             Add((byte)data.wishes.Count);
             foreach (SaveData.WishState wish in data.wishes) Add(wish.id).Add(wish.done);
-            return AddFeelings(data);
+            return AddFeelings(data).AddDreams(data);
+        }
+
+        PacketWriter AddDreams(SaveData data)
+        {
+            Add((byte)(Dream.IndexOf(Dream.Find(data.dream)) + 1));
+            foreach (int done in data.dreamSteps) Add(done);
+            Add((byte)data.dreamsLived.Count);
+            foreach (string id in data.dreamsLived) Add((byte)Dream.IndexOf(Dream.Find(id)));
+            Add(data.joy).Add(data.treatDay).Add((byte)data.perks.Count);
+            foreach (string id in data.perks) Add((byte)Perk.IndexOf(Perk.Find(id)));
+            return this;
         }
 
         /// <summary>Traits et émotions, en peu d'octets : la vie part quatre fois par seconde.</summary>
@@ -749,7 +764,19 @@ namespace SimsBabi.Core.Online
             }
             for (int count = Byte(); count > 0; count--) data.wishes.Add(new SaveData.WishState { id = Text(), done = Int() });
             ReadFeelings(data);
+            ReadDreams(data);
             return data;
+        }
+
+        void ReadDreams(SaveData data)
+        {
+            int dream = Byte();
+            data.dream = dream > 0 ? Dream.All[dream - 1].Id : "";
+            for (int i = 0; i < Dream.StepCount; i++) data.dreamSteps[i] = Int();
+            for (int count = Byte(); count > 0; count--) data.dreamsLived.Add(Dream.All[Byte()].Id);
+            data.joy = Int();
+            data.treatDay = Int();
+            for (int count = Byte(); count > 0; count--) data.perks.Add(Perk.All[Byte()].Id);
         }
 
         void ReadFeelings(SaveData data)

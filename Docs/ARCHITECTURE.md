@@ -30,6 +30,20 @@ Les morceaux sont préparés par `Outils/Uma` (voir son LISEZMOI).
 Le persona choisi à la création pèse sur le tirage : ses deux thèmes reviennent cinq et trois fois plus souvent, et ceux des traits un peu plus (`Wishes.cs`).
 Le serveur tire les souhaits, compte ce qui est fait (`World.Report`) et verse la récompense. Le téléphone affiche et peut demander à en changer un.
 
+Certains souhaits ne sont jamais tirés : ils naissent d'un événement (`World.Inspire`), passent devant et prennent la place du souhait ordinaire le moins avancé. Deux au plus à la fois. `Wish.ByFeeling` relie une émotion à son souhait ; une dispute, une panne, un impayé et un ami perdu de vue les appellent directement. Quand `CanCome` devient faux, le souhait s'efface sans récompense.
+
+## Rêve de vie
+
+`Core/Dream.cs` : douze rêves, chacun en trois pas. Un pas se compte (`Deed`, annoncé à `World.Report`) ou se constate (`Measure`), et reste acquis une fois franchi. `Dreams.Proposals` en propose trois selon le persona et les traits, de thèmes différents ; le calcul ne dépend que de la partie, donc le téléphone et le serveur trouvent les mêmes.
+
+- Chaque souhait, chaque pas (40) et chaque rêve (150) donnent du bonheur. Les pas déjà vrais au moment du choix ne rapportent rien : changer de rêve n'enrichit pas.
+- Le bonheur achète des avantages (`Perk`), pour toujours, sauf « Journée de rêve », qui se reprend chaque jour. Jamais d'argent en échange.
+- Un rêve réalisé en appelle un autre. Quand tous sont vécus, les plus anciens reviennent : pas de fin.
+
+Actions : `ChooseDream` et `TakePerk`. Rêves et avantages voyagent par leur rang : on ajoute à la fin. Côté jeu : `DreamPanel` et la première ligne de `WishList`.
+
+Le protocole passe à la version 24, parce que `claude/maisons-de-luxe` en est à 23 : à la réunion, il faudra davantage que la plus haute.
+
 ## Caractère et émotions
 
 `Core/Trait.cs` : 21 traits, dont huit couples de contraires. Le joueur en choisit trois, une seule fois (`World.ChooseTraits`, `ActionKind.ChooseTraits`) : à la création, ou à la première connexion pour un personnage d'avant. Un trait peut changer la vitesse d'un besoin, l'apprentissage, la durée ou la force des émotions, et le tirage des souhaits. Chacun a une habitude, une `Activity` que le joueur ne peut pas commander.

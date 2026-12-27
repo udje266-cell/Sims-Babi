@@ -79,6 +79,7 @@ namespace SimsBabi.Core
             if (score >= Delicious) world.Feelings.Feel("delice");
             else if (score >= Caught) world.Feelings.Feel("regale");
             else world.Feelings.Fail("rate");
+            if (score >= Caught) world.Report(Wish.CookedWell);
             world.Notify(score >= Delicious ? $"{recipe.Name} : un délice !" : score >= Caught ? $"{recipe.Name} : c'est bon." : $"{recipe.Name} : un peu brûlé, mais ça se mange.");
         }
 

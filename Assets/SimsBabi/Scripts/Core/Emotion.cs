@@ -78,6 +78,9 @@ namespace SimsBabi.Core
             Moment("gene", "Gêné", "Gênée", "Des mots mal choisis", "social", -4, 90),
             Moment("dispute", "Contrarié", "Contrariée", "Une dispute avec un voisin", "alerte", -9, 240),
             Moment("ensemble", "Joyeux", "Joyeuse", "Un geste partagé dans la rue", "groupe", 6, 150),
+            Moment("espoir", "Plein d'espoir", "Pleine d'espoir", "Un rêve à poursuivre", "etoile", 6, 240),
+            Moment("progres", "Motivé", "Motivée", "Un pas vers ton rêve", "etoile", 10, 360),
+            Moment("accompli", "Sur un nuage", null, "Un rêve réalisé", "etoile", 20, 1440),
         };
 
         static bool Has(World world, NeedType need, float below) => world.Player.Needs[need] < below;
@@ -151,7 +154,7 @@ namespace SimsBabi.Core
             }
         }
 
-        public float PointsOf(Emotion emotion) => emotion.IsGood ? emotion.Points : emotion.Points * world.Traits.PainPoints;
+        public float PointsOf(Emotion emotion) => emotion.IsGood ? emotion.Points : emotion.Points * world.Traits.PainPoints * world.Dreams.PainPoints;
 
         /// <summary>Ce que les émotions ajoutent à l'humeur, ou lui retirent.</summary>
         public float Points
@@ -172,9 +175,9 @@ namespace SimsBabi.Core
         /// <summary>Vitesse d'apprentissage : l'humeur, puis les traits. Un têtu ne se laisse pas ralentir.</summary>
         public float LearningOf(Skill skill)
         {
-            if (!world.Traits.AreChosen) return 1f;
+            if (!world.Traits.AreChosen) return world.Dreams.Learning;
             float mood = Spirit == Spirit.High ? HappyLearning : Spirit == Spirit.Low && !world.Traits.Has("tetu") ? SadLearning : 1f;
-            return mood * world.Traits.LearningOf(skill);
+            return mood * world.Traits.LearningOf(skill) * world.Dreams.Learning;
         }
 
         /// <summary>Prime de la journée de travail, en pour cent du salaire, fixée au départ.</summary>
@@ -187,7 +190,8 @@ namespace SimsBabi.Core
         {
             if (!Exist) return;
             Emotion emotion = Emotion.Find(id);
-            float minutes = emotion.Minutes * (emotion.IsGood ? world.Traits.JoyTime : 1f);
+            float minutes = emotion.Minutes * (emotion.IsGood ? world.Traits.JoyTime * world.Dreams.JoyTime : 1f);
+            if (Wish.ByFeeling.TryGetValue(id, out string wish)) world.Inspire(wish);
             Feeling known = moments.Find(moment => moment.Emotion == emotion);
             if (known != null)
             {

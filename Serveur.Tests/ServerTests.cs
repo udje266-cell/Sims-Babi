@@ -257,6 +257,28 @@ namespace SimsBabi.Server.Tests
         }
 
         [Test]
+        public void Dream_IsChosenAmongThree_AndShownToThePlayer()
+        {
+            Phone aya = Join("Aya");
+            Do(aya, ActionKind.MoveHome, "abobo", (int)HousingType.Studio);
+            Do(aya, ActionKind.ChooseDream, "quartier");
+            Assert.That(aya.World.Dreams.Current, Is.Null, "il faut d'abord un caractère");
+            Do(aya, ActionKind.ChooseTraits, "sociable,optimiste,drole");
+            Do(aya, ActionKind.ChooseDream, "inconnu");
+            Assert.That(aya.World.Dreams.Current, Is.Null);
+            Do(aya, ActionKind.ChooseDream, "quartier");
+            aya.World.Dreams.Gain(200);
+            Do(aya, ActionKind.TakePerk, "frais");
+            Do(aya, ActionKind.TakePerk, "inconnu");
+            Wait(1);
+            World shown = Mirror(aya);
+            Assert.That(shown.Dreams.Current.Id, Is.EqualTo("quartier"));
+            Assert.That(shown.Dreams.Has(Perk.Find("frais")));
+            Assert.That(shown.Dreams.Joy, Is.EqualTo(aya.World.Dreams.Joy));
+            Assert.That(shown.Dreams.Proposals().ConvertAll(dream => dream.Id), Is.EqualTo(aya.World.Dreams.Proposals().ConvertAll(dream => dream.Id)));
+        }
+
+        [Test]
         public void Neighbour_HearsTheTopic_AndThePlayerSeesTheBond()
         {
             Phone aya = Join("Aya");

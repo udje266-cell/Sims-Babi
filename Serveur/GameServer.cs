@@ -543,6 +543,10 @@ namespace SimsBabi.Server
                     if (!world.ChooseTraits(action.Text)) player.Notify(world.Traits.AreChosen ? "Ton caractère est déjà choisi." : "Choisis trois traits qui vont ensemble.");
                     break;
                 case ActionKind.SetAutonomy: world.SetFree(action.Value == 1); break;
+                case ActionKind.ChooseDream:
+                    if (!world.Dreams.Choose(action.Text)) player.Notify("Ce rêve n'est plus proposé.");
+                    break;
+                case ActionKind.TakePerk: world.Dreams.Take(Perk.Find(action.Text)); break;
                 case ActionKind.SayToNeighbour:
                     if (player.Host == null && player.Instance == null) world.Neighbours.Say(Topic.Find(action.Text));
                     break;

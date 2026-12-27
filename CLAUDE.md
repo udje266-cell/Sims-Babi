@@ -44,7 +44,9 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - Proposé : une vente ou un remboursement trop gros pour être porté (logement, terrain, voiture, meuble) est payé en entier sur La Vague, ou attend l'ouverture d'un compte.
 - Vie des personnages (demandé le 26 décembre 2026) : le jeu revient à l'esprit des Sims 3, en huit étapes. On garde tout ce qui existe déjà.
   - Étape 1, acceptée : trois traits par personnage, des émotions avec leur cause et leur durée, et un personnage qui suit son caractère quand on ne lui demande rien. Compilée et testée.
-  - Étape 2, acceptée : huit voisins avec un visage, un métier et un caractère. Le joueur choisit quoi leur dire, le résultat dépend des deux caractères, et chacun s'en souvient. Entre joueurs : saluer et danser. Compilée et testée. Les étapes suivantes attendent son accord.
+  - Étape 2, acceptée : huit voisins avec un visage, un métier et un caractère. Le joueur choisit quoi leur dire, le résultat dépend des deux caractères, et chacun s'en souvient. Entre joueurs : saluer et danser. Compilée et testée.
+  - Étape 3, acceptée le 27 décembre 2026 : un rêve de vie parmi trois, des souhaits nés de ce qui arrive au personnage, et des points de bonheur qui débloquent de petits avantages. Écrite, pas encore compilée. Les étapes suivantes attendent son accord.
+  - Proposé, que le créateur peut changer : les douze rêves et leurs trois pas ; les neuf avantages et leurs prix ; les souhaits d'avant gardent leur petite récompense en argent, en plus du bonheur.
   - Proposé, que le créateur peut changer : les noms, métiers et répliques des voisins ; un cadeau à 2 000 F ; un voisin fâché pendant trois jours, sauf excuses ; une ancienne partie garde au plus 40 d'amitié avec chacun.
   - Couples : avec un habitant du jeu, ou entre deux joueurs si les deux sont d'accord. À régler avant de coder l'amour : adultes seulement, avec une vérification d'âge, car des mineurs joueront.
 - Pas de fin (26 décembre 2026) : comme dans Les Sims, le jeu ne se termine pas et ne se « complète » pas. On y devient riche, et la vie continue.
@@ -122,7 +124,7 @@ Jeu mobile Android en 3D, en ligne, toujours en paysage, sous Unity 6. Une simul
 # PERSONNAGE
 - Création complète, basée sur UMA : visage, corps, teint, coiffure, tenue et persona (débrouillard, ambianceur, ambitieux...). Vérifie la fluidité avec 30 personnages à l'écran.
 - Besoins : faim, sommeil, hygiène, social, moral.
-- Le persona influence les souhaits. Quatre souhaits actifs au maximum, avec récompenses.
+- Le persona influence les souhaits. Quatre souhaits actifs au maximum, dont deux nés d'un événement, avec récompenses.
 - Compétences améliorées par la pratique et par des mini-jeux : cuisine et pêche d'abord, réparation et jardinage ensuite.
 
 # ARGENT ET COMMUNES

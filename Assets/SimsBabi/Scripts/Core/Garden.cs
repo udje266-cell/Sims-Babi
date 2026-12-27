@@ -94,6 +94,7 @@ namespace SimsBabi.Core
             world.Notify(sell ? $"{Crop.Name} : vendu {Francs.Of(SalePrice)}." : $"{Crop.Name} : {Meals} repas de provisions.");
             world.Skills.Gain(Skill.Gardening, HarvestPoints);
             world.Feelings.Feel("recolte");
+            world.Report(Wish.Harvested);
             Clear();
             return true;
         }

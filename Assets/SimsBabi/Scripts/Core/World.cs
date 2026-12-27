@@ -126,6 +126,9 @@ namespace SimsBabi.Core
         public Traits Traits { get; } = new Traits();
         public Feelings Feelings { get; }
 
+        /// <summary>Son rêve de vie, son bonheur et les avantages qu'il en a tirés.</summary>
+        public Dreams Dreams { get; }
+
         /// <summary>Vrai s'il suit ses goûts quand le joueur ne demande rien. Sinon, il ne s'occupe que des besoins pressants.</summary>
         public bool IsFree { get; private set; } = true;
 
@@ -178,6 +181,7 @@ namespace SimsBabi.Core
             Clock = new GameClock(now);
             Random = new Random(seed);
             Feelings = new Feelings(this);
+            Dreams = new Dreams(this);
             Neighbours = new Neighbours(this);
             Phone = new Phone(this);
             Wave = new Wave(this);
@@ -242,8 +246,10 @@ namespace SimsBabi.Core
                 Law.NewDay(isOnline);
                 Wave.NewDay();
                 if (isOnline && !IsStaying) Repairs.NewDay(blackoutDay == Clock.Day - 1);
+                Neighbours.NewDay();
                 if (Garden.Crop != null && !Owns(Garden.FurnitureId)) Garden.Clear();
                 if (Clock.DayOfWeek == 0) CloseMonth();
+                if (UnpaidMonths > 0) Inspire("factures");
             }
             if (PendingEvent != null)
             {
@@ -265,16 +271,41 @@ namespace SimsBabi.Core
                 ActiveWish active = wishes[i];
                 Wish wish = active.Wish;
                 if (wish.Measure != null) active.Done = Math.Min(wish.Target, wish.Measure(this));
-                if (active.Done < wish.Target) continue;
+                bool isOver = wish.IsBorn && wish.CanCome != null && !wish.CanCome(this);
+                if (active.Done < wish.Target && !isOver) continue;
                 wishes.RemoveAt(i);
                 gone = wish.Id;
-                Earn(wish.Reward);
+                // L'affaire s'est réglée sans lui : le souhait s'en va, sans récompense.
+                if (active.Done < wish.Target) continue;
+                if (wish.Reward > 0) Earn(wish.Reward);
+                Dreams.Gain(wish.Joy);
                 Player.Needs[NeedType.Fun] += Wish.MoralGain;
                 Feelings.Feel("reve");
-                Notify($"Souhait réalisé : {wish.Text}. +{wish.Reward} F et du moral !");
+                Notify($"Souhait réalisé : {wish.Text}. +{wish.Joy} bonheur{(wish.Reward > 0 ? $" et {wish.Reward} F" : "")}.");
             }
             FillWishes(gone);
+            Dreams.Update();
         }
+
+        /// <summary>Un événement fait naître un souhait : il passe devant, à la place du souhait ordinaire le moins avancé.</summary>
+        internal void Inspire(string id)
+        {
+            Wish wish = Wish.Find(id);
+            if (!isOnline || wish.CanCome != null && !wish.CanCome(this)) return;
+            if (wishes.Exists(active => active.Wish == wish) || wishes.FindAll(active => active.Wish.IsBorn).Count >= Wish.MaxBorn) return;
+            if (wishes.Count >= Wish.MaxActive)
+            {
+                ActiveWish least = null;
+                foreach (ActiveWish active in wishes)
+                    if (!active.Wish.IsBorn && !active.Wish.ComesFirst && (least == null || active.Share < least.Share)) least = active;
+                if (least == null) return;
+                wishes.Remove(least);
+            }
+            wishes.Insert(0, new ActiveWish { Wish = wish });
+        }
+
+        /// <summary>Un appareil ne marche plus à la maison.</summary>
+        internal bool HasBreakdown => furniture.Exists(item => item.IsBroken);
 
         void FillWishes(string avoid)
         {
@@ -289,9 +320,11 @@ namespace SimsBabi.Core
         /// <summary>Annonce une action qui peut faire avancer un souhait ou donner une émotion.</summary>
         public void Report(string deed, int amount = 1)
         {
-            Feelings.OnDeed(deed);
             foreach (ActiveWish active in wishes)
                 if (active.Wish.Deed == deed) active.Done = Math.Min(active.Wish.Target, active.Done + amount);
+            Dreams.OnDeed(deed, amount);
+            // En dernier : une émotion peut faire naître un souhait, que cette action-ci ne doit pas faire avancer.
+            Feelings.OnDeed(deed);
         }
 
         /// <summary>Abandonne un souhait ; un autre prend sa place. « Trouver un travail » reste tant qu'il n'y a pas de travail.</summary>
@@ -1170,6 +1203,7 @@ namespace SimsBabi.Core
             Pastimes.SaveTo(data);
             Garden.SaveTo(data);
             Feelings.SaveTo(data);
+            Dreams.SaveTo(data);
             Neighbours.SaveTo(data);
             data.traits = Traits.Ids;
             data.isPassive = !IsFree;
@@ -1262,6 +1296,7 @@ namespace SimsBabi.Core
             Traits.Set(Traits.Parse(data.traits));
             IsFree = !data.isPassive;
             Feelings.LoadFrom(data);
+            Dreams.LoadFrom(data);
             Law.LoadFrom(data);
             Garage.LoadFrom(data);
             Skills.LoadFrom(data);

@@ -260,7 +260,7 @@ namespace SimsBabi.Core
         internal void Tick(float minutes)
         {
             // Les besoins d'un visiteur baissent déjà dans sa propre partie.
-            if (IsResident) Needs.Decay(minutes / 60f * (IsHome ? 1f : AwayDecay), world.Traits);
+            if (IsResident) Needs.Decay(minutes / 60f * (IsHome ? 1f : AwayDecay), world);
 
             switch (State)
             {

@@ -47,6 +47,7 @@ namespace SimsBabi.Core
             item.IsBroken = true;
             world.ChangeLooks();
             world.Notify($"{item.Definition.Name} : en panne. Touche l'appareil pour le réparer.");
+            world.Inspire("panne");
         }
 
         public bool Start(Furniture item)
@@ -64,6 +65,7 @@ namespace SimsBabi.Core
             bool isFixed = score >= Good;
             world.Skills.Gain(Skill.Repair, isFixed ? Points * score / 100 + 15 : FailPoints);
             world.Player.Needs[NeedType.Energy] -= isFixed ? FixEnergy : ShockEnergy;
+            if (isFixed) world.Report(Wish.Repaired);
             if (isFixed) world.Feelings.Feel("repare");
             else world.Feelings.Fail("jus");
             if (isFixed) Fix(item);
