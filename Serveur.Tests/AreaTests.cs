@@ -81,6 +81,8 @@ namespace SimsBabi.Server.Tests
             Assert.That(buyers.All(phone => phone.World.SiteLot != null), Is.True);
             Phone koffi = JoinCocody("Koffi");
             Assert.That(SalesFor(koffi, Papayes).Blocks, Is.EqualTo(2));
+            // Les façades de la rue de Cocody, vues avant de partir, ne comptent pas.
+            koffi.Packets.Clear();
             Do(koffi, ActionKind.GoToArea, Papayes, 2);
             Do(buyers[0], ActionKind.GoToArea, Papayes, 1);
             Assert.That(koffi.Player.Instance, Is.Not.SameAs(buyers[0].Player.Instance));
@@ -112,6 +114,45 @@ namespace SimsBabi.Server.Tests
             Assert.That(aya.Player.District.Commune.Id, Is.EqualTo(Angre));
             Do(aya, ActionKind.GoToArea, "cocody", 1);
             Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("cocody"));
+        }
+
+        [Test]
+        public void EveryArea_LivesWithItsTraffic()
+        {
+            server.HasTraffic = true;
+            var cars = new System.Collections.Generic.HashSet<string>();
+            foreach (Commune commune in Abidjan.City.Communes)
+            {
+                Phone player = JoinStreet("Aya" + commune.Id.Length + commune.Id[0]);
+                Do(player, ActionKind.FastTravel, commune.Id);
+                foreach (Area area in Abidjan.City.Areas.Where(area => area.Parent == commune))
+                {
+                    player.World.Earn(50000);
+                    Do(player, ActionKind.GoToArea, area.Id, 1);
+                    Assert.That(player.Player.District.Commune.Id, Is.EqualTo(area.Id));
+                    for (int i = 0; i < 40; i++) Wait(0.5);
+                    if (player.Player.Instance.Cars.Count > 0) cars.Add(area.Id);
+                }
+            }
+            Assert.That(cars.Count(id => !((Area)Abidjan.City.FindPlace(id)).IsEstate), Is.GreaterThan(30), "les quartiers ont des voitures");
+        }
+
+        [Test]
+        public void Area_IsServedByRidesAndMeals()
+        {
+            Phone aya = JoinCocody("Aya");
+            Do(aya, ActionKind.GoToArea, Papayes, 1);
+            Do(aya, ActionKind.OrderMeal, MealAt(Kitchen.Of(Papayes)[0]));
+            Assert.That(TripOf(aya).IsDelivery);
+            WaitFor(() => TripOf(aya).Phase == TripPhase.Rating, 320, "le plat arrive dans la cité");
+            Do(aya, ActionKind.RateRide, "", 5);
+
+            Do(aya, ActionKind.OrderRide, "abobo");
+            WaitFor(() => TripOf(aya).Phase == TripPhase.Waiting, 210, "la voiture entre dans la cité");
+            Do(aya, ActionKind.Board, TripOf(aya).CarId);
+            WaitFor(() => TripOf(aya).Phase == TripPhase.Riding, 60, "à bord");
+            Do(aya, ActionKind.SkipRide);
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("abobo"));
         }
 
         [Test]

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using SimsBabi.Core;
@@ -25,6 +26,10 @@ namespace SimsBabi.Game
         RectTransform car;
         /// <summary>Le chemin le plus court, et son trait dans la voie de droite : c'est lui que la carte montre.</summary>
         Task<MapPoint[][]> search;
+
+        /// <summary>Le chemin seul, première étape de la recherche ; puis ce qui en tire le trait. Un navigateur n'a qu'un fil : une étape par image.</summary>
+        Task<MapPoint[]> route;
+        Func<MapPoint[], MapPoint[][]> draw;
         MapPoint[] line;
         Task<MapPoint> arrival, home;
         float nextSearch;
@@ -86,6 +91,7 @@ namespace SimsBabi.Game
             arrival = null;
             nextSearch = 0f;
             search = null;
+            route = null;
             ShowPath(null, null);
         }
 
@@ -146,21 +152,32 @@ namespace SimsBabi.Game
             }
             if (!hasGoal)
             {
+                route = null;
                 if (Path != null) ShowPath(null, null);
                 caption.text = client.Trip == null ? "Touche pour choisir" : client.World.City.FindPlace(here).Name;
             }
             // Le chemin se calcule à côté, pour ne jamais retenir l'image.
+            else if (route != null)
+            {
+                if (route.IsCompleted)
+                {
+                    MapPoint[] found = route.Result;
+                    Func<MapPoint[], MapPoint[][]> finish = draw;
+                    search = Background.Run(() => finish(found));
+                    route = null;
+                }
+            }
             else if (search == null && Time.unscaledTime >= nextSearch)
             {
                 nextSearch = Time.unscaledTime + RefreshSeconds;
-                MapPoint from = state.Place;
+                MapPoint from = state.Place, goalPlace = place;
                 CarModel model = mine.Model;
-                search = Task.Run(() =>
+                route = Background.Run(() => exit != null ? Roads.Of(here).RouteOut(from, exit) : Roads.Of(here).Route(from, goalPlace));
+                draw = path =>
                 {
                     Roads roads = Roads.Of(here);
-                    MapPoint[] path = exit != null ? roads.RouteOut(from, exit) : roads.Route(from, place);
                     return new[] { path, RouteLine.Of(StreetMap.Of(here), roads, path, roads.KeepRight(path, model, exit != null)) };
-                });
+                };
             }
             if (hasGoal && Path != null)
             {
@@ -178,6 +195,7 @@ namespace SimsBabi.Game
         {
             Ui.Clear(ground);
             search = null;
+            route = null;
             arrival = home = null;
             isHomeShown = false;
             Path = line = null;
@@ -190,7 +208,7 @@ namespace SimsBabi.Game
             // La première recherche des portes d'une commune est longue : elle se fait à côté.
             string me = client.PlayerId;
             World world = client.World;
-            if (world.StreetId == communeId && world.StreetBlock == client.StreetBlock) home = Task.Run(() => Doors.HomeOf(world, me));
+            if (world.StreetId == communeId && world.StreetBlock == client.StreetBlock) home = Background.Run(() => Doors.HomeOf(world, me));
         }
 
         /// <summary>Le point à rejoindre dans cette rue : l'arrivée, ou la route qui y mène. Renvoie la commune visée, ou un texte vide.</summary>
@@ -208,7 +226,7 @@ namespace SimsBabi.Game
                 {
                     if (chosenSpot == null && home != null && !home.IsCompleted) return "";
                     MapPoint front = chosenSpot != null ? chosenSpot.Front : home != null ? home.Result : StreetMap.Of(here).Spawn;
-                    arrival = Task.Run(() => Roads.Of(here).ParkNear(front).Place);
+                    arrival = Background.Run(() => Roads.Of(here).ParkNear(front).Place);
                 }
                 if (!arrival.IsCompleted) return "";
                 place = arrival.Result;

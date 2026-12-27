@@ -155,7 +155,7 @@ namespace SimsBabi.Server
             else if (block < 1 || block > SalesOf(area).Blocks) return;
             District district = DistrictOf(id, block);
             Car car = player.Car;
-            string problem = district == player.District ? "Tu y es déjà" : player.IsChased ? "Pas maintenant : la police te suit"
+            string problem = district == player.District ? "Tu y es déjà" : player.IsChased || car != null && car.Riders.Any(rider => rider != null && rider.IsChased) ? "Pas maintenant : la police te suit"
                 : TripOf(player) != null || LineOf(player) != null ? "Termine d'abord ta course, ta ligne ou ta commande en cours"
                 : car != null && car.Driver != player ? "C'est le conducteur qui choisit la route" : car != null && Math.Abs(car.State.Speed) > 0.5f ? "Arrête-toi d'abord" : null;
             if (problem != null)

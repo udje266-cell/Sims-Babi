@@ -71,7 +71,7 @@ namespace SimsBabi.Game
             y += Ui.Touch + 10f;
             if (!IsStayTab)
             {
-                Ui.Button(page, new Rect(Pad, y, Column, Ui.Touch), "Cités et terrains, par adresse", Ui.GoldEdge, () =>
+                Ui.Button(page, new Rect(Pad, y, Column, Ui.Touch), "Cités et terrains", Ui.GoldEdge, () =>
                 {
                     areaCommune = wantedCommune ?? world.Commune ?? world.City.Communes[0];
                     client.Do(ActionKind.AskLots, areaCommune.Id);

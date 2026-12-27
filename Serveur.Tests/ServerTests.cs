@@ -1308,6 +1308,8 @@ namespace SimsBabi.Server.Tests
             Befriend(aya, koffi);
             GetCar(aya);
             Car car = aya.Player.OwnCar;
+            // Garée dans le sens de la rue : selon l'endroit où Aya sort, elle peut l'être en travers, face à un mur.
+            car.State = Roads.Of("yopougon").ParkNear(new MapPoint(28.5f, 15.5f), car.Model);
             Board(yao, aya, false);
             Assert.That(yao.Player.Car, Is.Null, "seuls les amis montent");
             Board(koffi, aya, false);
@@ -1473,7 +1475,8 @@ namespace SimsBabi.Server.Tests
             Roads roads = Roads.Of(from);
             // Sur le trajet, six mètres avant la sortie : au milieu de la chaussée, il y a parfois un obstacle.
             MapPoint[] path = roads.RouteOut(StreetMap.Of(from).Spawn, roads.ExitTo(to, car.State.Place));
-            int start = path.Length - Roads.BeyondExit - 7;
+            // Une cité est petite : son entrée est parfois à moins de six mètres de la sortie.
+            int start = Math.Max(0, path.Length - Roads.BeyondExit - 7);
             var pilot = new Pilot(path);
             car.State = new CarState { X = path[start].X, Y = path[start].Y, Heading = Pilot.Heading(path[start], path[start + 1], 0f), Speed = 8f };
             driver.Player.Instance.Officers.Clear();

@@ -122,7 +122,7 @@ namespace SimsBabi.Game
                 Ui.MakeClickable(card, () =>
                 {
                     offer = new Offer { Commune = shownArea.Parent, Type = lot.Type ?? SmallestOf(shownArea.Parent), Price = price, Lot = lot };
-                    Go(lot.IsLand ? ShowPlans : (Action)ShowOffer);
+                    Go(lot.IsLand ? ShowHousePlans : (Action)ShowOffer);
                 });
                 Ui.Label(card.transform, new Rect(18f, 4f, Column - 36f, 44f), PlaceIn(lot), Ui.Small);
                 Ui.Label(card.transform, new Rect(18f, 46f, 200f, 42f), lot.IsLand ? "Terrain" : ShortLabel(lot.Type.Value), Ui.Small, Ui.Muted);
@@ -131,7 +131,7 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Un terrain se vend avec le plan de la maison que l'on y mettra.</summary>
-        void ShowPlans()
+        void ShowHousePlans()
         {
             Head("Que construire ?", EstateColor);
             Ui.Label(page, new Rect(Pad + 6f, TitleHeight, Column - 12f, 64f), OfferPlace, Ui.Small, Ui.Muted);

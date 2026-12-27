@@ -53,7 +53,7 @@ namespace SimsBabi.Game
             if (kitchens == null || kitchensOf != communeId)
             {
                 kitchensOf = communeId;
-                kitchens = Task.Run(() => Kitchen.Of(communeId));
+                kitchens = Background.Run(() => Kitchen.Of(communeId));
             }
             return kitchens.IsCompleted ? kitchens.Result : null;
         }
