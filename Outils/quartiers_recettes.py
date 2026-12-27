@@ -17,10 +17,10 @@ RECIPES = {
         h=[(-180, N, N, 'T'), (-13, N, N, 'R')], v=[(-48, -180, N, 'R'), (82, -180, N, 'R'), (255, N, -180, 'T')], carrefour=(82, -180),
         reperes=[('mosquee', -37, -195), ('ecole', 150, -10), ('chapelle', -5, -112), ('etals', 110, -200), ('gare_gbaka', 230, -170)]),
     'abobo/avocatier': dict(
-        extrait='abobo_avocatier', lieu=(5.4439, -4.0298), angle=-7, habitat='cours', source='vérifié',
-        trait='Le coude de la grande rue, qui monte puis file vers l\'est, et le terrain de sport dans l\'angle',
+        extrait='abobo_avocatier', lieu=(5.4439, -4.0298), angle=-7, habitat='cours', source='vérifié (rues et espace vert ; étals et gare composés)',
+        trait='Le coude de la grande rue, qui monte puis file vers l\'est, et le grand espace vert dans l\'angle, au milieu des petites maisons serrées',
         h=[(140, -60, N, 'T'), (10, N, N, 'R'), (-130, N, -60, 'R')], v=[(-60, N, 140, 'T'), (120, 10, 140, 'R')], carrefour=(-60, 140), bords=(26, 18, 15, 22),
-        ouvrages=[('terrain', 60, -60, 32, 20)], reperes=[('etals', -20, 120), ('fromager', -20, 40), ('gare_woro', 20, 160), ('mosquee', -110, 60)]),
+        ouvrages=[('pelouse', 119, -75, 34, 28)], reperes=[('etals', -20, 120), ('gare_woro', 20, 160)]),
     'abobo/anador': dict(
         extrait='abobo_anador', lieu=(5.4108, -4.0143), habitat='immeubles', tailles=(70, 170), source='vérifié',
         trait='L\'échangeur en rond-point, le long bâtiment courbe et le terrain vert au nord-est, l\'église plus bas à l\'est (la voie rapide passe tout droit à plat : la carte n\'indique ni pont ni tunnel)',
@@ -41,19 +41,19 @@ RECIPES = {
         ouvrages=[('rondpoint', 20, -155), ('terrain', 15, -265, 30, 18)], reperes=[('etals', 147, 43), ('eglise', 190, -175), ('pharmacie', -140, 45), ('ecole', 200, -165)]),
     'adjame/bracodi': dict(
         extrait='adjame_bracodi', lieu=(5.3616, -4.0252), angle=-19, habitat='mixte', source='vérifié',
-        trait='Le grand marché au sud-ouest, la mosquée derrière, le caniveau et l\'autoroute au nord',
-        h=[(-24, N, N, 'T'), (-125, N, N, 'R')], v=[(-53, N, N, 'R'), (85, N, -24, 'R')], bords=(28, 18, 22, 24), carrefour=(-53, -24),
-        reperes=[('marche', -100, -100), ('mosquee', -85, -175), ('eglise', 75, -230), ('ecole', 0, -150), ('station', -45, 145), ('petitmarche', -80, -10), ('gare_woro', 30, 0)]),
+        trait='La passerelle des piétons au-dessus de l\'autoroute, au nord ; le grand marché au sud-ouest, la mosquée derrière, l\'école et son terrain de sport',
+        h=[(199, N, N, 'D'), (-24, N, N, 'T'), (-125, N, N, 'R')], v=[(-53, N, N, 'R'), (85, N, -24, 'R')], bords=(28, 18, 22, 20), ouvrages=[('passerelle', -92), ('terrain', 23, -160, 26, 16)], carrefour=(-53, -24),
+        reperes=[('marche', -100, -100), ('mosquee', -85, -175), ('eglise', 75, -230), ('ecole', -4, -149), ('station', -47, 150), ('petitmarche', -80, -10), ('gare_woro', 30, 0)]),
     'adjame/bromakote': dict(
         extrait='adjame_bromakote', lieu=(5.3524, -4.0305), angle=11, habitat='cours', source='vérifié',
-        trait='Les châteaux d\'eau au nord-ouest, les écoles à côté, le boulevard à l\'ouest',
-        h=[(97, N, N, 'T'), (-68, -210, N, 'R')], v=[(-210, N, N, 'D'), (0, N, 97, 'R')], bords=(16, 30, 18, 28), carrefour=(0, 97),
-        reperes=[('chateau', -90, 285), ('ecole', 30, 190), ('pharmacie', 45, 80), ('mosquee', -275, -100), ('station', -180, -120), ('etals', -40, 80)]),
+        trait='Les trois châteaux d\'eau côte à côte au nord, les écoles groupées à leur pied, les petites cours serrées, le boulevard à l\'ouest',
+        h=[(97, N, N, 'T'), (-68, -210, N, 'R')], v=[(-210, N, N, 'D'), (0, N, 97, 'R')], bords=(16, 32, 18, 56), carrefour=(0, 97),
+        reperes=[('chateau', -46, 289), ('chateau', -74, 254), ('chateau', -39, 291), ('ecole', 28, 177), ('ecole', 74, 146), ('pharmacie', 48, 80), ('mosquee', -271, -164), ('station', -180, -120), ('etals', -40, 80)]),
     'adjame/saint-michel': dict(
-        extrait='adjame_saint-michel', lieu=(5.3455, -4.022), angle=-11, habitat='immeubles', source='vérifié',
-        trait='L\'église au bord de la grande rue qui descend, la pharmacie au carrefour du haut, la mosquée plus à l\'est',
+        extrait='adjame_saint-michel', lieu=(5.3455, -4.022), angle=-11, habitat='immeubles', tailles=(50, 90), ecart=(.05, .25), source='vérifié',
+        trait='L\'église au bord de la grande rue qui descend, la chapelle blanche en face, les immeubles à boutiques serrés, la pharmacie au carrefour du haut',
         h=[(97, N, N, 'R'), (-37, N, N, 'R')], v=[(-85, N, N, 'T'), (43, -37, N, 'R')], bords=(22, 24, 26, 18), carrefour=(-85, -37), arrivee=(-60, -50),
-        reperes=[('eglise', -35, -110), ('pharmacie', -75, 88), ('mosquee', 195, 110), ('etals', -110, -60), ('gare_gbaka', -110, 40)]),
+        reperes=[('eglise', -35, -110), ('chapelle', -147, -42), ('boulangerie', -195, -100), ('quincaillerie', -20, 236), ('pharmacie', -89, 92), ('mosquee', 204, 97), ('etals', -110, -60), ('gare_gbaka', -110, 40)]),
 
     # ------------------------------------------------------------ Attécoubé
     'attecoube/locodjro': dict(

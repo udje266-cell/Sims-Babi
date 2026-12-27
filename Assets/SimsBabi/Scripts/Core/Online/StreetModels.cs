@@ -212,7 +212,10 @@ namespace SimsBabi.Core.Online
             Solid("bande_rouge", 24f, 8.5f, 5.2f);
             Open("marche_quartier", 20f, 12f, 6.6f);
             Solid("eglise_quartier", 12f, 18f, 17f);
-            Solid("mosquee_quartier", 13f, 12f, 15.6f);
+            foreach (string mosque in new[] { "mosquee_quartier", "mosquee_coupoles", "mosquee_minarets" }) Solid(mosque, 13f, 12f, 15.6f);
+            Open("passerelle", 28f, 2.4f, 6.6f);
+            Open("terrain_nu", 13.4f, 11.4f, 0.4f);
+            Open("terrain_herbe", 17.4f, 15.4f, 0.4f);
             Solid("ecole", 24f, 8.5f, 5.6f);
             Solid("pharmacie", 8f, 7f, 5.6f);
             Solid("gare_taxis", 12f, 4f, 3.8f);
@@ -231,6 +234,10 @@ namespace SimsBabi.Core.Online
             Solid("concession", 12f, 10f, 4.2f);
             Solid("maison_etage", 11f, 10f, 8.4f);
             Solid("immeuble_rue", 18f, 12f, 15.5f);
+            // La même maison dans une couleur choisie : chaque quartier a sa palette (Outils/quartiers_osm.py).
+            for (int i = 0; i < 4; i++) Solid("concession_" + i, 12f, 10f, 4.2f);
+            for (int i = 0; i < 3; i++) Solid("maison_etage_" + i, 11f, 10f, 8.4f);
+            for (int i = 0; i < 5; i++) Solid("immeuble_rue_" + i, 18f, 12f, 15.5f);
             Solid("villa_close", 18f, 15f, 9.2f);
             Solid("residence", 20f, 12f, 19f);
             Solid("bureaux", 20f, 14f, 36f);

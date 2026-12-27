@@ -234,47 +234,158 @@ def church():
     m.save()
 
 
-def mosque():
-    """Petite mosquée : salle carrée, dôme vert, un minaret, haut-parleurs et ablutions."""
-    m = Model('mosquee_quartier', 1024, 35, .7)
-    m.block('White', -.8, 0, .6, 10.8, 5, 9.6, .06)
-    m.block('Mint', -.8, 0, .6, 11, .9, 9.8, .04)
-    m.block('DarkGreen', -.8, 4.85, .6, 11.2, .22, 10, .04)
-    parapet(m, 'White', -.8, 5.05, .6, 10.9, 9.7, .55)
-    for i in range(12):
-        m.block('White', -5.9 + i * .93, 5.6, -4.13, .42, .36, .2, .03)
-    m.lathe('White', (-.8, 5.05, 1), [(2.75, 0), (2.75, 1.05)], 20)
-    m.dome('DarkGreen', -.8, 6.05, 1, 2.7, 2.7, 22, .1)
-    m.lathe('Yellow', (-.8, 8.7, 1), [(.1, 0), (.06, .5), (.2, .65), (.05, .85), (.03, 1.3)], 8)
-    # Portique à trois arcs.
-    m.block('White', -.8, 3.6, -4.75, 8.2, .9, 1.4, .05)
-    m.block('DarkGreen', -.8, 4.45, -4.75, 8.4, .16, 1.55, .03)
-    for x in (-4.7, -2.1, .5, 3.1):
-        m.lathe('White', (x, 0, -5.2), [(.3, 0), (.3, .25), (.2, .35), (.18, 3.), (.32, 3.3), (.32, 3.65)], 12)
-    for i, x in enumerate((-3.4, -.8, 1.8)):
-        arch(m, 'DarkGreen' if i == 1 else 'Glass', x, -4.2, 1.4, 2.8, .06, .1, 'Mint')
-    m.block('Stone', -.8, 0, -4.9, 8.6, .14, 2., .03)
-    for s, x in ((-1, -6.2), (1, 4.6)):
-        with m.at(x, 0, .6, -90 * s):
-            for i in range(4):
-                arch(m, 'Glass', -3.4 + i * 2.25, 0, .95, 2.3, .06, 1.4, 'Mint')
-    # Minaret.
-    m.block('White', 5.3, 0, -3.6, 2., 10.6, 2., .05)
-    m.block('Mint', 5.3, 0, -3.6, 2.16, .9, 2.16, .04)
-    for y in (3.6, 7.2):
-        m.block('DarkGreen', 5.3, y, -3.6, 2.08, .22, 2.08, .02)
-    m.block('White', 5.3, 10.5, -3.6, 2.7, .3, 2.7, .05)
+def tower_of_prayer(m, x, z, wall, trim, roof, height):
+    """Minaret carré : galerie, haut-parleurs et coupole."""
+    m.block(wall, x, 0, z, 2., height, 2., .05)
+    m.block(trim, x, 0, z, 2.16, .9, 2.16, .04)
+    for y in (height * .34, height * .68):
+        m.block(roof, x, y, z, 2.08, .22, 2.08, .02)
+    m.block(wall, x, height - .1, z, 2.7, .3, 2.7, .05)
     for yaw in range(0, 360, 90):
-        with m.at(5.3, 0, -3.6, yaw):
-            for y in (1.5, 4.5, 8.):
-                arch(m, 'DarkGreen', 0, -1.01, .55, 1.7, .05, y, 'Mint')
-            railing(m, -1.25, 1.25, 10.75, -1.27, 'White', .75, .25)
-    m.lathe('White', (5.3, 10.8, -3.6), [(.75, 0), (.7, 2.2), (.95, 2.35), (.95, 2.55)], 12)
-    m.dome('DarkGreen', 5.3, 13.3, -3.6, .85, 1.3, 14, .12)
-    m.lathe('Yellow', (5.3, 14.5, -3.6), [(.06, 0), (.13, .3), (.03, .5), (.02, 1.1)], 8)
+        with m.at(x, 0, z, yaw):
+            for y in (height * .14, height * .42, height * .755) if height > 9 else (height * .14, height * .74):
+                arch(m, roof, 0, -1.01, .55, min(1.7, height * .16), .05, y, trim)
+            railing(m, -1.25, 1.25, height + .15, -1.27, 'White', .75, .62 if height < 9 else .25)
+    m.lathe(wall, (x, height + .2, z), [(.75, 0), (.7, 2.2), (.95, 2.35), (.95, 2.55)], 12 if height > 9 else 10)
+    m.dome(roof, x, height + 2.7, z, .85, 1.3, 14 if height > 9 else 10, .12)
+    m.lathe('Yellow', (x, height + 3.9, z), [(.06, 0), (.13, .3), (.03, .5), (.02, 1.1)], 8)
     for a in range(4):
-        with m.at(5.3, 12.4, -3.6, a * 90 + 45):
-            m.lathe('Grey', (0, 0, -.8), [(.09, 0), (.26, -.35)], 10, 'z')
+        with m.at(x, height + 1.8, z, a * 90 + 45):
+            m.lathe('Grey', (0, 0, -.8), [(.09, 0), (.26, -.35)], 10 if height > 9 else 5, 'z')
+
+
+def mosque(name='mosquee_quartier', wall='White', trim='Mint', roof='DarkGreen', style=0):
+    """Petite mosquée de quartier. 0 : grand dôme et un minaret ; 1 : toit plat, trois petites coupoles, minaret à gauche ; 2 : deux minarets bas et dôme bas."""
+    m = Model(name, 1024, 35, .7)
+    side = -1 if style == 1 else 1
+    hx = -.8 * side if style < 2 else 0
+    m.block(wall, hx, 0, .6, 10.8, 5, 9.6, .06)
+    m.block(trim, hx, 0, .6, 11, .9, 9.8, .04)
+    m.block(roof, hx, 4.85, .6, 11.2, .22, 10, .04)
+    parapet(m, wall, hx, 5.05, .6, 10.9, 9.7, .55)
+    if style != 1:
+        for i in range(12):
+            m.block(wall, hx - 5.1 + i * .93, 5.6, -4.13, .42, .36, .2, .03)
+    if style == 1:
+        for x in (-3.3, 0, 3.3):
+            m.lathe(wall, (hx + x, 5.05, -1.6), [(1.35, 0), (1.35, .7)], 16)
+            m.dome(roof, hx + x, 5.7, -1.6, 1.32, 1.35, 16, .1)
+            m.lathe('Yellow', (hx + x, 7., -1.6), [(.06, 0), (.12, .3), (.03, .5), (.02, .9)], 8)
+        m.block(wall, hx, 5.05, -4.2, 3.2, 1.35, .3, .05)
+        arch(m, roof, hx, -4.36, 1.1, 1., .05, 5.2, trim)
+    else:
+        low = style == 2
+        m.lathe(wall, (hx, 5.05, 1), [(3.1 if low else 2.75, 0), (3.1 if low else 2.75, .6 if low else 1.05)], 20)
+        m.dome(roof, hx, 5.6 if low else 6.05, 1, 3.05 if low else 2.7, 1.75 if low else 2.7, 16 if low else 22, .04 if low else .1)
+        m.lathe('Yellow', (hx, 7.3 if low else 8.7, 1), [(.1, 0), (.06, .5), (.2, .65), (.05, .85), (.03, 1.3)], 8)
+    # Portique à trois arcs.
+    wide = 7.4 if style == 2 else 8.2
+    m.block(wall, hx, 3.6, -4.75, wide, .9, 1.4, .05)
+    m.block(roof, hx, 4.45, -4.75, wide + .2, .16, 1.55, .03)
+    step = (wide - .4) / 3
+    for i in range(4):
+        m.lathe(wall, (hx + (i - 1.5) * step, 0, -5.2), [(.3, 0), (.3, .25), (.2, .35), (.18, 3.), (.32, 3.3), (.32, 3.65)], 8 if style == 2 else 12)
+    for i in range(3):
+        arch(m, roof if i == 1 else 'Glass', hx + (i - 1) * step, -4.2, 1.4, 2.8, .06, .1, trim)
+    m.block('Stone', hx, 0, -4.9, wide + .4, .14, 2., .03)
+    for s in (-1, 1):
+        with m.at(hx + s * 5.4, 0, .6, -90 * s):
+            for i in range(3 if style == 2 else 4):
+                arch(m, 'Glass', (-2.9 + i * 2.9) if style == 2 else -3.4 + i * 2.25, 0, .95, 2.3, .06, 1.4, trim)
+    if style == 2:
+        for s in (-1, 1):
+            tower_of_prayer(m, s * 5.3, -4.1, wall, trim, roof, 7.2)
+    else:
+        tower_of_prayer(m, 5.3 * side, -3.6, wall, trim, roof, 10.6)
+    m.save()
+
+
+def footbridge():
+    """Passerelle pour piétons au-dessus d'une voie rapide : tablier de béton, garde-corps bleu, escalier à chaque bout. 28 m de long."""
+    m = Model('passerelle', 1024, 30, 1.1)
+    top = 5.6
+    m.block('Concrete', 0, top - .55, 0, 28, .5, 2.4, .04)
+    m.block('Stone', 0, top - .06, 0, 28, .06, 2.1)
+    for s in (-1, 1):
+        m.block('Concrete', s * 12.6, 0, 0, .8, top - .5, 1.5, .06)
+        m.block('Concrete', s * 12.6, 0, 0, 1.5, .35, 2.1, .05)
+        # L'escalier longe la route, il descend vers l'avant à gauche, vers l'arrière à droite.
+        for i in range(26):
+            y = top - .2 - i * .21
+            m.block('Concrete' if i % 2 else 'Stone', s * 13, y, s * (1.35 + i * .33), 2., .2, .36)
+        for side in (-.98, .98):
+            x = s * 13 + side
+            m.beam('Concrete', (x, top - .3, s * 1.1), (x, .1, s * 9.8), .14, .5)
+            for h in (.55, 1.):
+                m.beam('Blue', (x, top + h, s * 1.2), (x, h + .3, s * 9.7), .06, .06)
+            for i in range(8):
+                t = i / 7
+                m.block('Blue', x, top - .1 - (top - .4) * t, s * (1.2 + 8.5 * t), .06, 1.1, .06)
+        m.block('Concrete', s * 13, 0, s * 5.6, 1.4, 2.5, .3, .04)
+        for h in (.5, .95):
+            m.beam('Blue', (s * 11.95, top + h, s * 1.15), (s * -13.95, top + h, s * 1.15), .06, .06)
+        for i in range(18):
+            m.block('Blue', s * (11.95 - i * 1.523), top, s * 1.15, .07, 1., .07)
+        for h in (.5, .95):
+            m.beam('Blue', (s * 13.95, top + h, -1.15), (s * 13.95, top + h, 1.15), .06, .06)
+    m.save()
+
+
+def patch(m, paint, x, z, rx, rz, y, r, points=22, rim=None, spread=1.4):
+    """Tache de sol aux bords irréguliers, presque plate."""
+    waves = [(r.uniform(.05, .16) / (k * .6 + .6), k + 2, r.uniform(0, 6.3)) for k in range(5)]
+    ring = []
+    for i in range(points):
+        a = 2 * math.pi * i / points
+        k = 1 + sum(w * math.sin(n * a + p) for w, n, p in waves) + r.uniform(-.07, .07)
+        ring.append((x + math.cos(a) * rx * k, z + math.sin(a) * rz * k))
+    n = len(ring)
+    if rim:
+        # Un liseré de teinte moyenne, plus large et déchiqueté : la tache se fond dans le sol.
+        wide = [(x + (px - x) * k, z + (pz - z) * k) for px, pz in ring for k in (r.uniform(1.06, spread),)]
+        m.mesh(rim, [(px, y - .006, pz) for px, pz in wide] + [(px, 0, pz) for px, pz in wide], [tuple(range(n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)])
+    m.mesh(paint, [(px, y, pz) for px, pz in ring] + [(x + (px - x) * 1.05, 0, z + (pz - z) * 1.05) for px, pz in ring], [tuple(range(n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)])
+    return ring
+
+
+def bare_land(name, width, depth, base, spots, seed):
+    """Terrain vierge : terre battue et herbe rase par plaques, touffes et gravats sur les bords seulement (une maison peut être posée au milieu)."""
+    m, r = Model(name, 1024, 30, .35), random.Random(seed)
+    if base:
+        patch(m, base, 0, 0, width / 2 * .7, depth / 2 * .7, .014, r, 48, 'EarthGrass', 1.18)
+    for i in range(spots):
+        # Peu de taches, de tailles inégales, jamais alignées.
+        big = i < 3
+        rx = r.uniform(1.5, 2.6) if big else r.uniform(.35, 1.1)
+        x, z = r.uniform(-1, 1) * (width / 2 - rx * 1.4), r.uniform(-1, 1) * (depth / 2 - rx * 1.3)
+        patch(m, ('ScrubDry', 'Scrub', 'ScrubDry')[i % 3], x, z, rx, rx * r.uniform(.5, .85), .018 + i * .0012, r, 34 if big else 18, 'EarthScrub')
+    for i in range(34):
+        edge = r.random() < .5
+        x = r.choice((-1, 1)) * (width / 2 - r.uniform(.3, .75)) if edge else r.uniform(-1, 1) * (width / 2 - .4)
+        z = r.uniform(-1, 1) * (depth / 2 - .4) if edge else r.choice((-1, 1)) * (depth / 2 - r.uniform(.3, .75))
+        if z < -depth / 2 + 1.2 and abs(x) < 2.4:
+            continue
+        for k in range(5):
+            a, h = r.uniform(0, 6.3), r.uniform(.12, .3)
+            bx, bz = x + r.uniform(-.13, .13), z + r.uniform(-.13, .13)
+            tip = (bx + math.cos(a) * h * .5, h, bz + math.sin(a) * h * .5)
+            m.mesh(('Scrub', 'ScrubDry', 'Leaf4')[(i + k) % 3], [(bx + math.cos(a + t) * .035, 0, bz + math.sin(a + t) * .035) for t in (0, 2.1, 4.2)] + [tip], [(0, 1, 2), (0, 1, 3), (1, 2, 3), (2, 0, 3)])
+        # Quelques brins très courts sur les plaques du milieu, plus bas que le sol d'une maison.
+    for i in range(70):
+        x, z, a = r.gauss(0, width * .2), r.gauss(0, depth * .2), r.uniform(0, 6.3)
+        if abs(x) < width / 2 - .6 and abs(z) < depth / 2 - .6:
+            m.mesh(('Scrub', 'ScrubDry')[i % 2], [(x + math.cos(a + t) * .05, 0, z + math.sin(a + t) * .05) for t in (0, 2.1, 4.2)] + [(x + math.cos(a) * .05, .055, z + math.sin(a) * .05)], [(0, 1, 2), (0, 1, 3), (1, 2, 3), (2, 0, 3)])
+    # Un petit tas de gravats dans un coin, quelques pierres.
+    cx, cz = width / 2 - .75, depth / 2 - .7
+    for i in range(16):
+        a, d = r.uniform(0, 6.3), r.uniform(0, .62)
+        s = r.uniform(.09, .24)
+        m.box(('Concrete', 'Stone', 'Tile')[i % 3], (cx + math.cos(a) * d, s * .35 + (.62 - d) * .22, cz + math.sin(a) * d * .8), (s * 1.4, s * .8, s), .015, 1, (r.uniform(0, 90), r.uniform(-25, 25), r.uniform(-25, 25)))
+    # Bornes de ciment aux quatre coins.
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            m.block('Concrete', sx * (width / 2 - .12), 0, sz * (depth / 2 - .12), .16, .32, .16, .02)
+            m.block('Red', sx * (width / 2 - .12), .32, sz * (depth / 2 - .12), .15, .05, .15, .01)
     m.save()
 
 
@@ -614,7 +725,8 @@ def freighter():
 
 
 MODELS = {
-    'chateau_eau': water_tower, 'grand_bloc': big_block, 'marche_quartier': market, 'eglise_quartier': church, 'mosquee_quartier': mosque, 'ecole': school,
+    'chateau_eau': water_tower, 'grand_bloc': big_block, 'marche_quartier': market, 'eglise_quartier': church, 'mosquee_quartier': mosque, 'mosquee_coupoles': lambda: mosque('mosquee_coupoles', 'Cream', 'SkyBlue', 'Blue', 1), 'mosquee_minarets': lambda: mosque('mosquee_minarets', 'Beige', 'White', 'Ochre', 2),
+    'passerelle': footbridge, 'terrain_nu': lambda: bare_land('terrain_nu', 13.4, 11.4, None, 13, 3), 'terrain_herbe': lambda: bare_land('terrain_herbe', 17.4, 15.4, 'Laterite', 12, 9), 'ecole': school,
     'pharmacie': pharmacy, 'gare_taxis': taxi_stand, 'giratoire': roundabout, 'escalier_pente': lambda: stairs('escalier_pente'), 'escalier_haut': lambda: stairs('escalier_haut', 5.6), 'apatam': palaver_hut, 'entrepot': warehouse, 'but_quartier': goal, 'cargo': freighter,
     'bande_rouge_0': lambda: red_row('bande_rouge_0', 'Cream', 'Beige', 1), 'bande_rouge_1': lambda: red_row('bande_rouge_1', 'White', 'SkyBlue', 2),
     'pente_maisons_0': lambda: slope_houses('pente_maisons_0', 4, ('Cream', 'SkyBlue', 'Pink')), 'pente_maisons_1': lambda: slope_houses('pente_maisons_1', 8, ('Mint', 'Beige', 'Ochre')),

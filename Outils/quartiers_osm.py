@@ -35,6 +35,9 @@ def read_sizes():
     text = open(os.path.join(CORE, 'Online', 'StreetModels.cs'), encoding='utf8').read()
     sizes = {}
     number = r'([\d.]+)f?'
+    # Les couleurs d'un même bâtiment : « for (int i = 0; i < 4; i++) Solid("a_" + i, 12f… ».
+    text = re.sub(r'for \(int i = 0; i < (\d); i\+\+\) Solid\("(\w+_)" \+ i, ([^)]*)\)', lambda m: ' '.join(f'Solid("{m[2]}{i}", {m[3]})' for i in range(int(m[1]))), text)
+    text = re.sub(r'foreach \(string \w+ in new\[\] \{([^}]*)\}\)\s*Solid\("(\w+_)" \+ \w+, ([^)]*)\)', lambda m: ' '.join(f'Solid("{m[2]}' + name.strip().strip('"') + f'", {m[3]})' for name in m[1].split(',')), text)
     text = re.sub(r'foreach \(string \w+ in new\[\] \{([^}]*)\}\)\s*(\w+)\(\w+,', lambda m: ' '.join(f'{m[2]}({name.strip()},' + '§' for name in m[1].split(',')), text)
     # Les listes : « Solid("a",§ Solid("b",§ 2f, 4.3f, 1.7f) ».
     for line in text.split('\n'):
@@ -137,6 +140,7 @@ LESS = {'cours': ['maison_etage', 'baraque'], 'mixte': ['maison_etage', 'baraque
         'pavillons': ['maison_etage'], 'bureaux': ['residence', 'maison_etage'], 'baraques': [], 'rouges': ['maison_etage'], 'village': ['maison_etage', 'baraque'], 'port': ['baraque']}
 FILL = {'villas': ['maison_etage'], 'residences': ['maison_etage'], 'pavillons': ['maison_etage'], 'bureaux': ['maison_etage'], 'rouges': ['bande_rouge', 'maison_etage'],
         'immeubles': ['immeuble_rue', 'maison_etage', 'concession', 'baraque']}
+MOSQUES = ['mosquee_quartier', 'mosquee_coupoles', 'mosquee_minarets']
 BARS = ['maquis_coude', 'maquis_virage', 'maquis_manguier', 'maquis_pause']
 SNACKS = ['garba_minute', 'garba_voisin', 'garba_tonton']
 SHOPS = ['mandarine', 'atn', 'bouj']
@@ -193,7 +197,7 @@ class Plan:
         lat, lon = recipe['lieu']
         self.real = Real(folder and recipe['extrait'] and os.path.join(folder, recipe['extrait'] + '.json'), lat, lon, recipe.get('angle', 0))
         self.zones, self.props, self.places, self.lots, self.decks, self.shops, self.rounds, self.strips = [], [], [], [], [], [], [], []
-        self.over = None
+        self.over, self.lands = None, []
         self.runs = []
         self.base = recipe.get('sol', 'Laterite')
         self.homes = recipe.get('habitat', 'cours')
@@ -597,6 +601,15 @@ class Plan:
         self.zones = [('Paving' if z[0] == 'Grass' and abs((z[1] + z[3]) / 2 - x) < .1 and z[3] - z[1] < 3.2 else z[0], *z[1:]) for z in self.zones]
         self.decks.append(('Road', 8., '-', (x, -190, 0, x, -70, 7, x, self.d / 2, 7, x, self.d + 70, 7, x, self.d + 190, 0)))
 
+    def do_passerelle(self, x):
+        """La passerelle des piétons, par-dessus la voie rapide ; un escalier de chaque côté."""
+        run = next(r for r in self.runs if r['kind'] == 'D' and r['row'])
+        px = self.x.to(x)
+        self.put('passerelle', px, run['at'], 90)
+        for side in (-1, 1):
+            self.take(px, run['at'] + side * 13, 21, 2.4, 0)
+        self.places.append(('La passerelle', px, run['at'] - 11))
+
     def do_quai(self):
         """Le quai de la petite gare, au nord de la cité."""
         w, d = SIZES['quai_gare'][:2]
@@ -651,6 +664,8 @@ class Plan:
         'fromager': (9, 9, [('fromager', 0, 0, 0, None), ('banc', -2.6, -2.8, 0, None), ('banc', 2.6, -2.8, 0, None)]), 'jardin': (12, 9, [('arbre', -4, 2, 0, None), ('palmier_b', 4, 2, 90, None), ('arbre', 0, 3, 60, None), ('banc', -2.4, -1.5, 0, None), ('banc', 2.4, -1.5, 0, None)]),
         'escalier': (4.6, 14.6, [('escalier_pente', 0, 0, 0, None)]), 'pente': (16.4, 14.4, [('pente_maisons', 0, 0, 0, None)]),
         'cinqtours': (24.4, 13.4, [('tour_logis', 0, 0, 0, None)]), 'grue': (5, 5, [('grue', 0, 0, 0, None)]), 'scene': (18.6, 12.6, [('scene', 0, 0, 0, None)]), 'hotel': (34.6, 14.6, [('hotel', 0, 0, 0, None)]),
+        'boulangerie': (8.8, 6.8, [('boutique_boulangerie', 0, 0, 0, None)]),
+        'quincaillerie': (8.8, 6.8, [('boutique_quincaillerie', 0, 0, 0, None)]),
         'garba': (6.4, 8.6, [('garbadrome', 0, 2.2, 0, 'SNACK'), ('tablee', -1.9, -2.4, 0, None), ('tablee', 1.9, -2.4, 180, None)]),
         'maquis': (10.6, 11.6, [('maquis', 0, 2, 0, 'BAR'), ('comptoir', 0, 4.4, 0, None), ('tablee', -3, -3.7, 0, None), ('tablee', 3, -3.7, 180, None), ('assise', -3.85, -3.7, -90, None), ('assis', -2.15, -3.7, 90, None)]),
         'kiosques': (12.4, 3.2, [('kiosque', -4.3, 0, 0, 'vague'), ('kiosque', 0, 0, 0, 'SHOP0'), ('kiosque', 4.3, 0, 0, 'SHOP1')]),
@@ -658,7 +673,7 @@ class Plan:
         'kiosque': (3.8, 3, [('kiosque', 0, 0, 0, 'cafe')]), 'coiffure': (3.8, 3, [('kiosque', 0, 0, 0, 'coiffure')]), 'telephones': (8.4, 2.6, [('etals_telephones', 0, 0, 0, None)]),
     }
     NAMES = {'marche': 'Le marché', 'etals': 'Les étals', 'petitmarche': 'Le petit marché', 'gare_gbaka': 'La gare des gbakas', 'gare_woro': 'La gare des woro-woros', 'taxis': 'La gare de taxis', 'pharmacie': 'La pharmacie', 'eglise': 'L\'église',
-             'chapelle': 'La chapelle', 'mosquee': 'La mosquée', 'ecole': 'L\'école', 'chateau': 'Le château d\'eau', 'bloc': 'Le grand bloc', 'cinqtours': 'Les grandes tours', 'station': 'Station-service', 'phare': 'Le phare', 'apatam': 'L\'apatam', 'escalier': 'Le grand escalier',
+             'chapelle': 'La chapelle', 'mosquee': 'La mosquée', 'ecole': 'L\'école', 'chateau': 'Le château d\'eau', 'bloc': 'Le grand bloc', 'cinqtours': 'Les grandes tours', 'station': 'Station-service', 'boulangerie': 'La boulangerie', 'quincaillerie': 'La quincaillerie', 'phare': 'Le phare', 'apatam': 'L\'apatam', 'escalier': 'Le grand escalier',
              'tour': 'La tour', 'tour2': 'La grande tour', 'tourc': 'La tour de cuivre', 'mairie': 'La mairie', 'fromager': 'Le fromager', 'jardin': 'Le jardin', 'hotel': 'Le grand hôtel', 'scene': 'La scène', 'entrepot': 'Les entrepôts'}
 
     def spot(self, kind, x, y, yaw):
@@ -777,8 +792,11 @@ class Plan:
                 self.lots.append((px + ox, py + oy, yaw, 0, 0, px + dx, py + dy))
                 continue
             if land:
-                hw, hd = (w / 2, d / 2 + .3) if yaw in (0, 180) else (d / 2 + .3, w / 2)
-                self.zone('Laterite' if self.base != 'Laterite' else 'Grass', px - hw, py - hd, px + hw, py + hd)
+                # Terre battue, herbe rase par plaques, gravats et bornes ; sur l'herbe, une clairière de terre aux bords irréguliers.
+                if self.base not in ('Laterite', 'Grass'):
+                    hw, hd = (w / 2, d / 2 + .3) if yaw in (0, 180) else (d / 2 + .3, w / 2)
+                    self.zone('Laterite', px - hw, py - hd, px + hw, py + hd)
+                self.lands.append(('terrain_herbe' if self.base == 'Grass' and self.roomy else 'terrain_nu', px, py, yaw))
             dx, dy = turn(0, -d / 2 - 1.7, yaw)
             self.lots.append((px, py, yaw, w, d, px + dx, py + dy))
 
@@ -957,6 +975,8 @@ class Plan:
             best = self.near(hx, hy, 4.4, .6, .1, pad=.1)
             if best:
                 self.take(best[1], best[2], 4.4, .6, best[3])
+                # Rien devant le nom : pas de poteau à côté.
+                self.props = [p for p in self.props if p[0] not in ('poteau_bois', 'lampadaire') or math.hypot(p[1] - best[1], p[2] - best[2]) > 6]
                 self.put('panneau', best[1], best[2], best[3], 'lieu_' + self.id.replace('/', '_'))
         # Passages piétons, de part et d'autre du carrefour.
         for run in self.runs:
@@ -1123,7 +1143,29 @@ class Plan:
                     print(f'   {self.id} : {name} sur la chaussée en {x:.0f},{y:.0f}')
                     break
 
+    def colours(self):
+        """Chaque quartier a sa palette : deux ou trois couleurs par genre de maison, et sa forme de mosquée. Choix du jeu, la carte ne les donne pas."""
+        from quartiers_recettes import RECIPES
+        rank = list(RECIPES).index(self.id)
+        # Deux voisins de la liste n'ont jamais la même palette.
+        pairs = {'concession': [(0, 1), (2, 3), (0, 3), (1, 2), (0, 2), (1, 3)], 'maison_etage': [(0, 1), (1, 2), (0, 2), (2,), (0,), (1,)],
+                 'immeuble_rue': [(0, 1), (2, 3), (1, 4), (0, 3), (2, 4), (3, 4), (1, 2)]}
+        dice, chosen = random.Random(self.id + ' couleurs'), self.r.get('couleurs', {})
+        for prop in self.props:
+            if prop[0] in pairs:
+                prop[0] = f'{prop[0]}_{dice.choice(chosen.get(prop[0]) or pairs[prop[0]][rank % len(pairs[prop[0]])])}'
+            elif prop[0] == 'mosquee_quartier':
+                prop[0] = chosen.get('mosquee') or MOSQUES[rank % 3]
+
     def write(self):
+        self.colours()
+        self.props = [[m, x, y, round((yaw + 180) % 360 - 180, 1), '-'] for m, x, y, yaw in self.lands] + self.props
+        # Le téléphone supporte 220 objets, magasins compris : les derniers passants restent chez eux.
+        for i in range(len(self.props) - 1, -1, -1):
+            if len(self.props) + len(self.shops) <= 216:
+                break
+            if self.props[i][0] in ('passant', 'passante'):
+                del self.props[i]
         n = lambda v: f'{v:.2f}'.rstrip('0').rstrip('.')
         out = [f'lieu {self.id} {self.w} {self.d} {n(self.spawn[0])} {n(self.spawn[1])} {"Laterite" if self.base == "Sand" else self.base}']
         # Le sable s'arrête au bord : au-delà, le jeu ne bâtit rien sur du sable et le quartier flotterait dans un désert.
