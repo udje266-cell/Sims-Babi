@@ -1199,7 +1199,7 @@ namespace SimsBabi.Server.Tests
             Assert.That(koffi.World.Player.IsHome);
         }
 
-        static int Offer(HousingType type, int detail) => (int)type + 4 * detail;
+        static int Offer(HousingType type, int detail) => Estate.Encode(type, detail);
 
         [Test]
         public void Home_IsBoughtThroughThePhone_AndShownToTheOwner()
@@ -1241,6 +1241,35 @@ namespace SimsBabi.Server.Tests
             Assert.That(shown.IsBuilding);
             Do(aya, ActionKind.MoveIn);
             Assert.That(aya.World.IsOwner, Is.False, "la maison n'est pas finie");
+        }
+
+        [Test]
+        public void Mansion_IsLocked_ThenBought_ThenExtendedThroughThePhone()
+        {
+            Phone aya = Join("Aya");
+            Do(aya, ActionKind.MoveHome, "abobo", (int)HousingType.Studio);
+            aya.World.Phone.BuyHandset(Handset.All[1]);
+            aya.World.Phone.BuySim(Operator.Find("atn"));
+            aya.World.Wave.Receive(100000000, "koffi", "Koffi");
+            Do(aya, ActionKind.BuyHome, "bingerville", Offer(HousingType.LowVilla, 0));
+            Assert.That(aya.World.IsOwner, Is.False, "l'argent d'un ami n'ouvre pas une maison de luxe");
+
+            // Au-delà d'un million en liquide, un gain honnête va sur La Vague : le quart du prix y est.
+            aya.World.Earn(13500000);
+            Do(aya, ActionKind.BuyHome, "bingerville", Offer(HousingType.LowVilla, 0));
+            Assert.That(aya.World.Housing, Is.EqualTo(HousingType.LowVilla));
+            Do(aya, ActionKind.Extend, "", (int)HomeParts.Lift);
+            Assert.That(aya.World.Extension, Is.EqualTo(HomeParts.None), "pas d'ascenseur sans étage");
+            Do(aya, ActionKind.Extend, "", (int)HomeParts.Storey);
+            Assert.That(aya.World.Extension, Is.EqualTo(HomeParts.Storey));
+
+            // Quatre jours de jeu, soit quatre heures.
+            now = now.AddHours(4.1);
+            Wait(1);
+            Assert.That(aya.World.Parts, Is.EqualTo(HomeParts.Storey));
+            World shown = Mirror(aya);
+            Assert.That(shown.Parts, Is.EqualTo(HomeParts.Storey));
+            Assert.That(shown.Grid.Walls, Is.EquivalentTo(aya.World.Grid.Walls));
         }
 
         [Test]

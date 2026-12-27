@@ -10,6 +10,7 @@ namespace SimsBabi.Game
     /// <summary>
     /// Affiche un niveau de la maison : sols, murs et meubles. Les murs qui cachent une pièce
     /// à la caméra sont coupés bas, les autres gardent leur vraie hauteur.
+    /// Le niveau montré est toujours à la hauteur zéro ; sa façade et le jardin sont dessinés dessous.
     /// </summary>
     public sealed class HouseView : MonoBehaviour
     {
@@ -64,12 +65,12 @@ namespace SimsBabi.Game
             if (level == Level && walls == wallView) return;
             Level = level;
             wallView = walls;
-            foreach (KeyValuePair<Furniture, GameObject> item in items) item.Value.SetActive(item.Key.Origin.Level == level);
             Rebuild();
         }
 
         void Rebuild()
         {
+            foreach (KeyValuePair<Furniture, GameObject> item in items) Place(item.Key, item.Value);
             MeshBuilder.Clear(shell);
             shell = new GameObject("Murs et sols");
             shell.transform.SetParent(transform, false);
@@ -91,7 +92,58 @@ namespace SimsBabi.Game
             if (world.Stage >= BuildStage.Walls)
                 foreach (WallEdge edge in world.Grid.Walls)
                     if (edge.Level == Level) house.AddWall(edge, IsLow(edge));
+            if (!isBare) MansionParts.AddPassages(builder, shapes, world.Grid, Level);
+            // Autour du sous-sol, la terre.
+            if (Level < 0) builder.Floor(shapes.GetMaterial(new Color(0.9f, 0.86f, 0.82f), "laterite"), -60f, -60f, 80f, 80f, -0.02f, 0.25f);
+            if (world.Extension != HomeParts.None && Level == 0) Worksite.AddSupplies(builder, shapes, new Vector3(17f, 0f, 1.6f));
             builder.Build(shell.transform);
+            for (int below = 0; below < Level; below++) AddStoreyBelow(below);
+        }
+
+        /// <summary>Un étage du dessous, fermé : on n'en voit que la façade, et l'escalier par sa trémie.</summary>
+        void AddStoreyBelow(int level)
+        {
+            var root = new GameObject("Étage du dessous");
+            root.transform.SetParent(shell.transform, false);
+            root.transform.localPosition = Vector3.up * HeightOf(level);
+            var builder = new MeshBuilder();
+            var house = new HouseShell(builder, shapes, world.Grid, HouseShell.OriginalPaint(world.Commune.Id)) { IsClosed = true };
+            foreach (WallEdge edge in world.Grid.Walls)
+            {
+                if (edge.Level != level || world.Grid.IsRoom(edge.SideA) == world.Grid.IsRoom(edge.SideB) && world.Grid.LookOf(edge).Kind != WallKind.Rail) continue;
+                house.AddWall(edge, false);
+                if (world.Grid.LookOf(edge).Kind != WallKind.Rail) MansionParts.AddSlab(builder, shapes, edge);
+            }
+            house.AddRoof(level);
+            if (level == Level - 1)
+            {
+                house.AddFloors(level);
+                MansionParts.AddPassages(builder, shapes, world.Grid, level);
+            }
+            builder.Build(root.transform);
+        }
+
+        public bool HasSpiral => world.Grid.StairStyle == Finish.Spiral;
+
+        /// <summary>Hauteur d'un niveau par rapport à celui que l'on regarde.</summary>
+        public float HeightOf(int level) => (level - Level) * Shapes.StoreyHeight;
+
+        /// <summary>On voit le niveau choisi, et le jardin depuis tous les étages.</summary>
+        public bool IsShown(Cell cell) => cell.Level == Level || cell.Level == 0 && Level > 0 && !world.Grid.IsIndoor(cell);
+
+        Vector3 CenterOf(Furniture item) => Shapes.CenterOf(item) + Vector3.up * HeightOf(item.Origin.Level);
+
+        void Place(Furniture item, GameObject model)
+        {
+            model.SetActive(IsShown(item.Origin) && !IsHidden(item));
+            model.transform.localPosition = CenterOf(item);
+        }
+
+        /// <summary>Un tableau disparaît avec le mur coupé bas qui le porte ; un lustre, quand on dessine au sol.</summary>
+        bool IsHidden(Furniture item)
+        {
+            if (!item.Definition.IsHung || item.Origin.Level != Level) return false;
+            return item.Definition.OnWall ? IsLow(WallEdge.Between(item.Origin, item.Origin + item.Back)) : wallView != WallView.Cut;
         }
 
         /// <summary>Coupé bas s'il cache une pièce à la caméra.</summary>
@@ -105,9 +157,10 @@ namespace SimsBabi.Game
         void AddFurniture(Furniture item)
         {
             string look = LookOf(item);
-            GameObject model = shapes.AddModel(transform, look, Shapes.CenterOf(item), item.Rotation * 90f);
+            GameObject model = item.Definition.IsPool ? MansionParts.CreatePool(transform, shapes, item.SizeX, item.SizeY)
+                : shapes.AddFurniture(transform, item, look, Shapes.CenterOf(item));
             if (item.IsBroken) shapes.AddModel(model.transform, "panne", Vector3.up * SignHeight);
-            model.SetActive(item.Origin.Level == Level);
+            Place(item, model);
             items.Add(item, model);
             looks.Add(item, look + item.IsBroken);
         }
@@ -136,7 +189,7 @@ namespace SimsBabi.Game
         void RemoveFurniture(Furniture item)
         {
             looks.Remove(item);
-            if (items.Remove(item, out GameObject root)) Destroy(root);
+            if (items.Remove(item, out GameObject root)) MeshBuilder.Clear(root);
         }
 
         /// <summary>Meuble touché par un rayon, le plus proche d'abord.</summary>
@@ -146,8 +199,11 @@ namespace SimsBabi.Game
             distance = float.MaxValue;
             foreach (Furniture item in world.Furniture)
             {
-                if (item.Origin.Level != Level) continue;
-                var bounds = new Bounds(Shapes.CenterOf(item) + Vector3.up * 0.5f, new Vector3(item.SizeX * 0.9f, 1f, item.SizeY * 0.9f));
+                if (!IsShown(item.Origin)) continue;
+                if (item.Definition.IsFlat || IsHidden(item)) continue;
+                // Ce qui est accroché se touche là-haut.
+                float height = item.Definition.OnCeiling ? 2.2f : item.Definition.OnWall ? 1.7f : 0.5f;
+                var bounds = new Bounds(CenterOf(item) + Vector3.up * height, new Vector3(item.SizeX * 0.9f, item.Definition.IsHung ? 0.7f : 1f, item.SizeY * 0.9f));
                 if (!bounds.IntersectRay(ray, out float d) || d >= distance) continue;
                 distance = d;
                 best = item;

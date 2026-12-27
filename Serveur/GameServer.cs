@@ -513,7 +513,7 @@ namespace SimsBabi.Server
                 case ActionKind.BuyFurniture:
                     FurnitureDefinition definition = FurnitureCatalog.All.FirstOrDefault(d => d.Id == action.Text);
                     if (definition != null && world.HasHome && action.Value >= 0)
-                        world.TryBuy(definition, Protocol.DecodeCell(action.Value), Protocol.DecodeExtra(action.Value) % 4);
+                        world.TryBuy(definition, Protocol.DecodeCell(action.Value), Protocol.DecodeExtra(action.Value) % 4, Protocol.DecodeExtra(action.Value) / 4);
                     break;
                 case ActionKind.BuyGas: world.BuyGas(); break;
                 case ActionKind.AnswerEvent:

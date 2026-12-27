@@ -18,7 +18,7 @@ namespace SimsBabi.Game
         CameraRig cameraRig;
         GameObject preview, marker;
         Cell cell;
-        int rotation;
+        int rotation, shade;
         bool moving;
 
         // Le trait en cours, et ce qu'il donnerait.
@@ -76,6 +76,8 @@ namespace SimsBabi.Game
                     case EditTool.Window: return "Touche un mur pour y mettre une fenêtre.";
                     case EditTool.Floor: return "Glisse le doigt sur les cases à couvrir.";
                     case EditTool.Paint: return "Touche une pièce, ou le dehors pour la façade.";
+                    case EditTool.Stairs: return "Choisis un escalier : il change à tous les niveaux.";
+                    case EditTool.Lift: return "Choisis une cabine : elle change à tous les niveaux.";
                     default: return "Choisis un toit : il se pose aussitôt.";
                 }
             }
@@ -123,12 +125,18 @@ namespace SimsBabi.Game
             Style = style;
         }
 
-        /// <summary>Un toit se choisit sur sa carte, sans rien toucher dans la maison.</summary>
-        public void SelectRoof(int style)
+        /// <summary>Ce qui se choisit sur une carte, pour toute la maison.</summary>
+        public static bool IsWhole(EditTool edit) => edit == EditTool.Roof || edit == EditTool.Stairs || edit == EditTool.Lift;
+
+        /// <summary>Un toit, un escalier ou un ascenseur se pose sans rien toucher dans la maison.</summary>
+        public void SelectWhole(EditTool edit, int style)
         {
-            SelectEdit(EditTool.Roof, style);
-            Send(new Stroke(EditTool.Roof, style, new Cell(0, 0, Level), new Cell(0, 0, Level)));
+            SelectEdit(edit, style);
+            Send(new Stroke(edit, style, new Cell(0, 0, Level), new Cell(0, 0, Level)));
         }
+
+        /// <summary>Le choix en place, à entourer dans le bandeau.</summary>
+        public int CurrentStyle => Edit == EditTool.Roof ? world.Grid.Roof : Edit == EditTool.Stairs ? world.Grid.StairStyle : Edit == EditTool.Lift ? world.Grid.LiftStyle : Style;
 
         public void SelectLevel(int level)
         {
@@ -143,10 +151,20 @@ namespace SimsBabi.Game
             ClearPreview();
         }
 
+        /// <summary>Rang de la couleur choisie dans Selected.Shades.</summary>
+        public int Shade => shade;
+
+        public void SelectShade(int newShade)
+        {
+            shade = newShade;
+            RefreshPreview();
+        }
+
         public void SelectFurniture(FurnitureDefinition definition)
         {
             SelectTool(BuildTool.Buy);
             Selected = definition;
+            shade = 0;
             cell = NearestValidCell(Shapes.ToCell(cameraRig.Target).At(Level));
             RefreshPreview();
         }
@@ -161,11 +179,25 @@ namespace SimsBabi.Game
                     var candidate = new Cell(x, y, Level);
                     int distance = candidate.DistanceTo(center);
                     if (distance >= bestDistance || !world.Grid.IsIndoor(candidate)) continue;
-                    if (world.WhyCannotPlace(Selected, candidate, rotation) != null) continue;
+                    if (!TurnToFit(candidate)) continue;
                     best = candidate;
                     bestDistance = distance;
                 }
+            TurnToFit(best);
             return best;
+        }
+
+        /// <summary>Vrai si le meuble tient là. Un tableau ou un climatiseur se tourne tout seul, dos au mur.</summary>
+        bool TurnToFit(Cell place)
+        {
+            if (world.WhyCannotPlace(Selected, place, rotation) == null) return true;
+            for (int turn = 0; Selected.OnWall && turn < 4; turn++)
+                if (world.WhyCannotPlace(Selected, place, turn) == null)
+                {
+                    rotation = turn;
+                    return true;
+                }
+            return false;
         }
 
         public void Rotate()
@@ -177,7 +209,7 @@ namespace SimsBabi.Game
         public void Confirm()
         {
             if (Problem != null) return;
-            client.Do(ActionKind.BuyFurniture, Selected.Id, Protocol.Encode(cell, rotation));
+            client.Do(ActionKind.BuyFurniture, Selected.Id, Protocol.Encode(cell, Protocol.TurnAndShade(rotation, shade)));
             SelectTool(BuildTool.None);
         }
 
@@ -203,6 +235,7 @@ namespace SimsBabi.Game
                         if (world.Grid.Contains(next) && next != cell)
                         {
                             cell = next;
+                            TurnToFit(cell);
                             RefreshPreview();
                         }
                     }
@@ -330,8 +363,8 @@ namespace SimsBabi.Game
         void RefreshPreview()
         {
             ClearPreview();
-            preview = shapes.AddModel(transform, Selected.Id, PreviewCenter + Vector3.up * 0.05f, rotation * 90f);
-            var item = new Furniture(Selected, cell, rotation);
+            var item = new Furniture(Selected, cell, rotation, false, shade);
+            preview = shapes.AddFurniture(transform, item, Selected.Id, PreviewCenter + Vector3.up * 0.05f);
             marker = new GameObject("Emplacement");
             marker.transform.SetParent(transform, false);
             var builder = new MeshBuilder();

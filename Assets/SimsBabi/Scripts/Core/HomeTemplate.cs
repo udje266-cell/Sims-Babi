@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace SimsBabi.Core
 {
     /// <summary>Plans des logements : pièces, portes et équipement fourni par le propriétaire.</summary>
-    public static class HomeTemplate
+    public static partial class HomeTemplate
     {
         public const int LotWidth = 16;
         public const int LotHeight = 13;
@@ -14,6 +14,11 @@ namespace SimsBabi.Core
 
         internal static void Build(World world, HousingType type, Fitting fitting)
         {
+            if (Mansions.IsMansion(type))
+            {
+                BuildMansion(world, fitting);
+                return;
+            }
             // Le lit et le réchaud ne sont fournis qu'avec un bail ou un logement meublé.
             void Base(string id, int x, int y)
             {
@@ -80,7 +85,7 @@ namespace SimsBabi.Core
 
                 default: throw new ArgumentOutOfRangeException(nameof(type));
             }
-            Door(world, Entrance.X, Entrance.Y, Entrance.X, Entrance.Y + 1, 1);
+            Door(world, Entrance.X, Entrance.Y, Entrance.X, Entrance.Y + 1, 0, 1);
             AddWindows(world.Grid);
             if (fitting == Fitting.Furnished || fitting == Fitting.Residence) Furnish(world, type, fitting == Fitting.Residence);
         }
@@ -138,23 +143,24 @@ namespace SimsBabi.Core
             }
         }
 
-        static void Room(World world, int minX, int minY, int maxX, int maxY)
+        static void Room(World world, int minX, int minY, int maxX, int maxY, int level = 0)
         {
             for (int x = minX; x <= maxX; x++)
+                for (int y = minY; y <= maxY; y++) world.Grid.SetFloor(new Cell(x, y, level), 0);
+            for (int x = minX; x <= maxX; x++)
             {
-                world.Grid.SetWall(new WallEdge(x, minY - 1, false), true);
-                world.Grid.SetWall(new WallEdge(x, maxY, false), true);
-                for (int y = minY; y <= maxY; y++) world.Grid.SetFloor(new Cell(x, y), 0);
+                world.Grid.SetWall(new WallEdge(x, minY - 1, false, level), true);
+                world.Grid.SetWall(new WallEdge(x, maxY, false, level), true);
             }
             for (int y = minY; y <= maxY; y++)
             {
-                world.Grid.SetWall(new WallEdge(minX - 1, y, true), true);
-                world.Grid.SetWall(new WallEdge(maxX, y, true), true);
+                world.Grid.SetWall(new WallEdge(minX - 1, y, true, level), true);
+                world.Grid.SetWall(new WallEdge(maxX, y, true, level), true);
             }
         }
 
-        static void Door(World world, int x1, int y1, int x2, int y2, byte style = 0) =>
-            world.Grid.SetWall(WallEdge.Between(new Cell(x1, y1), new Cell(x2, y2)), new WallLook(WallKind.Door, style, 0, 0));
+        static void Door(World world, int x1, int y1, int x2, int y2, int level = 0, byte style = 0) =>
+            world.Grid.SetWall(WallEdge.Between(new Cell(x1, y1, level), new Cell(x2, y2, level)), new WallLook(WallKind.Door, style, 0, 0));
 
         /// <summary>Une fenêtre tous les trois mètres sur les murs du dehors.</summary>
         static void AddWindows(HouseGrid grid)
@@ -164,13 +170,26 @@ namespace SimsBabi.Core
                     grid.SetWall(edge, new WallLook(WallKind.Window, 0, 0, 0));
         }
 
-        static void Bathroom(World world, int toiletX, int toiletY, int showerX, int showerY)
+        static void Bathroom(World world, int toiletX, int toiletY, int showerX, int showerY, int level = 0)
         {
-            Put(world, "toilet", toiletX, toiletY);
-            Put(world, "shower", showerX, showerY);
+            Put(world, "toilet", toiletX, toiletY, 0, true, level);
+            Put(world, "shower", showerX, showerY, 0, true, level);
         }
 
-        static void Put(World world, string id, int x, int y, int rotation = 0, bool isIncluded = true) =>
-            world.Place(FurnitureCatalog.Get(id), new Cell(x, y), rotation, isIncluded);
+        static void Put(World world, string id, int x, int y, int rotation = 0, bool isIncluded = true, int level = 0) =>
+            Put(world, FurnitureCatalog.Get(id), x, y, rotation, isIncluded, level, ShadeOf(world, id));
+
+        static void Put(World world, FurnitureDefinition definition, int x, int y, int rotation, bool isIncluded, int level, int shade) =>
+            world.Place(definition, new Cell(x, y, level), rotation, isIncluded, shade);
+
+        /// <summary>D'une commune à l'autre, les canapés, les lits et les tables n'ont pas la même couleur.</summary>
+        static int ShadeOf(World world, string id)
+        {
+            if (world.Commune == null || Mansions.IsMansion(world.Housing)) return 0;
+            int count = FurnitureCatalog.Get(id).Shades.Count;
+            for (int i = 0; count > 0 && i < Abidjan.City.Communes.Count; i++)
+                if (Abidjan.City.Communes[i] == world.Commune) return (i + (int)world.Housing) % count;
+            return 0;
+        }
     }
 }

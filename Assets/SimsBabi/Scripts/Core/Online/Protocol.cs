@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 26;
+        public const int Version = 27;
         public const int MaxPacketBytes = 16 * 1024;
         /// <summary>Longueur du prénom, et du nom de famille.</summary>
         public const int MaxNameLength = 14;
@@ -58,7 +58,8 @@ namespace SimsBabi.Core.Online
         public const int SilenceMilliseconds = 10000;
 
         /// <summary>Une case, un mur ou un meuble tournent dans un seul nombre.</summary>
-        public static int Encode(Cell cell, int extra = 0) => cell.X + 1 + (cell.Y + 1) * 100 + extra * 10000 + (cell.Level + 10) % 10 * 100000;
+        /// <param name="extra">Jusqu'à 99 : ses dizaines passent devant le niveau.</param>
+        public static int Encode(Cell cell, int extra = 0) => cell.X + 1 + (cell.Y + 1) * 100 + extra % 10 * 10000 + (cell.Level + 10) % 10 * 100000 + extra / 10 * 1000000;
 
         public static Cell DecodeCell(int value)
         {
@@ -67,7 +68,10 @@ namespace SimsBabi.Core.Online
             return new Cell(value % 100 - 1, value / 100 % 100 - 1, level > 5 ? level - 10 : level);
         }
 
-        public static int DecodeExtra(int value) => value / 10000 % 10;
+        public static int DecodeExtra(int value) => value / 10000 % 10 + value / 1000000 * 10;
+
+        /// <summary>Quarts de tour et couleur d'un meuble, pour Encode.</summary>
+        public static int TurnAndShade(int rotation, int shade) => rotation + shade * 4;
     }
 
     /// <summary>Du téléphone vers le serveur.</summary>
@@ -93,7 +97,7 @@ namespace SimsBabi.Core.Online
         TakeJob,
         /// <summary>Text = activité.</summary>
         DoActivity,
-        /// <summary>Text = meuble, Number = case et rotation (Protocol.Encode).</summary>
+        /// <summary>Text = meuble, Number = case, rotation et couleur (Protocol.Encode et TurnAndShade).</summary>
         BuyFurniture,
         BuyGas,
         /// <summary>Text = événement, Number = numéro du choix.</summary>
@@ -178,10 +182,10 @@ namespace SimsBabi.Core.Online
         /// <summary>Number = 1 pour une maison ouverte aux amis, plus 2 pour prêter le lit et la douche.</summary>
         SetAccess,
 
-        /// <summary>UrImmobilier. Text = commune, Number = type du logement, plus 4 s'il est meublé.</summary>
+        /// <summary>UrImmobilier. Text = commune, Number = Estate.Encode(type, 1 s'il est meublé).</summary>
         BuyHome,
         SellHome,
-        /// <summary>Text = commune, Number = type du logement, plus 4 fois le nombre de nuits.</summary>
+        /// <summary>Text = commune, Number = Estate.Encode(type, nombre de nuits).</summary>
         BookStay,
         /// <summary>Une nuit de plus, puis départ avant l'heure.</summary>
         ExtendStay,
@@ -239,6 +243,8 @@ namespace SimsBabi.Core.Online
         StartLine,
         /// <summary>UrImmobilier. Text = commune, Number = type de maison ; puis payer l'étape suivante, revendre, emménager.</summary>
         BuyLand, Build, SellLand, MoveIn,
+        /// <summary>Number = partie à construire dans sa maison (HomeParts).</summary>
+        Extend,
         /// <summary>La tontine du quartier, puis celles entre amis. Number = cotisation ; Text = ami ; Number = 1 pour accepter l'invitation.</summary>
         JoinTontine, CreateCircle, InviteToCircle, AnswerCircle, LaunchCircle, LeaveCircle,
         /// <summary>Chez un agent La Vague : acheter son guichet, l'ouvrir (Number = 1) ou le fermer, servir (Number = somme remise pour un retrait), refuser.</summary>
@@ -461,7 +467,9 @@ namespace SimsBabi.Core.Online
             writer.Write(data.stayUntil);
             Add(data.siteCommuneId).Add((byte)data.siteHousing).Add((byte)data.siteStage);
             writer.Write(data.worksUntil);
-            Add(data.main.communeId).Add((byte)data.main.housing).Add(data.main.bill);
+            Add((byte)data.extension);
+            writer.Write(data.extensionUntil);
+            Add(data.main.communeId).Add((byte)data.main.housing).Add(data.main.bill).Add((byte)data.main.parts);
             Add(data.jobId).Add(data.jobLevel).Add(data.daysWorked);
             Add((byte)data.wanted).Add((byte)data.arrests).Add(data.recordUntilDay).Add(data.clues).Add(data.stolen).Add(data.complaintDay);
             writer.Write(data.jailUntil);
@@ -480,7 +488,7 @@ namespace SimsBabi.Core.Online
             Add(data.cropId ?? "").Add((byte)data.cropDays).Add((short)data.cropCare).Add(data.wateredDay);
             List<SaveData.Item> broken = data.furniture.FindAll(item => item.broken);
             Add((byte)broken.Count);
-            foreach (SaveData.Item item in broken) Add(Protocol.Encode(item.At()));
+            foreach (SaveData.Item item in broken) Add(Protocol.Encode(item.At(), FurnitureCatalog.Get(item.id).IsHung ? 1 : 0));
             Add((byte)data.wishes.Count);
             foreach (SaveData.WishState wish in data.wishes) Add(wish.id).Add(wish.done);
             Add((byte)(data.hasBusinesses ? 1 : 0)).Add((byte)data.businesses.Count);
@@ -496,15 +504,15 @@ namespace SimsBabi.Core.Online
         /// <summary>Logement, murs, sols et meubles, pour World.ShowHome.</summary>
         public PacketWriter AddHome(SaveData data)
         {
-            Add(data.communeId).Add((byte)data.housing).Add(data.furniture.Count);
+            Add(data.communeId).Add((byte)data.housing).Add((byte)data.homeParts).Add(data.furniture.Count);
             foreach (SaveData.Item item in data.furniture)
-                Add(item.id).Add(Protocol.Encode(new Cell(item.x, item.y, item.level), item.rotation)).Add((byte)((item.included ? 1 : 0) | (item.broken ? 2 : 0)));
+                Add(item.id).Add(Protocol.Encode(new Cell(item.x, item.y, item.level), Protocol.TurnAndShade(item.rotation, item.shade))).Add((byte)((item.included ? 1 : 0) | (item.broken ? 2 : 0)));
             Add(data.walls.Count);
             foreach (SaveData.Wall wall in data.walls)
                 Add(Protocol.Encode(new Cell(wall.x, wall.y, wall.level), wall.vertical ? 1 : 0)).Add((byte)(wall.kind | wall.style << 2)).Add((byte)wall.paintA).Add((byte)wall.paintB);
             Add(data.floors.Count);
             foreach (SaveData.Floor floor in data.floors) Add(Protocol.Encode(new Cell(floor.x, floor.y, floor.level), floor.style));
-            Add((byte)data.roof).Add((byte)-data.lowestLevel).Add((byte)data.highestLevel).Add((byte)data.undoCount).Add((byte)data.redoCount);
+            Add((byte)data.roof).Add((byte)data.stairs).Add((byte)data.lift).Add((byte)-data.lowestLevel).Add((byte)data.highestLevel).Add((byte)data.undoCount).Add((byte)data.redoCount);
             return this;
         }
 
@@ -522,7 +530,7 @@ namespace SimsBabi.Core.Online
             SaveData.WaveState wave = data.wave;
             Add((byte)((wave.isOpen ? 1 : 0) | (wave.getsSalary ? 2 : 0) | (wave.hasFront ? 4 : 0) | (wave.hasDesk ? 8 : 0)));
             Add(wave.deskServed).Add((byte)wave.deskTrust).Add(wave.deskEarned);
-            Add(wave.balance).Add(wave.frontDay).Add(wave.frontAmount).Add(wave.middlemanDay);
+            Add(wave.balance).Add(wave.best).Add(wave.gifts).Add(wave.frontDay).Add(wave.frontAmount).Add(wave.middlemanDay);
             writer.Write(wave.openedAt);
             writer.Write(wave.blockedUntil);
             Add((byte)wave.history.Count);
@@ -558,7 +566,7 @@ namespace SimsBabi.Core.Online
         {
             Add(pose.Name).Add((byte)(pose.IsGuest ? 1 : 0)).Add(pose.Id);
             if (pose.Id.Length > 0) Add(pose.Look);
-            return Add((byte)pose.State).Add((byte)(pose.Level + 1)).Add(pose.Activity).Add(pose.Furniture).Add((byte)(pose.Other + 1))
+            return Add((byte)pose.State).Add((byte)(pose.Level + 1)).Add((byte)(pose.NextLevel + 1)).Add(pose.Activity).Add(pose.Furniture).Add((byte)(pose.Other + 1))
                 .Add((byte)pose.Queued).Add(Protocol.Encode(pose.Facing)).Add(pose.Walk);
         }
 
@@ -588,7 +596,7 @@ namespace SimsBabi.Core.Online
             if (facade.IsBusiness) return Add(facade.Name);
             HouseGrid house = facade.House;
             Add(facade.Name).Add((byte)house.Width).Add((byte)house.Height).Add((byte)house.HighestLevel).Add(house.Roof).Add(house.Floors.Count);
-            foreach (Cell cell in house.Floors) Add(Protocol.Encode(cell));
+            foreach (Cell cell in house.Floors) Add(Protocol.Encode(cell, house.IsRoom(cell) ? 0 : 1));
             Add(house.Walls.Count);
             foreach (WallEdge wall in house.Walls)
             {
@@ -710,7 +718,8 @@ namespace SimsBabi.Core.Online
                 rent = Int(), deposit = Int(), debt = Int(), unpaidMonths = Byte(),
                 isOwner = Byte() == 1, homePrice = Int(), stayUntil = reader.ReadDouble(),
                 siteCommuneId = Text(), siteHousing = Byte(), siteStage = Byte(), worksUntil = reader.ReadDouble(),
-                main = new SaveData.Place { communeId = Text(), housing = Byte(), bill = Int() }, jobId = Text(), jobLevel = Int(), daysWorked = Int(),
+                extension = Byte(), extensionUntil = reader.ReadDouble(),
+                main = new SaveData.Place { communeId = Text(), housing = Byte(), bill = Int(), parts = Byte() }, jobId = Text(), jobLevel = Int(), daysWorked = Int(),
                 wanted = Byte(), arrests = Byte(), recordUntilDay = Int(), clues = Float(), stolen = Int(), complaintDay = Int(), jailUntil = reader.ReadDouble(),
                 tontine = new Tontine { IsActive = Byte() == 1, RoundsDone = Byte() },
                 friendship = Float(), persona = Text(), pendingEventId = Text(), blackoutDay = reader.ReadInt32(), garage = Garage()
@@ -724,8 +733,9 @@ namespace SimsBabi.Core.Online
             data.wateredDay = Int();
             for (int count = Byte(); count > 0; count--)
             {
-                Cell cell = Protocol.DecodeCell(Int());
-                data.furniture.Add(new SaveData.Item { x = cell.X, y = cell.Y, level = cell.Level, broken = true });
+                int place = Int();
+                Cell cell = Protocol.DecodeCell(place);
+                data.furniture.Add(new SaveData.Item { x = cell.X, y = cell.Y, level = cell.Level, rotation = Protocol.DecodeExtra(place), broken = true });
             }
             for (int count = Byte(); count > 0; count--) data.wishes.Add(new SaveData.WishState { id = Text(), done = Int() });
             data.hasBusinesses = Byte() == 1;
@@ -744,7 +754,7 @@ namespace SimsBabi.Core.Online
 
         public SaveData Home()
         {
-            var data = new SaveData { communeId = Text(), housing = Byte() };
+            var data = new SaveData { communeId = Text(), housing = Byte(), homeParts = Byte() };
             for (int count = Int(); count > 0; count--)
             {
                 string id = Text();
@@ -752,7 +762,7 @@ namespace SimsBabi.Core.Online
                 Cell cell = Protocol.DecodeCell(place);
                 data.furniture.Add(new SaveData.Item
                 {
-                    id = id, x = cell.X, y = cell.Y, level = cell.Level, rotation = Protocol.DecodeExtra(place), included = (state & 1) != 0, broken = (state & 2) != 0
+                    id = id, x = cell.X, y = cell.Y, level = cell.Level, rotation = Protocol.DecodeExtra(place) % 4, shade = Protocol.DecodeExtra(place) / 4, included = (state & 1) != 0, broken = (state & 2) != 0
                 });
             }
             for (int count = Int(); count > 0; count--)
@@ -772,6 +782,8 @@ namespace SimsBabi.Core.Online
                 data.floors.Add(new SaveData.Floor { x = cell.X, y = cell.Y, level = cell.Level, style = Protocol.DecodeExtra(place) });
             }
             data.roof = Byte();
+            data.stairs = Byte();
+            data.lift = Byte();
             data.lowestLevel = -Byte();
             data.highestLevel = Byte();
             data.undoCount = Byte();
@@ -795,7 +807,7 @@ namespace SimsBabi.Core.Online
             {
                 isOpen = (flags & 1) != 0, getsSalary = (flags & 2) != 0, hasFront = (flags & 4) != 0, hasDesk = (flags & 8) != 0,
                 deskServed = Int(), deskTrust = Byte(), deskEarned = Int(),
-                balance = Int(), frontDay = Int(), frontAmount = Int(), middlemanDay = Int(), openedAt = reader.ReadDouble(), blockedUntil = reader.ReadDouble()
+                balance = Int(), best = Int(), gifts = Int(), frontDay = Int(), frontAmount = Int(), middlemanDay = Int(), openedAt = reader.ReadDouble(), blockedUntil = reader.ReadDouble()
             };
             for (int count = Byte(); count > 0; count--)
                 data.wave.history.Add(new WaveEntry
@@ -827,6 +839,7 @@ namespace SimsBabi.Core.Online
             if (pose.Id.Length > 0) pose.Look = Look();
             pose.State = (SimState)Byte();
             pose.Level = Byte() - 1;
+            pose.NextLevel = Byte() - 1;
             pose.Activity = Text();
             pose.Furniture = Int();
             pose.Other = Byte() - 1;
@@ -862,7 +875,11 @@ namespace SimsBabi.Core.Online
             facade.Name = Text();
             if (facade.IsBusiness) return facade;
             var house = new HouseGrid(Byte(), Byte()) { HighestLevel = Byte(), Roof = Byte() };
-            for (int count = Int(); count > 0; count--) house.SetFloor(Protocol.DecodeCell(Int()), 0);
+            for (int count = Int(); count > 0; count--)
+            {
+                int floor = Int();
+                house.SetFloor(Protocol.DecodeCell(floor), Protocol.DecodeExtra(floor) == 1 ? Finish.Deck : (byte)0);
+            }
             for (int count = Int(); count > 0; count--)
             {
                 int place = Int(), opening = Byte();

@@ -45,7 +45,7 @@ namespace SimsBabi.Server
                 case ActionKind.StartRepair:
                 case ActionKind.CallTechnician:
                     World world = player.Account.World;
-                    Furniture broken = !IsAtHome(player) ? null : world.FurnitureAt(Protocol.DecodeCell(action.Value));
+                    Furniture broken = !IsAtHome(player) ? null : world.BrokenAt(Protocol.DecodeCell(action.Value));
                     if (action.Kind == ActionKind.CallTechnician) world.Repairs.CallTechnician(broken);
                     else if (world.Repairs.Start(broken)) ShowPastime(player, PastimeKind.Repair, broken.Definition.Id, Now);
                     return true;

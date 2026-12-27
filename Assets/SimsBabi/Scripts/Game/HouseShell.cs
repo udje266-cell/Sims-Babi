@@ -10,7 +10,8 @@ namespace SimsBabi.Game
         public const float FullHeight = 2.5f, LowHeight = 0.3f;
         const float Thickness = 0.12f, DoorWidth = 0.86f, DoorHeight = 2.08f, Eave = 0.35f, Parapet = 0.35f;
 
-        static readonly string[] FloorTextures = { "carrelage", "crepi", "granito", "carreaux_bleus", "terre_cuite", "parquet" };
+        static readonly string[] FloorTextures = { "carrelage", "crepi", "granito", "carreaux_bleus", "terre_cuite", "parquet", "parquet", "marbre",
+            "vinyle", "moquette", "grands_carreaux", "damier", "beton_cire", "chevrons", "marbre_noir" };
 
         /// <summary>Couleurs de Finish.Paints, à partir du rang 1 : le rang 0 est la couleur d'origine.</summary>
         public static readonly Color[] Paints =
@@ -58,12 +59,13 @@ namespace SimsBabi.Game
 
         public void AddFloors(int level)
         {
+            bool hasOpening = MansionParts.HasOpening(grid, level);
             foreach (Cell cell in grid.Floors)
             {
-                if (cell.Level != level) continue;
+                if (cell.Level != level || hasOpening && grid.IsWell(cell)) continue;
                 byte style = grid.FloorOf(cell);
-                // Le ciment reprend la texture du crépi, en gris.
-                Material tiles = shapes.GetMaterial(style == 1 ? new Color(0.68f, 0.67f, 0.65f) : Color.white, FloorTextures[style]);
+                // Le ciment reprend la texture du crépi, en gris ; la terrasse, celle du parquet, plus foncée.
+                Material tiles = shapes.GetMaterial(style == 1 ? new Color(0.68f, 0.67f, 0.65f) : style == Finish.Deck ? new Color(0.72f, 0.62f, 0.54f) : Color.white, FloorTextures[style]);
                 builder.Floor(tiles, cell.X - 0.5f, cell.Y - 0.5f, cell.X + 0.5f, cell.Y + 0.5f, 0.01f, 1f);
             }
         }
@@ -81,10 +83,15 @@ namespace SimsBabi.Game
         public void AddWall(WallEdge edge, bool isLow)
         {
             WallLook look = grid.LookOf(edge);
+            if (look.Kind == WallKind.Rail)
+            {
+                MansionParts.AddRail(builder, shapes, new Vector3(edge.X + (edge.Vertical ? 0.5f : 0f), 0f, edge.Y + (edge.Vertical ? 0f : 0.5f)), edge.Vertical);
+                return;
+            }
             var panel = new Panel { Along = edge.Vertical ? Vector3.forward : Vector3.right, Across = edge.Vertical ? Vector3.right : Vector3.forward };
             panel.Base = new Vector3(edge.X, 0f, edge.Y) + panel.Across * 0.5f;
-            panel.SideA = PaintOf(look.PaintA, grid.IsIndoor(edge.SideA));
-            panel.SideB = PaintOf(look.PaintB, grid.IsIndoor(edge.SideB));
+            panel.SideA = PaintOf(look.PaintA, grid.IsRoom(edge.SideA));
+            panel.SideB = PaintOf(look.PaintB, grid.IsRoom(edge.SideB));
             panel.Edge = IsBare ? panel.SideA : shapes.GetMaterial(Trim);
 
             const float end = 0.5f + Thickness / 2f;
@@ -138,8 +145,8 @@ namespace SimsBabi.Game
 
         void AddSkirting(Panel panel, WallEdge edge)
         {
-            bool isIndoorA = grid.IsIndoor(edge.SideA);
-            if (isIndoorA == grid.IsIndoor(edge.SideB)) return;
+            bool isIndoorA = grid.IsRoom(edge.SideA);
+            if (isIndoorA == grid.IsRoom(edge.SideB)) return;
             Vector3 inner = panel.Across * ((isIndoorA ? -1f : 1f) * (Thickness / 2f + 0.01f));
             Bar(shapes.GetMaterial(Skirting), panel, inner + Vector3.up * 0.06f, 1f, 0.12f, 0.03f);
         }
@@ -202,7 +209,7 @@ namespace SimsBabi.Game
         {
             var covered = new HashSet<Cell>();
             foreach (Cell cell in grid.Floors)
-                if (cell.Level == level && !grid.IsIndoor(cell.At(level + 1))) covered.Add(cell);
+                if (cell.Level == level && grid.IsRoom(cell) && !grid.IsIndoor(cell.At(level + 1))) covered.Add(cell);
             if (grid.Roof == 3) AddSlabRoof(covered, level);
             else AddPitchedRoof(covered, level);
         }

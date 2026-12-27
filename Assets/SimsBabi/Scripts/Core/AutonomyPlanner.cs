@@ -57,7 +57,7 @@ namespace SimsBabi.Core
         }
 
         static bool IsReachable(World world, SimAgent sim, Furniture furniture) =>
-            Pathfinder.Find(world.Grid, sim.Cell, furniture.AccessCells(world.Grid)) != null;
+            world.Route(sim.Cell, furniture.AccessCells(world.Grid)) != null;
 
         /// <summary>Rien à manger à la maison : un garba, ou l'assiette du voisin quand on n'a plus rien.</summary>
         static SimOrder EatOutside(World world, SimAgent sim)

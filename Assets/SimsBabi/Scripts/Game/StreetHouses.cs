@@ -8,7 +8,7 @@ namespace SimsBabi.Game
     /// <summary>Les maisons des joueurs, chacune sur sa parcelle : portes fermées et toit posé, vues de la rue. Leurs commerces aussi.</summary>
     public sealed class StreetHouses : MonoBehaviour
     {
-        const float LevelHeight = 2.7f, Overhang = 0.8f;
+        const float Overhang = 0.8f;
 
         /// <summary>Taille des dix bâtiments « commerce_ », la même pour tous (Outils/blender/commerces.py).</summary>
         const float ShopWidth = 10f, ShopDepth = 8f;
@@ -103,13 +103,19 @@ namespace SimsBabi.Game
                 var builder = new MeshBuilder();
                 var shell = new HouseShell(builder, shapes, grid, original) { IsClosed = true };
                 foreach (WallEdge edge in grid.Walls)
-                    if (edge.Level == level) shell.AddWall(edge, false);
+                {
+                    if (edge.Level != level) continue;
+                    shell.AddWall(edge, false);
+                    if (level < grid.HighestLevel && grid.LookOf(edge).Kind != WallKind.Rail) MansionParts.AddSlab(builder, shapes, edge);
+                }
+                // Une terrasse se voit d'en face : son sol ferme la maison du dessous.
+                if (level > 0) shell.AddFloors(level);
                 shell.AddRoof(level);
                 var floor = new GameObject("Niveau");
                 floor.transform.SetParent(house.transform, false);
                 floor.transform.localScale = Vector3.one * scale;
                 // La façade vient au bord de la parcelle, côté rue.
-                floor.transform.localPosition = new Vector3(-(minX + maxX) / 2f * scale, level * LevelHeight * scale, (Overhang / 2f - minY) * scale - plot.Depth / 2f);
+                floor.transform.localPosition = new Vector3(-(minX + maxX) / 2f * scale, level * Shapes.StoreyHeight * scale, (Overhang / 2f - minY) * scale - plot.Depth / 2f);
                 builder.Build(floor.transform);
             }
             return house;

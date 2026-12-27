@@ -13,6 +13,9 @@ namespace SimsBabi.Core
             public string id;
             public int x, y, level, rotation;
             public bool included, broken;
+
+            /// <summary>Couleur choisie (Furniture.Shade).</summary>
+            public int shade;
             public Cell At() => new Cell(x, y, level);
         }
 
@@ -37,11 +40,11 @@ namespace SimsBabi.Core
         public sealed class Place
         {
             public string communeId = "";
-            public int housing, bill;
+            public int housing, bill, parts;
             public List<Item> furniture = new List<Item>();
             public List<Wall> walls = new List<Wall>();
             public List<Floor> floors = new List<Floor>();
-            public int roof, lowestLevel, highestLevel;
+            public int roof, stairs, lift, lowestLevel, highestLevel;
         }
 
         [Serializable]
@@ -59,7 +62,7 @@ namespace SimsBabi.Core
             public int deskServed, deskTrust = 50, deskEarned;
             /// <summary>Part du solde reçue d'autres joueurs.</summary>
             public int gifts;
-            public int balance, nextId = 1, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
+            public int balance, best, nextId = 1, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
             public double openedAt, blockedUntil;
             public List<WaveEntry> history = new List<WaveEntry>();
         }
@@ -115,6 +118,9 @@ namespace SimsBabi.Core
         public string siteCommuneId = "";
         public int siteHousing, siteStage;
         public double worksUntil;
+        /// <summary>Niveaux et équipements de la maison, puis l'agrandissement en cours et sa fin (voir Mansions).</summary>
+        public int homeParts, extension;
+        public double extensionUntil;
         public Place main = new Place();
         public string handsetId = "";
         public List<SimCard> sims = new List<SimCard>();
@@ -184,7 +190,7 @@ namespace SimsBabi.Core
         public List<Floor> floors = new List<Floor>();
 
         /// <summary>Le toit, puis les travaux que l'on peut annuler ou refaire ; ces deux-là ne servent qu'au téléphone.</summary>
-        public int roof, undoCount, redoCount;
+        public int roof, stairs, lift, undoCount, redoCount;
 
         /// <summary>Niveaux construits : 0 et 0 pour une maison de plain-pied, -1 et 1 avec un sous-sol et un étage.</summary>
         public int lowestLevel, highestLevel;

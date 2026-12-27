@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SimsBabi.Core;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -159,6 +160,9 @@ namespace SimsBabi.Game
             image.preserveAspect = true;
             return image;
         }
+
+        /// <summary>Couleur d'un meuble, pour sa pastille et pour sa matière.</summary>
+        public static Color ColorOf(Shade shade) => ColorUtility.TryParseHtmlString(shade.Hex, out Color color) ? color : Color.white;
 
         /// <summary>Texte lisible sur ce fond : sombre sur une couleur claire, blanc sur une vitre.</summary>
         public static Color On(Color background) =>

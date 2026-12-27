@@ -40,6 +40,7 @@ namespace SimsBabi.Game
         GameObject tourBar;
         World visited;
         HomeHud homeHud;
+        FloorPicker floors;
         Texture face;
         int shownLook;
         Sheet sheet;
@@ -231,6 +232,7 @@ namespace SimsBabi.Game
             cars.Clear();
             home = null;
             homeHud = null;
+            floors = null;
             Destroy(face);
             map = null;
             shownEvent = null;
@@ -256,6 +258,7 @@ namespace SimsBabi.Game
                     client.IsLinked = true;
                     overlay.Say("Ton compte est lié à Google.");
                 }), phone.Toggle);
+            floors = new FloorPicker(screens);
             home.FurnitureTapped = homeHud.Open;
             hospital = new HospitalScreen(messages, client);
             client.World.HomeChanged += CloseMap;
@@ -403,6 +406,7 @@ namespace SimsBabi.Game
             else if (isInStreet) TickStreet(clock);
             else if (visit != null) TickVisit(clock);
             else TickHome(clock);
+            floors.Tick(tour != null ? tour : isInStreet || map != null ? null : visit != null ? visit : home);
         }
 
         /// <summary>Le joueur s'est changé : sa photo et son personnage à la maison suivent.</summary>

@@ -13,6 +13,9 @@ python3 Outils/lointains.py                              # versions allégées, 
 - Le modèle va dans `Resources/Modeles`, sa texture dans `Resources/Textures/Modeles`.
 - L'avant regarde -z. Les dimensions doivent rester celles de `StreetModels.cs`, dont le serveur se sert pour bloquer le passage.
 - Les enseignes sont posées par `Landmarks.cs`. Ponts et viaducs sont dessinés par `LandmarksRoads.cs`, car leur forme dépend du plan.
+- `meubles.py` refait les meubles les plus vus (`python Outils/blender/meubles.py [nom ...]`, quelques secondes) : une matière unie par couleur, sans texture, pour que `Dye` les recolore ; boîte de l'ancien modèle conservée (`SIZES`).
+- `meubles_suite.py` refait de même les 186 autres meubles du catalogue ; leurs anciennes boîtes sont dans `meubles_tailles.json`. `-v` montre les pièces les plus lourdes.
+- `meubles_luxe.py` et `meubles_boutique.py`, lancés sans nom, écrasent ces modèles : relancer ensuite `meubles.py` et `meubles_suite.py`.
 
 Voitures et deux-roues ont leur propre atelier (voir `Docs/VEHICULES.md`) :
 

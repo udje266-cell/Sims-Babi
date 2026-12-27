@@ -13,6 +13,7 @@ namespace SimsBabi.Game
         readonly Material baseMaterial;
         readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
         readonly Dictionary<string, Material> skins = new Dictionary<string, Material>();
+        readonly Dictionary<string, Material> dyes = new Dictionary<string, Material>();
 
         public Shapes(Material baseMaterial)
         {
@@ -77,6 +78,39 @@ namespace SimsBabi.Game
             instance.transform.localPosition = lift;
             instance.transform.localRotation = Quaternion.identity;
             return instance;
+        }
+
+        /// <summary>Un meuble dans la couleur choisie.</summary>
+        /// <param name="look">Modèle à montrer, qui peut changer avec l'état du meuble.</param>
+        public GameObject AddFurniture(Transform parent, Furniture item, string look, Vector3 position)
+        {
+            if (item.Shade == 0) return AddModel(parent, look, position, item.Rotation * 90f);
+            Shade shade = item.Definition.Shades[item.Shade];
+            // Dans le navigateur, le modèle arrive plus tard : on le teint quand il est là.
+            return AddModel(parent, look, position, item.Rotation * 90f, model => Dye(model, item.Definition.Dye, shade));
+        }
+
+        void Dye(GameObject model, string dye, Shade shade)
+        {
+            foreach (Renderer part in model.GetComponentsInChildren<Renderer>())
+            {
+                Material[] coats = part.sharedMaterials;
+                for (int i = 0; i < coats.Length; i++)
+                    if (coats[i] != null && coats[i].name == dye) coats[i] = Dyed(coats[i], shade);
+                part.sharedMaterials = coats;
+            }
+        }
+
+        /// <summary>La même matière dans une autre couleur, partagée par tous les meubles qui la portent.</summary>
+        Material Dyed(Material source, Shade shade)
+        {
+            string key = $"{source.name} {shade.Id}";
+            if (dyes.TryGetValue(key, out Material dyed)) return dyed;
+            dyed = new Material(source);
+            if (dyed.HasProperty("baseColorFactor")) dyed.SetColor("baseColorFactor", Ui.ColorOf(shade));
+            else dyed.color = Ui.ColorOf(shade);
+            dyes.Add(key, dyed);
+            return dyed;
         }
 
         /// <summary>Affiche le modèle détaillé de près et sa version allégée au-delà de DetailDistance.
@@ -154,6 +188,9 @@ namespace SimsBabi.Game
             }
             return skin;
         }
+
+        /// <summary>D'un sol au suivant, dalle comprise.</summary>
+        public const float StoreyHeight = 2.7f;
 
         public static Cell ToCell(Vector3 point) => new Cell(Mathf.RoundToInt(point.x), Mathf.RoundToInt(point.z));
 

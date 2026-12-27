@@ -25,6 +25,7 @@ namespace UnityEngine
         public static float Exp(float v) => MathF.Exp(v);
         public static float Ceil(float v) => MathF.Ceiling(v);
         public static float Floor(float v) => MathF.Floor(v);
+        public static float Round(float v) => MathF.Round(v);
         public static float Tan(float v) => MathF.Tan(v);
         public static float Sin(float v) => MathF.Sin(v);
         public static float Sqrt(float v) => MathF.Sqrt(v);
@@ -72,6 +73,7 @@ namespace UnityEngine
         public static Vector3 zero => default;
         public static Vector3 one => new(1, 1, 1);
         public static Vector3 up => new(0, 1, 0);
+        public static Vector3 down => new(0, -1, 0);
         public static Vector3 right => new(1, 0, 0);
         public static Vector3 forward => new(0, 0, 1);
         public float magnitude => MathF.Sqrt(Dot(this, this));
@@ -341,6 +343,7 @@ namespace UnityEngine
             parent = newParent;
             newParent?.Children.Add(this);
         }
+        public void SetAsFirstSibling() { parent.Children.Remove(this); parent.Children.Insert(0, this); }
         public void SetAsLastSibling() { parent.Children.Remove(this); parent.Children.Add(this); }
         public Quaternion rotation
         {

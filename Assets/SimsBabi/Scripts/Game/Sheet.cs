@@ -404,7 +404,7 @@ namespace SimsBabi.Game
                     : "Un mois de jeu dure sept heures. Après deux mois impayés, le propriétaire reprend le logement.", Ui.Small, Ui.Muted, TextAnchor.LowerLeft);
 
             Transform home = Ui.Box(panel, new Rect(Pad + width + 16f, ContentTop, width, height), Ui.Card).transform;
-            Ui.Label(home, new Rect(28f, 14f, width - 56f, 54f), Housing.Label(world.Housing), 32);
+            Ui.Label(home, new Rect(28f, 14f, width - 56f, 54f), Mansions.Label(world.Housing, world.Parts), 32);
             string place = world.Commune.Name + (world.Deposit > 0 ? $" · caution {Ui.Money(world.Deposit)}" : "");
             Ui.Label(home, new Rect(28f, 64f, width - 56f, 44f), place, Ui.Small, Ui.Muted);
             void Gauge(float top, string icon, string label, string value, float amount)

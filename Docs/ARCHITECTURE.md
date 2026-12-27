@@ -122,7 +122,9 @@ Tout le logement tient dans une grille (`HouseGrid`), un mètre par case, qui se
 - **Case** (`Cell`) : `X`, `Y` et `Level`, le niveau : 0 au sol, 1 et 2 pour les étages, -1 pour le sous-sol. `LowestLevel` et `HighestLevel` disent quels niveaux sont construits ; une maison de plain-pied garde 0 et 0. L'éditeur refuse de dessiner sur un niveau qui n'est pas construit, et à l'étage il faut une pièce dessous.
 - **Sol** : une case fait partie de la maison si elle a un sol (`SetFloor`). Aux autres niveaux que 0, on ne marche que sur un sol.
 - **Mur** (`WallEdge`) : le bord entre deux cases, avec son aspect (`WallLook`) : plein, porte ou fenêtre, le modèle, et la peinture de chaque côté. On passe par les portes.
-- **Passage d'un niveau à l'autre** : `Grid.Link(case, case)` relie deux cases, `Unlink` les sépare. Les trajets le suivent seuls. Il ne s'enregistre pas : le meuble qui l'ouvre (escalier, ascenseur) doit le remettre quand il est posé, y compris dans `ShowHome` et `Switch`.
+- **Passage d'un niveau à l'autre** : `Grid.Link(case, case)` relie deux cases, `Unlink` les sépare. Les trajets le suivent seuls. Il ne s'enregistre pas : `HomeTemplate.AddPassages` le remet d'après `World.Parts`, avec les marches et la trémie (`IsWell`, où l'on ne pose rien) et les arrêts de l'ascenseur (`Lift`, qui s'arrête sans courant). L'escalier est au même endroit dans toutes les maisons de luxe : on ajoute donc un étage sans toucher au reste.
+- **Terrasse** : un sol `Finish.Deck` est dehors (`IsRoom` faux) : ni toit, ni façade. Son bord est un mur `WallKind.Rail`.
+- **À l'écran** : le niveau montré est toujours à la hauteur zéro (`HouseView.HeightOf`). Les façades du dessous, le jardin et le quartier descendent ; rien d'autre n'a à connaître les hauteurs. `FloorPicker` choisit l'étage, chez soi, en visite et avant d'acheter
 - **Meuble** : `Origin.Level` donne son niveau.
 - **Enregistré et envoyé** : `SaveData` et `SaveData.Place` portent `floors`, `walls`, `roof`, `lowestLevel` et `highestLevel`. Chaque élément a un `level`.
 
@@ -130,6 +132,9 @@ Un geste de l'éditeur est un `Stroke` : l'outil, le modèle, un départ et une 
 
 - Un locataire change murs, portes, fenêtres, sols et peinture. Agrandir et changer le toit demande d'être propriétaire. Le terrain gagné se paie au prix de la commune, avec de l'argent propre, et s'ajoute à la valeur du logement.
 - Il faut toujours pouvoir entrer, et personne ne doit se retrouver enfermé.
+- Le choix d'un escalier ou d'un ascenseur est un geste comme un autre (`EditTool.Stairs`, `EditTool.Lift`), payé par volée ou par cabine et gardé dans `HouseGrid`.
+- Un objet accroché (`Furniture.IsLoose`) ne prend pas la case : un meuble peut être dessous. Il faut un mur plein derrière lui, et le décrocher avant de casser ce mur.
+- La couleur d'un meuble est un rang dans `FurnitureDefinition.Shades`, 0 = celle du modèle. Elle voyage avec la rotation (`Protocol.TurnAndShade`). Au dessin, seule la matière `Dye` du modèle est changée (`Shapes.Dyed`).
 - Annuler et refaire (40 gestes, meubles compris) rendent l'argent là d'où il venait. L'historique vit sur le serveur ; il s'efface quand on change de logement, et un geste de plus de quatre heures de jeu ne s'annule plus.
 
 ## Maisons dans la rue
@@ -141,7 +146,7 @@ Chaque commune a de 10 à une vingtaine de parcelles (`Core/Online/Plots.cs`), c
 - Le serveur n'envoie que le dehors (`Facade.Of`) : forme, murs extérieurs, ouvertures, peinture de la façade et toit. Cloisons, sols, meubles et sous-sol ne partent pas. Un joueur bloqué ne voit pas la maison.
 - Sur le téléphone, `StreetHouses` construit la maison avec `HouseShell`, comme chez soi, et la met à la place du bâtiment du décor. Une maison trop grande pour sa parcelle est montrée plus petite.
 
-Le protocole passe à la version 14 : après la réunion des deux branches, il faudra au moins 15.
+Le protocole passe à la version 14, puis 17 avec les maisons de luxe et 18 avec les couleurs de la boutique. La façade garde les étages, les terrasses et les garde-corps ; la piscine et le sous-sol ne se voient pas de la rue.
 
 ## Conduite
 - `Drive` fait avancer une voiture par pas de 50 ms. Le téléphone du conducteur et le serveur font le même calcul : la voiture répond tout de suite, le serveur garde le dernier mot.

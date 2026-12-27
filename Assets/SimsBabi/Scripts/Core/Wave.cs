@@ -73,6 +73,9 @@ namespace SimsBabi.Core
         /// <summary>Le solde sans l'argent reçu d'autres joueurs.</summary>
         public int OwnBalance => Balance - gifts;
 
+        /// <summary>Le plus haut solde jamais atteint avec son propre argent : c'est lui qui ouvre les maisons de luxe (voir Mansions).</summary>
+        public int Best { get; private set; }
+
         /// <summary>Salaire versé ici plutôt qu'en liquide. L'argent illégal, lui, reste toujours en liquide.</summary>
         public bool GetsSalary { get; private set; }
 
@@ -121,6 +124,7 @@ namespace SimsBabi.Core
         WaveEntry Add(WaveKind kind, string label, int amount, int fee = 0, string friendId = "")
         {
             Balance += amount;
+            Best = Math.Max(Best, OwnBalance);
             var entry = new WaveEntry { id = nextId++, kind = (byte)kind, label = label, amount = amount, fee = fee, at = world.Clock.TotalMinutes, friendId = friendId };
             history.Insert(0, entry);
             if (history.Count > HistoryKept) history.RemoveAt(history.Count - 1);
@@ -253,8 +257,8 @@ namespace SimsBabi.Core
         /// <summary>Côté ami. Toujours gratuit.</summary>
         public void Receive(int amount, string friendId, string friendName)
         {
-            Add(WaveKind.Received, $"De {friendName}", amount, 0, friendId);
             gifts += amount;
+            Add(WaveKind.Received, $"De {friendName}", amount, 0, friendId);
         }
 
         /// <summary>Envoi encore annulable, ou null.</summary>
@@ -390,7 +394,7 @@ namespace SimsBabi.Core
         {
             data.wave = new SaveData.WaveState
             {
-                isOpen = IsOpen, balance = Balance, gifts = gifts, getsSalary = GetsSalary, hasFront = HasFront, openedAt = openedAt,
+                isOpen = IsOpen, balance = Balance, best = Best, gifts = gifts, getsSalary = GetsSalary, hasFront = HasFront, openedAt = openedAt,
                 blockedUntil = blockedUntil, nextId = nextId, questionDay = questionDay, smallDeposits = smallDeposits,
                 frontDay = frontDay, frontAmount = frontAmount, middlemanDay = middlemanDay, history = new List<WaveEntry>(history)
             };
@@ -403,6 +407,7 @@ namespace SimsBabi.Core
             IsOpen = state.isOpen;
             Balance = state.balance;
             gifts = state.gifts;
+            Best = Math.Max(state.best, OwnBalance);
             GetsSalary = state.getsSalary;
             HasFront = state.hasFront;
             openedAt = state.openedAt;
