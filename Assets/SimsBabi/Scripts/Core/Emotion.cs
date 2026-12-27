@@ -84,6 +84,16 @@ namespace SimsBabi.Core
             Moment("noces", "Ému", "Émue", "Le mariage de tes voisins", "fete", 12, 480),
             Moment("paix", "Apaisé", "Apaisée", "Deux voisins réconciliés", "ok", 8, 240),
             Lasting("vaisselle", "Agacé", "Agacée", "De la vaisselle sale partout", "menage", -5, w => w.Household.IsMessy && !w.Traits.Has("neglige") && !w.IsOutside && !w.IsStaying),
+            Moment("papillons", "Sous le charme", null, "Un moment à deux", "coeur", 10, 240),
+            Moment("tete_a_tete", "Rêveur", "Rêveuse", "Un beau rendez-vous", "coeur", 12, 360),
+            Moment("couple", "Sur un nuage", null, "Une histoire qui commence", "coeur", 16, 720),
+            Moment("tendre", "Attendri", "Attendrie", "Un geste tendre", "coeur", 6, 150),
+            Moment("attention", "Touché", "Touchée", "Un petit mot du matin", "message", 6, 240),
+            Moment("fiance", "Aux anges", null, "Tes fiançailles", "coeur", 18, 1440),
+            Moment("marie", "Comblé", "Comblée", "Ton mariage", "fete", 22, 2880),
+            Moment("rateau", "Déçu", "Déçue", "Un « pas encore »", "humeur", -5, 120),
+            Moment("orage", "Contrarié", "Contrariée", "Une dispute à deux", "alerte", -9, 360),
+            Moment("peine", "Le cœur gros", null, "Une histoire finie", "humeur", -14, 2880),
         };
 
         static bool Has(World world, NeedType need, float below) => world.Player.Needs[need] < below;

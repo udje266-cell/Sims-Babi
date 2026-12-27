@@ -22,6 +22,9 @@ namespace SimsBabi.Core
         /// <summary>Ce que l'on vient dire à un voisin, une fois devant lui ; null pour une simple discussion.</summary>
         internal Topic Topic { get; set; }
 
+        /// <summary>Un mot ou un geste tendre à la place (voir Love).</summary>
+        internal LoveAct Act { get; set; }
+
         /// <summary>Vrai si l'habitant a décidé seul ; un ordre du joueur passe alors devant.</summary>
         public bool Autonomous { get; private set; }
 
@@ -212,11 +215,17 @@ namespace SimsBabi.Core
         }
 
         /// <summary>Dit quelque chose à un voisin : tout de suite s'ils discutent déjà, sinon en arrivant devant lui.</summary>
-        internal bool Tell(SimAgent guest, Topic topic)
+        internal bool Tell(SimAgent guest, Topic topic, LoveAct act = null)
         {
             bool isWithHim = Current != null && Current.Kind == OrderKind.Talk && Current.Other == guest;
-            if (!isWithHim) return Command(SimOrder.TalkTo(guest, false, topic));
+            if (!isWithHim)
+            {
+                SimOrder order = SimOrder.TalkTo(guest, false, topic);
+                order.Act = act;
+                return Command(order);
+            }
             Current.Topic = topic;
+            Current.Act = act;
             if (State == SimState.Talking) SayTopic();
             return true;
         }
@@ -225,7 +234,11 @@ namespace SimsBabi.Core
         {
             Topic topic = Current.Topic;
             Current.Topic = null;
-            if (topic != null) world.Neighbours.Settle(world.Neighbours.Of(Current.Other), topic);
+            LoveAct act = Current.Act;
+            Current.Act = null;
+            Bond bond = topic != null || act != null ? world.Neighbours.Of(Current.Other) : null;
+            if (topic != null) world.Neighbours.Settle(bond, topic);
+            if (act != null) world.Love.Settle(act, bond.Neighbour);
         }
 
         public void CancelAll()

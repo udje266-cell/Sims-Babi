@@ -118,6 +118,13 @@ namespace SimsBabi.Core
                 Measure = w => w.HasBreakdown ? 0 : 1, CanCome = w => w.HasBreakdown },
             new Wish { Id = "factures", Text = "Payer mes factures en retard", Icon = "argent", Theme = WishTheme.Money, Cause = "Après l'impayé",
                 Measure = w => w.UnpaidMonths == 0 ? 1 : 0, CanCome = w => w.UnpaidMonths > 0 },
+            // Ceux-ci ne viennent qu'à un joueur adulte : Love est fermé pour les autres.
+            new Wish { Id = "tete_a_tete", Text = "Sortir en tête-à-tête", Icon = "coeur", Theme = WishTheme.Friends, Cause = "Après ton aveu",
+                Deed = Love.Outing, CanCome = w => w.Love.IsOpen && (w.Love.Partner != null || w.Love.HasCrush) },
+            new Wish { Id = "oui", Text = "Dire oui devant tout le quartier", Icon = "fete", Theme = WishTheme.Friends, Cause = "Après tes fiançailles",
+                Measure = w => w.Love.Stage == LoveStage.Married ? 1 : 0, CanCome = w => w.Love.IsOpen && w.Love.Stage >= LoveStage.Engaged },
+            new Wish { Id = "changer_idees", Text = "Me changer les idées au maquis", Icon = "fete", Theme = WishTheme.Party, Cause = "Après votre rupture",
+                Deed = "maquis", CanCome = w => w.Love.IsOpen },
         };
 
         /// <summary>Un ami que l'on n'a pas vu depuis tant de jours manque au personnage.</summary>

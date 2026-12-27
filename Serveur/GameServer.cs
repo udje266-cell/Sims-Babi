@@ -102,7 +102,7 @@ namespace SimsBabi.Server
                 };
                 players.Add(account.Id, player);
             }
-            player.SentHome = player.SentPoses = player.SentPhone = player.SentBag = player.SentNeighbours = -1;
+            player.SentHome = player.SentPoses = player.SentPhone = player.SentBag = player.SentNeighbours = player.SentLove = -1;
 
             // Hors ligne jusqu'ici : la vie a continué sans lui.
             account.World.AdvanceTo(SharedTime.At(utcNow()), false);
@@ -144,15 +144,21 @@ namespace SimsBabi.Server
         World LoadWorld(Account account)
         {
             account.World = World.Load(Abidjan.City, account.Life, NewSeed());
+            // Seul le compte ouvre l'amour, jamais la partie enregistrée.
+            if (account.IsAdult) account.World.Love.Open();
             account.World.Bag.KeepWorn(account.Look);
             Listen(account);
             return account.World;
         }
 
-        void Listen(Account account) => account.World.Message += text =>
+        void Listen(Account account)
         {
-            if (players.TryGetValue(account.Id, out Player player)) player.Notify(text);
-        };
+            account.World.Message += text =>
+            {
+                if (players.TryGetValue(account.Id, out Player player)) player.Notify(text);
+            };
+            account.World.Love.Shown += (person, gesture) => ShowTender(account, person, gesture);
+        }
 
         static int NewSeed() => RandomNumberGenerator.GetInt32(int.MaxValue);
 
@@ -165,6 +171,7 @@ namespace SimsBabi.Server
             SendLife(player);
             SendCircle(player);
             SendFlat(player);
+            SendAskBirth(player);
             SendDesk(player);
             DropPastime(player);
             player.VoiceRoom = null;
@@ -469,7 +476,7 @@ namespace SimsBabi.Server
                 SendLife(player);
                 return;
             }
-            if (ApplyPhone(player, action) || ApplyCircle(player, action) || ApplyHousehold(player, action) || ApplyDesk(player, action) || ApplyPastime(player, action)
+            if (ApplyPhone(player, action) || ApplyCircle(player, action) || ApplyHousehold(player, action) || ApplyLove(player, action) || ApplyDesk(player, action) || ApplyPastime(player, action)
                 || ApplyHousing(player, action) || ApplyBusiness(player, action) || ApplyCar(player, action) || ApplyTrip(player, action))
             {
                 SendLife(player);
@@ -819,6 +826,8 @@ namespace SimsBabi.Server
         void SendLife(Player player)
         {
             player.NextFullLife = Now + LifeMilliseconds;
+            // Avant la vie, pour que l'événement qu'elle ouvre trouve ses prénoms. À la connexion, le téléphone n'a encore rien où le ranger.
+            if (player.SentLove >= 0) SendLove(player);
             player.Send(new PacketWriter(ServerMessage.Life).AddLife(player.Account.World.Save()));
             SendChanges(player);
         }
@@ -848,6 +857,7 @@ namespace SimsBabi.Server
                 player.SentNeighbours = world.Neighbours.Version;
                 player.Send(new PacketWriter(ServerMessage.Neighbours).AddNeighbours(world.Save()));
             }
+            SendLove(player);
             if (player.SentPoses == house.PoseVersion) return;
             player.SentPoses = house.PoseVersion;
             var poses = house.Poses(Now);

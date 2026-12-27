@@ -62,7 +62,7 @@ namespace SimsBabi.Server
         public long NextLife, NextFullLife;
 
         /// <summary>Dernières versions envoyées au téléphone ; -1 pour tout renvoyer.</summary>
-        public int SentHome = -1, SentPoses = -1, SentPhone = -1, SentBag = -1, SentNeighbours = -1;
+        public int SentHome = -1, SentPoses = -1, SentPhone = -1, SentBag = -1, SentNeighbours = -1, SentLove = -1;
         public readonly Queue<long> RecentMessages = new Queue<long>();
         public readonly Queue<string> HeardMessages = new Queue<string>();
 

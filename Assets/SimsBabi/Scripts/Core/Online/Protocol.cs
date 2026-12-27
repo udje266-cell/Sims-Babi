@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 30;
+        public const int Version = 31;
         public const int MaxPacketBytes = 16 * 1024;
         /// <summary>Longueur du prénom, et du nom de famille.</summary>
         public const int MaxNameLength = 14;
@@ -299,10 +299,16 @@ namespace SimsBabi.Core.Online
         AskLots,
         /// <summary>Changer de quartier dans la commune, à pied ou au volant. Text = commune, quartier ou cité ; Number = tranche.</summary>
         GoToArea,
+        /// <summary>Répond à la question sur la naissance, une seule fois. Number = année, mois et jour (20001231), ou 0 pour ne pas répondre. Le serveur ne garde pas la date.</summary>
+        TellBirth,
+        /// <summary>Avec un voisin du jeu (Text), pour un joueur adulte : un mot ou un geste, un rendez-vous (Number = rang dans LoveAct.All ou DatePlace.All), puis rompre.</summary>
+        LoveAct, AskOnDate, BreakUp,
     }
 
     /// <summary>Un geste du corps. Les joueurs s'adressent les deux premiers ; les voisins rient ou se ferment.</summary>
-    public enum Gesture : byte { Wave, Dance, Laugh, Refuse }
+    public enum Gesture : byte { Wave, Dance, Laugh, Refuse,
+        /// <summary>Entre un joueur adulte et son voisin, chez lui seulement (voir Love).</summary>
+        HoldHand, Hug, CheekKiss }
 
     /// <summary>Du serveur vers le téléphone.</summary>
     public enum ServerMessage : byte { Welcome, Refused, Pong, PlayerHere, PlayerGone, PlayerWalks, Chat, Life, Friends, Notice, ActionDone, Place, Home, Sims, Chase, Phone, Talk, Text, Call, CallText, HomeChat, Bag, Shelves,
@@ -325,7 +331,11 @@ namespace SimsBabi.Core.Online
         /// <summary>L'autre joueur avec qui l'on habite, et l'invitation reçue.</summary>
         Flat,
         /// <summary>Les adresses libres des quartiers et des cités d'une commune (voir AreaSales).</summary>
-        Lots }
+        Lots,
+        /// <summary>Vrai s'il faut encore demander la date de naissance.</summary>
+        AskBirth,
+        /// <summary>L'histoire d'amour, puis un geste tendre à montrer dans la maison. Jamais envoyés à un joueur qui n'est pas adulte.</summary>
+        Love, Tender }
 
     public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 
@@ -657,6 +667,15 @@ namespace SimsBabi.Core.Online
             foreach (SaveData.NewsState news in quarter.news) Add(news.day).Add((byte)news.kind).Add((byte)news.a).Add((byte)news.b).Add((byte)news.detail);
             return Add((byte)(quarter.groom & 255)).Add((byte)(quarter.bride & 255)).Add(quarter.weddingDay).Add((byte)quarter.unread)
                 .Add((byte)(quarter.askA & 255)).Add((byte)(quarter.askB & 255)).Add((byte)quarter.askReason);
+        }
+
+        /// <summary>L'histoire d'amour du joueur. Un rang absent vaut 255.</summary>
+        public PacketWriter AddLove(SaveData.LoveState love)
+        {
+            Add((byte)love.hearts.Length);
+            for (int i = 0; i < love.hearts.Length; i++) Add(love.hearts[i]).Add(love.outings[i]).Add(love.askedDay[i]).Add(love.actDay[i]).Add(love.acts[i]);
+            return Add((byte)(love.partner & 255)).Add((byte)love.stage).Add(love.since).Add(love.weddingDay).Add((byte)(love.former & 255)).Add(love.coolUntil)
+                .Add((byte)(love.sceneWith & 255)).Add((byte)(love.quarrel & 255));
         }
 
         public PacketWriter Add(PrivateMessage message) => Add((byte)(message.IsMine ? 1 : 0)).Add(message.Text).Add(message.At).Add(message.Amount);
@@ -1024,6 +1043,29 @@ namespace SimsBabi.Core.Online
         {
             int rank = Byte();
             return rank == 255 ? -1 : rank;
+        }
+
+        public SaveData Love()
+        {
+            int count = Byte();
+            var love = new SaveData.LoveState { hearts = new float[count], outings = new int[count], askedDay = new int[count], actDay = new int[count], acts = new int[count] };
+            for (int i = 0; i < count; i++)
+            {
+                love.hearts[i] = Float();
+                love.outings[i] = Int();
+                love.askedDay[i] = Int();
+                love.actDay[i] = Int();
+                love.acts[i] = Int();
+            }
+            love.partner = Rank();
+            love.stage = Byte();
+            love.since = Int();
+            love.weddingDay = Int();
+            love.former = Rank();
+            love.coolUntil = Int();
+            love.sceneWith = Rank();
+            love.quarrel = Rank();
+            return new SaveData { love = love };
         }
 
         public PrivateMessage Message() => new PrivateMessage { IsMine = Byte() == 1, Text = Text(), At = Long(), Amount = Int() };

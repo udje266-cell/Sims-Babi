@@ -25,6 +25,13 @@ namespace SimsBabi.Game
         RectTransform panel;
         Texture face;
         SimAgent guest;
+
+        /// <summary>Ce que montre la grille : la discussion, l'histoire à deux, ou les lieux d'un rendez-vous.</summary>
+        enum Page { Talk, Love, Date }
+        Page page;
+
+        /// <summary>« Rompre » se touche deux fois.</summary>
+        bool isLeaving;
         string drawn = "";
         float shownFriendship, feltUntil, nextLook;
 
@@ -57,6 +64,8 @@ namespace SimsBabi.Game
                 guest = null;
                 return;
             }
+            page = Page.Talk;
+            isLeaving = false;
             face = FacePicture.Take(Look.ForNeighbour(Current.Neighbour), shapes);
             shownFriendship = Current.Friendship;
             // Ils discutent peut-être déjà.
@@ -110,6 +119,10 @@ namespace SimsBabi.Game
                 Bond bond = Current;
                 string state = $"{world.Neighbours.Version} {bond.Friendship:0} {world.Neighbours.IsUpset(bond)}";
                 foreach (Topic topic in world.Neighbours.TopicsFor(bond)) state += " " + world.Neighbours.WhyCannotSay(bond, topic);
+                if (!HasLove(bond)) return state;
+                state += $" {page} {isLeaving} {world.Love.Version}";
+                foreach (LoveAct act in world.Love.ActsFor(bond.Neighbour)) state += " " + world.Love.WhyCannot(act, bond.Neighbour);
+                foreach (DatePlace place in DatePlace.All) state += " " + world.Love.WhyCannotDate(bond.Neighbour, place);
                 return state;
             }
         }
@@ -119,12 +132,68 @@ namespace SimsBabi.Game
             if (panel != null) UnityEngine.Object.Destroy(panel.gameObject);
             drawn = State;
             Bond bond = Current;
-            List<Topic> topics = world.Neighbours.TopicsFor(bond);
-            float height = Card + (topics.Count + 1) / 2 * Step + 6f;
+            var cells = new List<Action<Rect>>();
+            if (!HasLove(bond)) page = Page.Talk;
+            if (page == Page.Talk)
+            {
+                foreach (Topic topic in world.Neighbours.TopicsFor(bond)) cells.Add(area => AddTopic(bond, topic, area));
+                if (HasLove(bond)) cells.Add(area => AddCell(area, "Tous les deux", "coeur", world.Love.LabelOf(bond.Neighbour), null, Ui.Card, () => Show(Page.Love)));
+            }
+            else AddLove(bond.Neighbour, cells);
+            float height = Card + (cells.Count + 1) / 2 * Step + 6f;
             panel = Ui.Anchored(parent, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 16f), new Vector2(Width, height), Ui.Window, "Voisin");
             DrawCard(bond);
-            float width = topics.Count > 1 ? Cell : Inside;
-            for (int i = 0; i < topics.Count; i++) AddTopic(bond, topics[i], new Rect(Pad + i % 2 * (Cell + 12f), Card + i / 2 * Step, width, Row));
+            float width = cells.Count > 1 ? Cell : Inside;
+            for (int i = 0; i < cells.Count; i++) cells[i](new Rect(Pad + i % 2 * (Cell + 12f), Card + i / 2 * Step, width, Row));
+        }
+
+        /// <summary>Vide pour un joueur qui n'est pas adulte : rien ne le laisse deviner.</summary>
+        bool HasLove(Bond bond) => world.Love.ActsFor(bond.Neighbour).Count > 0;
+
+        void Show(Page next)
+        {
+            page = next;
+            isLeaving = false;
+            Draw();
+        }
+
+        void AddLove(Neighbour neighbour, List<Action<Rect>> cells)
+        {
+            Love love = world.Love;
+            if (page == Page.Date)
+            {
+                for (int i = 0; i < DatePlace.All.Count; i++)
+                {
+                    int rank = i;
+                    DatePlace place = DatePlace.All[i];
+                    cells.Add(area => AddCell(area, place.Name, place.Icon, Ui.Money(place.Activity.Cost), love.WhyCannotDate(neighbour, place), Ui.Card, () => client.Do(ActionKind.AskOnDate, neighbour.Id, rank)));
+                }
+                cells.Add(area => AddCell(area, "Retour", "precedent", "", null, Ui.Card, () => Show(Page.Love)));
+                return;
+            }
+            foreach (LoveAct act in love.ActsFor(neighbour))
+                cells.Add(area => AddCell(area, act.Label, act.Icon, "", love.WhyCannot(act, neighbour), Ui.Card, () => client.Do(ActionKind.LoveAct, neighbour.Id, LoveAct.IndexOf(act))));
+            cells.Add(area => AddCell(area, "Un rendez-vous", "sortie", "Choisir le lieu", null, Ui.Card, () => Show(Page.Date)));
+            if (love.Partner == neighbour)
+                cells.Add(area => AddCell(area, isLeaving ? "Oui, rompre" : "Rompre", "fermer", isLeaving ? "Touche encore pour confirmer" : "", null, isLeaving ? Ui.Red : Ui.Card, () =>
+                {
+                    if (isLeaving) client.Do(ActionKind.BreakUp, neighbour.Id);
+                    isLeaving = !isLeaving;
+                    Draw();
+                }));
+            cells.Add(area => AddCell(area, "Discuter", "precedent", "", null, Ui.Card, () => Show(Page.Talk)));
+        }
+
+        void AddCell(Rect area, string label, string icon, string detail, string problem, Color color, Action onClick)
+        {
+            bool isFree = problem == null;
+            Image button = Ui.Box(panel, area, isFree ? color : Ui.Disabled);
+            Ui.MakeClickable(button, isFree ? onClick : null);
+            Color ink = isFree ? Color.white : Ui.Muted;
+            string line = problem ?? detail;
+            Ui.Icon(button.transform, new Rect(16f, (area.height - 38f) / 2f, 38f, 38f), icon, ink);
+            Ui.Fit(Ui.Label(button.transform, new Rect(66f, line.Length > 0 ? 12f : 0f, area.width - 76f, line.Length > 0 ? 42f : area.height), label, Ui.Small, ink));
+            if (line.Length > 0) Ui.Fit(Ui.Label(button.transform, new Rect(66f, 52f, area.width - 76f, 38f), line, Ui.Small, color == Ui.Red ? Color.white : Ui.Muted));
         }
 
         void DrawCard(Bond bond)
@@ -140,7 +209,7 @@ namespace SimsBabi.Game
             Traits(panel, bond, Pad + Face + 24f, 124f, Inside - Face - 24f);
             Friendship(panel, bond, world.Neighbours.IsUpset(bond), Pad, 200f, Inside);
             Ui.Icon(panel, new Rect(Pad, 258f, 28f, 28f), "etoile", Ui.GoldEdge);
-            Ui.Fit(Ui.Label(panel, new Rect(Pad + 40f, 252f, Inside - 40f, 40f), Thought(world, bond), Ui.Small));
+            Ui.Fit(Ui.Label(panel, new Rect(Pad + 40f, 252f, Inside - 40f, 40f), world.Love.HeartOf(neighbour) > 0f ? world.Love.LabelOf(neighbour) + "." : Thought(world, bond), Ui.Small));
         }
 
         /// <summary>Les traits découverts, puis un point d'interrogation pour chacun des autres.</summary>

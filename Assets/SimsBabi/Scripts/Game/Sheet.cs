@@ -31,6 +31,7 @@ namespace SimsBabi.Game
             { "mariage", "fete" }, { "tontine", "tontine" }, { "match", "trophee" }, { "arnaque", "alerte" }, { "riz", "courses" },
             { "plat", "repas" }, { "proprietaire", "maison" }, { "salubrite", "menage" }, { "independance", "drapeau" }, { "fin_annee", "cadeau" },
             { LifeEvents.Wedding, "fete" }, { LifeEvents.Dispute, "alerte" }, { LifeEvents.MovingIn, "maison" },
+            { "coeur_orage", "alerte" }, { "coeur_mairie", "fete" },
         };
 
         const float WindowHeight = 856f, ContentTop = 112f, Pad = 20f;
@@ -434,7 +435,7 @@ namespace SimsBabi.Game
             RectTransform panel = Open(new Vector2(width, choicesTop + lifeEvent.Choices.Length * (choiceHeight + choiceGap) + 14f));
             Event = lifeEvent;
             Ui.Box(panel, new Rect(36f, 32f, 116f, 116f), new Color(1f, 1f, 1f, 0.14f), "_rond");
-            Ui.Icon(panel, new Rect(63f, 59f, 62f, 62f), EventIcons[lifeEvent.Id]);
+            Ui.Icon(panel, new Rect(63f, 59f, 62f, 62f), EventIcons.TryGetValue(lifeEvent.Id, out string icon) ? icon : "coeur");
             Ui.Label(panel, new Rect(176f, 32f, width - 200f, 116f), world.Quarter.Fill(lifeEvent.Title), Ui.Title);
             Ui.Label(panel, new Rect(44f, 168f, width - 88f, 136f), world.Quarter.Fill(lifeEvent.Text), 29, Ui.Muted, TextAnchor.UpperLeft);
             for (int i = 0; i < lifeEvent.Choices.Length; i++)

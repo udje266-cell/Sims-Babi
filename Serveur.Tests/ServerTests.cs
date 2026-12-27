@@ -2480,6 +2480,7 @@ namespace SimsBabi.Server.Tests
             MapPoint door = TripOf(koffi).Target;
             koffi.Player.OwnCar.State = roads.ParkNear(roads.Exits.OrderBy(exit => StreetMap.Distance(exit.Place, door)).Last().Place);
             if (isLate) Wait(100);
+            Assert.That(TripOf(aya).Phase, Is.EqualTo(TripPhase.Riding), "pas encore livré");
             int paid = koffi.World.Money;
             ParkAt(koffi, TripOf(koffi).Target);
             Assert.That(TripOf(aya).Phase, Is.EqualTo(TripPhase.Rating), "livré à la porte");

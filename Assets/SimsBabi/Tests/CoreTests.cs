@@ -2916,7 +2916,8 @@ namespace SimsBabi.Core.Tests
                 }
                 Assert.LessOrEqual(married, 2 * Quarter.MaxCouples);
             }
-            foreach (NewsKind kind in Enum.GetValues(typeof(NewsKind))) Assert.IsTrue(seen.Contains(kind), kind.ToString());
+            // L'histoire du joueur ne s'écrit jamais toute seule (voir LoveTests).
+            foreach (NewsKind kind in Enum.GetValues(typeof(NewsKind))) Assert.AreEqual(kind < NewsKind.Together, seen.Contains(kind), kind.ToString());
         }
 
         [Test]

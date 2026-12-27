@@ -211,6 +211,13 @@ namespace SimsBabi.Core
             return true;
         }
 
+        /// <summary>Une rupture : celui qui habitait ici cherche un autre toit.</summary>
+        internal void LeaveAfter(Neighbour person, string reason)
+        {
+            Housemate mate = Find(person);
+            if (mate != null) GiveNotice(mate, reason);
+        }
+
         void GiveNotice(Housemate mate, string reason)
         {
             if (mate.IsLeaving && mate.IsOwnChoice) return;
