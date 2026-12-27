@@ -62,7 +62,7 @@ namespace SimsBabi.Core
         public int DirtyMoney { get; private set; }
 
         /// <summary>Tout ce que le joueur peut dépenser là où La Vague est acceptée.</summary>
-        public int Funds => Money + (Wave.IsBlocked ? 0 : Wave.Balance);
+        public int Funds => Francs.Sum(Money, Wave.IsBlocked ? 0 : Wave.Balance);
         public int Provisions { get; private set; }
 
         /// <summary>Ce que le joueur porte sur lui.</summary>
@@ -430,7 +430,7 @@ namespace SimsBabi.Core
         // ---------------------------------------------------------------- Logement
 
         /// <summary>Argent disponible pour emménager, caution actuelle comprise.</summary>
-        public int MovingBudget => Funds + Math.Max(0, Deposit - Debt);
+        public int MovingBudget => Francs.Sum(Funds, Math.Max(0, Deposit - Debt));
 
         public bool CanAfford(Commune commune, HousingType type) =>
             !Law.IsJailed && WhyCannotMove == null && commune.Offers(type) && EntryCost(commune, type) <= MovingBudget;

@@ -110,7 +110,7 @@ namespace SimsBabi.Core
         /// <summary>Au guichet, les échanges ne passent pas dans l'historique un par un.</summary>
         internal void MoveForDesk(int amount)
         {
-            Balance += amount;
+            Balance = Francs.Sum(Balance, amount);
             world.Phone.Version++;
         }
 
@@ -123,7 +123,7 @@ namespace SimsBabi.Core
 
         WaveEntry Add(WaveKind kind, string label, int amount, int fee = 0, string friendId = "")
         {
-            Balance += amount;
+            Balance = Francs.Sum(Balance, amount);
             Best = Math.Max(Best, OwnBalance);
             var entry = new WaveEntry { id = nextId++, kind = (byte)kind, label = label, amount = amount, fee = fee, at = world.Clock.TotalMinutes, friendId = friendId };
             history.Insert(0, entry);

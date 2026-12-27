@@ -56,6 +56,7 @@ namespace SimsBabi.Game
         readonly Text visitors;
         readonly GameObject visitorPill, heard;
         readonly GameObject unread, placing;
+        readonly Image confirm;
         readonly Image undo, redo;
         readonly HomeStoreScreen shop;
         readonly RectTransform shades;
@@ -130,7 +131,7 @@ namespace SimsBabi.Game
             dream = new DreamPanel(live, client);
             neighbour = new NeighbourPanel(live, client, shapes, onReaction);
 
-            // Aménagement : outils en haut, catalogue en bas, le terrain reste libre au milieu.
+            // Aménagement : outils en haut, catalogue en bas, couleurs et validation à gauche : le meuble en main reste visible au milieu.
             RectTransform tools = Ui.Anchored(build, new Vector2(0f, 1f), new Vector2(Ui.Margin, -16f), new Vector2(780f, 124f), Ui.Panel);
             Ui.Button(tools, new Rect(16f, 14f, 180f, Ui.Touch), "Fini", Ui.Accent, () => builder.SetActive(false), Ui.Body, "ok");
             pages = Ui.Fill(tools, "Pages");
@@ -147,12 +148,12 @@ namespace SimsBabi.Game
             RectTransform advice = Ui.Anchored(build, new Vector2(0.5f, 0f), new Vector2(0f, 312f), new Vector2(760f, 64f), Ui.Panel);
             advice.GetComponent<Graphic>().raycastTarget = false;
             hint = Ui.Label(advice, new Rect(16f, 0f, 728f, 64f), "", Ui.Small, null, TextAnchor.MiddleCenter);
-            RectTransform actions = Ui.Anchored(build, new Vector2(0.5f, 0f), new Vector2(0f, 388f), new Vector2(444f, 124f), Ui.Panel);
+            RectTransform actions = Ui.Anchored(build, new Vector2(0f, 1f), new Vector2(Ui.Margin, -156f), new Vector2(160f, 340f), Ui.Panel);
             placing = actions.gameObject;
-            Ui.Button(actions, new Rect(16f, 14f, 128f, Ui.Touch), null, Ui.Red, () => builder.SelectTool(BuildTool.None), Ui.Body, "fermer");
-            Ui.Button(actions, new Rect(158f, 14f, 128f, Ui.Touch), null, Ui.Card, () => builder.Rotate(), Ui.Body, "tourner");
-            Ui.Button(actions, new Rect(300f, 14f, 128f, Ui.Touch), null, Ui.Accent, () => builder.Confirm(), Ui.Body, "ok");
-            shades = Ui.Anchored(build, new Vector2(0.5f, 0f), new Vector2(0f, 524f), new Vector2(ShadesWidth, 100f), Ui.Panel, "Couleurs");
+            Ui.Button(actions, new Rect(16f, 230f, 128f, Ui.Touch), null, Ui.Red, () => builder.SelectTool(BuildTool.None), Ui.Body, "fermer");
+            Ui.Button(actions, new Rect(16f, 122f, 128f, Ui.Touch), null, Ui.Card, () => builder.Rotate(), Ui.Body, "tourner");
+            confirm = Ui.Button(actions, new Rect(16f, 14f, 128f, Ui.Touch), null, Ui.Accent, () => builder.Confirm(), Ui.Body, "ok");
+            shades = Ui.Anchored(build, new Vector2(0f, 1f), new Vector2(Ui.Margin + 172f, -156f), new Vector2(ShadesWidth, ShadeRows * ShadeStep + 22f), Ui.Panel, "Couleurs");
 
             shop = new HomeStoreScreen(build, world, item =>
             {
@@ -162,7 +163,8 @@ namespace SimsBabi.Game
             ShowPage(false);
         }
 
-        const float ShadeStep = 78f, ShadeSize = 66f, ShadesWidth = 10f * ShadeStep + 40f;
+        const float ShadeStep = 78f, ShadeSize = 66f, ShadesWidth = 2f * ShadeStep + 22f;
+        const int ShadeRows = 5;
 
         /// <summary>Les couleurs du meuble en main ; toucher une pastille le repeint aussitôt.</summary>
         void DrawShades()
@@ -173,11 +175,11 @@ namespace SimsBabi.Game
             shownShades = item;
             shownShade = builder.Shade;
             Ui.Clear(shades);
-            float left = (ShadesWidth - item.Shades.Count * ShadeStep) / 2f;
+            shades.sizeDelta = new Vector2(ShadesWidth, (item.Shades.Count + 1) / 2 * ShadeStep + 22f);
             for (int i = 0; i < item.Shades.Count; i++)
             {
                 int shade = i;
-                var area = new Rect(left + i * ShadeStep + 6f, 17f, ShadeSize, ShadeSize);
+                var area = new Rect(17f + i % 2 * ShadeStep, 17f + i / 2 * ShadeStep, ShadeSize, ShadeSize);
                 if (i == shownShade) Ui.Box(shades, new Rect(area.x - 5f, area.y - 5f, ShadeSize + 10f, ShadeSize + 10f), Color.white, "_rond");
                 Ui.MakeClickable(Ui.Box(shades, area, Ui.ColorOf(item.Shades[i]), "_rond"), () => builder.SelectShade(shade));
             }
@@ -365,6 +367,7 @@ namespace SimsBabi.Game
                 hint.text = builder.Hint;
                 buildMoney.text = Ui.Money(world.Funds);
                 Show(placing, builder.Tool == BuildTool.Buy);
+                if (builder.Tool == BuildTool.Buy) confirm.color = builder.Problem == null ? Ui.Accent : Ui.Disabled;
                 DrawShades();
                 shop.Tick();
                 undo.color = world.UndoCount > 0 ? Color.white : Faded;

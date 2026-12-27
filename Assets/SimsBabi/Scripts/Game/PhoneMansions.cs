@@ -80,7 +80,7 @@ namespace SimsBabi.Game
         {
             Mansion mansion = Mansions.Find(offer.Commune, offer.Type);
             Head(offer.Commune.Name, EstateColor);
-            float y = TitleHeight, photo = 226f;
+            float y = TitleHeight, photo = 180f;
             Ui.Picture(page, new Rect(Pad, y, Column, photo), PhotoOf(offer.Type, IsFurnished));
             y += photo + 6f;
             Ui.Label(page, new Rect(Pad + 6f, y, Column, 42f), LabelOf(offer), Ui.Heading);
@@ -100,7 +100,7 @@ namespace SimsBabi.Game
             y += Ui.Touch + 6f;
             offer.Price = Estate.Price(offer.Commune, offer.Type, IsFurnished);
             PriceLine(ref y, "Prix", Ui.Money(offer.Price), Ui.GoldEdge, Ui.Body);
-            if (world.IsOwner) PriceLine(ref y, "Reprise de la mienne", "−" + Ui.Money(world.HomeResale), Ui.Gain);
+            if (world.IsOwner) PriceLine(ref y, "Ma reprise", "−" + Ui.Money(world.HomeResale), Ui.Gain);
             PriceLine(ref y, "J'ai", Ui.Money(world.BuyingBudget));
             OfferButtons("Acheter", world.WhyCannotBuyHome(offer.Commune, offer.Type, IsFurnished), () => Go(ShowBuyConfirm));
         }

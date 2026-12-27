@@ -1387,6 +1387,20 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
+        public void VeryRichPlayer_NeverSeesANegativeBudget()
+        {
+            Commune abobo = Abidjan.City.Find("abobo");
+            World world = Rich(4500000);
+            Assert.IsTrue(world.BuyHome(abobo, HousingType.TwoRooms, true));
+            for (int i = 0; i < 4; i++) world.EarnSale(700000000, "Vente");
+            Assert.AreEqual(int.MaxValue, world.Wave.Balance);
+            Assert.AreEqual(int.MaxValue, world.Funds);
+            Assert.AreEqual(int.MaxValue, world.BuyingBudget);
+            Assert.IsTrue(world.BuyHome(Abidjan.City.Find("yopougon"), HousingType.TwoRooms, true));
+            Assert.Greater(world.Funds, 2000000000);
+        }
+
+        [Test]
         public void Owner_PaysNoRent_AndCanResell()
         {
             Commune abobo = Abidjan.City.Find("abobo");

@@ -112,7 +112,7 @@ namespace SimsBabi.Core
         public int HomeResale => IsOwner ? Estate.ResaleOf(HomePrice) : 0;
 
         /// <summary>Le notaire refuse l'argent dont l'origine est illégale.</summary>
-        public int BuyingBudget => Funds - DirtyMoney + HomeResale + Math.Max(0, Deposit - Debt);
+        public int BuyingBudget => Francs.Sum(Funds - DirtyMoney, HomeResale, Math.Max(0, Deposit - Debt));
 
         /// <summary>Renvoie null si l'achat est possible, sinon la raison.</summary>
         public string WhyCannotBuyHome(Commune commune, HousingType type, bool isFurnished)
