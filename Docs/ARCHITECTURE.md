@@ -73,6 +73,16 @@ Le téléphone reçoit les relations dans le paquet `Neighbours`, quand `Neighbo
 
 Entre joueurs, `Serveur/Gestures.cs` : saluer ou danser à six mètres au plus, jamais avec quelqu'un de bloqué. Le même geste rendu dans les vingt secondes fait du bien aux deux, une fois par minute au plus. `BodyGesture` ajoute le geste sur les os, par-dessus l'animation.
 
+## Quartier
+
+`Core/Quarter.cs` : ce que les voisins vivent entre eux, sans le joueur. `Core/Trade.cs` : leurs métiers.
+
+- **Journées** : `WhereIs` ne dépend que du jour, de l'heure et du voisin. Le téléphone et le serveur trouvent la même chose sans rien s'envoyer.
+- **Décisions** : `NewDay`, sur le serveur, une par voisin et par jour. Des dés à part (`dice`) : la vie du quartier ne change pas les autres tirages. Une seule nouvelle par jour ; hors connexion, trois en tout, puis le quartier attend.
+- **Événements** : `Pending` ouvre `noces` ou `brouille` quand le joueur est disponible. Les prénoms y sont mis par `Fill`. L'effet d'un choix passe par `Celebrate`, `MakePeace`, `TryPeace`, `TakeSide` ou `Forget`.
+- **Rencontres** : `Cross`, après le marché ou le maquis, une fois par jour.
+- **Paquet** : à la suite de `Neighbours`. Voisins, métiers et causes de dispute y voyagent par leur rang : on ajoute à la fin. Les amitiés entre voisins restent sur le serveur.
+
 ## Études et métiers
 
 Tout le monde commence avec `StartPoint.Default` : 300 000 F et le bac. Les diplômes, leurs prix et leurs hausses de salaire sont dans `Degrees.cs`, les métiers dans `Careers.cs`.

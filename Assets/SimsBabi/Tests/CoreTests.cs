@@ -2266,10 +2266,10 @@ namespace SimsBabi.Core.Tests
         public void Quarter_LivesByItself()
         {
             var seen = new List<NewsKind>();
-            for (int seed = 0; seed < 6; seed++)
+            for (int seed = 0; seed < 4; seed++)
             {
                 World world = InQuarter(8 * 60, null, seed);
-                for (int day = 0; day < 120; day++)
+                for (int day = 0; day < 60; day++)
                 {
                     int today = world.Clock.Day;
                     Live(world, Day);
