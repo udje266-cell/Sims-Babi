@@ -30,20 +30,20 @@ namespace SimsBabi.Core.Online
             // L'autoroute en contrebas, enjambée par la rue.
             .Trench(0, 50, 52, 62).Trench(58, 50, 88, 62).Zone(Paving, 0, 46, 52, 50).Zone(Paving, 58, 46, 88, 50).Zone(Paving, 0, 62, 52, 64).Zone(Paving, 58, 62, 88, 64)
             .Put("panneau", 48, 48, 0, "pont_autoroute").Below("gbaka", 12, 58.8f, 90).Below("taxi", 30, 53.2f, -90).Below("car", 40, 58.8f, 90, "utbe").Below("voiture", 66, 53.2f, -90).Below("gbaka", 80, 53.2f, -90).Below("woro_bleu", 72, 58.8f, 90)
-            .Put("cour", 9, 68.5f, 0).Put("immeuble_balcons", 24, 68.5f, 0).Put("cour", 40, 68.5f, 0).Put("immeuble_balcons", 68, 68.5f, 0).Put("cour", 82, 68.5f, 0).Lamps(6, 47, 18, 0, 3).Put("kiosque", 62, 47.5f, 180, "cafe").Put("passant", 50.8f, 56, 0)
+            .Put("concession", 9, 70, 0).Put("immeuble_rue", 24, 70.5f, 0).Put("concession", 40, 70, 0).Put("immeuble_rue", 68, 70.5f, 0).Put("concession", 83, 70, 0).Lamps(6, 47, 18, 0, 3).Put("kiosque", 62, 47.5f, 180, "cafe").Put("passant", 50.8f, 56, 0)
             // Côté maquis.
             .Maquis(12, 28, 0, "maquis_tchin").Maquis(31, 28, 0, "bar_duchesse")
             .Put("garbadrome", 43.5f, 25, 0, "garba_50").Put("gril", 21.5f, 25, 0).Put("gril", 38.5f, 23, 0)
             .Terrace(8, 22, 3, 4f).Terrace(27, 22, 3, 4f).Put("tablee", 43, 21, 0)
-            .Put("immeuble_balcons", 8, 38, 0).Put("cour", 22, 38, 0).Put("immeuble_balcons", 36, 38, 0)
+            .Put("immeuble_rue", 8, 40, 0).Put("concession", 23, 39.5f, 0).Put("immeuble_rue", 38, 40, 0)
             .Put("affiche", 48.5f, 21.5f, 0, "pub_mandarine")
             // Le centre commercial.
             .Put("centre_commercial", 74, 33, 0, "mall_kosmoss").Put("palmier_a", 61.5f, 20, 20).Put("palmier_b", 86, 20, 200)
             .Put("voiture", 66, 21, 0).Put("woro_bleu", 69.5f, 21, 0).Put("voiture", 80, 21, 180)
             // Trottoir d'en face.
             .Put("kiosque", 8, 6, 180, "mandarine").Put("kiosque", 14, 6, 180, "coiffure").Put("etals_vivres", 23, 6, 180)
-            .Put("cour", 35, 4, 180).Put("garbadrome", 45, 6, 180, "garba_choco").Put("immeuble_balcons", 56, 3, 180)
-            .Put("kiosque", 67, 6, 180, "vague").Put("kiosque", 73, 6, 180, "cafe").Put("cour", 82, 4, 180)
+            .Put("concession", 35, 2.5f, 180).Put("garbadrome", 45, 6, 180, "garba_choco").Put("immeuble_balcons", 56, 3, 180)
+            .Put("kiosque", 67, 6, 180, "vague").Put("kiosque", 73, 6, 180, "cafe").Put("concession", 82, 2.5f, 180)
             .Put("palmier_a", 19, 9.5f, 40).Put("palmier_b", 49.5f, 8.5f, 130)
             .Put("gbaka", 16, 16.6f, 90).Put("taxi", 49, 12.4f, -90).Put("woro_bleu", 28, 12.4f, -90).Put("gbaka", 63, 16.6f, 90).Put("taxi", 56.5f, 30, 180)
             .Put("passage_pieton", 41, 14.5f, 0).Lamps(3, 20.2f, 21, 0, 3).Poles(5, 9.4f, 24, 4)
@@ -66,12 +66,12 @@ namespace SimsBabi.Core.Online
             .Put("kiosque", 32.5f, 12, 90, "mandarine").Put("kiosque", 32.5f, 17, 90, "cafe")
             // Mairie.
             .Put("mairie", 17, 56, 0, "mairie_abobo").Put("arbre", 8, 47, 0).Put("arbre", 26, 47, 90).Put("banc", 13, 47, 0).Put("banc", 21, 47, 0)
-            .Put("immeuble_balcons", 14, 68, 0).Put("immeuble_balcons", 29, 67, 0)
+            .Put("immeuble_rue", 14, 70, 0).Put("immeuble_balcons", 29, 67, 0)
             // Marché.
             .Market(58, 47, 2, 4, "etals_vivres", "etals_pagnes").Put("panneau", 53.5f, 66, 0, "marche_abobo")
             .Put("parasol", 54, 44, 0).Put("parasol", 76.5f, 49, 40).Put("parasol", 76.5f, 55, 0)
             // Quartier.
-            .Put("cour", 56, 25, 0).Put("cour", 69, 25, 0).Put("cour", 57, 11, 180).Put("immeuble_balcons", 72, 10, 180)
+            .Put("cour", 56, 25, 0).Put("cour", 69, 25, 0).Put("concession", 57, 9.5f, 180).Put("immeuble_rue", 72, 8, 180)
             .Maquis(51, 17.5f, 90, "maquis_rondpoint").Put("tablee", 46.5f, 21, 0).Put("tablee", 46.5f, 12, 0).Put("garbadrome", 64, 18, 0, "garba_deluxe")
             .Put("affiche", 48.5f, 51.5f, 0, "pub_vague").Poles(3.7f, 28.6f, 24, 2).Poles(52.3f, 29.4f, 24, 2).Lamps(8, 42.5f, 60, 0, 2)
             .Put("palmier_a", 75, 29, 10).Put("palmier_b", 56, 29, 90)
@@ -89,7 +89,7 @@ namespace SimsBabi.Core.Online
             .Put("panneau", 48.6f, 31.5f, 90, "marche_adjame")
             // Le viaduc enjambe la rue entre le marché et la mosquée.
             .Viaduct(DeckKind.Road, 6, "pont_marche", -150, 39, 0, -70, 39, 7, 0, 39, 7, 88, 39, 7, 150, 39, 7, 230, 39, 0).Put("parasol", 5, 44, 0).Put("parasol", 12, 44.5f, 30).Put("parasol", 33, 44, 60).Put("parasol", 40, 44.5f, 0)
-            .Put("immeuble_balcons", 5, 58, 0).Put("immeuble_balcons", 41, 58, 0)
+            .Put("immeuble_rue", 3, 60, 0).Put("immeuble_balcons", 41, 58, 0)
             // Gare routière.
             .Put("quai_gare", 72, 33, 0, "gare_adjame").Put("quai_gare", 72, 11, 180, "utbe")
             .Put("car", 64, 22, 0, "utbe").Put("car", 69, 22, 0, "utbe").Put("car", 74, 22, 180, "utbe").Put("car", 79, 22, 0, "utbe")
@@ -115,8 +115,8 @@ namespace SimsBabi.Core.Online
             .Viaduct(DeckKind.Road, 14, "pont_4", -160, 88, 9, -40, 88, 9, 80, 88, 9, 220, 88, 9)
             .Viaduct(DeckKind.Road, 6, null, 30, 82, 9, 64, 78, 9, 88, 58, 8, 95, 20, 5, 96, -20, 1, 96, -40, 0)
             // Le village.
-            .Put("chapelle", 23, 31, 0).Put("cour", 8, 34, 0).Put("cour", 7, 22, 0).Put("cour", 21, 18, 0).Put("cour", 10, 2, 180)
-            .Put("cour", 50, 20, 0).Put("cour", 66, 19, 0).Put("cour", 67, 31, 90).Put("immeuble_balcons", 27, 1.5f, 180).Put("cour", 60, 2, 180)
+            .Put("chapelle", 23, 31, 0).Put("cour", 8, 34, 0).Put("cour", 7, 22, 0).Put("concession", 18, 19.5f, 0).Put("concession", 10, 0.5f, 180)
+            .Put("cour", 50, 20, 0).Put("cour", 66, 19, 0).Put("concession", 68.5f, 31, 90).Put("immeuble_rue", 27, -0.5f, 180).Put("concession", 60, 0.5f, 180)
             .Maquis(52, 35, 180, "maquis_lagune").Put("tablee", 45, 38, 0).Put("tablee", 60, 36.5f, 0).Put("gril", 45, 34, -90)
             .Put("etals_vivres", 11, 41.5f, 0).Put("etals_vivres", 23, 41.5f, 0).Put("garbadrome", 42.3f, 15.5f, 0, "garba_50").Put("kiosque", 31, 15, 0, "mandarine").Put("kiosque", 57.5f, 15.5f, 0, "coiffure")
             // La forêt gagne sur les cours.
@@ -145,10 +145,10 @@ namespace SimsBabi.Core.Online
             // L'échangeur en chantier au-dessus du boulevard.
             .Viaduct(DeckKind.Closed, 6.5f, null, 92, 13, 7, 104, 13, 7, 116, 13, 7).Viaduct(DeckKind.Closed, 6.5f, null, 136, 13, 7, 160, 13, 7, 230, 13, 0)
             .Put("grue", 126, 1.8f, 0).Put("panneau", 109, 21.6f, 0, "travaux")
-            .Put("maison_a", 98, 32, -90).Put("maison_n", 98, 48, -90).Put("maison_s", 143, 32, 90).Put("maison_e", 143, 48, 90).Put("arbre", 97, 58, 0).Put("arbre", 143, 60, 40).Put("vendeuse", 109.5f, 36, 90).Put("passant", 104.5f, 30, 180)
+            .Put("maison_etage", 96.6f, 32, -90).Put("maison_n", 98, 48, -90).Put("villa_close", 146.7f, 32, 90).Put("maison_etage", 144.65f, 48, 90).Put("arbre", 97, 58, 0).Put("arbre", 143, 60, 40).Put("vendeuse", 109.5f, 36, 90).Put("passant", 104.5f, 30, 180)
             // Université et villas.
             .Put("universite", 76, 58, 0, "universite").Put("arbre", 64, 47, 0).Put("arbre", 88, 47, 80).Put("banc", 70, 48, 0).Put("banc", 82, 48, 0)
-            .Put("maison_n", 13, -4, 180).Put("maison_s", 32, -3, 180).Put("maison_a", 64, -3, 180).Put("maison_n", 82, -4, 180)
+            .Put("villa_close", 13, -6.7f, 180).Put("villa_close", 32, -6.7f, 180).Put("villa_close", 64, -6.9f, 180).Put("villa_close", 82, -6.7f, 180)
             .Fence(2, 2.6f, 5).Fence(61, 2.6f, 3).Put("affiche", 53.5f, 1.8f, 180, "pub_mandarine")
             .Put("palmier_b", 8, 13, 0).Put("palmier_a", 20, 13, 90).Put("palmier_b", 32, 13, 180).Put("palmier_a", 44, 13, 30).Put("palmier_b", 66, 13, 0).Put("palmier_a", 78, 13, 70).Put("palmier_b", 88, 13, 140)
             .Put("voiture", 14, 18.6f, 90).Put("woro", 70, 18.6f, 90).Put("taxi", 40, 7.4f, -90).Put("voiture", 80, 7.4f, -90).Put("voiture", 56.5f, 50, 180).Put("woro", 53.5f, 36, 0)
@@ -189,13 +189,13 @@ namespace SimsBabi.Core.Online
             .Viaduct(DeckKind.Road, 7, "amitie", 118, -130, 0, 118, -50, 7, 118, 10, 7, 118, 44, 7, 114, 80, 7, 104, 130, 7, 104, 270, 7)
             .Viaduct(DeckKind.Road, 6, null, 250, 34, 0, 180, 34, 8, 146, 33, 13.5f, 120, 28, 13.5f, 102, 10, 13, 97, -20, 9, 97, -90, 0)
             .Put("portique", 109.5f, 40, 0, "pont_2").Put("kiosque", 134, 28, 0, "vague").Put("garbadrome", 102, 32, -90, "garba_50").Put("taxi", 111, 34, 180).Put("gbaka", 125, 40, 0).Put("voiture", 128, 12, 0).Put("gbaka", 96, 19.6f, -90).Put("taxi", 138, 22.4f, 90)
-            .Put("immeuble_balcons", 136, 41, 90).Put("immeuble_balcons", 136, 9, 90).Put("palmier_a", 118, 61, 0).Put("passant", 118, 38, 180).Put("passante", 103, 40, 90).Put("passage_pieton", 109.5f, 26.5f, 90).Put("passage_pieton", 126.5f, 26.5f, 90)
+            .Put("immeuble_rue", 138, 39, 90).Put("immeuble_rue", 138, 9, 90).Put("palmier_a", 118, 61, 0).Put("passant", 118, 38, 180).Put("passante", 103, 40, 90).Put("passage_pieton", 109.5f, 26.5f, 90).Put("passage_pieton", 126.5f, 26.5f, 90)
             // Le marché, au milieu du damier.
             .Put("halle", 42, 41, 0, "marche_treich").Put("etals_pagnes", 31, 28, 0).Put("etals_vivres", 42, 28, 0).Put("etals_pagnes", 53, 28, 0)
             .Put("parasol", 28, 33, 0).Put("parasol", 34, 32.6f, 20).Put("parasol", 39, 33, 50).Put("parasol", 48, 32.6f, 0).Put("parasol", 56, 33, 30)
             // Vieux immeubles à balcons.
-            .Put("immeuble_balcons", 8, 30, 0).Put("immeuble_balcons", 8, 42, 180).Put("immeuble_balcons", 9, 11, 180).Put("immeuble_balcons", 34, 5, 180).Put("immeuble_balcons", 50, 5, 180)
-            .Put("immeuble_balcons", 78, 30, 0).Put("immeuble_balcons", 78, 8, 180)
+            .Put("immeuble_rue", 7, 32, 0).Put("immeuble_balcons", 8, 42, 180).Put("immeuble_rue", 7, 9, 180).Put("immeuble_balcons", 34, 5, 180).Put("immeuble_rue", 50, 3, 180)
+            .Put("immeuble_balcons", 78, 30, 0).Put("immeuble_rue", 80.5f, 6, 180)
             .Put("mosquee_carree", 80, 41, 0)
             // Rue 12.
             .Maquis(37, 13, 180, "le_12_bar").Put("tablee", 45, 15, 0).Put("tablee", 49, 13.5f, 0).Put("gril", 55, 15.5f, 0).Put("garbadrome", 69, 13, 180, "garba_choco")
@@ -236,7 +236,7 @@ namespace SimsBabi.Core.Online
             .Put("portique", 90, 15, 90, "pont_3").Put("garbadrome", 150.5f, 37, 0, "garba_deluxe").Put("kiosque", 121.5f, 34, 0, "mandarine").Put("tablee", 141, 34.5f, 0).Put("banc", 110, 33, 0).Put("palmier_a", 108, 44, 0).Put("palmier_a", 114, 50, 80).Put("arbre", 152, 48, 0).Put("palmier_b", 142, 52, 30)
             .Put("gbaka", 118, 5.4f, -90).Put("taxi", 134, 16.6f, 90).Put("voiture", 148, 5.4f, -90).Put("passant", 122, 30, 90).Put("vendeur", 144, 33.8f, 0).Put("passante", 126.8f, 41, 180).Seated(141, 34.5f)
             // En face, Marcory populaire.
-            .Put("immeuble_balcons", 10, -3, 180).Put("immeuble_balcons", 26, -3, 180).Put("immeuble_balcons", 42, -3, 180).Put("immeuble_balcons", 66, -3, 180).Put("immeuble_balcons", 84, -3, 180)
+            .Put("immeuble_rue", 10, -5, 180).Put("immeuble_balcons", 26, -3, 180).Put("immeuble_rue", 45, -5, 180).Put("immeuble_rue", 69, -5, 180).Put("immeuble_rue", 87, -5, 180)
             .Put("kiosque", 34, 1.4f, 180, "mandarine").Put("kiosque", 58, 1.4f, 180, "vague")
             .Put("palmier_a", 10, 11, 0).Put("palmier_a", 24, 11, 50).Put("palmier_a", 38, 11, 90).Put("palmier_a", 66, 11, 10).Put("palmier_a", 80, 11, 160)
             .Put("voiture", 18, 16.6f, 90).Put("taxi", 74, 16.6f, 90).Put("gbaka", 32, 5.4f, -90).Put("voiture", 86, 5.4f, -90).Put("voiture", 54.5f, 34, 0).Put("taxi", 51.5f, 50, 180)
@@ -260,7 +260,7 @@ namespace SimsBabi.Core.Online
             // Les ateliers : on expose dehors.
             .Put("cour", 8, 21, 0, "menuiserie").Put("cour", 22, 21, 0, "tapisserie").Put("bigbed", 5, 14.5f, 0).Put("bigbed", 8.5f, 14.5f, 0).Put("bigbed", 12, 14.5f, 0).Put("table", 5, 11, 0)
             .Put("sofa", 19, 15, 0).Put("sofa", 22, 15, 0).Put("sofa", 25, 15, 0).Put("sofa", 20.5f, 12.5f, 0).Put("sofa", 23.5f, 12.5f, 0)
-            .Put("cour", 10, 4, 180).Put("cour", 25, 4, 180).Put("arbre", 32, 20, 0).Put("arbre", 15, 11, 90)
+            .Put("concession", 10, 2.5f, 180).Put("concession", 25, 2.5f, 180).Put("arbre", 32, 20, 0).Put("arbre", 15, 11, 90)
             .Put("affiche", 33, 27, 0, "pub_mandarine").Put("gbaka", 16, 33.6f, -90).Put("gbaka", 24, 39.4f, 90).Put("taxi", 60, 39.4f, 90).Put("gbaka", 74, 33.6f, -90).Put("woro_vert", 38.6f, 14, 180).Put("taxi", 44.4f, 60, 0)
             .Put("passage_pieton", 35, 36.5f, 0).Put("passage_pieton", 48, 36.5f, 0).Put("passage_pieton", 41.5f, 29.5f, 90).Put("passage_pieton", 41.5f, 43.5f, 90)
             .Lamps(8, 42.2f, 12, 0, 3).Poles(5, 29.4f, 24, 4)
@@ -273,13 +273,13 @@ namespace SimsBabi.Core.Online
             // Le carrefour de l'aéroport, sa bretelle et son rond-point.
             .Road(114, 0, 122, 12).Zone(Tarmac, 108, 7, 128, 24).Put("rond_point", 118, 15.5f, 0, "akwabaa")
             .Viaduct(DeckKind.Road, 7, "akwabaa", 132, -150, 0, 132, -70, 7, 132, -14, 7, 137, 4, 7, 152, 14, 7, 176, 15.5f, 6.5f, 250, 15.5f, 0)
-            .Put("palmier_a", 104, 27, 0).Put("palmier_a", 128, 28, 60).Put("palmier_b", 142, 30, 20).Put("parasol", 112, 40, 0).Put("parasol", 122, 42, 30).Put("pirogue", 136, 42, 20).Put("cour", 103, 5, 180).Put("kiosque", 144, 7, 180, "vague").Put("taxi", 108.5f, 13, -90).Put("gbaka", 132, 17.4f, 90).Put("woro", 120.5f, 4, 0).Put("passant", 110, 25.5f, 30).Put("banc", 118, 26.5f, 180)
+            .Put("palmier_a", 104, 27, 0).Put("palmier_a", 128, 28, 60).Put("palmier_b", 142, 30, 20).Put("parasol", 112, 40, 0).Put("parasol", 122, 42, 30).Put("pirogue", 136, 42, 20).Put("concession", 102, 3.5f, 180).Put("kiosque", 144, 7, 180, "vague").Put("taxi", 108.5f, 13, -90).Put("gbaka", 132, 17.4f, 90).Put("woro", 120.5f, 4, 0).Put("passant", 110, 25.5f, 30).Put("banc", 118, 26.5f, 180)
             .Put("phare", 73, 30, 0).Put("panneau", 67, 23, 0, "phare")
             .Maquis(17, 33, 180, "poisson_braise").Maquis(45, 33, 180, "pieds_eau").Terrace(10, 39, 4, 4.5f).Terrace(38, 39, 4, 4.5f)
             .Put("gril", 25, 33, 0).Put("gril", 53, 33, 0).Put("parasol", 30, 41, 0).Put("parasol", 34, 43, 40).Put("parasol", 61, 42, 0).Put("parasol", 66, 44, 60).Put("parasol", 71, 42, 10)
             .Put("pirogue", 82, 43, 30).Put("pirogue", 88, 41, 40).Put("pirogue", 86, 46, 15).Put("pirogue", 4, 45, -20)
             .Put("palmier_a", 4, 28, 0).Put("palmier_b", 9, 26, 40).Put("palmier_a", 28, 27, 100).Put("palmier_b", 34, 30, 200).Put("palmier_a", 56, 27, 10).Put("palmier_b", 61, 31, 160).Put("palmier_a", 84, 28, 70).Put("palmier_b", 90, 32, 0).Put("palmier_a", 78, 38, 120).Put("palmier_b", 62, 37, 50).Put("palmier_a", 31, 36, 20)
-            .Put("kiosque", 24, 7.5f, 180, "mandarine").Put("cour", 10, 5, 180).Put("cour", 38, 5, 180).Put("garbadrome", 51, 7, 180, "garba_50").Put("immeuble_balcons", 64, 4, 180).Put("cour", 80, 5, 180).Put("kiosque", 90, 7.5f, 180, "cafe")
+            .Put("kiosque", 24, 7.5f, 180, "mandarine").Put("concession", 10, 3.5f, 180).Put("concession", 38, 3.5f, 180).Put("garbadrome", 51, 7, 180, "garba_50").Put("immeuble_balcons", 64, 4, 180).Put("concession", 80.5f, 3.5f, 180).Put("kiosque", 90, 7.5f, 180, "cafe")
             .Put("affiche", 45, 23, 0, "pub_avion").Put("etals_vivres", 90, 25.5f, 0)
             .Put("taxi", 14, 13.4f, -90).Put("gbaka", 34, 17.5f, 90).Put("taxi", 60, 17.5f, 90).Put("woro", 78, 13.4f, -90).Put("passage_pieton", 42, 15.5f, 0).Lamps(12, 21, 22, 0, 4).Poles(6, 10.6f, 24, 4)
             .Seated(14.5f, 39).Seated(42.5f, 39).Seated(47, 39).Put("passante", 58, 45.5f, 20).Put("passant", 70, 46, 340).Put("vendeuse", 90, 27.6f, 180).Put("danseuse", 27, 44, 30).Put("vendeur", 25, 34.8f, 180)
@@ -298,8 +298,8 @@ namespace SimsBabi.Core.Online
             .Put("arbre", 27, 23, 0).Put("arbre", 32, 20, 40).Put("arbre", 4, 24, 0).Put("arbre", 4, 40, 90).Put("fromager", 26, 53, 0).Put("arbre", 5, 55, 10).Put("arbre", 12, 58, 150).Put("banc", 27, 32.5f, 0)
             .Put("buisson", 24, 26, 0).Put("buisson", 30, 26.5f, 30).Put("buisson", 34, 24, 60).Put("buisson", 35, 36, 0).Put("buisson", 20.5f, 37, 0)
             // Le bourg.
-            .Put("maison_a", 82, 22, 90).Put("cour", 82, 34, 90).Put("maison_h", 82, 46, 90).Put("cour", 82, 58, 90).Put("kiosque", 75.5f, 28, 90, "mandarine").Put("garbadrome", 75.5f, 40, 90, "garba_choco").Put("tablee", 74, 52, 0)
-            .Put("maison_k", 10, 1, 180).Put("maison_s", 28, 0, 180).Put("maison_e", 50, 1, 180).Put("maison_n", 74, -1, 180)
+            .Put("maison_etage", 83.4f, 22, 90).Put("concession", 83.5f, 34, 90).Put("maison_etage", 84, 46, 90).Put("concession", 83.5f, 58, 90).Put("kiosque", 75.5f, 28, 90, "mandarine").Put("garbadrome", 75.5f, 40, 90, "garba_choco").Put("tablee", 74, 52, 0)
+            .Put("villa_close", 10, -3.2f, 180).Put("villa_close", 28, -3.7f, 180).Put("villa_close", 50, -3.15f, 180).Put("villa_close", 74, -3.7f, 180)
             .Put("woro", 20, 7.4f, -90).Put("taxi", 70.5f, 38, 0).Put("voiture", 54, 10.6f, 90).Put("passage_pieton", 42, 9, 0).Poles(8, 13, 24, 4)
             .Put("passante", 41, 28, 180).Put("passant", 16, 34, 0).Put("assis", 50, 28, 0).Put("vendeur", 73.7f, 40, 90).Put("passante", 33, 47, 120).Put("assise", 27, 32.5f, 0)
             .Place("Palais du Gouverneur", 42, 47).Place("Jardin botanique", 16, 30).Place("Le bourg", 74, 44).Build();
