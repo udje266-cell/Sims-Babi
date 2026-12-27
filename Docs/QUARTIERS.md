@@ -54,11 +54,15 @@ Sources : tableaux des prix du terrain de sikafinance.com et annuaire des quarti
 
 ## Où on en est
 
-Fait : la liste, les 66 plans de rue (aucun objet ne se chevauche, toutes les portes s'atteignent à pied), les règles, le serveur, les écrans et les enseignes.
+Fait, écrit et relu : la liste, les 66 plans de rue, les règles, le serveur, les écrans, les enseignes et les tests.
+
+Vérifié hors de Unity : aucun objet ne se chevauche, toutes les portes s'atteignent à pied, une voiture ressort de chaque quartier et de chaque cité, et cinq des sept tests de `Tests/AreaTests.cs` passent. Les pages d'UrImmobilier « Par adresse » et la rue avec ses panneaux ont été regardées en image.
 
 Reste à faire :
 
 - [ ] Compiler : rien de tout cela n'est encore passé dans Unity ni dans `dotnet`.
-- [ ] Tests du jeu et du serveur pour les tranches, l'achat, les façades et les trajets.
-- [ ] Captures des écrans.
+- [ ] Lancer `Tests/AreaTests.cs` et `Serveur.Tests/AreaTests.cs`. Les tests du serveur n'ont jamais tourné. `EveryLot_IsReachedOnFoot` et `EveryArea_HasARoadBackToItsCommune` non plus.
+- [ ] Regarder à l'écran `AreaMenu` (Trajet, puis « Quartiers et cités ») et `LotMenu` (la fiche devant un panneau) : jamais affichés.
+- [ ] Le bouton « Cités et terrains, par adresse » d'UrImmobilier tient sur deux lignes : raccourcir le texte.
 - [ ] Vraie modélisation des quartiers et des cités.
+- [ ] En réunissant les branches : la planche d'enseignes est maintenant double (`Sculptor.cs`), et le numéro de protocole doit passer au-dessus des deux autres.

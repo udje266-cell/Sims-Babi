@@ -8,7 +8,7 @@ using SimsBabi.Core.Online;
 
 namespace SimsBabi.Server.Tests
 {
-    public class ServerTests
+    public partial class ServerTests
     {
         sealed class Phone : IConnection
         {
@@ -775,6 +775,7 @@ namespace SimsBabi.Server.Tests
             PacketReader place = phone.All(ServerMessage.Place).Last();
             place.Text();
             place.Text();
+            place.Short();
             return place.Text();
         }
 

@@ -1,0 +1,134 @@
+using System.Linq;
+using NUnit.Framework;
+using SimsBabi.Core;
+using SimsBabi.Core.Online;
+
+namespace SimsBabi.Server.Tests
+{
+    /// <summary>Quartiers, cités et adresses à vendre, côté serveur.</summary>
+    public partial class ServerTests
+    {
+        const string Papayes = "cocody/papayes", Angre = "cocody/angre";
+
+        /// <summary>Un joueur riche, avec un téléphone, dans la rue de Cocody.</summary>
+        Phone JoinCocody(string name)
+        {
+            Phone phone = Join(name);
+            phone.World.Earn(200000000);
+            Equip(phone);
+            Do(phone, ActionKind.MoveHome, "cocody", (int)HousingType.TwoRooms);
+            Do(phone, ActionKind.GoOut);
+            Assert.That(phone.Player.District.Commune.Id, Is.EqualTo("cocody"));
+            return phone;
+        }
+
+        AreaSales SalesFor(Phone phone, string area)
+        {
+            Do(phone, ActionKind.AskLots, area);
+            PacketReader packet = phone.All(ServerMessage.Lots).Last();
+            Assert.That(packet.Text(), Is.EqualTo("cocody"));
+            return packet.Sales(Abidjan.City).Find(sale => sale.AreaId == area);
+        }
+
+        static Facade LastFacade(Phone phone, int plot) => phone.All(ServerMessage.Facade).Select(packet => packet.Facade()).LastOrDefault(house => house.Plot == plot);
+
+        [Test]
+        public void Lot_IsSoldOnce_AndSeenByNeighbours()
+        {
+            Phone aya = JoinCocody("Aya"), koffi = JoinCocody("Koffi");
+            Do(koffi, ActionKind.GoToArea, Papayes, 1);
+            Assert.That(koffi.Player.District.Commune.Id, Is.EqualTo(Papayes));
+            Assert.That(SalesFor(aya, Papayes).Free, Has.Count.EqualTo(10));
+
+            Do(aya, ActionKind.BuyLot, Papayes + "/1/1", (int)HousingType.Studio);
+            Assert.That(aya.World.HomeLot?.Id, Is.EqualTo(Papayes + "/1/1"));
+            Assert.That(aya.World.Housing, Is.EqualTo(HousingType.Villa), "la maison de l'adresse, pas celle demandée");
+            Assert.That(LastFacade(koffi, 0).Name, Is.EqualTo("Aya"));
+            Assert.That(SalesFor(koffi, Papayes).Free, Has.Count.EqualTo(9));
+
+            Do(koffi, ActionKind.BuyLot, Papayes + "/1/1");
+            Assert.That(koffi.World.HomeLot, Is.Null, "déjà vendue");
+            Do(koffi, ActionKind.BuyLot, Papayes + "/2/1");
+            Assert.That(koffi.World.HomeLot, Is.Null, "tranche pas encore ouverte");
+
+            Do(aya, ActionKind.SellHome);
+            Assert.That(LastFacade(koffi, 0).Id, Is.Empty, "de nouveau à vendre");
+            Assert.That(SalesFor(koffi, Papayes).Free, Has.Count.EqualTo(10));
+        }
+
+        [Test]
+        public void Lot_StaysTaken_WhenItsOwnerIsAway()
+        {
+            Phone aya = JoinCocody("Aya");
+            Do(aya, ActionKind.BuyLot, Papayes + "/1/2", (int)HousingType.Villa);
+            server.Disconnect(aya.Player, aya);
+            Wait(60);
+
+            // Le registre se refait à partir des comptes.
+            server = NewServer();
+            Phone koffi = JoinCocody("Koffi");
+            Do(koffi, ActionKind.GoToArea, Papayes, 1);
+            Assert.That(LastFacade(koffi, 1).Name, Is.EqualTo("Aya"));
+            Assert.That(SalesFor(koffi, Papayes).Free.Exists(lot => lot.Number == 2 && lot.Block == 1), Is.False);
+        }
+
+        [Test]
+        public void NextBlock_Opens_AndHasItsOwnStreet()
+        {
+            Phone[] buyers = Enumerable.Range(1, 3).Select(i => JoinCocody("Joueur" + i)).ToArray();
+            int[] lands = { 3, 6, 9 };
+            for (int i = 0; i < buyers.Length; i++) Do(buyers[i], ActionKind.BuyLot, $"{Papayes}/1/{lands[i]}", (int)HousingType.Studio);
+            Assert.That(buyers.All(phone => phone.World.SiteLot != null), Is.True);
+            Phone koffi = JoinCocody("Koffi");
+            Assert.That(SalesFor(koffi, Papayes).Blocks, Is.EqualTo(2));
+            Do(koffi, ActionKind.GoToArea, Papayes, 2);
+            Do(buyers[0], ActionKind.GoToArea, Papayes, 1);
+            Assert.That(koffi.Player.Instance, Is.Not.SameAs(buyers[0].Player.Instance));
+            Assert.That(LastFacade(koffi, 2), Is.Null, "les terrains vendus sont dans l'autre tranche");
+            Assert.That(LastFacade(buyers[0], 2).Stage, Is.EqualTo(BuildStage.Land));
+        }
+
+        [Test]
+        public void Owner_LeavesHome_InTheStreetOfTheEstate()
+        {
+            Phone aya = JoinCocody("Aya");
+            Do(aya, ActionKind.BuyLot, Papayes + "/1/4", (int)HousingType.ThreeRooms);
+            Do(aya, ActionKind.GoHome);
+            Do(aya, ActionKind.GoOut);
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo(Papayes));
+            aya.Player.Walk.At(new System.DateTimeOffset(now).ToUnixTimeMilliseconds(), out MapPoint place, out _);
+            Assert.That(StreetMap.Distance(place, Plots.Of(StreetMap.Of(Papayes))[3].Door), Is.LessThan(0.5f), "devant sa porte");
+        }
+
+        [Test]
+        public void Areas_AreReachedOnlyFromTheirCommune()
+        {
+            Phone aya = JoinCocody("Aya");
+            Do(aya, ActionKind.GoToArea, "yopougon/maroc", 1);
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("cocody"));
+            Do(aya, ActionKind.GoToArea, Angre, 2);
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("cocody"), "un seul îlot est ouvert");
+            Do(aya, ActionKind.GoToArea, Angre, 1);
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo(Angre));
+            Do(aya, ActionKind.GoToArea, "cocody", 1);
+            Assert.That(aya.Player.District.Commune.Id, Is.EqualTo("cocody"));
+        }
+
+        [Test]
+        public void Driver_TakesTheCarToAnEstate_AndBack()
+        {
+            Phone koffi = JoinCocody("Koffi");
+            GetLicence(koffi);
+            Do(koffi, ActionKind.RentCar, "expresso");
+            Do(koffi, ActionKind.TakeCar);
+            Board(koffi, koffi, true);
+            Assert.That(koffi.Player.Car, Is.Not.Null);
+            Do(koffi, ActionKind.GoToArea, Papayes, 1);
+            Assert.That(koffi.Player.District.Commune.Id, Is.EqualTo(Papayes));
+            Assert.That(koffi.Player.Car.District, Is.SameAs(koffi.Player.District));
+            int step = 0;
+            CrossTo(koffi, "cocody", ref step);
+            Assert.That(koffi.Player.District.Commune.Id, Is.EqualTo("cocody"), "la route de la cité ramène dans la commune");
+        }
+    }
+}

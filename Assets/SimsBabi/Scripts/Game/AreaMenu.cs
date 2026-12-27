@@ -119,7 +119,8 @@ namespace SimsBabi.Game
 
         /// <summary>« 5 maisons et 3 terrains à vendre ».</summary>
         /// <param name="block">Une seule tranche, ou 0 pour toutes.</param>
-        internal static string Stock(AreaSales sale, int block = 0)
+        /// <param name="isShort">Sans « à vendre », pour l'écran étroit du téléphone.</param>
+        internal static string Stock(AreaSales sale, int block = 0, bool isShort = false)
         {
             if (sale == null) return "…";
             int homes = 0, lands = 0;
@@ -131,7 +132,7 @@ namespace SimsBabi.Game
             }
             string Count(int number, string word) => $"{number} {word}{(number > 1 ? "s" : "")}";
             if (homes + lands == 0) return "Tout est vendu";
-            return (homes == 0 ? Count(lands, "terrain") : lands == 0 ? Count(homes, "logement") : $"{Count(homes, "maison")} et {Count(lands, "terrain")}") + " à vendre";
+            return (homes == 0 ? Count(lands, "terrain") : lands == 0 ? Count(homes, "logement") : $"{Count(homes, "maison")} et {Count(lands, "terrain")}") + (isShort ? "" : " à vendre");
         }
 
         static void DrawRow(RectTransform list, int index, string icon, string label, string detail, string note, Action onClick)

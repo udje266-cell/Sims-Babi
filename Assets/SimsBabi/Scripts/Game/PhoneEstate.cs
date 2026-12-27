@@ -239,7 +239,7 @@ namespace SimsBabi.Game
         {
             Head("Confirmer", EstateColor);
             Ui.Label(page, new Rect(Pad, TitleHeight + 60f, Column, 50f), question, Ui.Body, null, TextAnchor.MiddleCenter);
-            Ui.Label(page, new Rect(Pad, TitleHeight + 116f, Column, 44f), what, Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
+            Ui.Label(page, new Rect(Pad, TitleHeight + 112f, Column, 64f), what, Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
             Ui.Label(page, new Rect(Pad, TitleHeight + 176f, Column, 70f), Ui.Money(amount), Ui.Title, Ui.GoldEdge, TextAnchor.MiddleCenter);
             Ui.Label(page, new Rect(Pad + 16f, TitleHeight + 270f, Column - 32f, 160f), consequence, Ui.Small, Ui.Muted, TextAnchor.UpperCenter);
             float bottom = Height - 2f * Edge - StatusHeight - Ui.Touch - 14f;

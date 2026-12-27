@@ -57,7 +57,7 @@ namespace SimsBabi.Game
                     Go(ShowLots);
                 });
                 Ui.Label(card.transform, new Rect(18f, 6f, Column - 70f, 44f), area.Name, Ui.Body);
-                Ui.Label(card.transform, new Rect(18f, 48f, Column - 36f, 44f), AreaMenu.Stock(sale), Ui.Small, Ui.GoldEdge);
+                Ui.Label(card.transform, new Rect(18f, 48f, Column - 36f, 44f), AreaMenu.Stock(sale, isShort: true), Ui.Small, Ui.GoldEdge);
                 Ui.Label(card.transform, new Rect(18f, 88f, Column - 36f, 48f), sale == null ? "" : $"dès {Ui.Money(Cheapest(sale))}", Ui.Small, Ui.Muted);
                 Ui.Icon(card.transform, new Rect(Column - 50f, 14f, 32f, 32f), "suivant");
             }
@@ -134,9 +134,9 @@ namespace SimsBabi.Game
         void ShowPlans()
         {
             Head("Que construire ?", EstateColor);
-            Ui.Label(page, new Rect(Pad + 6f, TitleHeight, Column - 12f, 44f), OfferPlace, Ui.Small, Ui.Muted);
+            Ui.Label(page, new Rect(Pad + 6f, TitleHeight, Column - 12f, 64f), OfferPlace, Ui.Small, Ui.Muted);
             const float row = 140f, photoWidth = 180f;
-            float y = TitleHeight + 54f;
+            float y = TitleHeight + 70f;
             for (int i = 0; i < Housing.Count; i++)
             {
                 var type = (HousingType)i;
