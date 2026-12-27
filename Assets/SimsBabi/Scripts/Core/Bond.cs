@@ -261,6 +261,7 @@ namespace SimsBabi.Core
                 {
                     world.Report(Wish.PardonOf(bond.Neighbour));
                     bond.Forgive();
+                    world.Love.OnForgiven(bond.Neighbour);
                 }
                 bond.Remember(topic, true);
                 world.Feelings.Feel(topic.Joy);
@@ -344,7 +345,7 @@ namespace SimsBabi.Core
 
         // ---------------------------------------------------------------- Au téléphone
 
-        string WhyCannotReach(Bond bond)
+        internal string WhyCannotReach(Bond bond)
         {
             if (!world.Phone.HasSim) return "Il te faut un téléphone et une puce";
             if (!bond.HasMet) return "Tu n'as pas encore son numéro";
@@ -404,7 +405,12 @@ namespace SimsBabi.Core
         }
 
         /// <summary>Le retrouve au maquis : la soirée compte pour l'amitié au retour.</summary>
-        public bool Meet(Bond bond) => !Refuse(WhyCannotMeet(bond)) && world.Player.Command(SimOrder.Do(Maquis, false, bond.Neighbour));
+        public bool Meet(Bond bond)
+        {
+            if (Refuse(WhyCannotMeet(bond))) return false;
+            world.Love.ForgetDate();
+            return world.Player.Command(SimOrder.Do(Maquis, false, bond.Neighbour));
+        }
 
         internal void OnOuting(Neighbour company) => Settle(Find(company.Id), Topic.Find(Topic.Outing));
 

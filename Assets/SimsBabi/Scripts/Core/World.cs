@@ -131,6 +131,9 @@ namespace SimsBabi.Core
         /// <summary>Ceux qui habitent avec le joueur.</summary>
         public Household Household { get; }
 
+        /// <summary>L'amour ; fermé tant que le serveur ne l'ouvre pas (voir Love).</summary>
+        public Love Love { get; }
+
         /// <summary>Quelqu'un d'autre est dans la maison en ce moment.</summary>
         internal bool HasCompany => sims.Exists(sim => sim != Player && sim.IsHome);
 
@@ -200,6 +203,7 @@ namespace SimsBabi.Core
             Neighbours = new Neighbours(this);
             Quarter = new Quarter(this, seed);
             Household = new Household(this, seed);
+            Love = new Love(this, seed);
             Phone = new Phone(this);
             Wave = new Wave(this);
             Bag = new Bag(this);
@@ -276,6 +280,7 @@ namespace SimsBabi.Core
                 Neighbours.NewDay();
                 Quarter.NewDay(isOnline);
                 Household.NewDay(isOnline);
+                Love.NewDay(isOnline);
                 if (Garden.Crop != null && !Owns(Garden.FurnitureId)) Garden.Clear();
                 if (Clock.DayOfWeek == 0) CloseMonth();
                 if (UnpaidMonths > 0) Inspire("factures");
@@ -289,6 +294,7 @@ namespace SimsBabi.Core
             }
             else if (isOnline && !Law.IsJailed && IsBlackout && blackoutDay != Clock.Day) TellBlackout();
             else if (isOnline && !Law.IsJailed && IsAvailable && (Quarter.Pending() ?? Household.Pending()) is LifeEvent quarterEvent) StartEvent(quarterEvent);
+            else if (isOnline && !Law.IsJailed && Love.Pending() is LifeEvent loveEvent) StartEvent(loveEvent);
             else if (isOnline && !Law.IsJailed && Clock.TotalMinutes >= nextEventAt) TryStartEvent();
         }
 
@@ -384,7 +390,7 @@ namespace SimsBabi.Core
         void ScheduleNextEvent() =>
             nextEventAt = Clock.TotalMinutes + GameClock.MinutesPerDay * (0.8 + Random.NextDouble());
 
-        bool IsAvailable => Player.State != SimState.Away && !Player.IsAsleep;
+        internal bool IsAvailable => Player.State != SimState.Away && !Player.IsAsleep;
 
         void TryStartEvent()
         {
@@ -427,6 +433,14 @@ namespace SimsBabi.Core
             ScheduleNextEvent();
             if (result.Length > 0) Notify(result);
             return true;
+        }
+
+        /// <summary>L'événement ouvert n'a plus de sens : il se ferme sans réponse.</summary>
+        internal void CloseEvent(Predicate<string> match)
+        {
+            if (PendingEvent == null || !match(PendingEvent.Id)) return;
+            PendingEvent = null;
+            ScheduleNextEvent();
         }
 
         public void SetOutside(bool outside)
@@ -817,7 +831,7 @@ namespace SimsBabi.Core
         {
             activity.ApplyTo(Player.Needs);
             if (activity == Activity.Dishes) Household.OnWashed(Player);
-            if (company != null) Neighbours.OnOuting(company);
+            if (company != null && !Love.OnOuting(activity, company)) Neighbours.OnOuting(company);
             if (activity.Id == "marche") Quarter.Cross(Spot.Market);
             if (activity.Id == Topic.Outing) Quarter.Cross(Spot.Maquis, company);
             if (activity.IsHabit) Feelings.Feel("habitude");
@@ -1342,6 +1356,7 @@ namespace SimsBabi.Core
             Neighbours.SaveTo(data);
             Quarter.SaveTo(data);
             Household.SaveTo(data);
+            Love.SaveTo(data);
             data.traits = Traits.Ids;
             data.isPassive = !IsFree;
             data.workBonus = workBonus;
@@ -1388,6 +1403,7 @@ namespace SimsBabi.Core
             world.ShowLife(data);
             world.ShowPhone(data);
             world.ShowNeighbours(data);
+            world.ShowLove(data);
             world.waitingCash = data.waitingCash;
             world.workBonus = data.workBonus;
             world.ShowBag(data);
@@ -1467,6 +1483,9 @@ namespace SimsBabi.Core
             Quarter.LoadFrom(data);
             Neighbours.LoadFrom(data);
         }
+
+        /// <summary>Reprend l'histoire d'amour. Elle ne l'ouvre pas : seul Love.Open le fait.</summary>
+        public void ShowLove(SaveData data) => Love.LoadFrom(data);
 
         /// <summary>Reprend le sac, les reçus et la garde-robe.</summary>
         public void ShowBag(SaveData data)

@@ -249,6 +249,12 @@ namespace SimsBabi.Core.Online
         /// <summary>Un joueur de la rue fait un geste vers un autre : le premier, le geste, puis le second.</summary>
         public event Action<string, Gesture, string> GestureReceived;
 
+        /// <summary>Un geste tendre dans la maison où l'on se trouve, entre son habitant et ce voisin.</summary>
+        public event Action<Neighbour, Gesture> TenderShown;
+
+        /// <summary>Le serveur attend encore la date de naissance.</summary>
+        public bool AsksBirth { get; private set; }
+
         /// <summary>Une voiture klaxonne.</summary>
         public event Action<RemoteCar> HonkReceived;
 
@@ -580,6 +586,18 @@ namespace SimsBabi.Core.Online
                     string performer = packet.Text();
                     var gesture = (Gesture)packet.Byte();
                     GestureReceived?.Invoke(performer, gesture, packet.Text());
+                    break;
+                case ServerMessage.AskBirth:
+                    AsksBirth = packet.Byte() == 1;
+                    break;
+                case ServerMessage.Love:
+                    // Ce paquet n'arrive qu'à un joueur adulte.
+                    World.Love.Open();
+                    World.ShowLove(packet.Love());
+                    break;
+                case ServerMessage.Tender:
+                    Neighbour lover = Household.Person(packet.Text());
+                    TenderShown?.Invoke(lover, (Gesture)packet.Byte());
                     break;
                 case ServerMessage.Shelves:
                     shelves.Clear();

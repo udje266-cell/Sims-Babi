@@ -67,8 +67,20 @@ namespace SimsBabi.Core
             Id = "vaisselle", Name = "Fait la vaisselle", Minutes = 20, Outside = false, Energy = -4, Hygiene = -4
         };
 
+        /// <summary>Deux sorties qui ne se font qu'à deux (voir Love). Leur nom ne dit rien de plus à un ami en visite.</summary>
+        public static readonly Activity Stroll = new Activity
+        {
+            Id = "balade", Name = "Balade au marché", Cost = 2000, Minutes = 90, Hunger = 20, Energy = -8, Fun = 30, Social = 30
+        };
+        public static readonly Activity Cinema = new Activity
+        {
+            Id = "cinema", Name = "Au cinéma", Cost = 6000, Minutes = 150, Hunger = 15, Fun = 55, Social = 25
+        };
+
         public static Activity Find(string id)
         {
+            if (id == Stroll.Id) return Stroll;
+            if (id == Cinema.Id) return Cinema;
             if (id == Dishes.Id) return Dishes;
             if (id == NeighbourMeal.Id) return NeighbourMeal;
             foreach (Activity activity in All)

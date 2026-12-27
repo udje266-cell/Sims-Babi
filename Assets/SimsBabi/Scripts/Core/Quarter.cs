@@ -4,7 +4,9 @@ using System.Collections.Generic;
 namespace SimsBabi.Core
 {
     /// <summary>Le rang sert dans les paquets et les sauvegardes : on ajoute à la fin.</summary>
-    public enum NewsKind : byte { Friends, Quarrel, Peace, NewTrade, Engaged, Married }
+    public enum NewsKind : byte { Friends, Quarrel, Peace, NewTrade, Engaged, Married,
+        /// <summary>L'histoire du joueur avec A : ensemble, fiancés, mariés, séparés (voir Love).</summary>
+        Together, Betrothed, Wed, Parted }
 
     /// <summary>Une nouvelle du quartier : elle concerne un ou deux voisins.</summary>
     public sealed class QuarterNews
@@ -31,12 +33,16 @@ namespace SimsBabi.Core
                     case NewsKind.Peace: return $"{(Detail == 1 ? "Grâce à toi, " : "")}{pair} se sont réconcilié{(areWomen ? "es" : "s")}.";
                     case NewsKind.NewTrade: return $"{A.Name} change de métier : {Trade.All[Detail].NameFor(A.IsWoman)}.";
                     case NewsKind.Engaged: return $"{pair} vont se marier.";
+                    case NewsKind.Together: return $"{A.Name} et toi, vous êtes ensemble.";
+                    case NewsKind.Betrothed: return $"{A.Name} et toi, vous allez vous marier.";
+                    case NewsKind.Wed: return $"{A.Name} et toi, vous êtes mariés.";
+                    case NewsKind.Parted: return $"{A.Name} et toi, vous n'êtes plus ensemble.";
                     default: return $"{pair} se sont mariés.";
                 }
             }
         }
 
-        public string Icon => Kind == NewsKind.Quarrel ? "alerte" : Kind == NewsKind.Peace ? "ok" : Kind == NewsKind.NewTrade ? "travail" : Kind == NewsKind.Friends ? "groupe" : Kind == NewsKind.Engaged ? "coeur" : "fete";
+        public string Icon => Kind == NewsKind.Quarrel ? "alerte" : Kind == NewsKind.Peace ? "ok" : Kind == NewsKind.NewTrade ? "travail" : Kind == NewsKind.Friends ? "groupe" : Kind == NewsKind.Engaged || Kind == NewsKind.Together || Kind == NewsKind.Betrothed ? "coeur" : Kind == NewsKind.Parted ? "social" : "fete";
         public bool Concerns(Neighbour neighbour) => A == neighbour || B == neighbour;
     }
 
@@ -309,6 +315,7 @@ namespace SimsBabi.Core
         {
             if (!Neighbour.All[a].IsAdult || !Neighbour.All[b].IsAdult) return false;
             if (LivesWithPlayer(Neighbour.All[a]) || LivesWithPlayer(Neighbour.All[b])) return false;
+            if (world.Love.IsCourting(Neighbour.All[a]) || world.Love.IsCourting(Neighbour.All[b])) return false;
             if (groom >= 0 || ties[a * count + b] < LoversFrom || Neighbour.All[a].IsWoman == Neighbour.All[b].IsWoman) return false;
             if (spouses[a] >= 0 || spouses[b] >= 0 || Today - lastWeddingDay < DaysBetweenWeddings) return false;
             int married = 0;
@@ -389,15 +396,23 @@ namespace SimsBabi.Core
             Tell(NewsKind.Married, a, b);
         }
 
-        void Tell(NewsKind kind, int a, int b, int detail = 0)
+        /// <summary>Ce qui arrive au joueur lui-même entre au journal ; il vient de le vivre, on ne le lui annonce pas.</summary>
+        internal void TellAbout(NewsKind kind, Neighbour person) => Write(kind, RankOf(person), RankOf(person), 0);
+
+        void Write(NewsKind kind, int a, int b, int detail)
         {
             news.Insert(0, new QuarterNews { Day = Today, Kind = kind, A = Neighbour.All[a], B = Neighbour.All[b], Detail = detail });
             if (news.Count > MaxNews) news.RemoveAt(MaxNews);
+            world.Neighbours.Touch();
+        }
+
+        void Tell(NewsKind kind, int a, int b, int detail = 0)
+        {
+            Write(kind, a, b, detail);
             Unread = Math.Min(MaxNews, Unread + 1);
             if (!world.IsPlaying) away++;
             // On ne parle au joueur que de ceux qu'il connaît ; le téléphone garde tout.
             else if (Knows(a) || Knows(b)) world.Notify(news[0].Text);
-            world.Neighbours.Touch();
         }
 
         Bond BondOf(int rank) => world.Neighbours.Find(Neighbour.All[rank].Id);
@@ -430,6 +445,7 @@ namespace SimsBabi.Core
         public string Fill(string text)
         {
             if (world.PendingEvent != null && world.PendingEvent.Id == LifeEvents.MovingIn) return world.Household.Fill(text);
+            if (world.PendingEvent != null && LifeEvents.IsLove(world.PendingEvent)) return world.Love.Fill(text);
             bool isWedding = world.PendingEvent != null && world.PendingEvent.Id == LifeEvents.Wedding;
             int a = isWedding ? groom : askA, b = isWedding ? bride : askB;
             if (a < 0 || b < 0) return text;

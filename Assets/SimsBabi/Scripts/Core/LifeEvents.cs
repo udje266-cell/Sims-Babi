@@ -40,6 +40,20 @@ namespace SimsBabi.Core
         /// <summary>Un parent ou un voisin demande à venir habiter ici (voir Household).</summary>
         public const string MovingIn = "installation";
 
+        /// <summary>Un rendez-vous, une dispute à deux ou le mariage du joueur : Love les ouvre, seulement pour un adulte.</summary>
+        internal const string LovePrefix = "coeur_";
+        internal const string LoveQuarrel = LovePrefix + "orage", LoveWedding = LovePrefix + "mairie";
+        internal static bool IsLove(LifeEvent lifeEvent) => lifeEvent.Id.StartsWith(LovePrefix, StringComparison.Ordinal);
+
+        /// <summary>Une scène de rendez-vous : trois façons de répondre, et l'autre réagit selon son caractère.</summary>
+        static LifeEvent Scene(string id, string title, string text, string first, LoveTone firstTone, string second, LoveTone secondTone, string third, LoveTone thirdTone) => new LifeEvent
+        {
+            Id = LovePrefix + id, Title = title, Text = text, Condition = world => false,
+            Choices = new[] { Answer(first, firstTone), Answer(second, secondTone), Answer(third, thirdTone) }
+        };
+
+        static EventChoice Answer(string label, LoveTone tone) => new EventChoice { Label = label, Result = "", Effect = world => world.Love.Reply(tone) };
+
         public static readonly IReadOnlyList<LifeEvent> All = new[]
         {
             new LifeEvent
@@ -263,6 +277,47 @@ namespace SimsBabi.Core
                     // Le premier choix gratuit s'applique sans réponse : on ne s'installe jamais sans l'accord du joueur.
                     new EventChoice { Label = "Dire que ce n'est pas possible", Effect = world => world.Household.DeclineAsker(), Result = "" },
                     new EventChoice { Label = "Accepter", Social = 10, Effect = world => world.Household.AcceptAsker(), Result = "" },
+                }
+            },
+            Scene("maquis", "Au maquis avec {qui}", "Le poulet arrive avec un seul piment. {qui} le regarde. Toi aussi.",
+                "Le lui laisser sans hésiter", LoveTone.Caring, "Proposer un duel de fourchettes", LoveTone.Funny, "Dire que tu passes une belle soirée", LoveTone.Sincere),
+            Scene("danse", "Une chanson pour {qui}", "Le DJ lance un vieux zouglou. {qui} tape du pied sous la table.",
+                "L'inviter à danser", LoveTone.Bold, "Imiter ton oncle aux mariages", LoveTone.Funny, "Lui garder la meilleure chaise", LoveTone.Caring),
+            Scene("plage", "La plage avec {qui}", "Vous marchez pieds nus, les chaussures à la main. {qui} ne dit rien depuis un moment.",
+                "Demander : « Tu penses à quoi ? »", LoveTone.Sincere, "Courir jusqu'aux pirogues", LoveTone.Bold, "Offrir ton chapeau contre le soleil", LoveTone.Caring),
+            Scene("vague", "Une vague de trop", "Une vague vient de tremper ta tenue du dimanche. {qui} se retient de rire.",
+                "Saluer la mer, très digne", LoveTone.Funny, "L'inviter à te rejoindre dans l'eau", LoveTone.Bold, "Avouer que tu voulais faire bonne impression", LoveTone.Sincere),
+            Scene("marche", "Au marché avec {qui}", "{qui} négocie un pagne depuis dix minutes. La vendeuse ne lâche pas 500 F.",
+                "Entrer dans la négociation", LoveTone.Bold, "Porter tous les sacs", LoveTone.Caring, "Prendre l'accent d'un grand commerçant", LoveTone.Funny),
+            Scene("mangue", "La dernière mangue", "Il reste une seule belle mangue sur l'étal. {qui} l'a vue en même temps que toi.",
+                "La partager sur un banc", LoveTone.Sincere, "La choisir bien mûre pour {qui}", LoveTone.Caring, "Demander l'avis de la mangue", LoveTone.Funny),
+            Scene("cinema", "Au cinéma avec {qui}", "Le film fait peur. {qui} affirme que non, mais tient ton bras depuis le générique.",
+                "Dire que toi aussi, tu as eu peur", LoveTone.Sincere, "Crier avant tout le monde", LoveTone.Funny, "Lui passer le reste du pop-corn", LoveTone.Caring),
+            Scene("film", "Après la séance", "Dehors, {qui} refait toute la fin du film avec les mains.",
+                "Rejouer la scène en pleine rue", LoveTone.Bold, "Écouter jusqu'au bout", LoveTone.Sincere, "Avouer que tu as dormi au milieu", LoveTone.Funny),
+            new LifeEvent
+            {
+                Id = LoveQuarrel, Title = "{qui} boude", Condition = world => false,
+                Text = "Il y a de l'orage : {cause}. {qui} range des affaires déjà rangées.",
+                Choices = new[]
+                {
+                    new EventChoice { Label = "Laisser passer l'orage", Effect = world => world.Love.MakeUp(0), Result = "" },
+                    new EventChoice { Label = "T'excuser, tout simplement", Effect = world => world.Love.MakeUp(0.65), Result = "" },
+                    new EventChoice { Label = "Revenir avec son plat préféré", Cost = 3000, Hunger = 25, Effect = world => world.Love.MakeUp(0.85), Result = "" },
+                }
+            },
+            new LifeEvent
+            {
+                Id = LoveWedding, Title = "Le grand jour avec {qui}", Condition = world => false,
+                Text = "{invites} t'attendent devant la mairie. {qui} vérifie sa tenue pour la dixième fois.",
+                Choices = new[]
+                {
+                    // Le premier choix gratuit s'applique sans réponse : on ne se marie jamais sans l'avoir dit.
+                    new EventChoice { Label = "Reporter à samedi prochain", Effect = world => world.Love.Postpone(), Result = "{qui} comprend. Le gâteau, un peu moins." },
+                    new EventChoice { Label = "Dire oui, puis un verre entre amis", Fun = 40, Social = 40, Effect = world => world.Love.Marry(),
+                        Result = "Vous avez dit oui. {qui} a pleuré, puis a accusé la poussière." },
+                    new EventChoice { Label = "Dire oui, et fêter dans la cour", Cost = Love.PartyCost, Hunger = 60, Fun = 70, Social = 70, Energy = -20, Effect = world => world.Love.Marry(),
+                        Result = "Vous avez dit oui. On a dansé si tard que le coq a raté son heure." },
                 }
             },
         };

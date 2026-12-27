@@ -105,6 +105,17 @@ namespace SimsBabi.Core
             public string flatmateId = "", flatmateName = "";
         }
 
+        /// <summary>L'histoire d'amour (voir Love). Le droit d'y jouer n'est pas ici : il est dans le compte.</summary>
+        [Serializable]
+        public sealed class LoveState
+        {
+            /// <summary>Un nombre par voisin.</summary>
+            public float[] hearts = new float[0];
+            public int[] outings = new int[0], askedDay = new int[0], actDay = new int[0], acts = new int[0];
+            public int partner = -1, stage, since, careDay, weddingDay, former = -1, coolUntil, dateWith = -1, sceneWith = -1, datePlace, quarrel = -1;
+            public bool isSceneDone;
+        }
+
         [Serializable]
         public sealed class HousemateState
         {
@@ -241,6 +252,7 @@ namespace SimsBabi.Core
         public List<BondState> bonds = new List<BondState>();
         public QuarterState quarter = new QuarterState();
         public HouseholdState household = new HouseholdState();
+        public LoveState love = new LoveState();
         public string persona;
         public List<WishState> wishes = new List<WishState>();
         public string lastEventId, pendingEventId;
