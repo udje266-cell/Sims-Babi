@@ -55,6 +55,9 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - Trois formules par commerce : populaire, moyenne ou chic, à accorder au quartier. Un atout (compétence, permis ou diplôme) ajoute 10 % et réduit de moitié le prix des ennuis.
   - Reprise à 70 %. Son bâtiment se voit dans la rue tant que le patron joue. Prix et règles dans `Core/BusinessKind.cs` et `Core/Business.cs`.
   - Reste à faire : embaucher des amis, servir les clients joueurs, faillite.
+- Mourir (décidé le 27 décembre 2026) : on ne meurt que de faim. Il n'y a pas de besoin « soif » : boire va avec la faim. La vieillesse est mise de côté pour le moment.
+  - Le même personnage se réveille à l'hôpital, avec une facture de 250 000 F. Il garde tout le reste.
+  - Proposé : la faim reste à zéro 12 heures de jeu (30 minutes réelles) avant l'hôpital, avec trois avertissements. Jamais hors connexion, en prison ou au travail. Ce qu'on ne peut pas payer tout de suite se rembourse 25 000 F par mois de jeu, sans expulsion.
 - Écran de création : prénom et nom de famille.
 - Magasins (demandé le 26 décembre 2026) : pour chaque commerce, rechercher à quoi il ressemble et ce qu'il vend vraiment.
   - Les vêtements s'achètent, rejoignent la garde-robe et se portent : mode courante, luxe et friperie. Puis bijoux, télévisions, téléphones et le reste.
