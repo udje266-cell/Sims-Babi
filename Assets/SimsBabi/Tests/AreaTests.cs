@@ -307,7 +307,8 @@ namespace SimsBabi.Core.Tests
                 foreach (string line in ReadResource(Path.Combine("Textures", board + "_plan.txt")).Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries)) drawn.Add(line.Split(' ')[0]);
             var plans = new HashSet<string>();
             foreach (Commune commune in Abidjan.City.Communes) plans.Add(commune.Id);
-            foreach (Area area in Area.All) plans.Add(area.Id);
+            foreach (string line in ReadResource("quartiers.txt").Split('\n'))
+                if (line.StartsWith("lieu ")) plans.Add(line.Split(' ')[1]);
             foreach (Shop shop in Shop.All) plans.Add(shop.PlanId);
             var missing = new SortedSet<string>();
             foreach (string plan in plans)
