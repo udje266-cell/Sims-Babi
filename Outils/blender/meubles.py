@@ -208,7 +208,7 @@ class Workshop:
             v.co = rot @ (np.array(v.co) * (sx, sy, sz)) + (x, y, z)
         self.keep_bmesh(color, bm, 80)
 
-    def plate(self, color, outline, z, depth=.003, at=(0, 0, 0), rot=None):
+    def plate(self, color, outline, z, at=(0, 0, 0), rot=None):
         """Une silhouette (x, y) plate, vue de l'avant : sert aux images des écrans."""
         area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(outline, outline[1:] + outline[:1]))
         outline = outline if area < 0 else outline[::-1]
@@ -357,7 +357,7 @@ def tv(m):
     evening(m, w, h, low + .003, .159)
 
 
-def evening(m, w, h, y, z):
+def evening(m, w, h, y, z, cloud='blanc'):
     """À l'écran : le soir tombe sur la lagune."""
     def shape(color, points, layer):
         m.plate(color, [(px * w, y + py * h) for px, py in points], z - layer * .0012)
@@ -371,7 +371,7 @@ def evening(m, w, h, y, z):
     shape('lumiere', disc(.17, .52, .15), 2)
     for cx, cy, s in ((-.28, .83, 1.), (.33, .78, .7)):
         puffs = [max(math.sqrt(max(0, q * q - (u - o) ** 2)) * w / h for o, q in ((-.06, .032), (0, .05), (.055, .036))) for u in np.linspace(-.092, .091, 25)]
-        shape('blanc', [(cx + u * s, cy + v * s) for u, v in zip(np.linspace(-.092, .091, 25), puffs)] + [(cx + .091 * s, cy - .004), (cx - .092 * s, cy - .004)], 2)
+        shape(cloud, [(cx + u * s, cy + v * s) for u, v in zip(np.linspace(-.092, .091, 25), puffs)] + [(cx + .091 * s, cy - .004), (cx - .092 * s, cy - .004)], 2)
     x = -.5
     for k, (wide, tall) in enumerate(((.09, .16), (.07, .3), (.1, .2), (.06, .38), (.08, .24), (.05, .12), (.12, .07), (.09, .05), (.07, .15), (.09, .26), (.06, .2), (.12, .12))):
         shape('tour', [(x, .3), (x + wide, .3), (x + wide, .36 + tall), (x, .36 + tall)], 3)
