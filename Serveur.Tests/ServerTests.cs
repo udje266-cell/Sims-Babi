@@ -2437,8 +2437,12 @@ namespace SimsBabi.Server.Tests
             // On écarte d'abord la moto : la commande se prend au maquis, pas de loin.
             ParkAt(koffi, TripOf(koffi).Target);
             WaitFor(() => TripOf(aya).Phase == TripPhase.Riding, 3, "commande prise");
-            koffi.Player.OwnCar.State = Roads.Of("yopougon").ParkNear(kitchen.Stop);
+            // Deux portes du quartier touchent le maquis : en attendant là, il aurait déjà livré. On le gare loin de la porte d'Aya.
+            MapPoint door = Doors.Of(StreetMap.Of("yopougon"), aya.Id);
+            MapPoint away = Doors.Of(StreetMap.Of("yopougon")).OrderByDescending(place => StreetMap.Distance(place, door)).First();
+            koffi.Player.OwnCar.State = Roads.Of("yopougon").ParkNear(away);
             if (isLate) Wait(100);
+            Assert.That(TripOf(aya).Phase, Is.EqualTo(TripPhase.Riding), "pas encore livré");
             int paid = koffi.World.Money;
             ParkAt(koffi, TripOf(koffi).Target);
             Assert.That(TripOf(aya).Phase, Is.EqualTo(TripPhase.Rating), "livré à la porte");
