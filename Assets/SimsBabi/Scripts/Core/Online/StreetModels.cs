@@ -97,6 +97,7 @@ namespace SimsBabi.Core.Online
             Solid("mairie_adjame", 22f, 9f, 9f);
             foreach (string trade in new[] { "pharmacie", "boulangerie", "superette", "quincaillerie" }) Solid("boutique_" + trade, 8.4f, 6.2f, 5.8f);
             Solid("halle", 22f, 12f, 11f);
+            Solid("ivoire_troc_center", 38f, 37f, 18f);
             Solid("halle_kokody", 26f, 16f, 14.4f);
             Solid("mosquee", 16f, 14f, 24f);
             Solid("mosquee_carree", 16f, 14f, 26f);

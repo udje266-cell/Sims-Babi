@@ -111,6 +111,7 @@ namespace SimsBabi.Core
             "cocody|plasse-palmeraie|La Plasse Palmeraie|Une longue galerie de plain-pied, au bout de la Palmeraie.",
             "cocody|socorico|Sauce Au Coco|Le vieux centre des Deux-Plateaux et sa fontaine.",
             "cocody|marche|Marché de Kokody|Quatre niveaux d'étals, des masques, des pagnes et des prix à discuter.",
+            "cocody|ivoire-troc|Ivoire Troc Center|Quatre immeubles de bureaux, des restaurants en bas et un bar sur le toit.",
             "plateau|parking|Galerie du Parking|Quatre niveaux de boutiques entre deux bureaux.",
             "yopougon|wakoubouee|Galerie Wakoubouée|Des téléphones, des tresses et du monde."
         };

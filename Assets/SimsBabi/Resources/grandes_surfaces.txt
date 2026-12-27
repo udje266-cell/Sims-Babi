@@ -49,3 +49,4 @@ foroum;halle;Foroum des Marchés;22;12;11;
 marche_treichville;halle;Marché de Treichville;22;12;11;
 marche_koumassi;halle;Grand Marché de Koumassi;22;12;11;
 marche_kokody;halle_kokody;Marché de Kokody;26;16;14.4;
+ivoire_troc_center;ivoire_troc_center;Ivoire Troc Center;38;37;18;

@@ -428,6 +428,8 @@ centre;gros_bazar;32;-;-;9;19
 niveau;maison maison jouets accessoires maison
 centre;cite_malle;32;-;-;9;20
 niveau;kiabien parfums accessoires burger +
+centre;ivoire_troc_center;56;-;palmier_galerie;8;20
+niveau;cafe_salon burger pizza kebab tacos glaces kiabien hugo banque pharma accessoires tables grand:cest_dici
 
 # Les grands marchés à étages. Contenu et nombre de niveaux : Docs/COMMERCES.md ; la place de chaque étal est inventée.
 centre;foroum;48;SM;-;6;19;adjame

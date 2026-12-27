@@ -23,6 +23,7 @@ BLOCKS = {
     'cocody/plasse-palmeraie': ('centre_palmeraie', (5.37353, -3.93359), 'villas', 'Grass', [('la_plasse_palmeraie', 5.37353, -3.93359)]),
     'cocody/socorico': ('centre_sococe', (5.37286, -3.99925), 'residences', 'Paving', [('sauce_au_coco', 5.37286, -3.99925)]),
     'cocody/marche': ('centre_kokody', (5.33502, -4.00224), 'mixte', 'Paving', [('marche_kokody', 5.33502, -4.00224)]),
+    'cocody/ivoire-troc': ('centre_troc', (5.32700, -4.00190), 'residences', 'Paving', [('ivoire_troc_center', 5.32700, -4.00190)]),
     'plateau/parking': ('centre_parc', (5.32282, -4.01918), 'bureaux', 'Paving', [('galerie_du_parking', 5.32282, -4.01918), ('hyper_hate_plateau', 5.3233, -4.01839)]),
     'marcory/cash-sans-coeur': ('centre_cashz4', (5.28702, -3.98516), 'residences', 'Paving', [('cash_sans_coeur', 5.28702, -3.98516)]),
     'koumassi/mon-oh-champ': ('centre_myauchan', (5.29856, -3.9571), 'mixte', 'Laterite', [('mon_oh_champ', 5.29856, -3.9571)]),
@@ -36,6 +37,7 @@ HAND = {
 }
 # Le fond laissé au bord du plan et la longueur des pâtés : 17 000 m² au plus, pour les téléphones.
 SPACE = {
+    'cocody/ivoire-troc': dict(bords=(14, 14, 16, 16), blocs=(40, 42)),
     'marcory/cash-sans-coeur': dict(bords=(34, 34, 34, 34)),
     'marcory/cap-sous': dict(bords=(52, 52, 22, 22), blocs=(40, 44)),
     'cocody/babi-mall': dict(bords=(18, 18, 30, 30), blocs=(18, 30)),

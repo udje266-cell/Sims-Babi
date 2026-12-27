@@ -12329,6 +12329,142 @@ endroit 74.5 57.9 La pharmacie
 endroit 85.5 57.9 Station-service
 endroit 36.5 58.5 L'église
 endroit 43.5 69.1 L'école
+lieu cocody/ivoire-troc 157 101 64.5 73.5 Paving
+sol Paving 0 16 157 28 0
+sol Paving 0 72 157 85 0
+sol Paving 16 16 28 85 0
+sol Paving 72 0 85 101 0
+sol Paving 129 0 141 101 0
+sol Tarmac 0 18.5 157 25.5 0
+sol Tarmac 0 74.5 157 82.5 1
+sol Tarmac 18.5 18.5 25.5 82.5 0
+sol Tarmac 74.5 0 82.5 101 1
+sol Tarmac 131.5 0 138.5 101 0
+objet pharmacie 4.5 11.9 -180 -
+objet kiosque 69.8 70.1 -180 vague
+objet kiosque 65.5 70.1 -180 mandarine
+objet kiosque 61.2 70.1 -180 atn
+objet garbadrome 88.5 65.2 -180 garba_minute
+objet tablee 90.4 69.8 -180 -
+objet tablee 86.6 69.8 0 -
+objet maquis 66.5 93.1 0 maquis_pause
+objet comptoir 66.5 95.5 0 -
+objet tablee 63.5 87.4 0 -
+objet tablee 69.5 87.4 -180 -
+objet assise 62.65 87.4 -90 -
+objet assis 64.35 87.4 90 -
+objet kiosque 87.5 86.8 0 cafe
+objet kiosque 70.2 65.5 -90 coiffure
+objet etals_telephones 86.6 93.5 90 -
+objet etals_vivres 94.5 86.7 0 -
+objet maison_etage_2 97.9 66.5 -180 -
+objet immeuble_rue_1 112.76 65.5 -180 -
+objet residence 109.4 91.5 0 -
+objet maison_etage_2 66.5 5.9 -90 -
+objet maison_etage_1 90.5 5.9 90 -
+objet immeuble_rue_4 91.5 38.61 90 -
+objet maison_etage_1 90.5 54.49 90 -
+objet maison_etage_2 101.9 9.83 -180 -
+objet residence 117.83 8.28 -180 -
+objet residence 108.4 34.5 0 -
+objet maison_etage_2 123.5 46.9 -90 -
+objet maison_etage_2 7 34 0 -
+objet maison_etage_2 7 46 -90 -
+objet maison_etage_1 7 58 -90 -
+objet maison_etage_1 7 91 0 -
+objet maison_etage_1 14.5 7 -90 -
+objet maison_etage_2 19 91 -90 -
+objet poteau_bois 10 26 0 -
+objet poteau_bois 34 26 0 -
+objet poteau_bois 58 26 0 -
+objet poteau_bois 130 26 0 -
+objet lampadaire 7 74 0 -
+objet lampadaire 24 83 -180 -
+objet lampadaire 41 74 0 -
+objet lampadaire 58 83 -180 -
+objet lampadaire 126 83 -180 -
+objet lampadaire 143 74 0 -
+objet poteau_bois 26 28.5 90 -
+objet poteau_bois 26 52.5 90 -
+objet lampadaire 74 7 90 -
+objet lampadaire 74 41 90 -
+objet lampadaire 83 58 -90 -
+objet poteau_bois 139 10 90 -
+objet poteau_bois 139 34 90 -
+objet poteau_bois 139 58 90 -
+objet panneau 71.6 60.5 -90 lieu_cocody_ivoire-troc
+objet passage_pieton 71.9 78.5 0 -
+objet passage_pieton 78.5 71.9 90 -
+objet arbre 144.5 54.5 10 -
+objet arbre 56.5 4.5 -70 -
+objet arbre 148.5 48.5 160 -
+objet arbre 94.5 98.5 -20 -
+objet arbre 150.5 98.5 120 -
+objet palmier_a 144.5 98.5 -100 -
+objet palmier_a 126.5 98.5 -10 -
+objet palmier_a 146.5 66.5 -40 -
+objet palmier_a 100.5 50.5 110 -
+objet arbre 22.5 2.5 -10 -
+objet palmier_a 104.5 44.5 -170 -
+objet arbre 42.5 12.5 20 -
+objet arbre 34.5 68.5 -70 -
+objet palmier_a 124.5 30.5 -70 -
+objet parasol 72.5 73.05 -180 -
+objet vendeur 70.95 73.05 -180 -
+objet parasol 84.5 73.05 -180 -
+objet vendeuse 82.95 73.05 -180 -
+objet parasol 72.5 83.95 0 -
+objet vendeuse 74.05 83.95 0 -
+objet parasol 84.5 83.95 0 -
+objet vendeur 86.05 83.95 0 -
+objet parasol 73.05 69.5 -90 -
+objet vendeuse 73.05 71.05 -90 -
+objet parasol 73.05 87.5 -90 -
+objet vendeuse 73.05 89.05 -90 -
+objet parasol 83.95 69.5 90 -
+objet vendeur 83.95 67.95 90 -
+objet parasol 83.95 87.5 90 -
+objet vendeuse 83.95 85.95 90 -
+objet parasol 68.5 73.05 -180 -
+objet vendeuse 66.95 73.05 -180 -
+objet parasol 88.5 73.05 -180 -
+objet vendeur 86.95 73.05 -180 -
+objet parasol 68.5 83.95 0 -
+objet vendeuse 70.05 83.95 0 -
+objet parasol 88.5 83.95 0 -
+objet vendeuse 90.05 83.95 0 -
+objet parasol 73.05 65.5 -90 -
+objet vendeur 73.05 67.05 -90 -
+objet parasol 73.05 91.5 -90 -
+objet vendeuse 73.05 93.05 -90 -
+objet passant 121.38 72.87 169 -
+objet passante 83.16 71.32 -174 -
+objet passant 49.28 83.72 -139 -
+objet passante 92.01 73.56 -68 -
+objet passant 95.22 83.78 -6 -
+objet passante 18.48 83.89 52 -
+objet passant 72.87 51.61 -116 -
+objet passante 139.12 47.22 158 -
+objet passant 83.41 95.18 106 -
+objet passante 46.58 83.45 149 -
+objet passant 83.32 61.86 -178 -
+objet passante 54.95 83.76 -2 -
+objet passant 51.55 83.49 18 -
+objet passante 72.69 49.28 117 -
+objet passant 84.4 62.48 -111 -
+objet passante 53.79 73.61 130 -
+objet passant 92.59 84.26 -57 -
+objet passante 73.5 62.99 98 -
+objet passant 84.43 95.7 -108 -
+objet passante 84.11 90.91 -136 -
+objet passant 139.44 50.2 -66 -
+objet passante 73.43 60.24 52 -
+objet passant 107.09 72.33 -68 -
+objet passante 83.76 58.66 -48 -
+magasin ivoire_troc_center ivoire_troc_center 48.5 46.7 0
+endroit 64.5 73.5 Le carrefour
+endroit 49.5 27.5 Ivoire Troc Center
+endroit 4.5 16.9 La pharmacie
 lieu plateau/parking 132 86 75.5 55.5 Paving
 sol Paving 0 16 132 28 0
 sol Paving 0 57 132 70 0

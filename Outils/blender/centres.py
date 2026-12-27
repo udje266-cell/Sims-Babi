@@ -432,5 +432,53 @@ def galerie_marchande():
     m.save()
 
 
+def ivoire_troc_center():
+    """Les quatre corps et leurs deux liaisons viennent de l'emprise d'OpenStreetMap, à demi-échelle ; sans photo de la façade trouvée, elle est composée."""
+    m = Model('ivoire_troc_center', 1024, 35, .25)
+    pavement(m, -19, 19, -18.4, 18.4)
+    # Le socle des commerces : la place d'entrée s'ouvre entre les deux premiers corps.
+    m.block('Cladding', 0, 0, 1.6, 35.7, 3.98, 31., .04)
+    for side, names in ((-1, (('CAFÉ', 'NutBrown'), ('MODE', 'Anthracite'), ('BANQUE', 'NutGreen'))), (1, (('RESTO', 'SokoTerra'), ('MARCHÉ', 'IciGreen'), ('GLACES', 'DejaPink')))):
+        x = side * 11.4
+        m.block('Cladding', x, 0, -10., 13.2, 4., 11., .04)
+        shops(m, x - 6.4, x + 6.4, .12, -15.56, names, 3.4, 4 + side)
+    for x in (-11.4, 11.4):
+        for front, z in ((True, -9.2), (False, 9.4)):
+            depth = 12.4 if front else 13.4
+            m.block('White', x, 4., z, 13.4, 12.8, depth, .05)
+            for floor in range(4):
+                y = 4.5 + floor * 3.1
+                ribbon(m, x, y, z - depth / 2, 12.4, 2.2, 'Anthracite', 1.55, 'DarkGlass' if floor % 2 else 'Glass')
+                for s in (-1, 1):
+                    with m.at(x + s * 6.7, 0, z, -90 * s):
+                        ribbon(m, 0, y, 0, depth - 1.2, 2.2, 'Anthracite', 1.9)
+                m.block('Copper', x, y - .28, z - depth / 2 - .2, 13.6, .2, .5)
+            # Lames verticales : l'ombre sur les vitres.
+            for k in range(9):
+                m.block('Copper', x - 5.9 + k * 1.475, 4.4, z - depth / 2 - .32, .1, 12.2, .34)
+            m.block('Concrete', x, 16.8, z, 13.1, .06, depth - .3)
+            parapet(m, 'White', x, 16.8, z, 13.4, depth, .7, .22)
+            for k in range(2):
+                air(m, x - 2.6 + k * 5, 16.9, z + 1.6, 2., 1.6)
+    # Les deux passerelles vitrées, et le bar sur le toit de la première.
+    for z in (-6., 8.):
+        m.block('Anthracite', 0, 7., z, 9.6, .3, 4.4)
+        ribbon(m, 0, 7.3, z - 2.1, 9.6, 5.6, 'Anthracite', 1.6)
+        m.block('White', 0, 12.9, z, 9.6, .4, 4.6)
+    for x in (-3, 0, 3):
+        m.block('Straw', x, 15.1, -6., 2.2, .12, 2.6)
+        m.beam('Wood', (x, 13.3, -6.), (x, 15.1, -6.), .12, .12)
+        m.block('Wood', x, 13.3, -7.4, 1., .75, .6)
+    m.block('LightGlass', 0, 13.3, -8.2, 9.6, 1., .06)
+    # L'entrée, son auvent et ses jardinières.
+    glazing(m, -4.4, 4.4, .12, -13.96, 3.2, 'Anthracite', 'VvvvV')
+    entrance(m, 0, .12, -13.9, 4.4, 2.7, 'Anthracite', 'Copper', 'ENTRÉE', 1.)
+    m.block('Copper', 0, 4., -14.4, 9.4, 1.5, .8, .05)
+    words(m, 'White', 'Ivoire Troc Center', 0, 4.78, -14.84, .8, 8.6, .08)
+    for x in (-3.9, 3.9):
+        shrub(m, x, -16.6, 1.6, .8, int(x))
+    m.save()
+
+
 MODELS = {f.__name__: f for f in (la_plasse_palmeraie, jardin_place, la_djembe, cocorico_mall, le_pentagone, cercle_center, mall_z_presque_5, hyper_hate_plateau,
-                                  galerie_du_parking, galerie_marchande)}
+                                  galerie_du_parking, galerie_marchande, ivoire_troc_center)}

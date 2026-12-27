@@ -203,7 +203,8 @@ Pour les autres centres, la surface est estimée d'après le contour du bâtimen
 - Galaxie Yop : escalator, comptoirs en bas (burger, kebab, pizza, cinéma, clinique), jeux et services à l'étage, comme dans la liste officielle du vrai centre. Ses ascenseurs manquent encore.
 - Proposé : une caisse commune. On paie à n'importe quel comptoir d'un centre ce que l'on a pris dans les autres.
 - Au bout de deux galeries, l'enseigne relevée au même endroit sur la carte : Hyper Hâte à Cap Sous, Hyper Eux à Sauce Au Coco.
-- Pas encore faits : Ivoire Trade Center et Diamond Center (sans coordonnées trouvées).
+- Ivoire Troc Center (Ivoire Trade Center, Cocody) : quatre corps et leur emprise d'après OpenStreetMap, à demi-échelle ; 4 000 m² de commerces en bas, bar sur le toit. Façade composée, sans photo trouvée ; l'enseigne du supermarché est inventée. Dans la rue, le bar du toit est un décor.
+- Pas encore fait : Diamond Center (sans coordonnées trouvées).
 
 ### Les grands marchés à étages
 
