@@ -1947,6 +1947,7 @@ sol Tarmac 22.5 34.5 29.5 115.5 0
 sol Tarmac 60.5 34.5 67.5 115.5 0
 sol Sand 0 11 90 17 0
 sol Water 0 0 90 11 0
+sol Wood 56 2 78 13 0
 sol Grass 59.5 19.3 73.5 31.9 0
 sol Grass 43 60.3 57 72.9 0
 sol Grass 32.1 80 44.7 94 0
@@ -4620,12 +4621,12 @@ endroit 53.5 48.5 L'école
 endroit 94.1 93.5 Station-service
 endroit 45.5 75.5 L'église
 endroit 95.5 55.5 Les étals
-lieu koumassi/divo 140 95 69.5 51.5 Laterite
-sol Paving 0 24 140 36 0
-sol Paving 0 65 140 77 0
-sol Paving 30 0 42 77 0
-sol Paving 68 24 80 95 0
-sol Paving 109 0 122 95 0
+lieu koumassi/divo 140 95 69.5 45.5 Laterite
+sol Laterite 0 24 140 36 0
+sol Laterite 0 65 140 77 0
+sol Laterite 30 0 42 77 0
+sol Laterite 68 24 80 95 0
+sol Laterite 109 0 122 95 0
 sol Tarmac 0 26.5 140 33.5 0
 sol Tarmac 0 67.5 140 74.5 0
 sol Tarmac 32.5 0 39.5 74.5 0
@@ -4746,73 +4747,45 @@ objet palmier_b 7.65 29.44 50 -
 objet palmier_a 7.65 46.99 100 -
 objet palmier_b 7.65 64.81 150 -
 objet palmier_a 7.65 83.95 -160 -
-objet parasol 69.05 40 -90 -
-objet vendeur 69.05 41.55 -90 -
-objet parasol 60.5 34.95 0 -
-objet vendeuse 62.05 34.95 0 -
-objet parasol 120.95 45.5 90 -
-objet vendeuse 120.95 43.95 90 -
-objet parasol 69.05 36 -90 -
-objet vendeur 69.05 37.55 -90 -
-objet parasol 69.05 44 -90 -
-objet vendeuse 69.05 45.55 -90 -
-objet parasol 78.95 44 90 -
-objet vendeuse 78.95 42.45 90 -
-objet parasol 120.95 41.5 90 -
-objet vendeur 120.95 39.95 90 -
-objet parasol 120.95 49.5 90 -
-objet vendeuse 120.95 47.95 90 -
-objet parasol 40.95 47.5 90 -
-objet vendeuse 40.95 45.95 90 -
-objet parasol 69.05 48 -90 -
-objet vendeur 69.05 49.55 -90 -
-objet parasol 78.95 48 90 -
-objet vendeuse 78.95 46.45 90 -
-objet parasol 78.95 40 90 -
-objet vendeuse 78.95 38.45 90 -
-objet parasol 40.95 43.5 90 -
-objet vendeur 40.95 41.95 90 -
-objet parasol 40.95 51.5 90 -
-objet vendeuse 40.95 49.95 90 -
 objet passant 120.22 56.8 -14 -
-objet passante 72.26 25.1 177 -
-objet passant 55.88 25.54 -155 -
-objet passante 108.77 35.58 3 -
-objet passant 78.2 45.69 -75 -
-objet passante 40.75 1.78 -57 -
-objet passant 66.4 34.85 -93 -
-objet passante 69.66 57.67 -160 -
-objet passant 44.62 25.07 50 -
-objet passante 90.75 35.42 -74 -
-objet passant 84.1 65.54 -119 -
-objet passante 79.56 55.66 -80 -
+objet passante 69.09 39.87 69 -
+objet passant 57 35.04 3 -
+objet passante 69.52 37.38 -78 -
+objet passant 96.76 75.32 37 -
+objet passante 70.48 25.48 113 -
+objet passant 69.9 43.56 50 -
+objet passante 78.78 35.04 -80 -
 objet passant 79.3 36.14 -161 -
 objet passante 45.23 66.52 168 -
 objet passant 83.44 25.43 -159 -
 objet passante 67.15 66.64 -82 -
-objet passant 97.16 75.13 113 -
-objet passante 79.21 65.81 -104 -
-objet passant 57.25 66.59 -11 -
-objet passante 101.99 75.87 139 -
-objet passant 98.61 35.28 -148 -
-objet passante 70.52 25.22 133 -
-objet passant 53.6 75.94 151 -
-objet passante 25.53 24.67 -62 -
+objet passant 62.22 35 -26 -
+objet passante 29.9 66.27 -85 -
+objet passant 71.55 24.41 148 -
+objet passante 68.57 60.91 -156 -
+objet passant 88.17 66 -79 -
+objet passante 109.97 66.59 -11 -
+objet passant 82.67 75.87 139 -
+objet passante 79.28 53.02 -148 -
+objet passant 80.42 35.46 -66 -
+objet passante 31.28 25.15 149 -
+objet passant 78.94 63.96 151 -
+objet passante 55.64 24.67 -62 -
 terrain 58.5 83.4 0 14 12 58.5 75.7
 terrain 48.4 10.5 90 14 12 41.5 10.5
 terrain 101.5 17.6 180 14 12 101.5 25.3
 terrain 23.6 44.5 -90 14 12 31.3 44.5
-endroit 69.5 51.5 Le carrefour
-endroit 42.5 47.5 Le marché
+endroit 69.5 45.5 Le carrefour
+endroit 41.1 47.5 Le marché
 endroit 63.5 35.1 Le petit marché
 endroit 109.9 86.5 L'église
 endroit 31.5 76.1 L'école
-endroit 122.5 45.5 La gare des woro-woros
-lieu koumassi/prodomo 128 100 35.5 38.5 Laterite
-sol Paving 0 24 128 37 0
-sol Paving 0 66 128 78 0
-sol Paving 22 0 34 100 0
-sol Paving 94 0 106 78 0
+endroit 121.1 45.5 La gare des woro-woros
+lieu koumassi/prodomo 128 100 31.5 25.5 Laterite
+sol Laterite 0 24 128 37 0
+sol Laterite 0 66 128 78 0
+sol Laterite 22 0 34 100 0
+sol Laterite 94 0 106 78 0
 sol Tarmac 0 26.5 128 34.5 1
 sol Tarmac 0 68.5 128 75.5 0
 sol Tarmac 24.5 0 31.5 100 0
@@ -4932,74 +4905,46 @@ objet palmier_a 84.5 2.5 -40 -
 objet palmier_a 124.5 80.5 -10 -
 objet palmier_a 108.5 52.5 10 -
 objet arbre 58.5 50.5 30 -
-objet parasol 23.05 46.5 -90 -
-objet vendeur 23.05 48.05 -90 -
-objet parasol 23.05 24.5 -90 -
-objet vendeuse 23.05 26.05 -90 -
-objet parasol 32.95 24.5 90 -
-objet vendeuse 32.95 22.95 90 -
-objet parasol 32.95 36.5 90 -
-objet vendeur 32.95 34.95 90 -
-objet parasol 21.5 35.95 0 -
-objet vendeuse 23.05 35.95 0 -
-objet parasol 23.05 54.5 -90 -
-objet vendeuse 23.05 56.05 -90 -
-objet parasol 17.5 35.95 0 -
-objet vendeur 19.05 35.95 0 -
-objet parasol 13.5 35.95 0 -
-objet vendeuse 15.05 35.95 0 -
-objet parasol 19.5 25.05 -180 -
-objet vendeuse 17.95 25.05 -180 -
-objet parasol 36.5 25.05 -180 -
-objet vendeur 34.95 25.05 -180 -
-objet parasol 36.5 35.95 0 -
-objet vendeuse 38.05 35.95 0 -
-objet parasol 23.05 20.5 -90 -
-objet vendeuse 23.05 22.05 -90 -
-objet parasol 32.95 20.5 90 -
-objet vendeur 32.95 18.95 90 -
-objet parasol 32.95 40.5 90 -
-objet vendeuse 32.95 38.95 90 -
 objet passant 23.4 6.35 78 -
 objet passante 44.49 36.02 123 -
-objet passant 13.44 25.81 49 -
-objet passante 95.68 21.79 152 -
-objet passant 22.5 1.57 108 -
-objet passante 68.02 35.67 114 -
-objet passant 33.65 44.57 -106 -
-objet passante 5.69 35.28 -41 -
-objet passant 40.2 25.15 168 -
-objet passante 73.47 25.29 156 -
-objet passant 22.58 51.56 -108 -
-objet passante 48.44 24.65 -113 -
-objet passant 58.09 25.81 -71 -
-objet passante 22.7 61.84 103 -
-objet passant 32.24 49.71 -37 -
-objet passante 47.07 24.49 -178 -
-objet passant 22.8 38.6 25 -
-objet passante 63.04 76.59 165 -
-objet passant 59.61 25.6 -6 -
-objet passante 46.56 36.15 111 -
-objet passant 90.95 77.68 70 -
-objet passante 23.67 43.59 87 -
-objet passant 15.19 24.6 -112 -
-objet passante 92.97 25.42 120 -
+objet passant 38.01 35.97 97 -
+objet passante 13.44 25.52 -102 -
+objet passant 95.68 25.3 152 -
+objet passante 33.63 17.72 179 -
+objet passant 23.86 37.35 141 -
+objet passante 32.36 5.15 -43 -
+objet passant 104.95 24.89 56 -
+objet passante 22.83 44.17 -140 -
+objet passant 35.38 25.23 -81 -
+objet passante 32.43 23.22 -11 -
+objet passant 105.44 49.41 -29 -
+objet passante 32.28 52.67 58 -
+objet passant 23.62 19.93 -113 -
+objet passante 33 20.14 171 -
+objet passant 22.37 80.64 71 -
+objet passante 8.58 36.31 11 -
+objet passant 22.25 25.29 156 -
+objet passante 47.68 25.42 -124 -
+objet passant 49.06 36 -116 -
+objet passante 7.78 25.65 9 -
+objet passant 66.8 24.72 45 -
+objet passante 23.52 35.81 47 -
 magasin citydia mairie 68.5 12.9 -180
 magasin orca mairie 46.5 89.1 0
 terrain 55.5 59.6 180 14 12 55.5 67.3
 terrain 73.4 45 90 14 12 65.5 44.5
 terrain 14.5 84.4 0 14 12 14.5 76.7
 terrain 87.6 16.5 -90 14 12 95.3 16.5
-endroit 35.5 38.5 Le carrefour
+endroit 31.5 25.5 Le carrefour
 endroit 40.5 24.9 Station-service
 endroit 5.5 36.1 La chapelle
 endroit 66.5 58.5 L'église
 endroit 33.1 49.5 L'école
-endroit 21.5 46.5 Les étals
+endroit 22.9 46.5 Les étals
 endroit 94.5 77.1 La pharmacie
-lieu koumassi/campement 95 110 56.5 72.5 Laterite
-sol Paving 0 74 95 86 0
-sol Paving 55 0 67 86 0
+lieu koumassi/campement 95 110 55.5 83.5 Laterite
+sol Laterite 0 74 95 86 0
+sol Laterite 55 0 67 86 0
 sol Tarmac 0 76.5 95 83.5 0
 sol Tarmac 57.5 0 64.5 83.5 0
 sol Grass 15.3 58.5 27.9 72.5 0
@@ -5130,67 +5075,39 @@ objet palmier_a 68.5 106.5 -130 -
 objet palmier_a 82.5 10.5 -160 -
 objet arbre 46.5 54.5 60 -
 objet palmier_a 92.5 30.5 150 -
-objet parasol 44.5 84.95 0 -
-objet vendeur 46.05 84.95 0 -
-objet parasol 50.5 84.95 0 -
-objet vendeuse 52.05 84.95 0 -
-objet parasol 73.5 84.95 0 -
-objet vendeuse 75.05 84.95 0 -
-objet parasol 76.5 75.05 -180 -
-objet vendeur 74.95 75.05 -180 -
-objet parasol 60.5 84.95 0 -
-objet vendeuse 62.05 84.95 0 -
-objet parasol 72.5 75.05 -180 -
-objet vendeuse 70.95 75.05 -180 -
-objet parasol 80.5 75.05 -180 -
-objet vendeur 78.95 75.05 -180 -
-objet parasol 64.5 84.95 0 -
-objet vendeuse 66.05 84.95 0 -
-objet parasol 54.5 84.95 0 -
-objet vendeuse 56.05 84.95 0 -
-objet parasol 55.5 75.05 -180 -
-objet vendeur 53.95 75.05 -180 -
-objet parasol 66.5 75.05 -180 -
-objet vendeuse 64.95 75.05 -180 -
-objet parasol 65.95 68.5 90 -
-objet vendeuse 65.95 66.95 90 -
-objet parasol 84.5 75.05 -180 -
-objet vendeur 82.95 75.05 -180 -
-objet parasol 65.95 64.5 90 -
-objet vendeuse 65.95 62.95 90 -
 objet passant 89.52 23 25 -
 objet passante 40.14 42 -79 -
-objet passant 31 55.9 -112 -
-objet passante 23.62 75.88 -125 -
-objet passant 65.53 72.39 -98 -
-objet passante 50.79 75.79 -138 -
-objet passant 33.49 85.38 139 -
-objet passante 49.64 75.73 -49 -
-objet passant 55.5 50.14 37 -
-objet passante 68.84 75.49 -163 -
-objet passante 56.37 59.41 107 -
-objet passant 79.27 85.6 123 -
-objet passante 78.05 84.64 -172 -
-objet passant 24.09 74.96 -60 -
-objet passante 81.52 85.47 -154 -
-objet passant 29 55.58 -83 -
-objet passante 55.45 63.44 77 -
-objet passant 31 71.59 -157 -
-objet passante 31 64.12 -12 -
-objet passant 43.88 75.3 -80 -
-objet passante 86.77 21 -178 -
-objet passant 57.57 85.01 -118 -
-objet passante 70.36 84.44 155 -
+objet passant 66.03 73.88 -147 -
+objet passante 31 55.9 156 -
+objet passant 56.59 41.92 -40 -
+objet passante 31 57.31 -80 -
+objet passant 74.11 84.8 41 -
+objet passante 33.49 85.38 139 -
+objet passant 49.64 75.73 -49 -
+objet passante 55.5 50.14 37 -
+objet passant 68.84 75.49 -163 -
+objet passant 56.37 59.41 107 -
+objet passante 79.27 85.6 123 -
+objet passant 66 67.95 151 -
+objet passante 55.88 23 172 -
+objet passant 62.45 84.59 -107 -
+objet passante 66.12 57.59 -44 -
+objet passant 61.37 84.67 -3 -
+objet passante 29 69.21 -132 -
+objet passant 82.5 21 86 -
+objet passante 29 58.51 43 -
+objet passant 72.55 85.56 -157 -
+objet passante 31 52.25 -12 -
 terrain 21.6 65.5 -90 14 12 29.3 65.5
 terrain 73.4 39.5 90 14 12 65.7 39.5
 terrain 47.5 34.6 180 14 12 47.5 42.3
 terrain 38.4 53.5 90 14 12 30.7 53.5
-endroit 56.5 72.5 Le carrefour
+endroit 55.5 83.5 Le carrefour
 endroit 20.5 85.1 La mosquée
 endroit 47.5 85.1 Le petit marché
 endroit 5.5 85.1 La pharmacie
-endroit 73.5 86.5 Les étals
-endroit 76.5 73.5 La gare des woro-woros
+endroit 73.5 85.1 Les étals
+endroit 76.5 74.9 La gare des woro-woros
 lieu koumassi/etdemi 100 135 35.5 67.5 Laterite
 sol Paving 26 22 76 34 0
 sol Paving 0 58 76 70 0
@@ -7621,7 +7538,7 @@ objet pirogue 30.19 9.4 3.3 -
 objet pirogue 57.96 9.4 10.5 -
 objet pirogue 78.85 9.4 -10.4 -
 objet pirogue 98.88 9.4 11.9 -
-objet phare 40.4 77 90 -
+objet phare 40.9 77 90 -
 objet ecole 66.5 74 -90 -
 objet arbre 72.2 66 -90 -
 objet passant 72.1 77 -50 -
@@ -7670,8 +7587,8 @@ objet immeuble_rue 10 32.5 -180 -
 objet immeuble_rue 68.5 32.5 0 -
 objet immeuble_rue 88 32.5 -180 -
 objet immeuble_rue 92.5 64 90 -
-objet maison_etage 50.5 73 90 -
 objet maison_etage 50.5 122.5 -180 -
+objet maison_etage 52 73 90 -
 objet maison_etage 103 32.5 -90 -
 objet baraque 4 71.5 90 -
 objet baraque 4 80.5 -90 -
@@ -7711,13 +7628,13 @@ objet palmier_a 66.5 88.5 -130 -
 objet palmier_a 16.5 126.5 -90 -
 objet palmier_a 38.5 62.5 -170 -
 objet palmier_b 106.5 124.5 -170 -
-objet palmier_a 2.5 64.5 -70 -
-objet palmier_b 18.5 80.5 40 -
-objet palmier_b 2.5 56.5 -170 -
-objet palmier_b 18.5 86.5 -60 -
-objet palmier_b 54.5 28.5 150 -
-objet palmier_b 42.5 68.5 -170 -
-objet palmier_b 58.5 74.5 -60 -
+objet palmier_a 44.5 70.5 -70 -
+objet palmier_b 2.5 64.5 40 -
+objet palmier_b 18.5 80.5 -170 -
+objet palmier_b 2.5 56.5 -60 -
+objet palmier_b 18.5 86.5 150 -
+objet palmier_b 54.5 28.5 -170 -
+objet palmier_b 38.5 68.5 -60 -
 objet palmier_a 58.5 64.5 -150 -
 objet palmier_a 38.5 56.5 -80 -
 objet palmier_b 2.5 112.5 100 -

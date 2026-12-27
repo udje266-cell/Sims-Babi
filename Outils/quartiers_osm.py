@@ -621,7 +621,7 @@ class Plan:
         'pharmacie': (8.4, 7.4, [('pharmacie', 0, 0, 0, None)]), 'eglise': (13, 19, [('eglise_quartier', 0, 0, 0, None)]), 'chapelle': (8.6, 13.6, [('chapelle', 0, 0, 0, None)]),
         'mosquee': (13.4, 12.6, [('mosquee_quartier', 0, 0, 0, None)]), 'ecole': (24.6, 11.6, [('ecole', 0, 1.3, 0, None), ('arbre', -8, -4.4, 0, None), ('passant', 3, -4.3, 40, None)]),
         'chateau': (13, 13, [('chateau_eau', 0, 0, 0, None)]), 'bloc': (30.6, 10.8, [('grand_bloc', 0, 0, 0, None)]), 'station': (12.6, 9.6, [('station', 0, 0, 0, 'petroleo')]),
-        'phare': (8, 8, [('phare', 0, 0, 0, None)]), 'apatam': (9, 9, [('apatam', 0, 0, 0, None), ('assis', -1.6, 0, -90, None), ('assise', 1.7, .4, 90, None)]),
+        'phare': (9, 9, [('phare', 0, 0, 0, None)]), 'apatam': (9, 9, [('apatam', 0, 0, 0, None), ('assis', -1.6, 0, -90, None), ('assise', 1.7, .4, 90, None)]),
         'entrepot': (22.6, 13.6, [('entrepot', 0, 0, 0, None)]), 'tour': (17, 17, [('tour_a', 0, 0, 0, None)]), 'tour2': (17, 17.4, [('tour_c', 0, 0, 0, None)]), 'tourc': (13.6, 13.6, [('tour_cuivre', 0, 0, 0, None)]),
         'mairie': (22.6, 9.6, [('mairie', 0, 0, 0, None)]), 'balcons': (18.4, 12.4, [('immeuble_rue', 0, 0, 0, None)]), 'rouge': (24.6, 9, [('bande_rouge', 0, 0, 0, None)]),
         'fromager': (9, 9, [('fromager', 0, 0, 0, None), ('banc', -2.6, -2.8, 0, None), ('banc', 2.6, -2.8, 0, None)]), 'jardin': (12, 9, [('arbre', -4, 2, 0, None), ('palmier_b', 4, 2, 90, None), ('arbre', 0, 3, 60, None), ('banc', -2.4, -1.5, 0, None), ('banc', 2.4, -1.5, 0, None)]),

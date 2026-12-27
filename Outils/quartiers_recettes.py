@@ -60,6 +60,7 @@ RECIPES = {
         extrait='attecoube_locodjro2', lieu=(5.3260, -4.0425), angle=-1, habitat='village', vide=999, source='vérifié (rues) ; maisons composées', eau=[('S', 11, 'Sand', 6)], pirogues=6,
         trait='Un village ébrié au bord de la lagune : les pirogues, l\'apatam sous les palmiers, les cours sur le damier de terre',
         h=[(185, N, N, 'R'), (39, -62, 38, 'L'), (-110, N, N, 'R')], v=[(-62, -110, 185, 'R'), (38, -110, 185, 'R')], bords=(20, 20, 32, 15), carrefour=(-62, -110), arbres=['palmier_a', 'palmier_b', 'arbre'],
+        ouvrages=[('sol', 'Wood', -34, 2, -12, 13)],
         reperes=[('apatam', 0, -130), ('petitmarche', -80, -125), ('chapelle', 60, 60), ('fromager', -80, 60)]),
     'attecoube/boribana': dict(
         extrait='attecoube_boribana', lieu=(5.3492, -4.0402), angle=7, habitat='baraques', vide=999, serre=34, ruelles='Laterite', source='vérifié (voies) ; maisons composées, démoli en 2024',
@@ -127,17 +128,17 @@ RECIPES = {
         h=[(61, N, N, 'R'), (-77, N, N, 'R')], v=[(17, N, N, 'R'), (80, -77, N, 'R'), (143, N, N, 'T')], bords=(24, 22, 24, 24), carrefour=(143, 61),
         reperes=[('mosquee', 115, 62), ('chateau', 0, -110), ('ecole', 75, -45), ('station', 160, 140), ('eglise', 60, 120), ('etals', 160, 40)]),
     'koumassi/divo': dict(
-        extrait='koumassi_divo', lieu=(5.3068, -3.9502), angle=13, habitat='cours', source='vérifié', eau=[('O', 6, 'Laterite', 3)], pirogues=2,
+        extrait='koumassi_divo', trottoirs=False, lieu=(5.3068, -3.9502), angle=13, habitat='cours', source='vérifié', eau=[('O', 6, 'Laterite', 3)], pirogues=2,
         trait='Le marché au cœur des rues en éventail, le canal à l\'ouest',
         h=[(98, N, N, 'R'), (-40, N, N, 'R')], v=[(-96, N, 98, 'R'), (1, -40, N, 'R'), (170, N, N, 'T')], bords=(30, 18, 24, 18), carrefour=(1, 8),
         reperes=[('marche', -60, 20), ('petitmarche', -20, -20), ('eglise', 150, 150), ('ecole', -110, 180), ('gare_woro', 190, 0)]),
     'koumassi/prodomo': dict(
-        extrait='koumassi_prodomo', lieu=(5.3005, -3.9506), angle=13, habitat='immeubles', tailles=(150, 420), source='vérifié',
+        extrait='koumassi_prodomo', trottoirs=False, lieu=(5.3005, -3.9506), angle=13, habitat='immeubles', tailles=(150, 420), source='vérifié',
         trait='La grande rue droite bordée de petites églises, la station, les longs hangars et immeubles au nord',
         h=[(61, N, N, 'R'), (-74, N, N, 'T')], v=[(-72, N, N, 'R'), (68, -74, 61, 'L'), (165, N, 61, 'R')], bords=(22, 22, 24, 22), carrefour=(-72, -74),
         reperes=[('station', -30, -92), ('chapelle', -160, -60), ('chapelle', 180, -90), ('eglise', 90, 60), ('ecole', -110, -95), ('etals', -40, -60), ('pharmacie', 150, 80)]),
     'koumassi/campement': dict(
-        extrait='koumassi_campement', lieu=(5.3044, -3.9439), angle=37, habitat='baraques', vide=30, serre=36, source='vérifié (rues) ; maisons composées, tel qu\'avant sa démolition',
+        extrait='koumassi_campement', trottoirs=False, lieu=(5.3044, -3.9439), angle=37, habitat='baraques', vide=30, serre=36, source='vérifié (rues) ; maisons composées, tel qu\'avant sa démolition',
         trait='Tel qu\'avant sa démolition : un dédale de baraques et de ruelles de terre derrière le commissariat',
         h=[(61, N, N, 'R'), (-45, N, 57, 'L'), (-90, -27, N, 'L')], v=[(-27, N, 61, 'L'), (57, N, 61, 'R')], bords=(28, 28, 20, 24), blocs=(16, 22), carrefour=(57, 61),
         reperes=[('mosquee', -60, 80), ('petitmarche', 20, 80), ('pharmacie', -110, 90), ('etals', 100, 80), ('gare_woro', 110, 40)]),

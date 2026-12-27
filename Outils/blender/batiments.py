@@ -685,27 +685,59 @@ def town_hall():
 
 
 def lighthouse():
+    """Le phare carré de Port-Bouët : tour blanche en retrait, trois galeries, claustras et lanterne noire."""
     m = Model('phare', 1024, 35, 1.1)
-    m.block('Stone', 0, 0, 0, 5, .4, 5, .06)
-    for i in range(5):
-        y, w = i * 3.5, 4.4 - i * .45
-        m.block('White', 0, y, 0, w, 3.5, w, .06)
-        m.block('Red' if i % 2 == 0 else 'Stone', 0, y + 3.28, 0, w + .8, .22, w + .8, .04)
+
+    def gallery(y, w):
+        m.block('White', 0, y - .28, 0, w, .28, w, .04)
         for yaw in range(0, 360, 90):
             with m.at(0, 0, 0, yaw):
-                railing(m, -w / 2 - .3, w / 2 + .3, y + 3.5, -w / 2 - .32, 'DarkGrey', .7, .3)
-                if i or yaw:
-                    window(m, 0, y + 1.3, -w / 2, .6, 1.1, 'Red', False, True, False)
+                railing(m, -w / 2 + .05, w / 2 - .05, y, -w / 2 + .08, 'DarkGrey', 1.6, .9)
+
+    def bays(y, w, height, screens):
+        """Deux travées en creux par face, encadrées de piliers."""
+        for yaw in range(0, 360, 90):
+            with m.at(0, 0, 0, yaw):
+                for x in (-w / 2 + .22, 0, w / 2 - .22):
+                    m.block('White', x, y, -w / 2 - .06, .44, height - .02, .28)
+                m.block('White', 0, y + height - .4, -w / 2 - .09, w - .06, .4, .28)
                 for side in (-1, 1):
-                    m.beam('Stone', (side * w * .35, y + 2.8, -w / 2), (side * w * .35, y + 3.25, -w / 2 - .32), .12, .1)
-                    m.block('Stone', side * (w / 2 - .12), y, -w / 2, .24, 3.3, .1)
-    door(m, 0, .4, -2.2, 1., 2., 'DarkRed')
-    m.lathe('LightGlass', (0, 17.5, 0), [(.7, 0), (.7, 1.6)], 10)
-    m.lathe('Lamp', (0, 17.7, 0), [(.3, 0), (.3, 1.1)], 10)
-    for i in range(10):
-        a = i * math.pi / 5
-        m.block('DarkGrey', math.cos(a) * .72, 17.5, math.sin(a) * .72, .06, 1.6, .06)
-    m.lathe('Red', (0, 19.1, 0), [(1., 0), (1., .1), (.62, .5), (.12, .85), (.12, 1.), (.03, 1.6)], 16)
+                    x = side * (w / 4 - .02)
+                    for low in screens:
+                        m.block('Void', x, y + low, -w / 2 - .01, w * .22, 1.35, .05)
+                        for i in range(3):
+                            m.block('White', x - w * .11 + w * .22 * i / 2, y + low, -w / 2 - .05, .07, 1.35, .06)
+                        for i in range(3):
+                            m.block('White', x, y + low + .1 + i * .55, -w / 2 - .05, w * .22, .07, .06)
+
+    m.block('Stone', 0, 0, 0, 6.8, .3, 6.8, .05)
+    m.block('White', 0, .2, 0, 6.2, 8.6, 6.2, .05)
+    bays(.3, 6.2, 3.7, ())
+    for yaw in range(0, 360, 90):
+        with m.at(0, 0, 0, yaw):
+            m.block('Glass', -1.55, 1.2, -3.12, 1.9, 1.2, .06)
+            m.block('DarkGrey', -1.55, 1.75, -3.16, 1.9, .07, .06)
+            if yaw:
+                m.block('Glass', 1.55, 1.2, -3.12, 1.9, 1.2, .06)
+    door(m, 1.5, .3, -3.12, 1.2, 2.2, 'DarkGrey')
+    gallery(4.3, 7.9)
+    bays(4.3, 6.2, 4.3, (1.,))
+    for side in (-1, 1):
+        m.block('DarkGrey', side * 1.5, 7., -3.75, 1.7, .12, 1.2, .03)
+    gallery(8.8, 7.9)
+    m.block('White', 0, 8.8, 0, 6., 3., 6., .05)
+    gallery(11.9, 6.2)
+    m.block('White', 0, 11.9, 0, 4.5, 8.8, 4.5, .05)
+    bays(11.9, 4.5, 4.6, (.4,))
+    bays(16.5, 4.5, 4.2, (1.9,))
+    gallery(20.8, 4.8)
+    m.lathe('DarkGrey', (0, 20.8, 0), [(1.15, 0), (1.15, .9)], 14)
+    m.lathe('LightGlass', (0, 21.7, 0), [(1.02, 0), (1.02, 1.3)], 14)
+    m.lathe('Lamp', (0, 21.8, 0), [(.4, 0), (.4, 1.)], 10)
+    for i in range(12):
+        a = i * math.pi / 6
+        m.block('DarkGrey', math.cos(a) * 1.05, 21.7, math.sin(a) * 1.05, .06, 1.3, .06)
+    m.lathe('DarkGrey', (0, 23., 0), [(1.3, 0), (1.3, .12), (.8, .6), (.2, .9), (.2, 1.1), (.03, 1.2), (.03, 2.6)], 16)
     m.save()
 
 

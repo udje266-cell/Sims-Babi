@@ -90,7 +90,7 @@ namespace SimsBabi.Core.Online
             Solid("mairie", 22f, 9f, 9f);
             Solid("rond_point", 10f, 10f, 9f);
             Solid("monument", 6f, 6f, 8f);
-            Solid("phare", 5f, 5f, 21f);
+            Solid("phare", 6.8f, 6.8f, 25f);
             Solid("palais", 24f, 11f, 13f);
             Solid("scene", 18f, 12f, 11f);
             Solid("chapelle", 8f, 13f, 12f);

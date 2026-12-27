@@ -484,7 +484,7 @@ def _all():
         found[f'concession_{i}'] = lambda i=i, a=wall, b=paint: concession(f'concession_{i}', a, b, i + 1)
     for i, (wall, trim) in enumerate((('Cream', 'DeepOrange'), ('SkyBlue', 'White'), ('Ochre', 'Cream'))):
         found[f'maison_etage_{i}'] = lambda i=i, a=wall, b=trim: upstairs(f'maison_etage_{i}', a, b, i + 2)
-    for i, (wall, trim, second, floors) in enumerate((('Salmon', 'White', 'Cream', 3), ('Cream', 'Teal', 'Ochre', 2), ('Mint', 'White', 'Teal', 3), ('Ochre', 'Cream', 'DeepOrange', 2))):
+    for i, (wall, trim, second, floors) in enumerate((('Salmon', 'White', 'Cream', 3), ('Cream', 'Teal', 'Ochre', 2), ('Mint', 'White', 'Teal', 3), ('Ochre', 'Cream', 'DeepOrange', 2), ('Concrete', 'Cream', 'Beige', 3))):
         found[f'immeuble_rue_{i}'] = lambda i=i, a=wall, b=trim, c=second, f=floors: tenement(f'immeuble_rue_{i}', a, b, c, f, i + 1)
     for i, (wall, trim, roof) in enumerate((('Cream', 'White', 'Tile'), ('White', 'Beige', 'Tile'), ('Beige', 'White', 'Roof'))):
         found[f'villa_close_{i}'] = lambda i=i, a=wall, b=trim, c=roof: walled_villa(f'villa_close_{i}', a, b, c, i + 1)
