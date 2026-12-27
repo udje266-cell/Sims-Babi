@@ -445,11 +445,11 @@ class Plan:
         self.zone(ground, i - w / 2, j - d / 2, i + w / 2, j + d / 2)
         self.take(i, j, w, d, 0)
         if w > d:
-            self.put('but', i - w / 2 + 1.6, j, -90)
-            self.put('but', i + w / 2 - 1.6, j, 90)
+            self.put('but_quartier', i - w / 2 + 1.6, j, -90)
+            self.put('but_quartier', i + w / 2 - 1.6, j, 90)
         else:
-            self.put('but', i, j - d / 2 + 1.6, 180)
-            self.put('but', i, j + d / 2 - 1.6, 0)
+            self.put('but_quartier', i, j - d / 2 + 1.6, 180)
+            self.put('but_quartier', i, j + d / 2 - 1.6, 0)
         for k in range(3):
             self.put('passant' if k else 'danseur', i + self.dice.uniform(-w / 4, w / 4), j + self.dice.uniform(-d / 4, d / 4), self.dice.uniform(0, 360))
         self.places.append(('Le terrain', i, j))
