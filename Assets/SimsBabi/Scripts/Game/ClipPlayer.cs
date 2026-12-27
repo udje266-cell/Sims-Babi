@@ -73,6 +73,14 @@ namespace SimsBabi.Game
             gestures.Play(gesture);
         }
 
+        /// <summary>Porte un bébé dans ses bras, ou le repose.</summary>
+        public void Hold(bool isHolding)
+        {
+            if (gestures == null && !isHolding) return;
+            if (gestures == null) gestures = BodyGesture.Add(Body);
+            gestures.IsHolding = isHolding;
+        }
+
         public void Dispose()
         {
             if (graph.IsValid()) graph.Destroy();

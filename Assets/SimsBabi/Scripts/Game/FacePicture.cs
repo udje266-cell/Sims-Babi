@@ -1,3 +1,4 @@
+using SimsBabi.Core;
 using SimsBabi.Core.Online;
 using UnityEngine;
 
@@ -11,18 +12,38 @@ namespace SimsBabi.Game
         /// <summary>La photo se fait loin sous la ville, où rien d'autre n'entre dans le cadre.</summary>
         static readonly Vector3 Studio = new Vector3(0f, -500f, 0f);
 
-        public static Texture Take(PlayerLook look, Shapes shapes)
+        /// <param name="child">Un enfant ou un adolescent du jeu ; null pour un adulte.</param>
+        public static Texture Take(PlayerLook look, Shapes shapes, Child child = null)
         {
             var stage = new GameObject("Photo");
             stage.transform.position = Studio;
-            ClipPlayer model = Look.Create(look, stage.transform, shapes, true);
+            if (child != null && child.Stage == ChildStage.Baby)
+            {
+                GameObject baby = shapes.AddModel(stage.transform, "bebe", Vector3.zero);
+                shapes.Tint(baby, "peau", ChildBody.PlainSkin(look));
+                shapes.Tint(baby, "pastel", ChildBody.OnesieOf(child));
+                // Redressé, face à l'objectif.
+                baby.transform.localRotation = Quaternion.LookRotation(Vector3.right, Vector3.forward);
+                return Shoot(stage, BabyFace);
+            }
+            ClipPlayer model = Look.Create(look, stage.transform, shapes, true, 0f, child);
             model.Body.localRotation = Quaternion.Euler(0f, -14f, 0f);
 
+            // Le milieu du visage est à 91 % de la taille.
+            Texture picture = Shoot(stage, look.Height * (child == null ? 0.0091f : ChildBody.Of(child).Eyes * 0.01f - 0.0002f));
+            model.Dispose();
+            return picture;
+        }
+
+        const float BabyFace = 0.17f;
+
+        /// <summary>Prend la photo, puis range tout.</summary>
+        /// <param name="face">Hauteur du milieu du visage.</param>
+        static Texture Shoot(GameObject stage, float face)
+        {
             var picture = new RenderTexture(Size, Size, 24) { name = "Portrait" };
             var lens = new GameObject("Objectif");
             lens.transform.SetParent(stage.transform, false);
-            // Le milieu du visage est à 91 % de la taille.
-            float face = look.Height * 0.0091f;
             lens.transform.localPosition = new Vector3(0f, face + 0.03f, 1.25f);
             lens.transform.LookAt(Studio + Vector3.up * (face - 0.02f));
             var camera = lens.AddComponent<Camera>();
@@ -36,7 +57,6 @@ namespace SimsBabi.Game
             StudioLight.Render(camera);
             camera.targetTexture = null;
 
-            model.Dispose();
             Object.Destroy(stage);
             return picture;
         }

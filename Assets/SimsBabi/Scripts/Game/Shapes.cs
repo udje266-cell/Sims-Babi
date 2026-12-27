@@ -101,6 +101,29 @@ namespace SimsBabi.Game
             }
         }
 
+        /// <summary>Teint une matière d'un modèle, d'après son nom.</summary>
+        public void Tint(GameObject model, string coat, Color color)
+        {
+            foreach (Renderer part in model.GetComponentsInChildren<Renderer>(true))
+            {
+                Material[] coats = part.sharedMaterials;
+                for (int i = 0; i < coats.Length; i++)
+                {
+                    if (coats[i] == null || coats[i].name != coat) continue;
+                    string key = $"{coat} {color}";
+                    if (!dyes.TryGetValue(key, out Material dyed))
+                    {
+                        dyed = new Material(coats[i]);
+                        if (dyed.HasProperty("baseColorFactor")) dyed.SetColor("baseColorFactor", color);
+                        else dyed.color = color;
+                        dyes.Add(key, dyed);
+                    }
+                    coats[i] = dyed;
+                }
+                part.sharedMaterials = coats;
+            }
+        }
+
         /// <summary>La même matière dans une autre couleur, partagée par tous les meubles qui la portent.</summary>
         Material Dyed(Material source, Shade shade)
         {

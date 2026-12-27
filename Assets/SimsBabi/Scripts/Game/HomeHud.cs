@@ -215,6 +215,11 @@ namespace SimsBabi.Game
         public void ShowNeighbour(SimAgent guest)
         {
             if (guest.IsHousemate) ShowHousehold(guest.Housemate);
+            else if (guest.IsChild)
+            {
+                ShowHousehold(null);
+                household.Open(guest.Child);
+            }
             else OpenTalk(guest);
         }
 

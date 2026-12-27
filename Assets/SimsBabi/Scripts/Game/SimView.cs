@@ -1,3 +1,4 @@
+using System;
 using SimsBabi.Core;
 using SimsBabi.Core.Online;
 using UnityEngine;
@@ -11,8 +12,19 @@ namespace SimsBabi.Game
         const float SitDrop = 0.02f;
         const float MattressHeight = 0.52f;
 
+        /// <summary>Bébé posé sur la couette de son lit à barreaux, sur le petit matelas du couffin, ou dans les bras.</summary>
+        const float CribHeight = 0.44f, BasketHeight = 0.12f, ArmsHeight = 0.68f, ArmsReach = 0.23f;
+        const float AdultHeight = 1.7f;
+
         ClipPlayer player;
         Transform body;
+        Shapes shapes;
+        PlayerLook childLook;
+        bool isInUniform;
+
+        // Le bébé : ses deux modèles, et son couffin tant qu'il n'a pas de lit.
+        GameObject awake, asleep, basket;
+        float breath;
         bool isShown = true;
         float floor;
 
@@ -22,18 +34,88 @@ namespace SimsBabi.Game
 
         public SimAgent Sim { get; private set; }
 
-        public void Initialize(SimAgent sim, PlayerLook look, Shapes shapes)
+        public bool IsBaby => Sim.IsChild && Sim.Child.Stage == ChildStage.Baby;
+
+        public void Initialize(SimAgent sim, PlayerLook look, Shapes newShapes)
         {
             Sim = sim;
+            shapes = newShapes;
             body = new GameObject("Corps").transform;
             body.SetParent(transform, false);
-            player = Look.Create(look, body, shapes);
+            if (IsBaby)
+            {
+                basket = shapes.AddModel(body, "couffin", Vector3.zero);
+                awake = AddBaby("bebe", look);
+                asleep = AddBaby("bebe_dort", look);
+                return;
+            }
+            if (sim.IsChild) childLook = look;
+            player = Look.Create(look, body, shapes, false, 0f, sim.Child);
             Refresh(1f);
         }
 
+        GameObject AddBaby(string model, PlayerLook look) => shapes.AddModel(body, model, Vector3.zero, 0f, made =>
+        {
+            shapes.Tint(made, "peau", ChildBody.PlainSkin(look));
+            shapes.Tint(made, "pastel", ChildBody.OnesieOf(Sim.Child));
+        });
+
+        /// <summary>Un enfant met son uniforme les jours d'école.</summary>
+        public void SetUniform(bool wearsUniform)
+        {
+            if (player == null || isInUniform == wearsUniform) return;
+            isInUniform = wearsUniform;
+            var person = player.Body.GetComponent<Person>();
+            person.SetChild(Sim.Child, isInUniform);
+            person.Show(childLook);
+        }
+
+        /// <summary>Le bébé dort dans son lit, ou dans un couffin ; quand on s'en occupe, il est dans les bras.</summary>
+        /// <param name="crib">Son lit, ou null.</param>
+        /// <param name="carer">Celui qui le porte en ce moment, ou null.</param>
+        public void TickBaby(Furniture crib, SimView carer, bool isTired, HouseView house)
+        {
+            isShown = Sim.IsHome && house.IsShown(Sim.Cell);
+            if (body.gameObject.activeSelf != isShown) body.gameObject.SetActive(isShown);
+            if (!isShown) return;
+            bool isHeld = carer != null, sleeps = !isHeld && isTired;
+            if (basket.activeSelf != (crib == null)) basket.SetActive(crib == null);
+            if (awake.activeSelf == sleeps) awake.SetActive(!sleeps);
+            if (asleep.activeSelf != sleeps) asleep.SetActive(sleeps);
+            transform.localPosition = new Vector3(Sim.X, house.HeightOf(Sim.Cell.Level), Sim.Y);
+            Vector3 place = Vector3.up * BasketHeight;
+            Quaternion turn = Quaternion.identity;
+            if (isHeld)
+            {
+                // Couché en travers, la tête au creux du bras gauche.
+                Transform arms = carer.body;
+                place = transform.InverseTransformPoint(arms.position + (Vector3.up * (ArmsHeight * AdultHeight) + arms.forward * ArmsReach));
+                turn = Quaternion.Inverse(transform.rotation) * arms.rotation * Quaternion.Euler(-24f, 180f, 0f);
+            }
+            else if (crib != null)
+            {
+                place = Shapes.CenterOf(crib) - new Vector3(Sim.X, 0f, Sim.Y);
+                place.y = CribHeight;
+                turn = Shapes.ToRotation(crib.Rotation);
+            }
+            // Il respire, et gigote un peu quand il est réveillé.
+            breath += Time.deltaTime * (sleeps ? 1.6f : 2.6f);
+            Transform shown = (sleeps ? asleep : awake).transform;
+            shown.localPosition = place;
+            shown.localRotation = turn * Quaternion.Euler(sleeps ? 0f : 3f * Mathf.Sin(breath * 1.3f), sleeps ? 0f : 2f * Mathf.Sin(breath * 0.7f), 0f);
+            shown.localScale = new Vector3(1f, 1f + 0.018f * Mathf.Sin(breath), 1f);
+        }
+
+        /// <summary>Vrai s'il a le bébé dans les bras en ce moment.</summary>
+        public bool IsCarrying => Sim.IsHome && Sim.State == SimState.Busy && Array.IndexOf(InArms, Sim.Current?.Activity?.Id) >= 0;
+
+        static readonly string[] InArms = { "enfant_biberon", "enfant_porter", "enfant_bercer", "enfant_caliner", "enfant_lire" };
+
+        public void Hold(bool isHolding) => player?.Hold(isHolding);
+
         public void Dress(PlayerLook look) => player.Body.GetComponent<Person>().Show(look);
 
-        public void Perform(Gesture gesture) => player.Perform(gesture);
+        public void Perform(Gesture gesture) => player?.Perform(gesture);
 
         void OnDestroy() => player?.Dispose();
 
@@ -251,6 +333,13 @@ namespace SimsBabi.Game
                 }
             }
 
+            if (Sim.IsChild && Sim.State == SimState.Using)
+            {
+                ChildBody shape = ChildBody.Of(Sim.Child);
+                // Sur un siège d'adulte il est plus haut perché ; dans un grand lit, sa tête arrive quand même à l'oreiller.
+                if (clip == "Sit") position += Vector3.up * shape.SeatLift;
+                else if (Sim.Current.Furniture.Definition.Pose == UsePose.Lie) position += rotation * Vector3.up * (AdultHeight - shape.Height * 0.01f);
+            }
             player.Play(clip, speed);
             player.Tick(Time.deltaTime);
             body.localPosition = Vector3.Lerp(body.localPosition, position, blend);
@@ -260,7 +349,9 @@ namespace SimsBabi.Game
         public bool IsHit(Ray ray, out float distance)
         {
             distance = float.MaxValue;
-            var bounds = new Bounds(transform.position + Vector3.up * 0.85f, new Vector3(0.6f, 1.7f, 0.6f));
+            Vector3 low = IsBaby ? (awake.activeSelf ? awake : asleep).transform.position : transform.position;
+            float height = IsBaby ? 0.45f : Sim.IsChild ? ChildBody.Of(Sim.Child).Height * 0.01f : AdultHeight;
+            var bounds = new Bounds(low + Vector3.up * (height * 0.5f), new Vector3(0.6f, height, 0.6f));
             return Sim.IsHome && isShown && bounds.IntersectRay(ray, out distance);
         }
     }

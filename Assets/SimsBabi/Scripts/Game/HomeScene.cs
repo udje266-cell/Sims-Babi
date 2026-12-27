@@ -127,7 +127,7 @@ namespace SimsBabi.Game
             {
                 if (simViews.Exists(existing => existing.Sim == sim)) continue;
                 SimView added = CreateChild<SimView>(sim.Name);
-                added.Initialize(sim, sim.IsHousemate ? Look.ForNeighbour(sim.Housemate) : sim.IsGuest ? Look.ForNeighbour(Neighbour.Named(sim.Name)) : sim.Look ?? (world == client.World || IsTour ? client.Look : client.HostLook), shapes);
+                added.Initialize(sim, sim.IsChild ? ChildBody.LookOf(sim.Child, world == client.World || IsTour ? client.Look : client.HostLook) : sim.IsHousemate ? Look.ForNeighbour(sim.Housemate) : sim.IsGuest ? Look.ForNeighbour(Neighbour.Named(sim.Name)) : sim.Look ?? (world == client.World || IsTour ? client.Look : client.HostLook), shapes);
                 simViews.Add(added);
             }
         }
@@ -149,7 +149,56 @@ namespace SimsBabi.Game
 
             house.SetViewDirection(cameraRig.Forward);
             neighbourhood.Reveal(view.transform.position, cameraRig.Target);
-            foreach (SimView sim in simViews) sim.Tick(client.Now, house);
+            foreach (SimView sim in simViews)
+                if (!sim.IsBaby) sim.Tick(client.Now, house);
+            TickChildren();
+        }
+
+        /// <summary>L'uniforme des grands, puis la place de chaque bébé : dans son lit, dans un couffin ou dans les bras.</summary>
+        void TickChildren()
+        {
+            SimView carer = null;
+            foreach (SimView sim in simViews)
+            {
+                bool isCarrying = !sim.IsBaby && sim.IsCarrying;
+                SimView near = isCarrying ? BabyNear(sim) : null;
+                sim.Hold(near != null);
+                if (near != null) carer = sim;
+                if (sim.Sim.IsChild && !sim.IsBaby) sim.SetUniform(world.Family.WearsUniform(sim.Sim.Child));
+            }
+            SimView held = carer != null ? BabyNear(carer) : null;
+            foreach (SimView sim in simViews)
+                if (sim.IsBaby) sim.TickBaby(CribOf(sim.Sim.Child), sim == held ? carer : null, IsTired(sim.Sim.Child), house);
+        }
+
+        /// <summary>Le bébé juste à côté, s'il y en a un et si aucun enfant n'est plus près : le câlin peut être pour un grand.</summary>
+        SimView BabyNear(SimView carer)
+        {
+            SimView nearest = null;
+            float best = 2.2f;
+            foreach (SimView sim in simViews)
+            {
+                if (!sim.Sim.IsChild || !sim.Sim.IsHome || sim.Sim.Cell.Level != carer.Sim.Cell.Level) continue;
+                float distance = Vector2.Distance(new Vector2(sim.Sim.X, sim.Sim.Y), new Vector2(carer.Sim.X, carer.Sim.Y));
+                if (distance >= best) continue;
+                best = distance;
+                nearest = sim;
+            }
+            return nearest != null && nearest.IsBaby ? nearest : null;
+        }
+
+        /// <summary>La nuit, ou quand il lui faut une sieste. Chez un ami, on ne connaît pas ses besoins.</summary>
+        bool IsTired(Child baby) => world.Clock.IsNight || world.Family.At(baby.Slot)?.Needs[NeedType.Energy] < 35f;
+
+        /// <summary>Les lits bébé sont pris dans l'ordre des places. Chez un ami aussi, où la liste des enfants n'est pas envoyée.</summary>
+        Furniture CribOf(Child child)
+        {
+            int rank = 0;
+            foreach (SimAgent sim in world.Sims)
+                if (sim.IsChild && sim.Child.Stage == ChildStage.Baby && sim.Child.Slot < child.Slot) rank++;
+            foreach (Furniture item in world.Furniture)
+                if (item.Definition.Kind == Family.CribId && rank-- == 0) return item;
+            return null;
         }
 
         /// <summary>Où se tient le joueur, pour la voix ; à défaut, là où l'on regarde.</summary>
@@ -190,7 +239,9 @@ namespace SimsBabi.Game
                 SimAgent person = touched.Sim;
                 // Soi-même : rien à faire. Le voisin de passage n'est pas un joueur.
                 if (IsMe(person)) return;
-                if ((person.IsGuest || person.IsHousemate) && world == client.World && GuestTapped != null) GuestTapped(person);
+                // Chez un ami, on regarde ses enfants, sans plus : seul celui qui vit avec eux s'en occupe.
+                if (person.IsChild && world != client.World) return;
+                if ((person.IsGuest || person.IsHousemate || person.IsChild) && world == client.World && GuestTapped != null) GuestTapped(person);
                 else if (person.IsHousemate) client.Do(ActionKind.TalkTo, person.Housemate.Id);
                 else if (person.IsGuest || onPerson == null) client.Do(ActionKind.TalkTo, person.Id);
                 else onPerson(person);

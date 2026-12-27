@@ -45,6 +45,15 @@ namespace SimsBabi.Game
         readonly List<SkinnedMeshRenderer> renderers = new List<SkinnedMeshRenderer>();
         Shapes shapes;
         float restFoot;
+        Child child;
+        bool isInUniform;
+
+        /// <summary>Un enfant du jeu : ses proportions, et sa tenue du moment.</summary>
+        public void SetChild(Child newChild, bool wearsUniform)
+        {
+            child = newChild;
+            isInUniform = wearsUniform;
+        }
 
         /// <summary>À appeler une fois, juste après la création : le squelette est encore au repos.</summary>
         /// <param name="isPortrait">Vrai pour l'écran de création : tous les détails, sans version allégée.</param>
@@ -79,10 +88,10 @@ namespace SimsBabi.Game
         /// <summary>Change l'apparence sans arrêter l'animation. Le sexe, lui, demande un autre squelette.</summary>
         public void Show(PlayerLook look)
         {
-            transform.localScale = Vector3.one * (look.Height / BodyMeasures.ModelHeight);
+            transform.localScale = Vector3.one * (look.Height / (child == null ? BodyMeasures.ModelHeight : ChildBody.Of(child).ModelHeight));
             List<Worn> outfit = OutfitOf(look);
             Pose(look, outfit);
-            Dictionary<int, float> strengths = BodyTuning.ShapesOf(look.Shape, BodyMeasures.FatnessOf(look), look.Sex % 2);
+            Dictionary<int, float> strengths = BodyTuning.ShapesOf(look.Shape, FatnessOf(look), look.Sex % 2);
             for (int i = 0; i < renderers.Count; i++)
             {
                 Destroy(renderers[i].sharedMesh);
@@ -121,14 +130,17 @@ namespace SimsBabi.Game
                 bone.Key.localRotation = bone.Value.Rotation;
                 bone.Key.localScale = bone.Value.Scale;
             }
-            BodyTuning.Apply(look.Shape, BodyMeasures.FatnessOf(look), look.Sex % 2, bones);
+            BodyTuning.Apply(look.Shape, FatnessOf(look), look.Sex % 2, bones);
+            if (child != null) ChildBody.Of(child).Apply(bones);
             float sole = float.MaxValue;
             foreach (Worn worn in outfit) sole = Mathf.Min(sole, worn.Part.Bottom);
             Transform root = bones["Position"];
             root.localPosition += Vector3.up * ((restFoot - sole) * root.localScale.y - FootHeight());
         }
 
-        static List<Worn> OutfitOf(PlayerLook look)
+        float FatnessOf(PlayerLook look) => child == null ? BodyMeasures.FatnessOf(look) : ChildBody.Of(child).Fatness;
+
+        List<Worn> OutfitOf(PlayerLook look)
         {
             int sex = look.Sex % 2;
             string folder = sex == 0 ? "f/" : "h/";
@@ -137,10 +149,15 @@ namespace SimsBabi.Game
                 new Worn { Part = BodyPart.Load(folder + "corps"), Color = Pick(Wardrobe.Skins, look.Skin), Texture = "Personnage/peau" },
                 new Worn { Part = BodyPart.Load(folder + "yeux"), Color = Color.white, Texture = Pick(Wardrobe.Eyes, look.Eyes).Texture }
             };
-            Wardrobe.Item top = Pick(Wardrobe.Tops(sex), look.Top);
-            AddCloth(outfit, folder, top, look.TopColor);
-            if (!top.CoversLegs) AddCloth(outfit, folder, Pick(Wardrobe.Bottoms(sex), look.Bottom), look.BottomColor);
-            AddCloth(outfit, folder, Pick(Wardrobe.Shoes(sex), look.Shoes), look.ShoesColor);
+            if (child != null)
+                foreach (ChildBody.Cloth cloth in ChildBody.OutfitOf(child, isInUniform)) outfit.Add(new Worn { Part = BodyPart.Load(cloth.Part), Color = cloth.Color, Texture = cloth.Texture });
+            else
+            {
+                Wardrobe.Item top = Pick(Wardrobe.Tops(sex), look.Top);
+                AddCloth(outfit, folder, top, look.TopColor);
+                if (!top.CoversLegs) AddCloth(outfit, folder, Pick(Wardrobe.Bottoms(sex), look.Bottom), look.BottomColor);
+                AddCloth(outfit, folder, Pick(Wardrobe.Shoes(sex), look.Shoes), look.ShoesColor);
+            }
             Color hair = Pick(Wardrobe.HairColors, look.HairColor);
             AddHair(outfit, Pick(Wardrobe.Hairs, look.Hair), hair);
             AddHair(outfit, Pick(Wardrobe.Beards, look.Beard), hair);
@@ -181,11 +198,9 @@ namespace SimsBabi.Game
                 bool isSkin = part.Name == "corps";
                 byte[] covered = CoveredBy(part, outfit, isSkin);
                 Vector3[] positions = part.Vertices, partNormals = part.Normals;
-                if (part.Shapes.Count > 0)
-                {
-                    positions = Deform(part, strengths);
-                    if (!worn.IsHair) partNormals = part.NormalsFor(positions);
-                }
+                if (part.Shapes.Count > 0) positions = Deform(part, strengths);
+                if (child != null) positions = ChildBody.Of(child).Remodel(positions);
+                if (positions != part.Vertices && !worn.IsHair) partNormals = part.NormalsFor(positions);
 
                 Material material = worn.IsHair ? HairMaterial(worn.Color, level == Far) : part.Name == "yeux" ? EyeMaterial(worn.Texture) : shapes.GetMaterial(worn.Color, worn.Texture);
                 int slot = materials.IndexOf(material);
