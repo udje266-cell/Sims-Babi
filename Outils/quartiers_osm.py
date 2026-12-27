@@ -626,7 +626,7 @@ class Plan:
         'mairie': (22.6, 9.6, [('mairie', 0, 0, 0, None)]), 'balcons': (18.4, 12.4, [('immeuble_rue', 0, 0, 0, None)]), 'rouge': (24.6, 9, [('bande_rouge', 0, 0, 0, None)]),
         'fromager': (9, 9, [('fromager', 0, 0, 0, None), ('banc', -2.6, -2.8, 0, None), ('banc', 2.6, -2.8, 0, None)]), 'jardin': (12, 9, [('arbre', -4, 2, 0, None), ('palmier_b', 4, 2, 90, None), ('arbre', 0, 3, 60, None), ('banc', -2.4, -1.5, 0, None), ('banc', 2.4, -1.5, 0, None)]),
         'escalier': (4.6, 14.6, [('escalier_pente', 0, 0, 0, None)]), 'pente': (16.4, 14.4, [('pente_maisons', 0, 0, 0, None)]),
-        'grue': (5, 5, [('grue', 0, 0, 0, None)]), 'scene': (18.6, 12.6, [('scene', 0, 0, 0, None)]), 'hotel': (34.6, 14.6, [('hotel', 0, 0, 0, None)]),
+        'cinqtours': (24.4, 13.4, [('tour_logis', 0, 0, 0, None)]), 'grue': (5, 5, [('grue', 0, 0, 0, None)]), 'scene': (18.6, 12.6, [('scene', 0, 0, 0, None)]), 'hotel': (34.6, 14.6, [('hotel', 0, 0, 0, None)]),
         'garba': (6.4, 8.6, [('garbadrome', 0, 2.2, 0, 'SNACK'), ('tablee', -1.9, -2.4, 0, None), ('tablee', 1.9, -2.4, 180, None)]),
         'maquis': (10.6, 11.6, [('maquis', 0, 2, 0, 'BAR'), ('comptoir', 0, 4.4, 0, None), ('tablee', -3, -3.7, 0, None), ('tablee', 3, -3.7, 180, None), ('assise', -3.85, -3.7, -90, None), ('assis', -2.15, -3.7, 90, None)]),
         'kiosques': (12.4, 3.2, [('kiosque', -4.3, 0, 0, 'vague'), ('kiosque', 0, 0, 0, 'SHOP0'), ('kiosque', 4.3, 0, 0, 'SHOP1')]),
@@ -634,7 +634,7 @@ class Plan:
         'kiosque': (3.8, 3, [('kiosque', 0, 0, 0, 'cafe')]), 'coiffure': (3.8, 3, [('kiosque', 0, 0, 0, 'coiffure')]), 'telephones': (8.4, 2.6, [('etals_telephones', 0, 0, 0, None)]),
     }
     NAMES = {'marche': 'Le marché', 'etals': 'Les étals', 'petitmarche': 'Le petit marché', 'gare_gbaka': 'La gare des gbakas', 'gare_woro': 'La gare des woro-woros', 'taxis': 'La gare de taxis', 'pharmacie': 'La pharmacie', 'eglise': 'L\'église',
-             'chapelle': 'La chapelle', 'mosquee': 'La mosquée', 'ecole': 'L\'école', 'chateau': 'Le château d\'eau', 'bloc': 'Le grand bloc', 'station': 'Station-service', 'phare': 'Le phare', 'apatam': 'L\'apatam', 'escalier': 'Le grand escalier',
+             'chapelle': 'La chapelle', 'mosquee': 'La mosquée', 'ecole': 'L\'école', 'chateau': 'Le château d\'eau', 'bloc': 'Le grand bloc', 'cinqtours': 'Les grandes tours', 'station': 'Station-service', 'phare': 'Le phare', 'apatam': 'L\'apatam', 'escalier': 'Le grand escalier',
              'tour': 'La tour', 'tour2': 'La grande tour', 'tourc': 'La tour de cuivre', 'mairie': 'La mairie', 'fromager': 'Le fromager', 'jardin': 'Le jardin', 'hotel': 'Le grand hôtel', 'scene': 'La scène', 'entrepot': 'Les entrepôts'}
 
     def spot(self, kind, x, y, yaw):

@@ -131,6 +131,7 @@ namespace SimsBabi.Core.Online
             Solid("villa_close", 18f, 15f, 9.2f);
             Solid("residence", 20f, 12f, 19f);
             Solid("bureaux", 20f, 14f, 36f);
+            Solid("tour_logis", 24f, 13f, 43f);
 
             // Silhouettes simplifiées pour l'horizon.
             Solid("loin_immeuble", 12f, 8f, 14f);

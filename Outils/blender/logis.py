@@ -433,6 +433,51 @@ def offices(name, wall, glass, accent, floors, seed):
     m.save()
 
 
+def slab_tower(name):
+    """Tour de logements des années soixante-dix, 24 x 13 m et douze étages : loges creusées entre des voiles clairs, pignon peint."""
+    m, r = Model(name, 1024, 30, .8), random.Random(5)
+    base, storey, floors, front = 3.8, 2.95, 12, -5.6
+    top = base + floors * storey
+    m.block('Cream', 0, 0, .9, 23, top, 10.6, .06)
+    m.block('Stone', 0, 0, .9, 23.2, .5, 10.8)
+    for i in range(5):
+        x = -9.2 + i * 4.6
+        if i == 2:
+            leaf(m, x, .12, -4.42, 'DarkWood', 2., 2.4)
+            m.block('Concrete', x, 2.8, -5.4, 4., .18, 2.2)
+        else:
+            shutter(m, x, .1, -4.45, 3., 2.6, r.choice(SHUTTERS))
+    # Neuf voiles sur toute la hauteur : huit travées de loges.
+    for i in range(9):
+        m.block('Beige', -11.36 + i * 2.84, 0, front + .55, .3, top + .3, 1.5)
+    for floor in range(floors):
+        y = base + floor * storey
+        m.block('White', 0, y - .1, front + .6, 23, .2, 1.4)
+        m.block('Beige', 0, y + .1, front + .02, 22.9, .85, .14)
+        m.block('Void', 0, y + .95, -4.45, 22.6, 1.9, .06)
+        for i in range(8):
+            x = -9.94 + i * 2.84
+            m.block(DOORS[r.randrange(len(DOORS))] if r.random() < .4 else 'Glass', x - .5, y + .1, -4.52, .95, 2.1, .06)
+            if r.random() < .22:
+                m.block(r.choice(['Red', 'Blue', 'Yellow', 'White', 'Green']), x + .5, y + .75, front - .1, .9, .75, .04)
+        with m.at(0, 0, 6.2, 180):
+            for i in range(6):
+                m.block('Glass', -9.6 + i * 3.84, y + .9, -.03, 1.3, 1.2, .06)
+            m.block('White', 0, y - .1, -.03, 23, .16, .08)
+    # Les pignons peints : de grandes bandes de couleur.
+    for side in (-1, 1):
+        for i, paint in enumerate(('DarkGreen', 'Green', 'Teal')):
+            m.block(paint, side * 11.52, 4.5 + i * 1.5, -1.8 + i * 2.7, .06, top - 7. - i * 4, 2.4)
+    m.block('White', 0, top, .3, 23.6, .3, 12)
+    parapet(m, 'Cream', 0, top + .3, .9, 23, 10.6, .8)
+    m.block('Cream', -4, top + .3, 1.5, 6, 3.2, 5, .06)
+    m.block('Concrete', -4, top + 3.5, 1.5, 6.5, .2, 5.5)
+    tank(m, 4, top + .3, 2.5)
+    tank(m, 7, top + .3, 2.5)
+    m.lathe('Grey', (-4, top + 3.7, 1.5), [(.12, 0), (.05, 5.)], 8)
+    m.save()
+
+
 def _all():
     found = {}
     for i, (wall, paint) in enumerate((('Cream', 'Blue'), ('Salmon', 'DarkGreen'), ('Mint', 'DarkWood'), ('Beige', 'Teal'))):
@@ -447,6 +492,7 @@ def _all():
         found[f'residence_{i}'] = lambda i=i, a=wall, b=trim, c=second, f=floors: residence(f'residence_{i}', a, b, c, f, i + 1)
     for i, (wall, glass, accent, floors) in enumerate((('Cream', 'Glass', 'Navy', 6), ('White', 'LightGlass', 'Teal', 8))):
         found[f'bureaux_{i}'] = lambda i=i, a=wall, b=glass, c=accent, f=floors: offices(f'bureaux_{i}', a, b, c, f, i)
+    found['tour_logis'] = lambda: slab_tower('tour_logis')
     return found
 
 
