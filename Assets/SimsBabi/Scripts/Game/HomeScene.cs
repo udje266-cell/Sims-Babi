@@ -40,6 +40,7 @@ namespace SimsBabi.Game
         {
             client = newClient;
             world = shownWorld;
+            PlayerLook = newClient.Look;
             onPerson = onPersonTapped;
             shapes = newShapes;
             cameraRig = rig;
@@ -93,6 +94,16 @@ namespace SimsBabi.Game
             else cameraRig.LookAt(new Vector3(6.5f, 0f, 5f), 28f, 44f, 14f);
         }
 
+        /// <summary>La tenue du joueur telle qu'elle est affichée ici.</summary>
+        public PlayerLook PlayerLook { get; private set; }
+
+        public void Dress(PlayerLook look)
+        {
+            PlayerLook = look;
+            foreach (SimView sim in simViews)
+                if (sim.Sim == world.Player) sim.Dress(look);
+        }
+
         void RefreshSims()
         {
             for (int i = simViews.Count - 1; i >= 0; i--)
@@ -130,6 +141,17 @@ namespace SimsBabi.Game
             house.SetViewDirection(cameraRig.Forward);
             neighbourhood.Reveal(view.transform.position, cameraRig.Target);
             foreach (SimView sim in simViews) sim.Tick(client.Now, house);
+        }
+
+        /// <summary>Où se tient le joueur, pour la voix ; à défaut, là où l'on regarde.</summary>
+        public Vector3 MyPlace
+        {
+            get
+            {
+                foreach (SimView sim in simViews)
+                    if (IsMe(sim.Sim)) return sim.transform.position;
+                return cameraRig.Target;
+            }
         }
 
         /// <summary>Quand on change d'étage, la vue suit.</summary>

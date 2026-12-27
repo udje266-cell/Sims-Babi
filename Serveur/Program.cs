@@ -115,12 +115,16 @@ namespace SimsBabi.Server
             string data = builder.Configuration["donnees"] ?? "donnees";
             var game = new GameServer(new FileStore(data),
                 ChatFilter.FromFile(Path.Combine(AppContext.BaseDirectory, "mots_interdits.txt")), () => DateTime.UtcNow);
+            VoiceKeys voice = VoiceKeys.From(builder.Configuration);
+            if (voice.IsReady) game.Voice = voice;
             var loop = new GameLoop(game, app.Logger);
             var thread = new Thread(() => loop.Run(app.Lifetime.ApplicationStopping));
             thread.Start();
 
             app.UseWebSockets();
-            app.MapGet("/", () => $"Sims Babi : {game.ConnectedCount} joueur(s) en ligne.");
+            // La page passe avant tout le reste ; sans jeu web, l'accueil dit seulement que le serveur marche.
+            string home = WebPage.Map(app, builder.Configuration["page"] ?? "page") ? "/etat" : "/";
+            app.MapGet(home, () => $"Sims Babi : {game.ConnectedCount} joueur(s) en ligne.");
             new GoogleAccounts(loop, GoogleOptions.From(builder.Configuration), () => DateTime.UtcNow).Map(app);
             app.Map("/jeu", context => Serve(context, loop, app.Lifetime.ApplicationStopping));
             app.Lifetime.ApplicationStarted.Register(() => Console.WriteLine($"Serveur prêt : {string.Join(", ", app.Urls)}"));

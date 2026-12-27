@@ -7,6 +7,7 @@ using UnityEngine.UI;
 namespace SimsBabi.Game
 {
     /// <summary>Dessine la vraie carte de la ville et signale la commune touchée.</summary>
+    [RequireComponent(typeof(CanvasRenderer))]
     public sealed class MapGraphic : MaskableGraphic, IPointerClickHandler
     {
         static readonly Color Border = new Color(1f, 1f, 1f, 0.95f);

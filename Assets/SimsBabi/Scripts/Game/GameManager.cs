@@ -16,7 +16,7 @@ namespace SimsBabi.Game
     public sealed class GameManager : MonoBehaviour
     {
         const string TokenKey = "compte";
-        const float TableHeight = 0.7f;
+        const float TableHeight = 0.7f, HeadHeight = 1.6f;
 
         [SerializeField] Material baseMaterial;
         [SerializeField] Camera gameCamera;
@@ -42,6 +42,7 @@ namespace SimsBabi.Game
         HomeHud homeHud;
         FloorPicker floors;
         Texture face;
+        int shownLook;
         Sheet sheet;
         PhoneScreen phone;
         MapScreen map;
@@ -49,6 +50,7 @@ namespace SimsBabi.Game
         Overlay overlay;
         LifeEvent shownEvent;
         OnlineClient client;
+        VoiceLine voice;
         ClipPlayer preview;
         byte previewSex, previewHeight = 170;
         bool isFaceShown;
@@ -59,12 +61,19 @@ namespace SimsBabi.Game
 
         void Awake()
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            serverAddress = WebWire.Address;
+            // Le navigateur rythme lui-même les images ; lui imposer un nombre les rend irrégulières.
+            Application.targetFrameRate = -1;
+#else
             Application.targetFrameRate = 60;
+#endif
             Application.runInBackground = true;
             Screen.orientation = ScreenOrientation.AutoRotation;
             Screen.autorotateToPortrait = Screen.autorotateToPortraitUpsideDown = false;
             Screen.autorotateToLandscapeLeft = Screen.autorotateToLandscapeRight = true;
 
+            Shop.Load(Resources.Load<TextAsset>("commerces").text);
             shapes = new Shapes(baseMaterial);
             gameCamera.fieldOfView = 42f;
             cameraRig = gameCamera.gameObject.AddComponent<CameraRig>();
@@ -93,7 +102,7 @@ namespace SimsBabi.Game
         {
             if (street != null)
             {
-                if (street.CommuneId == communeId) return;
+                if (street.Shows(StreetMap.Of(communeId))) return;
                 street.gameObject.SetActive(false);
                 MeshBuilder.Clear(street.gameObject);
             }
@@ -180,6 +189,7 @@ namespace SimsBabi.Game
             client = new OnlineClient(serverAddress, token, playerName, look, personaId);
             client.TokenReceived += SaveToken;
             overlay = new Overlay(messages, client, Restart);
+            voice = new VoiceLine(client, overlay.Say);
             client.HonkReceived += car =>
             {
                 if (cars.TryGetValue(car.Id, out CarView shown)) shown.Honk();
@@ -199,10 +209,13 @@ namespace SimsBabi.Game
         /// <summary>Le compte ne s'ouvre plus ici : retour à la création, d'où l'on peut aussi le récupérer.</summary>
         void Restart()
         {
+            voice.Dispose();
+            voice = null;
             client.Dispose();
             client = null;
             Ui.Clear(screens);
             Ui.Clear(handheld);
+            phone?.Release();
             phone = null;
             Ui.Clear(messages);
             if (home != null)
@@ -230,14 +243,15 @@ namespace SimsBabi.Game
         /// <summary>Le serveur vient d'envoyer la vie du joueur : on peut construire les écrans.</summary>
         void StartLife()
         {
-            phone = new PhoneScreen(handheld, client, StartTour);
-            streetHud = new StreetHud(screens, client, phone.Toggle, phone.OpenRides);
+            phone = new PhoneScreen(handheld, client, voice, shapes, StartTour);
+            streetHud = new StreetHud(screens, client, shapes, voice, phone.Toggle, phone.OpenRides);
             streetHud.Root.SetActive(false);
             home = CreateChild<HomeScene>("Maison");
             home.Initialize(client, client.World, shapes, cameraRig, gameCamera);
             sheet = new Sheet(screens, client, ShowMap);
             face = FacePicture.Take(client.Look, shapes);
-            homeHud = new HomeHud(screens, client, home.Build, sheet, face, () =>
+            shownLook = client.LookVersion;
+            homeHud = new HomeHud(screens, client, shapes, home.Build, voice, sheet, face, () =>
                 new AccountScreen(screens, serverAddress, client.Token, client.IsLinked, _ =>
                 {
                     client.IsLinked = true;
@@ -308,7 +322,7 @@ namespace SimsBabi.Game
             home.Show(false);
             if (visit != null) visit.Show(false);
             streetHud.Root.SetActive(false);
-            homeHud.Root.SetActive(false);
+            homeHud.Hide();
             tour.Show(true);
 
             RectTransform bar = Ui.Anchored(screens, new Vector2(0.5f, 1f), new Vector2(0f, -16f), new Vector2(760f, 120f), Ui.Panel, "Visite");
@@ -349,7 +363,17 @@ namespace SimsBabi.Game
 
         // ---------------------------------------------------------------- Boucle
 
-        void OnDestroy() => client?.Dispose();
+        void OnDestroy()
+        {
+            voice?.Dispose();
+            client?.Dispose();
+        }
+
+        /// <summary>Le jeu passe derrière une autre application : le micro se coupe.</summary>
+        void OnApplicationPause(bool isPaused)
+        {
+            if (isPaused) voice?.CloseMic();
+        }
 
         void Update()
         {
@@ -364,19 +388,44 @@ namespace SimsBabi.Game
             overlay.Tick();
             gestures.Tick();
             var clock = new GameClock(SharedTime.At(ServerTime));
-            SetDaylight(clock.HourOfDay);
+            // Un magasin est éclairé, même la nuit.
+            SetDaylight(client.IsInStreet && Shop.InPlan(client.StreetCommuneId) != null ? 13f : clock.HourOfDay);
             if (client.World == null) return;
             if (home == null) StartLife();
+            ShowOutfit();
             SyncPlace();
             SyncAvatars();
             SyncCars();
             ShowEvents();
             phone.Tick(clock);
+            TickVoice();
             if (tour != null) tour.Tick(gestures);
             else if (isInStreet) TickStreet(clock);
             else if (visit != null) TickVisit(clock);
             else TickHome(clock);
             floors.Tick(tour != null ? tour : isInStreet || map != null ? null : visit != null ? visit : home);
+        }
+
+        /// <summary>Le joueur s'est changé : sa photo et son personnage à la maison suivent.</summary>
+        void ShowOutfit()
+        {
+            if (shownLook == client.LookVersion) return;
+            shownLook = client.LookVersion;
+            if (Outfit.IsSame(client.Look, home.PlayerLook)) return;
+            home.Dress(client.Look);
+            Texture old = face;
+            face = FacePicture.Take(client.Look, shapes);
+            homeHud.ShowFace(face);
+            Destroy(old);
+        }
+
+        /// <summary>On entend depuis la tête de son personnage, tourné comme la caméra.</summary>
+        void TickVoice()
+        {
+            Vector3 place = visit != null ? visit.MyPlace : home.MyPlace;
+            if (isInStreet) place = avatars.TryGetValue(client.PlayerId, out AvatarView me) ? me.transform.position : cameraRig.Target;
+            voice.Tick(place + Vector3.up * HeadHeight, cameraRig.Forward);
+            foreach (KeyValuePair<string, AvatarView> avatar in avatars) avatar.Value.ShowVoice(voice.IsTalking(avatar.Key));
         }
 
         void ShowEvents()
@@ -404,7 +453,7 @@ namespace SimsBabi.Game
 
         void TickVisit(GameClock clock)
         {
-            if (homeHud.Root.activeSelf) homeHud.Root.SetActive(false);
+            homeHud.Hide();
             CloseMap();
             streetHud.Tick(clock);
             visit.Tick(gestures);
@@ -412,7 +461,7 @@ namespace SimsBabi.Game
 
         void TickStreet(GameClock clock)
         {
-            if (homeHud.Root.activeSelf) homeHud.Root.SetActive(false);
+            homeHud.Hide();
             street.Tick(gameCamera.transform.position, cameraRig.Target);
             lights.Tick(client.Now);
             houses.Tick(client);
@@ -429,6 +478,7 @@ namespace SimsBabi.Game
             StreetMap plan = StreetMap.Of(client.StreetCommuneId);
             foreach (AvatarView avatar in avatars.Values) avatar.Tick(client.Now, plan, gameCamera, labelScale, CarOf(avatar));
             streetHud.Maquis.Tick(gameCamera, labelScale);
+            streetHud.Places.Tick(gameCamera, labelScale);
             streetHud.Kiosks.Tick(gameCamera, labelScale);
             streetHud.Doors.Tick(gameCamera, labelScale);
             streetHud.Cars.Tick(gameCamera, labelScale);

@@ -12,6 +12,7 @@
   <ItemGroup>
     <!-- Les règles du jeu sont celles du projet Unity : un seul code pour les deux. -->
     <Compile Include="../Assets/SimsBabi/Scripts/Core/**/*.cs" LinkBase="Core" />
+    <Content Include="../Assets/SimsBabi/Resources/commerces.txt" Link="commerces.txt" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="mots_interdits.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

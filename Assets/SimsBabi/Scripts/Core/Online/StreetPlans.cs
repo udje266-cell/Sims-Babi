@@ -17,7 +17,8 @@ namespace SimsBabi.Core.Online
         {
             foreach (StreetMap map in new[]
             {
-                Yopougon(), Abobo(), Adjame(), Attecoube(), Cocody(), Plateau(), Treichville(), Marcory(), Koumassi(), PortBouet(), Bingerville(), Prison()
+                Yopougon(), Abobo(), Adjame(), Attecoube(), Cocody(), Plateau(), Treichville(), Marcory(), Koumassi(), PortBouet(), Bingerville(), Prison(), Station(), GalaxieYop(), Kiabien(), HugoStagiaire(),
+                Thrift("friperie_yopougon", "y", "portique_troutrounou", false), Thrift("friperie_adjame", "a", "portique_yougou", true)
             }) Maps.Add(map.CommuneId, map);
         }
 
@@ -30,26 +31,28 @@ namespace SimsBabi.Core.Online
             // L'autoroute en contrebas, enjambée par la rue.
             .Trench(0, 50, 52, 62).Trench(58, 50, 88, 62).Zone(Paving, 0, 46, 52, 50).Zone(Paving, 58, 46, 88, 50).Zone(Paving, 0, 62, 52, 64).Zone(Paving, 58, 62, 88, 64)
             .Put("panneau", 48, 48, 0, "pont_autoroute").Below("gbaka", 12, 58.8f, 90).Below("taxi", 30, 53.2f, -90).Below("car", 40, 58.8f, 90, "utbe").Below("voiture", 66, 53.2f, -90).Below("gbaka", 80, 53.2f, -90).Below("woro_bleu", 72, 58.8f, 90)
-            .Put("cour", 9, 68.5f, 0).Put("immeuble_balcons", 24, 68.5f, 0).Put("cour", 40, 68.5f, 0).Put("immeuble_balcons", 68, 68.5f, 0).Put("cour", 82, 68.5f, 0).Lamps(6, 47, 18, 0, 3).Put("kiosque", 62, 47.5f, 180, "cafe").Put("passant", 50.8f, 56, 0)
+            .Put("cour", 9, 68.5f, 0).Entry("prison_porte", "Maison d'arrêt", PlaceUse.VisitPrison, 24, 68.5f, 0).Put("batiment_prison", 24, 86, 0).Put("cour", 40, 68.5f, 0).Put("mairie_yopougon", 74, 69, 0).Lamps(6, 47, 18, 0, 3).Put("kiosque", 62, 47.5f, 180, "cafe").Put("passant", 50.8f, 56, 0)
             // Côté maquis.
             .Maquis(12, 28, 0, "maquis_tchin").Maquis(31, 28, 0, "bar_duchesse")
             .Put("garbadrome", 43.5f, 25, 0, "garba_50").Put("gril", 21.5f, 25, 0).Put("gril", 38.5f, 23, 0)
             .Terrace(8, 22, 3, 4f).Terrace(27, 22, 3, 4f).Put("tablee", 43, 21, 0)
-            .Put("immeuble_balcons", 8, 38, 0).Put("cour", 22, 38, 0).Put("immeuble_balcons", 36, 38, 0)
+            .Put("immeuble_balcons", 8, 38, 0).Put("cour", 22, 38, 0).Police("Yopougon", 36, 38, 0)
             .Put("affiche", 48.5f, 21.5f, 0, "pub_mandarine")
+            // La friperie, derrière son portique.
+            .Put("portique_troutrounou", 46.8f, 35, 0).Put("etal_friperie", 46.8f, 42, 0).Put("tas_friperie", 45.4f, 38.6f, 0).Put("balles_friperie", 49.2f, 38.8f, 0)
             // Le centre commercial.
-            .Put("centre_commercial", 74, 33, 0, "mall_kosmoss").Put("palmier_a", 61.5f, 20, 20).Put("palmier_b", 86, 20, 200)
+            .Put("galaxie_yop", 74, 35, 0).Put("palmier_a", 61.5f, 20, 20).Put("palmier_b", 86, 20, 200)
             .Put("voiture", 66, 21, 0).Put("woro_bleu", 69.5f, 21, 0).Put("voiture", 80, 21, 180)
             // Trottoir d'en face.
             .Put("kiosque", 8, 6, 180, "mandarine").Put("kiosque", 14, 6, 180, "coiffure").Put("etals_vivres", 23, 6, 180)
-            .Put("cour", 35, 4, 180).Put("garbadrome", 45, 6, 180, "garba_choco").Put("immeuble_balcons", 56, 3, 180)
-            .Put("kiosque", 67, 6, 180, "vague").Put("kiosque", 73, 6, 180, "cafe").Put("cour", 82, 4, 180)
+            .Put("boutique_pharmacie", 35, 5, 180).Put("garbadrome", 45, 6, 180, "garba_choco").Put("immeuble_balcons", 56, 3, 180)
+            .Put("kiosque", 67, 6, 180, "vague").Put("kiosque", 73, 6, 180, "cafe").Put("boutique_superette", 82, 5, 180)
             .Put("palmier_a", 19, 9.5f, 40).Put("palmier_b", 49.5f, 8.5f, 130)
             .Put("gbaka", 16, 16.6f, 90).Put("taxi", 49, 12.4f, -90).Put("woro_bleu", 28, 12.4f, -90).Put("gbaka", 63, 16.6f, 90).Put("taxi", 56.5f, 30, 180)
             .Put("passage_pieton", 41, 14.5f, 0).Lamps(3, 20.2f, 21, 0, 3).Poles(5, 9.4f, 24, 4)
             .Put("vendeuse", 23, 8.5f, 0).Put("passant", 40, 20.6f, 150).Put("danseuse", 29, 26, 160).Put("danseur", 31.3f, 25.5f, 200)
             .Seated(12, 22).Seated(31, 22).Put("vendeur", 43.5f, 23, 0).Put("passante", 62, 24, 120)
-            .Place("Rue Duchesse", 30, 19).Place("Kosmoss Mall", 74, 25).Place("Garba 50 Degrés", 41, 22).Place("Pont de l'autoroute", 55, 56).Build();
+            .Place("Rue Duchesse", 30, 19).Place("Galaxie Yop", 74, 25, PlaceUse.EnterShop).Place("Friperie Troutrounou", 46.8f, 33.6f, PlaceUse.EnterShop).Place("Garba 50 Degrés", 41, 22).Place("Pont de l'autoroute", 55, 56).Place("Mairie", 78, 63).Build();
 
         /// <summary>Le grand rond-point : gare des gbakas d'un côté, marché de l'autre, la mairie en face.</summary>
         static StreetMap Abobo() => new Plan("abobo", 80, 72, 27, 25, Laterite)
@@ -65,13 +68,13 @@ namespace SimsBabi.Core.Online
             .Put("gbaka", 22, 32, -90).Put("gbaka", 58, 40, 90).Put("taxi", 42, 57, 180).Put("woro", 38, 14, 0)
             .Put("kiosque", 32.5f, 12, 90, "mandarine").Put("kiosque", 32.5f, 17, 90, "cafe")
             // Mairie.
-            .Put("mairie", 17, 56, 0, "mairie_abobo").Put("arbre", 8, 47, 0).Put("arbre", 26, 47, 90).Put("banc", 13, 47, 0).Put("banc", 21, 47, 0)
+            .Put("mairie_abobo", 17, 56, 0).Put("arbre", 8, 47, 0).Put("arbre", 26, 47, 90).Put("banc", 13, 47, 0).Put("banc", 21, 47, 0)
             .Put("immeuble_balcons", 14, 68, 0).Put("immeuble_balcons", 29, 67, 0)
             // Marché.
             .Market(58, 47, 2, 4, "etals_vivres", "etals_pagnes").Put("panneau", 53.5f, 66, 0, "marche_abobo")
             .Put("parasol", 54, 44, 0).Put("parasol", 76.5f, 49, 40).Put("parasol", 76.5f, 55, 0)
             // Quartier.
-            .Put("cour", 56, 25, 0).Put("cour", 69, 25, 0).Put("cour", 57, 11, 180).Put("immeuble_balcons", 72, 10, 180)
+            .Put("cour", 56, 25, 0).Put("cour", 69, 25, 0).Put("boutique_quincaillerie", 58, 11, 180).Police("Abobo", 72, 10, 180)
             .Maquis(51, 17.5f, 90, "maquis_rondpoint").Put("tablee", 46.5f, 21, 0).Put("tablee", 46.5f, 12, 0).Put("garbadrome", 64, 18, 0, "garba_deluxe")
             .Put("affiche", 48.5f, 51.5f, 0, "pub_vague").Poles(3.7f, 28.6f, 24, 2).Poles(52.3f, 29.4f, 24, 2).Lamps(8, 42.5f, 60, 0, 2)
             .Put("palmier_a", 75, 29, 10).Put("palmier_b", 56, 29, 90)
@@ -83,13 +86,14 @@ namespace SimsBabi.Core.Online
         /// <summary>Le grand marché et ses allées serrées, la gare routière et la grande mosquée.</summary>
         static StreetMap Adjame() => new Plan("adjame", 88, 66, 49, 24, Laterite)
             .Road(51, 0, 58, 66).Zone(Tarmac, 58, 8, 88, 36).Zone(Paving, 47, 0, 51, 66).Zone(Tiles, 60, 40, 88, 48).Zone(Paving, 0, 42, 47, 47)
-            .Put("halle", 23, 54, 0, "forum")
+            .Put("halle", 23, 54, 0, "forum").Put("portique_yougou", 23, 47.2f, 0)
+            .Put("mairie_adjame", 24, -4.5f, 180)
             // Quatre rangées d'étals, trois mètres entre chaque.
             .Market(7, 9, 4, 6, "etals_vivres", "etals_pagnes", "etals_telephones")
             .Put("panneau", 48.6f, 31.5f, 90, "marche_adjame")
             // Le viaduc enjambe la rue entre le marché et la mosquée.
             .Viaduct(DeckKind.Road, 6, "pont_marche", -150, 39, 0, -70, 39, 7, 0, 39, 7, 88, 39, 7, 150, 39, 7, 230, 39, 0).Put("parasol", 5, 44, 0).Put("parasol", 12, 44.5f, 30).Put("parasol", 33, 44, 60).Put("parasol", 40, 44.5f, 0)
-            .Put("immeuble_balcons", 5, 58, 0).Put("immeuble_balcons", 41, 58, 0)
+            .Put("immeuble_balcons", 5, 58, 0).Police("Adjamé", 41, 58, 0)
             // Gare routière.
             .Put("quai_gare", 72, 33, 0, "gare_adjame").Put("quai_gare", 72, 11, 180, "utbe")
             .Put("car", 64, 22, 0, "utbe").Put("car", 69, 22, 0, "utbe").Put("car", 74, 22, 180, "utbe").Put("car", 79, 22, 0, "utbe")
@@ -103,7 +107,7 @@ namespace SimsBabi.Core.Online
             .Put("tablee", 65.5f, 5, 0).Put("tablee", 74.5f, 5, 0)
             .Put("vendeuse", 7, 11, 0).Put("vendeur", 19, 16, 180).Put("vendeuse", 30, 21, 0).Put("vendeuse", 40, 31, 180).Put("passant", 13, 23, 90)
             .Put("passante", 25, 40, 200).Put("passant", 66, 28.5f, 170).Put("passante", 76.5f, 14.5f, 20)
-            .Place("Foroum des Marchés", 23, 46).Place("Gare routière", 72, 30).Place("Grande mosquée", 74, 49).Place("Sous le viaduc", 66, 39).Build();
+            .Place("Foroum des Marchés", 23, 45.6f, PlaceUse.EnterShop).Place("Mairie", 24, 3).Place("Gare routière", 72, 30).Place("Grande mosquée", 74, 49).Place("Sous le viaduc", 66, 39).Build();
 
         /// <summary>Le village au bord de la lagune, son débarcadère, les pirogues et le pont au loin.</summary>
         static StreetMap Attecoube() => new Plan("attecoube", 74, 62, 37, 30, Laterite)
@@ -116,7 +120,7 @@ namespace SimsBabi.Core.Online
             .Viaduct(DeckKind.Road, 6, null, 30, 82, 9, 64, 78, 9, 88, 58, 8, 95, 20, 5, 96, -20, 1, 96, -40, 0)
             // Le village.
             .Put("chapelle", 23, 31, 0).Put("cour", 8, 34, 0).Put("cour", 7, 22, 0).Put("cour", 21, 18, 0).Put("cour", 10, 2, 180)
-            .Put("cour", 50, 20, 0).Put("cour", 66, 19, 0).Put("cour", 67, 31, 90).Put("immeuble_balcons", 27, 1.5f, 180).Put("cour", 60, 2, 180)
+            .Put("cour", 50, 20, 0).Put("cour", 66, 19, 0).Put("cour", 67, 31, 90).Police("Attécoubé", 26, 1.5f, 180).Put("mairie_attecoube", 43.5f, 0.5f, 180).Put("cour", 60, 2, 180)
             .Maquis(52, 35, 180, "maquis_lagune").Put("tablee", 45, 38, 0).Put("tablee", 60, 36.5f, 0).Put("gril", 45, 34, -90)
             .Put("etals_vivres", 11, 41.5f, 0).Put("etals_vivres", 23, 41.5f, 0).Put("garbadrome", 42.3f, 15.5f, 0, "garba_50").Put("kiosque", 31, 15, 0, "mandarine").Put("kiosque", 57.5f, 15.5f, 0, "coiffure")
             // La forêt gagne sur les cours.
@@ -124,12 +128,16 @@ namespace SimsBabi.Core.Online
             .Put("palmier_a", 3, 41, 0).Put("palmier_b", 29.5f, 38, 70).Put("palmier_a", 66, 40, 140).Put("palmier_b", 71, 42, 220)
             .Put("woro", 20, 7.4f, -90).Put("gbaka", 52, 10.6f, 90).Put("passage_pieton", 36, 9, 0).Poles(6, 13, 24, 3).Lamps(40, 42.6f, 16, 0, 2)
             .Put("vendeuse", 11, 39.5f, 180).Put("passante", 35, 36, 0).Put("passant", 36, 54, 180).Put("passant", 55.5f, 51, 160).Seated(45, 38).Put("vendeuse", 23, 39.6f, 160)
-            .Place("Gare lagunaire", 36, 46).Place("Village", 25, 23).Place("Maquis Vue sur Lagune", 52, 39.5f).Build();
+            .Place("Gare lagunaire", 36, 46).Place("Village", 25, 23).Place("Mairie", 43.5f, 8).Place("Maquis Vue sur Lagune", 52, 39.5f).Build();
 
         /// <summary>Le boulevard planté, le grand hôtel et son bassin, l'allocodrome, les villas derrière leurs murs.</summary>
-        static StreetMap Cocody() => new Plan("cocody", 150, 66, 32, 24, Grass)
-            .Road(0, 6, 150, 12).Road(0, 14, 150, 20).Zone(Grass, 0, 12, 150, 14).Zone(Paving, 0, 20, 150, 23).Zone(Paving, 0, 4, 150, 6)
+        static StreetMap Cocody() => new Plan("cocody", 200, 66, 32, 24, Grass)
+            .Road(0, 6, 200, 12).Road(0, 14, 200, 20).Zone(Grass, 0, 12, 200, 14).Zone(Paving, 0, 20, 200, 23).Zone(Paving, 0, 4, 200, 6)
             .Road(52, 20, 58, 66).Zone(Tarmac, 52, 12, 58, 14).Zone(Paving, 50, 23, 52, 66).Zone(Paving, 58, 23, 60, 66)
+            // Les galeries de la Riviera et la mairie.
+            .Zone(Tarmac, 154, 23, 196, 34).Zone(Tiles, 152, 34, 198, 37).Put("babi_mall", 175, 45, 0).Put("voiture", 160, 31, 0).Put("voiture", 164, 31, 0).Put("woro", 168, 31, 0).Put("voiture", 183, 31, 0).Put("voiture", 187, 31, 180)
+            .Zone(Tiles, 148, 1, 200, 4).Put("cap_perdu", 160, -5, 180).Put("mairie_cocody", 187, -4, 180).Put("palmier_a", 174.5f, 2.6f, 0).Put("palmier_b", 152.5f, 26, 0).Put("palmier_a", 198, 26, 60)
+            .Put("passante", 178, 35.5f, 190).Put("passant", 166, 2.5f, 20).Put("taxi", 172, 18.6f, 90).Put("voiture", 182, 7.4f, -90).Put("passage_pieton", 176, 9, 0).Put("passage_pieton", 176, 17, 0)
             // Le grand hôtel.
             .Zone(Tiles, 6, 23, 48, 44).Zone(Pool, 15, 28, 39, 36).Zone(Water, 0, 60, 50, 66)
             .Put("hotel", 27, 52, 0, "hotel_ivoiro").Put("pont_haubans", 10, 92, 12)
@@ -143,31 +151,33 @@ namespace SimsBabi.Core.Online
             .Zone(Tarmac, 106, 20, 134, 66).Zone(Paving, 103, 23, 106, 66).Zone(Paving, 134, 23, 137, 66).Put("peage", 120, 46, 0, "peage")
             .Put("voiture", 112.6f, 39, 0).Put("taxi", 117.6f, 41, 0).Put("gbaka", 122.4f, 51, 180).Put("voiture", 127.4f, 53, 180).Put("woro", 122.4f, 58, 180).Put("portique", 120, 27, 0, "pont_3")
             // L'échangeur en chantier au-dessus du boulevard.
-            .Viaduct(DeckKind.Closed, 6.5f, null, 92, 13, 7, 104, 13, 7, 116, 13, 7).Viaduct(DeckKind.Closed, 6.5f, null, 136, 13, 7, 160, 13, 7, 230, 13, 0)
+            .Viaduct(DeckKind.Closed, 6.5f, null, 92, 13, 7, 104, 13, 7, 116, 13, 7).Viaduct(DeckKind.Closed, 6.5f, null, 136, 13, 7, 147, 13, 7)
             .Put("grue", 126, 1.8f, 0).Put("panneau", 109, 21.6f, 0, "travaux")
             .Put("maison_a", 98, 32, -90).Put("maison_n", 98, 48, -90).Put("maison_s", 143, 32, 90).Put("maison_e", 143, 48, 90).Put("arbre", 97, 58, 0).Put("arbre", 143, 60, 40).Put("vendeuse", 109.5f, 36, 90).Put("passant", 104.5f, 30, 180)
             // Université et villas.
             .Put("universite", 76, 58, 0, "universite").Put("arbre", 64, 47, 0).Put("arbre", 88, 47, 80).Put("banc", 70, 48, 0).Put("banc", 82, 48, 0)
-            .Put("maison_n", 13, -4, 180).Put("maison_s", 32, -3, 180).Put("maison_a", 64, -3, 180).Put("maison_n", 82, -4, 180)
+            .Put("maison_n", 13, -4, 180).Put("maison_s", 32, -3, 180).Put("maison_a", 64, -3, 180).Police("Cocody", 82, -4, 180)
             .Fence(2, 2.6f, 5).Fence(61, 2.6f, 3).Put("affiche", 53.5f, 1.8f, 180, "pub_mandarine")
             .Put("palmier_b", 8, 13, 0).Put("palmier_a", 20, 13, 90).Put("palmier_b", 32, 13, 180).Put("palmier_a", 44, 13, 30).Put("palmier_b", 66, 13, 0).Put("palmier_a", 78, 13, 70).Put("palmier_b", 88, 13, 140)
             .Put("voiture", 14, 18.6f, 90).Put("woro", 70, 18.6f, 90).Put("taxi", 40, 7.4f, -90).Put("voiture", 80, 7.4f, -90).Put("voiture", 56.5f, 50, 180).Put("woro", 53.5f, 36, 0)
             .Put("passage_pieton", 48, 9, 0).Put("passage_pieton", 48, 17, 0).Put("passage_pieton", 55, 25, 90).Lamps(14, 21.5f, 24, 0, 2).Lamps(70, 21.5f, 14, 0, 2)
             .Put("vendeuse", 68, 38, 0).Put("vendeuse", 78, 38, 0).Put("vendeur", 86.3f, 34, 90).Seated(71, 34).Seated(76, 34).Seated(73.5f, 28).Put("passante", 24, 25, 200).Put("passant", 74, 50, 160)
-            .Place("Hôtel Ivoiro", 27, 42).Place("Allokodrome", 74, 31).Place("Université", 76, 51).Place("Péage du 3e pont", 104.5f, 44).Build();
+            .Place("Hôtel Ivoiro", 27, 42).Place("Allokodrome", 74, 31).Place("Université", 76, 51).Place("Babi Mall", 175, 36).Place("Cap Perdu", 160, 2.5f).Place("Mairie", 187, 2.5f).Place("Péage du 3e pont", 104.5f, 44).Build();
 
         /// <summary>Les affaires : deux avenues, la pyramide, la cathédrale, les tours et leurs parvis.</summary>
         static StreetMap Plateau() => new Plan("plateau", 96, 100, 39, 24, Paving)
             .Road(0, 28, 96, 36).Road(43, 0, 51, 90).Road(0, 77, 96, 84).Zone(Water, 0, 90, 96, 100).Zone(Grass, 54, 40, 92, 48).Zone(Tiles, 4, 39, 40, 44).Zone(Tiles, 4, 14, 40, 25).Zone(Tiles, 66, 40, 72, 52)
-            .Put("pyramide", 21, 57, 0, "piramyde").Put("cathedrale", 71, 60, 0)
+            .Put("pyramide", 21, 57, 0, "piramyde").Put("cathedrale", 70, 57, 0).Put("mairie_plateau", 66, 71, 180).Police("Plateau", 89.9f, 70, 180)
             // Le premier pont, route en haut et train en bas ; les voies sur berge enjambent son entrée.
             .Viaduct(DeckKind.Rail, 9, "pont_1", 47, 90, 0, 47, 130, 7.5f, 47, 200, 7.5f, 47, 290, 7.5f)
             .Viaduct(DeckKind.Road, 7, "pont_2", -150, 93.5f, 8, -40, 93.5f, 8, 30, 93.5f, 8, 74, 95, 8, 104, 116, 8, 112, 170, 8, 112, 290, 8)
             .Put("palmier_a", 8, 87, 0).Put("palmier_a", 24, 87, 60).Put("palmier_a", 60, 87, 120).Put("palmier_a", 84, 87, 30).Put("banc", 16, 87.5f, 180).Put("banc", 34, 87.5f, 180).Put("banc", 72, 87.5f, 180).Put("taxi", 20, 78.6f, -90).Put("voiture", 70, 82.4f, 90).Put("passante", 38, 86, 10).Lamps(12, 85, 24, 0, 2).Put("passage_pieton", 40, 80.5f, 0)
-            .Put("tour_cuivre", 12, 7, 180).Put("tour_c", 31, 5, 180).Put("tour_a", 64, 14, 180).Put("tour_cuivre", 84, 13, 180, "banque")
-            .Put("arbre", 7, 41, 0).Put("arbre", 57, 44, 0).Put("arbre", 88, 44, 120).Put("arbre", 62, 41.5f, 40).Put("arbre", 80, 41.5f, 60)
+            .Put("tour_postel", 11.5f, 5, 180).Put("tour_quadrillee", 31, 6, 180).Put("tour_nervures", 64, 14, 180).Put("siege_banque", 84, 13, 180).Put("tour_miroir", 90.5f, 53, 90)
+            // La cité administrative et la tour géante ferment l'avenue.
+            .Put("tour_f", 47, -44, 180).Put("cite_jaune", 14, -26, 180).Put("cite_jaune", -6, -30, 180).Put("cite_brique", 76, -24, 180).Put("cite_montants", 22, -56, 180).Put("cite_montants", 98, -34, 180)
+            .Put("arbre", 7, 41, 0).Put("arbre", 57, 44, 0).Put("arbre", 83, 45, 120).Put("arbre", 62, 41.5f, 40).Put("arbre", 80, 41.5f, 60)
             .Put("arbre", 8, 26, 0).Put("arbre", 24, 26, 45).Put("arbre", 56, 26, 0).Put("arbre", 74, 26, 10).Put("arbre", 91, 26, 99)
-            .Put("banc", 13, 41.5f, 0).Put("banc", 29, 41.5f, 0).Put("banc", 12, 21, 0).Put("banc", 28, 22, 0).Put("banc", 60, 50, 90)
+            .Put("banc", 13, 41.5f, 0).Put("banc", 29, 41.5f, 0).Put("banc", 12, 21, 0).Put("banc", 28, 22, 0).Put("banc", 55, 50, 90)
             .Put("kiosque", 54.5f, 38.5f, 0, "cafe").Put("garbadrome", 39, 40.5f, 90, "garba_deluxe").Put("kiosque", 34, 18, 0, "journaux").Put("panneau", 76, 41, 0, "cathedrale")
             .Put("tablee", 33, 42, 0).Put("tablee", 25, 42, 0)
             .Put("affiche", 54.5f, 24, 0, "pub_vague").Put("monument", 20, 19, 0)
@@ -175,7 +185,7 @@ namespace SimsBabi.Core.Online
             .Put("passage_pieton", 40.5f, 32, 0).Put("passage_pieton", 53.5f, 32, 0).Put("passage_pieton", 47, 25.5f, 90).Put("passage_pieton", 47, 38.5f, 90)
             .Lamps(5, 37.5f, 15, 0, 3).Lamps(60, 37.5f, 15, 0, 3).Lamps(5, 26.8f, 15, 0, 3)
             .Put("passant", 34, 38, 90).Put("passante", 56, 40.5f, 210).Put("passant", 20, 24, 170).Put("assis", 13, 41.5f, 0).Put("vendeur", 35.5f, 40.5f, 90).Put("passante", 69, 47, 180)
-            .Place("La Piramyde", 21, 42).Place("Cathédrale", 69, 50).Place("Parvis des tours", 26, 21).Place("Les deux ponts", 38, 87).Build();
+            .Place("La Piramyde", 21, 42).Place("Cathédrale", 67, 46).Place("Parvis des tours", 26, 21).Place("Mairie", 66, 76.4f).Place("Les deux ponts", 38, 87).Build();
 
         /// <summary>Le damier des rues numérotées, le marché couvert, la Rue 12 et la scène au bord de l'eau.</summary>
         static StreetMap Treichville() => new Plan("treichville", 144, 76, 28, 17, Paving)
@@ -194,8 +204,8 @@ namespace SimsBabi.Core.Online
             .Put("halle", 42, 41, 0, "marche_treich").Put("etals_pagnes", 31, 28, 0).Put("etals_vivres", 42, 28, 0).Put("etals_pagnes", 53, 28, 0)
             .Put("parasol", 28, 33, 0).Put("parasol", 34, 32.6f, 20).Put("parasol", 39, 33, 50).Put("parasol", 48, 32.6f, 0).Put("parasol", 56, 33, 30)
             // Vieux immeubles à balcons.
-            .Put("immeuble_balcons", 8, 30, 0).Put("immeuble_balcons", 8, 42, 180).Put("immeuble_balcons", 9, 11, 180).Put("immeuble_balcons", 34, 5, 180).Put("immeuble_balcons", 50, 5, 180)
-            .Put("immeuble_balcons", 78, 30, 0).Put("immeuble_balcons", 78, 8, 180)
+            .Put("immeuble_balcons", 8, 30, 0).Put("immeuble_balcons", 8, 42, 180).Put("immeuble_balcons", 9, 11, 180).Put("mairie_treichville", 40, 3.5f, 180).Put("boutique_boulangerie", 55, 4.5f, 180)
+            .Police("Treichville", 78, 30, 0).Put("immeuble_balcons", 78, 8, 180)
             .Put("mosquee_carree", 80, 41, 0)
             // Rue 12.
             .Maquis(37, 13, 180, "le_12_bar").Put("tablee", 45, 15, 0).Put("tablee", 49, 13.5f, 0).Put("gril", 55, 15.5f, 0).Put("garbadrome", 69, 13, 180, "garba_choco")
@@ -209,23 +219,23 @@ namespace SimsBabi.Core.Online
             .Lamps(27, 25.5f, 15, 0, 3).Lamps(8, 56, 20, 0, 3).Poles(16.5f, 8, 0, 2, 24)
             .Put("vendeuse", 31, 30, 180).Put("vendeuse", 42, 30, 180).Put("vendeuse", 53, 30, 180).Put("passant", 37, 34.2f, 90).Put("passante", 25.5f, 31, 180).Seated(45, 15)
             .Put("danseuse", 36, 16.6f, 180).Put("assis", 79, 58, 180).Put("passante", 40, 57, 0)
-            .Place("Grand marché", 42, 33).Place("Rue 12", 41, 17).Place("Palais de la Kulture", 79, 60).Place("Échangeur de l'Amitié", 118, 36).Build();
+            .Place("Grand marché", 42, 33).Place("Rue 12", 41, 17).Place("Mairie", 48, 9.3f).Place("Palais de la Kulture", 79, 60).Place("Échangeur de l'Amitié", 118, 36).Build();
 
         /// <summary>Le grand boulevard et ses galeries marchandes, puis la rue des restos de la Zone 4.</summary>
         static StreetMap Marcory() => new Plan("marcory", 156, 62, 46, 23, Paving)
             .Road(0, 4, 156, 10).Road(0, 12, 156, 18).Zone(Grass, 0, 10, 156, 12).Road(50, 18, 56, 62).Zone(Tarmac, 50, 10, 56, 12)
-            // Kap Soud et son parking.
+            // Cap Sous et son parking.
             .Zone(Tarmac, 6, 22, 44, 34).Zone(Tiles, 4, 34, 48, 38)
-            .Put("centre_commercial", 25, 45, 0, "kap_soud").Put("affiche", 4, 20.5f, 0, "pub_choko")
+            .Put("cap_sous", 26, 46.5f, 0).Put("affiche", 4, 20.5f, 0, "pub_choko")
             .Put("voiture", 10, 30.5f, 0).Put("voiture", 14, 30.5f, 0).Put("woro", 22, 30.5f, 0).Put("voiture", 26, 30.5f, 0).Put("voiture", 34, 30.5f, 180).Put("voiture", 38, 30.5f, 0)
             .Put("voiture", 12, 24.5f, 180).Put("voiture", 20, 24.5f, 180).Put("voiture", 36, 24.5f, 180)
-            .Put("palmier_a", 6, 36, 0).Put("palmier_a", 46, 36, 90).Put("palmier_b", 16, 20.2f, 0).Put("palmier_b", 30, 20.2f, 60)
+            .Put("palmier_a", 6, 36, 0).Put("palmier_a", 46, 36, 90).Put("palmier_b", 12, 20.2f, 0).Put("palmier_b", 45, 20.2f, 60)
             // Zone 4.
             .Zone(Tiles, 56, 24, 62, 58)
             .Put("immeuble_e", 67, 29, 90, "resto_cedre").Put("immeuble_c", 67, 40, 90, "bao_bar").Put("immeuble_e", 67, 52, 90, "boulangerie")
             .Terrace(58.5f, 27, 1, 4f).Put("tablee", 58.5f, 31, 0).Put("tablee", 58.5f, 38, 0).Put("tablee", 58.5f, 42, 0).Put("tablee", 58.5f, 50, 0).Put("tablee", 58.5f, 54, 0)
             .Put("parasol", 61.5f, 34.5f, 0).Put("parasol", 61.5f, 46, 40)
-            .Put("station", 82, 27, 0, "petroleo").Put("centre_commercial", 88, 46, 0, "plece").Put("taxi", 84, 36, 90)
+            .Put("station", 82, 27, 0, "petroleo").Put("la_plasse", 89, 46, 0).Put("taxi", 98, 36, 90)
             // L'échangeur à trois niveaux : le boulevard au sol, les bretelles du pont, et la grande boucle tout en haut.
             .Zone(Grass, 104, 20, 156, 56).Zone(Water, 104, 56, 156, 62).Zone(Paving, 104, 28, 156, 32).Zone(Paving, 126, 32, 130, 56)
             .Viaduct(DeckKind.Road, 13, "pont_3", 128, 52, 7.5f, 128, 90, 7.5f, 128, 180, 7.5f, 128, 290, 7.5f)
@@ -236,13 +246,13 @@ namespace SimsBabi.Core.Online
             .Put("portique", 90, 15, 90, "pont_3").Put("garbadrome", 150.5f, 37, 0, "garba_deluxe").Put("kiosque", 121.5f, 34, 0, "mandarine").Put("tablee", 141, 34.5f, 0).Put("banc", 110, 33, 0).Put("palmier_a", 108, 44, 0).Put("palmier_a", 114, 50, 80).Put("arbre", 152, 48, 0).Put("palmier_b", 142, 52, 30)
             .Put("gbaka", 118, 5.4f, -90).Put("taxi", 134, 16.6f, 90).Put("voiture", 148, 5.4f, -90).Put("passant", 122, 30, 90).Put("vendeur", 144, 33.8f, 0).Put("passante", 126.8f, 41, 180).Seated(141, 34.5f)
             // En face, Marcory populaire.
-            .Put("immeuble_balcons", 10, -3, 180).Put("immeuble_balcons", 26, -3, 180).Put("immeuble_balcons", 42, -3, 180).Put("immeuble_balcons", 66, -3, 180).Put("immeuble_balcons", 84, -3, 180)
-            .Put("kiosque", 34, 1.4f, 180, "mandarine").Put("kiosque", 58, 1.4f, 180, "vague")
+            .Put("immeuble_balcons", 9, -3, 180).Put("mairie_marcory", 26, -3, 180).Put("immeuble_balcons", 43, -3, 180).Put("immeuble_balcons", 66, -3, 180).Put("primo_center", 106, -3.5f, 180).Police("Marcory", 84, -3, 180)
+            .Put("kiosque", 75, 1.4f, 180, "mandarine").Put("kiosque", 58, 1.4f, 180, "vague")
             .Put("palmier_a", 10, 11, 0).Put("palmier_a", 24, 11, 50).Put("palmier_a", 38, 11, 90).Put("palmier_a", 66, 11, 10).Put("palmier_a", 80, 11, 160)
             .Put("voiture", 18, 16.6f, 90).Put("taxi", 74, 16.6f, 90).Put("gbaka", 32, 5.4f, -90).Put("voiture", 86, 5.4f, -90).Put("voiture", 54.5f, 34, 0).Put("taxi", 51.5f, 50, 180)
             .Put("passage_pieton", 47, 15, 0).Put("passage_pieton", 47, 7, 0).Put("passage_pieton", 53, 21.5f, 90).Lamps(8, 19.2f, 18, 0, 3).Lamps(62, 19.2f, 18, 0, 2)
             .Put("passante", 24, 36, 190).Put("passant", 31, 35.5f, 150).Seated(58.5f, 31).Seated(58.5f, 42).Put("vendeur", 78, 33, 200).Put("danseuse", 61, 40, 60).Put("passante", 48, 28, 200)
-            .Place("Kap Soud", 25, 36).Place("Zone 4", 60, 36).Place("Station Pétroléo", 80, 33).Place("L'échangeur", 109, 31.5f).Build();
+            .Place("Cap Sous", 25, 36).Place("La Plasse", 82, 37).Place("Primo Center", 106, 2.8f).Place("Mairie", 26, 2.8f).Place("Zone 4", 60, 36).Place("Station Pétroléo", 80, 33).Place("L'échangeur", 109, 31.5f).Build();
 
         /// <summary>Le Grand Carrefour : place, marché neuf aux bandeaux orange, Djassa et ateliers d'artisans.</summary>
         static StreetMap Koumassi() => new Plan("koumassi", 92, 72, 33, 29, Laterite)
@@ -256,16 +266,16 @@ namespace SimsBabi.Core.Online
             // Le grand marché.
             .Put("halle", 69, 55, 0, "marche_koumassi").Put("etals_vivres", 54, 46.5f, 0).Put("etals_vivres", 84, 46.5f, 0).Put("parasol", 62, 46, 0).Put("parasol", 75, 46, 30).Put("parasol", 51, 53, 0).Put("parasol", 51, 57, 40)
             // Le Djassa.
-            .Put("panneau", 53, 28.5f, 0, "djassa").Market(53, 9, 3, 3, "etals_telephones").Put("kiosque", 83, 25, 0, "mandarine").Put("kiosque", 88, 25, 0, "vague").Put("garbadrome", 86, 12, 90, "garba_50")
+            .Put("panneau", 53, 28.5f, 0, "djassa").Market(53, 9, 3, 3, "etals_telephones").Put("kiosque", 83, 25, 0, "mandarine").Put("kiosque", 88, 25, 0, "vague").Put("garbadrome", 86, 12, 90, "garba_50").Put("tablee", 82, 10, 0).Put("tablee", 82, 14, 0)
             // Les ateliers : on expose dehors.
             .Put("cour", 8, 21, 0, "menuiserie").Put("cour", 22, 21, 0, "tapisserie").Put("bigbed", 5, 14.5f, 0).Put("bigbed", 8.5f, 14.5f, 0).Put("bigbed", 12, 14.5f, 0).Put("table", 5, 11, 0)
             .Put("sofa", 19, 15, 0).Put("sofa", 22, 15, 0).Put("sofa", 25, 15, 0).Put("sofa", 20.5f, 12.5f, 0).Put("sofa", 23.5f, 12.5f, 0)
-            .Put("cour", 10, 4, 180).Put("cour", 25, 4, 180).Put("arbre", 32, 20, 0).Put("arbre", 15, 11, 90)
+            .Police("Koumassi", 10, 4, 180).Put("mairie_koumassi", 26.5f, 3, 180).Put("arbre", 32, 20, 0).Put("arbre", 15, 11, 90)
             .Put("affiche", 33, 27, 0, "pub_mandarine").Put("gbaka", 16, 33.6f, -90).Put("gbaka", 24, 39.4f, 90).Put("taxi", 60, 39.4f, 90).Put("gbaka", 74, 33.6f, -90).Put("woro_vert", 38.6f, 14, 180).Put("taxi", 44.4f, 60, 0)
             .Put("passage_pieton", 35, 36.5f, 0).Put("passage_pieton", 48, 36.5f, 0).Put("passage_pieton", 41.5f, 29.5f, 90).Put("passage_pieton", 41.5f, 43.5f, 90)
             .Lamps(8, 42.2f, 12, 0, 3).Poles(5, 29.4f, 24, 4)
             .Put("vendeur", 63, 12, 180).Put("vendeur", 53, 17.4f, 0).Put("vendeuse", 54, 44.6f, 0).Put("vendeuse", 84, 44.6f, 0).Put("passant", 28, 15, 90).Put("assise", 20, 47, 0).Put("passante", 70, 43, 180).Put("passant", 35, 27.8f, 160)
-            .Place("Place de l'Espoir", 20, 50).Place("Grand marché", 69, 46).Place("Le Djassa", 58, 26).Place("Ateliers", 15, 17).Place("Grand Carrefour", 41, 30).Build();
+            .Place("Place de l'Espoir", 20, 50).Place("Grand marché", 69, 46).Place("Le Djassa", 58, 26).Place("Ateliers", 15, 17).Place("Mairie", 28, 9.5f).Place("Grand Carrefour", 41, 30).Build();
 
         /// <summary>Le front de mer : la route du phare, le sable, les maquis les pieds dans l'eau.</summary>
         static StreetMap PortBouet() => new Plan("port-bouet", 150, 58, 40, 26, Laterite)
@@ -279,11 +289,11 @@ namespace SimsBabi.Core.Online
             .Put("gril", 25, 33, 0).Put("gril", 53, 33, 0).Put("parasol", 30, 41, 0).Put("parasol", 34, 43, 40).Put("parasol", 61, 42, 0).Put("parasol", 66, 44, 60).Put("parasol", 71, 42, 10)
             .Put("pirogue", 82, 43, 30).Put("pirogue", 88, 41, 40).Put("pirogue", 86, 46, 15).Put("pirogue", 4, 45, -20)
             .Put("palmier_a", 4, 28, 0).Put("palmier_b", 9, 26, 40).Put("palmier_a", 28, 27, 100).Put("palmier_b", 34, 30, 200).Put("palmier_a", 56, 27, 10).Put("palmier_b", 61, 31, 160).Put("palmier_a", 84, 28, 70).Put("palmier_b", 90, 32, 0).Put("palmier_a", 78, 38, 120).Put("palmier_b", 62, 37, 50).Put("palmier_a", 31, 36, 20)
-            .Put("kiosque", 24, 7.5f, 180, "mandarine").Put("cour", 10, 5, 180).Put("cour", 38, 5, 180).Put("garbadrome", 51, 7, 180, "garba_50").Put("immeuble_balcons", 64, 4, 180).Put("cour", 80, 5, 180).Put("kiosque", 90, 7.5f, 180, "cafe")
+            .Put("kiosque", 24, 7.5f, 180, "mandarine").Put("cour", 10, 5, 180).Put("mairie_port_bouet", 38, 4.5f, 180).Put("garbadrome", 51, 7, 180, "garba_50").Police("Port-Bouët", 64, 4, 180).Put("boutique_superette", 80, 6, 180).Put("kiosque", 90, 7.5f, 180, "cafe")
             .Put("affiche", 45, 23, 0, "pub_avion").Put("etals_vivres", 90, 25.5f, 0)
             .Put("taxi", 14, 13.4f, -90).Put("gbaka", 34, 17.5f, 90).Put("taxi", 60, 17.5f, 90).Put("woro", 78, 13.4f, -90).Put("passage_pieton", 42, 15.5f, 0).Lamps(12, 21, 22, 0, 4).Poles(6, 10.6f, 24, 4)
             .Seated(14.5f, 39).Seated(42.5f, 39).Seated(47, 39).Put("passante", 58, 45.5f, 20).Put("passant", 70, 46, 340).Put("vendeuse", 90, 27.6f, 180).Put("danseuse", 27, 44, 30).Put("vendeur", 25, 34.8f, 180)
-            .Place("Le phare", 73, 24).Place("Plage", 50, 45).Place("Les Pieds dans l'Eau", 45, 37.5f).Place("Carrefour Akwabaa", 118, 25.5f).Build();
+            .Place("Le phare", 73, 24).Place("Plage", 50, 45).Place("Mairie", 38, 11).Place("Les Pieds dans l'Eau", 45, 37.5f).Place("Carrefour Akwabaa", 118, 25.5f).Build();
 
         /// <summary>L'ancienne capitale : l'allée du palais, le jardin botanique et ses bambous, le petit bourg.</summary>
         static StreetMap Bingerville() => new Plan("bingerville", 88, 70, 42, 16, Grass)
@@ -298,24 +308,111 @@ namespace SimsBabi.Core.Online
             .Put("arbre", 27, 23, 0).Put("arbre", 32, 20, 40).Put("arbre", 4, 24, 0).Put("arbre", 4, 40, 90).Put("fromager", 26, 53, 0).Put("arbre", 5, 55, 10).Put("arbre", 12, 58, 150).Put("banc", 27, 32.5f, 0)
             .Put("buisson", 24, 26, 0).Put("buisson", 30, 26.5f, 30).Put("buisson", 34, 24, 60).Put("buisson", 35, 36, 0).Put("buisson", 20.5f, 37, 0)
             // Le bourg.
-            .Put("maison_a", 82, 22, 90).Put("cour", 82, 34, 90).Put("maison_h", 82, 46, 90).Put("cour", 82, 58, 90).Put("kiosque", 75.5f, 28, 90, "mandarine").Put("garbadrome", 75.5f, 40, 90, "garba_choco").Put("tablee", 74, 52, 0)
-            .Put("maison_k", 10, 1, 180).Put("maison_s", 28, 0, 180).Put("maison_e", 50, 1, 180).Put("maison_n", 74, -1, 180)
+            .Put("maison_a", 82, 22, 90).Put("boutique_boulangerie", 82, 34, 90).Put("maison_h", 82, 46, 90).Put("cour", 82, 58, 90).Put("kiosque", 75.5f, 28, 90, "mandarine").Put("garbadrome", 75.5f, 40, 90, "garba_choco").Put("tablee", 74, 52, 0)
+            .Put("maison_k", 10, 1, 180).Put("mairie_bingerville", 28, 0, 180).Put("maison_e", 50, 1, 180).Police("Bingerville", 74, -1, 180)
             .Put("woro", 20, 7.4f, -90).Put("taxi", 70.5f, 38, 0).Put("voiture", 54, 10.6f, 90).Put("passage_pieton", 42, 9, 0).Poles(8, 13, 24, 4)
             .Put("passante", 41, 28, 180).Put("passant", 16, 34, 0).Put("assis", 50, 28, 0).Put("vendeur", 73.7f, 40, 90).Put("passante", 33, 47, 120).Put("assise", 27, 32.5f, 0)
-            .Place("Palais du Gouverneur", 42, 47).Place("Jardin botanique", 16, 30).Place("Le bourg", 74, 44).Build();
+            .Place("Palais du Gouverneur", 42, 47).Place("Jardin botanique", 16, 30).Place("Le bourg", 74, 44).Place("Mairie", 28, 9).Build();
+
+        /// <summary>
+        /// L'intérieur d'un commissariat : l'accueil où l'on porte plainte, les bureaux, l'attente et les cellules de garde à vue.
+        /// Sans toit, pour que la caméra y voie. Disposition plausible : aucune description fiable d'un vrai bâtiment.
+        /// </summary>
+        static StreetMap Station() => new Plan(StreetMap.StationId, 30, 22, 15, 6, Laterite)
+            .Zone(Paving, 0, 0, 30, 3).Zone(Tiles, 3, 3, 27, 19)
+            .Row("mur_interieur", 5, 19, 4, 0, 6, 0).Row("mur_interieur", 3, 5, 0, 4, 4, 90).Row("mur_interieur", 27, 5, 0, 4, 4, 90)
+            .Put("mur_interieur", 5, 3, 0).Put("mur_interieur", 9, 3, 0).Put("mur_interieur", 21, 3, 0).Put("mur_interieur", 25, 3, 0)
+            .Put("guichet", 11, 14, 0).Put("bureau_plaintes", 5.5f, 16.5f, 0).Put("bureau_plaintes", 16.5f, 16.5f, 0)
+            .Put("banc", 4.2f, 7, -90).Put("banc", 4.2f, 10, -90).Put("assise", 4.3f, 7, -90).Put("assis", 4.3f, 10.3f, -90)
+            .Put("cellule", 25, 15.5f, 90).Put("cellule", 25, 11, 90).Put("cellule", 25, 6.5f, 90).Put("passant", 25, 15.5f, 90).Put("passant", 25.2f, 11.4f, 60)
+            .Place("Accueil", 11, 12.4f, PlaceUse.Complain).Place("Sortie", 15, 4, PlaceUse.LeaveStation).Build();
+
+        /// <summary>
+        /// L'intérieur de Galaxie Yop : une galerie, le supermarché Tombola au fond, Kiabien et Hugo Stagiaire. Les autres boutiques ont leur rideau baissé.
+        /// Sans toit ni bandeau au-dessus de l'entrée, pour que la caméra y voie.
+        /// </summary>
+        static StreetMap GalaxieYop() => new Plan("galaxie_yop", 52, 36, 22, 6.5f, Paving)
+            .Zone(Tiles, 2, 2, 50, 34)
+            .Row("mur_magasin", 4, 2, 4, 0, 4, 180).Row("mur_magasin", 28, 2, 4, 0, 6, 180).Put("porte_galerie", 22, 2, 0)
+            .Row("mur_magasin", 2, 4, 0, 4, 8, -90).Row("mur_magasin", 50, 4, 0, 4, 8, 90).Row("mur_magasin", 4, 34, 4, 0, 12, 0)
+            .Shut("vitrine_burger", "Burger Roitelet", 3, 6, -90).Shut("vitrine_kebab", "Irréel Kebab", 3, 12, -90)
+            .Shut("vitrine_cinema", "Modestic", 49, 6, 90).Shut("vitrine_jeux", "Paradis Pixel", 49, 12, 90)
+            .Store("boutique_kiabien", "Kiabien", 6, 16.5f, 0).Store("boutique_hugo", "Hugo Stagiaire", 38, 16.5f, 0).Shut("vitrine_clinique", "Clinique Ça Va Aller", 46, 16.5f, 0).Put("mur_magasin", 42, 16.9f, 0)
+            .Put("banc", 14, 10, 0).Put("banc", 30, 10, 0).Put("bac_plante", 17, 10, 0).Put("bac_plante", 27, 10, 0).Put("bac_plante", 11, 10, 0).Put("bac_plante", 33, 10, 0).Put("banc", 40, 10, 0).Put("bac_plante", 43, 10, 0)
+            .Put("assise", 14.4f, 10, 0).Put("passant", 34.5f, 7, 60)
+            // Le supermarché.
+            .Put("totem_tombola", 10.2f, 16, 0).Put("totem_tombola", 33.8f, 16, 0).Put("caddies", 28, 17.5f, 0)
+            .Till("caisse", 13, 19.5f).Till("caisse", 18, 19.5f).Put("caisse_fermee", 31, 19.5f, 0)
+            .Shelf("rayon_epicerie", "epicerie", 8, 24).Shelf("rayon_epicerie", "epicerie", 17, 24).Shelf("rayon_hygiene", "hygiene", 27, 24).Shelf("rayon_menage", "menage", 36, 24).Shelf("rayon_hygiene", "hygiene", 45, 24)
+            .Shelf("etal_frais", "frais", 8, 28.3f).Shelf("etal_frais", "frais", 17, 28.3f).Shelf("rayon_boissons", "boissons", 27, 28.3f).Shelf("rayon_boissons", "boissons", 36, 28.3f).Shelf("rayon_epicerie", "epicerie", 45, 28.3f)
+            .Shelf("frigo_mural", "frais", 8, 33.1f).Shelf("frigo_mural", "frais", 15, 33.1f).Shelf("frigo_mural", "boissons", 29, 33.1f).Shelf("frigo_mural", "boissons", 36, 33.1f).Shelf("frigo_mural", "frais", 45, 33.1f)
+            .Put("enseigne_tombola", 22, 33.6f, 0).Put("passante", 23.6f, 28.6f, 100).Put("passant", 32, 26.3f, 0)
+            .Place("Sortie", 22, 3.6f, PlaceUse.LeaveShop).Build();
+
+        /// <summary>La mode de tous les jours : portants au milieu, murs pleins, cabines au fond.</summary>
+        static StreetMap Kiabien() => new Plan("kiabien", 28, 20, 14, 5.5f, Paving)
+            .Zone(Tiles, 2, 2, 26, 18)
+            .Row("mur_magasin", 4, 2, 4, 0, 2, 180).Row("mur_magasin", 20, 2, 4, 0, 2, 180).Put("porte_galerie", 14, 2, 0)
+            .Row("mur_magasin", 2, 4, 0, 4, 4, -90).Row("mur_magasin", 26, 4, 0, 4, 4, 90).Row("mur_magasin", 4, 18, 4, 0, 6, 0)
+            .Shelf("mur_hauts", "k_hauts", 5, 17.4f).Shelf("mur_hauts", "k_hauts", 9.2f, 17.4f).Shelf("mur_bas", "k_bas", 13.4f, 17.4f).Shelf("mur_bas", "k_bas", 17.6f, 17.4f).Put("cabines", 23, 17.1f, 0)
+            .Shelf("mur_chaussures", "k_chaussures", 2.6f, 7, -90).Shelf("mur_chaussures", "k_chaussures", 2.6f, 11.2f, -90).Shelf("mur_bas", "k_bas", 25.4f, 12, 90)
+            .Shelf("portant_hauts", "k_hauts", 8, 12.4f).Shelf("portant_hauts", "k_hauts", 8, 8.6f).Shelf("portant_bas", "k_bas", 19.6f, 12.4f).Shelf("table_pulls", "k_hauts", 14, 12.4f)
+            .Put("mannequins", 14, 8.6f, 0).Till("comptoir_kiabien", 21.5f, 6)
+            .Put("passante", 11.4f, 14.6f, 0).Put("bac_plante", 3.4f, 3.4f, 0).Put("bac_plante", 24.6f, 3.4f, 0)
+            .Place("Sortie", 14, 3.6f, PlaceUse.LeaveShop).Build();
+
+        /// <summary>Le luxe : peu de pièces, du bois sombre, des fauteuils pour attendre.</summary>
+        static StreetMap HugoStagiaire() => new Plan("hugo_stagiaire", 20, 16, 10, 5, Paving)
+            .Zone(Wood, 2, 2, 18, 14)
+            .Put("mur_magasin", 4, 2, 180).Put("mur_magasin", 16, 2, 180).Put("porte_galerie", 10, 2, 0)
+            .Row("mur_magasin", 2, 4, 0, 4, 3, -90).Row("mur_magasin", 18, 4, 0, 4, 3, 90).Row("mur_magasin", 4, 14, 4, 0, 4, 0)
+            .Shelf("luxe_costumes", "h_hauts", 4.6f, 13.4f).Shelf("luxe_costumes", "h_hauts", 8.8f, 13.4f).Put("luxe_cabines", 14, 13.1f, 0)
+            .Shelf("luxe_chaussures", "h_chaussures", 2.6f, 7.5f, -90).Shelf("luxe_pantalons", "h_bas", 17.4f, 9.4f, 90)
+            .Put("luxe_mannequins", 10, 9.4f, 0).Put("table_luxe", 6, 9.4f, 0).Put("fauteuil_luxe", 13.4f, 10, 90).Put("fauteuil_luxe", 13.4f, 8.6f, 90)
+            .Till("comptoir_hugo", 15.1f, 5.4f).Put("bac_plante", 3.4f, 3.4f, 0)
+            .Place("Sortie", 10, 3.6f, PlaceUse.LeaveShop).Build();
+
+        /// <summary>
+        /// Une friperie : clôture de tôle, terre battue, balles ouvertes et tas où l'on fouille. Adjamé et Yopougon ont le même marché, en miroir.
+        /// Sources dans Docs/RECHERCHES.md.
+        /// </summary>
+        static StreetMap Thrift(string id, string aisle, string gate, bool isMirrored)
+        {
+            const float width = 26f;
+            float At(float x) => isMirrored ? width - x : x;
+            return new Plan(id, (int)width, 20, 13, 5, Laterite)
+                .Zone(Paving, 10, 0, 16, 2)
+                .Put("mur_tole", 4, 2, 180).Put("mur_tole", 8, 2, 180).Put("mur_tole", 18, 2, 180).Put("mur_tole", 22, 2, 180).Put(gate, 13, 2, 0)
+                .Row("mur_tole", 2, 4, 0, 4, 4, -90).Row("mur_tole", 24, 4, 0, 4, 4, 90).Row("mur_tole", 4, 18, 4, 0, 5, 0)
+                .Shelf("etal_friperie", aisle + "_hauts", At(5.2f), 17).Shelf("etal_friperie", aisle + "_hauts", At(10.6f), 17).Shelf("etal_friperie", aisle + "_bas", At(16), 17)
+                .Put("balles_friperie", At(21.3f), 16.6f, 0)
+                .Shelf("tas_friperie", aisle + "_hauts", At(6.5f), 11.6f).Shelf("tas_friperie", aisle + "_bas", At(13), 11.6f).Shelf("chaussures_friperie", aisle + "_chaussures", At(19.8f), 11.4f)
+                .Till("table_friperie", At(isMirrored ? 7 : 6.5f), 6)
+                .Put("parasol", At(4.2f), 8.4f, 0).Put("vendeur", At(9.8f), 12.6f, 0).Put("passante", At(8.6f), 14.6f, 0).Put("passant", At(16.4f), 9, 120)
+                .Place("Sortie", 13, 3.4f, PlaceUse.LeaveShop).Build();
+        }
+
+        /// <summary>
+        /// La prison : deux blocs de cellules autour d'une cour. Jardin, couture, cuisine et gilets orange viennent d'articles
+        /// (Docs/RECHERCHES.md) ; la menuiserie, le terrain de football et les cours sont plausibles. On n'y habite pas.
+        /// </summary>
+        static StreetMap Prison() => new Plan(StreetMap.PrisonId, 64, 44, 32, 10, Laterite)
+            .Zone(Paving, 2, 2, 62, 42).Zone(Laterite, 6, 7, 26, 28).Zone(Tiles, 42, 6, 61, 16).Zone(Grass, 42, 18, 61, 30)
+            .Row("mur_prison", 7, 2, 10, 0, 2, 0).Put("mur_prison", 21, 2, 0).Put("mur_prison", 43, 2, 0).Row("mur_prison", 47, 2, 10, 0, 2, 0)
+            .Row("mur_prison", 7, 42, 10, 0, 6, 180).Row("mur_prison", 2, 7, 0, 10, 4, 90).Row("mur_prison", 62, 7, 0, 10, 4, -90)
+            .Put("prison_porte", 32, 1, 0).Put("mirador", 5, 5, 180).Put("mirador", 59, 5, 180)
+            .Put("bloc_cellules", 17, 37, 0).Put("bloc_cellules", 47, 37, 0).Put("batiment_prison", 32, 52, 0)
+            .Put("but", 16, 8, 180).Put("but", 16, 27, 0).Put("douches", 32, 40, 0)
+            .Put("etabli", 46, 12, 0).Put("etabli", 50, 12, 0).Put("table_couture", 54.5f, 12, 0).Put("table_couture", 58, 12, 0)
+            .Put("potager", 47, 21, 0).Put("potager", 55, 21, 0).Put("potager", 47, 26, 0).Put("potager", 55, 26, 0)
+            .Put("cantine", 34, 29, 0).Put("table", 31, 22, 0).Put("banc", 31, 20.4f, 180).Put("banc", 31, 23.6f, 0).Put("table", 37, 22, 0).Put("banc", 37, 20.4f, 180).Put("banc", 37, 23.6f, 0)
+            .Put("arbre", 36, 15, 0).Put("banc", 33, 15.5f, 0).Put("banc", 39, 15.5f, 0)
+            .Lamps(28, 8, 12, 0, 2).Lamps(8, 31, 48, 0, 2)
+            .Activity("menuiserie", 46, 10.8f, 0, 1).Activity("menuiserie", 50, 10.8f, 0, 1).Activity("couture", 54.5f, 10.9f, 0, 1).Activity("couture", 58, 10.9f, 0, 1)
+            .Activity("potager", 47, 23.5f, 0, 1).Activity("potager", 55, 23.5f, 0, -1).Activity("football", 16, 15, 0, 1).Activity("football", 13, 20, 1, 0)
+            .Activity("cantine", 34, 27.2f, 0, 1).Activity("douche", 32, 38.5f, 0, 1).Activity("lecture", 33, 14, 1, 0).Activity("causerie", 39, 14, -1, 0).Build();
 
         /// <summary>Petit vocabulaire pour écrire un plan à la suite.</summary>
-        /// <summary>La cour de la prison : des murs, des bancs, un atelier. Ce n'est pas une commune, on n'y habite pas.</summary>
-        static StreetMap Prison() => new Plan(StreetMap.PrisonId, 44, 34, 22, 15, Laterite)
-            .Zone(Paving, 2, 2, 42, 32).Zone(Tiles, 28, 20, 42, 32)
-            .Fence(2, 2, 4).Fence(2, 32, 4)
-            .Put("cloture", 2, 7, 90).Put("cloture", 2, 17, 90).Put("cloture", 2, 27, 90).Put("cloture", 42, 7, 90).Put("cloture", 42, 17, 90).Put("cloture", 42, 27, 90)
-            .Put("immeuble_balcons", 12, 38, 0).Put("immeuble_balcons", 30, 38, 0)
-            .Put("table", 10, 11, 0).Put("banc", 10, 9.4f, 180).Put("banc", 10, 12.6f, 0).Put("table", 16, 18, 0).Put("banc", 16, 16.4f, 180).Put("banc", 16, 19.6f, 0)
-            .Put("banc", 24, 6, 0).Put("banc", 32, 6, 0).Put("banc", 24, 27, 180).Put("table", 32, 26, 0).Put("table", 37, 26, 0)
-            .Lamps(5, 4.5f, 34, 0, 2).Lamps(5, 29.5f, 34, 0, 2)
-            .Place("Cour", 22, 16).Place("Atelier", 34, 23).Build();
-
         sealed class Plan
         {
             readonly string communeId;
@@ -411,6 +508,69 @@ namespace SimsBabi.Core.Online
             public Plan Place(string name, float x, float y)
             {
                 places.Add(new StreetPlace { Name = name, Entrance = new MapPoint(x, y) });
+                return this;
+            }
+
+            public Plan Place(string name, float x, float y, PlaceUse use)
+            {
+                Place(name, x, y);
+                places[places.Count - 1].Use = use;
+                return this;
+            }
+
+            /// <summary>Un endroit de la prison où l'on s'occupe, tourné vers (faceX, faceY).</summary>
+            public Plan Activity(string id, float x, float y, float faceX, float faceY)
+            {
+                PrisonActivity activity = PrisonActivity.Find(id);
+                Place(activity.Name, x, y, PlaceUse.PrisonActivity);
+                places[places.Count - 1].Activity = activity;
+                places[places.Count - 1].Facing = new MapPoint(faceX, faceY);
+                return this;
+            }
+
+            /// <summary>Un bâtiment dans lequel on entre, et sa porte au milieu de la façade.</summary>
+            public Plan Entry(string model, string name, PlaceUse use, float x, float y, float yaw)
+            {
+                double angle = yaw * Math.PI / 180;
+                const float step = 5.2f;
+                return Put(model, x, y, yaw).Place(name, x - step * (float)Math.Sin(angle), y - step * (float)Math.Cos(angle), use);
+            }
+
+            /// <summary>Une boutique au rideau baissé, qui dit qu'elle ouvrira plus tard.</summary>
+            public Plan Shut(string model, string name, float x, float y, float yaw)
+            {
+                double angle = yaw * Math.PI / 180;
+                const float step = 1.6f;
+                return Put(model, x, y, yaw).Place(name, x - step * (float)Math.Sin(angle), y - step * (float)Math.Cos(angle), PlaceUse.Closed);
+            }
+
+            /// <summary>Une boutique de la galerie, dans laquelle on entre.</summary>
+            public Plan Store(string model, string name, float x, float y, float yaw)
+            {
+                Shut(model, name, x, y, yaw);
+                places[places.Count - 1].Use = PlaceUse.EnterShop;
+                return this;
+            }
+
+            /// <summary>Un rayon, servi par devant.</summary>
+            public Plan Shelf(string model, string aisle, float x, float y, float yaw = 0f)
+            {
+                double angle = yaw * Math.PI / 180;
+                const float step = 1.7f;
+                Put(model, x, y, yaw).Place("Rayon", x - step * (float)Math.Sin(angle), y - step * (float)Math.Cos(angle), PlaceUse.Shelf);
+                places[places.Count - 1].AisleId = aisle;
+                return this;
+            }
+
+            /// <summary>Une caisse : le client à gauche du tapis, le vendeur à droite.</summary>
+            public Plan Till(string model, float x, float y) => Put(model, x, y, 0).Place("Caisse", x - 1.6f, y, PlaceUse.Checkout);
+
+            public Plan Police(string commune, float x, float y, float yaw) =>
+                Entry("commissariat", StreetMap.StationName(commune), PlaceUse.EnterStation, x, y, yaw);
+
+            public Plan Row(string model, float x, float y, float stepX, float stepY, int count, float yaw)
+            {
+                for (int i = 0; i < count; i++) Put(model, x + i * stepX, y + i * stepY, yaw);
                 return this;
             }
 

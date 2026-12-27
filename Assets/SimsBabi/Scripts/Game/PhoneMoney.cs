@@ -106,12 +106,7 @@ namespace SimsBabi.Game
             Ui.Label(page, new Rect(Pad + 6f, y, Column, 40f), "Recevoir mon salaire", Ui.Body);
             Ui.Tab(page, new Rect(Pad, y + 48f, half, Ui.Touch), "En liquide", !Wave.GetsSalary, () => client.Do(ActionKind.ChooseSalary, "", 0));
             Ui.Tab(page, new Rect(Pad + half + 10f, y + 48f, half, Ui.Touch), "La Vague", Wave.GetsSalary, () => client.Do(ActionKind.ChooseSalary, "", 1));
-            y += 176f;
-            Ui.Label(page, new Rect(Pad + 6f, y, Column, 40f), "Plafond du mois", Ui.Body);
-            Ui.Bar(page, new Rect(Pad + 6f, y + 52f, Column - 12f, 22f), 1f - Wave.CeilingLeft / (float)Wave.Ceiling, ColorOf("vague"));
-            Ui.Label(page, new Rect(Pad + 6f, y + 82f, Column, 40f), $"Reste {Ui.Money(Wave.CeilingLeft)}", Ui.Small, Ui.Muted);
-            Ui.Label(page, new Rect(Pad + 6f, y + 130f, Column, 140f),
-                Wave.IsVerified ? "Compte vérifié." : $"Fais vérifier ton compte dans une agence : le plafond passe à {Ui.Money(Wave.VerifiedCeiling)}.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
+            Ui.Label(page, new Rect(Pad + 6f, y + 164f, Column, 180f), $"Ton compte n'a pas de plafond. En liquide, tu portes {Ui.Money(World.CashLimit)} au plus : le reste arrive ici.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
             // Cette ligne n'apparaît qu'à ceux qui ont de l'argent à cacher.
             if (world.DirtyMoney == 0 && !Wave.HasFront) return;
             Ui.Button(page, new Rect(Pad, Height - 2f * Edge - StatusHeight - Ui.Touch - 20f, Column, Ui.Touch), "Numéro masqué", Ui.Card, () => Go(ShowLaundering), Ui.Body, "alerte");
@@ -164,7 +159,7 @@ namespace SimsBabi.Game
                 {
                     long value = get();
                     value = key == "<" ? value / 10 : key == "000" ? value * 1000 : value * 10 + int.Parse(key);
-                    if (value > Wave.VerifiedCeiling) return;
+                    if (value > 999999999) return;
                     set((int)value);
                     shown.text = Ui.Money((int)value);
                 }, Ui.Heading, key == "<" ? "precedent" : null);

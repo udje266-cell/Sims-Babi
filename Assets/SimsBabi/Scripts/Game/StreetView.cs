@@ -30,6 +30,7 @@ namespace SimsBabi.Game
         StreetMap map;
 
         public string CommuneId => map.CommuneId;
+        public bool Shows(StreetMap street) => map == street;
 
         public void Initialize(StreetMap street, Shapes sharedShapes)
         {

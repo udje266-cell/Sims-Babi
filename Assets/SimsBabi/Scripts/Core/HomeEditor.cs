@@ -338,8 +338,7 @@ namespace SimsBabi.Core
 
         void Refund(Payment paid)
         {
-            Money += paid.Cash;
-            DirtyMoney += paid.Dirty;
+            TakeBack(paid.Cash, paid.Dirty);
             if (paid.Wave > 0) Wave.Refund(paid.Wave, "Travaux annulés");
         }
 
@@ -445,7 +444,7 @@ namespace SimsBabi.Core
             if (edit.IsSale)
             {
                 // Annuler une vente rend l'argent reçu.
-                if (forward) Money += edit.Item.Definition.ResaleValue;
+                if (forward) Earn(edit.Item.Definition.ResaleValue);
                 else TryPay(edit.Item.Definition.ResaleValue, edit.Item.Definition.Name);
             }
             else if (forward) Pay(edit, edit.Paid.Cash + edit.Paid.Wave);

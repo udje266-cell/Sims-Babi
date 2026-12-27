@@ -13,6 +13,7 @@ import numpy as np
 FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Assets', 'SimsBabi', 'Resources', 'Modeles')
 SKINS = os.path.join(FOLDER, '..', 'Textures', 'Modeles')
 MIN_TRIANGLES = 700
+LIT = {'galaxie_yop.glb'}
 TYPES = {5126: ('<f4', 4), 5123: ('<u2', 2), 5125: ('<u4', 4)}
 WIDTH = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3}
 
@@ -60,6 +61,17 @@ def lighten(path):
     # Une pièce compte si elle est assez grande dans deux directions, ou très longue.
     unit = min(1., whole / 9)
     keep = ((size[:, 1] > .46 * unit) & (size[:, 2] > .62 * unit)) | ((size[:, 2] > 4.5 * unit) & (size[:, 1] > .12 * unit))
+    # Les lettres d'enseigne restent, sinon un mot perd ses I et ses petits traits. On les reconnaît
+    # à leur couleur unie : elles n'occupent presque rien dans la texture.
+    skin = attributes['TEXCOORD_0']
+    first, last = np.full((piece.max() + 1, 2), 1e9), np.full((piece.max() + 1, 2), -1e9)
+    np.minimum.at(first, piece, skin)
+    np.maximum.at(last, piece, skin)
+    flat = (last - first).max(1) < 1e-4
+    keep |= flat & (size[:, 2] > .08)
+    # Un nom écrit en ampoules : sans elles, la façade est muette.
+    if os.path.basename(path) in LIT:
+        keep |= (size[:, 1] > .24) & (size[:, 2] < .6)
     kept = faces[keep[piece[faces[:, 0]]]]
     used, index = np.unique(kept, return_inverse=True)
     index = index.reshape(-1)

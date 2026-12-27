@@ -116,7 +116,7 @@ namespace SimsBabi.Server
         {
             World world = player.Account.World;
             Commune commune = world.City.Find(to);
-            if (commune == null || player.Instance == null || player.District.Commune == Prison) return;
+            if (commune == null || player.Instance == null || !IsOutside(player)) return;
             if (TripOf(player) != null)
             {
                 player.Notify("Termine d'abord ta course ou ta commande en cours.");
@@ -407,6 +407,8 @@ namespace SimsBabi.Server
             SendTrip(trip);
         }
 
+        const int HeldMilliseconds = 20000;
+
         /// <summary>Fait rouler les voitures du jeu, au rythme de l'horloge.</summary>
         void DrivePilots(long now)
         {
@@ -430,6 +432,14 @@ namespace SimsBabi.Server
                 for (; car.Time + Drive.StepMilliseconds <= now; car.Time += Drive.StepMilliseconds)
                 {
                     bool mustBrake = Drive.IsBlockedBy(car.State, car.Model, people);
+                    if (!mustBrake) car.HeldSince = 0;
+                    else if (car.HeldSince == 0) car.HeldSince = car.Time;
+                    // Un joueur immobile sur la chaussée : elle s'efface, sinon la rue se viderait.
+                    if (car.IsTraffic && car.Suspect == null && car.HeldSince > 0 && car.Time - car.HeldSince > HeldMilliseconds)
+                    {
+                        Stop(car);
+                        break;
+                    }
                     float room = RoomAhead(car, out bool isLight);
                     CarState before = car.State;
                     car.Pilot.Advance(ref car.State, car.Model, roads, car.Time, mustBrake, room, isLight);
@@ -843,7 +853,7 @@ namespace SimsBabi.Server
         {
             bool isLocal = service == Service.WoroWoro;
             Commune commune = player.Account.World.City.Find(to);
-            if (!isLocal && commune == null || !Fares.IsStreet(service) || service > Service.Taxi || player.Instance == null || player.Car != null || player.District.Commune == Prison) return;
+            if (!isLocal && commune == null || !Fares.IsStreet(service) || service > Service.Taxi || player.Instance == null || player.Car != null || !IsOutside(player)) return;
             if (commune == player.District.Commune || TripOf(player) != null) return;
             if (isLocal && (!WoroWoro.IsIn(player.District.Commune.Id) || !TryStop(player, to, out _))) return;
             int price = StreetPrice(player, service, to);

@@ -74,7 +74,6 @@ namespace SimsBabi.Core
             get
             {
                 if (!world.Wave.IsOpen) return "Achète d'abord une puce";
-                if (!world.Wave.IsVerified) return "Fais vérifier ton compte en agence";
                 if (world.Wave.IsBlocked) return "Compte bloqué pour vérification";
                 if (world.Law.RecordDaysLeft > 0) return $"Casier judiciaire : encore {world.Law.RecordDaysLeft} jours";
                 return !IsOwned && world.Funds < Price ? $"Il faut {Francs.Of(Price)}" : null;

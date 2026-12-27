@@ -58,9 +58,9 @@ namespace SimsBabi.Core
         [Serializable]
         public sealed class WaveState
         {
-            public bool isOpen, isVerified, getsSalary, hasFront, hasDesk;
+            public bool isOpen, getsSalary, hasFront, hasDesk;
             public int deskServed, deskTrust = 50, deskEarned;
-            public int balance, best, nextId = 1, moved, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
+            public int balance, best, nextId = 1, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
             public double openedAt, blockedUntil;
             public List<WaveEntry> history = new List<WaveEntry>();
         }
@@ -69,7 +69,7 @@ namespace SimsBabi.Core
         [Serializable]
         public sealed class GarageState
         {
-            public bool hasLicence, isLent;
+            public bool hasLicence, isLent, hasMotor;
             public int examStep, mistakes, examSeed, color;
             public string car = "";
 
@@ -103,6 +103,9 @@ namespace SimsBabi.Core
 
         /// <summary>Part du liquide gagnée illégalement.</summary>
         public int dirtyMoney;
+
+        /// <summary>Gagné, mais sans place pour le porter.</summary>
+        public int waitingCash;
         /// <summary>Porte ouverte aux amis, puis lit et douche prêtés.</summary>
         public bool homeOpen = true, lendsBedAndShower;
         /// <summary>Logement acheté et son prix, puis fin du séjour en résidence ou 0 (voir Estate).</summary>
@@ -124,6 +127,13 @@ namespace SimsBabi.Core
         public WaveState wave = new WaveState();
         public GarageState garage = new GarageState();
 
+        /// <summary>Courses pas encore rangées et derniers reçus (voir Bag).</summary>
+        public List<BagItem> bag = new List<BagItem>();
+
+        /// <summary>Vêtements possédés (voir Garment).</summary>
+        public List<string> closet = new List<string>();
+        public List<Receipt> receipts = new List<Receipt>();
+
         /// <summary>Niveau (Education) dans chaque filière, puis la filière en cours, ou -1.</summary>
         public int[] diplomas = new int[StudyField.All.Count];
         public int studyField = -1, lessonsDone;
@@ -136,6 +146,9 @@ namespace SimsBabi.Core
         /// <summary>Recherche et prison (voir Law) ; lastExamDay = dernier concours passé.</summary>
         public int wanted, arrests, recordUntilDay, lastCrimeDay, lastExamDay = -1;
         public float clues;
+
+        /// <summary>Vol subi, et plainte en cours (voir Law).</summary>
+        public int stolen, complaintDay, complaintAmount, lastAccusationDay = -1;
         public double jailUntil;
         public Tontine tontine;
         public float friendship;

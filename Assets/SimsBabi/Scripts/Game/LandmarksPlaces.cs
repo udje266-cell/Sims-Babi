@@ -6,13 +6,6 @@ namespace SimsBabi.Game
     // Les lieux connus. Repères pris sur photos et descriptions : voir Docs/RECHERCHES.md.
     public sealed partial class Landmarks
     {
-        /// <summary>Façade vitrée, grande enseigne, bannières ; accent de couleur propre à chaque galerie.</summary>
-        void DrawMall(StreetProp prop)
-        {
-            Model(prop.Sign == "mall_kosmoss" ? "centre_commercial_violet" : prop.Sign == "plece" ? "centre_commercial_rouge" : "centre_commercial_vert");
-            s.Sign(prop.Sign, 0f, 10f, -6.85f, 7.6f);
-        }
-
         /// <summary>Murs beiges crénelés, grand dôme bleu, minaret unique.</summary>
         void DrawMosque(StreetProp prop) => Model("mosquee");
 
@@ -21,13 +14,6 @@ namespace SimsBabi.Game
 
         /// <summary>La nef en voile qui monte, tirée par les haubans d'une croix géante aux allures de personnage.</summary>
         void DrawCathedral(StreetProp prop) => Model("cathedrale");
-
-        /// <summary>Gradins de béton et brise-soleil qui se resserrent, nervures jusqu'au bloc du sommet.</summary>
-        void DrawPyramid(StreetProp prop)
-        {
-            Model("pyramide");
-            s.Sign(prop.Sign, 0f, 3.8f, -12.95f, 8f);
-        }
 
         void DrawCopperTower(StreetProp prop)
         {
@@ -48,12 +34,6 @@ namespace SimsBabi.Game
         {
             Model("universite");
             s.Sign(prop.Sign, 0f, 7.9f, -2.45f, 7.6f);
-        }
-
-        void DrawTownHall(StreetProp prop)
-        {
-            Model("mairie");
-            s.Sign(prop.Sign, 0f, 6.5f, -4.28f, 5.8f);
         }
 
         void DrawRoundabout(StreetProp prop)

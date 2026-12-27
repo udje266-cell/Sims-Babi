@@ -15,7 +15,10 @@ namespace SimsBabi.Game
         static readonly string[] Tools = { "Pièce", "Mur", "Casser", "Porte", "Fenêtre", "Sol", "Peinture", "Toit", "Escalier", "Ascenseur" };
 
         // En dessous de cette largeur (tablette), les besoins se serrent pour laisser place aux menus.
-        const float CompactWidth = 1450f;
+        const float CompactWidth = 1650f;
+
+        /// <summary>En dessous, la garde-robe quitte la barre et s'ouvre depuis le sac.</summary>
+        const float NarrowWidth = 1450f;
 
         /// <summary>Carte du catalogue, dont le prix et le contour changent en direct.</summary>
         sealed class CatalogCard
@@ -39,7 +42,9 @@ namespace SimsBabi.Game
         readonly Purse purse;
         readonly WantedStars stars;
         readonly FriendsPanel friends;
+        readonly BagPanel bag;
         readonly ChatBox chat;
+        readonly VoicePill voicePill;
         readonly CookScreen cooking;
         readonly RepairScreen repair;
         readonly GardenScreen garden;
@@ -47,18 +52,19 @@ namespace SimsBabi.Game
         readonly GameObject visitorPill, heard;
         readonly GameObject unread, placing;
         readonly Image undo, redo;
-        readonly ShopScreen shop;
+        readonly HomeStoreScreen shop;
         readonly RectTransform shades;
         FurnitureDefinition shownShades;
         int shownShade;
         readonly List<CatalogCard> cards = new List<CatalogCard>();
-        readonly bool isCompact = Ui.Width < CompactWidth;
+        readonly bool isCompact = Ui.Width < CompactWidth, isNarrow = Ui.Width < NarrowWidth;
+        readonly ClosetPanel closet;
 
         public GameObject Root { get; }
 
         /// <param name="face">Photo du visage, pour le portrait.</param>
         /// <param name="onPhone">Sort ou range le téléphone.</param>
-        public HomeHud(RectTransform parent, OnlineClient client, BuildMode builder, Sheet sheet, Texture face, Action openAccount, Action onPhone)
+        public HomeHud(RectTransform parent, OnlineClient client, Shapes shapes, BuildMode builder, VoiceLine voice, Sheet sheet, Texture face, Action openAccount, Action onPhone)
         {
             this.client = client;
             world = client.World;
@@ -68,17 +74,19 @@ namespace SimsBabi.Game
             live = Ui.Fill(root, "Vie");
             build = Ui.Fill(root, "Aménagement");
 
-            life = new LifeCard(live, world.Player.Name, face, isCompact, () => friends.Toggle(), () => client.Do(ActionKind.CancelOrders));
+            life = new LifeCard(live, Protocol.FirstName(world.Player.Name), face, isCompact, () => friends.Toggle(), () => client.Do(ActionKind.CancelOrders));
             purse = new Purse(live, sheet.ShowBudget);
             stars = new WantedStars(live, new Vector2(0.5f, 1f), new Vector2(0f, -16f));
             wishes = new WishList(live, world, id => client.Do(ActionKind.DropWish, id));
 
-            RectTransform dock = Ui.Dock(live, 1f, -Ui.Margin, 5);
+            RectTransform dock = Ui.Dock(live, 1f, -Ui.Margin, isNarrow ? 6 : 7);
             Ui.DockButton(dock, 0, "Travail", "travail", sheet.ShowJobs);
             unread = StreetHud.AddUnread(Ui.DockButton(dock, 1, "Mobile", "telephone", onPhone));
             Ui.DockButton(dock, 2, "Sorties", "sortie", sheet.ShowActivities);
             Ui.DockButton(dock, 3, "Meubler", "meuble", () => builder.SetActive(true));
-            Ui.DockButton(dock, 4, "Rue", "carte", () => client.Do(ActionKind.GoOut));
+            Ui.DockButton(dock, 4, "Sac", "courses", () => { closet.Close(); bag.Toggle(); });
+            if (!isNarrow) Ui.DockButton(dock, 5, "Tenue", "garderobe", OpenCloset);
+            Ui.DockButton(dock, isNarrow ? 5 : 6, "Rue", "carte", () => client.Do(ActionKind.GoOut));
 
             friends = new FriendsPanel(live, client, Vector2.zero, new Vector2(Ui.Margin, LifeCard.Height + 30f), null, openAccount);
 
@@ -89,8 +97,9 @@ namespace SimsBabi.Game
             visitors = Ui.Label(company, new Rect(76f, 0f, 210f, 72f), "", Ui.Body);
             heard = Ui.Box(company, new Rect(48f, 6f, 24f, 24f), Ui.Red, "_rond").gameObject;
             heard.SetActive(false);
-            chat = new ChatBox(live, client, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 234f), "Parle à tes amis…");
+            chat = new ChatBox(live, client, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 312f), "Écris à tes amis…");
             chat.Root.SetActive(false);
+            voicePill = new VoicePill(live, voice, new Vector2(1f, 0f), new Vector2(-Ui.Margin - 312f, 148f));
             Ui.MakeClickable(Ui.Box(company, new Rect(0f, -10f, 300f, Ui.Touch), Color.clear), () =>
             {
                 heard.SetActive(false);
@@ -103,6 +112,8 @@ namespace SimsBabi.Game
                 heard.SetActive(!chat.Root.activeSelf);
             };
 
+            bag = new BagPanel(live, client, isNarrow ? OpenCloset : (Action)null);
+            closet = new ClosetPanel(live, client, shapes);
             cooking = new CookScreen(live, client);
             repair = new RepairScreen(live, client);
             garden = new GardenScreen(live, client);
@@ -131,7 +142,7 @@ namespace SimsBabi.Game
             Ui.Button(actions, new Rect(300f, 14f, 128f, Ui.Touch), null, Ui.Accent, () => builder.Confirm(), Ui.Body, "ok");
             shades = Ui.Anchored(build, new Vector2(0.5f, 0f), new Vector2(0f, 524f), new Vector2(ShadesWidth, 100f), Ui.Panel, "Couleurs");
 
-            shop = new ShopScreen(build, world, item =>
+            shop = new HomeStoreScreen(build, world, item =>
             {
                 ShowPage(false, item);
                 builder.SelectFurniture(item);
@@ -160,6 +171,14 @@ namespace SimsBabi.Game
             }
         }
 
+        void OpenCloset()
+        {
+            bag.Close();
+            closet.Toggle();
+        }
+
+        public void ShowFace(Texture face) => life.ShowFace(face);
+
         static float CatalogWidth => Ui.Width - 2f * Ui.Margin;
 
         static readonly Color Faded = new Color(1f, 1f, 1f, 0.28f);
@@ -174,7 +193,7 @@ namespace SimsBabi.Game
         /// <param name="item">Article dont on montre la famille.</param>
         void ShowPage(bool isBuilding, FurnitureDefinition item = null, EditTool tool = EditTool.Room)
         {
-            if (item != null) shop.Remember(item.Aisle, item.Group);
+            if (item != null) shop.Remember(item.Department, item.Group);
             builder.SelectTool(BuildTool.None);
             Ui.Clear(pages);
             Ui.Tab(pages, new Rect(212f, 14f, 162f, Ui.Touch), "Boutique", !isBuilding, () =>
@@ -184,7 +203,7 @@ namespace SimsBabi.Game
             });
             Ui.Tab(pages, new Rect(382f, 14f, 162f, Ui.Touch), "Construire", isBuilding, () => ShowPage(true));
             if (isBuilding) ShowTool(tool);
-            else ShowGroup(shop.Aisle, shop.Group ?? Shop.GroupsOf(shop.Aisle)[0]);
+            else ShowGroup(shop.Department, shop.Group ?? HomeStore.GroupsOf(shop.Department)[0]);
         }
 
         /// <summary>Le joueur touche un de ses meubles : vrai si un écran s'ouvre, au lieu de s'en servir tout de suite.</summary>
@@ -259,24 +278,24 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Une famille de la boutique dans le bandeau, avec les autres du même rayon ; à droite, la vente. Null pour vendre.</summary>
-        void ShowGroup(Aisle aisle, string group)
+        void ShowGroup(Department department, string group)
         {
-            shop.Remember(aisle, group);
-            List<string> names = Shop.GroupsOf(aisle);
+            shop.Remember(department, group);
+            List<string> names = HomeStore.GroupsOf(department);
             names.Add("Vendre");
             int current = group == null ? names.Count - 1 : names.IndexOf(group);
             DrawTabs(names.ToArray(), current, index =>
             {
                 bool isSelling = index == names.Count - 1;
                 builder.SelectTool(isSelling ? BuildTool.Sell : BuildTool.None);
-                ShowGroup(aisle, isSelling ? null : names[index]);
+                ShowGroup(department, isSelling ? null : names[index]);
             });
             if (group == null)
             {
                 Explain("Touche un meuble de la maison : il se revend à 70 % de son prix. Ceux du propriétaire restent.");
                 return;
             }
-            List<FurnitureDefinition> items = Shop.In(aisle);
+            List<FurnitureDefinition> items = HomeStore.In(department);
             items.RemoveAll(item => item.Group != group);
 
             // Un peu de marge en haut et à gauche, pour ne pas couper le contour du meuble choisi.
@@ -314,6 +333,8 @@ namespace SimsBabi.Game
             stars.Tick(world.Law);
             life.Tick(world.Player, friends.HasRequest);
             friends.Tick();
+            bag.Tick();
+            closet.Tick();
             wishes.Tick();
             cooking.Tick();
             repair.Tick();
@@ -325,6 +346,15 @@ namespace SimsBabi.Game
             visitors.text = company > 1 ? $"{company} amis ici" : "1 ami ici";
             // Les souhaits se déplient au même endroit.
             if (chat.Root.activeSelf && (company == 0 || wishes.IsOpen)) chat.Root.SetActive(false);
+            voicePill.Tick(company > 0 && !builder.Active);
+        }
+
+        /// <summary>L'écran de la maison disparaît : le micro se coupe avec lui.</summary>
+        public void Hide()
+        {
+            if (!Root.activeSelf) return;
+            voicePill.Tick(false);
+            Root.SetActive(false);
         }
 
         static void Show(GameObject target, bool visible)

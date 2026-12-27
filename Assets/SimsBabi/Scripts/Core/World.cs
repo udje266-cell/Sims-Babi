@@ -64,6 +64,10 @@ namespace SimsBabi.Core
         /// <summary>Tout ce que le joueur peut dépenser là où La Vague est acceptée.</summary>
         public int Funds => Money + (Wave.IsBlocked ? 0 : Wave.Balance);
         public int Provisions { get; private set; }
+
+        /// <summary>Ce que le joueur porte sur lui.</summary>
+        public Bag Bag { get; }
+        public Closet Closet { get; } = new Closet();
         public int GasPercent => (int)Math.Ceiling(gas * 100f);
 
         /// <summary>Le plus haut diplôme, toutes filières confondues.</summary>
@@ -163,6 +167,7 @@ namespace SimsBabi.Core
             Random = new Random(seed);
             Phone = new Phone(this);
             Wave = new Wave(this);
+            Bag = new Bag(this);
             Money = start.Money;
             for (int i = 0; i < levels.Length; i++) levels[i] = start.Education;
             Grid = new HouseGrid(HomeTemplate.LotWidth, HomeTemplate.LotHeight);
@@ -202,6 +207,7 @@ namespace SimsBabi.Core
                 Law.Tick(before);
                 UpdateWorks();
                 UpdateExtension();
+                Garage.CheckMotor();
                 if (HasHome) Live(step);
                 else lastDay = Clock.Day;
             }
@@ -248,7 +254,7 @@ namespace SimsBabi.Core
                 if (active.Done < wish.Target) continue;
                 wishes.RemoveAt(i);
                 gone = wish.Id;
-                Money += wish.Reward;
+                Earn(wish.Reward);
                 Player.Needs[NeedType.Fun] += Wish.MoralGain;
                 Notify($"Souhait réalisé : {wish.Text}. +{wish.Reward} F et du moral !");
             }
@@ -358,8 +364,10 @@ namespace SimsBabi.Core
             if (!CanAfford(commune, type) || LivesIn(commune, type)) return false;
             bool isBigger = HasHome && type > Housing;
             int cost = EntryCost(commune, type);
+            isInDeal = true;
             LeaveHome();
             TryPay(cost, $"Entrée à {commune.Name}");
+            EndDeal();
             Enter(commune, type, commune.Rent(type), commune.Rent(type) * Core.Housing.DepositMonths + cost - commune.EntryCost(type));
             if (isBigger) Report(Wish.Deeds.MovedUp);
             Notify($"Bienvenue à {commune.Name} !");
@@ -395,11 +403,11 @@ namespace SimsBabi.Core
             {
                 EmptyRooms();
                 foreach (Furniture item in furniture)
-                    if (!item.Included) Money += item.Definition.ResaleValue;
+                    if (!item.Included) Earn(item.Definition.ResaleValue);
                 Commune = null;
                 HomeVersion++;
             }
-            Money += Math.Max(0, Deposit - Debt) + HomeResale;
+            Earn(Math.Max(0, Deposit - Debt) + HomeResale);
             Debt = Deposit = UnpaidMonths = Rent = HomePrice = 0;
             IsOwner = false;
             ForgetExtension();
@@ -467,7 +475,6 @@ namespace SimsBabi.Core
 
         void CloseMonth()
         {
-            Wave.NewMonth();
             if (unpaidPay > 0)
             {
                 ReceivePay(unpaidPay);
@@ -517,7 +524,7 @@ namespace SimsBabi.Core
         void ReceiveTontine(int amount)
         {
             if (Wave.IsOpen) Wave.ReceivePot(amount, "Tontine du quartier");
-            else Money += amount;
+            else Earn(amount);
         }
 
         void UpdateTontine()
@@ -651,11 +658,7 @@ namespace SimsBabi.Core
         {
             if (Job == null) return;
             int pay = PayFor(Job, JobLevel) / Job.WorkDaysPerMonth;
-            if (Job.IsIllegal)
-            {
-                Money += pay;
-                DirtyMoney += pay;
-            }
+            if (Job.IsIllegal) EarnDirty(pay);
             else if (Job.PaidDaily) ReceivePay(pay);
             else unpaidPay += pay;
 
@@ -883,7 +886,7 @@ namespace SimsBabi.Core
             }
             if (!furniture.Contains(item)) return false;
             TakeAway(item);
-            Money += item.Definition.ResaleValue;
+            Earn(item.Definition.ResaleValue);
             Remember(new Edit { Item = item, IsSale = true });
             return true;
         }
@@ -969,6 +972,7 @@ namespace SimsBabi.Core
         {
             if (amount > Money) return false;
             Money -= amount;
+            ClaimWaiting();
             return true;
         }
 
@@ -981,13 +985,72 @@ namespace SimsBabi.Core
             return TrySpend(amount - fromWave);
         }
 
-        public void Earn(int amount) => Money += amount;
+        /// <summary>Le plus que l'on porte en liquide sur soi. La Vague, elle, n'a pas de limite.</summary>
+        public const int CashLimit = 1000000;
+        public int CashRoom => Math.Max(0, (isInDeal ? int.MaxValue : CashLimit) - Money);
+
+        /// <summary>Le temps d'un déménagement : la caution rendue sert à payer l'entrée, même au-delà de la limite.</summary>
+        bool isInDeal;
+
+        /// <summary>Argent gagné sans place pour le porter ni compte La Vague : il attend, rien n'est perdu.</summary>
+        int waitingCash;
+
+        /// <summary>De l'argent honnête. Ce qui dépasse la limite va sur La Vague.</summary>
+        public void Earn(int amount)
+        {
+            int kept = Math.Min(amount, CashRoom), over = amount - kept;
+            Money += kept;
+            if (over == 0) return;
+            if (Wave.IsOpen) Wave.AddOverflow(over);
+            else
+            {
+                if (waitingCash == 0) Notify($"Tu portes déjà {Francs.Of(CashLimit)}. Le reste t'attend : ouvre un compte La Vague ou fais de la place.");
+                waitingCash += over;
+            }
+        }
+
+        /// <summary>Le déménagement est payé : ce qui dépasse la limite part sur La Vague.</summary>
+        void EndDeal()
+        {
+            isInDeal = false;
+            int over = Money - CashLimit;
+            if (over <= 0) return;
+            TakeCash(over, 0);
+            Earn(over);
+        }
+
+        /// <summary>De l'argent illégal. Ce qu'on ne peut pas porter est perdu : aucun compte ne le prendrait.</summary>
+        void EarnDirty(int amount)
+        {
+            int kept = Math.Min(amount, CashRoom);
+            Money += kept;
+            DirtyMoney += kept;
+            if (kept < amount) Notify($"Tu ne peux pas porter plus de {Francs.Of(CashLimit)} : {Francs.Of(amount - kept)} restent sur place.");
+        }
+
+        /// <summary>Reprend l'argent en attente dès qu'il y a de la place ou un compte.</summary>
+        internal void ClaimWaiting()
+        {
+            if (waitingCash == 0 || CashRoom == 0 && !Wave.IsOpen) return;
+            int amount = Wave.IsOpen ? waitingCash : Math.Min(waitingCash, CashRoom);
+            waitingCash -= amount;
+            Earn(amount);
+        }
+
+        internal void Store(int meals) => Provisions += meals;
+
+        /// <summary>Liquide rendu par un commerçant ; la part illégale le reste.</summary>
+        internal void TakeBack(int amount, int dirty)
+        {
+            EarnDirty(dirty);
+            Earn(amount - dirty);
+        }
 
         /// <summary>Le salaire arrive là où le joueur l'a choisi.</summary>
         void ReceivePay(int amount)
         {
             if (Wave.GetsSalary) Wave.PaySalary(amount);
-            else Money += amount;
+            else Earn(amount);
         }
 
         /// <summary>Retire du liquide, dont une part illégale connue.</summary>
@@ -1035,7 +1098,7 @@ namespace SimsBabi.Core
         public void EarnRide(int amount, bool withWave, string label)
         {
             if (withWave && Wave.CanPay(0)) Wave.EarnRide(amount, label);
-            else Money += amount;
+            else Earn(amount);
         }
 
         /// <summary>Une amende : payée si possible, sinon ajoutée aux factures en retard.</summary>
@@ -1076,11 +1139,14 @@ namespace SimsBabi.Core
             Law.SaveTo(data);
             Phone.SaveTo(data);
             Wave.SaveTo(data);
+            Bag.SaveTo(data);
+            Closet.SaveTo(data);
             Garage.SaveTo(data);
             Skills.SaveTo(data);
             Pastimes.SaveTo(data);
             Garden.SaveTo(data);
             data.dirtyMoney = DirtyMoney;
+            data.waitingCash = waitingCash;
             data.homeOpen = IsHomeOpen;
             data.lendsBedAndShower = LendsBedAndShower;
             data.isOwner = IsOwner;
@@ -1121,6 +1187,8 @@ namespace SimsBabi.Core
             };
             world.ShowLife(data);
             world.ShowPhone(data);
+            world.waitingCash = data.waitingCash;
+            world.ShowBag(data);
             world.ShowHome(data);
             world.ForgetEdits();
             world.lastDay = world.Clock.Day;
@@ -1183,6 +1251,13 @@ namespace SimsBabi.Core
         {
             Phone.LoadFrom(data);
             Wave.LoadFrom(data);
+        }
+
+        /// <summary>Reprend le sac, les reçus et la garde-robe.</summary>
+        public void ShowBag(SaveData data)
+        {
+            Bag.LoadFrom(data);
+            Closet.LoadFrom(data);
         }
 
         /// <summary>

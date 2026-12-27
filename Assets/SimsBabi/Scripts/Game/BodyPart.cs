@@ -15,7 +15,7 @@ namespace SimsBabi.Game
         public const int LevelCount = 3;
         const int BonesPerVertex = 4;
 
-        /// <summary>Déformation du visage : seuls les sommets qui bougent sont enregistrés.</summary>
+        /// <summary>Déformation du visage ou du corps : seuls les sommets qui bougent sont enregistrés.</summary>
         public sealed class Shape
         {
             public int[] Vertices;
@@ -101,6 +101,51 @@ namespace SimsBabi.Game
                 string other = reader.ReadString();
                 Covered.Add(other, reader.ReadBytes(reader.ReadUInt16()));
             }
+        }
+
+        // Sommets doublés aux coutures : ils partagent le même numéro de point.
+        int[] welded;
+        int pointCount;
+        Vector3[] baseSums;
+
+        /// <summary>Normales du morceau déformé : celles d'origine, corrigées de ce que la déformation a tourné.</summary>
+        public Vector3[] NormalsFor(Vector3[] positions)
+        {
+            if (welded == null) Weld();
+            Vector3[] sums = SumNormals(positions);
+            var normals = new Vector3[positions.Length];
+            for (int i = 0; i < normals.Length; i++) normals[i] = (Normals[i] + sums[welded[i]] - baseSums[welded[i]]).normalized;
+            return normals;
+        }
+
+        void Weld()
+        {
+            welded = new int[Vertices.Length];
+            var points = new Dictionary<Vector3Int, int>();
+            for (int i = 0; i < welded.Length; i++)
+            {
+                Vector3Int place = Vector3Int.RoundToInt(Vertices[i] * 5000f);
+                if (!points.TryGetValue(place, out int point)) points.Add(place, point = points.Count);
+                welded[i] = point;
+            }
+            pointCount = points.Count;
+            baseSums = SumNormals(Vertices);
+        }
+
+        Vector3[] SumNormals(Vector3[] positions)
+        {
+            var sums = new Vector3[pointCount];
+            int[] triangles = Triangles[1];
+            for (int i = 0; i < triangles.Length; i += 3)
+            {
+                int a = triangles[i], b = triangles[i + 1], c = triangles[i + 2];
+                Vector3 face = Vector3.Cross(positions[b] - positions[a], positions[c] - positions[a]);
+                sums[welded[a]] += face;
+                sums[welded[b]] += face;
+                sums[welded[c]] += face;
+            }
+            for (int i = 0; i < pointCount; i++) sums[i].Normalize();
+            return sums;
         }
 
         static float ReadShare(BinaryReader reader) => reader.ReadUInt16() / 65535f;

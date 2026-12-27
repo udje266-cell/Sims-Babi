@@ -23,12 +23,16 @@ def reg():
     for _ in range(r.u('B')):
         g,d,k=r.u('BBB');E=[]
         for _ in range(k):
-            t=r.u('BB3f9fB');E.append((t[0],N[t[1]],np.array(t[2:5]),t[5:14],[(lambda q:(N[q[0]],np.array(q[1:4]),np.array(q[4:8]),np.array(q[8:11])))(r.u('B10f')) for _ in range(t[14])]))
+            t=r.u('BB3f9fB');E.append((t[0],t[1] if t[0]==4 else N[t[1]],np.array(t[2:5]),t[5:14],[(lambda q:(N[q[0]],np.array(q[1:4]),np.array(q[4:8]),np.array(q[8:11])))(r.u('B10f')) for _ in range(t[14])]))
         C.append((g,d,E))
     return C
-def regle(K,val):
-    for (g,d,E),x in zip(reg(),val):
+def liste(sexe,val):
+    """Curseurs, poids, puis réglages fixes du sexe."""
+    C=reg();return list(zip(C[:-2],val))+[(C[-2+'fh'.index(sexe)],.5)]
+def regle(K,sexe,val):
+    for (g,d,E),x in liste(sexe,val):
         for k,b,v,l,P in E:
+            if k==4: continue
             q=x*8;i=min(int(q),7);y=l[i]+(l[i+1]-l[i])*(q-i)
             if abs(y)<1e-4: continue
             if k==3:
@@ -44,7 +48,7 @@ def regle(K,val):
 def assemble(P,sexe,val,niveau=1,pose=None):
     """P : liste (chemin, matière). Renvoie les morceaux prêts à dessiner."""
     K,W0=fb.monde_repos();import copy;K=copy.copy(K);K.b={h:dict(b) for h,b in K.b.items()}
-    bind={K.b[h]['name']:np.linalg.inv(W0[h]) for h in K.b};regle(K,val)
+    bind={K.b[h]['name']:np.linalg.inv(W0[h]) for h in K.b};regle(K,sexe,val)
     if pose: pose(K)
     W=K.monde();sol=min(W[K.i[c+'Foot']][1,3] for c in('Left','Right'))-min(W0[K.i[c+'Foot']][1,3] for c in('Left','Right')) if not pose else 0;out=[]
     corps=morceau(sexe+'/corps');cache={}
@@ -53,11 +57,11 @@ def assemble(P,sexe,val,niveau=1,pose=None):
             if t=='corps' or any(q==sexe+'/'+t for q,_ in P): k=p if t!='corps' else sexe+'/corps';cache[k]=cache.get(k,0)|b
     for p,mat in P:
         m=morceau(p);v=m['v'].copy();n=m['n'];c=cache.get(p)
-        for (g,d,E),x in zip(reg(),val):
-            for f,w in((g,(.5-x)*2),(d,(x-.5)*2)):
-                if w>0 and f in m['formes']: I,D=m['formes'][f];v[I]+=D*w
+        for (g,d,E),x in liste(sexe,val):
+            for f,w in[(g,max(0,(.5-x)*2)),(d,max(0,(x-.5)*2))]+[(b,np.interp(x*8,range(9),l)) for k,b,_,l,_ in E if k==4]:
+                if w and f in m['formes']: I,D=m['formes'][f];v[I]+=D*w
         T=m['niv'][niveau]
-        if c is not None: c=c[:len(v)];v=v-n*(.02 if 'corps' in p else .012)*c[:,None];T=T[~c[T].all(1)]
+        if c is not None: c=c[:len(v)];v=v-n*(.006 if 'corps' in p else .012)*c[:,None];T=T[~c[T].all(1)]
         M=np.array([W[K.i[b]]@bind[b] for b in m['os']]);B=np.einsum('ij,ijkl->ikl',m['bw'],M[m['bi']]);q=np.einsum('ikl,il->ik',B,np.c_[v,np.ones(len(v))])[:,:3]-[0,sol,0];r=np.einsum('ikl,il->ik',B[:,:3,:3],n);r/=np.linalg.norm(r,axis=1,keepdims=True)+1e-9
         out.append(dict(nom=p,v=q,n=r,uv=m['uv'],t=T,**mat))
     return out,K,W

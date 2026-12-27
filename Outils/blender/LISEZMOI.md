@@ -6,7 +6,7 @@ ombres cuites dans une seule texture par modèle.
 ```
 python3.13 -m venv .venv && .venv/bin/pip install bpy==5.3.1 numpy
 .venv/bin/python Outils/blender/construire.py            # tout (compter une quinzaine de minutes)
-.venv/bin/python Outils/blender/construire.py gbaka taxi # quelques modèles
+.venv/bin/python Outils/blender/construire.py gbaka      # quelques modèles
 python3 Outils/lointains.py                              # versions allégées, affichées au-delà de 24 m
 ```
 
@@ -16,3 +16,11 @@ python3 Outils/lointains.py                              # versions allégées, 
 - `meubles.py` refait les meubles les plus vus (`python Outils/blender/meubles.py [nom ...]`, quelques secondes) : une matière unie par couleur, sans texture, pour que `Dye` les recolore ; boîte de l'ancien modèle conservée (`SIZES`).
 - `meubles_suite.py` refait de même les 186 autres meubles du catalogue ; leurs anciennes boîtes sont dans `meubles_tailles.json`. `-v` montre les pièces les plus lourdes.
 - `meubles_luxe.py` et `meubles_boutique.py`, lancés sans nom, écrasent ces modèles : relancer ensuite `meubles.py` et `meubles_suite.py`.
+
+Voitures et deux-roues ont leur propre atelier (voir `Docs/VEHICULES.md`) :
+
+```
+.venv/bin/python -B Outils/blender/gamme.py              # toutes les voitures et la liste vehicules.txt
+.venv/bin/python -B Outils/blender/gamme.py ravi croise  # quelques-unes
+.venv/bin/python -B Outils/blender/deux_roues.py
+```

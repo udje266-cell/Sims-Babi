@@ -5,12 +5,15 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
 
 # DÉCISIONS PRISES DEPUIS
 - Une journée de jeu dure une heure réelle (validé le 26 décembre 2026).
-- Pas d'APK avant que tout le jeu soit construit. L'essai sur téléphone vient donc à la fin, et non après chaque étape. Pas d'ordinateur disponible : l'APK sera fabriqué en ligne.
+- Jeu web (26 décembre 2026) : BabiSims se joue dans le navigateur, plutôt qu'en APK. Les versions APK se verront plus tard. Le créateur n'a pas d'ordinateur : tout se fabrique en ligne.
 - Serveur .NET gardé, plutôt que Netcode for GameObjects ou Photon Fusion. Comparaison et coûts dans `Docs/ARCHITECTURE.md`.
+- Voix : Vivox. Les appels passent par le téléphone du jeu, même de loin. Entre joueurs côte à côte (rue, voiture, maison), on se parle directement, à quelques mètres, sans écrire. Détails dans `Docs/ARCHITECTURE.md`.
 - Création de personnage : UMA, lu et préparé par `Outils/Uma`. Taille et poids se tapent en vraies valeurs (186 cm, 75 kg).
 - Interface « allégée », choisie le 26 décembre 2026 d'après une image du créateur : panneaux gris foncé cerclés, icônes pleines, portrait et besoins en bas à gauche, une seule barre de menus en bas à droite, un seul souhait affiché. Un menu ne s'ajoute que quand il marche.
 - Besoins affichés : faim, sommeil, hygiène, social, moral. La vessie n'apparaît que quand elle presse.
 - Des captures à chaque étape.
+- Noms parodiques des commerces (`Docs/COMMERCES.md`) et « Maison d'Arrêt et de Réflexion » : validés le 26 décembre 2026.
+- Véhicules : modelés dans le projet, sans achat. La Karité est validée comme référence. Chaque modèle existe en plusieurs couleurs. Détails dans `Docs/VEHICULES.md`.
 - Même départ pour tous : 300 000 F et le bac. Rien à choisir.
 - Université : on s'inscrit dans une filière (finance, santé, informatique, droit, enseignement) et on suit des cours. BTS 300 000 F, licence 750 000 F, master 1 500 000 F, doctorat 2 500 000 F. Salaires : +20 %, +35 %, +60 %, doublé. Chaque diplôme ouvre un métier de sa filière. Changer de filière oblige à repartir du BTS et à repayer.
 - Crime et police, à faire juste après l'étape 3 :
@@ -37,7 +40,7 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - Maisons de luxe (détails et sources : `Docs/PRIX_MAISONS.md`) : villas basses, duplex et triplex, avec ou sans piscine, dans 4 communes, de 50 à 750 millions. Au début aucune n'est ouverte : chacune se débloque quand le compte La Vague a atteint une fois le quart de son prix, et le reste.
   - Gamme de luxe (cartes à contour doré dans la boutique, `IsLuxury`) : écran 98 pouces, jacuzzi, cuisine équipée… dessinée par `Outils/meubles_luxe.py`. `Kind` dit quel meuble de base elle remplace ; `IsFlat` = tapis, on marche dessus. Les maisons de luxe n'ont jamais les télés, lits, canapés, cuisinières ou douches de base.
   - Ces maisons ne se ressemblent pas : cinq styles (`HomeStyle` : contemporain, chic africain, nature, glamour, coloré) changent les meubles, les couleurs, les sols, les murs, l'escalier et la disposition.
-- Boutique (demandée par le créateur, prix et sources : `Docs/PRIX_BOUTIQUE.md`) : 210 articles rangés par pièce comme dans les Sims (`Aisle`), puis par famille (`Group`), du moins cher au plus cher. Télés de 24 à 98 pouces, ordinateurs du portable simple à l'installation complète, vrai rayon décoration (tableaux, statues, vases).
+- Boutique (demandée par le créateur, prix et sources : `Docs/PRIX_BOUTIQUE.md`) : 210 articles rangés par pièce comme dans les Sims (`Department`, dans `HomeStore`), puis par famille (`Group`), du moins cher au plus cher. Télés de 24 à 98 pouces, ordinateurs du portable simple à l'installation complète, vrai rayon décoration (tableaux, statues, vases). À ne pas confondre avec `Shop`, les magasins de la rue où l'on entre.
   - Marques toujours inventées (`Brand`). Beaucoup d'articles ont plusieurs couleurs (`Shades`), au même prix.
   - Tableaux, horloges, clims et lampes s'accrochent au mur (`OnWall`) ou au plafond (`OnCeiling`) et laissent le sol libre.
   - 15 sols, 7 escaliers et 5 ascenseurs se changent dans l'éditeur ; l'escalier et l'ascenseur changent à tous les niveaux.
@@ -45,6 +48,19 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - L'ascenseur s'arrête pendant les délestages : il reste l'escalier.
   - Résidences à la nuit, une nuit = une journée de jeu. Remise de 10 % dès 3 nuits, 20 % dès 7, 14 nuits au plus. Partir plus tôt n'est pas remboursé.
   - Terrain et construction par étapes (terrain, fondations, murs, toit, finitions) : 90 % du prix du logement vide, payés étape par étape, avec un délai à chaque fois. Règles et écrans écrits ; l'éditeur complet sur grille est écrit (murs, portes, fenêtres, sols, peinture, toit, annuler et refaire), à compiler. Les maisons des joueurs se voient dans la rue, sur des parcelles, avec leur façade seulement ; à compiler aussi.
+- Argent (26 décembre 2026) : La Vague n'a pas de plafond ; la vérification d'identité en agence n'a donc plus de raison d'être et disparaît. En liquide, on porte 1 000 000 F au plus.
+  - Proposé : un gain honnête qui dépasse va sur La Vague, ou attend si le joueur n'a pas de compte. De l'argent illégal qui dépasse est perdu. Un retrait qui dépasse est refusé.
+- Pas de fin (26 décembre 2026) : comme dans Les Sims, le jeu ne se termine pas et ne se « complète » pas. On y devient riche, et la vie continue.
+- UriMotor (demandé le 26 décembre 2026) : application du téléphone pour commander ou louer des véhicules de luxe et de sport. Ces véhicules ne s'obtiennent que là.
+  - Elle n'apparaît que lorsque le joueur atteint 100 000 000 F sur son compte La Vague. Avant, rien ne l'annonce, même pas « Bientôt disponible ».
+  - Le serveur décide de l'ouverture. Proposé : une fois ouverte, elle le reste, même si le solde redescend.
+  - Proposé : achat comptant et neuf seulement, location à la journée de jeu, téléphone à applications et puce obligatoires. Une sportive a deux places.
+  - Huit voitures, avec leurs noms et leurs prix, validées le 26 décembre 2026 : liste dans `Docs/VEHICULES.md`.
+- Écran de création : prénom et nom de famille.
+- Magasins (demandé le 26 décembre 2026) : pour chaque commerce, rechercher à quoi il ressemble et ce qu'il vend vraiment.
+  - Les vêtements s'achètent, rejoignent la garde-robe et se portent : mode courante, luxe et friperie. Puis bijoux, télévisions, téléphones et le reste.
+  - Tombola : 8 h à 22 h, sac de 12 places, retour pendant une journée de jeu.
+- Une voiture de la circulation bloquée 20 secondes par quelqu'un sur la chaussée s'efface.
 - Conduite (étape 6) : prix et réglages proposés, que le créateur peut changer.
   - Permis : cinq questions, une erreur permise, 25 000 F l'essai.
   - Les véhicules se vendent aux vrais prix d'Abidjan (demandé par le créateur), neufs ou d'occasion : Expresso 8,5 et 4,5 millions, Désiré 10 et 5, Karité 16,5 et 6,5. Sources et reste de la gamme dans `Docs/PRIX_VEHICULES.md`. Une seule voiture par joueur, reprise à 70 % moins l'usure. En attendant les concessionnaires, on achète depuis la rue.
@@ -83,7 +99,7 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - Guichet : 150 000 F. Commission de 1 à 2 %, erreurs de caisse à sa charge.
 
 # VISION
-Jeu mobile Android en 3D, en ligne, toujours en paysage, sous Unity 6. Une simulation de vie à Abidjan : créer son personnage, se loger, travailler, conduire, se faire des amis. Référence de style et de profondeur : Les Sims 3 sur mobile. Personnages, objets, logos et noms originaux, aucune marque réelle.
+Jeu web en 3D, pensé pour le téléphone, en ligne, toujours en paysage, sous Unity 6. Une simulation de vie à Abidjan : créer son personnage, se loger, travailler, conduire, se faire des amis. Référence de style et de profondeur : Les Sims 3 sur mobile. Personnages, objets, logos et noms originaux, aucune marque réelle.
 
 # INTERFACE
 - Style « Verre » : menus sombres et transparents, y compris dans le téléphone du jeu.
@@ -216,7 +232,7 @@ Plus tard : appels vocaux, colocation, mariage, enfants.
 
 # MÉTHODE
 - Une étape à la fois.
-- À chaque étape : captures en paysage, et ce qui ne marche pas encore. À la fin : APK à tester et images par seconde mesurées.
+- À chaque étape : captures en paysage, et ce qui ne marche pas encore. À la fin : jeu web à tester et images par seconde mesurées.
 - Teste les refus autant que les réussites :
   Maison : inconnu à la porte, ami qui déplace un meuble, ami retiré pendant la visite, fin de séjour pendant l'absence du joueur.
   Téléphone : joueur sans puce, forfait épuisé, message vers un autre réseau, destinataire hors ligne.

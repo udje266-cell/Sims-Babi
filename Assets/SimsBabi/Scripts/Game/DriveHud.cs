@@ -229,7 +229,7 @@ namespace SimsBabi.Game
             if (next.To == prepared) return;
             // Le plan de la commune suivante se calcule avant d'y arriver, sans gêner l'image.
             string coming = prepared = next.To;
-            Task.Run(() => Roads.Of(coming));
+            Background.Run(() => Roads.Of(coming));
         }
     }
 }

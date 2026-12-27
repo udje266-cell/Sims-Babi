@@ -28,6 +28,14 @@ namespace SimsBabi.Core.Online
         readonly List<MapPoint> walkers = new List<MapPoint>();
         readonly List<PrivateMessage> talk = new List<PrivateMessage>(), callLines = new List<PrivateMessage>();
 
+        /// <summary>Dans un navigateur : ouvre une liaison vers cette adresse. Null partout ailleurs.</summary>
+        public static Func<string, IWire> NewWire;
+
+        IWire wire;
+        bool isGreeted;
+        int wireRetry = FirstRetryMilliseconds;
+        long nextWire, heardAt;
+
         volatile Outbox outbox;
         volatile bool lost;
         long clockOffset;
@@ -67,6 +75,9 @@ namespace SimsBabi.Core.Online
         public string PlayerId { get; private set; }
         public string PlayerName { get; private set; }
         public PlayerLook Look { get; private set; }
+
+        /// <summary>Augmente quand la tenue a pu changer.</summary>
+        public int LookVersion { get; private set; }
 
         /// <summary>Nom de la rue où l'on est ; vide à la maison.</summary>
         public string InstanceName { get; private set; } = "";
@@ -139,6 +150,11 @@ namespace SimsBabi.Core.Online
         public IReadOnlyList<Friend> Friends { get; private set; } = Array.Empty<Friend>();
         public IReadOnlyList<Friend> BlockedPlayers { get; private set; } = Array.Empty<Friend>();
 
+        /// <summary>Derniers joueurs croisés, du plus récent au plus ancien : on peut porter plainte contre eux.</summary>
+        public IReadOnlyList<RemotePlayer> Met => met;
+        readonly List<RemotePlayer> met = new List<RemotePlayer>();
+        const int MaxMet = 8;
+
         /// <summary>Augmente quand l'une de ces deux listes change.</summary>
         public int FriendsVersion { get; private set; }
 
@@ -162,6 +178,30 @@ namespace SimsBabi.Core.Online
         public long CallStartedAt { get; private set; }
         public IReadOnlyList<PrivateMessage> CallLines => callLines;
         public int CallVersion { get; private set; }
+
+        /// <summary>Prix et stock d'un article, tels que le serveur les donne dans le magasin.</summary>
+        public sealed class Shelf
+        {
+            public int Price, Stock;
+        }
+
+        static readonly Shelf Empty = new Shelf();
+        readonly Dictionary<string, Shelf> shelves = new Dictionary<string, Shelf>();
+        public Shelf ShelfOf(Good good) => shelves.TryGetValue(good.Id, out Shelf shelf) ? shelf : Empty;
+        public int ShelvesVersion { get; private set; }
+
+        /// <summary>Vrai tant que le serveur n'a pas confirmé une action de ce genre.</summary>
+        public bool IsWaitingFor(ActionKind kind) => unconfirmed.Exists(action => action.Kind == kind);
+
+        /// <summary>Compte Vivox du jeu, le salon où l'on peut parler, et jusqu'où la voix y porte (0 pendant un appel). Sans salon, on ne fait qu'écrire.</summary>
+        public string VoiceServer { get; private set; } = "";
+        public string VoiceDomain { get; private set; } = "";
+        public string VoiceIssuer { get; private set; } = "";
+        public string VoiceRoom { get; private set; } = "";
+        public int VoiceMeters { get; private set; }
+
+        /// <summary>Laissez-passer reçu : son ticket, puis le texte, vide en cas de refus.</summary>
+        public event Action<int, string> VoicePassReceived;
 
         /// <summary>Messages privés pas encore lus, tous amis confondus.</summary>
         public int Unread
@@ -207,7 +247,7 @@ namespace SimsBabi.Core.Online
             Look = look;
             Token = token ?? "";
             PlayerName = playerName;
-            Task.Run(RunAsync);
+            if (NewWire == null) Task.Run(RunAsync);
         }
 
         /// <summary>Heure du serveur, en millisecondes.</summary>
@@ -267,11 +307,54 @@ namespace SimsBabi.Core.Online
         void Send(ClientAction action) =>
             Send(new PacketWriter(ClientMessage.Action).Add(action.Number).Add((byte)action.Kind).Add(action.Text).Add(action.Value));
 
-        void Send(PacketWriter packet) => outbox?.Add(packet.ToArray());
+        void Send(PacketWriter packet)
+        {
+            if (wire == null) outbox?.Add(packet.ToArray());
+            else if (isGreeted) wire.Send(packet.ToArray());
+        }
+
+        byte[] Greeting => new PacketWriter(ClientMessage.Hello).Add(Protocol.Version).Add(Token).Add(PlayerName).Add(Look).Add(personaId).ToArray();
+
+        /// <summary>La même suite que RunAsync, une étape par image : ouvrir, saluer, écouter, réessayer.</summary>
+        void PollWire()
+        {
+            long now = watch.ElapsedMilliseconds;
+            if (wire == null)
+            {
+                if (now < nextWire || stopping.IsCancellationRequested) return;
+                wire = NewWire(address.ToString());
+                isGreeted = false;
+                heardAt = now;
+            }
+            if (!isGreeted && wire.IsOpen)
+            {
+                wire.Send(Greeting);
+                isGreeted = true;
+                heardAt = now;
+            }
+            for (byte[] packet = wire.Take(); packet != null; packet = wire.Take())
+            {
+                received.Enqueue(packet);
+                heardAt = now;
+                wireRetry = FirstRetryMilliseconds;
+            }
+            if (!wire.IsClosed && now - heardAt < (isGreeted ? Protocol.SilenceMilliseconds : ConnectMilliseconds)) return;
+            CloseWire();
+            lost = true;
+            nextWire = now + wireRetry + new Random().Next(wireRetry / 2);
+            wireRetry = Math.Min(wireRetry * 2, MaxRetryMilliseconds);
+        }
+
+        void CloseWire()
+        {
+            wire?.Dispose();
+            wire = null;
+        }
 
         /// <summary>À appeler à chaque image, depuis le fil du jeu.</summary>
         public void Poll()
         {
+            if (NewWire != null) PollWire();
             while (received.TryDequeue(out byte[] packet)) Apply(new PacketReader(packet, packet.Length));
             if (lost)
             {
@@ -301,6 +384,7 @@ namespace SimsBabi.Core.Online
                     // Une coupure met fin à l'appel, côté serveur aussi.
                     Call = CallState.None;
                     CallVersion++;
+                    VoiceRoom = "";
                     IsConnected = true;
                     nextPing = 0;
                     if (token.Length > 0)
@@ -332,6 +416,10 @@ namespace SimsBabi.Core.Online
                     RemotePlayer player = packet.Player();
                     players[player.Id] = player;
                     if (player.Id == PlayerId) SyncDriver();
+                    if (player.Id == PlayerId || player.IsNpc) break;
+                    met.RemoveAll(other => other.Id == player.Id);
+                    met.Insert(0, player);
+                    if (met.Count > MaxMet) met.RemoveAt(MaxMet);
                     break;
                 case ServerMessage.PlayerGone:
                     players.Remove(packet.Text());
@@ -454,6 +542,16 @@ namespace SimsBabi.Core.Online
                 case ServerMessage.Phone:
                     World.ShowPhone(packet.Phone());
                     break;
+                case ServerMessage.Bag:
+                    World.ShowBag(packet.Bag());
+                    Look = packet.Look();
+                    LookVersion++;
+                    break;
+                case ServerMessage.Shelves:
+                    shelves.Clear();
+                    for (int count = packet.Byte(); count > 0; count--) shelves[packet.Text()] = new Shelf { Price = packet.Int(), Stock = packet.Int() };
+                    ShelvesVersion++;
+                    break;
                 case ServerMessage.Talk:
                     string talker = packet.Text();
                     var messages = new List<PrivateMessage>();
@@ -493,6 +591,17 @@ namespace SimsBabi.Core.Online
                 case ServerMessage.CallText:
                     callLines.Add(new PrivateMessage { IsMine = packet.Byte() == 1, Text = packet.Text(), At = Now });
                     CallVersion++;
+                    break;
+                case ServerMessage.Voice:
+                    VoiceServer = packet.Text();
+                    VoiceDomain = packet.Text();
+                    VoiceIssuer = packet.Text();
+                    VoiceRoom = packet.Text();
+                    VoiceMeters = packet.Byte();
+                    break;
+                case ServerMessage.VoicePass:
+                    int ticket = packet.Int();
+                    VoicePassReceived?.Invoke(ticket, packet.Text());
                     break;
                 case ServerMessage.Notice:
                     NoticeReceived?.Invoke(packet.Text());
@@ -538,8 +647,7 @@ namespace SimsBabi.Core.Online
                 await socket.ConnectAsync(address, closing.Token);
 
                 var box = new Outbox(closing);
-                box.Add(new PacketWriter(ClientMessage.Hello).Add(Protocol.Version).Add(Token).Add(PlayerName)
-                    .Add(Look).Add(personaId).ToArray());
+                box.Add(Greeting);
                 outbox = box;
                 Task sending = SendAsync(socket, box);
                 bool heard = false;
@@ -589,6 +697,10 @@ namespace SimsBabi.Core.Online
             catch (ObjectDisposedException) { /* Déjà coupée. */ }
         }
 
-        public void Dispose() => stopping.Cancel();
+        public void Dispose()
+        {
+            stopping.Cancel();
+            CloseWire();
+        }
     }
 }

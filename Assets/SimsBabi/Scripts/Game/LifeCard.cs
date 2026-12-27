@@ -25,6 +25,13 @@ namespace SimsBabi.Game
         readonly RectTransform doing;
         readonly GameObject cancel, bladder, thought, request;
         readonly Image thoughtIcon;
+        readonly RawImage photo;
+
+        public void ShowFace(Texture face)
+        {
+            photo.texture = face;
+            photo.enabled = face != null;
+        }
 
         /// <param name="onFace">Touche du portrait : amis, joueurs bloqués et compte.</param>
         public LifeCard(Transform parent, string playerName, Texture face, bool isCompact, Action onFace, Action onCancel)
@@ -36,12 +43,9 @@ namespace SimsBabi.Game
             portrait = Ui.Pane(card, new Rect(0f, 0f, Face, Height), Ui.Accent, 40f, Color.white);
             Ui.MakeClickable(portrait, onFace);
             RectTransform picture = Ui.Place(Ui.Rect(portrait.transform, "Visage"), new Rect(6f, 3f, Face - 12f, Face - 12f));
-            if (face != null)
-            {
-                var image = picture.gameObject.AddComponent<RawImage>();
-                image.texture = face;
-                image.raycastTarget = false;
-            }
+            photo = picture.gameObject.AddComponent<RawImage>();
+            photo.raycastTarget = false;
+            ShowFace(face);
             Ui.Pane(portrait.transform, new Rect(14f, Height - 48f, Face - 28f, 40f), new Color(0.12f, 0.27f, 0.07f, 0.96f), 20f, Color.clear);
             Ui.Label(portrait.transform, new Rect(56f, Height - 48f, Face - 74f, 40f), Shorten(playerName), Ui.Small, null, TextAnchor.MiddleCenter);
             Ui.Icon(portrait.transform, new Rect(2f, Height - 54f, 52f, 52f), "_rond");

@@ -8,7 +8,7 @@ namespace SimsBabi.Game
     public sealed class Shapes
     {
         // En mètres. La seconde valeur est la tangente du demi-angle de la caméra (42°).
-        const float DetailDistance = 24f, HalfFieldOfView = 0.384f;
+        const float DetailDistance = 24f, CabinDistance = 9f, HalfFieldOfView = 0.384f;
 
         readonly Material baseMaterial;
         readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
@@ -33,29 +33,50 @@ namespace SimsBabi.Game
             return material;
         }
 
-        /// <summary>Instancie un modèle de Resources/Modeles, ou un cube s'il n'est pas importé.</summary>
-        public GameObject AddModel(Transform parent, string model, Vector3 position, float yaw = 0f)
+        /// <summary>Pose un modèle, ou un cube s'il n'existe pas. Dans le navigateur, il peut arriver un peu plus tard.</summary>
+        /// <param name="placed">Appelé une fois le modèle là, tout de suite ou après son téléchargement.</param>
+        public GameObject AddModel(Transform parent, string model, Vector3 position, float yaw = 0f, System.Action<GameObject> placed = null)
         {
-            GameObject source = Resources.Load<GameObject>("Modeles/" + model);
-            GameObject instance;
+            Color? paint = Fleet.Resolve(ref model, position);
+            bool isReady = ModelStore.IsReady(model);
+            GameObject item = isReady ? Create(model, parent, paint) : new GameObject(model);
+            if (!isReady) item.transform.SetParent(parent, false);
+            item.transform.localPosition += position;
+            item.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            if (isReady) placed?.Invoke(item);
+            else ModelStore.Want(model, () =>
+            {
+                // L'objet a pu être retiré entre-temps.
+                if (item == null) return;
+                Create(model, item.transform, paint);
+                placed?.Invoke(item);
+            });
+            return item;
+        }
+
+        GameObject Create(string model, Transform parent, Color? paint)
+        {
+            GameObject source = ModelStore.Model(model), instance;
+            Vector3 lift = Vector3.zero;
             if (source != null)
             {
                 Material skin = SkinOf(model);
-                GameObject distant = skin == null ? null : Resources.Load<GameObject>("Modeles/" + model + "_loin");
-                instance = distant == null ? Object.Instantiate(source, parent, false) : AddWithDistantVersion(source, distant, parent);
+                GameObject distant = ModelStore.Model(model + "_loin");
+                instance = distant == null ? Object.Instantiate(source, parent, false) : AddWithDistantVersion(source, ModelStore.Model(model + "_moyen"), distant, parent);
                 if (skin != null)
                     foreach (Renderer part in instance.GetComponentsInChildren<Renderer>()) part.sharedMaterial = skin;
+                if (paint.HasValue) Paint(instance, paint.Value);
             }
             else
             {
                 instance = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 instance.transform.SetParent(parent, false);
                 instance.GetComponent<Renderer>().sharedMaterial = GetMaterial(Color.gray);
-                position.y += 0.5f;
+                lift.y = 0.5f;
             }
             instance.name = model;
-            instance.transform.localPosition = position;
-            instance.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            instance.transform.localPosition = lift;
+            instance.transform.localRotation = Quaternion.identity;
             return instance;
         }
 
@@ -88,14 +109,21 @@ namespace SimsBabi.Game
             return dyed;
         }
 
-        /// <summary>Affiche le modèle détaillé de près et sa version allégée au-delà de DetailDistance.</summary>
-        static GameObject AddWithDistantVersion(GameObject detailed, GameObject distant, Transform parent)
+        /// <summary>Affiche le modèle détaillé de près et sa version allégée au-delà de DetailDistance.
+        /// Avec une version moyenne (véhicules à habitacle), le détail complet s'arrête à CabinDistance.</summary>
+        static GameObject AddWithDistantVersion(GameObject detailed, GameObject medium, GameObject distant, Transform parent)
         {
             var root = new GameObject(detailed.name);
             root.transform.SetParent(parent, false);
             GameObject near = Object.Instantiate(detailed, root.transform, false), far = Object.Instantiate(distant, root.transform, false);
             var group = root.AddComponent<LODGroup>();
-            SetLevels(group, DetailDistance, new LOD(0.5f, near.GetComponentsInChildren<Renderer>()), new LOD(0f, far.GetComponentsInChildren<Renderer>()));
+            var last = new LOD(0f, far.GetComponentsInChildren<Renderer>());
+            if (medium == null) SetLevels(group, DetailDistance, new LOD(0.5f, near.GetComponentsInChildren<Renderer>()), last);
+            else
+            {
+                GameObject middle = Object.Instantiate(medium, root.transform, false);
+                SetLevels(group, CabinDistance, new LOD(0.6f, near.GetComponentsInChildren<Renderer>()), new LOD(0.3f, middle.GetComponentsInChildren<Renderer>()), last);
+            }
             return root;
         }
 
@@ -109,15 +137,48 @@ namespace SimsBabi.Game
             group.SetLODs(levels);
             group.RecalculateBounds();
             levels[0].screenRelativeTransitionHeight = Mathf.Clamp(group.size / (2f * distance * HalfFieldOfView), 0.02f, 0.95f);
+            if (levels.Length > 2) levels[1].screenRelativeTransitionHeight = levels[0].screenRelativeTransitionHeight * distance / DetailDistance;
             group.SetLODs(levels);
         }
 
-        /// <summary>Texture des modèles faits dans Blender, compressée par Unity à part du .glb. Null pour les autres modèles.</summary>
+        /// <summary>Le nom à l'arrière : clair sur une teinte foncée, foncé sur une teinte claire.</summary>
+        public static Color LetteringOn(Color paint) =>
+            paint.r * 0.30f + paint.g * 0.59f + paint.b * 0.11f < 0.4f ? new Color(0.84f, 0.85f, 0.87f) : new Color(0.05f, 0.05f, 0.06f);
+
+        /// <summary>
+        /// Repeint la carrosserie. Un seul matériau par couleur, partagé entre tous les véhicules.
+        /// Le nom à l'arrière suit : clair sur une teinte foncée, foncé sur une teinte claire.
+        /// </summary>
+        public void Paint(GameObject vehicle, Color color)
+        {
+            Color lettering = LetteringOn(color);
+            foreach (Renderer part in vehicle.GetComponentsInChildren<Renderer>(true))
+            {
+                Material[] coats = part.sharedMaterials;
+                for (int i = 0; i < coats.Length; i++)
+                {
+                    bool letters = coats[i].name.StartsWith("Lettrage");
+                    if (!letters && !coats[i].name.StartsWith("Peinture")) continue;
+                    Color tint = letters ? lettering : color;
+                    string key = (letters ? "lettrage" : "peinture") + tint;
+                    if (!materials.TryGetValue(key, out Material coat))
+                    {
+                        coat = new Material(coats[i]);
+                        if (coat.HasProperty("baseColorFactor")) coat.SetColor("baseColorFactor", tint);
+                        else coat.color = tint;
+                        materials.Add(key, coat);
+                    }
+                    coats[i] = coat;
+                }
+                part.sharedMaterials = coats;
+            }
+        }
+
         Material SkinOf(string model)
         {
             if (!skins.TryGetValue(model, out Material skin))
             {
-                var texture = Resources.Load<Texture2D>("Textures/Modeles/" + model);
+                var texture = ModelStore.Skin(model);
                 if (texture != null) skin = new Material(baseMaterial) { color = Color.white, mainTexture = texture };
                 skins.Add(model, skin);
             }

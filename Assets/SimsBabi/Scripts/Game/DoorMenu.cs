@@ -62,7 +62,7 @@ namespace SimsBabi.Game
             if (pill.gameObject.activeSelf != isShown) pill.gameObject.SetActive(isShown);
             if (!isShown) return;
 
-            pillText.text = residents.Count > 1 ? $"{residents.Count} voisins ici" : residents[0].IsMe ? "Chez toi" : $"Chez {residents[0].Name}";
+            pillText.text = residents.Count > 1 ? $"{residents.Count} voisins ici" : residents[0].IsMe ? "Chez toi" : $"Chez {Protocol.FirstName(residents[0].Name)}";
             Vector3 screen = view.WorldToScreenPoint(new Vector3(door.X, SignHeight, door.Y));
             float x = Mathf.Clamp(screen.x * labelScale, PillWidth / 2f + Ui.Margin, Ui.Width - PillWidth / 2f - Ui.Margin);
             float y = Mathf.Clamp(screen.y * labelScale, 340f, Ui.Height - 350f);

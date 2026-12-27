@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography;
 using SimsBabi.Core;
 using SimsBabi.Core.Online;
 
 namespace SimsBabi.Server
 {
-    /// <summary>Appel en cours : du texte échangé en direct, en attendant la voix.</summary>
+    /// <summary>Appel en cours, de vive voix ou par écrit.</summary>
     public sealed class Call
     {
         public Player Caller, Callee;
@@ -16,6 +17,9 @@ namespace SimsBabi.Server
 
         /// <summary>Heure du décroché ; 0 tant que ça sonne.</summary>
         public long AnsweredAt;
+
+        /// <summary>Nom du salon vocal : impossible à deviner.</summary>
+        public readonly string VoiceId = Convert.ToHexString(RandomNumberGenerator.GetBytes(12)).ToLowerInvariant();
         public Player Other(Player player) => player == Caller ? Callee : Caller;
     }
 
@@ -82,9 +86,6 @@ namespace SimsBabi.Server
                 case ActionKind.BuyCredit:
                     bool withWave = action.Text == "vague";
                     if (world.Phone.HasSim && (withWave || IsAtAgency(player, world.Phone.Sim.Operator))) world.Phone.BuyCredit(action.Value, withWave);
-                    return true;
-                case ActionKind.VerifyWave:
-                    if (IsAtAgency(player)) world.Wave.Verify();
                     return true;
                 case ActionKind.Deposit:
                     if (IsAtAgent(player) && world.Wave.Deposit(action.Value)) PayAgent(player, action.Value);
@@ -188,7 +189,7 @@ namespace SimsBabi.Server
         void AskMoney(Player player, string id, int amount)
         {
             Account friend = FriendWithPhone(player, id);
-            if (friend == null || amount <= 0 || amount > Wave.VerifiedCeiling || !IsCalm(player) || !player.Account.World.Phone.UseApp()) return;
+            if (friend == null || amount <= 0 || !IsCalm(player) || !player.Account.World.Phone.UseApp()) return;
             Deliver(player, friend, $"Tu peux m'envoyer {Francs.Of(amount)} sur La Vague ?", amount);
         }
 
@@ -305,6 +306,7 @@ namespace SimsBabi.Server
             {
                 side.Send(new PacketWriter(ServerMessage.Call).Add((byte)CallState.None).Add("").Add("").Add(0L));
                 side.Notify(reason);
+                SyncVoice(side);
             }
         }
 
@@ -317,7 +319,7 @@ namespace SimsBabi.Server
             SendFriends(players.GetValueOrDefault(callee.Id));
         }
 
-        static void SendCall(Call call)
+        void SendCall(Call call)
         {
             bool isAnswered = call.AnsweredAt > 0;
             foreach (Player side in new[] { call.Caller, call.Callee })
@@ -325,6 +327,7 @@ namespace SimsBabi.Server
                 CallState state = isAnswered ? CallState.Talking : side == call.Caller ? CallState.Calling : CallState.Ringing;
                 Account other = call.Other(side).Account;
                 side.Send(new PacketWriter(ServerMessage.Call).Add((byte)state).Add(other.Id).Add(other.Name).Add(call.AnsweredAt));
+                SyncVoice(side);
             }
         }
 
@@ -347,7 +350,6 @@ namespace SimsBabi.Server
             Wave wave = me.World.Wave;
             string problem = wave.WhyCannotSend(amount);
             if (problem == null && wave.IsRepeat(id, amount)) problem = "Cet envoi vient de partir";
-            if (problem == null && With(friend, world => world.Wave.CeilingLeft) < amount) problem = $"{friend.Name} a atteint son plafond du mois";
             if (problem != null)
             {
                 player.Notify($"{problem}.");

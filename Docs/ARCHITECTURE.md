@@ -45,16 +45,36 @@ Offrir à boire ne coûte qu'à celui qui offre. La carte est dans `Dishes.cs`, 
 Les règles (indices, étoiles, peines, casier) sont dans `Law.cs`, calculées par le serveur. Chaque journée de métier illégal laisse des indices ; un témoin ou trop d'indices donnent une étoile, qui s'efface par journée tranquille.
 `Serveur/Police.cs` fait patrouiller un policier par rue, plus un par étoile du joueur le plus recherché. Ils voient à 20 mètres, arrêtent en trois secondes à portée de main, et n'arrêtent que quelqu'un que le serveur a déclaré recherché.
 Les policiers passent par les mêmes messages que les joueurs (`RemotePlayer.IsOfficer`). La prison est un plan de plus, `StreetMap.PrisonId`.
+
+### Commissariats et prison
+
+Chaque commune a son commissariat. Le bâtiment est dans la rue ; l'intérieur est un plan commun (`StreetPlans.Station`), avec un quartier par commune (« commissariat-yopougon »). `StreetPlace.Use` dit ce qu'un lieu permet : le téléphone affiche une pastille (`PlaceMenu`), le serveur vérifie la distance (`Serveur/Justice.cs`).
+
+- Plainte pour vol : gratuite, réponse le lendemain, 45 % de chances de retrouver l'argent. Elle suit l'arnaque et le vol à la tire (`LifeEvents`).
+- Plainte contre un joueur croisé récemment : une par jour. Elle ajoute des indices seulement s'il y en a déjà contre lui ; un innocent ne risque rien et n'est pas prévenu. Le plaignant reçoit toujours la même réponse.
+- Une personne recherchée peut se rendre à l'accueil. On n'entre ni ne sort en pleine poursuite.
+- En prison (`PrisonActivity`) : menuiserie, couture et potager enlèvent une minute de peine, avec une pause commune ; football, cantine, douche, lecture et causerie entretiennent les besoins. Neuf détenus gérés par le serveur font de même.
+- Visite d'un ami détenu : devant la maison d'arrêt, à Yopougon, avec un repas à 2 000 F.
+
+Pas encore fait : caution, avocat, plainte par téléphone, animations propres à chaque occupation (un travail reprend le geste des mains existant).
 D'après une simulation de six mois, un métier illégal rapporte presque rien une fois comptées les arrestations.
 
 ## Téléphone et La Vague
-`Core/Telecom.cs` contient les données : trois opérateurs, trois appareils et les forfaits. `Core/Phone.cs` tient l'appareil, les puces, le quota gratuit du jour, le forfait et le crédit. `Core/Wave.cs` tient le solde, le plafond du mois, les frais, l'annulation et le blanchiment. Ces règles tournent sur le serveur ; le téléphone du joueur ne fait que les afficher.
+`Core/Telecom.cs` contient les données : trois opérateurs, trois appareils et les forfaits. `Core/Phone.cs` tient l'appareil, les puces, le quota gratuit du jour, le forfait et le crédit. `Core/Wave.cs` tient le solde (sans plafond), les frais, l'annulation et le blanchiment. Ces règles tournent sur le serveur ; le téléphone du joueur ne fait que les afficher.
 
 `Core/Online/Kiosks.cs` place dans chaque commune trois agences et un agent La Vague. Acheter un appareil, une puce, déposer ou retirer exige d'être à moins de 4,5 mètres du comptoir. Un forfait et du crédit s'achètent aussi à distance, avec La Vague.
 
 `Serveur/Phones.cs` relie deux joueurs : messages privés gardés pour un ami hors ligne (40 par conversation), appels en texte facturés à la minute, envois d'argent. Un envoi écrit les deux comptes dans la foulée, refuse la même somme au même ami pendant dix secondes et s'annule pendant cinq minutes si l'ami n'a pas dépensé l'argent. La voix viendra remplacer le texte des appels quand un service sera choisi.
 
-Le protocole passe à la version 8 : les anciennes versions du jeu ne peuvent plus se connecter.
+Le liquide porté sur soi s'arrête à 1 000 000 F (`World.CashLimit`). Tout gain passe par `World.Earn` : ce qui dépasse va sur La Vague, ou attend dans `waitingCash` si le joueur n'a pas de compte. Pendant un déménagement, la limite est levée le temps de payer l'entrée avec la caution rendue.
+
+## Magasins
+
+`Resources/commerces.txt` décrit magasins, rayons et articles ; le jeu et le serveur lisent le même fichier. Le serveur (`Serveur/Shops.cs`) tient un stock commun à tous les exemplaires du magasin, vérifie sac, stock, prix et solde, puis encaisse. Le panier reste sur le téléphone ; il porte un numéro tiré au moment de payer, si bien qu'un double appui ou une coupure ne le fait pas payer deux fois. Côté jeu : `ShopMenu` (rayon, caisse, retours) et `BagPanel` (le sac, 12 places).
+
+Les vêtements (lignes `habit`) sont des articles comme les autres, écrits « emplacement.modèle.couleur » (`Garment`). `Closet` retient ce que le joueur possède ; le serveur refuse de porter autre chose (`ActionKind.Wear`) et envoie la nouvelle tenue à ceux qui sont autour. En friperie, il tire le stock du jour et le prix secret du vendeur, et compte les offres (`ActionKind.Haggle`). Côté jeu : `Outfit` (photos teintes), `FittingRoom` (essayage) et `ClosetPanel` (garde-robe, à la maison).
+
+Le protocole est à la version 12 : les anciennes versions du jeu ne peuvent plus se connecter.
 
 ## Tontines et guichet
 
@@ -168,7 +188,20 @@ Après une coupure, la place est gardée 45 secondes. Le téléphone réessaie s
 Filtre d'insultes (variantes comprises), liens et numéros de téléphone retirés, cinq messages par dix secondes.
 Un message n'est entendu qu'à 15 mètres. Le blocage vaut dans les deux sens, jusqu'à ce que le joueur débloque. Un joueur ne peut signaler le même joueur qu'une fois. Un signalement garde les 20 derniers messages reçus, pour un modérateur humain.
 
+## Jeu web
+
+« Le téléphone », dans ce document, désigne le jeu ouvert dans le navigateur du joueur.
+
+- Une seule adresse : le serveur sert la page (`Serveur/WebPage.cs`) et la partie (`/jeu`). Le jeu déduit l'adresse de la page.
+- Un navigateur n'a ni `ClientWebSocket`, ni `Task.Run`, ni `Task.Delay`. `OnlineClient` y passe par `IWire`, interrogée à chaque image (`WebWire.cs` et `Plugins/Web/Liaison.jslib`) ; les longs calculs passent par `Background.Run`.
+- Les modèles 3D se téléchargent un par un, quand on en a besoin (`ModelStore.cs`). `Editor/WebModels.cs` en fait des paquets compressés, avec des points deux fois plus légers. `Shapes.AddModel` rend tout de suite un objet, et le modèle s'y pose à son arrivée : ce qui doit fouiller le modèle passe par `placed`.
+- Un nouveau réglage d'image se fait dans `Editor/TextureSettings.cs`, qui a une version web plus légère.
+- Le nom de chaque fichier change avec son contenu : le navigateur garde tout, et ne redemande que la page et la liste des modèles.
+
 ## Mesures
+
+Jeu web, 26 décembre 2026 : 34 Mo au premier lancement, puis environ 12 Mo de modèles pour l'écran de création, la maison et la rue de Yopougon ; 52 Mo de modèles en tout. Ensuite le navigateur garde tout.
+Essayé dans Chromium à la taille d'un téléphone, avec deux joueurs et une coupure du serveur. Pas encore mesuré : les images par seconde sur un vrai téléphone, l'iPhone, la voix dans le navigateur.
 
 Avec `Outils/Robots`, 1 000 joueurs simulés (la moitié dans la rue, l'autre à la maison) sur la même machine que le serveur : environ 10 % d'un cœur et 270 Mo de mémoire,
 0,5 Ko/s par joueur dans les deux sens. Une seule mesure, sur un réseau local parfait : à refaire sur le serveur loué, en 4G.
@@ -217,8 +250,23 @@ Netcode et Fusion supposent deux quartiers Unity de 30 joueurs par cœur : hypot
 La colonne .NET part de la mesure ci-dessus, avec une large marge ; base de données et sauvegardes en plus.
 Prix : photonengine.com/fusion/pricing, costsignal.org/providers/hetzner/pricing.
 
-## Appels vocaux : services comparés
-Pas encore choisi. Prix lus sur les sites des services le 26 décembre 2026, en dollars, hors taxes. En attendant, l'appel est un échange de texte.
+## La voix
+
+Vivox transporte le son ; notre serveur décide qui parle à qui (`Serveur/Voices.cs`).
+
+- Au téléphone : un salon par appel, au nom impossible à deviner. La distance ne compte pas.
+- Face à face : un salon par rue et par maison où il y a de la visite. La voix porte à 5 mètres (`Protocol.VoiceMeters`), de moins en moins fort. La portée est inscrite dans l'adresse du salon, donc dans le laissez-passer.
+- On n'est que dans un salon à la fois : pendant un appel, les gens autour n'entendent rien.
+- Le serveur annonce le salon permis (message `Voice`). Le téléphone demande un laissez-passer par action (`AskVoice`, puis `VoicePass`), valable 90 secondes et signé avec une clé qui ne quitte pas le serveur.
+- Rien ne démarre sans l'accord du joueur, et le micro se coupe à chaque nouvelle rue ou quand le jeu passe derrière. Vivox ne reçoit que l'identifiant du joueur.
+- Un joueur bloqué ne s'entend plus : dans la rue, le serveur ne le montre pas et le téléphone coupe toute voix sans joueur visible ; dans une maison, le serveur lui refuse le salon. `Couper sa voix` ne vaut que sur le téléphone de celui qui le touche.
+- La voix n'est ni enregistrée ni filtrée : un signalement ne contient que des messages écrits. À revoir avant l'ouverture au public, des mineurs peuvent jouer (Vivox propose une modération vocale payante).
+- Seul dans la rue, le téléphone n'est pas connecté : Vivox se paie au nombre de joueurs connectés en même temps.
+
+Réglages : créer un projet dans Unity Cloud, y activer Vivox, lier le projet Unity, puis lancer le serveur avec `Vivox__Server`, `Vivox__Domain`, `Vivox__Issuer` et `Vivox__Key`. Sans ces clés, ou sans le paquet `com.unity.services.vivox`, on ne fait qu'écrire.
+
+### Services comparés
+Vivox est choisi. Prix lus sur les sites des services le 26 décembre 2026, en dollars, hors taxes.
 
 | Service | Gratuit | Ensuite |
 |---|---|---|
@@ -227,7 +275,7 @@ Pas encore choisi. Prix lus sur les sites des services le 26 décembre 2026, en 
 | Agora | 10 000 minutes par mois | 0,99 $ les 1 000 minutes, comptées pour chaque participant |
 | LiveKit | 5 000 minutes par mois, 100 connexions | 50 $ par mois pour 150 000 minutes et 1 000 connexions |
 
-Vivox convient le mieux au lancement : gratuit jusqu'à 5 000 joueurs connectés, et prévu pour Unity. Il n'a pas de plafond automatique : une alerte est nécessaire avant d'atteindre la limite.
+Pourquoi Vivox : gratuit jusqu'à 5 000 joueurs connectés, et prévu pour Unity. Il n'a pas de plafond automatique : une alerte est nécessaire avant d'atteindre la limite.
 
 ## Feux, circulation et patrouilles
 

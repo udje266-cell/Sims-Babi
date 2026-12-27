@@ -12,6 +12,11 @@ namespace SimsBabi.Server
         void Close();
     }
 
+    public sealed class Deal
+    {
+        public int Day, Price, Tries;
+    }
+
     /// <summary>Joueur présent dans un quartier. Il y reste un moment après une coupure, le temps de revenir.</summary>
     public sealed class Player
     {
@@ -56,9 +61,12 @@ namespace SimsBabi.Server
         public long NextLife, NextFullLife;
 
         /// <summary>Dernières versions envoyées au téléphone ; -1 pour tout renvoyer.</summary>
-        public int SentHome = -1, SentPoses = -1, SentPhone = -1;
+        public int SentHome = -1, SentPoses = -1, SentPhone = -1, SentBag = -1;
         public readonly Queue<long> RecentMessages = new Queue<long>();
         public readonly Queue<string> HeardMessages = new Queue<string>();
+
+        /// <summary>Prix discutés en friperie, valables pour la journée.</summary>
+        public readonly Dictionary<Good, Deal> Deals = new Dictionary<Good, Deal>();
 
         /// <summary>Joueurs déjà signalés depuis la connexion : un seul signalement chacun.</summary>
         public readonly HashSet<string> Reported = new HashSet<string>();
@@ -73,7 +81,11 @@ namespace SimsBabi.Server
 
         /// <summary>Niveau de recherche connu des autres téléphones.</summary>
         public byte ShownWanted;
-        public long NextSearch, NextCall;
+        public long NextSearch, NextCall, NextVisit;
+
+        /// <summary>Occupation en prison (PrisonActivity.Number), jusqu'à cette heure.</summary>
+        public byte Doing;
+        public long DoingUntil;
 
         /// <summary>Kiosque La Vague qu'il tient, ou null ; le client devant lui ; puis l'heure où ce client part, ou celle du prochain.</summary>
         public Kiosk Desk;
@@ -88,6 +100,9 @@ namespace SimsBabi.Server
 
         /// <summary>Appel en cours ou qui sonne, ou null.</summary>
         public Call Call;
+
+        /// <summary>Salon annoncé à son téléphone, ou null juste après la connexion.</summary>
+        public string VoiceRoom;
 
         public bool IsConnected => Connection != null;
 

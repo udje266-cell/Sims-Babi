@@ -1,0 +1,5 @@
+# Copies de travail des agents
+worktrees/
+settings.local.json
+# Écrit à la main, pas généré par Unity (le .gitignore du dépôt écarte les .csproj).
+!verification/*.csproj

@@ -1,6 +1,6 @@
 # Prix de la boutique
 
-Relevés sur Jumia Côte d'Ivoire le 26 décembre 2026, sauf date indiquée, en francs CFA. Le jeu garde un seul prix par article, dans la fourchette des annonces ; ils sont dans `Furniture.cs`, `ShopCatalog.cs` et `Stroke.cs`. Les marques du jeu sont inventées, celles des annonces ne sont pas citées.
+Relevés sur Jumia Côte d'Ivoire le 26 décembre 2026, sauf date indiquée, en francs CFA. Le jeu garde un seul prix par article, dans la fourchette des annonces ; ils sont dans `Furniture.cs`, `HomeStoreCatalog.cs` et `Stroke.cs`. Les marques du jeu sont inventées, celles des annonces ne sont pas citées.
 
 **Ce qui n'est pas dans ces tableaux est une estimation** : tables, chaises, rangements, rideaux, tapis, tableaux, statues, lampes, jouets, plantes et meubles de jardin.
 

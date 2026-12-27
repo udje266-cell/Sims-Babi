@@ -29,7 +29,7 @@ namespace SimsBabi.Core
             (int)(Estate.Price(commune, type, false) * (long)Shares[(int)stage] / 100 / PriceStep) * PriceStep;
 
         /// <summary>Durée en minutes de jeu.</summary>
-        public static float Minutes(BuildStage stage) => (float)(Days[(int)stage] * GameClock.MinutesPerDay);
+        public static float Minutes(BuildStage stage) => Days[(int)stage] * (float)GameClock.MinutesPerDay;
 
         /// <summary>Tout ce qui est payé jusqu'à cette étape comprise.</summary>
         public static int Spent(Commune commune, HousingType type, BuildStage last)
@@ -143,7 +143,7 @@ namespace SimsBabi.Core
             if (!HasSite || Law.IsJailed) return false;
             int resale = SiteResale;
             ForgetSite();
-            Money += resale;
+            Earn(resale);
             Notify($"Terrain vendu : {Francs.Of(resale)}.");
             return true;
         }

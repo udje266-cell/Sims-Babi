@@ -8,13 +8,44 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 18;
+        public const int Version = 21;
         public const int MaxPacketBytes = 16 * 1024;
+        /// <summary>Longueur du prénom, et du nom de famille.</summary>
         public const int MaxNameLength = 14;
+
+        /// <summary>« Prénom Nom ». Le nom de famille est toujours le dernier mot.</summary>
+        public static string FullName(string first, string family)
+        {
+            first = Cut(first);
+            family = Cut((family ?? "").Trim().Replace(' ', '-'));
+            return family.Length == 0 ? first : first + " " + family;
+        }
+
+        /// <summary>Le prénom seul, pour les étiquettes et les bulles.</summary>
+        public static string FirstName(string fullName)
+        {
+            int space = fullName.LastIndexOf(' ');
+            return space > 0 ? fullName.Substring(0, space) : fullName;
+        }
+
+        public static string FamilyName(string fullName)
+        {
+            int space = fullName.LastIndexOf(' ');
+            return space > 0 ? fullName.Substring(space + 1) : "";
+        }
+
+        static string Cut(string word)
+        {
+            word = (word ?? "").Trim();
+            return word.Length > MaxNameLength ? word.Substring(0, MaxNameLength).Trim() : word;
+        }
         public const int MaxChatLength = 120;
 
         /// <summary>Au-delà de cette distance, on n'entend plus quelqu'un parler dans la rue.</summary>
         public const float HearingMeters = 15f;
+
+        /// <summary>La voix porte moins loin que le texte : on se parle face à face.</summary>
+        public const int VoiceMeters = 5;
 
         /// <summary>On sert un client qui se tient à cette distance de l'agence ou du kiosque.</summary>
         public const float CounterMeters = 4.5f;
@@ -101,8 +132,14 @@ namespace SimsBabi.Core.Online
         Arrest,
         /// <summary>Text = joueur recherché : les policiers du quartier viennent vers lui.</summary>
         CallPolice,
-        /// <summary>L'atelier de la prison.</summary>
-        WorkInPrison,
+        /// <summary>Text = occupation (PrisonActivity), devant l'endroit où elle se fait.</summary>
+        DoInPrison,
+        /// <summary>Entrer au commissariat devant sa porte, en ressortir.</summary>
+        EnterStation, LeaveStation,
+        /// <summary>À l'accueil du commissariat : plainte contre X pour le dernier vol, ou contre un joueur (Text).</summary>
+        ReportTheft, Accuse,
+        /// <summary>Devant la prison : Text = ami détenu, à qui l'on apporte un repas.</summary>
+        VisitPrisoner,
         /// <summary>La caution, avec La Vague.</summary>
         PayBail,
 
@@ -114,8 +151,6 @@ namespace SimsBabi.Core.Online
         BuyPlan,
         /// <summary>Text = « vague » ou vide (liquide, en agence), Number = montant.</summary>
         BuyCredit,
-        /// <summary>Vérification fictive du compte, en agence.</summary>
-        VerifyWave,
         /// <summary>Number = montant, chez un agent La Vague, pour les deux actions suivantes.</summary>
         Deposit, Withdraw,
         /// <summary>Text = ami, Number = montant, pour les deux actions suivantes.</summary>
@@ -158,6 +193,20 @@ namespace SimsBabi.Core.Online
         /// <summary>Règle les factures en retard.</summary>
         PayDebt,
 
+        /// <summary>Entrer dans un centre commercial devant sa porte, en ressortir.</summary>
+        EnterShop, LeaveShop,
+        /// <summary>À la caisse. Text = panier (Basket.Write), Number = 1 pour payer avec La Vague.</summary>
+        BuyBasket,
+        /// <summary>À la caisse. Text = article, Number = reçu.</summary>
+        ReturnGood,
+        /// <summary>Text = article du sac.</summary>
+        UseGood,
+        /// <summary>Range chez soi tous les ingrédients du sac.</summary>
+        UnpackBag,
+        /// <summary>Text = vêtement de la garde-robe (Garment).</summary>
+        Wear,
+        /// <summary>Au rayon d'une friperie. Text = article, Number = prix proposé.</summary>
+        Haggle,
         /// <summary>L'examen du permis. Number = question fois 4, plus la réponse.</summary>
         StartExam, AnswerExam,
         /// <summary>Text = modèle, Number = l'achat (CarLoan.Encode).</summary>
@@ -208,10 +257,12 @@ namespace SimsBabi.Core.Online
         StartRepair, FinishRepair, CallTechnician,
         /// <summary>Potager : semer (Text = culture), arroser (Number = la note), récolter (Number = 1 pour vendre, 0 pour garder).</summary>
         PlantCrop, WaterGarden, Harvest,
+        /// <summary>Laissez-passer pour la voix. Text = « login » ou « join », une espace, l'adresse du joueur, une espace, celle du salon ; Number = le ticket.</summary>
+        AskVoice,
     }
 
     /// <summary>Du serveur vers le téléphone.</summary>
-    public enum ServerMessage : byte { Welcome, Refused, Pong, PlayerHere, PlayerGone, PlayerWalks, Chat, Life, Friends, Notice, ActionDone, Place, Home, Sims, Chase, Phone, Talk, Text, Call, CallText, HomeChat,
+    public enum ServerMessage : byte { Welcome, Refused, Pong, PlayerHere, PlayerGone, PlayerWalks, Chat, Life, Friends, Notice, ActionDone, Place, Home, Sims, Chase, Phone, Talk, Text, Call, CallText, HomeChat, Bag, Shelves,
         /// <summary>Une voiture dans la rue, sa disparition, son mouvement et son klaxon.</summary>
         CarHere, CarGone, CarMoves, Honk,
         /// <summary>Sa course en cours, et une course proposée à un chauffeur.</summary>
@@ -223,12 +274,14 @@ namespace SimsBabi.Core.Online
         /// <summary>Le guichet La Vague du joueur : ouvert ou non, et le client devant lui.</summary>
         Desk,
         /// <summary>Mini-jeu en cours : son genre, la recette ou le poisson, et l'heure où il commence.</summary>
-        Pastime }
+        Pastime,
+        /// <summary>Le salon où l'on peut se parler de vive voix, puis un laissez-passer demandé.</summary>
+        Voice, VoicePass }
 
     public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 
     /// <summary>Blocked n'est pas un ami : c'est un joueur que l'on a bloqué.</summary>
-    public enum FriendState : byte { Offline, Online, AskedMe, Blocked }
+    public enum FriendState : byte { Offline, Online, AskedMe, Blocked, Jailed }
 
     /// <summary>Apparence d'un personnage : des numéros dans les listes de l'affichage, qui ramène les valeurs inconnues dans ses listes.</summary>
     public sealed class PlayerLook
@@ -287,6 +340,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Commune où il habite ; vide sans logement.</summary>
         public string HomeId = "";
 
+        /// <summary>Occupation en prison (PrisonActivity.Number), ou 0.</summary>
+        public byte Doing;
+
         /// <summary>Propriétaire de la voiture où il est assis, ou vide, et sa place : 0 au volant.</summary>
         public string CarId = "";
         public byte CarSeat;
@@ -294,10 +350,11 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Un policier géré par le serveur, pas un joueur.</summary>
         public bool IsOfficer => Id.StartsWith(OfficerPrefix, StringComparison.Ordinal);
-        public const string OfficerPrefix = "police-";
+        public const string OfficerPrefix = "police-", InmatePrefix = "detenu-", ClerkPrefix = "vendeur-";
 
-        /// <summary>Un chauffeur ou un client géré par le serveur : il ne se demande pas en ami.</summary>
-        public bool IsNpc => IsOfficer || Id.StartsWith(NpcPrefix, StringComparison.Ordinal);
+        /// <summary>Un chauffeur, un client, un détenu ou un vendeur géré par le serveur : il ne se demande pas en ami.</summary>
+        public bool IsNpc => IsOfficer || Id.StartsWith(NpcPrefix, StringComparison.Ordinal)
+            || Id.StartsWith(InmatePrefix, StringComparison.Ordinal) || Id.StartsWith(ClerkPrefix, StringComparison.Ordinal);
         public const string NpcPrefix = "pnj-";
     }
 
@@ -373,7 +430,7 @@ namespace SimsBabi.Core.Online
         }
 
         public PacketWriter Add(RemotePlayer player) => 
-            Add(player.Id).Add(player.Name).Add(player.Look).Add(player.PersonaId).Add(player.JobId).Add(player.Walk).Add(player.Seat).Add(player.Dish).Add(player.Wanted).Add(player.HomeId).Add(player.CarId).Add(player.CarSeat);
+            Add(player.Id).Add(player.Name).Add(player.Look).Add(player.PersonaId).Add(player.JobId).Add(player.Walk).Add(player.Seat).Add(player.Dish).Add(player.Wanted).Add(player.Doing).Add(player.HomeId).Add(player.CarId).Add(player.CarSeat);
 
         public PacketWriter Add(RemoteTrip trip)
         {
@@ -404,13 +461,13 @@ namespace SimsBabi.Core.Online
             writer.Write(data.extensionUntil);
             Add(data.main.communeId).Add((byte)data.main.housing).Add(data.main.bill).Add((byte)data.main.parts);
             Add(data.jobId).Add(data.jobLevel).Add(data.daysWorked);
-            Add((byte)data.wanted).Add((byte)data.arrests).Add(data.recordUntilDay).Add(data.clues);
+            Add((byte)data.wanted).Add((byte)data.arrests).Add(data.recordUntilDay).Add(data.clues).Add(data.stolen).Add(data.complaintDay);
             writer.Write(data.jailUntil);
             Add((byte)(data.tontine.IsActive ? 1 : 0)).Add((byte)data.tontine.RoundsDone);
             Add(data.friendship).Add(data.persona).Add(data.pendingEventId);
             writer.Write(data.blackoutDay);
             SaveData.GarageState garage = data.garage;
-            Add((byte)((garage.hasLicence ? 1 : 0) | (garage.isLent ? 2 : 0) | (garage.isUsed ? 4 : 0))).Add((byte)garage.examStep).Add((byte)garage.mistakes).Add(garage.examSeed);
+            Add((byte)((garage.hasLicence ? 1 : 0) | (garage.isLent ? 2 : 0) | (garage.isUsed ? 4 : 0) | (garage.hasMotor ? 8 : 0))).Add((byte)garage.examStep).Add((byte)garage.mistakes).Add(garage.examSeed);
             Add(garage.car).Add(garage.lineCommuneId ?? "").Add((byte)garage.color).Add(garage.fuel).Add(garage.wear).Add(garage.kilometers);
             Add(garage.loanLeft).Add(garage.loanPayment).Add((byte)garage.loanMonths).Add((byte)garage.loanMissed);
             writer.Write(garage.rentedUntil);
@@ -454,9 +511,9 @@ namespace SimsBabi.Core.Online
             Add((byte)data.activeSim).Add(data.freeDay);
             foreach (int used in data.freeUsed) Add((byte)used);
             SaveData.WaveState wave = data.wave;
-            Add((byte)((wave.isOpen ? 1 : 0) | (wave.isVerified ? 2 : 0) | (wave.getsSalary ? 4 : 0) | (wave.hasFront ? 8 : 0) | (wave.hasDesk ? 16 : 0)));
+            Add((byte)((wave.isOpen ? 1 : 0) | (wave.getsSalary ? 2 : 0) | (wave.hasFront ? 4 : 0) | (wave.hasDesk ? 8 : 0)));
             Add(wave.deskServed).Add((byte)wave.deskTrust).Add(wave.deskEarned);
-            Add(wave.balance).Add(wave.best).Add(wave.moved).Add(wave.frontDay).Add(wave.frontAmount).Add(wave.middlemanDay);
+            Add(wave.balance).Add(wave.best).Add(wave.frontDay).Add(wave.frontAmount).Add(wave.middlemanDay);
             writer.Write(wave.openedAt);
             writer.Write(wave.blockedUntil);
             Add((byte)wave.history.Count);
@@ -465,6 +522,24 @@ namespace SimsBabi.Core.Online
                 Add(entry.id).Add(entry.kind).Add(entry.label).Add(entry.amount).Add(entry.fee).Add(entry.friendId).Add((byte)(entry.isCanceled ? 1 : 0));
                 writer.Write(entry.at);
             }
+            return this;
+        }
+
+        /// <summary>Sac et reçus, pour World.ShowBag.</summary>
+        public PacketWriter AddBag(SaveData data)
+        {
+            Add((byte)data.bag.Count);
+            foreach (BagItem item in data.bag) Add(item.id).Add((byte)item.uses).Add(item.ticket);
+            Add((byte)data.receipts.Count);
+            foreach (Receipt receipt in data.receipts)
+            {
+                Add(receipt.ticket).Add(receipt.total).Add(receipt.shopId).Add((byte)(receipt.withWave ? 1 : 0));
+                writer.Write(receipt.at);
+                Add((byte)receipt.lines.Count);
+                foreach (ReceiptLine line in receipt.lines) Add(line.id).Add((byte)line.count).Add(line.price).Add((byte)line.returned);
+            }
+            Add((byte)data.closet.Count);
+            foreach (string garment in data.closet) Add(garment);
             return this;
         }
 
@@ -553,7 +628,7 @@ namespace SimsBabi.Core.Online
 
         public RemotePlayer Player() => new RemotePlayer
         {
-            Id = Text(), Name = Text(), Look = Look(), PersonaId = Text(), JobId = Text(), Walk = Walk(), Seat = Byte(), Dish = Byte(), Wanted = Byte(), HomeId = Text(),
+            Id = Text(), Name = Text(), Look = Look(), PersonaId = Text(), JobId = Text(), Walk = Walk(), Seat = Byte(), Dish = Byte(), Wanted = Byte(), Doing = Byte(), HomeId = Text(),
             CarId = Text(), CarSeat = Byte()
         };
 
@@ -608,7 +683,7 @@ namespace SimsBabi.Core.Online
             int flags = Byte();
             return new SaveData.GarageState
             {
-                hasLicence = (flags & 1) != 0, isLent = (flags & 2) != 0, isUsed = (flags & 4) != 0, examStep = Byte(), mistakes = Byte(), examSeed = Int(),
+                hasLicence = (flags & 1) != 0, isLent = (flags & 2) != 0, isUsed = (flags & 4) != 0, hasMotor = (flags & 8) != 0, examStep = Byte(), mistakes = Byte(), examSeed = Int(),
                 car = Text(), lineCommuneId = Text(), color = Byte(), fuel = Float(), wear = Float(), kilometers = Float(),
                 loanLeft = Int(), loanPayment = Int(), loanMonths = Byte(), loanMissed = Byte(), rentedUntil = reader.ReadDouble(), rides = Int(), deliveries = Int(), stars = Int(), rated = Int()
             };
@@ -626,7 +701,7 @@ namespace SimsBabi.Core.Online
                 siteCommuneId = Text(), siteHousing = Byte(), siteStage = Byte(), worksUntil = reader.ReadDouble(),
                 extension = Byte(), extensionUntil = reader.ReadDouble(),
                 main = new SaveData.Place { communeId = Text(), housing = Byte(), bill = Int(), parts = Byte() }, jobId = Text(), jobLevel = Int(), daysWorked = Int(),
-                wanted = Byte(), arrests = Byte(), recordUntilDay = Int(), clues = Float(), jailUntil = reader.ReadDouble(),
+                wanted = Byte(), arrests = Byte(), recordUntilDay = Int(), clues = Float(), stolen = Int(), complaintDay = Int(), jailUntil = reader.ReadDouble(),
                 tontine = new Tontine { IsActive = Byte() == 1, RoundsDone = Byte() },
                 friendship = Float(), persona = Text(), pendingEventId = Text(), blackoutDay = reader.ReadInt32(), garage = Garage()
             };
@@ -700,15 +775,29 @@ namespace SimsBabi.Core.Online
             int flags = Byte();
             data.wave = new SaveData.WaveState
             {
-                isOpen = (flags & 1) != 0, isVerified = (flags & 2) != 0, getsSalary = (flags & 4) != 0, hasFront = (flags & 8) != 0, hasDesk = (flags & 16) != 0,
+                isOpen = (flags & 1) != 0, getsSalary = (flags & 2) != 0, hasFront = (flags & 4) != 0, hasDesk = (flags & 8) != 0,
                 deskServed = Int(), deskTrust = Byte(), deskEarned = Int(),
-                balance = Int(), best = Int(), moved = Int(), frontDay = Int(), frontAmount = Int(), middlemanDay = Int(), openedAt = reader.ReadDouble(), blockedUntil = reader.ReadDouble()
+                balance = Int(), best = Int(), frontDay = Int(), frontAmount = Int(), middlemanDay = Int(), openedAt = reader.ReadDouble(), blockedUntil = reader.ReadDouble()
             };
             for (int count = Byte(); count > 0; count--)
                 data.wave.history.Add(new WaveEntry
                 {
                     id = Int(), kind = Byte(), label = Text(), amount = Int(), fee = Int(), friendId = Text(), isCanceled = Byte() == 1, at = reader.ReadDouble()
                 });
+            return data;
+        }
+
+        public SaveData Bag()
+        {
+            var data = new SaveData();
+            for (int count = Byte(); count > 0; count--) data.bag.Add(new BagItem { id = Text(), uses = Byte(), ticket = Int() });
+            for (int count = Byte(); count > 0; count--)
+            {
+                var receipt = new Receipt { ticket = Int(), total = Int(), shopId = Text(), withWave = Byte() == 1, at = reader.ReadDouble() };
+                for (int lines = Byte(); lines > 0; lines--) receipt.lines.Add(new ReceiptLine { id = Text(), count = Byte(), price = Int(), returned = Byte() });
+                data.receipts.Add(receipt);
+            }
+            for (int count = Byte(); count > 0; count--) data.closet.Add(Text());
             return data;
         }
 

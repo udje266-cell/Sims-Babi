@@ -56,11 +56,22 @@ namespace SimsBabi.Core.Online
         public bool Contains(float x, float y) => x >= MinX && x < MaxX && y >= MinY && y < MaxY;
     }
 
+    /// <summary>Ce que l'on peut faire à un lieu, une fois devant.</summary>
+    public enum PlaceUse : byte { None, EnterStation, LeaveStation, Complain, VisitPrison, PrisonActivity, EnterShop, LeaveShop, Shelf, Checkout, Closed }
+
     /// <summary>Un lieu connu de la commune, et l'endroit où l'on se tient pour y être.</summary>
     public sealed class StreetPlace
     {
         public string Name;
         public MapPoint Entrance;
+        public PlaceUse Use;
+
+        /// <summary>Occupation proposée en prison, sinon null, et ce que l'on regarde en la faisant.</summary>
+        public PrisonActivity Activity;
+        public MapPoint Facing;
+
+        /// <summary>Rayon d'un magasin (Aisle.Id), sinon null.</summary>
+        public string AisleId;
     }
 
     /// <summary>Une chaise libre à une table de maquis.</summary>
@@ -90,6 +101,30 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Plan de la prison, demandé comme celui d'une commune.</summary>
         public const string PrisonId = "prison";
+
+        /// <summary>Tous les commissariats ont le même intérieur ; chaque commune a le sien : « commissariat-yopougon ».</summary>
+        public const string StationId = "commissariat";
+        const string StationPrefix = StationId + "-";
+        public static string StationOf(string communeId) => StationPrefix + communeId;
+        public static bool IsStation(string id) => id.StartsWith(StationPrefix, StringComparison.Ordinal);
+        public static string CommuneOfStation(string id) => id.Substring(StationPrefix.Length);
+
+        public static string StationName(string commune) =>
+            "Commissariat " + (commune == "Plateau" ? "du " : commune[0] == 'A' ? "d'" : "de ") + commune;
+
+        /// <summary>Le lieu le plus proche où l'on peut faire quelque chose, ou null.</summary>
+        public StreetPlace NearestUse(MapPoint point, float reach, Predicate<StreetPlace> match = null)
+        {
+            StreetPlace best = null;
+            foreach (StreetPlace place in Places)
+            {
+                float distance = Distance(point, place.Entrance);
+                if (place.Use == PlaceUse.None || distance >= reach || match != null && !match(place)) continue;
+                best = place;
+                reach = distance;
+            }
+            return best;
+        }
 
         public readonly string CommuneId;
         public readonly int Width, Depth;
@@ -237,7 +272,7 @@ namespace SimsBabi.Core.Online
         /// <summary>Plus bas que la rue : on n'y marche pas.</summary>
         public static bool IsSunken(Ground ground) => IsWet(ground) || ground == Ground.Trench;
 
-        public static StreetMap Of(string communeId) => StreetPlans.Of(communeId);
+        public static StreetMap Of(string communeId) => StreetPlans.Of(IsStation(communeId) ? StationId : communeId);
 
         void Block(StreetProp prop)
         {

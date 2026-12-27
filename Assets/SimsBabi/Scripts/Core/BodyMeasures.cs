@@ -5,14 +5,14 @@ namespace SimsBabi.Core
 {
     /// <summary>
     /// Relie la taille en centimètres et le poids en kilos à la forme du corps.
-    /// Chiffres mesurés sur le volume des corps d'UMA (Outils/Uma/mesure.py) ; le poids est juste à quatre pour cent près.
+    /// Chiffres mesurés sur le volume des corps d'UMA (Outils/Uma/mesure.py) ; le poids est juste à deux pour cent près.
     /// </summary>
     public static class BodyMeasures
     {
         public const int MinHeight = 145, MaxHeight = 205;
 
         /// <summary>Taille du modèle d'origine, en centimètres.</summary>
-        public const float ModelHeight = 198.8f;
+        public const float ModelHeight = 201.5f;
 
         /// <summary>Premier curseur du corps dans PlayerLook.Shape : ventre, muscles, épaules, hanches.</summary>
         const int FirstBodyShape = PlayerLook.ShapeCount - 4;
@@ -20,26 +20,26 @@ namespace SimsBabi.Core
         const int Points = 9;
 
         // Poids du modèle d'origine, femme puis homme, tous les curseurs au milieu.
-        static readonly float[] ModelWeights = { 81.9f, 92.6f };
+        static readonly float[] ModelWeights = { 105.6f, 117.2f };
 
         // Par sexe, puis ventre, muscles, épaules, hanches et corpulence : part du poids à neuf positions du curseur.
         static readonly float[][][] Shares =
         {
             new[]
             {
-                new[] { 0.911f, 0.924f, 0.954f, 0.985f, 1f, 1.01f, 1.05f, 1.08f, 1.1f },
-                new[] { 0.732f, 0.786f, 0.854f, 0.929f, 1f, 1.07f, 1.15f, 1.23f, 1.31f },
-                new[] { 0.959f, 0.966f, 0.979f, 0.994f, 1f, 1.01f, 1.02f, 1.04f, 1.04f },
-                new[] { 0.963f, 0.972f, 0.981f, 0.991f, 1f, 1.01f, 1.02f, 1.03f, 1.04f },
-                new[] { 0.734f, 0.791f, 0.852f, 0.92f, 1f, 1.16f, 1.34f, 1.56f, 1.8f }
+                new[] { 0.985f, 0.989f, 0.992f, 0.996f, 1f, 1.011f, 1.021f, 1.032f, 1.043f },
+                new[] { 0.912f, 0.933f, 0.955f, 0.977f, 1f, 1.058f, 1.117f, 1.179f, 1.243f },
+                new[] { 0.975f, 0.983f, 0.991f, 0.998f, 1f, 1.002f, 1.009f, 1.017f, 1.026f },
+                new[] { 0.973f, 0.98f, 0.987f, 0.993f, 1f, 1.014f, 1.027f, 1.042f, 1.056f },
+                new[] { 0.649f, 0.724f, 0.803f, 0.899f, 1f, 1.125f, 1.257f, 1.408f, 1.567f }
             },
             new[]
             {
-                new[] { 0.908f, 0.921f, 0.952f, 0.985f, 1f, 1.02f, 1.05f, 1.09f, 1.1f },
-                new[] { 0.748f, 0.798f, 0.862f, 0.933f, 1f, 1.07f, 1.15f, 1.23f, 1.3f },
-                new[] { 0.946f, 0.955f, 0.973f, 0.991f, 1f, 1.01f, 1.03f, 1.05f, 1.06f },
-                new[] { 0.98f, 0.985f, 0.99f, 0.995f, 1f, 1f, 1.01f, 1.02f, 1.02f },
-                new[] { 0.736f, 0.794f, 0.854f, 0.922f, 1f, 1.16f, 1.35f, 1.58f, 1.82f }
+                new[] { 0.986f, 0.989f, 0.993f, 0.996f, 1f, 1.01f, 1.02f, 1.031f, 1.041f },
+                new[] { 0.915f, 0.936f, 0.957f, 0.978f, 1f, 1.055f, 1.113f, 1.171f, 1.232f },
+                new[] { 0.967f, 0.978f, 0.989f, 0.997f, 1f, 1.003f, 1.011f, 1.022f, 1.034f },
+                new[] { 0.978f, 0.983f, 0.989f, 0.994f, 1f, 1.012f, 1.023f, 1.035f, 1.047f },
+                new[] { 0.669f, 0.74f, 0.815f, 0.905f, 1f, 1.117f, 1.24f, 1.38f, 1.527f }
             }
         };
 

@@ -148,7 +148,7 @@ namespace SimsBabi.Game
             Ui.Tab(panel, new Rect(Pad, Header + 112f, half, Ui.Touch), "Déposer", isDeposit, () => Choose(0));
             Ui.Tab(panel, new Rect(Pad + half + 12f, Header + 112f, half, Ui.Touch), "Retirer", !isDeposit, () => Choose(1));
 
-            int limit = isDeposit ? Mathf.Min(world.Money, wave.CeilingLeft) : wave.Balance;
+            int limit = isDeposit ? world.Money : Mathf.Min(wave.Balance, world.CashRoom);
             void Amount(int index, int amount, string label)
             {
                 bool isPossible = amount > 0 && amount <= limit;
@@ -159,9 +159,9 @@ namespace SimsBabi.Game
             for (int i = 0; i < Amounts.Length; i++) Amount(i, Amounts[i], Ui.Money(Amounts[i]));
             Amount(Amounts.Length, limit, "Tout");
             Ui.Label(panel, new Rect(Pad + 8f, Header + 444f, Inside - 16f, 140f), isDeposit
-                ? $"Gratuit. Plafond du mois : il reste {Ui.Money(wave.CeilingLeft)}."
+                ? "Gratuit, et sans plafond."
                     + (world.DirtyMoney > 0 ? $"\nTu ne peux pas justifier {Ui.Money(world.DirtyMoney)} : au-delà de {Ui.Money(Wave.SmallDeposit)} par jour, l'agent pose des questions." : "")
-                : "Gratuit, et tout de suite en liquide.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
+                : $"Gratuit. Pas plus de {Ui.Money(World.CashLimit)} en liquide sur toi.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
             Ui.Button(panel, new Rect(Pad, Height - Ui.Touch - 16f, Inside, Ui.Touch), "Travailler ici", Ui.Card, () => Choose(DeskTab), Ui.Body, "travail");
         }
 
@@ -196,7 +196,7 @@ namespace SimsBabi.Game
         void ShowAgency(Operator seller)
         {
             Phone phone = world.Phone;
-            string[] tabs = { "Téléphones", "Puce", "Forfaits", "Compte" };
+            string[] tabs = { "Téléphones", "Puce", "Forfaits" };
             float width = (Inside - 24f) / tabs.Length;
             for (int i = 0; i < tabs.Length; i++)
             {
@@ -206,8 +206,7 @@ namespace SimsBabi.Game
             float top = Header + 102f;
             if (tab == 0) ShowHandsets(phone, top);
             else if (tab == 1) ShowSim(phone, seller, top);
-            else if (tab == 2) ShowPlans(phone, seller, top);
-            else ShowAccount(top);
+            else ShowPlans(phone, seller, top);
             Ui.Label(panel, new Rect(Pad + 8f, Height - 50f, Inside - 16f, 42f), $"En poche : {Ui.Money(world.Money)}", Ui.Small, Ui.Muted);
         }
 
@@ -277,17 +276,6 @@ namespace SimsBabi.Game
                 Ui.Label(line.transform, new Rect(170f, 0f, 380f, 94f), PhoneScreen.Contents(plan), Ui.Small, Ui.Muted);
                 Ui.Label(line.transform, new Rect(Inside - 170f, 0f, 150f, 94f), Ui.Money(plan.Price), Ui.Body, isPossible ? Ui.Gain : Ui.Warning, TextAnchor.MiddleRight);
             }
-        }
-
-        void ShowAccount(float top)
-        {
-            Wave wave = world.Wave;
-            string text = !wave.IsOpen ? "Ton compte La Vague s'ouvrira avec ta première puce." : wave.IsVerified
-                ? $"Ton compte est vérifié.\nPlafond : {Ui.Money(Wave.VerifiedCeiling)} par mois."
-                : $"Ton plafond est de {Ui.Money(Wave.StartCeiling)} par mois.\nUne fois ton compte vérifié ici, il passe à {Ui.Money(Wave.VerifiedCeiling)}. C'est gratuit, et on ne te demande aucun vrai document.";
-            Ui.Label(panel, new Rect(Pad + 8f, top + 30f, Inside - 16f, 240f), text, Ui.Body, null, TextAnchor.UpperLeft);
-            if (wave.IsOpen && !wave.IsVerified)
-                Ui.Button(panel, new Rect(Pad, Height - 156f, Inside, 98f), "Vérifier mon compte", Ui.Accent, () => client.Do(ActionKind.VerifyWave), Ui.Body, "ok");
         }
     }
 }
