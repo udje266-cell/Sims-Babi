@@ -7,6 +7,38 @@
 - Étapes 1 à 3 (caractère, huit voisins, rêve de vie) : compilées et testées. Écrans jamais vus dans le jeu lancé.
 - Étape 4 (un quartier qui vit) : compilée et testée, elle aussi. Écrans jamais vus dans le jeu lancé.
 - Étape 5 (vivre à plusieurs) : compilée et testée. Écrans jamais vus dans le jeu lancé.
+- Étape 6 (l'amour) : compilée et testée. Écrans et gestes jamais vus dans le jeu lancé.
+
+## Étape 6 : ce qui est écrit
+
+- `Serveur/Loves.cs` : la date de naissance (`TellBirth`), qui a le droit de jouer l'amour et de le voir. Le compte ne garde que `IsAdult` et `HasToldBirth`.
+- `Core/Love.cs` : aveu, rendez-vous, couple, gestes, vie commune, fiançailles, mariage, disputes, rupture. Fermé tant que le serveur n'appelle pas `Love.Open`. Ce droit n'est pas dans la partie enregistrée.
+- `LifeEvents` : huit scènes de rendez-vous, la dispute (`coeur_orage`) et le mariage (`coeur_mairie`). Dix émotions, trois souhaits nés d'un événement, quatre sortes de nouvelles dans le journal.
+- `Game/BirthScreen.cs` : la question, posée juste après la création, ou à la prochaine connexion d'un ancien compte. La fiche du voisin a une case « Tous les deux » ; ses contacts, « Un rendez-vous ».
+- `Protocol.Version` = 29. Actions `TellBirth`, `LoveAct`, `AskOnDate`, `BreakUp` ; paquets `AskBirth`, `Love`, `Tender`.
+- Tests : `Assets/SimsBabi/Tests/LoveTests.cs` et `Serveur.Tests/LoveTests.cs`.
+
+Protection des mineurs :
+
+- un joueur qui n'est pas adulte, ou n'a pas répondu, ne reçoit ni paquet ni message sur l'amour, pas même un refus ;
+- entre deux joueurs, `MayCourt` répond toujours non. Aucun réglage ni commande ne l'ouvre ;
+- un geste tendre part au joueur et à ses visiteurs adultes. Les autres voient deux personnes qui discutent. Rien ne se joue dans la rue ;
+- la famille, un voisin marié ou promis, et toute personne qui n'est pas dite adulte sont écartés à chaque étape.
+
+Choix proposés, que le créateur peut changer :
+
+- « Ne pas répondre » est définitif, comme une réponse ; une date impossible fait reposer la question ;
+- aveu à un ami proche (85 d'amitié) ; en couple à partir de 45 de cœur et d'un rendez-vous ; vivre ensemble à 60 ; fiançailles à 80, après 7 jours de jeu ;
+- rendez-vous : maquis 3 000 F, plage 10 000 F, marché 2 000 F, cinéma 6 000 F ; entre 10 h et 21 h, une demande par jour et par personne ;
+- chaque mot ou geste, une fois par jour. Un refus ne coûte rien, et on peut redemander le lendemain ;
+- mariage un samedi, trois jours après la demande au moins ; gratuit, ou 50 000 F pour une fête dans la cour. Sans réponse, il est reporté d'une semaine ;
+- dispute : 5 chances sur 100 par jour, davantage après quatre jours sans attention ou avec de la vaisselle sale. Elle s'oublie seule en trois jours ;
+- sous 12 de cœur, l'autre s'en va. Une absence du jeu ne compte jamais ;
+- après une rupture : 25 points d'amitié en moins, deux jours de jeu de peine, cinq jours avant de pouvoir recommencer. Celui qui habitait là part en deux jours.
+
+Reste de l'étape 6 : voir les écrans et les trois gestes dans le jeu, sur téléphone ; un vrai contrôle d'âge avant tout couple entre joueurs ; un joueur qui atteint 18 ans après sa réponse reste « pas adulte ». Les mariages entre voisins (étape 4) restent visibles de tous.
+
+Pour l'étape 7 : `Love.Partner`, `Love.Stage` et `Household.Has` disent si le couple existe et vit ensemble. Un enfant devra avoir `IsAdult` à faux : `Love.CanLove` l'écarte déjà. `World.CloseEvent` ferme un événement devenu sans objet.
 
 ## Étape 5 : ce qui est écrit
 
@@ -57,14 +89,7 @@ Croiser les voisins **dans la rue** : à faire après la réunion, sur les nouve
 Accord du créateur donné pour tout ce qui suit. On ne supprime rien de ce qui existe.
 
 1. **Étape 5, vivre à plusieurs** : écrite, voir plus haut.
-2. **Étape 6, l'amour.** La règle de protection des mineurs est validée, à coder avant le premier rendez-vous :
-   - date de naissance demandée une fois à la création du compte, sans dire pourquoi ; le serveur garde seulement « adulte » ou « pas adulte » ;
-   - moins de 18 ans, ou pas de réponse : l'amour n'apparaît nulle part ;
-   - adulte avec un habitant du jeu : permis, sans autre contrôle ;
-   - entre deux joueurs : **bloqué par le serveur** tant qu'un service spécialisé (selfie ou pièce d'identité) n'a pas vérifié l'âge des deux. Une date de naissance ne suffit pas. Le contrôle n'est demandé qu'à ceux qui veulent un couple avec un joueur. En attendant : meilleurs amis, et habiter ensemble ;
-   - jamais avec un enfant ou un adolescent du jeu ; un ami mineur en visite ne voit aucun geste tendre ;
-   - contenu tout public : se tenir la main, un câlin, un bisou sur la joue.
-   Le joueur choisit librement son partenaire, femme ou homme. Chacun dit oui, et peut rompre ou bloquer à tout moment.
+2. **Étape 6, l'amour** : écrite, voir plus haut. Entre deux joueurs, tout reste bloqué tant qu'un service spécialisé (selfie ou pièce d'identité) n'a pas vérifié l'âge des deux : une date de naissance ne suffit pas. En attendant : meilleurs amis, et habiter ensemble.
 3. **Étape 7, les enfants.** Naissance ou adoption, puis enfant et adolescent. L'école, les devoirs, et des traits qui dépendent de la façon dont on s'en occupe. Un petit cousin peut aussi venir vivre chez soi, sans être en couple. L'enfant grandit seulement quand le joueur est connecté.
 4. **Pas de soif.** Le créateur l'a retirée le 27 décembre 2026 : boire va avec la faim. Mourir de faim est fait (`Core/Hospital.cs`).
 5. **Réunir** la branche des quartiers, seule restée à part.
