@@ -46,6 +46,7 @@ namespace SimsBabi.Game
         Sheet sheet;
         PhoneScreen phone;
         HospitalScreen hospital;
+        BirthScreen birth;
         MapScreen map;
         CreationScreen creation;
         Overlay overlay;
@@ -196,6 +197,14 @@ namespace SimsBabi.Game
             {
                 if (avatars.TryGetValue(id, out AvatarView performer) && avatars.TryGetValue(targetId, out AvatarView target)) performer.Perform(gesture, target.transform.localPosition);
             };
+            client.TenderShown += (neighbour, gesture) =>
+            {
+                World house = client.HostHome ?? client.World;
+                HomeScene scene = client.HostHome != null ? visit : home;
+                if (neighbour == null || scene == null) return;
+                scene.Perform(house.Player, gesture);
+                scene.Perform(house.FindBody(neighbour) ?? house.Guest, gesture);
+            };
             client.HonkReceived += car =>
             {
                 if (cars.TryGetValue(car.Id, out CarView shown)) shown.Honk();
@@ -266,6 +275,7 @@ namespace SimsBabi.Game
             floors = new FloorPicker(screens);
             home.FurnitureTapped = homeHud.Open;
             hospital = new HospitalScreen(messages, client);
+            birth = new BirthScreen(messages, client);
             home.GuestTapped = homeHud.ShowNeighbour;
             client.World.HomeChanged += CloseMap;
             isInStreet = false;
@@ -403,6 +413,7 @@ namespace SimsBabi.Game
             ShowOutfit();
             SyncPlace();
             hospital.Tick();
+            birth.Tick();
             SyncAvatars();
             SyncCars();
             ShowEvents();
@@ -442,7 +453,7 @@ namespace SimsBabi.Game
             LifeEvent current = client.World.PendingEvent;
             // Trop tard pour répondre : le serveur a tranché.
             if (sheet.Event != null && sheet.Event != current) sheet.Close();
-            if (current == shownEvent || sheet.IsOpen || home.Build.Active || map != null || client.World.Hospital.IsWakingUp) return;
+            if (current == shownEvent || sheet.IsOpen || home.Build.Active || map != null || client.World.Hospital.IsWakingUp || birth.IsOpen) return;
             shownEvent = current;
             if (current != null) sheet.ShowEvent(current);
         }

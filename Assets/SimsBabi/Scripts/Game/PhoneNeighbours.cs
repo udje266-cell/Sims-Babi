@@ -15,8 +15,11 @@ namespace SimsBabi.Game
 
         string neighbourId = "";
 
+        /// <summary>« Rompre » se touche deux fois.</summary>
+        bool isLeavingPartner;
+
         /// <summary>Ce que la fiche d'un voisin montre et qui change sans lui : l'heure, et qui est à la maison.</summary>
-        string NeighbourState => $"{world.Neighbours.Version} {(int)world.Clock.HourOfDay} {world.Guest?.Name} {world.Player.State == SimState.Away} {world.IsOutside}";
+        string NeighbourState => $"{world.Neighbours.Version} {world.Love.Version} {isLeavingPartner} {(int)world.Clock.HourOfDay} {world.Guest?.Name} {world.Player.State == SimState.Away} {world.IsOutside}";
 
         void ShowContacts()
         {
@@ -78,7 +81,7 @@ namespace SimsBabi.Game
             Ui.Label(page, new Rect(Pad, top + 8f, Column, 40f), world.Quarter.LabelOf(bond.Neighbour), Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
             Ui.Fit(Ui.Label(page, new Rect(Pad, top + 58f, Column, 46f), CharacterOf(bond), Ui.Body, null, TextAnchor.MiddleCenter));
             NeighbourPanel.Friendship(page, bond, neighbours.IsUpset(bond), Pad + 6f, top + 120f, Column - 12f);
-            Ui.Label(page, new Rect(Pad + 6f, top + 180f, Column - 12f, 76f), NeighbourPanel.Thought(world, bond), Ui.Small);
+            Ui.Label(page, new Rect(Pad + 6f, top + 180f, Column - 12f, 76f), world.Love.HeartOf(bond.Neighbour) > 0f ? world.Love.LabelOf(bond.Neighbour) + "." : NeighbourPanel.Thought(world, bond), Ui.Small);
 
             void Act(int row, string label, string icon, Color color, string problem, string detail, ActionKind kind, bool closes)
             {
@@ -92,7 +95,47 @@ namespace SimsBabi.Game
             }
             Act(0, neighbours.CallTopic(bond).Label, "telephone", Ui.Accent, neighbours.WhyCannotCall(bond), Phone.CostOf(Usage.Call).Label(Usage.Call), ActionKind.CallNeighbour, false);
             Act(1, "Inviter chez moi", "maison", Ui.Card, neighbours.WhyCannotInvite(bond), "Pour discuter ou manger", ActionKind.InviteNeighbour, true);
+            // Pour un joueur adulte, quand il se passe quelque chose entre eux.
+            if (world.Love.HeartOf(bond.Neighbour) > 0f)
+            {
+                Ui.Button(page, new Rect(Pad, top + 552f, Column, Ui.Touch), "Un rendez-vous", Ui.Card, () =>
+                {
+                    isLeavingPartner = false;
+                    Go(ShowDates);
+                }, Ui.Body, "coeur");
+                return;
+            }
             Act(2, "Retrouver au maquis", "fete", Ui.Card, neighbours.WhyCannotMeet(bond), $"{Ui.Money(Activity.Find(Topic.Outing).Cost)}, trois heures", ActionKind.MeetNeighbour, true);
+        }
+
+        /// <summary>Où sortir à deux. Le serveur vérifie tout, et l'autre peut dire non.</summary>
+        void ShowDates()
+        {
+            Neighbour neighbour = Neighbour.Find(neighbourId);
+            Head($"Avec {neighbour.Name}", NeighbourColor);
+            bool isPartner = world.Love.Partner == neighbour;
+            RectTransform list = List(4f, DatePlace.All.Count * Row + (isPartner ? Ui.Touch + 20f : 0f));
+            for (int i = 0; i < DatePlace.All.Count; i++)
+            {
+                int rank = i;
+                DatePlace place = DatePlace.All[i];
+                string problem = world.Love.WhyCannotDate(neighbour, place);
+                AddRow(list, i * Row, place.Icon, problem == null ? NeighbourColor : Ui.Disabled, place.Name, problem ?? Ui.Money(place.Activity.Cost), problem != null ? (Action)null : () =>
+                {
+                    client.Do(ActionKind.AskOnDate, neighbour.Id, rank);
+                    Close();
+                });
+            }
+            if (!isPartner) return;
+            Ui.Button(list, new Rect(Pad, DatePlace.All.Count * Row + 12f, Column, Ui.Touch), isLeavingPartner ? "Oui, rompre" : "Rompre", isLeavingPartner ? Ui.Red : Ui.Card, () =>
+            {
+                if (isLeavingPartner)
+                {
+                    client.Do(ActionKind.BreakUp, neighbour.Id);
+                    Back();
+                }
+                isLeavingPartner = !isLeavingPartner;
+            }, Ui.Body, "fermer");
         }
     }
 }

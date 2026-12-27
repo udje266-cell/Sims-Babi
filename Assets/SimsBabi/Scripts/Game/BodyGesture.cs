@@ -5,13 +5,13 @@ using UnityEngine;
 namespace SimsBabi.Game
 {
     /// <summary>
-    /// Un geste ajouté par-dessus l'animation en cours : saluer, danser, rire ou se fermer. Les os tournent autour des axes du corps,
+    /// Un geste ajouté par-dessus l'animation en cours : saluer, danser, rire, se fermer, ou un geste tendre. Les os tournent autour des axes du corps,
     /// après l'animation, et reviennent en place à la fin.
     /// </summary>
     public sealed class BodyGesture : MonoBehaviour
     {
         const float Ease = 0.3f;
-        static readonly float[] Seconds = { 2.4f, 7f, 2.2f, 2.2f };
+        static readonly float[] Seconds = { 2.4f, 7f, 2.2f, 2.2f, 3.2f, 3f, 2f };
 
         readonly Dictionary<string, Transform> bones = new Dictionary<string, Transform>();
         Gesture gesture;
@@ -70,6 +70,27 @@ namespace SimsBabi.Game
                     float shake = Mathf.Sin(at * 17f);
                     Turn("Spine", Vector3.right, (-7f + 2.5f * shake) * strength);
                     Turn("Head", Vector3.right, (-13f + 3f * shake) * strength);
+                    break;
+                case Gesture.HoldHand:
+                    // Face à face, chacun tend la main droite.
+                    Turn("RightArm", Vector3.right, -38f * strength);
+                    Turn("RightForeArm", Vector3.right, -34f * strength);
+                    Turn("Head", Vector3.forward, 7f * strength);
+                    break;
+                case Gesture.Hug:
+                    // Les deux bras se referment devant soi.
+                    Turn("Spine", Vector3.right, 9f * strength);
+                    Turn("RightArm", Vector3.right, -72f * strength);
+                    Turn("LeftArm", Vector3.right, -72f * strength);
+                    Turn("RightForeArm", Vector3.up, -38f * strength);
+                    Turn("LeftForeArm", Vector3.up, 38f * strength);
+                    Turn("Head", Vector3.forward, 10f * strength);
+                    break;
+                case Gesture.CheekKiss:
+                    // Le buste se penche, la tête passe sur le côté.
+                    Turn("Spine", Vector3.right, 14f * strength);
+                    Turn("Head", Vector3.up, 16f * strength);
+                    Turn("Head", Vector3.forward, 8f * strength);
                     break;
                 default:
                     // Il baisse la tête et fait non.
