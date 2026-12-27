@@ -219,8 +219,8 @@ def tenement(name, wall, trim, second, floors, seed):
         m.block('Void', 0, y + .5, front - .72, 1.8, 1.9, .06)
         for i in range(4):
             m.block(wall, -.66 + i * .44, y + .5, front - .76, .12, 1.9, .08)
-        for i in range(3):
-            m.block(wall, 0, y + .85 + i * .5, front - .77, 1.8, .1, .08)
+        for i in range(3 if floors < 3 else 2):
+            m.block(wall, 0, y + .85 + i * .7, front - .77, 1.8, .1, .08)
         for side in (-1, 1):
             cx = side * 5.1
             m.block('Concrete', cx, y - .1, front - .7, 7.4, .2, 1.45)
@@ -229,7 +229,7 @@ def tenement(name, wall, trim, second, floors, seed):
                 m.block('White', cx, y + 1., front - 1.36, 7.4, .08, .2)
             else:
                 m.block(trim, cx, y + .1, front - 1.36, 7.4, .35, .12)
-                railing(m, cx - 3.65, cx + 3.65, y + .35, front - 1.36, 'White', .65, .62)
+                railing(m, cx - 3.65, cx + 3.65, y + .35, front - 1.36, 'White', .65 if floors < 3 else 1.2, .62)
             for x in (cx - 3.6, cx, cx + 3.6):
                 m.block(wall, x, y + .1, front - 1.3, .2, storey - .2, .22)
             for i in (-1, 1):
@@ -243,23 +243,26 @@ def tenement(name, wall, trim, second, floors, seed):
                 pot(m, cx + side * 3., y + .1, front - 1.05, seed + floor)
         for side in (-1, 1):
             with m.at(side * 8.8, 0, .7, -90 * side):
-                for i in range(3):
-                    pane(m, -3.3 + i * 3.3, y + .95, 0, 1.1, 1.2)
+                for i in range(3 if floors < 3 else 2):
+                    pane(m, -3.3 + i * (3.3 if floors < 3 else 6.6), y + .95, 0, 1.1, 1.2)
         with m.at(0, 0, 5.9, 180):
-            for i in range(5):
-                m.block('White', -7 + i * 3.5, y + .88, -.02, 1.36, 1.3, .08)
-                m.block('Glass', -7 + i * 3.5, y + .95, -.05, 1.2, 1.15, .06)
+            for i in range(5 if floors < 3 else 4):
+                x = -7 + i * (3.5 if floors < 3 else 4.67)
+                if floors < 3:
+                    m.block('White', x, y + .88, -.02, 1.36, 1.3, .08)
+                m.block('Glass', x, y + .95, -.05, 1.2, 1.15, .06)
     m.block(trim, 0, top - .05, 0, 17.9, .25, 11.9)
     parapet(m, wall, 0, top + .2, .7, 17.6, 10.4, .75)
     m.block(wall, 0, top + .2, 2.6, 3., 2.3, 3.2, .05)
     m.block('Concrete', 0, top + 2.5, 2.6, 3.4, .15, 3.6)
     leaf(m, 0, top + .2, 1., 'Rust', .85, 1.95)
     tank(m, 5.6, top + .2, 3.2)
-    tank(m, -6., top + .2, 3.)
     dish(m, -3.4, top + .2, 0, 30)
-    laundry(m, 5., top + 1.9, -.6, 3.6, seed + 50)
-    for x in (3.1, 6.9):
-        m.block('Rust', x, top + .2, -.6, .06, 1.8, .06)
+    if floors < 3:
+        tank(m, -6., top + .2, 3.)
+        laundry(m, 5., top + 1.9, -.6, 3.6, seed + 50)
+        for x in (3.1, 6.9):
+            m.block('Rust', x, top + .2, -.6, .06, 1.8, .06)
     m.save()
 
 

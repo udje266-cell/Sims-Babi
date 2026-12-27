@@ -5,8 +5,8 @@ namespace SimsBabi.Game
     /// <summary>Allure des alentours d'une commune : sol du voisinage, bâtiments et circulation.</summary>
     public sealed class Decor
     {
-        static readonly string[] Popular = { "cour", "immeuble_balcons", "cour", "maison_h", "immeuble_balcons", "cour" };
-        static readonly string[] Villas = { "maison_n", "maison_a", "maison_s", "maison_e" };
+        static readonly string[] Popular = { "concession", "maison_etage", "concession", "concession", "maison_etage", "concession" };
+        static readonly string[] Villas = { "maison_n", "maison_etage", "maison_s", "maison_n" };
 
         public string Ground = "laterite";
         public string[] Buildings = Popular;
@@ -28,24 +28,24 @@ namespace SimsBabi.Game
                 case "cocody":
                     return new Decor { Ground = "herbe", Buildings = Villas, Skyline = new[] { "loin_villa", "loin_arbre", "loin_villa", "loin_arbre" }, Traffic = new[] { "woro", "voiture", "taxi", "woro" } };
                 case "bingerville":
-                    return new Decor { Ground = "herbe", Buildings = new[] { "maison_a", "arbre", "cour", "maison_s" }, Skyline = new[] { "loin_arbre", "loin_arbre", "loin_villa" } };
+                    return new Decor { Ground = "herbe", Buildings = new[] { "maison_n", "arbre", "concession", "maison_s" }, Skyline = new[] { "loin_arbre", "loin_arbre", "loin_villa" } };
                 case "attecoube":
-                    return new Decor { Buildings = new[] { "cour", "arbre", "cour", "immeuble_balcons" }, Skyline = new[] { "loin_arbre" } };
+                    return new Decor { Buildings = new[] { "concession", "arbre", "concession", "maison_etage" }, Skyline = new[] { "loin_arbre" } };
                 case "treichville":
                     return new Decor
                     {
-                        Ground = "trottoir", Buildings = new[] { "immeuble_balcons", "immeuble_balcons", "immeuble_c", "immeuble_balcons" },
+                        Ground = "trottoir", Buildings = new[] { "maison_etage", "immeuble_balcons", "maison_etage", "concession" },
                         Skyline = new[] { "loin_immeuble" },
                         Traffic = new[] { "taxi", "gbaka", "voiture", "woro" }
                     };
                 case "marcory":
                     return new Decor
                     {
-                        Ground = "trottoir", Buildings = new[] { "immeuble_c", "immeuble_balcons", "immeuble_a", "immeuble_e", "maison_e" },
+                        Ground = "trottoir", Buildings = new[] { "maison_etage", "immeuble_balcons", "immeuble_e", "maison_etage", "maison_n" },
                         Skyline = new[] { "loin_immeuble", "loin_immeuble", "loin_tour", "loin_villa" }, Traffic = new[] { "taxi", "gbaka", "voiture", "woro" }
                     };
                 case "port-bouet":
-                    return new Decor { Buildings = new[] { "cour", "maison_h", "palmier_a", "immeuble_balcons" }, Skyline = new[] { "loin_cour", "loin_arbre" } };
+                    return new Decor { Buildings = new[] { "concession", "concession", "palmier_a", "maison_etage" }, Skyline = new[] { "loin_cour", "loin_arbre" } };
                 case "yopougon":
                     return new Decor { Traffic = new[] { "gbaka", "taxi", "woro_bleu", "gbaka" } };
                 case "koumassi":

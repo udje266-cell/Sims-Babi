@@ -25,7 +25,7 @@ RECIPES = {
         extrait='abobo_anador', lieu=(5.4108, -4.0143), habitat='immeubles', tailles=(70, 170), source='vérifié',
         trait='L\'échangeur en rond-point, le long bâtiment courbe et le terrain vert au nord-est, l\'église plus bas à l\'est (la voie rapide passe tout droit à plat : la carte n\'indique ni pont ni tunnel)',
         h=[(85, N, N, 'T'), (-160, N, N, 'R')], v=[(-200, N, N, 'D'), (55, N, 85, 'R'), (55.1, 85, N, 'R')], bords=(20, 18, 14, 44),
-        carrefour=(-200, 85), arrivee=(-120, 60), ouvrages=[('echangeur', -200, 85), ('arc', 'immeuble_c', 14, 82), ('terrain', -40, 230, 32, 22)],
+        carrefour=(-200, 85), arrivee=(-120, 60), ouvrages=[('echangeur', -200, 85, 11, 7), ('arc', 'maison_etage', 14.4, 60), ('terrain', -40, 230, 32, 22)],
         reperes=[('eglise', 24, -122), ('pharmacie', 100, 60), ('mosquee', 246, 41)]),
     'abobo/ndotre': dict(
         extrait='abobo_ndotre', lieu=(5.4456, -4.072), angle=13, habitat='cours', source='vérifié',

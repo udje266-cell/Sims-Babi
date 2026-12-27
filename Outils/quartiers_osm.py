@@ -26,7 +26,7 @@ CORE = os.path.join(ASSETS, 'Scripts', 'Core')
 STEP = .5            # finesse de la grille d'occupation, en mètres
 MARGIN = .3          # comme StreetMap.Margin
 WALK = 2.5           # largeur d'un trottoir
-WIDTH = {'D': 17., 'T': 8., 'R': 7., 'L': 5.}
+WIDTH = {'D': 17., 'T': 8., 'R': 7., 'L': 4.}
 
 
 # ---------------------------------------------------------------- Tailles, lues dans le jeu
@@ -101,20 +101,25 @@ class Real:
 # ---------------------------------------------------------------- Un plan
 
 HOMES = {
-    # Petit, moyen, grand, d'après la surface du vrai bâtiment.
-    'cours': (['cour'], ['cour', 'cour', 'maison_h', 'cour', 'immeuble_balcons'], ['immeuble_balcons', 'cour']),
-    'mixte': (['cour'], ['cour', 'immeuble_balcons', 'cour', 'immeuble_c'], ['immeuble_balcons']),
-    'immeubles': (['cour', 'immeuble_c'], ['immeuble_balcons', 'immeuble_c', 'immeuble_balcons'], ['immeuble_balcons']),
-    'villas': (['maison_k', 'maison_a'], ['maison_a', 'maison_e', 'maison_s', 'maison_a'], ['maison_n', 'maison_s', 'immeuble_e']),
-    'residences': (['maison_k', 'immeuble_c'], ['maison_e', 'immeuble_c', 'immeuble_e', 'maison_s'], ['immeuble_e', 'immeuble_a', 'immeuble_h']),
-    'pavillons': (['maison_h', 'maison_a'], ['maison_h', 'maison_a', 'maison_h'], ['maison_a', 'cour']),
-    'bureaux': (['immeuble_c', 'immeuble_e'], ['immeuble_a', 'immeuble_h', 'immeuble_e'], ['immeuble_h', 'immeuble_a', 'tour_cuivre']),
-    'baraques': (['baraque'], ['baraque', 'baraque', 'cour'], ['cour', 'baraque']),
+    # Petit, moyen, grand, d'après la surface du vrai bâtiment. Vraies tailles : cour 12 x 10 m, maison à étage 11 x 10,
+    # immeuble 18 x 12, villa et sa clôture 18 x 15, résidence et bureaux 20 x 12 à 14.
+    'cours': (['concession'], ['concession', 'concession', 'maison_etage', 'concession', 'immeuble_rue'], ['immeuble_rue', 'maison_etage']),
+    'mixte': (['concession'], ['concession', 'maison_etage', 'immeuble_rue'], ['immeuble_rue']),
+    'immeubles': (['concession', 'maison_etage'], ['immeuble_rue', 'maison_etage', 'immeuble_rue'], ['immeuble_rue']),
+    'villas': (['villa_close'], ['villa_close'], ['villa_close', 'villa_close', 'residence']),
+    'residences': (['villa_close'], ['villa_close', 'residence', 'maison_etage'], ['residence', 'immeuble_rue']),
+    'pavillons': (['concession', 'maison_n'], ['maison_n', 'maison_etage', 'maison_n'], ['maison_n', 'villa_close']),
+    'bureaux': (['maison_etage', 'residence'], ['bureaux', 'residence', 'bureaux'], ['bureaux', 'bureaux', 'tour_cuivre']),
+    'baraques': (['baraque'], ['baraque', 'baraque', 'concession'], ['concession', 'baraque']),
     'rouges': (['bande_rouge'], ['bande_rouge'], ['bande_rouge']),
-    'village': (['cour', 'maison_h'], ['cour', 'maison_h', 'cour'], ['maison_a', 'cour']),
-    'port': (['cour'], ['entrepot', 'cour'], ['entrepot']),
-    'pente': (['pente_maisons'], ['pente_maisons'], ['pente_maisons']),
+    'village': (['concession'], ['concession', 'concession', 'maison_etage'], ['maison_etage', 'concession']),
+    'port': (['concession'], ['entrepot', 'concession'], ['entrepot']),
 }
+# Quand le modèle voulu ne tient pas : de plus petits, puis ce qui bouche les derniers vides.
+LESS = {'cours': ['maison_etage', 'baraque'], 'mixte': ['maison_etage', 'baraque'], 'immeubles': ['maison_etage', 'baraque'], 'villas': ['maison_n', 'maison_etage'], 'residences': ['maison_etage'],
+        'pavillons': ['maison_etage'], 'bureaux': ['residence', 'maison_etage'], 'baraques': [], 'rouges': ['maison_etage'], 'village': ['maison_etage', 'baraque'], 'port': ['baraque']}
+FILL = {'villas': ['maison_etage'], 'residences': ['maison_etage'], 'pavillons': ['maison_etage'], 'bureaux': ['maison_etage'], 'rouges': ['bande_rouge', 'maison_etage'],
+        'immeubles': ['immeuble_rue', 'maison_etage', 'concession', 'baraque']}
 BARS = ['maquis_coude', 'maquis_virage', 'maquis_manguier', 'maquis_pause']
 SNACKS = ['garba_minute', 'garba_voisin', 'garba_tonton']
 SHOPS = ['mandarine', 'atn', 'bouj']
@@ -163,7 +168,8 @@ class Knots:
 
 
 class Plan:
-    def __init__(self, id, recipe, folder, estate, lots, stores=()):
+    def __init__(self, id, recipe, folder, estate, lots, stores=(), grow=0):
+        self.grow = grow
         self.id, self.r, self.estate, self.sold = id, recipe, estate, lots
         self.commune = id.split('/')[0]
         self.dice = random.Random(id)
@@ -202,7 +208,10 @@ class Plan:
         rows, columns = sorted(r['h'], key=lambda l: l[0]), sorted(r['v'], key=lambda l: l[0])
         # Une rue : (place, début, fin, genre) ; None = jusqu'au bord du plan.
         width = lambda line: WIDTH[line[3]] + (2 * WALK if line[3] != 'L' else 0)
-        w, e, s, n = r.get('bords', (24, 24, 24, 24) if self.roomy else (15, 15, 15, 15))
+        w, e, s, n = r.get('bords', (24, 24, 24, 24) if self.roomy else (16, 16, 16, 16))
+        # Assez de fond pour un rang de vraies maisons au bord du plan, et deux rangs dos à dos dans un pâté.
+        w, e, s, n = (v if v < 11 else max(v, 16) for v in (w, e, s, n))
+        low, high = max(low, 17 if low > 14 else low) + 4 * self.grow, max(high, 29) + 4 * self.grow
         self.x = Knots([(l[0], width(l)) for l in columns], k, low, high, w, e)
         self.y = Knots([(l[0], width(l)) for l in rows], k, low, high, s, n)
         self.w, self.d = self.x.size, self.y.size
@@ -419,7 +428,7 @@ class Plan:
         self.strip('Tarmac', cx - half, cy - reach, cx + half, cy + reach)
         for side in (-1, 1):
             for i, t in enumerate((-48, -16, 16, 48)):
-                r = 11.5
+                r = inner * .75
                 px = cx + side * r * math.cos(math.radians(t))
                 if abs(px - cx) > half + 2:
                     self.put('palmier_a' if i % 2 else 'arbre', px, cy + r * math.sin(math.radians(t)), i * 40)
@@ -454,7 +463,7 @@ class Plan:
             self.put('passant' if k else 'danseur', i + self.dice.uniform(-w / 4, w / 4), j + self.dice.uniform(-d / 4, d / 4), self.dice.uniform(0, 360))
         self.places.append(('Le terrain', i, j))
 
-    def do_arc(self, model, start, end, gap=2.6):
+    def do_arc(self, model, start, end, gap=5.):
         """Un long bâtiment courbe autour du rond-point, fait de pans tournés vers lui ; angles comptés depuis l'est."""
         cx, cy, out = self.ring
         w, d = SIZES[model][:2]
@@ -614,9 +623,9 @@ class Plan:
         'chateau': (13, 13, [('chateau_eau', 0, 0, 0, None)]), 'bloc': (30.6, 10.8, [('grand_bloc', 0, 0, 0, None)]), 'station': (12.6, 9.6, [('station', 0, 0, 0, 'petroleo')]),
         'phare': (8, 8, [('phare', 0, 0, 0, None)]), 'apatam': (9, 9, [('apatam', 0, 0, 0, None), ('assis', -1.6, 0, -90, None), ('assise', 1.7, .4, 90, None)]),
         'entrepot': (22.6, 13.6, [('entrepot', 0, 0, 0, None)]), 'tour': (17, 17, [('tour_a', 0, 0, 0, None)]), 'tour2': (17, 17.4, [('tour_c', 0, 0, 0, None)]), 'tourc': (13.6, 13.6, [('tour_cuivre', 0, 0, 0, None)]),
-        'mairie': (22.6, 9.6, [('mairie', 0, 0, 0, None)]), 'balcons': (12.4, 8.4, [('immeuble_balcons', 0, 0, 0, None)]), 'rouge': (24.6, 9, [('bande_rouge', 0, 0, 0, None)]),
+        'mairie': (22.6, 9.6, [('mairie', 0, 0, 0, None)]), 'balcons': (18.4, 12.4, [('immeuble_rue', 0, 0, 0, None)]), 'rouge': (24.6, 9, [('bande_rouge', 0, 0, 0, None)]),
         'fromager': (9, 9, [('fromager', 0, 0, 0, None), ('banc', -2.6, -2.8, 0, None), ('banc', 2.6, -2.8, 0, None)]), 'jardin': (12, 9, [('arbre', -4, 2, 0, None), ('palmier_b', 4, 2, 90, None), ('arbre', 0, 3, 60, None), ('banc', -2.4, -1.5, 0, None), ('banc', 2.4, -1.5, 0, None)]),
-        'escalier': (4.6, 10.6, [('escalier_pente', 0, 0, 0, None)]), 'pente': (14.4, 10.4, [('pente_maisons', 0, 0, 0, None)]),
+        'escalier': (4.6, 14.6, [('escalier_pente', 0, 0, 0, None)]), 'pente': (16.4, 14.4, [('pente_maisons', 0, 0, 0, None)]),
         'grue': (5, 5, [('grue', 0, 0, 0, None)]), 'scene': (18.6, 12.6, [('scene', 0, 0, 0, None)]), 'hotel': (34.6, 14.6, [('hotel', 0, 0, 0, None)]),
         'garba': (6.4, 8.6, [('garbadrome', 0, 2.2, 0, 'SNACK'), ('tablee', -1.9, -2.4, 0, None), ('tablee', 1.9, -2.4, 180, None)]),
         'maquis': (10.6, 11.6, [('maquis', 0, 2, 0, 'BAR'), ('comptoir', 0, 4.4, 0, None), ('tablee', -3, -3.7, 0, None), ('tablee', 3, -3.7, 180, None), ('assise', -3.85, -3.7, -90, None), ('assis', -2.15, -3.7, 90, None)]),
@@ -715,7 +724,7 @@ class Plan:
         """Les parcelles à vendre, numérotées en suivant les rues."""
         chosen = []
         flats = self.sold[0] is None
-        w, d = (12.4, 8.4) if flats else (18., 16.) if self.roomy else (11.4, 11.4)
+        w, d = (18.4, 12.4) if flats else (18., 16.) if self.roomy else (14., 12.)
         wanted = 5 if flats else len(self.sold)
         hx, hy = self.heart()
         avoid = self.r.get('loin', 0)
@@ -723,7 +732,9 @@ class Plan:
             def score(px, py, front):
                 near = min((math.hypot(px - c[0], py - c[1]) for c in chosen), default=99)
                 spread = max(0., 24 - near) * 1.5 if not self.estate else 0.
-                return (0 if front[0]['quiet'] else 25) + spread + self.dice.random() * .01
+                # Le carrefour garde ses commerces : les terrains nus sont dans les petites rues.
+                centre = 0. if self.estate else max(0., 42 - math.hypot(px - hx, py - hy)) * 2
+                return (0 if front[0]['quiet'] else 25) + spread + centre + self.dice.random() * .01
             # Dans une cité, les adresses se suivent ; dans un quartier, elles sont dispersées.
             tx, ty = (chosen[-1][0], chosen[-1][1]) if self.estate and chosen else (hx, hy)
             best = self.near(tx, ty, w, d, .4, score, .1)
@@ -736,9 +747,9 @@ class Plan:
             px, py, yaw = chosen[i // 2 if flats else i]
             if flats:
                 if i % 2 == 0:
-                    self.put('immeuble_balcons', px, py, yaw)
-                dx, dy = turn(-3. if i % 2 == 0 else 3., -d / 2 - 1.6, yaw)
-                ox, oy = turn(-3. if i % 2 == 0 else 3., 0, yaw)
+                    self.put('immeuble_rue', px, py, yaw)
+                dx, dy = turn(-4.5 if i % 2 == 0 else 4.5, -d / 2 - 1.6, yaw)
+                ox, oy = turn(-4.5 if i % 2 == 0 else 4.5, 0, yaw)
                 self.lots.append((px + ox, py + oy, yaw, 0, 0, px + dx, py + dy))
                 continue
             if land:
@@ -792,9 +803,9 @@ class Plan:
 
     def settle(self):
         """Borde chaque rue d'après les vrais bâtiments, puis remplit le cœur des îlots."""
-        empty = self.r.get('vide', 16.)
+        empty = self.r.get('vide', 40. if self.homes in ('cours', 'mixte', 'immeubles', 'baraques') else 22.)
         most = self.r.get('maisons', 58)
-        gap = self.r.get('ecart', (.5, 1.4))
+        gap = self.r.get('ecart', (.15, .7))
         order = sorted(self.runs, key=lambda run: 'DTRL'.index(run['kind']))
         placed = 0
         for run in order:
@@ -809,7 +820,7 @@ class Plan:
                         s += 3
                         continue
                     done = False
-                    models = [self.pick(building)] + self.r.get('petits', ['cour', 'immeuble_c'] if self.homes in ('cours', 'mixte', 'immeubles') else ['maison_k'] if self.homes in ('villas', 'residences', 'pavillons') else ['immeuble_c'] if self.homes == 'bureaux' else [])
+                    models = [self.pick(building)] + self.r.get('petits', LESS[self.homes])
                     for model in models:
                         w, d = SIZES[model][:2]
                         cx, cy = (s + w / 2, edge) if run['row'] else (edge, s + w / 2)
@@ -845,7 +856,7 @@ class Plan:
                 self.put(model, x, y, yaw)
                 placed += 1
         # Les derniers vides entre les pâtés : petites maisons et baraques, serrées.
-        r_small = self.r.get('petits', ['maison_k'] if self.homes in ('villas', 'residences', 'pavillons') else ['immeuble_c'] if self.homes == 'bureaux' else ['bande_rouge', 'maison_h'] if self.homes == 'rouges' else ['immeuble_balcons', 'cour', 'immeuble_c', 'baraque'] if self.homes == 'immeubles' else ['cour', 'immeuble_c', 'baraque'])
+        r_small = self.r.get('petits', FILL.get(self.homes, ['concession', 'maison_etage', 'baraque']))
         extra = 0 if self.r.get('aere') else self.r.get('serre', 6 if self.homes in ('villas', 'residences', 'pavillons', 'bureaux') else 22)
         for model in r_small:
             w, d = SIZES[model][:2]
@@ -1146,18 +1157,21 @@ def main():
     for id, recipe in RECIPES.items():
         if only and id not in only:
             continue
-        near = [] if areas[id][0] else nearby(folder, id)
+        near, grow = [] if areas[id][0] else nearby(folder, id), 0
         # Un magasin ne prend jamais la place d'une parcelle à vendre.
         while True:
             try:
-                plan = Plan(id, recipe, folder, *areas[id], near)
+                plan = Plan(id, recipe, folder, *areas[id], near, grow)
                 break
             except NoRoom as problem:
                 plan = None
-                if not near:
+                # D'abord des pâtés un peu plus longs, puis un magasin de moins.
+                grow += 1
+                if grow > 3 and not near:
                     print('ABANDON', problem)
                     break
-                near = near[:-1]
+                if grow > 3:
+                    near, grow = near[:-1], 0
         if not plan:
             continue
         done[id] = plan.write()
