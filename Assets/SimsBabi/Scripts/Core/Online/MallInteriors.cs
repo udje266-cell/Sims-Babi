@@ -173,6 +173,13 @@ namespace SimsBabi.Core.Online
             // De quoi s'asseoir, et quelques promeneurs.
             foreach (float x in new[] { center - 8.4f, center + 8.4f })
                 if (!mall.HasEscalators) plan.Put("banc", x, y0 + Middle, 0f).Put("bac_plante", x + 2f, y0 + Middle, 0f);
+            if (width >= 40)
+                foreach (float x in new[] { center - width * .22f, center + width * .22f })
+                {
+                    foreach (float y in new[] { y0 + 8.6f, y0 + 19.4f }) plan.Put("bac_plante", x - 1.7f, y, 0f).Put("banc", x, y, 0f).Put("bac_plante", x + 1.7f, y, 0f);
+                    plan.Put(x < center ? "assise" : "assis", x + .3f, y0 + 8.6f, 0f);
+                }
+            if (width >= 48) plan.Put("passant", center - 5f, y0 + 20.6f, 10f).Put("passante", center - 4.2f, y0 + 20.9f, 220f).Put("passante", width - 14f, y0 + 20.8f, 20f);
             plan.Put("passante", 7f, y0 + 18.4f, 60f).Put("passant", width - 9f, y0 + 7.4f, 200f);
         }
 

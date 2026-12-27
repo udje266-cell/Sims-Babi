@@ -204,6 +204,9 @@ namespace SimsBabi.Core.Online
             foreach (string front in Fronts) Solid("facade_" + front, 6f, 1.2f, 4.2f);
             Solid("fontaine_galerie", 5f, 5f, 2.6f);
             Solid("palmier_galerie", 2.4f, 2.4f, 5f);
+            // Posés au plafond par ShopCeiling.
+            Open("verriere_galerie", 8f, 5f, 0.4f);
+            Open("suspension_galerie", 3f, 3f, 1.6f);
 
             // Magasins de vêtements et friperies.
             foreach (string store in new[] { "kiabien", "hugo" }) Solid("boutique_" + store, 6f, 1f, 4f);

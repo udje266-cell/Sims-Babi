@@ -414,7 +414,8 @@ namespace SimsBabi.Game
             gestures.Tick();
             var clock = new GameClock(SharedTime.At(ServerTime));
             // Un magasin est éclairé, même la nuit.
-            SetDaylight(client.IsInStreet && Shop.InPlan(client.StreetCommuneId) != null ? 13f : clock.HourOfDay);
+            if (client.IsInStreet && Shop.InPlan(client.StreetCommuneId) != null) LightShop();
+            else SetDaylight(clock.HourOfDay);
             if (client.World == null) return;
             if (home == null) StartLife();
             ShowOutfit();
@@ -604,6 +605,22 @@ namespace SimsBabi.Game
                 Vector3 point = ray.GetPoint(ground);
                 client.MoveTo(new MapPoint(point.x, point.z));
             }
+        }
+
+        /// <summary>Des néons au plafond : une lumière claire et sans longues ombres, et des murs pâles à la place du ciel.</summary>
+        void LightShop()
+        {
+            SetDaylight(13f);
+            sun.transform.rotation = Quaternion.Euler(72f, 20f, 0f);
+            sun.intensity = 0.85f;
+            sun.color = new Color(1f, 0.98f, 0.94f);
+            RenderSettings.ambientSkyColor = new Color(0.86f, 0.86f, 0.86f);
+            RenderSettings.ambientEquatorColor = new Color(0.78f, 0.77f, 0.75f);
+            // Le plafond regarde vers le bas : c'est le sol clair qui l'éclaire.
+            RenderSettings.ambientGroundColor = new Color(0.8f, 0.79f, 0.76f);
+            var pale = new Color(0.9f, 0.89f, 0.86f);
+            RenderSettings.fogColor = pale;
+            gameCamera.backgroundColor = pale;
         }
 
         void SetDaylight(float hour)

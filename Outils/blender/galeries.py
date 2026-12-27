@@ -297,6 +297,39 @@ def palm():
     m.save()
 
 
+# ---------------------------------------------------------------- Au plafond (posés par ShopCeiling)
+
+def skylight():
+    """Une verrière : un cadre, des chevrons et le ciel derrière les vitres. Le plafond est à y = 1."""
+    m = make('verriere_galerie', 512, 0)
+    m.block('SkyBlue', 0, .94, 0, 7.6, .04, 4.6, .005)
+    for z in (-2.4, 2.4):
+        m.block('Chrome', 0, .7, z, 8, .3, .2, .02)
+    for x in (-3.9, 3.9):
+        m.block('Chrome', x, .7, 0, .2, .3, 5, .02)
+    for i in range(5):
+        m.block('Chrome', -2.6 + i * 1.3, .8, 0, .09, .18, 4.6, .01)
+    for z in (-.8, .8):
+        m.block('Chrome', 0, .84, z, 7.6, .1, .07, .01)
+    m.save()
+
+
+def pendant():
+    """Trois anneaux de lumière à des hauteurs différentes. Le plafond est à y = 2."""
+    m = make('suspension_galerie', 512, 0)
+    m.column('Chrome', 0, 1.94, 0, .3, .3, .06, 20)
+    for r, y in ((1.35, .95), (.95, 1.25), (.55, .65)):
+        # L'anneau en segments : un tour plein aurait un fond.
+        on = lambda i, y0: (math.cos(i * math.pi / 14) * r, y0, math.sin(i * math.pi / 14) * r)
+        for i in range(28):
+            m.beam('Copper', on(i - .05, y + .07), on(i + 1.05, y + .07), .1, .08)
+            m.beam('White', on(i - .05, y + .01), on(i + 1.05, y + .01), .07, .05)
+        for k in range(3):
+            a = k * 2 * math.pi / 3 + r
+            m.beam('Chrome', (math.cos(a) * r, y + .1, math.sin(a) * r), (0, 1.95, 0), .012, .012)
+    m.save()
+
+
 # ---------------------------------------------------------------- Le pain
 
 def bread_stall():
@@ -744,7 +777,7 @@ GOODS = {
 }
 
 MODELS = {
-    'escalator': escalator, 'ascenseur': lift, 'etal_pains': bread_stall, 'fontaine_galerie': fountain, 'palmier_galerie': palm,
+    'escalator': escalator, 'ascenseur': lift, 'etal_pains': bread_stall, 'fontaine_galerie': fountain, 'palmier_galerie': palm, 'verriere_galerie': skylight, 'suspension_galerie': pendant,
     'facade_resto': front('resto', 'Orange', 'Cream', resto), 'facade_douceurs': front('douceurs', 'Bronze', 'Cream', sweets), 'facade_beaute': front('beaute', 'Black', 'Pink', beauty),
     'facade_livres': front('livres', 'Ochre', 'Cream', books), 'facade_jouets': front('jouets', 'Blue', 'Lemon', toys), 'facade_telephones': front('telephones', 'Teal', 'White', phones),
     'facade_bijoux': front('bijoux', 'Black', 'Cream', jewels), 'facade_pharmacie': front('pharmacie', 'Green', 'White', drugs), 'facade_sport': front('sport', 'Navy', 'White', sport),

@@ -32,6 +32,9 @@ namespace SimsBabi.Game
         /// <summary>Un parent par niveau d'un centre commercial ; un seul partout ailleurs. On ne montre que celui du joueur.</summary>
         GameObject[] levels;
         MeshBuilder[] grounds;
+
+        /// <summary>Dans un magasin seulement, sinon null.</summary>
+        ShopCeiling ceiling;
         Transform LevelAt(float y) => levels[map.LevelOf(y)].transform;
 
         public string CommuneId => map.CommuneId;
@@ -63,6 +66,7 @@ namespace SimsBabi.Game
             if (!StoreInteriors.IsStore(map.CommuneId)) BuildHorizon(lowProps);
             lowProps.PlaceRiders(shapes, transform);
             for (int i = 0; i < levels.Length; i++) grounds[i].Build(levels[i].transform);
+            if (Shop.InPlan(map.CommuneId) != null) ceiling = new ShopCeiling(map, shapes, levels);
         }
 
         /// <summary>Hors de portée de la caméra du joueur : ne cachera jamais personne.</summary>
@@ -390,6 +394,7 @@ namespace SimsBabi.Game
         {
             for (int i = 0; i < levels.Length && levels.Length > 1; i++)
                 if (levels[i].activeSelf != (i == map.LevelOf(target.z))) levels[i].SetActive(!levels[i].activeSelf);
+            ceiling?.Tick(cameraPosition);
             // Ceux des autres étages ne bougent pas : on ne les voit pas.
             foreach (ClipPlayer person in people)
                 if (person.Body.gameObject.activeInHierarchy) person.Tick(Time.deltaTime);
