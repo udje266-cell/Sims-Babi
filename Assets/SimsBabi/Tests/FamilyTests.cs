@@ -95,7 +95,7 @@ namespace SimsBabi.Core.Tests
         public void Children_AreNeverAdults_AndNeverInLove()
         {
             World world = Home(hasPartner: true);
-            foreach (Child child in new[] { WithBaby(world), WithTeen(world) })
+            foreach (Child child in new[] { WithTeen(world), WithBabyToo(world) })
             {
                 Assert.IsFalse(child.Person.IsAdult);
                 Assert.IsNotNull(child.Person.Kin);
@@ -424,9 +424,8 @@ namespace SimsBabi.Core.Tests
         public void Basket_WithoutACrib_StaysInside()
         {
             World world = Home();
-            Child baby = Baby(world);
-            foreach (Furniture crib in new System.Collections.Generic.List<Furniture>(world.Furniture))
-                if (crib.Definition.Kind == Family.CribId) Assert.IsTrue(world.Sell(crib));
+            Child baby = WithBaby(world);
+            Assert.IsTrue(world.MoveTo(Abidjan.City.Find("yopougon"), HousingType.Studio));
             Assert.IsNull(world.Family.CribOf(baby));
             Assert.IsTrue(world.Grid.IsIndoor(world.Family.PlaceOf(baby)));
         }
