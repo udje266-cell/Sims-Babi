@@ -202,6 +202,7 @@ namespace SimsBabi.Game
                     case Ground.Tarmac: return shapes.GetGround(Color.white, "bitume", "bitume");
                     case Ground.Paving: return shapes.GetGround(Color.white, "dalles", "dalles");
                     case Ground.Tiles: return shapes.GetGround(Color.white, "parvis", "parvis");
+                    case Ground.Grass: return shapes.GetGround(Color.white, "gazon", "gazon");
                 }
             switch (ground)
             {

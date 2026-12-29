@@ -25,12 +25,15 @@ namespace SimsBabi.Game
         readonly MeshBuilder builder;
         readonly Material palette;
         readonly Material[] signBoards = new Material[Boards.Length];
+        /// <summary>Le style « Stylized Premium » : mobilier et végétation redessinés.</summary>
+        public readonly bool IsPremium;
         Vector3 origin;
         Quaternion rotation = Quaternion.identity;
 
         public Sculptor(MeshBuilder builder, Shapes shapes)
         {
             this.builder = builder;
+            IsPremium = shapes.IsPremium;
             palette = shapes.GetPalette(PaletteColumns);
             for (int i = 0; i < Boards.Length; i++) signBoards[i] = shapes.GetSign(Boards[i]);
         }

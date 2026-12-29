@@ -28,7 +28,7 @@ namespace SimsBabi.Game
                 ["kiosque"] = DrawKiosk, ["etals_vivres"] = DrawStalls, ["etals_pagnes"] = DrawStalls, ["etals_telephones"] = DrawStalls,
                 ["immeuble_balcons"] = DrawBalconies, ["cour"] = DrawCourtyard, ["cloture"] = DrawFence, ["muret"] = DrawLowWall, ["banc"] = DrawBench,
                 ["lampadaire"] = DrawLamp, ["poteau_bois"] = DrawPole, ["affiche"] = DrawBillboard, ["panneau"] = DrawPanel, ["passage_pieton"] = DrawCrossing,
-                ["garde_corps"] = DrawRailing, ["bambou"] = DrawBamboo, ["arbre"] = DrawTree, ["fromager"] = DrawGiantTree, ["quai_gare"] = DrawPlatform, ["car"] = DrawCoach,
+                ["garde_corps"] = DrawRailing, ["bambou"] = DrawBamboo, ["haie"] = DrawGreenery, ["jardiniere"] = DrawGreenery, ["vasque"] = DrawGreenery, ["arbre"] = DrawTree, ["fromager"] = DrawGiantTree, ["quai_gare"] = DrawPlatform, ["car"] = DrawCoach,
                 ["halle"] = DrawMarketHall, ["mosquee"] = DrawMosque, ["mosquee_carree"] = DrawSquareMosque,
                 ["cathedrale"] = DrawCathedral, ["tour_cuivre"] = DrawCopperTower, ["hotel"] = DrawHotel,
                 ["universite"] = DrawUniversity, ["rond_point"] = DrawRoundabout, ["monument"] = DrawMonument,
@@ -152,7 +152,7 @@ namespace SimsBabi.Game
         void DrawCounter(StreetProp prop) => Model("comptoir");
 
         /// <summary>Table et chaises en plastique ; l'assise est à la hauteur de l'animation « assis ».</summary>
-        void DrawTable(StreetProp prop) => Model($"tablee_{seed % 4}");
+        void DrawTable(StreetProp prop) => Model(s.IsPremium ? "tablee_chic" : $"tablee_{seed % 4}");
 
         /// <summary>Fût coupé en deux : braises, poissons et poulets.</summary>
         void DrawGrill(StreetProp prop) => Model("gril");
@@ -203,10 +203,15 @@ namespace SimsBabi.Game
             for (int i = 0; i < 9; i++) s.Dome(Paint.Green, -4.4f + i * 1.1f, 0.3f, 0.32f, 0.5f + (i + seed) % 3 * 0.06f, 0.55f, 7);
         }
 
-        void DrawBench(StreetProp prop) => Model("banc");
+        void DrawBench(StreetProp prop) => Model(s.IsPremium ? "banc_chic" : "banc");
 
         void DrawLamp(StreetProp prop)
         {
+            if (s.IsPremium)
+            {
+                Model("lampadaire_chic");
+                return;
+            }
             s.Column(Paint.Grey, 0f, 0f, 0f, 0.1f, 0.06f, 5.8f, 6);
             s.Beam(Paint.Grey, new Vector3(0f, 5.8f, 0f), new Vector3(0f, 5.95f, -1.4f), 0.08f, 0.08f);
             s.Box(Paint.White, new Vector3(0f, 5.92f, -1.5f), new Vector3(0.25f, 0.1f, 0.6f));
@@ -259,7 +264,10 @@ namespace SimsBabi.Game
         void DrawBamboo(StreetProp prop) => Model("bambou");
 
         /// <summary>Amandier de rue : tronc court et couronne en étages.</summary>
-        void DrawTree(StreetProp prop) => Model($"arbre_{seed % 2}");
+        void DrawTree(StreetProp prop) => Model(s.IsPremium ? $"{Shapes.Greenery}arbre_{seed % 2}" : $"arbre_{seed % 2}");
+
+        /// <summary>Haies, jardinières et vasques (Outils/vegetation.py), dessinées avec la même matière que les arbres.</summary>
+        void DrawGreenery(StreetProp prop) => Model(Shapes.Greenery + prop.Model);
 
         void DrawGiantTree(StreetProp prop) => Model("fromager");
 

@@ -198,7 +198,7 @@ namespace SimsBabi.Game
         }
 
         static bool IsPlant(string model) => model.StartsWith("arbre", StringComparison.Ordinal) || model.StartsWith("palmier", StringComparison.Ordinal)
-            || model == "loin_arbre" || model == "bambou" || model == "fromager" || model == "buisson";
+            || model == "loin_arbre" || model == "bambou" || model == "fromager" || model == "buisson" || model == "haie" || model == "jardiniere" || model == "vasque";
 
         /// <summary>La couleur d'un bâtiment ; faux pour ce qu'une carte ne montre pas, comme un banc, un passant ou une voiture garée.</summary>
         static bool TryColor(string model, out Color tint)

@@ -106,7 +106,7 @@ def paint(name):
 
 atelier.Model.save = note
 MODELS = {}
-for module in ('batiments', 'justice', 'reperes', 'quartiers', 'centres', 'nature', 'commerces', 'villas', 'marche'):
+for module in ('batiments', 'justice', 'reperes', 'quartiers', 'centres', 'nature', 'commerces', 'villas', 'marche', 'mobilier'):
     MODELS.update(importlib.import_module(module).MODELS)
 for name in sys.argv[1:]:
     MODELS[name]()

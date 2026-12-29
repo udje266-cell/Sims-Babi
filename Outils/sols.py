@@ -93,5 +93,13 @@ def main():
     shade = 1 + .11 * stones + .06 * worn
     save('bitume', np.array((84, 85, 90), float) * shade[..., None], 1.5 * stones, np.clip(.16 + .08 * worn, 0, 1))
 
+    # Gazon : brins serrés, bandes de tonte à peine visibles, quelques touffes plus claires.
+    blades = noise((512, 1.), (340, .8), (200, .5))
+    tufts = noise((9, .5), (28, .5))
+    mown = np.sin(x * 2 * np.pi * 2 / N)
+    shade = 1 + .16 * blades + .1 * tufts + .035 * mown
+    color = np.array([86., 104., 62.]) * shade[..., None] + np.array([16., 8., 0.]) * np.clip(tufts, 0, 1)[..., None]
+    save('gazon', color, 2.2 * blades + 3 * tufts, np.full((N, N), .04))
+
 
 main()

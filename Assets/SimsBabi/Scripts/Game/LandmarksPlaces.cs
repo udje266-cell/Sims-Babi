@@ -65,6 +65,11 @@ namespace SimsBabi.Game
 
         void DrawMonument(StreetProp prop)
         {
+            if (s.IsPremium && prop.Sign == null)
+            {
+                Model("monument_chic");
+                return;
+            }
             s.Block(Paint.Stone, 0f, 0f, 0f, 6f, 0.35f, 6f);
             s.Block(Paint.Concrete, 0f, 0.35f, 0f, 4.6f, 0.35f, 4.6f);
             foreach (float side in new[] { -1f, 1f }) s.Beam(Paint.White, new Vector3(side * 1.5f, 0.7f, 0f), new Vector3(side * 0.35f, 6.2f, 0f), 0.8f, 0.6f);

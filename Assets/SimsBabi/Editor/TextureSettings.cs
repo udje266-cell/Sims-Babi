@@ -15,7 +15,7 @@ namespace SimsBabi.Editor
         const string WebSkins = "Assets/SimsBabi/AuDemande/Textures_Modeles/";
 
         // À augmenter après un changement de réglage, pour qu'Unity réimporte les images.
-        public override uint GetVersion() => 6;
+        public override uint GetVersion() => 7;
 
         void OnPreprocessTexture()
         {
@@ -36,6 +36,9 @@ namespace SimsBabi.Editor
             importer.alphaIsTransparency = true;
             importer.isReadable = false;
             importer.mipmapEnabled = !isPalette;
+            // Des feuilles découpées : de loin, l'arbre ne doit pas se vider.
+            importer.mipMapsPreserveCoverage = path.StartsWith("Textures/Vegetation/", StringComparison.Ordinal);
+            importer.alphaTestReferenceValue = 0.45f;
             importer.wrapMode = isTiled ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
             importer.filterMode = isPalette ? FilterMode.Point : isTiled ? FilterMode.Trilinear : FilterMode.Bilinear;
             importer.anisoLevel = isTiled ? 4 : 1;

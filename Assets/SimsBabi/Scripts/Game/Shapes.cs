@@ -260,8 +260,12 @@ namespace SimsBabi.Game
             }
         }
 
+        /// <summary>Le début du nom des plantes de Outils/vegetation.py : elles partagent une seule planche de feuilles.</summary>
+        public const string Greenery = "verdure_";
+
         Material SkinOf(string model)
         {
+            if (model.StartsWith(Greenery, System.StringComparison.Ordinal)) return Resources.Load<Material>("Materiaux/Feuillage");
             string key = IsPremium ? model + " riche" : model;
             if (!skins.TryGetValue(key, out Material skin))
             {
@@ -271,6 +275,12 @@ namespace SimsBabi.Game
                 {
                     skin = new Material(matter != null ? Resources.Load<Material>("Materiaux/Facade") : baseMaterial) { color = Color.white, mainTexture = texture };
                     if (matter != null) skin.SetTexture("_Matter", matter);
+                    // Les palmiers gardent leur dessin, et prennent le soleil et les lampadaires comme les autres plantes.
+                    if (IsPremium && model.StartsWith("palmier", System.StringComparison.Ordinal))
+                    {
+                        skin = new Material(Resources.Load<Material>("Materiaux/Feuillage")) { mainTexture = texture };
+                        skin.SetFloat("_Sway", 0f);
+                    }
                 }
                 skins.Add(key, skin);
             }

@@ -74,6 +74,9 @@ namespace SimsBabi.Core.Online
             Solid("cloture", 10f, 0.4f, 2.2f);
             Solid("muret", 10f, 0.4f, 0.9f);
             Solid("banc", 2f, 0.6f, 0.5f);
+            Solid("haie", 4f, 0.8f, 0.7f);
+            Solid("jardiniere", 2.2f, 0.8f, 1f);
+            Solid("vasque", 1.2f, 1.2f, 1.5f);
             Trunk("lampadaire", 1f, 6f);
             Solid("affiche", 5f, 0.5f, 6f);
             Solid("panneau", 4f, 0.4f, 3f);

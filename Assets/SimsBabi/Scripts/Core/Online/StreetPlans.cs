@@ -184,6 +184,11 @@ namespace SimsBabi.Core.Online
             .Put("taxi", 14, 29.4f, -90).Put("voiture", 27, 34.6f, 90).Put("taxi", 64, 34.6f, 90).Put("voiture", 80, 29.4f, -90).Put("taxi", 44.5f, 58, 180).Put("voiture", 49.5f, 12, 0).Put("voiture", 44.5f, 66, 180)
             .Put("passage_pieton", 40.5f, 32, 0).Put("passage_pieton", 53.5f, 32, 0).Put("passage_pieton", 47, 25.5f, 90).Put("passage_pieton", 47, 38.5f, 90)
             .Lamps(5, 37.5f, 15, 0, 3).Lamps(60, 37.5f, 15, 0, 3).Lamps(5, 26.8f, 15, 0, 3)
+            // Les plantations : jardinières le long des trottoirs, vasques aux entrées, haies devant la pelouse.
+            .Put("jardiniere", 12.5f, 36.9f, 0).Put("jardiniere", 27.5f, 36.9f, 0).Put("jardiniere", 67.5f, 36.9f, 0).Put("jardiniere", 82.5f, 36.9f, 0)
+            .Put("jardiniere", 14.5f, 27.1f, 0).Put("jardiniere", 30, 27.1f, 0).Put("jardiniere", 65, 27.1f, 0).Put("jardiniere", 82.5f, 27.1f, 0)
+            .Put("vasque", 9.5f, 43.2f, 0).Put("vasque", 17.5f, 43.2f, 0).Put("vasque", 15.8f, 17, 0).Put("vasque", 24.2f, 17, 0).Put("vasque", 65.2f, 40.8f, 0).Put("vasque", 72.8f, 40.8f, 0)
+            .Put("haie", 59.4f, 40.6f, 0).Put("haie", 84, 40.6f, 0).Put("haie", 88.4f, 40.6f, 0).Put("haie", 56.4f, 47.4f, 0).Put("haie", 86, 47.4f, 0).Put("haie", 90, 47.4f, 0)
             .Put("passant", 34, 38, 90).Put("passante", 56, 40.5f, 210).Put("passant", 20, 24, 170).Put("assis", 13, 41.5f, 0).Put("vendeur", 35.5f, 40.5f, 90).Put("passante", 69, 47, 180)
             .Place("La Piramyde", 21, 42).Place("Cathédrale", 67, 46).Place("Parvis des tours", 26, 21).Place("Mairie", 66, 76.4f).Place("Les deux ponts", 38, 87).Build();
 
