@@ -5,6 +5,7 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
 
 # DÉCISIONS PRISES DEPUIS
 - Une journée de jeu dure une heure réelle (validé le 26 décembre 2026).
+- APK de nouveau (29 décembre 2026) : BabiSims redevient une application Android, avant tout le reste. La version web est abandonnée ; son code reste, mais on ne la fabrique plus. Remplace la ligne suivante, et « Jeu web » dans la vision et la méthode.
 - Jeu web (26 décembre 2026) : BabiSims se joue dans le navigateur, plutôt qu'en APK. Les versions APK se verront plus tard. Le créateur n'a pas d'ordinateur : tout se fabrique en ligne.
 - Serveur .NET gardé, plutôt que Netcode for GameObjects ou Photon Fusion. Comparaison et coûts dans `Docs/ARCHITECTURE.md`.
 - Voix : Vivox. Les appels passent par le téléphone du jeu, même de loin. Entre joueurs côte à côte (rue, voiture, maison), on se parle directement, à quelques mètres, sans écrire. Détails dans `Docs/ARCHITECTURE.md`.

@@ -425,8 +425,16 @@ namespace SimsBabi.Game
         static bool Hides(Hideable item, Vector3 camera, Vector3 target)
         {
             const float margin = 0.6f;
+            // L'escalator reste sous les pieds de celui qui le prend.
+            if (target.y > 0.05f && (item.Prop.Model == "escalator" || item.Prop.Model == "escalier_marche")) return false;
             MapPoint from = item.Prop.ToLocal(target.x, target.z), to = item.Prop.ToLocal(camera.x, camera.z);
             float near = 0f, far = 1f;
+            // La pile d'un viaduc cache aussi celui qui est derrière, sous le tablier.
+            if (item.Prop.Deck != null && item.Prop.Deck.HasPier
+                && Clip(from.X, to.X, -item.Size.BlockX / 2f - margin, item.Size.BlockX / 2f + margin, ref near, ref far)
+                && Clip(from.Y, to.Y, -item.Size.BlockY / 2f - margin, item.Size.BlockY / 2f + margin, ref near, ref far)) return true;
+            near = 0f;
+            far = 1f;
             return Clip(from.X, to.X, -item.Size.X / 2f - margin, item.Size.X / 2f + margin, ref near, ref far)
                 && Clip(from.Y, to.Y, -item.Size.Y / 2f - margin, item.Size.Y / 2f + margin, ref near, ref far)
                 && Clip(target.y + 1.2f, camera.y, item.Prop.Underside - 1f, item.Size.Height, ref near, ref far);

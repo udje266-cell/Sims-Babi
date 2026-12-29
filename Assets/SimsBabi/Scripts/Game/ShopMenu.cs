@@ -289,7 +289,9 @@ namespace SimsBabi.Game
                 : Ui.Button(panel, area, "", chosen == good ? Ui.Accent : Ui.Card, () => chosen = good, Ui.Small).transform;
             Photo(card, new Rect(8f, 14f, 108f, 108f), good, client.ShelfOf(good).Stock == 0);
             Ui.Fit(Ui.Label(card, new Rect(124f, 2f, 294f, 40f), good.Name, Ui.Small));
-            Ui.Label(card, new Rect(124f, 40f, 108f, 46f), Ui.Money(Price(good)), Ui.Small, Ui.Gain);
+            // Sur la carte choisie, verte, un prix vert ne se lirait pas.
+            Color? price = aisle.IsMarket && chosen == good ? (Color?)null : Ui.Gain;
+            Ui.Label(card, new Rect(124f, 40f, 108f, 46f), Ui.Money(Price(good)), Ui.Small, price);
             Ui.Fit(Ui.Label(card, new Rect(124f, 84f, 108f, 46f), problem != null && count == 0 ? problem : EffectOf(good), Ui.Small, problem != null ? Ui.Warning : Ui.Muted));
             Stepper(card, 236f, 42f, good, count, problem);
         }

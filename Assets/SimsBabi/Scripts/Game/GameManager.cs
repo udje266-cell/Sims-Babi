@@ -22,7 +22,8 @@ namespace SimsBabi.Game
         [SerializeField] Camera gameCamera;
         [SerializeField] Light sun;
         [Tooltip("Adresse du serveur. Sur téléphone, mettre l'adresse locale de l'ordinateur, par exemple ws://192.168.1.20:8080/jeu")]
-        [SerializeField] string serverAddress = "ws://127.0.0.1:8080/jeu";
+        /// <summary>Lue dans Resources/serveur.txt ; dans un navigateur, c'est celle de la page.</summary>
+        string serverAddress;
 
         readonly Gestures gestures = new Gestures();
         readonly Dictionary<string, AvatarView> avatars = new Dictionary<string, AvatarView>();
@@ -69,6 +70,7 @@ namespace SimsBabi.Game
             // Le navigateur rythme lui-même les images ; lui imposer un nombre les rend irrégulières.
             Application.targetFrameRate = -1;
 #else
+            serverAddress = Resources.Load<TextAsset>("serveur").text.Trim();
             Application.targetFrameRate = 60;
 #endif
             Application.runInBackground = true;

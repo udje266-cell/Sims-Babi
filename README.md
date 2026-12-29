@@ -1,13 +1,20 @@
 # Sims Babi
 
-Simulation de vie en ligne qui se passe à Abidjan, jouée dans le navigateur, en paysage. Unity 6 (URP) pour le jeu, .NET 8 pour le serveur.
+Simulation de vie en ligne qui se passe à Abidjan, jouée sur un téléphone Android, en paysage. Unity 6 (URP) pour le jeu, .NET 8 pour le serveur.
 
 ## Lancer
 
 1. Le serveur, sur l'ordinateur : installer le [SDK .NET 8](https://dotnet.microsoft.com/download), puis `cd Serveur && dotnet run`. Il écoute sur le port 8080.
 2. Le jeu : ouvrir ce dossier avec Unity **6000.3.31f1**, puis la scène `Assets/SimsBabi/Scenes/Maison.unity`, et appuyer sur **Play**. Tout le décor est créé au lancement.
 
-### Le jeu web
+### L'APK
+
+1. Unity avec le module **Android Build Support**, son SDK et son NDK : menu **BabiSims > Fabriquer l'APK**, ou, sans ouvrir l'éditeur,
+   `Unity -batchmode -quit -projectPath . -buildTarget Android -executeMethod SimsBabi.EditorTools.AndroidBuild.Run -apk <fichier.apk> -serveur wss://<adresse du serveur>/jeu`.
+2. L'adresse du serveur est dans `Assets/SimsBabi/Resources/serveur.txt` ; `-serveur` la remplace pour cette fabrication. Le téléphone doit pouvoir la joindre : sans serveur en ligne, l'application s'ouvre mais ne va pas plus loin que la connexion.
+3. L'APK est signé avec la clé d'essai d'Unity : bon pour tester, pas pour une boutique.
+
+### Le jeu web (abandonné le 29 décembre 2026)
 
 1. Fabriquer la page, avec le module **Web Build Support** d'Unity : menu **BabiSims > Fabriquer le jeu web**, ou, sans ouvrir l'éditeur,
    `Unity -batchmode -quit -projectPath . -buildTarget WebGL -executeMethod SimsBabi.EditorTools.WebBuild.Run -page <dossier>`.
