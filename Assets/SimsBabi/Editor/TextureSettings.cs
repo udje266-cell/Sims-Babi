@@ -15,7 +15,7 @@ namespace SimsBabi.Editor
         const string WebSkins = "Assets/SimsBabi/AuDemande/Textures_Modeles/";
 
         // À augmenter après un changement de réglage, pour qu'Unity réimporte les images.
-        public override uint GetVersion() => 4;
+        public override uint GetVersion() => 5;
 
         void OnPreprocessTexture()
         {
@@ -30,7 +30,8 @@ namespace SimsBabi.Editor
             var importer = (TextureImporter)assetImporter;
             importer.textureType = TextureImporterType.Default;
             importer.textureShape = TextureImporterShape.Texture2D;
-            importer.sRGBTexture = true;
+            // Verre, métal, éclairé : des quantités, pas des couleurs.
+            importer.sRGBTexture = !path.StartsWith("Textures/Matieres/", StringComparison.Ordinal);
             importer.alphaSource = TextureImporterAlphaSource.FromInput;
             importer.alphaIsTransparency = true;
             importer.isReadable = false;
@@ -43,7 +44,7 @@ namespace SimsBabi.Editor
             importer.textureCompression = isPalette ? TextureImporterCompression.Uncompressed : TextureImporterCompression.Compressed;
             if (isPalette) return;
             // Le jeu se télécharge : des images plus légères, à la limite de ce qui se voit sur un téléphone.
-            bool isSkin = path.StartsWith("Textures/Modeles/", StringComparison.Ordinal);
+            bool isSkin = path.StartsWith("Textures/Modeles/", StringComparison.Ordinal) || path.StartsWith("Textures/Matieres/", StringComparison.Ordinal);
             foreach (string platform in new[] { "Android", "WebGL" }) importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings
             {
                 name = platform, overridden = true, maxTextureSize = isTiled || isSkin ? 1024 : 2048,

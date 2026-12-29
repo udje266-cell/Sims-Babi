@@ -16,8 +16,8 @@ namespace SimsBabi.Game
         const int MinMemoryMegabytes = 3500;
         const float Sunrise = 5.5f, Sunset = 18.9f, HighestSun = 64f, LowestSun = 9f;
 
-        static readonly int Zenith = Shader.PropertyToID("_Zenith"), Horizon = Shader.PropertyToID("_Horizon"), Glow = Shader.PropertyToID("_Glow"),
-            CloudLight = Shader.PropertyToID("_CloudLight"), CloudShade = Shader.PropertyToID("_CloudShade"), SunWay = Shader.PropertyToID("_SunWay"), Stars = Shader.PropertyToID("_Stars");
+        static readonly int Zenith = Shader.PropertyToID("_SkyZenith"), Horizon = Shader.PropertyToID("_SkyHorizon"), Glow = Shader.PropertyToID("_SkyGlow"),
+            CloudLight = Shader.PropertyToID("_SkyCloudLight"), CloudShade = Shader.PropertyToID("_SkyCloudShade"), SunWay = Shader.PropertyToID("_SkySunWay"), Stars = Shader.PropertyToID("_SkyStars");
 
         /// <summary>Les couleurs d'un moment de la journée ; entre deux moments, on passe de l'un à l'autre.</summary>
         sealed class Moment
@@ -89,7 +89,7 @@ namespace SimsBabi.Game
 
         public static void Set(Light sun, Camera camera, float hour)
         {
-            if (sky == null) sky = new Material(Resources.Load<Material>("Materiaux/Ciel"));
+            if (sky == null) sky = Resources.Load<Material>("Materiaux/Ciel");
             int next = 1;
             while (next < Hours.Length - 1 && Hours[next].Hour <= hour) next++;
             Moment a = Hours[next - 1].Look, b = Hours[next].Look;
@@ -119,17 +119,21 @@ namespace SimsBabi.Game
             RenderSettings.fogEndDistance = 300f;
             RenderSettings.fogColor = horizon;
 
-            sky.SetColor(Zenith, Color.Lerp(a.Zenith, b.Zenith, t));
-            sky.SetColor(Horizon, horizon);
-            sky.SetColor(Glow, isDay ? Color.Lerp(a.Glow, b.Glow, t) : Color.black);
-            sky.SetColor(CloudLight, Color.Lerp(a.CloudLight, b.CloudLight, t));
-            sky.SetColor(CloudShade, Color.Lerp(a.CloudShade, b.CloudShade, t));
-            sky.SetFloat(Stars, Mathf.Lerp(a.Stars, b.Stars, t));
-            sky.SetVector(SunWay, -sun.transform.forward);
+            // Pour toutes les matières : les vitres reflètent ce même ciel (Shaders/Ciel.hlsl).
+            Give(Zenith, Color.Lerp(a.Zenith, b.Zenith, t));
+            Give(Horizon, horizon);
+            Give(Glow, isDay ? Color.Lerp(a.Glow, b.Glow, t) : Color.black);
+            Give(CloudLight, Color.Lerp(a.CloudLight, b.CloudLight, t));
+            Give(CloudShade, Color.Lerp(a.CloudShade, b.CloudShade, t));
+            Shader.SetGlobalFloat(Stars, Mathf.Lerp(a.Stars, b.Stars, t));
+            Shader.SetGlobalVector(SunWay, -sun.transform.forward);
             RenderSettings.skybox = sky;
             camera.clearFlags = CameraClearFlags.Skybox;
             camera.backgroundColor = horizon;
         }
+
+        /// <summary>Une couleur commune à toutes les matières n'est pas convertie par Unity : on la donne déjà linéaire.</summary>
+        static void Give(int name, Color color) => Shader.SetGlobalVector(name, color.linear);
 
         static Color Rgb(int hex) => new Color((hex >> 16 & 255) / 255f, (hex >> 8 & 255) / 255f, (hex & 255) / 255f);
     }

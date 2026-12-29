@@ -15,6 +15,9 @@ namespace SimsBabi.Game
         readonly Dictionary<string, Material> skins = new Dictionary<string, Material>();
         readonly Dictionary<string, Material> dyes = new Dictionary<string, Material>();
 
+        /// <summary>Façades du style « Stylized Premium » : vitres qui reflètent le ciel, métal, grain. Ne vaut que pour ce qui est créé ensuite.</summary>
+        public bool HasRichFacades { get; set; }
+
         public Shapes(Material baseMaterial)
         {
             this.baseMaterial = baseMaterial;
@@ -203,11 +206,17 @@ namespace SimsBabi.Game
 
         Material SkinOf(string model)
         {
-            if (!skins.TryGetValue(model, out Material skin))
+            string key = HasRichFacades ? model + " riche" : model;
+            if (!skins.TryGetValue(key, out Material skin))
             {
                 var texture = ModelStore.Skin(model);
-                if (texture != null) skin = new Material(baseMaterial) { color = Color.white, mainTexture = texture };
-                skins.Add(model, skin);
+                var matter = HasRichFacades ? Resources.Load<Texture2D>("Textures/Matieres/" + model) : null;
+                if (texture != null)
+                {
+                    skin = new Material(matter != null ? Resources.Load<Material>("Materiaux/Facade") : baseMaterial) { color = Color.white, mainTexture = texture };
+                    if (matter != null) skin.SetTexture("_Matter", matter);
+                }
+                skins.Add(key, skin);
             }
             return skin;
         }
