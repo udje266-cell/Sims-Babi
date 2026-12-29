@@ -379,19 +379,31 @@ namespace SimsBabi.Game
         {
             Decor decor = Decor.Of(map.CommuneId);
             const float step = 13.5f;
+            // Style « Stylized Premium » : le fond est coupé en quatre côtés, pour ne dessiner que ceux que l'on regarde, et sans ombre.
+            const int FirstQuietRing = 2;
+            var quiet = new Landmarks[4];
+            var backdrop = new MeshBuilder[4];
             for (int ring = 0; ring < 5; ring++)
             {
                 float distance = 8f + ring * 14f;
+                if (shapes.IsPremium && ring == FirstQuietRing)
+                    for (int side = 0; side < quiet.Length; side++) quiet[side] = new Landmarks(new Sculptor(backdrop[side] = new MeshBuilder(), shapes));
                 for (float x = -12f - ring * 13f; x < map.Width + 14f + ring * 13f; x += step)
                 {
-                    AddFar(far, decor, x, map.Depth + distance, 0f, ring);
-                    AddFar(far, decor, x, -distance, 180f, ring);
+                    AddFar(quiet[0] ?? far, decor, x, map.Depth + distance, 0f, ring);
+                    AddFar(quiet[1] ?? far, decor, x, -distance, 180f, ring);
                 }
                 for (float y = 4f - ring * 13f; y < map.Depth + ring * 13f; y += step)
                 {
-                    AddFar(far, decor, -distance, y, -90f, ring);
-                    AddFar(far, decor, map.Width + distance, y, 90f, ring);
+                    AddFar(quiet[2] ?? far, decor, -distance, y, -90f, ring);
+                    AddFar(quiet[3] ?? far, decor, map.Width + distance, y, 90f, ring);
                 }
+            }
+            for (int side = 0; side < quiet.Length; side++)
+            {
+                if (quiet[side] == null) continue;
+                quiet[side].PlaceRiders(shapes, transform);
+                backdrop[side].Build(levels[0].transform, false);
             }
         }
 

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using SimsBabi.Core;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace SimsBabi.Game
 {
@@ -8,7 +9,7 @@ namespace SimsBabi.Game
     public sealed class Shapes
     {
         // En mètres. La seconde valeur est la tangente du demi-angle de la caméra (42°).
-        const float DetailDistance = 24f, CabinDistance = 9f, HalfFieldOfView = 0.384f;
+        const float DetailDistance = 24f, CabinDistance = 9f, BodyDistance = 15f, HalfFieldOfView = 0.384f;
 
         readonly Material baseMaterial;
         readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
@@ -17,6 +18,9 @@ namespace SimsBabi.Game
 
         /// <summary>Façades et sols du style « Stylized Premium » : vitres qui reflètent le ciel, métal, grain ; sols de granit et de bitume. Ne vaut que pour ce qui est créé ensuite.</summary>
         public bool IsPremium { get; set; }
+
+        /// <summary>Véhicules allégés : une silhouette d'un seul tenant au loin, et pour leur ombre. Reste vrai tant qu'on est dans une rue de ce style, pour la circulation qui arrive ensuite.</summary>
+        public bool IsLight { get; set; }
 
         public Shapes(Material baseMaterial)
         {
@@ -120,8 +124,10 @@ namespace SimsBabi.Game
             if (source != null)
             {
                 Material skin = SkinOf(model);
-                GameObject distant = ModelStore.Model(model + "_loin");
-                instance = distant == null ? Object.Instantiate(source, parent, false) : AddWithDistantVersion(source, ModelStore.Model(model + "_moyen"), distant, parent);
+                GameObject distant = ModelStore.Model(model + "_loin"), outline = IsLight ? ModelStore.Model(model + "_silhouette") : null;
+                instance = outline != null ? AddWithOutline(source, ModelStore.Model(model + "_moyen"), distant, outline, parent)
+                    : distant == null ? Object.Instantiate(source, parent, false)
+                    : AddWithDistantVersion(source, ModelStore.Model(model + "_moyen"), distant, parent);
                 if (skin != null)
                     foreach (Renderer part in instance.GetComponentsInChildren<Renderer>()) part.sharedMaterial = skin;
                 if (paint.HasValue) Paint(instance, paint.Value);
@@ -213,6 +219,59 @@ namespace SimsBabi.Game
             return root;
         }
 
+        /// <summary>
+        /// Un véhicule allégé : habitacle, caisse, caisse simple, puis silhouette. À toutes les distances, c'est la silhouette qui fait l'ombre :
+        /// un appel de dessin au lieu de neuf.
+        /// </summary>
+        GameObject AddWithOutline(GameObject detailed, GameObject medium, GameObject distant, GameObject outline, Transform parent)
+        {
+            var root = new GameObject(detailed.name);
+            root.transform.SetParent(parent, false);
+            GameObject shadow = Object.Instantiate(outline, root.transform, false), far = Object.Instantiate(outline, root.transform, false);
+            Renderer shade = shadow.GetComponentInChildren<Renderer>(), last = far.GetComponentInChildren<Renderer>();
+            shade.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+            shade.sharedMaterial = last.sharedMaterial = OutlineOf(detailed);
+            // Les véhicules sans habitacle n'ont que deux versions.
+            GameObject[] bodies = medium == null ? new[] { detailed } : new[] { detailed, medium, distant };
+            float[] limits = medium == null ? new[] { BodyDistance } : new[] { CabinDistance, BodyDistance, DetailDistance };
+            var levels = new LOD[bodies.Length + 1];
+            for (int i = 0; i < bodies.Length; i++)
+            {
+                var parts = new List<Renderer>(Object.Instantiate(bodies[i], root.transform, false).GetComponentsInChildren<Renderer>());
+                foreach (Renderer part in parts) part.shadowCastingMode = ShadowCastingMode.Off;
+                parts.Add(shade);
+                levels[i] = new LOD(0.9f - i * 0.2f, parts.ToArray());
+            }
+            levels[bodies.Length] = new LOD(0f, new[] { last });
+            var group = root.AddComponent<LODGroup>();
+            group.SetLODs(levels);
+            group.RecalculateBounds();
+            for (int i = 0; i < bodies.Length; i++) levels[i].screenRelativeTransitionHeight = Mathf.Clamp(group.size / (2f * limits[i] * HalfFieldOfView), 0.02f, 0.95f - i * 0.05f);
+            group.SetLODs(levels);
+            return root;
+        }
+
+        /// <summary>La matière d'une silhouette, dans la peinture d'origine du véhicule.</summary>
+        Material OutlineOf(GameObject vehicle)
+        {
+            Color color = Color.white;
+            foreach (Renderer part in vehicle.GetComponentsInChildren<Renderer>())
+                foreach (Material coat in part.sharedMaterials)
+                    if (coat != null && coat.name.StartsWith("Peinture")) color = coat.HasProperty("baseColorFactor") ? coat.GetColor("baseColorFactor") : coat.color;
+            return OutlineIn(color);
+        }
+
+        Material OutlineIn(Color color)
+        {
+            string key = "silhouette " + color;
+            if (!materials.TryGetValue(key, out Material material))
+                materials.Add(key, material = new Material(Resources.Load<Material>("Materiaux/Silhouette")) { name = OutlineName, color = color });
+            return material;
+        }
+
+        /// <summary>Le nom de la matière d'une silhouette : elle se repeint comme une carrosserie, mais garde sa matière à elle.</summary>
+        public const string OutlineName = "Silhouette";
+
         /// <summary>N'affiche plus un personnage trop loin pour être reconnu.</summary>
         public static void HideBeyond(GameObject item, float distance) =>
             SetLevels(item.AddComponent<LODGroup>(), distance, new LOD(0.5f, item.GetComponentsInChildren<Renderer>()));
@@ -243,6 +302,11 @@ namespace SimsBabi.Game
                 Material[] coats = part.sharedMaterials;
                 for (int i = 0; i < coats.Length; i++)
                 {
+                    if (coats[i].name == OutlineName)
+                    {
+                        coats[i] = OutlineIn(color);
+                        continue;
+                    }
                     bool letters = coats[i].name.StartsWith("Lettrage");
                     if (!letters && !coats[i].name.StartsWith("Peinture")) continue;
                     Color tint = letters ? lettering : color;

@@ -97,7 +97,7 @@ namespace SimsBabi.Game
         /// <summary>Repeint la carrosserie, et garde les feux à part pour les allumer au freinage.</summary>
         void Paint(Color? color)
         {
-            Material coat = null, doors = null, letters = null;
+            Material coat = null, doors = null, letters = null, outline = null;
             tail = null;
             ClearPaint();
             foreach (Renderer part in body.gameObject.GetComponentsInChildren<Renderer>())
@@ -106,7 +106,11 @@ namespace SimsBabi.Game
                 for (int i = 0; i < skins.Length; i++)
                 {
                     if (skins[i] == null) continue;
-                    if (Car.Model.IsPolice && part.name.StartsWith("porte_") && skins[i].name.StartsWith("Peinture")) skins[i] = doors = doors != null ? doors : Copy(skins[i], SirenView.Doors);
+                    if (skins[i].name == Shapes.OutlineName)
+                    {
+                        if (color.HasValue) skins[i] = outline = outline != null ? outline : Copy(skins[i], color.Value);
+                    }
+                    else if (Car.Model.IsPolice && part.name.StartsWith("porte_") && skins[i].name.StartsWith("Peinture")) skins[i] = doors = doors != null ? doors : Copy(skins[i], SirenView.Doors);
                     else if (color.HasValue && skins[i].name.StartsWith("Peinture")) skins[i] = coat = coat != null ? coat : Copy(skins[i], color.Value);
                     else if (color.HasValue && skins[i].name.StartsWith("Lettrage")) skins[i] = letters = letters != null ? letters : Copy(skins[i], Shapes.LetteringOn(color.Value));
                     else if (skins[i].name.StartsWith("Feu")) skins[i] = tail = tail != null ? tail : Copy(skins[i], TailOff);

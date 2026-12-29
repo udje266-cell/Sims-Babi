@@ -11,7 +11,8 @@ namespace SimsBabi.Game
     /// </summary>
     public static class PremiumLight
     {
-        const string Level = "Plateau";
+        /// <summary>Du plus beau au plus léger ; après le dernier, le réglage du reste de la ville.</summary>
+        static readonly string[] Levels = { "Plateau", "Plateau léger" };
         /// <summary>En dessous, le téléphone garde les ombres simples : ciel et soleil changent quand même.</summary>
         const int MinMemoryMegabytes = 3500;
         const float Sunrise = 5.5f, Sunset = 18.9f, HighestSun = 64f, LowestSun = 9f;
@@ -72,6 +73,13 @@ namespace SimsBabi.Game
         static Material sky;
         static int before = -1;
 
+        /// <summary>Rang dans Levels.</summary>
+        static int step;
+        /// <summary>L'arrivée dans la rue ne compte pas ; ensuite, on juge sur quelques secondes.</summary>
+        const float Settling = 6f, Window = 4f, LongestFrame = 0.25f, LowestRate = 27f;
+        static float settling, watched;
+        static int frames;
+
         public static bool IsOn { get; private set; }
 
         /// <summary>0 le jour, 1 la nuit : lampadaires, halos et enseignes.</summary>
@@ -87,15 +95,51 @@ namespace SimsBabi.Game
             if (!isOn)
             {
                 Lamps = 0f;
-                if (before >= 0) QualitySettings.SetQualityLevel(before, false);
-                before = -1;
+                LeaveLevel();
                 RenderSettings.skybox = null;
                 return;
             }
-            int level = Array.IndexOf(QualitySettings.names, Level);
-            if (level < 0 || SystemInfo.systemMemorySize < MinMemoryMegabytes) return;
+            if (SystemInfo.systemMemorySize < MinMemoryMegabytes) step = Levels.Length;
+            EnterLevel();
+        }
+
+        static void EnterLevel()
+        {
+            settling = Settling;
+            watched = 0f;
+            frames = 0;
+            int level = step < Levels.Length ? Array.IndexOf(QualitySettings.names, Levels[step]) : -1;
+            if (level < 0) return;
             before = QualitySettings.GetQualityLevel();
             QualitySettings.SetQualityLevel(level, false);
+        }
+
+        static void LeaveLevel()
+        {
+            if (before >= 0) QualitySettings.SetQualityLevel(before, false);
+            before = -1;
+        }
+
+        /// <summary>Un téléphone qui peine passe au réglage plus léger, un cran à la fois. Il n'en remonte pas avant le prochain lancement : l'image ne doit pas clignoter.</summary>
+        public static void Watch(float seconds)
+        {
+            // Un chargement ou un retour dans le jeu n'est pas une lenteur.
+            if (step == Levels.Length || seconds > LongestFrame) return;
+            if (settling > 0f)
+            {
+                settling -= seconds;
+                return;
+            }
+            watched += seconds;
+            frames++;
+            if (watched < Window) return;
+            bool isSlow = frames / watched < LowestRate;
+            watched = 0f;
+            frames = 0;
+            if (!isSlow) return;
+            LeaveLevel();
+            step++;
+            EnterLevel();
         }
 
         public static void Set(Light sun, Camera camera, float hour)

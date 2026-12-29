@@ -57,7 +57,8 @@ namespace SimsBabi.Game
             Quad(material, center + y, x, z);
         }
 
-        public void Build(Transform parent)
+        /// <param name="castsShadow">Faux pour un décor trop loin pour que son ombre arrive jusqu'au joueur.</param>
+        public void Build(Transform parent, bool castsShadow = true)
         {
             foreach (KeyValuePair<Material, Part> pair in parts)
             {
@@ -70,7 +71,9 @@ namespace SimsBabi.Game
                 var child = new GameObject("Maillage");
                 child.transform.SetParent(parent, false);
                 child.AddComponent<MeshFilter>().sharedMesh = mesh;
-                child.AddComponent<MeshRenderer>().sharedMaterial = pair.Key;
+                var part = child.AddComponent<MeshRenderer>();
+                part.sharedMaterial = pair.Key;
+                if (!castsShadow) part.shadowCastingMode = ShadowCastingMode.Off;
             }
         }
 

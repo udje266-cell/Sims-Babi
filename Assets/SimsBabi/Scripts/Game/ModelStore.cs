@@ -17,7 +17,7 @@ namespace SimsBabi.Game
         /// <summary>Un modèle, sa version moyenne, sa version de loin et sa texture forment un seul paquet.</summary>
         public static string FamilyOf(string model)
         {
-            foreach (string ending in new[] { "_loin", "_moyen" })
+            foreach (string ending in new[] { "_loin", "_moyen", "_silhouette" })
                 if (model.EndsWith(ending, StringComparison.Ordinal)) return model.Substring(0, model.Length - ending.Length);
             return model;
         }

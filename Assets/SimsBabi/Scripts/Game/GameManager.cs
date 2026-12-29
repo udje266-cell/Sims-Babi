@@ -114,7 +114,7 @@ namespace SimsBabi.Game
                 street.gameObject.SetActive(false);
                 MeshBuilder.Clear(street.gameObject);
             }
-            shapes.IsPremium = PremiumLight.Covers(communeId);
+            shapes.IsPremium = shapes.IsLight = PremiumLight.Covers(communeId);
             street = CreateChild<StreetView>("Rue");
             street.Initialize(StreetMap.Of(communeId), shapes);
             lights = CreateChild<LightsView>("Feux");
@@ -421,7 +421,11 @@ namespace SimsBabi.Game
             bool isStreetShown = client.IsInStreet && isInStreet;
             PremiumLight.Use(isStreetShown && PremiumLight.Covers(client.StreetCommuneId));
             if (client.IsInStreet && Shop.InPlan(client.StreetCommuneId) != null) LightShop();
-            else if (PremiumLight.IsOn) PremiumLight.Set(sun, gameCamera, clock.HourOfDay);
+            else if (PremiumLight.IsOn)
+            {
+                PremiumLight.Set(sun, gameCamera, clock.HourOfDay);
+                PremiumLight.Watch(Time.unscaledDeltaTime);
+            }
             else SetDaylight(clock.HourOfDay);
             if (client.World == null) return;
             if (home == null) StartLife();
