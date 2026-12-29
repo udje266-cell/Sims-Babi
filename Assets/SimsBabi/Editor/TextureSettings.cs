@@ -15,7 +15,7 @@ namespace SimsBabi.Editor
         const string WebSkins = "Assets/SimsBabi/AuDemande/Textures_Modeles/";
 
         // À augmenter après un changement de réglage, pour qu'Unity réimporte les images.
-        public override uint GetVersion() => 5;
+        public override uint GetVersion() => 6;
 
         void OnPreprocessTexture()
         {
@@ -25,13 +25,13 @@ namespace SimsBabi.Editor
             bool isUi = path.StartsWith("Icones/", StringComparison.Ordinal) || path.StartsWith("Objets/", StringComparison.Ordinal);
             // Des carrés de couleur unie côte à côte : la moindre réduction les ferait baver l'un sur l'autre.
             bool isPalette = path == "Textures/palette.png";
-            bool isTiled = !isUi && !isPalette && path.LastIndexOf('/') == "Textures".Length;
+            bool isTiled = !isUi && !isPalette && path.LastIndexOf('/') == "Textures".Length || path.StartsWith("Textures/Sols/", StringComparison.Ordinal);
 
             var importer = (TextureImporter)assetImporter;
             importer.textureType = TextureImporterType.Default;
             importer.textureShape = TextureImporterShape.Texture2D;
-            // Verre, métal, éclairé : des quantités, pas des couleurs.
-            importer.sRGBTexture = !path.StartsWith("Textures/Matieres/", StringComparison.Ordinal);
+            // Verre, métal, éclairé, relief : des quantités, pas des couleurs.
+            importer.sRGBTexture = !path.StartsWith("Textures/Matieres/", StringComparison.Ordinal) && !path.EndsWith("_relief.png", StringComparison.Ordinal);
             importer.alphaSource = TextureImporterAlphaSource.FromInput;
             importer.alphaIsTransparency = true;
             importer.isReadable = false;

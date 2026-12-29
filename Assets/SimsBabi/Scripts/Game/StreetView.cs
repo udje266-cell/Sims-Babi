@@ -60,7 +60,8 @@ namespace SimsBabi.Game
             BuildRoadLines(builder);
             var lowProps = new Landmarks(new Sculptor(builder, shapes));
             foreach (StreetProp prop in map.Props)
-                if (map.LevelDepth == 0 && lowProps.Knows(prop.Model) && (prop.Size.Height < LowHeight || IsFar(prop))) lowProps.Draw(prop, true);
+                if (shapes.IsPremium && prop.Model == Crossing.Zebra) PaintZebra(prop);
+                else if (map.LevelDepth == 0 && lowProps.Knows(prop.Model) && (prop.Size.Height < LowHeight || IsFar(prop))) lowProps.Draw(prop, true);
                 else Add(prop);
             // Dans un magasin, pas de ville autour des murs.
             if (!StoreInteriors.IsStore(map.CommuneId)) BuildHorizon(lowProps);
@@ -194,6 +195,13 @@ namespace SimsBabi.Game
 
         Material MaterialOf(Ground ground)
         {
+            if (shapes.IsPremium)
+                switch (ground)
+                {
+                    case Ground.Tarmac: return shapes.GetGround(Color.white, "bitume", "bitume");
+                    case Ground.Paving: return shapes.GetGround(Color.white, "dalles", "dalles");
+                    case Ground.Tiles: return shapes.GetGround(Color.white, "parvis", "parvis");
+                }
             switch (ground)
             {
                 case Ground.Trench:
@@ -268,7 +276,12 @@ namespace SimsBabi.Game
                 else Strip(MaterialOf(land == Ground.Wood ? Ground.Wood : Ground.Paving), side * 0.2f, 0.4f, WaterLevel - 0.1f, land == Ground.Wood ? 0.02f : 0.12f);
             }
             else if (before == Ground.Tarmac || after == Ground.Tarmac)
-                Strip(MaterialOf(Ground.Paving), before == Ground.Tarmac ? 0.15f : -0.15f, 0.3f, 0f, hasRounds ? 0.2f : 0.1f);
+            {
+                float side = before == Ground.Tarmac ? 1f : -1f;
+                Strip(shapes.IsPremium ? shapes.GetGround(new Color(0.71f, 0.69f, 0.65f), null, "bitume") : MaterialOf(Ground.Paving), side * 0.15f, 0.3f, 0f, hasRounds ? 0.2f : 0.1f);
+                // Le caniveau, au pied de la bordure.
+                if (shapes.IsPremium) Strip(shapes.GetGround(new Color(0.4f, 0.4f, 0.41f), null, "bitume"), side * -0.12f, 0.24f, 0f, 0.006f);
+            }
         }
 
         /// <summary>Le bout d'un escalator, au bord du vide.</summary>
@@ -296,7 +309,7 @@ namespace SimsBabi.Game
 
         void BuildRoadLines(MeshBuilder builder)
         {
-            Material line = shapes.GetMaterial(new Color(0.95f, 0.93f, 0.85f));
+            Material line = shapes.IsPremium ? PaintOf(shapes) : shapes.GetMaterial(new Color(0.95f, 0.93f, 0.85f));
             foreach (StreetZone road in map.Zones)
             {
                 if (!road.HasLine || road.Ground == Ground.Atrium) continue;
@@ -308,10 +321,40 @@ namespace SimsBabi.Game
                 for (float p = low + 1.5f; p + 2.2f < high; p += 5f)
                 {
                     if (IsCrossed(road, alongX ? p : middle, alongX ? middle : p) || IsCrossed(road, alongX ? p + 2.2f : middle, alongX ? middle : p + 2.2f)) continue;
+                    if (shapes.IsPremium && IsOnZebra(alongX ? p + 1.1f : middle, alongX ? middle : p + 1.1f)) continue;
                     float height = HeightOf(road.Ground) + 0.012f;
-                    if (alongX) builder.Floor(line, p, middle - 0.08f, p + 2.2f, middle + 0.08f, height);
-                    else builder.Floor(line, middle - 0.08f, p, middle + 0.08f, p + 2.2f, height);
+                    if (alongX) builder.Floor(line, p, middle - 0.08f, p + 2.2f, middle + 0.08f, height, 0.25f);
+                    else builder.Floor(line, middle - 0.08f, p, middle + 0.08f, p + 2.2f, height, 0.25f);
                 }
+            }
+        }
+
+        /// <summary>La peinture des marquages du style « Stylized Premium » : le grain du bitume se voit dessous.</summary>
+        public static Material PaintOf(Shapes shapes) => shapes.GetGround(new Color(0.86f, 0.85f, 0.81f), null, "bitume");
+
+        /// <summary>Vrai si un tiret posé là toucherait un passage piéton.</summary>
+        bool IsOnZebra(float x, float y)
+        {
+            const float dash = 1.1f, gap = 0.3f;
+            foreach (StreetProp prop in map.Props)
+            {
+                if (prop.Model != Crossing.Zebra) continue;
+                MapPoint local = prop.ToLocal(x, y);
+                if (Mathf.Abs(local.X) < prop.Size.X / 2f + dash + gap && Mathf.Abs(local.Y) < prop.Size.Y / 2f) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Un passage piéton : des bandes d'un bord à l'autre de la chaussée, jamais sur le trottoir.</summary>
+        void PaintZebra(StreetProp prop)
+        {
+            const float length = 2.8f, band = 0.5f, reach = 6f;
+            bool isAlongX = Mathf.RoundToInt(prop.Yaw / 90f) % 2 == 0;
+            for (float at = -reach; at <= reach; at += 2f * band)
+            {
+                float x = isAlongX ? prop.X : prop.X + at, y = isAlongX ? prop.Y + at : prop.Y, halfX = (isAlongX ? length : band) / 2f, halfY = (isAlongX ? band : length) / 2f;
+                if (map.GroundAt(x - halfX, y - halfY) != Ground.Tarmac || map.GroundAt(x + halfX, y + halfY) != Ground.Tarmac) continue;
+                grounds[0].Floor(PaintOf(shapes), x - halfX, y - halfY, x + halfX, y + halfY, 0.015f, 0.25f);
             }
         }
 

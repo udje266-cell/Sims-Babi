@@ -18,6 +18,10 @@ namespace SimsBabi.Core.Online
 
         /// <summary>On s'arrête un peu avant le carrefour, là où est la ligne.</summary>
         public const float LineMeters = 1.2f;
+        /// <summary>Le modèle d'un passage piéton, et ce qu'on laisse entre lui et la ligne d'arrêt.</summary>
+        public const string Zebra = "passage_pieton";
+        const float ZebraGap = 0.6f, ZebraReach = 6f;
+
         const float MaxTilt = 35f, LookMeters = 40f, SeenMeters = 28f, ComfortableBrake = 3f;
 
         static readonly ConcurrentDictionary<string, List<Crossing>> Known = new ConcurrentDictionary<string, List<Crossing>>();
@@ -28,12 +32,16 @@ namespace SimsBabi.Core.Online
         public float MaxX { get; private set; }
         public float MaxY { get; private set; }
         bool[] arms;
+        readonly float[] lines = { LineMeters, LineMeters, LineMeters, LineMeters };
         long shift;
 
         public static IReadOnlyList<Crossing> Of(string communeId) => Known.GetOrAdd(communeId, id => Find(StreetMap.Of(id)));
 
         /// <summary>Vrai si une route arrive de ce côté.</summary>
         public bool HasArm(Side side) => arms[(int)side];
+
+        /// <summary>Mètres entre le carrefour et la ligne d'arrêt de ce côté.</summary>
+        public float LineBefore(Side side) => lines[(int)side];
 
         /// <param name="isAlongX">Pour ceux qui roulent vers l'est ou l'ouest.</param>
         public LightColor LightFor(bool isAlongX, long now)
@@ -45,16 +53,17 @@ namespace SimsBabi.Core.Online
         static bool IsAlongX(float heading) => (int)Math.Round(heading / 90f) % 2 != 0;
 
         /// <summary>Mètres entre l'avant de la voiture et la ligne, négatifs une fois passée ; faux si elle ne va pas vers ce carrefour.</summary>
-        bool TryMeasure(CarState car, float halfLength, out float meters)
+        bool TryMeasure(CarState car, float halfLength, out float meters, out float lineMeters)
         {
-            meters = 0f;
+            meters = lineMeters = 0f;
             float axis = (float)Math.Round(car.Heading / 90f) * 90f;
             if (Math.Abs(Drive.Between(car.Heading, axis)) > MaxTilt) return false;
             MapPoint ahead = CarState.Direction(axis);
             bool isAlongX = IsAlongX(axis);
             if (isAlongX ? car.Y < MinY || car.Y > MaxY : car.X < MinX || car.X > MaxX) return false;
             float line = isAlongX ? ahead.X > 0f ? MinX - car.X : car.X - MaxX : ahead.Y > 0f ? MinY - car.Y : car.Y - MaxY;
-            meters = line - LineMeters - halfLength;
+            lineMeters = LineBefore(isAlongX ? ahead.X > 0f ? Side.West : Side.East : ahead.Y > 0f ? Side.South : Side.North);
+            meters = line - lineMeters - halfLength;
             return true;
         }
 
@@ -64,7 +73,7 @@ namespace SimsBabi.Core.Online
             float room = float.PositiveInfinity;
             foreach (Crossing crossing in Of(communeId))
             {
-                if (!crossing.TryMeasure(car, model.HalfLength, out float meters) || meters < -LineMeters || meters > LookMeters) continue;
+                if (!crossing.TryMeasure(car, model.HalfLength, out float meters, out float line) || meters < -line || meters > LookMeters) continue;
                 LightColor light = crossing.LightFor(IsAlongX(car.Heading), now);
                 // À l'orange, on passe si l'on est trop près pour s'arrêter en douceur.
                 if (light == LightColor.Green || light == LightColor.Orange && car.Speed * car.Speed / (2f * ComfortableBrake) > meters) continue;
@@ -80,7 +89,7 @@ namespace SimsBabi.Core.Online
             float nearest = SeenMeters;
             foreach (Crossing crossing in Of(communeId))
             {
-                if (!crossing.TryMeasure(car, model.HalfLength, out float meters) || meters < -LineMeters || meters >= nearest) continue;
+                if (!crossing.TryMeasure(car, model.HalfLength, out float meters, out float line) || meters < -line || meters >= nearest) continue;
                 nearest = meters;
                 light = crossing.LightFor(IsAlongX(car.Heading), now);
             }
@@ -92,8 +101,8 @@ namespace SimsBabi.Core.Online
         {
             if (after.Speed <= 0f) return false;
             foreach (Crossing crossing in Of(communeId))
-                if (crossing.TryMeasure(before, model.HalfLength, out float was) && crossing.TryMeasure(after, model.HalfLength, out float left)
-                    && was > -LineMeters && left <= -LineMeters && crossing.LightFor(IsAlongX(after.Heading), now) == LightColor.Red) return true;
+                if (crossing.TryMeasure(before, model.HalfLength, out float was, out float line) && crossing.TryMeasure(after, model.HalfLength, out float left, out _)
+                    && was > -line && left <= -line && crossing.LightFor(IsAlongX(after.Heading), now) == LightColor.Red) return true;
             return false;
         }
 
@@ -119,9 +128,32 @@ namespace SimsBabi.Core.Online
                     // Les deux chaussées d'un boulevard passent au vert ensemble.
                     Crossing twin = found.Find(other => Math.Abs(other.MinX - crossing.MinX) + Math.Abs(other.MinY - crossing.MinY) < TwinMeters);
                     if (twin != null) crossing.shift = twin.shift;
+                    if (street.CommuneId == StoppingShort) crossing.StopBeforeZebras(street);
                     found.Add(crossing);
                 }
             return found;
+        }
+
+        /// <summary>La seule commune dont les lignes d'arrêt sont déjà reculées avant les passages piétons.</summary>
+        const string StoppingShort = "plateau";
+
+        void StopBeforeZebras(StreetMap street)
+        {
+            foreach (StreetProp prop in street.Props)
+            {
+                if (prop.Model != Zebra) continue;
+                float half = prop.Size.X / 2f;
+                bool isOnRoadX = prop.Y > MinY && prop.Y < MaxY, isOnRoadY = prop.X > MinX && prop.X < MaxX;
+                PullBack(Side.West, isOnRoadX, MinX - prop.X, half);
+                PullBack(Side.East, isOnRoadX, prop.X - MaxX, half);
+                PullBack(Side.South, isOnRoadY, MinY - prop.Y, half);
+                PullBack(Side.North, isOnRoadY, prop.Y - MaxY, half);
+            }
+        }
+
+        void PullBack(Side side, bool isOnRoad, float distance, float half)
+        {
+            if (isOnRoad && distance > 0f && distance < ZebraReach) lines[(int)side] = Math.Max(lines[(int)side], distance + half + ZebraGap);
         }
 
         static bool IsRoundabout(StreetMap street, Crossing crossing)

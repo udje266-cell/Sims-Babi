@@ -114,7 +114,7 @@ namespace SimsBabi.Game
                 street.gameObject.SetActive(false);
                 MeshBuilder.Clear(street.gameObject);
             }
-            shapes.HasRichFacades = PremiumLight.Covers(communeId);
+            shapes.IsPremium = PremiumLight.Covers(communeId);
             street = CreateChild<StreetView>("Rue");
             street.Initialize(StreetMap.Of(communeId), shapes);
             lights = CreateChild<LightsView>("Feux");
@@ -129,7 +129,7 @@ namespace SimsBabi.Game
             houses = CreateChild<StreetHouses>("Maisons");
             houses.transform.SetParent(street.transform, false);
             houses.Initialize(street, shapes);
-            shapes.HasRichFacades = false;
+            shapes.IsPremium = false;
         }
 
         // ---------------------------------------------------------------- Écrans

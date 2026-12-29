@@ -15,8 +15,8 @@ namespace SimsBabi.Game
         readonly Dictionary<string, Material> skins = new Dictionary<string, Material>();
         readonly Dictionary<string, Material> dyes = new Dictionary<string, Material>();
 
-        /// <summary>Façades du style « Stylized Premium » : vitres qui reflètent le ciel, métal, grain. Ne vaut que pour ce qui est créé ensuite.</summary>
-        public bool HasRichFacades { get; set; }
+        /// <summary>Façades et sols du style « Stylized Premium » : vitres qui reflètent le ciel, métal, grain ; sols de granit et de bitume. Ne vaut que pour ce qui est créé ensuite.</summary>
+        public bool IsPremium { get; set; }
 
         public Shapes(Material baseMaterial)
         {
@@ -31,6 +31,20 @@ namespace SimsBabi.Game
             {
                 material = new Material(baseMaterial) { color = color };
                 if (texture != null) material.mainTexture = Resources.Load<Texture2D>("Textures/" + texture);
+                materials.Add(key, material);
+            }
+            return material;
+        }
+
+        /// <summary>Un sol du style « Stylized Premium » : une image et un relief de Resources/Textures/Sols. Sans image, une couleur unie en relief.</summary>
+        public Material GetGround(Color color, string texture, string relief)
+        {
+            string key = $"sol {texture} {relief}{color}";
+            if (!materials.TryGetValue(key, out Material material))
+            {
+                material = new Material(Resources.Load<Material>("Materiaux/Sol")) { color = color };
+                if (texture != null) material.mainTexture = Resources.Load<Texture2D>("Textures/Sols/" + texture);
+                material.SetTexture("_Relief", Resources.Load<Texture2D>($"Textures/Sols/{relief}_relief"));
                 materials.Add(key, material);
             }
             return material;
@@ -206,11 +220,11 @@ namespace SimsBabi.Game
 
         Material SkinOf(string model)
         {
-            string key = HasRichFacades ? model + " riche" : model;
+            string key = IsPremium ? model + " riche" : model;
             if (!skins.TryGetValue(key, out Material skin))
             {
                 var texture = ModelStore.Skin(model);
-                var matter = HasRichFacades ? Resources.Load<Texture2D>("Textures/Matieres/" + model) : null;
+                var matter = IsPremium ? Resources.Load<Texture2D>("Textures/Matieres/" + model) : null;
                 if (texture != null)
                 {
                     skin = new Material(matter != null ? Resources.Load<Material>("Materiaux/Facade") : baseMaterial) { color = Color.white, mainTexture = texture };

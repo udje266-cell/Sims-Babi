@@ -28,15 +28,15 @@ namespace SimsBabi.Game
         {
             on = new[] { shapes.GetMaterial(Lit[0]), shapes.GetMaterial(Lit[1]), shapes.GetMaterial(Lit[2]) };
             off = shapes.GetMaterial(Off);
-            Material grey = shapes.GetMaterial(new Color(0.42f, 0.43f, 0.45f)), black = shapes.GetMaterial(new Color(0.08f, 0.08f, 0.09f)), white = shapes.GetMaterial(new Color(0.92f, 0.92f, 0.9f));
+            Material grey = shapes.GetMaterial(new Color(0.42f, 0.43f, 0.45f)), black = shapes.GetMaterial(new Color(0.08f, 0.08f, 0.09f)), white = shapes.IsPremium ? StreetView.PaintOf(shapes) : shapes.GetMaterial(new Color(0.92f, 0.92f, 0.9f));
             var builder = new MeshBuilder();
             foreach (Crossing crossing in Crossing.Of(communeId))
                 foreach (Side side in new[] { Side.West, Side.East, Side.South, Side.North })
-                    if (crossing.HasArm(side)) AddPost(crossing, side, builder, grey, black, white);
+                    if (crossing.HasArm(side)) AddPost(crossing, side, builder, grey, black, white, shapes);
             builder.Build(transform);
         }
 
-        void AddPost(Crossing crossing, Side side, MeshBuilder builder, Material grey, Material black, Material white)
+        void AddPost(Crossing crossing, Side side, MeshBuilder builder, Material grey, Material black, Material white, Shapes shapes)
         {
             bool isAlongX = side == Side.West || side == Side.East;
             // On arrive par ce côté, donc en lui tournant le dos.
@@ -47,7 +47,7 @@ namespace SimsBabi.Game
             Vector3 line = middle - ahead * (deep + Crossing.LineMeters);
 
             // La ligne d'arrêt, sur la moitié droite de la chaussée.
-            Vector3 strip = line + right * half / 2f + Vector3.up * 0.03f;
+            Vector3 strip = middle - ahead * (deep + crossing.LineBefore(side)) + right * half / 2f + Vector3.up * (shapes.IsPremium ? 0.013f : 0.03f);
             builder.Quad(white, strip, right * (half / 2f - 0.15f), ahead * LineWidth / 2f);
 
             Vector3 foot = line + right * (half + Aside);

@@ -30,11 +30,14 @@ Shader "SimsBabi/Facade"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ LOD_FADE_CROSSFADE
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
             #include "Ciel.hlsl"
+            #include "Phares.hlsl"
 
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             TEXTURE2D(_Matter); SAMPLER(sampler_Matter);
@@ -48,7 +51,7 @@ Shader "SimsBabi/Facade"
                 float3 place : TEXCOORD1;
                 half3 normal : TEXCOORD2;
                 half3 ambient : TEXCOORD3;
-                half fog : TEXCOORD4;
+                float depth : TEXCOORD4;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -62,7 +65,7 @@ Shader "SimsBabi/Facade"
                 output.normal = TransformObjectToWorldNormal(input.normal);
                 output.ambient = SampleSH(output.normal);
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
-                output.fog = ComputeFogFactor(output.position.z);
+                output.depth = output.position.z;
                 return output;
             }
 
@@ -94,7 +97,7 @@ Shader "SimsBabi/Facade"
 
                 Light sun = GetMainLight(TransformWorldToShadowCoord(input.place));
                 half lit = saturate(dot(normal, sun.direction)) * sun.shadowAttenuation;
-                half3 diffuse = albedo * (input.ambient + sun.color * lit) * (1 - 0.4 * glass) * (1 - 0.3 * metal);
+                half3 diffuse = albedo * (input.ambient + sun.color * lit + HeadLights(input.place, input.position, normal)) * (1 - 0.4 * glass) * (1 - 0.3 * metal);
 
                 float3 mirrored = reflect(-eye, facet);
                 half3 sky = SkyColor(mirrored);
@@ -111,7 +114,7 @@ Shader "SimsBabi/Facade"
                 half shine = pow(saturate(dot(facet, middle)), lerp(24, 180, glass));
                 half3 spark = sun.color * shine * sun.shadowAttenuation * (glass * 0.9 + metal * 0.5 + plain * 0.03) * saturate(lit * 8);
 
-                half3 color = MixFog(diffuse + mirror + spark, input.fog);
+                half3 color = MixFog(diffuse + mirror + spark, ComputeFogFactor(input.depth));
                 return half4(color, 1);
             }
             ENDHLSL

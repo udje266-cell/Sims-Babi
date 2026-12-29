@@ -2756,6 +2756,33 @@ namespace SimsBabi.Server.Tests
             }
         }
 
+        [Test]
+        public void StopLines_StayClearOfZebrasAtThePlateauOnly()
+        {
+            StreetMap street = StreetMap.Of("plateau");
+            int pulled = 0;
+            foreach (Crossing light in Crossing.Of("plateau"))
+                foreach (Side side in new[] { Side.West, Side.East, Side.South, Side.North })
+                {
+                    if (!light.HasArm(side)) continue;
+                    if (light.LineBefore(side) > Crossing.LineMeters) pulled++;
+                    bool isAlongX = side == Side.West || side == Side.East;
+                    float line = light.LineBefore(side);
+                    float at = side == Side.West ? light.MinX - line : side == Side.East ? light.MaxX + line : side == Side.South ? light.MinY - line : light.MaxY + line;
+                    float x = isAlongX ? at : (light.MinX + light.MaxX) / 2f, y = isAlongX ? (light.MinY + light.MaxY) / 2f : at;
+                    foreach (StreetProp prop in street.Props)
+                    {
+                        if (prop.Model != Crossing.Zebra) continue;
+                        MapPoint local = prop.ToLocal(x, y);
+                        Assert.That(Math.Abs(local.X) > prop.Size.X / 2f || Math.Abs(local.Y) > prop.Size.Y / 2f, side + " : la ligne est sur le passage");
+                    }
+                }
+            Assert.That(pulled, Is.GreaterThanOrEqualTo(4));
+            foreach (string other in new[] { "yopougon", "cocody", "marcory", "treichville" })
+                foreach (Crossing light in Crossing.Of(other))
+                    foreach (Side side in new[] { Side.West, Side.East, Side.South, Side.North }) Assert.That(light.LineBefore(side), Is.EqualTo(Crossing.LineMeters));
+        }
+
         /// <summary>Une voiture lancée, juste devant la ligne d'un feu, là où rien n'est garé.</summary>
         static CarState BeforeALight(string communeId, CarModel model, out Crossing crossing, out bool isAlongX)
         {
@@ -2768,7 +2795,7 @@ namespace SimsBabi.Server.Tests
                     isAlongX = side == Side.West || side == Side.East;
                     float heading = side == Side.West ? 90f : side == Side.East ? 270f : side == Side.South ? 0f : 180f;
                     MapPoint ahead = CarState.Direction(heading);
-                    float deep = (isAlongX ? light.MaxX - light.MinX : light.MaxY - light.MinY) / 2f + Crossing.LineMeters + model.HalfLength + 0.6f;
+                    float deep = (isAlongX ? light.MaxX - light.MinX : light.MaxY - light.MinY) / 2f + light.LineBefore(side) + model.HalfLength + 0.6f;
                     float aside = (isAlongX ? light.MaxY - light.MinY : light.MaxX - light.MinX) / 4f;
                     var car = new CarState
                     {
