@@ -13,17 +13,19 @@ namespace SimsBabi.Game
 
         enum Kind { Cloth, Skin, Eye, Hair }
 
-        // Teints adoucis : des bruns chauds, sans le rouge brique que donnait la photo.
-        static readonly Color[] Skins =
-        {
-            new Color(0.35f, 0.315f, 0.305f), new Color(0.45f, 0.405f, 0.385f), new Color(0.57f, 0.52f, 0.49f), new Color(0.7f, 0.655f, 0.615f),
-            new Color(0.84f, 0.8f, 0.76f), new Color(0.98f, 0.97f, 0.94f), new Color(1.1f, 1.17f, 1.2f)
-        };
-
+        static readonly Dictionary<string, bool> Redone = new Dictionary<string, bool>();
         static readonly Dictionary<string, Material> Materials = new Dictionary<string, Material>();
 
-        public static Color SkinTone(int skin) => Skins[skin % Skins.Length];
+        public const string HairSheet = "Personnage/poils_soin";
         public static string SkinTexture(int sex) => "Personnage/peau_soin_" + (sex == 0 ? "f" : "h");
+
+        /// <summary>Morceau refait pour ce style s'il existe (mains, afros), sinon celui du jeu. Le teint, les traits et la corpulence restent ceux du joueur.</summary>
+        public static BodyPart Part(string name)
+        {
+            string refined = "soin/" + name;
+            if (!Redone.TryGetValue(refined, out bool exists)) Redone.Add(refined, exists = Resources.Load<TextAsset>("Personnage/" + refined) != null);
+            return BodyPart.Load(exists ? refined : name);
+        }
 
         /// <summary>Vrai si ce vêtement a déjà sa version à vrais plis.</summary>
         public static bool Has(string cloth) => Resources.Load<Texture2D>("Textures/" + cloth + "_relief") != null;
@@ -31,7 +33,7 @@ namespace SimsBabi.Game
         /// <summary>Une chemise porte un vrai col, posé par-dessus.</summary>
         public static bool HasCollar(string cloth) => cloth == "Personnage/h_haut_8";
 
-        /// <summary>Tête moins grosse, jambes un peu plus longues ; épaules plus larges pour un homme, plus fines pour une femme.</summary>
+        /// <summary>Tête moins grosse, jambes un peu plus longues ; épaules un peu plus larges pour un homme, plus fines pour une femme.</summary>
         public static void Pose(int sex, Dictionary<string, Transform> bones)
         {
             bones["Head"].localScale *= sex == 0 ? 0.935f : 0.925f;
@@ -39,26 +41,8 @@ namespace SimsBabi.Game
             {
                 bones[side + "Leg"].localPosition *= 1.045f;
                 bones[side + "Foot"].localPosition *= 1.045f;
-                bones[side + "Arm"].localPosition *= sex == 0 ? 0.97f : 1.09f;
+                bones[side + "Arm"].localPosition *= sex == 0 ? 0.97f : 1.06f;
             }
-        }
-
-        /// <summary>Le corps de base est un peu épais au milieu : taille marquée, hanches d'homme plus étroites.</summary>
-        public static void Shape(int sex, Dictionary<int, float> strengths)
-        {
-            // Numéros des formes : FORMES dans Outils/Uma/fabrique.py.
-            const int fullLips = 5, belly = 7, muscles = 8, hips = 9;
-            Add(strengths, belly, sex == 0 ? -0.16f : -0.2f);
-            Add(strengths, muscles, sex == 0 ? -0.12f : 0.3f);
-            Add(strengths, hips, sex == 0 ? 0.3f : -0.75f);
-            // Le nez et les traits choisis par le joueur ne changent pas.
-            Add(strengths, fullLips, 0.15f);
-        }
-
-        static void Add(Dictionary<int, float> strengths, int shape, float amount)
-        {
-            strengths.TryGetValue(shape, out float before);
-            strengths[shape] = before + amount;
         }
 
         /// <summary>Un visage détendu : le coin des lèvres et les pommettes montent à peine. Hauteurs du modèle au repos.</summary>
@@ -71,14 +55,21 @@ namespace SimsBabi.Game
                 if (p.y < 1.7f || p.z < 0.02f) continue;
                 float side = Mathf.Abs(p.x);
                 float corner = Bell(side - 0.027f, 0.011f) * Bell(p.y - 1.778f, 0.012f), cheek = Bell(side - 0.04f, 0.016f) * Bell(p.y - 1.812f, 0.018f);
-                result[i] = p + new Vector3(Mathf.Sign(p.x) * 0.0022f * corner, 0.0042f * corner + 0.0022f * cheek, 0.0018f * cheek - 0.001f * corner);
+                result[i] = p + new Vector3(Mathf.Sign(p.x) * 0.001f * corner, 0.0018f * corner + 0.0012f * cheek, 0.001f * cheek - 0.0005f * corner);
             }
             return result;
         }
 
         static float Bell(float distance, float width) => Mathf.Exp(-distance * distance / (width * width));
 
-        public static Material Skin(Color color, string texture) => Of(Kind.Skin, color, texture);
+        public static Material Skin(Color color, string texture)
+        {
+            Material material = Of(Kind.Skin, color, texture);
+            // La tête et le cou ne se touchent pas partout au point près : par la fente, on voit la peau d'en face et non le ciel.
+            material.SetFloat("_Cull", 0f);
+            return material;
+        }
+
         public static Material Eye(string texture) => Of(Kind.Eye, Color.white, texture);
 
         public static Material Hair(Color color, string texture, float cutoff)

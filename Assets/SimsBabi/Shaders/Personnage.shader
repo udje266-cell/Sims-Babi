@@ -97,12 +97,12 @@ Shader "SimsBabi/Personnage"
                 Light sun = GetMainLight(TransformWorldToShadowCoord(input.place));
                 half slope = dot(normal, sun.direction);
                 // La lumière entre un peu dans la peau : le bord de l'ombre est large et chaud.
-                half3 soft = saturate((slope + half3(0.34, 0.16, 0.10)) / half3(1.34, 1.16, 1.10));
+                half3 soft = saturate((slope + half3(0.20, 0.13, 0.10)) / half3(1.20, 1.13, 1.10));
                 half3 lit = lerp((half3)saturate((slope + 0.08) / 1.08), soft, skin);
                 half3 shadow = lerp((half3)sun.shadowAttenuation, half3(lerp(0.10, 1, sun.shadowAttenuation), sun.shadowAttenuation, sun.shadowAttenuation), skin * saturate(slope + 0.4));
                 half3 ambient = SampleSH(normal) * lerp(0.65, 1, hollow);
                 // Une lumière douce vient de la caméra, pour lire les visages à l'ombre et à contre-jour.
-                half3 fill = ambient * (0.18 + 0.34 * skin + 0.2 * hair) * facing;
+                half3 fill = ambient * (0.18 + 0.24 * skin + 0.2 * hair) * facing;
                 half3 lamps = LampLight(input.place + normal * 0.4);
                 half3 light = sun.color * lit * shadow + ambient + fill + HeadLights(input.place, input.position, normal) + lamps;
                 half3 color = albedo * light;
