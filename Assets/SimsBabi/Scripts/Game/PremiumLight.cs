@@ -17,7 +17,14 @@ namespace SimsBabi.Game
         const float Sunrise = 5.5f, Sunset = 18.9f, HighestSun = 64f, LowestSun = 9f;
 
         static readonly int Zenith = Shader.PropertyToID("_SkyZenith"), Horizon = Shader.PropertyToID("_SkyHorizon"), Glow = Shader.PropertyToID("_SkyGlow"),
-            CloudLight = Shader.PropertyToID("_SkyCloudLight"), CloudShade = Shader.PropertyToID("_SkyCloudShade"), SunWay = Shader.PropertyToID("_SkySunWay"), Stars = Shader.PropertyToID("_SkyStars");
+            CloudLight = Shader.PropertyToID("_SkyCloudLight"), CloudShade = Shader.PropertyToID("_SkyCloudShade"), SunWay = Shader.PropertyToID("_SkySunWay"), Stars = Shader.PropertyToID("_SkyStars"),
+            NightLamps = Shader.PropertyToID("_NightLamps"), NightWindows = Shader.PropertyToID("_NightWindows");
+
+        /// <summary>La part des fenêtres allumées, heure par heure : les bureaux d'abord, puis quelques couche-tard.</summary>
+        static readonly (float Hour, float Share)[] Windows =
+        {
+            (0f, 0.16f), (4f, 0.07f), (5.5f, 0.12f), (6.4f, 0f), (17.6f, 0f), (19f, 0.55f), (21f, 0.42f), (24f, 0.16f)
+        };
 
         /// <summary>Les couleurs d'un moment de la journée ; entre deux moments, on passe de l'un à l'autre.</summary>
         sealed class Moment
@@ -67,6 +74,9 @@ namespace SimsBabi.Game
 
         public static bool IsOn { get; private set; }
 
+        /// <summary>0 le jour, 1 la nuit : lampadaires, halos et enseignes.</summary>
+        public static float Lamps { get; private set; }
+
         public static bool Covers(string communeId) => communeId == "plateau";
 
         /// <summary>Met ou retire le style. Sans effet s'il est déjà dans l'état voulu.</summary>
@@ -76,6 +86,7 @@ namespace SimsBabi.Game
             IsOn = isOn;
             if (!isOn)
             {
+                Lamps = 0f;
                 if (before >= 0) QualitySettings.SetQualityLevel(before, false);
                 before = -1;
                 RenderSettings.skybox = null;
@@ -127,9 +138,19 @@ namespace SimsBabi.Game
             Give(CloudShade, Color.Lerp(a.CloudShade, b.CloudShade, t));
             Shader.SetGlobalFloat(Stars, Mathf.Lerp(a.Stars, b.Stars, t));
             Shader.SetGlobalVector(SunWay, -sun.transform.forward);
+            Lamps = hour > 12f ? Mathf.InverseLerp(18.1f, 18.6f, hour) : Mathf.InverseLerp(6.3f, 5.9f, hour);
+            Shader.SetGlobalFloat(NightLamps, Lamps);
+            Shader.SetGlobalFloat(NightWindows, WindowsAt(hour));
             RenderSettings.skybox = sky;
             camera.clearFlags = CameraClearFlags.Skybox;
             camera.backgroundColor = horizon;
+        }
+
+        static float WindowsAt(float hour)
+        {
+            int next = 1;
+            while (next < Windows.Length - 1 && Windows[next].Hour <= hour) next++;
+            return Mathf.Lerp(Windows[next - 1].Share, Windows[next].Share, Mathf.InverseLerp(Windows[next - 1].Hour, Windows[next].Hour, hour));
         }
 
         /// <summary>Une couleur commune à toutes les matières n'est pas convertie par Unity : on la donne déjà linéaire.</summary>

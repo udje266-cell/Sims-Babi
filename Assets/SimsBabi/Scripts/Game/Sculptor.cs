@@ -31,8 +31,8 @@ namespace SimsBabi.Game
         public Sculptor(MeshBuilder builder, Shapes shapes)
         {
             this.builder = builder;
-            palette = shapes.GetMaterial(Color.white, "palette");
-            for (int i = 0; i < Boards.Length; i++) signBoards[i] = shapes.GetMaterial(Color.white, Boards[i]);
+            palette = shapes.GetPalette(PaletteColumns);
+            for (int i = 0; i < Boards.Length; i++) signBoards[i] = shapes.GetSign(Boards[i]);
         }
 
         public void PlaceAt(Vector3 position, float yaw)

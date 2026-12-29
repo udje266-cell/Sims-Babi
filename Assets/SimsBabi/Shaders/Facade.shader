@@ -97,7 +97,9 @@ Shader "SimsBabi/Facade"
 
                 Light sun = GetMainLight(TransformWorldToShadowCoord(input.place));
                 half lit = saturate(dot(normal, sun.direction)) * sun.shadowAttenuation;
-                half3 diffuse = albedo * (input.ambient + sun.color * lit + HeadLights(input.place, input.position, normal)) * (1 - 0.4 * glass) * (1 - 0.3 * metal);
+                // Les lampadaires n'éclairent que le bas des murs, pris un peu devant eux.
+                half3 lamps = LampLight(input.place + normal * 0.8) * 0.6 * saturate(1 - input.place.y / 6.5);
+                half3 diffuse = albedo * (input.ambient + sun.color * lit + HeadLights(input.place, input.position, normal) + lamps) * (1 - 0.4 * glass) * (1 - 0.3 * metal);
 
                 float3 mirrored = reflect(-eye, facet);
                 half3 sky = SkyColor(mirrored);
@@ -114,7 +116,18 @@ Shader "SimsBabi/Facade"
                 half shine = pow(saturate(dot(facet, middle)), lerp(24, 180, glass));
                 half3 spark = sun.color * shine * sun.shadowAttenuation * (glass * 0.9 + metal * 0.5 + plain * 0.03) * saturate(lit * 8);
 
-                half3 color = MixFog(diffuse + mirror + spark, ComputeFogFactor(input.depth));
+                // La nuit, des pièces s'allument au hasard, puis s'éteignent une à une ; au rez-de-chaussée, les halls restent éclairés.
+                // La profondeur d'un mur droit ne compte pas : une limite de pièce qui tomberait dessus le couvrirait de pointillés.
+                float3 room = floor(input.place * (1 - step(0.9995, abs(normal))) / float3(2.6, 3, 2.6) + 0.01);
+                half chance = Chance(room + 3.7), mood = Chance(room + 11.9);
+                half open = step(chance, room.y < 1 ? 0.85 * step(0.01, _NightWindows) : _NightWindows) * smoothstep(0.46, 0.72, glass);
+                half3 warm = lerp(half3(1, 0.42, 0.12), half3(0.9, 0.68, 0.42), mood) * (0.4 + 0.5 * Chance(room + 23.3));
+                half height = frac(input.place.y / 3);
+                half3 night = warm * open * (0.55 + 0.45 * height) * lerp(half3(1, 1, 1), tint, 0.4) * (1 - 0.6 * graze);
+                // Lettres, lampes et enseignes brillent de leur propre couleur.
+                night += albedo * matter.b * 1.25 * _NightLamps;
+
+                half3 color = MixFog(diffuse + mirror * (1 - 0.7 * open) + spark + night, ComputeFogFactor(input.depth));
                 return half4(color, 1);
             }
             ENDHLSL

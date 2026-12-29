@@ -5,6 +5,16 @@
 half4 _SkyZenith, _SkyHorizon, _SkyGlow, _SkyCloudLight, _SkyCloudShade;
 float4 _SkySunWay;
 half _SkyStars;
+// La nuit : lampes et enseignes (0 à 1), part des fenêtres allumées.
+half _NightLamps, _NightWindows;
+// La carte de lumière du quartier, vue d'en haut (NightView.cs) ; _NightArea : coin, puis 1 / taille.
+TEXTURE2D(_NightMap); SAMPLER(sampler_NightMap);
+float4 _NightArea;
+
+half3 LampLight(float3 place)
+{
+    return SAMPLE_TEXTURE2D_LOD(_NightMap, sampler_NightMap, (place.xz - _NightArea.xy) * _NightArea.zw, 0).rgb * (3.2 * _NightLamps);
+}
 
 half3 SkyColor(float3 way)
 {

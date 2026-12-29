@@ -36,6 +36,48 @@ namespace SimsBabi.Game
             return material;
         }
 
+        Texture2D allLit, paletteMatter;
+
+        /// <summary>Une planche d'enseignes qui s'allume la nuit, dans le style « Stylized Premium » ; une matière simple ailleurs.</summary>
+        public Material GetSign(string board)
+        {
+            if (!IsPremium) return GetMaterial(Color.white, board);
+            string key = "enseigne " + board;
+            if (!materials.TryGetValue(key, out Material material))
+            {
+                if (allLit == null)
+                {
+                    allLit = new Texture2D(1, 1, TextureFormat.RGBA32, false, true);
+                    allLit.SetPixel(0, 0, Color.blue);
+                    allLit.Apply(false, true);
+                }
+                material = new Material(Resources.Load<Material>("Materiaux/Facade")) { color = Color.white, mainTexture = Resources.Load<Texture2D>("Textures/" + board) };
+                material.SetTexture("_Matter", allLit);
+                materials.Add(key, material);
+            }
+            return material;
+        }
+
+        /// <summary>La palette du décor dessiné. Dans le style « Stylized Premium », ses vitres reflètent le ciel et s'allument aussi : ce sont les tours du fond.</summary>
+        public Material GetPalette(int columns)
+        {
+            if (!IsPremium) return GetMaterial(Color.white, "palette");
+            const string key = "palette riche";
+            if (!materials.TryGetValue(key, out Material material))
+            {
+                paletteMatter = new Texture2D(columns, columns, TextureFormat.RGBA32, false, true) { filterMode = FilterMode.Point };
+                var matter = new Color[columns * columns];
+                foreach (Game.Paint paint in new[] { Game.Paint.Glass, Game.Paint.LightGlass, Game.Paint.DarkGrey, Game.Paint.Tin, Game.Paint.Copper, Game.Paint.Bronze })
+                    matter[(columns - 1 - (int)paint / columns) * columns + (int)paint % columns] = paint == Game.Paint.Glass || paint == Game.Paint.LightGlass ? Color.red : new Color(0f, 0.4f, 0f);
+                paletteMatter.SetPixels(matter);
+                paletteMatter.Apply(false, true);
+                material = new Material(Resources.Load<Material>("Materiaux/Facade")) { color = Color.white, mainTexture = Resources.Load<Texture2D>("Textures/palette") };
+                material.SetTexture("_Matter", paletteMatter);
+                materials.Add(key, material);
+            }
+            return material;
+        }
+
         /// <summary>Un sol du style « Stylized Premium » : une image et un relief de Resources/Textures/Sols. Sans image, une couleur unie en relief.</summary>
         public Material GetGround(Color color, string texture, string relief)
         {

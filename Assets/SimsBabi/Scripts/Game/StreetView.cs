@@ -68,6 +68,7 @@ namespace SimsBabi.Game
             lowProps.PlaceRiders(shapes, transform);
             for (int i = 1; i < levels.Length; i++) BuildBelow(i);
             for (int i = 0; i < levels.Length; i++) grounds[i].Build(levels[i].transform);
+            if (shapes.IsPremium) gameObject.AddComponent<NightView>().Initialize(map);
             if (Shop.InPlan(map.CommuneId) != null) ceiling = new ShopCeiling(map, shapes, levels);
         }
 

@@ -86,7 +86,7 @@ Shader "SimsBabi/Sol"
 
                 Light sun = GetMainLight(TransformWorldToShadowCoord(input.place));
                 half lit = saturate(dot(normal, sun.direction)) * sun.shadowAttenuation;
-                half3 color = albedo * (input.ambient + sun.color * lit + HeadLights(input.place, input.position, normal));
+                half3 color = albedo * (input.ambient + sun.color * lit + HeadLights(input.place, input.position, normal) + LampLight(input.place));
 
                 half polish = relief.b * flat;
                 half graze = pow(1 - saturate(dot(normal, eye)), 4);
