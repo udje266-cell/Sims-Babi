@@ -416,7 +416,10 @@ namespace SimsBabi.Game
             gestures.Tick();
             var clock = new GameClock(SharedTime.At(ServerTime));
             // Un magasin est éclairé, même la nuit.
+            bool isStreetShown = client.IsInStreet && isInStreet;
+            PremiumLight.Use(isStreetShown && PremiumLight.Covers(client.StreetCommuneId));
             if (client.IsInStreet && Shop.InPlan(client.StreetCommuneId) != null) LightShop();
+            else if (PremiumLight.IsOn) PremiumLight.Set(sun, gameCamera, clock.HourOfDay);
             else SetDaylight(clock.HourOfDay);
             if (client.World == null) return;
             if (home == null) StartLife();

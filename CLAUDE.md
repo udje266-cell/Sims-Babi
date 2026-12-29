@@ -6,6 +6,10 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
 # DÉCISIONS PRISES DEPUIS
 - Une journée de jeu dure une heure réelle (validé le 26 décembre 2026).
 - APK de nouveau (29 décembre 2026) : BabiSims redevient une application Android, avant tout le reste. La version web est abandonnée ; son code reste, mais on ne la fabrique plus. Remplace la ligne suivante, et « Jeu web » dans la vision et la méthode.
+- Direction artistique « Stylized Premium », validée le 29 décembre 2026 : proportions humaines naturelles et visages légèrement stylisés, architecture détaillée et matériaux riches, ambiance élégante et moderne, couleurs maîtrisées, formes organiques et géométriques, éclairage soigné.
+  - Scène de référence : le carrefour du Plateau. On ne reconstruit aucun bâtiment, on ne supprime rien, on ne change pas les autres quartiers.
+  - Plan validé, dans l'ordre : lumière (faite : `PremiumLight.cs`, `Shaders/Ciel.shader`, niveau de qualité « Plateau »), façades et vitres, sol, nuit, végétation et mobilier, allègement, personnages en dernier (un essai à montrer avant, ils sont communs à toute la ville).
+  - Objectif : 30 images par seconde sur un Android moyen, 300 appels de dessin et 250 000 triangles au plus. Captures avant/après à chaque étape.
 - Jeu web (26 décembre 2026) : BabiSims se joue dans le navigateur, plutôt qu'en APK. Les versions APK se verront plus tard. Le créateur n'a pas d'ordinateur : tout se fabrique en ligne.
 - Serveur .NET gardé, plutôt que Netcode for GameObjects ou Photon Fusion. Comparaison et coûts dans `Docs/ARCHITECTURE.md`.
 - Voix : Vivox. Les appels passent par le téléphone du jeu, même de loin. Entre joueurs côte à côte (rue, voiture, maison), on se parle directement, à quelques mètres, sans écrire. Détails dans `Docs/ARCHITECTURE.md`.
