@@ -115,6 +115,7 @@ namespace SimsBabi.Game
                 MeshBuilder.Clear(street.gameObject);
             }
             shapes.IsPremium = shapes.IsLight = PremiumLight.Covers(communeId);
+            shapes.IsChic = PremiumLight.IsChic(communeId);
             street = CreateChild<StreetView>("Rue");
             street.Initialize(StreetMap.Of(communeId), shapes);
             lights = CreateChild<LightsView>("Feux");
@@ -144,7 +145,8 @@ namespace SimsBabi.Game
             previewStage.transform.localPosition = place;
             previewStage.transform.localRotation = Quaternion.Euler(0f, 195f, 0f);
             ShowFace(false);
-            SetDaylight(10f);
+            PremiumLight.Use(true);
+            PremiumLight.Set(sun, gameCamera, 10f);
             creation = new CreationScreen(screens, ShowLook, ShowFace, (playerName, look, persona, traits) =>
             {
                 EndCreation();

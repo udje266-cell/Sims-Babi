@@ -19,6 +19,9 @@ namespace SimsBabi.Game
         /// <summary>Façades et sols du style « Stylized Premium » : vitres qui reflètent le ciel, métal, grain ; sols de granit et de bitume. Ne vaut que pour ce qui est créé ensuite.</summary>
         public bool IsPremium { get; set; }
 
+        /// <summary>Le mobilier de pierre et de bronze, dans les beaux quartiers seulement : un maquis garde ses chaises en plastique, et la rue ses bancs de bois.</summary>
+        public bool IsChic { get; set; }
+
         /// <summary>Véhicules allégés : une silhouette d'un seul tenant au loin, et pour leur ombre. Reste vrai tant qu'on est dans une rue de ce style, pour la circulation qui arrive ensuite.</summary>
         public bool IsLight { get; set; }
 
@@ -91,6 +94,20 @@ namespace SimsBabi.Game
                 material = new Material(Resources.Load<Material>("Materiaux/Sol")) { color = color };
                 if (texture != null) material.mainTexture = Resources.Load<Texture2D>("Textures/Sols/" + texture);
                 material.SetTexture("_Relief", Resources.Load<Texture2D>($"Textures/Sols/{relief}_relief"));
+                materials.Add(key, material);
+            }
+            return material;
+        }
+
+        /// <summary>La lagune, la mer ou une piscine : une eau qui bouge et reflète le ciel du moment.</summary>
+        /// <param name="swell">Hauteur des rides : 1 pour la lagune.</param>
+        public Material GetWater(Color color, float swell)
+        {
+            string key = $"eau vive {swell}{color}";
+            if (!materials.TryGetValue(key, out Material material))
+            {
+                material = new Material(Resources.Load<Material>("Materiaux/Eau")) { color = color };
+                material.SetFloat("_Swell", swell);
                 materials.Add(key, material);
             }
             return material;
@@ -231,9 +248,9 @@ namespace SimsBabi.Game
             Renderer shade = shadow.GetComponentInChildren<Renderer>(), last = far.GetComponentInChildren<Renderer>();
             shade.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
             shade.sharedMaterial = last.sharedMaterial = OutlineOf(detailed);
-            // Les véhicules sans habitacle n'ont que deux versions.
-            GameObject[] bodies = medium == null ? new[] { detailed } : new[] { detailed, medium, distant };
-            float[] limits = medium == null ? new[] { BodyDistance } : new[] { CabinDistance, BodyDistance, DetailDistance };
+            // Les véhicules sans habitacle passent du détail à leur caisse simple, puis à la silhouette.
+            GameObject[] bodies = medium != null ? new[] { detailed, medium, distant } : distant != null ? new[] { detailed, distant } : new[] { detailed };
+            float[] limits = medium != null ? new[] { CabinDistance, BodyDistance, DetailDistance } : new[] { BodyDistance, DetailDistance };
             var levels = new LOD[bodies.Length + 1];
             for (int i = 0; i < bodies.Length; i++)
             {

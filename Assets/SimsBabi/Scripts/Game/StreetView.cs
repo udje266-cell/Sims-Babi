@@ -199,10 +199,16 @@ namespace SimsBabi.Game
             if (shapes.IsPremium)
                 switch (ground)
                 {
+                    case Ground.Trench:
                     case Ground.Tarmac: return shapes.GetGround(Color.white, "bitume", "bitume");
                     case Ground.Paving: return shapes.GetGround(Color.white, "dalles", "dalles");
                     case Ground.Tiles: return shapes.GetGround(Color.white, "parvis", "parvis");
                     case Ground.Grass: return shapes.GetGround(Color.white, "gazon", "gazon");
+                    case Ground.Sand: return shapes.GetGround(Color.white, "sable", "sable");
+                    case Ground.Wood: return shapes.GetGround(Color.white, "planches", "planches");
+                    case Ground.Laterite: return shapes.GetGround(Color.white, "laterite", "laterite");
+                    case Ground.Water: return shapes.GetWater(new Color(0.06f, 0.36f, 0.38f), 1f);
+                    case Ground.Pool: return shapes.GetWater(new Color(0.16f, 0.86f, 0.92f), 0.25f);
                 }
             switch (ground)
             {
@@ -430,6 +436,23 @@ namespace SimsBabi.Game
 
         // ---------------------------------------------------------------- Habitants
 
+        /// <summary>Distance où un habitant disparaît : plus courte dans les quartiers pleins de monde, où la foule pèse plus que les immeubles.</summary>
+        float PersonDistance
+        {
+            get
+            {
+                if (personDistance == 0f)
+                {
+                    int count = 0;
+                    foreach (StreetProp prop in map.Props)
+                        if (prop.Model.StartsWith("passant") || prop.Model.StartsWith("vendeu") || prop.Model.StartsWith("assis")) count++;
+                    personDistance = count > 70 ? 28f : count > 40 ? 34f : 45f;
+                }
+                return personDistance;
+            }
+        }
+        float personDistance;
+
         bool AddPerson(StreetProp prop)
         {
             bool isWoman = prop.Model == "passante" || prop.Model == "vendeuse" || prop.Model == "assise" || prop.Model == "danseuse";
@@ -441,7 +464,7 @@ namespace SimsBabi.Game
             person.transform.localPosition = new Vector3(prop.X, 0f, prop.Y);
             // Les personnages regardent vers +Z, les objets vers -Z.
             person.transform.localRotation = Quaternion.Euler(0f, prop.Yaw + 180f, 0f);
-            ClipPlayer player = Look.Create(Look.ForPasser(seed, isWoman), person.transform, shapes, false, 45f);
+            ClipPlayer player = Look.Create(Look.ForPasser(seed, isWoman), person.transform, shapes, false, PersonDistance);
             player.Play(prop.Model.StartsWith("assis") ? "Sit" : prop.Model.StartsWith("danse") ? "Clap" : "Idle");
             people.Add(player);
             return true;

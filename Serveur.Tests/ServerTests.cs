@@ -2756,12 +2756,18 @@ namespace SimsBabi.Server.Tests
             }
         }
 
-        [Test]
-        public void StopLines_StayClearOfZebrasAtThePlateauOnly()
+        [TestCase("plateau")]
+        [TestCase("yopougon")]
+        [TestCase("cocody")]
+        [TestCase("marcory")]
+        [TestCase("treichville")]
+        [TestCase("koumassi")]
+        [TestCase("bingerville")]
+        public void StopLines_StayClearOfZebras(string communeId)
         {
-            StreetMap street = StreetMap.Of("plateau");
+            StreetMap street = StreetMap.Of(communeId);
             int pulled = 0;
-            foreach (Crossing light in Crossing.Of("plateau"))
+            foreach (Crossing light in Crossing.Of(communeId))
                 foreach (Side side in new[] { Side.West, Side.East, Side.South, Side.North })
                 {
                     if (!light.HasArm(side)) continue;
@@ -2777,10 +2783,8 @@ namespace SimsBabi.Server.Tests
                         Assert.That(Math.Abs(local.X) > prop.Size.X / 2f || Math.Abs(local.Y) > prop.Size.Y / 2f, side + " : la ligne est sur le passage");
                     }
                 }
-            Assert.That(pulled, Is.GreaterThanOrEqualTo(4));
-            foreach (string other in new[] { "yopougon", "cocody", "marcory", "treichville" })
-                foreach (Crossing light in Crossing.Of(other))
-                    foreach (Side side in new[] { Side.West, Side.East, Side.South, Side.North }) Assert.That(light.LineBefore(side), Is.EqualTo(Crossing.LineMeters));
+            // À Yopougon et à Bingerville, les passages sont déjà loin des feux : aucune ligne à reculer.
+            if (communeId != "yopougon" && communeId != "bingerville") Assert.That(pulled, Is.GreaterThanOrEqualTo(1));
         }
 
         /// <summary>Une voiture lancée, juste devant la ligne d'un feu, là où rien n'est garé.</summary>

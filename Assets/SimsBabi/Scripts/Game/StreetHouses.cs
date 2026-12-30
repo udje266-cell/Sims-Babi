@@ -102,7 +102,9 @@ namespace SimsBabi.Game
             body.transform.SetParent(shop.transform, false);
             body.transform.localScale = Vector3.one * scale;
             body.transform.localPosition = new Vector3(0f, 0f, (ShopDepth * scale - plot.Depth) / 2f);
+            shapes.IsPremium = PremiumLight.Covers(street.CommuneId);
             shapes.AddModel(body.transform, "commerce_" + kindId, Vector3.zero);
+            shapes.IsPremium = false;
             if (kindId == "lavage") shapes.AddModel(body.transform, "karite", new Vector3(-3.1f, 0.06f, 0.2f), 180f);
             if (kindId == "gbakas")
             {

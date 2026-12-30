@@ -128,15 +128,13 @@ namespace SimsBabi.Core.Online
                     // Les deux chaussées d'un boulevard passent au vert ensemble.
                     Crossing twin = found.Find(other => Math.Abs(other.MinX - crossing.MinX) + Math.Abs(other.MinY - crossing.MinY) < TwinMeters);
                     if (twin != null) crossing.shift = twin.shift;
-                    if (street.CommuneId == StoppingShort) crossing.StopBeforeZebras(street);
+                    crossing.StopBeforeZebras(street);
                     found.Add(crossing);
                 }
             return found;
         }
 
-        /// <summary>La seule commune dont les lignes d'arrêt sont déjà reculées avant les passages piétons.</summary>
-        const string StoppingShort = "plateau";
-
+        /// <summary>Les lignes d'arrêt reculent avant les passages piétons.</summary>
         void StopBeforeZebras(StreetMap street)
         {
             foreach (StreetProp prop in street.Props)

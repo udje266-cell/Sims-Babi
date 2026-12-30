@@ -96,7 +96,8 @@ namespace SimsBabi.Game
         void DrawStage(StreetProp prop)
         {
             Model("scene");
-            s.Sign(prop.Sign, 0f, 5.2f, 4.93f, 11f);
+            // Dans un quartier, la scène peut ne pas porter de nom.
+            if (prop.Sign != null) s.Sign(prop.Sign, 0f, 5.2f, 4.93f, 11f);
         }
 
         /// <summary>La chapelle du village : rose pâle, fronton à redents, porche à colonnes.</summary>

@@ -26,7 +26,7 @@ namespace SimsBabi.Game
         readonly Material palette;
         readonly Material[] signBoards = new Material[Boards.Length];
         /// <summary>Le style « Stylized Premium » : mobilier et végétation redessinés.</summary>
-        public readonly bool IsPremium;
+        public readonly bool IsPremium, IsChic;
         Vector3 origin;
         Quaternion rotation = Quaternion.identity;
 
@@ -34,6 +34,7 @@ namespace SimsBabi.Game
         {
             this.builder = builder;
             IsPremium = shapes.IsPremium;
+            IsChic = shapes.IsPremium && shapes.IsChic;
             palette = shapes.GetPalette(PaletteColumns);
             for (int i = 0; i < Boards.Length; i++) signBoards[i] = shapes.GetSign(Boards[i]);
         }

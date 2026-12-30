@@ -1,4 +1,5 @@
 using System;
+using SimsBabi.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -6,7 +7,7 @@ namespace SimsBabi.Game
 {
     /// <summary>
     /// La lumière du style « Stylized Premium » : ciel en dégradé, soleil qui monte et se couche, ombres douces et bleutées.
-    /// Réservée aux communes de la liste ; partout ailleurs, GameManager garde son éclairage. Le reste du style (ombres, couleurs)
+    /// Dans toutes les rues de la ville ; dans les magasins et les maisons, GameManager garde son éclairage. Le reste du style (ombres, couleurs)
     /// est dans le niveau de qualité « Plateau » (Assets/Settings/Plateau_*), mis en entrant et retiré en sortant.
     /// </summary>
     public static class PremiumLight
@@ -70,6 +71,8 @@ namespace SimsBabi.Game
             (0f, Night), (5f, Night), (6.2f, Dawn), (8.5f, Day), (15.5f, Day), (17.5f, Golden), (18.8f, Dusk), (19.8f, Night), (24f, Night)
         };
 
+        static readonly string[] Communes = { "abobo", "adjame", "attecoube", "bingerville", "cocody", "koumassi", "marcory", "plateau", "port-bouet", "treichville", "yopougon" };
+
         static Material sky;
         static int before = -1;
 
@@ -85,7 +88,11 @@ namespace SimsBabi.Game
         /// <summary>0 le jour, 1 la nuit : lampadaires, halos et enseignes.</summary>
         public static float Lamps { get; private set; }
 
-        public static bool Covers(string communeId) => communeId == "plateau";
+        /// <summary>Vrai dans toutes les rues : communes, quartiers et cités. Faux dans un magasin, au commissariat et en prison.</summary>
+        public static bool Covers(string placeId) => Array.Exists(Communes, id => id == Area.ParentId(placeId));
+
+        /// <summary>Les communes aux beaux boulevards : bancs, lampadaires et tables de pierre et de bronze.</summary>
+        public static bool IsChic(string placeId) => Area.ParentId(placeId) is string parent && (parent == "plateau" || parent == "cocody" || parent == "marcory");
 
         /// <summary>Met ou retire le style. Sans effet s'il est déjà dans l'état voulu.</summary>
         public static void Use(bool isOn)

@@ -102,4 +102,38 @@ def main():
     save('gazon', color, 2.2 * blades + 3 * tufts, np.full((N, N), .04))
 
 
+def outside():
+    """Les sols des autres communes : terre rouge, sable et planches. Tirés à part, pour ne pas changer les premiers."""
+    global rng
+    rng = np.random.default_rng(23)
+
+    # Latérite : terre rouge tassée, traces de passage plus claires, cailloux semés.
+    dust = noise((512, 1.), (300, .7), (120, .5))
+    beaten = noise((5, .6), (11, .6), (23, .45))
+    pebbles = np.clip(noise((190, 1.), (110, .5)) - .78, 0, 1) * 4
+    shade = 1 + .075 * dust + .04 * beaten
+    color = np.array([171., 101., 66.]) * shade[..., None] + np.array([26., 22., 18.]) * np.clip(beaten, 0, 1)[..., None] * .45 + np.array([34., 26., 20.]) * np.clip(pebbles, 0, 1)[..., None]
+    save('laterite', color, 1.6 * dust + 5 * beaten + 7 * np.clip(pebbles, 0, 1), np.full((N, N), .03))
+
+    # Sable : grains fins et rides couchées par le vent.
+    grains = noise((512, 1.), (400, .8))
+    bend = noise((4, 1.), (9, .5))
+    ripple = np.sin(2 * np.pi * (y * 14 / N + .55 * bend))
+    shade = 1 + .05 * grains + .035 * ripple + .04 * bend
+    save('sable', np.array([226., 201., 156.]) * shade[..., None], .9 * grains + 3.2 * ripple, np.full((N, N), .05))
+
+    # Planches d'un ponton : du bois grisé, un vide sombre entre deux lames.
+    count = 20
+    v = y * count / N
+    board = np.floor(v).astype(int)
+    side = np.minimum(v % 1, 1 - v % 1) * METERS / count
+    grain = noise((8, .4), (200, .5))
+    vein = np.sin(2 * np.pi * (v * 3 + rng.uniform(0, 1, count)[board] + .5 * noise((6, 1.), (13, .5))))
+    tone = rng.uniform(-.10, .10, count)[board]
+    gap = np.clip(1 - side / .006, 0, 1)
+    color = np.array([150., 122., 94.]) * (1 + tone + .06 * vein + .06 * grain)[..., None] * (1 - .75 * gap)[..., None]
+    save('planches', color, .5 * vein + 5 * np.clip(side / .010, 0, 1), np.full((N, N), .10))
+
+
 main()
+outside()

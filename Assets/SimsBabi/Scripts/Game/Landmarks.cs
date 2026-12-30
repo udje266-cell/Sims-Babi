@@ -152,7 +152,7 @@ namespace SimsBabi.Game
         void DrawCounter(StreetProp prop) => Model("comptoir");
 
         /// <summary>Table et chaises en plastique ; l'assise est à la hauteur de l'animation « assis ».</summary>
-        void DrawTable(StreetProp prop) => Model(s.IsPremium ? "tablee_chic" : $"tablee_{seed % 4}");
+        void DrawTable(StreetProp prop) => Model(s.IsChic ? "tablee_chic" : $"tablee_{seed % 4}");
 
         /// <summary>Fût coupé en deux : braises, poissons et poulets.</summary>
         void DrawGrill(StreetProp prop) => Model("gril");
@@ -203,11 +203,11 @@ namespace SimsBabi.Game
             for (int i = 0; i < 9; i++) s.Dome(Paint.Green, -4.4f + i * 1.1f, 0.3f, 0.32f, 0.5f + (i + seed) % 3 * 0.06f, 0.55f, 7);
         }
 
-        void DrawBench(StreetProp prop) => Model(s.IsPremium ? "banc_chic" : "banc");
+        void DrawBench(StreetProp prop) => Model(s.IsChic ? "banc_chic" : "banc");
 
         void DrawLamp(StreetProp prop)
         {
-            if (s.IsPremium)
+            if (s.IsChic)
             {
                 Model("lampadaire_chic");
                 return;
