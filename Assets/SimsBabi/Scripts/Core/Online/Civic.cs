@@ -148,8 +148,8 @@ namespace SimsBabi.Core.Online
         public bool IsMayor, IsCandidate, HasVoted, HasAskedRecall;
         public int RecallVotes, RecallNeeded;
 
-        /// <summary>Pourquoi il ne peut pas se présenter, voter, ou demander le départ du maire.</summary>
-        public string RunProblem = "", VoteProblem = "", RecallProblem = "";
+        /// <summary>Pourquoi il ne peut pas se présenter, voter, demander le départ du maire, ou changer la taxe quand il est maire.</summary>
+        public string RunProblem = "", VoteProblem = "", RecallProblem = "", TaxProblem = "";
 
         public void Write(PacketWriter packet)
         {
@@ -164,7 +164,7 @@ namespace SimsBabi.Core.Online
             }
             packet.Add((byte)Ledger.Count);
             foreach (LedgerLine line in Ledger) packet.Add(line.At).Add(line.Text).Add(line.Amount);
-            packet.Add((byte)((IsMayor ? 1 : 0) | (IsCandidate ? 2 : 0) | (HasVoted ? 4 : 0) | (HasAskedRecall ? 8 : 0))).Add(RecallVotes).Add(RecallNeeded).Add(RunProblem).Add(VoteProblem).Add(RecallProblem);
+            packet.Add((byte)((IsMayor ? 1 : 0) | (IsCandidate ? 2 : 0) | (HasVoted ? 4 : 0) | (HasAskedRecall ? 8 : 0))).Add(RecallVotes).Add(RecallNeeded).Add(RunProblem).Add(VoteProblem).Add(RecallProblem).Add(TaxProblem);
         }
 
         public static CivicView Read(PacketReader packet)
@@ -193,6 +193,7 @@ namespace SimsBabi.Core.Online
             view.RunProblem = packet.Text();
             view.VoteProblem = packet.Text();
             view.RecallProblem = packet.Text();
+            view.TaxProblem = packet.Text();
             return view;
         }
     }

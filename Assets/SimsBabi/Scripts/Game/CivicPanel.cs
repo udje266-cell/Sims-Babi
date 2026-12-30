@@ -291,6 +291,11 @@ namespace SimsBabi.Game
         /// <summary>Le maire essaie un taux avec moins et plus, puis le valide.</summary>
         void BuildTax(Transform tile, float wide, CivicView view)
         {
+            if (view.TaxProblem.Length > 0)
+            {
+                Ui.Label(tile, new Rect(wide / 2f, 12f, wide / 2f - 16f, Ui.Touch), view.TaxProblem, Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
+                return;
+            }
             int rate = tax > 0 ? tax : view.Tax;
             const float y = 12f, validate = 150f;
             float x = wide - 12f - 2f * Ui.Touch - Gap;

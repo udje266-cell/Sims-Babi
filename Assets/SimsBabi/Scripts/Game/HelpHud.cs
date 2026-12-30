@@ -281,7 +281,7 @@ namespace SimsBabi.Game
         void TickDefence()
         {
             HelpStatus help = client.MyHelp;
-            bool isShown = client.World != null && client.World.Law.IsJailed && client.IsInStreet && (help.Phase == HelpPhase.None || Kind == DutyKind.Law);
+            bool isShown = client.World != null && client.World.Law.IsJailed && client.IsInStreet && (help.Phase == HelpPhase.None ? !client.World.Law.WasDefended : Kind == DutyKind.Law);
             if (defence.gameObject.activeSelf != isShown) defence.gameObject.SetActive(isShown);
             if (!isShown) return;
             string state = $"{help.Phase} {help.WorkerName}";

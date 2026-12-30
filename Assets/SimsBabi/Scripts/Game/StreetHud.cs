@@ -406,7 +406,7 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Un panneau ouvert prend la place des petites cartes du haut. Sur un écran étroit, les menus de droite aussi.</summary>
-        bool IsCovered => Social.IsOpen || papers.IsOpen || paperCard.IsOpen || roleplay.IsOpen || together.IsOpen || map.IsOpen || client.IsDeskOpen || fishing.IsBusy || PhoneScreen.IsOut
+        bool IsCovered => Social.IsOpen || papers.IsOpen || paperCard.IsOpen || roleplay.IsOpen || together.IsOpen || Places.IsCivicOpen || map.IsOpen || client.IsDeskOpen || fishing.IsBusy || PhoneScreen.IsOut
             || Ui.Width < 1500f && (bag.IsOpen || Cars.IsOpen || travel.IsOpen || areas.IsOpen || Kiosks.IsOpen);
 
         /// <summary>Le joueur a changé de tête ou de tenue.</summary>
@@ -431,6 +431,7 @@ namespace SimsBabi.Game
                 together.Close();
                 papers.Close();
                 paperCard.Close();
+                Places.CloseCivic();
             }
             if (outside.gameObject.activeSelf == client.IsVisiting) outside.gameObject.SetActive(!client.IsVisiting);
             World world = client.World;
