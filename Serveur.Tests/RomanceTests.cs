@@ -326,6 +326,39 @@ namespace SimsBabi.Server.Tests
         }
 
         [Test]
+        public void Kiss_OpensAtSixty_ForACouple_AndNeedsAYes()
+        {
+            (Phone aya, Phone koffi) = JoinCouple(59f);
+            Stored(aya, koffi).Heart = 59f;
+            Reunite(aya, koffi);
+            int before = CountCourted(koffi);
+            Ask(aya, koffi, CourtKind.Kiss);
+            Assert.That(CountCourted(koffi), Is.EqualTo(before), "niveau 59");
+            Stored(aya, koffi).Heart = RomanceView.KissFrom;
+            Phone awa = JoinStreet("Awa"), moussa = JoinStreet("Moussa"), lea = JoinStreet("Léa");
+            Do(awa, ActionKind.TellBirth, "", Adult);
+            Reunite(aya, koffi);
+            foreach (Phone phone in new[] { aya, koffi, awa, moussa }) phone.Packets.Clear();
+            Ask(aya, koffi, CourtKind.Kiss);
+            Assert.That(koffi.All(ServerMessage.Gesture), Is.Empty, "pas encore de réponse");
+            Reply(koffi, aya, CourtKind.Kiss);
+            foreach (Phone phone in new[] { aya, koffi, awa }) Assert.That(phone.All(ServerMessage.Gesture), Has.Count.EqualTo(1));
+            foreach (Phone phone in new[] { moussa, lea }) Assert.That(phone.All(ServerMessage.Gesture), Is.Empty, "âge pas donné");
+        }
+
+        [Test]
+        public void Kiss_Refused_PlaysNothing()
+        {
+            (Phone aya, Phone koffi) = JoinCouple();
+            Reunite(aya, koffi);
+            foreach (Phone phone in new[] { aya, koffi }) phone.Packets.Clear();
+            Ask(aya, koffi, CourtKind.Kiss);
+            Reply(koffi, aya, CourtKind.Kiss, 0);
+            Assert.That(aya.All(ServerMessage.Gesture), Is.Empty);
+            Assert.That(koffi.All(ServerMessage.Gesture), Is.Empty);
+        }
+
+        [Test]
         public void Home_SharesTheRent_AndEndsWithTheCouple()
         {
             (Phone aya, Phone koffi) = JoinCouple();

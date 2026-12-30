@@ -12,7 +12,7 @@ namespace SimsBabi.Game
     public sealed class Duet
     {
         public const float Seconds = 4.2f;
-        const float ReferenceHeight = 1.7f, HandsApart = 0.66f, PalmLength = 0.085f, PalmDepth = 0.022f, LevelGap = 0.18f, EasyGap = 0.13f;
+        const float ReferenceHeight = 1.7f, HandsApart = 0.66f, PalmLength = 0.085f, PalmDepth = 0.022f, LevelGap = 0.18f, EasyGap = 0.13f, LipsAhead = 0.142f, LipsUp = 0.882f, LipsApart = 0.004f, SpineUp = 0.567f, MaxLean = 50f;
 
         /// <summary>Ce qu'il faut savoir d'un corps pour le toucher sans le traverser. En mètres.</summary>
         readonly struct Build
@@ -59,7 +59,17 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Écart entre les deux corps : ils se touchent sans se traverser.</summary>
-        public float Apart => gesture == Gesture.HoldHand ? HandsApart * (mine.Scale + theirs.Scale) / 2f : (mine.Front + theirs.Front) * (gesture == Gesture.Hug ? 0.86f : 0.96f) + (gesture == Gesture.CheekKiss ? 0.3f * Mathf.Abs(mine.Height - theirs.Height) : 0f);
+        public float Apart
+        {
+            get
+            {
+                if (gesture == Gesture.HoldHand) return HandsApart * (mine.Scale + theirs.Scale) / 2f;
+                float fronts = mine.Front + theirs.Front, gap = mine.Height - theirs.Height;
+                if (gesture == Gesture.Hug) return fronts * 0.86f;
+                if (gesture == Gesture.Kiss) return Mathf.Max(fronts * 0.96f, (gap > 0f ? PlanKiss(mine, theirs) : PlanKiss(theirs, mine)).Apart);
+                return fronts * 0.96f + 0.3f * Mathf.Abs(gap);
+            }
+        }
 
         /// <summary>Décalage de chacun vers sa droite, pour que les têtes passent l'une à côté de l'autre.</summary>
         public float Aside => gesture == Gesture.Hug ? -0.085f : gesture == Gesture.CheekKiss ? 0.075f : 0f;
@@ -69,6 +79,7 @@ namespace SimsBabi.Game
         {
             if (gesture == Gesture.HoldHand) return 0f;
             float gap = two.Height - one.Height;
+            if (gesture == Gesture.Kiss) return gap > 0f ? PlanKiss(two, one).Tiptoe : -PlanKiss(one, two).Crouch;
             // Un petit écart ne demande rien : on se penche, c'est tout.
             float beyond = Mathf.Max(0f, Mathf.Abs(gap) - (gesture == Gesture.CheekKiss ? 0.04f : EasyGap));
             return gap > 0f ? Mathf.Min(beyond * 0.4f, 0.05f) : -Mathf.Min(beyond * 0.2f, gesture == Gesture.CheekKiss ? 0.05f : 0.025f);
@@ -116,6 +127,66 @@ namespace SimsBabi.Game
                         if (Mathf.Abs(mine.Height - theirs.Height) < 0.05f) Around(-1, 0.6f, 38f, strength);
                     }
                     break;
+                case Gesture.Kiss:
+                    KissLips(strength);
+                    // Le plus grand pose les mains sur les épaules, l'autre à la taille ; à taille égale, celui qui propose tient la taille.
+                    float taller = mine.Height - theirs.Height;
+                    bool isAbove = Mathf.Abs(taller) > 0.05f ? taller > 0f : !leads;
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        if (isAbove) Reach(side, At(-side * 0.155f * theirs.Scale, 0.815f * theirs.Height + 0.012f, -0.02f), Toward(side * 0.35f, -0.12f, -0.9f), Toward(-side * 0.25f, -1f, 0.1f), Out(side, -0.5f), strength);
+                        else Around(side, 0.62f, 66f, strength);
+                    }
+                    break;
+            }
+        }
+
+        /// <summary>Un baiser entre deux tailles : le plus grand se penche, l'autre lève le menton et monte sur la pointe des pieds.</summary>
+        struct KissPlan
+        {
+            /// <summary>Écart des pieds, hauteur des lèvres, et ce que celles du plus petit avancent. En mètres.</summary>
+            public float Apart, Height, SmallAhead;
+
+            /// <summary>Le plus grand plie les genoux, le plus petit se hausse ; puis l'angle des têtes, en degrés.</summary>
+            public float Crouch, Tiptoe, Down, Up;
+        }
+
+        static KissPlan PlanKiss(Build tall, Build small)
+        {
+            float gap = tall.Height - small.Height, share = Mathf.Clamp01(gap / 0.3f), beyond = Mathf.Max(0f, gap - 0.04f);
+            var plan = new KissPlan { Tiptoe = Mathf.Min(beyond * 0.4f, 0.06f), Crouch = Mathf.Min(beyond * 0.1f, 0.03f), Down = 30f * share, Up = 24f * share };
+            float mouth = LipsAhead * tall.Scale, chin = LipsAhead * small.Scale, back = (LipsUp - SpineUp) * tall.Height;
+            plan.Height = LipsUp * small.Height + plan.Tiptoe + chin * Mathf.Sin(plan.Up * Mathf.Deg2Rad);
+            plan.SmallAhead = chin * Mathf.Cos(plan.Up * Mathf.Deg2Rad);
+            // Hauteur du cou au-dessus des reins une fois penché ; ce que le dos ne peut pas faire, les genoux le font.
+            float upright = plan.Height + mouth * Mathf.Sin(plan.Down * Mathf.Deg2Rad) - SpineUp * tall.Height, lowest = back * Mathf.Cos((MaxLean - 6f) * Mathf.Deg2Rad);
+            plan.Crouch = Mathf.Clamp(lowest - upright, plan.Crouch, 0.3f);
+            float lean = Mathf.Acos(Mathf.Clamp01((upright + plan.Crouch) / back));
+            plan.Apart = back * Mathf.Sin(lean) + mouth * Mathf.Cos(plan.Down * Mathf.Deg2Rad) + plan.SmallAhead;
+            return plan;
+        }
+
+        /// <summary>Les lèvres se rejoignent à un point que chacun calcule de la même façon, têtes penchées pour laisser passer les nez.</summary>
+        void KissLips(float strength)
+        {
+            Transform head = bones["Head"], spine = bones["LowerBack"];
+            bool isTall = mine.Height > theirs.Height;
+            KissPlan plan = isTall ? PlanKiss(mine, theirs) : PlanKiss(theirs, mine);
+            Vector3 lips = head.InverseTransformPoint(head.position + root.rotation * new Vector3(0f, 0f, LipsAhead) * mine.Scale);
+            Vector3 way = other.position - root.position;
+            way.y = 0f;
+            // S'il reste de la place entre les ventres et les bouches, chacun en fait la moitié.
+            float room = Mathf.Max(0f, Apart - plan.Apart) / 2f, ahead = (isTall ? plan.Apart - plan.SmallAhead : plan.SmallAhead) + room - LipsApart;
+            Vector3 meeting = root.position + way.normalized * ahead + Vector3.up * plan.Height;
+            Turn("Head", Vector3.right, (isTall ? plan.Down : -plan.Up) * strength);
+            Turn("Head", Vector3.forward, -17f * strength);
+            Quaternion looking = head.rotation;
+            for (int i = 0; i < 5; i++)
+            {
+                Quaternion turn = Quaternion.FromToRotation(head.TransformPoint(lips) - spine.position, meeting - spine.position);
+                float angle = Quaternion.Angle(Quaternion.identity, turn);
+                spine.rotation = Quaternion.Slerp(Quaternion.identity, turn, Mathf.Min(1f, MaxLean / Mathf.Max(angle, 0.01f)) * strength) * spine.rotation;
+                head.rotation = looking;
             }
         }
 

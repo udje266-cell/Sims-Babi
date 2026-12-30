@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace SimsBabi.Core.Online
 {
     /// <summary>Ce que l'on fait à deux, entre joueurs. Le rang sert dans les paquets et les comptes : on ajoute à la fin, seize au plus.</summary>
-    public enum CourtKind : byte { Confess, Compliment, Joke, Secret, Date, Couple, HoldHand, Hug, CheekKiss, Home, Engage, Marry }
+    public enum CourtKind : byte { Confess, Compliment, Joke, Secret, Date, Couple, HoldHand, Hug, CheekKiss, Home, Engage, Marry, Kiss }
 
     public sealed class CourtAct
     {
@@ -45,6 +45,7 @@ namespace SimsBabi.Core.Online
             Of(CourtKind.Home, "Vivre ensemble", "maison", 8f, Love.HomeFrom, "te propose de vivre ensemble"),
             Of(CourtKind.Engage, "Se fiancer", "fete", 12f, Love.ProposeFrom, "te demande en mariage"),
             Of(CourtKind.Marry, "Se marier", "fete", 0f, 0f, "est devant toi pour le grand jour. Tu dis oui ?"),
+            Of(CourtKind.Kiss, "S'embrasser", "coeur", 5f, RomanceView.KissFrom, "voudrait t'embrasser", Online.Gesture.Kiss),
         };
 
         public static CourtAct At(int rank) => rank >= 0 && rank < All.Count ? All[rank] : null;
@@ -54,7 +55,7 @@ namespace SimsBabi.Core.Online
     public sealed class RomanceView
     {
         public const int WeddingDayOfWeek = 5, MinEngagedDays = 3;
-        public const float WedFrom = 9f, WedUntil = 20f, NearMeters = 6f;
+        public const float WedFrom = 9f, WedUntil = 20f, NearMeters = 6f, KissFrom = 60f;
 
         /// <summary>Temps réel à passer ensemble pour qu'un tête-à-tête compte.</summary>
         public const int DateSeconds = 90;
@@ -102,6 +103,10 @@ namespace SimsBabi.Core.Online
                 case CourtKind.Hug:
                 case CourtKind.CheekKiss:
                     if (!IsCouple) return "Quand vous serez en couple";
+                    break;
+                case CourtKind.Kiss:
+                    if (!IsCouple) return "Quand vous serez en couple";
+                    if (Heart < act.From) return $"Niveau {act.From:0} demandé";
                     break;
                 case CourtKind.Home:
                     if (!IsCouple) return "Quand vous serez en couple";

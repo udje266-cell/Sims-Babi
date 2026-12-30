@@ -95,7 +95,7 @@ namespace SimsBabi.Server.Tests
             Assert.That((seen.Text(), (Gesture)seen.Byte(), seen.Text()), Is.EqualTo((aya.Id, Gesture.Clap, "")));
             Assert.That(Notices(koffi, "Aya"), Is.Zero, "personne n'est prévenu");
 
-            foreach (Gesture tender in new[] { Gesture.HoldHand, Gesture.Hug, Gesture.CheekKiss, (Gesture)200 }) Do(aya, ActionKind.MakeGesture, koffi.Id, (int)tender);
+            foreach (Gesture tender in new[] { Gesture.HoldHand, Gesture.Hug, Gesture.CheekKiss, Gesture.Kiss, (Gesture)200 }) Do(aya, ActionKind.MakeGesture, koffi.Id, (int)tender);
             Do(aya, ActionKind.MakeGesture, "", 256 + (int)Gesture.Clap);
             Assert.That(koffi.All(ServerMessage.Gesture), Has.Count.EqualTo(1));
 

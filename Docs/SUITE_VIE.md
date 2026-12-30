@@ -141,6 +141,7 @@ Accord du créateur donné pour tout ce qui suit. On ne supprime rien de ce qui 
    - ville des adultes seulement, les deux joueurs adultes d'après leur réponse, et déjà amis ;
    - chaque pas se demande et s'accepte (se mettre en couple, s'installer ensemble, se fiancer, se marier) ; un refus reste discret, et on ne redemande pas avant le lendemain ;
    - gestes tout public : une main, un câlin, un bisou sur la joue, chacun accepté ; les bras et la tête visent le corps de l'autre selon sa taille et sa corpulence (`Duet.cs`), et le plus grand se penche pour le bisou ;
+   - s'embrasser, à partir de 60 d'amour et seulement en couple (demandé par le créateur le 30 décembre 2026) : bref, accepté à chaque fois, jamais montré à qui n'a pas dit être majeur. Entre deux tailles, le plus grand se penche depuis les reins et l'autre lève le menton (`PlanKiss` dans `Duet.cs`) ;
    - rompre à tout moment, sans accord ; bloquer ou retirer l'ami met fin au couple tout de suite ;
    - un seul couple à la fois, habitants du jeu compris ; l'argent et les biens restent séparés ;
    - rien ne s'en voit chez les jeunes.
@@ -148,7 +149,7 @@ Accord du créateur donné pour tout ce qui suit. On ne supprime rien de ce qui 
    Réglages proposés, que le créateur peut changer :
    - l'aveu ouvre la jauge à 12 ; il suffit d'être amis, car aucune jauge d'amitié n'existe entre joueurs ;
    - niveaux : couple à 45, après un tête-à-tête ; vie à deux à 60 ; fiançailles à 80 et sept jours de couple ; mariage un samedi du jeu, de 9 h à 20 h, trois jours au moins après ;
-   - une fois par jour de jeu, pour les deux ensemble : compliment 3, blague 3, confidence 4, main 3, câlin 4, bisou 4, tête-à-tête 14 ;
+   - une fois par jour de jeu, pour les deux ensemble : compliment 3, blague 3, confidence 4, main 3, câlin 4, bisou 4, baiser 5, tête-à-tête 14 ;
    - un tête-à-tête : 90 secondes réelles côte à côte, dehors. S'éloigner plus de 20 secondes le coupe ;
    - se fâcher retire 5 par jour ; après quatre jours où les deux jouent sans un mot, 3 par jour. Une absence ne coûte rien, et le jeu ne sépare jamais un couple ;
    - une question attend 30 secondes. On peut répondre « Ne plus recevoir ses questions » : l'autre lit seulement que ce n'est pas le moment, comme pour quelqu'un qui n'est pas libre ;

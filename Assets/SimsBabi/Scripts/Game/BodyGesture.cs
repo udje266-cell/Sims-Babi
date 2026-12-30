@@ -13,7 +13,7 @@ namespace SimsBabi.Game
         const float Ease = 0.3f, SlowEase = 0.6f;
 
         /// <summary>Durée de chaque geste, dans l'ordre de Gesture.</summary>
-        static readonly float[] Seconds = { 2.4f, 7f, 2.8f, 2.6f, 3.2f, 3f, 2f, 3.2f, 2.8f, 4f, 3.2f, 6f, 6f, 2.8f, 2.6f };
+        static readonly float[] Seconds = { 2.4f, 7f, 2.8f, 2.6f, 3.2f, 3f, 2f, 3.2f, 2.8f, 4f, 3.2f, 6f, 6f, 2.8f, 2.6f, 2.6f };
 
         readonly Dictionary<string, Transform> bones = new Dictionary<string, Transform>();
         Gesture gesture;

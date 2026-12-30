@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 45;
+        public const int Version = 46;
         /// <summary>Code public d'un joueur : six signes sans voyelle ni signe qui se confond avec un autre, écrits « BABI-7K3M9Q ».</summary>
         public const string CodePrefix = "BABI-", CodeSigns = "23456789BCDFGHJKMNPQRSTVWXZ";
         public const int CodeLength = 6;
@@ -397,7 +397,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Entre un joueur adulte et son voisin, chez lui seulement (voir Love).</summary>
         HoldHand, Hug, CheekKiss,
         /// <summary>Applaudir, montrer du doigt, lever les mains, se fâcher, téléphoner, s'adosser, faire signe de venir, s'incliner.</summary>
-        Clap, Point, HandsUp, Anger, OnPhone, Lean, Beckon, Bow }
+        Clap, Point, HandsUp, Anger, OnPhone, Lean, Beckon, Bow,
+        /// <summary>Un vrai baiser, court, entre deux adultes en couple (voir Romance).</summary>
+        Kiss }
 
     /// <summary>Du serveur vers le téléphone.</summary>
     public enum ServerMessage : byte { Welcome, Refused, Pong, PlayerHere, PlayerGone, PlayerWalks, Chat, Life, Friends, Notice, ActionDone, Place, Home, Sims, Chase, Phone, Talk, Text, Call, CallText, HomeChat, Bag, Shelves,

@@ -225,7 +225,7 @@ namespace SimsBabi.Game
             {
                 if (!avatars.TryGetValue(id, out AvatarView performer)) return;
                 // Un geste tendre se fait à deux.
-                if (gesture == Gesture.HoldHand || gesture == Gesture.Hug || gesture == Gesture.CheekKiss)
+                if (gesture == Gesture.HoldHand || gesture == Gesture.Hug || gesture == Gesture.CheekKiss || gesture == Gesture.Kiss)
                 {
                     if (!avatars.TryGetValue(targetId, out AvatarView other)) return;
                     performer.Embrace(gesture, other, true);

@@ -12,7 +12,7 @@ namespace SimsBabi.Game
     /// </summary>
     public sealed class TogetherPanel
     {
-        const float Height = 700f, ShortHeight = 480f, Pad = 24f, Gap = 10f, BarTop = 166f, GridTop = 268f, RowGap = 10f;
+        const float Height = 700f, ShortHeight = 480f, Pad = 24f, Gap = 10f, BarTop = 166f, GridTop = 268f, RowGap = 10f, LeaveWidth = 210f;
         const int Columns = 4;
         static readonly Color Rose = new Color(0.78f, 0.14f, 0.36f);
 
@@ -21,7 +21,7 @@ namespace SimsBabi.Game
         {
             CourtKind.Couple, CourtKind.Home, CourtKind.Engage, CourtKind.Marry,
             CourtKind.Compliment, CourtKind.Joke, CourtKind.Secret, CourtKind.Date,
-            CourtKind.HoldHand, CourtKind.Hug, CourtKind.CheekKiss,
+            CourtKind.HoldHand, CourtKind.Hug, CourtKind.CheekKiss, CourtKind.Kiss,
         };
 
         readonly OnlineClient client;
@@ -105,8 +105,8 @@ namespace SimsBabi.Game
             Ui.Clear(body);
             float inside = width - 2f * Pad;
             window.sizeDelta = new Vector2(width, isLeaving || !romance.IsStarted ? ShortHeight : Height);
-            Ui.Fit(Ui.Label(body, new Rect(Pad + 4f, 16f, inside - Ui.Touch - 30f, 58f), $"{name} et toi", Ui.Title));
-            status = Ui.Label(body, new Rect(Pad + 4f, 76f, inside - Ui.Touch - 30f, 42f), "", Ui.Small, Ui.Muted);
+            Ui.Fit(Ui.Label(body, new Rect(Pad + 4f, 16f, inside - Ui.Touch - LeaveWidth - 50f, 58f), $"{name} et toi", Ui.Title));
+            status = Ui.Label(body, new Rect(Pad + 4f, 76f, inside - Ui.Touch - LeaveWidth - 50f, 42f), "", Ui.Small, Ui.Muted);
             Ui.Fit(status);
             if (isLeaving)
             {
@@ -137,16 +137,12 @@ namespace SimsBabi.Game
             }
 
             float wide = (inside - (Columns - 1) * Gap) / Columns, high = (Height - GridTop - Pad - 2f * RowGap) / 3f;
-            for (int i = 0; i <= Cells.Length; i++)
+            for (int i = 0; i < Cells.Length; i++)
             {
                 var area = new Rect(Pad + i % Columns * (wide + Gap), GridTop + i / Columns * (high + RowGap), wide, high);
-                if (i < Cells.Length)
-                {
-                    Cell(area, CourtAct.All[(int)Cells[i]], romance.WhyCannot(Cells[i], day, hour, isTaken), i < Columns, IsDone(romance, Cells[i]));
-                    continue;
-                }
-                Ui.Button(body, area, romance.IsCouple ? "Rompre" : "En rester là", Ui.Card, () => isLeaving = true, Ui.Small);
+                Cell(area, CourtAct.All[(int)Cells[i]], romance.WhyCannot(Cells[i], day, hour, isTaken), i < Columns, IsDone(romance, Cells[i]));
             }
+            Ui.Button(body, new Rect(width - Pad - Ui.Touch - 24f - LeaveWidth, 20f, LeaveWidth, 72f), romance.IsCouple ? "Rompre" : "En rester là", Ui.Card, () => isLeaving = true, Ui.Small);
         }
 
         static bool IsDone(RomanceView romance, CourtKind kind) =>
