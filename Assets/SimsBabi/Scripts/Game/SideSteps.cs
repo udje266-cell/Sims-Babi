@@ -22,6 +22,8 @@ namespace SimsBabi.Game
         }
 
         readonly Dictionary<Transform, Body> bodies = new Dictionary<Transform, Body>();
+        /// <summary>Les habitants immobiles du décor.</summary>
+        readonly List<Body> still = new List<Body>();
         readonly List<Transform> gone = new List<Transform>();
         StreetMap map;
         int count;
@@ -30,6 +32,9 @@ namespace SimsBabi.Game
         {
             map = street;
             bodies.Clear();
+            still.Clear();
+            foreach (StreetProp prop in street?.Props ?? new StreetProp[0])
+                if (StreetModels.IsPerson(prop.Model)) still.Add(new Body { Place = new Vector3(prop.X, 0f, prop.Y), IsFixed = true });
         }
 
         /// <summary>Oublie ceux qui ne sont plus dans la rue. Une fois par image, avant les autres appels.</summary>
@@ -58,6 +63,9 @@ namespace SimsBabi.Game
             // Vrai si l'autre s'écarte aussi : changer de côté mènerait au même endroit que lui.
             bool isShared = false;
             if (!isFixed)
+            {
+                foreach (Body other in still)
+                    if (Mathf.Abs(other.Place.x - place.x) < Ahead) goal += Push(me, other);
                 foreach (Body other in bodies.Values)
                 {
                     if (other == me) continue;
@@ -66,6 +74,7 @@ namespace SimsBabi.Game
                     goal += push;
                     if (!other.IsFixed && other.Way != Vector3.zero) isShared = true;
                 }
+            }
             goal = Vector3.ClampMagnitude(goal, Personal);
             // Déjà écarté d'un côté, on y reste : en changer ferait traverser l'autre.
             if (!isShared && Vector3.Dot(goal, me.Shift) < 0f && IsOpen(place - goal)) goal = -goal;

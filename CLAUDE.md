@@ -89,6 +89,7 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - Trois formules par commerce : populaire, moyenne ou chic, à accorder au quartier. Un atout (compétence, permis ou diplôme) ajoute 10 % et réduit de moitié le prix des ennuis.
   - Reprise à 70 %. Son bâtiment se voit dans la rue tant que le patron joue. Prix et règles dans `Core/BusinessKind.cs` et `Core/Business.cs`.
   - Reste à faire : embaucher des amis, servir les clients joueurs, faillite.
+- Traverser les objets (signalé par le créateur le 30 décembre 2026) : personne ne passe à travers un mur, un tronc, un banc, une cabine ou une voiture garée, et deux personnes qui se croisent s'écartent. Un objet que l'on traverse sous un toit (`Open` dans `StreetModels.cs`) déclare ses parties pleines dans `Parts`. Tests : `WalkTests.cs`. L'écart entre personnes n'est que d'affichage (`SideSteps.cs`).
 - Mourir (décidé le 27 décembre 2026) : on ne meurt que de faim. Il n'y a pas de besoin « soif » : boire va avec la faim. La vieillesse est mise de côté pour le moment.
   - Le même personnage se réveille à l'hôpital, avec une facture de 250 000 F. Il garde tout le reste.
   - Proposé : la faim reste à zéro 12 heures de jeu (30 minutes réelles) avant l'hôpital, avec trois avertissements. Jamais hors connexion, en prison ou au travail. Ce qu'on ne peut pas payer tout de suite se rembourse 25 000 F par mois de jeu, sans expulsion.

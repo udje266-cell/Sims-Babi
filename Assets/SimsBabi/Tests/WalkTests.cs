@@ -20,7 +20,7 @@ namespace SimsBabi.Tests
                 foreach (StreetProp prop in map.Props)
                 {
                     var middle = new MapPoint(prop.X, prop.Y);
-                    if (prop.Size.BlockX > 0f && IsInside(map, middle)) Assert.IsFalse(map.IsFree(middle), $"{map.CommuneId} : {prop.Model} en {prop.X}, {prop.Y}");
+                    if (prop.Size.BlockX > 0f && !StreetModels.IsPerson(prop.Model) && IsInside(map, middle)) Assert.IsFalse(map.IsFree(middle), $"{map.CommuneId} : {prop.Model} en {prop.X}, {prop.Y}");
                     foreach (PropPart part in StreetModels.PartsOf(prop.Model))
                     {
                         MapPoint way = prop.ToWorld(new MapPoint(part.X, part.Y));

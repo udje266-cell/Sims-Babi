@@ -344,8 +344,8 @@ namespace SimsBabi.Core.Online
                 for (int y = Math.Max(0, (int)prop.Y - reach); y < Math.Min(Depth, prop.Y + reach); y++)
                 {
                     MapPoint local = prop.ToLocal(x + 0.5f, y + 0.5f);
-                    // Un tronc planté au coin de quatre cases ferme au moins la sienne.
-                    bool isUnder = x == (int)Math.Floor(prop.X) && y == (int)Math.Floor(prop.Y);
+                    // Un tronc planté au coin de quatre cases ferme au moins la sienne. Un habitant du décor, non : il se tient parfois devant une porte.
+                    bool isUnder = !StreetModels.IsPerson(prop.Model) && x == (int)Math.Floor(prop.X) && y == (int)Math.Floor(prop.Y);
                     if (isUnder || Math.Abs(local.X) < halfWidth && Math.Abs(local.Y) < halfDepth) yield return new Cell(x, y);
                 }
         }

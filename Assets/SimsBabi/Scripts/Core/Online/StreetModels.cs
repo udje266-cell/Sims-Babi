@@ -60,6 +60,11 @@ namespace SimsBabi.Core.Online
             ["apatam"] = new[] { new PropPart(0f, 0f, 1.5f, 1.6f), new PropPart(-2.1f, 0f, 0.8f, 0.9f), new PropPart(2.1f, 0f, 0.8f, 0.9f), new PropPart(-1.1f, 1.9f, 1f, 0.8f), new PropPart(1.1f, 1.9f, 0.8f, 0.8f),
                 new PropPart(-1.1f, -1.9f, 1f, 0.8f), new PropPart(1.1f, -1.9f, 0.8f, 0.8f), new PropPart(-3.1f, 1.2f, 0.3f, 0.3f), new PropPart(3.1f, 1.2f, 0.3f, 0.3f), new PropPart(-3.1f, -1.2f, 0.3f, 0.3f), new PropPart(3.1f, -1.2f, 0.3f, 0.3f) }
         };
+        /// <summary>Les habitants immobiles du décor.</summary>
+        static readonly string[] People = { "passante", "passant", "vendeuse", "vendeur", "assis", "assise", "danseur", "danseuse" };
+
+        public static bool IsPerson(string model) => System.Array.IndexOf(People, model) >= 0;
+
         static readonly PropPart[] NoParts = new PropPart[0];
 
         static StreetModels()
@@ -314,7 +319,7 @@ namespace SimsBabi.Core.Online
             Solid("loin_tour", 14f, 14f, 50f);
 
             // Habitants du décor.
-            foreach (string person in new[] { "passante", "passant", "vendeuse", "vendeur", "assis", "assise", "danseur", "danseuse" })
+            foreach (string person in People)
                 Trunk(person, 0.8f, 1.8f);
         }
 
