@@ -253,6 +253,11 @@ def flanc(a):
     return doux((np.abs(np.sin(a)) - .55) / .25)
 
 
+def pli(a):
+    """Comme flanc, en plus doux : la manche se ferme sur la robe sans coin."""
+    return doux((np.abs(np.sin(a)) - .30) / .55)
+
+
 def rayon_robe(sexe, y, a, plis=True):
     k = y < ROBES[sexe, 'boubou']['manche']
     return np.where(k, bas_robe(sexe, y, a, plis), haut_robe(sexe, y, a, plis))
@@ -305,11 +310,14 @@ def robe(sexe):
         P.append(np.c_[np.sin(a) * r, y, CZ(y) * k + -.062 * (1 - k) + np.cos(a) * r])
         manche.append(np.ones(n + 1))
     for i, q in enumerate(dessous):
-        # Sur les côtés, la robe commence plus haut, dans la manche ouverte.
-        y = 1.60 + (c['bas'] - 1.60) * q + np.array([.16, .10, .03, 0])[min(i, 3)] * flanc(a) - (.004 if i == 0 else 0)
+        # Sur les côtés, la robe part un peu plus haut, dans la manche : un fond de tissu ferme l'ouverture.
+        y = 1.60 + (c['bas'] - 1.60) * q + np.array([0, .012, .010, 0])[min(i, 3)] * pli(a) - (.004 if i == 0 else 0)
         r = bas_robe(sexe, y, a)
+        # Un soufflet relie le bord de la manche à la robe : elle ne bâille jamais, quel que soit le geste.
+        g = (.97, .62, .28, 0)[min(i, 3)]
+        r = r * (1 - g) + np.maximum(r, haut_robe(sexe, np.full(n + 1, c['manche']), a) * .985) * g
         P.append(np.c_[np.sin(a) * r, y, CZ(y) + np.cos(a) * r])
-        manche.append(np.zeros(n + 1))
+        manche.append(np.full(n + 1, g))
     k = len(P)
     # L'ourlet se retourne vers l'intérieur.
     for d, e in ((.006, .001), (.010, .050)):
@@ -333,6 +341,18 @@ def robe(sexe):
     pe = peau_baissee(sexe)
     for _ in range(3):
         x = fb.ecarte(x, pe, .016)
+    # L'épaule s'arrondit : le tissu glisse du cou au bras au lieu de former un coin.
+    q = x.v.reshape(P.shape)
+    cote = (doux((np.abs(np.sin(a)) - .25) / .45) * (np.arange(len(P))[:, None] >= 5))[..., None] * doux((q[..., 1:2] - 1.24) / .10)
+    for _ in range(14):
+        g = q.copy()
+        g[1:-1] = (q[:-2] + 2 * q[1:-1] + q[2:]) / 4
+        g[:, 1:-1] = (g[:, :-2] + 4 * g[:, 1:-1] + g[:, 2:]) / 6
+        q = q * (1 - cote) + g * cote
+    q[:, -1] = q[:, 0]
+    x.v = q.reshape(-1, 3)
+    for _ in range(2):
+        x = fb.ecarte(x, pe, .014)
     z = doux((v[:, 1] - 1.30) / .12)[:, None]
     # Les colonnes des deux bouts sont la même couture.
     v = v * (1 - z) + x.v * z
@@ -350,11 +370,12 @@ def boubou(sexe):
     B, v, part = corps_baisse(sexe)
     a = np.arctan2(v[:, 0], v[:, 2] - CZ(v[:, 1]))
     c = ROBES[sexe, 'boubou']
-    yn, _ = encolure(sexe, a)
+    yn, rn = encolure(sexe, a)
     r = np.hypot(v[:, 0], v[:, 2] - CZ(v[:, 1]))
     cache = (r < rayon_robe(sexe, v[:, 1], a, False) - .006) & (v[:, 1] < yn - .035) & (v[:, 1] > c['bas'] + .16)
-    cache &= (part < .3) | (v[:, 1] > c['manche'] + .10)
-    cache |= (v[:, 1] > c['manche'] + .10) & (v[:, 1] < yn + .030) & (r > .117)
+    cache &= (part < .3) | (v[:, 1] > c['manche'] + .075)
+    cache |= (v[:, 1] > c['manche'] + .075) & (v[:, 1] < yn + .030) & (r > rn + .012)
+    cache |= (v[:, 1] > c['manche'] + .075) & ((v[:, 1] < yn + .075) & (r > rn + .024) | (v[:, 1] < yn - .010) & (r > rn + .005))
     return 'boubou', fb.ecrit(m, dossier(sexe + '/boubou'), [('corps', cache)])
 
 
@@ -482,7 +503,7 @@ def tissu(sexe, nom):
         return T.ferme()
     if nom == 'pan':
         m = tailleur.habit(tailleur.VESTE['h'], True)
-        pan(T, sexe, VESTE_COUPE['h'], .60, .050, (.01, .01, .99, .99), coupe_a(basque_h(), VESTE_COUPE['h'], .001), (6, .006), rangs=16, chute=1., aise=.020)
+        pan(T, sexe, VESTE_COUPE['h'], .52, .062, (.01, .01, .99, .99), coupe_a(basque_h(), VESTE_COUPE['h'], .001), (6, .006), rangs=16, chute=1., aise=.020)
         return T.ferme()
     c = {'jupe_sirene': dict(evase=.085, ondes=(9, .020), serre=.62, bas=.10, chute=1.1, pend=.02), 'jupe_droite': dict(evase=.020, ondes=(5, .006), serre=1.0, bas=.12, chute=1.), 'jupe_midi': dict(evase=.120, ondes=(11, .020), serre=1.10, bas=.42, chute=.9)}[nom]
     pan(T, sexe, 1.225, c['bas'], c['evase'], (.01, .01, .99, .99), None, c['ondes'], c['serre'], 24, chute=c['chute'], pend=c.get('pend', 0))
@@ -527,7 +548,7 @@ def piece(a):
     if nom == 'pan':
         m = raccord(m, sexe)
     M = []
-    bas = {'volants': 1.075, 'pan': .60, 'jupe_sirene': .10, 'jupe_droite': .12, 'jupe_midi': .42}[nom]
+    bas = {'volants': 1.075, 'pan': .52, 'jupe_sirene': .10, 'jupe_droite': .12, 'jupe_midi': .42}[nom]
     haut = {'volants': 1.30, 'pan': 1.15}.get(nom, 1.225)
     torse = np.array(['Arm' not in x and 'Hand' not in x for x in B.os[:, 0]])
     if nom != 'volants':
@@ -628,7 +649,7 @@ def broderie(p, sexe, style):
             k += d * (np.abs(f) < 1.9) * np.clip((.0052 - .0006 * i - np.abs(g) * np.pi / n_ * r * .8 - np.abs(r - z) * .45) / .0015, 0, 1)
     # Bas des manches et ourlet.
     m = ROBES[sexe, 'boubou']['manche']
-    k += np.clip((.0030 - np.abs(np.abs(p.y - m) - .020)) / .001, 0, 1) * (p.ax > .20) * (p.y > m) * (style != 'galon')
+    k += np.clip((.0030 - np.abs(np.abs(p.y - m) - .020)) / .001, 0, 1) * (p.ax > .20) * (p.y > m) * (bord < bord[(p.y < m) & p.m].min()) * (style != 'galon')
     k += np.clip((.0030 - np.abs(p.ourlet_ - .035)) / .001, 0, 1) + (style == 'plastron') * np.clip((.0018 - np.abs(p.ourlet_ - .046)) / .001, 0, 1)
     return np.clip(k, 0, 1)
 
@@ -859,6 +880,10 @@ def ruban(T, L, tour, peau, B, large, ep, case, sol):
     b, no = pose(L)
     bi = np.cross(t, no)
     bi /= np.linalg.norm(bi, axis=1, keepdims=True) + 1e-9
+    if large > .05:
+        # Une bride large garde la même direction d'un bord à l'autre.
+        bi = np.tile(bi[n // 4:-n // 4].mean(0), (n, 1))
+        bi /= np.linalg.norm(bi, axis=1, keepdims=True)
     rangs = []
     X = np.array([-1, -.98, -.5, 0, .5, .98, 1])
     H = np.array([-.0010, .75, .97, 1, .97, .75, -.0010])
@@ -873,6 +898,12 @@ def ruban(T, L, tour, peau, B, large, ep, case, sol):
             q = q + m * (np.maximum(haut, 0) * 0 + (.0012 + max(h, 0) * ep - (.0025 if h < 0 else 0)) - haut) * libre
         rangs.append(q)
     P = np.array(rangs)
+    if large > .05:
+        # La bride reste tendue d'un bord à l'autre : elle ne creuse pas entre les orteils.
+        for _ in range(8):
+            g = P.copy()
+            g[:, 1:-1] = (P[:, :-2] + 2 * P[:, 1:-1] + P[:, 2:]) / 4
+            P = P + np.maximum(((g - P) * no[None]).sum(2, keepdims=True), 0) * no[None]
     F = np.stack(np.broadcast_arrays(np.linspace(0, 1, n)[None], X[:, None], np.zeros((1, 1))), 2)
     milieu = L - no * .02
     x0, y0, x1, y1 = case
@@ -927,6 +958,8 @@ def sandale(a):
         T.nappe(E, Fe, TRANCHE, [[0, 2, 4], [0, 2, 4]], (1, 2, 4), lambda z: g * [1, 0, 1] + [0, (haut + bas) / 2 + .02, 0])
         semelles.append((o, sum(len(v) for v in T.v), cn, p))
         for pts, large, ep, case in c['lanieres']:
+            # Une bride à logo va dans le même sens sur les deux pieds : le nom se lit à l'endroit.
+            pts = pts[::-1] if case == LARGE and cote < 0 else pts
             tour_ = pts[0][0] == 'c' and pts[-1][0] == 'c' and pts[-1][2] - pts[0][2] == 360
             Q = np.array([p.cheville(q[1], q[2]) + ([0, .006 * np.cos(np.radians(q[2])), 0] if tour_ else [0, 0, 0]) if q[0] == 'c' else p.point(*q) for q in pts])
             if tour_:
@@ -972,10 +1005,15 @@ class Planche:
         return sortie
 
 
-def colle_logo(s, k, nom, x, y, large, teinte, u, v, rapport):
-    """Un logo centré en (x, y) ; u, v en mètres."""
+def colle_logo(s, k, nom, x, y, large, teinte, u, v, rapport, mot=False):
+    """Un logo centré en (x, y) ; u, v en mètres. mot : seulement le nom écrit, sans le signe."""
     a = marques.image(nom)
     a = a if a.ndim == 2 else a[..., -1]
+    if mot:
+        l = np.nonzero(a.max(1) > .5)[0]
+        a = a[l[np.nonzero(np.diff(l) > 3)[0][-1] + 1] - 2:l[-1] + 3]
+        c = np.nonzero(a.max(0) > .5)[0]
+        a = a[:, c[0] - 2:c[-1] + 3]
     H, W = a.shape
     i, j = ((u - x) / large + .5) * W, (.5 - (v - y) / large * W / H) * H
     ok = k & (i > 0) & (i < W - 1) & (j > 0) & (j < H - 1)
@@ -1045,7 +1083,7 @@ def im_sandale(sortie, genre, tige, plante, tranche, matiere='cuir', logo=None, 
             for q in marques_vagues(u, v):
                 s.met(k & q, bandes)
         if n == LARGE and logo and not bandes:
-            colle_logo(s, k, logo, 0, .002, .070, encre, u, v, 1)
+            colle_logo(s, k, logo, 0, .002, .072 if logo == 'goudji' else .070, encre, u, -v, 1, logo == 'goudji')
         if n == TOUR and matiere in ('cuir', 'plastique'):
             # La boucle, du côté dehors.
             x = u - (.27 - .5) * long
@@ -1071,7 +1109,7 @@ SOL_N = ('0f4c5c', 'f2a51f', 'd8432b', 'f7efdd')
 SOL_R = ('7a1f3d', 'f2b01e', '1d7a78', 'fbf1dc')
 SOL_V = ('174f3a', 'f3c14b', 'e2613a', 'f8f0dc')
 IMAGES = [
-    (im_boubou, 'h_v_boubou_blanc', 'h', 'bazin', ('f1ece0', .07), 'plastron', 'c79a3a'),
+    (im_boubou, 'h_v_boubou_blanc', 'h', 'bazin', ('f1ece0', .07), 'plastron', '7d4c08'),
     (im_boubou, 'h_v_boubou_nuit', 'h', 'bazin', ('1c3a63',), 'plastron', 'e9e2cf'),
     (im_boubou, 'h_v_boubou_teint', 'h', 'bazin', (np.full(3, .72), .14), 'galon', None),
     (im_boubou, 'h_v_boubou_baoule', 'h', 'baoule', (), 'galon', 'eee7d6'),
@@ -1098,7 +1136,7 @@ CHAUSSURES = {
     'h': [(15, 'Claquettes Niaké', 'claquette', ('1c1c20', '26262a', '1c1c20', 'mousse', 'niake')), (16, 'Claquettes Adidou', 'claquette', ('17324d', '1d3d5c', '17324d', 'mousse', None, 'f6f2e8', 'f4efe2')),
           (17, 'Tongs', 'tong', ('1c1c20', '2f8f83', 'f4efe2', 'mousse', None, 'f6f2e8', '2f8f83')), (18, 'Sandales croisées en cuir', 'croisee', ('6b3f22', 'a9764a', '3a2417')),
           (19, 'Lêkê', 'leke', ('d9dfe2', 'd9dfe2', 'c3cbd0', 'plastique')), (20, 'Sandales à brides kita', 'croisee', ('2a1d15', '8a5a34', '1d1713', 'cuir', None, 'f6f2e8', None, 'kita'))],
-    'f': [(15, 'Claquettes Goudji', 'claquette', ('efe4cf', 'e3d3b6', 'c9b48e', 'mousse', 'goudji', '7a4a2a')), (16, 'Claquettes Adidou', 'claquette', ('e9a7b4', 'f3c9d1', 'e9a7b4', 'mousse', None, 'f6f2e8', 'fbf5ee')),
+    'f': [(15, 'Claquettes Goudji', 'claquette', ('efe4cf', 'e3d3b6', 'c9b48e', 'mousse', 'goudji', '4a2614')), (16, 'Claquettes Adidou', 'claquette', ('e9a7b4', 'f3c9d1', 'e9a7b4', 'mousse', None, 'f6f2e8', 'fbf5ee')),
           (17, 'Tongs', 'tong', ('c79a3a', 'f0e3c8', 'c79a3a', 'mousse')), (18, 'Sandales croisées en cuir', 'croisee', ('a9632f', 'c98f5a', '5b3a22')),
           (19, 'Lêkê', 'leke', ('f07f8f', 'f07f8f', 'd9697a', 'plastique')), (20, 'Sandales à brides baoulé', 'croisee', ('1c2b52', 'b98a5a', '3a2417', 'cuir', None, 'f6f2e8', None, 'baoule'))],
 }

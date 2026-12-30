@@ -92,7 +92,7 @@ namespace SimsBabi.Game
         public static float HidesBottomAbove(string top, string part)
         {
             if (!part.Contains("pants") && !part.Contains("shorts") && !part.StartsWith("jupe") && !part.StartsWith("tights")) return 0f;
-            return top == "boubou" ? 0.45f : top == "pan" ? 0.78f : top == "volants" ? 1.13f : 0f;
+            return top == "boubou" ? 0.45f : top == "pan" ? 0.58f : top == "volants" ? 1.13f : 0f;
         }
 
         /// <summary>Vrai si ce vêtement a déjà sa version à vrais plis.</summary>
