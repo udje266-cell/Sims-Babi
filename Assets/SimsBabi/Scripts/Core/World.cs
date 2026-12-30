@@ -539,6 +539,54 @@ namespace SimsBabi.Core
             if (!wasInDeal) EndDeal();
         }
 
+        /// <summary>
+        /// Le joueur change de ville, ses biens restent : tout lui est rendu au prix payé. Un logement ordinaire lui reste loué, meubles compris ;
+        /// une maison de luxe ne se loue pas, il est alors remboursé des meubles aussi.
+        /// </summary>
+        internal void LeaveTown()
+        {
+            long back = 0;
+            if (HasSite)
+            {
+                back += Works.Spent(SiteCommune, SiteHousing, IsBuilding ? NextStage : SiteStage);
+                ForgetSite();
+            }
+            if (IsOwner)
+            {
+                Commune commune = MainCommune;
+                HousingType type = MainHousing;
+                back += HomePrice;
+                // Construire coûte moins cher qu'acheter.
+                if (HomeLot != null && HomeLot.IsLand) back -= Estate.Price(commune, type, false) - Works.Spent(commune, type, BuildStage.Finished);
+                int settled = (int)Math.Min(back, Debt);
+                back -= settled;
+                Debt -= settled;
+                if (Debt == 0) UnpaidMonths = 0;
+                IsOwner = false;
+                HomePrice = Deposit = 0;
+                HomeLot = null;
+                Rent = commune.Rent(type);
+                if (Rent == 0)
+                {
+                    EndStay();
+                    foreach (Furniture item in furniture)
+                        if (!item.Included) back += item.Definition.Price;
+                    furniture.RemoveAll(item => !item.Included);
+                    LeaveHome();
+                }
+                HomeVersion++;
+            }
+            if (back > 0) EarnSale((int)Math.Min(back, int.MaxValue), "Biens remboursés");
+        }
+
+        /// <summary>Le crime n'existe pas dans cette ville : l'argent marqué redevient ordinaire et le métier illégal est quitté.</summary>
+        internal void LeaveCrime()
+        {
+            DirtyMoney = 0;
+            if (Job != null && Job.IsIllegal) QuitJob();
+            Wave.EndLaundering();
+        }
+
         /// <summary>Tout le monde s'arrête et les invités partent, avant de changer de logement.</summary>
         void EmptyRooms()
         {
@@ -1281,6 +1329,7 @@ namespace SimsBabi.Core
         /// <summary>Liquide rendu par un commerçant ; la part illégale le reste.</summary>
         internal void TakeBack(int amount, int dirty)
         {
+            if (!Law.IsOpen) dirty = 0;
             EarnDirty(dirty);
             EarnSale(amount - dirty, "Remboursement");
         }

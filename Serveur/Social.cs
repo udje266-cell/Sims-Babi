@@ -25,6 +25,7 @@ namespace SimsBabi.Server
             List<string> signers = new List<string>(), owing = new List<string>(), collecting = new List<string>();
             store.Load(account =>
             {
+                if (!LoadTown(account)) return;
                 LoadLots(account);
                 if (string.IsNullOrEmpty(account.Code)) newcomers.Add(account.Id);
                 else List(account);
@@ -210,7 +211,7 @@ namespace SimsBabi.Server
             Job job = isFriend ? other.World?.Job ?? Job.Find(other.Life?.jobId) : null;
             packet.Add(job == null || job.IsIllegal ? "" : job.Id);
             packet.Add((byte)((isFriend ? 1 : 0) | (IsWaitingFor(me, id) ? 2 : 0) | (TakesRequests(other, me) ? 4 : 0)));
-            string story = other.ShowsStoryTo == Audience.Everyone || other.ShowsStoryTo == Audience.Known && isFriend ? other.Story : "";
+            string story = MayWrite(other) && (other.ShowsStoryTo == Audience.Everyone || other.ShowsStoryTo == Audience.Known && isFriend) ? other.Story : "";
             if (story.Length > 0) RememberText(player, other, "histoire", story);
             player.Send(packet.Add(story));
         }

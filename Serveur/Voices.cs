@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading;
 using Microsoft.Extensions.Configuration;
 using SimsBabi.Core.Online;
 
@@ -44,7 +45,7 @@ namespace SimsBabi.Server
         {
             var claims = new Dictionary<string, object>
             {
-                ["iss"] = Issuer, ["exp"] = new DateTimeOffset(utcNow).ToUnixTimeSeconds() + LifeSeconds, ["vxa"] = action, ["vxi"] = ++passes, ["f"] = player
+                ["iss"] = Issuer, ["exp"] = new DateTimeOffset(utcNow).ToUnixTimeSeconds() + LifeSeconds, ["vxa"] = action, ["vxi"] = Interlocked.Increment(ref passes), ["f"] = player
             };
             if (room.Length > 0) claims["t"] = room;
             string signed = Encode(Encoding.UTF8.GetBytes("{}")) + "." + Encode(JsonSerializer.SerializeToUtf8Bytes(claims));
@@ -71,10 +72,15 @@ namespace SimsBabi.Server
         string RoomOf(Player player, out int meters)
         {
             meters = 0;
-            if (player.Call != null && player.Call.AnsweredAt > 0) return "appel-" + player.Call.VoiceId;
+            if (!MaySpeak(player.Account) || StaysHome(player.Account)) return "";
+            // Les deux villes ont les mêmes rues : jamais le même salon.
+            string town = Town == Town.Youth ? "jeunes-" : "";
+            if (player.Call != null && player.Call.AnsweredAt > 0) return $"{town}appel-{player.Call.VoiceId}";
             meters = Protocol.VoiceMeters;
             if (player.Instance != null)
             {
+                // Chez les jeunes, on ne se parle qu'entre amis : pas dans une rue ouverte à tous.
+                if (Town == Town.Youth) return "";
                 // Pas de barre dans un nom de salon.
                 string street = player.District.Area != null ? $"{player.District.Commune.Id.Replace('/', '.')}.{player.District.Block}" : player.District.Commune.Id;
                 return $"rue-{street}-{player.Instance.Number}";
@@ -83,8 +89,8 @@ namespace SimsBabi.Server
             if (player.Host == null && player.Account.World.VisitorCount == 0) return "";
             // Bloqué par quelqu'un de la maison : il ne l'entend plus et n'est plus entendu.
             foreach (Player other in Housemates(player))
-                if (other.Account.Blocked.Contains(player.Account.Id)) return "";
-            return "maison-" + host.Account.Id;
+                if (other.Account.Blocked.Contains(player.Account.Id) || Town == Town.Youth && !other.Account.Friends.Contains(player.Account.Id)) return "";
+            return $"{town}maison-" + host.Account.Id;
         }
 
         /// <summary>Dit au téléphone dans quel salon il peut entrer, quand ça change.</summary>

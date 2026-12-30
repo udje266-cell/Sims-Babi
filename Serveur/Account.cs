@@ -91,11 +91,26 @@ namespace SimsBabi.Server
         /// <summary>Adulte d'après sa date de naissance, demandée une seule fois. La date elle-même n'est jamais gardée. Sans réponse : pas adulte.</summary>
         public bool IsAdult { get; set; }
         public bool HasToldBirth { get; set; }
+
+        /// <summary>L'âge vérifié, et par qui (« google », « service », « essai »). Jamais la date ni la pièce.</summary>
+        public AgeState Age { get; set; }
+        public string AgeSource { get; set; } = "";
+
+        /// <summary>L'autre ville, pendant le passage et après ; où en est ce passage ; puis combien il y en a eu (voir Towns.cs).</summary>
+        public Town? Heading { get; set; }
+        public MoveStep Step { get; set; }
+        public int Moves { get; set; }
+
+        /// <summary>Tontines déjà soldées avec un membre qui s'en va, pour ne pas payer deux fois après une panne.</summary>
+        public HashSet<string> Squared { get; set; } = new HashSet<string>();
         public SaveData Life { get; set; }
 
         /// <summary>Partie en mémoire pendant que le joueur est connecté.</summary>
         internal World World;
     }
+
+    /// <summary>Settling : il règle ses affaires ici. Ready : prêt à partir, plus rien ne le change. Gone : il vit dans l'autre ville, il ne reste ici qu'une trace.</summary>
+    public enum MoveStep : byte { None, Settling, Ready, Gone }
 
     public sealed class Report
     {
@@ -111,11 +126,14 @@ namespace SimsBabi.Server
     /// <summary>Stockage. Des fichiers suffisent pour l'essai ; à remplacer par PostgreSQL avant l'ouverture au public.</summary>
     public interface IStore
     {
+        /// <summary>Même en passage vers l'autre ville, ou parti : à l'appelant de regarder Account.Step.</summary>
         Account FindByToken(string tokenHash);
+
+        /// <summary>Null pour un compte prêt à partir ou parti.</summary>
         Account Find(string id);
         Account FindByGoogle(string googleId);
 
-        /// <summary>Au démarrage : montre chaque compte une fois, sans tous les garder en mémoire.</summary>
+        /// <summary>Au démarrage : montre chaque compte une fois, traces comprises, sans tous les garder en mémoire.</summary>
         void Load(Action<Account> visit);
 
         /// <summary>Appelé souvent : libère un peu de la mémoire prise par les comptes dont personne ne se sert.</summary>

@@ -7,6 +7,7 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -62,16 +63,20 @@ namespace SimsBabi.Server
             public int Tries;
         }
 
-        readonly GameLoop loop;
+        /// <summary>Une boucle par ville : la page et le compte Google sont communs aux deux.</summary>
+        readonly GameLoop[] towns;
+
+        /// <summary>Une liaison ou une récupération à la fois : un compte Google ne se lie pas dans les deux villes au même instant.</summary>
+        readonly SemaphoreSlim turn = new SemaphoreSlim(1);
         readonly GoogleOptions options;
         readonly Func<DateTime> utcNow;
         readonly HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
         readonly ConcurrentDictionary<string, Request> bySecret = new ConcurrentDictionary<string, Request>();
         readonly ConcurrentDictionary<string, Request> byState = new ConcurrentDictionary<string, Request>();
 
-        public GoogleAccounts(GameLoop loop, GoogleOptions options, Func<DateTime> utcNow)
+        public GoogleAccounts(GameLoop[] towns, GoogleOptions options, Func<DateTime> utcNow)
         {
-            this.loop = loop;
+            this.towns = towns;
             this.options = options;
             this.utcNow = utcNow;
         }
@@ -119,7 +124,7 @@ namespace SimsBabi.Server
             string accountId = null;
             if (token.Length > 0)
             {
-                accountId = await loop.Ask(() => loop.Game.FindByToken(token)?.Id);
+                foreach (GameLoop town in towns) accountId ??= await town.Ask(() => town.Game.FindByToken(token)?.Id);
                 if (accountId == null)
                 {
                     await Answer(context, 403, "Compte introuvable sur ce serveur.");
@@ -251,14 +256,47 @@ namespace SimsBabi.Server
                 return;
             }
 
-            if (request.AccountId != null)
+            await turn.WaitAsync();
+            try
             {
-                string problem = await loop.Ask(() => loop.Game.LinkGoogle(request.AccountId, googleId));
-                await Answer(context, problem == null ? 200 : 409, problem ?? "");
-                return;
+                if (request.AccountId != null)
+                {
+                    string problem = await Link(request.AccountId, googleId);
+                    await Answer(context, problem == null ? 200 : 409, problem ?? "");
+                    return;
+                }
+                string token = await Recover(googleId);
+                await Answer(context, token != null ? 200 : 404, token ?? "Aucun personnage n'est lié à ce compte Google.");
             }
-            string token = await loop.Ask(() => loop.Game.Recover(googleId));
-            await Answer(context, token != null ? 200 : 404, token ?? "Aucun personnage n'est lié à ce compte Google.");
+            finally { turn.Release(); }
+        }
+
+        async Task<string> Link(string accountId, string googleId)
+        {
+            GameLoop home = null;
+            foreach (GameLoop town in towns)
+            {
+                string owner = await town.Ask(() => town.Game.OwnerOfGoogle(googleId));
+                if (owner != null && owner != accountId) return "Ce compte Google est déjà lié à un autre personnage.";
+                if (await town.Ask(() => town.Game.Owns(accountId))) home = town;
+            }
+            // Parti entre-temps : LinkGoogle le dit.
+            home ??= towns[0];
+            return await home.Ask(() => home.Game.LinkGoogle(accountId, googleId));
+        }
+
+        async Task<string> Recover(string googleId)
+        {
+            foreach (GameLoop town in towns)
+            {
+                string token = await town.Ask(() => town.Game.Recover(googleId));
+                if (token == null) continue;
+                string id = await town.Ask(() => town.Game.OwnerOfGoogle(googleId));
+                foreach (GameLoop other in towns)
+                    if (other != town) await other.Ask(() => { other.Game.Follow(id, token); return true; });
+                return token;
+            }
+            return null;
         }
 
         static Task Page(HttpContext context, string title, string text)

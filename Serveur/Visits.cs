@@ -30,7 +30,7 @@ namespace SimsBabi.Server
             Player host = players.GetValueOrDefault(id);
             if (host != null && player.Host == host) return;
             string problem = player.IsChased ? "Pas maintenant : la police te suit"
-                : host == null || !host.IsConnected || !isInvited && friend.ShowsStateTo == Audience.Nobody && friend.World.Household.FlatmateId != me.Id ? $"{friend.Name} n'est pas là, sa porte est fermée"
+                : host == null || !host.IsConnected || StaysHome(friend) || !isInvited && friend.ShowsStateTo == Audience.Nobody && friend.World.Household.FlatmateId != me.Id ? $"{friend.Name} n'est pas là, sa porte est fermée"
                 : friend.World.WhyCannotVisit(me.Id);
             // Deux joueurs dont l'un a bloqué l'autre ne se retrouvent pas dans la même pièce ; on ne dit pas pourquoi.
             if (problem == null && Housemates(host).Exists(other => !CanSee(player, other))) problem = $"Il y a déjà trop de monde chez {friend.Name}";

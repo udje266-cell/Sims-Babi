@@ -49,7 +49,14 @@ namespace SimsBabi.Server
         }
 
         string FileOf(string id) => Path.Combine(folder, id + ".json");
-        static Account Read(string file) => JsonSerializer.Deserialize<Account>(File.ReadAllBytes(file), Options);
+
+        /// <summary>D'une ville à l'autre, un compte passe tel qu'il s'écrit.</summary>
+        public static byte[] Pack(Account account) => account.Step != MoveStep.Gone ? JsonSerializer.SerializeToUtf8Bytes(account, Options)
+            // Parti : de quoi envoyer son téléphone au bon endroit, rien d'autre. Sans Options, qui sautent les propriétés en lecture seule.
+            : JsonSerializer.SerializeToUtf8Bytes(new { account.Id, account.TokenHash, account.Heading, account.Step, account.Moves });
+
+        public static Account Unpack(byte[] data) => JsonSerializer.Deserialize<Account>(data, Options);
+        static Account Read(string file) => Unpack(File.ReadAllBytes(file));
 
         /// <summary>Lit chaque compte une fois, sans le garder. Les fichiers se lisent à plusieurs, visit s'appelle un par un.</summary>
         public void Load(Action<Account> visit)
@@ -72,6 +79,7 @@ namespace SimsBabi.Server
             if (!byId.TryGetValue(account.Id, out Entry entry)) byId.Add(account.Id, entry = new Entry());
             // Après une récupération, l'ancien secret ne doit plus ouvrir le compte.
             if (entry.TokenHash != null && entry.TokenHash != account.TokenHash) byToken.Remove(entry.TokenHash);
+            if (entry.GoogleId != null && entry.GoogleId != account.GoogleId) byGoogle.Remove(entry.GoogleId);
             entry.TokenHash = account.TokenHash;
             entry.GoogleId = account.GoogleId;
             byToken[account.TokenHash] = account.Id;
@@ -82,18 +90,23 @@ namespace SimsBabi.Server
         public Account FindByToken(string tokenHash)
         {
             Prepare();
-            return Find(byToken.GetValueOrDefault(tokenHash));
+            return Get(byToken.GetValueOrDefault(tokenHash));
         }
 
         public Account FindByGoogle(string googleId)
         {
             Prepare();
-            return Find(byGoogle.GetValueOrDefault(googleId));
+            return Get(byGoogle.GetValueOrDefault(googleId));
         }
 
         public Account Find(string id)
         {
             Prepare();
+            return Get(id) is { Step: < MoveStep.Ready } account ? account : null;
+        }
+
+        Account Get(string id)
+        {
             if (id == null || !byId.TryGetValue(id, out Entry entry)) return null;
             if (entry.Account == null) Wake(id, entry, entry.Last != null && entry.Last.TryGetTarget(out Account held) ? held : Read(FileOf(id)));
             entry.UsedAt = clock();
@@ -110,10 +123,12 @@ namespace SimsBabi.Server
         public void Save(Account account)
         {
             Prepare();
+            // Celui qui tiendrait encore l'ancien objet ne ramène pas le compte.
+            if (account.Step == MoveStep.Gone) account = new Account { Id = account.Id, TokenHash = account.TokenHash, Heading = account.Heading, Step = MoveStep.Gone, Moves = account.Moves };
             Entry entry = Index(account);
             if (entry.Account != account) Wake(account.Id, entry, account);
             entry.UsedAt = clock();
-            Write(account.Id, JsonSerializer.SerializeToUtf8Bytes(account, Options));
+            Write(account.Id, Pack(account));
         }
 
         void Write(string id, byte[] data)
@@ -137,7 +152,7 @@ namespace SimsBabi.Server
                     resting.Enqueue(id);
                     continue;
                 }
-                byte[] data = JsonSerializer.SerializeToUtf8Bytes(entry.Account, Options);
+                byte[] data = Pack(entry.Account);
                 string file = FileOf(id);
                 if (!File.Exists(file) || !data.AsSpan().SequenceEqual(File.ReadAllBytes(file))) Write(id, data);
                 entry.Last = new WeakReference<Account>(entry.Account);

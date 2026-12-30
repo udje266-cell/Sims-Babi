@@ -176,7 +176,7 @@ namespace SimsBabi.Server
         void SendText(Player player, string id, string text)
         {
             Account friend = FriendWithPhone(player, id);
-            if (friend == null || !IsCalm(player)) return;
+            if (friend == null || !MaySay(player, text) || !IsCalm(player)) return;
             string clean = Prepare(text);
             if (clean.Length == 0) return;
             if (!player.Account.World.Phone.Use(Usage.Message, SimOf(friend).operatorId))
@@ -206,7 +206,8 @@ namespace SimsBabi.Server
 
             player.Send(new PacketWriter(ServerMessage.Text).Add(friend.Id).Add(sent));
             Player online = players.GetValueOrDefault(friend.Id);
-            if (online == null) return;
+            // Gardé pour plus tard s'il n'a pas encore le droit de lire.
+            if (online == null || StaysHome(friend)) return;
             online.Send(new PacketWriter(ServerMessage.Text).Add(player.Account.Id).Add(received));
             online.HeardMessages.Enqueue($"{player.Account.Id} {player.Account.Name} (privé) : {text}");
             if (online.HeardMessages.Count > HeardMessagesKept) online.HeardMessages.Dequeue();
@@ -245,7 +246,7 @@ namespace SimsBabi.Server
                 return;
             }
             Player callee = players.GetValueOrDefault(id);
-            if (callee == null || !callee.IsConnected || callee.Account.World.Law.IsJailed)
+            if (callee == null || !callee.IsConnected || callee.Account.World.Law.IsJailed || StaysHome(friend))
             {
                 player.Notify($"{friend.Name} est injoignable. Rien n'est débité.");
                 Miss(player.Account, friend);
@@ -286,7 +287,7 @@ namespace SimsBabi.Server
         void SayInCall(Player player, string text)
         {
             Call call = player.Call;
-            if (call == null || call.AnsweredAt == 0 || !IsCalm(player)) return;
+            if (call == null || call.AnsweredAt == 0 || !MaySay(player, text) || !IsCalm(player)) return;
             string clean = Prepare(text);
             if (clean.Length == 0) return;
             player.Send(new PacketWriter(ServerMessage.CallText).Add((byte)1).Add(clean));
