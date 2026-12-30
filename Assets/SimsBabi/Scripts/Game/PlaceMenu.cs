@@ -53,8 +53,12 @@ namespace SimsBabi.Game
             StreetPlace found = null;
             RemotePlayer me = client.Me;
             if (Time.time > quietUntil && me != null && me.Seat == RemotePlayer.NoSeat && me.Doing == 0 && !me.Walk.At(client.Now, out MapPoint position, out _))
-                found = StreetMap.Of(client.StreetCommuneId).NearestUse(position, NearMeters);
-            if (found != null && !IsForMe(found)) found = null;
+            {
+                // La tâche demandée passe avant le poste, souvent tout près.
+                StreetMap map = StreetMap.Of(client.StreetCommuneId);
+                if (client.MyShift.IsOn && client.MyShift.Task != null) found = map.NearestUse(position, NearMeters, place => place.Task == client.MyShift.Task);
+                found ??= map.NearestUse(position, NearMeters, IsForMe);
+            }
             // Pas de prison dans cette ville : rien à y visiter.
             if (found != null && found.Use == PlaceUse.VisitPrison && client.Town == Town.Youth) found = null;
             if (found != near)
@@ -103,9 +107,13 @@ namespace SimsBabi.Game
         /// <summary>Le magasin où l'on se trouve.</summary>
         Shop Here => Shop.InPlan(client.StreetCommuneId);
 
+        string iconName;
+
         void Describe(string text, string picture)
         {
+            if (label.text == text && iconName == picture) return;
             label.text = text;
+            iconName = picture;
             Ui.Fit(label);
             // La pastille épouse son texte.
             float width = Mathf.Clamp(label.preferredWidth + 104f, 190f, 330f);

@@ -782,6 +782,8 @@ namespace SimsBabi.Core
             Job = null;
             JobLevel = 1;
             DaysWorked = 0;
+            // La prime du jour est celle de l'ancien métier. TasksDone reste : on ne refait pas sa part.
+            workBonus = 0;
         }
 
         /// <summary>Salaire mensuel d'un métier : l'échelon, puis le plus haut diplôme du joueur, ou celui que le métier demande.</summary>

@@ -35,13 +35,17 @@ namespace SimsBabi.Game
             pill = DutyHud.Pill(parent, PillBottom, PillWidth, 0f, "vetement", () => client.Do(ActionKind.WearUniform, "", client.MyShift.WearsUniform ? 0 : 1), out pillText, out _);
         }
 
+        /// <summary>Ce qui est déjà écrit, pour ne rien refaire à chaque image.</summary>
+        ShiftState shown;
+        int shownMeters;
+
         /// <param name="isOnFoot">Dans la rue ou dans un bâtiment, à pied, rien d'ouvert.</param>
         public void Tick(bool isOnFoot, Camera view, float labelScale)
         {
             ShiftState shift = client.MyShift;
             Job job = client.World?.Job;
             // Policiers et soignants ont déjà leur bouton de service, qui met la tenue. À son poste, on la porte d'office.
-            bool hasPill = isOnFoot && !shift.IsOn && (shift.WearsUniform || Duty.Of(job) == DutyKind.None && Workplace.UniformOf(job) != Uniform.None);
+            bool hasPill = isOnFoot && !shift.IsOn && Duty.Of(job) == DutyKind.None && Workplace.UniformOf(job) != Uniform.None;
             if (pill.gameObject.activeSelf != hasPill) pill.gameObject.SetActive(hasPill);
             if (hasPill) pillText.text = shift.WearsUniform ? "Enlever ma tenue" : "Mettre ma tenue";
 
@@ -58,9 +62,15 @@ namespace SimsBabi.Game
             bool isBusy = me != null && me.Doing != 0, isMarked = goal != null && !isBusy && meters > NearMeters;
             if (isShown)
             {
-                title.text = shift.Task == null ? "Ta part du jour est faite" : shift.Task.Name;
-                detail.text = isBusy ? "En cours…" : isMarked ? $"À {Mathf.RoundToInt(meters)} m, {Progress(shift)}" : Progress(shift);
-                icon.sprite = Ui.Sprite("Icones/" + (shift.Task?.Icon ?? "ok"));
+                int now = isBusy ? -2 : isMarked ? Mathf.RoundToInt(meters) : -1;
+                if (shown != shift || shownMeters != now)
+                {
+                    shown = shift;
+                    shownMeters = now;
+                    title.text = shift.Task == null ? "Ta part du jour est faite" : shift.Task.Name;
+                    detail.text = isBusy ? "En cours…" : isMarked ? $"À {now} m, {Progress(shift)}" : Progress(shift);
+                    icon.sprite = Ui.Sprite("Icones/" + (shift.Task?.Icon ?? "ok"));
+                }
             }
             if (mark.gameObject.activeSelf != isMarked) mark.gameObject.SetActive(isMarked);
             if (!isMarked) return;

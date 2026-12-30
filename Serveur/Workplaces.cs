@@ -98,7 +98,7 @@ namespace SimsBabi.Server
         void WearUniform(Player player, bool wantsIt)
         {
             if (wantsIt && Workplace.UniformOf(player.Account.World.Job) == Uniform.None) player.Notify("Ton métier n'a pas de tenue.");
-            else player.WearsUniform = wantsIt;
+            else player.WearsUniform = wantsIt && Duty.Of(player.Account.World.Job) == DutyKind.None;
             SendShift(player);
         }
 
@@ -109,7 +109,7 @@ namespace SimsBabi.Server
             foreach (Player player in players.Values)
             {
                 World world = player.Account.World;
-                if (player.WearsUniform && Workplace.UniformOf(world.Job) == Uniform.None) player.WearsUniform = false;
+                if (player.WearsUniform && (Workplace.UniformOf(world.Job) == Uniform.None || Duty.Of(world.Job) != DutyKind.None)) player.WearsUniform = false;
                 if (player.Instance != null && player.ShownUniform != UniformOf(player))
                 {
                     player.ShownUniform = UniformOf(player);

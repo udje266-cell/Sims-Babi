@@ -88,6 +88,18 @@ namespace SimsBabi.Server.Tests
         }
 
         [Test]
+        public void Work_TheBonusDoesNotFollowToANewJob()
+        {
+            Phone awa = InTownHall("Awa", "etat_civil");
+            StandAt(awa, place => place.Use == PlaceUse.Post);
+            Do(awa, ActionKind.TakePost, "", 1);
+            DoOneTask(awa);
+            awa.World.QuitJob();
+            Assert.That(awa.World.Save().workBonus, Is.Zero);
+            Assert.That(awa.World.TasksDone, Is.EqualTo(1), "sa part du jour ne se refait pas");
+        }
+
+        [Test]
         public void Work_TheBonusSurvivesAReconnection()
         {
             Phone awa = InTownHall("Awa", "etat_civil");
