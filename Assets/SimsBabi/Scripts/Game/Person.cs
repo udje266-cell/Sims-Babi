@@ -18,6 +18,8 @@ namespace SimsBabi.Game
         const float Height = 1.9f;
         const float NearDistance = 9f, FarDistance = 22f;
         const float SkinPush = 0.006f, ClothPush = 0.012f;
+        // De loin, les manches n'ont plus que quelques triangles : la peau rentre davantage.
+        const float FarSkinPush = 0.018f;
         const float FarHairCutoff = 0.2f;
         const string HairSheet = "Personnage/poils";
         static readonly Color BrowColor = new Color(0.1f, 0.08f, 0.075f);
@@ -46,7 +48,9 @@ namespace SimsBabi.Game
         Shapes shapes;
         // Jusqu'à 1,50 m, on touche le siège ; au-delà, on descend de 1,8 mm par centimètre.
         const float LowSeated = 150f, TallDrop = 0.0018f;
-        float restFoot, seatDrop, height;
+        static readonly string[] Sides = { "Left", "Right" };
+        readonly Dictionary<string, Quaternion> flatFeet = new Dictionary<string, Quaternion>();
+        float restFoot, seatDrop, height, standingFoot, planted;
         Vector3 standing;
         Child child;
         bool isInUniform;
@@ -146,6 +150,8 @@ namespace SimsBabi.Game
             root.localPosition += Vector3.up * ((restFoot - sole) * root.localScale.y - FootHeight());
             standing = root.localPosition;
             height = look.Height;
+            standingFoot = FootHeight();
+            foreach (string side in Sides) flatFeet[side] = Quaternion.Inverse(transform.rotation) * bones[side + "Foot"].rotation;
         }
 
         /// <summary>Assis, les jambes ne portent plus le corps : sans cela, des jambes plus longues le feraient flotter au-dessus du siège.</summary>
@@ -158,6 +164,39 @@ namespace SimsBabi.Game
             float scale = transform.lossyScale.y;
             float tall = Mathf.Max(0f, height * scale - LowSeated) * TallDrop / scale;
             bones["Position"].localPosition = standing + Vector3.down * (seatDrop * (seat + saddle) + tall * seat);
+            planted = HasFloor ? seat : 0f;
+        }
+
+        /// <summary>Faux en voiture : le plancher n'est pas à la hauteur du sol.</summary>
+        public bool HasFloor { get; set; } = true;
+
+        /// <summary>Après l'animation : assis, les deux semelles se posent à plat, quelle que soit la taille.</summary>
+        void LateUpdate()
+        {
+            if (planted > 0f && IsRefined) PlantFeet(planted);
+        }
+
+        void PlantFeet(float share)
+        {
+            Vector3 up = transform.up;
+            foreach (string side in Sides)
+            {
+                Transform thigh = bones[side + "UpLeg"], shin = bones[side + "Leg"], foot = bones[side + "Foot"], toes = bones[side + "ToeBase"];
+                Vector3 hip = thigh.position, knee = shin.position, ankle = foot.position;
+                float level = Vector3.Dot(ankle - transform.position, up);
+                Vector3 way = ankle + up * ((standingFoot * transform.lossyScale.y - level) * share) - hip;
+                Quaternion flat = transform.rotation * flatFeet[side];
+                Quaternion turned = Quaternion.Slerp(foot.rotation, flat, share);
+
+                float upper = (knee - hip).magnitude, lower = (ankle - knee).magnitude, far = Mathf.Min(way.magnitude, (upper + lower) * 0.995f);
+                way.Normalize();
+                float along = (upper * upper - lower * lower + far * far) / (2f * far);
+                Vector3 bend = Vector3.ProjectOnPlane(knee - hip, way).normalized * Mathf.Sqrt(Mathf.Max(0f, upper * upper - along * along));
+                thigh.rotation = Quaternion.FromToRotation(knee - hip, way * along + bend) * thigh.rotation;
+                shin.rotation = Quaternion.FromToRotation(foot.position - shin.position, hip + way * far - shin.position) * shin.rotation;
+                foot.rotation = turned;
+                toes.localRotation = Quaternion.Slerp(toes.localRotation, rest[toes].Rotation, share);
+            }
         }
 
         /// <summary>Le nouveau style, à l'essai : les enfants gardent l'ancien.</summary>
@@ -275,7 +314,7 @@ namespace SimsBabi.Game
                         if (copied[v] == 0)
                         {
                             // Au bord du tissu, la peau rentre un peu pour ne pas le traverser.
-                            float push = IsCovered(covered, v) ? isSkin ? SkinPush : ClothPush : 0f;
+                            float push = IsCovered(covered, v) ? !isSkin ? ClothPush : IsRefined && level >= Far ? FarSkinPush : SkinPush : 0f;
                             vertices.Add(positions[v] - partNormals[v] * push);
                             normals.Add(partNormals[v]);
                             uvs.Add(part.Uvs[v]);

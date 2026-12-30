@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using SimsBabi.Core;
 using SimsBabi.Core.Online;
 using UnityEngine;
 using UnityEngine.Animations;
@@ -10,6 +11,8 @@ namespace SimsBabi.Game
     public sealed class ClipPlayer
     {
         const float FadePerSecond = 5f;
+        // Mesuré sur le geste « Run » : vitesse du pied au sol pour un corps à la taille du modèle.
+        const float RunPace = 4.36f, WalkLimit = 2.2f, WalkRate = 1.25f;
 
         readonly List<string> names = new List<string>();
         PlayableGraph graph;
@@ -19,6 +22,12 @@ namespace SimsBabi.Game
         readonly Person person;
 
         public Transform Body { get; }
+
+        /// <summary>Faux dans une voiture, dont le plancher n'est pas à la hauteur du sol.</summary>
+        public bool HasFloor
+        {
+            set { if (person != null) person.HasFloor = value; }
+        }
 
         public ClipPlayer(GameObject body, string resource)
         {
@@ -48,6 +57,15 @@ namespace SimsBabi.Game
             int index = names.IndexOf(clip);
             if (index >= 0) current = index;
             mixer.SetSpeed(speed);
+        }
+
+        /// <summary>Avance à cette allure : il marche, ou il court au-delà d'un pas vif. Les pieds suivent le sol, quelle que soit la taille.</summary>
+        /// <param name="speed">En mètres par seconde.</param>
+        /// <param name="tallness">Taille, en centimètres.</param>
+        public void Move(float speed, float tallness)
+        {
+            if (speed > WalkLimit && names.Contains("Run")) Play("Run", speed / (RunPace * tallness / BodyMeasures.ModelHeight));
+            else Play("Walk", WalkRate * speed / Walk.MetersPerSecond);
         }
 
         /// <summary>À appeler à chaque image pour faire avancer le fondu.</summary>

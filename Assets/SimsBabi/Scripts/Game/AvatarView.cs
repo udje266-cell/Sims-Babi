@@ -119,6 +119,7 @@ namespace SimsBabi.Game
                     // Sur une moto, on penche avec elle ; le modèle, lui, regarde vers l'arrière.
                     transform.rotation = isMoto ? cushion.rotation * Quaternion.Euler(0f, 180f, 0f) : car.transform.rotation * Quaternion.Euler(car.Car.Model.IsLow ? -LowRecline : 0f, 0f, 0f);
                     transform.position = cushion.position - transform.up * (CushionHeight * fit + (Player.CarSeat > 1 ? RearDrop : 0f));
+                    player.HasFloor = false;
                     player.Play(isMoto ? "Ride" : "Sit");
                     player.Tick(Time.deltaTime);
                 }
@@ -155,7 +156,9 @@ namespace SimsBabi.Game
             if (direction.X != 0f || direction.Y != 0f)
                 transform.localRotation = Quaternion.Slerp(transform.localRotation,
                     Quaternion.LookRotation(new Vector3(direction.X, 0f, direction.Y)), 1f - Mathf.Exp(-10f * Time.deltaTime));
-            player.Play(walking ? "Walk" : isSeated ? "Sit" : activity != null && activity.IsWork ? "Clap" : "Idle", walking ? 1.25f : 1f);
+            player.HasFloor = true;
+            if (walking) player.Move(Player.Walk.Speed, Player.Look.Height);
+            else player.Play(isSeated ? "Sit" : activity != null && activity.IsWork ? "Clap" : "Idle");
             player.Tick(Time.deltaTime);
 
             ShowLabels(view, labelScale, isSeated ? SeatedLabelHeight : LabelHeight);

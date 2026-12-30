@@ -1,5 +1,5 @@
-"""Écrit un geste « Run » (courir) dans une copie des squelettes du jeu, pour essayer le corps et les vêtements en pleine foulée.
-Usage : python3 course.py <dossier de sortie>. Le jeu ne s'en sert pas encore : un joueur poursuivi marche vite."""
+"""Ajoute aux squelettes du jeu le geste « Run » (courir), pris par un joueur poursuivi ou un policier pressé.
+À lancer après fabrique.py et moto.py ; il se remplace lui-même. Un dossier en argument : écrit là au lieu du jeu."""
 import json
 import os
 import struct
@@ -81,7 +81,7 @@ def ecrit(chemin, sortie):
                 v[k] *= np.sign(v[k] @ v[k - 1]) or 1
         a['samplers'].append(dict(input=temps, output=store(v, 'VEC4' if genre == 'rotation' else 'VEC3')))
         a['channels'].append(dict(sampler=len(a['samplers']) - 1, target=dict(node=n, path=genre)))
-    m['animations'].append(a)
+    m['animations'] = [x for x in m['animations'] if x['name'] != 'Run'] + [a]
     data.extend(b'\0' * (-len(data) % 4))
     m['buffers'][0]['byteLength'] = len(data)
     texte = json.dumps(m, separators=(',', ':')).encode()
@@ -95,5 +95,5 @@ def ecrit(chemin, sortie):
 if __name__ == '__main__':
     for sexe in 'fh':
         nom = f'personnage_{sexe}.glb'
-        ecrit(os.path.join(FOLDER, nom), os.path.join(sys.argv[1], nom))
+        ecrit(os.path.join(FOLDER, nom), os.path.join(sys.argv[1] if len(sys.argv) > 1 else FOLDER, nom))
         print(nom, 'Run')

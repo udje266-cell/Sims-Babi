@@ -40,8 +40,8 @@ namespace SimsBabi.Game
         /// <summary>Vrai si ce vêtement a déjà sa version à vrais plis.</summary>
         public static bool Has(string cloth) => Resources.Load<Texture2D>("Textures/" + cloth + "_relief") != null;
 
-        /// <summary>Une chemise porte un vrai col, posé par-dessus.</summary>
-        public static bool HasCollar(string cloth) => cloth == "Personnage/h_haut_8";
+        /// <summary>Une chemise ou un polo porte un vrai col, posé par-dessus.</summary>
+        public static bool HasCollar(string cloth) => cloth == "Personnage/h_haut_8" || cloth == "Personnage/h_haut_9";
 
         /// <summary>Tête moins grosse, jambes un peu plus longues ; épaules un peu plus larges pour un homme, plus fines pour une femme.</summary>
         /// <returns>De combien descendre le corps une fois assis, pour que les pieds touchent encore le sol.</returns>

@@ -4,7 +4,7 @@ import numpy as np
 from PIL import Image,ImageFilter
 from perso import slot,U
 N=512
-def raster(s,n=N,etage=0):
+def raster(s,n=N,etage=0,e=-.12):
     """Pour chaque point de la texture : la place du tissu sur le corps au repos (x, y en haut, z devant) et sa normale."""
     P=np.zeros((n,n,6),np.float32);m=np.zeros((n,n),bool);V=np.c_[s.v[:,0],s.v[:,2],-s.v[:,1],s.n[:,0],s.n[:,2],-s.n[:,1]];uv=s.uv%1.0001*[1,-1]*n+[0,n]
     for t in s.lod(etage):
@@ -12,7 +12,7 @@ def raster(s,n=N,etage=0):
         if abs(d)<1e-9: continue
         x0,y0=np.maximum(np.floor(np.minimum(np.minimum(a,b),c)).astype(int)-1,0);x1,y1=np.minimum(np.ceil(np.maximum(np.maximum(a,b),c)).astype(int)+2,n)
         if x1<=x0 or y1<=y0 or x1-x0>n*.7: continue
-        X,Y=np.meshgrid(np.arange(x0,x1)+.5,np.arange(y0,y1)+.5);v=((X-a[0])*(c[1]-a[1])-(c[0]-a[0])*(Y-a[1]))/d;w=((b[0]-a[0])*(Y-a[1])-(X-a[0])*(b[1]-a[1]))/d;u=1-v-w;e=-.12;ok=(u>=e)&(v>=e)&(w>=e)
+        X,Y=np.meshgrid(np.arange(x0,x1)+.5,np.arange(y0,y1)+.5);v=((X-a[0])*(c[1]-a[1])-(c[0]-a[0])*(Y-a[1]))/d;w=((b[0]-a[0])*(Y-a[1])-(X-a[0])*(b[1]-a[1]))/d;u=1-v-w;ok=(u>=e)&(v>=e)&(w>=e)
         P[y0:y1,x0:x1][ok]=(u[...,None]*V[t[0]]+v[...,None]*V[t[1]]+w[...,None]*V[t[2]])[ok];m[y0:y1,x0:x1]|=ok
     return P,m
 def flou(a,r):

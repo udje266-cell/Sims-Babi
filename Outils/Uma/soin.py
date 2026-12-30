@@ -3,7 +3,7 @@
 Usage : UMA=<dossier d'UMA> python3 soin.py [dossier de sortie]
 Écrit peau_soin_f.png et peau_soin_h.png (couleur, et brillance dans l'alpha), puis pour chaque vêtement de TENUES une couleur et un relief.
 """
-import os, sys
+import os, shutil, sys
 import numpy as np
 from PIL import Image, ImageFilter
 import tissus
@@ -154,6 +154,13 @@ def creux(P, genre):
     dx, dy = ax - .01, y - .96
     h += .0040 * np.exp(-(np.hypot(dx, dy) / .13) ** 2) * np.clip((np.hypot(dx, dy) - .025) / .05, 0, 1) * sillons(np.arctan2(dy, dx) * .13, ax, .030, 41)
     h += .0022 * sillons(x + .1 * z, y, .06, 43)
+    if genre == 'jogging':
+        # Tissu épais : des plis plus gros et plus mous, qui s'accumulent sur la cheville.
+        h = h * .8 + .0050 * np.exp(-((y - .20) / .10) ** 2) * sillons(y, x, .050, 47) + .0030 * sillons(y * .5 + ax, z, .07, 53)
+    if genre == 'short':
+        h += .0060 * np.clip((.80 - y) / .20, 0, 1) * sillons(np.arctan2(x - np.sign(x) * .11, z) * .09, y, .045, 59)
+    if genre != 'pantalon':
+        return h
     devant = P[..., 5] > 0
     h += .0050 * np.exp(-np.abs(ax - .105 - .02 * np.clip(.9 - y, 0, 1)) / .008) * devant * (y < .98)
     return h
@@ -202,16 +209,6 @@ def chemise_h():
     m = m.copy(); m[:40, :40] = True; f = f.copy(); f[:40, :40] = 1
     nx[:40, :40] = ny[:40, :40] = 0
     ecrit('h_haut_8', np.dstack([v * f] * 3), m, nx, ny, f)
-
-
-def pantalon_h():
-    P, m, h, nx, ny, f = relief('male_sportpants_grey', 'pantalon')
-    v = np.full(P.shape[:2], .86) * trame(P, .06)
-    x, y = P[..., 0], P[..., 1]
-    v -= .20 * trait(y - y[m].max() + .045, .003)
-    poche = (P[..., 5] > .1) * trait((np.abs(x) - .155) * .9 + (y - 1.0) * .35, .003) * (np.abs(y - 1.0) < .07)
-    v -= .25 * poche
-    ecrit('h_bas_6', np.dstack([v * f] * 3), m, nx, ny, f)
 
 
 def robe_f():
@@ -631,7 +628,11 @@ def pantalon(a):
         v[J, 0], v[J, 2] = c[:, 0] + dedans[:, 0], c[:, 1] + dedans[:, 1]
     m.v = v
     masques = [(n, k[:len(jeu.morceau(sexe + '/corps')['v'])] if n == 'corps' else np.r_[k[:len(v)], np.zeros(sum(len(o.v) for o in ourlets), bool)]) for n, k in avant['masques'].items()]
-    return fb.ecrit(fb.colle([m] + ourlets, nom), dossier(sexe + '/' + nom), masques)
+    r = fb.ecrit(fb.colle([m] + ourlets, nom), dossier(sexe + '/' + nom), masques)
+    if nom == 'male_sportpants_grey':
+        # Le pantalon simple prend cette coupe : le sien, froncé à la cheville, se déchire quand on le fait tomber droit.
+        shutil.copyfile(dossier('h/' + nom), dossier('h/male_sportpants_alt_black'))
+    return r
 
 
 def afro(nom):
@@ -820,5 +821,5 @@ if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     from concurrent.futures import ProcessPoolExecutor
     with ProcessPoolExecutor(3, max_tasks_per_child=1) as x:
-        for r in [x.submit(f, *a) for f, *a in ((peau, 'f'), (peau, 'h'), (chemise_h,), (pantalon_h,), (robe_f,), (col,), (mains, 'f'), (mains, 'h'), (afro, 'afro'), (afro, 'afro_court'), *((coque, n) for n in COQUES), (poils,), (soulier, ('h', 'male_shoe_low_white.001')), (soulier, ('f', 'shoe_low_white')), (pantalon, ('h', 'male_sportpants_grey', 'male_shoe_low_white.001')), (pantalon, ('h', 'male_sportpants_alt_black', 'male_shoe_low_white.001')), (pantalon, ('f', 'sportwear_pants_granit', 'shoe_low_white')))]:
+        for r in [x.submit(f, *a) for f, *a in ((peau, 'f'), (peau, 'h'), (chemise_h,), (robe_f,), (col,), (mains, 'f'), (mains, 'h'), (afro, 'afro'), (afro, 'afro_court'), *((coque, n) for n in COQUES), (poils,), (soulier, ('h', 'male_shoe_low_white.001')), (soulier, ('f', 'shoe_low_white')), (pantalon, ('h', 'male_sportpants_grey', 'male_shoe_low_white.001')), (pantalon, ('f', 'sportwear_pants_granit', 'shoe_low_white')))]:
             r.result()
