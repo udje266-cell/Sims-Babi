@@ -489,6 +489,39 @@ namespace SimsBabi.Server.Tests
             Assert.That(Search(aya, "koffi").Found.Single().Code, Is.EqualTo(code));
         }
 
+        /// <summary>Ce que l'écran social reçoit, ami par ami.</summary>
+        Dictionary<string, FriendDetail> Details(Phone phone)
+        {
+            Do(phone, ActionKind.SeeFriends);
+            PacketReader packet = phone.All(ServerMessage.FriendDetails).Last();
+            var details = new Dictionary<string, FriendDetail>();
+            for (int count = packet.Int(); count > 0; count--)
+            {
+                string id = packet.Text();
+                details.Add(id, new FriendDetail { Look = packet.Look(), Place = packet.Text() });
+            }
+            return details;
+        }
+
+        [Test]
+        public void SocialScreen_ShowsOnlyFriends_AndOnlyThePlaceTheyShare()
+        {
+            Phone aya = Join("Aya"), koffi = JoinStreet("Koffi"), awa = Join("Awa"), yao = Join("Yao");
+            Choose(koffi, PrivacySetting.Place, Audience.Nobody);
+            Befriend(aya, koffi);
+            Do(awa, ActionKind.AskFriend, aya.Id);
+            Do(aya, ActionKind.AskFriend, yao.Id);
+            Dictionary<string, FriendDetail> seen = Details(aya);
+            Assert.That(seen.Keys, Is.EquivalentTo(new[] { koffi.Id }), "ni celui qui demande, ni celui à qui l'on a demandé");
+            Assert.That(seen[koffi.Id].Place, Is.Empty);
+            Share(koffi);
+            Assert.That(Details(aya)[koffi.Id].Place, Does.Contain("Yopougon"));
+            Choose(koffi, PrivacySetting.State, Audience.Nobody);
+            Assert.That(Details(aya)[koffi.Id].Place, Is.Empty, "caché, il ne se trahit pas par son lieu");
+            Do(koffi, ActionKind.Block, aya.Id);
+            Assert.That(Details(aya), Is.Empty);
+        }
+
         [Test]
         public void Directory_AnswersFast_WithAHundredThousandPlayers()
         {

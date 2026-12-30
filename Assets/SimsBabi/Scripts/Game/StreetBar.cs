@@ -129,8 +129,7 @@ namespace SimsBabi.Game
             if (!isNarrow)
             {
                 Image frame = Ui.Box(card, new Rect(Pad, Pad, Face, Face), new Color(0.93f, 0.72f, 0.36f), "_rond");
-                frame.gameObject.AddComponent<Mask>();
-                photo = Ui.Place(Ui.Rect(frame.transform, "Visage"), new Rect(0f, 0f, Face, Face)).gameObject.AddComponent<RawImage>();
+                photo = Ui.Place(Ui.Rect(frame.transform, "Visage"), new Rect(0f, 0f, Face, Face)).gameObject.AddComponent<RoundPhoto>();
                 photo.raycastTarget = false;
                 ShowFace(face);
             }

@@ -63,6 +63,36 @@ namespace SimsBabi.Server.Tests
             }
         }
 
+        /// <summary>Une liste pleine dépasse la taille habituelle d'un paquet : elle doit arriver sans couper la connexion.</summary>
+        [Test]
+        public void TwoHundredFriends_ReachThePhone()
+        {
+            const int count = 200;
+            using OnlineClient aya = NewClient("Aya");
+            Until(() => aya.IsConnected && aya.Token.Length > 0 && aya.PlayerId != null, "connexion", aya);
+            string token = aya.Token, id = aya.PlayerId;
+            aya.Dispose();
+            Thread.Sleep(300);
+            Stop();
+            var store = new FileStore(folder);
+            Account me = store.Find(id);
+            for (int i = 0; i < count; i++)
+            {
+                var friend = new Account { Id = Guid.NewGuid().ToString("N"), Name = $"Kouassi Jean-Baptiste Ouattara Coulibaly {i}", TokenHash = Guid.NewGuid().ToString("N"), Look = new PlayerLook() };
+                friend.Friends.Add(id);
+                store.Save(friend);
+                me.Friends.Add(friend.Id);
+            }
+            store.Save(me);
+            Start();
+            using var phone = new OnlineClient($"ws://{Address}/jeu", token, "", new PlayerLook());
+            Until(() => phone.Friends.Count == count, "liste d'amis", phone);
+            phone.Do(ActionKind.SeeFriends);
+            Until(() => phone.DetailsVersion > 0, "écran social", phone);
+            foreach (Friend friend in phone.Friends) Assert.That(phone.DetailOf(friend.Id), Is.Not.Null);
+            Assert.That(phone.IsConnected);
+        }
+
         [Test]
         public void TwoClients_WalkTalk_AndRecoverFromCuts()
         {

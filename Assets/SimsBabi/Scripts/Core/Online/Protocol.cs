@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 38;
+        public const int Version = 39;
         /// <summary>Code public d'un joueur : six signes sans voyelle ni signe qui se confond avec un autre, écrits « BABI-7K3M9Q ».</summary>
         public const string CodePrefix = "BABI-", CodeSigns = "23456789BCDFGHJKMNPQRSTVWXZ";
         public const int CodeLength = 6;
@@ -339,6 +339,8 @@ namespace SimsBabi.Core.Online
         SeePlayer,
         /// <summary>Annule la demande d'amitié envoyée à Text ; puis les nouvelles de l'onglet « Demandes » sont vues.</summary>
         CancelRequest, SeeRequests,
+        /// <summary>L'écran social s'ouvre : visage et lieu de chaque ami.</summary>
+        SeeFriends,
     }
 
     /// <summary>Un geste du corps. Les joueurs s'adressent les deux premiers ; les voisins rient ou se ferment.</summary>
@@ -377,7 +379,9 @@ namespace SimsBabi.Core.Online
         /// <summary>La fiche d'un joueur (PlayerCard).</summary>
         Profile,
         /// <summary>Demandes d'amitié reçues, envoyées, puis acceptées par d'autres : trois listes de PlayerNote.</summary>
-        Requests }
+        Requests,
+        /// <summary>Visage et lieu de chaque ami, pour l'écran social.</summary>
+        FriendDetails }
 
     public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 
@@ -486,6 +490,15 @@ namespace SimsBabi.Core.Online
         public bool SharesPlace;
         public bool IsHere => State == FriendState.Online || State == FriendState.Away;
         public bool HasPhone => OperatorId.Length > 0;
+    }
+
+    /// <summary>Ce que l'écran social montre d'un ami en plus de la liste. Envoyé seulement quand l'écran est ouvert.</summary>
+    public sealed class FriendDetail
+    {
+        public PlayerLook Look;
+
+        /// <summary>Commune ou quartier ; vide si l'ami ne le montre pas ou n'est pas là.</summary>
+        public string Place = "";
     }
 
     /// <summary>Réponse à une recherche ; More = il y en a d'autres, à préciser.</summary>

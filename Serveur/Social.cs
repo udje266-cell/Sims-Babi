@@ -51,6 +51,7 @@ namespace SimsBabi.Server
                 case ActionKind.SeePlayer: SeePlayer(player, action.Text); return true;
                 case ActionKind.CancelRequest: CancelRequest(player, action.Text); return true;
                 case ActionKind.SeeRequests: SeeRequests(player); return true;
+                case ActionKind.SeeFriends: SeeFriends(player); return true;
                 default: return false;
             }
         }
@@ -191,6 +192,19 @@ namespace SimsBabi.Server
             Job job = isFriend ? other.World?.Job ?? Job.Find(other.Life?.jobId) : null;
             packet.Add(job == null || job.IsIllegal ? "" : job.Id);
             packet.Add((byte)((isFriend ? 1 : 0) | (IsWaitingFor(me, id) ? 2 : 0) | (TakesRequests(other, me) ? 4 : 0)));
+            player.Send(packet);
+        }
+
+        /// <summary>Le visage et le lieu de chaque ami. À part de la liste, qui part bien plus souvent.</summary>
+        void SeeFriends(Player player)
+        {
+            Account me = player.Account;
+            var packet = new PacketWriter(ServerMessage.FriendDetails).Add(me.Friends.Count);
+            foreach (string id in me.Friends)
+            {
+                Account other = store.Find(id);
+                packet.Add(id).Add(other.Look).Add(PlaceFor(me, other));
+            }
             player.Send(packet);
         }
 

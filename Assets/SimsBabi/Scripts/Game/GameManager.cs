@@ -285,6 +285,8 @@ namespace SimsBabi.Game
                     client.IsLinked = true;
                     overlay.Say("Ton compte est lié à Google.");
                 }), phone.Toggle, home.Perform);
+            homeHud.Social.OnOpen = streetHud.Social.OnOpen = phone.Close;
+            homeHud.Social.OnWrite = streetHud.Social.OnWrite = phone.Write;
             floors = new FloorPicker(screens);
             home.FurnitureTapped = homeHud.Open;
             hospital = new HospitalScreen(messages, client);
@@ -439,6 +441,12 @@ namespace SimsBabi.Game
             SyncCars();
             ShowEvents();
             phone.Tick(clock);
+            // Un appel arrive : le téléphone prend la place de l'écran social.
+            if (phone.IsOpen)
+            {
+                homeHud.Social.Close();
+                streetHud.Social.Close();
+            }
             TickVoice();
             if (tour != null) tour.Tick(gestures);
             else if (isInStreet) TickStreet(clock);

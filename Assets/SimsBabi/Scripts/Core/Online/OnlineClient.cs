@@ -278,6 +278,14 @@ namespace SimsBabi.Core.Online
             }
         }
 
+        Dictionary<string, FriendDetail> friendDetails = new Dictionary<string, FriendDetail>();
+
+        /// <summary>Augmente quand le serveur répond à SeeFriends.</summary>
+        public int DetailsVersion { get; private set; }
+
+        /// <summary>Visage et lieu d'un ami ; null tant que le serveur n'a pas répondu.</summary>
+        public FriendDetail DetailOf(string id) => friendDetails.TryGetValue(id, out FriendDetail detail) ? detail : null;
+
         public Friend FindFriend(string id)
         {
             foreach (Friend friend in Friends)
@@ -626,6 +634,16 @@ namespace SimsBabi.Core.Online
                     BlockedPlayers = blocked;
                     FriendsVersion++;
                     break;
+                case ServerMessage.FriendDetails:
+                    var details = new Dictionary<string, FriendDetail>();
+                    for (int count = packet.Int(); count > 0; count--)
+                    {
+                        string who = packet.Text();
+                        details[who] = new FriendDetail { Look = packet.Look(), Place = packet.Text() };
+                    }
+                    friendDetails = details;
+                    DetailsVersion++;
+                    break;
                 case ServerMessage.Requests:
                     Received = ReadNotes(packet);
                     Sent = ReadNotes(packet);
@@ -813,6 +831,8 @@ namespace SimsBabi.Core.Online
                         WebSocketReceiveResult part;
                         do
                         {
+                            // Deux cents amis ne tiennent pas dans la place de départ.
+                            if (length == buffer.Length) Array.Resize(ref buffer, buffer.Length * 2);
                             part = await socket.ReceiveAsync(new ArraySegment<byte>(buffer, length, buffer.Length - length), closing.Token);
                             length += part.Count;
                         } while (!part.EndOfMessage);

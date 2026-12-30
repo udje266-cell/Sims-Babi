@@ -359,7 +359,7 @@ namespace SimsBabi.Server
         static bool IsLight(ActionKind kind) => kind == ActionKind.Say || kind == ActionKind.WalkHome || kind == ActionKind.UseFurniture
             || kind == ActionKind.TalkTo || kind == ActionKind.CancelOrders || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.SayInCall || kind == ActionKind.AskVoice
             || kind == ActionKind.Board || kind == ActionKind.LeaveCar || kind == ActionKind.Honk || kind == ActionKind.MakeGesture || kind == ActionKind.TakeLift || kind == ActionKind.ReadNews
-            || kind == ActionKind.SearchPlayers || kind == ActionKind.SeePlayer;
+            || kind == ActionKind.SearchPlayers || kind == ActionKind.SeePlayer || kind == ActionKind.SeeFriends;
 
         void Move(Player player, MapPoint target)
         {

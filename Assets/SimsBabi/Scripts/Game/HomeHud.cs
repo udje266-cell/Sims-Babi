@@ -47,7 +47,10 @@ namespace SimsBabi.Game
         readonly WishList wishes;
         readonly Purse purse;
         readonly WantedStars stars;
-        readonly FriendsPanel friends;
+        readonly DoorPanel door;
+
+        /// <summary>Amis, demandes et messages.</summary>
+        public SocialScreen Social { get; }
         readonly BagPanel bag;
         readonly ChatBox chat;
         readonly VoicePill voicePill;
@@ -83,7 +86,11 @@ namespace SimsBabi.Game
             live = Ui.Fill(root, "Vie");
             build = Ui.Fill(root, "Aménagement");
 
-            life = new LifeCard(live, Protocol.FirstName(world.Player.Name), face, isCompact, () => friends.Toggle(), ShowCharacter, () => client.Do(ActionKind.CancelOrders));
+            life = new LifeCard(live, Protocol.FirstName(world.Player.Name), face, isCompact, () =>
+            {
+                CloseAll();
+                Social.Toggle();
+            }, ShowCharacter, () => client.Do(ActionKind.CancelOrders));
             // Au-dessus de l'occupation, de la vessie et de l'émotion ; la première sortie de la liste est un garba.
             hunger = new HungerPill(live, Vector2.zero, new Vector2(Ui.Margin, life.FreeRow), sheet.ShowActivities);
             purse = new Purse(live, sheet.ShowBudget);
@@ -99,7 +106,8 @@ namespace SimsBabi.Game
             if (!isNarrow) Ui.DockButton(dock, 5, "Tenue", "garderobe", OpenCloset);
             Ui.DockButton(dock, isNarrow ? 5 : 6, "Rue", "carte", () => client.Do(ActionKind.GoOut));
 
-            friends = new FriendsPanel(live, client, shapes, Vector2.zero, new Vector2(Ui.Margin, LifeCard.Height + 30f), null, openAccount);
+            door = new DoorPanel(live, client, new Vector2(Ui.Margin, LifeCard.Height + 30f), () => ShowHousehold(null), openAccount);
+            Social = new SocialScreen(live, client, shapes, null, door.Open);
 
             // Des amis sont là : la pastille ouvre la discussion.
             RectTransform company = Ui.Capsule(live, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 148f), new Vector2(300f, 72f), "Visites");
@@ -132,7 +140,6 @@ namespace SimsBabi.Game
             dream = new DreamPanel(live, client);
             neighbour = new NeighbourPanel(live, client, shapes, onReaction);
             household = new HouseholdPanel(live, client, shapes, OpenTalk);
-            friends.OnHousehold = () => ShowHousehold(null);
 
             // Aménagement : outils en haut, catalogue en bas, couleurs et validation à gauche : le meuble en main reste visible au milieu.
             RectTransform tools = Ui.Anchored(build, new Vector2(0f, 1f), new Vector2(Ui.Margin, -16f), new Vector2(780f, 124f), Ui.Panel);
@@ -226,6 +233,19 @@ namespace SimsBabi.Game
             else OpenTalk(guest);
         }
 
+        /// <summary>L'écran social prend toute la place.</summary>
+        void CloseAll()
+        {
+            bag.Close();
+            closet.Close();
+            character.Close();
+            dream.Close();
+            neighbour.Close();
+            household.Close();
+            door.Close();
+            chat.Root.SetActive(false);
+        }
+
         /// <param name="person">Celui dont on ouvre la fiche ; null pour toute la maisonnée.</param>
         void ShowHousehold(Neighbour person)
         {
@@ -234,7 +254,7 @@ namespace SimsBabi.Game
             character.Close();
             dream.Close();
             neighbour.Close();
-            friends.Close();
+            door.Close();
             chat.Root.SetActive(false);
             household.Open(person);
         }
@@ -415,7 +435,7 @@ namespace SimsBabi.Game
 
             purse.Tick(world, now);
             stars.Tick(world.Law);
-            life.Tick(world.Player, friends.HasRequest);
+            life.Tick(world.Player, Social.HasRequest);
             life.ShowFeeling(world, client.Look.Sex == 0);
             hunger.MoveTo(life.FreeRow);
             hunger.Tick(world.Hospital);
@@ -426,7 +446,8 @@ namespace SimsBabi.Game
             household.Tick();
             // Sa fiche prend la place des boutons du bas.
             dock.gameObject.SetActive(!neighbour.IsOpen && !household.IsOpen);
-            friends.Tick();
+            door.Tick();
+            Social.Tick();
             bag.Tick();
             closet.Tick();
             wishes.Tick();
@@ -448,6 +469,7 @@ namespace SimsBabi.Game
         {
             if (!Root.activeSelf) return;
             voicePill.Tick(false);
+            Social.Close();
             Root.SetActive(false);
         }
 

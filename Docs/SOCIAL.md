@@ -1,6 +1,6 @@
 # Système social central
 
-Plan validé par le créateur le 30 décembre 2026. Les étapes 1 à 3 sont validées ; les suivantes ne sont pas commencées.
+Plan validé par le créateur le 30 décembre 2026. Les étapes 1 à 3 sont validées, la 4 attend un avis ; les suivantes ne sont pas commencées.
 
 ## Ce qui existe
 
@@ -9,7 +9,7 @@ Plan validé par le créateur le 30 décembre 2026. Les étapes 1 à 3 sont vali
 - **Réseau** : un seul serveur tient toutes les rues. L'état « en ligne » vaut donc déjà pour toute la ville.
 - **Amis** (`GameServer.cs`) : demander, accepter, retirer, bloquer, débloquer, rejoindre, signaler. 200 amis au plus.
 - **Messages et appels** (`Phones.cs`) : entre amis, gardés pour un ami hors ligne, 40 par conversation.
-- **Interface** : `FriendsPanel`, `PhoneScreen`, avatars avec `FacePicture`.
+- **Interface** : `SocialScreen`, `DoorPanel`, `PhoneScreen`, avatars avec `FacePicture`.
 - **Sécurité** : filtre de messages, cinq messages par dix secondes, signalement avec les 20 derniers messages, réponse identique quand on est bloqué.
 
 ## Ce qui manque
@@ -48,7 +48,7 @@ Chacune se termine par ses tests, refus compris, et des captures.
 1. **Annuaire et recherche** (faite, protocole 36) : code public, recherche par nom et par code, limites, blocages. Voir plus bas.
 2. **Fiches et confidentialité** (faite, protocole 37 ; voir plus bas) : profil, avatar, états en ligne, absent, hors ligne, réglages.
 3. **Demandes d'amitié** (faite, protocole 38 ; voir plus bas) : reçues et envoyées, annuler, refuser, limites, notifications gardées pour un joueur absent.
-4. **Écran social** : barre de recherche, résultats, fiches, amis, demandes, messages au même endroit. `FriendsPanel` garde la porte et le compte.
+4. **Écran social** (fait, protocole 39, à valider ; voir plus bas) : barre de recherche, résultats, fiches, amis, demandes. Les messages restent dans le téléphone, à la demande du créateur. `DoorPanel`, l'ancien `FriendsPanel`, garde la porte et le compte.
 5. **Activités** : inviter, donner rendez-vous dans un lieu de la ville, rejoindre.
 6. **Montée en charge** : essai avec 100 000 comptes fictifs, puis PostgreSQL quand l'hébergement sera choisi.
 
@@ -88,6 +88,17 @@ Notifications sur un téléphone fermé : elles demandent un service extérieur,
 - Nouvelles gardées (`Account.News`) : une seule phrase à la connexion, « Pendant ton absence », puis l'onglet. Elles s'effacent après 14 jours ; 40 au plus. Les demandes reçues, elles, restent jusqu'à la réponse.
 - Tout marche sans téléphone du jeu, depuis la maison comme dans la rue.
 - Anciennes demandes : elles apparaissent aussi chez celui qui les avait envoyées.
+
+## Étape 4, en détail
+
+- `SocialScreen.cs` (cadre et listes) et `SocialSide.cs` (fiche, joueurs bloqués), dans le style Clair, dans la rue comme à la maison. Bouton « Social » dans la rue, portrait à la maison.
+- Rubriques : Amis, Demandes, Trouver, Confidentialité, et « Ma porte » à la maison. Une demande en attente ouvre directement sa rubrique.
+- « Écrire » ferme l'écran et sort le téléphone sur la conversation (`PhoneScreen.Write`). Sans téléphone, le jeu indique l'agence ; sans puce, l'accueil du téléphone ; ami sans puce, son contact.
+- Retirer et bloquer demandent un deuxième appui.
+- `SeeFriends` donne le visage et le lieu de chaque ami. L'écran le demande à l'ouverture, quand la liste change, puis toutes les 15 secondes : rien ne part quand il est fermé.
+- Seuls les visages visibles sont photographiés. `RoundPhoto` les découpe en rond sans masque.
+- Un paquet de plus de 16 Ko coupait la connexion : le téléphone agrandit maintenant sa place. Test avec 200 amis sur un vrai réseau.
+- Sur tablette (largeur sous 1500), rubriques en icônes ; annuler ou relancer une demande se fait depuis la fiche.
 
 ## Décidé avec le plan
 

@@ -25,7 +25,8 @@ namespace SimsBabi.Game
         readonly GameObject requestBadge, unread, freeDock, leaveDock, carDock;
         readonly LawHud law;
         readonly Text requestCount;
-        readonly FriendsPanel friends;
+        /// <summary>Amis, demandes et messages.</summary>
+        public SocialScreen Social { get; }
         readonly BagPanel bag;
         RectTransform card;
         string lastPlace = "";
@@ -67,7 +68,7 @@ namespace SimsBabi.Game
             needs = new NeedChips(root, 160f, isNarrow ? 2 : 3, () =>
             {
                 CloseCard();
-                friends.Close();
+                Social.Close();
                 bag.Toggle();
             });
             bar = new StreetBar(root);
@@ -81,16 +82,16 @@ namespace SimsBabi.Game
             RectTransform dock = Ui.Dock(root, 1f, -Ui.Margin, 4);
             freeDock = dock.gameObject;
             Ui.DockButton(dock, 0, "Rentrer", "maison", () => client.Do(ActionKind.GoHome));
-            Transform button = Ui.DockButton(dock, 1, "Amis", "groupe", () =>
+            Transform button = Ui.DockButton(dock, 1, "Social", "groupe", () =>
             {
                 CloseCard();
                 bag.Close();
-                friends.Toggle();
+                Social.Toggle();
             });
             Ui.DockButton(dock, 2, "Sac", "courses", () =>
             {
                 CloseCard();
-                friends.Close();
+                Social.Close();
                 Places.CloseShop();
                 bag.Toggle();
             });
@@ -108,7 +109,7 @@ namespace SimsBabi.Game
             Ui.DockButton(auto, 0, "Carte", "carte", () =>
             {
                 CloseCard();
-                friends.Close();
+                Social.Close();
                 Cars.Close();
                 travel.Close();
                 areas.Close();
@@ -117,7 +118,7 @@ namespace SimsBabi.Game
             Ui.DockButton(auto, 1, "Trajet", "voiture", () =>
             {
                 CloseCard();
-                friends.Close();
+                Social.Close();
                 travel.Toggle();
             });
 
@@ -137,7 +138,7 @@ namespace SimsBabi.Game
             desk = new DeskScreen(outside, client);
             fishing = new FishScreen(outside, client);
             map = new TravelMap(outside, client);
-            friends = new FriendsPanel(root, client, shapes, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 144f), friend => ShowPlayer(friend.Id, friend.Name), null);
+            Social = new SocialScreen(root, client, shapes, friend => ShowPlayer(friend.Id, friend.Name), null);
             bag = new BagPanel(root, client);
             client.ChatReceived += (author, text) =>
             {
@@ -179,7 +180,7 @@ namespace SimsBabi.Game
             // Dans une maison, on se parle ; dans la rue, la discussion suffit.
             int first = client.IsVisiting ? 1 : 0;
             bool canHear = voice.IsAvailable && voice.HearsAround;
-            friends.Close();
+            Social.Close();
             bag.Close();
             // Un salut ou une danse, entre joueurs de la même rue.
             int gestures = isHere && !client.IsVisiting ? 1 : 0;
@@ -259,7 +260,7 @@ namespace SimsBabi.Game
                 Cars.Close();
                 travel.Close();
                 areas.Close();
-                friends.Close();
+                Social.Close();
                 bag.Close();
             }
             if (outside.gameObject.activeSelf == client.IsVisiting) outside.gameObject.SetActive(!client.IsVisiting);
@@ -289,7 +290,7 @@ namespace SimsBabi.Game
             if (!isBeside) above += Ui.Touch + 12f;
             chat.MoveTo(new Vector2(Ui.Margin, above));
             voicePill.MoveTo(new Vector2(Ui.Margin, client.IsDriving ? 334f : above + (isChatShown ? ChatBox.Height + 12f : 0f)));
-            if (isBusy) friends.Close();
+            if (isBusy) Social.Close();
             voicePill.Tick(!client.IsDeskOpen && !fishing.IsBusy);
             if (leaveDock.activeSelf != client.IsVisiting) leaveDock.SetActive(client.IsVisiting);
             if (world != null)
@@ -298,9 +299,9 @@ namespace SimsBabi.Game
                 life.Tick(world);
             }
 
-            friends.Tick();
+            Social.Tick();
             bag.Tick();
-            bool asked = friends.HasRequest;
+            bool asked = Social.HasRequest;
             if (requestBadge.activeSelf != asked) requestBadge.SetActive(asked);
             if (asked) requestCount.text = client.Received.Count > 0 ? client.Received.Count.ToString() : "!";
             if (unread.activeSelf != client.Unread > 0) unread.SetActive(client.Unread > 0);
