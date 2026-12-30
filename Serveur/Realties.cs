@@ -104,7 +104,8 @@ namespace SimsBabi.Server
         /// <summary>Un logement à lui qui compte à part : sa maison bâtie est déjà dans ses biens.</summary>
         static bool OwnsHome(World world) => world.IsOwner && !world.LivesInProperty;
 
-        int CountOf(Account account) => HoldingsOf(account.Id).Count + (OwnsHome(account.World) ? 1 : 0) + (account.World.HasSite ? 1 : 0);
+        /// <summary>Un achat payé qui attend encore le disque compte déjà.</summary>
+        int CountOf(Account account) => HoldingsOf(account.Id).Count + account.Orders.Count(order => order.Kind is OrderKind.Parcel or OrderKind.Purchase && IsWaiting(account, order.Kind, order.PropertyId)) + (OwnsHome(account.World) ? 1 : 0) + (account.World.HasSite ? 1 : 0);
 
         string WhyTooMany(Account account) => CountOf(account) >= Realty.Limit ? $"{Realty.Limit} biens au plus : vends-en un d'abord" : null;
 
