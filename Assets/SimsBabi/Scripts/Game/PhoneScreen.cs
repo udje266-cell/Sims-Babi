@@ -111,6 +111,8 @@ namespace SimsBabi.Game
         void Open(Action first)
         {
             path.Clear();
+            spots.Clear();
+            held = null;
             Dress();
             client.Do(ActionKind.SeeFriends);
             frame.gameObject.SetActive(true);
@@ -171,6 +173,7 @@ namespace SimsBabi.Game
                 client.Do(ActionKind.SeeFriends);
             }
             Dress();
+            HoldSpot();
             Ui.Clear(page);
             FitScreen(current == ShowHome);
             current();
@@ -179,7 +182,7 @@ namespace SimsBabi.Game
         /// <summary>Ce qui fait refaire la page. Une conversation ne refait que ses lignes, pour garder ce que l'on tape.</summary>
         string State => $"{Phone.Version} {client.FriendsVersion} {client.DetailsVersion} {world.Quarter.Unread} {client.CircleVersion} {world.Tontine.IsActive} {world.Tontine.RoundsDone} {world.Money} {world.DirtyMoney} {world.StayUntil} {world.Debt} {world.IsOwner} {world.Commune?.Id} "
             + $"{client.TripVersion} {client.StreetCommuneId} {client.IsDriving} {world.Garage.HasLicence} {world.Garage.HasMotor} {world.Garage.IsRented} {world.Garage.Color} {world.Garage.Car?.Id} {world.Garage.Rides} {world.Garage.Deliveries} {kitchens?.IsCompleted} "
-            + $"{world.SiteCommune?.Id} {world.SiteStage} {world.WorksUntil} {world.Extension} {world.MainParts} {world.Wave.Best} {BusinessState} {NeighbourState} {client.SalesVersion}";
+            + $"{world.SiteCommune?.Id} {world.SiteStage} {world.WorksUntil} {world.Extension} {world.MainParts} {world.Wave.Best} {BusinessState} {NeighbourState} {client.SalesVersion} {RealtyState}";
 
         public void Tick(GameClock now)
         {

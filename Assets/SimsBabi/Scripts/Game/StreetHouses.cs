@@ -7,6 +7,7 @@ namespace SimsBabi.Game
 {
     /// <summary>
     /// Les maisons des joueurs, chacune sur sa parcelle : portes fermées et toit posé, vues de la rue. Leurs commerces aussi.
+    /// Et leurs immeubles et hôtels, du terrain clôturé au bâtiment fini.
     /// Dans une cité ou un quartier, on voit aussi les chantiers, les maisons à vendre et les terrains vierges.
     /// </summary>
     public sealed class StreetHouses : MonoBehaviour
@@ -72,19 +73,20 @@ namespace SimsBabi.Game
                 Facade shown = ShownAt(client, i);
                 // Largeur nulle : un appartement, déjà dessiné avec son immeuble.
                 if (shown == null || houses.ContainsKey(i) || plots[i].Width <= 0f) continue;
-                bool isLand = shown.House == null && !shown.IsBusiness;
-                GameObject house = isLand ? BuildLand(plots[i]) : shown.IsBusiness ? BuildShop(shown.BusinessId, plots[i]) : Build(shown, plots[i]);
-                // Un terrain vide ne cache personne.
-                if (!isLand && shown.Stage > BuildStage.Foundations) Show(plots[i], house);
+                bool isLand = shown.House == null && !shown.IsBusiness && !shown.IsBuilding;
+                float height = isLand || shown.Stage <= BuildStage.Foundations ? Worksite.FenceHeight : 0f;
+                GameObject house = isLand ? BuildLand(plots[i], shown.Id.Length == 0) : shown.IsBuilding ? BuildBlock(shown, plots[i], out height) : shown.IsBusiness ? BuildShop(shown.BusinessId, plots[i]) : Build(shown, plots[i]);
+                // Dans une cité, rien n'attendait sur la parcelle, et un terrain vide ne cache personne. Ailleurs, il prend la place d'un bâtiment du décor.
+                if (unsold.Count > 0 ? !isLand && shown.Stage > BuildStage.Foundations : true) Show(plots[i], house, height);
                 houses.Add(i, new Built { Facade = shown, Object = house });
             }
         }
 
         static Plot PlaceOf(MapPoint slot) => new Plot { X = slot.X, Y = slot.Y };
 
-        void Show(Plot plot, GameObject house)
+        void Show(Plot plot, GameObject house, float height)
         {
-            street.ShowHouse(plot, house);
+            street.ShowHouse(plot, house, height);
             foreach (MapPoint slot in plot.Slots)
             {
                 // Rien à la place des deux bâtiments ordinaires.
@@ -117,8 +119,44 @@ namespace SimsBabi.Game
             return shop;
         }
 
-        /// <summary>Un terrain vierge : quatre piquets, une corde et le panneau du côté de la rue.</summary>
-        GameObject BuildLand(Plot plot)
+        /// <summary>Taille d'un modèle d'immeuble : ses finitions ont toutes celle du modèle sans numéro.</summary>
+        public static PropSize SizeOf(string model)
+        {
+            int end = model.LastIndexOf('_');
+            return StreetModels.SizeOf(end > 0 && char.IsDigit(model[model.Length - 1]) ? model.Substring(0, end) : model);
+        }
+
+        /// <summary>L'immeuble ou l'hôtel d'un joueur, au bord de sa parcelle, à vraie taille s'il y tient. Avant la fin, son chantier.</summary>
+        GameObject BuildBlock(Facade facade, Plot plot, out float height)
+        {
+            height = Worksite.FenceHeight;
+            BuildingKind kind = BuildingKind.Find(facade.BuildingId);
+            if (kind == null || kind.Models.Length == 0) return BuildLand(plot, false);
+            string model = PhoneScreen.ModelOf(kind, facade.Look);
+            PropSize size = SizeOf(model);
+            float scale = Mathf.Min(1f, plot.Width / size.X, plot.Depth / size.Y), deep = size.Y * scale;
+            GameObject block = Child(plot);
+            if (facade.Stage != BuildStage.Finished)
+            {
+                var builder = new MeshBuilder();
+                if (facade.Stage > BuildStage.Foundations) height = size.Height * scale;
+                Worksite.BuildBlock(builder, shapes, facade.Stage, plot.Width, plot.Depth, size.X * scale, deep, size.Height * scale);
+                builder.Build(block.transform);
+                return block;
+            }
+            height = size.Height * scale;
+            var body = new GameObject("Bâtiment");
+            body.transform.SetParent(block.transform, false);
+            body.transform.localScale = Vector3.one * scale;
+            body.transform.localPosition = new Vector3(0f, 0f, (deep - plot.Depth) / 2f);
+            shapes.IsPremium = PremiumLight.Covers(street.CommuneId);
+            shapes.AddModel(body.transform, model, Vector3.zero);
+            shapes.IsPremium = false;
+            return block;
+        }
+
+        /// <summary>Un terrain vierge : quatre piquets, une corde et, s'il est à vendre, le panneau du côté de la rue.</summary>
+        GameObject BuildLand(Plot plot, bool isForSale)
         {
             const float height = 0.7f, thickness = 0.09f;
             GameObject land = Child(plot);
@@ -134,7 +172,7 @@ namespace SimsBabi.Game
                 }
                 builder.Box(cord, new Vector3(side * x, height * 0.8f, 0f), new Vector3(0.035f, 0.035f, 2f * y));
             }
-            AddSaleSign(builder, shapes, 0f, -y + 0.5f, 3.4f);
+            if (isForSale) AddSaleSign(builder, shapes, 0f, -y + 0.5f, 3.4f);
             builder.Build(land.transform);
             return land;
         }

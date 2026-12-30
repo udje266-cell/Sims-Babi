@@ -9,17 +9,17 @@ namespace SimsBabi.Game
 {
     /// <summary>
     /// « La vie de la commune », à l'accueil d'une mairie : le maire, l'élection, le budget public et les travaux.
-    /// À gauche, le maire ; à droite, trois rubriques. Le serveur dit ce qui est permis, et pourquoi quand ça ne l'est pas.
+    /// À gauche, le maire ; à droite, trois rubriques, et le permis de construire pour qui a un terrain nu dans la commune. Le serveur dit ce qui est permis, et pourquoi quand ça ne l'est pas.
     /// </summary>
     public sealed class CivicPanel
     {
-        enum Tab { Town, Race, Budget }
+        enum Tab { Town, Race, Budget, Permit }
 
         const float Height = 808f, Pad = 24f, Gap = 10f, Head = 132f, CompactWidth = 1500f;
         const long RefreshMilliseconds = 20000, MinuteMilliseconds = 60000, DayMilliseconds = 86400000;
         static readonly Color Rail = new Color(0.945f, 0.955f, 0.97f), Chosen = new Color(0.886f, 0.922f, 0.992f);
         static readonly string[] Months = { "janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre" };
-        static readonly ActionKind[] Actions = { ActionKind.RunForMayor, ActionKind.QuitRace, ActionKind.VoteMayor, ActionKind.SetTax, ActionKind.OrderWork, ActionKind.VoteRecall };
+        static readonly ActionKind[] Actions = { ActionKind.RunForMayor, ActionKind.QuitRace, ActionKind.VoteMayor, ActionKind.SetTax, ActionKind.OrderWork, ActionKind.VoteRecall, ActionKind.AskPermit };
 
         /// <summary>Un choix qui engage : il se confirme avant de partir au serveur.</summary>
         sealed class Choice
@@ -31,6 +31,7 @@ namespace SimsBabi.Game
 
         readonly OnlineClient client;
         readonly FaceShelf faces;
+        readonly CarPicture photos;
         readonly RectTransform root, side, body;
         readonly float sideWidth, width;
         readonly List<string> promises = new List<string>();
@@ -49,6 +50,7 @@ namespace SimsBabi.Game
         {
             this.client = client;
             faces = new FaceShelf(shapes);
+            photos = new CarPicture(shapes);
             root = Ui.Fill(parent, "Mairie");
             root.gameObject.AddComponent<Daylight>();
             // Derrière la fenêtre, pas autour : sinon toucher la fiche elle-même la fermerait.
@@ -77,8 +79,10 @@ namespace SimsBabi.Game
             choice = null;
             list = null;
             promises.Clear();
-            tax = 0;
+            tax = land = plan = finish = 0;
             drawn = "";
+            // Pour savoir si l'on a un terrain à bâtir ici.
+            client.Do(ActionKind.AskProperties);
             Tick();
         }
 
@@ -87,6 +91,7 @@ namespace SimsBabi.Game
             if (!IsOpen) return;
             root.gameObject.SetActive(false);
             faces.Clear();
+            photos.Release();
         }
 
         CivicView View => client.CivicVersion == versionBefore ? null : client.Civic;
@@ -121,7 +126,8 @@ namespace SimsBabi.Game
                 phase = view.Phase;
                 choice = null;
             }
-            string state = $"{client.CivicVersion} {view != null} {tab} {choice?.Title} {IsBusy} {tax} {string.Join(",", promises)} {client.Now / MinuteMilliseconds}";
+            if (tab == Tab.Permit && view != null && choice == null && Lands(view).Count == 0) tab = Tab.Town;
+            string state = $"{client.RealtyVersion} {land} {plan} {finish} {client.CivicVersion} {view != null} {tab} {choice?.Title} {IsBusy} {tax} {string.Join(",", promises)} {client.Now / MinuteMilliseconds}";
             if (state != drawn)
             {
                 drawn = state;
@@ -148,10 +154,11 @@ namespace SimsBabi.Game
                 BuildChoice();
                 return;
             }
-            BuildTabs();
+            BuildTabs(Lands(view).Count > 0);
             if (IsBusy) Say("La mairie enregistre…");
             else if (tab == Tab.Town) BuildTown(view);
             else if (tab == Tab.Race) BuildRace(view);
+            else if (tab == Tab.Permit) BuildPermit(view);
             else BuildBudget(view);
             if (list == null) return;
             float hidden = Mathf.Max(0f, list.sizeDelta.y - ((RectTransform)list.parent).sizeDelta.y);
@@ -233,9 +240,9 @@ namespace SimsBabi.Game
             });
         }
 
-        void BuildTabs()
+        void BuildTabs(bool hasLand)
         {
-            string[] names = { "Commune", "Élection", "Budget" };
+            string[] names = hasLand ? new[] { "Commune", "Élection", "Budget", "Permis" } : new[] { "Commune", "Élection", "Budget" };
             // La croix de fermeture garde sa place à droite.
             float each = Mathf.Min(240f, (width - Pad - Ui.Touch - 40f - 2f * Gap) / names.Length);
             for (int i = 0; i < names.Length; i++)
@@ -463,6 +470,90 @@ namespace SimsBabi.Game
                 PaperCard.Shrink(Ui.Label(line, new Rect(18f + date, 0f, inside - date - amount - 48f, row - 6f), one.Text, Ui.Small));
                 Ui.Label(line, new Rect(inside - amount - 18f, 0f, amount, row - 6f), (one.Amount < 0 ? "− " : "+ ") + Ui.Money(Math.Abs((long)one.Amount)), Ui.Small, one.Amount < 0 ? Ui.Warning : Ui.Gain, TextAnchor.MiddleRight);
             }
+        }
+
+        // ---------------------------------------------------------------- Le permis de construire
+
+        /// <summary>Le terrain, ce que l'on y bâtit et sa finition, choisis avant de demander.</summary>
+        int land, plan, finish;
+
+        /// <summary>Ses terrains sans permis, dans cette commune.</summary>
+        List<Property> Lands(CivicView view) => client.MyProperties.Mine.FindAll(one => one.Kind == null && one.CommuneId == view.CommuneId);
+
+        void BuildPermit(CivicView view)
+        {
+            List<Property> lands = Lands(view);
+            land = Mathf.Min(land, lands.Count - 1);
+            Property one = lands[land];
+            var plans = new List<BuildingKind>();
+            foreach (BuildingKind building in BuildingKind.All)
+                if (building.Size == one.Size) plans.Add(building);
+            if (plans.Count == 0)
+            {
+                Say("Rien à bâtir sur un terrain de cette taille.");
+                return;
+            }
+            plan = Mathf.Min(plan, plans.Count - 1);
+            BuildingKind chosen = plans[plan];
+            finish = Mathf.Min(finish, Mathf.Max(0, chosen.Models.Length - 1));
+            float inside = width - 2f * Pad, half = (inside - Gap) / 2f;
+            Title("Permis de construire", $"Terrain de {PhoneScreen.SizeLabel(one.Size)}{(lands.Count > 1 ? $", {land + 1} sur {lands.Count}" : ". Que veux-tu y bâtir ?")}");
+            if (lands.Count > 1) Ui.Button(body, new Rect(width - Pad - 200f, Head - 4f, 200f, Ui.Touch), "Autre terrain", Ui.Card, () =>
+            {
+                land = (land + 1) % lands.Count;
+                plan = finish = 0;
+            }, Ui.Small);
+
+            float y = Head + 104f;
+            for (int i = 0; i < plans.Count; i++)
+            {
+                int pick = i;
+                Ui.Tab(body, new Rect(Pad + i * (half + Gap), y, half, Ui.Touch), plans[i].Name, i == plan, () =>
+                {
+                    plan = pick;
+                    finish = 0;
+                });
+            }
+            y += Ui.Touch + 18f;
+
+            const int across = 4;
+            const float ratio = 0.625f;
+            int looks = Mathf.Max(1, chosen.Models.Length);
+            float each = Mathf.Min(320f, looks > 1 ? (inside - (across - 1) * Gap) / across : 320f), tall = each * ratio;
+            for (int i = 0; i < looks; i++)
+            {
+                int pick = i;
+                var place = new Rect(Pad + i * (each + Gap), y, each, tall);
+                if (looks > 1 && i == finish) Ui.Outline(body, new Rect(place.x - 3f, place.y - 3f, place.width + 6f, place.height + 6f), Ui.Accent);
+                Image cell = Ui.Box(body, place, Ui.Card);
+                PhoneScreen.AddPropertyPhoto(photos, cell.transform, new Rect(4f, 4f, each - 8f, tall - 8f), one.CommuneId, chosen, i, BuildStage.Finished);
+                if (looks > 1) Ui.MakeClickable(cell, () => finish = pick);
+            }
+            y += tall + 14f;
+
+            int permit = (int)((long)chosen.WorksPrice * Realty.PermitPercent / 100);
+            float line = inside - 8f;
+            void Line(string label, string value, Color? color = null)
+            {
+                Ui.Label(body, new Rect(Pad + 4f, y, line, 40f), label, Ui.Small, Ui.Muted);
+                Ui.Label(body, new Rect(Pad + 4f, y, line, 40f), value, Ui.Small, color, TextAnchor.MiddleRight);
+                y += 40f;
+            }
+            Line("Chantier, payé en 4 fois", Ui.Money(chosen.WorksPrice));
+            Line("Durée", $"{chosen.WorksDays} jours de jeu");
+            if (chosen.IsHotel) Line($"{chosen.Units} chambres, recette par mois (4 jours réels)", Ui.Money((long)Realty.UsualNight(one.CommuneId, chosen) * chosen.Units * Realty.UsualGuests / 100 * PhoneScreen.HotelNightsPerMonth));
+            else Line("Loyer par mois (4 jours réels)", Ui.Money(Realty.UsualRent(one.CommuneId, chosen)) + (chosen.IsHouse ? "" : $", {chosen.Units} logements"));
+            string id = one.Id;
+            int look = finish;
+            Ui.Button(body, new Rect(Pad, Height - 20f - Ui.Touch, inside, Ui.Touch), $"Demander le permis, {Ui.Money(permit)}", Ui.Accent, () => choice = new Choice
+            {
+                Title = $"{chosen.Name} : demander le permis ?", Yes = "Payer le permis", Color = Ui.Accent, Act = () =>
+                {
+                    client.Do(ActionKind.AskPermit, $"{id}|{chosen.Id}", look);
+                    client.Do(ActionKind.AskProperties);
+                },
+                Words = $"{Ui.Money(permit)} pour la commune. Le bâtiment et sa finition ne changeront plus. Le chantier se paie ensuite dans UrImmobilier, étape par étape."
+            });
         }
     }
 }

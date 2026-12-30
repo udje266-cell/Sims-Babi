@@ -50,6 +50,80 @@ namespace SimsBabi.Game
             if (stage == BuildStage.Roof) AddFrame(builder, grid, wood, shapes.GetMaterial(Sheet), minX, minY, maxX, maxY);
         }
 
+        /// <summary>Hauteur des tôles autour du chantier d'un immeuble.</summary>
+        public const float FenceHeight = 1.9f;
+
+        /// <summary>
+        /// Le chantier d'un immeuble, centré sur sa parcelle, façade vers -Z : des tôles autour, puis la dalle, l'ossature qui monte et ses murs de parpaings.
+        /// Tout tient dans cinq matières, donc cinq appels de dessin au plus.
+        /// </summary>
+        public static void BuildBlock(MeshBuilder builder, Shapes shapes, BuildStage stage, float plotWidth, float plotDepth, float width, float depth, float height)
+        {
+            const float gate = 4f, storey = 3.1f, column = 0.35f, slab = 0.22f, sill = 1.1f;
+            Material sheet = shapes.GetMaterial(Sheet), cement = shapes.GetMaterial(Cement, "crepi"), block = shapes.GetMaterial(Block, "crepi");
+            float x = plotWidth / 2f, z = plotDepth / 2f, side = (plotWidth - gate) / 2f;
+            builder.Floor(shapes.GetMaterial(Earth, "laterite"), -x, -z, x, z, 0.02f);
+            void Fence(float atX, float atZ, float sizeX, float sizeZ) => builder.Box(sheet, new Vector3(atX, FenceHeight / 2f, atZ), new Vector3(sizeX, FenceHeight, sizeZ));
+            Fence(0f, z, plotWidth, 0.06f);
+            Fence(-x, 0f, 0.06f, plotDepth);
+            Fence(x, 0f, 0.06f, plotDepth);
+            // Le portail reste ouvert : on voit le chantier depuis la rue.
+            foreach (float end in new[] { -1f, 1f }) Fence(end * (gate + side) / 2f, -z, side, 0.06f);
+            if (stage == BuildStage.Land)
+            {
+                AddSupplies(builder, shapes, new Vector3(0f, 0f, 0f));
+                return;
+            }
+
+            // Un pas en retrait, pour laisser les tôles devant.
+            width = Mathf.Min(width, plotWidth - 1.2f);
+            depth = Mathf.Min(depth, plotDepth - 1.6f);
+            int across = Mathf.Max(2, Mathf.RoundToInt(width / 4f)), deep = Mathf.Max(1, Mathf.RoundToInt(depth / 5f)), all = Mathf.Clamp(Mathf.RoundToInt(height / storey), 2, 7);
+            int levels = stage == BuildStage.Foundations ? 0 : stage == BuildStage.Walls ? Mathf.Max(1, all * 2 / 3) : all;
+            // Les murs suivent l'ossature, un étage plus bas tant que le toit n'est pas fait.
+            int walled = stage == BuildStage.Walls ? Mathf.Max(1, levels - 1) : levels;
+            float tall = height / all;
+            builder.Box(cement, new Vector3(0f, 0.15f, 0f), new Vector3(width, 0.3f, depth));
+            for (int level = 0; level <= levels; level++)
+            {
+                float floor = 0.3f + level * tall;
+                if (level > 0)
+                {
+                    builder.Box(cement, new Vector3(0f, floor - slab / 2f, 0f), new Vector3(width, slab, depth));
+                    // Le dessous se voit depuis la rue, et Box ne le dessine pas.
+                    builder.Quad(cement, new Vector3(0f, floor - slab, 0f), Vector3.right * width / 2f, Vector3.back * depth / 2f);
+                }
+                // En haut, des bouts de poteaux qui attendent la suite.
+                bool isTop = level == levels;
+                if (isTop && stage == BuildStage.Roof) break;
+                float post = isTop ? 0.9f : tall;
+                for (int i = 0; i <= across; i++)
+                    for (int j = 0; j <= deep; j++)
+                    {
+                        if (i > 0 && i < across && j > 0 && j < deep) continue;
+                        builder.Box(cement, new Vector3((i / (float)across - 0.5f) * (width - column), floor + post / 2f, (j / (float)deep - 0.5f) * (depth - column)), new Vector3(column, post, column));
+                    }
+                if (level >= walled) continue;
+                foreach (float end in new[] { -1f, 1f })
+                {
+                    // Des allèges basses : les fenêtres sont encore des trous. Devant, le rez-de-chaussée reste ouvert.
+                    if (level > 0 || end > 0f) builder.Box(block, new Vector3(0f, floor + sill / 2f, end * (depth / 2f - 0.12f)), new Vector3(width - 0.1f, sill, 0.18f));
+                    builder.Box(block, new Vector3(end * (width / 2f - 0.12f), floor + tall / 2f, 0f), new Vector3(0.18f, tall, depth - 0.1f));
+                }
+            }
+            if (stage != BuildStage.Roof) return;
+            // L'acrotère et l'échafaudage de la façade, avant l'enduit.
+            float top = 0.3f + levels * tall, front = -depth / 2f - 0.55f;
+            foreach (float end in new[] { -1f, 1f })
+            {
+                builder.Box(cement, new Vector3(0f, top + 0.4f, end * (depth / 2f - 0.1f)), new Vector3(width, 0.8f, 0.2f));
+                builder.Box(cement, new Vector3(end * (width / 2f - 0.1f), top + 0.4f, 0f), new Vector3(0.2f, 0.8f, depth));
+            }
+            Material wood = shapes.GetMaterial(Wood);
+            for (int i = 0; i <= across; i++) builder.Box(wood, new Vector3((i / (float)across - 0.5f) * width, top / 2f, front), new Vector3(0.09f, top, 0.09f));
+            for (int level = 1; level <= levels; level++) builder.Box(wood, new Vector3(0f, 0.3f + level * tall - 0.9f, front + 0.2f), new Vector3(width, 0.06f, 0.5f));
+        }
+
         static void AddStakes(MeshBuilder builder, Material wood, Material cord, float minX, float minY, float maxX, float maxY)
         {
             foreach (float x in new[] { minX, maxX })
