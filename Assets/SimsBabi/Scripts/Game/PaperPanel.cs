@@ -520,7 +520,7 @@ namespace SimsBabi.Game
                 if (client.Deals.Count > 0) Say(side, SideInside, "Touche un contrat pour le lire.");
                 return;
             }
-            bool isFrom = deal.FromId == client.PlayerId, isBorrower = deal.Kind == DealKind.Loan && !isFrom;
+            bool isFrom = deal.FromId == client.PlayerId, isBorrower = deal.Kind == DealKind.Loan && !isFrom, isLender = deal.Kind == DealKind.Loan && isFrom;
             string other = OtherName(deal), title = DealNames[(int)deal.Kind % DealNames.Length];
             if (deal.State == DealState.Proposed)
             {
@@ -539,8 +539,9 @@ namespace SimsBabi.Game
             SideHead($"Avec {other}", title);
             if (pending == Pending.End)
             {
-                SideText(isBorrower ? $"Rendre tout de suite ce qui reste, {Ui.Money(Left(deal))} ?" : "Arrêter ce contrat ? Il n'y aura plus d'échéance après.", 156f, Low - Step - 16f);
-                SideButton(1, isBorrower ? "Oui, tout rembourser" : "Oui, arrêter", isBorrower ? Ui.Accent : Ui.Red, () => Ask(ActionKind.EndDeal, deal.Id));
+                SideText(isBorrower ? $"Rendre tout de suite ce qui reste, {Ui.Money(Left(deal))}, plus 1 % de frais ?"
+                    : isLender ? $"Effacer la dette de {Protocol.FirstName(other)} ? Il te reste {Ui.Money(Left(deal))} à recevoir : tu ne les reverras pas." : $"Arrêter ce contrat ?\n\n{Breaking(deal)}", 156f, Low - Step - 16f);
+                SideButton(1, isBorrower ? "Oui, tout rembourser" : isLender ? "Oui, effacer" : "Oui, arrêter", isBorrower ? Ui.Accent : Ui.Red, () => Ask(ActionKind.EndDeal, deal.Id));
                 SideButton(0, "Non", Ui.Card, () => pending = Pending.None);
                 return;
             }
@@ -555,7 +556,7 @@ namespace SimsBabi.Game
             if (deal.State == DealState.Late) Line(deal.Missed > 1 ? $"En retard : {deal.Missed} échéances" : "En retard : une échéance", Ui.Level(30f));
             if (deal.Paid < deal.Length) Line($"Prochaine {When(deal.NextDay - Today)} : {Ui.Money(deal.Due(deal.Paid))}", deal.State == DealState.Late ? Ui.Level(30f) : (Color?)null);
             SideText(Terms(deal), y + 14f, Low - 16f);
-            SideButton(0, isBorrower ? "Tout rembourser" : "Arrêter le contrat", Ui.Card, () => pending = Pending.End);
+            SideButton(0, isBorrower ? "Tout rembourser" : isLender ? "Effacer la dette" : "Arrêter le contrat", Ui.Card, () => pending = Pending.End);
         }
 
         static string When(int days) => days <= 0 ? "aujourd'hui" : days == 1 ? "demain" : $"dans {days} jours";
@@ -568,6 +569,14 @@ namespace SimsBabi.Game
             return left;
         }
 
+        /// <summary>Ce que coûte une rupture, dit avant de signer.</summary>
+        static string Breaking(Deal deal) => deal.Kind == DealKind.Work
+            ? "Chacun peut arrêter. Si l'employeur arrête, il paie la journée commencée ; si l'employé part, elle n'est pas payée."
+            : "Chacun peut arrêter. Si le locataire arrête, la journée commencée est due ; si le propriétaire arrête, elle est rendue.";
+
+        /// <summary>Les frais de La Vague sont pour celui qui paie : lui seul les lit.</summary>
+        string Fee(Deal deal) => deal.PayerId == client.PlayerId ? $", plus {Ui.Money(Wave.FeeOf(deal.Due(0)))} de frais à chaque fois" : "";
+
         /// <summary>Le contrat en phrases, vu par le joueur : qui paie quoi, quand, et le total.</summary>
         string Terms(Deal deal)
         {
@@ -576,17 +585,17 @@ namespace SimsBabi.Game
             string other = Protocol.FirstName(OtherName(deal)), sum = Ui.Money(deal.Amount), total = $"En tout : {Ui.Money(deal.Total)}";
             string days = deal.Length == 1 ? "pendant un jour de jeu" : $"pendant {deal.Length} jours de jeu";
             if (deal.Kind == DealKind.Work)
-                return (isFrom ? $"Tu paies {sum} par jour à {other}, {days}." : $"{other} te paie {sum} par jour, {days}.") + $"\n\nTâche : {deal.Task}\n\n{total}.";
+                return (isFrom ? $"Tu paies {sum} par jour à {other}, {days}." : $"{other} te paie {sum} par jour, {days}.") + $"\n\nTâche : {deal.Task}\n\n{total}{Fee(deal)}.\n\n{Breaking(deal)}";
             if (deal.Kind == DealKind.CarRent)
             {
                 string model = CarModel.Find(deal.CarId)?.Name ?? (isFrom ? MyCar?.Name : null), car = model != null ? $" ({model})" : "";
-                return (isFrom ? $"Tu loues ta voiture{car} à {other}, {days}.\n\n{other} te paie {sum} par jour." : $"{other} te loue sa voiture{car}, {days}.\n\nTu paies {sum} par jour.") + $"\n\n{total}.";
+                return (isFrom ? $"Tu loues ta voiture{car} à {other}, {days}.\n\n{other} te paie {sum} par jour." : $"{other} te loue sa voiture{car}, {days}.\n\nTu paies {sum} par jour.") + $"\n\n{total}{Fee(deal)}.\n\n{Breaking(deal)}";
             }
             string part = Ui.Money(deal.Due(0)), last = Ui.Money(deal.Due(deal.Length - 1)), who = isFrom ? $"{other} te rend" : "Tu rends";
             string back = deal.Length == 1 ? $"{who} {part} en une fois, au bout d'un mois de jeu."
                 : $"{who} {part} par mois de jeu, pendant {deal.Length} mois" + (part == last ? "." : $" ; le dernier mois, {last}.");
             string interest = deal.Total > deal.Amount ? $", dont {Ui.Money(deal.Total - deal.Amount)} d'intérêt" : ", sans intérêt";
-            return (isFrom ? $"Tu prêtes {sum} à {other}." : $"{other} te prête {sum}.") + $"\n\n{back}\n\n{total}{interest}. Un mois de jeu dure {GameClock.DaysPerMonth} jours.";
+            return (isFrom ? $"Tu prêtes {sum} à {other}, plus {Ui.Money(Wave.FeeOf(deal.Amount))} de frais." : $"{other} te prête {sum}.") + $"\n\n{back}\n\n{total}{interest}{Fee(deal)}. Un mois de jeu dure {GameClock.DaysPerMonth} jours.";
         }
 
         // ---------------------------------------------------------------- Formulaires

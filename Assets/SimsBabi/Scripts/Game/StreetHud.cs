@@ -347,7 +347,7 @@ namespace SimsBabi.Game
             }
             if (paperButton.gameObject.activeSelf != (isFree && !isBusy)) paperButton.gameObject.SetActive(isFree && !isBusy);
             papers.Tick();
-            paperCard.Tick();
+            if (!papers.IsOpen || paperCard.IsOpen) paperCard.Tick();
             voicePill.Tick(!client.IsDeskOpen && !fishing.IsBusy);
             if (leaveDock.activeSelf != client.IsVisiting) leaveDock.SetActive(client.IsVisiting);
             if (world != null)

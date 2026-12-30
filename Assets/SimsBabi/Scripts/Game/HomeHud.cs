@@ -470,7 +470,7 @@ namespace SimsBabi.Game
             door.Tick();
             Social.Tick();
             papers.Tick();
-            paperCard.Tick();
+            if (!papers.IsOpen || paperCard.IsOpen) paperCard.Tick();
             bag.Tick();
             closet.Tick();
             wishes.Tick();
