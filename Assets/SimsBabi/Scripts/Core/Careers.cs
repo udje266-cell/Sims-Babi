@@ -102,6 +102,7 @@ namespace SimsBabi.Core
             new Job { Id = "chef", Name = "Cuisine d'hôtel", CommuneId = "plateau", MonthlyPay = 340000, StartHour = 10, EndHour = 20, Craft = Skill.Cooking, CraftLevel = 7 },
             new Job { Id = "pecheur", Name = "Pêche en pirogue", CommuneId = "port-bouet", MonthlyPay = 160000, StartHour = 5, EndHour = 13, PaidDaily = true, Craft = Skill.Fishing, CraftLevel = 3 },
             new Job { Id = "mareyeur", Name = "Vente de poisson en gros", CommuneId = "treichville", MonthlyPay = 330000, StartHour = 5, EndHour = 14, PaidDaily = true, Investment = 300000, Craft = Skill.Fishing, CraftLevel = 6 },
+            new Job { Id = "mecanicien", Name = "Mécanicien auto", CommuneId = "adjame", MonthlyPay = 170000, StartHour = 8, EndHour = 17, PaidDaily = true, Craft = Skill.Repair, CraftLevel = 2 },
             new Job { Id = "frigoriste", Name = "Dépannage de frigos", CommuneId = "adjame", MonthlyPay = 180000, StartHour = 8, EndHour = 17, PaidDaily = true, Craft = Skill.Repair, CraftLevel = 3 },
             new Job { Id = "atelier", Name = "Mon atelier de réparation", CommuneId = "koumassi", MonthlyPay = 340000, StartHour = 8, EndHour = 18, PaidDaily = true, Investment = 350000, Craft = Skill.Repair, CraftLevel = 6 },
             new Job { Id = "jardinier", Name = "Jardins de villas", CommuneId = "cocody", MonthlyPay = 145000, StartHour = 7, EndHour = 15, Craft = Skill.Gardening, CraftLevel = 2 },

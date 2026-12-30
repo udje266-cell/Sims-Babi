@@ -109,6 +109,10 @@ namespace SimsBabi.Core
         /// <summary>Une fois ouvert, le reste, même si le solde redescend.</summary>
         public bool IsOpen { get; private set; }
         public IReadOnlyList<Business> Owned => owned;
+        /// <summary>Branchés par le serveur : la taxe d'une commune, puis ce qu'une journée lui a rapporté.</summary>
+        public Func<string, int> TaxOf;
+        public Action<string, int> OnTaxed;
+
         public Business Find(string kindId) => owned.Find(business => business.kindId == kindId);
 
         // ---------------------------------------------------------------- Le temps
@@ -142,6 +146,13 @@ namespace SimsBabi.Core
                     business.trouble = 0;
                 }
                 else if (today - business.troubleDay >= TroubleDays - 1) business.trouble = 0;
+            }
+            // Le bénéfice affiché compte déjà une taxe de 5 % : seul l'écart décidé par le maire change quelque chose.
+            if (profit > 0 && TaxOf != null)
+            {
+                int tax = TaxOf(business.communeId);
+                OnTaxed?.Invoke(business.communeId, (int)(profit * tax / 100));
+                profit -= profit * (tax - Online.Civic.UsualTax) / 100;
             }
             // Le gérant prend sa part des bons jours seulement.
             if (business.hasManager && profit > 0) profit *= (100 - Business.ManagerShare) / 100.0;

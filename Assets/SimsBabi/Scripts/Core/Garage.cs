@@ -118,6 +118,9 @@ namespace SimsBabi.Core
         /// <summary>L'ambulance, conduite par un soignant en service. Comme la patrouille, elle ne se vend pas.</summary>
         public static readonly CarModel Ambulance = Passing("ambulance", "Ambulance", 1f, 2.75f, 4);
 
+        /// <summary>La dépanneuse du mécanicien, sortie comme une voiture de service.</summary>
+        public static readonly CarModel TowTruck = Passing("depanneuse", "Dépanneuse", 1f, 2.9f, 2);
+
         static CarModel Passing(string file, string name, float halfWidth, float halfLength, int seats = 0) =>
             new CarModel { Id = file, Seats = seats, Name = name, File = file, TopSpeed = 13f, Acceleration = 3f, HalfWidth = halfWidth, HalfLength = halfLength };
 
@@ -129,7 +132,7 @@ namespace SimsBabi.Core
                 if (model.Id == id) return model;
             foreach (CarModel model in Street)
                 if (model.Id == id) return model;
-            return Police.Id == id ? Police : Ambulance.Id == id ? Ambulance : null;
+            return Police.Id == id ? Police : Ambulance.Id == id ? Ambulance : TowTruck.Id == id ? TowTruck : null;
         }
     }
 

@@ -164,7 +164,7 @@ namespace SimsBabi.Core
                 case "enseignant": case "proviseur": case "professeur": case "animateur": return Uniform.Teacher;
                 case "caisse": return Uniform.Cashier;
                 case "garba": case "cuisinier": case "chef": return Uniform.Cook;
-                case "frigoriste": case "atelier": return Uniform.Mechanic;
+                case "mecanicien": case "frigoriste": case "atelier": return Uniform.Mechanic;
                 case "jardinier": case "maraicher": return Uniform.Gardener;
                 case "livreur": return Uniform.Rider;
                 case "coiffure": return Uniform.Barber;

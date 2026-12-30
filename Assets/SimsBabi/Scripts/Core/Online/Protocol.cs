@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 47;
+        public const int Version = 48;
         /// <summary>Code public d'un joueur : six signes sans voyelle ni signe qui se confond avec un autre, écrits « BABI-7K3M9Q ».</summary>
         public const string CodePrefix = "BABI-", CodeSigns = "23456789BCDFGHJKMNPQRSTVWXZ";
         public const int CodeLength = 6;
@@ -396,6 +396,18 @@ namespace SimsBabi.Core.Online
         TakePost, DoTask,
         /// <summary>Number = 1 pour porter la tenue de son métier, 0 pour remettre ses habits.</summary>
         WearUniform,
+        /// <summary>Mécanicien en service. Text = joueur à côté de sa voiture, Number = couleur : lui propose de la repeindre.</summary>
+        OfferPaint,
+        /// <summary>À l'accueil d'une mairie : demande l'état de la commune (réponse Civic).</summary>
+        SeeCivic,
+        /// <summary>Se présenter : Text = trois promesses (Promise.Id) séparées par « | ». Puis retirer sa candidature.</summary>
+        RunForMayor, QuitRace,
+        /// <summary>Text = candidat (identifiant du joueur).</summary>
+        VoteMayor,
+        /// <summary>Maire : Number = taxe en pour cent ; puis Text = travaux (CivicWork.Id) à payer sur le budget.</summary>
+        SetTax, OrderWork,
+        /// <summary>Habitant : demande le départ du maire de sa commune.</summary>
+        VoteRecall,
     }
 
     /// <summary>Un geste du corps. Les gestes tendres demandent l'accord de l'autre ; tous les autres sont libres.</summary>
@@ -458,7 +470,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Ses histoires avec d'autres joueurs (RomanceView), puis une question à laquelle répondre (CourtAsked). Jamais envoyés à un joueur qui n'est pas adulte.</summary>
         Romances, Courted,
         /// <summary>Son poste, quand il travaille sur place (ShiftState).</summary>
-        Shift }
+        Shift,
+        /// <summary>L'état d'une mairie (CivicView), puis les travaux visibles dans la rue où l'on est (Number = CivicWork.Bit additionnés).</summary>
+        Civic, Works }
 
     public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 

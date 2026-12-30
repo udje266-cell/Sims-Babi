@@ -373,7 +373,7 @@ namespace SimsBabi.Core.Online
             .Put("mur_mairie", 16, 21, 90).Put("mur_mairie", 16, 17, 90)
             .Put("table_mariage", 24, 20.4f, 0).Put("drapeau_salle", 20.6f, 21.6f, 0).Put("drapeau_salle", 27.4f, 21.6f, 0)
             .Put("chaises_salle", 21.4f, 15.6f, 0).Put("chaises_salle", 26.6f, 15.6f, 0).Put("chaises_salle", 21.4f, 13.6f, 0).Put("chaises_salle", 26.6f, 13.6f, 0)
-            .Place("Prise de poste", 11.5f, 13.6f, PlaceUse.Post)
+            .Place("Prise de poste", 11.5f, 13.6f, PlaceUse.Post).Place("La vie de la commune", 23.6f, 7.2f, PlaceUse.CivicDesk)
             .Task("extrait", 9, 12.4f, 0, -1).Task("signature", 14, 12.4f, 0, -1).Task("registre", 8, 20.4f, 0, 1).Task("guichet", 22, 6, 1, 0).Task("salle_mariage", 24, 18.8f, 0, 1).Build();
 
         /// <summary>Un tribunal : la salle d'audience au milieu, les bureaux des avocats à gauche, le greffe à droite.</summary>

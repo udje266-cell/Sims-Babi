@@ -182,6 +182,7 @@ namespace SimsBabi.Server
             {
                 if (players.TryGetValue(account.Id, out Player player)) player.Notify(text);
             };
+            ListenCivic(account);
             account.World.Love.Shown += (person, gesture) => ShowTender(account, person, gesture);
         }
 
@@ -527,7 +528,7 @@ namespace SimsBabi.Server
                 SendLife(player);
                 return;
             }
-            if (ApplyDuty(player, action))
+            if (ApplyDuty(player, action) || ApplyCivic(player, action))
             {
                 SendLife(player);
                 return;
@@ -934,6 +935,7 @@ namespace SimsBabi.Server
             TickPapers(now);
             TickDuties(now);
             TickWork(now);
+            TickCivic(now);
             foreach (Player player in players.Values.ToArray())
             {
                 SyncAway(player);

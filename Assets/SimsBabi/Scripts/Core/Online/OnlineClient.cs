@@ -369,6 +369,11 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Mon poste, quand je travaille sur place.</summary>
         public ShiftState MyShift { get; private set; } = new ShiftState();
+
+        /// <summary>Dernier état reçu d'une mairie, ou null ; il change à chaque numéro. Puis les travaux visibles dans cette rue (CivicWork.Bit).</summary>
+        public CivicView Civic { get; private set; }
+        public int CivicVersion { get; private set; }
+        public byte StreetWorks { get; private set; }
         public HelpStatus MyHelp { get; private set; } = new HelpStatus();
 
         /// <summary>Un geste tendre dans la maison où l'on se trouve, entre son habitant et ce voisin.</summary>
@@ -749,6 +754,13 @@ namespace SimsBabi.Core.Online
                     break;
                 case ServerMessage.Shift:
                     MyShift = ShiftState.Read(packet);
+                    break;
+                case ServerMessage.Civic:
+                    Civic = CivicView.Read(packet);
+                    CivicVersion++;
+                    break;
+                case ServerMessage.Works:
+                    StreetWorks = packet.Byte();
                     break;
                 case ServerMessage.Help:
                     MyHelp = HelpStatus.Read(packet);

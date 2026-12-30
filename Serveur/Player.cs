@@ -93,7 +93,7 @@ namespace SimsBabi.Server
         /// <summary>Quand il pourra reprendre un escalator ou un ascenseur.</summary>
         public long NextLift;
 
-        /// <summary>Son service en cours, sa posture, et la voiture de service sortie à son nom avec l'heure où elle s'est vidée.</summary>
+        /// <summary>Son service en cours.</summary>
         public DutyKind OnDuty;
 
         /// <summary>À son poste, dans son lieu de travail (voir Workplaces.cs) ; la tâche demandée, et la fin de celle qu'il fait, ou 0.</summary>
@@ -103,6 +103,11 @@ namespace SimsBabi.Server
         public Uniform ShownUniform;
         public byte[] SentShift;
         public BodyState Body;
+
+        /// <summary>Travaux de la commune déjà montrés à son téléphone (CivicWork.Bit), ou -1.</summary>
+        public int SentWorks = -1;
+
+        /// <summary>La voiture de service sortie à son nom, et l'heure où elle s'est vidée.</summary>
         public Car ServiceCar;
         public long CarEmptyAt;
 

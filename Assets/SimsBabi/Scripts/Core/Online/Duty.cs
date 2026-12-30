@@ -4,14 +4,16 @@ using System.Collections.Generic;
 namespace SimsBabi.Core.Online
 {
     /// <summary>Un métier qui se joue dans la rue. Le salaire du métier tombe toujours seul ; le service ajoute des primes.</summary>
-    public enum DutyKind : byte { None, Police, Health }
+    public enum DutyKind : byte { None, Police, Health, Repair, Law }
 
-    /// <summary>Pourquoi on appelle. Les quatre premiers vont à la police, les autres aux soignants.</summary>
-    public enum HelpKind : byte { Accident, Dispute, LostItem, Suspect, Faint, Fall, Hunger }
+    /// <summary>Pourquoi on appelle. Les quatre premiers vont à la police, les trois suivants aux soignants, puis le mécanicien et l'avocat.</summary>
+    public enum HelpKind : byte { Accident, Dispute, LostItem, Suspect, Faint, Fall, Hunger, Breakdown, Lawyer }
 
     /// <summary>
     /// Où en est une intervention. Going : en route. Police : Talking, puis Done. Santé : Examining, Caring, puis Carrying
     /// jusqu'au brancard et Driving jusqu'à la sortie de la commune, si le malade doit être hospitalisé.
+    /// Mécanicien : Examining (diagnostic), Caring (réparation), puis Driving avec la dépanneuse si la panne ne se répare pas sur place.
+    /// Avocat : Going jusqu'à l'accueil d'un commissariat, Talking (lire le dossier), Caring (plaider), Done.
     /// </summary>
     public enum HelpStep : byte { Offered, Going, Talking, Examining, Caring, Carrying, Driving, Done }
 
@@ -38,11 +40,24 @@ namespace SimsBabi.Core.Online
         /// <summary>Un joueur arrêté suit le policier au plus ce temps-là, en secondes ; ensuite une patrouille l'emmène.</summary>
         public const int EscortSeconds = 120;
 
+        /// <summary>Dépannage par un joueur : prix par point d'usure, moins cher que le garage (1 200 F), et part du mécanicien ; le reste paie les pièces.</summary>
+        public const int RepairPerWear = 1000, MechanicShare = 40;
+
+        /// <summary>Bidon laissé en panne sèche, en litres ; puis peinture faite dans la rue, et part du mécanicien.</summary>
+        public const int CanLitres = 10, PaintPrice = 22000, PainterShare = 5000;
+
+        /// <summary>Honoraires de l'avocat, avec La Vague, dus seulement s'il obtient quelque chose ; puis baisse de la peine et de la caution, en pour cent.</summary>
+        public const int LawyerFee = 15000, GameLawyerCut = 10, MinCut = 10, MaxCut = 30;
+
+        /// <summary>Usure à partir de laquelle on peut appeler un mécanicien.</summary>
+        public const float WornEnough = 40f;
+
         /// <summary>Distance pour agir sur quelqu'un.</summary>
         public const float ReachMeters = 3f;
 
-        public static DutyKind Of(Job job) => job == null ? DutyKind.None : job.IsPolice ? DutyKind.Police : IsHealth(job.Id) ? DutyKind.Health : DutyKind.None;
-        public static DutyKind Of(HelpKind help) => help < HelpKind.Faint ? DutyKind.Police : DutyKind.Health;
+        public static DutyKind Of(Job job) => job == null ? DutyKind.None : job.IsPolice ? DutyKind.Police : IsHealth(job.Id) ? DutyKind.Health
+            : job.Id == "mecanicien" ? DutyKind.Repair : job.Id == "avocat" ? DutyKind.Law : DutyKind.None;
+        public static DutyKind Of(HelpKind help) => help < HelpKind.Faint ? DutyKind.Police : help == HelpKind.Breakdown ? DutyKind.Repair : help == HelpKind.Lawyer ? DutyKind.Law : DutyKind.Health;
 
         static bool IsHealth(string job) => job == "ambulancier" || job == "soignant" || job == "infirmier" || job == "medecin";
 
@@ -50,12 +65,14 @@ namespace SimsBabi.Core.Online
         public static bool CanCare(string job) => job == "infirmier" || job == "medecin";
     }
 
-    /// <summary>Ce dont souffre un malade : trois soins proposés, un seul est le bon.</summary>
+    /// <summary>Ce dont souffre un malade, une voiture en panne, ou ce que dit un dossier : trois choix proposés, un seul est le bon.</summary>
     public sealed class Case
     {
         public string Id, Signs, Finding;
         public string[] Cares;
         public int Right;
+
+        /// <summary>L'hôpital pour un malade, la dépanneuse pour une voiture.</summary>
         public bool NeedsHospital;
 
         static Case Of(string id, string signs, string finding, bool needsHospital, int right, params string[] cares) =>
@@ -71,10 +88,34 @@ namespace SimsBabi.Core.Online
             Of("malaise", "Pâleur, réponses lentes", "Malaise à surveiller", true, 2, "Mettre debout", "Attendre un peu plus loin", "Allonger et surveiller la respiration"),
         };
 
+        /// <summary>Les pannes. « seche » ne se choisit que réservoir vide.</summary>
+        public static readonly IReadOnlyList<Case> Faults = new[]
+        {
+            Of("seche", "Le moteur tousse, puis plus rien", "Réservoir vide", false, 1, "Changer la batterie", "Verser un bidon", "Regonfler les pneus"),
+            Of("batterie", "Elle ne démarre pas, les phares sont faibles", "Batterie à plat", false, 0, "Brancher les câbles", "Changer un pneu", "Remettre de l'huile"),
+            Of("pneu", "Elle tire d'un côté", "Pneu crevé par un nid-de-poule", false, 2, "Régler les phares", "Vider le radiateur", "Mettre la roue de secours"),
+            Of("radiateur", "De la vapeur sort du capot", "Durite percée", false, 1, "Ouvrir le bouchon tout de suite", "Laisser refroidir et changer la durite", "Rouler plus vite"),
+            Of("freins", "Un cri aigu à chaque arrêt", "Plaquettes usées", false, 0, "Changer les plaquettes", "Graisser les disques", "Changer la courroie"),
+            Of("moteur", "Un gros bruit, puis le silence", "Courroie cassée : rien à faire ici", true, 2, "Insister au démarreur", "Pousser jusqu'à la maison", "La charger sur la dépanneuse"),
+        };
+
+        /// <summary>Les dossiers d'un avocat. Aucun ne rend la peine plus lourde.</summary>
+        public static readonly IReadOnlyList<Case> Files = new[]
+        {
+            Of("premiere_fois", "Aucune arrestation avant celle-ci", "Le casier était vierge", false, 0, "Demander l'indulgence pour une première fois", "Accuser le policier", "Contester l'heure du rapport"),
+            Of("reddition", "Il s'est rendu de lui-même", "La reddition est écrite au dossier", false, 1, "Dire qu'il n'était pas là", "Rappeler qu'il s'est rendu", "Demander un autre avocat"),
+            Of("travail", "Un emploi régulier et un patron qui l'attend", "L'employeur a écrit une lettre", false, 2, "Parler de la météo", "Accuser un voisin", "Montrer la lettre de l'employeur"),
+            Of("rapport", "Le rapport a deux heures différentes", "Une erreur dans le procès-verbal", false, 1, "Promettre de l'argent au juge", "Relever l'erreur du rapport", "Se taire"),
+            Of("recidive", "Ce n'est pas la première fois", "Il a commencé à rembourser ses torts", false, 0, "Montrer ce qu'il a déjà réparé", "Dire que c'est un complot", "Crier plus fort que le juge"),
+        };
+
+        public static IReadOnlyList<Case> For(DutyKind duty) => duty == DutyKind.Repair ? Faults : duty == DutyKind.Law ? Files : All;
+
         public static Case Find(string id)
         {
-            foreach (Case known in All)
-                if (known.Id == id) return known;
+            foreach (IReadOnlyList<Case> list in new[] { All, Faults, Files })
+                foreach (Case known in list)
+                    if (known.Id == id) return known;
             return null;
         }
     }
@@ -150,15 +191,15 @@ namespace SimsBabi.Core.Online
             new HelpStatus { Phase = (HelpPhase)packet.Byte(), Kind = (HelpKind)packet.Byte(), WorkerId = packet.Text(), WorkerName = packet.Text() };
     }
 
-    /// <summary>Une question posée par quelqu'un en service : montrer un papier, ou accepter un soin payant.</summary>
-    public enum AskKind : byte { Paper, Care }
+    /// <summary>Une question posée par quelqu'un en service : montrer un papier, accepter un soin payant, une réparation, une peinture (Value = couleur) ou un avocat.</summary>
+    public enum AskKind : byte { Paper, Care, Repair, Paint, Defence }
 
     public sealed class Asked
     {
         public AskKind Kind;
         public string FromId = "", FromName = "";
 
-        /// <summary>Le papier (PaperKind), ou le prix du soin.</summary>
+        /// <summary>Le papier (PaperKind), la couleur demandée, ou le prix.</summary>
         public int Value;
         public long Until;
 

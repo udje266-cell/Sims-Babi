@@ -150,5 +150,9 @@ namespace SimsBabi.Server
         void Rest();
         void Save(Account account);
         void Add(Report report);
+
+        /// <summary>L'état des mairies de cette ville, en JSON, ou null la première fois.</summary>
+        string LoadCivic() => null;
+        void SaveCivic(string json) { }
     }
 }

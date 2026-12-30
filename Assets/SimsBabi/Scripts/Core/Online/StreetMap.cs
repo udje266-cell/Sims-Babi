@@ -72,7 +72,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Le pied d'un escalator ou la porte d'un ascenseur : on ressort à StreetPlace.Target.</summary>
         Lift,
         /// <summary>La porte d'un lieu de travail, dans la rue puis de l'intérieur ; l'endroit où l'on prend son poste ; et celui d'une tâche.</summary>
-        EnterWork, LeaveWork, Post, WorkTask }
+        EnterWork, LeaveWork, Post, WorkTask,
+        /// <summary>L'accueil d'une mairie : élections, budget et travaux de la commune.</summary>
+        CivicDesk }
 
     /// <summary>Les façons de changer de niveau.</summary>
     public enum LiftKind : byte { EscalatorUp, EscalatorDown, Elevator, StairsUp, StairsDown }

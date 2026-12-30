@@ -270,6 +270,10 @@ namespace SimsBabi.Core
         public int stolen, complaintDay, complaintAmount, lastAccusationDay = -1;
         public double jailUntil;
 
+        /// <summary>Un avocat a déjà plaidé pour cette peine, et la baisse obtenue sur la caution, en pour cent.</summary>
+        public bool wasDefended;
+        public int bailCut;
+
         /// <summary>Temps passé la faim à zéro, puis dette, part payée et écran du réveil (voir Hospital).</summary>
         public float hungryMinutes;
         public int hospitalDebt, hospitalPaid;
