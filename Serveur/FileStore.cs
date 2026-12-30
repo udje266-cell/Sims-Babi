@@ -162,6 +162,16 @@ namespace SimsBabi.Server
             }
         }
 
+        string CivicFile => Path.Combine(folder, "..", "mairies.json");
+
+        public string LoadCivic() => File.Exists(CivicFile) ? File.ReadAllText(CivicFile) : null;
+
+        public void SaveCivic(string json)
+        {
+            File.WriteAllText(CivicFile + ".tmp", json);
+            File.Move(CivicFile + ".tmp", CivicFile, true);
+        }
+
         public void Add(Report report) =>
             File.AppendAllText(Path.Combine(folder, "..", "signalements.jsonl"), JsonSerializer.Serialize(report) + "\n");
     }

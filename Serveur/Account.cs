@@ -115,6 +115,13 @@ namespace SimsBabi.Server
         /// <summary>Son service dans la rue : bilan du jour, contraventions annulées, suspension.</summary>
         public DutyRecord Duty { get; set; } = new DutyRecord();
 
+        /// <summary>Commune où il habite, et depuis quand : pour voter et se présenter. Null pour un compte d'avant les mairies, qui compte depuis sa création.</summary>
+        public string HomeCommune { get; set; }
+        public DateTime HomeSince { get; set; }
+
+        /// <summary>Caution payée pour l'élection en cours, ou null. Rangée avec son argent : les deux s'écrivent d'un seul coup.</summary>
+        public Stake Stake { get; set; }
+
         /// <summary>Partie en mémoire pendant que le joueur est connecté.</summary>
         internal World World;
     }

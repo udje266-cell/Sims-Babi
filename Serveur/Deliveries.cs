@@ -49,7 +49,7 @@ namespace SimsBabi.Server
             string meal = text.Substring(bar + 1);
             List<Dish> dishes = kitchen?.Read(meal);
             if (dishes == null) return;
-            int food = Kitchen.PriceOf(dishes), price = Fares.Delivery(StreetMap.Distance(kitchen.Stop, place), world.Clock.HourOfDay);
+            int food = DishPriceIn(commune, Kitchen.PriceOf(dishes)), price = Fares.Delivery(StreetMap.Distance(kitchen.Stop, place), world.Clock.HourOfDay);
             string problem = !world.Phone.IsSmart || !world.Phone.HasSim ? "Il faut un téléphone à applications et une puce" : TripOf(player) != null || player.LeavesAt > 0 ? "Termine d'abord ta course ou ta commande en cours"
                 : player.IsChased ? "Aucun livreur ne vient : la police te suit" : !world.CanPay(price + food, withWave) ? withWave ? "Solde La Vague insuffisant" : "Pas assez de liquide" : null;
             if (problem != null)

@@ -54,6 +54,7 @@ namespace SimsBabi.Server
         {
             if (account.Step == MoveStep.Gone) gone[account.Id] = account.Moves;
             else if (account.Step != MoveStep.None) asleep.Add(account.TokenHash);
+            if (account.Stake != null && account.Step < MoveStep.Ready) staked.Add(account.Id);
             return account.Step < MoveStep.Ready;
         }
 
@@ -203,6 +204,7 @@ namespace SimsBabi.Server
 
             World world = me.World ?? LoadWorld(me);
             world.AdvanceTo(SharedTime.At(utcNow()), false);
+            LeaveCivic(me, world);
             long before = (long)world.Money + world.Wave.Balance;
             world.LeaveTown();
             world.Wave.ForgetFriends();
@@ -226,6 +228,9 @@ namespace SimsBabi.Server
             me.CircleId = me.CircleInvite = me.FlatId = me.FlatInvite = "";
             me.FlatInviteShare = 0;
             if (back > 0) me.PaperNews.Add($"tes biens immobiliers t'ont été remboursés, {Francs.Of((int)Math.Min(back, int.MaxValue))}.");
+            // Là-bas, il est un nouvel habitant.
+            me.HomeCommune = world.MainCommune?.Id ?? "";
+            me.HomeSince = utcNow();
             me.Moves++;
             me.Step = MoveStep.Ready;
             me.Life = world.Save();
