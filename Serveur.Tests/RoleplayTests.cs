@@ -282,7 +282,13 @@ namespace SimsBabi.Server.Tests
             Gather(aya, koffi);
             Do(aya, ActionKind.ShowPaper, koffi.Id, (int)PaperKind.Licence);
             Do(aya, ActionKind.ShowPaper, koffi.Id, (int)PaperKind.CarPapers);
-            Assert.That(koffi.All(ServerMessage.Paper).Select(Paper.Read).Select(paper => paper.CarId), Is.EqualTo(new[] { "", "expresso" }));
+            Assert.That(koffi.All(ServerMessage.Paper), Has.Count.EqualTo(1), "un par minute à la même personne");
+            Assert.That(LastNotice(aya), Does.Contain("Attends une minute"));
+            Wait(61);
+            Gather(aya, koffi);
+            Do(aya, ActionKind.ShowPaper, koffi.Id, (int)PaperKind.CarPapers);
+            List<Paper> shown = koffi.All(ServerMessage.Paper).Select(Paper.Read).ToList();
+            Assert.That(shown.Select(paper => (paper.CarId, paper.HomeId)), Is.EqualTo(new[] { ("", "yopougon"), ("expresso", "yopougon") }));
         }
 
         // ---------------------------------------------------------------- Factures
@@ -381,21 +387,76 @@ namespace SimsBabi.Server.Tests
         }
 
         [Test]
-        public void Bill_InCash_KeepsDirtyMoneyDirty_AndGiftsGifts()
+        public void Bill_InCash_TakesCleanMoneyOnly_AndGiftsStayGifts()
         {
             (Phone aya, Phone koffi) = SideBySide();
             aya.World.TakeBack(30000, 30000);
-            Bill bill = Ask(koffi, aya, 50000);
-            int cash = koffi.World.Money, own = koffi.World.Wave.OwnBalance;
-            Do(aya, ActionKind.AnswerBill, bill.Id, 1);
-            Assert.That(koffi.World.Money, Is.EqualTo(cash + 50000));
-            Assert.That((aya.World.DirtyMoney, koffi.World.DirtyMoney), Is.EqualTo((0, 30000)), "rien ne se blanchit");
+            int clean = aya.World.CleanMoney, cash = koffi.World.Money, own = koffi.World.Wave.OwnBalance;
+            Bill rich = Ask(koffi, aya, clean + 100);
+            int told = koffi.All(ServerMessage.Notice).Count;
+            Do(aya, ActionKind.AnswerBill, rich.Id, 1);
+            Assert.That(LastNotice(aya), Does.Contain("argent illégal"));
+            Assert.That((aya.World.Money, aya.World.DirtyMoney, koffi.World.Money), Is.EqualTo((clean + 30000, 30000, cash)));
+            Assert.That(koffi.All(ServerMessage.Notice), Has.Count.EqualTo(told), "l'autre n'en sait rien");
+            Assert.That(PapersOf(aya).Bills, Has.Count.EqualTo(1));
+
+            Do(aya, ActionKind.AnswerBill, Ask(koffi, aya, 50000).Id, 1);
+            Assert.That((aya.World.Money, aya.World.DirtyMoney), Is.EqualTo((clean - 20000, 30000)), "la part illégale reste chez elle");
+            Assert.That((koffi.World.Money, koffi.World.DirtyMoney), Is.EqualTo((cash + 50000, 0)));
 
             Kiosk agent = Kiosk.Of(StreetMap.Of("yopougon")).First(kiosk => kiosk.IsWaveAgent);
             koffi.Player.Walk = Walk.Standing(agent.Counter, new DateTimeOffset(now).ToUnixTimeMilliseconds());
             Do(koffi, ActionKind.Deposit, "", 50000);
             Assert.That(koffi.World.Wave.Balance, Is.EqualTo(250000), LastNotice(koffi));
             Assert.That(koffi.World.Wave.OwnBalance, Is.EqualTo(own), "déposé, cela reste l'argent d'un autre");
+        }
+
+        [Test]
+        public void Bill_InCash_NotDuringAChase()
+        {
+            (Phone aya, Phone koffi) = SideBySide();
+            Bill bill = Ask(koffi, aya, 5000);
+            int cash = aya.World.Money;
+            foreach (Phone chased in new[] { aya, koffi })
+            {
+                chased.Player.ChasedUntil = long.MaxValue;
+                Do(aya, ActionKind.AnswerBill, bill.Id, 1);
+                chased.Player.ChasedUntil = 0;
+                Assert.That(LastNotice(aya), Does.Contain("police"));
+            }
+            Assert.That(aya.World.Money, Is.EqualTo(cash));
+        }
+
+        [Test]
+        public void Bill_TwentyWaiting_AreEnough()
+        {
+            (Phone aya, Phone koffi) = SideBySide();
+            for (int i = 0; i < 20; i++)
+                aya.Player.Account.Bills.Add(new AskedBill { Id = "b" + i, FromId = "autre" + i, Reason = "Test", Amount = 1000, At = now });
+            Assert.That(Ask(koffi, aya, 5000), Is.Null);
+            Assert.That(LastNotice(koffi), Does.Contain("trop de factures"));
+            aya.Player.Account.Bills.RemoveAt(0);
+            Assert.That(Ask(koffi, aya, 5000), Is.Not.Null);
+        }
+
+        [Test]
+        public void Papers_AlsoPassInsideAHome()
+        {
+            (Phone aya, Phone koffi) = SideBySide();
+            Phone awa = Join("Awa");
+            Do(aya, ActionKind.GoHome);
+            Do(aya, ActionKind.SetAccess, "", 1);
+            Do(aya, ActionKind.ShowPaper, koffi.Id);
+            Assert.That(LastNotice(aya), Does.Contain("pas dans la maison"));
+            Do(koffi, ActionKind.Visit, aya.Id);
+            Do(koffi, ActionKind.ShowPaper, aya.Id);
+            Assert.That(aya.All(ServerMessage.Paper), Has.Count.EqualTo(1));
+            int cash = koffi.World.Money;
+            Do(aya, ActionKind.AnswerBill, Ask(koffi, aya, 5000).Id, 1);
+            Assert.That(koffi.World.Money, Is.EqualTo(cash + 5000), LastNotice(aya));
+            Sign(aya, koffi, DealKind.Work, 5000, 2);
+            Do(awa, ActionKind.ShowPaper, aya.Id);
+            Assert.That(aya.All(ServerMessage.Paper), Has.Count.EqualTo(1), "pas dans cette maison");
         }
 
         [Test]
@@ -700,18 +761,168 @@ namespace SimsBabi.Server.Tests
             Assert.That(koffi.World.Wave.Balance, Is.EqualTo(renter), "le propriétaire rompt : jour rendu");
             deal = Sign(aya, koffi, DealKind.CarRent, 10000, 3);
             Do(koffi, ActionKind.EndDeal, deal.Id);
-            Assert.That(PaidTo(aya, "Voiture louée à Koffi"), Is.EqualTo(1), "le locataire rompt : jour dû");
-
+            Assert.That(koffi.World.Wave.Balance, Is.EqualTo(renter), "le locataire rompt sans avoir eu la voiture");
             Wait(61);
             Gather(aya, koffi);
+            deal = Sign(aya, koffi, DealKind.CarRent, 10000, 3);
+            Wait(290);
+            Wait(15);
+            Do(koffi, ActionKind.EndDeal, deal.Id);
+            Assert.That(PaidTo(aya, "Voiture louée à Koffi"), Is.EqualTo(1), "il l'a eue cinq minutes : jour dû");
+
+            Gather(aya, koffi);
             Sign(aya, koffi, DealKind.CarRent, 10000, 3);
-            Wait(5);
+            Wait(301);
             Quit(aya);
             PassDays(3, koffi);
             Assert.That(PapersOf(koffi).Deals, Is.Empty);
-            Assert.That(PaidTo(koffi, "jour rendu"), Is.EqualTo(2));
+            Assert.That(PaidTo(koffi, "jour rendu"), Is.EqualTo(3));
             aya = Join("Aya", aya.Token);
-            Assert.That(PaidTo(aya, "Voiture louée à Koffi"), Is.EqualTo(2), "seul le jour où elle est venue est dû");
+            Assert.That(PaidTo(aya, "Voiture louée à Koffi"), Is.EqualTo(2), "seul le jour où la voiture est sortie est dû");
+        }
+
+        [Test]
+        public void CarRent_CarLeftInTheGarage_IsNotDue()
+        {
+            (Phone aya, Phone koffi) = Renting();
+            int renter = koffi.World.Wave.Balance, owner = aya.World.Wave.Balance;
+            Sign(aya, koffi, DealKind.CarRent, 10000, 2);
+            Do(aya, ActionKind.StoreCar);
+            PassDays(1, aya, koffi);
+            Assert.That(PapersOf(koffi).Deals.Single().Paid, Is.EqualTo(1));
+            Assert.That(Notices(koffi, "reportée"), Is.EqualTo(1), "elle est là, mais pas sa voiture");
+            PassDays(1, aya, koffi);
+            Assert.That(PapersOf(koffi).Deals, Is.Empty);
+            Assert.That(PaidTo(aya, "Voiture louée"), Is.Zero);
+            Assert.That(PaidTo(koffi, "jour rendu"), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void CarRent_DayGivenBack_KeepsItsOrigin()
+        {
+            (Phone aya, Phone koffi) = Renting();
+            Wave wave = koffi.World.Wave;
+            // 4 000 F à lui, le reste reçu d'un ami.
+            wave.TryPay(wave.Balance - 4000, "Folie");
+            wave.ReceiveShare(50000, "Cadeau");
+            Terms deal = Sign(aya, koffi, DealKind.CarRent, 10000, 2);
+            Assert.That((wave.Balance, wave.OwnBalance), Is.EqualTo((43900, 0)));
+            Do(aya, ActionKind.EndDeal, deal.Id);
+            Assert.That((wave.Balance, wave.OwnBalance), Is.EqualTo((54000, 4000)), "ni plus, ni moins à lui");
+        }
+
+        [Test]
+        public void CarRent_CarTakenByTheBank_GivesTheDayBack()
+        {
+            (Phone aya, Phone koffi) = Renting();
+            int before = koffi.World.Wave.Balance;
+            Sign(aya, koffi, DealKind.CarRent, 10000, 3);
+            SaveData life = aya.World.Save();
+            life.garage.loanLeft = 5000000;
+            life.garage.loanPayment = 5000000;
+            life.garage.loanMonths = 1;
+            life.garage.loanMissed = 1;
+            aya.World.Garage.LoadFrom(life);
+            aya.World.Wave.TryPay(aya.World.Wave.Balance, "Folie");
+            aya.World.Garage.CloseMonth(true);
+            Assert.That(aya.World.Garage.Car, Is.Null);
+            Wait(2);
+            Assert.That(PapersOf(koffi).Deals, Is.Empty);
+            Assert.That(koffi.World.Wave.Balance, Is.EqualTo(before));
+        }
+
+        /// <summary>Un disque qui lâche après quelques écritures.</summary>
+        sealed class BrokenStore : IStore
+        {
+            readonly FileStore store;
+            public int Left = int.MaxValue;
+            public BrokenStore(string folder) => store = new FileStore(folder);
+            public Account FindByToken(string tokenHash) => store.FindByToken(tokenHash);
+            public Account Find(string id) => store.Find(id);
+            public Account FindByGoogle(string googleId) => store.FindByGoogle(googleId);
+            public void Load(Action<Account> visit) => store.Load(visit);
+            public void Rest() => store.Rest();
+            public void Add(Report report) => store.Add(report);
+
+            public void Save(Account account)
+            {
+                if (Left-- <= 0) throw new IOException("Panne");
+                store.Save(account);
+            }
+        }
+
+        /// <summary>Coupe après chaque écriture, redémarre, renvoie l'action comme le fait le téléphone : à la fin, tout doit être comme sans panne.</summary>
+        [TestCase(1), TestCase(2), TestCase(3), TestCase(4)]
+        public void Crash_NeitherLosesNorCreatesMoney(int scene)
+        {
+            string home = folder;
+            (int, int, int)? expected = null;
+            bool hasCrashed = true;
+            int crashes = 0;
+            // Le premier passage, sans panne, donne le résultat attendu.
+            for (int writes = -1; hasCrashed; writes++)
+            {
+                Assert.That(writes, Is.LessThan(20));
+                folder = Path.Combine(home, "panne" + writes);
+                now = SharedTime.Epoch.AddDays(100);
+                var disk = new BrokenStore(folder);
+                server = new GameServer(disk, ChatFilter.FromFile(Path.Combine(AppContext.BaseDirectory, "mots_interdits.txt")), () => now, new StartPoint { Money = 700000, Education = Education.Master }) { HasTraffic = false };
+                (Phone aya, Phone koffi) = scene == 4 ? Renting() : SideBySide();
+                ActionKind kind;
+                string id;
+                int value;
+                if (scene <= 2)
+                {
+                    (kind, id, value) = (ActionKind.AnswerBill, Ask(aya, koffi, 10000).Id, scene);
+                }
+                else if (scene == 3)
+                {
+                    Offer(aya, koffi, DealKind.Loan, 100000, 2);
+                    (kind, id, value) = (ActionKind.AnswerDeal, PapersOf(koffi).Deals.Single().Id, 1);
+                }
+                else
+                {
+                    Terms rent = Sign(aya, koffi, DealKind.CarRent, 10000, 2);
+                    Wait(301);
+                    (kind, id, value) = (ActionKind.EndDeal, rent.Id, 0);
+                }
+                server.SaveAll();
+                // On compare ce que l'action a changé : souhaits et factures diffèrent d'un passage à l'autre.
+                int ayaBefore = aya.World.Money + aya.World.Wave.Balance, koffiBefore = koffi.World.Money + koffi.World.Wave.Balance;
+                disk.Left = writes < 0 ? int.MaxValue : writes;
+                hasCrashed = writes < 0;
+                int number = ++koffi.Actions;
+                try
+                {
+                    Do(koffi, kind, id, value, number);
+                }
+                catch (IOException)
+                {
+                    hasCrashed = true;
+                    crashes++;
+                }
+                if (writes >= 0)
+                {
+                    server = NewServer();
+                    aya = Join("Aya", aya.Token);
+                    koffi = Join("Koffi", koffi.Token);
+                    if (scene == 1)
+                    {
+                        // Payer en liquide demande d'être face à face.
+                        Do(aya, ActionKind.GoOut);
+                        Do(koffi, ActionKind.GoOut, number: koffi.Player.Account.LastAction + 1);
+                        koffi.Player.Account.LastAction = number - 1;
+                        Gather(aya, koffi);
+                    }
+                    Do(koffi, kind, id, value, number);
+                }
+                (int, int, int) found = (aya.World.Money + aya.World.Wave.Balance - ayaBefore, koffi.World.Money + koffi.World.Wave.Balance - koffiBefore, koffi.Player.Account.Deals.Count(deal => deal.Terms.State == DealState.Running));
+                expected ??= found;
+                Assert.That(found, Is.EqualTo(expected.Value), $"panne après {writes} écritures");
+                Assert.That(aya.Player.Account.Owed.Count + koffi.Player.Account.Owed.Count, Is.Zero);
+            }
+            folder = home;
+            Assert.That(crashes, Is.GreaterThanOrEqualTo(3), "la panne est passée entre les deux comptes");
         }
 
         [Test]
@@ -721,7 +932,7 @@ namespace SimsBabi.Server.Tests
             string file = Path.Combine(folder, "comptes", aya.Id + ".json");
             server.SaveAll();
             var saved = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file)).AsObject();
-            foreach (string name in new[] { "Story", "StoryFor", "PaperNumber", "Bills", "Deals", "PaperNews", "GivenCash" }) Assert.That(saved.Remove(name), name);
+            foreach (string name in new[] { "Story", "StoryFor", "PaperNumber", "Bills", "Deals", "Owed", "Collected", "PaperNews", "GivenCash" }) Assert.That(saved.Remove(name), name);
             File.WriteAllText(file, saved.ToJsonString());
             server = NewServer();
             aya = Join("Aya", aya.Token);

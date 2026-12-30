@@ -19,13 +19,26 @@ namespace SimsBabi.Server
         internal Account Payer;
     }
 
+    /// <summary>De l'argent pris à un compte, en route vers un autre.</summary>
+    public sealed class DueMoney
+    {
+        public string Id { get; set; }
+        public string ToId { get; set; }
+        public int Amount { get; set; }
+        public string Label { get; set; } = "";
+
+        /// <summary>En liquide plutôt que sur La Vague ; puis le prêt qui commence quand la somme arrive, ou vide.</summary>
+        public bool IsCash { get; set; }
+        public string DealId { get; set; } = "";
+    }
+
     /// <summary>
     /// Papiers montrés et factures entre joueurs. Tout commence face à face.
     /// Une facture payée part du compte en même temps que l'argent : un double appui n'en trouve plus.
     /// </summary>
     public sealed partial class GameServer
     {
-        const int PapersMilliseconds = 1000, PaperShowsPerWindow = 10, PaperAsksPerWindow = 5, MaxReceivedBills = 20, MaxPaperNews = 10;
+        const int PapersMilliseconds = 1000, PaperShowsPerWindow = 10, SameReaderMilliseconds = 60000, PaperAsksPerWindow = 5, MaxReceivedBills = 20, MaxPaperNews = 10;
 
         /// <summary>Après un refus, l'attente avant de redemander à la même personne.</summary>
         const int AfterRefusalMilliseconds = 600000, SameBillMilliseconds = 10000;
@@ -38,6 +51,9 @@ namespace SimsBabi.Server
         /// <summary>Factures reçues ou envoyées, par joueur.</summary>
         readonly Dictionary<string, List<AskedBill>> billsOf = new Dictionary<string, List<AskedBill>>();
         readonly Dictionary<string, Queue<long>> paperShows = new Dictionary<string, Queue<long>>(), paperAsks = new Dictionary<string, Queue<long>>();
+
+        /// <summary>« Celui qui montre>celui qui regarde », et l'heure où il peut lui montrer un autre papier.</summary>
+        readonly Dictionary<string, long> paperReaders = new Dictionary<string, long>();
 
         /// <summary>« Celui qui demande>celui qui a refusé », et l'heure où il peut redemander.</summary>
         readonly Dictionary<string, long> refusals = new Dictionary<string, long>();
@@ -84,12 +100,13 @@ namespace SimsBabi.Server
 
         IReadOnlyList<AskedBill> BillsOf(string id) => billsOf.TryGetValue(id, out List<AskedBill> mine) ? mine : Array.Empty<AskedBill>();
 
-        /// <summary>L'autre joueur s'il est à portée de main dans la même rue, ou null après avoir dit pourquoi.</summary>
+        /// <summary>L'autre joueur s'il est à portée de main dans la même rue, ou dans la même maison ; sinon null, après avoir dit pourquoi.</summary>
         Player Facing(Player player, string id)
         {
-            Player other = player.Instance?.Players.Find(someone => someone.Account.Id == id);
-            string problem = other == null || other == player || !CanSee(player, other) ? "Il faut être côte à côte, dans la même rue."
-                : StreetMap.Distance(PlaceOf(player.Walk), PlaceOf(other.Walk)) > Protocol.HandMeters ? "Approche-toi d'abord." : null;
+            bool isHome = player.Instance == null;
+            Player other = (isHome ? Housemates(player) : player.Instance.Players).Find(someone => someone.Account.Id == id);
+            string problem = other == null || other == player || !CanSee(player, other) ? isHome ? "Cette personne n'est pas dans la maison." : "Il faut être côte à côte, dans la même rue ou la même maison."
+                : !isHome && StreetMap.Distance(PlaceOf(player.Walk), PlaceOf(other.Walk)) > Protocol.HandMeters ? "Approche-toi d'abord." : null;
             if (problem == null) return other;
             player.Notify(problem);
             return null;
@@ -105,19 +122,21 @@ namespace SimsBabi.Server
             World world = me.World;
             string problem = kind == PaperKind.Licence && !world.Garage.HasLicence ? "Tu n'as pas encore le permis."
                 : kind == PaperKind.CarPapers && world.Garage.Car == null ? "Tu n'as pas de voiture."
+                : paperReaders.GetValueOrDefault($"{me.Id}>{other.Account.Id}") > Now ? $"{other.Account.Name} vient de voir un de tes papiers. Attends une minute."
                 : !IsUnder(paperShows, me.Id, PaperShowsPerWindow) ? "Doucement, attends un peu." : null;
             if (problem != null)
             {
                 player.Notify(problem);
                 return;
             }
+            paperReaders[$"{me.Id}>{other.Account.Id}"] = Now + SameReaderMilliseconds;
             if (me.PaperNumber.Length == 0) me.PaperNumber = RandomNumberGenerator.GetString("0123456789", 9);
             bool isIdentity = kind == PaperKind.Identity;
             var paper = new Paper
             {
                 Kind = kind, OwnerId = me.Id, OwnerName = me.Name, Look = me.Look,
                 Number = $"{(isIdentity ? "CI" : kind == PaperKind.Licence ? "PC" : "CG")} {me.PaperNumber[..3]} {me.PaperNumber[3..6]} {me.PaperNumber[6..]}",
-                HomeId = isIdentity ? world.Commune?.Id ?? "" : "",
+                HomeId = world.Commune?.Id ?? "",
                 // Un métier illégal ne se lit nulle part.
                 JobId = isIdentity && world.Job is { IsIllegal: false } job ? job.Id : "",
                 CarId = kind == PaperKind.CarPapers ? world.Garage.Car.Id : "",
@@ -186,14 +205,17 @@ namespace SimsBabi.Server
                     problem = player.IsChased || other.IsChased ? "Pas maintenant : la police est là"
                         : utcNow() - me.CreatedAt < NewcomerTime ? "Personnage trop récent : attends un jour de jeu"
                         : me.World.Money < bill.Amount ? "Pas assez de liquide"
+                        : me.World.CleanMoney < bill.Amount ? "Une partie de ton liquide vient d'argent illégal. Une facture se paie en liquide propre"
                         : seller.World.CashRoom < bill.Amount ? $"{seller.Name} ne peut pas prendre autant de liquide sur lui. Paie avec La Vague" : null;
                     if (problem != null) break;
-                    me.World.GiveCash(seller.World, bill.Amount);
-                    seller.GivenCash += bill.Amount;
+                    me.World.TakeCash(bill.Amount, 0);
+                    me.World.ClaimWaiting();
                     string pair = $"{me.Id}>{seller.Id}";
                     cashPaid[pair] = (Today, CashPaidToday(me.Id, seller.Id) + 1);
+                    DueMoney cash = Owe(me, seller, bill.Amount, "");
+                    cash.IsCash = true;
                     Settle(bill);
-                    Save(seller);
+                    HandOver(me, cash);
                     break;
                 case 2:
                     problem = !me.World.Phone.IsSmart ? NeedsSmart : me.World.Wave.WhyCannotSend(bill.Amount)
@@ -260,23 +282,70 @@ namespace SimsBabi.Server
         /// </summary>
         string Transfer(Account from, Account to, int amount, string spent, string received, Action settle)
         {
+            DueMoney due = null;
             string problem = With(from, world =>
             {
                 string why = world.Wave.WhyCannotSend(amount);
                 if (why != null) return why;
                 world.Wave.PayPlayer(amount, to.Id, spent);
-                settle?.Invoke();
+                due = Owe(from, to, amount, received);
+                settle();
                 return null;
             });
             if (problem != null) return problem;
-            With(to, world =>
-            {
-                world.Wave.ReceiveShare(amount, received);
-                return true;
-            });
+            HandOver(from, due);
             ShowMoney(from.Id);
             ShowMoney(to.Id);
             return null;
+        }
+
+        /// <summary>Note chez celui qui paie ce que l'autre doit recevoir. À écrire avec le prélèvement.</summary>
+        static DueMoney Owe(Account from, Account to, int amount, string label)
+        {
+            var due = new DueMoney { Id = Guid.NewGuid().ToString("N"), ToId = to.Id, Amount = amount, Label = label };
+            from.Owed.Add(due);
+            return due;
+        }
+
+        /// <summary>
+        /// Remet cet argent, une seule fois : celui qui reçoit garde l'identifiant dans la même écriture que la somme,
+        /// et ne l'oublie qu'une fois l'autre compte écrit sans elle. Une panne à n'importe quel moment se rattrape au démarrage.
+        /// </summary>
+        void HandOver(Account from, DueMoney due)
+        {
+            Account to = store.Find(due.ToId);
+            if (to != null && !to.Collected.Contains(due.Id))
+                With(to, world =>
+                {
+                    to.Collected.Add(due.Id);
+                    if (due.IsCash)
+                    {
+                        world.Earn(due.Amount);
+                        to.GivenCash += due.Amount;
+                    }
+                    else world.Wave.ReceiveShare(due.Amount, due.Label);
+                    if (due.DealId.Length > 0 && to.Deals.Find(deal => deal.Terms.Id == due.DealId) is { } loan) Start(loan, GameClock.DaysPerMonth);
+                    return true;
+                });
+            from.Owed.Remove(due);
+            Save(from);
+            to?.Collected.Remove(due.Id);
+        }
+
+        /// <summary>Au démarrage : remet ce qu'une panne a laissé en route.</summary>
+        void ResumeMoney(List<string> owing, List<string> collecting)
+        {
+            foreach (string id in owing)
+            {
+                Account from = store.Find(id);
+                foreach (DueMoney due in from.Owed.ToList()) HandOver(from, due);
+            }
+            foreach (string id in collecting)
+            {
+                Account to = store.Find(id);
+                to.Collected.Clear();
+                Save(to);
+            }
         }
 
         void ShowMoney(string id)
@@ -311,9 +380,10 @@ namespace SimsBabi.Server
             nextPapers = now + PapersMilliseconds;
             foreach (AskedBill bill in bills.Values.Where(bill => utcNow() >= bill.At.AddDays(Bill.Days)).ToList()) Drop(bill);
             foreach (string pair in refusals.Where(pair => pair.Value <= now).Select(pair => pair.Key).ToList()) refusals.Remove(pair);
+            foreach (string pair in paperReaders.Where(pair => pair.Value <= now).Select(pair => pair.Key).ToList()) paperReaders.Remove(pair);
             int today = Today;
             foreach (string pair in cashPaid.Where(pair => pair.Value.Day != today).Select(pair => pair.Key).ToList()) cashPaid.Remove(pair);
-            TickDeals();
+            TickDeals(now);
         }
 
         /// <summary>Plus amis, ou bloqué : factures et propositions tombent, travail et location s'arrêtent. Un prêt continue de se rembourser.</summary>

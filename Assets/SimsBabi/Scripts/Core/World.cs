@@ -1262,16 +1262,8 @@ namespace SimsBabi.Core
             if (kept < amount) Notify($"Tu ne peux pas porter plus de {Francs.Of(CashLimit)} : {Francs.Of(amount - kept)} restent sur place.");
         }
 
-        /// <summary>Liquide remis de la main à la main ; la part illégale le reste. Faux, et rien ne bouge, si l'un ne l'a pas ou si l'autre ne peut pas le porter.</summary>
-        public bool GiveCash(World other, int amount)
-        {
-            if (amount <= 0 || amount > Money || amount > other.CashRoom) return false;
-            int dirty = Math.Min(DirtyMoney, amount);
-            TrySpend(amount);
-            other.EarnDirty(dirty);
-            other.Earn(amount - dirty);
-            return true;
-        }
+        /// <summary>Liquide dont on connaît l'origine : le seul qu'une facture accepte.</summary>
+        public int CleanMoney => Money - DirtyMoney;
 
         /// <summary>Reprend l'argent en attente dès qu'il y a de la place ou un compte.</summary>
         internal void ClaimWaiting()

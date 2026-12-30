@@ -22,7 +22,7 @@ namespace SimsBabi.Server
             // Un seul passage : avec beaucoup de comptes, c'est la lecture du disque qui coûte.
             List<string> newcomers = new List<string>(), hosts = new List<string>();
             var asked = new List<(string From, string To)>();
-            var signers = new List<string>();
+            List<string> signers = new List<string>(), owing = new List<string>(), collecting = new List<string>();
             store.Load(account =>
             {
                 LoadLots(account);
@@ -30,6 +30,8 @@ namespace SimsBabi.Server
                 else List(account);
                 if (account.Meetups.Count > 0) hosts.Add(account.Id);
                 if (account.Bills.Count > 0 || account.Deals.Count > 0) signers.Add(account.Id);
+                if (account.Owed.Count > 0) owing.Add(account.Id);
+                if (account.Collected.Count > 0) collecting.Add(account.Id);
                 foreach (string id in account.FriendRequests) asked.Add((id, account.Id));
             });
             foreach (string id in newcomers)
@@ -41,6 +43,7 @@ namespace SimsBabi.Server
             LoadRequests(asked);
             foreach (string id in hosts) LoadMeetups(store.Find(id));
             foreach (string id in signers) LoadPapers(store.Find(id));
+            ResumeMoney(owing, collecting);
         }
 
         void List(Account account)
