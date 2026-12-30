@@ -26,7 +26,7 @@ namespace SimsBabi.Game
         const long AnswerMilliseconds = 1500;
 
         static readonly Color Rail = new Color(0.945f, 0.955f, 0.97f), Chosen = new Color(0.886f, 0.922f, 0.992f), Rule = new Color(0.9f, 0.915f, 0.935f);
-        static readonly string[] PaperNames = { "Carte d'identité", "Permis de conduire", "Carte grise" }, PaperIcons = { "groupe", "voiture", "lecture" };
+        static readonly string[] PaperNames = { "Carte d'identité", "Permis de conduire", "Carte grise" }, PaperIcons = { "groupe", "voiture", "papier" };
         static readonly string[] PaperWords = { "ton visage, ton nom, ta commune et ton métier", "ton visage, ton nom et ta commune", "le modèle de ta voiture, ton nom et ta commune" };
         static readonly string[] DealNames = { "Travail", "Prêt d'argent", "Location de voiture" }, DealTabs = { "Travail", "Prêt", "Voiture" }, DealIcons = { "travail", "argent", "voiture" };
         static readonly int[] BillSums = { 500, 1000, 2000, 5000, 10000, 25000 };
@@ -111,7 +111,7 @@ namespace SimsBabi.Game
         {
             RectTransform zone = Ui.Anchored(parent, new Vector2(1f, 0f), offset, new Vector2(Ui.Touch, Ui.Touch), Ui.Panel, "Mes papiers");
             zone.gameObject.AddComponent<UnderPhone>();
-            Ui.Button(zone, new Rect(0f, 0f, Ui.Touch, Ui.Touch), null, Color.clear, OpenMine, Ui.Body, "lecture");
+            Ui.Button(zone, new Rect(0f, 0f, Ui.Touch, Ui.Touch), null, Color.clear, OpenMine, Ui.Body, "papier");
             badge = Ui.Box(zone, new Rect(Ui.Touch - 34f, -6f, 40f, 40f), Ui.Red, "_rond").gameObject;
             badgeCount = Ui.Label(badge.transform, new Rect(0f, 0f, 40f, 40f), "", Ui.Small, null, TextAnchor.MiddleCenter);
             return zone;
@@ -308,12 +308,12 @@ namespace SimsBabi.Game
             }
             if (HasTarget)
             {
-                Item(Section.Papers, "lecture", isCompact ? "Papier" : "Montrer un papier", 0);
+                Item(Section.Papers, "papier", isCompact ? "Papier" : "Montrer un papier", 0);
                 Item(Section.Bills, "argent", isCompact ? "Facture" : "Faire une facture", 0);
                 Item(Section.Deals, "travail", isCompact ? "Contrat" : "Proposer un contrat", 0);
                 return;
             }
-            Item(Section.Papers, "lecture", isCompact ? "Papiers" : "Mes papiers", 0);
+            Item(Section.Papers, "papier", isCompact ? "Papiers" : "Mes papiers", 0);
             Item(Section.Bills, "argent", "Factures", BillsToPay);
             Item(Section.Deals, "travail", "Contrats", DealsToSign);
         }

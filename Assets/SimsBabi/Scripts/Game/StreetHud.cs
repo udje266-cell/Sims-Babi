@@ -261,11 +261,11 @@ namespace SimsBabi.Game
             // Une seule ligne pour les deux : avec une étoile de recherche, la fiche dépasserait l'écran.
             if (canHear && isNear)
             {
-                Pair(extra, 0, "Papiers", "lecture", Ui.Card, OpenPapers);
+                Pair(extra, 0, "Papiers", "papier", Ui.Card, OpenPapers);
                 Pair(extra, 1, voice.IsMuted(id) ? "Réentendre" : "Couper sa voix", null, Ui.Card, Mute);
             }
             else if (canHear) AddRow(panel, extra, voice.IsMuted(id) ? "Réentendre sa voix" : "Couper sa voix", Ui.Card, Mute, voice.IsMuted(id) ? "micro" : "micro_coupe", PlayerHeader);
-            else if (isNear) AddRow(panel, extra, "Papiers et contrats", Ui.Card, OpenPapers, "lecture", PlayerHeader);
+            else if (isNear) AddRow(panel, extra, "Papiers et contrats", Ui.Card, OpenPapers, "papier", PlayerHeader);
             if (!isWanted) return;
             Job mine = client.World.Job;
             if (mine != null && mine.IsPolice) Act(last + 1, "Arrêter", Ui.Accent, "police", ActionKind.Arrest);

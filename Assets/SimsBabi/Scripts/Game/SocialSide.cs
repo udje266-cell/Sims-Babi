@@ -221,7 +221,7 @@ namespace SimsBabi.Game
                 if (storyDraft == null || storyBefore != client.MyStory) storyDraft = client.MyStory;
                 storyBefore = client.MyStory;
                 isWritingStory = true;
-            }, Ui.Body, "lecture");
+            }, Ui.Body, "crayon");
             BuildBlocked(inside, 442f);
         }
 

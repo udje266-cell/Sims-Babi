@@ -14,7 +14,7 @@ namespace SimsBabi.Game
     {
         enum Page { Gestures, Phrases, Act }
 
-        const float Height = 650f, Pad = 20f, Gap = 10f, Head = 122f, TabWidth = 188f;
+        const float Height = 650f, Pad = 20f, Gap = 10f, Head = 122f, TabWidth = 212f;
 
         static readonly (string Name, Gesture Gesture)[] Moves =
         {

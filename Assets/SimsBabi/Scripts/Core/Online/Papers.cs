@@ -117,11 +117,11 @@ namespace SimsBabi.Core.Online
             if (Kind > DealKind.CarRent) return "Ce contrat n'existe pas.";
             if (Kind == DealKind.Loan)
             {
-                if (Amount < MinLoan || Amount > MaxLoan) return $"Un prêt va de {MinLoan} à {MaxLoan} F.";
+                if (Amount < MinLoan || Amount > MaxLoan) return $"Un prêt va de {Francs.Of(MinLoan)} à {Francs.Of(MaxLoan)}.";
                 if (Interest < 0 || Interest > MaxInterest) return $"L'intérêt ne dépasse pas {MaxInterest} %.";
                 return Length < 1 || Length > MaxMonths ? $"Un prêt se rend en {MaxMonths} mois au plus." : "";
             }
-            if (Amount < MinDaily || Amount > MaxDaily) return $"Le prix va de {MinDaily} à {MaxDaily} F par jour.";
+            if (Amount < MinDaily || Amount > MaxDaily) return $"Le prix va de {Francs.Of(MinDaily)} à {Francs.Of(MaxDaily)} par jour.";
             return Length < 1 || Length > MaxDays ? $"Un contrat dure {MaxDays} jours au plus." : "";
         }
 
