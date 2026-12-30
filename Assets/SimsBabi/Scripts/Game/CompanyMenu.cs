@@ -64,8 +64,7 @@ namespace SimsBabi.Game
         long Purse => withWave ? client.World.Wave.Total : client.World.Money;
         string State => $"{shop.Name} {shop.Look} {client.CompanyVersion} {Purse} {client.World.Wave.IsOpen} {client.IsWaitingFor(ActionKind.WorkInCompany)} {client.IsWaitingFor(ActionKind.BuyFromCompany)}";
 
-        /// <summary>Combien servent en ce moment, ou -1 quand on ne le sait pas : la façade ne le dit pas à un client, et le serveur répond à l'achat.</summary>
-        int Serving => IsMember ? client.MyCompany.Team.FindAll(one => one.IsOnShift).Count : -1;
+        int Serving => shop.OnShift;
 
         void Draw()
         {
