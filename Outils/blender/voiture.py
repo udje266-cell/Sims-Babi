@@ -847,6 +847,8 @@ def details(car, s):
         car.add('caisse', 'jante', tube(rail, .014, 6))
     if P.family == 'benne':
         load_bed(car)
+        if P.crane:
+            crane(car)
     if P.sign:
         car.add('caisse', 'orange', cushion((0, 1.535, .36), (.36, .11, .13), 0, 1, .6), both=False)
         letters = words('TAXI', .07, .28)
@@ -863,6 +865,42 @@ def details(car, s):
         cover = Skin(tire.v[:, [2, 1, 0]], tire.n[:, [2, 1, 0]], tire.t).moved((0, .76, 2.375))
         cover.n *= np.where((((cover.v - (0, .76, 2.375)) * cover.n).sum(1) < 0)[:, None], -1, 1)
         car.add('caisse', 'noir', cover, both=False)
+
+
+def crane(car):
+    """Dépanneuse : potence, flèche au-dessus du hayon, câble et crochet, treuil, barre lumineuse éteinte sur le toit."""
+    def beam(a, b, wide, paint='noir'):
+        a, b = np.array(a, float), np.array(b, float)
+        d = (b - a) / np.linalg.norm(b - a)
+        up = np.array([1., 0, 0]) if abs(d[0]) < .9 else np.array([0, 1., 0])
+        u = np.cross(d, up); u /= np.linalg.norm(u)
+        w = np.cross(d, u)
+        ring = [(u * i + w * j) * wide / 2 for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        for i in range(4):
+            p, q = ring[i], ring[(i + 1) % 4]
+            n = (p + q) / np.linalg.norm(p + q)
+            face = np.array([a + p, a + q, b + q, b + p])
+            flat = np.dot(np.cross(face[1] - face[0], face[2] - face[0]), n) > 0
+            car.add('caisse', paint, Skin(face, np.tile(n, (4, 1)), [(0, 1, 2), (0, 2, 3)] if flat else [(0, 2, 1), (0, 3, 2)]), both=False)
+        for end, n in ((a, -d), (b, d)):
+            face = np.array([end + r for r in ring])
+            flat = np.dot(np.cross(face[1] - face[0], face[2] - face[0]), n) > 0
+            car.add('caisse', paint, Skin(face, np.tile(n, (4, 1)), [(0, 1, 2), (0, 2, 3)] if flat else [(0, 2, 1), (0, 3, 2)]), both=False)
+    for x in (-.42, .42):
+        beam((x, .60, 1.30), (x * .45, 1.62, 1.42), .09, 'orange')
+        beam((x, .60, 1.95), (x * .45, 1.60, 1.46), .07, 'orange')
+        beam((x * .40, 1.60, 1.40), (x * .22, 1.92, 2.42), .085, 'orange')
+    beam((-.24, 1.61, 1.43), (.24, 1.61, 1.43), .11)
+    beam((-.14, 1.92, 2.42), (.14, 1.92, 2.42), .10)
+    beam((-.26, .74, 1.32), (.26, .74, 1.32), .22, 'jante')
+    beam((0, .80, 1.36), (0, 1.60, 1.42), .02)
+    beam((0, 1.90, 2.44), (0, 1.16, 2.44), .022)
+    beam((0, 1.17, 2.44), (0, 1.03, 2.44), .07, 'jante')
+    beam((0, 1.03, 2.44), (0, 1.00, 2.52), .05, 'jante')
+    # Barre lumineuse éteinte, sur le toit de la cabine.
+    car.add('caisse', 'noir', cushion((0, 1.495, .30), (.52, .05, .11), 0, 1, .6), both=False)
+    for x in (-.32, .32):
+        car.add('caisse', 'orange', cushion((x, 1.56, .30), (.19, .05, .095), 0, 1, .6), both=False)
 
 
 def load_bed(car):

@@ -16,7 +16,7 @@ BASE = dict(family='berline', wheelbase=2.70, front=.95, rear=.95, width=1.78, h
             steps=False, spare=False, panel=False, sign=False, kind='berline',
             # Prestige, voir `prestige.py` : retouche de la cage, vivacité des plis, prises d'air, aileron, échappements (x, y, rayon), sellerie, pneus.
             sculpt='', sharp=1., intake='', scoop='', vent='', wing='', exhaust=(), trim={}, low=1., tread=(1., 1.), caliper=False, louver=False, plate_y=(.30, .42), name_x=.34, name_y=.62, name_wide=.32, tail_ring=9., tail_edge=.012,
-            ambulance=False, prestige=False, nostril='', canopy=False, corner=2)
+            ambulance=False, crane=False, prestige=False, nostril='', canopy=False, corner=2)
 # Teintes : nom affiché, code.
 WHITE, PEARL, SILVER, GREY, BLACK = ('Blanc', 'E9E8E2'), ('Nacre', 'DAD5C8'), ('Argent', 'A9AEB2'), ('Gris bitume', '4B4F54'), ('Noir', '101114')
 RED, WINE, ORANGE, YELLOW = ('Rouge bissap', '780E13'), ('Bordeaux', '45101A'), ('Orange', 'C4521A'), ('Jaune mangue', 'D9A21C')
@@ -89,6 +89,9 @@ CARS = [
     model('ambulance', 'Kiadi', 'Ambulance', '0185 SA 01', [WHITE], family='deux', kind='secours', wheelbase=3.20, front=.92, rear=1.24,
           width=1.96, height=2.24, belt=1.24, clearance=.24, wheel=.35, upright=.16, back=.17, boxy=.12, nose=.12, lamp='large', tail='carre', grille='fente', rim='tole',
           strip=False, bar=False, badge=.80, panel=True, cladding=1, ambulance=True, trim={'or': ('1B4F9C', 0, .4)}),
+    model('depanneuse', 'Tontonya', 'Dépanneuse', '0024 DP 01', [YELLOW], family='benne', kind='secours', wheelbase=3.08, front=1.0, rear=1.24,
+          width=1.86, height=1.81, belt=1.16, clearance=.31, wheel=.385, upright=.10, boxy=.07, nose=.09, lamp='large', tail='carre', grille='barres', rim='tole',
+          strip=False, bar=False, cladding=1, steps=True, crane=True),
 ]
 
 LUXURY = [
