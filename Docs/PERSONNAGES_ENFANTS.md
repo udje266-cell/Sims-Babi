@@ -2,8 +2,9 @@
 
 Validée par le créateur le 30 décembre 2026. Rien ne se voit chez les joueurs tant que `Refinement.IsOn` est faux.
 
-- **Lot 1, visage, peau et torse : fait, présenté, en attente d'un avis.** `ChildBody.Remodel` (sourcils posés, adolescents plus ronds, torse plat), `Soften` (lumière douce), `FitCollar` (col ajusté au cou), peau `peau_jeune_soin` par `Outils/Uma/enfants_soin.py`.
-- **Lot 2, uniformes : pièces prêtes, pas encore portées dans le jeu.** Robe à carreaux d'un seul tenant, chemisier rentré, jupe à 11 cm au-dessus de la cheville. Pour les essayer sur une copie du projet : `Outils/Uma/essai_enfants/person.patch`.
+- **Lot 1, visage, peau et torse : validé.** `ChildBody.Remodel` (sourcils posés, adolescents plus ronds, torse plat), `Soften` (lumière douce), `FitCollar` (col ajusté au cou), peau `peau_jeune_soin` par `Outils/Uma/enfants_soin.py`.
+- **Lot 2, uniformes : fait, présenté, en attente d'un avis.** `ChildBody.UniformOf` : robe à carreaux avec ou sans col blanc, chemise et short kaki, chemisier rentré et jupe à 11 cm au-dessus de la cheville, chemise et pantalon kaki. Les chaussures varient d'un élève à l'autre. Pièces et tissus : `enfants_soin.py`.
+- Essayer une tenue pas encore dans le jeu, sur une copie du projet : `Outils/Uma/essai_enfants/person.patch`.
 
 ## Ce qui ne change pas
 - Le bébé garde son modèle. Les tailles restent : 1,18 m pour l'enfant, 1,58 m pour l'adolescent.
@@ -28,6 +29,4 @@ Validée par le créateur le 30 décembre 2026. Rien ne se voit chez les joueurs
 Un comparatif après chacun, et l'ancien style toujours prêt à revenir.
 
 ## À corriger pendant les lots
-- En marchant, l'arrière de la jupe et de la robe se soulève trop.
-- De très loin, un petit jour blanc entre le chemisier et la jupe.
 - Images par seconde pas mesurées sur un téléphone. Triangles, de près : 9 700 à 11 600 contre 9 200 à 13 400 avant ; de loin, 2 600 à 3 400 contre 3 200 à 3 900.

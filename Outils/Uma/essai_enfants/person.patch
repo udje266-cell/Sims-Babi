@@ -9,17 +9,17 @@
  
          float FatnessOf(PlayerLook look) => child == null ? BodyMeasures.FatnessOf(look) : ChildBody.Of(child).Fatness;
  
-@@ -213,7 +213,8 @@
-                 new Worn { Part = BodyPart.Load(folder + "corps"), Color = Pick(Wardrobe.Skins, look.Skin), Texture = child == null ? "Personnage/peau" : "Personnage/peau_jeune" },
+@@ -214,7 +214,8 @@
                  new Worn { Part = BodyPart.Load(folder + "yeux"), Color = Color.white, Texture = Pick(Wardrobe.Eyes, look.Eyes).Texture }
              };
--            if (child != null)
+             bool isRefinedUniform = child != null && IsRefined && isInUniform;
+-            if (isRefinedUniform)
 +            if (child != null && IsRefined && Essai != "") Habille(outfit);
-+            else if (child != null)
++            else if (isRefinedUniform)
+                 foreach (ChildBody.Cloth cloth in ChildBody.UniformOf(child)) outfit.Add(new Worn { Part = Refinement.Part(cloth.Part), Color = cloth.Color, Texture = cloth.Texture });
+             else if (child != null)
                  foreach (ChildBody.Cloth cloth in ChildBody.OutfitOf(child, isInUniform)) outfit.Add(new Worn { Part = BodyPart.Load(cloth.Part), Color = cloth.Color, Texture = cloth.Texture });
-             else
-             {
-@@ -252,6 +253,17 @@
+@@ -255,6 +256,17 @@
              return outfit;
          }
  

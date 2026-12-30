@@ -55,7 +55,13 @@ TAILLE = 1.185
 def coupe_haut(nom):
     """Le haut de la robe d'école, ou le chemisier rentré dans la jupe : le tee-shirt, coupé à la taille."""
     m = fb.serre(tailleur.habit('male_tshirt_white', True))
-    m = fb.serre(tailleur.coupe(m, np.where(np.abs(m.v[:, 0]) < .30, m.v[:, 1] - (TAILLE - .010), 1)))
+    fond = TAILLE - (.010 if nom == 'robe_haut' else .045)
+    m = fb.serre(tailleur.coupe(m, np.where(np.abs(m.v[:, 0]) < .30, m.v[:, 1] - fond, 1)))
+    if nom == 'chemisier':
+        # Rentré : le bas passe franchement sous la ceinture, pour qu'aucun jour ne se voie, même de loin.
+        k = (np.clip((TAILLE + .010 - m.v[:, 1]) / .022, 0, 1) * (np.abs(m.v[:, 0]) < .30))[:, None]
+        d = np.c_[m.v[:, 0], 0 * m.v[:, 0], m.v[:, 2] - c.CZ(m.v[:, 1])]
+        m.v = m.v - d / (np.linalg.norm(d, axis=1, keepdims=True) + 1e-9) * k * .028
     m.nom = nom
     return raccord(m) if nom == 'robe_haut' else m
 
@@ -94,7 +100,7 @@ def morceau(nom):
         m = coupe_haut(nom)
         return fb.ecrit(m, soin.dossier('h/' + nom), [('corps', fb.dedans(fb.bouche(fb.couvert(B.v, B.n, m), B), B.v))])
     T = etoffe('h', nom)
-    m = c.corpulence(T.morceau(c.OS, c.attache_bras(T.v, .18)), T.v, 'h')
+    m = c.corpulence(T.morceau(c.OS, c.attache_bras(T.v, .18, 1.5)), T.v, 'h')
     if nom == 'robe_bas':
         m = raccord(m)
     torse = np.array(['Arm' not in x and 'Hand' not in x for x in B.os[:, 0]])

@@ -97,6 +97,60 @@ namespace SimsBabi.Game
             return new[] { shirt, low, shoes };
         }
 
+        /// <summary>
+        /// L'uniforme du style soigné. Primaire : robe à carreaux bleus et blancs, ou chemise et short kaki. Collège et lycée : chemisier rentré et jupe bleue longue,
+        /// ou chemise et pantalon kaki. D'un élève à l'autre, seuls le col et les chaussures changent.
+        /// </summary>
+        public static List<Cloth> UniformOf(Child child)
+        {
+            var random = new System.Random(child.LookSeed * 17 + child.Slot);
+            bool isTeen = child.Stage == ChildStage.Teen;
+            var outfit = new List<Cloth>();
+            if (child.IsGirl && isTeen)
+            {
+                outfit.Add(Wear("h/chemisier", "h_haut_8", Color.white));
+                outfit.Add(Wear("h/jupe_ecole", "e_v_jupe_marine", Color.white));
+            }
+            else if (child.IsGirl)
+            {
+                outfit.Add(Wear("h/robe_haut", "e_v_tee_vichy", Color.white));
+                outfit.Add(Wear("h/robe_bas", "e_v_robe_vichy", Color.white));
+            }
+            else
+            {
+                outfit.Add(Wear("h/male_tshirt_white", "h_haut_8", Khaki));
+                outfit.Add(isTeen ? Wear("h/male_sportpants_grey", "h_bas_6", Khaki) : Wear("h/male_shorts_black_cotton", "h_bas_4", Khaki));
+            }
+            // Un col blanc sur certaines robes, selon l'école.
+            if (!child.IsGirl || isTeen || random.Next(2) == 0) outfit.Add(Wear("h/col", "h_haut_8", child.IsGirl ? Color.white : Khaki));
+            Shoe[] shoes = child.IsGirl ? isTeen ? BigGirlShoes : GirlShoes : isTeen ? BigBoyShoes : BoyShoes;
+            Shoe shoe = shoes[random.Next(shoes.Length)];
+            string folder = child.IsGirl ? "f" : "h";
+            if (Refinement.TryOutfit("chaussures_" + folder, shoe.Number, out Refinement.Piece[] pieces))
+                foreach (Refinement.Piece piece in pieces)
+                    outfit.Add(new Cloth { Part = folder + "/" + piece.Part, Texture = piece.Texture, Color = piece.IsPlayerColor ? shoe.Color : piece.Color });
+            return outfit;
+        }
+
+        struct Shoe
+        {
+            /// <summary>Numéro dans la garde-robe du style soigné.</summary>
+            public byte Number;
+            public Color Color;
+
+            public Shoe(byte number, Color color)
+            {
+                Number = number;
+                Color = color;
+            }
+        }
+
+        // 2 baskets, 4 chaussures de ville, 8 toile, 10 ballerines, 18 sandales en cuir, 19 lêkê.
+        static readonly Shoe[] GirlShoes = { new Shoe(18, Color.white), new Shoe(10, Dark), new Shoe(19, Color.white), new Shoe(2, Color.white) },
+            BoyShoes = { new Shoe(18, Color.white), new Shoe(19, Color.white), new Shoe(2, Color.white), new Shoe(2, Dark) },
+            BigGirlShoes = { new Shoe(10, Dark), new Shoe(10, Color.white), new Shoe(18, Color.white), new Shoe(2, Color.white) },
+            BigBoyShoes = { new Shoe(4, Dark), new Shoe(2, Color.white), new Shoe(8, Color.white), new Shoe(18, Color.white) };
+
         static Cloth Wear(string part, string texture, Color color) => new Cloth { Part = part, Texture = "Personnage/" + texture, Color = color };
 
         /// <summary>La grenouillère du bébé : des couleurs douces, pour les filles comme pour les garçons.</summary>
