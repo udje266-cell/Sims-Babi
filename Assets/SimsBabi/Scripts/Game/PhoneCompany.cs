@@ -21,7 +21,7 @@ namespace SimsBabi.Game
             ActionKind.CreateCompany, ActionKind.OfferJob, ActionKind.OfferShares, ActionKind.AnswerCompany, ActionKind.SetMember, ActionKind.FireMember, ActionKind.LeaveCompany,
             ActionKind.PayIntoCompany, ActionKind.TakeFromCompany, ActionKind.ShareProfit, ActionKind.StockCompany, ActionKind.CloseCompany
         };
-        static readonly string[] EntryNames = { "Mise de départ", "Ventes", "Marchandises", "Salaires", "Versement", "Retrait", "Bénéfice partagé", "Parts vendues", "Frais", "Fermeture" };
+        static readonly string[] EntryNames = { "Mise de départ", "Ventes", "Marchandises", "Salaires", "Versement", "Retrait", "Partage", "Parts", "Frais", "Fermeture" };
 
         /// <summary>Le patron garde toujours la majorité.</summary>
         const int BossShares = 51, SmallPayStep = 1000, BigPayStep = 5000, ShareStep = 5;
@@ -126,14 +126,22 @@ namespace SimsBabi.Game
             foreach (CompanyOffer offer in client.CompanyOffers)
             {
                 string id = offer.Id;
-                AddRow(list, row++ * Row, CompanyKind.Find(offer.KindId)?.Icon ?? "travail", Ui.Red, offer.Kind == CompanyOfferKind.Job ? "On t'embauche" : "Des parts pour toi", offer.CompanyName, () =>
+                AddCompanyRow(list, ref row, CompanyKind.Find(offer.KindId)?.Icon ?? "travail", Ui.Red, offer.Kind == CompanyOfferKind.Job ? "On t'embauche" : "Des parts pour toi", offer.CompanyName, () =>
                 {
                     offerId = id;
                     Go(ShowCompanyOffer);
                 });
             }
-            if (HasCompany) AddRow(list, row++ * Row, CompanyLogo.IconOf(Firm.Logo), CompanyLogo.ColorOf(Firm.Logo), Firm.Name,
+            if (HasCompany) AddCompanyRow(list, ref row, CompanyLogo.IconOf(Firm.Logo), CompanyLogo.ColorOf(Firm.Logo), Firm.Name,
                 MyRole >= CompanyRole.Manager ? $"En caisse : {Ui.Money(Firm.Till)}" : Firm.Kind.Name, () => Go(ShowCompany));
+        }
+
+        /// <summary>Un nom d'entreprise est plus long que ceux du jeu : il se raccourcit au lieu de passer à la ligne.</summary>
+        void AddCompanyRow(RectTransform list, ref int row, string icon, Color color, string title, string detail, Action onClick)
+        {
+            Image line = AddRow(list, row++ * Row, icon, color, "", "", onClick);
+            PaperCard.Shrink(Ui.Label(line.transform, new Rect(90f, 8f, Inside - 104f, 44f), title, Ui.Body));
+            PaperCard.Shrink(Ui.Label(line.transform, new Rect(90f, 48f, Inside - 104f, 38f), detail, Ui.Small, Ui.Muted));
         }
 
         // ---------------------------------------------------------------- L'entreprise
@@ -385,11 +393,11 @@ namespace SimsBabi.Game
                 bool isMe = one.Id == client.PlayerId;
                 var words = new List<string> { RoleName(one.Role) };
                 if (one.Shares > 0) words.Add($"{one.Shares} %");
-                if (one.Pay > 0) words.Add($"{Ui.Money(one.Pay)} par jour");
+                if (one.Pay > 0) words.Add(Ui.Money(one.Pay));
                 Image row = AddRow(list, i * Row, one.Name.Length > 0 ? one.Name.Substring(0, 1) : "?", new Color(0.39f, 0.455f, 0.545f), "", "", MayManage(one) ? () => OpenMember(one) : (Action)null);
-                Shorten(Ui.Label(row.transform, new Rect(90f, 8f, Inside - 100f - (one.IsOnShift ? 130f : 10f), 44f), isMe ? "Toi" : one.Name, Ui.Body));
+                Shorten(Ui.Label(row.transform, new Rect(90f, 8f, Inside - 100f - (one.IsOnShift ? 80f : 10f), 44f), isMe ? "Toi" : one.IsOnShift ? Protocol.FirstName(one.Name) : one.Name, one.IsOnShift ? Ui.Small : Ui.Body));
                 Shorten(Ui.Label(row.transform, new Rect(90f, 48f, Inside - 104f, 38f), string.Join(", ", words), Ui.Small, one.Owed > 0 ? AmberText : Ui.Muted));
-                if (one.IsOnShift) Ui.Label(row.transform, new Rect(Inside - 144f, 8f, 130f, 44f), "En service", Ui.Small, new Color(0.09f, 0.48f, 0.25f), TextAnchor.MiddleRight);
+                if (one.IsOnShift) Ui.Label(row.transform, new Rect(Inside - 94f, 8f, 80f, 44f), "Sert", Ui.Small, new Color(0.09f, 0.48f, 0.25f), TextAnchor.MiddleRight);
             }
             float y = FootY;
             if (canSell)

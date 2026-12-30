@@ -109,7 +109,7 @@ namespace SimsBabi.Game
         {
             const float y = Height - 20f - Ui.Touch;
             float inside = width - 2f * Pad, half = (inside - Gap) / 2f;
-            Ui.Label(body, new Rect(Pad + 4f, y, half, 38f), "En tout, avec La Vague", Ui.Small, Ui.Muted);
+            Ui.Label(body, new Rect(Pad + 4f, y, half, 38f), isNaming ? "En tout" : "En tout, avec La Vague", Ui.Small, Ui.Muted);
             Ui.Label(body, new Rect(Pad + 4f, y + 36f, half, 50f), Ui.Money(Company.CreationCost(firm, isSociety)), Ui.Heading);
             var place = new Rect(Pad + half + Gap, y, half, Ui.Touch);
             if (problem.Length == 0) return Ui.Button(body, place, label, Ui.Accent, onClick).gameObject;

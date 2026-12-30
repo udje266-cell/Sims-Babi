@@ -255,7 +255,7 @@ namespace SimsBabi.Game
         void Confirm(string question, string what, int? amount, string consequence, string label, Action accept, Action place = null, bool isLoss = false)
         {
             Head("Confirmer");
-            Ui.Label(page, new Rect(Pad, TitleHeight + 60f, Column, 50f), question, Ui.Body, null, TextAnchor.MiddleCenter);
+            PaperCard.Shrink(Ui.Label(page, new Rect(Pad, TitleHeight + 60f, Column, 50f), question, Ui.Body, null, TextAnchor.MiddleCenter));
             Ui.Label(page, new Rect(Pad, TitleHeight + 112f, Column, 64f), what, Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
             if (amount.HasValue) Ui.Label(page, new Rect(Pad, TitleHeight + 176f, Column, 70f), Ui.Money(amount.Value), Ui.Title, Ui.GoldEdge, TextAnchor.MiddleCenter);
             Ui.Label(page, new Rect(Pad + 16f, TitleHeight + 270f, Column - 32f, 160f), consequence, Ui.Small, Ui.Muted, TextAnchor.UpperCenter);
