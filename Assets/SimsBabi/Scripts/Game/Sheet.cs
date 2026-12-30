@@ -222,6 +222,7 @@ namespace SimsBabi.Game
             foreach (Job job in Job.All)
             {
                 bool isMine = world.Job == job;
+                if (job.IsIllegal && client.Town == Town.Youth) continue;
                 if (isMine) current = entries.Count;
                 string problem = isMine ? null : world.WhyCannotTake(job);
                 if (problem != null && world.Funds < job.Investment && HasCraft(job)) problem = $"Il te manque {Ui.Money(job.Investment - world.Funds)}";

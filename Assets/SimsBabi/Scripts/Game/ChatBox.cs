@@ -18,6 +18,7 @@ namespace SimsBabi.Game
         readonly List<(string Text, bool IsAct)> heard = new List<(string, bool)>();
         readonly Color plain, act;
         readonly InputField input;
+        readonly GameObject writing, choosing;
         readonly OnlineClient client;
 
         readonly RectTransform panel;
@@ -25,7 +26,8 @@ namespace SimsBabi.Game
         public GameObject Root { get; }
 
         /// <param name="onPlay">Ouvre les gestes, les phrases et l'action écrite ; null pour ne pas montrer le bouton.</param>
-        public ChatBox(Transform parent, OnlineClient client, Vector2 anchor, Vector2 offset, string invitation, Action onPlay = null)
+        /// <param name="onPhrases">Ouvre les phrases toutes faites, à la place du champ, pour qui ne peut pas écrire.</param>
+        public ChatBox(Transform parent, OnlineClient client, Vector2 anchor, Vector2 offset, string invitation, Action onPhrases, Action onPlay = null)
         {
             this.client = client;
             panel = Ui.Anchored(parent, anchor, offset, new Vector2(Width, Height), Ui.Panel, "Discussion");
@@ -34,15 +36,31 @@ namespace SimsBabi.Game
             plain = rows[0].color;
             act = RoleplayPanel.ActColorOn(panel);
             float wide = onPlay != null ? 398f : 500f;
-            Image field = Ui.Box(panel, new Rect(14f, 202f, wide, Ui.Touch), Ui.Card);
+            RectTransform free = Ui.Fill(panel, "Champ"), set = Ui.Fill(panel, "Phrases");
+            writing = free.gameObject;
+            choosing = set.gameObject;
+            Ui.Button(set, new Rect(14f, 202f, onPlay != null ? 510f : Width - 28f, Ui.Touch), "Choisir une phrase", Ui.Accent, onPhrases, Ui.Body, "message");
+            Image field = Ui.Box(free, new Rect(14f, 202f, wide, Ui.Touch), Ui.Card);
             field.raycastTarget = true;
             input = field.gameObject.AddComponent<InputField>();
             input.textComponent = Ui.Label(field.transform, new Rect(24f, 0f, wide - 40f, Ui.Touch), "", Ui.Body);
             Text hint = Ui.Label(field.transform, new Rect(24f, 0f, wide - 40f, Ui.Touch), invitation, Ui.Body, Ui.Muted);
             input.placeholder = hint;
             input.characterLimit = Protocol.MaxChatLength;
-            if (onPlay != null) Ui.Button(panel, new Rect(422f, 202f, Ui.Touch, Ui.Touch), null, Ui.Card, onPlay, Ui.Body, "humeur");
-            Ui.Button(panel, new Rect(526f, 202f, 100f, Ui.Touch), null, Ui.Accent, Send, Ui.Body, "suivant");
+            if (onPlay != null)
+            {
+                Ui.Button(free, new Rect(422f, 202f, Ui.Touch, Ui.Touch), null, Ui.Card, onPlay, Ui.Body, "humeur");
+                Ui.Button(set, new Rect(Width - 14f - Ui.Touch, 202f, Ui.Touch, Ui.Touch), null, Ui.Card, onPlay, Ui.Body, "humeur");
+            }
+            Ui.Button(free, new Rect(526f, 202f, 100f, Ui.Touch), null, Ui.Accent, Send, Ui.Body, "suivant");
+            Tick();
+        }
+
+        /// <summary>Le serveur dit à tout moment si le joueur peut écrire.</summary>
+        public void Tick()
+        {
+            if (writing.activeSelf != client.MayWrite) writing.SetActive(client.MayWrite);
+            if (choosing.activeSelf == client.MayWrite) choosing.SetActive(!client.MayWrite);
         }
 
         public void MoveTo(Vector2 offset) => panel.anchoredPosition = offset;
@@ -50,7 +68,7 @@ namespace SimsBabi.Game
         void Send()
         {
             string text = input.text.Trim();
-            if (text.Length == 0) return;
+            if (text.Length == 0 || !client.MayWrite) return;
             client.Do(ActionKind.Say, text);
             input.text = "";
         }

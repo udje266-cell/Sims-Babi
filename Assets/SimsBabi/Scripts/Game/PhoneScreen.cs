@@ -162,6 +162,7 @@ namespace SimsBabi.Game
             myDot = carDot = null;
             rideWait = null;
             input = null;
+            isChoosing = false;
             Action current = path[path.Count - 1];
             if (client.TalkId.Length > 0 && current != ShowTalk)
             {
@@ -450,7 +451,7 @@ namespace SimsBabi.Game
         void ShowCallPage()
         {
             // Avec la voix, une ligne de plus pour le micro.
-            bool hasVoice = VivoxVoice.IsBuilt && client.VoiceServer.Length > 0;
+            bool hasVoice = VivoxVoice.IsBuilt && client.MaySpeak && client.VoiceServer.Length > 0;
             float height = hasVoice ? 252f : 150f;
             Transform band = Ui.Box(page, new Rect(Pad, 0f, Column, height), new Color(0.09f, 0.42f, 0.24f)).transform;
             Ui.Fit(Ui.Label(band, new Rect(24f, 14f, Column - 150f, 60f), client.CallName, 38));
@@ -540,6 +541,19 @@ namespace SimsBabi.Game
             float bottom = Height - 2f * Edge - StatusHeight - Ui.Touch - 20f;
             linesHeight = bottom - top - gap - 8f;
             lines = Ui.Place(Ui.Rect(page, "Bulles"), new Rect(0f, top, Inside, linesHeight));
+            drawnLines = -1;
+            isWritable = client.MayWrite;
+            if (!isWritable)
+            {
+                Ui.Button(page, new Rect(16f, bottom, Inside - 32f, Ui.Touch), "Choisir une phrase", Ui.Accent, () =>
+                {
+                    isChoosing = !isChoosing;
+                    drawnLines = -1;
+                    SetPhrases.Explain();
+                }, Ui.Body, "message");
+                TickLines();
+                return;
+            }
             Image field = Ui.Box(page, new Rect(16f, bottom, Inside - 136f, Ui.Touch), Ui.Card);
             field.raycastTarget = true;
             input = field.gameObject.AddComponent<InputField>();
@@ -549,6 +563,30 @@ namespace SimsBabi.Game
             Ui.Button(page, new Rect(Inside - 110f, bottom, Ui.Touch, Ui.Touch), null, Ui.Accent, SendLine, Ui.Body, "suivant");
             drawnLines = -1;
             TickLines();
+        }
+
+        /// <summary>La page a un champ, ou des phrases toutes faites ; et leur liste est ouverte, à la place des bulles.</summary>
+        bool isWritable = true, isChoosing;
+        int phraseTopic;
+
+        /// <summary>Un sujet à la fois, avec une flèche de chaque côté : cinq onglets ne tiennent pas sur un téléphone.</summary>
+        void DrawPhrases()
+        {
+            const float head = Ui.Touch + 10f;
+            void Turn(int by)
+            {
+                phraseTopic = (phraseTopic + by + Phrase.Topics.Length) % Phrase.Topics.Length;
+                drawnLines = -1;
+            }
+            Ui.Button(lines, new Rect(Pad, 0f, Ui.Touch, Ui.Touch), null, Ui.Card, () => Turn(-1), Ui.Body, "precedent");
+            Ui.Label(lines, new Rect(Pad + Ui.Touch, 0f, Column - 2f * Ui.Touch, Ui.Touch), Phrase.Topics[phraseTopic], Ui.Body, null, TextAnchor.MiddleCenter);
+            Ui.Button(lines, new Rect(Pad + Column - Ui.Touch, 0f, Ui.Touch, Ui.Touch), null, Ui.Card, () => Turn(1), Ui.Body, "suivant");
+            SetPhrases.List(lines, new Rect(Pad, head, Column, linesHeight - head), SetPhrases.Of(phraseTopic), Ui.Touch, text =>
+            {
+                isChoosing = false;
+                drawnLines = -1;
+                say(text);
+            });
         }
 
         void SendLine()
@@ -573,11 +611,18 @@ namespace SimsBabi.Game
                 Friend friend = Chosen;
                 cost.text = friend == null || !friend.HasPhone ? "Pas de puce" : "Envoi : " + Phone.CostOf(Usage.Message, friend.OperatorId).Label(Usage.Message).ToLowerInvariant();
             }
+            // Le droit d'écrire a changé pendant la conversation : la page se refait.
+            if (isWritable != client.MayWrite)
+            {
+                Draw();
+                return;
+            }
             int version = isCall ? client.CallVersion : client.TalkVersion;
             if (version == drawnLines) return;
             drawnLines = version;
             Ui.Clear(lines);
-            DrawBubbles(isCall ? client.CallLines : client.Talk);
+            if (isChoosing) DrawPhrases();
+            else DrawBubbles(isCall ? client.CallLines : client.Talk);
         }
 
         void DrawBubbles(IReadOnlyList<PrivateMessage> messages)

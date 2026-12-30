@@ -36,7 +36,7 @@ namespace SimsBabi.Game
                 wasFriend = !wasFriend;
                 client.Do(ActionKind.SeePlayer, selectedId);
             }
-            Refresh(ref sideKey, isWritingStory ? "histoire" : $"{section} {selectedId} {client.FriendsVersion} {client.FoundVersion} {client.DetailsVersion} {pending} {cancelId} {OutingsKey}", side,
+            Refresh(ref sideKey, isWritingStory && client.MayWrite ? "histoire" : $"{client.MayWrite} {section} {selectedId} {client.FriendsVersion} {client.FoundVersion} {client.DetailsVersion} {pending} {cancelId} {OutingsKey}", side,
                 section == Section.Privacy ? BuildMine : section == Section.Outings && selectedId == null ? BuildOutingSide : (Action)BuildProfile);
         }
 
@@ -208,6 +208,7 @@ namespace SimsBabi.Game
             AddRule();
             float inside = sideWidth - 2f * Pad;
             Ui.Fit(Ui.Label(side, new Rect(Pad, 28f, inside - Ui.Touch, 60f), "Mon histoire", Ui.Heading));
+            if (!client.MayWrite) isWritingStory = false;
             if (isWritingStory)
             {
                 WriteStory(inside);
@@ -215,8 +216,9 @@ namespace SimsBabi.Game
             }
             bool hasStory = client.MyStory.Length > 0;
             if (hasStory) ShowStory(client.MyStory, 108f, 318f);
+            else if (!client.MayWrite) Ui.Label(side, new Rect(Pad, 120f, inside, 190f), "Ton personnage n'a pas d'histoire pour l'instant.", Ui.Body, Ui.Muted, TextAnchor.UpperLeft);
             else Ui.Label(side, new Rect(Pad, 120f, inside, 190f), "D'où vient ton personnage ? Que cherche-t-il ? Les autres le liront sur ta fiche.", Ui.Body, Ui.Muted, TextAnchor.UpperLeft);
-            Ui.Button(side, new Rect(Pad, 330f, inside, Ui.Touch), hasStory ? "Modifier" : "Écrire", hasStory ? Ui.Card : Ui.Accent, () =>
+            if (client.MayWrite) Ui.Button(side, new Rect(Pad, 330f, inside, Ui.Touch), hasStory ? "Modifier" : "Écrire", hasStory ? Ui.Card : Ui.Accent, () =>
             {
                 if (storyDraft == null || storyBefore != client.MyStory) storyDraft = client.MyStory;
                 storyBefore = client.MyStory;

@@ -15,7 +15,10 @@ namespace SimsBabi.Game
     /// </summary>
     public sealed class GameManager : MonoBehaviour
     {
-        const string TokenKey = "compte";
+        const string TokenKey = "compte", TownKey = "ville";
+
+        /// <summary>Temps minimum entre deux changements de ville : si deux serveurs se renvoyaient le joueur, le téléphone ne s'emballerait pas.</summary>
+        const float MoveSeconds = 10f;
         const float TableHeight = 0.7f, HeadHeight = 1.6f;
 
         [SerializeField] Material baseMaterial;
@@ -60,6 +63,7 @@ namespace SimsBabi.Game
         bool isFaceShown;
         GameObject previewStage;
         bool isInStreet;
+        float nextMove;
 
         public OnlineClient Client => client;
 
@@ -110,7 +114,12 @@ namespace SimsBabi.Game
         {
             if (street != null)
             {
-                if (street.Shows(StreetMap.Of(communeId))) return;
+                if (street.Shows(StreetMap.Of(communeId)))
+                {
+                    // La rue a pu être dessinée pour la création, ou avant un changement de ville : les voisins suivent la connexion d'aujourd'hui.
+                    strollers.Initialize(client, communeId, shapes);
+                    return;
+                }
                 street.gameObject.SetActive(false);
                 MeshBuilder.Clear(street.gameObject);
             }
@@ -137,6 +146,8 @@ namespace SimsBabi.Game
 
         void ShowCreation()
         {
+            // Un compte neuf ou retrouvé : on commence par la ville principale, le serveur dira s'il habite l'autre.
+            SaveTown(Town.Main);
             ShowStreet("yopougon");
             MapPoint spawn = StreetMap.Of("yopougon").Spawn;
             var place = new Vector3(spawn.X, 0f, spawn.Y);
@@ -200,11 +211,13 @@ namespace SimsBabi.Game
             else cameraRig.LookAt(place + new Vector3(1.1f, -0.22f, 0f), 6f, 7f, 4.1f);
         }
 
-        void Connect(string token, string playerName, PlayerLook look, string personaId = "")
+        /// <param name="waiting">Ce que l'on lit en attendant le serveur ; null pour les mots habituels.</param>
+        void Connect(string token, string playerName, PlayerLook look, string personaId = "", string waiting = null)
         {
-            client = new OnlineClient(serverAddress, token, playerName, look, personaId);
+            var town = (Town)PlayerPrefs.GetInt(TownKey, 0);
+            client = new OnlineClient(Towns.AddressOf(new Uri(serverAddress), town).ToString(), token, playerName, look, personaId);
             client.TokenReceived += SaveToken;
-            overlay = new Overlay(messages, client, Restart);
+            overlay = new Overlay(messages, client, Restart, waiting);
             voice = new VoiceLine(client, overlay.Say);
             client.GestureReceived += (id, gesture, targetId) =>
             {
@@ -241,9 +254,39 @@ namespace SimsBabi.Game
             PlayerPrefs.Save();
         }
 
+        static void SaveTown(Town town)
+        {
+            PlayerPrefs.SetInt(TownKey, (int)town);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>Le compte habite l'autre ville : même secret, autre adresse. On ne dit jamais pourquoi.</summary>
+        void MoveTo(Town town)
+        {
+            nextMove = Time.unscaledTime + MoveSeconds;
+            string token = client.Token;
+            SaveTown(town);
+            CloseLife();
+            if (street != null) street.gameObject.SetActive(true);
+            Connect(token, "", new PlayerLook(), "", "On t'installe dans ta ville…");
+        }
+
         /// <summary>Le compte ne s'ouvre plus ici : retour à la création, d'où l'on peut aussi le récupérer.</summary>
         void Restart()
         {
+            CloseLife();
+            ShowCreation();
+            street.gameObject.SetActive(true);
+        }
+
+        /// <summary>Coupe la connexion et range tout ce qui en dépendait ; la rue dessinée reste.</summary>
+        void CloseLife()
+        {
+            // Fermés avant d'être effacés : ils disent au reste du jeu s'ils sont à l'écran.
+            homeHud?.Social.Close();
+            streetHud?.Social.Close();
+            phone?.Close();
+            streetHud = null;
             voice.Dispose();
             voice = null;
             client.Dispose();
@@ -271,8 +314,6 @@ namespace SimsBabi.Game
             map = null;
             shownEvent = null;
             isInStreet = false;
-            ShowCreation();
-            street.gameObject.SetActive(true);
         }
 
         /// <summary>Le serveur vient d'envoyer la vie du joueur : on peut construire les écrans.</summary>
@@ -426,6 +467,11 @@ namespace SimsBabi.Game
 
             client.Poll();
             overlay.Tick();
+            if (client.MovedTo is Town town && Time.unscaledTime >= nextMove)
+            {
+                MoveTo(town);
+                return;
+            }
             gestures.Tick();
             var clock = new GameClock(SharedTime.At(ServerTime));
             // Un magasin est éclairé, même la nuit.
@@ -543,6 +589,7 @@ namespace SimsBabi.Game
             streetHud.Lots.Tick(gameCamera, labelScale);
             streetHud.Cars.Tick(gameCamera, labelScale);
             streetHud.Trips.Tick(gameCamera, labelScale);
+            streetHud.Duty.TickPin(gameCamera, labelScale);
         }
 
         static bool IsDark(float hour) => hour < 6.2f || hour > 18.6f;

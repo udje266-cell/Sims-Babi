@@ -43,7 +43,7 @@ namespace SimsBabi.Game
         Page page;
         int topic;
         string targetId = "", targetName = "", typed = "";
-        bool hasGestures;
+        bool hasGestures, mayWrite;
 
         public bool IsOpen => root.gameObject.activeSelf;
 
@@ -82,6 +82,13 @@ namespace SimsBabi.Game
             Build();
         }
 
+        /// <summary>Droit aux phrases toutes faites, à la place du champ de la discussion.</summary>
+        public void OpenPhrases()
+        {
+            page = Page.Phrases;
+            Open();
+        }
+
         public void Close() => root.gameObject.SetActive(false);
 
         bool CanGesture => client.IsInStreet && !client.IsVisiting;
@@ -90,7 +97,7 @@ namespace SimsBabi.Game
         public void Tick()
         {
             if (!IsOpen) return;
-            if (client.IsDriving || hasGestures != CanGesture || targetId.Length > 0 && !client.Players.ContainsKey(targetId)) Close();
+            if (client.IsDriving || hasGestures != CanGesture || mayWrite != client.MayWrite || targetId.Length > 0 && !client.Players.ContainsKey(targetId)) Close();
         }
 
         void Show(Page chosen)
@@ -102,6 +109,8 @@ namespace SimsBabi.Game
         void Build()
         {
             Ui.Clear(body);
+            mayWrite = client.MayWrite;
+            if (!mayWrite && page != Page.Gestures) SetPhrases.Explain();
             float x = Pad;
             void Tab(Page tab, string label, string icon)
             {
@@ -117,7 +126,8 @@ namespace SimsBabi.Game
 
             if (page == Page.Gestures) BuildGestures();
             else if (page == Page.Phrases) BuildPhrases();
-            else BuildAct();
+            else if (mayWrite) BuildAct();
+            else BuildSetActs();
         }
 
         /// <summary>Une case de la grille qui remplit le bas de la feuille à partir de top.</summary>
@@ -159,6 +169,17 @@ namespace SimsBabi.Game
             {
                 int number = numbers[i];
                 Ui.Button(list, new Rect(i % 2 * (half + Gap), i / 2 * step, half, step - Gap), Phrase.All[number].Text, Ui.Card, () => Send(ActionKind.SayPhrase, "", number));
+            }
+        }
+
+        /// <summary>Les actions toutes faites, pour qui ne peut pas écrire la sienne.</summary>
+        void BuildSetActs()
+        {
+            const int columns = 3;
+            for (int i = 0; i < SetTexts.Acts.Count; i++)
+            {
+                string act = SetTexts.Acts[i];
+                Cell(i, columns, (SetTexts.Acts.Count + columns - 1) / columns, Head, act, () => Send(ActionKind.DoAct, act));
             }
         }
 

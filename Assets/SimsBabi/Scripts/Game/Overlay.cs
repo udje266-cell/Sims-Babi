@@ -16,12 +16,19 @@ namespace SimsBabi.Game
         readonly GameObject toast, offline, restart;
         readonly Text message, offlineText;
         readonly OutingCard outing;
+        readonly string waiting;
         float messageUntil;
 
+        /// <summary>Celui qui est à l'écran : un panneau peut y dire un mot sans qu'on le lui passe.</summary>
+        public static Overlay Current { get; private set; }
+
         /// <param name="onRestart">Appelé quand le compte ne répond plus et que le joueur veut en changer.</param>
-        public Overlay(RectTransform parent, OnlineClient client, Action onRestart)
+        /// <param name="waiting">Ce que l'on lit tant que le serveur n'a pas répondu ; null pour les mots habituels.</param>
+        public Overlay(RectTransform parent, OnlineClient client, Action onRestart, string waiting = null)
         {
             this.client = client;
+            this.waiting = waiting;
+            Current = this;
             RectTransform root = Ui.Fill(parent, "Messages");
             RectTransform panel = Ui.Anchored(root, new Vector2(0.5f, 1f), new Vector2(0f, -226f), new Vector2(800f, 76f), Ui.Selected);
             panel.GetComponent<Graphic>().raycastTarget = false;
@@ -43,7 +50,7 @@ namespace SimsBabi.Game
         public void Tick()
         {
             if (offline.activeSelf == client.IsConnected) offline.SetActive(!client.IsConnected);
-            if (!client.IsConnected) offlineText.text = client.Refusal ?? "Connexion à Abidjan…";
+            if (!client.IsConnected) offlineText.text = client.Refusal ?? (client.World == null && waiting != null ? waiting : "Connexion à Abidjan…");
             if (restart.activeSelf != client.CanRestart) restart.SetActive(client.CanRestart);
 
             outing.Tick();

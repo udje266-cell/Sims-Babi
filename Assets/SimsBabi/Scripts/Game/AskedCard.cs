@@ -1,0 +1,80 @@
+using System.Collections.Generic;
+using SimsBabi.Core.Online;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace SimsBabi.Game
+{
+    /// <summary>
+    /// Une question de quelqu'un en service : montrer un papier, ou accepter un soin payant. Le joueur est libre de refuser.
+    /// Elle attend que les panneaux ouverts soient fermés ; sans réponse, c'est non.
+    /// </summary>
+    public sealed class AskedCard
+    {
+        const float Width = 600f, Height = 216f, Pad = 18f, Gap = 12f, Top = -96f, Lower = -220f;
+        static readonly string[] Papers = { "ta carte d'identité", "ton permis", "ta carte grise" };
+
+        readonly OnlineClient client;
+        readonly RectTransform root;
+        readonly List<Asked> waiting = new List<Asked>();
+        Asked shown, told;
+        Text left;
+
+        public AskedCard(RectTransform parent, OnlineClient client)
+        {
+            this.client = client;
+            root = Ui.Anchored(parent, new Vector2(0f, 1f), new Vector2(Ui.Margin, Top), new Vector2(Width, Height), Ui.Window, "Question");
+            root.gameObject.SetActive(false);
+            client.AskedReceived += asked =>
+            {
+                // La même question reposée remplace la première.
+                waiting.RemoveAll(one => one.FromId == asked.FromId && one.Kind == asked.Kind);
+                waiting.Add(asked);
+            };
+        }
+
+        /// <param name="isCovered">Un panneau est ouvert à cet endroit.</param>
+        /// <param name="isLower">Quelque chose occupe déjà le haut de l'écran.</param>
+        public void Tick(bool isCovered, bool isLower)
+        {
+            waiting.RemoveAll(one => client.Now >= one.Until);
+            Asked next = waiting.Count > 0 ? waiting[0] : null;
+            bool isShown = next != null && !isCovered;
+            if (root.gameObject.activeSelf != isShown) root.gameObject.SetActive(isShown);
+            if (next == null) return;
+            if (!isShown)
+            {
+                if (told == next) return;
+                told = next;
+                Overlay.Current?.Say($"{Protocol.FirstName(next.FromName)} te pose une question. Ferme ce panneau pour répondre.");
+                return;
+            }
+            if (shown != next)
+            {
+                shown = next;
+                Draw(next);
+            }
+            root.anchoredPosition = new Vector2(Ui.Margin, isLower ? Lower : Top);
+            left.text = $"Sans réponse, c'est non. Encore {Mathf.Max(0, Mathf.CeilToInt((next.Until - client.Now) / 1000f))} s";
+        }
+
+        void Draw(Asked asked)
+        {
+            Ui.Clear(root);
+            root.SetAsLastSibling();
+            string name = Protocol.FirstName(asked.FromName);
+            bool isCare = asked.Kind == AskKind.Care;
+            Ui.Icon(root, new Rect(26f, 28f, 48f, 48f), isCare ? "sante" : "papier", Ui.Accent);
+            PaperCard.Shrink(Ui.Label(root, new Rect(92f, 12f, Width - 112f, 46f), isCare ? $"{name} propose de te soigner" : $"{name} veut voir {Papers[Mathf.Clamp(asked.Value, 0, Papers.Length - 1)]}", Ui.Body));
+            left = Ui.Label(root, new Rect(92f, 56f, Width - 112f, 40f), "", Ui.Small, Ui.Muted);
+            float main = isCare ? 356f : (Width - 2f * Pad - Gap) / 2f, y = Height - Ui.Touch - 16f;
+            void Answer(int yes)
+            {
+                client.Do(ActionKind.AnswerAsked, asked.FromId, yes);
+                waiting.Remove(asked);
+            }
+            Ui.Button(root, new Rect(Pad, y, main, Ui.Touch), isCare ? $"Accepter le soin, {Ui.Money(asked.Value)}" : "Montrer", Ui.Accent, () => Answer(1), Ui.Small);
+            Ui.Button(root, new Rect(Pad + main + Gap, y, Width - 2f * Pad - Gap - main, Ui.Touch), isCare ? "Non merci" : "Refuser", Ui.Card, () => Answer(0), Ui.Small);
+        }
+    }
+}

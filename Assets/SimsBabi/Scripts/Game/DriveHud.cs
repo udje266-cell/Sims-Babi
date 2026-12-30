@@ -34,7 +34,7 @@ namespace SimsBabi.Game
         bool isAuto;
         bool isHelped = PlayerPrefs.GetInt(HelpKey, 1) == 1;
 
-        public DriveHud(RectTransform parent, OnlineClient client, AreaMenu areas)
+        public DriveHud(RectTransform parent, OnlineClient client, AreaMenu areas, DutyGoal goal)
         {
             this.client = client;
             RectTransform root = Ui.Fill(parent, "Au volant");
@@ -97,7 +97,7 @@ namespace SimsBabi.Game
             RectTransform side = Ui.Fill(parent, "Passager");
             passenger = side.gameObject;
             AddExit(side, new Vector2(-Ui.Margin, 144f));
-            gps = new Gps(parent, client, areas);
+            gps = new Gps(parent, client, areas, goal);
             SetAuto(false);
             driver.SetActive(false);
             passenger.SetActive(false);
@@ -155,7 +155,8 @@ namespace SimsBabi.Game
             }
 
             // La jauge n'est connue que du propriétaire ; pour un ami, le serveur coupe le moteur.
-            Garage garage = car.Id == client.PlayerId ? client.World.Garage : null;
+            // Une voiture de service n'a rien à voir avec son garage.
+            Garage garage = car.Id == client.PlayerId && !car.Model.IsPassing ? client.World.Garage : null;
             bool canRun = garage == null || garage.CanRun;
             if (shown != car.Model)
             {

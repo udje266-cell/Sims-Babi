@@ -116,8 +116,8 @@ namespace SimsBabi.Game
             Ui.Tab(page, new Rect(Pad, y + 48f, half, Ui.Touch), "En liquide", !Wave.GetsSalary, () => client.Do(ActionKind.ChooseSalary, "", 0));
             Ui.Tab(page, new Rect(Pad + half + 10f, y + 48f, half, Ui.Touch), "La Vague", Wave.GetsSalary, () => client.Do(ActionKind.ChooseSalary, "", 1));
             Ui.Label(page, new Rect(Pad + 6f, y + 164f, Column, 180f), $"Ton compte n'a pas de plafond. En espèces, tu portes {Ui.Money(World.CashLimit)} au plus : ce que tu reçois en plus est perdu. Dépose avant, dans une agence La Vague.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
-            // Cette ligne n'apparaît qu'à ceux qui ont de l'argent à cacher.
-            if (world.DirtyMoney == 0 && !Wave.HasFront) return;
+            // Cette ligne n'apparaît qu'à ceux qui ont de l'argent à cacher, et dans une ville où cela existe.
+            if (client.Town == Town.Youth || world.DirtyMoney == 0 && !Wave.HasFront) return;
             Ui.Button(page, new Rect(Pad, Height - 2f * Edge - StatusHeight - Ui.Touch - 20f, Column, Ui.Touch), "Numéro masqué", Ui.Card, () => Go(ShowLaundering), Ui.Body, "alerte");
         }
 

@@ -14,7 +14,17 @@ namespace SimsBabi.Game
         const float LabelHeight = 1.95f, SeatedLabelHeight = 1.6f, SitDrop = 0.02f;
         const float CushionHeight = 0.45f, CabinHeight = 150f, RearDrop = 0.07f, RoofLabelHeight = 1.9f, RoofLabelStep = 0.42f;
 
+        /// <summary>Couché : hauteur du dos au sol et sur le matelas du brancard, et des étiquettes au-dessus.</summary>
+        const float GroundLift = 0.12f, MattressLift = 0.74f, LyingLabelHeight = 0.9f, StretcherLabelHeight = 1.55f, LaySeconds = 0.35f;
+        const string StretcherModel = "brancard";
+
         ClipPlayer player;
+        Shapes shapes;
+        GameObject stretcher;
+
+        /// <summary>Ce que l'on voit : la tenue de service y remplace celle du compte. Refaite quand l'une des deux change.</summary>
+        PlayerLook worn, wornFrom;
+        DutyKind wornFor;
         GameObject body;
         RectTransform nameTag, bubble;
         Text bubbleText;
@@ -40,7 +50,9 @@ namespace SimsBabi.Game
         {
             body = new GameObject("Corps");
             body.transform.SetParent(transform, false);
-            player = Look.Create(remote.Look, body.transform, shapes);
+            this.shapes = shapes;
+            Wear(remote);
+            player = Look.Create(worn, body.transform, shapes);
 
             nameTag = Ui.Rect(labels, remote.Name);
             nameTag.anchorMin = nameTag.anchorMax = Vector2.zero;
@@ -71,9 +83,39 @@ namespace SimsBabi.Game
         /// <summary>Le serveur renvoie un nouvel objet à chaque reconnexion : l'avatar, lui, reste.</summary>
         public void Refresh(RemotePlayer remote)
         {
-            if (Player != null && Player != remote && !Outfit.IsSame(Player.Look, remote.Look)) player.Body.GetComponent<Person>().Show(remote.Look);
+            PlayerLook before = worn;
+            Wear(remote);
+            if (before != worn && !Outfit.IsSame(before, worn)) player.Body.GetComponent<Person>().Show(worn);
             Player = remote;
         }
+
+        void Wear(RemotePlayer remote)
+        {
+            if (worn != null && wornFrom == remote.Look && wornFor == remote.OnDuty) return;
+            wornFrom = remote.Look;
+            wornFor = remote.OnDuty;
+            worn = DutyLook.Of(remote);
+        }
+
+        /// <summary>Debout, ou couché sur le dos, au sol ou sur un brancard. Le corps bascule autour de son milieu, quelle que soit la taille.</summary>
+        void Lay(BodyState state)
+        {
+            bool isLying = state == BodyState.Lying || state == BodyState.OnStretcher, hasStretcher = false;
+            if (state == BodyState.OnStretcher)
+            {
+                // Sans le modèle, il reste couché au sol : pas de cube gris dans la rue.
+                if (stretcher == null && ModelStore.IsReady(StretcherModel) && ModelStore.Model(StretcherModel) != null) stretcher = shapes.AddModel(transform, StretcherModel, Vector3.zero, 180f);
+                hasStretcher = stretcher != null;
+            }
+            if (stretcher != null && stretcher.activeSelf != hasStretcher) stretcher.SetActive(hasStretcher);
+            Vector3 place = isLying ? new Vector3(0f, hasStretcher ? MattressLift : GroundLift, -Player.Look.Height * 0.005f) : Vector3.zero;
+            Quaternion turn = isLying ? Quaternion.Euler(-90f, 180f, 0f) : Quaternion.identity;
+            float ease = 1f - Mathf.Exp(-Time.deltaTime / LaySeconds * 3f);
+            body.transform.localPosition = Vector3.Lerp(body.transform.localPosition, place, ease);
+            body.transform.localRotation = Quaternion.Slerp(body.transform.localRotation, turn, ease);
+        }
+
+        static float LabelOf(BodyState state) => state == BodyState.Lying ? LyingLabelHeight : state == BodyState.OnStretcher ? StretcherLabelHeight : LabelHeight;
 
         /// <param name="isAct">Une action écrite, dans une bulle d'une autre couleur que la parole.</param>
         public void Say(string text, bool isAct = false)
@@ -113,6 +155,16 @@ namespace SimsBabi.Game
             // Un modèle sans habitacle cache ses passagers.
             bool isShown = (car == null || cushion != null) && street.LevelOf(transform.localPosition.z) == level;
             if (body.activeSelf != isShown) body.SetActive(isShown);
+            // Assis dans une voiture, il n'est ni couché ni sur un brancard.
+            BodyState posture = car != null ? BodyState.Standing : Player.Body;
+            bool isLying = posture == BodyState.Lying || posture == BodyState.OnStretcher;
+            player.Cuff(Player.Body == BodyState.Cuffed);
+            Lay(posture);
+            if (car != null)
+            {
+                body.transform.localPosition = Vector3.zero;
+                body.transform.localRotation = Quaternion.identity;
+            }
             if (car != null)
             {
                 transform.localPosition = car.transform.localPosition;
@@ -162,12 +214,13 @@ namespace SimsBabi.Game
             if (direction.X != 0f || direction.Y != 0f)
                 transform.localRotation = Quaternion.Slerp(transform.localRotation,
                     Quaternion.LookRotation(new Vector3(direction.X, 0f, direction.Y)), 1f - Mathf.Exp(-10f * Time.deltaTime));
-            player.HasFloor = true;
-            if (walking) player.Move(Player.Walk.Speed, Player.Look.Height);
+            player.HasFloor = !isLying;
+            if (isLying) player.Play("Idle", 0.6f);
+            else if (walking) player.Move(Player.Walk.Speed, Player.Look.Height);
             else player.Play(isSeated ? "Sit" : activity != null && activity.IsWork ? "Clap" : "Idle");
             player.Tick(Time.deltaTime);
 
-            ShowLabels(view, labelScale, isSeated ? SeatedLabelHeight : LabelHeight);
+            ShowLabels(view, labelScale, isSeated ? SeatedLabelHeight : LabelOf(posture));
         }
 
         /// <summary>Le serveur l'a déjà posé à l'autre niveau : à l'écran, il prend le temps de monter ou de descendre.</summary>
@@ -232,7 +285,8 @@ namespace SimsBabi.Game
 
         public bool IsHit(Ray ray, out float distance)
         {
-            var bounds = new Bounds(transform.position + Vector3.up * 0.9f, new Vector3(0.8f, 1.8f, 0.8f));
+            bool isLying = Player.Body == BodyState.Lying || Player.Body == BodyState.OnStretcher;
+            var bounds = isLying ? new Bounds(transform.position + Vector3.up * 0.5f, new Vector3(1.8f, 1f, 1.8f)) : new Bounds(transform.position + Vector3.up * 0.9f, new Vector3(0.8f, 1.8f, 0.8f));
             return bounds.IntersectRay(ray, out distance);
         }
 

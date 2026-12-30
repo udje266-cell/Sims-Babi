@@ -108,6 +108,14 @@ namespace SimsBabi.Game
             gestures.IsHolding = isHolding;
         }
 
+        /// <summary>Mains réunies devant soi, ou libres.</summary>
+        public void Cuff(bool isCuffed)
+        {
+            if (gestures == null && !isCuffed) return;
+            if (gestures == null) gestures = BodyGesture.Add(Body);
+            gestures.IsCuffed = isCuffed;
+        }
+
         public void Dispose()
         {
             if (graph.IsValid()) graph.Destroy();
