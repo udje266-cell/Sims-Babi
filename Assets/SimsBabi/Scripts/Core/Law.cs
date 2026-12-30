@@ -272,7 +272,7 @@ namespace SimsBabi.Core
         void Release()
         {
             world.SetOutside(false);
-            world.Notify("Tu es libre. Ton casier ferme certains métiers pendant trois mois de jeu.");
+            world.Notify("Tu es libre. Ton casier ferme certains métiers pendant trois semaines de jeu.");
         }
 
         /// <summary>S'occupe dans la cour. Renvoie faux s'il faut encore attendre.</summary>

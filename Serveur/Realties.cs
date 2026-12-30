@@ -219,7 +219,8 @@ namespace SimsBabi.Server
         /// <summary>L'annonce telle que ce joueur la voit, ou null : elle a disparu, ou un blocage les sépare et on ne le dit pas.</summary>
         Holding Reach(Account me, string id) => HoldingOf(id) is { } holding && (holding.OwnerId == me.Id || Reachable(me, holding.OwnerId) != null) ? holding : null;
 
-        string WhyCannotBuy(Account me, Holding holding) => holding.OwnerId == me.Id ? "C'est déjà à toi" : tenants.GetValueOrDefault(me.Id) == holding ? "Tu en es locataire : quitte d'abord ce logement"
+        /// <summary>Un locataire qui l'a bloqué, ou qu'il a bloqué, ne change pas de propriétaire sans le vouloir. On ne dit pas pourquoi.</summary>
+        string WhyCannotBuy(Account me, Holding holding) => holding.OwnerId == me.Id ? "C'est déjà à toi" : holding.Property.Units.Exists(unit => unit.IsPlayer && unit.TenantId != me.Id && Reachable(me, unit.TenantId) == null) ? "Vente impossible pour le moment" : tenants.GetValueOrDefault(me.Id) == holding ? "Tu en es locataire : quitte d'abord ce logement"
             : WhyCannotOwn(me, holding.Property.SalePrice);
 
         string BuyProperty(Player player, string id, int price)
@@ -260,7 +261,7 @@ namespace SimsBabi.Server
         }
 
         string WhyCannotRent(Account me, Holding holding) => holding.OwnerId == me.Id ? "C'est à toi" : tenants.GetValueOrDefault(me.Id) == holding ? "Tu habites déjà là"
-            : holding.Property.Units.TrueForAll(unit => unit.IsTaken) ? "Plus de logement libre" : me.World.WhyCannotRentFrom(holding.Property.Ask * (1 + holding.Property.DepositMonths));
+            : holding.Property.Units.TrueForAll(unit => unit.IsTaken) ? "Plus de logement libre" : me.World.WhyCannotRentFrom(Realty.FirstRent(holding.Property.Ask, me.World.Clock) + holding.Property.Ask * holding.Property.DepositMonths);
 
         /// <param name="text">Le bien, puis les mois de caution que le joueur a lus : « bien|2 ».</param>
         string RentUnit(Player player, string text, int rent)
@@ -273,9 +274,9 @@ namespace SimsBabi.Server
             Property one = holding.Property;
             if ((one.Ask != rent || parts.Length != 2 || !int.TryParse(parts[1], out int months) || months != one.DepositMonths) && holding.OwnerId != me.Id) return ChangedText;
             if (WhyCannotRent(me, holding) is { } problem) return problem;
-            int deposit = rent * one.DepositMonths;
-            me.World.RentFrom(id, me.World.City.Find(one.CommuneId), one.Kind.UnitType, rent, deposit);
-            AddOrder(me, new PropertyOrder { Kind = OrderKind.Lease, PropertyId = id, Value = deposit, Amount = rent });
+            int deposit = rent * one.DepositMonths, first = Realty.FirstRent(rent, me.World.Clock);
+            me.World.RentFrom(id, me.World.City.Find(one.CommuneId), one.Kind.UnitType, rent, deposit, first);
+            AddOrder(me, new PropertyOrder { Kind = OrderKind.Lease, PropertyId = id, Value = deposit, Amount = rent, First = first });
             SyncLots(me);
             TellFriends(player);
             return "";

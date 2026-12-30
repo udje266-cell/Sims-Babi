@@ -343,8 +343,7 @@ namespace SimsBabi.Game
             else if (client.MyProperties.Lease != null) PriceLine(ref y, "Loyer", $"{Ui.Money(client.MyProperties.Lease.Rent)} / 4 j réels");
             else PriceLine(ref y, "Loyer", Ui.Money(world.Rent));
             PriceLine(ref y, "Eau et courant", Ui.Money(world.UtilityBill));
-            // Le bail d'un joueur a son propre mois : ce délai n'est alors que celui des factures.
-            PriceLine(ref y, client.MyProperties.Lease != null ? "Factures dans" : "À payer dans", GameClock.RealTime(world.Clock.DaysToMonthEnd));
+            PriceLine(ref y, "À payer dans", GameClock.RealTime(world.Clock.DaysToMonthEnd));
             // Avec un séjour, un bail et un chantier, la page est pleine : l'explication laisse sa place.
             if (y < FootY - Ui.Touch)
             {

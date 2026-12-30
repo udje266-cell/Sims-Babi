@@ -40,12 +40,13 @@ namespace SimsBabi.Core
         }
 
         /// <summary>Déménage dans le logement d'un joueur, meubles de location compris. À vérifier avant avec WhyCannotRentFrom.</summary>
-        public void RentFrom(string propertyId, Commune commune, HousingType type, int rent, int deposit)
+        /// <param name="first">Loyer jusqu'à la fin du mois commun, voir Realty.FirstRent.</param>
+        public void RentFrom(string propertyId, Commune commune, HousingType type, int rent, int deposit, int first)
         {
             bool isBigger = HasHome && type > Housing;
             isInDeal = true;
             LeaveHome();
-            PayClean(rent + deposit, $"Premier mois et caution, {commune.Name}");
+            PayClean(first + deposit, $"Premier loyer et caution, {commune.Name}");
             EndDeal();
             HomeProperty = propertyId;
             Enter(commune, type, rent, deposit);

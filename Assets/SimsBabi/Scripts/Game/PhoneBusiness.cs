@@ -193,7 +193,7 @@ namespace SimsBabi.Game
             else OnSpot("argent", one.till > 0 ? "Vider la caisse" : "Couvrir les pertes", "Sur La Vague", ActionKind.CollectBusiness, 0, Ui.Money(one.till), one.till > 0 ? Ui.Gain : Ui.Warning);
 
             // Autant de jours que le solde le permet.
-            int missing = Business.StockLimit - one.stock, bought = Math.Min(missing, world.Wave.Balance / Math.Max(1, one.StockPrice));
+            int missing = Math.Max(0, Business.StockLimit - one.stock), bought = Math.Min(missing, world.Wave.Balance / Math.Max(1, one.StockPrice));
             string reserve = $"{GameClock.RealTime(one.stock)} sur {GameClock.RealTime(Business.StockLimit)}";
             if (missing == 0) Line("colis", "Réserve pleine", reserve, null);
             else if (bought == 0) Line("colis", "Remplir la réserve", reserve, null, Ui.Money(one.StockPrice), Ui.Warning);

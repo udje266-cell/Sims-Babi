@@ -406,8 +406,8 @@ namespace SimsBabi.Game
                     canPay ? () => { client.Do(ActionKind.PayHospital); Close(); } : (Action)null, Ui.Body);
             }
             else Ui.Label(bills, new Rect(28f, height - 172f, width - 56f, 160f),
-                world.IsOwner ? "Un mois de jeu dure sept heures. Après deux mois impayés, le courant est coupé."
-                    : "Un mois de jeu dure sept heures. Après deux mois impayés, le propriétaire reprend le logement.", Ui.Small, Ui.Muted, TextAnchor.LowerLeft);
+                world.IsOwner ? "Un mois dure 4 jours réels. Après deux mois impayés, le courant est coupé."
+                    : "Un mois dure 4 jours réels. Après deux mois impayés, le propriétaire reprend le logement.", Ui.Small, Ui.Muted, TextAnchor.LowerLeft);
 
             Transform home = Ui.Box(panel, new Rect(Pad + width + 16f, ContentTop, width, height), Ui.Card).transform;
             Ui.Label(home, new Rect(28f, 14f, width - 56f, 54f), Mansions.Label(world.Housing, world.Parts), 32);

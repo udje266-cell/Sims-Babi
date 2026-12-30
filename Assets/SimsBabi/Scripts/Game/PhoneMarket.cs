@@ -181,12 +181,12 @@ namespace SimsBabi.Game
             SheetLine("État", $"{one.Condition} %");
             SheetLine("Loyer du mois", Ui.Money(one.Price));
             SheetLine(one.DepositMonths > 0 ? $"Caution, {one.DepositMonths} mois" : "Caution", one.DepositMonths > 0 ? Ui.Money((long)one.Price * one.DepositMonths) : "aucune");
-            SheetNote("Loyer " + char.ToLowerInvariant(PerMonth[0]) + PerMonth.Substring(1) + ".");
+            SheetNote($"Loyer payé en fin de mois, dans {GameClock.RealTime(client.World.Clock.DaysToMonthEnd)}. En entrant, seulement les jours qui restent.");
             SheetLine("Aujourd'hui", Ui.Money(DueToday(one)), Ui.GoldEdge, Ui.Body);
         }
 
         /// <summary>Tout ce que l'on paie en signant ; le serveur refait le compte.</summary>
-        int DueToday(Listing one) => one.Kind == ListingKind.Rent ? one.Price * (1 + one.DepositMonths) : one.Kind == ListingKind.Hotel ? NightsTotal(one.Price, hotelNights) : one.Price;
+        int DueToday(Listing one) => one.Kind == ListingKind.Rent ? Realty.FirstRent(one.Price, client.World.Clock) + one.Price * one.DepositMonths : one.Kind == ListingKind.Hotel ? NightsTotal(one.Price, hotelNights) : one.Price;
 
         void AddSaleLines(Listing one, BuildingKind building)
         {
@@ -228,7 +228,7 @@ namespace SimsBabi.Game
                 DoRealty(action, text, value);
                 AskMarket(true);
             }
-            if (one.Kind == ListingKind.Rent) Confirm("Louer ce logement ?", what, DueToday(one), one.DepositMonths > 0 ? "Premier mois et caution. Tu quittes ton logement actuel. La caution reste gardée par l'agence." : "Premier mois. Tu quittes ton logement actuel.", "Louer",
+            if (one.Kind == ListingKind.Rent) Confirm("Louer ce logement ?", what, DueToday(one), one.DepositMonths > 0 ? "Loyer jusqu'à la fin du mois, et caution. Tu quittes ton logement actuel. La caution reste gardée par l'agence." : "Loyer jusqu'à la fin du mois. Tu quittes ton logement actuel.", "Louer",
                 () => Act(ActionKind.RentUnit, $"{id}|{one.DepositMonths}", price));
             else if (one.Kind == ListingKind.Sale) Confirm("Acheter ce bien ?", what, price, "Il rejoint tes biens dès que l'argent est versé.", "Acheter", () => Act(ActionKind.BuyProperty, id, price), ShowMarket);
             else Confirm("Réserver ?", $"{what}, {Plural(hotelNights, "nuit", "nuits")}", DueToday(one), "Tes affaires restent chez toi. Partir plus tôt n'est pas remboursé.", "Réserver", () => Act(ActionKind.BookHotel, $"{id}|{price}", hotelNights));
@@ -275,7 +275,7 @@ namespace SimsBabi.Game
             SheetLine("Caution", lease.Deposit > 0 ? Ui.Money(lease.Deposit) : "aucune");
             SheetLine("Fin du bail", lease.EndDay == 0 ? "pas prévue" : LeaseLeft(lease) is { Length: > 0 } left ? left : "maintenant", lease.EndDay > 0 ? AmberText : (Color?)null);
             if (lease.UnpaidMonths > 0) SheetNote($"{lease.UnpaidMonths} mois impayé{(lease.UnpaidMonths > 1 ? "s" : "")}. Paie vite, ou le bail s'arrête.", Ui.Warning);
-            SheetNote("Le loyer part tout seul, une fois par mois (4 jours réels).");
+            SheetNote($"Prochain loyer dans {GameClock.RealTime(client.World.Clock.DaysToMonthEnd)}, puis tous les 4 jours réels. Il part tout seul.");
             if (lease.EndDay > 0) SheetNote("Pense à chercher un autre logement.", AmberText);
             else SheetButton("Donner mon congé", Ui.Card, () => Go(ShowLeaveConfirm));
             EndSheet();

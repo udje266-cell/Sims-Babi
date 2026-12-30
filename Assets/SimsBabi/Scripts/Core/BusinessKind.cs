@@ -152,8 +152,9 @@ namespace SimsBabi.Core
 
         // ---------------------------------------------------------------- Comptes d'un mois ordinaire au niveau 1
 
+        // DailyWage vaut pour les sept journées travaillées dans un mois.
         /// <summary>L'équipe, les marchandises et l'impôt expliquent l'écart entre la recette et le bénéfice.</summary>
-        public int Wages => Staff * DailyWage * GameClock.DaysPerMonth;
+        public int Wages => Staff * DailyWage * GameClock.DaysPerWeek;
         public int Taxes => BeforeTax(Monthly) - Monthly;
         public int Stock => (int)((BeforeTax(Monthly) + Wages) * StockShare / (1f - StockShare));
         public int Takings => BeforeTax(Monthly) + Wages + Stock;

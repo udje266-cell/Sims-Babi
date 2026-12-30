@@ -185,8 +185,9 @@ namespace SimsBabi.Core
         }
 
         /// <summary>À augmenter si le format change de façon incompatible.</summary>
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 2;
 
+        /// <summary>1 : le mois durait sept jours de jeu. À partir de 2, GameClock.DaysPerMonth.</summary>
         public int version = CurrentVersion;
         public string cityId;
         public string playerName;
