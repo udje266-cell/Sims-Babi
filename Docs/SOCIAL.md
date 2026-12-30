@@ -1,6 +1,6 @@
 # Système social central
 
-Plan validé par le créateur le 30 décembre 2026. Les étapes 1 et 2 sont validées ; l'étape 3 est faite et attend son avis ; les suivantes ne sont pas commencées.
+Plan validé par le créateur le 30 décembre 2026. Les étapes 1 à 3 sont validées ; les suivantes ne sont pas commencées.
 
 ## Ce qui existe
 
