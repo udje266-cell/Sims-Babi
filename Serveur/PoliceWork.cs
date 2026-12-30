@@ -6,13 +6,13 @@ using SimsBabi.Core.Online;
 
 namespace SimsBabi.Server
 {
-    /// <summary>Une question restée sans réponse : un papier demandé par un policier, ou le prix d'un soin.</summary>
+    /// <summary>Une question restée sans réponse : un papier demandé par un policier, une peinture, ou le prix d'un soin, d'un dépannage ou d'un avocat.</summary>
     public sealed class Question
     {
         public Asked Asked;
         public long At;
 
-        /// <summary>Le soin dont on demande le prix, ou null pour un papier.</summary>
+        /// <summary>L'intervention dont on demande le prix, ou null pour un papier ou une peinture.</summary>
         public Rescue Rescue;
     }
 
@@ -104,7 +104,12 @@ namespace SimsBabi.Server
             player.Question = null;
             if (question.Rescue != null)
             {
-                AnswerCare(question.Rescue, isYes, "Soin refusé. Rien n'est payé.");
+                AnswerCare(question.Rescue, isYes, question.Rescue.Duty == DutyKind.Health ? "Soin refusé. Rien n'est payé." : "C'est refusé. Rien n'est payé.");
+                return;
+            }
+            if (question.Asked.Kind == AskKind.Paint)
+            {
+                AnswerPaint(player, question, isYes);
                 return;
             }
             Player officer = players.GetValueOrDefault(fromId);
@@ -142,7 +147,12 @@ namespace SimsBabi.Server
             player.Question = null;
             if (question.Rescue != null)
             {
-                AnswerCare(question.Rescue, false, "Sans réponse, les soins s'arrêtent. Rien n'est payé.");
+                AnswerCare(question.Rescue, false, question.Rescue.Duty == DutyKind.Health ? "Sans réponse, les soins s'arrêtent. Rien n'est payé." : "Sans réponse, c'est non. Rien n'est payé.");
+                return;
+            }
+            if (question.Asked.Kind == AskKind.Paint)
+            {
+                AnswerPaint(player, question, false);
                 return;
             }
             Player officer = players.GetValueOrDefault(question.Asked.FromId);
@@ -257,7 +267,7 @@ namespace SimsBabi.Server
         /// <summary>Menotté, on parle, on montre ses papiers, on bloque et on signale, mais on ne va nulle part.</summary>
         static bool IsAllowedInCuffs(ClientAction action) => action.Kind == ActionKind.ShowPaper || action.Kind == ActionKind.AnswerAsked
             || action.Value == 0 && (action.Kind == ActionKind.AnswerBill || action.Kind == ActionKind.AnswerDeal)
-            || IsAllowedInPrison(action.Kind) && action.Kind != ActionKind.Sit && action.Kind != ActionKind.StandUp && action.Kind != ActionKind.AnswerInvite && action.Kind != ActionKind.AnswerMeetup;
+            || IsAllowedInPrison(action.Kind) && action.Kind != ActionKind.CallHelp && action.Kind != ActionKind.CancelHelp && action.Kind != ActionKind.Sit && action.Kind != ActionKind.StandUp && action.Kind != ActionKind.AnswerInvite && action.Kind != ActionKind.AnswerMeetup;
 
         void StartEscort(Player player, string id)
         {

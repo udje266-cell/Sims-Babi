@@ -43,10 +43,19 @@ namespace SimsBabi.Server
         public bool IsAsking;
         public int Errors;
 
-        /// <summary>L'ambulance du joueur, et la sortie de la commune où elle va ; HasGameAmbulance : celle du jeu a emmené le malade.</summary>
+        /// <summary>L'ambulance ou la dépanneuse du joueur, et la sortie de la commune où elle va ; HasGameAmbulance : celle du jeu a emmené le malade ou la voiture.</summary>
         public Car Ambulance;
         public MapPoint Exit;
         public bool HasGameAmbulance;
+
+        /// <summary>Le prix annoncé d'un dépannage ou d'une défense, et l'accord du client. Il ne paie qu'à la fin.</summary>
+        public int Price;
+        public bool IsAgreed;
+
+        /// <summary>La voiture en panne et l'endroit où elle attend ; IsTowed : elle est sur la dépanneuse, son propriétaire peut partir.</summary>
+        public Car Broken;
+        public MapPoint BrokenAt;
+        public bool IsTowed;
 
         /// <summary>Le jeu s'en charge, avec ce secours une fois arrivé.</summary>
         public bool IsGame;
@@ -78,12 +87,18 @@ namespace SimsBabi.Server
 
         void CallHelp(Player player, int number, string id)
         {
-            if (number < 0 || number > (int)HelpKind.Hunger) return;
+            if (number < 0 || number > (int)HelpKind.Lawyer) return;
             var kind = (HelpKind)number;
             World world = player.Account.World;
             bool isHealth = Duty.Of(kind) == DutyKind.Health;
             // On peut rappeler sans avoir noté le secours d'avant.
             if (player.Help != null && player.Help.Step == HelpStep.Done) Settle(player.Help, DefaultStars);
+            if (kind == HelpKind.Breakdown || kind == HelpKind.Lawyer)
+            {
+                if (kind == HelpKind.Breakdown) CallMechanic(player);
+                else CallLawyer(player);
+                return;
+            }
             Player suspect = kind == HelpKind.Suspect && world.Law.IsOpen ? SeenSuspect(player, id) : null;
             string problem = !IsInStreet(player) ? "Sors d'abord dans la rue" : player.Car != null ? "Descends d'abord de voiture"
                 : player.IsChased ? "Pas maintenant : la police te suit" : player.Help != null ? "Tu as déjà appelé" : player.Rescue != null || player.Held != null ? "Termine d'abord ton intervention"
@@ -99,8 +114,6 @@ namespace SimsBabi.Server
             }
             // Les policiers du jeu qui sont dans la rue viennent aussi, comme avant.
             if (suspect != null) CallPolice(player, suspect.Account.Id);
-            player.NextCall = Now + CallPauseMilliseconds;
-            if (player.Proposed != null) Refuse(player);
             if (isHealth)
             {
                 player.Boarding = null;
@@ -109,15 +122,23 @@ namespace SimsBabi.Server
                 player.Walk = Walk.Standing(PlaceOf(player.Walk), Now);
                 SetBody(player, BodyState.Lying);
             }
-            var rescue = new Rescue
-            {
-                Id = $"appel-{++lastRescue}", Kind = kind, Client = player, District = player.District, Place = PlaceOf(player.Walk), Case = isHealth ? CaseFor(kind) : null, Until = Now + Duty.OfferSeconds * 1000
-            };
+            StartCall(new Rescue { Kind = kind, Client = player, District = player.District, Place = PlaceOf(player.Walk), Case = isHealth ? CaseFor(kind) : null });
+            if (suspect == null) player.Notify(isHealth ? "Appel envoyé. Reste allongé, les secours arrivent." : "Appel envoyé. Reste dans la rue, la police arrive.");
+        }
+
+        /// <summary>L'appel d'un joueur part, vers ceux qui sont en service si isOffered.</summary>
+        void StartCall(Rescue rescue, bool isOffered = true)
+        {
+            Player player = rescue.Client;
+            player.NextCall = Now + CallPauseMilliseconds;
+            if (player.Proposed != null) Refuse(player);
+            rescue.Id = $"appel-{++lastRescue}";
+            rescue.Until = Now + Duty.OfferSeconds * 1000;
             player.Help = rescue;
             rescues.Add(rescue);
+            if (!isOffered) return;
             Offer(rescue);
             SendHelp(player);
-            if (suspect == null) player.Notify(isHealth ? "Appel envoyé. Reste allongé, les secours arrivent." : "Appel envoyé. Reste dans la rue, la police arrive.");
         }
 
         /// <summary>Le joueur recherché que l'on désigne, ou le plus proche que l'on voit.</summary>
@@ -130,6 +151,12 @@ namespace SimsBabi.Server
         void CancelHelp(Player player)
         {
             if (player.Help == null || player.Help.Step == HelpStep.Done) return;
+            // Sinon on changerait d'avocat jusqu'à tomber sur le meilleur.
+            if (player.Help.Duty == DutyKind.Law && player.Help.IsAgreed)
+            {
+                player.Notify("Ton avocat plaide déjà.");
+                return;
+            }
             Close(player.Help, "Appel annulé.", $"{player.Account.Name} a annulé son appel.");
         }
 
@@ -163,11 +190,16 @@ namespace SimsBabi.Server
         // ---------------------------------------------------------------- Proposer
 
         /// <summary>Prêt à recevoir un appel : en service, dans la rue, et les mains libres.</summary>
-        static bool CanTakeCall(Player player) => player.OnDuty != DutyKind.None && player.IsConnected && player.Rescue == null && player.Proposed == null && player.Held == null && player.Help == null && !player.IsChased && IsInStreet(player);
+        static bool CanTakeCall(Player player) => player.OnDuty != DutyKind.None && player.IsConnected && player.Rescue == null && player.Proposed == null && player.Held == null && player.Help == null && !player.IsChased && IsOnCall(player);
+
+        /// <summary>Là où un appel peut l'atteindre : la rue, et pour un avocat le commissariat aussi.</summary>
+        static bool IsOnCall(Player player) => IsInStreet(player) || player.OnDuty == DutyKind.Law && IsInStation(player);
 
         /// <summary>Communes à traverser pour y aller, ou -1 si c'est trop loin pour lui.</summary>
         static int StepsTo(Player player, Rescue rescue)
         {
+            // On plaide depuis n'importe quel commissariat : jamais trop loin.
+            if (rescue.Duty == DutyKind.Law) return 0;
             if (player.District == rescue.District) return player.Instance == rescue.Client?.Instance || rescue.Client == null || rescue.Client.Instance.Players.Count < District.CapacityForFriends ? 0 : -1;
             if (player.District.Area != null || rescue.District.Area != null || player.ServiceCar == null || player.ServiceCar.Instance != player.Instance) return -1;
             int steps = Roads.Between(player.District.Commune.Id, rescue.District.Commune.Id).Count;
@@ -177,10 +209,10 @@ namespace SimsBabi.Server
         /// <summary>Propose l'appel d'un joueur à ceux qui sont les plus près. Il passe avant celui d'un personnage du jeu.</summary>
         void Offer(Rescue rescue)
         {
-            int open = MaxRescuers - players.Values.Count(player => player.Proposed == rescue);
+            int open = (rescue.Duty == DutyKind.Law ? int.MaxValue : MaxRescuers) - players.Values.Count(player => player.Proposed == rescue);
             if (open <= 0) return;
             foreach (Player worker in players.Values.Where(player => player != rescue.Client && player.OnDuty == rescue.Duty && !rescue.Asked.Contains(player.Account.Id)
-                && (player.Proposed?.Guest != null ? player.IsConnected && player.Help == null && IsInStreet(player) : CanTakeCall(player)) && CanSee(player, rescue.Client) && StepsTo(player, rescue) >= 0)
+                && (player.Proposed?.Guest != null ? player.IsConnected && player.Help == null && IsOnCall(player) : CanTakeCall(player)) && CanSee(player, rescue.Client) && StepsTo(player, rescue) >= 0)
                 .OrderBy(player => StepsTo(player, rescue)).ThenBy(player => StreetMap.Distance(PlaceOf(player.Walk), rescue.Place)).Take(open).ToArray())
             {
                 if (worker.Proposed != null) Remove(worker.Proposed);
@@ -198,6 +230,11 @@ namespace SimsBabi.Server
         /// <summary>Un personnage du jeu appelle un joueur en service qui n'a rien à faire.</summary>
         void CallGame(Player worker)
         {
+            if (worker.OnDuty == DutyKind.Law)
+            {
+                CallGameClient(worker);
+                return;
+            }
             string here = worker.District.Commune.Id;
             District district = worker.District;
             if (district.Area == null && worker.ServiceCar != null && worker.ServiceCar.Instance == worker.Instance && dice.Next(3) == 0)
@@ -206,11 +243,12 @@ namespace SimsBabi.Server
                 if (near.Length > 0) district = DistrictOf(near[dice.Next(near.Length)]);
             }
             Npc guest = NewNpc(CurbSpot(district.Commune.Id, district == worker.District ? PlaceOf(worker.Walk) : StreetMap.Of(district.Commune.Id).Spawn));
-            Case found = worker.OnDuty == DutyKind.Health ? Case.All[dice.Next(Case.All.Count)] : null;
+            IReadOnlyList<Case> cases = Case.For(worker.OnDuty);
+            Case found = worker.OnDuty == DutyKind.Police ? null : cases[dice.Next(cases.Count)];
             var rescue = new Rescue
             {
-                Id = $"appel-{++lastRescue}", Guest = guest, District = district, Place = PlaceOf(guest.Walk), Case = found, GuestBody = found != null ? BodyState.Lying : BodyState.Standing,
-                Kind = found == null ? (HelpKind)dice.Next((int)HelpKind.Suspect) : found.Id == "faim" ? HelpKind.Hunger : found.Id == "chaleur" || found.Id == "malaise" ? HelpKind.Faint : HelpKind.Fall,
+                Id = $"appel-{++lastRescue}", Guest = guest, District = district, Place = PlaceOf(guest.Walk), Case = found, GuestBody = worker.OnDuty == DutyKind.Health ? BodyState.Lying : BodyState.Standing,
+                Kind = found == null ? (HelpKind)dice.Next((int)HelpKind.Suspect) : worker.OnDuty == DutyKind.Repair ? HelpKind.Breakdown : found.Id == "faim" ? HelpKind.Hunger : found.Id == "chaleur" || found.Id == "malaise" ? HelpKind.Faint : HelpKind.Fall,
                 Until = Now + Duty.OfferSeconds * 1000
             };
             rescues.Add(rescue);
@@ -310,6 +348,7 @@ namespace SimsBabi.Server
 
         bool IsBeside(Player worker, Rescue rescue)
         {
+            if (rescue.Duty == DutyKind.Law) return IsAtDesk(worker);
             Instance street = rescue.Client != null ? rescue.Client.Instance : rescue.Street;
             return worker.Instance != null && worker.Instance == street && StreetMap.Distance(PlaceOf(worker.Walk), rescue.Place) <= Duty.ReachMeters;
         }
@@ -318,7 +357,8 @@ namespace SimsBabi.Server
         bool CanWorkOn(Player player, Rescue rescue)
         {
             if (rescue.IsBusy || rescue.Step == HelpStep.Done || rescue.Step == HelpStep.Driving || rescue.Client != null && !CanSee(player, rescue.Client)) return false;
-            string problem = player.Car != null ? "Descends d'abord de voiture." : !IsBeside(player, rescue) ? "Approche-toi d'abord." : rescue.IsAsking ? $"{rescue.ClientName} doit d'abord accepter le prix du soin." : null;
+            string problem = player.Car != null ? "Descends d'abord de voiture." : !IsBeside(player, rescue) ? rescue.Duty == DutyKind.Law ? "Va d'abord à l'accueil d'un commissariat." : "Approche-toi d'abord."
+                : rescue.IsAsking ? $"{rescue.ClientName} doit d'abord accepter le prix." : null;
             if (problem == null) return true;
             player.Notify(problem);
             return false;
@@ -336,16 +376,19 @@ namespace SimsBabi.Server
                         rescue.ArrivedAt = Now;
                         rescue.Client?.Notify($"{player.Account.Name} est là.");
                     }
-                    Work(rescue, rescue.Duty == DutyKind.Police ? HelpStep.Talking : HelpStep.Examining, StageMilliseconds);
+                    Work(rescue, rescue.Duty == DutyKind.Police || rescue.Duty == DutyKind.Law ? HelpStep.Talking : HelpStep.Examining, StageMilliseconds);
                     break;
-                case HelpStep.Caring when !Duty.CanCare(player.Account.World.Job?.Id):
+                case HelpStep.Caring when !CanCareFor(player, rescue):
                     player.Notify("Un collègue donne le soin.");
                     Work(rescue, HelpStep.Caring, SlowCareMilliseconds);
                     break;
-                case HelpStep.Caring: player.Notify("Choisis un soin."); break;
+                case HelpStep.Caring: player.Notify(rescue.Duty == DutyKind.Law ? "Choisis un argument." : rescue.Duty == DutyKind.Repair ? "Choisis une réparation." : "Choisis un soin."); break;
                 case HelpStep.Carrying: Carry(player, rescue); break;
             }
         }
+
+        /// <summary>Ambulanciers et aides-soignants laissent le soin à un collègue ; les autres métiers font tout eux-mêmes.</summary>
+        static bool CanCareFor(Player player, Rescue rescue) => rescue.Duty != DutyKind.Health || Duty.CanCare(player.Account.World.Job?.Id);
 
         void Work(Rescue rescue, HelpStep step, int milliseconds)
         {
@@ -375,7 +418,7 @@ namespace SimsBabi.Server
         {
             Rescue rescue = player.Rescue;
             if (rescue == null || rescue.Id != id || rescue.Step != HelpStep.Caring || !CanWorkOn(player, rescue)) return;
-            if (!Duty.CanCare(player.Account.World.Job?.Id))
+            if (!CanCareFor(player, rescue))
             {
                 NextStep(player, id);
                 return;
@@ -383,13 +426,13 @@ namespace SimsBabi.Server
             if (choice < 0 || choice >= rescue.Case.Cares.Length) return;
             if (choice == rescue.Case.Right)
             {
-                Work(rescue, HelpStep.Caring, StageMilliseconds);
+                if (rescue.Duty != DutyKind.Repair || !rescue.Case.NeedsHospital || PrepareTow(player, rescue)) Work(rescue, HelpStep.Caring, StageMilliseconds);
                 return;
             }
             // Un mauvais soin ne fait jamais de mal : il fait seulement perdre du temps et des étoiles.
             rescue.Errors++;
             rescue.Deadline = Now + Duty.ArriveSeconds * 1000;
-            player.Notify("Ce n'est pas le bon soin. Regarde encore les signes.");
+            player.Notify(rescue.Duty == DutyKind.Law ? "Le juge n'est pas convaincu. Relis le dossier." : rescue.Duty == DutyKind.Repair ? "Ce n'est pas ça, mais rien n'est abîmé. Regarde encore les signes." : "Ce n'est pas le bon soin. Regarde encore les signes.");
         }
 
         /// <summary>Sur le brancard, puis dans son ambulance si elle est tout près ; sinon celle du jeu vient.</summary>
@@ -425,14 +468,24 @@ namespace SimsBabi.Server
             }
             switch (rescue.Step)
             {
-                case HelpStep.Talking: Complete(rescue); break;
+                case HelpStep.Talking when rescue.Duty == DutyKind.Police: Complete(rescue); break;
+                case HelpStep.Talking:
                 case HelpStep.Examining:
                     rescue.IsExamined = true;
                     Await(rescue, HelpStep.Caring);
-                    if (rescue.Client != null && !rescue.IsPaid) AskCare(rescue, worker.Account.Id, worker.Account.Name);
+                    if (rescue.Client != null && !rescue.IsPaid && !rescue.IsAgreed) AskCare(rescue, worker.Account.Id, worker.Account.Name);
                     break;
                 case HelpStep.Caring:
-                    if (rescue.Client != null) Heal(rescue);
+                    if (rescue.Duty == DutyKind.Repair && rescue.Case.NeedsHospital)
+                    {
+                        Load(rescue);
+                        break;
+                    }
+                    if (rescue.Client != null)
+                    {
+                        if (rescue.Duty == DutyKind.Repair && !FinishRepair(rescue) || rescue.Duty == DutyKind.Law && !FinishDefence(rescue)) break;
+                        if (rescue.Duty == DutyKind.Health) Heal(rescue);
+                    }
                     else if (rescue.Case.NeedsHospital)
                     {
                         Await(rescue, HelpStep.Carrying);
@@ -451,40 +504,52 @@ namespace SimsBabi.Server
             if (exit == null)
             {
                 rescue.HasGameAmbulance = true;
+                if (rescue.Client != null && !FinishRepair(rescue)) return;
                 Complete(rescue);
-                RemoveNpc(rescue.Street, rescue.Guest);
+                if (rescue.Guest != null) RemoveNpc(rescue.Street, rescue.Guest);
                 return;
             }
+            bool isRepair = rescue.Duty == DutyKind.Repair;
             int seat = FreeSeat(car);
-            if (car.Instance != rescue.Street || !rescue.Street.Cars.Contains(car) || seat < 0 || StreetMap.Distance(car.State.Place, rescue.Place) > AmbulanceMeters)
+            Instance street = rescue.Worker.Instance;
+            if (car.Instance != street || !street.Cars.Contains(car) || rescue.Guest != null && seat < 0 || StreetMap.Distance(car.State.Place, rescue.Place) > AmbulanceMeters)
             {
-                rescue.Worker.Notify("L'ambulance n'est plus là : recommence.");
-                Await(rescue, HelpStep.Carrying);
+                rescue.Worker.Notify(isRepair ? "La dépanneuse n'est plus là : recommence." : "L'ambulance n'est plus là : recommence.");
+                Await(rescue, isRepair ? HelpStep.Caring : HelpStep.Carrying);
                 return;
             }
-            rescue.Guest.Car = car;
-            rescue.Guest.Seat = (byte)seat;
-            ShowGuest(rescue);
+            if (rescue.Client != null) Hook(rescue);
+            else
+            {
+                rescue.Guest.Car = car;
+                rescue.Guest.Seat = (byte)seat;
+                ShowGuest(rescue);
+            }
             rescue.Exit = exit.Place;
             Await(rescue, HelpStep.Driving);
             rescue.Until = rescue.Deadline = Now + DriveMilliseconds;
             SendDuty(rescue.Worker);
-            rescue.Worker.Notify("Le malade est à bord. Conduis jusqu'à la sortie de la commune.");
+            rescue.Worker.Notify((isRepair ? "La voiture est chargée." : "Le malade est à bord.") + " Conduis jusqu'à la sortie de la commune.");
         }
 
-        /// <summary>L'ambulance sort de la commune : l'hôpital prend le malade, et l'intervention est finie si celui qui s'en occupe est à bord.</summary>
+        /// <summary>L'ambulance ou la dépanneuse sort de la commune : l'hôpital prend le malade, le garage la voiture, et l'intervention est finie si celui qui s'en occupe est à bord.</summary>
         void ReachExit(Car car)
         {
             foreach (Rescue rescue in rescues.ToArray())
             {
-                if (rescue.Step != HelpStep.Driving || rescue.Guest.Car != car) continue;
+                if (rescue.Step != HelpStep.Driving || rescue.Ambulance != car) continue;
                 if (rescue.Worker.Car == car) Arrive(rescue);
-                else Relay(rescue, "", "L'ambulance est partie sans toi. Pas de prime.");
+                else Relay(rescue, "", rescue.Duty == DutyKind.Repair ? "La dépanneuse est partie sans toi. Pas de prime." : "L'ambulance est partie sans toi. Pas de prime.");
             }
         }
 
         void Arrive(Rescue rescue)
         {
+            if (rescue.Client != null)
+            {
+                if (FinishRepair(rescue)) Complete(rescue);
+                return;
+            }
             RemoveNpc(rescue.Guest.Car.Instance, rescue.Guest);
             rescue.Guest.Car = null;
             Complete(rescue);
@@ -496,16 +561,34 @@ namespace SimsBabi.Server
         {
             rescue.IsAsking = true;
             rescue.Until = Now + AnswerPaperMilliseconds;
-            Ask(rescue.Client, new Question { Rescue = rescue, Asked = new Asked { Kind = AskKind.Care, FromId = fromId, FromName = fromName, Value = Duty.CareFee, Until = rescue.Until } });
+            AskKind kind = rescue.Duty == DutyKind.Repair ? AskKind.Repair : rescue.Duty == DutyKind.Law ? AskKind.Defence : AskKind.Care;
+            Ask(rescue.Client, new Question { Rescue = rescue, Asked = new Asked { Kind = kind, FromId = fromId, FromName = fromName, Value = kind == AskKind.Care ? Duty.CareFee : rescue.Price, Until = rescue.Until } });
             ShowProgress(rescue);
         }
 
-        /// <summary>Le malade paie le jeu, jamais le soignant. S'il refuse, rien n'est pris et personne n'a de mauvaise note.</summary>
+        /// <summary>Le malade paie le jeu, jamais le soignant ; un dépannage ou un avocat ne se paie qu'à la fin. S'il refuse, rien n'est pris et personne n'a de mauvaise note.</summary>
         void AnswerCare(Rescue rescue, bool isYes, string refusal)
         {
             if (!rescues.Contains(rescue) || !rescue.IsAsking) return;
             rescue.IsAsking = false;
             Player client = rescue.Client;
+            if (rescue.Duty == DutyKind.Law)
+            {
+                AnswerDefence(rescue, isYes, refusal);
+                return;
+            }
+            if (rescue.Duty == DutyKind.Repair)
+            {
+                if (!isYes || client.Account.World.Funds < rescue.Price)
+                {
+                    Close(rescue, isYes ? $"Il te faut {Francs.Of(rescue.Price)}. Rien n'est pris." : refusal, $"{client.Account.Name} n'a pas pris le dépannage. Ta note ne baisse pas.");
+                    return;
+                }
+                rescue.IsAgreed = true;
+                client.Notify("D'accord. Tu paieras à la fin.");
+                StartCare(rescue);
+                return;
+            }
             if (!isYes || !client.Account.World.TryPay(Duty.CareFee, "Soin sur place"))
             {
                 Close(rescue, isYes ? "Tu n'as plus de quoi payer. Les soins s'arrêtent, rien n'est pris." : refusal, $"{client.Account.Name} n'a pas pris le soin. Ta note ne baisse pas.");
@@ -515,6 +598,12 @@ namespace SimsBabi.Server
             Save(client.Account);
             SendLife(client);
             client.Notify($"Soin payé : {Francs.Of(Duty.CareFee)}.");
+            StartCare(rescue);
+        }
+
+        /// <summary>Le client est d'accord : au tour de celui qui intervient, ou du secours du jeu.</summary>
+        void StartCare(Rescue rescue)
+        {
             if (rescue.IsGame)
             {
                 rescue.Until = Now + StageMilliseconds;
@@ -547,6 +636,7 @@ namespace SimsBabi.Server
             {
                 rescue.GuestBody = BodyState.Standing;
                 if (rescue.Guest.Car == null && !rescue.HasGameAmbulance) ShowGuest(rescue);
+                if (rescue.Duty == DutyKind.Repair) PayGuestRepair(rescue);
                 bool isLate = rescue.ArrivedAt - rescue.AcceptedAt > LateRescueMilliseconds;
                 Settle(rescue, Math.Max(1, MaxStars - rescue.Errors - (isLate ? 1 : 0)));
                 return;
@@ -588,13 +678,8 @@ namespace SimsBabi.Server
             if (rescue.HasGameAmbulance) amount = amount * NoAmbulancePercent / 100;
             if (rescue.Client != null)
             {
-                if (rescuePairsDay != world.Clock.Day) rescuePairs.Clear();
-                rescuePairsDay = world.Clock.Day;
-                // Dans un sens ou dans l'autre, c'est la même paire.
-                string one = worker.Account.Id, two = rescue.Client.Account.Id, pair = string.CompareOrdinal(one, two) < 0 ? one + two : two + one;
-                rescuePairs.TryGetValue(pair, out int done);
-                rescuePairs[pair] = done + 1;
-                amount >>= Math.Min(done, 8);
+                amount >>= Math.Min(PairsDone(worker, rescue.Client), 8);
+                AddPair(worker, rescue.Client);
             }
             string note = $"{rescue.ClientName} : {stars} étoile{(stars > 1 ? "s" : "")}.";
             if (stars < Duty.MinStars) worker.Notify($"{note} Pas de prime cette fois.");
@@ -609,6 +694,23 @@ namespace SimsBabi.Server
             Save(worker.Account);
             SendLife(worker);
             SendDuty(worker);
+        }
+
+        /// <summary>Combien de fois ces deux-là ont déjà fait affaire aujourd'hui. Dans un sens ou dans l'autre, c'est la même paire.</summary>
+        int PairsDone(Player worker, Player client)
+        {
+            int day = worker.Account.World.Clock.Day;
+            if (rescuePairsDay != day) rescuePairs.Clear();
+            rescuePairsDay = day;
+            return rescuePairs.GetValueOrDefault(PairOf(worker, client));
+        }
+
+        void AddPair(Player worker, Player client) => rescuePairs[PairOf(worker, client)] = PairsDone(worker, client) + 1;
+
+        static string PairOf(Player a, Player b)
+        {
+            string one = a.Account.Id, two = b.Account.Id;
+            return string.CompareOrdinal(one, two) < 0 ? one + two : two + one;
         }
 
         /// <summary>Celui qui s'en occupait est libre.</summary>
@@ -710,18 +812,24 @@ namespace SimsBabi.Server
                     Close(rescue, "", $"{client.Account.Name} a perdu le réseau. Intervention arrêtée.");
                     return;
                 }
+                string noRepair = rescue.Duty == DutyKind.Repair ? WhyNoRepair(rescue) : null;
+                if (noRepair != null)
+                {
+                    Close(rescue, noRepair, $"La voiture de {client.Account.Name} n'est plus à dépanner. Intervention arrêtée.");
+                    return;
+                }
                 MapPoint place = PlaceOf(client.Walk);
-                if (client.Instance == null || client.District != rescue.District || rescue.Duty == DutyKind.Health && StreetMap.Distance(place, rescue.Place) > LyingMeters)
+                if (!rescue.IsTowed && (client.Instance == null || client.District != rescue.District || rescue.Duty == DutyKind.Health && StreetMap.Distance(place, rescue.Place) > LyingMeters))
                 {
                     Close(rescue, "Tu es parti : appel annulé.", $"{client.Account.Name} est parti. Intervention arrêtée.");
                     return;
                 }
-                rescue.Place = place;
+                if (rescue.Duty != DutyKind.Repair) rescue.Place = place;
             }
             if (worker != null)
             {
                 KeepGuest(rescue);
-                bool hasLeft = rescue.Step != HelpStep.Going && worker.District != rescue.District;
+                bool hasLeft = rescue.Step != HelpStep.Going && (rescue.Duty == DutyKind.Law ? !IsInStation(worker) : worker.District != rescue.District);
                 string why = !worker.IsConnected && now - worker.LostAt > LostMilliseconds ? "Ton secours a perdu le réseau. Un autre arrive." : client != null && !CanSee(worker, client) ? "Un autre secours arrive."
                     : hasLeft ? "Ton secours est parti. Un autre arrive." : !rescue.IsBusy && !rescue.IsAsking && now >= rescue.Deadline ? "Ton secours tarde trop. Un autre arrive." : null;
                 if (why != null) Relay(rescue, why, "Intervention passée à un collègue. Pas de prime.");
@@ -740,8 +848,9 @@ namespace SimsBabi.Server
 
         void TickDriving(Rescue rescue)
         {
-            Car car = rescue.Guest.Car;
-            if (!car.Instance.Cars.Contains(car) || !car.Instance.Npcs.Contains(rescue.Guest)) Relay(rescue, "", "Ton ambulance est rentrée : le malade part avec une autre. Pas de prime.");
+            Car car = rescue.Ambulance;
+            if (!car.Instance.Cars.Contains(car) || rescue.Guest != null && !car.Instance.Npcs.Contains(rescue.Guest))
+                Relay(rescue, "", rescue.Duty == DutyKind.Repair ? "Ta dépanneuse est rentrée : une autre finit le travail. Pas de prime." : "Ton ambulance est rentrée : le malade part avec une autre. Pas de prime.");
             else if (rescue.Worker.Car == car && StreetMap.Distance(car.State.Place, rescue.Exit) <= ExitMeters) Arrive(rescue);
         }
 
@@ -754,18 +863,29 @@ namespace SimsBabi.Server
                 Close(rescue, "Un agent est passé : c'est réglé.", "");
                 return;
             }
-            if (rescue.Helper == null)
+            if (rescue.Duty == DutyKind.Law)
+            {
+                Defend(rescue.Client, Duty.GameLawyerCut, "L'avocat commis d'office");
+                Close(rescue, "", "");
+                return;
+            }
+            if (rescue.Helper == null && !rescue.IsTowed)
             {
                 rescue.Helper = NewNpc(BesideOf(rescue));
                 rescue.Street = rescue.Client.Instance;
                 AddNpc(rescue.Street, rescue.Helper);
                 SendAll(rescue.Street, HereHelper(rescue));
-                if (rescue.IsPaid)
+                if (rescue.IsPaid || rescue.IsAgreed)
                 {
                     rescue.Until = now + StageMilliseconds;
                     SendHelp(rescue.Client);
                 }
                 else AskCare(rescue, rescue.Helper.Id, rescue.Helper.Name);
+                return;
+            }
+            if (rescue.Duty == DutyKind.Repair)
+            {
+                if (FinishRepair(rescue)) Close(rescue, "", "");
                 return;
             }
             Close(rescue, "Te voilà soigné. Prends soin de toi.", "");
@@ -789,7 +909,7 @@ namespace SimsBabi.Server
         void KeepGuest(Rescue rescue)
         {
             if (rescue.Guest == null || rescue.Worker == null || rescue.Step == HelpStep.Done) return;
-            Instance street = rescue.Worker.District == rescue.District ? rescue.Worker.Instance : null;
+            Instance street = rescue.Worker.District == rescue.District || rescue.Duty == DutyKind.Law && IsInStation(rescue.Worker) ? rescue.Worker.Instance : null;
             if (street == rescue.Street) return;
             RemoveNpc(rescue.Street, rescue.Guest);
             rescue.Street = street;
@@ -823,6 +943,13 @@ namespace SimsBabi.Server
                 if (rescue.Guest != null && rescue.Street.Npcs.Contains(rescue.Guest)) player.Send(HereGuest(rescue));
                 if (rescue.Helper != null && rescue.Street.Npcs.Contains(rescue.Helper)) player.Send(HereHelper(rescue));
             }
+        }
+
+        static HelpCall Describe(Rescue rescue, Player worker)
+        {
+            HelpCall call = Describe(rescue);
+            if (rescue.Duty == DutyKind.Law) PointToStation(call, worker);
+            return call;
         }
 
         static HelpCall Describe(Rescue rescue) => new HelpCall

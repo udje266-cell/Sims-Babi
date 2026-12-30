@@ -49,6 +49,14 @@ namespace SimsBabi.Core
         public double JailUntil { get; private set; }
         public int RecordUntilDay { get; private set; }
 
+        /// <summary>Un avocat a déjà plaidé pour cette peine, et ce qu'il a obtenu, en pour cent. La caution suit la peine qui reste : elle baisse d'autant.</summary>
+        public bool WasDefended { get; private set; }
+        public int BailCut { get; private set; }
+
+        /// <summary>Ce que l'avocat peut dire de vrai sur la dernière arrestation. Pas enregistré : après une coupure du serveur, il plaide autre chose.</summary>
+        public bool HasSurrendered { get; private set; }
+        public bool HadJob { get; private set; }
+
         /// <summary>Somme volée au joueur, pour laquelle il peut encore porter plainte.</summary>
         public int Stolen { get; private set; }
 
@@ -73,6 +81,8 @@ namespace SimsBabi.Core
             Wanted = Arrests = RecordUntilDay = 0;
             Clues = 0f;
             JailUntil = 0;
+            WasDefended = HasSurrendered = HadJob = false;
+            BailCut = 0;
         }
 
         public bool IsJailed => world.Clock.TotalMinutes < JailUntil;
@@ -204,6 +214,11 @@ namespace SimsBabi.Core
             int minutes = Math.Min(MaxSentence, SentencePerStar * Math.Max(1, Wanted) * doubled);
             if (isSurrender) minutes /= 2;
             int fine = Math.Min(MaxFine, FirstFine * doubled);
+            WasDefended = false;
+            BailCut = 0;
+            HasSurrendered = isSurrender;
+            // Avant la saisie, qui fait perdre le travail.
+            HadJob = world.Job != null && !world.Job.IsIllegal;
             int seized = world.SeizeAll(fine);
             world.Wave.LoseFront();
             JailUntil = world.Clock.TotalMinutes + minutes * GameMinutesPerMinute;
@@ -224,6 +239,17 @@ namespace SimsBabi.Core
             world.Notify(seized > 0 ? $"Fouille : tu ne peux pas justifier ton liquide. {seized} F saisis."
                 : "Contrôle d'identité : rien à signaler, pour cette fois.");
             return seized;
+        }
+
+        /// <summary>L'avocat a plaidé : la peine qui reste baisse, jamais deux fois pour la même arrestation.</summary>
+        internal bool Defend(int percent)
+        {
+            if (!IsJailed || WasDefended) return false;
+            WasDefended = true;
+            BailCut = Math.Max(0, Math.Min(100, percent));
+            double now = world.Clock.TotalMinutes;
+            JailUntil = now + (JailUntil - now) * (100 - BailCut) / 100.0;
+            return true;
         }
 
         /// <summary>Prix de la sortie immédiate : il baisse avec la peine qui reste.</summary>
@@ -291,6 +317,8 @@ namespace SimsBabi.Core
             data.clues = Clues;
             data.arrests = Arrests;
             data.jailUntil = JailUntil;
+            data.wasDefended = WasDefended;
+            data.bailCut = BailCut;
             data.recordUntilDay = RecordUntilDay;
             data.lastCrimeDay = lastCrimeDay;
             data.stolen = Stolen;
@@ -305,6 +333,8 @@ namespace SimsBabi.Core
             Clues = data.clues;
             Arrests = data.arrests;
             JailUntil = data.jailUntil;
+            WasDefended = data.wasDefended;
+            BailCut = data.bailCut;
             RecordUntilDay = data.recordUntilDay;
             lastCrimeDay = data.lastCrimeDay;
             Stolen = data.stolen;
