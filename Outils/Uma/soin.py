@@ -15,6 +15,9 @@ ICI = os.path.dirname(os.path.abspath(__file__))
 TEX = os.path.join(ICI, '../../Assets/SimsBabi/Resources/Textures/Personnage/')
 OUT = (sys.argv[1] if len(sys.argv) > 1 else TEX).rstrip('/') + '/'
 N = 1024
+TEXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'Assets', 'SimsBabi', 'Resources', 'Textures', 'Personnage')
+# Coiffures des profils d'essai.
+COQUES = ('Hair_VeryShort', 'afro', 'afro_court', 'nattes', 'locks', 'tresses', 'tresses_carre', 'Hair_Bob', 'Hair_Straight')
 
 
 def ovale(x, y, cx, cy, rx, ry, bord=1.6):
@@ -217,7 +220,15 @@ def robe_f():
     o = np.dstack([flou(o[..., i], .6) for i in range(3)]) * trame(P, .03)[..., None]
     lis = trait(P[..., 1] - P[..., 1][m].min() - .02, .012)[..., None]
     o = o * (1 - lis) + C('f2b01e') * lis
-    ecrit('f_haut_5', o * f[..., None] * .97, m, nx, ny, f)
+    o = o * f[..., None] * .97
+    # La doublure qui ferme la jupe tient sur un seul point de la planche : bleu nuit, pour qu'elle ne jure pas une fois assis.
+    import jeu
+    u, k = np.unique(np.round(jeu.morceau('f/dress_tennis_granit')['uv'], 4), axis=0, return_counts=True)
+    x, y = (u[k.argmax()] * (N - 1)).round().astype(int)
+    assert k.max() >= 25, k.max()
+    zone = np.s_[max(0, N - 1 - y - 4):N - y + 4, max(0, x - 4):x + 5]
+    o[zone], m[zone] = C('0e2038'), True
+    ecrit('f_haut_5', o, m, nx, ny, f)
 
 
 def dossier(nom):
@@ -291,10 +302,18 @@ def col():
     R = len(rangs)
     f = np.array([x for r in range(R - 1) for j in range(n) for A, B, C_, D in [(r * (n + 1) + j, r * (n + 1) + j + 1, (r + 1) * (n + 1) + j, (r + 1) * (n + 1) + j + 1)] for x in ((A, B, D), (A, D, C_))])
     no = normales(v, f)
-    if (no[5 * (n + 1):] * np.tile(dehors, (R - 5, 1))).sum() < 0:
-        f, no = f[:, ::-1], -no
+    retourne = (no[5 * (n + 1):] * np.tile(dehors, (R - 5, 1))).sum() < 0
+    if retourne:
+        no = -no
     v2, n2 = np.concatenate([v, v - no * .0014]), np.concatenate([no, -no])
-    f2 = np.concatenate([f, f[:, ::-1] + len(v)])
+    # Trois niveaux de détail sur les mêmes points : moins de colonnes et de rangs, puis l'extérieur seul.
+    def grille(saut, garde, double):
+        q = [x for a, b in zip(garde, garde[1:]) for j in range(0, n, saut) for A, B, C_, D in [(a * (n + 1) + j, a * (n + 1) + j + saut, b * (n + 1) + j, b * (n + 1) + j + saut)] for x in ((A, B, D), (A, D, C_))]
+        q = np.array(q)
+        if retourne:
+            q = q[:, ::-1]
+        return np.concatenate([q, q[:, ::-1] + len(v)]) if double else q
+    niveaux = [grille(1, range(R), True), grille(4, [1, 2, 4, 6, R - 2, R - 1], True), grille(7, [1, 3, R - 2], False)]
     uv = np.full((len(v2), 2), [16 / N, 1 - 16 / N])
     for e in (0, len(v)):
         uv[e + (R - 1) * (n + 1):e + R * (n + 1), 0] = 32 / N
@@ -310,7 +329,7 @@ def col():
     w[:, ix['Neck']] += part[:, 0]
     o = np.argsort(-w, 1)[:, :4]
     w = np.take_along_axis(w, o, 1)
-    piece = fb.Morceau('col', v2, n2, uv, np.array(noms, object)[o], w / w.sum(1, keepdims=True), [f2, f2, f2])
+    piece = fb.Morceau('col', v2, n2, uv, np.array(noms, object)[o], w / w.sum(1, keepdims=True), niveaux)
     I, P = fb.peau(True).proches(v2, None)
     piece.formes = {g: d for g, e in fb.corps(True).formes.items() for d in [(e[I] * P[..., None]).sum(1)] if np.abs(d).max() > 4e-4}
     return fb.ecrit(piece, dossier('h/col'))
@@ -395,7 +414,7 @@ def soulier(a):
         pres = np.nonzero((np.sign(m.v[:, 0]) == cote) & (m.v[:, 1] > .09))[0]
         cn = 'Left' if sum(x.startswith('Left') for x in m.os[pres, 0]) > len(pres) / 2 else 'Right'
         uv = m.uv[pres[m.v[pres, 1].argmin()]]
-        for niveau, tours in enumerate((30, 24, 12)):
+        for niveau, tours in enumerate((24, 16, 8)):
             # Plus de colonnes vers la pointe, longue et étroite.
             w = np.linspace(-np.pi, np.pi, tours + 1)
             w = w - .45 * np.sin(w) + np.arctan2(axe_[0], axe_[2])
@@ -403,7 +422,7 @@ def soulier(a):
             cheville = np.array([rc[np.cos(ac - q) > .93].max() if (np.cos(ac - q) > .93).any() else rc[np.cos(ac - q).argmax()] for q in w[:-1]])
             cheville = np.maximum(cheville, (np.roll(cheville, 1) + cheville + np.roll(cheville, -1)) / 3)
             cheville = np.r_[cheville, cheville[0]] + .001
-            bas = [[sol + .003, sol + .014, .024, .036, .046, .054, .061, .068, .076, .086], [sol + .003, .018, .034, .046, .055, .063, .072, .084], [sol + .003, .030, .055, .080]][niveau]
+            bas = [[sol + .003, sol + .014, .024, .036, .046, .054, .061, .068, .076, .086], [sol + .003, .020, .040, .054, .066, .082], [sol + .003, .034, .076]][niveau]
             R_, Y_ = [np.zeros(tours + 1)], [np.full(tours + 1, sol + .003)]
             tours_ = []
             for y in bas[:0:-1]:
@@ -422,11 +441,11 @@ def soulier(a):
                 Y_.append(np.full(tours + 1, y))
             # Puis le cuir remonte en creux jusqu'au bord, arrondi, qui serre la cheville.
             fin = haut + .005 * np.cos(w - np.arctan2(axe_[0], axe_[2]))
-            for f, g in ((.45, .5), (.8, .2)):
+            for f, g in ((.45, .5), (.8, .2))[:2 - niveau]:
                 R_.append(R_[len(bas)] * g + (cheville + .0065) * (1 - g))
                 Y_.append(bas[-1] + (fin - bas[-1]) * f)
-            R_ += [cheville + .0072, cheville + .0045, cheville - .002]
-            Y_ += [fin - .001, fin + .0015, fin - .003]
+            R_ += [cheville + .0072, cheville + .0045, cheville - .002][:(3, 2, 1)[niveau]]
+            Y_ += [fin - .001, fin + .0015, fin - .003][:(3, 2, 1)[niveau]]
             R_, Y_ = np.array(R_), np.array(Y_)
             n = len(R_)
             av = np.r_[av, np.zeros(n - len(av))][:, None]
@@ -471,6 +490,7 @@ def pantalon(a):
     co, _ = soude(m.v, m.niv[0])
     v = m.v.copy()
     haut = .42
+    ourlets, jambes = [], []
     for cote in (-1, 1):
         J = np.nonzero((np.sign(v[:, 0]) == cote) & (v[:, 1] < haut))[0]
         axe = lambda y: np.stack([np.interp(y, [.05, .2, .45], [np.mean([m.v[K, 0].min(), m.v[K, 0].max()]) if len(K) else 0 for K in [J[np.abs(m.v[J, 1] - h) < .05] for h in (.09, .2, .40)]]),
@@ -489,11 +509,13 @@ def pantalon(a):
         ab, yb = np.arctan2(db[:, 0], db[:, 1]), m.v[B, 1]
         o = np.argsort(ab)
         ab, yb = ab[o], yb[o]
+        au_bord = np.isin(J, B)
         fin = np.interp(angle, np.r_[ab - 2 * np.pi, ab, ab + 2 * np.pi], np.tile(yb, 3))
         # Ourlet : plus bas au talon que sur le cou-de-pied.
         ourlet = .062 + .030 * np.cos(angle)
         y = m.v[J, 1]
         part = np.clip((haut - y) / np.maximum(haut - fin, .05), 0, 1)
+        part[au_bord] = 1
         neuf = haut - part * (haut - ourlet)
         # Largeur : celle du mollet, tenue jusqu'en bas, et toujours assez pour la chaussure.
         L = J[(m.v[J, 1] > haut - .07)]
@@ -516,6 +538,9 @@ def pantalon(a):
         lien = np.exp((np.cos(angle[:, None] - angle[None]) - 1) * 7 - ((neuf[:, None] - neuf[None]) / .035) ** 2)
         rond = (lien * large).sum(1) / lien.sum(1) + .003
         large = large * (1 - s_) + rond * s_
+        # Le bord du tissu se cache dans un ourlet rapporté, régulier quel que soit le maillage.
+        dedans = np.clip((part - .9) / .1, 0, 1)
+        neuf = neuf + .014 * dedans
         c = axe(neuf)
         v[J] = np.c_[c[:, 0] + np.sin(angle) * large, neuf, c[:, 1] + np.cos(angle) * large]
         # Le bas du tissu tient à la jambe, et suit un peu le pied.
@@ -524,16 +549,89 @@ def pantalon(a):
         cn = 'Left' if sum(x.startswith('Left') for x in m.os[J, 0]) > len(J) / 2 else 'Right'
         m.os[K] = [cn + 'LegAdjust', cn + 'Foot', 'Hips', 'Hips']
         m.w[K] = np.c_[1 - q, q, 0 * q, 0 * q]
+        jambes.append((J, axe, angle, neuf, large, part, cn))
     # Les coutures restent jointes.
     for c in np.unique(co):
         I = np.nonzero(co == c)[0]
         if len(I) > 1:
             v[I] = v[I].mean(0)
+    import garderobe
+    liste = garderobe.BAS_H if sexe == 'h' else garderobe.BAS_F
+    images = [flou(np.asarray(Image.open(os.path.join(TEXTURES, f'{sexe}_bas_{i}.png')).convert('L').resize((N, N)), float), 8) for i, b in enumerate(liste) if b[1] == nom and os.path.exists(os.path.join(TEXTURES, f'{sexe}_bas_{i}.png'))]
+
+    def uni(J, part):
+        """Le point de la jambe dont la couleur est la plus proche de la moyenne, sur toutes les étoffes de ce modèle : l'ourlet a une seule teinte."""
+        x, y = (np.clip(m.uv[J].T, 0, 1) * (N - 1)).round().astype(int)
+        ecart = sum(np.abs(z[N - 1 - y, x] - np.median(z[N - 1 - y, x])) for z in images)
+        return np.argmin(np.where((part > .45) & (part < .85), ecart, np.inf))
+
+    for J, axe, angle, neuf, large, part, cn in jambes:
+        dans = np.isin(np.arange(len(v)), J)
+        for niveau, tours in enumerate((22, 14)):
+            T0 = m.niv[niveau][dans[m.niv[niveau]].all(1)]
+            P_ = v[T0]
+            w = np.linspace(-np.pi, np.pi, tours + 1)
+            bas_ = .062 + .030 * np.cos(w)
+
+            def surface(y):
+                """Rayon du tissu, à cette hauteur, sur les triangles de ce niveau ; à défaut, la moyenne des points voisins."""
+                z = np.zeros(len(w))
+                for k in range(len(w)):
+                    o_ = np.r_[axe(y[k:k + 1])[0], 0][[0, 2, 1]]
+                    o_[1] = y[k]
+                    d_ = np.array([np.sin(w[k]), 0, np.cos(w[k])])
+                    e1, e2 = P_[:, 1] - P_[:, 0], P_[:, 2] - P_[:, 0]
+                    h = np.cross(d_, e2)
+                    det = (e1 * h).sum(1)
+                    det[np.abs(det) < 1e-12] = 1e-12
+                    s = o_ - P_[:, 0]
+                    a_ = (s * h).sum(1) / det
+                    q = np.cross(s, e1)
+                    b_ = (q @ d_) / det
+                    l = (q * e2).sum(1) / det
+                    ok = (a_ > -1e-3) & (b_ > -1e-3) & (a_ + b_ < 1.001) & (l > 0)
+                    p_ = np.exp((np.cos(w[k] - angle) - 1) * 9 - ((y[k] - neuf) / .022) ** 2) + 1e-12
+                    z[k] = l[ok].max() if ok.any() else (p_ * large).sum() / p_.sum()
+                return z
+            haute, basse = surface(bas_ + .046), np.maximum(surface(bas_ + .034), surface(bas_ + .022))
+            # Le bord descend droit, juste au-dessus du tissu, et se lisse d'une colonne à l'autre.
+            lisse = (np.roll(basse[:-1], 1) + 2 * basse[:-1] + np.roll(basse[:-1], -1)) / 4
+            basse = np.maximum(basse, np.r_[lisse, lisse[0]])
+            R_ = [haute - .003, np.maximum(haute, basse - .002) + .0012, basse + .0022, basse - .0015, basse - .006]
+            Y_ = [bas_ + h for h in (.049, .043, 0, .001, .024)]
+            V = np.concatenate([np.c_[axe(y)[:, 0] + np.sin(w) * r_, y, axe(y)[:, 1] + np.cos(w) * r_] for r_, y in zip(R_, Y_)])
+            i, j = [z.ravel() for z in np.mgrid[0:len(R_) - 1, 0:tours]]
+            A = i * (tours + 1) + j
+            T_ = np.concatenate([np.c_[A, A + 1, A + tours + 2], np.c_[A, A + tours + 2, A + tours + 1]])
+            no = normales(V, T_)
+            if (no[tours + 1:3 * (tours + 1)] * np.tile(np.c_[np.sin(w), 0 * w, np.cos(w)], (2, 1))).sum() < 0:
+                T_, no = T_[:, ::-1], -no
+            pres = np.array([J[np.argmin(np.linalg.norm(v[J] - x, axis=1))] for x in V])
+            uv = np.tile(m.uv[J[uni(J, part)]], (len(V), 1))
+            niv = [np.zeros((0, 3), int)] * 3
+            niv[niveau] = T_
+            # Mêmes attaches que le tissu voisin : l'ourlet ne s'en décolle pas en marchant.
+            o_ = fb.Morceau(nom, V, no, uv, m.os[pres], m.w[pres], niv)
+            # Il s'élargit avec la jambe : même déformation que le tissu voisin pour chaque réglage du corps.
+            p_ = np.exp(-(np.linalg.norm(V[:, None] - v[J][None], axis=2) / .02) ** 2) + 1e-9
+            p_ /= p_.sum(1, keepdims=True)
+            o_.formes = {g: p_ @ e[J] for g, e in m.formes.items()}
+            ourlets.append(o_)
     ancien, neuve = normales(m.v, m.niv[0]), normales(v, m.niv[0])
     m.n = m.n + neuve - ancien
     m.n /= np.linalg.norm(m.n, axis=1, keepdims=True)
+    # Le bord irrégulier d'origine rentre sous l'ourlet.
+    for J, axe, angle, neuf, large, part, cn in jambes:
+        y = v[J, 1]
+        cache = np.clip((.062 + .030 * np.cos(angle) + .040 - y) / .006, 0, 1)
+        c = axe(y)
+        dedans = v[J][:, [0, 2]] - c
+        l = np.maximum(np.linalg.norm(dedans, axis=1), 1e-6)
+        dedans *= (1 - np.minimum(.011 * cache / l, .5))[:, None]
+        v[J, 0], v[J, 2] = c[:, 0] + dedans[:, 0], c[:, 1] + dedans[:, 1]
     m.v = v
-    return fb.ecrit(m, dossier(sexe + '/' + nom), [(n, k[:len(jeu.morceau(sexe + '/corps')['v']) if n == 'corps' else len(v)]) for n, k in avant['masques'].items()])
+    masques = [(n, k[:len(jeu.morceau(sexe + '/corps')['v'])] if n == 'corps' else np.r_[k[:len(v)], np.zeros(sum(len(o.v) for o in ourlets), bool)]) for n, k in avant['masques'].items()]
+    return fb.ecrit(fb.colle([m] + ourlets, nom), dossier(sexe + '/' + nom), masques)
 
 
 def afro(nom):
@@ -602,6 +700,44 @@ def afro(nom):
     import jeu
     masque = [('corps', jeu.morceau('tete/' + nom)['masques']['corps'][:len(jeu.morceau('f/corps')['v'])])]
     return fb.ecrit(fb.suivre(m, fb.peau(False)), dossier('tete/' + nom), masque)
+
+
+def coque(nom):
+    """De très loin, une coiffure n'est plus qu'une forme pleine : une enveloppe d'environ 200 triangles, tirée de ses points les plus éloignés du crâne."""
+    import fabrique as fb
+    import jeu
+    import tresses
+    a = jeu.morceau('tete/' + nom)
+    P = a['v'][np.unique(a['niv'][1])]
+    noms, os_, poids = a['os'], a['bi'][np.unique(a['niv'][1])], a['bw'][np.unique(a['niv'][1])]
+    centre = tresses.TETE
+    tours, rangs = 12, 9
+    haut, bas = P[:, 1].max(), P[:, 1].min()
+    Y = haut - (haut - bas) * np.linspace(0, 1, rangs) ** 1.1
+    w = np.linspace(-np.pi, np.pi, tours + 1)
+    angle, ray = np.arctan2(P[:, 0], P[:, 2] - centre[2]), np.hypot(P[:, 0], P[:, 2] - centre[2])
+    R = np.zeros((rangs, tours + 1))
+    pas = (haut - bas) / (rangs - 1)
+    for i in range(rangs):
+        for j in range(tours + 1):
+            k = (np.abs(P[:, 1] - Y[i]) < pas * .8) & (np.cos(angle - w[j]) > np.cos(np.pi / tours * 1.1))
+            # Devant, elle s'arrête au front : jamais sur les yeux.
+            visage = np.cos(w[j]) > .45 and Y[i] < centre[1] + .045
+            R[i, j] = np.quantile(ray[k], .85) if k.sum() > 2 and not visage else np.nan
+    R[0] = np.nanmin(np.r_[R[0], .03]) * .6
+    plein = ~np.isnan(R)
+    R = np.where(plein, R, 0)
+    v = np.c_[(np.sin(w) * R).ravel(), np.repeat(Y, tours + 1), (centre[2] + np.cos(w) * R).ravel()]
+    T = [q for i in range(rangs - 1) for j in range(tours) for A in [i * (tours + 1) + j] if plein[i:i + 2, j:j + 2].all() for q in ((A, A + 1, A + tours + 2), (A, A + tours + 2, A + tours + 1))]
+    T = np.array(T + [(j, j + 1, 0) for j in range(1, tours)])
+    n = normales(v, T)
+    if (n * (v - centre)).sum() < 0:
+        T, n = T[:, ::-1], -n
+    pres = np.linalg.norm(v[:, None] - P[None], axis=2).argmin(1)
+    # Un point plein de la planche des cheveux crépus.
+    uv = fb.planche(np.tile([.25, .75], (len(v), 1)), fb.PLACE_POILS['crepu'])
+    m = fb.Morceau(nom, v, n, uv, np.array(noms, object)[os_[pres]], poids[pres] / poids[pres].sum(1, keepdims=True), [T, T, T])
+    return fb.ecrit(fb.suivre(fb.serre(m), fb.peau(False)), dossier('coque/' + nom), [('corps', a['masques']['corps'][:len(jeu.morceau('f/corps')['v'])])] if 'corps' in a['masques'] else [])
 
 
 def poils():
@@ -684,5 +820,5 @@ if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     from concurrent.futures import ProcessPoolExecutor
     with ProcessPoolExecutor(3, max_tasks_per_child=1) as x:
-        for r in [x.submit(f, *a) for f, *a in ((peau, 'f'), (peau, 'h'), (chemise_h,), (pantalon_h,), (robe_f,), (col,), (mains, 'f'), (mains, 'h'), (afro, 'afro'), (afro, 'afro_court'), (poils,), (soulier, ('h', 'male_shoe_low_white.001')), (soulier, ('f', 'shoe_low_white')), (pantalon, ('h', 'male_sportpants_grey', 'male_shoe_low_white.001')), (pantalon, ('h', 'male_sportpants_alt_black', 'male_shoe_low_white.001')), (pantalon, ('f', 'sportwear_pants_granit', 'shoe_low_white')))]:
+        for r in [x.submit(f, *a) for f, *a in ((peau, 'f'), (peau, 'h'), (chemise_h,), (pantalon_h,), (robe_f,), (col,), (mains, 'f'), (mains, 'h'), (afro, 'afro'), (afro, 'afro_court'), *((coque, n) for n in COQUES), (poils,), (soulier, ('h', 'male_shoe_low_white.001')), (soulier, ('f', 'shoe_low_white')), (pantalon, ('h', 'male_sportpants_grey', 'male_shoe_low_white.001')), (pantalon, ('h', 'male_sportpants_alt_black', 'male_shoe_low_white.001')), (pantalon, ('f', 'sportwear_pants_granit', 'shoe_low_white')))]:
             r.result()

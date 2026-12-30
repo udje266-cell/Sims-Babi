@@ -27,6 +27,16 @@ namespace SimsBabi.Game
             return BodyPart.Load(exists ? refined : name);
         }
 
+        /// <summary>La coiffure vue de très loin : une enveloppe pleine. Faux pour les sourcils et les barbes, qui ne se voient plus.</summary>
+        public static bool TryShell(ref BodyPart hair)
+        {
+            string shell = "soin/coque/" + hair.Name;
+            if (!Redone.TryGetValue(shell, out bool exists)) Redone.Add(shell, exists = Resources.Load<TextAsset>("Personnage/" + shell) != null);
+            if (exists) hair = BodyPart.Load(shell);
+            // Une coiffure sans enveloppe garde sa version de loin : personne ne devient chauve.
+            return exists || !(hair.Name.StartsWith("Eyebrows") || hair.Name.StartsWith("Beard") || hair.Name.StartsWith("Mustache"));
+        }
+
         /// <summary>Vrai si ce vêtement a déjà sa version à vrais plis.</summary>
         public static bool Has(string cloth) => Resources.Load<Texture2D>("Textures/" + cloth + "_relief") != null;
 
@@ -34,8 +44,10 @@ namespace SimsBabi.Game
         public static bool HasCollar(string cloth) => cloth == "Personnage/h_haut_8";
 
         /// <summary>Tête moins grosse, jambes un peu plus longues ; épaules un peu plus larges pour un homme, plus fines pour une femme.</summary>
-        public static void Pose(int sex, Dictionary<string, Transform> bones)
+        /// <returns>De combien descendre le corps une fois assis, pour que les pieds touchent encore le sol.</returns>
+        public static float Pose(int sex, Dictionary<string, Transform> bones)
         {
+            float shin = bones["LeftFoot"].localPosition.magnitude * bones["LeftLeg"].lossyScale.y / bones["Position"].parent.lossyScale.y;
             bones["Head"].localScale *= sex == 0 ? 0.935f : 0.925f;
             foreach (string side in new[] { "Left", "Right" })
             {
@@ -43,6 +55,9 @@ namespace SimsBabi.Game
                 bones[side + "Foot"].localPosition *= 1.045f;
                 bones[side + "Arm"].localPosition *= sex == 0 ? 0.97f : 1.06f;
             }
+            // Jambes plus longues, tête plus petite : au total 1,2 % de trop. On garde la taille choisie par le joueur.
+            bones["Position"].localScale *= 1f / 1.012f;
+            return shin * 0.045f;
         }
 
         /// <summary>Un visage détendu : le coin des lèvres et les pommettes montent à peine. Hauteurs du modèle au repos.</summary>

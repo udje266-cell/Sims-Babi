@@ -16,12 +16,14 @@ namespace SimsBabi.Game
         AnimationMixerPlayable mixer;
         int current;
         BodyGesture gestures;
+        readonly Person person;
 
         public Transform Body { get; }
 
         public ClipPlayer(GameObject body, string resource)
         {
             Body = body.transform;
+            person = body.GetComponent<Person>();
             var animator = body.GetComponentInChildren<Animator>();
             AnimationClip[] clips = Resources.LoadAll<AnimationClip>(resource);
             if (animator == null || clips.Length == 0) return;
@@ -55,8 +57,15 @@ namespace SimsBabi.Game
             float total = 0f;
             for (int i = 0; i < names.Count; i++)
                 total += Fade(i, seconds);
+            float seat = 0f, saddle = 0f;
             for (int i = 0; i < names.Count; i++)
-                mixer.SetInputWeight(i, mixer.GetInputWeight(i) / total);
+            {
+                float weight = mixer.GetInputWeight(i) / total;
+                mixer.SetInputWeight(i, weight);
+                if (names[i] == "Sit") seat += weight;
+                else if (names[i] == "Ride") saddle += weight;
+            }
+            if (person != null) person.Sit(seat, saddle);
         }
 
         float Fade(int index, float seconds)

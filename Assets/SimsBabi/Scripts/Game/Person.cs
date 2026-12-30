@@ -12,11 +12,11 @@ namespace SimsBabi.Game
     /// </summary>
     public sealed class Person : MonoBehaviour
     {
-        public const int Portrait = 0, Near = 1, Far = 2;
+        public const int Portrait = 0, Near = 1, Far = 2, VeryFar = 3;
 
         // En mètres.
         const float Height = 1.9f;
-        const float NearDistance = 9f;
+        const float NearDistance = 9f, FarDistance = 22f;
         const float SkinPush = 0.006f, ClothPush = 0.012f;
         const float FarHairCutoff = 0.2f;
         const string HairSheet = "Personnage/poils";
@@ -44,7 +44,10 @@ namespace SimsBabi.Game
         readonly Dictionary<Transform, Rest> rest = new Dictionary<Transform, Rest>();
         readonly List<SkinnedMeshRenderer> renderers = new List<SkinnedMeshRenderer>();
         Shapes shapes;
-        float restFoot;
+        // Jusqu'à 1,50 m, on touche le siège ; au-delà, on descend de 1,8 mm par centimètre.
+        const float LowSeated = 150f, TallDrop = 0.0018f;
+        float restFoot, seatDrop, height;
+        Vector3 standing;
         Child child;
         bool isInUniform;
 
@@ -75,11 +78,15 @@ namespace SimsBabi.Game
             {
                 SkinnedMeshRenderer near = AddRenderer("Près", true), far = AddRenderer("Loin", false);
                 var group = gameObject.AddComponent<LODGroup>();
-                group.SetLODs(new[]
+                float last = hideBeyond > 0f ? ScreenShare(hideBeyond) : 0f;
+                var levels = new List<LOD> { new LOD(ScreenShare(NearDistance), new Renderer[] { near }) };
+                if (IsRefined && last < ScreenShare(FarDistance))
                 {
-                    new LOD(ScreenShare(NearDistance), new Renderer[] { near }),
-                    new LOD(hideBeyond > 0f ? ScreenShare(hideBeyond) : 0f, new Renderer[] { far })
-                });
+                    levels.Add(new LOD(ScreenShare(FarDistance), new Renderer[] { far }));
+                    levels.Add(new LOD(last, new Renderer[] { AddRenderer("Très loin", false) }));
+                }
+                else levels.Add(new LOD(last, new Renderer[] { far }));
+                group.SetLODs(levels.ToArray());
                 group.size = Height;
             }
             Show(look);
@@ -95,7 +102,7 @@ namespace SimsBabi.Game
             for (int i = 0; i < renderers.Count; i++)
             {
                 Destroy(renderers[i].sharedMesh);
-                Dress(renderers[i], outfit, strengths, renderers.Count == 1 ? Portrait : i == 0 ? Near : Far);
+                Dress(renderers[i], outfit, strengths, renderers.Count == 1 ? Portrait : Near + i);
             }
         }
 
@@ -131,12 +138,26 @@ namespace SimsBabi.Game
                 bone.Key.localScale = bone.Value.Scale;
             }
             BodyTuning.Apply(look.Shape, FatnessOf(look), look.Sex % 2, bones);
-            if (IsRefined) Refinement.Pose(look.Sex % 2, bones);
+            seatDrop = IsRefined ? Refinement.Pose(look.Sex % 2, bones) : 0f;
             if (child != null) ChildBody.Of(child).Apply(bones);
             float sole = float.MaxValue;
             foreach (Worn worn in outfit) sole = Mathf.Min(sole, worn.Part.Bottom);
             Transform root = bones["Position"];
             root.localPosition += Vector3.up * ((restFoot - sole) * root.localScale.y - FootHeight());
+            standing = root.localPosition;
+            height = look.Height;
+        }
+
+        /// <summary>Assis, les jambes ne portent plus le corps : sans cela, des jambes plus longues le feraient flotter au-dessus du siège.</summary>
+        /// <summary>Les sièges sont tous à la même hauteur : une grande personne s'y enfonce, au lieu de rester au-dessus. En voiture, le corps est déjà réduit.</summary>
+        /// <param name="seat">Part assise sur un siège, de 0 à 1.</param>
+        /// <param name="saddle">Part assise sur une moto, de 0 à 1.</param>
+        public void Sit(float seat, float saddle)
+        {
+            if (seatDrop <= 0f) return;
+            float scale = transform.lossyScale.y;
+            float tall = Mathf.Max(0f, height * scale - LowSeated) * TallDrop / scale;
+            bones["Position"].localPosition = standing + Vector3.down * (seatDrop * (seat + saddle) + tall * seat);
         }
 
         /// <summary>Le nouveau style, à l'essai : les enfants gardent l'ancien.</summary>
@@ -215,6 +236,7 @@ namespace SimsBabi.Game
             foreach (Worn worn in outfit)
             {
                 BodyPart part = worn.Part;
+                if (level == VeryFar && worn.IsHair && !Refinement.TryShell(ref part)) continue;
                 bool isSkin = part.Name == "corps";
                 byte[] covered = CoveredBy(part, outfit, isSkin);
                 Vector3[] positions = part.Vertices, partNormals = part.Normals;
@@ -223,7 +245,7 @@ namespace SimsBabi.Game
                 if (child != null) positions = ChildBody.Of(child).Remodel(positions, part.Name == "yeux");
                 if (positions != part.Vertices && !worn.IsHair) partNormals = part.NormalsFor(positions);
 
-                Material material = IsRefined ? RefinedMaterial(worn, isSkin, level == Far) : worn.IsHair ? HairMaterial(worn.Color, level == Far) : part.Name == "yeux" ? EyeMaterial(worn.Texture) : shapes.GetMaterial(worn.Color, worn.Texture);
+                Material material = IsRefined ? RefinedMaterial(worn, isSkin, level >= Far) : worn.IsHair ? HairMaterial(worn.Color, level == Far) : part.Name == "yeux" ? EyeMaterial(worn.Texture) : shapes.GetMaterial(worn.Color, worn.Texture);
                 int slot = materials.IndexOf(material);
                 if (slot < 0)
                 {
@@ -243,7 +265,7 @@ namespace SimsBabi.Game
 
                 // Numéro du sommet dans le maillage final, plus un ; 0 = pas encore copié.
                 var copied = new int[part.Vertices.Length];
-                int[] source = part.Triangles[level];
+                int[] source = part.Triangles[Mathf.Min(level, Far)];
                 for (int i = 0; i < source.Length; i += 3)
                 {
                     if (IsCovered(covered, source[i]) && IsCovered(covered, source[i + 1]) && IsCovered(covered, source[i + 2])) continue;

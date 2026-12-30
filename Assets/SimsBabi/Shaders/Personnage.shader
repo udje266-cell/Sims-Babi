@@ -115,7 +115,9 @@ Shader "SimsBabi/Personnage"
 
                 // Peau : un éclat large, un autre plus fin, et le ciel sur les bords.
                 half gloss = paint.a;
-                color += skin * (around * (0.075 * pow(middle, 9) + 0.11 * gloss * pow(middle, 42)) + (ambient * 0.5 + sky * 0.5) * (0.035 * gloss + 0.20 * edge));
+                // Le même éclat se voit bien plus sur une peau foncée : il baisse avec elle, pour garder du relief sans la faire luire.
+                half calm = lerp(0.30, 1, smoothstep(0.02, 0.30, dot(albedo, half3(0.4, 0.4, 0.2))));
+                color += skin * calm * (around * (0.075 * pow(middle, 9) + 0.11 * gloss * pow(middle, 42)) + (ambient * 0.5 + sky * 0.5) * (0.035 * gloss + 0.20 * edge));
                 // Tissu : le duvet accroche la lumière sur les bords.
                 color += cloth * _Sheen * (albedo * ambient * 1.6 * graze * graze * graze + around * 0.16 * pow(middle, 14));
                 // Cheveux : un reflet étiré, plus haut que celui de la peau.
