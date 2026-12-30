@@ -117,6 +117,8 @@ namespace SimsBabi.Server
             TellNews(player);
             TellMeetups(player);
             SendOutings(player);
+            TellPapers(player);
+            SendPapers(player);
             foreach (string friend in account.Friends) SendFriends(players.GetValueOrDefault(friend));
             return player;
         }
@@ -360,7 +362,7 @@ namespace SimsBabi.Server
             }
         }
 
-        static bool IsLight(ActionKind kind) => kind == ActionKind.Say || kind == ActionKind.WalkHome || kind == ActionKind.UseFurniture
+        static bool IsLight(ActionKind kind) => kind == ActionKind.Say || kind == ActionKind.DoAct || kind == ActionKind.SayPhrase || kind == ActionKind.WalkHome || kind == ActionKind.UseFurniture
             || kind == ActionKind.TalkTo || kind == ActionKind.CancelOrders || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.SayInCall || kind == ActionKind.AskVoice
             || kind == ActionKind.Board || kind == ActionKind.LeaveCar || kind == ActionKind.Honk || kind == ActionKind.MakeGesture || kind == ActionKind.TakeLift || kind == ActionKind.ReadNews
             || kind == ActionKind.SearchPlayers || kind == ActionKind.SeePlayer || kind == ActionKind.SeeFriends;
@@ -487,15 +489,17 @@ namespace SimsBabi.Server
         void Apply(Player player, ClientAction action)
         {
             World world = player.Account.World;
-            if (world.Law.IsJailed && !IsAllowedInPrison(action.Kind))
+            // Une facture ou un contrat se refuse toujours.
+            bool isRefusal = action.Value == 0 && (action.Kind == ActionKind.AnswerBill || action.Kind == ActionKind.AnswerDeal);
+            if (world.Law.IsJailed && !isRefusal && !IsAllowedInPrison(action.Kind))
             {
                 player.Notify("Pas depuis la prison.");
                 SendLife(player);
                 return;
             }
-            if (ApplySocial(player, action)) return;
+            if (ApplySocial(player, action) || ApplyActing(player, action)) return;
             if (ApplyPhone(player, action) || ApplyCircle(player, action) || ApplyHousehold(player, action) || ApplyFamily(player, action) || ApplyLove(player, action) || ApplyDesk(player, action) || ApplyPastime(player, action)
-                || ApplyHousing(player, action) || ApplyBusiness(player, action) || ApplyCar(player, action) || ApplyTrip(player, action))
+                || ApplyHousing(player, action) || ApplyBusiness(player, action) || ApplyCar(player, action) || ApplyTrip(player, action) || ApplyPapers(player, action) || ApplyDeals(player, action))
             {
                 SendLife(player);
                 return;
@@ -693,6 +697,7 @@ namespace SimsBabi.Server
             {
                 EndVisits(player, id);
                 other.Friends.Remove(me.Id);
+                ForgetPapers(me, other);
                 Forget(me, other);
                 Forget(other, me);
                 Save(other);
@@ -708,6 +713,7 @@ namespace SimsBabi.Server
             Account other = store.Find(id);
             if (other == null || other == player.Account) return;
             RemoveFriend(player, id);
+            ForgetPapers(player.Account, other);
             // Fermée, mais pas oubliée : bloquer puis débloquer n'efface pas la semaine d'attente.
             if (player.Account.AskedTo.TryGetValue(id, out SentRequest sent)) sent.IsOpen = false;
             TakeBack(player.Account, other);
@@ -879,6 +885,7 @@ namespace SimsBabi.Server
             TickFlats();
             TickDesks(now);
             TickOutings(now);
+            TickPapers(now);
             foreach (Player player in players.Values.ToArray())
             {
                 SyncAway(player);
@@ -943,7 +950,12 @@ namespace SimsBabi.Server
 
         void Save(Account account)
         {
-            if (account.World != null) account.Life = account.World.Save();
+            if (account.World != null)
+            {
+                account.Life = account.World.Save();
+                // Ce qui est dépensé l'est d'abord sur son propre argent, comme sur La Vague.
+                account.GivenCash = Math.Min(account.GivenCash, account.World.Money);
+            }
             store.Save(account);
         }
 

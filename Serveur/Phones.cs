@@ -88,7 +88,10 @@ namespace SimsBabi.Server
                     if (world.Phone.HasSim && (withWave || IsAtAgency(player, world.Phone.Sim.Operator))) world.Phone.BuyCredit(action.Value, withWave);
                     return true;
                 case ActionKind.Deposit:
-                    if (IsAtAgent(player) && world.Wave.Deposit(action.Value)) PayAgent(player, action.Value);
+                    int given = Math.Min(player.Account.GivenCash, action.Value);
+                    if (!IsAtAgent(player) || !world.Wave.Deposit(action.Value, given)) return true;
+                    player.Account.GivenCash -= given;
+                    PayAgent(player, action.Value);
                     return true;
                 case ActionKind.Withdraw:
                     if (IsAtAgent(player) && world.Wave.Withdraw(action.Value)) PayAgent(player, action.Value);
@@ -369,9 +372,15 @@ namespace SimsBabi.Server
             Save(me);
             player.Notify($"{Francs.Of(amount)} envoyés à {friend.Name}. Tu peux annuler pendant cinq minutes.");
             Refresh(id, $"{me.Name} t'envoie {Francs.Of(amount)} sur La Vague.");
-            if (wave.SentTo(id) != RepeatedSends) return;
-            player.Notify($"C'est ton {RepeatedSends}e envoi du jour à {friend.Name}. Personne ne doit te forcer à payer.");
-            store.Add(new Report { At = utcNow(), Reporter = "systeme", Reported = me.Id, Messages = new List<string> { $"Transferts répétés vers {id} ({friend.Name})" } });
+            WarnRepeats(me, friend);
+        }
+
+        /// <summary>Au troisième paiement du jour vers le même joueur : un mot à celui qui paie, et un signalement au modérateur.</summary>
+        void WarnRepeats(Account me, Account friend)
+        {
+            if (With(me, world => world.Wave.SentTo(friend.Id)) + CashPaidToday(me.Id, friend.Id) != RepeatedSends) return;
+            players.GetValueOrDefault(me.Id)?.Notify($"C'est ton {RepeatedSends}e envoi du jour à {friend.Name}. Personne ne doit te forcer à payer.");
+            store.Add(new Report { At = utcNow(), Reporter = "systeme", Reported = me.Id, Messages = new List<string> { $"Transferts répétés vers {friend.Id} ({friend.Name})" } });
         }
 
         void CancelSend(Player player, int entryId)

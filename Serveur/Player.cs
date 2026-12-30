@@ -119,6 +119,9 @@ namespace SimsBabi.Server
         public string GestureTo = "";
         public long GestureAt, NextShared;
 
+        /// <summary>Quand un geste sans réponse attendue pourra de nouveau prévenir quelqu'un.</summary>
+        public long NextGestureNotice;
+
         /// <summary>Dernier geste du joueur, et s'il est annoncé « absent » à ses amis.</summary>
         public long ActiveAt;
         public bool IsShownAway;

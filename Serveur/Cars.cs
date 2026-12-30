@@ -83,7 +83,9 @@ namespace SimsBabi.Server
                     if (model != null && CanWorkHere(player, model) && garage.Buy(model, action.Value)) Attach(player);
                     return true;
                 case ActionKind.SellCar:
-                    if (garage.Sell() && player.OwnCar != null) PutAway(player.OwnCar, "La voiture est vendue.");
+                    if (!garage.Sell()) return true;
+                    if (player.OwnCar != null) PutAway(player.OwnCar, "La voiture est vendue.");
+                    LoseRentedCar(player.Account);
                     return true;
                 case ActionKind.RepayCar: garage.Repay(); return true;
                 case ActionKind.RentCar:
@@ -206,11 +208,14 @@ namespace SimsBabi.Server
         }
 
         /// <summary>La voiture telle qu'un joueur la voit ; le nom d'un propriétaire bloqué reste caché.</summary>
-        static PacketWriter Here(Car car, Player viewer) => new PacketWriter(ServerMessage.CarHere).Add(car.Id)
+        PacketWriter Here(Car car, Player viewer) => new PacketWriter(ServerMessage.CarHere).Add(car.Id)
             .Add(car.IsTraffic ? "" : car.Owner == null ? car.Chauffeur.Name : viewer == car.Owner || CanSee(viewer, car.Owner) ? car.Owner.Account.Name : "").Add(car.Model.Id).Add(car.Color)
-            .Add((byte)(car.Owner != null && car.Garage.IsLent ? 1 : 0)).Add(car.LastStep).Add(car.Time).Add(car.State);
+            .Add((byte)(car.Owner != null && LendsWheelTo(car, viewer) ? 1 : 0)).Add(car.LastStep).Add(car.Time).Add(car.State);
 
-        static void ShowCar(Car car)
+        /// <summary>Prêtée à ses amis, ou louée à celui-ci par un contrat.</summary>
+        bool LendsWheelTo(Car car, Player driver) => car.Garage.IsLent || IsRentedTo(car.Owner.Account.Id, driver.Account.Id);
+
+        void ShowCar(Car car)
         {
             foreach (Player player in car.Instance.Players) player.Send(Here(car, player));
         }
@@ -240,7 +245,7 @@ namespace SimsBabi.Server
             }
         }
 
-        static string WhyCannotBoard(Player player, Car car, bool wantsToDrive)
+        string WhyCannotBoard(Player player, Car car, bool wantsToDrive)
         {
             if (car.IsTraffic) return "Il ne s'arrête pas ici : passe par Trajet";
             bool isOwner = player == car.Owner, isDelivery = car.Trip != null && car.Trip.IsDelivery, isClient = car.Trip != null && !isDelivery && car.Trip.Client == player && !wantsToDrive;
@@ -258,7 +263,7 @@ namespace SimsBabi.Server
             if (!wantsToDrive) return FreeSeat(car) < 0 ? "Il n'y a plus de place" : null;
             if (car.Driver != null) return $"{car.Driver.Account.Name} est déjà au volant";
             if (!player.Account.World.Garage.HasLicence) return "Il faut le permis pour conduire";
-            return isOwner || car.Garage.IsLent ? null : $"{car.Owner.Account.Name} ne prête pas le volant";
+            return isOwner || LendsWheelTo(car, player) ? null : $"{car.Owner.Account.Name} ne prête pas le volant";
         }
 
         /// <summary>Une place de passager libre, ou -1.</summary>

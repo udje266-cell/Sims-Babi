@@ -152,7 +152,8 @@ namespace SimsBabi.Core
         /// Dépôt gratuit. L'argent gagné honnêtement passe d'abord ; au-delà, l'agent accepte un petit dépôt par jour,
         /// puis demande d'où vient l'argent.
         /// </summary>
-        public bool Deposit(int amount)
+        /// <param name="given">Part reçue d'autres joueurs en liquide : elle reste un cadeau une fois déposée.</param>
+        public bool Deposit(int amount, int given = 0)
         {
             string problem = WhyCannotDeposit(amount);
             if (problem != null)
@@ -176,6 +177,7 @@ namespace SimsBabi.Core
             smallDeposits += dirty;
             world.Law.AddClues(SmallDepositClues * dirty / SmallDeposit);
             world.TakeCash(amount, dirty);
+            gifts += Math.Max(0, Math.Min(given, amount));
             Add(WaveKind.Deposit, "Dépôt en agence", amount);
             world.Notify($"{Francs.Of(amount)} déposés sur La Vague.");
             return true;
@@ -229,12 +231,12 @@ namespace SimsBabi.Core
         public bool IsRepeat(string friendId, int amount) => history.Exists(entry => entry.Kind == WaveKind.Sent && entry.friendId == friendId
             && !entry.isCanceled && entry.amount == -amount - FeeOf(amount) && world.Clock.TotalMinutes - entry.at < RepeatMinutes);
 
-        /// <summary>Envois récents au même ami, pour repérer les transferts répétés.</summary>
+        /// <summary>Envois, factures et échéances récents vers le même joueur, pour repérer les transferts répétés.</summary>
         public int SentTo(string friendId)
         {
             int count = 0;
             foreach (WaveEntry entry in history)
-                if (entry.Kind == WaveKind.Sent && entry.friendId == friendId && !entry.isCanceled && world.Clock.TotalMinutes - entry.at < GameClock.MinutesPerDay) count++;
+                if ((entry.Kind == WaveKind.Sent || entry.Kind == WaveKind.Payment) && entry.friendId == friendId && !entry.isCanceled && world.Clock.TotalMinutes - entry.at < GameClock.MinutesPerDay) count++;
             return count;
         }
 
@@ -243,6 +245,13 @@ namespace SimsBabi.Core
         {
             int fee = FeeOf(amount);
             return Add(WaveKind.Sent, $"À {friendName}", -amount - fee, fee, friendId);
+        }
+
+        /// <summary>Facture ou échéance payée à un joueur : les frais d'un envoi, mais elle ne s'annule pas. À vérifier avant avec WhyCannotSend.</summary>
+        public void PayPlayer(int amount, string friendId, string label)
+        {
+            int fee = FeeOf(amount);
+            Add(WaveKind.Payment, label, -amount - fee, fee, friendId);
         }
 
         /// <summary>Côté ami. Toujours gratuit.</summary>

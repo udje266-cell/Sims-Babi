@@ -22,12 +22,14 @@ namespace SimsBabi.Server
             // Un seul passage : avec beaucoup de comptes, c'est la lecture du disque qui coûte.
             List<string> newcomers = new List<string>(), hosts = new List<string>();
             var asked = new List<(string From, string To)>();
+            var signers = new List<string>();
             store.Load(account =>
             {
                 LoadLots(account);
                 if (string.IsNullOrEmpty(account.Code)) newcomers.Add(account.Id);
                 else List(account);
                 if (account.Meetups.Count > 0) hosts.Add(account.Id);
+                if (account.Bills.Count > 0 || account.Deals.Count > 0) signers.Add(account.Id);
                 foreach (string id in account.FriendRequests) asked.Add((id, account.Id));
             });
             foreach (string id in newcomers)
@@ -38,6 +40,7 @@ namespace SimsBabi.Server
             }
             LoadRequests(asked);
             foreach (string id in hosts) LoadMeetups(store.Find(id));
+            foreach (string id in signers) LoadPapers(store.Find(id));
         }
 
         void List(Account account)
@@ -68,7 +71,8 @@ namespace SimsBabi.Server
 
         static void SendCard(Player player) =>
             player.Send(new PacketWriter(ServerMessage.Card).Add(player.Account.Code).Add((byte)(player.Account.CanBeFoundByName ? 1 : 0))
-                .Add((byte)player.Account.ShowsPlaceTo).Add((byte)player.Account.ShowsStateTo).Add((byte)player.Account.TakesRequestsFrom));
+                .Add((byte)player.Account.ShowsPlaceTo).Add((byte)player.Account.ShowsStateTo).Add((byte)player.Account.TakesRequestsFrom)
+                .Add((byte)player.Account.ShowsStoryTo).Add(player.Account.Story));
 
         void SearchPlayers(Player player, string text)
         {
@@ -141,6 +145,7 @@ namespace SimsBabi.Server
                 case PrivacySetting.Place when audience != Audience.Everyone: me.PlaceFor = audience; break;
                 case PrivacySetting.State: me.StateFor = audience; break;
                 case PrivacySetting.Requests: me.RequestsFrom = audience; break;
+                case PrivacySetting.Story: me.StoryFor = audience; break;
                 default: return;
             }
             SendCard(player);
@@ -202,7 +207,9 @@ namespace SimsBabi.Server
             Job job = isFriend ? other.World?.Job ?? Job.Find(other.Life?.jobId) : null;
             packet.Add(job == null || job.IsIllegal ? "" : job.Id);
             packet.Add((byte)((isFriend ? 1 : 0) | (IsWaitingFor(me, id) ? 2 : 0) | (TakesRequests(other, me) ? 4 : 0)));
-            player.Send(packet);
+            string story = other.ShowsStoryTo == Audience.Everyone || other.ShowsStoryTo == Audience.Known && isFriend ? other.Story : "";
+            if (story.Length > 0) RememberText(player, other, "histoire", story);
+            player.Send(packet.Add(story));
         }
 
         /// <summary>Le visage et le lieu de chaque ami. À part de la liste, qui part bien plus souvent.</summary>

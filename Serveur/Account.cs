@@ -22,11 +22,29 @@ namespace SimsBabi.Server
         public Audience? PlaceFor { get; set; }
         public Audience? StateFor { get; set; }
         public Audience? RequestsFrom { get; set; }
+        public Audience? StoryFor { get; set; }
+
+        /// <summary>Histoire de son personnage, déjà filtrée.</summary>
+        public string Story { get; set; } = "";
 
         /// <summary>Sans choix, seul un adulte montre à ses amis où il est.</summary>
         internal Audience ShowsPlaceTo => PlaceFor ?? (IsAdult ? Audience.Known : Audience.Nobody);
         internal Audience ShowsStateTo => StateFor ?? Audience.Known;
         internal Audience TakesRequestsFrom => RequestsFrom ?? Audience.Everyone;
+        internal Audience ShowsStoryTo => StoryFor ?? Audience.Known;
+
+        /// <summary>Numéro écrit sur ses papiers, tiré une seule fois ; vide tant qu'il n'en a montré aucun.</summary>
+        public string PaperNumber { get; set; } = "";
+
+        /// <summary>Factures que ce compte doit payer, et contrats dont il paie les échéances. Rangés avec son argent : les deux s'écrivent d'un seul coup.</summary>
+        public List<AskedBill> Bills { get; set; } = new List<AskedBill>();
+        public List<SignedDeal> Deals { get; set; } = new List<SignedDeal>();
+
+        /// <summary>Contrats finis ou échéances manquées pendant son absence, à dire à son retour.</summary>
+        public List<string> PaperNews { get; set; } = new List<string>();
+
+        /// <summary>Part de son liquide reçue d'autres joueurs : déposée, elle reste un cadeau pour La Vague.</summary>
+        public int GivenCash { get; set; }
 
         /// <summary>Derniers joueurs croisés dans une rue ou un magasin, du plus ancien au plus récent.</summary>
         public List<string> Met { get; set; } = new List<string>();
