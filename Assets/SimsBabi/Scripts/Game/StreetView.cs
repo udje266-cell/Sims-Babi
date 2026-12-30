@@ -20,6 +20,9 @@ namespace SimsBabi.Game
 
             /// <summary>Maison d'un joueur montrée à sa place, ou null.</summary>
             public GameObject House;
+
+            /// <summary>Place que prend l'immeuble d'un joueur : plus haut et plus large que le bâtiment remplacé.</summary>
+            public PropSize? HouseSize;
             public StreetProp Prop;
             public PropSize Size;
         }
@@ -471,18 +474,20 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Met la maison d'un joueur à la place du bâtiment du décor, ou le rend si house est null.</summary>
-        public void ShowHouse(Plot plot, GameObject house)
+        /// <param name="height">Hauteur d'un immeuble ou d'un chantier ; 0 pour une maison.</param>
+        public void ShowHouse(Plot plot, GameObject house, float height = 0f)
         {
             Hideable place = hideables.Find(item => item.Prop.X == plot.X && item.Prop.Y == plot.Y);
             if (place != null && place.Object != null)
             {
                 place.Object.SetActive(house == null);
                 place.House = house;
+                place.HouseSize = house != null && height > 0f ? new PropSize(plot.Width, plot.Depth, height, 0f, 0f) : (PropSize?)null;
                 return;
             }
             // Dans une cité, rien n'attend sur la parcelle.
             if (place != null) hideables.Remove(place);
-            if (house != null) hideables.Add(new Hideable { House = house, Prop = new StreetProp { X = plot.X, Y = plot.Y, Yaw = plot.Yaw }, Size = new PropSize(plot.Width, plot.Depth, 4f, 0f, 0f) });
+            if (house != null) hideables.Add(new Hideable { House = house, Prop = new StreetProp { X = plot.X, Y = plot.Y, Yaw = plot.Yaw }, Size = new PropSize(plot.Width, plot.Depth, height > 0f ? height : 4f, 0f, 0f) });
         }
 
         /// <summary>Les travaux de la mairie changent : la carte des lumières se refait avec ou sans les lampes des poteaux.</summary>
@@ -514,6 +519,7 @@ namespace SimsBabi.Game
         static bool Hides(Hideable item, Vector3 camera, Vector3 target)
         {
             const float margin = 0.6f;
+            PropSize size = item.House != null && item.HouseSize.HasValue ? item.HouseSize.Value : item.Size;
             // L'escalator reste sous les pieds de celui qui le prend.
             if (target.y > 0.05f && (item.Prop.Model == "escalator" || item.Prop.Model == "escalier_marche")) return false;
             MapPoint from = item.Prop.ToLocal(target.x, target.z), to = item.Prop.ToLocal(camera.x, camera.z);
@@ -524,9 +530,9 @@ namespace SimsBabi.Game
                 && Clip(from.Y, to.Y, -item.Size.BlockY / 2f - margin, item.Size.BlockY / 2f + margin, ref near, ref far)) return true;
             near = 0f;
             far = 1f;
-            return Clip(from.X, to.X, -item.Size.X / 2f - margin, item.Size.X / 2f + margin, ref near, ref far)
-                && Clip(from.Y, to.Y, -item.Size.Y / 2f - margin, item.Size.Y / 2f + margin, ref near, ref far)
-                && Clip(target.y + 1.2f, camera.y, item.Prop.Underside - 1f, item.Size.Height, ref near, ref far);
+            return Clip(from.X, to.X, -size.X / 2f - margin, size.X / 2f + margin, ref near, ref far)
+                && Clip(from.Y, to.Y, -size.Y / 2f - margin, size.Y / 2f + margin, ref near, ref far)
+                && Clip(target.y + 1.2f, camera.y, item.Prop.Underside - 1f, size.Height, ref near, ref far);
         }
 
         /// <summary>Réduit [near, far] à la partie du segment comprise entre deux plans ; faux s'il n'en reste rien.</summary>

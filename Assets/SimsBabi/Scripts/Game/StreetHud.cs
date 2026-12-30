@@ -75,7 +75,8 @@ namespace SimsBabi.Game
         /// <param name="onPhone">Sort ou range le téléphone.</param>
         /// <param name="openRides">Ouvre UriGo sur le téléphone.</param>
         /// <param name="openBusiness">Ouvre un de ses commerces sur le téléphone.</param>
-        public StreetHud(RectTransform parent, OnlineClient client, Shapes shapes, VoiceLine voice, Action onPhone, Action openRides, Action<string> openBusiness, Texture face)
+        /// <param name="openBuilding">Ouvre les annonces de l'immeuble d'un joueur : sa commune, puis sa façade.</param>
+        public StreetHud(RectTransform parent, OnlineClient client, Shapes shapes, VoiceLine voice, Action onPhone, Action openRides, Action<string> openBusiness, Action<string, Facade> openBuilding, Texture face)
         {
             this.client = client;
             this.voice = voice;
@@ -164,7 +165,7 @@ namespace SimsBabi.Game
             outside = Ui.Fill(root, "Dehors");
             Maquis = new MaquisMenu(outside, client);
             Kiosks = new KioskMenu(outside, client);
-            Doors = new DoorMenu(outside, client, openBusiness);
+            Doors = new DoorMenu(outside, client, openBusiness, openBuilding);
             Shift = new ShiftHud(outside, client);
             Places = new PlaceMenu(outside, client, shapes);
             Strollers = new StrollMenu(outside, client);

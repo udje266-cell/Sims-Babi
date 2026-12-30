@@ -33,6 +33,7 @@ namespace UnityEngine
         public static float LerpAngle(float a, float b, float t) => a + (((b - a) % 360f + 540f) % 360f - 180f) * Clamp01(t);
         public const float PI = MathF.PI;
         public const float Rad2Deg = 180f / MathF.PI;
+        public static float Atan(float value) => MathF.Atan(value);
         public static float Atan2(float y, float x) => MathF.Atan2(y, x);
         public static float Cos(float v) => MathF.Cos(v);
         public static int RoundToInt(float v) => (int)MathF.Round(v);

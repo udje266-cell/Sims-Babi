@@ -46,6 +46,7 @@ namespace SimsBabi.Game
 
         void ShowEstate()
         {
+            AskBook();
             Head("UrImmobilier");
             float tab = (Column - 16f) / EstateTabs.Length;
             for (int i = 0; i < EstateTabs.Length; i++)
@@ -76,12 +77,21 @@ namespace SimsBabi.Game
             }
             if (!IsStayTab)
             {
-                Ui.Button(page, new Rect(Pad, y, Column, Ui.Touch), "Cités et terrains", Ui.GoldEdge, () =>
+                const float areas = 122f, owned = 100f, gap = 10f;
+                Ui.Button(page, new Rect(Pad, y, areas, Ui.Touch), "Cités et\nterrains", Ui.GoldEdge, () =>
                 {
                     areaCommune = wantedCommune ?? world.Commune ?? world.City.Communes[0];
                     client.Do(ActionKind.AskLots, areaCommune.Id);
                     Go(ShowAreas);
-                }, Ui.Small, "maison");
+                }, Ui.Small);
+                Ui.Button(page, new Rect(Pad + areas + gap, y, owned, Ui.Touch), "Mes\nbiens", Ui.GoldEdge, () => Go(ShowProperties), Ui.Small);
+                float market = areas + owned + 2f * gap;
+                Ui.Button(page, new Rect(Pad + market, y, Column - market, Ui.Touch), "Annonces\ndes joueurs", Ui.GoldEdge, () => OpenMarket(ListingKind.Rent), Ui.Small);
+                y += Ui.Touch + 10f;
+            }
+            else
+            {
+                Ui.Button(page, new Rect(Pad, y, Column, Ui.Touch), "Hôtels des joueurs", Ui.GoldEdge, () => OpenMarket(ListingKind.Hotel), Ui.Small, "lit");
                 y += Ui.Touch + 10f;
             }
 
@@ -251,7 +261,7 @@ namespace SimsBabi.Game
             Ui.Button(page, new Rect(Pad, bottom - Ui.Touch - 10f, Column, Ui.Touch), label, Ui.Accent, () =>
             {
                 accept();
-                estateTab = MineTab;
+                if (place == null) estateTab = MineTab;
                 BackTo(place ?? ShowEstate);
             }, Ui.Body);
             Ui.Button(page, new Rect(Pad, bottom, Column, Ui.Touch), "Non, revenir", Ui.Card, Back, Ui.Body);
@@ -318,6 +328,7 @@ namespace SimsBabi.Game
                 Ui.Icon(site.transform, new Rect(Column - 58f, 28f, 36f, 36f), "suivant");
                 y += Ui.Touch + 10f;
             }
+            AddLeaseCards(ref y);
             Commune commune = world.MainCommune;
             if (commune == null)
             {
@@ -326,15 +337,21 @@ namespace SimsBabi.Game
             }
             Ui.Label(page, new Rect(Pad + 6f, y, Column, 44f), $"{HomeLabel}, {commune.Name}", Ui.Heading);
             ShowEquipment(page, Pad + Column, y + 50f, world.MainParts);
-            Ui.Label(page, new Rect(Pad + 6f, y + 46f, Column, 38f), world.HomeLot != null ? world.HomeLot.Address : world.IsOwner ? "Il est à toi" : world.Rent > 0 ? "En location" : "Chez un parent", Ui.Small, Ui.Muted);
+            Ui.Label(page, new Rect(Pad + 6f, y + 46f, Column, 38f), world.HomeLot != null ? world.HomeLot.Address : world.IsOwner ? "Il est à toi" : world.Rent > 0 || client.MyProperties.LeaseId.Length > 0 ? "En location" : "Chez un parent", Ui.Small, Ui.Muted);
             y += 96f;
             if (world.IsOwner) PriceLine(ref y, "Valeur", Ui.Money(world.HomeResale), Ui.GoldEdge);
+            else if (client.MyProperties.Lease != null) PriceLine(ref y, "Loyer", $"{Ui.Money(client.MyProperties.Lease.Rent)} / 4 j réels");
             else PriceLine(ref y, "Loyer", Ui.Money(world.Rent));
             PriceLine(ref y, "Eau et courant", Ui.Money(world.UtilityBill));
             int days = GameClock.DaysPerMonth - world.Clock.DayOfWeek;
-            PriceLine(ref y, "À payer dans", $"{days} jour{(days > 1 ? "s" : "")}");
-            Ui.Label(page, new Rect(Pad + 6f, y, Column - 12f, 76f), "Prélevé sur La Vague, puis en liquide s'il en manque.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
-            y += 84f;
+            // Le bail d'un joueur a son propre mois : ce délai n'est alors que celui des factures.
+            PriceLine(ref y, client.MyProperties.Lease != null ? "Factures dans" : "À payer dans", $"{days} jour{(days > 1 ? "s" : "")}");
+            // Avec un séjour, un bail et un chantier, la page est pleine : l'explication laisse sa place.
+            if (y < FootY - Ui.Touch)
+            {
+                Ui.Label(page, new Rect(Pad + 6f, y, Column - 12f, 76f), "Prélevé sur La Vague, puis en liquide s'il en manque.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
+                y += 84f;
+            }
             if (world.Debt > 0)
             {
                 bool canPay = world.Funds >= world.Debt;
