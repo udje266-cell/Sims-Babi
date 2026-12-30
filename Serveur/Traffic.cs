@@ -102,13 +102,13 @@ namespace SimsBabi.Server
         void RunRed(Car car, long now)
         {
             if (car.Trip != null) car.Trip.Shocks++;
-            FineIfSeen(car, now, "Feu rouge grillé");
+            FineIfSeen(car, now, OffenceKind.RedLight, "Feu rouge grillé");
         }
 
-        /// <summary>Le pont à péage : les voitures paient, les motos passent.</summary>
+        /// <summary>Le pont à péage : les voitures paient ; les motos et les voitures de service passent.</summary>
         static void PayToll(Car car, string from, string to)
         {
-            int toll = car.Model.IsMoto || car.Driver == null ? 0 : Roads.Toll(from, to);
+            int toll = car.Model.IsMoto || car.IsService || car.Driver == null ? 0 : Roads.Toll(from, to);
             if (toll == 0) return;
             World world = car.Driver.Account.World;
             world.PayRide(toll, !world.CanPay(toll, false) && world.CanPay(toll, true), "Péage");

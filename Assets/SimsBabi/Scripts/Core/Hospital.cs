@@ -81,6 +81,13 @@ namespace SimsBabi.Core
             IsWakingUp = hasArrived = true;
         }
 
+        /// <summary>Un soignant l'a fait manger sur place : le compte à rebours s'arrête, sans hospitalisation ni facture.</summary>
+        public void FeedOnSpot()
+        {
+            hungryMinutes = 0f;
+            world.Player.Needs[NeedType.Hunger] = Math.Max(world.Player.Needs[NeedType.Hunger], OtherNeedsAfter);
+        }
+
         /// <summary>Vrai une seule fois après une admission : le serveur sort alors le joueur de là où il était.</summary>
         public bool TakePatient()
         {

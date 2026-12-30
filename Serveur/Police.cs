@@ -30,7 +30,7 @@ namespace SimsBabi.Server
         const float SightMeters = 20f, ArrestMeters = 1.8f, CuffMeters = 3f, SearchMeters = 6f, HideMeters = 5f;
         const int PoliceMilliseconds = 500, PathMilliseconds = 1000, HoldMilliseconds = 3000, LoseMilliseconds = 30000;
         const int SearchPauseMilliseconds = 180000, CallPauseMilliseconds = 60000;
-        const int MaxOfficers = 4, PrisonGuards = 2, StationOfficers = 2, ArrestReward = 20000;
+        const int MaxOfficers = 4, PrisonGuards = 2, StationOfficers = 2;
 
         /// <summary>On court plus vite qu'eux, mais ils tiennent plus longtemps.</summary>
         const float RunSpeed = 3.2f, OfficerSpeed = 2.6f;
@@ -72,7 +72,8 @@ namespace SimsBabi.Server
             || kind == ActionKind.TellBirth || kind == ActionKind.BreakUp
             || kind == ActionKind.SearchPlayers || kind == ActionKind.SetFindable
             || kind == ActionKind.SetPrivacy || kind == ActionKind.SeePlayer || kind == ActionKind.SeeFriends
-            || kind == ActionKind.AnswerInvite || kind == ActionKind.AnswerMeetup || kind == ActionKind.CancelMeetup;
+            || kind == ActionKind.AnswerInvite || kind == ActionKind.AnswerMeetup || kind == ActionKind.CancelMeetup
+            || kind == ActionKind.RateHelp;
 
         void Imprison(Player player, string reason, bool isSurrender = false)
         {
@@ -92,14 +93,18 @@ namespace SimsBabi.Server
             Player target = players.GetValueOrDefault(id);
             if (world.Job == null || !world.Job.IsPolice || target == null || target == player || player.Instance == null || target.Instance != player.Instance) return;
             if (!CanSee(player, target)) return;
-            if (target.Account.World.Law.Wanted == 0) player.Notify($"{target.Account.Name} n'est pas recherché.");
+            if (!world.Law.IsOpen) player.Notify(NotInThisTown);
+            else if (target.Escort != null && target.Escort != player) player.Notify("Un collègue s'en occupe déjà.");
+            else if (target.Account.World.Law.Wanted == 0) player.Notify($"{target.Account.Name} n'est pas recherché.");
             else if (DistanceBetween(player.Walk, target.Walk) > CuffMeters) player.Notify("Rapproche-toi pour l'arrêter.");
             else
             {
                 string name = target.Account.Name;
+                Uncuff(target);
                 Imprison(target, $"{player.Account.Name} t'a arrêté.");
-                world.Earn(ArrestReward);
-                player.Notify($"{name} est en prison. Prime : {ArrestReward} F.");
+                // Jamais de prime pour une arrestation : elle compte seulement dans le bilan de celui qui est en service.
+                if (player.OnDuty == DutyKind.Police) CountDone(player);
+                player.Notify($"{name} est en prison.");
             }
         }
 
@@ -288,7 +293,7 @@ namespace SimsBabi.Server
             {
                 player.Walk.At(Now, out MapPoint there, out _);
                 float distance = StreetMap.Distance(from, there);
-                if (distance >= reach || player.Account.World.Law.IsJailed || !match(player)) continue;
+                if (distance >= reach || player.Account.World.Law.IsJailed || player.Escort != null || !match(player)) continue;
                 best = player;
                 reach = distance;
             }
