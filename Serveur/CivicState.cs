@@ -20,6 +20,14 @@ namespace SimsBabi.Server
         public string[] Promises { get; set; } = Array.Empty<string>();
     }
 
+    /// <summary>La taxe d'une journée, rangée avec l'argent du patron tant que la mairie ne l'a pas écrite.</summary>
+    public sealed class TaxDue
+    {
+        public int Number { get; set; }
+        public string CommuneId { get; set; } = "";
+        public int Amount { get; set; }
+    }
+
     public sealed class Runner
     {
         public string Id { get; set; } = "";
@@ -83,6 +91,9 @@ namespace SimsBabi.Server
         public DateTime AliveAt { get; set; }
         public Dictionary<string, TownHall> Halls { get; set; } = new Dictionary<string, TownHall>();
         public List<StakeEnd> Ends { get; set; } = new List<StakeEnd>();
+
+        /// <summary>Dernière taxe reçue de chaque patron (TaxDue.Number) : une taxe relue après une panne ne compte pas deux fois.</summary>
+        public Dictionary<string, int> TaxesSeen { get; set; } = new Dictionary<string, int>();
     }
 
     /// <summary>
@@ -109,6 +120,10 @@ namespace SimsBabi.Server
         /// <summary>Comptes qui avaient une caution au démarrage.</summary>
         readonly List<string> staked = new List<string>();
         bool isCivicDirty;
+
+        /// <summary>Patrons dont une taxe attend.</summary>
+        readonly HashSet<string> taxed = new HashSet<string>();
+        const int TaxesAtOnce = 50;
         long nextCivic, nextCivicSave;
 
         static int MonthOf(DateTime utc) => utc.Year * 12 + utc.Month;
@@ -353,7 +368,45 @@ namespace SimsBabi.Server
                 if (decided?.IsBack ?? (account.Stake.Month == MonthOf(utcNow()) && Civic.PhaseAt(utcNow()) == RacePhase.Entries)) world.Wave.Refund(Civic.Deposit, "Caution de candidat rendue");
                 account.Stake = null;
             }
+            account.Taxes.Clear();
+            taxed.Remove(account.Id);
             SaveCivic();
+        }
+
+        // ---------------------------------------------------------------- Taxes
+
+        /// <summary>
+        /// Le compte du patron s'écrit d'abord, avec la taxe due ; puis la mairie la reçoit et note son numéro ; enfin le compte l'oublie.
+        /// Une coupure entre deux écritures ne perd donc rien et ne double rien.
+        /// </summary>
+        void CollectTaxes()
+        {
+            if (taxed.Count == 0) return;
+            var paid = new List<Account>();
+            foreach (string id in taxed.Take(TaxesAtOnce).ToList())
+            {
+                Account account = store.Find(id);
+                if (account == null || account.Taxes.Count == 0)
+                {
+                    taxed.Remove(id);
+                    continue;
+                }
+                try { Save(account); }
+                catch (IOException) { continue; }
+                foreach (TaxDue due in account.Taxes)
+                {
+                    if (due.Number <= CivicNow.TaxesSeen.GetValueOrDefault(id)) continue;
+                    CivicNow.TaxesSeen[id] = due.Number;
+                    if (HallOf(due.CommuneId) is { } hall) Move(hall, TaxText, due.Amount);
+                }
+                paid.Add(account);
+            }
+            if (paid.Count == 0 || !SaveCivic()) return;
+            foreach (Account account in paid)
+            {
+                account.Taxes.Clear();
+                taxed.Remove(account.Id);
+            }
         }
 
         // ---------------------------------------------------------------- Budget

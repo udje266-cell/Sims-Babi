@@ -222,6 +222,7 @@ namespace SimsBabi.Server
                 float seconds = Math.Min(now - (nextCivic - CivicMilliseconds), 5 * CivicMilliseconds) / 1000f;
                 nextCivic = now + CivicMilliseconds;
                 RunTownHalls();
+                CollectTaxes();
                 foreach (Player player in players.Values)
                     if (player.IsConnected) EnjoyStreet(player, (float)(seconds * SharedTime.GameMinutesPerSecond));
             }
@@ -258,8 +259,11 @@ namespace SimsBabi.Server
             account.World.Businesses.TaxOf = communeId => HallOf(communeId)?.Tax ?? Civic.UsualTax;
             account.World.Businesses.OnTaxed = (communeId, amount) =>
             {
-                if (amount > 0 && HallOf(communeId) is { } hall) Move(hall, TaxText, amount);
+                if (amount <= 0) return;
+                account.Taxes.Add(new TaxDue { Number = ++account.TaxNumber, CommuneId = communeId, Amount = amount });
+                taxed.Add(account.Id);
             };
+            if (account.Taxes.Count > 0) taxed.Add(account.Id);
         }
 
         // ---------------------------------------------------------------- Travaux, dans la rue
@@ -269,8 +273,9 @@ namespace SimsBabi.Server
 
         void SendWorks(Player player)
         {
-            if (!player.IsConnected || player.Instance == null || Abidjan.City.FindPlace(player.District.Commune.Id) == null) return;
-            byte works = StreetWorksOf(player);
+            if (!player.IsConnected || player.Instance != null && Abidjan.City.FindPlace(player.District.Commune.Id) == null) return;
+            // Chez lui, il peut commander à manger : les prix sont ceux de sa rue.
+            byte works = player.Instance != null ? StreetWorksOf(player) : player.Account.World.HasHome && HallOf(player.Account.World.StreetId) is { } hall ? WorksIn(hall) : (byte)0;
             if (player.SentWorks == works) return;
             player.SentWorks = works;
             player.Send(new PacketWriter(ServerMessage.Works).Add(works));

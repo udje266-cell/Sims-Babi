@@ -598,7 +598,8 @@ namespace SimsBabi.Server.Tests
             Phone young = Answer(aya, BornYearsAgo(15), false);
             world = young.World;
             Assert.That((world.Job, world.DirtyMoney, world.Wave.HasFront), Is.EqualTo(((Job)null, 0, false)));
-            Assert.That(Wealth(world), Is.EqualTo(before + Wave.FrontPrice), "rien n'est perdu");
+            // Le remboursement peut réaliser le souhait « Avoir 500 000 F de côté », tiré au hasard, qui rapporte 10 000 F.
+            Assert.That(Wealth(world), Is.EqualTo(before + Wave.FrontPrice).Or.EqualTo(before + Wave.FrontPrice + 10000), "rien n'est perdu");
             void IsClean() => Assert.That((world.Law.Wanted, world.Law.Clues, world.Law.IsJailed, world.Law.RecordDaysLeft), Is.EqualTo((0, 0f, false, 0)));
             IsClean();
             Do(young, ActionKind.TakeJob, illegal.Id, on: youth);

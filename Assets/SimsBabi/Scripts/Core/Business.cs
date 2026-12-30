@@ -150,9 +150,10 @@ namespace SimsBabi.Core
             // Le bénéfice affiché compte déjà une taxe de 5 % : seul l'écart décidé par le maire change quelque chose.
             if (profit > 0 && TaxOf != null)
             {
-                int tax = TaxOf(business.communeId);
-                OnTaxed?.Invoke(business.communeId, (int)(profit * tax / 100));
-                profit -= profit * (tax - Online.Civic.UsualTax) / 100;
+                profit = Math.Round(profit);
+                int share = (int)(profit * TaxOf(business.communeId) / 100);
+                OnTaxed?.Invoke(business.communeId, share);
+                profit -= share - (int)(profit * Online.Civic.UsualTax / 100);
             }
             // Le gérant prend sa part des bons jours seulement.
             if (business.hasManager && profit > 0) profit *= (100 - Business.ManagerShare) / 100.0;

@@ -789,8 +789,10 @@ namespace SimsBabi.Server.Tests
                     if (phone.World != null) phone.World.Player.Needs[NeedType.Hunger] = 100f;
                 Wait(900);
             }
+            Wait(1);
             Assert.That(TaxIn() > 0, Is.EqualTo(isOnline), "hors ligne, la taxe arrive quand sa vie se rattrape");
             if (!isOnline) Assert.That(Join("", koffi.Token).Player, Is.Not.Null);
+            Wait(1);
             Business wash = server.FindByToken(koffi.Token).World.Businesses.Find("lavage");
             int days = 3 - wash.stock;
             Assert.That(days, Is.EqualTo(2));
@@ -949,11 +951,12 @@ namespace SimsBabi.Server.Tests
             StartWorkNow("marche");
             Phone aya = Equip(JoinStreet("Aya"));
             Wait(1);
+            if (isHome) Do(aya, ActionKind.GoHome);
+            Wait(2);
             byte works = aya.All(ServerMessage.Works).Last().Byte();
             Assert.That(works & 4, Is.Not.Zero);
-            if (isHome) Do(aya, ActionKind.GoHome);
             Kitchen kitchen = Kitchen.Of("yopougon")[0];
-            int full = Kitchen.PriceOf(kitchen.Menu.Take(2)), shown = isHome ? full : CivicWork.DishPrice(full, works);
+            int full = Kitchen.PriceOf(kitchen.Menu.Take(2)), shown = CivicWork.DishPrice(full, works);
             Do(aya, ActionKind.OrderMeal, MealAt(kitchen));
             Assert.That(TripOf(aya).Food, Is.EqualTo(shown));
             int before = 0;

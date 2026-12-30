@@ -122,6 +122,10 @@ namespace SimsBabi.Server
         /// <summary>Caution payée pour l'élection en cours, ou null. Rangée avec son argent : les deux s'écrivent d'un seul coup.</summary>
         public Stake Stake { get; set; }
 
+        /// <summary>Taxes de ses commerces que la mairie n'a pas encore écrites, et numéro de la dernière (voir GameServer.CollectTaxes).</summary>
+        public List<TaxDue> Taxes { get; set; } = new List<TaxDue>();
+        public int TaxNumber { get; set; }
+
         /// <summary>Partie en mémoire pendant que le joueur est connecté.</summary>
         internal World World;
     }

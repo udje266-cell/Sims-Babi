@@ -58,7 +58,7 @@ namespace SimsBabi.Game
             return kitchens.IsCompleted ? kitchens.Result : null;
         }
 
-        int FoodPrice(int price) => client.IsInStreet ? CivicWork.DishPrice(price, client.StreetWorks) : price;
+        int FoodPrice(int price) => CivicWork.DishPrice(price, client.StreetWorks);
 
         int DeliveryPrice(Kitchen kitchen, MapPoint place) => Fares.Delivery(StreetMap.Distance(kitchen.Stop, place), world.Clock.HourOfDay);
 

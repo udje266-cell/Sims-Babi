@@ -153,6 +153,10 @@ Chiffres proposés, que le créateur peut changer. Ils sont dans `Core/Online/Du
 - L'argent de la commune ne va jamais à un joueur, et chacun peut lire le budget.
 - Un maire absent 5 jours perd sa place : le maire du jeu la prend, à la place de l'adjoint prévu au plan. Les habitants peuvent demander son départ : cinq demandes au moins, et la moitié des votants de la dernière élection.
 
+La taxe d'une journée est d'abord écrite dans le compte du patron, puis reçue par la mairie sous un numéro : une panne ne la perd pas et ne la double pas.
+
+Refus testés dans `Serveur.Tests/RepairAndLawTests.cs` et `Serveur.Tests/CivicTests.cs`.
+
 Reste à faire : fêtes de quartier organisées par la mairie, contrats écrits par l'avocat (avec l'étape 9).
 
 ## Ce qui peut bloquer
