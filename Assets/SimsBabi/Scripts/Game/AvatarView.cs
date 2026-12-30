@@ -18,6 +18,7 @@ namespace SimsBabi.Game
         GameObject body;
         RectTransform nameTag, bubble;
         Text bubbleText;
+        Color bubbleColor;
         float bubbleUntil, facesUntil;
         MapPoint facing;
         Image dish;
@@ -61,6 +62,7 @@ namespace SimsBabi.Game
             bubble = Ui.Anchored(nameTag, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(380f, 90f), Ui.Selected);
             bubble.anchoredPosition = new Vector2(0f, 26f);
             bubble.GetComponent<Graphic>().raycastTarget = false;
+            bubbleColor = bubble.GetComponent<Graphic>().color;
             bubbleText = Ui.Label(bubble, new Rect(18f, 0f, 344f, 90f), "", Ui.Small, Ui.Ink, TextAnchor.MiddleCenter);
             bubble.gameObject.SetActive(false);
             Refresh(remote);
@@ -73,8 +75,12 @@ namespace SimsBabi.Game
             Player = remote;
         }
 
-        public void Say(string text)
+        /// <param name="isAct">Une action écrite, dans une bulle d'une autre couleur que la parole.</param>
+        public void Say(string text, bool isAct = false)
         {
+            var back = bubble.GetComponent<Glass>();
+            back.color = isAct ? RoleplayPanel.ActColor : bubbleColor;
+            back.ShapeFlat(Daylight.Corner, back.color, true);
             bubbleText.text = text;
             float lines = Mathf.Ceil(text.Length / 24f);
             bubble.sizeDelta = new Vector2(lines > 1f ? 380f : 60f + text.Length * 14f, 30f + lines * 32f);

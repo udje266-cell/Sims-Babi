@@ -5,13 +5,15 @@ using UnityEngine;
 namespace SimsBabi.Game
 {
     /// <summary>
-    /// Un geste ajouté par-dessus l'animation en cours : saluer, danser, rire, se fermer, ou un geste tendre. Les os tournent autour des axes du corps,
+    /// Un geste ajouté par-dessus l'animation en cours : saluer, danser, applaudir, se fâcher, ou un geste tendre. Les os tournent autour des axes du corps,
     /// après l'animation, et reviennent en place à la fin.
     /// </summary>
     public sealed class BodyGesture : MonoBehaviour
     {
-        const float Ease = 0.3f;
-        static readonly float[] Seconds = { 2.4f, 7f, 2.2f, 2.2f, 3.2f, 3f, 2f };
+        const float Ease = 0.3f, SlowEase = 0.6f;
+
+        /// <summary>Durée de chaque geste, dans l'ordre de Gesture.</summary>
+        static readonly float[] Seconds = { 2.4f, 7f, 2.8f, 2.6f, 3.2f, 3f, 2f, 3.2f, 2.8f, 4f, 3.2f, 6f, 6f, 2.8f, 2.6f };
 
         readonly Dictionary<string, Transform> bones = new Dictionary<string, Transform>();
         Gesture gesture;
@@ -60,7 +62,9 @@ namespace SimsBabi.Game
                 isGesturing = false;
                 return;
             }
-            Pose(gesture, time, Mathf.SmoothStep(0f, 1f, Mathf.Min(time, left) / Ease));
+            // S'adosser et s'incliner engagent tout le corps : plus lents, sinon il tombe d'un bloc.
+            float ease = gesture == Gesture.Lean || gesture == Gesture.Bow ? SlowEase : Ease;
+            Pose(gesture, time, Mathf.SmoothStep(0f, 1f, Mathf.Min(time, left) / ease));
         }
 
         /// <summary>Le bras gauche fait le berceau, la main droite soutient.</summary>
@@ -77,6 +81,8 @@ namespace SimsBabi.Game
 
         void Pose(Gesture shown, float at, float strength)
         {
+            // Avec un bébé dans les bras, on rit et on refuse sans les mains.
+            float free = strength * (1f - hold);
             switch (shown)
             {
                 case Gesture.Wave:
@@ -97,9 +103,14 @@ namespace SimsBabi.Game
                     Turn("LeftForeArm", Vector3.right, (-95f + 30f * sway) * strength);
                     break;
                 case Gesture.Laugh:
+                    // Le buste part en arrière et tressaute, une main sur le ventre.
                     float shake = Mathf.Sin(at * 17f);
                     Turn("Spine", Vector3.right, (-7f + 2.5f * shake) * strength);
                     Turn("Head", Vector3.right, (-13f + 3f * shake) * strength);
+                    Turn("RightArm", Vector3.right, 12f * free);
+                    Turn("RightArm", Vector3.forward, 14f * free);
+                    Turn("RightForeArm", Vector3.right, -72f * free);
+                    Turn("RightForeArm", Vector3.up, -66f * free);
                     break;
                 case Gesture.HoldHand:
                     // Face à face, chacun tend la main droite.
@@ -122,11 +133,102 @@ namespace SimsBabi.Game
                     Turn("Head", Vector3.up, 16f * strength);
                     Turn("Head", Vector3.forward, 8f * strength);
                     break;
+                case Gesture.Clap:
+                    // Les avant-bras devant soi se rejoignent, puis s'écartent.
+                    float open = 0.5f + 0.5f * Mathf.Sin(at * 15f);
+                    Turn("RightArm", Vector3.right, -38f * strength);
+                    Turn("LeftArm", Vector3.right, -38f * strength);
+                    Turn("RightForeArm", Vector3.right, -58f * strength);
+                    Turn("LeftForeArm", Vector3.right, -58f * strength);
+                    Turn("RightForeArm", Vector3.up, (-36f + 24f * open) * strength);
+                    Turn("LeftForeArm", Vector3.up, (36f - 24f * open) * strength);
+                    break;
+                case Gesture.Point:
+                    // Le bras droit se tend devant lui et insiste un peu.
+                    Turn("Spine", Vector3.up, -10f * strength);
+                    Turn("RightArm", Vector3.right, (-84f + 4f * Mathf.Sin(at * 7f)) * strength);
+                    Turn("Head", Vector3.up, 8f * strength);
+                    break;
+                case Gesture.HandsUp:
+                    // Chaque bras tourne sur lui-même en montant : les paumes regardent devant.
+                    Turn("RightArm", Vector3.up, 40f * strength);
+                    Turn("LeftArm", Vector3.up, -40f * strength);
+                    Turn("RightForeArm", Vector3.up, 45f * strength);
+                    Turn("LeftForeArm", Vector3.up, -45f * strength);
+                    Turn("RightArm", Vector3.forward, 100f * strength);
+                    Turn("LeftArm", Vector3.forward, -100f * strength);
+                    Turn("RightForeArm", Vector3.forward, 62f * strength);
+                    Turn("LeftForeArm", Vector3.forward, -62f * strength);
+                    break;
+                case Gesture.Anger:
+                    // Une main sur la hanche, l'autre secouée devant soi, le buste en avant.
+                    float jolt = Mathf.Sin(at * 13f);
+                    Turn("Spine", Vector3.right, (8f + 2f * jolt) * strength);
+                    Turn("LeftArm", Vector3.forward, -34f * strength);
+                    Turn("LeftForeArm", Vector3.forward, 78f * strength);
+                    Turn("LeftHand", Vector3.forward, -40f * strength);
+                    Turn("RightArm", Vector3.right, -46f * strength);
+                    Turn("RightForeArm", Vector3.right, (-74f + 20f * jolt) * strength);
+                    Turn("Head", Vector3.up, 7f * Mathf.Sin(at * 6.5f) * strength);
+                    break;
+                case Gesture.OnPhone:
+                    // La main droite à l'oreille, la tête penchée dessus ; il se balance en parlant.
+                    float talk = Mathf.Sin(at * 2.1f);
+                    Turn("Spine", Vector3.up, 6f * talk * strength);
+                    Turn("RightArm", Vector3.right, -40f * strength);
+                    Turn("RightArm", Vector3.forward, 48f * strength);
+                    Turn("RightForeArm", Vector3.right, -146f * strength);
+                    Turn("RightForeArm", Vector3.forward, 68f * strength);
+                    Turn("Head", Vector3.forward, -9f * strength);
+                    Turn("Head", Vector3.right, (5f + 3f * Mathf.Sin(at * 3.3f)) * strength);
+                    break;
+                case Gesture.Lean:
+                    // Le bassin et le dos partent en arrière, une jambe avance et plie, les bras se croisent. Il n'y a pas forcément de mur.
+                    Turn("Hips", Vector3.right, -6f * strength);
+                    Turn("Spine", Vector3.right, -4f * strength);
+                    Turn("Head", Vector3.right, 9f * strength);
+                    Turn("LeftFoot", Vector3.right, 6f * strength);
+                    Turn("RightUpLeg", Vector3.right, -24f * strength);
+                    Turn("RightLeg", Vector3.right, 38f * strength);
+                    Turn("RightArm", Vector3.right, -16f * strength);
+                    Turn("LeftArm", Vector3.right, -30f * strength);
+                    Turn("RightForeArm", Vector3.right, -56f * strength);
+                    Turn("LeftForeArm", Vector3.right, -56f * strength);
+                    Turn("RightForeArm", Vector3.up, -80f * strength);
+                    Turn("LeftForeArm", Vector3.up, 88f * strength);
+                    break;
+                case Gesture.Beckon:
+                    // Le bras tendu, la paume vers le bas : l'avant-bras et la main ramènent l'autre vers soi.
+                    float pull = 0.5f + 0.5f * Mathf.Sin(at * 9f);
+                    Turn("RightArm", Vector3.up, -25f * strength);
+                    Turn("RightForeArm", Vector3.up, -30f * strength);
+                    Turn("RightHand", Vector3.up, -30f * strength);
+                    Turn("RightArm", Vector3.right, -58f * strength);
+                    Turn("RightForeArm", Vector3.right, (-58f + 24f * pull) * strength);
+                    Turn("RightHand", Vector3.right, (-10f + 62f * pull) * strength);
+                    break;
+                case Gesture.Bow:
+                    // Le bassin et le dos plient, les jambes et les bras restent d'aplomb.
+                    Turn("Hips", Vector3.right, 16f * strength);
+                    Turn("LeftUpLeg", Vector3.right, -16f * strength);
+                    Turn("RightUpLeg", Vector3.right, -16f * strength);
+                    Turn("Spine", Vector3.right, 14f * strength);
+                    Turn("Spine1", Vector3.right, 10f * strength);
+                    Turn("Head", Vector3.right, 10f * strength);
+                    Turn("LeftArm", Vector3.right, -38f * strength);
+                    Turn("RightArm", Vector3.right, -38f * strength);
+                    break;
                 default:
-                    // Il baisse la tête et fait non.
+                    // Il baisse la tête et fait non, de la tête et de la main.
+                    float no = Mathf.Sin(at * 8f);
                     Turn("Spine", Vector3.right, 5f * strength);
                     Turn("Head", Vector3.right, 10f * strength);
-                    Turn("Head", Vector3.up, 21f * Mathf.Sin(at * 8f) * strength);
+                    Turn("Head", Vector3.up, 21f * no * strength);
+                    Turn("RightForeArm", Vector3.up, -65f * free);
+                    Turn("RightArm", Vector3.right, -34f * free);
+                    Turn("RightForeArm", Vector3.right, -92f * free);
+                    Turn("RightHand", Vector3.right, -48f * free);
+                    Turn("RightForeArm", Vector3.forward, 20f * no * free);
                     break;
             }
         }

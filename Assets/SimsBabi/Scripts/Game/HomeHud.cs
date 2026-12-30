@@ -53,6 +53,7 @@ namespace SimsBabi.Game
         public SocialScreen Social { get; }
         readonly BagPanel bag;
         readonly ChatBox chat;
+        readonly RoleplayPanel roleplay;
         readonly VoicePill voicePill;
         readonly CookScreen cooking;
         readonly RepairScreen repair;
@@ -117,7 +118,7 @@ namespace SimsBabi.Game
             visitors = Ui.Label(company, new Rect(76f, 0f, 210f, 72f), "", Ui.Body);
             heard = Ui.Box(company, new Rect(48f, 6f, 24f, 24f), Ui.Red, "_rond").gameObject;
             heard.SetActive(false);
-            chat = new ChatBox(live, client, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 312f), "Écris à tes amis…");
+            chat = new ChatBox(live, client, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 312f), "Écris à tes amis…", () => roleplay.Open());
             chat.Root.SetActive(false);
             voicePill = new VoicePill(live, voice, new Vector2(1f, 0f), new Vector2(-Ui.Margin - 312f, 148f));
             Ui.MakeClickable(Ui.Box(company, new Rect(0f, -10f, 300f, Ui.Touch), Color.clear), () =>
@@ -131,6 +132,12 @@ namespace SimsBabi.Game
                 chat.Add(author, text);
                 heard.SetActive(!chat.Root.activeSelf);
             };
+            client.ActReceived += (id, name, text) =>
+            {
+                if (client.IsVisiting || client.IsInStreet) return;
+                chat.AddAct(name, text);
+                heard.SetActive(!chat.Root.activeSelf);
+            };
 
             bag = new BagPanel(live, client, isNarrow ? OpenCloset : (Action)null);
             closet = new ClosetPanel(live, client, shapes);
@@ -141,6 +148,7 @@ namespace SimsBabi.Game
             dream = new DreamPanel(live, client);
             neighbour = new NeighbourPanel(live, client, shapes, onReaction);
             household = new HouseholdPanel(live, client, shapes, OpenTalk);
+            roleplay = new RoleplayPanel(live, client);
 
             // Aménagement : outils en haut, catalogue en bas, couleurs et validation à gauche : le meuble en main reste visible au milieu.
             RectTransform tools = Ui.Anchored(build, new Vector2(0f, 1f), new Vector2(Ui.Margin, -16f), new Vector2(780f, 124f), Ui.Panel);
@@ -462,6 +470,9 @@ namespace SimsBabi.Game
             visitors.text = company > 1 ? $"{company} amis ici" : "1 ami ici";
             // Les souhaits se déplient au même endroit.
             if (chat.Root.activeSelf && (company == 0 || wishes.IsOpen)) chat.Root.SetActive(false);
+            // Sans personne pour lire ou entendre, il n'y a rien à jouer.
+            if (roleplay.IsOpen && company == 0) roleplay.Close();
+            roleplay.Tick();
             voicePill.Tick(company > 0 && !builder.Active);
         }
 
@@ -471,6 +482,7 @@ namespace SimsBabi.Game
             if (!Root.activeSelf) return;
             voicePill.Tick(false);
             Social.Close();
+            roleplay.Close();
             Root.SetActive(false);
         }
 
