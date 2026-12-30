@@ -77,7 +77,7 @@ namespace SimsBabi.Core
         /// <summary>L'argent que le notaire et les maçons acceptent.</summary>
         int CleanFunds => Funds - DirtyMoney;
 
-        string WhyCannotPayClean(int price)
+        internal string WhyCannotPayClean(int price)
         {
             int missing = price - CleanFunds;
             if (missing <= 0) return null;

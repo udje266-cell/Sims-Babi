@@ -202,6 +202,7 @@ namespace SimsBabi.Server
             foreach (string id in me.Friends.Concat(me.AskedTo.Keys).Concat(me.FriendRequests).Distinct().ToList())
                 if (store.Find(id) is { } other) ForgetGone(other, me);
 
+            long refunded = LeaveProperties(me);
             World world = me.World ?? LoadWorld(me);
             world.AdvanceTo(SharedTime.At(utcNow()), false);
             LeaveCivic(me, world);
@@ -210,7 +211,10 @@ namespace SimsBabi.Server
             world.Wave.ForgetFriends();
             world.SetOutside(false);
             SyncLots(me);
-            long back = (long)world.Money + world.Wave.Balance - before;
+            long back = (long)world.Money + world.Wave.Balance - before + refunded;
+            // Le propriétaire de son logement reçoit d'ici les loyers en retard.
+            SendOrders(me);
+            me.ToRate = "";
             me.Friends.Clear();
             me.FriendRequests.Clear();
             me.Blocked.Clear();

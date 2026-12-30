@@ -979,7 +979,7 @@ namespace SimsBabi.Core.Online
             Add(facade.BusinessId);
             if (facade.IsBusiness) return Add(facade.Name);
             Add(facade.BuildingId);
-            if (facade.IsBuilding) return Add((byte)facade.Stage).Add(facade.Look).Add(facade.Name);
+            if (facade.IsBuilding) return Add(facade.PropertyId).Add((byte)facade.Stage).Add(facade.Look).Add(facade.Name);
             Add((byte)facade.Stage).Add(facade.Look).Add((byte)facade.Pool);
             HouseGrid house = facade.House;
             Add(facade.Name).Add((byte)house.Width).Add((byte)house.Height).Add((byte)house.HighestLevel).Add(house.Roof).Add(house.Floors.Count);
@@ -1430,6 +1430,7 @@ namespace SimsBabi.Core.Online
                 facade.BuildingId = Text();
                 if (facade.IsBuilding)
                 {
+                    facade.PropertyId = Text();
                     facade.Stage = (BuildStage)Byte();
                     facade.Look = Byte();
                     facade.Name = Text();

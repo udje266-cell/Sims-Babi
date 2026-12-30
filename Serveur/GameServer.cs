@@ -53,7 +53,10 @@ namespace SimsBabi.Server
         {
             string key = block > 1 ? $"{communeId}/{block}" : communeId;
             if (!districts.TryGetValue(key, out District district))
+            {
                 districts.Add(key, district = new District(communeId == StreetMap.PrisonId ? Prison : Workplace.Inside(communeId) != null ? WorkplaceOf(communeId) : Shop.InPlan(communeId) is { } shop ? MallOf(shop) : Abidjan.City.FindPlace(communeId), block));
+                if (district.Area == null && Abidjan.City.Find(communeId) != null) SyncBuildings(district);
+            }
             return district;
         }
 
@@ -127,6 +130,7 @@ namespace SimsBabi.Server
             SendOutings(player);
             TellPapers(player);
             SendPapers(player);
+            SendProperties(player);
             TellDuty(player);
             player.SentShift = null;
             SendShift(player);
@@ -183,6 +187,7 @@ namespace SimsBabi.Server
                 if (players.TryGetValue(account.Id, out Player player)) player.Notify(text);
             };
             ListenCivic(account);
+            ListenProperties(account);
             account.World.Love.Shown += (person, gesture) => ShowTender(account, person, gesture);
         }
 
@@ -233,6 +238,7 @@ namespace SimsBabi.Server
             foreach (Npc npc in player.Instance.Npcs) player.Send(Here(npc));
             SendGuests(player);
             SendHouses(player);
+            SendBuildings(player);
             SendStreetShops(player);
             SendChase(player);
             SendTrip(player);
@@ -390,7 +396,8 @@ namespace SimsBabi.Server
         static bool IsLight(ActionKind kind) => kind == ActionKind.Say || kind == ActionKind.DoAct || kind == ActionKind.SayPhrase || kind == ActionKind.WalkHome || kind == ActionKind.UseFurniture
             || kind == ActionKind.TalkTo || kind == ActionKind.CancelOrders || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.SayInCall || kind == ActionKind.AskVoice
             || kind == ActionKind.Board || kind == ActionKind.LeaveCar || kind == ActionKind.Honk || kind == ActionKind.MakeGesture || kind == ActionKind.TakeLift || kind == ActionKind.ReadNews
-            || kind == ActionKind.SearchPlayers || kind == ActionKind.SeePlayer || kind == ActionKind.SeeFriends || kind == ActionKind.SeeCivic;
+            || kind == ActionKind.SearchPlayers || kind == ActionKind.SeePlayer || kind == ActionKind.SeeFriends || kind == ActionKind.SeeCivic
+            || kind == ActionKind.AskProperties || kind == ActionKind.AskMarket;
 
         void Move(Player player, MapPoint target)
         {
@@ -535,7 +542,7 @@ namespace SimsBabi.Server
             }
             if (ApplySocial(player, action) || ApplyActing(player, action)) return;
             if (ApplyPhone(player, action) || ApplyCircle(player, action) || ApplyHousehold(player, action) || ApplyFamily(player, action) || ApplyLove(player, action) || ApplyDesk(player, action) || ApplyPastime(player, action)
-                || ApplyHousing(player, action) || ApplyBusiness(player, action) || ApplyCar(player, action) || ApplyTrip(player, action) || ApplyPapers(player, action) || ApplyDeals(player, action))
+                || ApplyHousing(player, action) || ApplyProperty(player, action) || ApplyBusiness(player, action) || ApplyCar(player, action) || ApplyTrip(player, action) || ApplyPapers(player, action) || ApplyDeals(player, action))
             {
                 SendLife(player);
                 return;
@@ -773,6 +780,8 @@ namespace SimsBabi.Server
                 ShowHouseTo(online, player);
                 ShowShopsTo(online, player);
             }
+            SendBuildings(player);
+            SendBuildings(online);
             SendFriends(online);
             SendFriends(player);
             SendRequests(player);
@@ -784,6 +793,8 @@ namespace SimsBabi.Server
             if (!player.Account.Blocked.Remove(id)) return;
             SendFriends(player);
             Player other = players.GetValueOrDefault(id);
+            SendBuildings(player);
+            SendBuildings(other);
             if (other == null) return;
             ShowHouseTo(player, other);
             ShowShopsTo(player, other);
@@ -936,6 +947,7 @@ namespace SimsBabi.Server
             TickDuties(now);
             TickWork(now);
             TickCivic(now);
+            TickProperties(now);
             foreach (Player player in players.Values.ToArray())
             {
                 SyncAway(player);

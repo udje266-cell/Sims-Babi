@@ -25,6 +25,9 @@ namespace SimsBabi.Server
 
         /// <summary>Commerces des joueurs, sur les mêmes parcelles que les maisons.</summary>
         public readonly Dictionary<int, StreetShop> Shops = new Dictionary<int, StreetShop>();
+
+        /// <summary>Immeubles et hôtels des joueurs, sur les grandes parcelles : les mêmes dans tous les exemplaires de la rue.</summary>
+        public Dictionary<int, StreetBuilding> Buildings = new Dictionary<int, StreetBuilding>();
     }
 
     /// <summary>
@@ -36,6 +39,7 @@ namespace SimsBabi.Server
         public const int Capacity = 30, CapacityForFriends = 36;
 
         public readonly List<Instance> Instances = new List<Instance>();
+        public readonly Dictionary<int, StreetBuilding> Buildings = new Dictionary<int, StreetBuilding>();
 
         /// <summary>Une commune, un quartier ou une cité.</summary>
         public Commune Commune { get; }
@@ -70,7 +74,7 @@ namespace SimsBabi.Server
         {
             int number = 1;
             while (Instances.Exists(i => i.Number == number)) number++;
-            var instance = new Instance { Number = number };
+            var instance = new Instance { Number = number, Buildings = Buildings };
             Instances.Add(instance);
             return instance;
         }

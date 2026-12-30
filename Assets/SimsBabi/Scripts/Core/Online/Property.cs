@@ -27,8 +27,8 @@ namespace SimsBabi.Core.Online
             new BuildingKind { Id = "villa", Name = "Villa basse", Size = 200, WorksPrice = 45000000, WorksDays = 5, Units = 1, UnitType = HousingType.LowVilla },
             new BuildingKind { Id = "duplex", Name = "Duplex", Size = 200, WorksPrice = 70000000, WorksDays = 6, Units = 1, UnitType = HousingType.Duplex },
             new BuildingKind { Id = "triplex", Name = "Triplex", Size = 400, WorksPrice = 110000000, WorksDays = 7, Units = 1, UnitType = HousingType.Triplex },
-            new BuildingKind { Id = "immeuble2", Name = "Immeuble de 2 étages", Size = 400, WorksPrice = 120000000, WorksDays = 7, Units = 12, UnitType = HousingType.TwoRooms, Models = new[] { "immeuble_rue_0", "immeuble_rue_1", "immeuble_rue_2" } },
-            new BuildingKind { Id = "immeuble4", Name = "Immeuble de 4 étages", Size = 600, WorksPrice = 290000000, WorksDays = 10, Units = 24, UnitType = HousingType.TwoRooms, Models = new[] { "immeuble_balcons_0", "immeuble_balcons_1", "immeuble_balcons_2", "immeuble_balcons_3" } },
+            new BuildingKind { Id = "immeuble2", Name = "Immeuble de 2 étages", Size = 400, WorksPrice = 120000000, WorksDays = 7, Units = 12, UnitType = HousingType.TwoRooms, Models = new[] { "immeuble_balcons_0", "immeuble_balcons_1", "immeuble_balcons_2", "immeuble_balcons_3" } },
+            new BuildingKind { Id = "immeuble4", Name = "Immeuble de 4 étages", Size = 600, WorksPrice = 290000000, WorksDays = 10, Units = 24, UnitType = HousingType.TwoRooms, Models = new[] { "immeuble_rue_0", "immeuble_rue_1", "immeuble_rue_2" } },
             new BuildingKind { Id = "grand", Name = "Grand immeuble", Size = 1000, WorksPrice = 620000000, WorksDays = 14, Units = 48, UnitType = HousingType.TwoRooms, Models = new[] { "residence_0", "residence_1" } },
             new BuildingKind { Id = "hotel", Name = "Hôtel", Size = 1000, WorksPrice = 500000000, WorksDays = 14, Units = 40, UnitType = HousingType.Studio, IsHotel = true, Models = new[] { "hotel" } },
         };
@@ -55,6 +55,12 @@ namespace SimsBabi.Core.Online
         public const int Limit = 5;
         public static readonly int[] Sizes = { 200, 400, 600, 1000 };
 
+        /// <summary>Un mois des biens dure quatre jours réels (décidé par le créateur) ; loyers et salaires y tombent par petites parts, une par jour réel. En jours de jeu.</summary>
+        public const int DaysPerMonth = 96, DaysPerPaidDay = 24;
+
+        /// <summary>Jours de jeu entre deux arrivées possibles d'un habitant du jeu dans un même bien.</summary>
+        public const int DaysPerArrival = 2;
+
         /// <summary>Un bien plein rembourse son prix en 48 mois de jeu, avant l'entretien.</summary>
         public const int PaybackMonths = 48;
 
@@ -75,7 +81,7 @@ namespace SimsBabi.Core.Online
         public const int WearPerMonth = 5, RepairPerPoint = 5, WorstForTenants = 40;
 
         /// <summary>Un hôtel est conseillé pour 70 % de chambres prises.</summary>
-        public const int UsualGuests = 70, MaxNights = Estate.MaxNights;
+        public const int NightsPerMonth = 7, UsualGuests = 70, MaxNights = Estate.MaxNights;
 
         /// <summary>Loyers non retirés gardés au plus, en mois de jeu : le compte n'est pas un coffre sans fin.</summary>
         public const int TillMonths = 6;
@@ -93,12 +99,26 @@ namespace SimsBabi.Core.Online
         /// <summary>Loyer conseillé d'un logement par mois de jeu, au millier de francs.</summary>
         public static int UsualRent(string communeId, BuildingKind kind) => (int)(Value(communeId, kind) / PaybackMonths / kind.Units / 1000) * 1000;
 
-        /// <summary>Prix conseillé d'une nuit d'hôtel, aux 500 francs.</summary>
+        /// <summary>Prix conseillé d'une nuit d'hôtel, aux 500 francs. Un mois rapporte sept nuits, versées en quatre parts.</summary>
         public static int UsualNight(string communeId, BuildingKind kind) =>
-            (int)(Value(communeId, kind) * 100 / PaybackMonths / GameClock.DaysPerMonth / kind.Units / UsualGuests / 500) * 500;
+            (int)(Value(communeId, kind) * 100 / PaybackMonths / NightsPerMonth / kind.Units / UsualGuests / 500) * 500;
 
         /// <summary>Terrain et construction.</summary>
         public static long Value(string communeId, BuildingKind kind) => (long)LandPrice(communeId, kind.Size) + kind.WorksPrice;
+
+        /// <summary>
+        /// Tous les DaysPerArrival jours, la chance qu'un habitant du jeu prenne un logement libre ; puis, chaque mois, celle qu'il s'en aille. Selon le loyer, en pour cent du conseillé.
+        /// Réglées pour qu'un bien entretenu, au loyer conseillé, rembourse son prix en 48 à 60 mois ; trop cher, un grand immeuble reste à moitié vide.
+        /// </summary>
+        public static double ArrivalChance(int askPercent)
+        {
+            double left = 1 - Math.Max(0, askPercent - 100) / (double)(MostForGame - 100);
+            return askPercent > MostForGame ? 0 : 0.1 + 0.85 * left * left;
+        }
+        public static double LeaveChance(int rentPercent) => 0.015 + 0.335 * Math.Max(0, Math.Min(rentPercent, MostForGame) - 100) / (MostForGame - 100);
+
+        /// <summary>Toutes les nuits d'un joueur, avec la remise des longs séjours.</summary>
+        public static int StayPrice(int night, int nights) => night * nights / 100 * (100 - Estate.Discount(nights));
         public static bool IsAskAllowed(int asked, int usual) => asked >= (long)usual * MinAsk / 100 && asked <= (long)usual * MaxAsk / 100;
 
         // ---------------------------------------------------------------- Hôtel
@@ -119,8 +139,8 @@ namespace SimsBabi.Core.Online
             return Math.Max(1, Math.Min(5, (int)points));
         }
 
-        /// <summary>Chambres prises chaque nuit par les clients du jeu, en pour cent.</summary>
-        public static int Guests(int stars, int askPercent) => Math.Max(0, Math.Min(95, 55 + 10 * (stars - 2) - (askPercent - 100) / 2));
+        /// <summary>Chambres prises chaque nuit par les clients du jeu, en pour cent. Un prix trop haut les fait fuir plus vite qu'un petit prix ne les attire.</summary>
+        public static int Guests(int stars, int askPercent) => Math.Max(0, Math.Min(95, 62 + 10 * (stars - 2) - (askPercent > 100 ? (askPercent - 100) * 7 / 10 : (askPercent - 100) / 2)));
     }
 
     /// <summary>Un logement d'un immeuble. Sans locataire, Name est vide.</summary>
@@ -192,6 +212,18 @@ namespace SimsBabi.Core.Online
         public BuildStage NextStage => IsFinished ? BuildStage.Finished : Stage + 1;
         public int NextPrice => Kind == null || IsFinished ? 0 : Kind.StagePrice(NextStage);
         public int UsualAsk => Kind == null ? 0 : Kind.IsHotel ? Realty.UsualNight(CommuneId, Kind) : Realty.UsualRent(CommuneId, Kind);
+
+        /// <summary>Ce que ce bien a coûté à bâtir jusqu'ici : terrain, étapes payées et équipement. L'agence ne compte jamais plus.</summary>
+        public int Cost
+        {
+            get
+            {
+                long total = Realty.LandPrice(CommuneId, Size);
+                for (BuildStage stage = BuildStage.Foundations; Kind != null && stage <= (IsBuilding ? NextStage : Stage); stage++) total += Kind.StagePrice(stage);
+                if (Kind != null && Kind.IsHotel) total += Level * (Kind.WorksPrice * (long)Realty.LevelPercent / 100);
+                return (int)Math.Min(int.MaxValue, total);
+            }
+        }
         public int Resale => (int)(Paid * (long)Realty.ResalePercent / 100 * (50 + Condition / 2) / 100);
         public int RepairPrice => Kind == null || !IsFinished ? 0 : (int)(Realty.Value(CommuneId, Kind) * Realty.RepairPerPoint / 10000) * (100 - Condition);
         public int LevelPrice => Kind == null || !Kind.IsHotel || Level >= Realty.Levels.Length - 1 ? 0 : (int)(Kind.WorksPrice * (long)Realty.LevelPercent / 100);

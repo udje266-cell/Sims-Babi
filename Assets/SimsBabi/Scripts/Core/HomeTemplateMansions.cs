@@ -68,6 +68,12 @@ namespace SimsBabi.Core
                 PutBathroom(world, level);
                 if (isFurnished) FurnishLevel(world, level, fitting == Fitting.Residence);
             }
+            // Louée par un joueur : un lit et de quoi cuisiner, comme dans toute location.
+            if (fitting == Fitting.Rental)
+            {
+                Put(world, style.Pick(world, "king_bed", 0, out int shade), 13, 7, 0, true, 0, shade);
+                Put(world, style.Pick(world, "pro_range", 0, out shade), 5, 9, 1, true, 0, shade);
+            }
             foreach (HomeParts pool in new[] { HomeParts.Pool, HomeParts.SmallPool })
                 if (Mansions.Has(parts, pool))
                 {
