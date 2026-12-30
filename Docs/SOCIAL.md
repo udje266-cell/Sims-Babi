@@ -1,6 +1,6 @@
 # Système social central
 
-Plan validé par le créateur le 30 décembre 2026. Les étapes 1 à 3 sont validées, la 4 attend un avis ; les suivantes ne sont pas commencées.
+Plan validé par le créateur le 30 décembre 2026. Les étapes 1 à 4 sont validées ; les suivantes ne sont pas commencées.
 
 ## Ce qui existe
 
@@ -48,7 +48,7 @@ Chacune se termine par ses tests, refus compris, et des captures.
 1. **Annuaire et recherche** (faite, protocole 36) : code public, recherche par nom et par code, limites, blocages. Voir plus bas.
 2. **Fiches et confidentialité** (faite, protocole 37 ; voir plus bas) : profil, avatar, états en ligne, absent, hors ligne, réglages.
 3. **Demandes d'amitié** (faite, protocole 38 ; voir plus bas) : reçues et envoyées, annuler, refuser, limites, notifications gardées pour un joueur absent.
-4. **Écran social** (fait, protocole 39, à valider ; voir plus bas) : barre de recherche, résultats, fiches, amis, demandes. Les messages restent dans le téléphone, à la demande du créateur. `DoorPanel`, l'ancien `FriendsPanel`, garde la porte et le compte.
+4. **Écran social** (fait, protocole 39, validé ; voir plus bas) : barre de recherche, résultats, fiches, amis, demandes. Les messages restent dans le téléphone, à la demande du créateur. `DoorPanel`, l'ancien `FriendsPanel`, garde la porte et le compte.
 5. **Activités** : inviter, donner rendez-vous dans un lieu de la ville, rejoindre.
 6. **Montée en charge** : essai avec 100 000 comptes fictifs, puis PostgreSQL quand l'hébergement sera choisi.
 
