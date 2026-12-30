@@ -71,7 +71,7 @@ namespace SimsBabi.Server
             || kind == ActionKind.EndFlat || kind == ActionKind.ChooseTraits || kind == ActionKind.SetAutonomy || kind == ActionKind.ChooseDream || kind == ActionKind.TakePerk
             || kind == ActionKind.TellBirth || kind == ActionKind.BreakUp || kind == ActionKind.LeaveLove || kind == ActionKind.CloseCourt
             || kind == ActionKind.SearchPlayers || kind == ActionKind.SetFindable
-            || kind == ActionKind.SetPrivacy || kind == ActionKind.SeePlayer || kind == ActionKind.SeeFriends
+            || kind == ActionKind.SetPrivacy || kind == ActionKind.SeePlayer || kind == ActionKind.SeeFriends || kind == ActionKind.AskProperties || kind == ActionKind.LeaveUnit
             || kind == ActionKind.AnswerInvite || kind == ActionKind.AnswerMeetup || kind == ActionKind.CancelMeetup
             || kind == ActionKind.RateHelp || kind == ActionKind.CallHelp || kind == ActionKind.CancelHelp || kind == ActionKind.AnswerAsked;
 

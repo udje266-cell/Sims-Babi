@@ -73,6 +73,7 @@ namespace SimsBabi.Server
                 && StreetMap.Distance(PlaceOf(player.Walk), Plots.Of(StreetMap.Of(lot.Area.Id))[lot.Number - 1].Door) <= SignMeters;
             if (!isThere && (!world.Phone.HasSim || !world.Phone.UseApp())) return;
             if (lots.ContainsKey(lot.Id) || lot.Block > SalesOf(lot.Area).Blocks) player.Notify("Trop tard : cette adresse n'est plus à vendre.");
+            else if ((lot.IsLand ? !world.HasSite : !OwnsHome(world)) && WhyTooMany(player.Account) is { } tooMany) player.Notify(tooMany + ".");
             else
             {
                 Commune commune = lot.Area.Parent;

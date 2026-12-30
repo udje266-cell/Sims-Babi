@@ -126,6 +126,14 @@ namespace SimsBabi.Server
         public List<TaxDue> Taxes { get; set; } = new List<TaxDue>();
         public int TaxNumber { get; set; }
 
+        /// <summary>Ce qu'il a payé et que le registre des biens n'a pas encore écrit ; puis le dernier ordre donné et le dernier versement reçu (voir PropertyState).</summary>
+        public List<PropertyOrder> Orders { get; set; } = new List<PropertyOrder>();
+        public long LastOrder { get; set; }
+        public long PaidOut { get; set; }
+
+        /// <summary>L'hôtel d'un joueur qu'il vient de quitter et peut encore noter, ou vide.</summary>
+        public string ToRate { get; set; } = "";
+
         /// <summary>Partie en mémoire pendant que le joueur est connecté.</summary>
         internal World World;
     }
@@ -165,5 +173,9 @@ namespace SimsBabi.Server
         /// <summary>L'état des mairies de cette ville, en JSON, ou null la première fois.</summary>
         string LoadCivic() => null;
         void SaveCivic(string json) { }
+
+        /// <summary>Le registre des biens de cette ville, en JSON, ou null la première fois.</summary>
+        string LoadProperties() => null;
+        void SaveProperties(string json) { }
     }
 }

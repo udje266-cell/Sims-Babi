@@ -88,16 +88,16 @@ namespace SimsBabi.Server
             for (int i = 0; i < count; i++)
             {
                 int estate = common + (first + i) % count;
-                if (!instance.Houses.ContainsKey(estate) && !plots[estate].Covers.Any(instance.Shops.ContainsKey)) return estate;
+                if (!instance.Houses.ContainsKey(estate) && !instance.Buildings.ContainsKey(estate) && !plots[estate].Covers.Any(instance.Shops.ContainsKey)) return estate;
             }
             return -1;
         }
 
-        /// <summary>Vrai si une maison de luxe occupe déjà cette place.</summary>
+        /// <summary>Vrai si une maison de luxe ou un immeuble occupe déjà cette place.</summary>
         static bool IsCovered(Instance instance, StreetMap street, int plot)
         {
             int estate = Plots.Of(street)[plot].CoveredBy;
-            return estate >= 0 && instance.Houses.ContainsKey(estate);
+            return estate >= 0 && (instance.Houses.ContainsKey(estate) || instance.Buildings.ContainsKey(estate));
         }
 
         void HideHouse(Player player)

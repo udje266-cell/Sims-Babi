@@ -476,7 +476,7 @@ namespace SimsBabi.Core
 
         /// <summary>Raison qui empêche de louer ailleurs, ou null.</summary>
         public string WhyCannotMove => IsStaying ? "Termine d'abord ton séjour en résidence."
-            : IsOwner ? "Ton logement est à toi. Vends-le d'abord dans UrImmobilier." : null;
+            : IsOwner && !LivesInProperty ? "Ton logement est à toi. Vends-le d'abord dans UrImmobilier." : null;
 
         /// <summary>Ce qu'il faut verser à l'entrée ; un propriétaire demande un mois de plus à qui a un casier.</summary>
         public int EntryCost(Commune commune, HousingType type) => commune.EntryCost(type) + (Law.RecordDaysLeft > 0 ? commune.Rent(type) : 0);
@@ -524,6 +524,7 @@ namespace SimsBabi.Core
             if (!HasHome) return;
             bool wasInDeal = isInDeal;
             isInDeal = true;
+            ForgetProperty();
             if (IsStaying) LoseMainHome();
             else
             {
@@ -548,6 +549,21 @@ namespace SimsBabi.Core
         internal void LeaveTown()
         {
             long back = 0;
+            StayProperty = "";
+            if (IsTenant)
+            {
+                // Son bail se ferme. L'agence prend la suite là où elle loue ; ailleurs, un parent l'héberge.
+                if (!MainCommune.Offers(MainHousing)) EndLease("Ton bail est fini.");
+                else
+                {
+                    int owed = Math.Min(Math.Min(Deposit, Debt), OwedRent);
+                    ForgetProperty();
+                    Deposit -= owed;
+                    Debt -= owed;
+                    UnpaidMonths = 0;
+                    Rent = MainCommune.Rent(MainHousing);
+                }
+            }
             if (HasSite)
             {
                 back += Works.Spent(SiteCommune, SiteHousing, IsBuilding ? NextStage : SiteStage);
@@ -564,6 +580,7 @@ namespace SimsBabi.Core
                 back -= settled;
                 Debt -= settled;
                 if (Debt == 0) UnpaidMonths = 0;
+                ForgetProperty();
                 IsOwner = false;
                 HomePrice = Deposit = 0;
                 HomeLot = null;
@@ -665,8 +682,11 @@ namespace SimsBabi.Core
             // En l'absence du joueur, la dette s'arrête à la limite : l'expulsion attend son retour.
             if (!isOnline && UnpaidMonths >= MaxUnpaidMonths) due = Debt;
             else due -= Household.Collect(isOnline);
-            if (TryPay(due, "Loyer et factures"))
+            // Ce que reçoit le joueur qui loue ce logement, retards compris.
+            int owed = IsTenant ? OwedRent + Rent : 0;
+            if (owed > 0 ? TryPayLease(due, owed) : TryPay(due, "Loyer et factures"))
             {
+                if (owed > 0) OnRentPaid?.Invoke(HomeProperty, owed);
                 if (Rent > 0)
                 {
                     MonthsPaid++;
@@ -677,11 +697,17 @@ namespace SimsBabi.Core
             }
             else
             {
-                Debt = due;
-                UnpaidMonths = Math.Min(UnpaidMonths + 1, MaxUnpaidMonths);
-                Notify(!IsOwner ? $"Impayé : {due} F. Le propriétaire s'impatiente."
+                // La caution paie d'abord : le mois qu'elle couvre n'est pas un impayé pour le propriétaire.
+                int covered = Math.Min(Deposit, IsTenant ? Rent : 0);
+                Deposit -= covered;
+                Debt = due - covered;
+                if (covered > 0) OnRentPaid?.Invoke(HomeProperty, covered);
+                if (covered == 0 || covered < Rent) UnpaidMonths = Math.Min(UnpaidMonths + 1, MaxUnpaidMonths);
+                Notify(covered > 0 ? $"Loyer impayé : {Francs.Of(covered)} pris sur ta caution. Il t'en reste {Francs.Of(Deposit)}." : owed > 0 && due <= Funds ? "Ton propriétaire refuse l'argent sans origine connue : loyer impayé." : !IsOwner ? $"Impayé : {due} F. Le propriétaire s'impatiente."
                     : IsPowerCutForDebt ? $"Impayé : {due} F. Le courant est coupé jusqu'au paiement." : $"Impayé : {due} F. Le mois prochain, le courant sera coupé.");
             }
+
+            if (IsTenant) OnLeaseChanged?.Invoke();
 
             Garage.CloseMonth(isOnline);
             UpdateTontine();
@@ -689,7 +715,9 @@ namespace SimsBabi.Core
             // En dernier : l'hôpital ne doit faire manquer ni le loyer ni la tontine.
             Hospital.CloseMonth();
 
-            if (isOnline && !IsOwner && UnpaidMonths >= MaxUnpaidMonths)
+            // Même en son absence : un joueur attend ce loyer. Il garde un toit.
+            if (IsTenant && UnpaidMonths >= MaxUnpaidMonths) EndLease("Deux mois impayés : ton bail est fini.");
+            else if (isOnline && !IsOwner && UnpaidMonths >= MaxUnpaidMonths)
             {
                 LeaveHome();
                 Notify(IsStaying ? "Le propriétaire a repris ton logement. Tu gardes ta résidence jusqu'à la fin du séjour." : "Le propriétaire a repris le logement. Il faut en trouver un autre.");
@@ -1486,6 +1514,8 @@ namespace SimsBabi.Core
             data.homePrice = HomePrice;
             data.homeLot = HomeLot?.Id ?? "";
             data.stayUntil = StayUntil;
+            data.homeProperty = HomeProperty;
+            data.stayProperty = StayProperty;
             data.main = main;
             SaveSite(data);
             data.extension = (int)Extension;
@@ -1548,6 +1578,8 @@ namespace SimsBabi.Core
             HomePrice = data.homePrice;
             HomeLot = Lot.Parse(City, data.homeLot);
             StayUntil = data.stayUntil;
+            HomeProperty = data.homeProperty ?? "";
+            StayProperty = data.stayProperty ?? "";
             main = data.main;
             ShowSite(data);
             Extension = (HomeParts)data.extension;

@@ -219,6 +219,7 @@ namespace SimsBabi.Core
         public string WhyCannotExtend(ExtensionOffer extension)
         {
             if (!IsOwner || !Mansions.IsMansion(MainHousing)) return "Il faut d'abord une maison de luxe à toi";
+            if (LivesInProperty) return "Pas dans une maison de tes biens";
             if (Law.IsJailed) return "Pas depuis la prison";
             if (IsStaying) return "Termine d'abord ton séjour en résidence";
             if (Extension != HomeParts.None) return "Travaux déjà en cours";

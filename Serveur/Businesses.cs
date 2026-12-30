@@ -89,9 +89,10 @@ namespace SimsBabi.Server
 
         static bool HasShop(Instance street, Player owner, string kindId) => street.Shops.Values.Any(shop => shop.Owner == owner && shop.KindId == kindId);
 
-        void PlaceShop(Player player, Business business)
+        /// <param name="street">Sa rue, s'il n'y est plus.</param>
+        void PlaceShop(Player player, Business business, Instance street = null)
         {
-            Instance street = player.Instance;
+            street ??= player.Instance;
             StreetMap map = StreetMap.Of(business.communeId);
             int count = Plots.CommonCount(map), first = Plots.FavoriteOf(map, player.Account.Id + business.kindId), taken = -1;
             for (int i = 0; i < count; i++)

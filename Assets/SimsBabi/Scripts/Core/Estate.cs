@@ -123,7 +123,7 @@ namespace SimsBabi.Core
             if (lot != null ? !commune.Offers(type) : !Estate.Sells(commune, type)) return "Rien à vendre ici";
             Mansion mansion = lot == null ? Mansions.Find(commune, type) : null;
             if (mansion != null && !IsUnlocked(mansion)) return $"Se débloque à {Francs.Of(mansion.UnlockAt)} sur La Vague";
-            if (IsOwner && (lot != null ? lot.Equals(HomeLot) : HomeLot == null && Commune == commune && Housing == type)) return "Tu as déjà ce logement";
+            if (IsOwner && !LivesInProperty && (lot != null ? lot.Equals(HomeLot) : HomeLot == null && Commune == commune && Housing == type)) return "Tu as déjà ce logement";
             if (IsOwner && Debt > 0) return "Paie d'abord tes factures en retard";
             long missing = Estate.Price(commune, type, isFurnished) - BuyingBudget;
             if (missing <= 0) return null;
@@ -156,6 +156,11 @@ namespace SimsBabi.Core
         public bool SellHome()
         {
             if (!IsOwner || IsStaying || Law.IsJailed) return false;
+            if (LivesInProperty)
+            {
+                Notify("Cette maison est dans tes biens : déménage d'abord, puis vends-la là-bas.");
+                return false;
+            }
             int resale = HomeResale;
             LeaveHome();
             Notify($"Logement vendu : {Francs.Of(resale)}. Il faut en trouver un autre.");
@@ -175,12 +180,18 @@ namespace SimsBabi.Core
         public bool PayDebt()
         {
             if (Debt == 0) return false;
-            if (!TryPay(Debt, "Factures en retard"))
+            int owed = OwedRent;
+            if (owed > 0 ? !TryPayLease(Debt, owed) : !TryPay(Debt, "Factures en retard"))
             {
-                Notify($"Il te faut {Francs.Of(Debt)}.");
+                Notify(Debt <= Funds ? "Ton propriétaire refuse l'argent sans origine connue." : $"Il te faut {Francs.Of(Debt)}.");
                 return false;
             }
             Debt = UnpaidMonths = 0;
+            if (owed > 0)
+            {
+                OnRentPaid?.Invoke(HomeProperty, owed);
+                OnLeaseChanged?.Invoke();
+            }
             Notify("Tes factures sont à jour.");
             return true;
         }
@@ -207,19 +218,25 @@ namespace SimsBabi.Core
                 return false;
             }
             TryPay(Estate.StayPrice(commune, type, nights), $"Résidence, {commune.Name}");
-            SaveData place = Save();
-            main = new SaveData.Place
-            {
-                communeId = place.communeId, housing = place.housing, bill = UtilityBill, furniture = place.furniture, walls = place.walls, floors = place.floors, roof = place.roof, stairs = place.stairs, lift = place.lift,
-                parts = place.homeParts, lowestLevel = place.lowestLevel, highestLevel = place.highestLevel
-            };
+            StartStay(commune, type, nights);
+            Notify($"Bon séjour à {commune.Name} ! Ton logement et tes affaires t'attendent.");
+            return true;
+        }
+
+        void StartStay(Commune commune, HousingType type, int nights)
+        {
+            main = PlaceOf(Save(), UtilityBill);
             EmptyRooms();
             Settle(commune, type, Fitting.Residence);
             StayUntil = Clock.TotalMinutes + nights * Estate.MinutesPerNight;
             isReminded = false;
-            Notify($"Bon séjour à {commune.Name} ! Ton logement et tes affaires t'attendent.");
-            return true;
         }
+
+        static SaveData.Place PlaceOf(SaveData place, int bill) => new SaveData.Place
+        {
+            communeId = place.communeId, housing = place.housing, bill = bill, furniture = place.furniture, walls = place.walls, floors = place.floors, roof = place.roof, stairs = place.stairs, lift = place.lift,
+            parts = place.homeParts, lowestLevel = place.lowestLevel, highestLevel = place.highestLevel
+        };
 
         /// <summary>Le prix d'une nuit de plus dans la résidence actuelle.</summary>
         public int ExtraNightPrice => IsStaying ? Estate.NightPrice(Commune, Housing) : 0;
@@ -227,6 +244,11 @@ namespace SimsBabi.Core
         public bool ExtendStay()
         {
             if (!IsStaying || Law.IsJailed) return false;
+            if (StayProperty.Length > 0)
+            {
+                Notify("À l'hôtel, on réserve de nouveau à la fin du séjour.");
+                return false;
+            }
             if (StayUntil + Estate.MinutesPerNight - Clock.TotalMinutes > Estate.MaxNights * Estate.MinutesPerNight)
             {
                 Notify($"{Estate.MaxNights} nuits au plus.");
@@ -253,13 +275,14 @@ namespace SimsBabi.Core
             }
             if (isReminded || StayUntil - Clock.TotalMinutes > Estate.ReminderMinutes) return;
             isReminded = true;
-            Notify("Ton séjour se termine dans quatre heures de jeu. Tu peux le prolonger dans UrImmobilier.");
+            Notify("Ton séjour se termine dans quatre heures de jeu." + (StayProperty.Length > 0 ? "" : " Tu peux le prolonger dans UrImmobilier."));
         }
 
         /// <summary>Retour au vrai logement, comme il a été laissé. Une fin avant l'heure n'est pas remboursée.</summary>
         public void EndStay()
         {
             if (!IsStaying) return;
+            LeaveHotel();
             EmptyRooms();
             Player.Teleport(HomeTemplate.Entrance);
             StayUntil = 0;

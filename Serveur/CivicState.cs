@@ -26,6 +26,9 @@ namespace SimsBabi.Server
         public int Number { get; set; }
         public string CommuneId { get; set; } = "";
         public int Amount { get; set; }
+
+        /// <summary>Sa ligne dans le budget ; vide pour la taxe des commerces.</summary>
+        public string Text { get; set; } = "";
     }
 
     public sealed class Runner
@@ -418,7 +421,7 @@ namespace SimsBabi.Server
                 {
                     if (due.Number <= CivicNow.TaxesSeen.GetValueOrDefault(id)) continue;
                     CivicNow.TaxesSeen[id] = due.Number;
-                    if (HallOf(due.CommuneId) is { } hall) Move(hall, TaxText, due.Amount);
+                    if (HallOf(due.CommuneId) is { } hall) Move(hall, due.Text.Length > 0 ? due.Text : TaxText, due.Amount);
                 }
                 paid.Add(account);
             }
