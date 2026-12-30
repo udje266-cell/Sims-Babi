@@ -36,7 +36,8 @@ namespace SimsBabi.Game
                 wasFriend = !wasFriend;
                 client.Do(ActionKind.SeePlayer, selectedId);
             }
-            Refresh(ref sideKey, $"{section} {selectedId} {client.FriendsVersion} {client.FoundVersion} {client.DetailsVersion} {pending} {cancelId}", side, section == Section.Privacy ? BuildBlocked : (Action)BuildProfile);
+            Refresh(ref sideKey, $"{section} {selectedId} {client.FriendsVersion} {client.FoundVersion} {client.DetailsVersion} {pending} {cancelId} {OutingsKey}", side,
+                section == Section.Privacy ? BuildBlocked : section == Section.Outings && selectedId == null ? BuildOutingSide : (Action)BuildProfile);
         }
 
         void AddRule() => AddLine(side, new Rect(0f, 0f, 2f, Height));
@@ -143,7 +144,13 @@ namespace SimsBabi.Game
                     Close();
                     greet(friend);
                 });
-                else if (friend.IsHere && friend.SharesPlace) Act(high, 0, 1, "Rejoindre", Ui.Accent, null, () => Leave(ActionKind.JoinFriend, id));
+                else if (friend.IsHere)
+                {
+                    // En prison ou hors ligne, on ne peut qu'attendre : un rendez-vous, plus bas.
+                    if (friend.SharesPlace) Act(high, 0, 2, "Rejoindre", Ui.Accent, null, () => Leave(ActionKind.JoinFriend, id));
+                    Act(high, friend.SharesPlace ? 1 : 0, friend.SharesPlace ? 2 : 1, "Inviter ici", friend.SharesPlace ? Ui.Card : Ui.Accent, null, () => client.Do(ActionKind.InviteFriend, id));
+                }
+                else Act(high, 0, 1, "Donner rendez-vous", Ui.Accent, "horloge", () => StartPlan(id));
                 return;
             }
             if (friend != null)

@@ -197,6 +197,11 @@ namespace SimsBabi.Core.Online
         public IReadOnlyList<PlayerNote> Sent { get; private set; } = Array.Empty<PlayerNote>();
         public IReadOnlyList<PlayerNote> Accepted { get; private set; } = Array.Empty<PlayerNote>();
 
+        /// <summary>Amis qui attendent ce joueur maintenant, et rendez-vous à venir, du plus proche au plus lointain. Changent OutingsVersion.</summary>
+        public IReadOnlyList<Invite> Invites { get; private set; } = Array.Empty<Invite>();
+        public IReadOnlyList<Meetup> Meetups { get; private set; } = Array.Empty<Meetup>();
+        public int OutingsVersion { get; private set; }
+
         public bool HasAsked(string id)
         {
             foreach (PlayerNote note in Sent)
@@ -654,6 +659,15 @@ namespace SimsBabi.Core.Online
                     foreach (FoundPlayer one in Found) one.IsAsked = HasAsked(one.Id);
                     Profile.IsAsked = HasAsked(Profile.Id);
                     FriendsVersion++;
+                    break;
+                case ServerMessage.Outings:
+                    var invites = new List<Invite>();
+                    for (int count = packet.Byte(); count > 0; count--) invites.Add(Invite.Read(packet));
+                    var meetups = new List<Meetup>();
+                    for (int count = packet.Byte(); count > 0; count--) meetups.Add(Meetup.Read(packet));
+                    Invites = invites;
+                    Meetups = meetups;
+                    OutingsVersion++;
                     break;
                 case ServerMessage.Card:
                     MyCode = packet.Text();

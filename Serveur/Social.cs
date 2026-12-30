@@ -29,6 +29,7 @@ namespace SimsBabi.Server
                 store.Save(account);
             }
             LoadRequests();
+            LoadMeetups();
         }
 
         void List(Account account)
@@ -39,6 +40,7 @@ namespace SimsBabi.Server
 
         bool ApplySocial(Player player, ClientAction action)
         {
+            if (ApplyOuting(player, action)) return true;
             switch (action.Kind)
             {
                 case ActionKind.SearchPlayers: SearchPlayers(player, action.Text); return true;
@@ -218,7 +220,11 @@ namespace SimsBabi.Server
         {
             FriendState state = StateFor(me, other);
             if (other.ShowsPlaceTo == Audience.Nobody || state != FriendState.Online && state != FriendState.Away) return "";
-            Player friend = players[other.Id];
+            return WhereIs(players[other.Id]);
+        }
+
+        static string WhereIs(Player friend)
+        {
             if (friend.Host != null) return "en visite";
             if (friend.Instance == null) return "à la maison";
             // Une boutique est dans une galerie, qui est dans un quartier.

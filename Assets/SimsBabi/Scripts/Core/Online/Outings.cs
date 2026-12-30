@@ -1,0 +1,80 @@
+using System;
+using System.Collections.Generic;
+
+namespace SimsBabi.Core.Online
+{
+    /// <summary>Un ami qui propose de le retrouver tout de suite.</summary>
+    public sealed class Invite
+    {
+        public const int Minutes = 10;
+
+        public string Id, Name, Place;
+        public PlayerLook Look;
+
+        /// <summary>Heure du serveur où l'invitation tombe, en millisecondes.</summary>
+        public long Until;
+
+        public void Write(PacketWriter packet) => packet.Add(Id).Add(Name).Add(Look).Add(Place).Add(Until);
+
+        public static Invite Read(PacketReader packet) =>
+            new Invite { Id = packet.Text(), Name = packet.Text(), Look = packet.Look(), Place = packet.Text(), Until = packet.Long() };
+    }
+
+    public enum MeetupAnswer : byte { Waiting, Yes, No }
+
+    public sealed class MeetupGuest
+    {
+        public string Id, Name;
+        public MeetupAnswer Answer;
+    }
+
+    /// <summary>Un rendez-vous dans un lieu de la ville, tel que ce joueur le voit. L'heure est une vraie heure, pas celle du jeu.</summary>
+    public sealed class Meetup
+    {
+        public const int MaxGuests = 10, MaxHosted = 3, ReminderMinutes = 5, OpenMinutes = 30;
+
+        /// <summary>Quand se retrouver, en minutes réelles.</summary>
+        public static readonly int[] Delays = { 15, 30, 60, 120, 180, 1440 };
+
+        /// <summary>On y passe en voiture, on ne s'y retrouve pas.</summary>
+        static readonly HashSet<string> Crossings = new HashSet<string> { "Tunnel", "Pont de l'autoroute", "Péage du 3e pont", "Les deux ponts", "Sous le viaduc" };
+
+        public string Id = "", HostId = "", HostName = "", CommuneId = "", Place = "";
+        public PlayerLook HostLook;
+        public long At;
+        public MeetupAnswer Mine;
+        public List<MeetupGuest> Guests = new List<MeetupGuest>();
+
+        /// <summary>Quelqu'un d'autre vient : sans cela, on ne s'y rend pas gratuitement.</summary>
+        public bool IsOn;
+
+        public bool IsOpen(long now) => IsOpen(At, now);
+        public static bool IsOpen(long at, long now) => now >= at - ReminderMinutes * 60000L && now < at + OpenMinutes * 60000L;
+
+        /// <summary>Les lieux d'une commune où l'on peut se retrouver : ni commissariat, ni prison.</summary>
+        public static List<StreetPlace> PlacesOf(string communeId)
+        {
+            var places = new List<StreetPlace>();
+            foreach (StreetPlace place in StreetMap.Of(communeId).Places)
+                if ((place.Use == PlaceUse.None || place.Use == PlaceUse.EnterShop) && !Crossings.Contains(place.Name)) places.Add(place);
+            return places;
+        }
+
+        public void Write(PacketWriter packet)
+        {
+            packet.Add(Id).Add(HostId).Add(HostName).Add(HostLook).Add(CommuneId).Add(Place).Add(At).Add((byte)Mine).Add((byte)(IsOn ? 1 : 0)).Add((byte)Guests.Count);
+            foreach (MeetupGuest guest in Guests) packet.Add(guest.Id).Add(guest.Name).Add((byte)guest.Answer);
+        }
+
+        public static Meetup Read(PacketReader packet)
+        {
+            var meetup = new Meetup
+            {
+                Id = packet.Text(), HostId = packet.Text(), HostName = packet.Text(), HostLook = packet.Look(), CommuneId = packet.Text(), Place = packet.Text(), At = packet.Long(),
+                Mine = (MeetupAnswer)packet.Byte(), IsOn = packet.Byte() == 1
+            };
+            for (int count = packet.Byte(); count > 0; count--) meetup.Guests.Add(new MeetupGuest { Id = packet.Text(), Name = packet.Text(), Answer = (MeetupAnswer)packet.Byte() });
+            return meetup;
+        }
+    }
+}

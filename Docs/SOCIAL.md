@@ -1,6 +1,6 @@
 # Système social central
 
-Plan validé par le créateur le 30 décembre 2026. Les étapes 1 à 4 sont validées ; les suivantes ne sont pas commencées.
+Plan validé par le créateur le 30 décembre 2026. Les étapes 1 à 4 sont validées, la 5 est à valider, la 6 n'est pas commencée.
 
 ## Ce qui existe
 
@@ -49,7 +49,7 @@ Chacune se termine par ses tests, refus compris, et des captures.
 2. **Fiches et confidentialité** (faite, protocole 37 ; voir plus bas) : profil, avatar, états en ligne, absent, hors ligne, réglages.
 3. **Demandes d'amitié** (faite, protocole 38 ; voir plus bas) : reçues et envoyées, annuler, refuser, limites, notifications gardées pour un joueur absent.
 4. **Écran social** (fait, protocole 39, validé ; voir plus bas) : barre de recherche, résultats, fiches, amis, demandes. Les messages restent dans le téléphone, à la demande du créateur. `DoorPanel`, l'ancien `FriendsPanel`, garde la porte et le compte.
-5. **Activités** : inviter, donner rendez-vous dans un lieu de la ville, rejoindre.
+5. **Sorties** (faites, protocole 41, à valider ; voir plus bas) : inviter, donner rendez-vous dans un lieu de la ville, rejoindre.
 6. **Montée en charge** : essai avec 100 000 comptes fictifs, puis PostgreSQL quand l'hébergement sera choisi.
 
 Notifications sur un téléphone fermé : elles demandent un service extérieur, à décider plus tard.
@@ -99,6 +99,20 @@ Notifications sur un téléphone fermé : elles demandent un service extérieur,
 - Seuls les visages visibles sont photographiés. `RoundPhoto` les découpe en rond sans masque.
 - Un paquet de plus de 16 Ko coupait la connexion : le téléphone agrandit maintenant sa place. Test avec 200 amis sur un vrai réseau.
 - Sur tablette (largeur sous 1500), rubriques en icônes ; annuler ou relancer une demande se fait depuis la fiche.
+
+## Étape 5, en détail
+
+Réglages proposés, que le créateur peut changer. Code : `Serveur/Outings.cs`, `Core/Online/Outings.cs`, `SocialOutings.cs`, `OutingCard.cs`.
+
+- **Inviter ici**, sur la fiche d'un ami en ligne : il a 10 minutes pour répondre. L'invitation montre où l'on est à cet ami seul et pour cette fois, même si le lieu ou l'état est caché aux autres. Chez soi, la porte doit être ouverte aux amis. En visite, c'est à l'hôte d'inviter.
+- **Donner rendez-vous** : un lieu d'une commune (ni commissariat, ni prison, ni pont), dans 15 min, 30 min, 1 h, 2 h, 3 h ou demain, avec dix amis au plus. L'heure est réelle, pas celle du jeu.
+- L'ami absent l'apprend à sa connexion. Un rendez-vous survit à un redémarrage du serveur ; une invitation, non.
+- Rappel 5 minutes avant, puis à l'heure, seulement si quelqu'un d'autre vient.
+- **Y aller** : gratuit, de 5 minutes avant à 30 minutes après, si l'on a dit oui et qu'un autre aussi. Refusé en prison, en voiture, pendant une course ou une poursuite. On arrive dans la même rue que ceux qui y sont déjà, côte à côte.
+- Limites : 10 invitations par minute, une minute avant de relancer après un refus, 3 rendez-vous en cours et 10 par jour réel.
+- Ne plus être amis, ou bloquer, efface les invitations et retire des rendez-vous de l'autre. Deux invités dont l'un a bloqué l'autre ne se voient pas dans la liste.
+- Les invités d'un même rendez-vous voient le nom des autres invités, même sans être amis.
+- Carte en haut à gauche, à la maison comme dans la rue : un appui pour y aller. Rien au volant, ni sur le téléphone ou l'écran social.
 
 ## Décidé avec le plan
 

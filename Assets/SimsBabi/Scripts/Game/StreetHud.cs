@@ -304,7 +304,7 @@ namespace SimsBabi.Game
             bag.Tick();
             bool asked = Social.HasRequest;
             if (requestBadge.activeSelf != asked) requestBadge.SetActive(asked);
-            if (asked) requestCount.text = client.Received.Count > 0 ? client.Received.Count.ToString() : "!";
+            if (asked) requestCount.text = Social.RequestCount > 0 ? Social.RequestCount.ToString() : "!";
             if (unread.activeSelf != client.Unread > 0) unread.SetActive(client.Unread > 0);
         }
     }

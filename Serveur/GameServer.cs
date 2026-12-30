@@ -114,6 +114,8 @@ namespace SimsBabi.Server
             SendFriends(player);
             SendRequests(player);
             TellNews(player);
+            TellMeetups(player);
+            SendOutings(player);
             foreach (string friend in account.Friends) SendFriends(players.GetValueOrDefault(friend));
             return player;
         }
@@ -235,6 +237,7 @@ namespace SimsBabi.Server
             HideShops(player);
             player.Account.World.SetOutside(player.Account.World.Law.IsJailed);
             players.Remove(player.Account.Id);
+            ForgetInvites(player.Account.Id);
             Save(player.Account);
             player.Account.World = null;
             foreach (string friend in player.Account.Friends) SendFriends(players.GetValueOrDefault(friend));
@@ -684,6 +687,7 @@ namespace SimsBabi.Server
             RefuseFriend(me, id);
             if (player.Call != null && player.Call.Other(player).Account.Id == id) EndCall(player, "Appel terminé.");
             ForgetFlat(me, other);
+            ForgetOutings(me, other);
             if (me.Friends.Remove(id))
             {
                 EndVisits(player, id);
@@ -741,19 +745,20 @@ namespace SimsBabi.Server
             other.Send(Here(player));
         }
 
-        void JoinFriend(Player player, string id)
+        /// <param name="isInvited">L'ami a lui-même proposé de venir : son lieu et son état cachés ne comptent plus.</param>
+        void JoinFriend(Player player, string id, bool isInvited = false)
         {
             Player friend = players.GetValueOrDefault(id);
             // Un ami qui se dit hors ligne l'est pour tout le monde.
-            if (friend == null || !player.Account.Friends.Contains(id) || StateFor(player.Account, friend.Account) == FriendState.Offline) return;
-            if (friend.Account.ShowsPlaceTo == Audience.Nobody)
+            if (friend == null || !player.Account.Friends.Contains(id) || !isInvited && StateFor(player.Account, friend.Account) == FriendState.Offline) return;
+            if (!isInvited && friend.Account.ShowsPlaceTo == Audience.Nobody)
             {
                 player.Notify($"{friend.Account.Name} ne montre pas où il est.");
                 return;
             }
             if (friend.Instance == null)
             {
-                if (friend.Host == null) Visit(player, id);
+                if (friend.Host == null) Visit(player, id, isInvited);
                 else player.Notify($"{friend.Account.Name} est en visite chez quelqu'un.");
                 return;
             }
@@ -872,6 +877,7 @@ namespace SimsBabi.Server
             TickCircles();
             TickFlats();
             TickDesks(now);
+            TickOutings(now);
             foreach (Player player in players.Values.ToArray())
             {
                 SyncAway(player);

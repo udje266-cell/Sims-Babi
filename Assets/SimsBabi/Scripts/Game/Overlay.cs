@@ -15,6 +15,7 @@ namespace SimsBabi.Game
         readonly Queue<string> messages = new Queue<string>();
         readonly GameObject toast, offline, restart;
         readonly Text message, offlineText;
+        readonly OutingCard outing;
         float messageUntil;
 
         /// <param name="onRestart">Appelé quand le compte ne répond plus et que le joueur veut en changer.</param>
@@ -33,6 +34,7 @@ namespace SimsBabi.Game
             restart = Ui.Button(lost, new Rect(180f, 148f, 440f, 96f), "Revenir à l'accueil", Ui.Accent, onRestart, 30).gameObject;
             restart.SetActive(false);
             offline = lost.gameObject;
+            outing = new OutingCard(root, client);
             client.NoticeReceived += messages.Enqueue;
         }
 
@@ -44,6 +46,7 @@ namespace SimsBabi.Game
             if (!client.IsConnected) offlineText.text = client.Refusal ?? "Connexion à Abidjan…";
             if (restart.activeSelf != client.CanRestart) restart.SetActive(client.CanRestart);
 
+            outing.Tick();
             if (messages.Count > 0 && Time.unscaledTime > messageUntil - MessageSeconds + MessageMinimum)
             {
                 message.text = messages.Dequeue();

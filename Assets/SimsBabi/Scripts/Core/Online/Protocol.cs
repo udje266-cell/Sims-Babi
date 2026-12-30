@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 40;
+        public const int Version = 41;
         /// <summary>Code public d'un joueur : six signes sans voyelle ni signe qui se confond avec un autre, écrits « BABI-7K3M9Q ».</summary>
         public const string CodePrefix = "BABI-", CodeSigns = "23456789BCDFGHJKMNPQRSTVWXZ";
         public const int CodeLength = 6;
@@ -341,6 +341,12 @@ namespace SimsBabi.Core.Online
         CancelRequest, SeeRequests,
         /// <summary>L'écran social s'ouvre : visage et lieu de chaque ami.</summary>
         SeeFriends,
+        /// <summary>Invite Text à venir tout de suite là où l'on est ; puis répond à l'invitation de Text (Number = 1 pour venir).</summary>
+        InviteFriend, AnswerInvite,
+        /// <summary>Text = commune, lieu et amis séparés par « | » ; Number = minutes réelles d'ici là (Meetup.Delays).</summary>
+        PlanMeetup,
+        /// <summary>Text = rendez-vous. Number = 1 pour venir. Puis l'annuler, pour celui qui l'a proposé, et s'y rendre.</summary>
+        AnswerMeetup, CancelMeetup, GoToMeetup,
     }
 
     /// <summary>Un geste du corps. Les joueurs s'adressent les deux premiers ; les voisins rient ou se ferment.</summary>
@@ -381,7 +387,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Demandes d'amitié reçues, envoyées, puis acceptées par d'autres : trois listes de PlayerNote.</summary>
         Requests,
         /// <summary>Visage, lieu et dernier message de chaque ami, pour l'écran social et le téléphone.</summary>
-        FriendDetails }
+        FriendDetails,
+        /// <summary>Invitations reçues, puis rendez-vous à venir.</summary>
+        Outings }
 
     public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 

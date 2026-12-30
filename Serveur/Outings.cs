@@ -1,0 +1,378 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using SimsBabi.Core;
+using SimsBabi.Core.Online;
+
+namespace SimsBabi.Server
+{
+    /// <summary>Un rendez-vous, rangé dans le compte de celui qui le propose.</summary>
+    public sealed class PlannedMeetup
+    {
+        public string Id { get; set; }
+        public string CommuneId { get; set; }
+        public string Place { get; set; }
+        public DateTime At { get; set; }
+        public Dictionary<string, MeetupAnswer> Guests { get; set; } = new Dictionary<string, MeetupAnswer>();
+
+        /// <summary>Invités déjà prévenus, puis rappels déjà donnés.</summary>
+        public HashSet<string> Told { get; set; } = new HashSet<string>();
+        public bool IsReminded { get; set; }
+        public bool IsStarted { get; set; }
+
+        internal Account Host;
+        internal long AtMilliseconds => new DateTimeOffset(DateTime.SpecifyKind(At, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
+        internal string Label => $"{Place}, {Abidjan.City.Find(CommuneId)?.Name}";
+    }
+
+    /// <summary>
+    /// Les sorties entre amis : inviter quelqu'un là où l'on est, ou lui donner rendez-vous dans un lieu de la ville.
+    /// Tout marche sans téléphone du jeu. Une invitation vaut accord : elle montre où l'on est à cet ami-là, et pour cette fois.
+    /// </summary>
+    public sealed partial class GameServer
+    {
+        const int InvitesPerWindow = 10, PlannedPerDay = 10, OutingsMilliseconds = 1000, MaxShownMeetups = 30, RepeatInviteMilliseconds = 60000;
+
+        sealed class SentInvite
+        {
+            public string From, To;
+            public long At, Until;
+            /// <summary>Refusée, elle reste ici sans être montrée : pas de deuxième invitation dans la minute.</summary>
+            public bool IsClosed;
+        }
+
+        readonly List<SentInvite> invites = new List<SentInvite>();
+        readonly List<PlannedMeetup> meetups = new List<PlannedMeetup>();
+        readonly Dictionary<string, Queue<long>> inviteTimes = new Dictionary<string, Queue<long>>();
+        long nextOutings;
+
+        void LoadMeetups()
+        {
+            foreach (Account account in store.All)
+                foreach (PlannedMeetup meetup in account.Meetups)
+                {
+                    meetup.Host = account;
+                    meetups.Add(meetup);
+                }
+        }
+
+        bool ApplyOuting(Player player, ClientAction action)
+        {
+            switch (action.Kind)
+            {
+                case ActionKind.InviteFriend: InviteFriend(player, action.Text); return true;
+                case ActionKind.AnswerInvite: AnswerInvite(player, action.Text, action.Value == 1); return true;
+                case ActionKind.PlanMeetup: PlanMeetup(player, action.Text, action.Value); return true;
+                case ActionKind.AnswerMeetup: AnswerMeetup(player, action.Text, action.Value == 1); return true;
+                case ActionKind.CancelMeetup: CancelMeetup(player, action.Text); return true;
+                case ActionKind.GoToMeetup: GoToMeetup(player, action.Text); return true;
+                default: return false;
+            }
+        }
+
+        // ---------------------------------------------------------------- Inviter tout de suite
+
+        void InviteFriend(Player player, string id)
+        {
+            Account me = player.Account;
+            Player friend = players.GetValueOrDefault(id);
+            if (!me.Friends.Contains(id)) return;
+            string name = store.Find(id).Name;
+            // Un ami qui se dit hors ligne l'est pour tout le monde.
+            string problem = friend == null || !friend.IsConnected || StateFor(me, friend.Account) == FriendState.Offline ? $"{name} n'est pas en ligne. Propose plutôt un rendez-vous."
+                : friend.Account.World.Law.IsJailed ? $"{name} est en prison."
+                : player.IsChased ? "Pas maintenant : la police te suit."
+                : player.Host != null ? "Tu es chez quelqu'un : c'est à lui d'inviter."
+                : friend.Instance != null && friend.Instance == player.Instance || friend.Host == player ? $"{name} est déjà avec toi."
+                : player.Instance == null && me.World.WhyCannotVisit(id) != null ? WhyHomeIsClosed(me.World)
+                : null;
+            SentInvite old = invites.Find(invite => invite.From == me.Id && invite.To == id);
+            if (problem == null && old != null && (!old.IsClosed || Now < old.At + RepeatInviteMilliseconds)) problem = old.IsClosed ? $"Laisse un peu de temps à {name}." : $"{name} a déjà ton invitation.";
+            if (problem == null && !IsUnder(inviteTimes, me.Id, InvitesPerWindow)) problem = "Beaucoup d'invitations d'un coup. Attends une minute.";
+            if (problem != null)
+            {
+                player.Notify(problem);
+                return;
+            }
+            invites.Remove(old);
+            invites.Add(new SentInvite { From = me.Id, To = id, At = Now, Until = Now + Invite.Minutes * 60000L });
+            player.Notify($"Invitation envoyée à {name}.");
+            friend.Notify($"{me.Name} t'invite ({WhereIs(player)}).");
+            SendOutings(friend);
+        }
+
+        static string WhyHomeIsClosed(World home) =>
+            !home.HasHome ? "Tu n'as pas de logement en ce moment." : home.IsHomeOpen ? "Il y a déjà trop de monde chez toi." : "Ouvre d'abord ta porte aux amis, dans « Ma porte ».";
+
+        void AnswerInvite(Player player, string id, bool isYes)
+        {
+            Account me = player.Account;
+            SentInvite invite = invites.Find(one => one.From == id && one.To == me.Id && !one.IsClosed);
+            Player friend = players.GetValueOrDefault(id);
+            if (invite == null || friend == null || !friend.IsConnected || !me.Friends.Contains(id))
+            {
+                if (isYes) player.Notify("Cette invitation n'est plus valable.");
+                SendOutings(player);
+                return;
+            }
+            if (!isYes)
+            {
+                invite.IsClosed = true;
+                friend.Notify($"{me.Name} ne peut pas venir.");
+                SendOutings(player);
+                return;
+            }
+            if (me.World.Law.IsJailed || me.World.Hospital.IsWakingUp)
+            {
+                player.Notify("Pas maintenant.");
+                return;
+            }
+            JoinFriend(player, id, true);
+            // Rue pleine, porte refermée entre-temps : l'invitation reste, le jeu a déjà dit pourquoi.
+            if (player.Host != friend && (player.Instance == null || player.Instance != friend.Instance)) return;
+            invites.Remove(invite);
+            if (player.Instance != null) friend.Notify($"{me.Name} te rejoint.");
+            SendOutings(player);
+        }
+
+        /// <summary>Le joueur quitte le jeu : ses invitations tombent.</summary>
+        void ForgetInvites(string id)
+        {
+            foreach (SentInvite invite in invites.Where(invite => invite.From == id || invite.To == id).ToList())
+            {
+                invites.Remove(invite);
+                SendOutings(players.GetValueOrDefault(invite.To));
+            }
+        }
+
+        // ---------------------------------------------------------------- Rendez-vous
+
+        void PlanMeetup(Player player, string text, int delay)
+        {
+            Account me = player.Account;
+            string[] parts = text.Split('|');
+            if (parts.Length != 3 || Array.IndexOf(Meetup.Delays, delay) < 0 || Abidjan.City.Find(parts[0]) is not { } commune) return;
+            StreetPlace place = Meetup.PlacesOf(commune.Id).Find(one => one.Name == parts[1]);
+            List<string> guests = parts[2].Split(',').Where(me.Friends.Contains).Distinct().ToList();
+            if (place == null || guests.Count == 0 || guests.Count > Meetup.MaxGuests) return;
+            string problem = me.Meetups.Count >= Meetup.MaxHosted ? $"Tu as déjà {Meetup.MaxHosted} rendez-vous en cours. Annules-en un d'abord."
+                : me.PlannedOn == utcNow().Date && me.PlannedCount >= PlannedPerDay ? "Tu as proposé beaucoup de rendez-vous aujourd'hui. Réessaie demain." : null;
+            if (problem != null)
+            {
+                player.Notify(problem);
+                return;
+            }
+            if (me.PlannedOn != utcNow().Date) me.PlannedCount = 0;
+            me.PlannedOn = utcNow().Date;
+            me.PlannedCount++;
+            var meetup = new PlannedMeetup { Id = Guid.NewGuid().ToString("N"), Host = me, CommuneId = commune.Id, Place = place.Name, At = utcNow().AddMinutes(delay) };
+            foreach (string id in guests) meetup.Guests[id] = MeetupAnswer.Waiting;
+            me.Meetups.Add(meetup);
+            meetups.Add(meetup);
+            foreach (string id in guests)
+                if (players.GetValueOrDefault(id) is { IsConnected: true } guest)
+                {
+                    meetup.Told.Add(id);
+                    guest.Notify($"{me.Name} te donne rendez-vous : {meetup.Label}, {In(meetup)}.");
+                }
+            Save(me);
+            player.Notify(guests.Count == 1 ? $"Rendez-vous proposé à {store.Find(guests[0]).Name}." : $"Rendez-vous proposé à {guests.Count} amis.");
+            ShowMeetup(meetup);
+        }
+
+        string In(PlannedMeetup meetup)
+        {
+            int minutes = Math.Max(0, (int)Math.Ceiling((meetup.At - utcNow()).TotalMinutes));
+            return minutes == 0 ? "maintenant" : minutes < 60 ? $"dans {minutes} min" : minutes % 60 == 0 ? $"dans {minutes / 60} h" : $"dans {minutes / 60} h {minutes % 60:00}";
+        }
+
+        void AnswerMeetup(Player player, string id, bool isYes)
+        {
+            Account me = player.Account;
+            PlannedMeetup meetup = meetups.Find(one => one.Id == id);
+            var answer = isYes ? MeetupAnswer.Yes : MeetupAnswer.No;
+            if (meetup == null || !meetup.Guests.TryGetValue(me.Id, out MeetupAnswer before))
+            {
+                player.Notify("Ce rendez-vous n'existe plus.");
+                SendOutings(player);
+                return;
+            }
+            if (before == answer) return;
+            meetup.Guests[me.Id] = answer;
+            meetup.Told.Add(me.Id);
+            Save(meetup.Host);
+            // Une seule nouvelle par réponse : changer d'avis en boucle ne dérange personne.
+            if (IsUnder(inviteTimes, me.Id, InvitesPerWindow))
+                players.GetValueOrDefault(meetup.Host.Id)?.Notify(isYes ? $"{me.Name} viendra : {meetup.Label}." : $"{me.Name} ne viendra pas : {meetup.Label}.");
+            ShowMeetup(meetup);
+        }
+
+        void CancelMeetup(Player player, string id)
+        {
+            PlannedMeetup meetup = player.Account.Meetups.Find(one => one.Id == id);
+            if (meetup == null) return;
+            Drop(meetup);
+            foreach (string guest in meetup.Guests.Where(pair => pair.Value != MeetupAnswer.No).Select(pair => pair.Key))
+                players.GetValueOrDefault(guest)?.Notify($"{player.Account.Name} annule le rendez-vous : {meetup.Label}.");
+            player.Notify("Rendez-vous annulé.");
+        }
+
+        void Drop(PlannedMeetup meetup)
+        {
+            meetups.Remove(meetup);
+            meetup.Host.Meetups.Remove(meetup);
+            Save(meetup.Host);
+            ShowMeetup(meetup);
+        }
+
+        /// <summary>Ceux qui viennent, celui qui propose compris.</summary>
+        static IEnumerable<string> Comers(PlannedMeetup meetup) => meetup.Guests.Where(pair => pair.Value == MeetupAnswer.Yes).Select(pair => pair.Key).Append(meetup.Host.Id);
+
+        /// <summary>Trajet gratuit, mais seulement autour de l'heure et si quelqu'un d'autre vient : ce n'est pas un taxi.</summary>
+        void GoToMeetup(Player player, string id)
+        {
+            Account me = player.Account;
+            PlannedMeetup meetup = meetups.Find(one => one.Id == id);
+            if (meetup == null || !Comers(meetup).Contains(me.Id)) return;
+            StreetPlace place = Meetup.PlacesOf(meetup.CommuneId).Find(one => one.Name == meetup.Place);
+            string problem = !Meetup.IsOpen(meetup.AtMilliseconds, Now) ? $"C'est trop tôt. On peut y aller {Meetup.ReminderMinutes} minutes avant."
+                : Comers(meetup).Count() < 2 ? "Personne d'autre n'a encore dit oui."
+                : me.World.Hospital.IsWakingUp || place == null ? "Pas maintenant."
+                : player.IsChased ? "Pas maintenant : la police te suit."
+                : player.Car != null ? "Descends d'abord de voiture."
+                : TripOf(player) != null ? "Termine d'abord ta course ou ta commande en cours." : null;
+            if (problem != null)
+            {
+                player.Notify(problem);
+                return;
+            }
+            District district = DistrictOf(meetup.CommuneId);
+            // Dans la même rue que ceux qui y sont déjà.
+            Instance instance = Comers(meetup).Where(one => one != me.Id).Select(players.GetValueOrDefault)
+                .FirstOrDefault(other => other?.Instance != null && other.District == district && other.Instance.Players.Count < District.CapacityForFriends && CanSee(player, other))?.Instance;
+            if (instance != null && instance == player.Instance)
+            {
+                player.Notify($"Tu y es déjà. Le lieu : {meetup.Place}.");
+                return;
+            }
+            Leave(player);
+            // Choisi après être sorti : quitter une rue vide la ferme.
+            if (instance == null || !district.Instances.Contains(instance)) instance = district.Choose(me);
+            Enter(player, district, instance, SpotNear(StreetMap.Of(meetup.CommuneId), place.Entrance, instance));
+            SendPlace(player);
+            player.Notify($"Te voilà au rendez-vous : {meetup.Label}.");
+        }
+
+        /// <summary>Devant le lieu, sans marcher sur les pieds de ceux qui attendent déjà.</summary>
+        MapPoint SpotNear(StreetMap street, MapPoint entrance, Instance instance)
+        {
+            for (int i = 0; i < 25; i++)
+            {
+                float turn = i * 2.4f, away = i == 0 ? 0f : 0.7f + i * 0.12f;
+                var spot = new MapPoint(entrance.X + (float)Math.Cos(turn) * away, entrance.Y + (float)Math.Sin(turn) * away);
+                if (street.IsFree(spot) && instance.Players.TrueForAll(other => StreetMap.Distance(PlaceOf(other.Walk), spot) > 0.8f)) return spot;
+            }
+            return entrance;
+        }
+
+        // ---------------------------------------------------------------- Rappels et envoi
+
+        void TickOutings(long now)
+        {
+            if (now < nextOutings) return;
+            nextOutings = now + OutingsMilliseconds;
+            foreach (SentInvite invite in invites.Where(invite => now >= invite.Until).ToList())
+            {
+                invites.Remove(invite);
+                SendOutings(players.GetValueOrDefault(invite.To));
+            }
+            foreach (PlannedMeetup meetup in meetups.ToArray())
+            {
+                long at = meetup.AtMilliseconds;
+                if (now < at - Meetup.ReminderMinutes * 60000L) continue;
+                if (now >= at + Meetup.OpenMinutes * 60000L)
+                {
+                    Drop(meetup);
+                    continue;
+                }
+                bool isStart = now >= at;
+                if (isStart ? meetup.IsStarted : meetup.IsReminded) continue;
+                meetup.IsReminded = true;
+                meetup.IsStarted = isStart;
+                Save(meetup.Host);
+                if (Comers(meetup).Count() < 2) continue;
+                foreach (string id in Comers(meetup))
+                    players.GetValueOrDefault(id)?.Notify(isStart ? $"C'est l'heure du rendez-vous : {meetup.Label}." : $"Rendez-vous {In(meetup)} : {meetup.Label}.");
+            }
+        }
+
+        /// <summary>À la connexion : ce qui a été proposé pendant l'absence.</summary>
+        void TellMeetups(Player player)
+        {
+            string id = player.Account.Id;
+            List<PlannedMeetup> untold = meetups.Where(meetup => meetup.Guests.ContainsKey(id) && !meetup.Told.Contains(id)).OrderBy(meetup => meetup.At).ToList();
+            foreach (PlannedMeetup meetup in untold)
+            {
+                meetup.Told.Add(id);
+                Save(meetup.Host);
+            }
+            if (untold.Count == 1) player.Notify($"{untold[0].Host.Name} te donne rendez-vous : {untold[0].Label}, {In(untold[0])}.");
+            else if (untold.Count > 1) player.Notify($"{untold.Count} rendez-vous t'attendent dans « Social ».");
+        }
+
+        /// <summary>Plus amis, ou bloqué : plus d'invitation ni de rendez-vous de l'un à l'autre.</summary>
+        void ForgetOutings(Account a, Account b)
+        {
+            invites.RemoveAll(invite => invite.From == a.Id && invite.To == b.Id || invite.From == b.Id && invite.To == a.Id);
+            foreach (PlannedMeetup meetup in meetups.ToArray())
+            {
+                if (meetup.Host != a && meetup.Host != b || !meetup.Guests.Remove(meetup.Host == a ? b.Id : a.Id)) continue;
+                if (meetup.Guests.Count == 0) Drop(meetup);
+                else
+                {
+                    Save(meetup.Host);
+                    ShowMeetup(meetup);
+                }
+            }
+            foreach (Account account in new[] { a, b }) SendOutings(players.GetValueOrDefault(account.Id));
+        }
+
+        void ShowMeetup(PlannedMeetup meetup)
+        {
+            foreach (string id in meetup.Guests.Keys.Append(meetup.Host.Id)) SendOutings(players.GetValueOrDefault(id));
+        }
+
+        void SendOutings(Player player)
+        {
+            if (player == null || !player.IsConnected) return;
+            Account me = player.Account;
+            var packet = new PacketWriter(ServerMessage.Outings);
+            var waiting = invites.Where(invite => invite.To == me.Id && !invite.IsClosed && players.ContainsKey(invite.From)).OrderByDescending(invite => invite.At).Take(byte.MaxValue).ToList();
+            packet.Add((byte)waiting.Count);
+            foreach (SentInvite invite in waiting)
+            {
+                Player from = players[invite.From];
+                new Invite { Id = invite.From, Name = from.Account.Name, Look = from.Account.Look, Place = WhereIs(from), Until = invite.Until }.Write(packet);
+            }
+            // Un « non » retire le rendez-vous de l'écran de celui qui refuse.
+            var mine = meetups.Where(meetup => meetup.Host == me || meetup.Guests.TryGetValue(me.Id, out MeetupAnswer answer) && answer != MeetupAnswer.No).OrderBy(meetup => meetup.At).Take(MaxShownMeetups).ToList();
+            packet.Add((byte)mine.Count);
+            foreach (PlannedMeetup meetup in mine)
+            {
+                var shown = new Meetup
+                {
+                    Id = meetup.Id, HostId = meetup.Host.Id, HostName = meetup.Host.Name, HostLook = meetup.Host.Look, CommuneId = meetup.CommuneId, Place = meetup.Place, At = meetup.AtMilliseconds,
+                    Mine = meetup.Host == me ? MeetupAnswer.Yes : meetup.Guests[me.Id], IsOn = Comers(meetup).Any(id => id != me.Id)
+                };
+                foreach (KeyValuePair<string, MeetupAnswer> guest in meetup.Guests)
+                {
+                    // Un invité que l'on a bloqué, ou qui nous a bloqués, n'apparaît pas.
+                    Account other = store.Find(guest.Key);
+                    if (other != null && (other == me || Reachable(me, other.Id) != null)) shown.Guests.Add(new MeetupGuest { Id = other.Id, Name = other.Name, Answer = guest.Value });
+                }
+                shown.Write(packet);
+            }
+            player.Send(packet);
+        }
+    }
+}
