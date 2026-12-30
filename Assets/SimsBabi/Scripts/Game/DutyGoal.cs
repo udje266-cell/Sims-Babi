@@ -22,13 +22,14 @@ namespace SimsBabi.Game
             if (call == null) return duty.EscortId.Length > 0 && TryStation(here, out place);
             switch (call.Step)
             {
+                case HelpStep.Going when Duty.Of(call.Kind) == DutyKind.Law: return TryDesk(ref communeId, out place);
                 case HelpStep.Going:
                     communeId = call.CommuneId;
                     // Un joueur a pu bouger depuis son appel.
                     if (communeId == here && client.Players.TryGetValue(call.ClientId, out RemotePlayer person)) person.Walk.At(client.Now, out place, out _);
                     else place = call.Place;
                     return true;
-                // Le malade ne bouge plus ; en ambulance, c'est la sortie de la commune.
+                // Le malade ne bouge plus ; en ambulance ou en dépanneuse, c'est la sortie de la commune.
                 case HelpStep.Carrying:
                 case HelpStep.Driving:
                     place = call.Place;
@@ -48,7 +49,7 @@ namespace SimsBabi.Game
             }
         }
 
-        /// <summary>La route vers l'hôpital, un malade à bord ; sinon null.</summary>
+        /// <summary>La route vers l'hôpital ou le garage, un malade ou une voiture à bord ; sinon null.</summary>
         public RoadExit WayOut
         {
             get
@@ -60,6 +61,27 @@ namespace SimsBabi.Game
                     if (best == null || StreetMap.Distance(exit.Place, call.Place) < StreetMap.Distance(best.Place, call.Place)) best = exit;
                 return best;
             }
+        }
+
+        /// <summary>L'accueil d'un commissariat, n'importe lequel : on y est déjà, il y en a un dans cette rue, ou dans la commune de ce quartier.</summary>
+        static bool TryDesk(ref string communeId, out MapPoint place)
+        {
+            place = default;
+            if (!StreetMap.IsStation(communeId))
+            {
+                if (TryStation(communeId, out place)) return true;
+                string parent = Area.ParentId(communeId);
+                if (parent == communeId) return false;
+                communeId = parent;
+                return TryStation(parent, out place);
+            }
+            foreach (StreetPlace desk in StreetMap.Of(communeId).Places)
+            {
+                if (desk.Use != PlaceUse.Complain) continue;
+                place = desk.Entrance;
+                return true;
+            }
+            return false;
         }
 
         static bool TryStation(string communeId, out MapPoint door)

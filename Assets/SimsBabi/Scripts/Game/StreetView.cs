@@ -485,6 +485,15 @@ namespace SimsBabi.Game
             if (house != null) hideables.Add(new Hideable { House = house, Prop = new StreetProp { X = plot.X, Y = plot.Y, Yaw = plot.Yaw }, Size = new PropSize(plot.Width, plot.Depth, 4f, 0f, 0f) });
         }
 
+        /// <summary>Les travaux de la mairie changent : la carte des lumières se refait avec ou sans les lampes des poteaux.</summary>
+        public void LightPoles(bool isLit)
+        {
+            NightView night = GetComponent<NightView>();
+            if (night == null) return;
+            Destroy(night);
+            gameObject.AddComponent<NightView>().Initialize(map, isLit);
+        }
+
         public void Tick(Vector3 cameraPosition, Vector3 target)
         {
             for (int i = 0; i < levels.Length && levels.Length > 1; i++)

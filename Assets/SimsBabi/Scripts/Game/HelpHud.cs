@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 namespace SimsBabi.Game
 {
-    /// <summary>Appeler à l'aide dans la rue : choisir pourquoi, suivre celui qui vient, puis lui donner une note.</summary>
+    /// <summary>Appeler à l'aide dans la rue, ou un avocat en prison : choisir pourquoi, suivre celui qui vient, puis lui donner une note.</summary>
     public sealed class HelpHud
     {
         const float Width = 560f, Header = 116f, Pad = 18f, Gap = 12f, Row = Ui.Touch + Gap, Title = 44f;
@@ -22,6 +22,11 @@ namespace SimsBabi.Game
         readonly RectTransform pill;
         readonly Text pillText;
         readonly GameObject caregiver;
+
+        /// <summary>En prison, posé au-dessus de la peine (LawHud).</summary>
+        const float DefenceWidth = 620f, DefenceBottom = 256f;
+        readonly RectTransform defence;
+        string defenceDrawn = "";
         RectTransform card;
         string drawn = "";
         HelpPhase last;
@@ -40,6 +45,9 @@ namespace SimsBabi.Game
             Ui.Button(offer, new Rect(0f, 0f, 330f, Ui.Touch), "Appeler un soignant", Ui.Accent, () => Call(HelpKind.Hunger), Ui.Small, "sante");
             caregiver = offer.gameObject;
             caregiver.SetActive(false);
+
+            defence = Ui.Anchored(parent, new Vector2(1f, 0f), new Vector2(-Ui.Margin, DefenceBottom), new Vector2(DefenceWidth, Ui.Touch), Ui.Panel, "Avocat");
+            defence.gameObject.SetActive(false);
         }
 
         static string NameOf(HelpKind kind)
@@ -52,8 +60,20 @@ namespace SimsBabi.Game
                 case HelpKind.Suspect: return "Un suspect";
                 case HelpKind.Faint: return "Un malaise";
                 case HelpKind.Fall: return "Une chute";
+                case HelpKind.Breakdown: return "Appeler un mécanicien";
+                case HelpKind.Lawyer: return "Demander un avocat";
                 default: return "J'ai trop faim";
             }
+        }
+
+        /// <summary>Sa voiture est dans cette rue, arrêtée, usée ou à sec, et personne ne vient déjà. Le serveur vérifie.</summary>
+        internal static bool CanCallMechanic(OnlineClient client)
+        {
+            if (client.World == null || !client.IsInStreet || client.MyCar != null || client.IsChased || client.MyHelp.Phase != HelpPhase.None) return false;
+            if (client.MyDuty.IsOn && (client.MyDuty.Call != null || client.MyDuty.EscortId.Length > 0)) return false;
+            Garage garage = client.World.Garage;
+            return garage.Car != null && (garage.Wear >= Duty.WornEnough || garage.Fuel <= 0f) && client.Cars.TryGetValue(client.PlayerId, out RemoteCar mine)
+                && !mine.Model.IsPassing && Mathf.Abs(mine.At(client.Now).Speed) < 0.5f;
         }
 
         bool IsStarving => client.World != null && client.World.Hospital.IsStarving;
@@ -80,8 +100,63 @@ namespace SimsBabi.Game
             return kinds;
         }
 
-        string Worker => client.MyHelp.WorkerName.Length > 0 ? Protocol.FirstName(client.MyHelp.WorkerName) : IsPolice ? "Un policier" : "Un soignant";
-        bool IsPolice => Duty.Of(client.MyHelp.Kind) == DutyKind.Police;
+        string Worker => client.MyHelp.WorkerName.Length > 0 ? Protocol.FirstName(client.MyHelp.WorkerName) : Someone;
+        DutyKind Kind => Duty.Of(client.MyHelp.Kind);
+
+        string Someone
+        {
+            get
+            {
+                switch (Kind)
+                {
+                    case DutyKind.Police: return "Un policier";
+                    case DutyKind.Repair: return "Un mécanicien";
+                    case DutyKind.Law: return "Un avocat";
+                    default: return "Un soignant";
+                }
+            }
+        }
+
+        string Searching
+        {
+            get
+            {
+                switch (Kind)
+                {
+                    case DutyKind.Police: return "Les policiers proches répondent d'abord.";
+                    case DutyKind.Repair: return "Les mécaniciens proches répondent d'abord.";
+                    case DutyKind.Law: return "Les avocats en service répondent d'abord.";
+                    default: return "Les soignants proches répondent d'abord.";
+                }
+            }
+        }
+
+        string Coming
+        {
+            get
+            {
+                switch (Kind)
+                {
+                    case DutyKind.Police: return "Reste où tu es, pour qu'on te trouve vite.";
+                    case DutyKind.Repair: return "Reste à côté de ta voiture, sans la déplacer.";
+                    case DutyKind.Law: return "Il va lire ton dossier au commissariat.";
+                    default: return "Reste allongé : te lever annule l'appel.";
+                }
+            }
+        }
+
+        string Working
+        {
+            get
+            {
+                switch (Kind)
+                {
+                    case DutyKind.Repair: return "Il regarde ta voiture. Tu verras son prix avant qu'il répare.";
+                    case DutyKind.Law: return "Il prépare ta défense.";
+                    default: return "Laisse-toi aider. Tu donneras une note à la fin.";
+                }
+            }
+        }
 
         void Call(HelpKind kind)
         {
@@ -93,6 +168,7 @@ namespace SimsBabi.Game
         public void Tick(bool isOnFoot, bool isTopFree)
         {
             HelpStatus help = client.MyHelp;
+            TickDefence();
             if (pill.gameObject.activeSelf != isOnFoot) pill.gameObject.SetActive(isOnFoot);
             bool isOffered = isOnFoot && isTopFree && IsStarving && help.Phase == HelpPhase.None;
             if (caregiver.activeSelf != isOffered) caregiver.SetActive(isOffered);
@@ -108,7 +184,7 @@ namespace SimsBabi.Game
             if (card != null && drawn != State) Draw();
         }
 
-        string State => $"{client.MyHelp.Phase} {client.MyHelp.Kind} {client.MyHelp.WorkerName}" + (client.MyHelp.Phase == HelpPhase.None ? $" {string.Join(",", Reasons(DutyKind.Police))} {string.Join(",", Reasons(DutyKind.Health))}" : "");
+        string State => $"{client.MyHelp.Phase} {client.MyHelp.Kind} {client.MyHelp.WorkerName}" + (client.MyHelp.Phase == HelpPhase.None ? $" {string.Join(",", Reasons(DutyKind.Police))} {string.Join(",", Reasons(DutyKind.Health))} {CanCallMechanic(client)}" : "");
 
         void Toggle()
         {
@@ -138,10 +214,15 @@ namespace SimsBabi.Game
 
         void DrawReasons()
         {
-            const float note = 44f;
             List<HelpKind> police = Reasons(DutyKind.Police), health = Reasons(DutyKind.Health);
-            Open("Appeler à l'aide", Header + 2f * Title + ((police.Count + 1) / 2 + (health.Count + 1) / 2) * Row + note + 4f);
+            bool hasBreakdown = CanCallMechanic(client);
+            Open("Appeler à l'aide", Header + 2f * Title + ((police.Count + 1) / 2 + (health.Count + 1) / 2 + (hasBreakdown ? 1 : 0)) * Row + 8f);
             float y = Header, half = (Width - 2f * Pad - Gap) / 2f;
+            if (hasBreakdown)
+            {
+                Ui.Button(card, new Rect(Pad, y, Width - 2f * Pad, Ui.Touch), NameOf(HelpKind.Breakdown), Ui.Accent, () => Call(HelpKind.Breakdown), Ui.Body, DutyHud.IconOf(DutyKind.Repair));
+                y += Row;
+            }
             void Group(string name, string icon, List<HelpKind> kinds)
             {
                 Ui.Label(card, new Rect(26f, y, Width - 52f, Title - 4f), name, Ui.Small, Ui.Muted);
@@ -154,16 +235,15 @@ namespace SimsBabi.Game
                 y += (kinds.Count + 1) / 2 * Row;
             }
             Group("La police", "police", police);
-            Group("Les soignants", "sante", health);
-            Ui.Label(card, new Rect(26f, y - 6f, Width - 52f, note), $"Un soin sur place coûte {Ui.Money(Duty.CareFee)}.", Ui.Small, Ui.Muted);
+            Group($"Les soignants, {Ui.Money(Duty.CareFee)} sur place", "sante", health);
         }
 
         void DrawStatus()
         {
             HelpPhase phase = client.MyHelp.Phase;
             Open(phase == HelpPhase.Searching ? "On cherche quelqu'un" : phase == HelpPhase.Coming ? $"{Worker} est en route" : $"{Worker} est là", Header + 96f + Row + 8f);
-            string words = phase == HelpPhase.Searching ? $"{NameOf(client.MyHelp.Kind)}. {(IsPolice ? "Les policiers proches répondent d'abord." : "Les soignants proches répondent d'abord.")}"
-                : phase == HelpPhase.Coming ? IsPolice ? "Reste où tu es, pour qu'on te trouve vite." : "Reste allongé : te lever annule l'appel." : "Laisse-toi aider. Tu donneras une note à la fin.";
+            string words = phase == HelpPhase.Searching ? Kind == DutyKind.Repair || Kind == DutyKind.Law ? Searching : $"{NameOf(client.MyHelp.Kind)}. {Searching}"
+                : phase == HelpPhase.Coming ? Coming : Working;
             Ui.Label(card, new Rect(26f, Header, Width - 52f, 84f), words, Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
             Ui.Button(card, new Rect(Pad, Header + 96f, Width - 2f * Pad, Ui.Touch), "Annuler l'appel", Ui.Card, () =>
             {
@@ -174,13 +254,19 @@ namespace SimsBabi.Game
 
         void DrawRating()
         {
-            const int stars = 5;
             Open($"Comment était {Worker} ?", Header + Ui.Touch + 60f);
-            float each = (Width - 2f * Pad - (stars - 1) * 8f) / stars;
+            AddStars(card, Header, Width);
+            Ui.Label(card, new Rect(26f, Header + Ui.Touch + 8f, Width - 52f, 40f), "1 : pas bien. 5 : très bien.", Ui.Small, Ui.Muted);
+        }
+
+        void AddStars(Transform parent, float y, float width)
+        {
+            const int stars = 5;
+            float each = (width - 2f * Pad - (stars - 1) * 8f) / stars;
             for (int i = 0; i < stars; i++)
             {
                 int note = i + 1;
-                Image button = Ui.Button(card, new Rect(Pad + i * (each + 8f), Header, each, Ui.Touch), null, Ui.Card, () =>
+                Image button = Ui.Button(parent, new Rect(Pad + i * (each + 8f), y, each, Ui.Touch), null, Ui.Card, () =>
                 {
                     client.Do(ActionKind.RateHelp, "", note);
                     closeCard();
@@ -188,7 +274,49 @@ namespace SimsBabi.Game
                 Ui.Icon(button.transform, new Rect((each - 44f) / 2f, 8f, 44f, 44f), "etoile", Daylight.Amber);
                 Ui.Label(button.transform, new Rect(0f, 52f, each, 36f), note.ToString(), Ui.Small, null, TextAnchor.MiddleCenter);
             }
-            Ui.Label(card, new Rect(26f, Header + Ui.Touch + 8f, Width - 52f, 40f), "1 : pas bien. 5 : très bien.", Ui.Small, Ui.Muted);
+        }
+
+        // ---------------------------------------------------------------- En prison
+
+        void TickDefence()
+        {
+            HelpStatus help = client.MyHelp;
+            bool isShown = client.World != null && client.World.Law.IsJailed && client.IsInStreet && (help.Phase == HelpPhase.None || Kind == DutyKind.Law);
+            if (defence.gameObject.activeSelf != isShown) defence.gameObject.SetActive(isShown);
+            if (!isShown) return;
+            string state = $"{help.Phase} {help.WorkerName}";
+            if (state == defenceDrawn) return;
+            defenceDrawn = state;
+            DrawDefence(help.Phase);
+        }
+
+        /// <summary>Rien d'autre ne s'ouvre en prison : tout tient sur ce panneau.</summary>
+        void DrawDefence(HelpPhase phase)
+        {
+            const float inside = DefenceWidth - 2f * Pad, cancel = 150f;
+            Ui.Clear(defence);
+            float height;
+            if (phase == HelpPhase.None)
+            {
+                height = Ui.Touch + 94f;
+                Ui.Button(defence, new Rect(Pad, 14f, inside, Ui.Touch), NameOf(HelpKind.Lawyer), Ui.Accent, () => Call(HelpKind.Lawyer), Ui.Body, DutyHud.IconOf(DutyKind.Law));
+                Ui.Label(defence, new Rect(Pad + 8f, Ui.Touch + 18f, inside - 16f, 70f), $"Ses honoraires, {Ui.Money(Duty.LawyerFee)}, ne sont dus que s'il obtient quelque chose.", Ui.Small, Ui.Muted);
+            }
+            else if (phase == HelpPhase.Rating)
+            {
+                height = Ui.Touch + 72f;
+                PaperCard.Shrink(Ui.Label(defence, new Rect(Pad + 8f, 6f, inside - 16f, 48f), $"Comment était {Worker} ?", Ui.Body));
+                AddStars(defence, 58f, DefenceWidth);
+            }
+            else
+            {
+                height = Ui.Touch + 32f;
+                float wide = inside - cancel - Gap - 8f;
+                PaperCard.Shrink(Ui.Label(defence, new Rect(Pad + 8f, 8f, wide, 44f), phase == HelpPhase.Searching ? "On cherche un avocat" : phase == HelpPhase.Coming ? $"{Worker} te défend" : $"{Worker} plaide", Ui.Body));
+                Ui.Label(defence, new Rect(Pad + 8f, 50f, wide, 68f), phase == HelpPhase.Searching ? Searching : phase == HelpPhase.Coming ? Coming : Working, Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
+                Ui.Button(defence, new Rect(DefenceWidth - Pad - cancel, 16f, cancel, Ui.Touch), "Annuler", Ui.Card, () => client.Do(ActionKind.CancelHelp), Ui.Small);
+            }
+            defence.sizeDelta = new Vector2(DefenceWidth, height);
         }
     }
 }

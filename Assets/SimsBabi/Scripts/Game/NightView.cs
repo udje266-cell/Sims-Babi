@@ -26,7 +26,8 @@ namespace SimsBabi.Game
         Texture2D map;
         Renderer halos;
 
-        public void Initialize(StreetMap street)
+        /// <param name="hasPoleLamps">La mairie a posé des lampes sur les poteaux électriques.</param>
+        public void Initialize(StreetMap street, bool hasPoleLamps = false)
         {
             size = new Vector2(street.Width, street.Depth) + 2f * Margin * Vector2.one;
             foreach (StreetProp prop in street.Props)
@@ -38,6 +39,12 @@ namespace SimsBabi.Game
                     case "lampadaire":
                         AddPool(At(0f, 0f, -1.5f), 7f, Lamp, 0.62f);
                         AddHalo(At(0f, 5.84f, -1.5f), 1.1f, 0.2f);
+                        break;
+                    case "poteau_bois":
+                        if (!hasPoleLamps) break;
+                        Vector3 bulb = CivicStreet.LampOf(street, prop);
+                        AddPool(new Vector3(bulb.x, 0f, bulb.z), 7f, Lamp, 0.62f);
+                        AddHalo(bulb, 1.1f, 0.2f);
                         break;
                     case "garbadrome":
                         AddPool(At(0f, 0f, -1.2f), 4.6f, Stall, 0.6f);
@@ -153,6 +160,7 @@ namespace SimsBabi.Game
 
         void OnDestroy()
         {
+            if (halos != null) MeshBuilder.Clear(halos.gameObject);
             // La rue suivante a pu poser la sienne : on ne retire que la nôtre.
             if (Shader.GetGlobalTexture(NightMap) == map) Shader.SetGlobalTexture(NightMap, Texture2D.blackTexture);
             Destroy(map);
