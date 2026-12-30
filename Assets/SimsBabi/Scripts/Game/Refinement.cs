@@ -17,7 +17,10 @@ namespace SimsBabi.Game
         static readonly Dictionary<string, bool> Redone = new Dictionary<string, bool>();
         static readonly Dictionary<string, Material> Materials = new Dictionary<string, Material>();
 
-        public const string HairSheet = "Personnage/poils_soin";
+        public const string HairSheet = "Personnage/poils_soin", AccessorySheet = "Personnage/accessoires";
+
+        /// <summary>Accessoires portés pendant l'essai (lunettes, bijoux, montre). Vide dans le jeu : un joueur n'a pas encore de quoi les enregistrer.</summary>
+        public static byte[] TrialAccessories = new byte[0];
         public static string SkinTexture(int sex) => "Personnage/peau_soin_" + (sex == 0 ? "f" : "h");
 
         /// <summary>Morceau refait pour ce style s'il existe (mains, afros), sinon celui du jeu. Le teint, les traits et la corpulence restent ceux du joueur.</summary>
@@ -54,7 +57,7 @@ namespace SimsBabi.Game
         /// Les tenues en plusieurs morceaux de ce style, lues dans Personnage/soin/tenues.txt (écrit par Outils/Uma/tailleur.py).
         /// Un numéro au-delà du catalogue est une variante nouvelle, que personne ne peut encore choisir dans le jeu.
         /// </summary>
-        /// <param name="list">haut_f, haut_h, chaussures_f…</param>
+        /// <param name="list">haut_f, haut_h, chaussures_f, coiffure, accessoire…</param>
         public static bool TryOutfit(string list, byte index, out Piece[] pieces)
         {
             if (outfits == null) ReadOutfits();

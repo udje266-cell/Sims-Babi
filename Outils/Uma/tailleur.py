@@ -149,9 +149,9 @@ def revers(m, sexe, c, plan, centre):
     x = t / f
     dos = .050 if genre != 'chale' else .046
     large = {
-        'cran': lambda x: np.where(x < .737, .083 * np.sin(np.clip(x / .737, 0, 1) * np.pi / 2) ** .9, np.where(x < .777, .040, np.interp(x, [.777, .80, 1.05, 1 / f], [.066, .068, .058, dos]))),
-        'pointe': lambda x: np.where(x < .737, .098 * np.sin(np.clip(x / .737, 0, 1) * np.pi / 2) ** 1.1, np.where(x < .742, .058, np.interp(x, [.742, .80, 1.05, 1 / f], [.058, .062, .056, dos]))),
-        'chale': lambda x: np.interp(x, [0, .15, .45, .75, 1.05, 1 / f], [.004, .036, .066, .066, .056, dos]),
+        'cran': lambda x: np.where(x < .737, .083 * np.sin(np.clip(x / .737, 0, 1) * np.pi / 2) ** .9, np.where(x < .777, .040, np.interp(x, [.777, .80, .92, 1.18, 1 / f], [.066, .072, .080, .070, dos]))),
+        'pointe': lambda x: np.where(x < .737, .098 * np.sin(np.clip(x / .737, 0, 1) * np.pi / 2) ** 1.1, np.where(x < .742, .058, np.interp(x, [.742, .80, .92, 1.18, 1 / f], [.058, .068, .080, .070, dos]))),
+        'chale': lambda x: np.interp(x, [0, .15, .45, .75, .92, 1.18, 1 / f], [.004, .036, .066, .072, .080, .070, dos]),
         'chemise': lambda x: np.interp(x, [0, .05, .35, 1.05, 1 / f], [.010, .078, .072, .058, dos]),
     }[genre](x)
     # Sens du rabat : vers le côté devant, vers l'extérieur du cou derrière.

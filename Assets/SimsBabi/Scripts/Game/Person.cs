@@ -232,13 +232,15 @@ namespace SimsBabi.Game
                 if (Refinement.HasCollar(shirt.Texture) && !outfit.Exists(worn => worn.Part.Name.StartsWith("veste_"))) outfit.Add(new Worn { Part = BodyPart.Load("soin/" + folder + "col"), Color = Pick(Wardrobe.Fabrics, look.TopColor), Texture = shirt.Texture });
             }
             Color hair = Pick(Wardrobe.HairColors, look.HairColor);
-            AddHair(outfit, Pick(Wardrobe.Hairs, look.Hair), hair);
+            if (!AddOnHead(outfit, folder, "coiffure", look.Hair, hair)) AddHair(outfit, Pick(Wardrobe.Hairs, look.Hair), hair);
             AddHair(outfit, Pick(Wardrobe.Beards, look.Beard), hair);
             AddHair(outfit, Pick(Wardrobe.Brows, look.Brows), BrowColor);
+            foreach (byte accessory in Refinement.TrialAccessories) AddOnHead(outfit, folder, "accessoire", accessory, hair);
             if (IsRefined)
                 for (int i = 0; i < outfit.Count; i++)
                 {
                     Worn worn = outfit[i];
+                    if (worn.Texture == Refinement.AccessorySheet) continue;
                     if (worn.IsHair) worn.Part = Refinement.Part("tete/" + worn.Part.Name);
                     else if (worn.Part.Name != "col" && worn.Part.Name != "yeux" && (!worn.Texture.Contains("_chaussures_") || worn.Texture.EndsWith("_4"))) worn.Part = Refinement.Part(folder + worn.Part.Name);
                     outfit[i] = worn;
@@ -252,6 +254,19 @@ namespace SimsBabi.Game
             if (!IsRefined || !Refinement.TryOutfit(list + (sex == 0 ? "f" : "h"), index, out Refinement.Piece[] pieces)) return false;
             foreach (Refinement.Piece piece in pieces)
                 outfit.Add(new Worn { Part = Refinement.Part((sex == 0 ? "f/" : "h/") + piece.Part), Color = piece.IsPlayerColor ? Pick(Wardrobe.Fabrics, color) : piece.Color, Texture = piece.Texture });
+            return true;
+        }
+
+        /// <summary>Une coiffure ou un accessoire du nouveau style : des cheveux de la couleur du joueur, des perles, un foulard. Faux s'il n'existe pas.</summary>
+        bool AddOnHead(List<Worn> outfit, string folder, string list, byte index, Color hair)
+        {
+            if (!IsRefined || !Refinement.TryOutfit(list, index, out Refinement.Piece[] pieces)) return false;
+            foreach (Refinement.Piece piece in pieces)
+                outfit.Add(new Worn
+                {
+                    Part = Refinement.Part(piece.Part.StartsWith("tete/") ? piece.Part : folder + piece.Part), Color = piece.IsPlayerColor ? hair : piece.Color,
+                    Texture = piece.Texture, IsHair = piece.Texture == Refinement.HairSheet
+                });
             return true;
         }
 

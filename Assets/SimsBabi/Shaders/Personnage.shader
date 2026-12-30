@@ -123,6 +123,8 @@ Shader "SimsBabi/Personnage"
                 // Cheveux : un reflet étiré, plus haut que celui de la peau.
                 half band = pow(saturate(1 - abs(dot(normalize(normal + half3(0, 0.35, 0)), normalize(sun.direction + eye)) - 0.93) * 7), 2);
                 color += hair * (around * band * 0.018 + ambient * (0.03 * edge + 0.008));
+                // Même très noirs, les brins éclairés se détachent des creux : on lit la tresse, la vanille ou la boucle.
+                color += hair * paint.r * paint.r * paint.r * (0.35 + _BaseColor.rgb) * (ambient * 0.07 + around * 0.035);
                 // Œil : la paupière l'ombre, le ciel s'y mire, et une étincelle le rend vivant.
                 half spark = pow(saturate(dot(mirrored, normalize(eye + half3(0, 0.62, 0) + cross(half3(0, 1, 0), eye) * 0.38))), 420);
                 color += eyeBall * (sky * (0.03 + 0.3 * edge) + (ambient + sun.color * 0.35 + lamps) * spark * 1.6);

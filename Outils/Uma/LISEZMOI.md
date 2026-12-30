@@ -44,6 +44,7 @@ Lot 3, vestes, costumes, sweats et marques, puis lot 4, chaussures. Toujours pou
 - `tailleur.py <sortie>` taille des pièces dans les blousons d'UMA : blazer, croisé, col châle, col mao, surchemise, veste en jean, sweat à col rond, avec un vrai revers, plus la chemise dessous, la cravate et le nœud papillon. Il écrit aussi `soin/tenues.txt`, la liste des nouvelles tenues lue par `Refinement.ReadOutfits`. Ajouter une tenue : une ligne dans `TENUES`.
 - `vestiaire.py <sortie> [noms…]` peint les tissus (laine, lin, velours, bazin, pagnes baoulé, kita, Korhogo…). `LOT` dit quel tissu va sur quelle pièce, `ECLAT` comment il brille. Compter 4 minutes pour tout.
 - `cordonnier.py <sortie> [noms…]` fabrique les chaussures : une forme par modèle (`FORMES`), le dessin à plat (`Plan`), la liste dans `MODELES`. À lancer après `tailleur.py`, dont il complète `tenues.txt`.
+- `coiffeur.py <sortie> [noms…]` fabrique les coiffures et les accessoires (`COIFFURES`, `COIFFES`, `OBJETS`, `POIGNETS`), leur planche `accessoires.png`, et ajoute ses cases à `poils_soin.png`. À lancer en dernier, après `cordonnier.py`. Dans `tenues.txt`, `coiffure` remplace ou suit les coiffures d'origine ; `accessoire` n'est porté que dans l'essai (`Refinement.TrialAccessories`), car `PlayerLook` n'a pas encore de place pour lui.
 - `marques.py` dessine les logos. Toutes les marques sont inventées : ni nom, ni dessin, ni nombre de bandes d'une vraie marque.
 
 Une tenue ajoutée ici n'est ni en boutique ni dans la création de personnage tant que le style n'est pas ouvert aux joueurs.
