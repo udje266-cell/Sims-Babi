@@ -167,7 +167,7 @@ namespace SimsBabi.Server
 
         static PacketWriter Here(Officer officer) => new PacketWriter(ServerMessage.PlayerHere).Add(new RemotePlayer
         {
-            Id = officer.Id, Name = officer.Name, Look = officer.Look, Walk = officer.Walk, JobId = Job.PoliceId
+            Id = officer.Id, Name = officer.Name, Look = officer.Look, Walk = officer.Walk, JobId = Job.PoliceId, Uniform = Uniform.Police
         });
 
         static void SendAll(Instance instance, PacketWriter packet)
@@ -213,12 +213,12 @@ namespace SimsBabi.Server
         void KeepOfficers(Instance instance, StreetMap street, bool isPrison, bool isStation)
         {
             int worst = instance.Players.Count > 0 ? instance.Players.Max(player => player.ShownWanted) : 0;
-            int needed = isPrison ? PrisonGuards : isStation ? StationOfficers : Shop.InPlan(street.CommuneId) != null ? Math.Min(MaxOfficers, worst) : Math.Min(MaxOfficers, 1 + worst);
+            int needed = isPrison ? PrisonGuards : isStation ? StationOfficers : Shop.InPlan(street.CommuneId) != null || street.IsWorkplace ? Math.Min(MaxOfficers, worst) : Math.Min(MaxOfficers, 1 + worst);
             while (instance.Officers.Count < needed)
             {
                 int number = 1;
                 while (instance.Officers.Exists(other => other.Id == RemotePlayer.OfficerPrefix + number)) number++;
-                var officer = new Officer { Id = RemotePlayer.OfficerPrefix + number, Look = Uniform(number), Walk = Walk.Standing(PatrolPoint(street), Now) };
+                var officer = new Officer { Id = RemotePlayer.OfficerPrefix + number, Look = OfficerLook(number), Walk = Walk.Standing(PatrolPoint(street), Now) };
                 if (isPrison) officer.Name = "Garde";
                 if (isStation && number == 1)
                 {
@@ -237,7 +237,7 @@ namespace SimsBabi.Server
         }
 
         /// <summary>Haut bleu nuit, pantalon et chaussures noirs (numéros de Personnage/catalogue.txt).</summary>
-        static PlayerLook Uniform(int number)
+        static PlayerLook OfficerLook(int number)
         {
             bool isMan = number % 2 == 1;
             return new PlayerLook

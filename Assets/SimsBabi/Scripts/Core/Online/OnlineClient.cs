@@ -366,6 +366,9 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Son service, et son propre appel à l'aide. Jamais null.</summary>
         public DutyState MyDuty { get; private set; } = new DutyState();
+
+        /// <summary>Mon poste, quand je travaille sur place.</summary>
+        public ShiftState MyShift { get; private set; } = new ShiftState();
         public HelpStatus MyHelp { get; private set; } = new HelpStatus();
 
         /// <summary>Un geste tendre dans la maison où l'on se trouve, entre son habitant et ce voisin.</summary>
@@ -743,6 +746,9 @@ namespace SimsBabi.Core.Online
                     break;
                 case ServerMessage.Duty:
                     MyDuty = DutyState.Read(packet);
+                    break;
+                case ServerMessage.Shift:
+                    MyShift = ShiftState.Read(packet);
                     break;
                 case ServerMessage.Help:
                     MyHelp = HelpStatus.Read(packet);

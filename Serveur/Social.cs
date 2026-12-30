@@ -249,6 +249,7 @@ namespace SimsBabi.Server
             // Une boutique est dans une galerie, qui est dans un quartier.
             string id = friend.District.Commune.Id;
             while (Shop.InPlan(id) is { } shop) id = shop.CommuneId;
+            if (Workplace.Inside(id) is { } work) id = work.CommuneOf(id);
             Commune place = Abidjan.City.FindPlace(id);
             return place is Area area ? area.IsCenter ? area.Parent.Name : $"{area.Name}, {area.Parent.Name}" : place?.Name ?? "";
         }

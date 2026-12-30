@@ -51,7 +51,7 @@ namespace SimsBabi.Game
 
         /// <summary>Crée le personnage, l'habille et le renvoie avec son lecteur d'animations.</summary>
         /// <param name="child">Un enfant ou un adolescent du jeu ; null pour un adulte. Le bébé a son modèle (voir SimView).</param>
-        public static ClipPlayer Create(PlayerLook look, Transform parent, Shapes shapes, bool isPortrait = false, float hideBeyond = 0f, Child child = null, bool isInUniform = false)
+        public static ClipPlayer Create(PlayerLook look, Transform parent, Shapes shapes, bool isPortrait = false, float hideBeyond = 0f, Child child = null, bool isInUniform = false, Uniform uniform = Uniform.None)
         {
             int sex = look.Sex % 2;
             string model = "Modeles/" + Skeletons[sex];
@@ -59,6 +59,7 @@ namespace SimsBabi.Game
             body.name = Skeletons[sex];
             var person = body.AddComponent<Person>();
             person.SetChild(child, isInUniform);
+            person.SetUniform(uniform);
             person.Initialize(look, shapes, isPortrait, hideBeyond);
             return new ClipPlayer(body, model);
         }

@@ -19,8 +19,8 @@ namespace SimsBabi.Game
         Gesture gesture;
         Duet duet;
         float time;
-        bool isHolding, isGesturing, isCuffed;
-        float hold, cuff;
+        bool isHolding, isGesturing, isCuffed, isWorking;
+        float hold, cuff, work;
 
         /// <summary>Les bras repliés devant soi, tant qu'il porte un bébé.</summary>
         public bool IsHolding
@@ -29,6 +29,17 @@ namespace SimsBabi.Game
             {
                 if (isHolding == value) return;
                 isHolding = value;
+                enabled = true;
+            }
+        }
+
+        /// <summary>Les mains occupées devant soi : il fait une tâche de son métier.</summary>
+        public bool IsWorking
+        {
+            set
+            {
+                if (isWorking == value) return;
+                isWorking = value;
                 enabled = true;
             }
         }
@@ -67,9 +78,11 @@ namespace SimsBabi.Game
         {
             hold = Mathf.MoveTowards(hold, isHolding ? 1f : 0f, Time.deltaTime / Ease);
             if (hold > 0f) Cradle(Mathf.SmoothStep(0f, 1f, hold));
+            work = Mathf.MoveTowards(work, isWorking ? 1f : 0f, Time.deltaTime / Ease);
+            if (work > 0f) Handle(Mathf.SmoothStep(0f, 1f, work));
             cuff = Mathf.MoveTowards(cuff, isCuffed ? 1f : 0f, Time.deltaTime / Ease);
             if (cuff > 0f) JoinHands(Mathf.SmoothStep(0f, 1f, cuff));
-            else if (hold <= 0f && !isGesturing && !isHolding && !isCuffed) enabled = false;
+            else if (hold <= 0f && work <= 0f && !isWorking && !isGesturing && !isHolding && !isCuffed) enabled = false;
             // Les mains prises, il ne fait plus de grands gestes.
             if (isCuffed) isGesturing = false;
             if (!isGesturing) return;
@@ -102,6 +115,19 @@ namespace SimsBabi.Game
             Turn("LeftForeArm", Vector3.up, 52f * strength);
             Turn("RightForeArm", Vector3.up, -52f * strength);
             Turn("Head", Vector3.right, 14f * strength);
+        }
+
+        /// <summary>Les deux mains travaillent à hauteur de taille, le regard dessus.</summary>
+        void Handle(float strength)
+        {
+            float left = Mathf.Sin(Time.time * 4.2f), right = Mathf.Sin(Time.time * 5.1f + 1f);
+            Turn("LeftArm", Vector3.right, (-24f + 3f * left) * strength);
+            Turn("RightArm", Vector3.right, (-26f + 4f * right) * strength);
+            Turn("LeftForeArm", Vector3.right, (-54f + 7f * left) * strength);
+            Turn("RightForeArm", Vector3.right, (-56f + 9f * right) * strength);
+            Turn("LeftForeArm", Vector3.up, (24f + 5f * right) * strength);
+            Turn("RightForeArm", Vector3.up, (-24f + 7f * left) * strength);
+            Turn("Head", Vector3.right, 16f * strength);
         }
 
         /// <summary>Les bras pendent vers l'avant et les poignets se touchent, à la ceinture.</summary>

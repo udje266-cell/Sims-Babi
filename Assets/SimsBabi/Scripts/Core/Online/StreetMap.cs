@@ -70,7 +70,9 @@ namespace SimsBabi.Core.Online
     /// <summary>Ce que l'on peut faire à un lieu, une fois devant.</summary>
     public enum PlaceUse : byte { None, EnterStation, LeaveStation, Complain, VisitPrison, PrisonActivity, EnterShop, LeaveShop, Shelf, Checkout, Closed,
         /// <summary>Le pied d'un escalator ou la porte d'un ascenseur : on ressort à StreetPlace.Target.</summary>
-        Lift }
+        Lift,
+        /// <summary>La porte d'un lieu de travail, dans la rue puis de l'intérieur ; l'endroit où l'on prend son poste ; et celui d'une tâche.</summary>
+        EnterWork, LeaveWork, Post, WorkTask }
 
     /// <summary>Les façons de changer de niveau.</summary>
     public enum LiftKind : byte { EscalatorUp, EscalatorDown, Elevator, StairsUp, StairsDown }
@@ -92,6 +94,10 @@ namespace SimsBabi.Core.Online
         /// <summary>Où mène l'escalator ou l'ascenseur (PlaceUse.Lift). Les niveaux d'un centre sont côte à côte sur le même plan.</summary>
         public MapPoint Target;
         public LiftKind Lift;
+
+        /// <summary>Le lieu de travail derrière cette porte, ou la tâche à faire ici ; sinon null.</summary>
+        public Workplace Work;
+        public WorkTask Task;
     }
 
     /// <summary>Une chaise libre à une table de maquis.</summary>
@@ -150,6 +156,9 @@ namespace SimsBabi.Core.Online
         }
 
         public readonly string CommuneId;
+
+        /// <summary>L'intérieur d'un lieu de travail, commun à toutes les communes. Le commissariat n'en est pas : il a ses propres règles.</summary>
+        public bool IsWorkplace => CommuneId != StationId && Workplace.Find(CommuneId) != null;
         public readonly int Width, Depth;
         public readonly MapPoint Spawn;
         public readonly Ground BaseGround;
@@ -324,7 +333,7 @@ namespace SimsBabi.Core.Online
         public static bool IsSunken(Ground ground) => IsWet(ground) || ground == Ground.Trench || ground == Ground.Atrium;
 
         /// <summary>Le plan d'une commune, d'un quartier ou d'une cité.</summary>
-        public static StreetMap Of(string communeId) => Area.IsArea(communeId) ? AreaPlans.Of(communeId) : StoreInteriors.IsStore(communeId) ? StoreInteriors.Of(communeId) : StreetPlans.Of(IsStation(communeId) ? StationId : communeId);
+        public static StreetMap Of(string communeId) => Area.IsArea(communeId) ? AreaPlans.Of(communeId) : StoreInteriors.IsStore(communeId) ? StoreInteriors.Of(communeId) : StreetPlans.Of(Workplace.Inside(communeId)?.Id ?? communeId);
 
         void Block(StreetProp prop)
         {

@@ -29,8 +29,6 @@ namespace SimsBabi.Server
         /// <summary>Derrière le guichet (voir StreetPlans.Station).</summary>
         static readonly MapPoint DeskPost = new MapPoint(11f, 15.5f);
 
-        static Commune StationOf(string id) => new Commune { Id = id, Name = "Commissariat", Rents = new int[Housing.Count] };
-
         // ---------------------------------------------------------------- Lieux
 
         StreetPlace PlaceOf(Player player, Predicate<StreetPlace> match)

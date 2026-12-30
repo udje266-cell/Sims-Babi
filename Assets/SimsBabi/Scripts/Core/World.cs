@@ -824,6 +824,31 @@ namespace SimsBabi.Core
 
         const int SkillPerWorkDay = 25;
 
+        /// <summary>Parti au travail : la journée est commencée et pas encore payée.</summary>
+        public bool IsAtWork => Job != null && Player.State == SimState.Away && Player.Current != null && Player.Current.Kind == OrderKind.Work;
+
+        /// <summary>Tâches faites en personne aujourd'hui (voir Workplace).</summary>
+        public int TasksDone { get; private set; }
+
+        /// <summary>Renvoie null si l'on peut prendre son poste ici, sinon la raison du refus.</summary>
+        public string WhyCannotWorkAt(Workplace place)
+        {
+            if (place == null || Workplace.Of(Job) != place) return "Ton métier ne se fait pas ici";
+            if (Law.Wanted > 0) return "La police te cherche : pas de travail aujourd'hui";
+            if (IsAtWork) return null;
+            if (Player.LastWorkDay == Clock.Day) return "Ta journée de travail est finie";
+            return !Clock.IsWorkDay ? "Pas de travail aujourd'hui" : $"Ta journée commence à {Job.StartHour} h";
+        }
+
+        /// <summary>Une tâche finie sur place : une petite prime de plus sur la journée. Faux s'il n'y a plus rien à gagner.</summary>
+        public bool OnTaskDone()
+        {
+            if (!IsAtWork || TasksDone >= Workplace.TasksPerDay) return false;
+            TasksDone++;
+            workBonus += Workplace.BonusPerTask;
+            return true;
+        }
+
         void UpdateWork()
         {
             if (Job == null || !HasHome || Law.IsJailed || !Clock.IsWorkDay || Player.LastWorkDay == Clock.Day) return;
@@ -838,7 +863,10 @@ namespace SimsBabi.Core
                 return;
             }
             workBonus = Job.IsIllegal ? 0 : Feelings.WorkBonus;
+            TasksDone = 0;
             Player.LeaveForWork((Job.EndHour - hour) * 60f + CommuteMinutes);
+            Workplace place = Workplace.Of(Job);
+            if (place != null) Notify($"C'est l'heure du travail. Va {place.At} pour gagner plus, ou laisse faire : ton salaire tombe quand même.");
         }
 
         internal void OnWorkDayDone()
@@ -1447,6 +1475,7 @@ namespace SimsBabi.Core
             data.traits = Traits.Ids;
             data.isPassive = !IsFree;
             data.workBonus = workBonus;
+            data.tasksDone = TasksDone;
             data.dirtyMoney = DirtyMoney;
             data.waitingCash = waitingCash;
             data.homeOpen = IsHomeOpen;
@@ -1494,6 +1523,7 @@ namespace SimsBabi.Core
             world.ShowLove(data);
             world.waitingCash = data.waitingCash;
             world.workBonus = data.workBonus;
+            world.TasksDone = data.tasksDone;
             world.ShowBag(data);
             world.ShowHome(data);
             world.ForgetEdits();

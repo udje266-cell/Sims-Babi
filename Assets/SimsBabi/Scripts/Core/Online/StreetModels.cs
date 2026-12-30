@@ -209,6 +209,7 @@ namespace SimsBabi.Core.Online
             Solid("mirador", 3.6f, 3.6f, 8.1f);
             Solid("bloc_cellules", 20f, 7.6f, 7.1f);
             Solid("mur_interieur", 4f, 0.25f, 2.6f);
+            foreach (string place in new[] { "hopital", "mairie", "tribunal", "universite" }) Solid("mur_" + place, 4f, 0.25f, 2.6f);
             Solid("batiment_prison", 40.4f, 13.4f, 13.7f);
             Solid("cellule", 4f, 3f, 2.6f);
             Solid("guichet", 4.2f, 1f, 2.55f);
@@ -219,6 +220,39 @@ namespace SimsBabi.Core.Online
             Solid("potager", 6f, 2.6f, 0.8f);
             Solid("cantine", 4.4f, 2f, 2.6f);
             Solid("douches", 4f, 1.1f, 3f);
+
+            // Hôpital, mairie, tribunal, université : le mobilier (Outils/blender/travail.py) et les deux bâtiments neufs.
+            Solid("hopital", 20f, 10f, 10.6f);
+            Solid("tribunal", 20f, 10f, 9.6f);
+            foreach (string desk in new[] { "guichet_mairie", "accueil_hopital" }) Solid(desk, 4.2f, 1.1f, 2.5f);
+            Solid("chaises_attente", 3f, 0.7f, 0.9f);
+            Solid("lit_hopital", 1.1f, 2.2f, 1.3f);
+            Solid("paravent", 2f, 0.5f, 1.8f);
+            Solid("brancard", 0.8f, 2.1f, 1f);
+            Solid("moniteur", 0.6f, 0.6f, 1.6f);
+            Solid("chariot_soins", 0.9f, 0.6f, 1.1f);
+            Solid("bureau_medecin", 1.8f, 0.9f, 1.3f);
+            Solid("bureau_travail", 1.8f, 0.9f, 1.3f);
+            Solid("negatoscope", 2.4f, 0.5f, 2f);
+            Solid("paillasse", 3.2f, 0.8f, 1.5f);
+            Solid("armoire_pharmacie", 2.6f, 0.6f, 2.1f);
+            Solid("comptoir_pharmacie", 3.4f, 0.8f, 1.4f);
+            Solid("casier_secours", 2f, 0.6f, 1.9f);
+            Solid("armoire_registres", 2.6f, 0.6f, 2.1f);
+            Solid("borne", 0.8f, 0.7f, 1.7f);
+            Solid("table_mariage", 3.6f, 1.1f, 1.3f);
+            Solid("drapeau_salle", 0.6f, 0.6f, 2.5f);
+            Solid("chaises_salle", 3.8f, 0.7f, 1f);
+            Solid("estrade_juge", 6f, 1.6f, 1.6f);
+            Solid("barre_tribunal", 2f, 0.5f, 1.1f);
+            Solid("table_avocat", 2.4f, 0.9f, 1.1f);
+            Solid("banc_public", 5f, 0.7f, 1f);
+            Solid("portique_securite", 1.6f, 0.7f, 2.3f);
+            Solid("tableau_noir", 5f, 0.5f, 2.3f);
+            Solid("pupitre_prof", 1.8f, 0.8f, 1.2f);
+            Solid("tables_etudiants", 4f, 1.2f, 0.9f);
+            Solid("rayon_livres", 2.6f, 0.6f, 2.1f);
+            Solid("poste_ordinateur", 1.6f, 0.9f, 1.4f);
 
             // Galerie marchande et supermarché.
             Wall("mur_magasin");

@@ -593,6 +593,7 @@ namespace SimsBabi.Game
             StreetMap plan = StreetMap.Of(client.StreetCommuneId);
             foreach (AvatarView avatar in avatars.Values) avatar.Tick(client.Now, plan, gameCamera, labelScale, CarOf(avatar), plan.LevelOf(cameraRig.Target.z), steps);
             streetHud.Maquis.Tick(gameCamera, labelScale);
+            streetHud.Shift.Tick(streetHud.IsStrolling, gameCamera, labelScale);
             streetHud.Places.Tick(gameCamera, labelScale);
             streetHud.Strollers.Tick(strollers, gameCamera, labelScale);
             streetHud.Kiosks.Tick(gameCamera, labelScale);

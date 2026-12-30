@@ -54,6 +54,7 @@ namespace SimsBabi.Game
             RemotePlayer me = client.Me;
             if (Time.time > quietUntil && me != null && me.Seat == RemotePlayer.NoSeat && me.Doing == 0 && !me.Walk.At(client.Now, out MapPoint position, out _))
                 found = StreetMap.Of(client.StreetCommuneId).NearestUse(position, NearMeters);
+            if (found != null && !IsForMe(found)) found = null;
             // Pas de prison dans cette ville : rien à y visiter.
             if (found != null && found.Use == PlaceUse.VisitPrison && client.Town == Town.Youth) found = null;
             if (found != near)
@@ -63,6 +64,7 @@ namespace SimsBabi.Game
                 shopping.Close();
                 if (near != null) Describe();
             }
+            else if (near != null && near.Use == PlaceUse.Post) Describe();
             shopping.Tick();
             bool isShown = near != null && panel == null && !shopping.IsOpen;
             if (hint.gameObject.activeSelf != isShown) hint.gameObject.SetActive(isShown);
@@ -71,12 +73,21 @@ namespace SimsBabi.Game
             hint.anchoredPosition = new Vector2(screen.x, screen.y) * labelScale;
         }
 
+        /// <summary>Un poste ne se montre qu'à ceux qui travaillent là, et une tâche que quand elle est demandée.</summary>
+        bool IsForMe(StreetPlace place) =>
+            place.Use == PlaceUse.WorkTask ? client.MyShift.IsOn && client.MyShift.Task == place.Task
+            : place.Use != PlaceUse.Post || Workplace.Of(client.World?.Job) == Workplace.Inside(client.StreetCommuneId);
+
         void Describe()
         {
             switch (near.Use)
             {
                 case PlaceUse.EnterStation: Describe("Commissariat", "police"); break;
                 case PlaceUse.LeaveStation: Describe("Sortir", "sortie"); break;
+                case PlaceUse.EnterWork: Describe($"Entrer · {near.Name}", near.Work.Icon); break;
+                case PlaceUse.LeaveWork: Describe("Sortir", "sortie"); break;
+                case PlaceUse.Post: Describe(client.MyShift.IsOn ? "Quitter mon poste" : "Prendre mon poste", "travail"); break;
+                case PlaceUse.WorkTask: Describe(near.Task.Name, near.Task.Icon); break;
                 case PlaceUse.Complain: Describe("Parler à l'agent", "police"); break;
                 case PlaceUse.VisitPrison: Describe("Visiter un détenu", "cadenas"); break;
                 case PlaceUse.PrisonActivity: Describe(near.Activity.Name, near.Activity.Icon); break;
@@ -111,6 +122,10 @@ namespace SimsBabi.Game
                 case PlaceUse.EnterStation: client.Do(ActionKind.EnterStation); break;
                 case PlaceUse.LeaveStation: client.Do(ActionKind.LeaveStation); break;
                 case PlaceUse.PrisonActivity: client.Do(ActionKind.DoInPrison, near.Activity.Id); break;
+                case PlaceUse.EnterWork: client.Do(ActionKind.EnterWork); break;
+                case PlaceUse.LeaveWork: client.Do(ActionKind.LeaveWork); break;
+                case PlaceUse.Post: client.Do(ActionKind.TakePost, "", client.MyShift.IsOn ? 0 : 1); break;
+                case PlaceUse.WorkTask: client.Do(ActionKind.DoTask); break;
                 case PlaceUse.Complain: ShowDesk(); break;
                 case PlaceUse.VisitPrison: ShowVisits(); break;
                 case PlaceUse.EnterShop: client.Do(ActionKind.EnterShop); break;

@@ -95,6 +95,13 @@ namespace SimsBabi.Server
 
         /// <summary>Son service en cours, sa posture, et la voiture de service sortie à son nom avec l'heure où elle s'est vidée.</summary>
         public DutyKind OnDuty;
+
+        /// <summary>À son poste, dans son lieu de travail (voir Workplaces.cs) ; la tâche demandée, et la fin de celle qu'il fait, ou 0.</summary>
+        public bool HasPost, WearsUniform;
+        public WorkTask Task;
+        public long TaskEnds;
+        public Uniform ShownUniform;
+        public byte[] SentShift;
         public BodyState Body;
         public Car ServiceCar;
         public long CarEmptyAt;

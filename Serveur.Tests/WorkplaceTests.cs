@@ -1,0 +1,191 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using SimsBabi.Core;
+using SimsBabi.Core.Online;
+
+namespace SimsBabi.Server.Tests
+{
+    /// <summary>Travailler en personne : entrer, prendre son poste, faire les tâches, porter la tenue, et tous les refus.</summary>
+    public partial class ServerTests
+    {
+        static ShiftState ShiftOf(Phone phone) => ShiftState.Read(phone.All(ServerMessage.Shift).Last());
+
+        /// <summary>Devant cet endroit du lieu où il se trouve.</summary>
+        void StandAt(Phone phone, Func<StreetPlace, bool> match)
+        {
+            StreetPlace place = StreetMap.Of(phone.Player.District.Commune.Id).Places.First(match);
+            phone.Player.Walk = Walk.Standing(place.Entrance, Clock);
+        }
+
+        /// <summary>Dans la mairie de Yopougon, avec ce métier ; déjà parti au travail ou non.</summary>
+        Phone InTownHall(string name, string job, bool isAtWork = true)
+        {
+            Phone phone = JoinStreet(name);
+            Alter(phone, life => { life.jobId = job; life.jobLevel = 1; });
+            StandAt(phone, place => place.Use == PlaceUse.EnterWork);
+            Do(phone, ActionKind.EnterWork);
+            Assert.That(phone.Player.District.Commune.Id, Is.EqualTo("mairie-yopougon"));
+            if (isAtWork) phone.World.Player.LeaveForWork(400f);
+            return phone;
+        }
+
+        void DoOneTask(Phone phone)
+        {
+            WorkTask task = phone.Player.Task;
+            StandAt(phone, place => place.Task == task);
+            Do(phone, ActionKind.DoTask);
+            Assert.That(phone.Player.Doing, Is.EqualTo(task.Number));
+            Pass(7);
+        }
+
+        [Test]
+        public void Work_EveryBuildingHasItsPostAndEveryJobItsTasks()
+        {
+            foreach (Workplace place in Workplace.All)
+            {
+                StreetMap plan = StreetMap.Of(place.PlanIn("cocody"));
+                Assert.That(plan.Places.Count(spot => spot.Use == PlaceUse.Post), Is.EqualTo(1), place.Id);
+                foreach (StreetPlace spot in plan.Places) Assert.That(plan.FindPath(plan.Spawn, spot.Entrance), Is.Not.Null, $"{place.Id}, {spot.Name}");
+                foreach (Job job in Job.All.Where(job => Workplace.Of(job) == place))
+                    Assert.That(plan.Places.Count(spot => spot.Task != null && spot.Task.IsFor(job)), Is.GreaterThanOrEqualTo(2), job.Id);
+            }
+            foreach (WorkTask task in WorkTask.All) Assert.That(WorkTask.At(task.Number), Is.SameAs(task));
+            foreach (string job in WorkTask.All.SelectMany(task => task.Jobs)) Assert.That(Workplace.Of(Job.Find(job)), Is.Not.Null, job);
+        }
+
+        [Test]
+        public void Work_EveryCommuneHasItsTownHall_AndDoorsAreReachable()
+        {
+            foreach (Commune commune in Abidjan.City.Communes)
+            {
+                StreetMap plan = StreetMap.Of(commune.Id);
+                Assert.That(plan.Places.Count(place => place.Work?.Id == "mairie"), Is.EqualTo(1), commune.Id);
+                foreach (StreetPlace door in plan.Places.Where(place => place.Use == PlaceUse.EnterWork)) Assert.That(plan.FindPath(plan.Spawn, door.Entrance), Is.Not.Null, $"{commune.Id}, {door.Name}");
+            }
+        }
+
+        [Test]
+        public void Work_TasksAddABonus_ThatIsPaidWithTheDay()
+        {
+            Phone awa = InTownHall("Awa", "etat_civil");
+            StandAt(awa, place => place.Use == PlaceUse.Post);
+            Do(awa, ActionKind.TakePost, "", 1);
+            Assert.That(ShiftOf(awa).IsOn, LastNotice(awa));
+            Assert.That(ShiftOf(awa).Task, Is.Not.Null);
+
+            for (int i = 0; i < Workplace.TasksPerDay; i++)
+            {
+                WorkTask before = awa.Player.Task;
+                DoOneTask(awa);
+                Assert.That(awa.World.TasksDone, Is.EqualTo(i + 1));
+                if (i + 1 < Workplace.TasksPerDay) Assert.That(awa.Player.Task, Is.Not.SameAs(before));
+            }
+            Assert.That(ShiftOf(awa).Task, Is.Null, "sa part est faite");
+            Assert.That(awa.World.OnTaskDone(), Is.False);
+            Assert.That(awa.World.Save().workBonus, Is.EqualTo(Workplace.TasksPerDay * Workplace.BonusPerTask));
+        }
+
+        [Test]
+        public void Work_TheBonusSurvivesAReconnection()
+        {
+            Phone awa = InTownHall("Awa", "etat_civil");
+            StandAt(awa, place => place.Use == PlaceUse.Post);
+            Do(awa, ActionKind.TakePost, "", 1);
+            DoOneTask(awa);
+            SaveData life = awa.World.Save();
+            awa.World.ShowLife(life);
+            Assert.That(awa.World.TasksDone, Is.EqualTo(1));
+        }
+
+        [TestCase("etat_civil", false)]
+        [TestCase("medecin", true)]
+        [TestCase("", true)]
+        public void Work_NoPostOutOfHoursOrInSomeoneElsesPlace(string job, bool isAtWork)
+        {
+            Phone awa = InTownHall("Awa", job, isAtWork && job.Length > 0);
+            if (!isAtWork) Alter(awa, life => life.lastWorkDay = awa.World.Clock.Day);
+            StandAt(awa, place => place.Use == PlaceUse.Post);
+            Do(awa, ActionKind.TakePost, "", 1);
+            Assert.That(awa.Player.HasPost, Is.False);
+        }
+
+        [Test]
+        public void Work_NoPostFromAfar_AndNoTaskFromElsewhere()
+        {
+            Phone awa = InTownHall("Awa", "etat_civil");
+            StandAt(awa, place => place.Use == PlaceUse.LeaveWork);
+            Do(awa, ActionKind.TakePost, "", 1);
+            Assert.That(awa.Player.HasPost, Is.False);
+            StandAt(awa, place => place.Use == PlaceUse.Post);
+            Do(awa, ActionKind.TakePost, "", 1);
+            WorkTask task = awa.Player.Task;
+            StandAt(awa, place => place.Task != null && place.Task != task);
+            Do(awa, ActionKind.DoTask);
+            Pass(7);
+            Assert.That(awa.World.TasksDone, Is.Zero);
+        }
+
+        [Test]
+        public void Work_WalkingAwayCancelsTheTask_AndTappingTwiceCountsOnce()
+        {
+            Phone awa = InTownHall("Awa", "etat_civil");
+            StandAt(awa, place => place.Use == PlaceUse.Post);
+            Do(awa, ActionKind.TakePost, "", 1);
+            WorkTask task = awa.Player.Task;
+            StandAt(awa, place => place.Task == task);
+            Do(awa, ActionKind.DoTask);
+            StreetMap plan = StreetMap.Of("mairie-yopougon");
+            Go(awa, plan.Spawn.X, plan.Spawn.Y);
+            Pass(8);
+            Assert.That(awa.World.TasksDone, Is.Zero);
+            Assert.That(awa.Player.Task, Is.SameAs(task));
+
+            StandAt(awa, place => place.Task == task);
+            Do(awa, ActionKind.DoTask);
+            Do(awa, ActionKind.DoTask);
+            Pass(8);
+            Assert.That(awa.World.TasksDone, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Work_LeavingTheBuildingEndsThePost_AndTheStreetIsTheRightOne()
+        {
+            Phone awa = InTownHall("Awa", "etat_civil");
+            StandAt(awa, place => place.Use == PlaceUse.Post);
+            Do(awa, ActionKind.TakePost, "", 1);
+            StandAt(awa, place => place.Use == PlaceUse.LeaveWork);
+            Do(awa, ActionKind.LeaveWork);
+            Assert.That(awa.Player.District.Commune.Id, Is.EqualTo("yopougon"));
+            Assert.That(awa.Player.HasPost, Is.False);
+            Assert.That(ShiftOf(awa).IsOn, Is.False);
+        }
+
+        [Test]
+        public void Work_NobodyChasedGoesIn()
+        {
+            Phone awa = JoinStreet("Awa");
+            SetWanted(awa, 2);
+            awa.Player.ChasedUntil = long.MaxValue;
+            StandAt(awa, place => place.Use == PlaceUse.EnterWork);
+            Do(awa, ActionKind.EnterWork);
+            Assert.That(awa.Player.District.Commune.Id, Is.EqualTo("yopougon"));
+        }
+
+        [Test]
+        public void Uniform_IsSeenByOthers_AndGoesWithTheJob()
+        {
+            Phone awa = JoinStreet("Awa"), koffi = JoinStreet("Koffi");
+            Alter(awa, life => life.jobId = "cuisinier");
+            Do(awa, ActionKind.WearUniform, "", 1);
+            Pass(2);
+            Assert.That(Shown(koffi, awa.Id).Uniform, Is.EqualTo(Uniform.Cook));
+            Alter(awa, life => life.jobId = "");
+            Pass(2);
+            Assert.That(Shown(koffi, awa.Id).Uniform, Is.EqualTo(Uniform.None));
+            Do(awa, ActionKind.WearUniform, "", 1);
+            Assert.That(awa.Player.WearsUniform, Is.False, "sans métier, pas de tenue");
+        }
+    }
+}

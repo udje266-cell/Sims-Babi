@@ -56,7 +56,7 @@ namespace SimsBabi.Core.Online
         {
             var places = new List<StreetPlace>();
             foreach (StreetPlace place in StreetMap.Of(communeId).Places)
-                if ((place.Use == PlaceUse.None || place.Use == PlaceUse.EnterShop) && !Crossings.Contains(place.Name)) places.Add(place);
+                if ((place.Use == PlaceUse.None || place.Use == PlaceUse.EnterShop || place.Use == PlaceUse.EnterWork) && !Crossings.Contains(place.Name)) places.Add(place);
             return places;
         }
 

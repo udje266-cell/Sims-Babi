@@ -64,7 +64,7 @@ namespace SimsBabi.Game
                 else if (map.LevelDepth == 0 && lowProps.Knows(prop.Model) && (prop.Size.Height < LowHeight || IsFar(prop))) lowProps.Draw(prop, true);
                 else Add(prop);
             // Dans un magasin, pas de ville autour des murs.
-            if (!StoreInteriors.IsStore(map.CommuneId)) BuildHorizon(lowProps);
+            if (!StoreInteriors.IsStore(map.CommuneId) && !map.IsWorkplace) BuildHorizon(lowProps);
             lowProps.PlaceRiders(shapes, transform);
             for (int i = 1; i < levels.Length; i++) BuildBelow(i);
             for (int i = 0; i < levels.Length; i++) grounds[i].Build(levels[i].transform);

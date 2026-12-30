@@ -207,6 +207,9 @@ namespace SimsBabi.Core
         public List<FeelingState> feelings = new List<FeelingState>();
         public int workBonus;
 
+        /// <summary>Tâches faites en personne au travail, dans la journée en cours.</summary>
+        public int tasksDone;
+
         /// <summary>Le rêve en cours ou vide, où en sont ses trois pas, ceux déjà vécus, puis le bonheur et ses avantages (voir Dreams).</summary>
         public string dream = "";
         public int[] dreamSteps = new int[Dream.StepCount];

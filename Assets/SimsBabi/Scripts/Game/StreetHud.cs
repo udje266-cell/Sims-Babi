@@ -40,6 +40,10 @@ namespace SimsBabi.Game
         public GameObject Root { get; }
         public MaquisMenu Maquis { get; }
         public PlaceMenu Places { get; }
+        public ShiftHud Shift { get; }
+
+        /// <summary>À pied dans la rue ou dans un bâtiment, sans rien qui couvre l'écran.</summary>
+        public bool IsStrolling { get; private set; }
         public StrollMenu Strollers { get; }
         public KioskMenu Kiosks { get; }
         public DoorMenu Doors { get; }
@@ -161,6 +165,7 @@ namespace SimsBabi.Game
             Maquis = new MaquisMenu(outside, client);
             Kiosks = new KioskMenu(outside, client);
             Doors = new DoorMenu(outside, client, openBusiness);
+            Shift = new ShiftHud(outside, client);
             Places = new PlaceMenu(outside, client, shapes);
             Strollers = new StrollMenu(outside, client);
             Lots = new LotMenu(outside, client);
@@ -440,6 +445,7 @@ namespace SimsBabi.Game
             if (freeDock.activeSelf != (isFree && !isBusy)) freeDock.SetActive(isFree && !isBusy);
             // Ni dans un magasin ni dans un commissariat : on y entre à pied.
             bool canTravel = isFree && client.IsInStreet && client.MyCar == null && !isBusy && Abidjan.City.FindPlace(client.StreetCommuneId) != null;
+            IsStrolling = isFree && client.IsInStreet && client.MyCar == null && !isBusy && !client.IsVisiting && !IsCovered && client.MyDuty.Call == null;
             if (carDock.activeSelf != canTravel) carDock.SetActive(canTravel);
             map.Tick(canTravel);
             // La discussion écrite s'ouvre avec son bouton, ou dès que quelqu'un parle.

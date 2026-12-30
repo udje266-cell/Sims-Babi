@@ -62,6 +62,17 @@ namespace SimsBabi.Game
             isInUniform = wearsUniform;
         }
 
+        /// <summary>La tenue de travail portée à la place des habits du joueur ; None : ses habits.</summary>
+        public void SetUniform(Uniform uniform) => work = uniform;
+
+        public void Wear(Uniform uniform, PlayerLook look)
+        {
+            work = uniform;
+            Show(look);
+        }
+
+        Uniform work;
+
         /// <summary>À appeler une fois, juste après la création : le squelette est encore au repos.</summary>
         /// <param name="isPortrait">Vrai pour l'écran de création : tous les détails, sans version allégée.</param>
         /// <param name="hideBeyond">Distance où le personnage disparaît ; 0 = jamais.</param>
@@ -217,6 +228,8 @@ namespace SimsBabi.Game
                 foreach (ChildBody.Cloth cloth in isInUniform ? ChildBody.UniformOf(child) : ChildBody.EverydayOf(child)) outfit.Add(new Worn { Part = Refinement.Part(cloth.Part), Color = cloth.Color, Texture = cloth.Texture });
             else if (child != null)
                 foreach (ChildBody.Cloth cloth in ChildBody.OutfitOf(child, isInUniform)) outfit.Add(new Worn { Part = BodyPart.Load(cloth.Part), Color = cloth.Color, Texture = cloth.Texture });
+            else if (Uniforms.Of(work, sex) is { } pieces)
+                foreach (Uniforms.Piece piece in pieces) outfit.Add(new Worn { Part = BodyPart.Load(piece.Part), Color = piece.Color, Texture = piece.Texture });
             else
             {
                 Wardrobe.Item top = Pick(Wardrobe.Tops(sex), look.Top);
@@ -231,7 +244,7 @@ namespace SimsBabi.Game
                 skin.Texture = child == null ? Refinement.SkinTexture(sex) : "Personnage/peau_jeune_soin";
                 outfit[0] = skin;
                 Wardrobe.Item shirt = Pick(Wardrobe.Tops(sex), look.Top);
-                if (child == null && Refinement.HasCollar(shirt.Texture) && !Refinement.TryOutfit(sex == 0 ? "haut_f" : "haut_h", look.Top, out _)) outfit.Add(new Worn { Part = BodyPart.Load("soin/" + folder + "col"), Color = Pick(Wardrobe.Fabrics, look.TopColor), Texture = shirt.Texture });
+                if (child == null && work == Uniform.None && Refinement.HasCollar(shirt.Texture) && !Refinement.TryOutfit(sex == 0 ? "haut_f" : "haut_h", look.Top, out _)) outfit.Add(new Worn { Part = BodyPart.Load("soin/" + folder + "col"), Color = Pick(Wardrobe.Fabrics, look.TopColor), Texture = shirt.Texture });
             }
             Color hair = Pick(Wardrobe.HairColors, look.HairColor);
             if (!AddOnHead(outfit, folder, "coiffure", look.Hair, hair)) AddHair(outfit, Pick(Wardrobe.Hairs, look.Hair), hair);
@@ -386,7 +399,7 @@ namespace SimsBabi.Game
             {
                 byte[] some;
                 if (other.Part.Name == "corps") continue;
-                float hem = isSkin || !IsRefined ? 0f : Refinement.HidesBottomAbove(other.Part.Name, part.Name);
+                float hem = isSkin || !IsRefined && other.Part.Name != "boubou" ? 0f : Refinement.HidesBottomAbove(other.Part.Name, part.Name);
                 if (hem > 0f)
                 {
                     if (all == null) all = new byte[(part.Vertices.Length + 7) / 8];

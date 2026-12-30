@@ -71,6 +71,7 @@ namespace SimsBabi.Core
                 Grades = new[] { "Gardien de la paix", "Brigadier", "Sergent", "Adjudant", "Commissaire" } },
 
             new Job { Id = "ambulancier", Name = "Ambulancier", CommuneId = "treichville", MonthlyPay = 150000, StartHour = 7, EndHour = 17, Required = Education.Bac, NeedsLicence = true },
+            new Job { Id = "etat_civil", Name = "État civil", CommuneId = "cocody", MonthlyPay = 130000, StartHour = 8, EndHour = 16, Required = Education.Bac, NeedsCleanRecord = true },
             new Job { Id = "comptable", Name = "Comptable", CommuneId = "plateau", MonthlyPay = 220000, StartHour = 8, EndHour = 17, Required = Education.Bts, Field = StudyField.Finance },
             new Job { Id = "controleur", Name = "Contrôle de gestion", CommuneId = "plateau", MonthlyPay = 300000, StartHour = 8, EndHour = 17, Required = Education.Licence, Field = StudyField.Finance },
             new Job { Id = "banque", NeedsCleanRecord = true, Name = "Banque d'affaires", CommuneId = "plateau", MonthlyPay = 450000, StartHour = 8, EndHour = 18, Required = Education.Master, Field = StudyField.Finance },

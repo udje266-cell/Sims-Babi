@@ -116,6 +116,14 @@ namespace SimsBabi.Game
             gestures.IsCuffed = isCuffed;
         }
 
+        /// <summary>Les mains occupées à une tâche de son métier, ou libres.</summary>
+        public void Work(bool isWorking)
+        {
+            if (gestures == null && !isWorking) return;
+            if (gestures == null) gestures = BodyGesture.Add(Body);
+            gestures.IsWorking = isWorking;
+        }
+
         public void Dispose()
         {
             if (graph.IsValid()) graph.Destroy();

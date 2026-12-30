@@ -23,8 +23,8 @@ namespace SimsBabi.Game
         GameObject stretcher;
 
         /// <summary>Ce que l'on voit : la tenue de service y remplace celle du compte. Refaite quand l'une des deux change.</summary>
-        PlayerLook worn, wornFrom;
-        DutyKind wornFor;
+        PlayerLook worn;
+        Uniform uniform;
         GameObject body;
         RectTransform nameTag, bubble;
         Text bubbleText;
@@ -47,6 +47,7 @@ namespace SimsBabi.Game
         GameObject voice;
         byte shownDish;
         PrisonActivity shownActivity;
+        WorkTask shownTask;
 
         /// <summary>Sur un escalier, on marche ; sur un escalator, on se laisse porter.</summary>
         bool isClimbing, isMine;
@@ -65,7 +66,7 @@ namespace SimsBabi.Game
             body.transform.SetParent(transform, false);
             this.shapes = shapes;
             Wear(remote);
-            player = Look.Create(worn, body.transform, shapes);
+            player = Look.Create(worn, body.transform, shapes, uniform: uniform);
 
             nameTag = Ui.Rect(labels, remote.Name);
             nameTag.anchorMin = nameTag.anchorMax = Vector2.zero;
@@ -97,17 +98,17 @@ namespace SimsBabi.Game
         public void Refresh(RemotePlayer remote)
         {
             PlayerLook before = worn;
+            Uniform wasUniform = uniform;
             Wear(remote);
-            if (before != worn && !Outfit.IsSame(before, worn)) player.Body.GetComponent<Person>().Show(worn);
+            if (wasUniform != uniform) player.Body.GetComponent<Person>().Wear(uniform, worn);
+            else if (before != worn && !Outfit.IsSame(before, worn)) player.Body.GetComponent<Person>().Show(worn);
             Player = remote;
         }
 
         void Wear(RemotePlayer remote)
         {
-            if (worn != null && wornFrom == remote.Look && wornFor == remote.OnDuty) return;
-            wornFrom = remote.Look;
-            wornFor = remote.OnDuty;
-            worn = DutyLook.Of(remote);
+            worn = remote.Look;
+            uniform = Uniforms.Worn(remote);
         }
 
         /// <summary>Debout, ou couché sur le dos, au sol ou sur un brancard. Le corps bascule autour de son milieu, quelle que soit la taille.</summary>
@@ -268,7 +269,11 @@ namespace SimsBabi.Game
             PrisonActivity activity = walking ? null : PrisonActivity.At(Player.Doing);
             if (activity != null)
                 direction = street.NearestUse(position, float.MaxValue, place => place.Activity == activity)?.Facing ?? direction;
-            if (shownActivity == null && activity == null) ShowDish(isSeated ? Player.Dish : (byte)0);
+            WorkTask task = walking ? null : WorkTask.At(Player.Doing);
+            if (task != null) direction = street.NearestUse(position, float.MaxValue, place => place.Task == task)?.Facing ?? direction;
+            player.Work(task != null);
+            if (task != null || shownTask != null) ShowTask(task);
+            else if (shownActivity == null && activity == null) ShowDish(isSeated ? Player.Dish : (byte)0);
             else ShowActivity(activity);
             if (!IsRiding) TakeEscalator(street, goal);
             if (IsRiding)
@@ -278,7 +283,7 @@ namespace SimsBabi.Game
                 return;
             }
             // Le joueur garde sa place : ce sont les autres qui s'écartent de lui. Un corps porté, menotté ou soigné reste où il est.
-            bool isHeld = isMine || isSeated || isLying || activity != null || Player.Body != BodyState.Standing;
+            bool isHeld = isMine || isSeated || isLying || activity != null || task != null || Player.Body != BodyState.Standing;
             bool isJoined = Join(walking, goal, now, out Vector3 beside, out MapPoint toward);
             Vector3 step = StepTo(isJoined ? beside - goal : Vector3.zero, walking);
             goal += stray + steps.Of(transform, goal, walking ? new Vector3(direction.X, 0f, direction.Y) : Vector3.zero, isHeld || isJoined, Time.deltaTime);
@@ -350,6 +355,14 @@ namespace SimsBabi.Game
             shownDish = number;
             dish.gameObject.SetActive(number > 0);
             if (number > 0) dish.sprite = Ui.Sprite("Objets/" + MaquisMenu.PictureOf(Dish.All[number - 1]));
+        }
+
+        void ShowTask(WorkTask task)
+        {
+            if (task == shownTask) return;
+            shownTask = task;
+            dish.gameObject.SetActive(task != null);
+            if (task != null) dish.sprite = Ui.Sprite("Icones/" + task.Icon);
         }
 
         void ShowActivity(PrisonActivity activity)

@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 46;
+        public const int Version = 47;
         /// <summary>Code public d'un joueur : six signes sans voyelle ni signe qui se confond avec un autre, écrits « BABI-7K3M9Q ».</summary>
         public const string CodePrefix = "BABI-", CodeSigns = "23456789BCDFGHJKMNPQRSTVWXZ";
         public const int CodeLength = 6;
@@ -390,6 +390,12 @@ namespace SimsBabi.Core.Online
         AnswerCourt,
         /// <summary>Met fin à l'histoire avec Text, sans son accord ; puis Number = 1 pour ne plus recevoir ses questions, 0 pour les rouvrir.</summary>
         LeaveLove, CloseCourt,
+        /// <summary>Entrer dans un lieu de travail devant sa porte (Workplace), en ressortir.</summary>
+        EnterWork, LeaveWork,
+        /// <summary>Number = 1 pour prendre son poste, 0 pour le quitter. Puis faire la tâche demandée, une fois devant.</summary>
+        TakePost, DoTask,
+        /// <summary>Number = 1 pour porter la tenue de son métier, 0 pour remettre ses habits.</summary>
+        WearUniform,
     }
 
     /// <summary>Un geste du corps. Les gestes tendres demandent l'accord de l'autre ; tous les autres sont libres.</summary>
@@ -450,7 +456,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Son service (DutyState), son propre appel (HelpStatus), puis une question à laquelle répondre (Asked).</summary>
         Duty, Help, Asked,
         /// <summary>Ses histoires avec d'autres joueurs (RomanceView), puis une question à laquelle répondre (CourtAsked). Jamais envoyés à un joueur qui n'est pas adulte.</summary>
-        Romances, Courted }
+        Romances, Courted,
+        /// <summary>Son poste, quand il travaille sur place (ShiftState).</summary>
+        Shift }
 
     public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 
@@ -533,6 +541,9 @@ namespace SimsBabi.Core.Online
         /// <summary>En service : il porte la tenue de son métier. Puis sa posture.</summary>
         public DutyKind OnDuty;
         public BodyState Body;
+
+        /// <summary>La tenue de travail qu'il porte, ou None : ses propres habits.</summary>
+        public Uniform Uniform;
         public bool IsInCar => CarId.Length > 0;
 
         /// <summary>Un policier géré par le serveur, pas un joueur.</summary>
@@ -686,7 +697,7 @@ namespace SimsBabi.Core.Online
         }
 
         public PacketWriter Add(RemotePlayer player) => 
-            Add(player.Id).Add(player.Name).Add(player.Look).Add(player.PersonaId).Add(player.JobId).Add(player.Walk).Add(player.Seat).Add(player.Dish).Add(player.Wanted).Add(player.Doing).Add(player.HomeId).Add(player.CarId).Add(player.CarSeat).Add((byte)player.OnDuty).Add((byte)player.Body);
+            Add(player.Id).Add(player.Name).Add(player.Look).Add(player.PersonaId).Add(player.JobId).Add(player.Walk).Add(player.Seat).Add(player.Dish).Add(player.Wanted).Add(player.Doing).Add(player.HomeId).Add(player.CarId).Add(player.CarSeat).Add((byte)player.OnDuty).Add((byte)player.Body).Add((byte)player.Uniform);
 
         public PacketWriter Add(RemoteTrip trip)
         {
@@ -994,7 +1005,7 @@ namespace SimsBabi.Core.Online
         public RemotePlayer Player() => new RemotePlayer
         {
             Id = Text(), Name = Text(), Look = Look(), PersonaId = Text(), JobId = Text(), Walk = Walk(), Seat = Byte(), Dish = Byte(), Wanted = Byte(), Doing = Byte(), HomeId = Text(),
-            CarId = Text(), CarSeat = Byte(), OnDuty = (DutyKind)Byte(), Body = (BodyState)Byte()
+            CarId = Text(), CarSeat = Byte(), OnDuty = (DutyKind)Byte(), Body = (BodyState)Byte(), Uniform = (Uniform)Byte()
         };
 
         /// <summary>La course en cours, ou null.</summary>

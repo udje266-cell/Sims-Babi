@@ -53,7 +53,7 @@ namespace SimsBabi.Server
         {
             string key = block > 1 ? $"{communeId}/{block}" : communeId;
             if (!districts.TryGetValue(key, out District district))
-                districts.Add(key, district = new District(communeId == StreetMap.PrisonId ? Prison : StreetMap.IsStation(communeId) ? StationOf(communeId) : Shop.InPlan(communeId) is { } shop ? MallOf(shop) : Abidjan.City.FindPlace(communeId), block));
+                districts.Add(key, district = new District(communeId == StreetMap.PrisonId ? Prison : Workplace.Inside(communeId) != null ? WorkplaceOf(communeId) : Shop.InPlan(communeId) is { } shop ? MallOf(shop) : Abidjan.City.FindPlace(communeId), block));
             return district;
         }
 
@@ -128,6 +128,8 @@ namespace SimsBabi.Server
             TellPapers(player);
             SendPapers(player);
             TellDuty(player);
+            player.SentShift = null;
+            SendShift(player);
             foreach (string friend in account.Friends) SendFriends(players.GetValueOrDefault(friend));
             return player;
         }
@@ -287,6 +289,7 @@ namespace SimsBabi.Server
 
         void Leave(Player player)
         {
+            LeavePost(player, "");
             DropDuties(player);
             ForgetTrips(player);
             CloseDesk(player);
@@ -307,7 +310,7 @@ namespace SimsBabi.Server
             PersonaId = player.Account.World.Persona.Id, JobId = player.Account.World.Job?.Id ?? "", Seat = player.Seat, Dish = player.Dish,
             Wanted = player.ShownWanted, Doing = player.Doing, HomeId = player.Account.World.StreetId,
             CarId = player.Car?.Id ?? "", CarSeat = (byte)(player.Car != null ? Array.IndexOf(player.Car.Riders, player) : 0),
-            OnDuty = player.OnDuty, Body = player.Body
+            OnDuty = player.OnDuty, Body = player.Body, Uniform = UniformOf(player)
         });
 
         /// <summary>Un blocage vaut dans les deux sens.</summary>
@@ -400,6 +403,7 @@ namespace SimsBabi.Server
             {
                 player.Seat = RemotePlayer.NoSeat;
                 player.Dish = player.Doing = 0;
+                player.TaskEnds = 0;
                 ShowToAll(player);
                 return;
             }
@@ -654,6 +658,11 @@ namespace SimsBabi.Server
                 case ActionKind.DoInPrison: DoInPrison(player, PrisonActivity.Find(action.Text)); break;
                 case ActionKind.EnterStation: EnterStation(player); break;
                 case ActionKind.LeaveStation: LeaveStation(player); break;
+                case ActionKind.EnterWork: EnterWork(player); break;
+                case ActionKind.LeaveWork: LeaveWork(player); break;
+                case ActionKind.TakePost: TakePost(player, action.Value == 1); break;
+                case ActionKind.DoTask: DoTask(player); break;
+                case ActionKind.WearUniform: WearUniform(player, action.Value == 1); break;
                 case ActionKind.EnterShop: EnterShop(player); break;
                 case ActionKind.LeaveShop: LeaveShop(player); break;
                 case ActionKind.TakeLift: TakeLift(player, action.Value); break;
@@ -924,6 +933,7 @@ namespace SimsBabi.Server
             TickOutings(now);
             TickPapers(now);
             TickDuties(now);
+            TickWork(now);
             foreach (Player player in players.Values.ToArray())
             {
                 SyncAway(player);
