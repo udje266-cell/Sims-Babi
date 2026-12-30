@@ -135,6 +135,26 @@ Règles choisies en les écrivant, que le créateur peut changer :
 
 Refus testés dans `Serveur.Tests/DutyTests.cs` et `Serveur.Tests/TownTests.cs`.
 
+## Fait : étapes 5 et 6, à valider
+
+Chiffres proposés, que le créateur peut changer. Ils sont dans `Core/Online/Duty.cs` et `Core/Online/Civic.cs`.
+
+**Mécanicien** (`Serveur/Breakdowns.cs`). Le conducteur appelle quand sa voiture a au moins 40 points d'usure ou plus d'essence. Le mécanicien trouve la panne d'après ce qu'il voit : 1 000 F le point réparé, 40 % pour lui. Un moteur cassé part sur la dépanneuse jusqu'au garage. Il peut aussi proposer une peinture à 22 000 F, dont 5 000 F pour lui. Sans joueur en service, le jeu envoie quelqu'un après 20 secondes.
+
+**Avocat** (`Serveur/Defences.cs`). Un détenu l'appelle depuis sa cellule. L'avocat vient à l'accueil du commissariat, lit le dossier et choisit la bonne preuve : la peine baisse de 30, 20 ou 10 % selon ses erreurs, jamais plus lourde. Honoraires de 15 000 F avec La Vague, dus seulement s'il obtient quelque chose. L'avocat du jeu est gratuit et obtient 10 %. Une seule défense par peine. Absent de la ville des jeunes, où il n'y a pas de crime.
+
+**Mairie** (`Serveur/Mayors.cs`, fichier `mairies.json`). À l'accueil de la mairie, onglets Commune, Élection et Budget.
+
+- Mandat d'un mois réel. Dépôt des candidatures pendant 5 jours, campagne 3 jours, vote un jour. Huit candidats au plus, trois promesses toutes faites.
+- Il faut habiter la commune depuis 7 jours, sans casier. Caution de 2 000 000 F, rendue à partir de 10 % des voix.
+- Une voix par habitant, secrète et définitive. Sans candidat, le maire du jeu continue.
+- Taxe sur le bénéfice des commerces, de 2 à 10 %, changée une fois par jour au plus. La ville ajoute 100 000 F par jour.
+- Travaux de 7 jours : lampadaires 600 000 F, propreté 400 000 F, marché 800 000 F (5 % de moins au maquis), plantations 500 000 F. Lampes et fleurs se voient dans la rue.
+- L'argent de la commune ne va jamais à un joueur, et chacun peut lire le budget.
+- Un maire absent 5 jours perd sa place. Les habitants peuvent demander son départ : cinq demandes au moins, et la moitié de ses voix.
+
+Reste à faire : fêtes de quartier organisées par la mairie, contrats écrits par l'avocat (avec l'étape 9).
+
 ## Ce qui peut bloquer
 
 - Âge : la date déclarée suffit (décidé le 30 décembre 2026). Avant l'ouverture au public, faire relire ce choix par un juriste et prévoir une modération humaine.
