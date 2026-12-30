@@ -331,7 +331,7 @@ namespace SimsBabi.Game
         {
             phone = new PhoneScreen(handheld, client, voice, shapes, StartTour);
             face = FacePicture.Take(client.Look, shapes);
-            streetHud = new StreetHud(screens, client, shapes, voice, phone.Toggle, phone.OpenRides, phone.OpenBusiness, phone.OpenBuilding, face);
+            streetHud = new StreetHud(screens, client, shapes, voice, phone.Toggle, phone.OpenRides, phone.OpenBusiness, phone.OpenBuilding, phone.OpenCompany, face);
             streetHud.Root.SetActive(false);
             home = CreateChild<HomeScene>("Maison");
             home.Initialize(client, client.World, shapes, cameraRig, gameCamera);

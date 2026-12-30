@@ -44,7 +44,8 @@ namespace SimsBabi.Game
             if (!client.IsInStreet || client.Me == null || client.StreetCommuneId != business.communeId) return false;
             foreach (Facade shop in client.Facades.Values)
             {
-                if (shop.BusinessId != business.kindId || shop.Id != client.PlayerId) continue;
+                // Une entreprise jouée peut porter le même genre : ce n'est pas ce commerce.
+                if (shop.IsCompany || shop.BusinessId != business.kindId || shop.Id != client.PlayerId) continue;
                 client.Me.Walk.At(client.Now, out MapPoint position, out _);
                 return StreetMap.Distance(position, Plots.Of(StreetMap.Of(business.communeId))[shop.Plot].Door) <= Protocol.CounterMeters;
             }
@@ -67,8 +68,11 @@ namespace SimsBabi.Game
         {
             Head("Business");
             bool canQuit = world.Job != null && Trades.Owned.Count > 0;
-            RectTransform list = List(4f, (BusinessKind.All.Count + (canQuit ? 1 : 0)) * Row);
+            RectTransform list = List(4f, (client.CompanyOffers.Count + (HasCompany ? 1 : 0) + (Trades.IsOpen ? BusinessKind.All.Count + (canQuit ? 1 : 0) : 0)) * Row);
             int row = 0;
+            AddCompanyRows(list, ref row);
+            // Les commerces à acheter restent cachés tant que le serveur ne les a pas ouverts.
+            if (!Trades.IsOpen) return;
             foreach (Business one in Trades.Owned)
             {
                 BusinessKind kind = one.Kind;

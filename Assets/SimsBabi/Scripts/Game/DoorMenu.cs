@@ -8,7 +8,7 @@ namespace SimsBabi.Game
 {
     /// <summary>
     /// Devant une porte de la rue : qui habite là, et ce qu'on peut faire. Un ami fait entrer, un inconnu se demande en ami.
-    /// Devant le commerce d'un joueur : son nom, et la gestion si c'est le sien.
+    /// Devant le commerce d'un joueur : son nom, et la gestion si c'est le sien. Devant une entreprise jouée, voir CompanyMenu.
     /// </summary>
     public sealed class DoorMenu
     {
@@ -33,6 +33,7 @@ namespace SimsBabi.Game
         readonly System.Action<string> openBusiness;
         readonly System.Action<string, Facade> openBuilding;
         readonly Image shopIcon;
+        readonly CompanyMenu company;
 
         /// <summary>Les annonces de la commune se redemandent de temps en temps, devant un immeuble seulement.</summary>
         const long MarketRefresh = 30000;
@@ -45,7 +46,8 @@ namespace SimsBabi.Game
 
         /// <param name="openBusiness">Ouvre son commerce sur le téléphone.</param>
         /// <param name="openBuilding">Ouvre sur le téléphone les annonces d'un immeuble : sa commune, puis sa façade.</param>
-        public DoorMenu(Transform parent, OnlineClient client, System.Action<string> openBusiness, System.Action<string, Facade> openBuilding)
+        /// <param name="openCompany">Ouvre « Mon entreprise » sur le téléphone.</param>
+        public DoorMenu(Transform parent, OnlineClient client, System.Action<string> openBusiness, System.Action<string, Facade> openBuilding, System.Action openCompany)
         {
             this.openBuilding = openBuilding;
             this.client = client;
@@ -64,9 +66,14 @@ namespace SimsBabi.Game
             pill.gameObject.SetActive(false);
             panel = Ui.Anchored(parent, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 144f), new Vector2(Width, Header + Row), Ui.Window, "Porte ouverte");
             panel.gameObject.SetActive(false);
+            company = new CompanyMenu(parent, client, openCompany);
         }
 
-        public void Close() => panel.gameObject.SetActive(false);
+        public void Close()
+        {
+            panel.gameObject.SetActive(false);
+            company.Close();
+        }
 
         void Open()
         {
@@ -80,17 +87,20 @@ namespace SimsBabi.Game
             shop = null;
             MapPoint door = default;
             if (client.Me != null && !client.World.Law.IsJailed) door = FindResidents();
+            company.Tick(shop != null && shop.IsCompany ? shop : null);
             bool isOpen = panel.gameObject.activeSelf;
-            if (residents.Count == 0 && isOpen) Close();
+            if (residents.Count == 0 && isOpen) panel.gameObject.SetActive(false);
             else if (isOpen && drawn != State) Draw();
             bool isShown = residents.Count > 0 && !panel.gameObject.activeSelf;
             if (pill.gameObject.activeSelf != isShown) pill.gameObject.SetActive(isShown);
-            if (shopPill.gameObject.activeSelf != (shop != null)) shopPill.gameObject.SetActive(shop != null);
-            if (shop != null)
+            // En service, le panneau du bas remplace la pastille.
+            bool hasShop = shop != null && !(shop.IsCompany && (company.IsOpen || client.CompanyShift.IsOnShift));
+            if (shopPill.gameObject.activeSelf != hasShop) shopPill.gameObject.SetActive(hasShop);
+            if (hasShop)
             {
                 bool isMine = shop.Id == client.PlayerId;
-                shopIcon.sprite = Ui.Sprite("Icones/" + (shop.IsBuilding ? "maison" : "travail"));
-                shopText.text = shop.IsBuilding ? DescribeBuilding(isMine) : isMine ? "Mon commerce" : $"{BusinessKind.Find(shop.BusinessId)?.Trade}, à {Protocol.FirstName(shop.Name)}";
+                shopIcon.sprite = Ui.Sprite("Icones/" + (shop.IsCompany ? CompanyLogo.IconOf(shop.Look) : shop.IsBuilding ? "maison" : "travail"));
+                shopText.text = shop.IsCompany ? shop.Name : shop.IsBuilding ? DescribeBuilding(isMine) : isMine ? "Mon commerce" : $"{BusinessKind.Find(shop.BusinessId)?.Trade}, à {Protocol.FirstName(shop.Name)}";
                 Follow(shopPill, ShopPillWidth, door, view, labelScale, ShopSignHeight);
             }
             if (!isShown) return;
@@ -110,7 +120,8 @@ namespace SimsBabi.Game
         void OpenShop()
         {
             if (shop == null) return;
-            if (!shop.IsBuilding)
+            if (shop.IsCompany) company.Open(shop);
+            else if (!shop.IsBuilding)
             {
                 if (shop.Id == client.PlayerId) openBusiness(shop.BusinessId);
             }
