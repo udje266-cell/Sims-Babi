@@ -379,7 +379,6 @@ namespace SimsBabi.Server.Tests
 
         /// <summary>Le disque refuse le compte pendant l'achat du cinquième bien : il attend, déjà payé. Un logement acheté avant qu'il soit écrit ferait six.</summary>
         [Test]
-        [Ignore("Erreur du serveur : Realties.cs, CountOf ne compte pas un achat payé qui attend le disque (Account.Orders) ; BuyHome, BuyLand et BuyLot donnent alors un sixième bien.")]
         public void Owner_HasFiveGoodsAtMost_EvenWithOneStillWaitingForTheDisk()
         {
             var disk = new CivicDisk(folder);
@@ -843,18 +842,17 @@ namespace SimsBabi.Server.Tests
             Assert.That(received(), Is.EqualTo(Rent), "le propriétaire reçoit tout : le colocataire a payé le reste");
         }
 
-        /// <summary>Il ne reste qu'un bout de caution : elle couvre une partie, puis le joueur règle sa dette. Le propriétaire touche un loyer, pas plus.</summary>
+        /// <summary>Il ne reste qu'un bout de caution : elle ne paie rien, puis le joueur règle sa dette. Le propriétaire touche un loyer, pas plus.</summary>
         [Test]
-        [Ignore("Erreur des règles : World.CloseMonth compte un mois impayé entier quand la caution n'en couvre qu'une partie ; PayDebt (Estate.cs) ou la clôture suivante reverse alors tout le loyer au propriétaire. De l'argent est créé.")]
-        public void Deposit_CoveringAPartOfTheRent_IsNotPaidTwiceToTheOwner()
+        public void Deposit_TooSmallForTheRent_IsKept_AndTheOwnerIsPaidOnce()
         {
             const int Rent = 260000, Deposit = 50000;
             (World world, Func<int> received, _) = SharedFlat(Rent, Deposit);
             CloseMonths(world, 1);
-            Assert.That((world.Deposit, received(), world.UnpaidMonths), Is.EqualTo((0, Deposit, 1)));
+            Assert.That((world.Deposit, received(), world.UnpaidMonths), Is.EqualTo((Deposit, 0, 1)), "un loyer entier ou rien");
             world.Wave.ReceivePot(Rich, "Test");
             Assert.That(world.PayDebt());
-            Assert.That(received(), Is.LessThanOrEqualTo(Rent), "un mois, un loyer");
+            Assert.That(received(), Is.EqualTo(Rent), "un mois, un loyer");
         }
 
         /// <summary>La réserve d'avant le mois long garde sa valeur : 96 jours pour 7, une seule fois, et 255 au plus.</summary>
@@ -1224,9 +1222,8 @@ namespace SimsBabi.Server.Tests
             Do(driver, ActionKind.AcceptRide, "", offer.Id);
             ParkAt(driver, TripOf(driver).Target);
             WaitFor(() => TripOf(driver).Phase == TripPhase.Riding, 3, "en route");
-            int step = 100000;
-            if (offer.Service == Service.UriGo)
-                foreach (string next in Roads.Between(driver.Player.District.Commune.Id, offer.To)) CrossTo(driver, next, ref step);
+            // La destination est tirée au sort : on saute la route, qui a ses propres tests.
+            if (offer.Service == Service.UriGo) Call("MoveCar", null, driver.Player.OwnCar, offer.To, Roads.Of(offer.To).ParkNear(StreetMap.Of(offer.To).Spawn, driver.Player.OwnCar.Model), 1, null);
             driver.Player.OwnCar.Trip.Shocks = driver.Player.OwnCar.Trip.Fines = 0;
             FieldInfo dice = typeof(GameServer).GetField("dice", Hidden);
             object usual = dice.GetValue(server);
