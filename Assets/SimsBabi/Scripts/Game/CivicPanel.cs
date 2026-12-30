@@ -541,7 +541,7 @@ namespace SimsBabi.Game
             }
             Line("Chantier, payé en 4 fois", Ui.Money(chosen.WorksPrice));
             Line("Durée", $"{chosen.WorksDays} jours de jeu");
-            if (chosen.IsHotel) Line($"{chosen.Units} chambres, recette par mois (4 jours réels)", Ui.Money((long)Realty.UsualNight(one.CommuneId, chosen) * chosen.Units * Realty.UsualGuests / 100 * PhoneScreen.HotelNightsPerMonth));
+            if (chosen.IsHotel) Line($"{chosen.Units} chambres, recette par mois (4 jours réels)", Ui.Money((long)Realty.UsualNight(one.CommuneId, chosen) * chosen.Units * Realty.UsualGuests / 100 * Realty.NightsPerMonth));
             else Line("Loyer par mois (4 jours réels)", Ui.Money(Realty.UsualRent(one.CommuneId, chosen)) + (chosen.IsHouse ? "" : $", {chosen.Units} logements"));
             string id = one.Id;
             int look = finish;

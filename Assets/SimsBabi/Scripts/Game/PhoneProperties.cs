@@ -18,7 +18,6 @@ namespace SimsBabi.Game
         const int AskStep = 5, NoDraft = -1;
 
         /// <summary>La recette d'un mois d'hôtel est celle de sept nuits au prix demandé. Le mois, lui, dure quatre jours réels (décidé par le créateur).</summary>
-        internal const int HotelNightsPerMonth = 7;
         internal const string PerMonth = "Par mois (4 jours réels)";
         static readonly ActionKind[] RealtyActions =
         {
@@ -273,7 +272,7 @@ namespace SimsBabi.Game
             else if (one.Kind != null && one.Kind.IsHotel)
             {
                 state = $"{one.Guests} sur {one.Kind.Units}";
-                gain = $"{Ui.Money((long)one.Guests * one.Ask * HotelNightsPerMonth)} / mois";
+                gain = $"{Ui.Money((long)one.Guests * one.Ask * Realty.NightsPerMonth)} / mois";
             }
             else if (one.Kind != null)
             {
@@ -397,7 +396,7 @@ namespace SimsBabi.Game
             {
                 SheetLine("Chambres", building.Units.ToString());
                 SheetLine("Nuit conseillée", Ui.Money(Realty.UsualNight(communeId, building)));
-                SheetLine("Recette du mois", Ui.Money((long)Realty.UsualNight(communeId, building) * building.Units * Realty.UsualGuests / 100 * HotelNightsPerMonth), Ui.Gain);
+                SheetLine("Recette du mois", Ui.Money((long)Realty.UsualNight(communeId, building) * building.Units * Realty.UsualGuests / 100 * Realty.NightsPerMonth), Ui.Gain);
                 SheetNote(PerMonth + $", à {Realty.UsualGuests} % de chambres prises.");
                 return;
             }
@@ -498,7 +497,7 @@ namespace SimsBabi.Game
             {
                 int guests = Realty.Guests(one.Stars, percent);
                 SheetLine("Clients prévus", $"{guests} %");
-                SheetLine("Recette prévue", Ui.Money((long)price * one.Kind.Units * guests / 100 * HotelNightsPerMonth), Ui.Gain);
+                SheetLine("Recette prévue", Ui.Money((long)price * one.Kind.Units * guests / 100 * Realty.NightsPerMonth), Ui.Gain);
                 SheetNote(PerMonth + ".");
             }
             if (one.Ask == 0) SheetButton(isHotel ? $"Ouvrir à {Ui.Money(price)}" : $"Louer à {Ui.Money(price)}", Ui.Accent, () => SendAsk(price));
