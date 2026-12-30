@@ -81,7 +81,7 @@ namespace SimsBabi.Game
             return pill;
         }
 
-        DutyKind Kind => client.World == null ? DutyKind.None : Duty.Of(client.World.Job);
+        DutyKind Kind => Duty.In(client.World);
         bool HasLicence => client.World.Garage.HasLicence;
 
         internal static string IconOf(DutyKind kind)

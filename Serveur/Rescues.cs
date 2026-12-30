@@ -964,7 +964,7 @@ namespace SimsBabi.Server
             HelpPhase phase = rescue.Step == HelpStep.Done ? HelpPhase.Rating : rescue.IsGame ? rescue.Helper != null ? HelpPhase.Here : HelpPhase.Coming
                 : rescue.Worker == null ? HelpPhase.Searching : rescue.Step == HelpStep.Going ? HelpPhase.Coming : HelpPhase.Here;
             Player worker = rescue.IsGame ? null : rescue.Worker ?? (phase == HelpPhase.Rating ? rescue.By : null);
-            return new HelpStatus { Phase = phase, Kind = rescue.Kind, WorkerId = worker?.Account.Id ?? rescue.Helper?.Id ?? "", WorkerName = worker?.Account.Name ?? rescue.Helper?.Name ?? "" };
+            return new HelpStatus { Phase = phase, Kind = rescue.Kind, WorkerId = worker?.Account.Id ?? rescue.Helper?.Id ?? "", WorkerName = worker?.Account.Name ?? rescue.Helper?.Name ?? "", IsAgreed = rescue.Duty == DutyKind.Law && rescue.IsAgreed };
         }
     }
 }

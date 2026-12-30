@@ -56,7 +56,7 @@ namespace SimsBabi.Server
                 case ActionKind.GiveFine: GiveFine(player, action.Text, action.Value); return true;
                 case ActionKind.FriskPlayer: Frisk(player, action.Text); return true;
                 case ActionKind.EscortPlayer: StartEscort(player, action.Text); return true;
-                case ActionKind.AnswerAsked: AnswerAsked(player, action.Text, action.Value == 1); return true;
+                case ActionKind.AnswerAsked: AnswerAsked(player, action.Text, action.Value); return true;
                 case ActionKind.SetWorking when action.Value == 1 && player.OnDuty != DutyKind.None:
                     player.Notify("Finis d'abord ton service.");
                     return true;

@@ -97,10 +97,13 @@ namespace SimsBabi.Server
 
         static string NameOf(PaperKind kind) => kind == PaperKind.Identity ? "sa carte d'identité" : kind == PaperKind.Licence ? "son permis" : "sa carte grise";
 
-        void AnswerAsked(Player player, string fromId, bool isYes)
+        void AnswerAsked(Player player, string fromId, int reply)
         {
             Question question = player.Question;
             if (question == null || question.Asked.FromId != fromId) return;
+            // Réponse à une question déjà remplacée par une autre de la même personne : elle ne vaut pas pour la nouvelle.
+            if (reply > 1 && reply / 2 != (int)question.Asked.Kind + 1) return;
+            bool isYes = reply % 2 == 1;
             player.Question = null;
             if (question.Rescue != null)
             {

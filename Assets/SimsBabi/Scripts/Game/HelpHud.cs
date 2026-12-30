@@ -284,7 +284,7 @@ namespace SimsBabi.Game
             bool isShown = client.World != null && client.World.Law.IsJailed && client.IsInStreet && (help.Phase == HelpPhase.None ? !client.World.Law.WasDefended : Kind == DutyKind.Law);
             if (defence.gameObject.activeSelf != isShown) defence.gameObject.SetActive(isShown);
             if (!isShown) return;
-            string state = $"{help.Phase} {help.WorkerName}";
+            string state = $"{help.Phase} {help.WorkerName} {help.IsAgreed}";
             if (state == defenceDrawn) return;
             defenceDrawn = state;
             DrawDefence(help.Phase);
@@ -314,7 +314,7 @@ namespace SimsBabi.Game
                 float wide = inside - cancel - Gap - 8f;
                 PaperCard.Shrink(Ui.Label(defence, new Rect(Pad + 8f, 8f, wide, 44f), phase == HelpPhase.Searching ? "On cherche un avocat" : phase == HelpPhase.Coming ? $"{Worker} te défend" : $"{Worker} plaide", Ui.Body));
                 Ui.Label(defence, new Rect(Pad + 8f, 50f, wide, 68f), phase == HelpPhase.Searching ? Searching : phase == HelpPhase.Coming ? Coming : Working, Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
-                Ui.Button(defence, new Rect(DefenceWidth - Pad - cancel, 16f, cancel, Ui.Touch), "Annuler", Ui.Card, () => client.Do(ActionKind.CancelHelp), Ui.Small);
+                if (!client.MyHelp.IsAgreed) Ui.Button(defence, new Rect(DefenceWidth - Pad - cancel, 16f, cancel, Ui.Touch), "Annuler", Ui.Card, () => client.Do(ActionKind.CancelHelp), Ui.Small);
             }
             defence.sizeDelta = new Vector2(DefenceWidth, height);
         }

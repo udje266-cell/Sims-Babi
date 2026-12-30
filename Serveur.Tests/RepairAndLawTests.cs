@@ -455,6 +455,20 @@ namespace SimsBabi.Server.Tests
             if (step == 3) Do(koffi, ActionKind.GiveCare, id, koffi.Player.Rescue.Case.Right);
         }
 
+        /// <summary>Une peinture proposée pendant l'examen : la question du prix de la réparation la remplace aussitôt.</summary>
+        [Test]
+        public void Paint_AnsweredAfterTheRepairPrice_NeitherAcceptsNorRefusesTheRepair([Values] bool isYes)
+        {
+            Phone aya = Stranded("Aya"), koffi = OnDuty("Koffi", "mecanicien");
+            ReachRepairStep(aya, koffi, 1);
+            long mine = Wealth(aya.World);
+            Rescue rescue = aya.Player.Help;
+            Do(aya, ActionKind.AnswerAsked, koffi.Id, Duty.Reply(AskKind.Paint, isYes));
+            Assert.That((aya.Player.Question?.Asked.Kind, rescue.IsAgreed, aya.Player.Help, Wealth(aya.World)), Is.EqualTo(((AskKind?)AskKind.Repair, false, rescue, mine)));
+            Do(aya, ActionKind.AnswerAsked, koffi.Id, Duty.Reply(AskKind.Repair, true));
+            Assert.That((aya.Player.Question, rescue.IsAgreed), Is.EqualTo(((Question)null, true)), "la bonne réponse marche");
+        }
+
         [Test]
         public void Repair_MechanicDisappears_TheGameFinishes_AndTheClientPaysOnce([Values(0, 1, 2, 3)] int step, [Values] bool isBlocked)
         {

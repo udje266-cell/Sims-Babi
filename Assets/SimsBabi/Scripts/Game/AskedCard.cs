@@ -27,8 +27,8 @@ namespace SimsBabi.Game
             root.gameObject.SetActive(false);
             client.AskedReceived += asked =>
             {
-                // La même question reposée remplace la première.
-                waiting.RemoveAll(one => one.FromId == asked.FromId && one.Kind == asked.Kind);
+                // Le serveur ne garde que la dernière question : les précédentes ne valent plus rien.
+                waiting.Clear();
                 waiting.Add(asked);
             };
         }
@@ -100,13 +100,13 @@ namespace SimsBabi.Game
             PaperCard.Shrink(Ui.Label(root, new Rect(92f, 12f, Width - 112f, 46f), words, Ui.Body));
             left = Ui.Label(root, new Rect(92f, 56f, Width - 112f, 40f), "", Ui.Small, Ui.Muted);
             float main = isPaid ? 356f : (Width - 2f * Pad - Gap) / 2f, y = Height - Ui.Touch - 16f;
-            void Answer(int yes)
+            void Answer(bool isYes)
             {
-                client.Do(ActionKind.AnswerAsked, asked.FromId, yes);
+                client.Do(ActionKind.AnswerAsked, asked.FromId, Duty.Reply(asked.Kind, isYes));
                 waiting.Remove(asked);
             }
-            Ui.Button(root, new Rect(Pad, y, main, Ui.Touch), yes, Ui.Accent, () => Answer(1), Ui.Small);
-            Ui.Button(root, new Rect(Pad + main + Gap, y, Width - 2f * Pad - Gap - main, Ui.Touch), isPaid ? "Non merci" : "Refuser", Ui.Card, () => Answer(0), Ui.Small);
+            Ui.Button(root, new Rect(Pad, y, main, Ui.Touch), yes, Ui.Accent, () => Answer(true), Ui.Small);
+            Ui.Button(root, new Rect(Pad + main + Gap, y, Width - 2f * Pad - Gap - main, Ui.Touch), isPaid ? "Non merci" : "Refuser", Ui.Card, () => Answer(false), Ui.Small);
         }
     }
 }

@@ -57,6 +57,13 @@ namespace SimsBabi.Core.Online
 
         public static DutyKind Of(Job job) => job == null ? DutyKind.None : job.IsPolice ? DutyKind.Police : IsHealth(job.Id) ? DutyKind.Health
             : job.Id == "mecanicien" ? DutyKind.Repair : job.Id == "avocat" ? DutyKind.Law : DutyKind.None;
+
+        /// <summary>Le service que ce métier permet dans cette ville : sans crime, un avocat travaille au tribunal.</summary>
+        public static DutyKind In(World world) => world == null || Of(world.Job) == DutyKind.Law && !world.Law.IsOpen ? DutyKind.None : Of(world.Job);
+
+        /// <summary>La réponse à une question, avec son genre : dire oui à une peinture ne doit jamais accepter une réparation.</summary>
+        public static int Reply(AskKind kind, bool isYes) => ((int)kind + 1) * 2 + (isYes ? 1 : 0);
+
         public static DutyKind Of(HelpKind help) => help < HelpKind.Faint ? DutyKind.Police : help == HelpKind.Breakdown ? DutyKind.Repair : help == HelpKind.Lawyer ? DutyKind.Law : DutyKind.Health;
 
         static bool IsHealth(string job) => job == "ambulancier" || job == "soignant" || job == "infirmier" || job == "medecin";
@@ -185,10 +192,13 @@ namespace SimsBabi.Core.Online
         public HelpKind Kind;
         public string WorkerId = "", WorkerName = "";
 
-        public void Write(PacketWriter packet) => packet.Add((byte)Phase).Add((byte)Kind).Add(WorkerId).Add(WorkerName);
+        /// <summary>Accepté : on ne peut plus annuler.</summary>
+        public bool IsAgreed;
+
+        public void Write(PacketWriter packet) => packet.Add((byte)Phase).Add((byte)Kind).Add(WorkerId).Add(WorkerName).Add((byte)(IsAgreed ? 1 : 0));
 
         public static HelpStatus Read(PacketReader packet) =>
-            new HelpStatus { Phase = (HelpPhase)packet.Byte(), Kind = (HelpKind)packet.Byte(), WorkerId = packet.Text(), WorkerName = packet.Text() };
+            new HelpStatus { Phase = (HelpPhase)packet.Byte(), Kind = (HelpKind)packet.Byte(), WorkerId = packet.Text(), WorkerName = packet.Text(), IsAgreed = packet.Byte() == 1 };
     }
 
     /// <summary>Une question posée par quelqu'un en service : montrer un papier, accepter un soin payant, une réparation, une peinture (Value = couleur) ou un avocat.</summary>
