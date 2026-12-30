@@ -229,7 +229,7 @@ namespace SimsBabi.Game
                 AskMarket(true);
             }
             if (one.Kind == ListingKind.Rent) Confirm("Louer ce logement ?", what, DueToday(one), one.DepositMonths > 0 ? "Premier mois et caution. Tu quittes ton logement actuel. La caution reste gardée par l'agence." : "Premier mois. Tu quittes ton logement actuel.", "Louer",
-                () => Act(ActionKind.RentUnit, id, price));
+                () => Act(ActionKind.RentUnit, $"{id}|{one.DepositMonths}", price));
             else if (one.Kind == ListingKind.Sale) Confirm("Acheter ce bien ?", what, price, "Il rejoint tes biens dès que l'argent est versé.", "Acheter", () => Act(ActionKind.BuyProperty, id, price), ShowMarket);
             else Confirm("Réserver ?", $"{what}, {Plural(hotelNights, "nuit", "nuits")}", DueToday(one), "Tes affaires restent chez toi. Partir plus tôt n'est pas remboursé.", "Réserver", () => Act(ActionKind.BookHotel, $"{id}|{price}", hotelNights));
         }

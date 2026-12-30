@@ -136,8 +136,11 @@ namespace SimsBabi.Server
                     Free(unit);
                     hasChanged = true;
                 }
-                if (day % Realty.DaysPerArrival == 0 && IsOpen && one.Units.Find(unit => !unit.IsTaken) is { } free && dice.NextDouble() < Realty.ArrivalChance(PercentOf(one.Ask)))
+                // Un visiteur par tranche de douze logements : un grand immeuble se remplit aussi vite qu'un petit.
+                for (int visitor = 0; visitor < Math.Max(1, one.Units.Count / 12) && day % Realty.DaysPerArrival == 0 && IsOpen; visitor++)
                 {
+                    if (one.Units.Find(unit => !unit.IsTaken) is not { } free) break;
+                    if (dice.NextDouble() >= Realty.ArrivalChance(PercentOf(one.Ask))) continue;
                     free.Name = newName();
                     free.Rent = one.Ask;
                     free.SinceDay = day;

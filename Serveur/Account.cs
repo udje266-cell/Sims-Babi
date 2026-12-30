@@ -115,6 +115,9 @@ namespace SimsBabi.Server
         /// <summary>Son service dans la rue : bilan du jour, contraventions annulées, suspension.</summary>
         public DutyRecord Duty { get; set; } = new DutyRecord();
 
+        /// <summary>Sa recette du jour avec les clients du jeu.</summary>
+        public GuestTakings Guests { get; set; } = new GuestTakings();
+
         /// <summary>Commune où il habite, et depuis quand : pour voter et se présenter. Null pour un compte d'avant les mairies, qui compte depuis sa création.</summary>
         public string HomeCommune { get; set; }
         public DateTime HomeSince { get; set; }

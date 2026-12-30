@@ -262,13 +262,16 @@ namespace SimsBabi.Server
         string WhyCannotRent(Account me, Holding holding) => holding.OwnerId == me.Id ? "C'est à toi" : tenants.GetValueOrDefault(me.Id) == holding ? "Tu habites déjà là"
             : holding.Property.Units.TrueForAll(unit => unit.IsTaken) ? "Plus de logement libre" : me.World.WhyCannotRentFrom(holding.Property.Ask * (1 + holding.Property.DepositMonths));
 
-        string RentUnit(Player player, string id, int rent)
+        /// <param name="text">Le bien, puis les mois de caution que le joueur a lus : « bien|2 ».</param>
+        string RentUnit(Player player, string text, int rent)
         {
+            string[] parts = text.Split('|');
+            string id = parts[0];
             Account me = player.Account;
             Holding holding = Reach(me, id);
             if (holding == null || holding.IsHotel || !holding.IsOpen) return GoneText;
             Property one = holding.Property;
-            if (one.Ask != rent && holding.OwnerId != me.Id) return ChangedText;
+            if ((one.Ask != rent || parts.Length != 2 || !int.TryParse(parts[1], out int months) || months != one.DepositMonths) && holding.OwnerId != me.Id) return ChangedText;
             if (WhyCannotRent(me, holding) is { } problem) return problem;
             int deposit = rent * one.DepositMonths;
             me.World.RentFrom(id, me.World.City.Find(one.CommuneId), one.Kind.UnitType, rent, deposit);

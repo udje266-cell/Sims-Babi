@@ -323,6 +323,11 @@ namespace SimsBabi.Server
         void CallGuest(Player driver)
         {
             driver.NextGuest = Now + (NextGuestSeconds + dice.Next(NextGuestSeconds)) * 1000;
+            if (HasNoMoreGuests(driver, driver.Car.Model.IsMoto ? Service.UriDeliver : Service.UriGo))
+            {
+                TellNoMoreGuests(driver);
+                return;
+            }
             if (driver.Car.Model.IsMoto)
             {
                 CallHungryGuest(driver);
@@ -833,6 +838,7 @@ namespace SimsBabi.Server
             int stars = Math.Max(1, 5 - Math.Min(2, trip.Shocks) - Math.Min(1, trip.Fines) - (isLate || !trip.IsDelivery && Now - trip.StartedAt > SlowRideMilliseconds * Roads.Between(trip.From, trip.To).Count ? 1 : 0));
             int tip = stars == 5 && dice.Next(3) == 0 ? Fares.Tips[1] : 0;
             if (tip > 0) world.EarnRide(tip, trip.WithWave, "Pourboire");
+            AddTakings(driver, gain + tip);
             world.Garage.Rate(stars);
             driver.Notify($"{outcome} : +{gain + tip} F, {stars} étoile{(stars > 1 ? "s" : "")}.");
         }

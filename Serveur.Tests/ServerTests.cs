@@ -2920,6 +2920,33 @@ namespace SimsBabi.Server.Tests
             Do(koffi, ActionKind.CancelRide);
             Assert.That(TripOf(koffi), Is.Null);
             Assert.That(koffi.Player.Instance.Npcs, Is.Empty);
+
+            // La recette du jour est faite : personne ne monte plus, même après une reconnexion, jusqu'au lendemain.
+            GuestTakings takings = koffi.Player.Account.Guests;
+            Assert.That(takings.Earned, Is.EqualTo(people * Fares.Street(Service.Gbaka, 1)));
+            takings.Earned = Fares.GuestLimit(Service.Gbaka);
+            Do(koffi, ActionKind.StartLine, "yopougon");
+            Assert.That(koffi.Player.OwnCar.Line, Is.Null);
+            Assert.That(LastNotice(koffi), Does.Contain("recette"));
+            takings.Day--;
+            Do(koffi, ActionKind.StartLine, "yopougon");
+            Assert.That(koffi.Player.OwnCar.Line, Is.Not.Null, "un nouveau jour");
+        }
+
+        [Test]
+        public void Guests_StopCalling_OnceTheDayIsMade_ButPlayersDoNot()
+        {
+            Phone koffi = JoinDriver("Koffi"), aya = Equip(JoinStreet("Aya"));
+            koffi.Player.Account.Guests = new GuestTakings { Day = koffi.World.Clock.Day, Earned = Fares.GuestLimit(Service.UriGo) };
+            for (int i = 0; i < 45; i++)
+            {
+                Wait(1);
+                Assert.That(koffi.Player.Offered, Is.Null);
+            }
+            Assert.That(koffi.All(ServerMessage.Notice).Count(packet => packet.Text().Contains("recette")), Is.EqualTo(1), "dit une seule fois");
+            Do(aya, ActionKind.OrderRide, "attecoube");
+            Wait(1);
+            Assert.That(koffi.Player.Offered?.Client, Is.EqualTo(aya.Player));
         }
 
         [Test]

@@ -50,7 +50,7 @@ namespace SimsBabi.Server
         {
             Car car = player.Car;
             string problem = car == null || car.Driver != player || !car.Model.IsWork ? "Prends d'abord le volant d'un gbaka ou d'un woro-woro"
-                : car.Garage.IsRentOver ? "Ta journée de location est finie" : car.District.Area != null ? "Les lignes partent du centre de la commune" : player.IsChased ? "Personne ne monte : la police te suit" : null;
+                : car.Garage.IsRentOver ? "Ta journée de location est finie" : car.District.Area != null ? "Les lignes partent du centre de la commune" : player.IsChased ? "Personne ne monte : la police te suit" : HasNoMoreGuests(player, WoroWoro.StaysHome(car.Model) ? Service.WoroWoro : Service.Gbaka) ? NoMoreGuests : null;
             if (problem != null)
             {
                 player.Notify(problem + ".");
@@ -194,10 +194,16 @@ namespace SimsBabi.Server
             if (people > 0)
             {
                 driver.Account.World.EarnRide(pay, false, Fares.Name(line.Service));
+                AddTakings(driver, pay);
                 driver.Notify($"{people} passager{(people > 1 ? "s" : "")}, +{pay} F{(isRough ? ". Trop secoués, ils ont payé moins" : "")}.");
                 SendLife(driver);
             }
             line.Aboard = line.Shocks = 0;
+            if (HasNoMoreGuests(driver, line.Service))
+            {
+                EndLine(line, NoMoreGuests + ", heure du jeu.");
+                return;
+            }
             (line.From, line.To) = (line.To, line.From);
             FillStops(line);
         }

@@ -90,6 +90,9 @@ namespace SimsBabi.Core
             return IsJam(hour) ? isGbaka ? 5 : 2 : isGbaka ? IsNight(hour) ? 2 : 3 : 1;
         }
 
+        /// <summary>Recette d'une journée de jeu avec les clients du jeu, validée par le créateur. La location d'un gbaka ou d'un woro-woro se paie dessus.</summary>
+        public static int GuestLimit(Service service) => service == Service.Gbaka ? 40000 : service == Service.WoroWoro ? 25000 : 15000;
+
         /// <summary>Trop secoués, les passagers paient moins.</summary>
         public static int Shaken(int price) => Round(price * 3 / 4);
 
