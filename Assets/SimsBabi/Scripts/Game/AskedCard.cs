@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace SimsBabi.Game
 {
     /// <summary>
-    /// Une question de quelqu'un en service : montrer un papier, ou accepter un soin payant. Le joueur est libre de refuser.
+    /// Une question de quelqu'un en service : montrer un papier, ou accepter un soin, une réparation, une peinture ou un avocat. Le joueur est libre de refuser.
     /// Elle attend que les panneaux ouverts soient fermés ; sans réponse, c'est non.
     /// </summary>
     public sealed class AskedCard
@@ -65,18 +65,48 @@ namespace SimsBabi.Game
             Ui.Clear(root);
             root.SetAsLastSibling();
             string name = Protocol.FirstName(asked.FromName);
-            bool isCare = asked.Kind == AskKind.Care;
-            Ui.Icon(root, new Rect(26f, 28f, 48f, 48f), isCare ? "sante" : "papier", Ui.Accent);
-            PaperCard.Shrink(Ui.Label(root, new Rect(92f, 12f, Width - 112f, 46f), isCare ? $"{name} propose de te soigner" : $"{name} veut voir {Papers[Mathf.Clamp(asked.Value, 0, Papers.Length - 1)]}", Ui.Body));
+            bool isPaid = asked.Kind != AskKind.Paper;
+            string icon = "papier", words, yes = "Montrer";
+            switch (asked.Kind)
+            {
+                case AskKind.Paper: words = $"{name} veut voir {Papers[Mathf.Clamp(asked.Value, 0, Papers.Length - 1)]}"; break;
+                case AskKind.Care:
+                    icon = "sante";
+                    words = $"{name} propose de te soigner";
+                    yes = $"Accepter le soin, {Ui.Money(asked.Value)}";
+                    break;
+                case AskKind.Repair:
+                    icon = "voiture";
+                    words = $"{name} peut réparer ta voiture";
+                    yes = $"Réparer, {Ui.Money(asked.Value)}";
+                    break;
+                case AskKind.Paint:
+                    icon = null;
+                    words = $"{name} peut repeindre ta voiture";
+                    yes = $"Cette couleur, {Ui.Money(Duty.PaintPrice)}";
+                    break;
+                default:
+                    words = $"{name} veut plaider pour toi";
+                    yes = $"Accepter. {Ui.Money(Duty.LawyerFee)} s'il obtient quelque chose";
+                    break;
+            }
+            if (icon != null) Ui.Icon(root, new Rect(26f, 28f, 48f, 48f), icon, Ui.Accent);
+            else
+            {
+                // Un anneau gris autour : une peinture blanche se voit aussi sur le panneau blanc.
+                Ui.Box(root, new Rect(20f, 22f, 60f, 60f), Daylight.Muted, "_rond");
+                Ui.Box(root, new Rect(23f, 25f, 54f, 54f), CarMenu.PaintOf(client.World.Garage.Car, Mathf.Max(0, asked.Value)), "_rond");
+            }
+            PaperCard.Shrink(Ui.Label(root, new Rect(92f, 12f, Width - 112f, 46f), words, Ui.Body));
             left = Ui.Label(root, new Rect(92f, 56f, Width - 112f, 40f), "", Ui.Small, Ui.Muted);
-            float main = isCare ? 356f : (Width - 2f * Pad - Gap) / 2f, y = Height - Ui.Touch - 16f;
+            float main = isPaid ? 356f : (Width - 2f * Pad - Gap) / 2f, y = Height - Ui.Touch - 16f;
             void Answer(int yes)
             {
                 client.Do(ActionKind.AnswerAsked, asked.FromId, yes);
                 waiting.Remove(asked);
             }
-            Ui.Button(root, new Rect(Pad, y, main, Ui.Touch), isCare ? $"Accepter le soin, {Ui.Money(asked.Value)}" : "Montrer", Ui.Accent, () => Answer(1), Ui.Small);
-            Ui.Button(root, new Rect(Pad + main + Gap, y, Width - 2f * Pad - Gap - main, Ui.Touch), isCare ? "Non merci" : "Refuser", Ui.Card, () => Answer(0), Ui.Small);
+            Ui.Button(root, new Rect(Pad, y, main, Ui.Touch), yes, Ui.Accent, () => Answer(1), Ui.Small);
+            Ui.Button(root, new Rect(Pad + main + Gap, y, Width - 2f * Pad - Gap - main, Ui.Touch), isPaid ? "Non merci" : "Refuser", Ui.Card, () => Answer(0), Ui.Small);
         }
     }
 }

@@ -26,7 +26,7 @@ namespace SimsBabi.Game
         public static Color PaintOf(CarModel model, int color) =>
             model != null && model.IsPrestige ? Fleet.Vehicles[model.Id].Colors[color % model.Colors].Color : Paints[color % Paints.Length];
 
-        enum Page { Garage, Paint, Sell, Door, Deal, Loan }
+        enum Page { Garage, Paint, Sell, Door, Deal, Loan, Offer }
         enum ShopTab { Used, New, Rent }
 
         readonly OnlineClient client;
@@ -86,7 +86,7 @@ namespace SimsBabi.Game
         public void Tick(Camera view, float labelScale)
         {
             near = client.Me == null || client.MyCar != null ? null : Nearest();
-            if (IsOpen && (client.MyCar != null || client.World.Law.IsJailed || page == Page.Door && !client.Cars.ContainsKey(door.Id))) Close();
+            if (IsOpen && (client.MyCar != null || client.World.Law.IsJailed || (page == Page.Door || page == Page.Offer) && !client.Cars.ContainsKey(door.Id) || page == Page.Offer && PaintClient(door) == null)) Close();
             if (IsOpen && drawn != State) Draw();
             bool isShown = near != null && !IsOpen;
             if (pill.gameObject.activeSelf != isShown) pill.gameObject.SetActive(isShown);
@@ -98,7 +98,7 @@ namespace SimsBabi.Game
                 Mathf.Clamp(screen.y * labelScale, 340f, Ui.Height - 350f));
         }
 
-        /// <summary>La voiture la plus proche où le joueur a le droit de monter.</summary>
+        /// <summary>La voiture la plus proche où le joueur a le droit de monter, ou qu'il peut repeindre.</summary>
         RemoteCar Nearest()
         {
             client.Me.Walk.At(client.Now, out MapPoint position, out _);
@@ -107,7 +107,7 @@ namespace SimsBabi.Game
             foreach (RemoteCar car in client.Cars.Values)
             {
                 float distance = StreetMap.Distance(position, car.At(client.Now).Place);
-                if (distance >= reach || !IsMine(car) && !IsFriend(car)) continue;
+                if (distance >= reach || !IsMine(car) && !IsFriend(car) && PaintClient(car) == null) continue;
                 best = car;
                 reach = distance;
             }
@@ -134,16 +134,37 @@ namespace SimsBabi.Game
             }
         }
 
+        /// <summary>Pour un mécanicien en service : le propriétaire de cette voiture à l'arrêt, s'il est debout à côté ; sinon null.</summary>
+        RemotePlayer PaintClient(RemoteCar car)
+        {
+            DutyState duty = client.MyDuty;
+            if (!duty.IsOn || duty.Kind != DutyKind.Repair || client.Me == null || IsMine(car) || car.Model.IsPassing || car.Model.IsWork) return null;
+            if (!client.Players.TryGetValue(car.Id, out RemotePlayer owner) || owner.IsNpc || owner.IsInCar || DriverOf(car) != null) return null;
+            CarState state = car.At(client.Now);
+            owner.Walk.At(client.Now, out MapPoint place, out _);
+            client.Me.Walk.At(client.Now, out MapPoint mine, out _);
+            return Mathf.Abs(state.Speed) < 0.5f && StreetMap.Distance(place, state.Place) <= ReachMeters && StreetMap.Distance(mine, place) <= Duty.ReachMeters ? owner : null;
+        }
+
         /// <summary>Tout ce qui change le dessin.</summary>
         string State
         {
             get
             {
-                if (page == Page.Door) return $"{door.Id} {door.IsLent} {DriverOf(door)} {Garage.HasLicence} {Controlled?.Id}";
+                if (page == Page.Door) return $"{door.Id} {door.IsLent} {DriverOf(door)} {Garage.HasLicence} {Controlled?.Id} {PaintClient(door)?.Id} {CanCallMechanic}";
+                if (page == Page.Offer) return $"{page} {door.Id} {door.Color} {color}";
                 return $"{page} {color} {tab} {deposit} {duration} {client.World.Salary} {Garage.LoanLeft} {Garage.LoanMissed} {Garage.RentLeft / 60.0:0} {Garage.ExamStep} {Garage.Mistakes} {Garage.HasLicence} {Garage.Car?.Id} {Garage.Color} {Garage.Fuel:0} {Garage.Wear:0} "
-                    + $"{Garage.IsLent} {IsOutside} {client.World.Funds} {client.World.DirtyMoney}";
+                    + $"{Garage.IsLent} {IsOutside} {client.World.Funds} {client.World.DirtyMoney} {CanCallMechanic}";
             }
         }
+
+        bool CanCallMechanic => HelpHud.CanCallMechanic(client);
+
+        void AddMechanic(float y) => Wide(y, "Appeler un mécanicien", Ui.Accent, () =>
+        {
+            if (!client.IsWaitingFor(ActionKind.CallHelp)) client.Do(ActionKind.CallHelp, "", (int)HelpKind.Breakdown);
+            Close();
+        }, "voiture");
 
         string DriverOf(RemoteCar car)
         {
@@ -159,6 +180,7 @@ namespace SimsBabi.Game
             drawn = State;
             Ui.Clear(panel);
             if (page == Page.Door) DrawDoor();
+            else if (page == Page.Offer) DrawOffer();
             else if (Garage.ExamStep > 0) DrawQuestion();
             else if (!Garage.HasLicence) DrawSchool();
             else if (Garage.Car == null && page == Page.Deal) DrawDeal();
@@ -344,7 +366,8 @@ namespace SimsBabi.Game
         {
             const float gauges = 168f;
             bool hasLoan = Garage.LoanLeft > 0, isRented = Garage.IsRented;
-            Frame(Garage.Car.Name, gauges + 3f * Row);
+            Frame(Garage.Car.Name, gauges + (CanCallMechanic ? 4f : 3f) * Row);
+            if (CanCallMechanic) AddMechanic(gauges + 3f * Row);
             int hours = (int)Math.Ceiling(Garage.RentLeft / 60.0);
             Line(-22f, isRented ? $"Louée, à rendre dans {hours} h de jeu" : $"{Garage.Kilometers:0} km avec toi", 40f);
             Gauge(26f, "Essence", Garage.Fuel / Garage.Car.Tank, $"{Garage.Fuel:0} sur {Garage.Car.Tank:0} litres");
@@ -412,11 +435,35 @@ namespace SimsBabi.Game
             });
         }
 
+        /// <summary>Le mécanicien choisit une couleur ; le propriétaire la voit et répond.</summary>
+        void DrawOffer()
+        {
+            Frame("Proposer une peinture", 204f + Row);
+            Line(0f, $"{Protocol.FirstName(door.OwnerName)} paiera {Ui.Money(Duty.PaintPrice)}, dont {Ui.Money(Duty.PainterShare)} pour toi. Le reste paie la peinture.", 80f);
+            DrawSwatches(92f, door.Model, color, pick => color = pick);
+            Button(0f, 204f, Half, "Retour", Ui.Card, () => Open(Page.Door));
+            if (color == door.Color) Ui.Label(panel, new Rect(Pad + Half + 12f, Header + 204f, Half, Ui.Touch), "Déjà cette couleur", Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
+            else Button(Half + 12f, 204f, Half, "Proposer", Ui.Accent, () =>
+            {
+                client.Do(ActionKind.OfferPaint, door.Id, color);
+                Close();
+            }, "ok");
+        }
+
         void DrawDoor()
         {
             string driver = DriverOf(door);
             bool isMine = IsMine(door), isFriend = isMine || IsFriend(door), canDrive = isMine || door.IsLent;
-            Frame(NameOf(door), (isFriend ? 60f + 2f * Row : 100f) + (Controlled != null ? Row : 0f));
+            RemotePlayer buyer = PaintClient(door);
+            bool canRepair = isMine && !door.Model.IsPassing && CanCallMechanic;
+            float next = isFriend ? 60f + 2f * Row : 100f;
+            Frame(NameOf(door), next + (Controlled != null ? Row : 0f) + (buyer != null ? Row : 0f) + (canRepair ? Row : 0f));
+            if (canRepair) AddMechanic(next);
+            if (buyer != null) Wide(next, "Proposer une peinture", Ui.Accent, () =>
+            {
+                color = (door.Color + 1) % door.Model.Colors;
+                Open(Page.Offer);
+            }, "etoile");
             if (Controlled is RemotePlayer checkedOne)
                 Wide(isFriend ? 60f + 2f * Row : 100f, "Contrôler le conducteur", Ui.Accent, () =>
                 {
@@ -425,7 +472,7 @@ namespace SimsBabi.Game
                 }, "police");
             if (!isFriend)
             {
-                Line(0f, door.Model.IsPolice ? client.Town == Town.Youth ? "La police fait sa ronde." : "La police. Si tu es recherché, éloigne-toi." : door.Model == CarModel.Ambulance ? "Une ambulance. Laisse-la passer." : door.Model.IsPassing ? "Il ne s'arrête pas ici. Pour en prendre un, touche Trajet." : IsPiloted(door) ? door.Model.IsMoto ? "Un livreur UriDeliver, avec une commande." : "Un chauffeur UriGo, avec son client." : "Seuls ses amis peuvent monter.", 88f);
+                Line(0f, door.Model.IsPolice ? client.Town == Town.Youth ? "La police fait sa ronde." : "La police. Si tu es recherché, éloigne-toi." : door.Model == CarModel.Ambulance ? "Une ambulance. Laisse-la passer." : door.Model == CarModel.TowTruck ? "Une dépanneuse. Laisse-la passer." : door.Model.IsPassing ? "Il ne s'arrête pas ici. Pour en prendre un, touche Trajet." : IsPiloted(door) ? door.Model.IsMoto ? "Un livreur UriDeliver, avec une commande." : "Un chauffeur UriGo, avec son client." : "Seuls ses amis peuvent monter.", 88f);
                 return;
             }
             Line(0f, driver != null ? $"{driver} est au volant." : isMine ? "Personne au volant." : door.IsLent ? "Tu peux conduire, ton ami te la prête." : "Ton ami garde le volant.", 48f);

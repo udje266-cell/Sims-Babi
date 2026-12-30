@@ -7,13 +7,14 @@ using UnityEngine.UI;
 namespace SimsBabi.Game
 {
     /// <summary>
-    /// Le service d'un policier ou d'un soignant, dans la rue : le prendre et le rendre, l'appel en cours en haut de l'écran,
-    /// l'examen d'un malade, et un repère sur l'endroit où aller. Le serveur vérifie chaque étape.
+    /// Le service d'un policier, d'un soignant, d'un mécanicien ou d'un avocat, dans la rue : le prendre et le rendre, l'appel en cours en haut de l'écran,
+    /// le malade, la voiture ou le dossier à examiner, et un repère sur l'endroit où aller. Le serveur vérifie chaque étape.
     /// </summary>
     public sealed class DutyHud
     {
-        const float Width = 760f, Height = 112f, ButtonWidth = 150f, TopOffset = -96f, Pad = 20f, Gap = 10f;
+        const float Width = 760f, Height = 112f, ButtonWidth = 150f, WideButton = 190f, TopOffset = -96f, Pad = 20f, Gap = 10f;
         const float PinWidth = 176f, PinHeight = 60f, PinRise = 2.6f, EdgeX = 120f, TopEdge = 230f, BottomEdge = 260f;
+        const int LongLabel = 9;
         const float CardWidth = 520f, StepOutMeters = 15f;
 
         /// <summary>Largeur des deux pastilles de droite, papiers compris, et hauteur de celle du service.</summary>
@@ -21,7 +22,7 @@ namespace SimsBabi.Game
 
         static readonly string[] Reasons =
         {
-            "Accident de la route", "Dispute", "Objet perdu", "Personne suspecte", "Malaise", "Chute", "Malade de faim",
+            "Accident de la route", "Dispute", "Objet perdu", "Personne suspecte", "Malaise", "Chute", "Malade de faim", "Voiture en panne", "Appel de la prison",
         };
 
         /// <summary>Ce que fait le policier sur place, dans l'ordre de HelpKind.</summary>
@@ -82,8 +83,23 @@ namespace SimsBabi.Game
 
         DutyKind Kind => client.World == null ? DutyKind.None : Duty.Of(client.World.Job);
         bool HasLicence => client.World.Garage.HasLicence;
-        static string IconOf(DutyKind kind) => kind == DutyKind.Police ? "police" : "sante";
-        static string CarName(DutyKind kind) => kind == DutyKind.Police ? "la voiture de police" : "l'ambulance";
+
+        internal static string IconOf(DutyKind kind)
+        {
+            switch (kind)
+            {
+                case DutyKind.Police: return "police";
+                case DutyKind.Repair: return "voiture";
+                case DutyKind.Law: return "papier";
+                default: return "sante";
+            }
+        }
+
+        static bool HasServiceCar(DutyKind kind) => kind != DutyKind.Law;
+        static string CarName(DutyKind kind) => kind == DutyKind.Police ? "la voiture de police" : kind == DutyKind.Repair ? "la dépanneuse" : "l'ambulance";
+
+        /// <summary>Seul un soin demande un diplôme : le mécanicien et l'avocat font tout eux-mêmes.</summary>
+        bool CanTreat(DutyKind kind) => kind != DutyKind.Health || Duty.CanCare(client.World.Job?.Id ?? "");
 
         /// <summary>« 1 min 20 » ou « 14 s ».</summary>
         static string Left(long until, long now)
@@ -143,7 +159,8 @@ namespace SimsBabi.Game
             }
         }
 
-        bool IsBeside() => client.MyCar == null && goal.TryFind(out string communeId, out MapPoint place) && communeId == client.StreetCommuneId
+        /// <summary>L'avocat commence à l'accueil d'un commissariat, pas devant sa porte.</summary>
+        bool IsBeside() => client.MyCar == null && (Duty.Of(client.MyDuty.Call.Kind) != DutyKind.Law || StreetMap.IsStation(client.StreetCommuneId)) && goal.TryFind(out string communeId, out MapPoint place) && communeId == client.StreetCommuneId
             && StreetMap.Distance(goal.MyPlace, place) <= Duty.ReachMeters;
 
         void Draw(DutyState duty, HelpCall call)
@@ -157,27 +174,35 @@ namespace SimsBabi.Game
                 return;
             }
             string name = Protocol.FirstName(call.ClientName);
-            bool isPolice = Duty.Of(call.Kind) == DutyKind.Police, canAct = CanAct(call);
+            DutyKind kind = Duty.Of(call.Kind);
+            string icon = IconOf(kind);
+            bool canAct = CanAct(call);
+            void TakeCar() => client.Do(ActionKind.TakeServiceCar, "", 1);
             void Next() => client.Do(ActionKind.NextStep, call.Id);
             void Leave() => client.Do(ActionKind.AnswerHelp, call.Id, 0);
             switch (call.Step)
             {
                 case HelpStep.Offered:
-                    Head(IconOf(Duty.Of(call.Kind)), Reasons[(int)call.Kind], "J'y vais", () => client.Do(ActionKind.AnswerHelp, call.Id, 1), "Laisser", Leave);
+                    Head(icon, Reasons[(int)call.Kind], "J'y vais", () => client.Do(ActionKind.AnswerHelp, call.Id, 1), "Laisser", Leave);
                     break;
                 case HelpStep.Going:
-                    Head(IconOf(Duty.Of(call.Kind)), isPolice ? $"Va voir {name}" : $"Va aider {name}", canAct ? isPolice ? "Parler" : "Examiner" : null, Next, "Laisser", Leave);
+                    if (kind == DutyKind.Law) Head(icon, canAct ? "Lis son dossier" : "Va à l'accueil d'un commissariat", canAct ? "Lire" : null, Next, "Laisser", Leave);
+                    else Head(icon, kind == DutyKind.Police ? $"Va voir {name}" : kind == DutyKind.Repair ? $"Va dépanner {name}" : $"Va aider {name}", canAct ? kind == DutyKind.Police ? "Parler" : "Examiner" : null, Next, "Laisser", Leave);
                     break;
                 case HelpStep.Talking:
-                    Head("police", Talks[Mathf.Min((int)call.Kind, Talks.Length - 1)], null, null, null, null);
+                    Head(icon, kind == DutyKind.Law ? $"Tu lis le dossier de {name}" : Talks[Mathf.Min((int)call.Kind, Talks.Length - 1)], null, null, null, null);
                     break;
-                case HelpStep.Examining: Head("sante", $"Tu examines {name}", null, null, null, null); break;
-                case HelpStep.Caring: DrawCare(call, name, canAct, Next); break;
+                case HelpStep.Examining: Head(icon, kind == DutyKind.Repair ? "Tu examines sa voiture" : $"Tu examines {name}", null, null, null, null); break;
+                case HelpStep.Caring: DrawCare(call, kind, name, canAct, Next, TakeCar); break;
                 case HelpStep.Carrying:
                     // Sans permis, on ne propose pas un volant qu'il ne pourrait pas prendre : une ambulance du jeu vient.
-                    Head("sante", $"{name} part à l'hôpital", canAct ? "Brancard" : null, Next, call.Until == 0 && !duty.HasCar && HasLicence ? "Ambulance" : null, () => client.Do(ActionKind.TakeServiceCar, "", 1));
+                    string other = call.Until == 0 && !duty.HasCar && HasLicence ? kind == DutyKind.Repair ? "Dépanneuse" : "Ambulance" : null;
+                    Head(icon, kind == DutyKind.Repair ? "Direction le garage" : $"{name} part à l'hôpital", canAct ? kind == DutyKind.Repair ? "Charger" : "Brancard" : null, Next, other, TakeCar);
                     break;
-                default: Head("sante", $"Conduis {name} à l'hôpital", null, null, null, null); break;
+                default:
+                    if (kind == DutyKind.Repair) Head(icon, "Emmène sa voiture au garage", null, null, !duty.HasCar && HasLicence ? "Dépanneuse" : null, TakeCar);
+                    else Head(icon, $"Conduis {name} à l'hôpital", null, null, null, null);
+                    break;
             }
         }
 
@@ -189,8 +214,9 @@ namespace SimsBabi.Game
             void Add(string label, Color color, Action onClick)
             {
                 if (label == null) return;
-                right -= ButtonWidth;
-                Ui.Button(panel, new Rect(right, 10f, ButtonWidth, Ui.Touch), label, color, onClick, Ui.Small);
+                float wide = label.Length > LongLabel ? WideButton : ButtonWidth;
+                right -= wide;
+                Ui.Button(panel, new Rect(right, 10f, wide, Ui.Touch), label, color, onClick, Ui.Small);
                 right -= Gap;
             }
             Add(main, Ui.Accent, onMain);
@@ -202,29 +228,35 @@ namespace SimsBabi.Game
         string Describe(HelpCall call)
         {
             string left = call.Until > 0 ? Left(call.Until, client.Now) : "";
-            string And(string words) => left.Length > 0 ? $"{words}, encore {left}" : words;
+            DutyKind kind = Duty.Of(call.Kind);
+            string And(string words) => left.Length > 0 ? $"{words}, {left}" : words;
             switch (call.Step)
             {
-                case HelpStep.Offered: return $"{Protocol.FirstName(call.ClientName)}, {Near(call.CommuneId, call.Place)}, {left}";
+                case HelpStep.Offered: return kind == DutyKind.Law ? $"{Protocol.FirstName(call.ClientName)}, {left}" : $"{Where(call.CommuneId, call.Place)}, {left}";
                 case HelpStep.Going:
                     bool isKnown = goal.TryFind(out string communeId, out MapPoint place);
                     if (isKnown && client.MyCar != null && communeId == client.StreetCommuneId && StreetMap.Distance(goal.MyPlace, place) < StepOutMeters) return "C'est ici : descends de voiture";
+                    // Dans un autre bâtiment, aucun chemin à montrer.
+                    if (kind == DutyKind.Law && !isKnown) return And("Sors d'abord dans la rue");
                     return And(isKnown ? Where(communeId, place) : Where(call.CommuneId, call.Place));
-                case HelpStep.Talking: return And("Reste près de lui");
-                case HelpStep.Examining: return And("Reste près de lui");
+                case HelpStep.Talking: return And(kind == DutyKind.Law ? "Reste à l'accueil" : "Reste près de lui");
+                case HelpStep.Examining: return And(kind == DutyKind.Repair ? "Reste près de la voiture" : "Reste près de lui");
                 case HelpStep.Caring:
-                    if (call.Until > 0) return And(cared == call.Id || !client.Players.TryGetValue(call.ClientId, out RemotePlayer patient) || patient.IsNpc ? "Le soin est en cours" : "Il répond pour le prix du soin");
-                    return Duty.CanCare(client.World.Job?.Id ?? "") ? "Un seul de ces soins est le bon" : "Un collègue peut donner le soin";
+                    if (call.Until > 0) return And(cared == call.Id || !client.Players.TryGetValue(call.ClientId, out RemotePlayer patient) || patient.IsNpc ? Working(kind) : Waiting(kind));
+                    return !CanTreat(kind) ? "Un collègue peut donner le soin" : kind == DutyKind.Repair ? "Une seule réparation convient" : kind == DutyKind.Law ? "Un seul de ces arguments est le bon" : "Un seul de ces soins est le bon";
                 case HelpStep.Carrying:
-                    if (call.Until > 0) return And("On l'installe sur le brancard");
-                    if (client.MyDuty.HasCar) return client.MyCar != null ? "Gare-toi tout près, puis descends" : "Ton ambulance doit être tout près";
+                    if (call.Until > 0) return And(kind == DutyKind.Repair ? "On charge la voiture" : "On l'installe sur le brancard");
+                    if (client.MyDuty.HasCar) return client.MyCar != null ? "Gare-toi tout près, puis descends" : kind == DutyKind.Repair ? "Ta dépanneuse doit être tout près" : "Ton ambulance doit être tout près";
                     return "Sinon, une autre viendra";
                 case HelpStep.Driving:
-                    if (client.MyCar == null) return And("Prends le volant de l'ambulance");
+                    if (client.MyCar == null) return And(kind == DutyKind.Repair ? client.MyDuty.HasCar ? "Prends le volant de la dépanneuse" : "Prends la dépanneuse" : "Prends le volant de l'ambulance");
                     return And(goal.WayOut is RoadExit exit ? $"Prends la route vers {client.World.City.FindPlace(exit.To)?.Name}" : "Sors de la commune");
                 default: return "";
             }
         }
+
+        static string Working(DutyKind kind) => kind == DutyKind.Repair ? "La réparation est en cours" : kind == DutyKind.Law ? "Le juge t'écoute" : "Le soin est en cours";
+        static string Waiting(DutyKind kind) => kind == DutyKind.Repair ? "Il répond pour le prix" : kind == DutyKind.Law ? "Il répond pour tes honoraires" : "Il répond pour le prix du soin";
 
         string DescribeEscort() => goal.TryFind(out string street, out MapPoint door) ? $"{Where(street, door)}, à pied ou dans ta patrouille" : "Reste près de lui";
 
@@ -234,21 +266,21 @@ namespace SimsBabi.Game
         string Near(string communeId, MapPoint place) => communeId == client.StreetCommuneId
             ? $"à {Mathf.RoundToInt(StreetMap.Distance(goal.MyPlace, place))} m" : $"à {client.World.City.FindPlace(communeId)?.Name}";
 
-        // ---------------------------------------------------------------- Examen et soin
+        // ---------------------------------------------------------------- Le bon soin, la bonne réparation, le bon argument
 
-        void DrawCare(HelpCall call, string name, bool canAct, Action onNext)
+        void DrawCare(HelpCall call, DutyKind kind, string name, bool canAct, Action onNext, Action onCar)
         {
             const float line = 56f;
             Case known = Case.Find(call.CaseId);
-            bool canCare = Duty.CanCare(client.World.Job?.Id ?? "");
-            Head("sante", $"Soigne {name}", canAct && !canCare ? "Collègue" : null, () =>
+            bool canCare = CanTreat(kind), needsTruck = kind == DutyKind.Repair && known != null && known.NeedsHospital && !client.MyDuty.HasCar && HasLicence;
+            Head(IconOf(kind), kind == DutyKind.Repair ? "Répare sa voiture" : kind == DutyKind.Law ? $"Plaide pour {name}" : $"Soigne {name}", canAct && !canCare ? "Collègue" : null, () =>
             {
                 cared = call.Id;
                 onNext();
-            }, null, null);
+            }, needsTruck ? "Dépanneuse" : null, onCar);
             float y = Height;
-            AddFact("Tu vois", known?.Signs ?? "", y, line);
-            AddFact("C'est", known?.Finding ?? "", y += line, line);
+            AddFact(kind == DutyKind.Law ? "Tu lis" : "Tu vois", known?.Signs ?? "", y, line);
+            AddFact(kind == DutyKind.Law ? "Preuve" : "C'est", known?.Finding ?? "", y += line, line);
             y += line + 8f;
             if (known != null && canAct && canCare)
                 foreach (int rank in Orders[Hash(call.Id) % Orders.Length])
@@ -271,7 +303,7 @@ namespace SimsBabi.Game
             PaperCard.Shrink(Ui.Label(panel, new Rect(Pad + 120f, y, PanelWidth - 2f * Pad - 126f, height), words, Ui.Body));
         }
 
-        /// <summary>Le même nombre sur tous les téléphones et à chaque retour : l'ordre des soins ne bouge pas pendant l'appel.</summary>
+        /// <summary>Le même nombre sur tous les téléphones et à chaque retour : l'ordre des choix ne bouge pas pendant l'appel.</summary>
         static int Hash(string id)
         {
             uint hash = 2166136261;
@@ -320,8 +352,8 @@ namespace SimsBabi.Game
                     Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
                 return;
             }
-            bool isPolice = duty.Kind == DutyKind.Police, canDrive = HasLicence || duty.HasCar;
-            float height = 116f + (isPolice ? 3f : 2f) * line + 90f + 2f * (Ui.Touch + Gap) + 10f;
+            bool isPolice = duty.Kind == DutyKind.Police, hasServiceCar = HasServiceCar(duty.Kind), canDrive = HasLicence || duty.HasCar;
+            float height = 116f + (isPolice ? 3f : 2f) * line + 90f + (hasServiceCar ? 2f : 1f) * (Ui.Touch + Gap) + 10f;
             card = openCard(new Vector2(CardWidth, height));
             Ui.Label(card, new Rect(26f, 14f, inside - Ui.Touch, 86f), "Mon service", Ui.Heading);
             float y = 116f;
@@ -336,13 +368,13 @@ namespace SimsBabi.Game
             if (isPolice) Fact("Contraventions sans motif", $"{duty.WrongFines} sur {Duty.MaxWrongFines}", duty.WrongFines > 0 ? Ui.Warning : (Color?)null);
             Ui.Label(card, new Rect(26f, y + 6f, inside, 76f), $"Une prime demande {Duty.MinStars} étoiles au moins. {Duty.MaxPaidPerDay} primes par jour au plus.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
             y += 90f;
-            if (canDrive) Ui.Button(card, new Rect(18f, y, half, Ui.Touch), duty.HasCar ? $"Rendre {CarName(duty.Kind)}" : $"Sortir {CarName(duty.Kind)}", duty.HasCar ? Ui.Card : Ui.Accent, () =>
+            if (hasServiceCar && canDrive) Ui.Button(card, new Rect(18f, y, half, Ui.Touch), duty.HasCar ? $"Rendre {CarName(duty.Kind)}" : $"Sortir {CarName(duty.Kind)}", duty.HasCar ? Ui.Card : Ui.Accent, () =>
             {
                 client.Do(ActionKind.TakeServiceCar, "", client.MyDuty.HasCar ? 0 : 1);
                 closeCard();
             }, Ui.Body, "voiture");
-            else Ui.Label(card, new Rect(26f, y, inside, Ui.Touch), $"Avec le permis, tu pourras conduire {CarName(duty.Kind)}.", Ui.Small, Ui.Muted);
-            y += Ui.Touch + Gap;
+            else if (hasServiceCar) Ui.Label(card, new Rect(26f, y, inside, Ui.Touch), $"Avec le permis, tu pourras conduire {CarName(duty.Kind)}.", Ui.Small, Ui.Muted);
+            if (hasServiceCar) y += Ui.Touch + Gap;
             Ui.Button(card, new Rect(18f, y, half, Ui.Touch), "Finir mon service", Ui.Card, () =>
             {
                 client.Do(ActionKind.SetDuty, "", 0);

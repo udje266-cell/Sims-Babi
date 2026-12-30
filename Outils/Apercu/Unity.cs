@@ -38,6 +38,15 @@ namespace UnityEngine
         public static int RoundToInt(float v) => (int)MathF.Round(v);
         public static int CeilToInt(float v) => (int)MathF.Ceiling(v);
         public static int FloorToInt(float v) => (int)MathF.Floor(v);
+        public static float Min(params float[] values) => values.Min();
+        public static float Max(params float[] values) => values.Max();
+        public static float Asin(float v) => MathF.Asin(v);
+        public static float Acos(float v) => MathF.Acos(v);
+        public static float Sign(float v) => v >= 0f ? 1f : -1f;
+        public static float SmoothStep(float a, float b, float t) { t = Clamp01(t); t = t * t * (3f - 2f * t); return b * t + a * (1f - t); }
+        public static float MoveTowards(float from, float to, float step) => MathF.Abs(to - from) <= step ? to : from + Sign(to - from) * step;
+        public static float Repeat(float t, float length) => Clamp(t - MathF.Floor(t / length) * length, 0f, length);
+        public static float PingPong(float t, float length) => length - MathF.Abs(Repeat(t, length * 2f) - length);
     }
 
     public struct Vector2
@@ -46,6 +55,7 @@ namespace UnityEngine
         public Vector2(float x, float y) { this.x = x; this.y = y; }
         public static Vector2 zero => default;
         public static Vector2 one => new(1, 1);
+        public static float Distance(Vector2 a, Vector2 b) => (a - b).magnitude;
         public Vector2 normalized => magnitude > 1e-6f ? this / magnitude : zero;
         public static float Dot(Vector2 a, Vector2 b) => a.x * b.x + a.y * b.y;
         public static Vector2 Min(Vector2 a, Vector2 b) => new(MathF.Min(a.x, b.x), MathF.Min(a.y, b.y));
@@ -63,6 +73,7 @@ namespace UnityEngine
     public struct Vector4
     {
         public float x, y, z, w;
+        public Vector4(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; }
         public static Vector4 zero => default;
         public static Vector4 one => new() { x = 1, y = 1, z = 1, w = 1 };
         public static Vector4 operator *(Vector4 a, float s) => new() { x = a.x * s, y = a.y * s, z = a.z * s, w = a.w * s };
@@ -72,12 +83,38 @@ namespace UnityEngine
     {
         public float x, y, z;
         public Vector3(float x, float y, float z) { this.x = x; this.y = y; this.z = z; }
+        public static implicit operator Vector3(Vector2 v) => new(v.x, v.y, 0f);
+        public static implicit operator Vector2(Vector3 v) => new(v.x, v.y);
+        public static implicit operator Vector4(Vector3 v) => new(v.x, v.y, v.z, 0f);
         public static Vector3 zero => default;
         public static Vector3 one => new(1, 1, 1);
         public static Vector3 up => new(0, 1, 0);
         public static Vector3 down => new(0, -1, 0);
         public static Vector3 right => new(1, 0, 0);
         public static Vector3 forward => new(0, 0, 1);
+        public static Vector3 left => new(-1, 0, 0);
+        public static Vector3 back => new(0, 0, -1);
+        public float sqrMagnitude => Dot(this, this);
+        public void Normalize() => this = normalized;
+        public static float Distance(Vector3 a, Vector3 b) => (a - b).magnitude;
+        public static Vector3 Scale(Vector3 a, Vector3 b) => new(a.x * b.x, a.y * b.y, a.z * b.z);
+        public static float Angle(Vector3 a, Vector3 b) => MathF.Acos(Mathf.Clamp(Dot(a.normalized, b.normalized), -1f, 1f)) * Mathf.Rad2Deg;
+        public static float SignedAngle(Vector3 a, Vector3 b, Vector3 axis) => Angle(a, b) * Mathf.Sign(Dot(axis, Cross(a, b)));
+        public static Vector3 ProjectOnPlane(Vector3 v, Vector3 normal) => normal.sqrMagnitude < 1e-12f ? v : v - normal * (Dot(v, normal) / normal.sqrMagnitude);
+        public static Vector3 ClampMagnitude(Vector3 v, float max) => v.magnitude > max ? v.normalized * max : v;
+        public static Vector3 MoveTowards(Vector3 a, Vector3 b, float step) => (b - a).magnitude <= step ? b : a + (b - a).normalized * step;
+        public static Vector3 Slerp(Vector3 a, Vector3 b, float t)
+        {
+            t = Mathf.Clamp01(t);
+            float angle = Angle(a, b) * Mathf.Deg2Rad;
+            if (angle < 1e-4f || MathF.PI - angle < 1e-4f) return Lerp(a, b, t);
+            return (a.normalized * MathF.Sin((1f - t) * angle) + b.normalized * MathF.Sin(t * angle)) / MathF.Sin(angle) * Mathf.Lerp(a.magnitude, b.magnitude, t);
+        }
+        // Comme Unity : deux points presque confondus sont égaux.
+        public static bool operator ==(Vector3 a, Vector3 b) => (a - b).sqrMagnitude < 9.99999944e-11f;
+        public static bool operator !=(Vector3 a, Vector3 b) => !(a == b);
+        public override bool Equals(object o) => o is Vector3 v && x == v.x && y == v.y && z == v.z;
+        public override int GetHashCode() => HashCode.Combine(x, y, z);
         public float magnitude => MathF.Sqrt(Dot(this, this));
         public Vector3 normalized => magnitude > 1e-6f ? this / magnitude : zero;
         public static float Dot(Vector3 a, Vector3 b) => a.x * b.x + a.y * b.y + a.z * b.z;
@@ -89,6 +126,16 @@ namespace UnityEngine
         public static Vector3 operator *(Vector3 a, float s) => new(a.x * s, a.y * s, a.z * s);
         public static Vector3 operator *(float s, Vector3 a) => a * s;
         public static Vector3 operator /(Vector3 a, float s) => new(a.x / s, a.y / s, a.z / s);
+    }
+
+    public struct Vector3Int : IEquatable<Vector3Int>
+    {
+        public int x, y, z;
+        public Vector3Int(int x, int y, int z) { this.x = x; this.y = y; this.z = z; }
+        public static Vector3Int RoundToInt(Vector3 v) => new(Mathf.RoundToInt(v.x), Mathf.RoundToInt(v.y), Mathf.RoundToInt(v.z));
+        public bool Equals(Vector3Int o) => x == o.x && y == o.y && z == o.z;
+        public override bool Equals(object o) => o is Vector3Int v && Equals(v);
+        public override int GetHashCode() => HashCode.Combine(x, y, z);
     }
 
     public struct Quaternion
@@ -109,6 +156,22 @@ namespace UnityEngine
             f = f.normalized;
             return Euler(-MathF.Asin(f.y) / Mathf.Deg2Rad, MathF.Atan2(f.x, f.z) / Mathf.Deg2Rad, 0);
         }
+        public static Quaternion LookRotation(Vector3 f, Vector3 up)
+        {
+            // Tourne autour du regard jusqu'à ce que le haut soit du bon côté.
+            Quaternion level = LookRotation(f);
+            Vector3 wanted = Vector3.ProjectOnPlane(up, f.normalized);
+            return wanted.sqrMagnitude < 1e-10f ? level : AngleAxis(Vector3.SignedAngle(level * Vector3.up, wanted, f), f.normalized) * level;
+        }
+        public static Quaternion FromToRotation(Vector3 from, Vector3 to)
+        {
+            Vector3 axis = Vector3.Cross(from, to);
+            if (axis.sqrMagnitude > 1e-12f) return AngleAxis(Vector3.Angle(from, to), axis.normalized);
+            if (Vector3.Dot(from, to) >= 0f) return identity;
+            Vector3 side = Vector3.Cross(from, Vector3.right);
+            return AngleAxis(180f, (side.sqrMagnitude > 1e-6f ? side : Vector3.Cross(from, Vector3.up)).normalized);
+        }
+        public static float Angle(Quaternion a, Quaternion b) => 2f * MathF.Acos(MathF.Min(1f, MathF.Abs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w))) * Mathf.Rad2Deg;
         public static Quaternion Slerp(Quaternion a, Quaternion b, float t)
         {
             float dot = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w, s = dot < 0 ? -1 : 1;
@@ -127,7 +190,7 @@ namespace UnityEngine
             Vector3 t = 2f * Vector3.Cross(u, v);
             return v + t * q.w + Vector3.Cross(u, t);
         }
-        public Quaternion Inverse => new() { x = -x, y = -y, z = -z, w = w };
+        public static Quaternion Inverse(Quaternion q) => new() { x = -q.x, y = -q.y, z = -q.z, w = q.w };
     }
 
     /// <summary>Matrice de transformation : trois axes et une origine.</summary>
@@ -168,9 +231,37 @@ namespace UnityEngine
         public static Color white => new(1, 1, 1);
         public static Color gray => new(.5f, .5f, .5f);
         public static Color clear => new(0, 0, 0, 0);
+        public static Color black => new(0, 0, 0);
+        public static Color red => new(1, 0, 0);
+        public static Color blue => new(0, 0, 1);
+        static float Linear(float v) => v <= 0.04045f ? v / 12.92f : MathF.Pow((v + 0.055f) / 1.055f, 2.4f);
+        public Color linear => new(Linear(r), Linear(g), Linear(b), a);
+        public static Color operator +(Color x, Color y) => new(x.r + y.r, x.g + y.g, x.b + y.b, x.a + y.a);
+        public static Color operator *(Color x, Color y) => new(x.r * y.r, x.g * y.g, x.b * y.b, x.a * y.a);
+        public static Color operator *(Color x, float s) => new(x.r * s, x.g * s, x.b * s, x.a * s);
+        public static Color operator *(float s, Color x) => x * s;
+        public static implicit operator Vector4(Color c) => new(c.r, c.g, c.b, c.a);
+        // Comme Unity : deux couleurs presque pareilles sont égales.
+        public static bool operator ==(Color x, Color y) { Color d = x + y * -1f; return d.r * d.r + d.g * d.g + d.b * d.b + d.a * d.a < 9.99999944e-11f; }
+        public static bool operator !=(Color x, Color y) => !(x == y);
+        public override bool Equals(object o) => o is Color c && r == c.r && g == c.g && b == c.b && a == c.a;
+        public override int GetHashCode() => HashCode.Combine(r, g, b, a);
         public static Color Lerp(Color x, Color y, float t) => new(Mathf.Lerp(x.r, y.r, t), Mathf.Lerp(x.g, y.g, t), Mathf.Lerp(x.b, y.b, t), Mathf.Lerp(x.a, y.a, t));
         public override string ToString() => $"{r} {g} {b} {a}";
         public float[] Array => new[] { r, g, b, a };
+    }
+
+    public static class ColorUtility
+    {
+        /// <summary>« #RRGGBB » ou « #RRGGBBAA » ; les noms de couleurs ne servent pas ici.</summary>
+        public static bool TryParseHtmlString(string text, out Color color)
+        {
+            color = Color.white;
+            if (text == null || text.Length != 7 && text.Length != 9 || text[0] != '#' || !uint.TryParse(text.AsSpan(1), System.Globalization.NumberStyles.HexNumber, null, out uint value)) return false;
+            if (text.Length == 7) value = value << 8 | 255;
+            color = new Color((value >> 24) / 255f, (value >> 16 & 255) / 255f, (value >> 8 & 255) / 255f, (value & 255) / 255f);
+            return true;
+        }
     }
 
     public struct Rect
@@ -183,6 +274,8 @@ namespace UnityEngine
         public Vector2 center => new(x + width / 2f, y + height / 2f);
         public float xMin => x; public float yMin => y; public float xMax => x + width; public float yMax => y + height;
         public bool Contains(Vector2 p) => p.x >= x && p.x <= xMax && p.y >= y && p.y <= yMax;
+        public bool Overlaps(Rect other) => other.xMax > xMin && other.xMin < xMax && other.yMax > yMin && other.yMin < yMax;
+        public static Rect MinMaxRect(float left, float low, float right, float high) => new(left, low, right - left, high - low);
     }
 
     public struct Ray
@@ -235,6 +328,7 @@ namespace UnityEngine
         static bool IsNull(Object o) => o is null || o.Destroyed;
         public override bool Equals(object o) => ReferenceEquals(this, o);
         public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
+        public static T FindFirstObjectByType<T>() where T : Object => GameObject.All.Where(go => go.activeInHierarchy).SelectMany(go => go.Components).OfType<T>().FirstOrDefault();
 
         public static void Destroy(Object o)
         {
@@ -262,6 +356,8 @@ namespace UnityEngine
         public T GetComponent<T>() => gameObject.GetComponent<T>();
         public T[] GetComponentsInChildren<T>(bool includeInactive) => gameObject.GetComponentsInChildren<T>();
         public T GetComponentInChildren<T>() => gameObject.GetComponentsInChildren<T>().FirstOrDefault();
+        public T GetComponentInParent<T>(bool includeInactive = false) => gameObject.GetComponentInParent<T>(includeInactive);
+        public bool TryGetComponent<T>(out T found) => gameObject.TryGetComponent(out found);
         public string tag;
     }
 
@@ -306,6 +402,14 @@ namespace UnityEngine
         public T[] GetComponentsInChildren<T>() => Own<T>().Concat(transform.Children.SelectMany(c => c.gameObject.GetComponentsInChildren<T>())).ToArray();
         public static GameObject CreatePrimitive(PrimitiveType type) => throw new NotSupportedException("Modèle manquant");
         public T[] GetComponentsInChildren<T>(bool includeInactive) => GetComponentsInChildren<T>();
+        public T GetComponentInChildren<T>(bool includeInactive = false) => GetComponentsInChildren<T>().FirstOrDefault();
+        public T GetComponentInParent<T>(bool includeInactive = false)
+        {
+            for (Transform place = transform; place is not null; place = place.parent)
+                if ((includeInactive || place.gameObject.activeInHierarchy) && place.gameObject.TryGetComponent(out T found)) return found;
+            return default;
+        }
+        public bool TryGetComponent<T>(out T found) => (found = GetComponent<T>()) is not null;
         public void Remove()
         {
             foreach (Transform child in transform.Children.ToArray()) child.gameObject.Remove();
@@ -320,7 +424,7 @@ namespace UnityEngine
         }
     }
 
-    public class Transform : Component
+    public class Transform : Component, System.Collections.IEnumerable
     {
         public readonly List<Transform> Children = new();
         public Transform parent;
@@ -340,6 +444,19 @@ namespace UnityEngine
         public void LookAt(Vector3 target) => rotation = Quaternion.LookRotation(target - position);
         public int childCount => Children.Count;
         public Transform GetChild(int i) => Children[i];
+        public System.Collections.IEnumerator GetEnumerator() => Children.GetEnumerator();
+        /// <summary>Un enfant direct, ou plus bas avec des barres obliques.</summary>
+        public Transform Find(string path)
+        {
+            Transform place = this;
+            foreach (string part in path.Split('/'))
+                if ((place = place.Children.Find(child => child.gameObject.name == part)) is null) return null;
+            return place;
+        }
+        public Vector3 TransformPoint(Vector3 local) => localToWorldMatrix.MultiplyPoint3x4(local);
+        public Vector3 lossyScale => parent is null ? localScale : Vector3.Scale(parent.lossyScale, localScale);
+        public Vector3 right => rotation * Vector3.right;
+        public Vector3 up => rotation * Vector3.up;
         public void SetParent(Transform newParent, bool stays)
         {
             parent?.Children.Remove(this);
@@ -351,7 +468,7 @@ namespace UnityEngine
         public Quaternion rotation
         {
             get => parent is null ? localRotation : parent.rotation * localRotation;
-            set => localRotation = parent is null ? value : parent.rotation.Inverse * value;
+            set => localRotation = parent is null ? value : Quaternion.Inverse(parent.rotation) * value;
         }
         public Vector3 position
         {
@@ -392,14 +509,35 @@ namespace UnityEngine
         public Rect rect { get { Rect w = World; return new Rect(-w.width * pivot.x, -w.height * pivot.y, w.width, w.height); } }
     }
 
+    /// <summary>Les réglages communs à tous les shaders : gardés, sans effet sur l'image.</summary>
+    public class Shader : Object
+    {
+        static readonly Dictionary<string, int> Ids = new();
+        public static Shader Find(string name) => new() { name = name };
+        static readonly Dictionary<int, Texture> Textures = new();
+        public static int PropertyToID(string name) => Ids.TryGetValue(name, out int id) ? id : Ids[name] = Ids.Count + 1;
+        public static void SetGlobalTexture(int id, Texture value) => Textures[id] = value;
+        public static Texture GetGlobalTexture(int id) => Textures.GetValueOrDefault(id);
+        public static void SetGlobalVector(int id, Vector4 value) { }
+        public static void SetGlobalFloat(int id, float value) { }
+        public static void SetGlobalColor(int id, Color value) { }
+    }
+
     public class Material : Object
     {
         public Color color = Color.white;
         public Texture mainTexture;
         public bool Changed;
         public Material() { }
+        public Material(Shader shader) => name = shader.name;
         public void SetFloat(string property, float value) { }
+        public void SetFloat(int property, float value) { }
+        public void SetTexture(string property, Texture value) { }
+        public void SetTexture(int property, Texture value) { }
+        public Color GetColor(string property) => color;
+        public Color GetColor(int property) => color;
         public bool HasProperty(string property) => false;
+        public bool HasProperty(int property) => false;
         public void SetColor(string property, Color value) => color = value;
         public Material(Material source) { name = source.name; color = source.color; mainTexture = source.mainTexture; Changed = true; }
     }
@@ -417,6 +555,7 @@ namespace UnityEngine
         public void SetVertices(List<Vector3> v) => V = v;
         public void SetNormals(List<Vector3> v) => N = v;
         public void SetUVs(int channel, List<Vector2> v) => U = v;
+        public void SetColors(List<Color> v) { }
         public void SetTriangles(List<int> v, int sub) { if (Parts.Count == 0) subMeshCount = 1; Parts[sub] = v; }
         public void RecalculateBounds() { }
     }
@@ -427,6 +566,7 @@ namespace UnityEngine
     {
         Material[] materials = new Material[1];
         public Rendering.ShadowCastingMode shadowCastingMode;
+        public bool enabled = true, receiveShadows = true;
         public Material material => materials[0] = materials[0] is { } shared ? new Material(shared) : new Material();
         public Material sharedMaterial { get => materials[0]; set => materials[0] = value; }
         public Material[] sharedMaterials { get => (Material[])materials.Clone(); set => materials = value; }
@@ -469,6 +609,7 @@ namespace UnityEngine
         public float size;
         public void SetLODs(LOD[] levels) => Levels = (LOD[])levels.Clone();
         public void RecalculateBounds() => size = Levels[0].renderers.Max(r => r.gameObject.Size);
+        public void ForceLOD(int level) { }
         /// <summary>Même règle que Unity : part de la hauteur d'écran occupée par le modèle.</summary>
         public Renderer[] Visible(Vector3 eye, float fieldOfView)
         {
@@ -477,9 +618,21 @@ namespace UnityEngine
             return Array.Empty<Renderer>();
         }
     }
-    public class Texture : Object { public int width = 128, height = 128; public string Skin; }
-    public class Texture2D : Texture { }
-    public class RenderTexture : Texture { public RenderTexture(int width, int height, int depth) { this.width = width; this.height = height; } }
+    public enum TextureFormat { RGBA32 }
+    public enum TextureWrapMode { Repeat, Clamp }
+    public enum FilterMode { Point, Bilinear, Trilinear }
+    public class Collider : Component { }
+    public class Texture : Object { public int width = 128, height = 128; public string Skin; public TextureWrapMode wrapMode; public FilterMode filterMode; }
+    public class Texture2D : Texture
+    {
+        public static readonly Texture2D blackTexture = new() { name = "Noir" };
+        public Texture2D() { }
+        public Texture2D(int width, int height, TextureFormat format, bool hasMips, bool isLinear = false) { this.width = width; this.height = height; }
+        public void SetPixel(int x, int y, Color color) { }
+        public void SetPixels(Color[] colors) { }
+        public void Apply(bool updateMipmaps = true, bool makeNoLongerReadable = false) { }
+    }
+    public class RenderTexture : Texture { public int antiAliasing = 1; public bool IsCreated() => true; public RenderTexture(int width, int height, int depth) { this.width = width; this.height = height; } }
     public enum SpriteMeshType { FullRect }
     public class Sprite : Object
     {
@@ -490,7 +643,9 @@ namespace UnityEngine
 
     public class Camera : Behaviour
     {
-        public float fieldOfView = 60f, nearClipPlane, farClipPlane;
+        public float fieldOfView = 60f, nearClipPlane, farClipPlane, aspect = (float)Screen.width / Screen.height;
+        public int pixelWidth => Screen.width;
+        public int pixelHeight => Screen.height;
         public RenderTexture targetTexture;
         public void Render() { }
         public CameraClearFlags clearFlags;
@@ -503,11 +658,11 @@ namespace UnityEngine
         }
         public Vector3 WorldToScreenPoint(Vector3 w)
         {
-            Vector3 v = transform.rotation.Inverse * (w - transform.position);
+            Vector3 v = Quaternion.Inverse(transform.rotation) * (w - transform.position);
             return new Vector3((v.x / v.z / Tan * Screen.height / Screen.width + 1) / 2 * Screen.width, (v.y / v.z / Tan + 1) / 2 * Screen.height, v.z);
         }
     }
-    public enum CameraClearFlags { SolidColor }
+    public enum CameraClearFlags { Skybox = 1, SolidColor }
     public enum LightShadows { Soft }
     public enum LightType { Spot, Directional, Point }
     public class Light : Behaviour { public float intensity, range, spotAngle; public Color color; public LightShadows shadows; public LightType type; }
@@ -521,8 +676,26 @@ namespace UnityEngine
     public static class RenderSettings
     {
         public static Rendering.AmbientMode ambientMode;
+        public static Light sun;
+        public static Material skybox;
         public static Color ambientSkyColor, ambientEquatorColor, ambientGroundColor, fogColor;
         public static bool fog; public static FogMode fogMode; public static float fogStartDistance, fogEndDistance;
+    }
+
+    public static class QualitySettings
+    {
+        static int level;
+        public static readonly string[] names = { "Normal" };
+        public static int GetQualityLevel() => level;
+        public static void SetQualityLevel(int index, bool applyExpensiveChanges) => level = index;
+    }
+    public static class SystemInfo { public static int systemMemorySize = 8192; }
+    public static class Debug
+    {
+        public static void Log(object message) => Console.WriteLine(message);
+        public static void LogWarning(object message) => Console.WriteLine(message);
+        public static void LogError(object message) => Console.WriteLine(message);
+        public static void LogException(Exception problem) => Console.WriteLine(problem);
     }
 
     public enum ScreenOrientation { AutoRotation }
@@ -535,7 +708,7 @@ namespace UnityEngine
         public static bool autorotateToPortrait, autorotateToPortraitUpsideDown, autorotateToLandscapeLeft, autorotateToLandscapeRight;
     }
     public static class Application { public static int targetFrameRate; public static bool runInBackground; public static void OpenURL(string url) => Console.WriteLine("page " + url); }
-    public static class Time { public static float time; public static float deltaTime, unscaledDeltaTime, unscaledTime; }
+    public static class Time { public static int frameCount; public static float time; public static float deltaTime, unscaledDeltaTime, unscaledTime; }
     public static class PlayerPrefs
     {
         static readonly Dictionary<string, string> Values = new();
@@ -545,7 +718,7 @@ namespace UnityEngine
         public static void SetInt(string key, int value) => Values[key] = value.ToString();
         public static void Save() { }
     }
-    public static class Random { public static int Range(int a, int b) => System.Random.Shared.Next(a, b); }
+    public static class Random { public static float Range(float a, float b) => a + (b - a) * System.Random.Shared.NextSingle(); public static int Range(int a, int b) => System.Random.Shared.Next(a, b); }
 
     public static class Resources
     {
@@ -623,13 +796,14 @@ namespace UnityEngine
     }
     public enum VerticalWrapMode { Truncate, Overflow }
     public class CanvasRenderer : Component { }
+    public class CanvasGroup : Behaviour { public float alpha = 1f; public bool interactable = true, blocksRaycasts = true, ignoreParentGroups; }
 }
 
 namespace UnityEngine.Rendering
 {
     public enum IndexFormat { UInt16, UInt32 }
     public enum AmbientMode { Trilight }
-    public enum ShadowCastingMode { Off, On }
+    public enum ShadowCastingMode { Off, On, TwoSided, ShadowsOnly }
 }
 
 namespace UnityEngine.UI
@@ -640,7 +814,12 @@ namespace UnityEngine.UI
         public ScaleMode uiScaleMode; public Vector2 referenceResolution; public float matchWidthOrHeight;
     }
     public class GraphicRaycaster : Behaviour { }
-    public class Graphic : Behaviour { public Color color = Color.white; public bool raycastTarget = true; public RectTransform rectTransform => (RectTransform)transform; }
+    public class Graphic : Behaviour
+    {
+        public Color color = Color.white; public bool raycastTarget = true; public Vector4 raycastPadding; public RectTransform rectTransform => (RectTransform)transform;
+        protected virtual void OnPopulateMesh(VertexHelper mesh) { }
+        public virtual void SetVerticesDirty() { }
+    }
     public class Image : Graphic
     {
         public enum Type { Simple, Sliced, Tiled, Filled }
@@ -653,13 +832,29 @@ namespace UnityEngine.UI
     {
         public Font font; public int fontSize; public string text; public TextAnchor alignment; public float lineSpacing;
         public VerticalWrapMode verticalOverflow;
+        public bool resizeTextForBestFit; public int resizeTextMinSize = 10, resizeTextMaxSize = 40;
+
+        /// <summary>Estimation : l'aperçu ne lit pas la police. Une lettre d'Inter fait à peu près 0,58 fois la taille.</summary>
+        const float Letter = 0.58f, Line = 1.21f;
+        public float preferredWidth => (text ?? "").Split('\n').Max(line => line.Length) * fontSize * Letter;
+        public float preferredHeight
+        {
+            get
+            {
+                float width = MathF.Max(1f, rectTransform.rect.width);
+                return (text ?? "").Split('\n').Sum(line => MathF.Max(1f, MathF.Ceiling(line.Length * fontSize * Letter / width))) * fontSize * Line;
+            }
+        }
     }
     public struct Navigation { public enum Mode { None } public Mode mode; }
     public class ButtonClickedEvent { public Action Handlers; public void AddListener(Action a) => Handlers += a; }
-    public class Button : Behaviour { public Graphic targetGraphic; public Navigation navigation; public bool interactable; public ButtonClickedEvent onClick = new(); }
+    public class Selectable : Behaviour { public enum Transition { None, ColorTint, SpriteSwap, Animation } public Transition transition = Transition.ColorTint; }
+    public class Button : Selectable { public Graphic targetGraphic; public Navigation navigation; public bool interactable; public ButtonClickedEvent onClick = new(); }
     public class ChangeEvent { public Action<string> Handlers; public void AddListener(Action<string> a) => Handlers += a; }
-    public class InputField : Behaviour
+    public class InputField : Selectable
     {
+        public enum LineType { SingleLine, MultiLineSubmit, MultiLineNewline }
+        public LineType lineType; public bool customCaretColor; public Color caretColor;
         public enum ContentType { Standard, IntegerNumber }
         public ContentType contentType;
         string value = "";
@@ -676,8 +871,8 @@ namespace UnityEngine.UI
             }
         }
     }
-    public class RawImage : Graphic { public Texture texture; }
-    public class ScrollRect : Behaviour { public enum MovementType { Unrestricted, Elastic, Clamped } public RectTransform viewport, content; public bool horizontal, vertical; public float scrollSensitivity; public MovementType movementType; }
+    public class RawImage : MaskableGraphic { public Texture texture; public Rect uvRect = new Rect(0f, 0f, 1f, 1f); }
+    public class ScrollRect : Behaviour { public float verticalNormalizedPosition = 1f; public enum MovementType { Unrestricted, Elastic, Clamped } public RectTransform viewport, content; public bool horizontal, vertical; public float scrollSensitivity; public MovementType movementType; }
     public class RectMask2D : Behaviour { }
     public class Mask : Behaviour { public bool showMaskGraphic = true; }
     public class Shadow : Behaviour { public Color effectColor; public Vector2 effectDistance; }
@@ -692,8 +887,6 @@ namespace UnityEngine.UI
     }
     public class MaskableGraphic : Graphic
     {
-        protected virtual void OnPopulateMesh(VertexHelper mesh) { }
-        public void SetVerticesDirty() { }
         public VertexHelper Draw() { var mesh = new VertexHelper(); OnPopulateMesh(mesh); return mesh; }
     }
 }
@@ -703,6 +896,7 @@ namespace UnityEngine.EventSystems
     public class EventSystem : Behaviour
     {
         public static EventSystem current;
+        public GameObject currentSelectedGameObject;
         void Awake() => current = this;
         public void RaycastAll(PointerEventData data, List<RaycastResult> results)
         {
@@ -752,7 +946,14 @@ namespace SimsBabi.Game
         float speed = 1f;
         public ClipPlayer(GameObject body, string resource) { Body = body.transform; All.Add(this); }
         public void Play(string clip, float newSpeed = 1f) { Clip = clip; speed = newSpeed; }
+        /// <summary>Toujours au pas : la vraie version choisit aussi la course.</summary>
+        public void Move(float newSpeed, float tallness) => Play("Walk", newSpeed);
         public void Tick(float seconds) => Seconds += seconds * speed;
+        public bool HasFloor { get; set; }
+        public void Perform(SimsBabi.Core.Online.Gesture gesture, Duet duet = null) { }
+        public void Hold(bool isHolding) { }
+        public void Cuff(bool isCuffed) { }
+        public void Work(bool isWorking) { }
         public void Dispose() => All.Remove(this);
     }
 }

@@ -21,6 +21,11 @@ namespace SimsBabi.Game
         readonly RectTransform touch;
         readonly Image icon;
         readonly ShopMenu shopping;
+
+        /// <summary>L'élection, le budget et les travaux, à l'accueil d'une mairie.</summary>
+        readonly CivicPanel civic;
+        public bool IsCivicOpen => civic.IsOpen;
+        public void CloseCivic() => civic.Close();
         StreetPlace near;
         string street = "";
         RectTransform panel;
@@ -33,6 +38,7 @@ namespace SimsBabi.Game
             this.client = client;
             root = parent;
             shopping = new ShopMenu(parent, client, shapes);
+            civic = new CivicPanel(parent, client, shapes);
             hint = Ui.Capsule(parent, Vector2.zero, Vector2.zero, new Vector2(330f, 72f), "Lieu utile");
             hint.pivot = new Vector2(0.5f, 0f);
             icon = Ui.Icon(hint, new Rect(24f, 16f, 40f, 40f), "police", Ui.GoldEdge);
@@ -66,11 +72,13 @@ namespace SimsBabi.Game
                 near = found;
                 Close();
                 shopping.Close();
+                civic.Close();
                 if (near != null) Describe();
             }
             else if (near != null && near.Use == PlaceUse.Post) Describe();
             shopping.Tick();
-            bool isShown = near != null && panel == null && !shopping.IsOpen;
+            civic.Tick();
+            bool isShown = near != null && panel == null && !shopping.IsOpen && !civic.IsOpen;
             if (hint.gameObject.activeSelf != isShown) hint.gameObject.SetActive(isShown);
             if (!isShown) return;
             Vector3 screen = view.WorldToScreenPoint(new Vector3(near.Entrance.X, 2.6f, near.Entrance.Y));
@@ -93,6 +101,7 @@ namespace SimsBabi.Game
                 case PlaceUse.Post: Describe(client.MyShift.IsOn ? "Quitter mon poste" : "Prendre mon poste", "travail"); break;
                 case PlaceUse.WorkTask: Describe(near.Task.Name, near.Task.Icon); break;
                 case PlaceUse.Complain: Describe("Parler à l'agent", "police"); break;
+                case PlaceUse.CivicDesk: Describe("La vie de la commune", "groupe"); break;
                 case PlaceUse.VisitPrison: Describe("Visiter un détenu", "cadenas"); break;
                 case PlaceUse.PrisonActivity: Describe(near.Activity.Name, near.Activity.Icon); break;
                 case PlaceUse.EnterShop: Describe($"Entrer · {near.Name}", "courses"); break;
@@ -135,6 +144,7 @@ namespace SimsBabi.Game
                 case PlaceUse.Post: client.Do(ActionKind.TakePost, "", client.MyShift.IsOn ? 0 : 1); break;
                 case PlaceUse.WorkTask: client.Do(ActionKind.DoTask); break;
                 case PlaceUse.Complain: ShowDesk(); break;
+                case PlaceUse.CivicDesk: civic.Open(); break;
                 case PlaceUse.VisitPrison: ShowVisits(); break;
                 case PlaceUse.EnterShop: client.Do(ActionKind.EnterShop); break;
                 case PlaceUse.LeaveShop: client.Do(ActionKind.LeaveShop); break;

@@ -32,11 +32,13 @@ namespace SimsBabi.Game
         readonly List<Facade> unsold = new List<Facade>();
         Color original;
         int shownVersion = -1;
+        CivicStreet works;
 
         public void Initialize(StreetView newStreet, Shapes newShapes)
         {
             street = newStreet;
             shapes = newShapes;
+            works = new CivicStreet(street, shapes, transform);
             plots = Plots.Of(StreetMap.Of(street.CommuneId));
             original = HouseShell.OriginalPaint(Area.ParentId(street.CommuneId));
             if (!(Abidjan.City.FindPlace(street.CommuneId) is Area area)) return;
@@ -51,6 +53,7 @@ namespace SimsBabi.Game
 
         public void Tick(OnlineClient client)
         {
+            if (client.StreetCommuneId == street.CommuneId) works.Show(client.StreetWorks);
             // Pendant un trajet, les maisons reçues sont déjà celles de l'autre commune.
             if (shownVersion == client.FacadesVersion || client.StreetCommuneId != street.CommuneId) return;
             shownVersion = client.FacadesVersion;

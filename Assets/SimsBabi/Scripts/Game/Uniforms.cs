@@ -29,9 +29,20 @@ namespace SimsBabi.Game
             return outfits.TryGetValue(uniform + (sex == 0 ? "f" : "h"), out Piece[] pieces) ? pieces : null;
         }
 
-        /// <summary>La tenue que porte ce joueur ; les policiers du jeu ont la leur sans prendre de service.</summary>
-        public static Uniform Worn(RemotePlayer player) =>
-            player.Uniform != Uniform.None ? player.Uniform : player.OnDuty == DutyKind.Police ? Uniform.Police : player.OnDuty == DutyKind.Health ? Uniform.Ambulance : Uniform.None;
+        /// <summary>La tenue que porte ce joueur ; ceux du jeu ont la leur sans prendre de service.</summary>
+        public static Uniform Worn(RemotePlayer player) => player.Uniform != Uniform.None ? player.Uniform : Of(player.OnDuty);
+
+        static Uniform Of(DutyKind duty)
+        {
+            switch (duty)
+            {
+                case DutyKind.Police: return Uniform.Police;
+                case DutyKind.Health: return Uniform.Ambulance;
+                case DutyKind.Repair: return Uniform.Mechanic;
+                case DutyKind.Law: return Uniform.Lawyer;
+                default: return Uniform.None;
+            }
+        }
 
         // Colonnes : tenue | nom | sexe | morceau;image;couleur | …
         static void Read()

@@ -44,7 +44,7 @@ namespace SimsBabi.Game
         {
             ShiftState shift = client.MyShift;
             Job job = client.World?.Job;
-            // Policiers et soignants ont déjà leur bouton de service, qui met la tenue. À son poste, on la porte d'office.
+            // Les métiers de service ont déjà leur bouton de service, qui met la tenue. À son poste, on la porte d'office.
             bool hasPill = isOnFoot && !shift.IsOn && Duty.Of(job) == DutyKind.None && Workplace.UniformOf(job) != Uniform.None;
             if (pill.gameObject.activeSelf != hasPill) pill.gameObject.SetActive(hasPill);
             if (hasPill) pillText.text = shift.WearsUniform ? "Enlever ma tenue" : "Mettre ma tenue";
