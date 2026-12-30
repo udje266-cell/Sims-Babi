@@ -81,7 +81,7 @@ class Piece:
         s.ax = np.abs(s.x)
         s.devant = s.P[..., 5] > .1
         s.boucles = bords(nom)
-        s.h = creux(s.P, genre) * force
+        s.h = (genre(s.P) if callable(genre) else creux(s.P, genre)) * force
         s.v = np.ones(s.m.shape)
 
     def bord(s, garde):
@@ -143,7 +143,71 @@ class Piece:
 
 COU = lambda x, y, z: abs(x) < .08 and y > 1.33
 MANCHE = lambda x, y, z: abs(x) > .25
-BAS = lambda x, y, z: y < 1.12
+BAS = lambda x, y, z: y < 1.16
+
+
+def bosse(y, c, l):
+    return np.exp(-((y - c) / l) ** 2)
+
+
+def haut_f(P):
+    """Haut de femme : le tissu tire à l'aisselle, tombe sous la poitrine et se casse à la taille."""
+    x, y, z = P[..., 0], P[..., 1], P[..., 2]
+    ax, t = np.abs(x), np.arctan2(x, z) * .15
+    dx, dy = ax - .165, y - 1.43
+    ray = np.hypot(dx, dy) + 1e-4
+    manche = np.clip((ax - .19) / .03, 0, 1)
+    h = .0040 * np.exp(-(ray / .14) ** 2) * np.clip((ray - .02) / .04, 0, 1) * sillons(np.arctan2(dx, -dy) * .14, ray, .032, 3)
+    h += .0034 * bosse(y, 1.26, .06) * sillons(t, y, .042, 11) * (1 - manche)
+    h += .0036 * bosse(y, 1.18, .04) * sillons(y + .25 * np.abs(t), t, .028, 17) * (1 - manche)
+    return h + .0026 * manche * sillons(ax * .8 + y * .6, z, .032, 23)
+
+
+def jambe_f(P):
+    """Axe de la jambe, qui s'écarte vers la cheville au repos."""
+    return np.interp(P[..., 1], [.08, .95], [.225, .115])
+
+
+def bas_f(P, pli=False):
+    x, y, z = P[..., 0], P[..., 1], P[..., 2]
+    ax = np.abs(x)
+    j = ax - jambe_f(P)
+    h = .0040 * bosse(y, .60, .09) * sillons(y + .35 * j, x, .038, 31) + .0050 * bosse(y, .17, .09) * sillons(y - .3 * j, x, .034, 37)
+    dx, dy = ax - .01, y - .99
+    ray = np.hypot(dx, dy)
+    h += .0040 * np.exp(-(ray / .13) ** 2) * np.clip((ray - .025) / .05, 0, 1) * sillons(np.arctan2(dy, dx) * .13, ax, .030, 41)
+    h += .0016 * sillons(j + .1 * z, y, .06, 43)
+    if pli:
+        h += .0045 * np.exp(-np.abs(j) / .008) * (P[..., 5] > 0) * (y < 1.0)
+    return h
+
+
+def pince_f(P):
+    return bas_f(P, True)
+
+
+def collant(P):
+    x, y = P[..., 0], P[..., 1]
+    j = np.abs(x) - jambe_f(P)
+    return .0012 * (bosse(y, .60, .06) + bosse(y, .18, .07)) * sillons(y + .4 * j, x, .026, 31) + .0014 * bosse(y, .97, .06) * sillons(y - .6 * np.abs(x), x, .03, 41)
+
+
+def jupe_f(P):
+    """Jupe droite : lisse aux hanches, des godets souples vers le bas."""
+    a, y = np.arctan2(P[..., 0], P[..., 2]), P[..., 1]
+    k = np.clip((1.04 - y) / .30, 0, 1)
+    return .0095 * k * np.sin(a * 11 + 1.1 * np.sin(y * 8 + a)) + .0018 * bosse(y, 1.08, .05) * sillons(a * .17, y, .03, 5)
+
+
+def plis_plats(P):
+    a, y = np.arctan2(P[..., 0], P[..., 2]), P[..., 1]
+    return .0075 * ((a / (2 * np.pi) * 36) % 1) * np.clip((1.15 - y) / .10, .25, 1)
+
+
+def satin(P):
+    """Robe habillée : des plis en biais partent de la taille."""
+    a, y = np.arctan2(P[..., 0], P[..., 2]), P[..., 1]
+    return .0055 * bosse(y, 1.20, .13) * sillons(y + .10 * a, a * .16, .040, 61) + .0085 * np.clip((1.10 - y) / .28, 0, 1) * np.sin(a * 9 + 5 * y)
 
 
 def tour(p):
@@ -154,6 +218,9 @@ def tee(sortie, nom, couleur, cou='cote', grain=.03, genre='chemise', force=.85)
     """Tee-shirt : col en bord-côte, manches et bas surpiqués, coutures d'épaule et d'emmanchure."""
     p = Piece(nom, genre, force)
     dc, dm, db = p.bord(COU), p.bord(MANCHE), p.bord(BAS)
+    if not nom.startswith('male_'):
+        genre, cou = haut_f, 'v'
+        p.h = haut_f(p.P)
     p.calme(np.minimum(dc, dm), .05)
     angle = np.arctan2(p.x, p.z + .02) * .075
     if cou == 'cote':
@@ -163,14 +230,14 @@ def tee(sortie, nom, couleur, cou='cote', grain=.03, genre='chemise', force=.85)
     p.ourlet(dm, .018)
     p.ourlet(db, .020)
     # L'emmanchure descend de l'épaule à l'aisselle.
-    p.couture(np.where(p.y > 1.24, p.ax - .205 + .10 * np.clip(1.40 - p.y, -.1, .1), 1), .0022, .12)
+    p.couture(np.where(p.y > (1.24 if nom.startswith('male_') else 1.37), p.ax - (.205 if nom.startswith('male_') else .172) + .10 * np.clip(1.40 - p.y, -.1, .1), 1), .0022, .12)
     c = couleur(p) if callable(couleur) else couleur
     return p.fini(sortie, c, grain)
 
 
 def debardeur(sortie, nom, couleur):
     """Débardeur : un biais fin autour du cou et des bras."""
-    p = Piece(nom, 'chemise', .8)
+    p = Piece(nom, 'chemise', .8) if nom.startswith('male_') else Piece(nom, haut_f, .9)
     d, db = p.bord(lambda x, y, z: y > 1.12), p.bord(BAS)
     p.calme(d, .04)
     p.cote(d, .011, tour(p), .0006)
@@ -206,7 +273,6 @@ def bazin(sortie, nom, dessin):
     return p.fini(sortie, c, .015)
 
 
-TAILLE = lambda x, y, z: y > .85
 CHEVILLE = lambda x, y, z: y < .85
 
 
@@ -225,7 +291,8 @@ def ceinture(p, haut, large=.036):
 
 def jean(sortie, nom, dessin):
     """Jean : ceinture à passants, poches, coutures doubles au fil ocre, moustaches et délavage."""
-    p = Piece(nom, 'jean')
+    femme = not nom.startswith('male_')
+    p = Piece(nom, bas_f if femme else 'jean')
     haut = p.y[p.m].max()
     d = ceinture(p, haut)
     a = np.arctan2(p.x, p.z)
@@ -241,6 +308,8 @@ def jean(sortie, nom, dessin):
     cote = np.where(np.abs(p.P[..., 3]) > .75, p.z + .01, 1)
     p.couture(cote, .0022, .16)
     c = dessin(p.P, p.m, None)
+    if dessin is garderobe.dechire:
+        c = troue(p)
     # Le fil ocre des piqûres.
     fil = np.clip(trait(cote - .006, .0011) + (d < .3) * trait(d - .040, .0011), 0, 1) * ((p.y * 260 + p.x * 180) % 1 < .65)
     c = c * (1 - .7 * fil[..., None]) + tissus.C('b9803c') * .7 * fil[..., None]
@@ -248,6 +317,25 @@ def jean(sortie, nom, dessin):
     use = np.clip((p.h - flou(p.h, 9)) * 160, 0, .12)
     c = c + (tissus.C('9fb6d2') - c) * use[..., None]
     return p.fini(sortie, c, .05)
+
+
+def troue(p):
+    """Jean usé, fendu aux genoux : des fils blancs en travers, sur le bleu clair effiloché."""
+    c = garderobe.jean(p.P, p.m, None) * 1.12
+    axe = jambe_f(p.P) if not p.nom.startswith('male_') else .105 + .06 * np.clip((.9 - p.y) / .8, 0, 1)
+    j = p.ax - axe
+    g = flou(np.random.default_rng(4).random((N, N)), 2)
+    g = (g - g.mean()) / g.std()
+    for y, l, large in ((.545, .022, .046), (.625, .013, .038), (.76, .010, .034)):
+        # Une fente en amande.
+        k = (np.abs(p.y - y + g * .002) / l) ** 2 + (np.abs(j + g * .002) / large) ** 2
+        d = p.P[..., 5] > .2
+        bord, trou = d & (k < 1.35), d & (k < 1)
+        c[bord] = tissus.C('c3d2e6')
+        fil = .5 + .5 * np.sin(p.y * 2 * np.pi / .0042 + g * .6)
+        c[trou] = (tissus.C('8fa3bd') + (tissus.C('f2f4f6') - tissus.C('8fa3bd')) * fil[..., None])[trou]
+        p.h = p.h - .0016 * trou
+    return c
 
 
 def pantalon(sortie, nom, couleur, genre='pantalon', ombre=.16):
@@ -296,6 +384,99 @@ def short(sortie, nom, couleur, sport=False):
     return p.fini(sortie, couleur, .04)
 
 
+def chemisier(sortie, nom, couleur):
+    """Chemisier : patte de boutonnage, poche de poitrine ; le vrai col est rapporté."""
+    p = Piece(nom, haut_f)
+    dm, db, cou = p.bord(MANCHE), p.bord(BAS), tissus.encolure(p.P)
+    p.calme(dm, .04)
+    p.ourlet(dm, .016)
+    p.ourlet(db, .016)
+    p.h = p.h + .0009 * (p.devant & (p.ax < .015))
+    p.v *= 1 - .18 * p.devant * trait(p.ax - .015, .0018)
+    for k in range(5):
+        p.bouton(np.where(p.devant, np.hypot(p.x, p.y - (cou - .03 - .070 * k)), 1), .0050)
+    p.couture(np.where(p.y > 1.37, p.ax - .172 + .10 * np.clip(1.40 - p.y, -.1, .1), 1), .0022, .12)
+    return p.fini(sortie, couleur, .02, (.80, .56))
+
+
+def brassiere(sortie, nom, couleur):
+    """Haut de sport : large bande élastique, bords gansés, découpe en relief."""
+    p = Piece(nom, haut_f, .45)
+    bas, reste = p.bord(lambda x, y, z: y < 1.45), p.bord(lambda x, y, z: y > 1.45)
+    p.cote(bas, .026, tour(p), .0010)
+    p.cote(reste, .009, tour(p), .0004)
+    p.couture(np.where(p.devant, p.ax - .055 - .25 * (p.y - 1.42), 1), .0020, .13)
+    return p.fini(sortie, couleur, .02)
+
+
+def legging(sortie, nom, couleur):
+    p = Piece(nom, collant)
+    d = p.y[p.m].max() - p.y
+    p.h = p.h + .0010 * np.clip((.055 - d) / .003, 0, 1)
+    p.couture(d - .055, .0022, .16)
+    p.ourlet(p.bord(CHEVILLE), .012)
+    p.couture(np.where(np.abs(p.P[..., 3]) > .7, p.z + .01, 1), .0018, .12)
+    return p.fini(sortie, couleur, .03)
+
+
+def doublure(p, c, teinte):
+    """La doublure qui ferme la jupe tient sur un seul point de la planche."""
+    import jeu
+    u, k = np.unique(np.round(jeu.morceau('f/' + p.nom)['uv'], 4), axis=0, return_counts=True)
+    assert k.max() >= 20, k.max()
+    x, y = (u[k.argmax()] * (N - 1)).round().astype(int)
+    z = np.s_[max(0, N - 1 - y - 4):N - y + 4, max(0, x - 4):x + 5]
+    c[z], p.m[z], p.h[z], p.v[z] = teinte, True, 0, 1
+
+
+def jupe(sortie, nom, couleur, genre='jupe', dessous=.30):
+    """Jupe : ceinture montée, fermeture derrière, ourlet surpiqué."""
+    p = Piece(nom, plis_plats if genre == 'plis' else jupe_f)
+    haut = p.y[p.m].max()
+    ceinture(p, haut, .032)
+    p.ourlet(p.bord(lambda x, y, z: y < .80), .024)
+    dos = p.P[..., 5] < -.1
+    p.couture(np.where(dos & (haut - p.y > .0) & (haut - p.y < .20), p.x, 1), .0024, .20)
+    c = couleur(p) if callable(couleur) else np.dstack([np.full(p.m.shape, couleur)] * 3)
+    if genre == 'plis':
+        a = (np.arctan2(p.x, p.z) / (2 * np.pi) * 36) % 1
+        c = c * (.72 + .28 * np.clip(a * 1.3, 0, 1))[..., None]
+    doublure(p, c, dessous)
+    return p.fini(sortie, c, .03)
+
+
+def robe(sortie, nom, couleur, genre='robe', dessous=.30):
+    """Robe : couture à la taille, bretelles gansées, ourlet surpiqué."""
+    p = Piece(nom, satin if genre == 'satin' else genre, .62)
+    d = p.bord(lambda x, y, z: y > 1.3)
+    p.calme(d, .04)
+    p.cote(d, .008, tour(p), .0003)
+    p.ourlet(p.bord(lambda x, y, z: y < .90), .022)
+    p.couture(p.y - 1.15, .0024, .16)
+    c = couleur(p) if callable(couleur) else np.dstack([np.full(p.m.shape, couleur)] * 3)
+    doublure(p, c, dessous)
+    return p.fini(sortie, c, .02)
+
+
+def soiree(p):
+    """Satin sombre semé de paillettes, plus serrées vers l'ourlet, et une ceinture dorée."""
+    a = np.arctan2(p.x, p.z) * .17
+    c = np.tile(tissus.C('241829'), (N, N, 1)) * (.95 + .5 * np.clip(p.P[..., 5], 0, 1) ** 3)[..., None]
+    pas, g = .0085, np.random.default_rng(8)
+    j = np.floor(p.y / pas).astype(int) % 256
+    # Chaque rang est décalé au hasard, pour que rien ne s'aligne.
+    a = a + g.random(256)[j] * pas * 7
+    i = np.floor(a / pas).astype(int) % 256
+    ox, oy, tir, eclat = (g.random((256, 256))[i, j] for _ in range(4))
+    r = np.hypot(a / pas % 1 - .25 - .5 * ox, p.y / pas % 1 - .25 - .5 * oy) * pas
+    dedans = tir < np.clip((1.12 - p.y) / .34, 0, 1) ** 1.5 * .85 + .04
+    k = np.clip((.0026 - r) / .0010, 0, 1) * dedans
+    c = c * (1 - k[..., None]) + tissus.C('e3bd63') * (.7 + .5 * eclat)[..., None] * k[..., None]
+    b = np.clip((.013 - np.abs(p.y - 1.15)) / .001, 0, 1)
+    p.h = p.h * (1 - b) + .0022 * b
+    return c * (1 - b[..., None]) + tissus.C('d9ad4e') * b[..., None]
+
+
 def motif(liste, i):
     """Le dessin du catalogue, redessiné sur le vêtement en grand."""
     f = liste[i][2]
@@ -320,6 +501,16 @@ LOTS = {
         (jogging, 'h_bas_2', 'male_sweatpants_black', .78), (jogging, 'h_bas_3', 'male_sportpants_blueWhite', ('m', 'BAS_H', 3), False),
         (short, 'h_bas_4', 'male_shorts_black_cotton', .78), (short, 'h_bas_5', 'male_shorts_hive', .78, True),
         (pantalon, 'h_bas_6', 'male_sportpants_grey', .78), (jean, 'h_bas_7', 'male_sportpants_grey', ('d', 'BAS_H', 7)),
+    ],
+    '2': [
+        (debardeur, 'f_haut_0', 'tanktop_yellow', .80), (tee, 'f_haut_1', 'tshirt_turquoise', .80), (tee, 'f_haut_2', 'tshirt_turquoise', rayures),
+        (tee, 'f_haut_3', 'tshirt_turquoise', ('m', 'HAUTS_F', 3)), (robe, 'f_haut_4', 'dress_tennis_granit', .78), (brassiere, 'f_haut_6', 'sportswear_top', .80),
+        (chemisier, 'f_haut_9', 'tshirt_turquoise', .80), (robe, 'f_haut_10', 'dress_tennis_granit', soiree, 'satin', .10),
+        (robe, 'f_haut_11', 'dress_tennis_granit', ('m', 'HAUTS_F', 11), 'robe', .14),
+        (jean, 'f_bas_0', 'sportwear_pants_granit', ('d', 'BAS_F', 0)), (pantalon, 'f_bas_1', 'sportwear_pants_granit', .78, bas_f),
+        (jupe, 'f_bas_2', 'jupe', .78), (jupe, 'f_bas_3', 'jupe', ('m', 'BAS_F', 3), 'jupe', .16), (legging, 'f_bas_4', 'tights_gray', .74),
+        (short, 'f_bas_5', 'shorts_turquoise', .78), (pantalon, 'f_bas_6', 'sportwear_pants_granit', .78, pince_f),
+        (jean, 'f_bas_7', 'sportwear_pants_granit', ('d', 'BAS_F', 7)), (jupe, 'f_bas_8', 'jupe', .84, 'plis'),
     ],
 }
 

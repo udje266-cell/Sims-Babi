@@ -228,7 +228,7 @@ namespace SimsBabi.Game
                 skin.Texture = Refinement.SkinTexture(sex);
                 outfit[0] = skin;
                 Wardrobe.Item shirt = Pick(Wardrobe.Tops(sex), look.Top);
-                if (Refinement.HasCollar(shirt.Texture)) outfit.Add(new Worn { Part = BodyPart.Load("soin/h/col"), Color = Pick(Wardrobe.Fabrics, look.TopColor), Texture = shirt.Texture });
+                if (Refinement.HasCollar(shirt.Texture)) outfit.Add(new Worn { Part = BodyPart.Load("soin/" + folder + "col"), Color = Pick(Wardrobe.Fabrics, look.TopColor), Texture = shirt.Texture });
             }
             Color hair = Pick(Wardrobe.HairColors, look.HairColor);
             AddHair(outfit, Pick(Wardrobe.Hairs, look.Hair), hair);

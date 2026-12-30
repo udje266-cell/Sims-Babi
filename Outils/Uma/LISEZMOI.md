@@ -33,12 +33,10 @@ python3 fabrique.py squelettes          # squelettes et gestes : Resources/Model
 
 `soin.py` refait aussi, pour l'essai seulement : l'afro, les sourcils et la barbe, le col ouvert de la chemise, trois pantalons qui tombent droit, la chaussure de ville d'une seule pièce et les mains au repos. Il garde le teint, les traits et la corpulence choisis par le joueur. Chaque point liste ses os du plus fort au plus faible : certains niveaux de qualité n'en lisent que deux.
 
-`course.py` écrit un geste « Run » (courir) dans une copie des squelettes, pour essayer les corps en pleine foulée. Le jeu n'a pas encore de course : un joueur pressé marche plus vite.
-
 Niveaux de détail de l'essai : portrait, près (jusqu'à 9 m), loin (jusqu'à 22 m), très loin. Au dernier niveau, sourcils et barbes disparaissent et la coiffure devient une enveloppe d'une centaine de triangles (`soin.py`, fonction `coque`). Une coiffure sans enveloppe garde sa version de loin.
 
 ## Garde-robe « Stylized Premium », par lots
 
-`etoffes.py <sortie> [lot]` redessine les vêtements adultes : mêmes coupes et mêmes motifs, avec plis, coutures et ourlets en relief. Lot 1 : hommes, tenues de tous les jours. À lancer après `soin.py`. Un motif se cale sur le maillage du jeu (`Coupe`) et non sur l'original, sinon les rayures ondulent.
+`etoffes.py <sortie> [lot]` redessine les vêtements adultes : mêmes coupes et mêmes motifs, avec plis, coutures et ourlets en relief. Lot 1 : hommes, tenues de tous les jours ; lot 2 : femmes, de même. À lancer après `soin.py`. Un motif se cale sur le maillage du jeu (`Coupe`) et non sur l'original, sinon les rayures ondulent.
 
 `course.py` ajoute le geste « Run » aux deux squelettes. À relancer après `fabrique.py squelettes` et `moto.py`. `ClipPlayer.Move` choisit entre marcher et courir d'après l'allure donnée par le serveur.

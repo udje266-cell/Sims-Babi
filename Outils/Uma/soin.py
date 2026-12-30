@@ -244,11 +244,11 @@ def normales(v, f):
     return n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-12)
 
 
-def col():
+def col(homme=True):
     """Un vrai col de chemise ouvert : le pied fait le tour du cou, les deux pointes se posent sur la poitrine."""
     import fabrique as fb
     from formes import soude, Peau
-    m = fb.serre(fb.lire('male_tshirt_white', True))
+    m = fb.serre(fb.lire('male_tshirt_white', True) if homme else fb.lire('tshirt_turquoise'))
     co, _ = soude(m.v, m.niv[0])
     t = co[m.niv[0]]
     cle = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1)
@@ -292,7 +292,7 @@ def col():
             c, d = (m.v[I] * P[..., None]).sum(1), (tissu.n[I] * P[..., None]).sum(1)
             d /= np.linalg.norm(d, axis=1, keepdims=True)
             h = ((rangs[i] - c) * d).sum(1)
-            rangs[i] = rangs[i] + d * np.clip(.0085 - h, 0, .05)[:, None]
+            rangs[i] = rangs[i] + d * np.clip((.0085 if homme else .0145) - h, 0, .05)[:, None]
     # Un liseré, dans la même étoffe un peu plus sombre, détache le bord.
     rangs.append(rangs[-1] + large * .0008 - [0, .0022, 0])
     v = np.concatenate(rangs)
@@ -327,9 +327,9 @@ def col():
     o = np.argsort(-w, 1)[:, :4]
     w = np.take_along_axis(w, o, 1)
     piece = fb.Morceau('col', v2, n2, uv, np.array(noms, object)[o], w / w.sum(1, keepdims=True), niveaux)
-    I, P = fb.peau(True).proches(v2, None)
-    piece.formes = {g: d for g, e in fb.corps(True).formes.items() for d in [(e[I] * P[..., None]).sum(1)] if np.abs(d).max() > 4e-4}
-    return fb.ecrit(piece, dossier('h/col'))
+    I, P = fb.peau(homme).proches(v2, None)
+    piece.formes = {g: d for g, e in fb.corps(homme).formes.items() for d in [(e[I] * P[..., None]).sum(1)] if np.abs(d).max() > 4e-4}
+    return fb.ecrit(piece, dossier(('h' if homme else 'f') + '/col'))
 
 
 def mains(sexe):
@@ -821,5 +821,5 @@ if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     from concurrent.futures import ProcessPoolExecutor
     with ProcessPoolExecutor(3, max_tasks_per_child=1) as x:
-        for r in [x.submit(f, *a) for f, *a in ((peau, 'f'), (peau, 'h'), (chemise_h,), (robe_f,), (col,), (mains, 'f'), (mains, 'h'), (afro, 'afro'), (afro, 'afro_court'), *((coque, n) for n in COQUES), (poils,), (soulier, ('h', 'male_shoe_low_white.001')), (soulier, ('f', 'shoe_low_white')), (pantalon, ('h', 'male_sportpants_grey', 'male_shoe_low_white.001')), (pantalon, ('f', 'sportwear_pants_granit', 'shoe_low_white')))]:
+        for r in [x.submit(f, *a) for f, *a in ((peau, 'f'), (peau, 'h'), (chemise_h,), (robe_f,), (col,), (col, False), (mains, 'f'), (mains, 'h'), (afro, 'afro'), (afro, 'afro_court'), *((coque, n) for n in COQUES), (poils,), (soulier, ('h', 'male_shoe_low_white.001')), (soulier, ('f', 'shoe_low_white')), (pantalon, ('h', 'male_sportpants_grey', 'male_shoe_low_white.001')), (pantalon, ('f', 'sportwear_pants_granit', 'shoe_low_white')))]:
             r.result()
