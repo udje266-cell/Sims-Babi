@@ -11,6 +11,17 @@ namespace SimsBabi.Server
         public string Id { get; set; }
         public string Name { get; set; }
 
+        /// <summary>Code public, sans le « BABI- » : le seul que l'on donne pour être retrouvé.</summary>
+        public string Code { get; set; } = "";
+
+        /// <summary>Son choix d'être trouvé par son nom ; null tant qu'il n'a rien choisi. Sans choix, seul un adulte l'est.</summary>
+        public bool? IsFindable { get; set; }
+        internal bool CanBeFoundByName => IsFindable ?? IsAdult;
+
+        /// <summary>Demandes d'amitié envoyées ce jour-là (jour réel).</summary>
+        public DateTime AskedOn { get; set; }
+        public int AskedCount { get; set; }
+
         /// <summary>Empreinte du secret gardé par le téléphone ; le secret lui-même n'est jamais écrit.</summary>
         public string TokenHash { get; set; }
 

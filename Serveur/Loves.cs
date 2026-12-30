@@ -63,6 +63,9 @@ namespace SimsBabi.Server
                 account.IsAdult = birth.AddYears(AdultYears) <= today;
             }
             account.HasToldBirth = true;
+            // Un adulte devient trouvable par son nom, sauf s'il a déjà choisi.
+            List(account);
+            SendCard(player);
             if (account.IsAdult) account.World.Love.Open();
             SendAskBirth(player);
         }

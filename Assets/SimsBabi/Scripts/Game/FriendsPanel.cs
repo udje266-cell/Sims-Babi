@@ -16,7 +16,12 @@ namespace SimsBabi.Game
         readonly Action<Friend> showFriend;
         readonly Action openAccount;
         readonly RectTransform panel;
-        int tab, shownVersion;
+        int tab, shownVersion, shownFound;
+
+        /// <summary>Texte de la recherche, gardé quand le panneau se refait ; asked = celui auquel le serveur répond.</summary>
+        string typed = "", asked = "";
+        bool isWaiting;
+        InputField input;
         string shownHome = "";
         const int FriendsTab = 0, BlockedTab = 1, HomeTab = 2;
 
@@ -53,6 +58,7 @@ namespace SimsBabi.Game
             bool open = !IsOpen;
             panel.gameObject.SetActive(open);
             tab = FriendsTab;
+            typed = asked = "";
             if (open) Build();
         }
 
@@ -61,12 +67,18 @@ namespace SimsBabi.Game
         /// <summary>Refait la liste quand le serveur en envoie une nouvelle.</summary>
         public void Tick()
         {
-            if (IsOpen && (shownVersion != client.FriendsVersion || tab == HomeTab && shownHome != HomeState)) Build();
+            if (!IsOpen) return;
+            if (shownFound != client.FoundVersion) isWaiting = false;
+            // Refaire le panneau fermerait le clavier : on attend que le joueur ait fini d'écrire.
+            else if (tab == FriendsTab && input != null && input.isFocused) return;
+            if (shownVersion != client.FriendsVersion || shownFound != client.FoundVersion || tab == HomeTab && shownHome != HomeState) Build();
         }
 
         void Build()
         {
             shownVersion = client.FriendsVersion;
+            shownFound = client.FoundVersion;
+            input = null;
             Ui.Clear(panel);
             Ui.Tab(panel, new Rect(18f, 14f, 138f, 88f), "Amis", tab == FriendsTab, () => ShowTab(FriendsTab));
             Ui.Tab(panel, new Rect(162f, 14f, 138f, 88f), "Bloqués", tab == BlockedTab, () => ShowTab(BlockedTab));
@@ -83,12 +95,25 @@ namespace SimsBabi.Game
                 return;
             }
 
+            float top = Header;
+            if (tab == FriendsTab)
+            {
+                BuildSearch();
+                top += SearchHeight;
+                if (asked.Length > 0)
+                {
+                    BuildFound(top);
+                    return;
+                }
+                BuildCard(top);
+                top += CardHeight;
+            }
             IReadOnlyList<Friend> people = tab == BlockedTab ? client.BlockedPlayers : client.Friends;
             if (people.Count == 0)
-                Ui.Label(panel, new Rect(40f, 190f, Width - 80f, 160f), tab == BlockedTab
+                Ui.Label(panel, new Rect(40f, top + 30f, Width - 80f, 160f), tab == BlockedTab
                     ? "Tu n'as bloqué personne."
-                    : "Pas encore d'amis.\nDans la rue, touche un joueur pour le demander en ami.", Ui.Body, Ui.Muted, TextAnchor.UpperCenter);
-            RectTransform list = Ui.Scroll(panel, new Rect(18f, Header, Inside, Height - Header - 16f), new Vector2(Inside, people.Count * RowStep));
+                    : "Pas encore d'amis.\nCherche quelqu'un ici, ou touche un joueur dans la rue.", Ui.Body, Ui.Muted, TextAnchor.UpperCenter);
+            RectTransform list = Ui.Scroll(panel, new Rect(18f, top, Inside, Height - top - 16f), new Vector2(Inside, people.Count * RowStep));
             for (int i = 0; i < people.Count; i++) AddRow(list, people[i], i * RowStep);
         }
 
@@ -96,6 +121,89 @@ namespace SimsBabi.Game
         {
             tab = chosen;
             Build();
+        }
+
+        const float SearchHeight = 104f, CardHeight = 98f;
+
+        void BuildSearch()
+        {
+            Image field = Ui.Box(panel, new Rect(18f, Header, Inside - 104f, Ui.Touch), Ui.Card);
+            field.raycastTarget = true;
+            Ui.Icon(field.transform, new Rect(22f, (Ui.Touch - 36f) / 2f, 36f, 36f), "loupe", Ui.Muted);
+            input = field.gameObject.AddComponent<InputField>();
+            var place = new Rect(74f, 0f, Inside - 200f, Ui.Touch);
+            input.textComponent = Ui.Label(field.transform, place, "", Ui.Body);
+            input.placeholder = Ui.Label(field.transform, place, "Nom ou code d'un joueur", Ui.Body, Ui.Muted);
+            input.characterLimit = Protocol.MaxSearchLength;
+            input.text = typed;
+            input.onValueChanged.AddListener(text => typed = text);
+            input.onSubmit.AddListener(_ => Search());
+            bool isShown = asked.Length > 0 && typed.Trim() == asked;
+            Ui.Button(panel, new Rect(Inside - 78f, Header, Ui.Touch, Ui.Touch), null, isShown ? Ui.Card : Ui.Accent, () =>
+            {
+                if (asked.Length > 0 && typed.Trim() == asked) typed = "";
+                Search();
+            }, Ui.Body, isShown ? "fermer" : "suivant");
+        }
+
+        void Search()
+        {
+            string text = typed.Trim();
+            // Le même appui peut arriver deux fois : du clavier, puis du bouton.
+            if (isWaiting && text == asked) return;
+            asked = text;
+            isWaiting = text.Length > 0;
+            if (isWaiting) client.Do(ActionKind.SearchPlayers, text);
+            Build();
+        }
+
+        /// <summary>Son code à donner, et le droit d'être trouvé par son nom.</summary>
+        void BuildCard(float top)
+        {
+            Ui.Label(panel, new Rect(28f, top - 4f, 380f, 38f), "Ton code, à donner à un ami", Ui.Small, Ui.Muted);
+            Ui.Label(panel, new Rect(28f, top + 32f, 380f, 46f), client.MyCode.Length > 0 ? Protocol.CodePrefix + client.MyCode : "…", Ui.Body);
+            bool isOn = client.IsFindable;
+            Ui.Label(panel, new Rect(Inside - 366f, top - 4f, 240f, 84f), "Me trouver\npar mon nom", Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
+            Ui.Button(panel, new Rect(Inside - 112f, top - 4f, 130f, 84f), isOn ? "Oui" : "Non", isOn ? Ui.Accent : Ui.Card, () => client.Do(ActionKind.SetFindable, "", isOn ? 0 : 1));
+        }
+
+        void BuildFound(float top)
+        {
+            string words = isWaiting ? "Recherche…"
+                : client.FoundState == SearchState.TooShort ? $"Écris au moins {Protocol.MinSearchLength} lettres."
+                : client.FoundState == SearchState.TooMany ? "Beaucoup de recherches d'un coup.\nAttends une minute."
+                : client.Found.Count > 0 ? null
+                : Protocol.ReadCode(asked) != null ? "Aucun joueur trouvé avec ce code."
+                : "Personne à ce nom.\nDemande-lui son code, dans son menu Amis.";
+            if (words != null)
+            {
+                Ui.Label(panel, new Rect(40f, top + 60f, Width - 80f, 120f), words, Ui.Body, Ui.Muted, TextAnchor.UpperCenter);
+                return;
+            }
+            bool hasMore = client.FoundState == SearchState.More;
+            RectTransform list = Ui.Scroll(panel, new Rect(18f, top, Inside, Height - top - 16f), new Vector2(Inside, client.Found.Count * RowStep + (hasMore ? 60f : 0f)));
+            for (int i = 0; i < client.Found.Count; i++) AddFound(list, client.Found[i], i * RowStep);
+            if (hasMore) Ui.Label(list, new Rect(0f, client.Found.Count * RowStep, Inside, 50f), "Il y en a d'autres : ajoute le nom de famille.", Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
+        }
+
+        void AddFound(RectTransform list, FoundPlayer found, float y)
+        {
+            Image row = Ui.Box(list, new Rect(0f, y, Inside, RowStep - 10f), Ui.Card);
+            Ui.Fit(Ui.Label(row.transform, new Rect(24f, 6f, 430f, 50f), found.Name, 30));
+            Ui.Label(row.transform, new Rect(24f, 52f, 430f, 38f), Protocol.CodePrefix + found.Code, Ui.Small, Ui.Muted);
+            Friend friend = null;
+            foreach (Friend known in client.Friends)
+                if (known.Id == found.Id) friend = known;
+            var area = new Rect(Inside - 206f, 5f, 194f, Ui.Touch);
+            if (friend != null && friend.State == FriendState.AskedMe) Answer(row, area, "Accepter", Ui.Accent, ActionKind.AcceptFriend, friend);
+            else if (friend != null || found.IsAsked)
+                Ui.Label(row.transform, area, friend != null ? "Déjà ami" : "Demande envoyée", Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
+            else Ui.Button(row.transform, area, "Ajouter", Ui.Accent, () =>
+            {
+                found.IsAsked = true;
+                client.Do(ActionKind.AskFriend, found.Id);
+                Build();
+            });
         }
 
         string HomeState

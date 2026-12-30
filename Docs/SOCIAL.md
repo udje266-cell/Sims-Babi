@@ -1,6 +1,6 @@
 # Système social central
 
-Plan écrit le 30 décembre 2026, en attente de l'accord du créateur. Rien n'est encore codé.
+Plan validé par le créateur le 30 décembre 2026. L'étape 1 est faite et attend son avis ; les suivantes ne sont pas commencées.
 
 ## Ce qui existe
 
@@ -14,11 +14,11 @@ Plan écrit le 30 décembre 2026, en attente de l'accord du créateur. Rien n'es
 
 ## Ce qui manque
 
-Recherche, code public, fiche d'un joueur éloigné, statut « absent », demandes envoyées, réglages de confidentialité, notifications gardées, rendez-vous et invitations, limite sur les demandes d'amitié.
+Fiche d'un joueur éloigné, statut « absent », demandes envoyées, réglages de confidentialité, notifications gardées, rendez-vous et invitations, limite sur les demandes d'amitié.
 
 ## Architecture
 
-- **`Serveur/Directory.cs`, l'annuaire.** Une fiche légère par compte : numéro, code public, nom simplifié, présence. Construit au démarrage depuis `IStore`, tenu à jour à chaque création ou changement. Il ne connaît ni rue ni exemplaire : la présence lui est annoncée. Le jour où la ville demande plusieurs serveurs, on le sort derrière la même interface `IDirectory`, avec PostgreSQL.
+- **`Serveur/PlayerDirectory.cs`, l'annuaire.** Une fiche légère par compte : numéro, code public, nom simplifié, et bientôt présence. Construit au démarrage depuis `IStore`, tenu à jour à chaque création ou changement. Il ne connaît ni rue ni exemplaire : la présence lui est annoncée. Le jour où la ville demande plusieurs serveurs, on le sort derrière la même interface `IPlayerDirectory`, avec PostgreSQL.
 - **Code public** : `BABI-` et six signes sans lettres ambiguës, tiré au hasard et unique. Le numéro interne ne sert jamais à la recherche.
 - **Nom** : on cherche par début de prénom ou de nom, sans accents ni majuscules. Les noms peuvent être portés par plusieurs joueurs ; le code les distingue.
 - **Réponses** : 20 résultats au plus, à partir de trois lettres. Le téléphone reçoit nom, code, apparence et état permis, rien d'autre.
@@ -45,7 +45,7 @@ Recherche, code public, fiche d'un joueur éloigné, statut « absent », demand
 
 Chacune se termine par ses tests, refus compris, et des captures.
 
-1. **Annuaire et recherche** : code public, recherche par nom et par code, limites, blocages.
+1. **Annuaire et recherche** (faite, protocole 36) : code public, recherche par nom et par code, limites, blocages. Voir plus bas.
 2. **Fiches et confidentialité** : profil, avatar, états en ligne, absent, hors ligne, réglages.
 3. **Demandes d'amitié** : reçues et envoyées, annuler, refuser, limites, notifications gardées pour un joueur absent.
 4. **Écran social** : barre de recherche, résultats, fiches, amis, demandes, messages au même endroit. `FriendsPanel` garde la porte et le compte.
@@ -54,8 +54,20 @@ Chacune se termine par ses tests, refus compris, et des captures.
 
 Notifications sur un téléphone fermé : elles demandent un service extérieur, à décider plus tard.
 
-## À décider
+## Étape 1, en détail
 
-- Messages privés : comme aujourd'hui, ils demandent un téléphone du jeu et une puce. Proposé : on garde la règle, mais inviter, donner rendez-vous et répondre à une demande marchent sans téléphone.
-- Noms : proposé, le nom du personnage sert de pseudonyme, sans être unique.
-- Rejoindre un ami : aujourd'hui, c'est immédiat et gratuit, même de loin. Proposé : on garde.
+- Dans le menu Amis : une barre de recherche, son propre code, et « Me trouver par mon nom », oui ou non.
+- Chaque mot demandé doit commencer un mot du nom. Trois lettres au moins, vingt réponses, par ordre alphabétique.
+- Le code se tape avec ou sans « BABI », en majuscules ou non. Il marche même si l'on a refusé la recherche par nom.
+- Tant que le joueur n'a pas choisi, seul celui qui a dit être adulte est trouvable par son nom.
+- Un nom inconnu, un joueur qui ne veut pas être trouvé et un blocage donnent la même réponse.
+- 10 recherches par minute et 20 demandes d'amitié par jour, comptées par compte : se reconnecter n'y change rien.
+- Un ancien compte reçoit son code au démarrage du serveur, enregistré tout de suite.
+- Reste pour l'étape 2 : le visage et l'état en ligne dans les résultats.
+- Tests : `Serveur.Tests/SocialTests.cs`. Avec 100 000 fiches, une recherche prend bien moins d'une milliseconde.
+
+## Décidé avec le plan
+
+- Messages privés : comme aujourd'hui, ils demandent un téléphone du jeu et une puce, mais inviter, donner rendez-vous et répondre à une demande marchent sans téléphone.
+- Noms : le nom du personnage sert de pseudonyme, sans être unique.
+- Rejoindre un ami reste immédiat et gratuit, même de loin, s'il partage sa position.

@@ -185,6 +185,17 @@ namespace SimsBabi.Core.Online
         /// <summary>Augmente quand l'une de ces deux listes change.</summary>
         public int FriendsVersion { get; private set; }
 
+        /// <summary>Son code public, à donner à un ami, et si l'on peut être trouvé par son nom.</summary>
+        public string MyCode { get; private set; } = "";
+        public bool IsFindable { get; private set; }
+
+        /// <summary>Réponse à la dernière recherche de joueurs.</summary>
+        public IReadOnlyList<FoundPlayer> Found { get; private set; } = Array.Empty<FoundPlayer>();
+        public SearchState FoundState { get; private set; }
+
+        /// <summary>Change avec Found, MyCode et IsFindable.</summary>
+        public int FoundVersion { get; private set; }
+
         /// <summary>Le joueur lui-même, tel que les autres le voient dans la rue ; null à la maison.</summary>
         public RemotePlayer Me => PlayerId != null && players.TryGetValue(PlayerId, out RemotePlayer me) ? me : null;
 
@@ -588,6 +599,19 @@ namespace SimsBabi.Core.Online
                     Friends = friends;
                     BlockedPlayers = blocked;
                     FriendsVersion++;
+                    break;
+                case ServerMessage.Card:
+                    MyCode = packet.Text();
+                    IsFindable = packet.Byte() == 1;
+                    FoundVersion++;
+                    break;
+                case ServerMessage.Found:
+                    FoundState = (SearchState)packet.Byte();
+                    var found = new List<FoundPlayer>();
+                    for (int count = packet.Byte(); count > 0; count--)
+                        found.Add(new FoundPlayer { Id = packet.Text(), Name = packet.Text(), Code = packet.Text(), IsAsked = packet.Byte() == 1 });
+                    Found = found;
+                    FoundVersion++;
                     break;
                 case ServerMessage.Chase:
                     IsChased = packet.Byte() == 1;

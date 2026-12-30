@@ -8,7 +8,25 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 35;
+        public const int Version = 36;
+        /// <summary>Code public d'un joueur : six signes sans voyelle ni signe qui se confond avec un autre, écrits « BABI-7K3M9Q ».</summary>
+        public const string CodePrefix = "BABI-", CodeSigns = "23456789BCDFGHJKMNPQRSTVWXZ";
+        public const int CodeLength = 6;
+
+        /// <summary>Recherche d'un joueur : trois lettres au moins, vingt réponses au plus.</summary>
+        public const int MinSearchLength = 3, MaxSearchLength = 32, MaxFound = 20;
+
+        /// <summary>Lit un code tapé avec ou sans « BABI », en majuscules ou non. Null si ce n'en est pas un.</summary>
+        public static string ReadCode(string text)
+        {
+            string code = (text ?? "").Trim().ToUpperInvariant().Replace(" ", "").Replace("-", "");
+            if (code.Length == CodeLength + 4 && code.StartsWith("BABI", StringComparison.Ordinal)) code = code.Substring(4);
+            if (code.Length != CodeLength) return null;
+            foreach (char c in code)
+                if (CodeSigns.IndexOf(c) < 0) return null;
+            return code;
+        }
+
         public const int MaxPacketBytes = 16 * 1024;
         /// <summary>Longueur du prénom, et du nom de famille.</summary>
         public const int MaxNameLength = 14;
@@ -313,6 +331,8 @@ namespace SimsBabi.Core.Online
         CareForChild, ChooseSchool,
         /// <summary>Au pied d'un escalator ou devant un ascenseur : change de niveau.</summary>
         TakeLift,
+        /// <summary>Text = nom ou code d'un joueur, où qu'il soit. Puis Number = 1 si l'on accepte d'être trouvé par son nom, 0 sinon.</summary>
+        SearchPlayers, SetFindable,
     }
 
     /// <summary>Un geste du corps. Les joueurs s'adressent les deux premiers ; les voisins rient ou se ferment.</summary>
@@ -345,7 +365,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Vrai s'il faut encore demander la date de naissance.</summary>
         AskBirth,
         /// <summary>L'histoire d'amour, puis un geste tendre à montrer dans la maison. Jamais envoyés à un joueur qui n'est pas adulte.</summary>
-        Love, Tender }
+        Love, Tender,
+        /// <summary>Son code public et s'il est trouvable par son nom, puis la réponse à une recherche.</summary>
+        Card, Found }
 
     public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 
@@ -443,6 +465,17 @@ namespace SimsBabi.Core.Online
         /// <summary>Messages privés pas encore lus.</summary>
         public int Unread;
         public bool HasPhone => OperatorId.Length > 0;
+    }
+
+    /// <summary>Réponse à une recherche ; More = il y en a d'autres, à préciser.</summary>
+    public enum SearchState : byte { Done, More, TooShort, TooMany }
+
+    /// <summary>Un joueur trouvé dans l'annuaire. Rien d'autre ne sort du serveur.</summary>
+    public sealed class FoundPlayer
+    {
+        public string Id, Name, Code;
+        /// <summary>On lui a déjà demandé d'être ami, sans réponse.</summary>
+        public bool IsAsked;
     }
 
     /// <summary>Un message privé, tel qu'un des deux amis le garde.</summary>

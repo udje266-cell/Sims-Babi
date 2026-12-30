@@ -44,6 +44,7 @@ namespace SimsBabi.Server
             this.filter = filter;
             this.utcNow = utcNow;
             LoadLots();
+            LoadDirectory();
         }
 
         /// <param name="block">La tranche, dans un quartier ou une cité : chacune est une rue à part.</param>
@@ -137,6 +138,7 @@ namespace SimsBabi.Server
             account.World = new World(Abidjan.City, name, NewSeed(), SharedTime.At(utcNow()), personaId, start);
             account.World.Bag.KeepWorn(look);
             Listen(account);
+            List(account);
             Save(account);
             return account;
         }
@@ -167,6 +169,7 @@ namespace SimsBabi.Server
             player.Send(new PacketWriter(ServerMessage.Welcome).Add(player.Account.Id).Add(player.Account.Name).Add(newToken)
                 .Add(player.Account.Look).Add(Now).Add(player.Account.LastAction)
                 .Add((byte)(player.Account.GoogleId != null ? 1 : 0)));
+            SendCard(player);
             SendPlace(player);
             SendLife(player);
             SendCircle(player);
@@ -346,7 +349,8 @@ namespace SimsBabi.Server
 
         static bool IsLight(ActionKind kind) => kind == ActionKind.Say || kind == ActionKind.WalkHome || kind == ActionKind.UseFurniture
             || kind == ActionKind.TalkTo || kind == ActionKind.CancelOrders || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.SayInCall || kind == ActionKind.AskVoice
-            || kind == ActionKind.Board || kind == ActionKind.LeaveCar || kind == ActionKind.Honk || kind == ActionKind.MakeGesture || kind == ActionKind.TakeLift || kind == ActionKind.ReadNews;
+            || kind == ActionKind.Board || kind == ActionKind.LeaveCar || kind == ActionKind.Honk || kind == ActionKind.MakeGesture || kind == ActionKind.TakeLift || kind == ActionKind.ReadNews
+            || kind == ActionKind.SearchPlayers;
 
         void Move(Player player, MapPoint target)
         {
@@ -476,6 +480,7 @@ namespace SimsBabi.Server
                 SendLife(player);
                 return;
             }
+            if (ApplySocial(player, action)) return;
             if (ApplyPhone(player, action) || ApplyCircle(player, action) || ApplyHousehold(player, action) || ApplyFamily(player, action) || ApplyLove(player, action) || ApplyDesk(player, action) || ApplyPastime(player, action)
                 || ApplyHousing(player, action) || ApplyBusiness(player, action) || ApplyCar(player, action) || ApplyTrip(player, action))
             {
@@ -670,6 +675,11 @@ namespace SimsBabi.Server
             if (me.FriendRequests.Contains(id))
             {
                 AcceptFriend(player, id);
+                return;
+            }
+            if (!other.FriendRequests.Contains(me.Id) && !MayAskToday(me))
+            {
+                player.Notify("Tu as envoyé beaucoup de demandes. Réessaie demain.");
                 return;
             }
             // Réponse identique en cas de blocage : la personne bloquée n'a pas à le savoir.

@@ -251,6 +251,10 @@ Après une coupure, la place est gardée 45 secondes. Le téléphone réessaie s
 Filtre d'insultes (variantes comprises), liens et numéros de téléphone retirés, cinq messages par dix secondes.
 Un message n'est entendu qu'à 15 mètres. Le blocage vaut dans les deux sens, jusqu'à ce que le joueur débloque. Un joueur ne peut signaler le même joueur qu'une fois. Un salut ou une danse compte comme un message. Un signalement garde les 20 derniers messages reçus, pour un modérateur humain.
 
+## Annuaire des joueurs
+
+`Serveur/PlayerDirectory.cs` range tous les comptes par nom et par code public, sans connaître les rues. `Serveur/Social.cs` répond aux recherches et applique les limites. Le téléphone ne reçoit que le numéro, le nom et le code. Protocole 36. Règles et suite : `Docs/SOCIAL.md`.
+
 ## Jeu web
 
 « Le téléphone », dans ce document, désigne le jeu ouvert dans le navigateur du joueur.

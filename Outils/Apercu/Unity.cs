@@ -663,7 +663,7 @@ namespace UnityEngine.UI
         public enum ContentType { Standard, IntegerNumber }
         public ContentType contentType;
         string value = "";
-        public Text textComponent; public Graphic placeholder; public int characterLimit; public ChangeEvent onValueChanged = new(), onEndEdit = new();
+        public Text textComponent; public Graphic placeholder; public int characterLimit; public ChangeEvent onValueChanged = new(), onEndEdit = new(), onSubmit = new(); public bool isFocused;
         public string text
         {
             get => value;
