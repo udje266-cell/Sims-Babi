@@ -21,9 +21,17 @@ namespace SimsBabi.Server
         public string CarId { get; set; } = "";
         public int Held { get; set; }
 
-        /// <summary>Le propriétaire est venu en jeu pendant cette journée ; sinon, journées de suite sans lui.</summary>
-        public bool IsServed { get; set; }
+        /// <summary>Part de cette journée prise sur l'argent reçu d'autres joueurs : rendue, elle le redevient.</summary>
+        public int HeldGiven { get; set; }
+
+        /// <summary>Temps réel, en millisecondes, où le locataire a pu se servir de la voiture pendant cette journée ; puis journées reportées de suite.</summary>
+        public long Available { get; set; }
         public int Absent { get; set; }
+
+        /// <summary>Une journée n'est due qu'après cinq minutes réelles de voiture disponible.</summary>
+        public const long EnoughMilliseconds = 300000;
+        internal bool IsServed => Available >= EnoughMilliseconds;
+        internal long CountedFrom;
 
         internal Account Payer;
         internal double DueAt => (Terms.NextDay - 1) * GameClock.MinutesPerDay + Minute;
@@ -34,6 +42,7 @@ namespace SimsBabi.Server
     public sealed partial class GameServer
     {
         const int MaxMissedDays = 2, MaxAbsentDays = 2, MostMissed = 99;
+        long lastDeals;
 
         readonly Dictionary<string, SignedDeal> deals = new Dictionary<string, SignedDeal>();
         readonly Dictionary<string, List<SignedDeal>> dealsOf = new Dictionary<string, List<SignedDeal>>();
@@ -189,23 +198,14 @@ namespace SimsBabi.Server
                     Save(deal.Payer);
                     break;
                 case DealKind.Loan:
-                    // D'abord celui qui reçoit, avec son contrat signé : une coupure ne peut pas lui faire signer deux fois.
-                    With(me, world =>
-                    {
-                        world.Wave.ReceiveShare(terms.Amount, $"Prêt de {from.Name}");
-                        Start(deal, GameClock.DaysPerMonth);
-                        return true;
-                    });
-                    With(from, world =>
-                    {
-                        world.Wave.PayPlayer(terms.Amount, me.Id, $"Prêt à {me.Name}");
-                        return true;
-                    });
+                    // Le prêteur d'abord ; le contrat commence dans la même écriture que l'arrivée de la somme.
+                    problem = Transfer(from, me, terms.Amount, $"Prêt à {me.Name}", $"Prêt de {from.Name}", () => from.Owed[^1].DealId = terms.Id);
+                    if (problem != null) return;
                     WarnRepeats(from, me);
                     break;
                 default:
                     Start(deal, 0);
-                    HoldDay(deal);
+                    if (HoldDay(deal) != null) return;
                     WarnRepeats(me, from);
                     ShowRentedCar(from.Id);
                     break;
@@ -304,8 +304,9 @@ namespace SimsBabi.Server
             string day = "";
             if (terms.Kind == DealKind.CarRent)
             {
-                CloseDay(deal, by == to);
-                day = by == to ? "La journée commencée reste au propriétaire." : "La journée commencée est rendue au locataire.";
+                bool isDue = by == to && deal.IsServed;
+                CloseDay(deal, isDue, true);
+                day = isDue ? "La journée commencée reste au propriétaire." : "La journée commencée est rendue au locataire.";
             }
             else if (by == from)
             {
@@ -327,9 +328,10 @@ namespace SimsBabi.Server
             {
                 string why = world.Wave.WhyCannotSend(terms.Amount);
                 if (why != null) return why;
-                world.Wave.PayPlayer(terms.Amount, terms.FromId, $"Voiture de {terms.FromName}, un jour");
+                deal.HeldGiven = world.Wave.PayPlayer(terms.Amount, terms.FromId, $"Voiture de {terms.FromName}, un jour");
                 deal.Held = terms.Amount + Wave.FeeOf(terms.Amount);
-                deal.IsServed = false;
+                deal.Available = 0;
+                deal.CountedFrom = Now;
                 deal.Absent = 0;
                 terms.Paid++;
                 terms.NextDay++;
@@ -340,21 +342,24 @@ namespace SimsBabi.Server
         }
 
         /// <summary>La journée payée d'avance va au propriétaire, ou revient au locataire avec ses frais.</summary>
-        void CloseDay(SignedDeal deal, bool isForOwner)
+        /// <param name="isLast">Le contrat s'efface dans la même écriture : après une panne, il ne reprend pas.</param>
+        void CloseDay(SignedDeal deal, bool isForOwner, bool isLast)
         {
+            if (isLast) deal.Payer.Deals.Remove(deal);
             int held = deal.Held;
             Terms terms = deal.Terms;
             if (held == 0) return;
-            With(deal.Payer, world =>
-            {
-                deal.Held = 0;
-                if (!isForOwner) world.Wave.ReceiveShare(held, $"Voiture de {terms.FromName}, jour rendu");
-                return true;
-            });
+            deal.Held = 0;
             if (isForOwner)
-                With(store.Find(terms.FromId), world =>
+            {
+                DueMoney due = Owe(deal.Payer, store.Find(terms.FromId), terms.Amount, $"Voiture louée à {terms.ToName}");
+                Save(deal.Payer);
+                HandOver(deal.Payer, due);
+            }
+            else
+                With(deal.Payer, world =>
                 {
-                    world.Wave.ReceiveShare(terms.Amount, $"Voiture louée à {terms.ToName}");
+                    world.Wave.Refund(held, $"Voiture de {terms.FromName}, jour rendu", deal.HeldGiven);
                     return true;
                 });
             ShowMoney(isForOwner ? terms.FromId : terms.ToId);
@@ -366,7 +371,7 @@ namespace SimsBabi.Server
             foreach (SignedDeal deal in DealsOf(owner.Id).Where(deal => deal.Terms.Kind == DealKind.CarRent && deal.Terms.FromId == owner.Id).ToList())
             {
                 bool wasRunning = deal.Terms.State != DealState.Proposed;
-                CloseDay(deal, false);
+                CloseDay(deal, false, true);
                 Drop(deal);
                 if (!wasRunning) continue;
                 Tell(owner, $"Ta voiture n'est plus là : la location à {deal.Terms.ToName} s'arrête, sa journée lui est rendue.");
@@ -397,8 +402,10 @@ namespace SimsBabi.Server
         // ---------------------------------------------------------------- Échéances
 
         /// <summary>Le retard se rattrape ici, une échéance après l'autre : chacune avance le contrat avant de passer à la suivante.</summary>
-        void TickDeals()
+        void TickDeals(long now)
         {
+            long last = lastDeals == 0 ? now : lastDeals;
+            lastDeals = now;
             double game = SharedTime.At(utcNow());
             foreach (SignedDeal deal in deals.Values.ToList())
             {
@@ -426,8 +433,10 @@ namespace SimsBabi.Server
                     else if (terms.Kind == DealKind.Loan) FallLoan(deal, isOnTime);
                     else FallRent(deal);
                 }
-                // Après l'échéance : sa présence compte pour la journée qui court.
-                if (terms.Kind == DealKind.CarRent && !deal.IsServed) deal.IsServed = players.GetValueOrDefault(terms.FromId) is { IsConnected: true };
+                // Après l'échéance : ce temps compte pour la journée qui court.
+                if (terms.Kind != DealKind.CarRent || deal.IsServed || !IsAvailable(terms)) continue;
+                deal.Available += now - Math.Max(last, deal.CountedFrom);
+                if (deal.IsServed) Save(deal.Payer);
             }
         }
 
@@ -501,27 +510,40 @@ namespace SimsBabi.Server
             if (terms.Paid >= terms.Length) deal.Payer.Deals.Remove(deal);
         }
 
+        /// <summary>La voiture est dans la rue avec son propriétaire, ou le locataire est au volant. Prise par un autre ami, elle ne compte pas.</summary>
+        bool IsAvailable(Terms terms)
+        {
+            Player owner = players.GetValueOrDefault(terms.FromId);
+            Car car = owner?.OwnCar;
+            if (car == null) return false;
+            Player driver = car.Driver;
+            return driver != null && driver.Account.Id == terms.ToId || owner.IsConnected && owner.Instance == car.Instance && (driver == null || driver == owner);
+        }
+
         void FallRent(SignedDeal deal)
         {
             Terms terms = deal.Terms;
             Account owner = store.Find(terms.FromId), renter = deal.Payer;
             if (!deal.IsServed)
             {
-                // Sa voiture ne sort qu'avec lui : une journée sans le voir n'est pas due, elle se reporte.
+                // La voiture ne sort qu'avec son propriétaire : une journée sans elle n'est pas due, elle se reporte.
+                deal.Available = 0;
                 if (++deal.Absent < MaxAbsentDays)
                 {
                     terms.NextDay++;
                     Save(renter);
+                    Tell(renter, $"La voiture de {owner.Name} n'était pas disponible : ta journée est reportée.");
+                    Tell(owner, $"{renter.Name} n'a pas pu se servir de ta voiture : la journée est reportée. Sors-la au moins cinq minutes, sinon la location s'arrête.");
                     SendPapers(owner.Id, renter.Id);
                     return;
                 }
-                CloseDay(deal, false);
+                CloseDay(deal, false, true);
                 Drop(deal);
-                Tell(renter, $"{owner.Name} n'est pas venu depuis {Days(MaxAbsentDays)} : la location s'arrête, ta journée t'est rendue.");
-                Tell(owner, $"Tu n'es pas venu depuis {Days(MaxAbsentDays)} : la location à {renter.Name} s'arrête.");
+                Tell(renter, $"La voiture de {owner.Name} n'était pas disponible depuis {Days(MaxAbsentDays)} : la location s'arrête, ta journée t'est rendue.");
+                Tell(owner, $"Ta voiture n'était pas disponible depuis {Days(MaxAbsentDays)} : la location à {renter.Name} s'arrête, sa journée lui est rendue.");
                 return;
             }
-            CloseDay(deal, true);
+            CloseDay(deal, true, terms.Paid >= terms.Length);
             if (terms.Paid >= terms.Length)
             {
                 Finish(deal, "La location");

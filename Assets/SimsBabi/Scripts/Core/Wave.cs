@@ -215,7 +215,12 @@ namespace SimsBabi.Core
         }
 
         /// <summary>Un commerçant rend l'argent d'un achat.</summary>
-        internal void Refund(int amount, string label) => Add(WaveKind.Refund, label, amount);
+        /// <param name="given">Part de cet argent qui venait d'autres joueurs : elle le redevient.</param>
+        internal void Refund(int amount, string label, int given = 0)
+        {
+            gifts += given;
+            Add(WaveKind.Refund, label, amount);
+        }
 
         public string WhyCannotSend(int amount)
         {
@@ -248,10 +253,13 @@ namespace SimsBabi.Core
         }
 
         /// <summary>Facture ou échéance payée à un joueur : les frais d'un envoi, mais elle ne s'annule pas. À vérifier avant avec WhyCannotSend.</summary>
-        public void PayPlayer(int amount, string friendId, string label)
+        /// <returns>La part prise sur l'argent reçu d'autres joueurs, une fois le sien épuisé.</returns>
+        public int PayPlayer(int amount, string friendId, string label)
         {
             int fee = FeeOf(amount);
+            long before = gifts;
             Add(WaveKind.Payment, label, -amount - fee, fee, friendId);
+            return (int)(before - gifts);
         }
 
         /// <summary>Côté ami. Toujours gratuit.</summary>

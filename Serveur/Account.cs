@@ -40,6 +40,10 @@ namespace SimsBabi.Server
         public List<AskedBill> Bills { get; set; } = new List<AskedBill>();
         public List<SignedDeal> Deals { get; set; } = new List<SignedDeal>();
 
+        /// <summary>Argent déjà pris à ce compte et pas encore remis à l'autre, puis versements reçus dont l'autre compte garde peut-être la trace.</summary>
+        public List<DueMoney> Owed { get; set; } = new List<DueMoney>();
+        public HashSet<string> Collected { get; set; } = new HashSet<string>();
+
         /// <summary>Contrats finis ou échéances manquées pendant son absence, à dire à son retour.</summary>
         public List<string> PaperNews { get; set; } = new List<string>();
 
