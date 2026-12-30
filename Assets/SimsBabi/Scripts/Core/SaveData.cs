@@ -155,8 +155,7 @@ namespace SimsBabi.Core
         {
             public bool isOpen, getsSalary, hasFront, hasDesk;
             public int deskServed, deskTrust = 50, deskEarned;
-            /// <summary>gifts : part du solde reçue d'autres joueurs.</summary>
-            public long balance, gifts;
+            public long balance;
             public int best, nextId = 1, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
             public double openedAt, blockedUntil;
             public List<WaveEntry> history = new List<WaveEntry>();

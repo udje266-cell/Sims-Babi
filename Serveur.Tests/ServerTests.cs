@@ -3108,7 +3108,7 @@ namespace SimsBabi.Server.Tests
             foreach (string added in new[] { "traits", "isPassive", "feelings", "workBonus", "dream", "dreamSteps", "dreamsLived", "perks", "joy", "treatDay", "bonds", "quarter", "awayWith",
                 "homeParts", "extension", "extensionUntil", "stairs", "lift", "hasBusinesses", "businesses", "hungryMinutes", "hospitalDebt", "hospitalPaid", "isWakingUp" })
                 Assert.That(life.Remove(added), added);
-            foreach (string added in new[] { "best", "gifts" }) Assert.That(life["wave"].AsObject().Remove(added), added);
+            Assert.That(life["wave"].AsObject().Remove("best"));
             foreach (var item in life["furniture"].AsArray()) Assert.That(item.AsObject().Remove("shade"));
             life["friendship"] = 30;
             File.WriteAllText(file, account.ToJsonString());

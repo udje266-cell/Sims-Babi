@@ -298,13 +298,12 @@ namespace SimsBabi.Server.Tests
             Bill bill = Ask(koffi, aya, 10000);
             Assert.That((bill.OtherId, bill.OtherName, bill.IsMine), Is.EqualTo((koffi.Id, "Koffi", false)));
             Assert.That(PapersOf(koffi).Bills.Single().IsMine);
-            int own = koffi.World.Wave.OwnBalance;
             Do(aya, ActionKind.AnswerBill, bill.Id, 2);
             Do(aya, ActionKind.AnswerBill, bill.Id, 2, number: aya.Actions);
             Do(aya, ActionKind.AnswerBill, bill.Id, 2);
             Assert.That(aya.World.Wave.Balance, Is.EqualTo(200000 - 10100), "une fois, frais compris");
             Assert.That(koffi.World.Wave.Balance, Is.EqualTo(210000));
-            Assert.That(koffi.World.Wave.OwnBalance, Is.EqualTo(own), "l'argent d'un joueur n'ouvre pas de commerce");
+            Assert.That(koffi.World.Wave.SettledBalance, Is.EqualTo(210000), "une facture payée est à lui tout de suite");
             Assert.That(PapersOf(aya).Bills, Is.Empty);
             Assert.That(PapersOf(koffi).Bills, Is.Empty);
             Do(aya, ActionKind.CancelSend, "", aya.World.Wave.History[0].id);
@@ -385,11 +384,11 @@ namespace SimsBabi.Server.Tests
         }
 
         [Test]
-        public void Bill_InCash_TakesCleanMoneyOnly_AndGiftsStayGifts()
+        public void Bill_InCash_TakesCleanMoneyOnly()
         {
             (Phone aya, Phone koffi) = SideBySide();
             aya.World.TakeBack(30000, 30000);
-            int clean = aya.World.CleanMoney, cash = koffi.World.Money, own = koffi.World.Wave.OwnBalance;
+            int clean = aya.World.CleanMoney, cash = koffi.World.Money;
             Bill rich = Ask(koffi, aya, clean + 100);
             int told = koffi.All(ServerMessage.Notice).Count;
             Do(aya, ActionKind.AnswerBill, rich.Id, 1);
@@ -406,7 +405,7 @@ namespace SimsBabi.Server.Tests
             koffi.Player.Walk = Walk.Standing(agent.Counter, new DateTimeOffset(now).ToUnixTimeMilliseconds());
             Do(koffi, ActionKind.Deposit, "", 50000);
             Assert.That(koffi.World.Wave.Balance, Is.EqualTo(250000), LastNotice(koffi));
-            Assert.That(koffi.World.Wave.OwnBalance, Is.EqualTo(own), "déposé, cela reste l'argent d'un autre");
+            Assert.That(koffi.World.Wave.SettledBalance, Is.EqualTo(250000), "déposé, cet argent est à lui");
         }
 
         [Test]
@@ -638,7 +637,7 @@ namespace SimsBabi.Server.Tests
             Terms loan = Sign(aya, koffi, DealKind.Loan, 100000, 3, 10);
             Do(koffi, ActionKind.AnswerDeal, loan.Id, 1);
             Assert.That((aya.World.Wave.Balance, koffi.World.Wave.Balance), Is.EqualTo((200000 - 101000, 300000)));
-            Assert.That(koffi.World.Wave.OwnBalance, Is.EqualTo(200000));
+            Assert.That(koffi.World.Wave.SettledBalance, Is.EqualTo(300000));
             Offer(aya, koffi, DealKind.Loan, 10000, 1);
             Do(koffi, ActionKind.AnswerDeal, PapersOf(koffi).Deals.Single(deal => deal.State == DealState.Proposed).Id, 1);
             Assert.That(LastNotice(koffi), Does.Contain("prêt en cours"));
@@ -796,17 +795,16 @@ namespace SimsBabi.Server.Tests
         }
 
         [Test]
-        public void CarRent_DayGivenBack_KeepsItsOrigin()
+        public void CarRent_DayGivenBack_WithItsFee()
         {
             (Phone aya, Phone koffi) = Renting();
             Wave wave = koffi.World.Wave;
-            // 4 000 F à lui, le reste reçu d'un ami.
             wave.TryPay(wave.Balance - 4000, "Folie");
             wave.ReceiveShare(50000, "Cadeau");
             Terms deal = Sign(aya, koffi, DealKind.CarRent, 10000, 2);
-            Assert.That((wave.Balance, wave.OwnBalance), Is.EqualTo((43900, 0)));
+            Assert.That(wave.Balance, Is.EqualTo(43900));
             Do(aya, ActionKind.EndDeal, deal.Id);
-            Assert.That((wave.Balance, wave.OwnBalance), Is.EqualTo((54000, 4000)), "ni plus, ni moins à lui");
+            Assert.That(wave.Balance, Is.EqualTo(54000), "ni plus, ni moins");
         }
 
         [Test]
@@ -930,7 +928,7 @@ namespace SimsBabi.Server.Tests
             string file = Path.Combine(folder, "comptes", aya.Id + ".json");
             server.SaveAll();
             var saved = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file)).AsObject();
-            foreach (string name in new[] { "Story", "StoryFor", "PaperNumber", "Bills", "Deals", "Owed", "Collected", "PaperNews", "GivenCash" }) Assert.That(saved.Remove(name), name);
+            foreach (string name in new[] { "Story", "StoryFor", "PaperNumber", "Bills", "Deals", "Owed", "Collected", "PaperNews" }) Assert.That(saved.Remove(name), name);
             File.WriteAllText(file, saved.ToJsonString());
             server = NewServer();
             aya = Join("Aya", aya.Token);

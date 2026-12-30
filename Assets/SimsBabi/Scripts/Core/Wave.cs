@@ -56,7 +56,7 @@ namespace SimsBabi.Core
         readonly World world;
         readonly List<WaveEntry> history = new List<WaveEntry>();
         double openedAt, blockedUntil;
-        long total, gifts;
+        long total;
         int nextId = 1, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
 
         public bool IsOpen { get; private set; }
@@ -65,21 +65,35 @@ namespace SimsBabi.Core
         public long Total
         {
             get => total;
-            private set
-            {
-                total = value;
-                // Ce qui est dépensé l'est d'abord sur son propre argent.
-                gifts = Math.Max(0, Math.Min(gifts, total));
-            }
+            private set => total = value;
         }
 
         /// <summary>Le solde pour payer et comparer : aucun prix ne dépasse ce qui tient dans un int.</summary>
         public int Balance => Francs.Sum(total, 0);
 
-        /// <summary>Le solde sans l'argent reçu d'autres joueurs.</summary>
-        public int OwnBalance => Francs.Sum(total, -gifts);
+        /// <summary>Le solde sans les envois que l'ami peut encore annuler. Tout le reste est au joueur, d'où que vienne l'argent.</summary>
+        public int SettledBalance
+        {
+            get
+            {
+                long pending = 0;
+                foreach (WaveEntry entry in history)
+                {
+                    // Du plus récent au plus ancien : au-delà du délai, plus rien ne s'annule.
+                    if (world.Clock.TotalMinutes - entry.at >= CancelMinutes) break;
+                    if (entry.Kind == WaveKind.Received && entry.friendId.Length > 0) pending += entry.amount;
+                }
+                return Francs.Sum(Math.Max(0, total - pending), 0);
+            }
+        }
 
-        /// <summary>Le plus haut solde jamais atteint avec son propre argent : c'est lui qui ouvre les maisons de luxe (voir Mansions).</summary>
+        /// <summary>Un envoi reçu devient définitif avec le temps, sans autre mouvement sur le compte.</summary>
+        internal void Settle()
+        {
+            if (total > Best) Best = Math.Max(Best, SettledBalance);
+        }
+
+        /// <summary>Le plus haut solde jamais atteint : c'est lui qui ouvre les maisons de luxe (voir Mansions).</summary>
         public int Best { get; private set; }
 
         /// <summary>Salaire versé ici plutôt qu'en liquide. L'argent illégal, lui, reste toujours en liquide.</summary>
@@ -130,10 +144,10 @@ namespace SimsBabi.Core
         WaveEntry Add(WaveKind kind, string label, int amount, int fee = 0, string friendId = "")
         {
             Total += amount;
-            Best = Math.Max(Best, OwnBalance);
             var entry = new WaveEntry { id = nextId++, kind = (byte)kind, label = label, amount = amount, fee = fee, at = world.Clock.TotalMinutes, friendId = friendId };
             history.Insert(0, entry);
             if (history.Count > HistoryKept) history.RemoveAt(history.Count - 1);
+            Settle();
             world.Phone.Version++;
             return entry;
         }
@@ -152,8 +166,7 @@ namespace SimsBabi.Core
         /// Dépôt gratuit. L'argent gagné honnêtement passe d'abord ; au-delà, l'agent accepte un petit dépôt par jour,
         /// puis demande d'où vient l'argent.
         /// </summary>
-        /// <param name="given">Part reçue d'autres joueurs en liquide : elle reste un cadeau une fois déposée.</param>
-        public bool Deposit(int amount, int given = 0)
+        public bool Deposit(int amount)
         {
             string problem = WhyCannotDeposit(amount);
             if (problem != null)
@@ -177,7 +190,6 @@ namespace SimsBabi.Core
             smallDeposits += dirty;
             world.Law.AddClues(SmallDepositClues * dirty / SmallDeposit);
             world.TakeCash(amount, dirty);
-            gifts += Math.Max(0, Math.Min(given, amount));
             Add(WaveKind.Deposit, "Dépôt en agence", amount);
             world.Notify($"{Francs.Of(amount)} déposés sur La Vague.");
             return true;
@@ -215,12 +227,7 @@ namespace SimsBabi.Core
         }
 
         /// <summary>Un commerçant rend l'argent d'un achat.</summary>
-        /// <param name="given">Part de cet argent qui venait d'autres joueurs : elle le redevient.</param>
-        internal void Refund(int amount, string label, int given = 0)
-        {
-            gifts += given;
-            Add(WaveKind.Refund, label, amount);
-        }
+        internal void Refund(int amount, string label) => Add(WaveKind.Refund, label, amount);
 
         public string WhyCannotSend(int amount)
         {
@@ -253,21 +260,15 @@ namespace SimsBabi.Core
         }
 
         /// <summary>Facture ou échéance payée à un joueur : les frais d'un envoi, mais elle ne s'annule pas. À vérifier avant avec WhyCannotSend.</summary>
-        /// <returns>La part prise sur l'argent reçu d'autres joueurs, une fois le sien épuisé.</returns>
-        public int PayPlayer(int amount, string friendId, string label)
+        public void PayPlayer(int amount, string friendId, string label)
         {
             int fee = FeeOf(amount);
-            long before = gifts;
             Add(WaveKind.Payment, label, -amount - fee, fee, friendId);
-            return (int)(before - gifts);
         }
 
         /// <summary>Côté ami. Toujours gratuit.</summary>
         public void Receive(int amount, string friendId, string friendName)
-        {
-            gifts += amount;
-            Add(WaveKind.Received, $"De {friendName}", amount, 0, friendId);
-        }
+            => Add(WaveKind.Received, $"De {friendName}", amount, 0, friendId);
 
         /// <summary>Envoi encore annulable, ou null.</summary>
         public WaveEntry Cancelable(int id)
@@ -282,7 +283,6 @@ namespace SimsBabi.Core
         public bool GiveBack(int amount, string friendName)
         {
             if (amount > Balance) return false;
-            gifts = Math.Max(0, gifts - amount);
             Add(WaveKind.Refund, $"Annulé par {friendName}", -amount);
             return true;
         }
@@ -305,12 +305,9 @@ namespace SimsBabi.Core
         /// <summary>La caisse d'un commerce, ou son prix de vente.</summary>
         internal void EarnBusiness(int amount, string label) => Add(WaveKind.Received, label, amount);
 
-        /// <summary>De l'argent d'un autre joueur, pour un service : comme un cadeau, il n'ouvre ni maison de luxe ni commerce.</summary>
+        /// <summary>De l'argent d'un autre joueur, pour un service ou un partage.</summary>
         public void ReceiveShare(int amount, string label)
-        {
-            gifts += amount;
-            Add(WaveKind.Received, label, amount);
-        }
+            => Add(WaveKind.Received, label, amount);
 
         /// <summary>Le pot d'une tontine, ou le prix d'une vente.</summary>
         public void ReceivePot(int amount, string label) => Add(WaveKind.Received, label, amount);
@@ -409,7 +406,7 @@ namespace SimsBabi.Core
         {
             data.wave = new SaveData.WaveState
             {
-                isOpen = IsOpen, balance = Total, best = Best, gifts = gifts, getsSalary = GetsSalary, hasFront = HasFront, openedAt = openedAt,
+                isOpen = IsOpen, balance = Total, best = Best, getsSalary = GetsSalary, hasFront = HasFront, openedAt = openedAt,
                 blockedUntil = blockedUntil, nextId = nextId, questionDay = questionDay, smallDeposits = smallDeposits,
                 frontDay = frontDay, frontAmount = frontAmount, middlemanDay = middlemanDay, history = new List<WaveEntry>(history)
             };
@@ -421,8 +418,7 @@ namespace SimsBabi.Core
             SaveData.WaveState state = data.wave ?? new SaveData.WaveState();
             IsOpen = state.isOpen;
             Total = state.balance;
-            gifts = state.gifts;
-            Best = Math.Max(state.best, OwnBalance);
+            Best = state.best;
             GetsSalary = state.getsSalary;
             HasFront = state.hasFront;
             openedAt = state.openedAt;
@@ -435,6 +431,7 @@ namespace SimsBabi.Core
             middlemanDay = state.middlemanDay;
             history.Clear();
             history.AddRange(state.history);
+            Settle();
             Desk.LoadFrom(state);
         }
     }

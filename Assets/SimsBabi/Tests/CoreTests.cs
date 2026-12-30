@@ -1313,13 +1313,15 @@ namespace SimsBabi.Core.Tests
             Commune bingerville = Abidjan.City.Find("bingerville");
             World poor = Rich(100000000, 12499999);
             poor.Wave.Receive(50000000, "ami", "Awa");
-            Assert.AreEqual(12499999, poor.Wave.Best, "un cadeau ne compte pas");
-            poor.Wave.ReceiveShare(50000000, "Loyer partagé");
-            poor.Wave.Receive(int.MaxValue, "ami", "Awa");
-            poor.Wave.Receive(int.MaxValue, "ami", "Awa");
-            Assert.AreEqual(12499999, poor.Wave.Best, "ni un loyer partagé, ni un cadeau énorme");
+            Assert.AreEqual(12499999, poor.Wave.Best, "Awa peut encore annuler son envoi");
             Assert.IsFalse(poor.BuyHome(bingerville, HousingType.LowVilla, false));
             Assert.AreEqual(HousingType.LowVilla, poor.NextMansion.Type);
+            poor.AdvanceTo(poor.Clock.TotalMinutes + GameClock.MinutesPerDay, true);
+            Assert.Greater(poor.Wave.Best, 12500000, "passé le délai, l'argent reçu est à lui");
+            Assert.IsTrue(poor.BuyHome(bingerville, HousingType.LowVilla, false));
+            World paid = Rich(100000000, 12499999);
+            paid.Wave.ReceiveShare(20000000, "Facture payée");
+            Assert.GreaterOrEqual(paid.Wave.Best, 20000000, "une facture payée ne s'annule pas");
             World world = Rich(100000000, 12500000);
             Assert.IsTrue(world.BuyHome(bingerville, HousingType.LowVilla, true));
             Assert.AreEqual("Villa basse", world.MainLabel);
@@ -2228,19 +2230,21 @@ namespace SimsBabi.Core.Tests
         static void NextDay(World world, int days = 1, bool isOnline = false) => world.AdvanceTo(world.Clock.TotalMinutes + days * GameClock.MinutesPerDay, isOnline);
 
         [Test]
-        public void Businesses_OpenAtFiveMillion_WithoutMoneyFromOthers()
+        public void Businesses_OpenAtFiveMillion_OnceAGiftIsSettled()
         {
             World world = Rich(4000000);
             world.Wave.Receive(3000000, "ami", "Awa");
             world.Tick(1f);
-            Assert.IsFalse(world.Businesses.IsOpen, "un cadeau ne compte pas");
+            Assert.IsFalse(world.Businesses.IsOpen, "envoi encore annulable");
             Assert.IsNotNull(world.Businesses.WhyCannotBuy(BusinessKind.All[0]));
-            Assert.AreEqual(4000000, World.Load(Abidjan.City, world.Save(), 1).Wave.OwnBalance, "gardé dans la sauvegarde");
+            Assert.AreEqual(4000000, World.Load(Abidjan.City, world.Save(), 1).Wave.SettledBalance, "gardé dans la sauvegarde");
             Assert.IsTrue(world.Wave.GiveBack(3000000, "Awa"));
-            Assert.AreEqual(4000000, world.Wave.OwnBalance);
-            world.EarnSale(2000000, "Vente");
             world.Tick(1f);
-            Assert.IsTrue(world.Businesses.IsOpen);
+            Assert.IsFalse(world.Businesses.IsOpen, "envoi annulé");
+            world.Wave.Receive(3000000, "ami", "Awa");
+            NextDay(world);
+            world.Tick(1f);
+            Assert.IsTrue(world.Businesses.IsOpen, "l'argent reçu est à lui");
             Assert.IsTrue(world.Wave.TryPay(world.Wave.Balance, "tout"));
             Assert.IsTrue(World.Load(Abidjan.City, world.Save(), 1).Businesses.IsOpen, "ouvert pour toujours");
         }

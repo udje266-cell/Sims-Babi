@@ -21,9 +21,6 @@ namespace SimsBabi.Server
         public string CarId { get; set; } = "";
         public int Held { get; set; }
 
-        /// <summary>Part de cette journée prise sur l'argent reçu d'autres joueurs : rendue, elle le redevient.</summary>
-        public int HeldGiven { get; set; }
-
         /// <summary>Temps réel, en millisecondes, où le locataire a pu se servir de la voiture pendant cette journée ; puis journées reportées de suite.</summary>
         public long Available { get; set; }
         public int Absent { get; set; }
@@ -328,7 +325,7 @@ namespace SimsBabi.Server
             {
                 string why = world.Wave.WhyCannotSend(terms.Amount);
                 if (why != null) return why;
-                deal.HeldGiven = world.Wave.PayPlayer(terms.Amount, terms.FromId, $"Voiture de {terms.FromName}, un jour");
+                world.Wave.PayPlayer(terms.Amount, terms.FromId, $"Voiture de {terms.FromName}, un jour");
                 deal.Held = terms.Amount + Wave.FeeOf(terms.Amount);
                 deal.Available = 0;
                 deal.CountedFrom = Now;
@@ -359,7 +356,7 @@ namespace SimsBabi.Server
             else
                 With(deal.Payer, world =>
                 {
-                    world.Wave.Refund(held, $"Voiture de {terms.FromName}, jour rendu", deal.HeldGiven);
+                    world.Wave.Refund(held, $"Voiture de {terms.FromName}, jour rendu");
                     return true;
                 });
             ShowMoney(isForOwner ? terms.FromId : terms.ToId);

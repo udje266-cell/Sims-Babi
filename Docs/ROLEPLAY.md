@@ -112,7 +112,7 @@ Règles choisies en les écrivant, que le créateur peut changer :
 
 - Histoire lue par ses amis, sauf autre réglage. Les gestes tendres restent entre un joueur et son voisin.
 - Une facture se paie en liquide propre, face à face, ou avec La Vague (1 % de frais pour celui qui paie). Trois jours réels pour répondre, 1 000 000 F au plus.
-- L'argent reçu ainsi compte comme un cadeau : il n'ouvre ni commerce ni maison de luxe.
+- L'argent reçu est à soi, comme dans la vraie vie : il compte aussi pour ouvrir un commerce ou une maison de luxe (décidé par le créateur le 30 décembre 2026).
 - Travail : 1 000 à 100 000 F par jour, 14 jours au plus. Un jour impayé repousse la fin ; deux de suite arrêtent le contrat. L'employeur qui rompt paie la journée commencée.
 - Prêt entre amis : 10 000 à 500 000 F, 10 % d'intérêt au plus, 6 mois de jeu au plus, un seul à la fois. Le prêteur peut effacer la dette.
 - Location de sa voiture à un ami : payée d'avance chaque jour. La journée n'est due que si la voiture a été disponible cinq minutes réelles.

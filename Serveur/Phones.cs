@@ -88,9 +88,7 @@ namespace SimsBabi.Server
                     if (world.Phone.HasSim && (withWave || IsAtAgency(player, world.Phone.Sim.Operator))) world.Phone.BuyCredit(action.Value, withWave);
                     return true;
                 case ActionKind.Deposit:
-                    int given = Math.Min(player.Account.GivenCash, action.Value);
-                    if (!IsAtAgent(player) || !world.Wave.Deposit(action.Value, given)) return true;
-                    player.Account.GivenCash -= given;
+                    if (!IsAtAgent(player) || !world.Wave.Deposit(action.Value)) return true;
                     PayAgent(player, action.Value);
                     return true;
                 case ActionKind.Withdraw:

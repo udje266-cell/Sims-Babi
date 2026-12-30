@@ -47,9 +47,6 @@ namespace SimsBabi.Server
         /// <summary>Contrats finis ou échéances manquées pendant son absence, à dire à son retour.</summary>
         public List<string> PaperNews { get; set; } = new List<string>();
 
-        /// <summary>Part de son liquide reçue d'autres joueurs : déposée, elle reste un cadeau pour La Vague.</summary>
-        public int GivenCash { get; set; }
-
         /// <summary>Derniers joueurs croisés dans une rue ou un magasin, du plus ancien au plus récent.</summary>
         public List<string> Met { get; set; } = new List<string>();
 

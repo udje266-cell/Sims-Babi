@@ -950,12 +950,7 @@ namespace SimsBabi.Server
 
         void Save(Account account)
         {
-            if (account.World != null)
-            {
-                account.Life = account.World.Save();
-                // Ce qui est dépensé l'est d'abord sur son propre argent, comme sur La Vague.
-                account.GivenCash = Math.Min(account.GivenCash, account.World.Money);
-            }
+            if (account.World != null) account.Life = account.World.Save();
             store.Save(account);
         }
 

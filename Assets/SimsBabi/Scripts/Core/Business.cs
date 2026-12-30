@@ -89,7 +89,7 @@ namespace SimsBabi.Core
     /// </summary>
     public sealed class Businesses
     {
-        /// <summary>Solde La Vague qui ouvre les commerces. L'argent reçu d'autres joueurs ne compte pas.</summary>
+        /// <summary>Solde La Vague qui ouvre les commerces. D'où que vienne l'argent.</summary>
         public const int OpenBalance = 5000000;
         public const int Limit = 3;
         const double TroubleChance = 0.12;
@@ -115,7 +115,8 @@ namespace SimsBabi.Core
 
         internal void Tick(bool isOnline)
         {
-            if (!IsOpen && world.Wave.IsOpen && world.Wave.OwnBalance >= OpenBalance)
+            world.Wave.Settle();
+            if (!IsOpen && world.Wave.IsOpen && world.Wave.SettledBalance >= OpenBalance)
             {
                 IsOpen = true;
                 world.Notify("Tu peux devenir ton propre patron. Regarde ton téléphone.");
