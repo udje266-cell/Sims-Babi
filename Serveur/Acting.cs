@@ -28,6 +28,7 @@ namespace SimsBabi.Server
         /// <summary>« Koffi cherche ses clés » : même portée et mêmes limites qu'un message.</summary>
         void DoAct(Player player, string text)
         {
+            if (!MaySay(player, text)) return;
             if (player.Instance == null && Housemates(player).Count == 0 || !IsCalm(player)) return;
             string clean = Tidy(text, Protocol.MaxActLength);
             if (clean.Length == 0) return;
@@ -46,6 +47,13 @@ namespace SimsBabi.Server
         void SetStory(Player player, string text)
         {
             Account me = player.Account;
+            // Effacer reste possible.
+            if (text.Length > 0 && !MayWrite(me))
+            {
+                player.Notify("Tu ne peux pas écrire d'histoire pour le moment.");
+                SendCard(player);
+                return;
+            }
             string clean = Tidy(text, Protocol.MaxStoryLength);
             if (clean != me.Story)
             {

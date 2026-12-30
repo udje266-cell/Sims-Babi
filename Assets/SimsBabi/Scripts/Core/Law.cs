@@ -60,14 +60,19 @@ namespace SimsBabi.Core
         /// <summary>Faux dans la ville des moins de 18 ans : ni indice, ni recherche, ni prison, ni métier illégal. Ce n'est pas dans la partie enregistrée.</summary>
         public bool IsOpen { get; private set; } = true;
 
-        /// <summary>Le serveur ferme le crime à chaque connexion. Tout ce qui restait s'efface.</summary>
+        /// <summary>Le serveur ferme le crime à chaque connexion. Tout ce qui restait s'efface, sans rien coûter au joueur.</summary>
         public void Close()
         {
             IsOpen = false;
-            Wanted = 0;
+            Forget();
+            world.LeaveCrime();
+        }
+
+        void Forget()
+        {
+            Wanted = Arrests = RecordUntilDay = 0;
             Clues = 0f;
             JailUntil = 0;
-            RecordUntilDay = 0;
         }
 
         public bool IsJailed => world.Clock.TotalMinutes < JailUntil;
@@ -151,6 +156,11 @@ namespace SimsBabi.Core
         /// <summary>Une plainte par jour contre quelqu'un. Vrai si elle est reçue.</summary>
         public bool Accuse()
         {
+            if (!IsOpen)
+            {
+                world.Notify("Ici, un joueur se signale depuis sa fiche.");
+                return false;
+            }
             if (lastAccusationDay == world.Clock.Day)
             {
                 world.Notify("Une seule plainte par jour contre quelqu'un.");
@@ -165,7 +175,7 @@ namespace SimsBabi.Core
         /// <summary>Quelqu'un a porté plainte contre ce joueur. Sans aucun indice contre lui, rien ne se passe.</summary>
         public void Accused()
         {
-            if (IsJailed || Clues <= 0f && Wanted == 0) return;
+            if (!IsOpen || IsJailed || Clues <= 0f && Wanted == 0) return;
             Clues = Math.Min(MaxClues, Clues + TestimonyClues);
             if (Clues >= KnownClues && Wanted == 0) Raise("Une plainte a donné ton nom à la police.");
             else world.Notify("Quelqu'un a porté plainte contre toi. Fais-toi discret.");
@@ -208,6 +218,7 @@ namespace SimsBabi.Core
         /// <summary>Un policier fouille le joueur. Renvoie la somme saisie.</summary>
         public int Search()
         {
+            if (!IsOpen) return 0;
             int seized = Math.Max(0, world.Money - SeizureLimit);
             if (seized > 0) world.TrySpend(seized);
             world.Notify(seized > 0 ? $"Fouille : tu ne peux pas justifier ton liquide. {seized} F saisis."
@@ -300,6 +311,7 @@ namespace SimsBabi.Core
             ComplaintDay = data.complaintDay;
             complaintAmount = data.complaintAmount;
             lastAccusationDay = data.lastAccusationDay;
+            if (!IsOpen) Forget();
         }
     }
 }

@@ -92,7 +92,7 @@ namespace SimsBabi.Server
                 player.Notify(problem);
                 return;
             }
-            if (!(Facing(player, terms.ToId) is { } other)) return;
+            if (terms.Kind == DealKind.Work && !MaySay(player, terms.Task) || !(Facing(player, terms.ToId) is { } other)) return;
             Account me = player.Account, signer = other.Account;
             string typed = terms.Task;
             // Ce qui ne regarde pas ce genre de contrat est effacé : l'autre ne lit que ce qu'il signe.

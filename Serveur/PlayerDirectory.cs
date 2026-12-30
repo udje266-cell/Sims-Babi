@@ -17,6 +17,9 @@ namespace SimsBabi.Server
         /// <summary>Inscrit un compte, ou met sa fiche à jour.</summary>
         void Put(string id, string code, string name, bool isFoundByName);
 
+        /// <summary>Ce compte n'est plus dans cette ville.</summary>
+        void Remove(string id);
+
         /// <summary>Le compte qui porte ce code public, ou null.</summary>
         string FindByCode(string code);
 
@@ -51,17 +54,20 @@ namespace SimsBabi.Server
 
         public void Put(string id, string code, string name, bool isFoundByName)
         {
-            if (cards.TryGetValue(id, out Card old))
-            {
-                byCode.Remove(old.Code);
-                if (old.IsListed)
-                    foreach (string word in old.Words) words.Remove((word, id));
-            }
+            Remove(id);
             var card = new Card { Code = code, Words = WordsOf(name), IsListed = isFoundByName };
             cards[id] = card;
             byCode[code] = id;
             if (!isFoundByName) return;
             foreach (string word in card.Words) words.Add((word, id));
+        }
+
+        public void Remove(string id)
+        {
+            if (!cards.Remove(id, out Card old)) return;
+            byCode.Remove(old.Code);
+            if (!old.IsListed) return;
+            foreach (string word in old.Words) words.Remove((word, id));
         }
 
         public string FindByCode(string code) => byCode.GetValueOrDefault(code);

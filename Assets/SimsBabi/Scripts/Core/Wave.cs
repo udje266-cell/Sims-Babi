@@ -316,8 +316,15 @@ namespace SimsBabi.Core
 
         // ---------------------------------------------------------------- Blanchiment
 
+        const string NotHere = "Ça n'existe pas ici";
+
         public bool BuyFront()
         {
+            if (!world.Law.IsOpen)
+            {
+                world.Notify($"{NotHere}.");
+                return false;
+            }
             if (!IsOpen || HasFront) return false;
             if (!world.TrySpend(FrontPrice))
             {
@@ -333,6 +340,7 @@ namespace SimsBabi.Core
         /// <summary>Renvoie null si ce blanchiment est possible, sinon la raison du refus.</summary>
         public string WhyCannotLaunder(int amount, bool withFront)
         {
+            if (!world.Law.IsOpen) return NotHere;
             if (!IsOpen || IsBlocked) return "Compte La Vague indisponible";
             if (withFront && !HasFront) return "Il te faut un commerce";
             if ((withFront ? frontDay : middlemanDay) == world.Clock.Day) return withFront ? "Une recette par jour, pas plus" : "Il ne répond plus aujourd'hui";
@@ -398,6 +406,23 @@ namespace SimsBabi.Core
             HasFront = false;
             frontAmount = 0;
             world.Phone.Version++;
+        }
+
+        /// <summary>Le crime est fermé : le commerce de couverture est repris à son prix, avec la recette en route.</summary>
+        internal void EndLaundering()
+        {
+            int back = frontAmount + (HasFront ? FrontPrice : 0);
+            blockedUntil = 0;
+            HasFront = false;
+            frontAmount = 0;
+            if (back > 0) Add(WaveKind.Refund, "Commerce repris", back);
+        }
+
+        /// <summary>Le joueur change de ville : ses envois ne s'annulent plus, et l'historique ne mène plus à personne.</summary>
+        internal void ForgetFriends()
+        {
+            foreach (WaveEntry entry in history) entry.friendId = "";
+            Settle();
         }
 
         // ---------------------------------------------------------------- Sauvegarde

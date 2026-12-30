@@ -145,6 +145,13 @@ namespace SimsBabi.Core
         public bool IsOpen { get; private set; }
         public void Open() => IsOpen = true;
 
+        /// <summary>Le joueur n'est plus reconnu adulte. L'histoire reste enregistrée, mais plus rien n'en paraît.</summary>
+        public void Close()
+        {
+            IsOpen = false;
+            world.CloseEvent(id => id.StartsWith(LifeEvents.LovePrefix, StringComparison.Ordinal));
+        }
+
         /// <summary>Augmente quand quelque chose change.</summary>
         public int Version { get; private set; }
 

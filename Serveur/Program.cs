@@ -111,23 +111,31 @@ namespace SimsBabi.Server
             if (string.IsNullOrEmpty(builder.Configuration["urls"])) app.Urls.Add("http://0.0.0.0:8080");
 
             string data = builder.Configuration["donnees"] ?? "donnees";
-            var game = new GameServer(new FileStore(data),
-                ChatFilter.FromFile(Path.Combine(AppContext.BaseDirectory, "mots_interdits.txt")), () => DateTime.UtcNow);
+            ChatFilter filter = ChatFilter.FromFile(Path.Combine(AppContext.BaseDirectory, "mots_interdits.txt"));
             VoiceKeys voice = VoiceKeys.From(builder.Configuration);
-            if (voice.IsReady) game.Voice = voice;
-            var loop = new GameLoop(game, app.Logger);
-            var thread = new Thread(() => loop.Run(app.Lifetime.ApplicationStopping));
-            thread.Start();
+            // Essais privés seulement : la ville des jeunes écrit et parle aussi, sans âge vérifié.
+            bool isTrial = builder.Configuration["essai"] == "oui";
+            // La date de naissance déclarée suffit : on écrit et on parle librement dans la ville principale, jamais dans celle des jeunes.
+            GameLoop Open(Town town, string folder) => new GameLoop(new GameServer(new FileStore(folder), filter, () => DateTime.UtcNow)
+            {
+                Town = town, AsksAgeFirst = true, IsStrict = town == Town.Youth, IsTrial = isTrial, Voice = voice.IsReady ? voice : null
+            }, app.Logger);
+            GameLoop main = Open(Town.Main, data), youth = Open(Town.Youth, data.TrimEnd('/', '\\') + "-jeunes");
+            GameServer.Connect(main.Game, main.Post, youth.Game, youth.Post);
+            Thread[] threads = Array.ConvertAll(new[] { main, youth }, loop => new Thread(() => loop.Run(app.Lifetime.ApplicationStopping)));
+            foreach (Thread thread in threads) thread.Start();
 
             app.UseWebSockets();
             // La page passe avant tout le reste ; sans jeu web, l'accueil dit seulement que le serveur marche.
             string home = WebPage.Map(app, builder.Configuration["page"] ?? "page") ? "/etat" : "/";
-            app.MapGet(home, () => $"Sims Babi : {game.ConnectedCount} joueur(s) en ligne.");
-            new GoogleAccounts(loop, GoogleOptions.From(builder.Configuration), () => DateTime.UtcNow).Map(app);
-            app.Map("/jeu", context => Serve(context, loop, app.Lifetime.ApplicationStopping));
+            app.MapGet(home, () => $"Sims Babi : {main.Game.ConnectedCount + youth.Game.ConnectedCount} joueur(s) en ligne.");
+            new GoogleAccounts(new[] { main, youth }, GoogleOptions.From(builder.Configuration), () => DateTime.UtcNow).Map(app);
+            app.Map(Towns.MainPath, context => Serve(context, main, app.Lifetime.ApplicationStopping));
+            app.Map(Towns.YouthPath, context => Serve(context, youth, app.Lifetime.ApplicationStopping));
+            if (isTrial) Console.WriteLine("ATTENTION, MODE ESSAI (essai=oui) : tout le monde peut écrire et parler, même dans la ville des jeunes. Jamais en public.");
             app.Lifetime.ApplicationStarted.Register(() => Console.WriteLine($"Serveur prêt : {string.Join(", ", app.Urls)}"));
             app.Run();
-            thread.Join();
+            foreach (Thread thread in threads) thread.Join();
         }
 
         static async Task Serve(HttpContext context, GameLoop loop, CancellationToken stopping)

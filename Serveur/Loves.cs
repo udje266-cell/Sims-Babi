@@ -20,6 +20,9 @@ namespace SimsBabi.Server
         /// </summary>
         static bool MayCourt(Account one, Account other) => false;
 
+        /// <summary>Un adulte, et jamais dans la ville des jeunes.</summary>
+        bool MayLove(Account account) => account.IsAdult && Town == Town.Main;
+
         /// <summary>Vrai si l'action concerne l'âge ou l'amour ; elle est alors appliquée, ou refusée sans un mot.</summary>
         bool ApplyLove(Player player, ClientAction action)
         {
@@ -30,7 +33,7 @@ namespace SimsBabi.Server
             }
             if (action.Kind != ActionKind.LoveAct && action.Kind != ActionKind.AskOnDate && action.Kind != ActionKind.BreakUp) return false;
             Account me = player.Account;
-            if (!me.IsAdult) return true;
+            if (!MayLove(me)) return true;
             if (store.Find(action.Text) is { } someone && !MayCourt(me, someone)) return true;
             Neighbour person = Neighbour.Find(action.Text);
             if (person == null) return true;
@@ -68,16 +71,16 @@ namespace SimsBabi.Server
             SendCard(player);
             // Un adulte montre à ses amis où il est, sauf choix contraire.
             TellFriends(player);
-            if (account.IsAdult) account.World.Love.Open();
+            if (MayLove(account)) account.World.Love.Open();
             SendAskBirth(player);
         }
 
         static void SendAskBirth(Player player) => player.Send(new PacketWriter(ServerMessage.AskBirth).Add((byte)(player.Account.HasToldBirth ? 0 : 1)));
 
-        static void SendLove(Player player)
+        void SendLove(Player player)
         {
             World world = player.Account.World;
-            if (!player.Account.IsAdult || player.SentLove == world.Love.Version) return;
+            if (!MayLove(player.Account) || player.SentLove == world.Love.Version) return;
             player.SentLove = world.Love.Version;
             player.Send(new PacketWriter(ServerMessage.Love).AddLove(world.Save().love));
         }
@@ -85,11 +88,11 @@ namespace SimsBabi.Server
         /// <summary>Un geste tendre chez le joueur : seuls lui et ses visiteurs adultes le reçoivent. Les autres voient deux personnes qui discutent.</summary>
         void ShowTender(Account account, Neighbour person, Gesture gesture)
         {
-            if (!account.IsAdult || !players.TryGetValue(account.Id, out Player player) || player.Host != null || player.Instance != null) return;
+            if (!MayLove(account) || !players.TryGetValue(account.Id, out Player player) || player.Host != null || player.Instance != null) return;
             PacketWriter packet = new PacketWriter(ServerMessage.Tender).Add(person.Id).Add((byte)gesture);
             player.Send(packet);
             foreach (Player visitor in VisitorsOf(player))
-                if (visitor.Account.IsAdult) visitor.Send(packet);
+                if (MayLove(visitor.Account)) visitor.Send(packet);
         }
     }
 }

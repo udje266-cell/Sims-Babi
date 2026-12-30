@@ -156,7 +156,7 @@ namespace SimsBabi.Server
         void SendBill(Player player, string text, int amount)
         {
             string[] parts = text.Split('|', 2);
-            if (parts.Length != 2 || !(Facing(player, parts[0]) is { } other)) return;
+            if (parts.Length != 2 || !MaySay(player, parts[1]) || !(Facing(player, parts[0]) is { } other)) return;
             Account me = player.Account, payer = other.Account;
             string reason = Tidy(parts[1], Bill.MaxReasonLength);
             List<AskedBill> waiting = payer.Bills.FindAll(bill => bill.FromId == me.Id);

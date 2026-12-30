@@ -71,6 +71,7 @@ namespace SimsBabi.Server
             if ((ClientMessage)hello.Byte() != ClientMessage.Hello || hello.Int() != Protocol.Version)
                 return Refuse(connection, "Mets le jeu à jour pour te connecter.", false);
 
+            ResumeMoves();
             string token = hello.Text(), name = hello.Text();
             PlayerLook look = hello.Look();
             BodyMeasures.Clamp(look);
@@ -87,6 +88,13 @@ namespace SimsBabi.Server
             {
                 newToken = NewToken();
                 account = CreateAccount(name, look, personaId, Hash(newToken));
+            }
+
+            // Sa vie est dans l'autre ville, ou doit y passer.
+            if (account.Step != MoveStep.None || MustMove(account))
+            {
+                Depart(account, connection);
+                return null;
             }
 
             if (players.TryGetValue(account.Id, out Player player))
@@ -147,6 +155,7 @@ namespace SimsBabi.Server
             };
             account.World = new World(Abidjan.City, name, NewSeed(), SharedTime.At(utcNow()), personaId, start);
             account.World.Bag.KeepWorn(look);
+            if (Town == Town.Youth) account.World.Law.Close();
             Listen(account);
             List(account);
             Save(account);
@@ -158,7 +167,8 @@ namespace SimsBabi.Server
             LoseGrades(account);
             account.World = World.Load(Abidjan.City, account.Life, NewSeed());
             // Seul le compte ouvre l'amour, jamais la partie enregistrée.
-            if (account.IsAdult) account.World.Love.Open();
+            if (MayLove(account)) account.World.Love.Open();
+            if (Town == Town.Youth) account.World.Law.Close();
             account.World.Bag.KeepWorn(account.Look);
             Listen(account);
             return account.World;
@@ -182,7 +192,10 @@ namespace SimsBabi.Server
                 .Add((byte)(player.Account.GoogleId != null ? 1 : 0)));
             SendCard(player);
             SendPlace(player);
+            if (Town == Town.Main) SendTown(player);
             SendLife(player);
+            // Le téléphone n'a pas encore de partie avant « Life », et la ville des jeunes y ferme le crime.
+            if (Town == Town.Youth) SendTown(player);
             SendCircle(player);
             SendFlat(player);
             SendAskBirth(player);
@@ -496,6 +509,11 @@ namespace SimsBabi.Server
         void Apply(Player player, ClientAction action)
         {
             World world = player.Account.World;
+            if (IsHeldAtHome(player, action.Kind))
+            {
+                SendLife(player);
+                return;
+            }
             // Une facture ou un contrat se refuse toujours.
             bool isRefusal = action.Value == 0 && (action.Kind == ActionKind.AnswerBill || action.Kind == ActionKind.AnswerDeal);
             if (world.Law.IsJailed && !isRefusal && !IsAllowedInPrison(action.Kind))
@@ -668,7 +686,7 @@ namespace SimsBabi.Server
         {
             if (player.Instance == null && Housemates(player).Count == 0) return;
             long now = Now;
-            if (!IsCalm(player)) return;
+            if (!MaySay(player, text) || !IsCalm(player)) return;
             if (text.Length > Protocol.MaxChatLength) text = text[..Protocol.MaxChatLength];
             string clean = filter.Clean(text);
             if (clean.Length == 0) return;
@@ -816,6 +834,9 @@ namespace SimsBabi.Server
         {
             if (player == null || !player.IsConnected) return;
             Account me = player.Account;
+            // Quelqu'un parti dans l'autre ville : ce compte-ci ne l'apprend qu'à son retour.
+            me.Blocked.RemoveWhere(id => store.Find(id) == null);
+            me.FriendRequests.RemoveWhere(id => store.Find(id) == null);
             var packet = new PacketWriter(ServerMessage.Friends).Add(me.FriendRequests.Count + me.Friends.Count + me.Blocked.Count);
             void Add(string id, FriendState state)
             {
@@ -885,6 +906,7 @@ namespace SimsBabi.Server
         {
             long now = Now;
             double gameTime = SharedTime.At(utcNow());
+            TickMoves(now);
             TickPolice(now);
             TickCalls(now);
             TickVoice(now);
@@ -925,12 +947,14 @@ namespace SimsBabi.Server
 
         // ---------------------------------------------------------------- Récupération du compte (voir GoogleAccounts)
 
-        public Account FindByToken(string token) => store.FindByToken(Hash(token));
+        /// <summary>Null pour un compte en route vers l'autre ville, ou parti.</summary>
+        public Account FindByToken(string token) => store.FindByToken(Hash(token)) is { Step: MoveStep.None } account ? account : null;
 
         /// <summary>Renvoie null si c'est fait, sinon la raison du refus.</summary>
         public string LinkGoogle(string accountId, string googleId)
         {
             Account owner = store.FindByGoogle(googleId), account = store.Find(accountId);
+            if (account == null) return NotHere;
             if (owner == account) return null;
             if (owner != null) return "Ce compte Google est déjà lié à un autre personnage.";
             if (account.GoogleId != null) return "Ton personnage est déjà lié à un autre compte Google.";
@@ -943,7 +967,7 @@ namespace SimsBabi.Server
         public string Recover(string googleId)
         {
             Account account = store.FindByGoogle(googleId);
-            if (account == null) return null;
+            if (account == null || account.Step != MoveStep.None) return null;
             string token = NewToken();
             account.TokenHash = Hash(token);
             Save(account);
