@@ -136,7 +136,8 @@ Croiser les voisins **dans la rue** : écrit et testé, pas encore vu à l'écra
 Accord du créateur donné pour tout ce qui suit. On ne supprime rien de ce qui existe.
 
 1. **Étape 5, vivre à plusieurs** : écrite, voir plus haut.
-2. **Étape 6, l'amour** : écrite, voir plus haut. Entre deux joueurs : débloqué par le créateur le 30 décembre 2026, d'après la date de naissance ; à écrire après la vague 2 du roleplay. Règles proposées :
+2. **Étape 6, l'amour** : écrite, voir plus haut. Entre deux joueurs : débloqué par le créateur le 30 décembre 2026, d'après la date de naissance ; à écrire après la vague 2 du roleplay. Règles validées le même jour :
+   - demandé par le créateur, dans l'esprit d'inZOI : un niveau d'amour entre les deux joueurs, qu'il faut faire monter avant de pouvoir proposer de sortir ensemble, de se fiancer, de se marier (proposé : mêmes seuils qu'avec un habitant du jeu) ;
    - ville des adultes seulement, les deux joueurs adultes d'après leur réponse, et déjà amis ;
    - chaque pas se demande et s'accepte (se mettre en couple, s'installer ensemble, se fiancer, se marier) ; un refus reste discret, et on ne redemande pas avant le lendemain ;
    - mêmes gestes tout public qu'avec un habitant du jeu : une main, un câlin, un bisou sur la joue, chacun accepté ;
