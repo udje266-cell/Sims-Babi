@@ -294,6 +294,12 @@ namespace SimsBabi.Server
             Terms terms = deal.Terms;
             if (terms.State == DealState.Proposed)
             {
+                // Tant que les deux n'ont pas signé, chacun peut encore dire non, même après avoir signé.
+                if (terms.IsDrafted)
+                {
+                    SignDrafted(player, deal, false);
+                    return;
+                }
                 if (terms.ToId == me.Id)
                 {
                     AnswerDeal(player, id, false);

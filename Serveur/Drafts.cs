@@ -24,6 +24,12 @@ namespace SimsBabi.Server
                 player.Notify("Prends d'abord ton service d'avocat.");
                 return;
             }
+            string what = $"contrat {text} {fee}";
+            if (IsSamePress(me.Id, what))
+            {
+                player.Notify("Ce contrat vient de partir.");
+                return;
+            }
             if (parts[0] == me.Id || terms.ToId == me.Id || parts[0] == terms.ToId)
             {
                 player.Notify("Un avocat écrit pour deux autres personnes, jamais pour lui.");
@@ -61,6 +67,7 @@ namespace SimsBabi.Server
                 player.Notify(problem);
                 return;
             }
+            pressed[me.Id] = (what, Now);
             Put(terms, from, to, me.Id);
             if (terms.Task.Length > 0)
                 foreach (Player reader in new[] { first, second }) RememberText(reader, me, "contrat", Cut(typed, Terms.MaxTaskLength));

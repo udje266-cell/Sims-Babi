@@ -66,7 +66,7 @@ namespace SimsBabi.Server
         /// <summary>Ceux qui servent en ce moment, puis les rues où elle est montrée, avec sa parcelle.</summary>
         internal readonly List<Player> OnShift = new List<Player>();
         internal readonly Dictionary<Instance, int> Streets = new Dictionary<Instance, int>();
-        internal byte[] FacadePacket(int plot) => new PacketWriter(ServerMessage.Facade).Add(new Facade { Plot = plot, Id = Id, Name = Company.Name, BusinessId = Company.KindId, CompanyId = Id, Look = Company.Logo }).ToArray();
+        internal byte[] FacadePacket(int plot) => new PacketWriter(ServerMessage.Facade).Add(new Facade { Plot = plot, Id = Id, Name = Company.Name, BusinessId = Company.KindId, CompanyId = Id, Look = Company.Logo, OnShift = (byte)OnShift.Count }).ToArray();
 
         internal string Id => Company.Id;
         internal CompanyMember Boss => Company.Team.Find(member => member.Role == CompanyRole.Boss);

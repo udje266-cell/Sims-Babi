@@ -61,6 +61,7 @@ namespace SimsBabi.Server
             player.Shift = new FirmShift { Firm = firm, CountedAt = Now, NextAt = Now + FirstCustomerMilliseconds };
             firm.OnShift.Add(player);
             ShowFirm(firm);
+            ShowFacade(firm);
             SendShiftOrder(player);
             player.Notify($"Tu es en service chez {firm.Company.Name}. Sers les clients comme ils le demandent.");
         }
@@ -73,6 +74,7 @@ namespace SimsBabi.Server
             player.Shift = null;
             shift.Firm.OnShift.Remove(player);
             ShowFirm(shift.Firm);
+            ShowFacade(shift.Firm);
             // Son bilan reste à l'écran.
             shift.Order.IsOnShift = false;
             shift.Order.Number = 0;
@@ -280,9 +282,21 @@ namespace SimsBabi.Server
             int plot = TakeShopPlot(street, StreetMap.Of(firm.Company.CommuneId), firm.Id);
             if (plot < 0) return;
             firm.Streets[street] = plot;
-            street.Shops[plot] = new StreetShop { Firm = firm, KindId = firm.Company.KindId, Packet = firm.FacadePacket(plot) };
+            street.Shops[plot] = new StreetShop { Firm = firm, KindId = firm.Company.KindId };
+            ShowFacade(firm, street, plot);
+        }
+
+        /// <summary>Un service commence ou s'arrête : la façade dit combien de personnes servent.</summary>
+        void ShowFacade(Firm firm)
+        {
+            foreach (KeyValuePair<Instance, int> shown in firm.Streets) ShowFacade(firm, shown.Key, shown.Value);
+        }
+
+        void ShowFacade(Firm firm, Instance street, int plot)
+        {
+            byte[] packet = street.Shops[plot].Packet = firm.FacadePacket(plot);
             foreach (Player neighbour in street.Players)
-                if (SeesFirm(neighbour.Account, firm)) neighbour.Connection?.Send(street.Shops[plot].Packet);
+                if (SeesFirm(neighbour.Account, firm)) neighbour.Connection?.Send(packet);
         }
 
         /// <summary>Après un blocage ou un pardon.</summary>
