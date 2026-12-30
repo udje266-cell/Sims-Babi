@@ -92,7 +92,7 @@ Tout le reste de ce document est proposé.
 - De 3 à 10 membres, planque louée, caisse commune en liquide, coups à plusieurs rôles.
 - Enquêteur joueur : indices, recoupements, perquisition de la planque accordée par le serveur.
 - Ni vol ni racket entre joueurs. Le gain par membre reste sous celui d'un métier honnête sur un mois.
-- N'ouvre qu'après la séparation des deux villes et un vrai contrôle d'âge.
+- N'ouvre qu'après la séparation des deux villes, et seulement dans celle des adultes.
 
 ### 11. Autres métiers, par lots
 1. Pompier, sage-femme, urgentiste, chirurgien, pharmacien.
@@ -120,9 +120,24 @@ Règles choisies en les écrivant, que le créateur peut changer :
 
 Refus testés dans `Serveur.Tests/RoleplayTests.cs`, pannes au milieu d'un paiement comprises.
 
+## Fait, à valider : étapes 2 et 4
+
+Règles choisies en les écrivant, que le créateur peut changer :
+
+- La date de naissance déclarée choisit la ville, et le jeu la croit (décidé par le créateur le 30 décembre 2026). Demandée une fois, sans dire pourquoi ; rien d'autre n'est possible avant d'avoir répondu.
+- Ville des adultes : messages et voix libres, avec blocage, signalement et filtre. Ville des jeunes : phrases toutes faites, ni voix, ni crime, ni police qui arrête.
+- Un ancien compte qui change de ville : logement, prêts et tontines sont réglés aussitôt.
+- Un appel est proposé aux trois joueurs en service les plus proches ; après 20 secondes, le jeu envoie quelqu'un, au même prix. Trois minutes sans bouger : le jeu prend le relais.
+- Soin sur place : 5 000 F, toujours accepté par le malade. Un mauvais geste fait baisser la note, jamais la santé.
+- Une prime par intervention notée 3 étoiles au moins, dix par jour au plus. Une arrestation ou une contravention ne rapporte rien : l'ancienne récompense de 20 000 F par arrestation est retirée.
+- Contravention : 10 000 F, seulement si le serveur a vu l'infraction. Trois sans motif : deux jours de suspension ; à la deuxième suspension, un échelon de moins, tout de suite.
+- Pas encore d'hôpital dans la ville : l'ambulance part par la sortie de la commune.
+
+Refus testés dans `Serveur.Tests/DutyTests.cs` et `Serveur.Tests/TownTests.cs`.
+
 ## Ce qui peut bloquer
 
-- Contrôle d'âge : service payant à choisir. Sans lui, pas d'ouverture au public ni d'étape 10 chez les joueurs.
+- Âge : la date déclarée suffit (décidé le 30 décembre 2026). Avant l'ouverture au public, faire relire ce choix par un juriste et prévoir une modération humaine.
 - Deux villes, c'est deux fois moins de monde dans chacune : les habitants et travailleurs du jeu comblent les vides.
 - Hébergement et base de données : à choisir avant l'ouverture.
 - Un vrai téléphone n'a pas encore servi à mesurer le jeu.
