@@ -33,7 +33,7 @@ namespace SimsBabi.Game
         public VoiceState State { get; private set; }
 
         /// <summary>Le jeu et le serveur permettent de se parler ici.</summary>
-        public bool IsAvailable => VivoxVoice.IsBuilt && client.VoiceRoom.Length > 0;
+        public bool IsAvailable => VivoxVoice.IsBuilt && client.MaySpeak && client.VoiceRoom.Length > 0;
         public bool IsCall => IsAvailable && client.VoiceMeters == 0;
 
         /// <summary>Le joueur a accepté d'entendre les gens autour de lui.</summary>

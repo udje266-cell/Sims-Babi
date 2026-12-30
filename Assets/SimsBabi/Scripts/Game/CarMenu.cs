@@ -32,6 +32,7 @@ namespace SimsBabi.Game
         readonly OnlineClient client;
         readonly RectTransform panel, pill;
         readonly Text pillText;
+        readonly Action<string, string> onControl;
         Page page;
         RemoteCar door, near;
         int color, deposit, duration;
@@ -42,9 +43,11 @@ namespace SimsBabi.Game
 
         public bool IsOpen => panel.gameObject.activeSelf;
 
-        public CarMenu(RectTransform parent, OnlineClient client)
+        /// <param name="onControl">Ouvre le contrôle du conducteur, pour un policier en service.</param>
+        public CarMenu(RectTransform parent, OnlineClient client, Action<string, string> onControl)
         {
             this.client = client;
+            this.onControl = onControl;
             pill = Ui.Capsule(parent, Vector2.zero, Vector2.zero, new Vector2(PillWidth, PillHeight), "Portière");
             pill.pivot = new Vector2(0.5f, 0f);
             Ui.Icon(pill, new Rect(22f, 16f, 40f, 40f), "voiture", Ui.GoldEdge);
@@ -114,16 +117,29 @@ namespace SimsBabi.Game
         bool IsMine(RemoteCar car) => car.Id == client.PlayerId;
         bool IsFriend(RemoteCar car) => client.FindFriend(car.Id) is Friend friend && friend.State != FriendState.AskedMe;
         static bool IsPiloted(RemoteCar car) => car.Id.StartsWith(RemotePlayer.NpcPrefix, StringComparison.Ordinal);
-        string NameOf(RemoteCar car) => car.Model.IsPassing ? car.Model.Name : IsMine(car) ? $"Ta {car.Model.Noun}" : $"{(car.Model.IsMoto ? "Moto" : "Voiture")} de {car.OwnerName}";
+        string NameOf(RemoteCar car) => car.Model.IsPassing ? IsMine(car) ? "Ta voiture de service" : car.Model.Name : IsMine(car) ? $"Ta {car.Model.Noun}" : $"{(car.Model.IsMoto ? "Moto" : "Voiture")} de {car.OwnerName}";
 
-        bool IsOutside => client.Cars.ContainsKey(client.PlayerId);
+        /// <summary>Sa propre voiture est dans la rue ; celle de son service ne compte pas.</summary>
+        bool IsOutside => client.Cars.TryGetValue(client.PlayerId, out RemoteCar mine) && !mine.Model.IsPassing;
+
+        /// <summary>Le joueur au volant qu'un policier en service peut contrôler, ou null.</summary>
+        RemotePlayer Controlled
+        {
+            get
+            {
+                if (!client.MyDuty.IsOn || client.MyDuty.Kind != DutyKind.Police) return null;
+                foreach (RemotePlayer player in client.Players.Values)
+                    if (player.CarId == door.Id && player.CarSeat == 0) return player.IsNpc ? null : player;
+                return null;
+            }
+        }
 
         /// <summary>Tout ce qui change le dessin.</summary>
         string State
         {
             get
             {
-                if (page == Page.Door) return $"{door.Id} {door.IsLent} {DriverOf(door)} {Garage.HasLicence}";
+                if (page == Page.Door) return $"{door.Id} {door.IsLent} {DriverOf(door)} {Garage.HasLicence} {Controlled?.Id}";
                 return $"{page} {color} {tab} {deposit} {duration} {client.World.Salary} {Garage.LoanLeft} {Garage.LoanMissed} {Garage.RentLeft / 60.0:0} {Garage.ExamStep} {Garage.Mistakes} {Garage.HasLicence} {Garage.Car?.Id} {Garage.Color} {Garage.Fuel:0} {Garage.Wear:0} "
                     + $"{Garage.IsLent} {IsOutside} {client.World.Funds} {client.World.DirtyMoney}";
             }
@@ -400,10 +416,16 @@ namespace SimsBabi.Game
         {
             string driver = DriverOf(door);
             bool isMine = IsMine(door), isFriend = isMine || IsFriend(door), canDrive = isMine || door.IsLent;
-            Frame(NameOf(door), isFriend ? 60f + 2f * Row : 100f);
+            Frame(NameOf(door), (isFriend ? 60f + 2f * Row : 100f) + (Controlled != null ? Row : 0f));
+            if (Controlled is RemotePlayer checkedOne)
+                Wide(isFriend ? 60f + 2f * Row : 100f, "Contrôler le conducteur", Ui.Accent, () =>
+                {
+                    Close();
+                    onControl(checkedOne.Id, checkedOne.Name);
+                }, "police");
             if (!isFriend)
             {
-                Line(0f, door.Model.IsPolice ? "La police. Si tu es recherché, éloigne-toi." : door.Model.IsPassing ? "Il ne s'arrête pas ici. Pour en prendre un, touche Trajet." : IsPiloted(door) ? door.Model.IsMoto ? "Un livreur UriDeliver, avec une commande." : "Un chauffeur UriGo, avec son client." : "Seuls ses amis peuvent monter.", 88f);
+                Line(0f, door.Model.IsPolice ? client.Town == Town.Youth ? "La police fait sa ronde." : "La police. Si tu es recherché, éloigne-toi." : door.Model == CarModel.Ambulance ? "Une ambulance. Laisse-la passer." : door.Model.IsPassing ? "Il ne s'arrête pas ici. Pour en prendre un, touche Trajet." : IsPiloted(door) ? door.Model.IsMoto ? "Un livreur UriDeliver, avec une commande." : "Un chauffeur UriGo, avec son client." : "Seuls ses amis peuvent monter.", 88f);
                 return;
             }
             Line(0f, driver != null ? $"{driver} est au volant." : isMine ? "Personne au volant." : door.IsLent ? "Tu peux conduire, ton ami te la prête." : "Ton ami garde le volant.", 48f);

@@ -2,10 +2,10 @@ using UnityEngine;
 
 namespace SimsBabi.Game
 {
-    /// <summary>La rampe et la sirène d'une voiture de police : éteintes en ronde, allumées en poursuite.</summary>
+    /// <summary>La rampe et la sirène d'une voiture de police ou d'une ambulance : éteintes en ronde, allumées en urgence.</summary>
     public sealed class SirenView : MonoBehaviour
     {
-        const float RoofHeight = 1.93f, HalfBar = 0.55f, FlashSeconds = 0.24f, SirenSeconds = 1.2f, HearMeters = 50f, Loudness = 0.35f;
+        const float RoofHeight = 1.93f, AmbulanceRoof = 2.26f, HalfBar = 0.55f, FlashSeconds = 0.24f, SirenSeconds = 1.2f, HearMeters = 50f, Loudness = 0.35f;
 
         /// <summary>Peinture des portes ; le reste de la voiture est blanc.</summary>
         public static readonly Color Doors = new Color(0.07f, 0.16f, 0.42f);
@@ -19,15 +19,17 @@ namespace SimsBabi.Game
         int shown = -1;
 
         /// <param name="body">Le modèle de la voiture : la rampe penche avec lui.</param>
-        public void Initialize(Transform body, Shapes shapes)
+        /// <param name="isAmbulance">Toit plus haut, et deux lampes bleues.</param>
+        public void Initialize(Transform body, Shapes shapes, bool isAmbulance = false)
         {
             transform.SetParent(body, false);
             blue = shapes.GetMaterial(Blue);
-            red = shapes.GetMaterial(Red);
+            red = isAmbulance ? blue : shapes.GetMaterial(Red);
+            float roof = isAmbulance ? AmbulanceRoof : RoofHeight;
             off = shapes.GetMaterial(Dark);
-            AddBox(new Vector3(0f, RoofHeight, 0f), new Vector3(HalfBar * 2f + 0.1f, 0.05f, 0.3f), shapes.GetMaterial(new Color(0.08f, 0.08f, 0.09f)));
-            lamps[0] = AddBox(new Vector3(-HalfBar / 2f, RoofHeight + 0.08f, 0f), new Vector3(HalfBar, 0.12f, 0.24f), off);
-            lamps[1] = AddBox(new Vector3(HalfBar / 2f, RoofHeight + 0.08f, 0f), new Vector3(HalfBar, 0.12f, 0.24f), off);
+            AddBox(new Vector3(0f, roof, 0f), new Vector3(HalfBar * 2f + 0.1f, 0.05f, 0.3f), shapes.GetMaterial(new Color(0.08f, 0.08f, 0.09f)));
+            lamps[0] = AddBox(new Vector3(-HalfBar / 2f, roof + 0.08f, 0f), new Vector3(HalfBar, 0.12f, 0.24f), off);
+            lamps[1] = AddBox(new Vector3(HalfBar / 2f, roof + 0.08f, 0f), new Vector3(HalfBar, 0.12f, 0.24f), off);
             siren = gameObject.AddComponent<AudioSource>();
             siren.spatialBlend = 1f;
             siren.maxDistance = HearMeters;
@@ -48,11 +50,11 @@ namespace SimsBabi.Game
             return renderer;
         }
 
-        public void Tick(bool isChasing)
+        public void Tick(bool isUrgent)
         {
-            if (isChasing != isOn)
+            if (isUrgent != isOn)
             {
-                isOn = isChasing;
+                isOn = isUrgent;
                 if (isOn) siren.Play();
                 else siren.Stop();
             }

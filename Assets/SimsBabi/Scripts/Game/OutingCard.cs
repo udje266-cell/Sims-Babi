@@ -35,7 +35,8 @@ namespace SimsBabi.Game
         {
             string wanted = "", title = null, detail = null, button = null;
             Action go = null;
-            if (client.IsConnected && !client.IsDriving && !PhoneScreen.IsOut && !SocialScreen.IsShown)
+            // Pendant une intervention, le haut de l'écran est pris : l'invitation attend dans « Social ».
+            if (client.IsConnected && client.MyDuty.Call == null && !client.IsDriving && !PhoneScreen.IsOut && !SocialScreen.IsShown)
             {
                 foreach (Invite invite in client.Invites)
                 {

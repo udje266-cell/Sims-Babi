@@ -54,6 +54,8 @@ namespace SimsBabi.Game
             RemotePlayer me = client.Me;
             if (Time.time > quietUntil && me != null && me.Seat == RemotePlayer.NoSeat && me.Doing == 0 && !me.Walk.At(client.Now, out MapPoint position, out _))
                 found = StreetMap.Of(client.StreetCommuneId).NearestUse(position, NearMeters);
+            // Pas de prison dans cette ville : rien à y visiter.
+            if (found != null && found.Use == PlaceUse.VisitPrison && client.Town == Town.Youth) found = null;
             if (found != near)
             {
                 near = found;

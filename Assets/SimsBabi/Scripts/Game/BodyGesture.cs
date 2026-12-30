@@ -18,8 +18,8 @@ namespace SimsBabi.Game
         readonly Dictionary<string, Transform> bones = new Dictionary<string, Transform>();
         Gesture gesture;
         float time;
-        bool isHolding, isGesturing;
-        float hold;
+        bool isHolding, isGesturing, isCuffed;
+        float hold, cuff;
 
         /// <summary>Les bras repliés devant soi, tant qu'il porte un bébé.</summary>
         public bool IsHolding
@@ -28,6 +28,17 @@ namespace SimsBabi.Game
             {
                 if (isHolding == value) return;
                 isHolding = value;
+                enabled = true;
+            }
+        }
+
+        /// <summary>Les mains réunies devant soi, tant qu'il est menotté.</summary>
+        public bool IsCuffed
+        {
+            set
+            {
+                if (isCuffed == value) return;
+                isCuffed = value;
                 enabled = true;
             }
         }
@@ -53,7 +64,11 @@ namespace SimsBabi.Game
         {
             hold = Mathf.MoveTowards(hold, isHolding ? 1f : 0f, Time.deltaTime / Ease);
             if (hold > 0f) Cradle(Mathf.SmoothStep(0f, 1f, hold));
-            else if (!isGesturing && !isHolding) enabled = false;
+            cuff = Mathf.MoveTowards(cuff, isCuffed ? 1f : 0f, Time.deltaTime / Ease);
+            if (cuff > 0f) JoinHands(Mathf.SmoothStep(0f, 1f, cuff));
+            else if (hold <= 0f && !isGesturing && !isHolding && !isCuffed) enabled = false;
+            // Les mains prises, il ne fait plus de grands gestes.
+            if (isCuffed) isGesturing = false;
             if (!isGesturing) return;
             time += Time.deltaTime;
             float left = Seconds[(int)gesture] - time;
@@ -77,6 +92,18 @@ namespace SimsBabi.Game
             Turn("LeftForeArm", Vector3.up, 52f * strength);
             Turn("RightForeArm", Vector3.up, -52f * strength);
             Turn("Head", Vector3.right, 14f * strength);
+        }
+
+        /// <summary>Les bras pendent vers l'avant et les poignets se touchent, à la ceinture.</summary>
+        void JoinHands(float strength)
+        {
+            Turn("LeftArm", Vector3.right, -20f * strength);
+            Turn("RightArm", Vector3.right, -20f * strength);
+            Turn("LeftForeArm", Vector3.right, -40f * strength);
+            Turn("RightForeArm", Vector3.right, -40f * strength);
+            Turn("LeftForeArm", Vector3.up, 42f * strength);
+            Turn("RightForeArm", Vector3.up, -42f * strength);
+            Turn("Head", Vector3.right, 8f * strength);
         }
 
         void Pose(Gesture shown, float at, float strength)

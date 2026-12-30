@@ -17,6 +17,7 @@ namespace SimsBabi.Game
         readonly RectTransform root;
         readonly Action openCloset;
         RectTransform panel;
+        public bool IsOpen => panel != null;
         string drawn = "";
 
         /// <param name="onCloset">Ouvre la garde-robe, quand elle n'a pas de place dans la barre de menus. Peut être null.</param>

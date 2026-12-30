@@ -46,6 +46,14 @@ namespace SimsBabi.Game
         public LotMenu Lots { get; }
         public CarMenu Cars { get; }
         public TripHud Trips { get; }
+
+        /// <summary>Le service d'un policier ou d'un soignant.</summary>
+        public DutyHud Duty { get; }
+        readonly HelpHud help;
+        readonly AskedCard question;
+
+        /// <summary>Joueur que l'on contrôle : sa fiche se ferme s'il s'en va.</summary>
+        string controlled = "";
         readonly DriveHud driving;
         readonly TravelMenu travel;
         readonly AreaMenu areas;
@@ -82,7 +90,7 @@ namespace SimsBabi.Game
             Ui.Button(write, new Rect(0f, 0f, Ui.Touch, Ui.Touch), null, Color.clear, () => isWriting = !isWriting, Ui.Body, "message");
             Ui.Button(write, new Rect(Ui.Touch + 8f, 0f, Ui.Touch, Ui.Touch), null, Color.clear, () => Play(), Ui.Body, "humeur");
 
-            chat = new ChatBox(root, client, Vector2.zero, new Vector2(Ui.Margin, AboveCard), "Écris aux gens autour…");
+            chat = new ChatBox(root, client, Vector2.zero, new Vector2(Ui.Margin, AboveCard), "Écris aux gens autour…", PickPhrase);
             voicePill = new VoicePill(root, voice, Vector2.zero, new Vector2(Ui.Margin, AboveCard), () => isWriting = !isWriting);
 
             RectTransform dock = Ui.Dock(root, 1f, -Ui.Margin, 4);
@@ -142,6 +150,10 @@ namespace SimsBabi.Game
             // Avant « Dehors » : les menus de la rue se posent par-dessus.
             paperButton = papers.AddButton(root, new Vector2(-Ui.Margin, 144f));
 
+            var goal = new DutyGoal(client);
+            Duty = new DutyHud(root, client, goal, OpenSide, CloseCard);
+            help = new HelpHud(root, client, OpenSide, CloseCard);
+
             law = new LawHud(root, client);
             outside = Ui.Fill(root, "Dehors");
             Maquis = new MaquisMenu(outside, client);
@@ -150,9 +162,9 @@ namespace SimsBabi.Game
             Places = new PlaceMenu(outside, client, shapes);
             Strollers = new StrollMenu(outside, client);
             Lots = new LotMenu(outside, client);
-            Cars = new CarMenu(outside, client);
+            Cars = new CarMenu(outside, client, ShowControl);
             areas = new AreaMenu(outside, client);
-            driving = new DriveHud(outside, client, areas);
+            driving = new DriveHud(outside, client, areas, goal);
             travel = new TravelMenu(outside, client, Cars, areas);
             Trips = new TripHud(outside, client, openRides);
             desk = new DeskScreen(outside, client);
@@ -160,6 +172,7 @@ namespace SimsBabi.Game
             map = new TravelMap(outside, client);
             Social = new SocialScreen(root, client, shapes, friend => ShowPlayer(friend.Id, friend.Name), null);
             bag = new BagPanel(root, client);
+            question = new AskedCard(root, client);
             roleplay = new RoleplayPanel(root, client);
             client.ChatReceived += (author, text) =>
             {
@@ -193,6 +206,30 @@ namespace SimsBabi.Game
             roleplay.Open(id, name);
         }
 
+        /// <summary>Sans clavier, la discussion mène aux phrases toutes faites.</summary>
+        void PickPhrase()
+        {
+            CloseCard();
+            Social.Close();
+            bag.Close();
+            papers.Close();
+            roleplay.OpenPhrases();
+        }
+
+        /// <summary>Une fiche ouverte depuis un bouton de la rue : les menus rangés au même endroit se ferment.</summary>
+        RectTransform OpenSide(Vector2 size)
+        {
+            Social.Close();
+            bag.Close();
+            papers.Close();
+            roleplay.Close();
+            Cars.Close();
+            travel.Close();
+            areas.Close();
+            Places.CloseShop();
+            return OpenCard(size);
+        }
+
         RectTransform OpenCard(Vector2 size)
         {
             CloseCard();
@@ -205,6 +242,51 @@ namespace SimsBabi.Game
         {
             if (card != null) UnityEngine.Object.Destroy(card.gameObject);
             card = null;
+            controlled = "";
+        }
+
+        /// <summary>En service, un policier contrôle ; ailleurs, ces gestes n'existent pas.</summary>
+        bool IsPolicing => client.MyDuty.IsOn && client.MyDuty.Kind == DutyKind.Police && client.IsInStreet;
+
+        /// <summary>Les gestes d'un policier en service envers un joueur proche, ou au volant de la voiture qu'il a touchée.</summary>
+        void ShowControl(string id, string name)
+        {
+            if (!IsPolicing || !client.Players.TryGetValue(id, out RemotePlayer player)) return;
+            const float width = 560f, pad = 18f, gap = 10f, title = 42f, step = Ui.Touch + gap, note = 84f;
+            // La fouille et l'escorte ne concernent qu'une personne recherchée ou déjà arrêtée, et n'existent pas dans l'autre ville.
+            bool isCuffed = player.Body == BodyState.Cuffed, isWanted = client.Town != Town.Youth && player.Wanted > 0, canFrisk = isWanted || client.Town != Town.Youth && isCuffed, canEscort = isWanted && !isCuffed && client.MyDuty.EscortId.Length == 0;
+            RectTransform panel = OpenSide(new Vector2(width, HeaderHeight + 2f * title + 3f * step + note + (canFrisk ? step : 0f) + 8f));
+            controlled = id;
+            float y = HeaderHeight;
+            PaperCard.Shrink(Ui.Label(panel, new Rect(26f, 14f, width - 52f - Ui.Touch, 86f), $"Contrôler {Protocol.FirstName(name)}", Ui.Heading));
+            void Section(string label)
+            {
+                Ui.Label(panel, new Rect(26f, y, width - 52f, title - 4f), label, Ui.Small, Ui.Muted);
+                y += title;
+            }
+            void Line(params (string Label, Color Color, ActionKind Kind, int Number)[] buttons)
+            {
+                float each = (width - 2f * pad - (buttons.Length - 1) * gap) / buttons.Length;
+                for (int i = 0; i < buttons.Length; i++)
+                {
+                    (string label, Color color, ActionKind kind, int number) = buttons[i];
+                    Ui.Button(panel, new Rect(pad + i * (each + gap), y, each, Ui.Touch), label, color, () =>
+                    {
+                        client.Do(kind, id, number);
+                        CloseCard();
+                    }, Ui.Small);
+                }
+                y += step;
+            }
+            Section("Demander ses papiers");
+            Line(("Identité", Ui.Card, ActionKind.AskPaper, (int)PaperKind.Identity), ("Permis", Ui.Card, ActionKind.AskPaper, (int)PaperKind.Licence), ("Carte grise", Ui.Card, ActionKind.AskPaper, (int)PaperKind.CarPapers));
+            Section($"Contravention, {Ui.Money(Core.Online.Duty.FineAmount)}");
+            Line(("Trop vite", Ui.Card, ActionKind.GiveFine, (int)OffenceKind.Speeding), ("Feu grillé", Ui.Card, ActionKind.GiveFine, (int)OffenceKind.RedLight));
+            Line(("Chocs", Ui.Card, ActionKind.GiveFine, (int)OffenceKind.Shocks), ("Sans papiers", Ui.Card, ActionKind.GiveFine, (int)OffenceKind.NoPapers));
+            Ui.Label(panel, new Rect(26f, y, width - 52f, note), $"Sans vrai motif, elle est annulée et compte contre toi. Déjà {client.MyDuty.WrongFines} sur {Core.Online.Duty.MaxWrongFines} aujourd'hui.", Ui.Small, client.MyDuty.WrongFines > 0 ? Ui.Warning : Ui.Muted, TextAnchor.UpperLeft);
+            y += note;
+            if (canFrisk && canEscort) Line(("Fouiller", Ui.Card, ActionKind.FriskPlayer, 0), ("Emmener", Ui.Accent, ActionKind.EscortPlayer, 0));
+            else if (canFrisk) Line(("Fouiller", Ui.Card, ActionKind.FriskPlayer, 0));
         }
 
         /// <summary>Fiche ouverte en touchant un joueur.</summary>
@@ -213,7 +295,7 @@ namespace SimsBabi.Game
             // Un ami qui n'est pas dans cette rue n'a que son prénom.
             bool isHere = client.Players.TryGetValue(id, out RemotePlayer player);
             if (isHere && player.IsNpc) return;
-            bool isWanted = isHere && player.Wanted > 0;
+            bool isWanted = isHere && player.Wanted > 0 && client.Town != Town.Youth, isControlled = isHere && IsPolicing;
             // Dans une maison, on se parle ; dans la rue, la discussion suffit.
             int first = client.IsVisiting ? 1 : 0;
             bool canHear = voice.IsAvailable && voice.HearsAround, isNear = isHere || client.IsVisiting;
@@ -221,7 +303,7 @@ namespace SimsBabi.Game
             bag.Close();
             // Un salut ou une danse, entre joueurs de la même rue.
             int gestures = isHere && !client.IsVisiting ? 1 : 0;
-            RectTransform panel = OpenCard(new Vector2(480f, PlayerHeader + (first + gestures + (isWanted ? 3f : 2f) + (canHear || isNear ? 1f : 0f)) * RowHeight + 8f));
+            RectTransform panel = OpenCard(new Vector2(480f, PlayerHeader + (first + gestures + (isWanted ? 3f : 2f) + (canHear || isNear ? 1f : 0f) + (isControlled && !isWanted ? 1f : 0f)) * RowHeight + 8f));
             Job job = isHere ? Job.Find(player.JobId) : null;
             Ui.Fit(Ui.Label(panel, new Rect(26f, 14f, 340f, isHere ? 50f : 86f), name, Ui.Heading));
             if (isHere) Ui.Label(panel, new Rect(26f, 62f, 340f, 40f), Persona.Find(player.PersonaId).Name, Ui.Small, Ui.Muted);
@@ -266,6 +348,14 @@ namespace SimsBabi.Game
             }
             else if (canHear) AddRow(panel, extra, voice.IsMuted(id) ? "Réentendre sa voix" : "Couper sa voix", Ui.Card, Mute, voice.IsMuted(id) ? "micro" : "micro_coupe", PlayerHeader);
             else if (isNear) AddRow(panel, extra, "Papiers et contrats", Ui.Card, OpenPapers, "papier", PlayerHeader);
+            // Recherché, les deux boutons tiennent sur une ligne : une de plus dépasserait l'écran.
+            if (isControlled && isWanted)
+            {
+                Pair(last + 1, 0, "Arrêter", "police", Ui.Accent, () => { client.Do(ActionKind.Arrest, id); CloseCard(); });
+                Pair(last + 1, 1, "Contrôler", "papier", Ui.Card, () => ShowControl(id, name));
+                return;
+            }
+            if (isControlled) AddRow(panel, extra + (isNear || canHear ? 1 : 0), "Contrôler", Ui.Accent, () => ShowControl(id, name), "police", PlayerHeader);
             if (!isWanted) return;
             Job mine = client.World.Job;
             if (mine != null && mine.IsPolice) Act(last + 1, "Arrêter", Ui.Accent, "police", ActionKind.Arrest);
@@ -289,6 +379,10 @@ namespace SimsBabi.Game
                 });
             }
         }
+
+        /// <summary>Un panneau ouvert prend la place des petites cartes du haut. Sur un écran étroit, les menus de droite aussi.</summary>
+        bool IsCovered => Social.IsOpen || papers.IsOpen || paperCard.IsOpen || roleplay.IsOpen || map.IsOpen || client.IsDeskOpen || fishing.IsBusy || PhoneScreen.IsOut
+            || Ui.Width < 1500f && (bag.IsOpen || Cars.IsOpen || travel.IsOpen || areas.IsOpen || Kiosks.IsOpen);
 
         /// <summary>Le joueur a changé de tête ou de tenue.</summary>
         public void ShowFace(Texture face) => life.ShowFace(face);
@@ -338,6 +432,7 @@ namespace SimsBabi.Game
             write.anchoredPosition = isBeside ? new Vector2(side, life.Bottom) : new Vector2(Ui.Margin, above);
             if (!isBeside) above += Ui.Touch + 12f;
             chat.MoveTo(new Vector2(Ui.Margin, above));
+            chat.Tick();
             voicePill.MoveTo(new Vector2(Ui.Margin, client.IsDriving ? 334f : above + (isChatShown ? ChatBox.Height + 12f : 0f)));
             if (isBusy)
             {
@@ -348,6 +443,11 @@ namespace SimsBabi.Game
             if (paperButton.gameObject.activeSelf != (isFree && !isBusy)) paperButton.gameObject.SetActive(isFree && !isBusy);
             papers.Tick();
             if (!papers.IsOpen || paperCard.IsOpen) paperCard.Tick();
+            if (controlled.Length > 0 && (!IsPolicing || !client.Players.ContainsKey(controlled))) CloseCard();
+            bool isTopTaken = client.Trip != null || client.Offer != null || client.IsChased;
+            Duty.Tick(isFree && client.IsInStreet && !client.IsVisiting && !client.IsDeskOpen && !fishing.IsBusy, canTravel, isTopTaken);
+            help.Tick(canTravel && !Duty.IsShown, card == null && !isTopTaken && !Duty.IsShown && !IsCovered);
+            question.Tick(IsCovered, isTopTaken || Duty.IsShown);
             voicePill.Tick(!client.IsDeskOpen && !fishing.IsBusy);
             if (leaveDock.activeSelf != client.IsVisiting) leaveDock.SetActive(client.IsVisiting);
             if (world != null)

@@ -24,6 +24,12 @@ namespace SimsBabi.Game
         readonly RectTransform panel, ground, goal;
         readonly Text caption;
         readonly GpsMap map;
+        readonly DutyGoal duty;
+
+        /// <summary>Le service indique où aller, et le chemin mène à la chaussée la plus proche.</summary>
+        bool isDuty;
+        MapPoint dutyPlace;
+        Task<MapPoint> dutyPark;
         StreetPlan plan;
         RectTransform car;
         /// <summary>Le chemin le plus court, et son trait dans la voie de droite : c'est lui que la carte montre.</summary>
@@ -53,9 +59,10 @@ namespace SimsBabi.Game
         internal string Chosen => chosen;
         internal Spot ChosenSpot => chosenSpot;
 
-        public Gps(RectTransform parent, OnlineClient client, AreaMenu areas)
+        public Gps(RectTransform parent, OnlineClient client, AreaMenu areas, DutyGoal duty)
         {
             this.client = client;
+            this.duty = duty;
             panel = Ui.Anchored(parent, Vector2.one, new Vector2(-Ui.Margin, Top), new Vector2(Width, Height), Ui.Panel, "GPS");
             Image area = Ui.Box(panel, new Rect(8f, 8f, Width - 16f, Height - Caption - 8f), StreetPlan.Land);
             // Coins arrondis comme ceux du panneau.
@@ -125,7 +132,7 @@ namespace SimsBabi.Game
             plan.TrimPath(state.Place);
 
             string to = FindGoal(here, out MapPoint place, out RoadExit exit);
-            if (client.Trip == null && to == here && StreetMap.Distance(state.Place, place) < ArriveMeters && Mathf.Abs(state.Speed) < 1.2f)
+            if (client.Trip == null && !isDuty && to == here && StreetMap.Distance(state.Place, place) < ArriveMeters && Mathf.Abs(state.Speed) < 1.2f)
             {
                 Choose("", null);
                 to = "";
@@ -156,7 +163,7 @@ namespace SimsBabi.Game
             {
                 route = null;
                 if (Path != null) ShowPath(null, null);
-                caption.text = client.Trip == null ? "Touche pour choisir" : client.World.City.FindPlace(here).Name;
+                caption.text = client.Trip == null && !isDuty ? "Touche pour choisir" : client.World.City.FindPlace(here).Name;
             }
             // Le chemin se calcule à côté, pour ne jamais retenir l'image.
             else if (route != null)
@@ -185,7 +192,7 @@ namespace SimsBabi.Game
             {
                 // On annonce la prochaine commune, comme un panneau, puis la distance jusque-là.
                 int length = IsLeaving ? Path.Length - Roads.BeyondExit : Path.Length;
-                caption.text = $"{(exit != null ? $"Vers {client.World.City.FindPlace(exit.To).Name}" : chosenSpot != null && client.Trip == null ? chosenSpot.Name : "Arrivée")}, {length} m";
+                caption.text = $"{(exit != null ? $"Vers {client.World.City.FindPlace(exit.To).Name}" : chosenSpot != null && client.Trip == null && !isDuty ? chosenSpot.Name : "Arrivée")}, {length} m";
             }
             // Au bout de la route, c'est le nom de la commune voisine qui sert d'arrivée.
             map.Tick(state, hasGoal && exit == null, place, line);
@@ -198,7 +205,7 @@ namespace SimsBabi.Game
             Ui.Clear(ground);
             search = null;
             route = null;
-            arrival = home = null;
+            arrival = home = dutyPark = null;
             isHomeShown = false;
             Path = line = null;
             nextSearch = 0f;
@@ -221,6 +228,33 @@ namespace SimsBabi.Game
             bool isRide = trip != null && trip.TargetCommuneId.Length > 0 && (trip.Phase == TripPhase.Coming || trip.Phase == TripPhase.Waiting || trip.Phase == TripPhase.Riding);
             place = isRide ? trip.Target : default;
             string to = isRide ? trip.TargetCommuneId : trip == null ? chosen : "";
+            // Un choix du joueur passe avant l'appel ; une course aussi.
+            isDuty = false;
+            if (trip == null && chosen.Length == 0 && duty.WayOut is RoadExit hospital)
+            {
+                isDuty = true;
+                way = hospital;
+                place = hospital.Place;
+                return hospital.To;
+            }
+            if (trip == null && chosen.Length == 0 && duty.TryFind(out string called, out MapPoint spot))
+            {
+                if (called == here)
+                {
+                    // Une personne bouge un peu : on ne refait la recherche que si elle s'est vraiment déplacée.
+                    if (dutyPark == null || StreetMap.Distance(spot, dutyPlace) > ArriveMeters)
+                    {
+                        dutyPlace = spot;
+                        dutyPark = Background.Run(() => Roads.Of(here).ParkNear(spot).Place);
+                    }
+                    if (!dutyPark.IsCompleted) return "";
+                    isDuty = true;
+                    place = dutyPark.Result;
+                    return here;
+                }
+                isDuty = true;
+                to = called;
+            }
             if (!isRide && to != here && WoroWoro.StaysHome(client.MyCar.Model)) to = "";
             if (to == here && !isRide)
             {

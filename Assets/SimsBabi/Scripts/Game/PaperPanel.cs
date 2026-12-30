@@ -197,7 +197,7 @@ namespace SimsBabi.Game
             if (HasTarget && section != Section.Papers)
             {
                 // Le formulaire ne dépend pas de ce qui arrive du serveur, sauf d'une amitié ou d'une voiture perdue.
-                Refresh(ref bodyKey, $"{section} {round} {draft.Kind} {CanPropose(DealKind.Loan)} {CanPropose(DealKind.CarRent)}", body, section == Section.Bills ? BuildBillForm : (Action)BuildDealForm);
+                Refresh(ref bodyKey, $"{client.MayWrite} {section} {round} {draft.Kind} {CanPropose(DealKind.Loan)} {CanPropose(DealKind.CarRent)}", body, section == Section.Bills ? BuildBillForm : (Action)BuildDealForm);
                 Refresh(ref sideKey, $"{section} {billAmount} {billReason} {draft.Encode()} {IsBusy} {sentWords} {client.PapersVersion} {MyCar?.Id}", side, section == Section.Bills ? BuildBillSummary : (Action)BuildDealSummary);
             }
             else
@@ -634,6 +634,18 @@ namespace SimsBabi.Game
             return field;
         }
 
+        /// <summary>Un texte tout fait à la place du champ, pour qui ne peut pas écrire. Un reste tapé avant est oublié.</summary>
+        void AddChoice(float y, IReadOnlyList<string> texts, ref string chosen, string invitation, Action<string> onPick)
+        {
+            SetPhrases.Explain();
+            if (!texts.Contains(chosen)) chosen = "";
+            SetPhrases.Stepper(body, new Rect(Pad, y, BodyInside, Ui.Touch), texts, chosen, invitation, text =>
+            {
+                sentWords = "";
+                onPick(text);
+            });
+        }
+
         /// <summary>La somme au clavier, et six montants courants dessous.</summary>
         void AddSum(ref float y, string label, int amount, int[] usual, Action<int> onChange)
         {
@@ -675,7 +687,8 @@ namespace SimsBabi.Game
             float y = 104f;
             AddSum(ref y, "Somme", billAmount, BillSums, value => billAmount = value);
             Ui.Label(body, new Rect(Pad + 4f, y, BodyInside, 40f), "Motif", Ui.Small, Ui.Muted);
-            AddField(y + 42f, isCompact ? "Pour quoi ?" : "Pour quoi ? Réparation, repas…", billReason, Bill.MaxReasonLength, false, text => billReason = text);
+            if (!client.MayWrite) AddChoice(y + 42f, SetTexts.Reasons, ref billReason, "Pour quoi ?", text => billReason = text);
+            else AddField(y + 42f, isCompact ? "Pour quoi ?" : "Pour quoi ? Réparation, repas…", billReason, Bill.MaxReasonLength, false, text => billReason = text);
         }
 
         /// <summary>Colonne du résumé : les phrases, puis le bouton ; gris tant que quelque chose manque, avec la raison.</summary>
@@ -698,7 +711,7 @@ namespace SimsBabi.Game
         {
             string reason = billReason.Trim();
             string problem = billAmount < Bill.MinAmount || billAmount > Bill.MaxAmount ? $"Une facture va de {Ui.Money(Bill.MinAmount)} à {Ui.Money(Bill.MaxAmount)}."
-                : reason.Length == 0 ? "Écris le motif."
+                : reason.Length == 0 ? client.MayWrite ? "Écris le motif." : "Choisis le motif."
                 : client.Bills.Count(bill => bill.IsMine && bill.OtherId == targetId) >= Bill.MaxWaiting ? $"{Target} a déjà {Bill.MaxWaiting} factures de toi en attente." : "";
             string words = (billAmount > 0 ? $"Tu demandes {Ui.Money(billAmount)} à {Target}." : "") + (reason.Length > 0 ? $"\n\nMotif : {reason}" : "")
                 + $"\n\n{Target} peut payer ou refuser. Sans réponse, la facture tombe au bout de {Bill.Days} jours réels.";
@@ -733,6 +746,12 @@ namespace SimsBabi.Game
             y += 6f;
             AddStepper(ref y, "Durée", draft.Length, 1, isLoan ? Deal.MaxMonths : Deal.MaxDays, count => isLoan ? $"{count} mois" : count == 1 ? "1 jour" : $"{count} jours", value => draft.Length = value);
             if (isLoan) AddStepper(ref y, "Intérêt", draft.Interest, 0, Deal.MaxInterest, percent => percent == 0 ? "Aucun" : $"{percent} %", value => draft.Interest = value);
+            else if (draft.Kind == DealKind.Work && !client.MayWrite)
+            {
+                string task = draft.Task;
+                AddChoice(y, SetTexts.Tasks, ref task, "Quelle tâche ?", text => draft.Task = text);
+                draft.Task = task;
+            }
             else if (draft.Kind == DealKind.Work) AddField(y, isCompact ? "Quelle tâche ?" : "Quelle tâche ? Tenir l'étal, livrer…", draft.Task, Deal.MaxTaskLength, false, text => draft.Task = text);
         }
 
@@ -744,7 +763,7 @@ namespace SimsBabi.Game
                 Interest = draft.Kind == DealKind.Loan ? draft.Interest : 0, Task = draft.Kind == DealKind.Work ? draft.Task.Trim() : "",
             };
             string refusal = deal.Refusal();
-            string problem = refusal.Length > 0 ? refusal : deal.Kind == DealKind.Work && deal.Task.Length == 0 ? "Écris la tâche à faire."
+            string problem = refusal.Length > 0 ? refusal : deal.Kind == DealKind.Work && deal.Task.Length == 0 ? client.MayWrite ? "Écris la tâche à faire." : "Choisis la tâche à faire."
                 : client.Deals.Count >= Deal.MaxDeals ? $"Tu as déjà {Deal.MaxDeals} contrats." : "";
             string words = refusal.Length > 0 ? "Remplis le contrat : le résumé s'écrit ici." : $"{Terms(deal)}\n\n{Target} peut signer ou refuser.";
             BuildSummary(DealNames[(int)deal.Kind], words, problem, "Proposer", () => AskNew(ActionKind.ProposeDeal, deal.Encode()));

@@ -121,7 +121,7 @@ namespace SimsBabi.Game
             visitors = Ui.Label(company, new Rect(76f, 0f, 210f, 72f), "", Ui.Body);
             heard = Ui.Box(company, new Rect(48f, 6f, 24f, 24f), Ui.Red, "_rond").gameObject;
             heard.SetActive(false);
-            chat = new ChatBox(live, client, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 312f), "Écris à tes amis…", () => roleplay.Open());
+            chat = new ChatBox(live, client, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 312f), "Écris à tes amis…", () => roleplay.OpenPhrases(), () => roleplay.Open());
             chat.Root.SetActive(false);
             voicePill = new VoicePill(live, voice, new Vector2(1f, 0f), new Vector2(-Ui.Margin - 312f, 148f));
             Ui.MakeClickable(Ui.Box(company, new Rect(0f, -10f, 300f, Ui.Touch), Color.clear), () =>
@@ -486,6 +486,7 @@ namespace SimsBabi.Game
             Show(paperButton.gameObject, !chat.Root.activeSelf && !neighbour.IsOpen && !household.IsOpen);
             visitors.text = company > 1 ? $"{company} amis ici" : "1 ami ici";
             // Les souhaits se déplient au même endroit.
+            chat.Tick();
             if (chat.Root.activeSelf && (company == 0 || wishes.IsOpen)) chat.Root.SetActive(false);
             // Sans personne pour lire ou entendre, il n'y a rien à jouer.
             if (roleplay.IsOpen && company == 0) roleplay.Close();

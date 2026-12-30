@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using SimsBabi.Core;
 using SimsBabi.Core.Online;
 using UnityEngine;
 
@@ -24,12 +25,13 @@ namespace SimsBabi.Game
         Transform body;
         Light lamp;
         AudioSource horn;
-        /// <summary>Rampe et sirène, ou null si ce n'est pas la police.</summary>
+        /// <summary>Rampe et sirène, ou null si ce n'est ni la police ni une ambulance.</summary>
         SirenView siren;
         string shownModel = "";
         int shownColor = -1;
         float lean, pitch, lastHeading, lastSpeed, rolled, steer;
         bool isBraking;
+        bool HasSiren => Car.Model.IsPolice || Car.Model == CarModel.Ambulance;
 
         public RemoteCar Car { get; private set; }
         public CarState State { get; private set; }
@@ -74,8 +76,8 @@ namespace SimsBabi.Game
                     body = model.transform;
                     shownColor = -1;
                     FindParts(body);
-                    siren = Car.Model.IsPolice ? new GameObject("Sirène").AddComponent<SirenView>() : null;
-                    if (siren != null) siren.Initialize(body, shapes);
+                    siren = HasSiren ? new GameObject("Sirène").AddComponent<SirenView>() : null;
+                    if (siren != null) siren.Initialize(body, shapes, Car.Model == CarModel.Ambulance);
                     ShowColor();
                 }).transform;
                 return;
@@ -86,11 +88,11 @@ namespace SimsBabi.Game
         void ShowColor()
         {
             if (Car.Color == shownColor) return;
-            // La couleur d'une voiture de police ne dit que l'état de sa sirène.
-            bool isPainted = shownColor >= 0 && Car.Model.IsPolice;
+            // La couleur d'une voiture de police ou d'une ambulance ne dit que l'état de sa sirène.
+            bool isPainted = shownColor >= 0 && HasSiren;
             shownColor = Car.Color;
             if (isPainted) return;
-            // Un taxi, un gbaka et un woro-woro gardent la livrée de leur modèle.
+            // Un taxi, un gbaka, un woro-woro et une ambulance gardent la livrée de leur modèle.
             Paint(Car.Model.IsPolice ? Color.white : Car.Model.IsPassing || Car.Model.IsWork ? (Color?)null : CarMenu.PaintOf(Car.Model, Car.Color));
         }
 
@@ -178,7 +180,7 @@ namespace SimsBabi.Game
             body.localRotation = Quaternion.Euler(pitch * PitchDegrees, 0f, roll) * Quaternion.Euler(0f, 180f, 0f);
 
             TurnWheels(turning, seconds, ease);
-            if (siren != null) siren.Tick(Car.IsChasing);
+            if (siren != null) siren.Tick(Car.Color == RemoteCar.SirenOn);
             bool brakes = pushing < BrakingRate || isBraking && pushing < 0f;
             if (brakes != isBraking && tail != null) Tint(tail, brakes ? TailOn : TailOff);
             isBraking = brakes;
