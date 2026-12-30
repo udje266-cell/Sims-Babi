@@ -8,12 +8,11 @@ namespace SimsBabi.Game
     /// <summary>Le quartier dans le téléphone : les nouvelles des voisins, puis où chacun se trouve en ce moment.</summary>
     public sealed partial class PhoneScreen
     {
-        static readonly Color QuarterColor = new Color(0.66f, 0.32f, 0.3f);
         const float NewsHeight = 142f;
 
         void ShowQuarter()
         {
-            Head("Quartier", QuarterColor);
+            Head("Quartier");
             Quarter quarter = world.Quarter;
             if (quarter.Unread > 0) client.Do(ActionKind.ReadNews);
             IReadOnlyList<QuarterNews> news = quarter.News;

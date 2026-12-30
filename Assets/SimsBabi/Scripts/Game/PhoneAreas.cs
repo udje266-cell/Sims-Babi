@@ -20,7 +20,7 @@ namespace SimsBabi.Game
 
         void ShowAreas()
         {
-            Head("Par adresse", EstateColor);
+            Head("Par adresse");
             float y = TitleHeight;
             IReadOnlyList<Commune> communes = world.City.Communes;
             void Turn(float x, string label, int step) => Ui.Button(page, new Rect(x, y, Ui.Touch, Ui.Touch), label, Ui.Card, () =>
@@ -41,7 +41,7 @@ namespace SimsBabi.Game
                 if (area.Parent == areaCommune && !area.IsCenter) areas.Add(area);
             areas.Sort((a, b) => a.IsEstate != b.IsEstate ? b.IsEstate.CompareTo(a.IsEstate) : string.CompareOrdinal(a.Name, b.Name));
             const float row = 150f;
-            RectTransform list = Ui.Scroll(page, new Rect(0f, y, Inside, Height - 2f * Edge - StatusHeight - y - 8f), new Vector2(Inside, areas.Count * row));
+            RectTransform list = Ui.Scroll(page, new Rect(0f, y, Inside, Height - 2f * Edge - StatusHeight - y - 18f), new Vector2(Inside, areas.Count * row));
             for (int i = 0; i < areas.Count; i++)
             {
                 Area area = areas[i];
@@ -86,7 +86,7 @@ namespace SimsBabi.Game
 
         void ShowLots()
         {
-            Head(shownArea.Name, EstateColor);
+            Head(shownArea.Name);
             AreaSales sale = client.SalesOf(shownArea.Id);
             if (sale == null)
             {
@@ -113,7 +113,7 @@ namespace SimsBabi.Game
             }
             List<Lot> lots = sale.Free.FindAll(lot => lot.IsLand == IsLand);
             const float row = 104f;
-            RectTransform list = Ui.Scroll(page, new Rect(0f, y, Inside, Height - 2f * Edge - StatusHeight - y - 8f), new Vector2(Inside, lots.Count * row));
+            RectTransform list = Ui.Scroll(page, new Rect(0f, y, Inside, Height - 2f * Edge - StatusHeight - y - 18f), new Vector2(Inside, lots.Count * row));
             for (int i = 0; i < lots.Count; i++)
             {
                 Lot lot = lots[i];
@@ -133,7 +133,7 @@ namespace SimsBabi.Game
         /// <summary>Un terrain se vend avec le plan de la maison que l'on y mettra.</summary>
         void ShowHousePlans()
         {
-            Head("Que construire ?", EstateColor);
+            Head("Que construire ?");
             Ui.Label(page, new Rect(Pad + 6f, TitleHeight, Column - 12f, 64f), OfferPlace, Ui.Small, Ui.Muted);
             const float row = 140f, photoWidth = 180f;
             float y = TitleHeight + 70f;

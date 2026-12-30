@@ -80,6 +80,7 @@ namespace SimsBabi.Game
             voicePill = new VoicePill(root, voice, Vector2.zero, new Vector2(Ui.Margin, AboveCard), () => isWriting = !isWriting);
 
             RectTransform dock = Ui.Dock(root, 1f, -Ui.Margin, 4);
+            dock.gameObject.AddComponent<UnderPhone>();
             freeDock = dock.gameObject;
             Ui.DockButton(dock, 0, "Rentrer", "maison", () => client.Do(ActionKind.GoHome));
             Transform button = Ui.DockButton(dock, 1, "Social", "groupe", () =>

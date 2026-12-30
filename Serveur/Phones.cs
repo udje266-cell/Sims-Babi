@@ -189,7 +189,7 @@ namespace SimsBabi.Server
         void AskMoney(Player player, string id, int amount)
         {
             Account friend = FriendWithPhone(player, id);
-            if (friend == null || amount <= 0 || !IsCalm(player) || !player.Account.World.Phone.UseApp()) return;
+            if (friend == null || amount <= 0 || !player.Account.World.Phone.IsSmart || !IsCalm(player) || !player.Account.World.Phone.UseApp()) return;
             Deliver(player, friend, $"Tu peux m'envoyer {Francs.Of(amount)} sur La Vague ?", amount);
         }
 
@@ -343,12 +343,15 @@ namespace SimsBabi.Server
 
         // ---------------------------------------------------------------- La Vague entre amis
 
+        /// <summary>Un téléphone à touches n'a que les appels et les messages. Dépôt et retrait se font en agence.</summary>
+        const string NeedsSmart = "Il faut un téléphone à applications";
+
         void SendMoney(Player player, string id, int amount)
         {
             Account friend = FriendWithPhone(player, id), me = player.Account;
             if (friend == null) return;
             Wave wave = me.World.Wave;
-            string problem = wave.WhyCannotSend(amount);
+            string problem = me.World.Phone.IsSmart ? wave.WhyCannotSend(amount) : NeedsSmart;
             if (problem == null && wave.IsRepeat(id, amount)) problem = "Cet envoi vient de partir";
             if (problem != null)
             {

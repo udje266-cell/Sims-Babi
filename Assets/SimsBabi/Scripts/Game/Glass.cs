@@ -29,6 +29,18 @@ namespace SimsBabi.Game
             Shape(newRadius, line, newEdge);
         }
 
+        Color sheen;
+        bool isMetal;
+
+        /// <summary>Coque de téléphone : claire sur deux coins, sombre sur les deux autres.</summary>
+        public void ShapeMetal(float newRadius, Color light, Color dark)
+        {
+            isMetal = true;
+            color = light;
+            sheen = dark;
+            ShapeFlat(newRadius, light, true);
+        }
+
         /// <param name="newRadius">Arrondi des coins, réduit s'il dépasse la moitié du panneau.</param>
         public void Shape(float newRadius, float newLine, Color newEdge)
         {
@@ -48,8 +60,8 @@ namespace SimsBabi.Game
             var rings = new List<int>();
             var outside = new Color(edge.r, edge.g, edge.b, 0f);
             rings.Add(AddRing(helper, rect, corner, 0f, outside, false));
-            rings.Add(AddRing(helper, rect, corner, Soft, edge, false));
-            rings.Add(AddRing(helper, rect, corner, line, edge, false));
+            rings.Add(AddRing(helper, rect, corner, Soft, edge, isMetal));
+            rings.Add(AddRing(helper, rect, corner, line, edge, isMetal));
             rings.Add(AddRing(helper, rect, corner, line + Soft, color, true));
             int count = 4 * (CornerSteps + 1);
             for (int r = 1; r < rings.Count; r++)
@@ -61,7 +73,7 @@ namespace SimsBabi.Game
                 }
 
             int center = helper.currentVertCount;
-            helper.AddVert(rect.center, Shade(rect, rect.center.y), Vector2.zero);
+            helper.AddVert(rect.center, Shade(rect, rect.center), Vector2.zero);
             int inside = rings[rings.Count - 1];
             for (int i = 0; i < count; i++) helper.AddTriangle(center, inside + i, inside + (i + 1) % count);
         }
@@ -78,7 +90,7 @@ namespace SimsBabi.Game
                 {
                     float angle = (side + i / (float)CornerSteps) * Mathf.PI / 2f;
                     Vector2 point = middle + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * r;
-                    helper.AddVert(point, isShaded ? Shade(rect, point.y) : tint, Vector2.zero);
+                    helper.AddVert(point, isShaded ? Shade(rect, point) : tint, Vector2.zero);
                 }
             }
             return first;
@@ -99,10 +111,15 @@ namespace SimsBabi.Game
             }
         }
 
-        Color Shade(Rect rect, float y)
+        Color Shade(Rect rect, Vector2 point)
         {
+            if (isMetal)
+            {
+                float across = (point.x - rect.xMin) / rect.width, up = (point.y - rect.yMin) / rect.height;
+                return Color.Lerp(sheen, color, Mathf.Abs(across + up - 1f));
+            }
             if (isFlat) return color;
-            float light = Mathf.Lerp(DarkBottom, LightTop, (y - rect.yMin) / rect.height);
+            float light = Mathf.Lerp(DarkBottom, LightTop, (point.y - rect.yMin) / rect.height);
             return new Color(Mathf.Clamp01(color.r * light), Mathf.Clamp01(color.g * light), Mathf.Clamp01(color.b * light), color.a);
         }
     }

@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 39;
+        public const int Version = 40;
         /// <summary>Code public d'un joueur : six signes sans voyelle ni signe qui se confond avec un autre, écrits « BABI-7K3M9Q ».</summary>
         public const string CodePrefix = "BABI-", CodeSigns = "23456789BCDFGHJKMNPQRSTVWXZ";
         public const int CodeLength = 6;
@@ -380,7 +380,7 @@ namespace SimsBabi.Core.Online
         Profile,
         /// <summary>Demandes d'amitié reçues, envoyées, puis acceptées par d'autres : trois listes de PlayerNote.</summary>
         Requests,
-        /// <summary>Visage et lieu de chaque ami, pour l'écran social.</summary>
+        /// <summary>Visage, lieu et dernier message de chaque ami, pour l'écran social et le téléphone.</summary>
         FriendDetails }
 
     public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
@@ -492,13 +492,19 @@ namespace SimsBabi.Core.Online
         public bool HasPhone => OperatorId.Length > 0;
     }
 
-    /// <summary>Ce que l'écran social montre d'un ami en plus de la liste. Envoyé seulement quand l'écran est ouvert.</summary>
+    /// <summary>Ce que l'écran social et le téléphone montrent d'un ami en plus de la liste. Envoyé seulement quand l'un d'eux est ouvert.</summary>
     public sealed class FriendDetail
     {
+        /// <summary>Longueur gardée du dernier message : de quoi remplir une ligne.</summary>
+        public const int PreviewLength = 60;
+
         public PlayerLook Look;
 
         /// <summary>Commune ou quartier ; vide si l'ami ne le montre pas ou n'est pas là.</summary>
         public string Place = "";
+
+        /// <summary>Dernier message échangé, pour le téléphone ; null s'il n'y en a pas.</summary>
+        public PrivateMessage Last;
     }
 
     /// <summary>Réponse à une recherche ; More = il y en a d'autres, à préciser.</summary>

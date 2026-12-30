@@ -26,7 +26,7 @@ namespace SimsBabi.Game
 
         void ShowMansions()
         {
-            Head("Maisons de luxe", EstateColor);
+            Head("Maisons de luxe");
             float y = TitleHeight;
             Mansion next = world.NextMansion;
             if (next != null)
@@ -41,7 +41,7 @@ namespace SimsBabi.Game
             }
 
             const float row = 140f, photoWidth = 180f;
-            RectTransform list = Ui.Scroll(page, new Rect(0f, y, Inside, Height - 2f * Edge - StatusHeight - y - 8f), new Vector2(Inside, Mansions.All.Count * row));
+            RectTransform list = Ui.Scroll(page, new Rect(0f, y, Inside, Height - 2f * Edge - StatusHeight - y - 18f), new Vector2(Inside, Mansions.All.Count * row));
             for (int i = 0; i < Mansions.All.Count; i++)
             {
                 Mansion mansion = Mansions.All[i];
@@ -61,7 +61,7 @@ namespace SimsBabi.Game
                 Ui.Label(card.transform, new Rect(left, 6f, width, 40f), Mansions.Label(mansion.Type, mansion.Parts), Ui.Body, isOpen ? Color.white : Ui.Muted);
                 Ui.Label(card.transform, new Rect(left, 44f, width, 34f), commune.Name, Ui.Small, Ui.Muted);
                 ShowEquipment(card.transform, left + width - 4f, 48f, mansion.Parts);
-                Ui.Label(card.transform, new Rect(left, 86f, width, 38f), "Dès " + Ui.Money(mansion.Price), Ui.Small, !isOpen ? Ui.Muted : mansion.Price <= world.BuyingBudget ? Ui.Gain : Ui.Warning);
+                Ui.Fit(Ui.Label(card.transform, new Rect(left, 86f, width, 38f), "Dès " + Ui.Money(mansion.Price), Ui.Small, !isOpen ? Ui.Muted : mansion.Price <= world.BuyingBudget ? Ui.Gain : Ui.Warning));
             }
         }
 
@@ -79,7 +79,7 @@ namespace SimsBabi.Game
         void ShowMansion()
         {
             Mansion mansion = Mansions.Find(offer.Commune, offer.Type);
-            Head(offer.Commune.Name, EstateColor);
+            Head(offer.Commune.Name);
             float y = TitleHeight, photo = 180f;
             Ui.Picture(page, new Rect(Pad, y, Column, photo), Mansions.PhotoOf(mansion));
             y += photo + 6f;
@@ -111,13 +111,13 @@ namespace SimsBabi.Game
 
         void ShowExtensions()
         {
-            Head("Agrandir", EstateColor);
+            Head("Agrandir");
             float y = TitleHeight;
             Ui.Label(page, new Rect(Pad + 6f, y, Column - 12f, 40f), world.Extension != HomeParts.None ? ExtensionState : "Tu restes chez toi", Ui.Small,
                 world.Extension != HomeParts.None ? Ui.GoldEdge : Ui.Muted);
             y += 48f;
             const float row = 142f;
-            RectTransform list = Ui.Scroll(page, new Rect(0f, y, Inside, Height - 2f * Edge - StatusHeight - y - 8f), new Vector2(Inside, Mansions.Extensions.Count * row));
+            RectTransform list = Ui.Scroll(page, new Rect(0f, y, Inside, Height - 2f * Edge - StatusHeight - y - 18f), new Vector2(Inside, Mansions.Extensions.Count * row));
             for (int i = 0; i < Mansions.Extensions.Count; i++)
             {
                 ExtensionOffer extension = Mansions.Extensions[i];

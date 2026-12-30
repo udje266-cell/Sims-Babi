@@ -122,6 +122,7 @@ namespace SimsBabi.Game
             bill = Ui.Label(due, new Rect(24f, 0f, 326f, 54f), "", Ui.Small);
 
             RectTransform clock = Ui.Capsule(parent, Vector2.one, new Vector2(-Ui.Margin, -16f), new Vector2(ClockWidth, Height), "Heure");
+            clock.gameObject.AddComponent<UnderPhone>();
             sky = Ui.Icon(clock, new Rect(20f, 11f, 42f, 42f), "soleil");
             time = Ui.Label(clock, new Rect(74f, 0f, 110f, Height), "", Ui.Heading);
             day = Ui.Label(clock, new Rect(ClockWidth - 88f, 0f, 66f, Height), "", Ui.Small, Ui.Muted, TextAnchor.MiddleRight);

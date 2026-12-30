@@ -27,6 +27,7 @@ namespace SimsBabi.Game
             saved = Ui.Label(cash, new Rect(0f, 0f, 300f, Height), "", Ui.Body);
 
             where = Ui.Capsule(parent, Vector2.one, new Vector2(-Ui.Margin, -16f), new Vector2(500f, Height), "Lieu et heure");
+            where.gameObject.AddComponent<UnderPhone>();
             Ui.Icon(where, new Rect(Gap, 18f, Side, Side), "carte", Ui.Accent);
             place = Ui.Label(where, new Rect(Gap + Side + 12f, 0f, Longest, Height), "", Ui.Body);
             skyIcon = Ui.Icon(where, new Rect(0f, 18f, Side, Side), "soleil");

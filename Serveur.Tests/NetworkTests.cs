@@ -82,6 +82,7 @@ namespace SimsBabi.Server.Tests
                 friend.Friends.Add(id);
                 store.Save(friend);
                 me.Friends.Add(friend.Id);
+                me.Talks[friend.Id] = new System.Collections.Generic.List<PrivateMessage> { new PrivateMessage { Text = new string('e', Protocol.MaxChatLength), At = i } };
             }
             store.Save(me);
             Start();
@@ -89,7 +90,7 @@ namespace SimsBabi.Server.Tests
             Until(() => phone.Friends.Count == count, "liste d'amis", phone);
             phone.Do(ActionKind.SeeFriends);
             Until(() => phone.DetailsVersion > 0, "écran social", phone);
-            foreach (Friend friend in phone.Friends) Assert.That(phone.DetailOf(friend.Id), Is.Not.Null);
+            foreach (Friend friend in phone.Friends) Assert.That(phone.DetailOf(friend.Id).Last.Text, Has.Length.EqualTo(FriendDetail.PreviewLength));
             Assert.That(phone.IsConnected);
         }
 

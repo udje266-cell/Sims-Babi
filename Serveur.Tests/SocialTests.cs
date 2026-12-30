@@ -498,7 +498,9 @@ namespace SimsBabi.Server.Tests
             for (int count = packet.Int(); count > 0; count--)
             {
                 string id = packet.Text();
-                details.Add(id, new FriendDetail { Look = packet.Look(), Place = packet.Text() });
+                var detail = new FriendDetail { Look = packet.Look(), Place = packet.Text() };
+                if (packet.Byte() == 1) detail.Last = packet.Message();
+                details.Add(id, detail);
             }
             return details;
         }
@@ -520,6 +522,22 @@ namespace SimsBabi.Server.Tests
             Assert.That(Details(aya)[koffi.Id].Place, Is.Empty, "caché, il ne se trahit pas par son lieu");
             Do(koffi, ActionKind.Block, aya.Id);
             Assert.That(Details(aya), Is.Empty);
+        }
+
+        [Test]
+        public void Phone_ShowsTheLastMessage_CutToOneLine()
+        {
+            Phone aya = Join("Aya"), koffi = Join("Koffi"), awa = Join("Awa");
+            Befriend(aya, koffi);
+            Befriend(aya, awa);
+            string longText = new string('a', Protocol.MaxChatLength);
+            Account me = aya.Player.Account;
+            me.Talks[koffi.Id] = new System.Collections.Generic.List<PrivateMessage> { new PrivateMessage { Text = "Tu es où ?", IsMine = true, At = 1 }, new PrivateMessage { Text = longText, At = 2 } };
+            Dictionary<string, FriendDetail> seen = Details(aya);
+            Assert.That(seen[koffi.Id].Last.Text, Is.EqualTo(longText[..FriendDetail.PreviewLength]));
+            Assert.That(seen[koffi.Id].Last.IsMine, Is.False);
+            Assert.That(seen[awa.Id].Last, Is.Null, "jamais écrit à Awa");
+            Assert.That(me.Talks[koffi.Id][1].Text, Is.EqualTo(longText), "la conversation reste entière");
         }
 
         [Test]

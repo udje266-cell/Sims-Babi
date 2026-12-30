@@ -59,7 +59,7 @@ namespace SimsBabi.Core
         public string Id, Name, Description;
         public int Price;
 
-        /// <summary>Faux pour un téléphone à touches : appels, messages et La Vague, mais pas d'applications internet.</summary>
+        /// <summary>Faux pour un téléphone à touches : appels et messages, ni La Vague ni applications.</summary>
         public bool IsSmart;
 
         /// <summary>Barres gagnées quand le réseau est faible.</summary>
@@ -67,7 +67,7 @@ namespace SimsBabi.Core
 
         public static readonly IReadOnlyList<Handset> All = new[]
         {
-            new Handset { Id = "brique", Name = "La Brique", Description = "Appels, messages, La Vague", Price = 10000 },
+            new Handset { Id = "brique", Name = "La Brique", Description = "Appels et messages", Price = 10000 },
             new Handset { Id = "occasion", Name = "Presque Neuf", Description = "Smartphone d'occasion", Price = 45000, IsSmart = true },
             new Handset { Id = "neuf", Name = "Galère Zéro", Description = "Smartphone neuf, capte mieux", Price = 150000, IsSmart = true, ExtraSignal = 1 },
         };

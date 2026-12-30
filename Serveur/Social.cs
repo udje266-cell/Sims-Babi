@@ -204,6 +204,11 @@ namespace SimsBabi.Server
             {
                 Account other = store.Find(id);
                 packet.Add(id).Add(other.Look).Add(PlaceFor(me, other));
+                PrivateMessage last = me.Talks.GetValueOrDefault(id)?.LastOrDefault();
+                packet.Add((byte)(last != null ? 1 : 0));
+                if (last == null) continue;
+                string text = last.Text.Length > FriendDetail.PreviewLength ? last.Text[..FriendDetail.PreviewLength] : last.Text;
+                packet.Add(new PrivateMessage { IsMine = last.IsMine, Text = text, At = last.At, Amount = last.Amount });
             }
             player.Send(packet);
         }

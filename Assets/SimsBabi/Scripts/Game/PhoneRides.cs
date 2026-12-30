@@ -40,7 +40,7 @@ namespace SimsBabi.Game
         void ShowRides()
         {
             app = Service.UriGo;
-            Head("UriGo", RideColor);
+            Head("UriGo");
             float y = ShowTripTabs("Conduire");
             if (isDriverTab) ShowDriving(y);
             else if (Ride != null) ShowMyTrip(y);
@@ -92,7 +92,7 @@ namespace SimsBabi.Game
             int Steps(Commune commune) => Roads.Between(client.StreetCommuneId, commune.Id).Count;
             // Chez soi d'abord, puis du plus près au plus loin.
             places.Sort((a, b) => a == world.Commune ? -1 : b == world.Commune ? 1 : Steps(a) != Steps(b) ? Steps(a).CompareTo(Steps(b)) : string.CompareOrdinal(a.Name, b.Name));
-            RectTransform list = Ui.Scroll(page, new Rect(0f, y, Inside, Height - 2f * Edge - StatusHeight - y - 8f), new Vector2(Inside, places.Count * Row));
+            RectTransform list = Ui.Scroll(page, new Rect(0f, y, Inside, Height - 2f * Edge - StatusHeight - y - 18f), new Vector2(Inside, places.Count * Row));
             for (int i = 0; i < places.Count; i++)
             {
                 Commune commune = places[i];
@@ -115,7 +115,7 @@ namespace SimsBabi.Game
                 Back();
                 return;
             }
-            Head(world.HasHome && rideTo == world.Commune ? "Chez moi" : rideTo.Name, RideColor);
+            Head(world.HasHome && rideTo == world.Commune ? "Chez moi" : rideTo.Name);
             int steps = Roads.Between(client.StreetCommuneId, rideTo.Id).Count;
             int toll = Roads.Toll(client.StreetCommuneId, rideTo.Id);
             float hour = world.Clock.HourOfDay, half = (Column - 10f) / 2f, y = TitleHeight + 4f;
@@ -128,7 +128,7 @@ namespace SimsBabi.Game
                     wantsComfort = isComfort;
                     Draw();
                 });
-                Color ink = isChosen ? Ui.Ink : Color.white;
+                Color ink = Color.white;
                 Ui.Icon(box.transform, new Rect(half / 2f - 24f, 12f, 48f, 48f), isComfort ? "etoile" : "voiture", ink);
                 Ui.Label(box.transform, new Rect(0f, 62f, half, 40f), label, Ui.Small, ink, TextAnchor.MiddleCenter);
                 Ui.Label(box.transform, new Rect(0f, 100f, half, 42f), Ui.Money(price), Ui.Body, ink, TextAnchor.MiddleCenter);

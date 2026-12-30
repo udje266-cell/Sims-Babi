@@ -22,14 +22,14 @@ namespace SimsBabi.Game
 
         void ShowMotor()
         {
-            Head("UriMotor", MotorColor);
+            Head("UriMotor");
             const float height = 134f, wide = 178f;
             RectTransform list = List(4f, CarModel.Prestige.Length * height);
             for (int i = 0; i < CarModel.Prestige.Length; i++)
             {
                 CarModel model = CarModel.Prestige[i];
                 Fleet.Vehicle about = Fleet.Vehicles[model.Id];
-                Image row = Ui.Box(list, new Rect(0f, i * height, Inside, height - 8f), Ui.Card);
+                Image row = Ui.Box(list, new Rect(Pad, i * height, Column, height - 8f), Ui.Card);
                 Ui.MakeClickable(row, () =>
                 {
                     luxury = model;
@@ -37,9 +37,9 @@ namespace SimsBabi.Game
                     Go(ShowLuxury);
                 });
                 Photo(row.transform, new Rect(6f, 7f, wide, 112f), cars.Small(model.Id));
-                float left = wide + 14f, column = Inside - left - 10f;
+                float left = wide + 14f, column = Column - left - 10f;
                 Ui.Label(row.transform, new Rect(left, 4f, column, 34f), about.Brand, Ui.Small, Ui.Muted);
-                Ui.Label(row.transform, new Rect(left, 36f, column, 42f), about.Name, Ui.Body);
+                Ui.Fit(Ui.Label(row.transform, new Rect(left, 36f, column, 42f), about.Name, Ui.Body));
                 bool isMine = world.Garage.Car == model;
                 Ui.Label(row.transform, new Rect(left, 80f, column, 38f), isMine ? world.Garage.IsRented ? "Louée" : "À toi" : Ui.Money(model.Price), Ui.Small, isMine ? Ui.Gain : Ui.GoldEdge);
             }
@@ -48,7 +48,7 @@ namespace SimsBabi.Game
         void ShowLuxury()
         {
             Fleet.Vehicle about = Fleet.Vehicles[luxury.Id];
-            Head(about.Brand, MotorColor);
+            Head(about.Brand);
             float y = TitleHeight;
             Photo(page, new Rect(Pad, y, Column, 206f), cars.Large(luxury.Id, luxuryColor));
             y += 206f;
@@ -93,9 +93,9 @@ namespace SimsBabi.Game
         string LuxuryLabel => $"{Fleet.Vehicles[luxury.Id].Name}, {Fleet.Vehicles[luxury.Id].Colors[luxuryColor].Name.ToLowerInvariant()}";
 
         void ShowLuxurySale() => Confirm("Acheter cette voiture ?", LuxuryLabel, luxury.Price, "Elle se paie en une fois. Elle t'attend ensuite dans la rue, avec un demi-plein.", "Acheter",
-            () => client.Do(ActionKind.BuyCar, luxury.Id, CarLoan.Encode(luxuryColor, false, 0, 0)), MotorColor, ShowMotor);
+            () => client.Do(ActionKind.BuyCar, luxury.Id, CarLoan.Encode(luxuryColor, false, 0, 0)), ShowMotor);
 
         void ShowLuxuryRent() => Confirm("Louer cette voiture ?", LuxuryLabel, luxury.RentPrice, "Pour une journée de jeu, soit une heure. L'essence est à ta charge.", "Louer",
-            () => client.Do(ActionKind.RentCar, luxury.Id, luxuryColor), MotorColor, ShowMotor);
+            () => client.Do(ActionKind.RentCar, luxury.Id, luxuryColor), ShowMotor);
     }
 }

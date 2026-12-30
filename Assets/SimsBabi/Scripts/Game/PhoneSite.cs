@@ -38,7 +38,7 @@ namespace SimsBabi.Game
                 Back();
                 return;
             }
-            Head("Mon chantier", EstateColor);
+            Head("Mon chantier");
             float y = TitleHeight;
             BuildStage done = world.SiteStage;
             Ui.Picture(page, new Rect(Pad, y, Column, 214f), done == BuildStage.Finished ? PhotoOf(world.SiteHousing, false) : $"chantier_{(int)done}");

@@ -22,15 +22,37 @@ namespace SimsBabi.Game
         /// <summary>Bleu quand tout va, ambre à surveiller, rouge quand c'est urgent.</summary>
         public static Color Level(float value) => value >= 50f ? Blue : value >= 25f ? Amber : Red;
 
-        public static bool Covers(Transform place) => place != null && place.GetComponentInParent<Daylight>(true) != null;
+        /// <summary>L'écran vert de La Brique : tout y devient deux teintes de vert.</summary>
+        public bool IsGreenScreen;
+        static readonly Color Lit = new Color(0.91f, 0.945f, 0.847f), Unlit = new Color(0.08f, 0.13f, 0.12f), GreenCard = new Color(0.8f, 0.85f, 0.72f);
+
+        static Color Tint(Daylight skin, Color color)
+        {
+            if (!skin.IsGreenScreen) return color;
+            float light = color.r * 0.3f + color.g * 0.6f + color.b * 0.1f;
+            Color green = Color.Lerp(Unlit, Lit, Mathf.InverseLerp(0.36f, 0.93f, light));
+            green.a = color.a;
+            return green;
+        }
+
+        static Daylight Of(Transform place) => place != null ? place.GetComponentInParent<Daylight>(true) : null;
+
+        public static bool Covers(Transform place) => Of(place) != null;
 
         /// <summary>Couleur d'un fond, d'un bouton ou d'une jauge posés dans parent.</summary>
         public static Color Surface(Transform parent, Color color)
         {
-            if (color.a <= 0f || !Covers(parent)) return color;
+            Daylight skin = color.a > 0f ? Of(parent) : null;
+            if (skin == null) return color;
+            Color clear = SurfaceOf(parent, color);
+            return skin.IsGreenScreen && clear == Card ? GreenCard : Tint(skin, clear);
+        }
+
+        static Color SurfaceOf(Transform parent, Color color)
+        {
             if (color == Ui.Panel) return Panel;
             if (color == Ui.Window) return Window;
-            if (color == Ui.Accent) return Blue;
+            if (color == Ui.Accent || color == Ui.Selected) return Blue;
             if (color == Ui.Red) return Red;
             if (color == Ui.GoldEdge) return Blue;
             if (color == Ui.Gold) return DarkGold;
@@ -45,11 +67,16 @@ namespace SimsBabi.Game
         /// <summary>Couleur d'un texte ou d'une icône posés dans parent.</summary>
         public static Color Writing(Transform parent, Color color)
         {
-            if (color.a <= 0f || !Covers(parent)) return color;
+            Daylight skin = color.a > 0f ? Of(parent) : null;
+            return skin == null ? color : Tint(skin, WritingOf(parent, color));
+        }
+
+        static Color WritingOf(Transform parent, Color color)
+        {
             bool isDark = IsDark(parent);
             if (color == Color.white || color == Ui.Ink) return isDark ? Color.white : Ink;
             if (isDark) return color;
-            return color == Ui.Muted ? Muted : color == Ui.Disabled ? Track : Surface(parent, color);
+            return color == Ui.Muted ? Muted : color == Ui.Disabled ? Track : SurfaceOf(parent, color);
         }
 
         /// <summary>Le fond le plus proche est foncé ; posé à même le jeu, un texte reste blanc.</summary>

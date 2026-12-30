@@ -23,7 +23,7 @@ namespace SimsBabi.Game
         void ShowMeals()
         {
             app = Service.UriDeliver;
-            Head("UriDeliver", MealColor);
+            Head("UriDeliver");
             float y = ShowTripTabs("Livrer");
             if (isDriverTab) ShowDriving(y);
             else if (Ride != null) ShowMyTrip(y);
@@ -78,7 +78,7 @@ namespace SimsBabi.Game
             }
             var near = new List<Kitchen>(found);
             near.Sort((a, b) => StreetMap.Distance(a.Stop, place).CompareTo(StreetMap.Distance(b.Stop, place)));
-            RectTransform list = Ui.Scroll(page, new Rect(0f, y, Inside, Height - 2f * Edge - StatusHeight - y - 8f), new Vector2(Inside, near.Count * Row));
+            RectTransform list = Ui.Scroll(page, new Rect(0f, y, Inside, Height - 2f * Edge - StatusHeight - y - 18f), new Vector2(Inside, near.Count * Row));
             for (int i = 0; i < near.Count; i++)
             {
                 Kitchen kitchen = near[i];
@@ -101,7 +101,7 @@ namespace SimsBabi.Game
                 Back();
                 return;
             }
-            Head(kitchen.Name, MealColor);
+            Head(kitchen.Name);
             const float cell = 98f, side = (Column - 10f) / 2f;
             int index = 0;
             foreach (Dish each in kitchen.Menu)
@@ -114,7 +114,7 @@ namespace SimsBabi.Game
                     if (!basket.Remove(dish) && basket.Count < Kitchen.MaxDishes) basket.Add(dish);
                     Draw();
                 });
-                Color ink = isChosen ? Ui.Ink : Color.white;
+                Color ink = Color.white;
                 Ui.Label(box.transform, new Rect(16f, 8f, side - 24f, 44f), dish.Name, Ui.Small, ink);
                 Ui.Label(box.transform, new Rect(16f, 50f, side - 24f, 40f), Ui.Money(dish.Price), Ui.Small, isChosen ? Ui.Ink : Ui.GoldEdge);
                 index++;

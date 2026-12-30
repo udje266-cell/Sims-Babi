@@ -639,7 +639,9 @@ namespace SimsBabi.Core.Online
                     for (int count = packet.Int(); count > 0; count--)
                     {
                         string who = packet.Text();
-                        details[who] = new FriendDetail { Look = packet.Look(), Place = packet.Text() };
+                        var detail = new FriendDetail { Look = packet.Look(), Place = packet.Text() };
+                        if (packet.Byte() == 1) detail.Last = packet.Message();
+                        details[who] = detail;
                     }
                     friendDetails = details;
                     DetailsVersion++;
@@ -734,6 +736,11 @@ namespace SimsBabi.Core.Online
                 case ServerMessage.Text:
                     string from = packet.Text();
                     PrivateMessage received = packet.Message();
+                    if (DetailOf(from) is { } known)
+                    {
+                        known.Last = received;
+                        DetailsVersion++;
+                    }
                     if (from == TalkId)
                     {
                         talk.Add(received);

@@ -16,7 +16,7 @@ namespace SimsBabi.Game
 
         void ShowTontines()
         {
-            Head("Tontines", ColorOf("vague"));
+            Head("Tontines");
             float y = TitleHeight + 8f, half = (Column - 50f) / 2f;
             if (client.CircleHost.Length > 0 && Mine == null)
             {
@@ -53,7 +53,7 @@ namespace SimsBabi.Game
 
         void ShowNewCircle()
         {
-            Head("Nouvelle tontine", ColorOf("vague"));
+            Head("Nouvelle tontine");
             float half = (Column - 10f) / 2f;
             Ui.Label(page, new Rect(Pad + 6f, TitleHeight + 10f, Column, 44f), "Cotisation par mois", Ui.Body);
             for (int i = 0; i < Circle.Amounts.Length; i++)
@@ -82,7 +82,7 @@ namespace SimsBabi.Game
                 return;
             }
             bool isMine = Mine.OrganizerId == client.PlayerId, isReady = Mine.Members.Count >= Circle.MinMembers;
-            Head($"{Ui.Money(Mine.Amount)} par mois", ColorOf("vague"));
+            Head($"{Ui.Money(Mine.Amount)} par mois");
             float y = TitleHeight + 6f;
             if (Mine.IsRunning)
             {
@@ -122,7 +122,7 @@ namespace SimsBabi.Game
             Ui.Label(row.transform, new Rect(Column - 176f, 0f, 160f, MemberRow - 6f), state, Ui.Small, member.Missed > 0 ? Ui.Warning : Ui.Muted, TextAnchor.MiddleRight);
         }
 
-        void ShowInvites() => AddContacts("Inviter", ColorOf("vague"), NoFriends, NumberOf, friend => Mine != null && Mine.Find(friend.Id) != null ? "Membre" : "", friend =>
+        void ShowInvites() => AddContacts("Inviter", NoFriends, NumberOf, friend => Mine != null && Mine.Find(friend.Id) != null ? "Membre" : "", friend =>
         {
             if (!friend.HasPhone || Mine == null || Mine.Find(friend.Id) != null) return;
             client.Do(ActionKind.InviteToCircle, friend.Id);

@@ -9,7 +9,7 @@ namespace SimsBabi.Game
 {
     /// <summary>
     /// Le téléphone du jeu, tenu à droite de l'écran, dans la maison comme dans la rue.
-    /// Ce fichier : le cadre, l'accueil, les messages et les appels. L'argent et le réseau sont dans PhoneMoney.cs, les contacts dans PhoneNeighbours.cs.
+    /// L'appareil est dans PhoneBody.cs. Ce fichier : l'accueil, les messages et les appels. L'argent et le réseau sont dans PhoneMoney.cs, les contacts dans PhoneNeighbours.cs.
     /// </summary>
     public sealed partial class PhoneScreen
     {
@@ -17,13 +17,15 @@ namespace SimsBabi.Game
         /// <summary>Largeur utile de l'écran du téléphone.</summary>
         const float Inside = Width - 2f * Edge;
         const float StatusHeight = 44f, TitleHeight = 98f, Top = StatusHeight + TitleHeight, Pad = 14f, Column = Inside - 2f * Pad;
-        const float PageHeight = Height - 2f * Edge - Top - 10f, Row = 104f;
+        const float PageHeight = Height - 2f * Edge - Top - 18f, Row = 104f;
 
         readonly OnlineClient client;
         readonly VoiceLine voice;
         readonly World world;
-        readonly RectTransform frame, page;
-        readonly Text time, network;
+        readonly RectTransform frame;
+        readonly FaceShelf faces;
+        RectTransform page;
+        Text time, network;
         readonly Image[] bars = new Image[Phone.MaxSignal];
         readonly CallAlert alert;
         readonly Action<World, string> onTour;
@@ -36,27 +38,24 @@ namespace SimsBabi.Game
         CallState lastCall;
 
         public bool IsOpen => frame.gameObject.activeSelf;
+
+        /// <summary>Le téléphone est à l'écran, sur la droite.</summary>
+        internal static bool IsOut { get; private set; }
         Phone Phone => world.Phone;
 
         /// <param name="shapes">Pour photographier les voitures d'UriMotor.</param>
         /// <param name="onTour">Fait visiter un logement avant l'achat : son plan, puis son titre.</param>
-        public PhoneScreen(RectTransform parent, OnlineClient client, VoiceLine voice, Shapes shapes, Action<World, string> onTour)
+        public PhoneScreen(RectTransform place, OnlineClient client, VoiceLine voice, Shapes shapes, Action<World, string> onTour)
         {
             cars = new CarPicture(shapes);
+            faces = new FaceShelf(shapes);
+            RectTransform parent = Ui.Fill(place, "Appareil");
+            parent.gameObject.AddComponent<Daylight>();
             this.client = client;
             this.voice = voice;
             this.onTour = onTour;
             world = client.World;
             frame = Ui.Anchored(parent, new Vector2(1f, 0.5f), new Vector2(-Ui.Margin, 0f), new Vector2(Width, Height), new Color(0.05f, 0.05f, 0.07f), "Téléphone");
-            frame.GetComponent<Glass>().Shape(58f, 4f, new Color(0.55f, 0.56f, 0.62f));
-            RectTransform screen = Ui.Place(Ui.Rect(frame, "Écran"), new Rect(Edge, Edge, Inside, Height - 2f * Edge));
-            time = Ui.Label(screen, new Rect(26f, 0f, 110f, StatusHeight), "", Ui.Small);
-            network = Ui.Label(screen, new Rect(150f, 0f, Inside - 236f, StatusHeight), "", Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
-            for (int i = 0; i < bars.Length; i++) bars[i] = Ui.Box(screen, new Rect(Inside - 74f + i * 15f, 26f - i * 7f, 10f, 9f + i * 7f), Color.white);
-            page = Ui.Place(Ui.Rect(screen, "Page"), new Rect(0f, StatusHeight, Inside, Height - 2f * Edge - StatusHeight));
-            foreach (Image bar in bars) bar.pixelsPerUnitMultiplier = 8f;
-            // À côté du téléphone, qui couvre le menu d'où on l'a sorti.
-            Ui.Button(frame, new Rect(-Ui.Touch - 12f, 0f, Ui.Touch, Ui.Touch), null, Ui.Window, Close, Ui.Body, "fermer");
             frame.gameObject.SetActive(false);
             alert = new CallAlert(parent, client, ShowCall);
             shop = AddShop(parent);
@@ -70,7 +69,7 @@ namespace SimsBabi.Game
             RectTransform panel = Ui.Anchored(parent, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 148f), new Vector2(width, 330f), Ui.Window, "Pas de téléphone");
             Ui.Picture(panel, new Rect(18f, 44f, 150f, 150f), "telephone_brique");
             Ui.Label(panel, new Rect(180f, 22f, width - 300f, 56f), "Pas de téléphone", Ui.Heading);
-            Ui.Label(panel, new Rect(180f, 84f, width - 204f, 120f), $"Achète-le en liquide dans une agence, dans la rue. À partir de {Ui.Money(Handset.All[0].Price)}.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
+            Ui.Label(panel, new Rect(180f, 108f, width - 204f, 108f), $"Achète-le en liquide dans une agence, dans la rue. À partir de {Ui.Money(Handset.All[0].Price)}.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
             Ui.CloseButton(panel, width, () => shop.SetActive(false));
             Ui.Button(panel, new Rect(18f, 220f, width - 36f, Ui.Touch), "Aller à l'agence", Ui.Accent, () =>
             {
@@ -112,6 +111,8 @@ namespace SimsBabi.Game
         void Open(Action first)
         {
             path.Clear();
+            Dress();
+            client.Do(ActionKind.SeeFriends);
             frame.gameObject.SetActive(true);
             frame.SetAsLastSibling();
             Go(first);
@@ -121,13 +122,18 @@ namespace SimsBabi.Game
         {
             if (client.TalkId.Length > 0) client.OpenTalk("");
             path.Clear();
-            Ui.Clear(page);
+            if (page != null) Ui.Clear(page);
             frame.gameObject.SetActive(false);
             shop.SetActive(false);
         }
 
         /// <summary>Rend la mémoire des photos.</summary>
-        public void Release() => cars.Release();
+        public void Release()
+        {
+            IsOut = false;
+            cars.Release();
+            faces.Clear();
+        }
 
         void Go(Action next)
         {
@@ -157,13 +163,20 @@ namespace SimsBabi.Game
             rideWait = null;
             input = null;
             Action current = path[path.Count - 1];
-            if (client.TalkId.Length > 0 && current != ShowTalk) client.OpenTalk("");
+            if (client.TalkId.Length > 0 && current != ShowTalk)
+            {
+                client.OpenTalk("");
+                // Pour montrer le dernier message que l'on vient d'écrire.
+                client.Do(ActionKind.SeeFriends);
+            }
+            Dress();
             Ui.Clear(page);
+            FitScreen(current == ShowHome);
             current();
         }
 
         /// <summary>Ce qui fait refaire la page. Une conversation ne refait que ses lignes, pour garder ce que l'on tape.</summary>
-        string State => $"{Phone.Version} {client.FriendsVersion} {client.CircleVersion} {world.Tontine.IsActive} {world.Tontine.RoundsDone} {world.Money} {world.DirtyMoney} {world.StayUntil} {world.Debt} {world.IsOwner} {world.Commune?.Id} "
+        string State => $"{Phone.Version} {client.FriendsVersion} {client.DetailsVersion} {world.Quarter.Unread} {client.CircleVersion} {world.Tontine.IsActive} {world.Tontine.RoundsDone} {world.Money} {world.DirtyMoney} {world.StayUntil} {world.Debt} {world.IsOwner} {world.Commune?.Id} "
             + $"{client.TripVersion} {client.StreetCommuneId} {client.IsDriving} {world.Garage.HasLicence} {world.Garage.HasMotor} {world.Garage.IsRented} {world.Garage.Color} {world.Garage.Car?.Id} {world.Garage.Rides} {world.Garage.Deliveries} {kitchens?.IsCompleted} "
             + $"{world.SiteCommune?.Id} {world.SiteStage} {world.WorksUntil} {world.Extension} {world.MainParts} {world.Wave.Best} {BusinessState} {NeighbourState} {client.SalesVersion}";
 
@@ -175,12 +188,18 @@ namespace SimsBabi.Game
                 if (lastCall == CallState.Calling || lastCall == CallState.Talking) ShowCall();
                 else if (IsOpen && path[path.Count - 1] == ShowCallPage) Open(ShowHome);
             }
+            IsOut = IsOpen;
             alert.Tick();
             if (!IsOpen) return;
             time.text = now.TimeLabel;
             SimCard sim = Phone.Sim;
-            network.text = sim != null ? sim.Operator.Name : "Pas de puce";
-            for (int i = 0; i < bars.Length; i++) bars[i].color = i < Phone.Signal ? Color.white : Ui.Disabled;
+            network.text = sim != null ? sim.Operator.Name : "Sans puce";
+            for (int i = 0; i < bars.Length; i++) bars[i].color = Daylight.Writing(screen, i < Phone.Signal ? Color.white : Ui.Disabled);
+            faces.Tick();
+            bool isHome = path[path.Count - 1] == ShowHome;
+            // Sur l'accueil d'un vrai écran, l'heure est déjà en grand.
+            if (isHome && homeTime != null) homeTime.text = now.TimeLabel;
+            time.enabled = !isHome || IsBrick;
             if (lines != null) TickLines();
             else if (drawn != State) Draw();
             TickRide();
@@ -188,13 +207,29 @@ namespace SimsBabi.Game
 
         // ---------------------------------------------------------------- Briques des pages
 
-        /// <summary>Titre de la page et retour ; une bande de couleur rappelle l'application.</summary>
-        void Head(string title, Color color)
+        /// <summary>Titre de la page et retour.</summary>
+        /// <param name="indent">Place gardée avant le titre, pour un visage.</param>
+        void Head(string title, float indent = 0f, float right = 0f)
         {
-            Ui.Box(page, new Rect(0f, 0f, Inside, TitleHeight - 6f), color);
-            Ui.Button(page, new Rect(4f, 0f, Ui.Touch, TitleHeight - 6f), null, Color.clear, Back, Ui.Body, "precedent");
-            Ui.Label(page, new Rect(98f, 0f, Inside - 110f, TitleHeight - 6f), title, 32);
+            Ui.Icon(Ui.Button(page, new Rect(2f, 0f, 80f, TitleHeight - 6f), null, Color.clear, Back).transform, new Rect(24f, 30f, 32f, 32f), "precedent", Ui.Accent);
+            Ui.Fit(Ui.Label(page, new Rect(74f + indent, 0f, Inside - 92f - indent - right, indent > 0f ? 58f : TitleHeight - 6f), title, 32));
         }
+
+        /// <summary>Le visage d'un ami, ou son initiale sur La Brique et tant que le serveur n'a pas répondu.</summary>
+        void AddFace(Transform parent, Rect area, Friend friend, bool hasDot)
+        {
+            PlayerLook look = IsBrick ? null : client.DetailOf(friend.Id)?.Look;
+            if (look != null) faces.Show(parent, area, friend.Id, look, area.width > 90f ? 220 : 160, true);
+            else AddInitial(parent, area, friend.Name, ColorOf(friend.OperatorId));
+            if (!hasDot || IsBrick || !(SocialScreen.DotOf(friend.State) is Color dot)) return;
+            float side = area.width * 0.3f;
+            var place = new Rect(area.xMax - side + 3f, area.yMax - side + 3f, side, side);
+            Ui.Box(parent, place, Color.white, "_rond");
+            Ui.Box(parent, new Rect(place.x + 4f, place.y + 4f, side - 8f, side - 8f), dot, "_rond");
+        }
+
+        static void AddInitial(Transform parent, Rect area, string name, Color tint) =>
+            Ui.Label(Ui.Box(parent, area, tint, "_rond").transform, new Rect(0f, 0f, area.width, area.height), name.Substring(0, 1).ToUpperInvariant(), area.width > 90f ? Ui.Title : 30, Color.white, TextAnchor.MiddleCenter);
 
         RectTransform List(float top, float contentHeight) =>
             Ui.Scroll(page, new Rect(0f, TitleHeight + top, Inside, PageHeight - top), new Vector2(Inside, contentHeight));
@@ -202,16 +237,42 @@ namespace SimsBabi.Game
         /// <summary>Ligne à toucher : icône ou initiale, titre, détail, et une valeur à droite.</summary>
         static Image AddRow(Transform list, float y, string icon, Color tint, string title, string detail, Action onClick, string value = "", Color? valueColor = null)
         {
-            Image row = Ui.Box(list, new Rect(0f, y, Inside, Row - 8f), Ui.Card);
+            Image row = Ui.Box(list, new Rect(0f, y, Inside, Row - 4f), Color.clear);
             if (onClick != null) Ui.MakeClickable(row, onClick);
-            Ui.Box(row.transform, new Rect(14f, 18f, 60f, 60f), tint, "_rond");
-            if (icon.Length == 1) Ui.Label(row.transform, new Rect(14f, 18f, 60f, 60f), icon, 30, Color.white, TextAnchor.MiddleCenter);
-            else Ui.Icon(row.transform, new Rect(28f, 32f, 32f, 32f), icon);
+            Line(row.transform);
+            if (icon.Length == 1) AddInitial(row.transform, new Rect(14f, 18f, 60f, 60f), icon, tint);
+            else Ui.Icon(Ui.Box(row.transform, new Rect(14f, 18f, 60f, 60f), tint, "_rond").transform, new Rect(14f, 14f, 32f, 32f), icon, Color.white);
             float right = value.Length > 0 ? 150f : 10f;
             Ui.Label(row.transform, new Rect(90f, 8f, Inside - 100f - right, 44f), title, Ui.Body);
             Ui.Label(row.transform, new Rect(90f, 48f, Inside - 100f - (value.Length > 0 && detail.Length > 14 ? 0f : right), 38f), detail, Ui.Small, Ui.Muted);
             if (value.Length > 0) Ui.Label(row.transform, new Rect(Inside - 164f, 8f, 150f, 44f), value, Ui.Small, valueColor, TextAnchor.MiddleRight);
             return row;
+        }
+
+        /// <summary>Trait fin sous une ligne.</summary>
+        static void Line(Transform row) => Ui.Box(row, new Rect(90f, Row - 6f, Inside - 104f, 2f), new Color(1f, 1f, 1f, 0.15f), "_filet");
+
+        /// <summary>Ligne d'un ami : visage, nom, détail, et ses messages non lus.</summary>
+        void AddFriendRow(Transform list, float y, Friend friend, string detail, string value, Action onClick)
+        {
+            Image row = Ui.Box(list, new Rect(0f, y, Inside, Row - 4f), Color.clear);
+            Ui.MakeClickable(row, onClick);
+            Line(row.transform);
+            AddFace(row.transform, new Rect(14f, 14f, 68f, 68f), friend, true);
+            float right = value.Length > 0 ? 130f : friend.Unread > 0 ? 64f : 14f;
+            Ui.Fit(Ui.Label(row.transform, new Rect(98f, 8f, Inside - 98f - right, 44f), friend.Name, Ui.Body));
+            Shorten(Ui.Label(row.transform, new Rect(98f, 48f, Inside - 98f - (friend.Unread > 0 ? 64f : 14f), 38f), detail, Ui.Small, Ui.Muted));
+            if (friend.Unread > 0) Ui.Badge(row.transform, new Rect(Inside - 58f, 30f, 40f, 40f), friend.Unread.ToString(), Ui.Red);
+            else if (value.Length > 0) Ui.Label(row.transform, new Rect(Inside - 144f, 8f, 130f, 44f), value, Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
+        }
+
+        /// <summary>Garde une seule ligne, finie par des points de suspension si elle est trop longue.</summary>
+        static void Shorten(Text line)
+        {
+            string all = line.text;
+            float room = line.rectTransform.sizeDelta.x;
+            int kept = all.Length;
+            while (kept > 1 && line.preferredWidth > room) line.text = all.Substring(0, --kept).TrimEnd() + "…";
         }
 
         void Empty(string text) => Ui.Label(page, new Rect(30f, TitleHeight + 90f, Inside - 60f, 200f), text, Ui.Body, Ui.Muted, TextAnchor.UpperCenter);
@@ -231,49 +292,81 @@ namespace SimsBabi.Game
 
         // ---------------------------------------------------------------- Accueil
 
+        Text homeTime;
+
         void ShowHome()
         {
-            Ui.Label(page, new Rect(0f, 4f, Inside, 70f), world.Clock.DateLabel, Ui.Body, Ui.Muted, TextAnchor.MiddleCenter);
-            bool hasSim = Phone.HasSim;
-            if (!hasSim)
+            homeTime = null;
+            if (IsBrick)
             {
-                Glass notice = Ui.Pane(page, new Rect(Pad, 78f, Inside - 2f * Pad, 150f), Ui.Gold, 28f, Ui.GoldEdge);
-                Ui.Label(notice.transform, new Rect(20f, 8f, Inside - 68f, 134f),
-                    "Il te manque une puce. Va dans une agence, dans la rue, avec du liquide.", Ui.Small);
+                ShowBrickHome();
+                return;
             }
-            float top = hasSim ? 84f : 246f;
+            homeTime = Ui.Label(page, new Rect(0f, -6f, Inside, 66f), world.Clock.TimeLabel, 56, null, TextAnchor.MiddleCenter);
+            Ui.Label(page, new Rect(0f, 58f, Inside, 34f), world.Clock.DateLabel, Ui.Small, null, TextAnchor.MiddleCenter);
+            bool hasSim = Phone.HasSim;
+            AddNotice(new Rect(Pad, 102f, Column, 88f), hasSim);
+
+            // Rien n'annonce UriMotor ni les commerces avant que le serveur les ouvre.
+            bool hasFourRows = hasSim && (world.Garage.HasMotor || Trades.IsOpen);
+            float top = hasSim || hasFourRows ? 208f : 236f, step = hasFourRows ? 146f : 164f;
             int count = 0;
             void App(string label, string icon, Color color, Action open, bool isSmart = false, int badge = 0)
             {
-                bool isLocked = !hasSim || isSmart && !Phone.IsSmart;
-                const float step = Inside / 3f, side = 100f;
-                Image area = Ui.Box(page, new Rect(count % 3 * step, top + count / 3 * 176f, step, 170f), Color.clear);
-                Image tile = Ui.Box(area.transform, new Rect((step - side) / 2f, 4f, side, side), isLocked ? new Color(color.r, color.g, color.b, 0.3f) : color);
-                Ui.Icon(tile.transform, new Rect(24f, 24f, 52f, 52f), icon, isLocked ? Ui.Muted : Color.white);
-                if (isLocked) Ui.Icon(tile.transform, new Rect(66f, 66f, 30f, 30f), "cadenas", Color.white);
-                Ui.Label(area.transform, new Rect(0f, 108f, step, 40f), label, Ui.Small, isLocked ? Ui.Muted : Color.white, TextAnchor.MiddleCenter);
-                if (badge > 0) Ui.Badge(area.transform, new Rect(step / 2f + 26f, 0f, 44f, 38f), badge.ToString(), Ui.Red);
-                if (!isLocked)
+                const float wide = Inside / 3f, side = 96f;
+                Image area = Ui.Box(page, new Rect(count % 3 * wide, top + count / 3 * step, wide, step), Color.clear);
+                Image tile = Ui.Box(area.transform, new Rect((wide - side) / 2f, 4f, side, side), hasSim ? color : new Color(0.62f, 0.68f, 0.76f));
+                Ui.Icon(tile.transform, new Rect(23f, 23f, 50f, 50f), hasSim ? icon : "cadenas", Color.white);
+                Ui.Label(area.transform, new Rect(0f, 100f, wide, 36f), label, Ui.Small, null, TextAnchor.MiddleCenter);
+                if (badge > 0) Ui.Badge(area.transform, new Rect(wide / 2f + 26f, -6f, 40f, 40f), badge.ToString(), Ui.Red);
+                if (hasSim)
                 {
                     Ui.MakeClickable(area, () => Go(open));
                     area.GetComponent<Button>().targetGraphic = tile;
                 }
                 count++;
             }
-            App("Contacts", "groupe", ContactColor, ShowContacts);
-            App("Quartier", "social", QuarterColor, ShowQuarter, false, world.Quarter.Unread);
-            App("Téléphone", "telephone", new Color(0.24f, 0.6f, 0.3f), ShowCallers);
-            App("Messages", "message", new Color(0.23f, 0.43f, 0.72f), ShowTalks, false, client.Unread);
-            App("La Vague", "crabe", ColorOf("vague"), ShowWave);
+            App("Messages", "message", new Color(0.145f, 0.388f, 0.922f), ShowTalks, false, client.Unread);
+            App("Appels", "telephone", new Color(0.12f, 0.62f, 0.34f), ShowCallers);
+            App("Contacts", "groupe", new Color(0.39f, 0.455f, 0.545f), ShowContacts);
+            App("La Vague", "crabe", new Color(0.894f, 0.341f, 0.239f), ShowWave);
+            App("UriGo", "voiture", new Color(0.06f, 0.463f, 0.43f), ShowRides, true, client.Trip != null && client.Trip.Service == Service.UriGo ? 1 : 0);
+            App("UriDeliver", "colis", new Color(0.851f, 0.467f, 0.024f), ShowMeals, true, client.Trip != null && client.Trip.IsDelivery ? 1 : 0);
+            App("Immo", "maison", new Color(0.486f, 0.227f, 0.929f), ShowEstate, true);
             App("Réseau", "reseau", ColorOf(Phone.Sim?.operatorId), ShowNetwork);
+            App("Quartier", "social", new Color(0.859f, 0.153f, 0.467f), ShowQuarter, false, world.Quarter.Unread);
             if (!hasSim) return;
-            App("UriGo", "voiture", RideColor, ShowRides, true, client.Trip != null && client.Trip.Service == Service.UriGo ? 1 : 0);
-            App("UriDeliver", "colis", MealColor, ShowMeals, true, client.Trip != null && client.Trip.IsDelivery ? 1 : 0);
-            App("Immo", "maison", EstateColor, ShowEstate, true);
-            // Rien n'annonce UriMotor avant que le serveur l'ouvre.
             if (world.Garage.HasMotor) App("UriMotor", "voiture", MotorColor, ShowMotor, true);
             if (Trades.IsOpen) App("Business", "travail", BusinessColor, ShowBusinesses, true, Troubled());
         }
+
+        /// <summary>Sous l'heure : la puce qui manque, ou l'ami qui attend une réponse.</summary>
+        void AddNotice(Rect area, bool hasSim)
+        {
+            if (!hasSim)
+            {
+                area.height = 116f;
+                Glass missing = Ui.Pane(page, area, Ui.Gold, 24f, Color.clear);
+                Ui.Label(missing.transform, new Rect(20f, 6f, area.width - 40f, 104f), "Il te manque une puce. Va dans une agence, dans la rue, avec du liquide.", Ui.Small);
+                return;
+            }
+            Friend friend = null;
+            foreach (Friend one in Contacts())
+                if (one.Unread > 0 && (friend == null || LastOf(one)?.At > LastOf(friend)?.At)) friend = one;
+            if (friend == null) return;
+            Image card = Ui.Box(page, area, Color.white);
+            Ui.MakeClickable(card, () =>
+            {
+                chosenId = friend.Id;
+                Go(ShowTalk);
+            });
+            AddFace(card.transform, new Rect(14f, 14f, 60f, 60f), friend, false);
+            Ui.Fit(Ui.Label(card.transform, new Rect(88f, 6f, area.width - 156f, 40f), friend.Name, Ui.Body));
+            Shorten(Ui.Label(card.transform, new Rect(88f, 44f, area.width - 156f, 34f), LastOf(friend)?.Text ?? "Nouveau message", Ui.Small, Ui.Muted));
+            Ui.Badge(card.transform, new Rect(area.width - 56f, 24f, 40f, 40f), friend.Unread.ToString(), Ui.Red);
+        }
+
+        PrivateMessage LastOf(Friend friend) => client.DetailOf(friend.Id)?.Last;
 
         // ---------------------------------------------------------------- Contacts et appels
 
@@ -289,17 +382,22 @@ namespace SimsBabi.Game
             return contacts;
         }
 
-        void AddContacts(string title, Color color, string emptyText, Func<Friend, string> detail, Func<Friend, string> value, Action<Friend> onClick)
+        void AddContacts(string title, string emptyText, Func<Friend, string> detail, Func<Friend, string> value, Action<Friend> onClick, bool isByDate = false)
         {
-            Head(title, color);
+            Head(title);
             List<Friend> contacts = Contacts();
+            // Le dernier message en haut ; ceux à qui l'on n'a jamais écrit, à la fin, par nom.
+            if (isByDate) contacts.Sort((a, b) =>
+            {
+                int order = (LastOf(b)?.At ?? 0).CompareTo(LastOf(a)?.At ?? 0);
+                return order != 0 ? order : string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase);
+            });
             if (contacts.Count == 0) Empty(emptyText);
             RectTransform list = List(4f, contacts.Count * Row);
             for (int i = 0; i < contacts.Count; i++)
             {
                 Friend friend = contacts[i];
-                AddRow(list, i * Row, friend.Name.Substring(0, 1).ToUpperInvariant(), ColorOf(friend.OperatorId), friend.Name, detail(friend),
-                    () => onClick(friend), value(friend), friend.Unread > 0 ? Ui.GoldEdge : Ui.Muted);
+                AddFriendRow(list, i * Row, friend, detail(friend), value(friend), () => onClick(friend));
             }
         }
 
@@ -315,18 +413,19 @@ namespace SimsBabi.Game
                 Back();
                 return;
             }
-            Head(friend.Name, ColorOf(friend.OperatorId));
+            Head(friend.Name);
             string network = friend.HasPhone ? $"{Operator.Find(friend.OperatorId).Name}, {friend.Number}" : "Pas encore de puce";
-            Ui.Label(page, new Rect(30f, TitleHeight + 20f, Inside - 60f, 44f), network, Ui.Body, null, TextAnchor.MiddleCenter);
-            Ui.Label(page, new Rect(30f, TitleHeight + 64f, Inside - 60f, 40f), SocialScreen.StateLabel(friend.State), Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
-            if (friend.IsHomeOpen) Ui.Button(page, new Rect(Pad, TitleHeight + 562f, Inside - 2f * Pad, Ui.Touch), "Rendre visite", Ui.Card, () =>
+            AddFace(page, new Rect((Inside - 110f) / 2f, TitleHeight - 4f, 110f, 110f), friend, true);
+            Ui.Label(page, new Rect(30f, TitleHeight + 110f, Inside - 60f, 40f), network, Ui.Body, null, TextAnchor.MiddleCenter);
+            Ui.Label(page, new Rect(30f, TitleHeight + 146f, Inside - 60f, 36f), SocialScreen.StateLabel(friend.State), Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
+            if (friend.IsHomeOpen) Ui.Button(page, new Rect(Pad, TitleHeight + 586f, Inside - 2f * Pad, Ui.Touch), "Rendre visite", Ui.Card, () =>
             {
                 client.Do(ActionKind.Visit, friend.Id);
                 Close();
             }, Ui.Body, "maison");
             void Act(int row, string label, string icon, Color color, string cost, Action onClick)
             {
-                float y = TitleHeight + 124f + row * 146f;
+                float y = TitleHeight + 192f + row * 131f;
                 Ui.Button(page, new Rect(Pad, y, Inside - 2f * Pad, Ui.Touch), label, friend.HasPhone ? color : Ui.Disabled, friend.HasPhone ? onClick : null, Ui.Body, icon);
                 Ui.Label(page, new Rect(Pad, y + 94f, Inside - 2f * Pad, 38f), cost, Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
             }
@@ -335,7 +434,7 @@ namespace SimsBabi.Game
             Act(2, "Envoyer de l'argent", "crabe", Ui.Card, $"{Wave.FeePercent} % de frais", () => StartSend(false));
         }
 
-        void ShowCallers() => AddContacts("Téléphone", new Color(0.24f, 0.6f, 0.3f), NoFriends,
+        void ShowCallers() => AddContacts("Appels", NoFriends,
             friend => friend.HasPhone ? "Par minute : " + Phone.CostOf(Usage.Call, friend.OperatorId).Label(Usage.Call) : "Pas de puce", friend => friend.IsHere ? SocialScreen.StateLabel(friend.State) : "",
             friend =>
             {
@@ -353,18 +452,18 @@ namespace SimsBabi.Game
             // Avec la voix, une ligne de plus pour le micro.
             bool hasVoice = VivoxVoice.IsBuilt && client.VoiceServer.Length > 0;
             float height = hasVoice ? 252f : 150f;
-            Ui.Box(page, new Rect(0f, 0f, Inside, height), new Color(0.24f, 0.6f, 0.3f));
-            Ui.Label(page, new Rect(24f, 14f, Inside - 150f, 60f), client.CallName, 38);
-            callTime = Ui.Label(page, new Rect(24f, 76f, Inside - 150f, 50f), "", Ui.Body);
-            Ui.Button(page, new Rect(Inside - 116f, 27f, 96f, 96f), null, Ui.Red, () => client.Do(ActionKind.HangUp), Ui.Body, "fermer");
+            Transform band = Ui.Box(page, new Rect(Pad, 0f, Column, height), new Color(0.09f, 0.42f, 0.24f)).transform;
+            Ui.Fit(Ui.Label(band, new Rect(24f, 14f, Column - 150f, 60f), client.CallName, 38));
+            callTime = Ui.Label(band, new Rect(24f, 76f, Inside - 150f, 50f), "", Ui.Body);
+            Ui.Button(band, new Rect(Column - 116f, 27f, 96f, 96f), null, Ui.Red, () => client.Do(ActionKind.HangUp), Ui.Body, "fermer");
             callMic = null;
             if (hasVoice)
             {
-                callMic = Ui.Button(page, new Rect(20f, 142f, 96f, 96f), null, Ui.Window, voice.TapMic);
+                callMic = Ui.Button(band, new Rect(20f, 142f, 96f, 96f), null, Ui.Card, voice.TapMic);
                 callMicIcon = Ui.Icon(callMic.transform, new Rect(24f, 24f, 48f, 48f), "micro_coupe");
-                callVoice = Ui.Label(page, new Rect(134f, 142f, Inside - 150f, 96f), "", Ui.Body);
+                callVoice = Ui.Label(band, new Rect(134f, 142f, Column - 150f, 96f), "", Ui.Body);
             }
-            AddLines(height + 6f, hasVoice ? "Ou écris…" : "Parle…", text => client.Do(ActionKind.SayInCall, text));
+            AddLines(height + 6f, 0f, hasVoice ? "Ou écris…" : "Parle…", text => client.Do(ActionKind.SayInCall, text));
         }
 
         Text callTime, callVoice;
@@ -374,9 +473,9 @@ namespace SimsBabi.Game
         {
             if (callMic == null) return;
             bool isOpen = voice.IsCall && voice.IsMicOpen;
-            callMic.color = isOpen ? Color.white : Ui.Window;
+            callMic.color = Daylight.Surface(callMic.transform.parent, isOpen ? Ui.Accent : Ui.Card);
             callMicIcon.sprite = Ui.Sprite(isOpen ? "Icones/micro" : "Icones/micro_coupe");
-            callMicIcon.color = isOpen ? Ui.Ink : Color.white;
+            callMicIcon.color = Daylight.Writing(callMic.transform, Color.white);
             callVoice.text = DescribeCall(isOpen);
         }
 
@@ -395,13 +494,13 @@ namespace SimsBabi.Game
         void ShowTalks()
         {
             // Les conversations avec du nouveau passent devant.
-            AddContacts("Messages", new Color(0.23f, 0.43f, 0.72f), NoFriends,
-                friend => friend.Unread > 0 ? $"{friend.Unread} nouveau{(friend.Unread > 1 ? "x" : "")}" : friend.HasPhone ? Phone.CostOf(Usage.Message, friend.OperatorId).Label(Usage.Message) : "Pas de puce",
-                friend => friend.Unread > 0 ? "À lire" : "", friend =>
+            AddContacts("Messages", NoFriends,
+                friend => LastOf(friend) is { } last && friend.HasPhone ? (last.IsMine ? "Toi : " : "") + last.Text : friend.HasPhone ? Phone.CostOf(Usage.Message, friend.OperatorId).Label(Usage.Message) : "Pas de puce",
+                _ => "", friend =>
                 {
                     chosenId = friend.Id;
                     Go(ShowTalk);
-                });
+                }, isByDate: true);
         }
 
         void ShowTalk()
@@ -412,10 +511,17 @@ namespace SimsBabi.Game
                 Back();
                 return;
             }
-            Head(friend.Name, new Color(0.23f, 0.43f, 0.72f));
+            Head(friend.Name, 70f, 84f);
             if (client.TalkId != friend.Id) client.OpenTalk(friend.Id);
-            cost = Ui.Label(page, new Rect(0f, TitleHeight - 4f, Inside, 38f), "", Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
-            AddLines(TitleHeight + 34f, "Ton message…", text => client.Do(ActionKind.SendText, $"{friend.Id} {text}"));
+            AddFace(page, new Rect(72f, 14f, 60f, 60f), friend, false);
+            string state = SocialScreen.StateLabel(friend.State);
+            bool isOnline = friend.State == FriendState.Online;
+            Ui.Label(page, new Rect(144f, 48f, 180f, 34f), state, Ui.Small, isOnline ? new Color(0.09f, 0.48f, 0.25f) : Ui.Muted);
+            if (friend.HasPhone) Ui.Icon(Ui.Button(page, new Rect(Inside - 90f, 0f, 86f, TitleHeight - 6f), null, Color.clear, () => client.Do(ActionKind.Call, friend.Id)).transform, new Rect(25f, 28f, 36f, 36f), "telephone", new Color(0.12f, 0.62f, 0.34f));
+            Ui.Box(page, new Rect(0f, TitleHeight - 6f, Inside, 2f), new Color(1f, 1f, 1f, 0.15f), "_filet");
+            const float costHeight = 38f;
+            cost = Ui.Label(page, new Rect(30f, Height - 2f * Edge - StatusHeight - Ui.Touch - 22f - costHeight, Inside - 60f, costHeight), "", Ui.Small, Ui.Muted);
+            AddLines(TitleHeight, costHeight, "Ton message…", text => client.Do(ActionKind.SendText, $"{friend.Id} {text}"));
         }
 
         Text cost;
@@ -428,19 +534,19 @@ namespace SimsBabi.Game
         float linesHeight;
         int drawnLines;
 
-        void AddLines(float top, string hint, Action<string> onSay)
+        void AddLines(float top, float gap, string hint, Action<string> onSay)
         {
             say = onSay;
-            float bottom = Height - 2f * Edge - StatusHeight - Ui.Touch - 12f;
-            linesHeight = bottom - top - 8f;
+            float bottom = Height - 2f * Edge - StatusHeight - Ui.Touch - 20f;
+            linesHeight = bottom - top - gap - 8f;
             lines = Ui.Place(Ui.Rect(page, "Bulles"), new Rect(0f, top, Inside, linesHeight));
-            Image field = Ui.Box(page, new Rect(6f, bottom, Inside - 112f, Ui.Touch), Ui.Card);
+            Image field = Ui.Box(page, new Rect(16f, bottom, Inside - 136f, Ui.Touch), Ui.Card);
             field.raycastTarget = true;
             input = field.gameObject.AddComponent<InputField>();
             input.textComponent = Ui.Label(field.transform, new Rect(20f, 0f, Inside - 152f, Ui.Touch), "", Ui.Body);
             input.placeholder = Ui.Label(field.transform, new Rect(20f, 0f, Inside - 152f, Ui.Touch), hint, Ui.Body, Ui.Muted);
             input.characterLimit = Protocol.MaxChatLength;
-            Ui.Button(page, new Rect(Inside - 100f, bottom, 94f, Ui.Touch), null, Ui.Accent, SendLine, Ui.Body, "suivant");
+            Ui.Button(page, new Rect(Inside - 110f, bottom, Ui.Touch, Ui.Touch), null, Ui.Accent, SendLine, Ui.Body, "suivant");
             drawnLines = -1;
             TickLines();
         }
@@ -493,9 +599,14 @@ namespace SimsBabi.Game
                 bool canPay = CanPay(message);
                 int longest = Mathf.Min(LettersPerLine, message.Text.Length);
                 float width = canPay ? 360f : Mathf.Max(80f, longest * LetterWidth + 36f);
-                Image bubble = Ui.Box(content, new Rect(message.IsMine ? Inside - width - 8f : 8f, y, width, heights[i]), message.IsMine ? new Color(0.22f, 0.45f, 0.2f) : new Color(0.27f, 0.28f, 0.34f));
-                Ui.Label(bubble.transform, new Rect(18f, 12f, width - 30f, heights[i] - 24f), Wrap(message.Text), Ui.Small, null, TextAnchor.UpperLeft);
-                if (canPay)
+                Image bubble = Ui.Box(content, new Rect(message.IsMine ? Inside - width - 8f : 8f, y, width, heights[i]), message.IsMine ? Ui.Accent : Ui.Card);
+                Text said = Ui.Label(bubble.transform, new Rect(18f, 12f, width - 30f, heights[i] - 24f), Wrap(message.Text), Ui.Small, null, TextAnchor.UpperLeft);
+                if (!canPay)
+                {
+                    width = Mathf.Max(80f, said.preferredWidth + 36f);
+                    Ui.Place(bubble.rectTransform, new Rect(message.IsMine ? Inside - width - 16f : 16f, y, width, heights[i]));
+                }
+                else
                 {
                     int amount = message.Amount;
                     Ui.Button(bubble.transform, new Rect(12f, heights[i] - Ui.Touch - 10f, width - 24f, Ui.Touch), $"Envoyer {Ui.Money(amount)}", ColorOf("vague"), () =>
@@ -509,7 +620,7 @@ namespace SimsBabi.Game
             }
         }
 
-        static bool CanPay(PrivateMessage message) => message.Amount > 0 && !message.IsMine;
+        bool CanPay(PrivateMessage message) => !IsBrick && message.Amount > 0 && !message.IsMine;
         static int CountLines(string text) => Wrap(text).Split('\n').Length;
 
         /// <summary>Coupe entre les mots : la hauteur d'une bulle se calcule avant de la dessiner.</summary>

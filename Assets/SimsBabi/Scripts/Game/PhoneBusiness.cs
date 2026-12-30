@@ -65,7 +65,7 @@ namespace SimsBabi.Game
 
         void ShowBusinesses()
         {
-            Head("Business", BusinessColor);
+            Head("Business");
             bool canQuit = world.Job != null && Trades.Owned.Count > 0;
             RectTransform list = List(4f, (BusinessKind.All.Count + (canQuit ? 1 : 0)) * Row);
             int row = 0;
@@ -105,14 +105,14 @@ namespace SimsBabi.Game
                 return;
             }
             Confirm("Quitter ton travail ?", world.Job.Name, world.Salary, "C'est ton salaire du mois. Les journées déjà faites te seront payées.", "Quitter",
-                () => client.Do(ActionKind.QuitJob), BusinessColor, ShowBusinesses);
+                () => client.Do(ActionKind.QuitJob), ShowBusinesses);
         }
 
         // ---------------------------------------------------------------- Achat
 
         void ShowTrade()
         {
-            Head(trade.Trade, BusinessColor);
+            Head(trade.Trade);
             Commune commune = world.City.Communes[tradeCommune];
             float y = TitleHeight + 6f;
             Ui.Label(page, new Rect(Pad + 6f, y, Column, 50f), trade.Name, Ui.Heading);
@@ -139,7 +139,7 @@ namespace SimsBabi.Game
         {
             Commune commune = world.City.Communes[tradeCommune];
             Confirm("Acheter ce commerce ?", $"{trade.Name}, {commune.Name}", trade.Price, "Payé avec La Vague. Il ne changera plus de commune. Passe le voir au moins tous les trois jours de jeu.", "Acheter",
-                () => client.Do(ActionKind.BuyBusiness, $"{trade.Id} {commune.Id}"), BusinessColor, ShowBusinesses);
+                () => client.Do(ActionKind.BuyBusiness, $"{trade.Id} {commune.Id}"), ShowBusinesses);
         }
 
         /// <summary>Un choix entre deux flèches.</summary>
@@ -165,7 +165,7 @@ namespace SimsBabi.Game
                 Back();
                 return;
             }
-            Head(trade.Name, BusinessColor);
+            Head(trade.Name);
             int today = world.Clock.Day;
             bool isHere = IsAt(one);
             string place = world.City.Find(one.communeId).Name, closed = one.WhyClosed(today), away = $"Va le voir à {place}";
@@ -217,16 +217,16 @@ namespace SimsBabi.Game
                 Back();
                 return;
             }
-            Head("Formule", BusinessColor);
+            Head("Formule");
             string problem = Trades.WhyCannotChoose(one);
             for (int i = 0; i < trade.Options.Length; i++)
             {
                 int pick = i;
                 bool isCurrent = i == one.option;
                 float y = TitleHeight + 8f + i * 132f;
-                Image row = Ui.Box(page, new Rect(0f, y, Inside, 122f), isCurrent ? Ui.Accent : Ui.Card);
-                Ui.Label(row.transform, new Rect(22f, 12f, Inside - 40f, 44f), trade.Options[i].Name, Ui.Body);
-                Ui.Label(row.transform, new Rect(22f, 60f, Inside - 40f, 44f), trade.Options[i].Detail, Ui.Small, isCurrent ? Color.white : Ui.Muted);
+                Image row = Ui.Box(page, new Rect(Pad, y, Column, 122f), isCurrent ? Ui.Accent : Ui.Card);
+                Ui.Label(row.transform, new Rect(22f, 12f, Column - 40f, 44f), trade.Options[i].Name, Ui.Body);
+                Ui.Label(row.transform, new Rect(22f, 60f, Column - 40f, 44f), trade.Options[i].Detail, Ui.Small, isCurrent ? Color.white : Ui.Muted);
                 if (!isCurrent && problem == null) Ui.MakeClickable(row, () =>
                 {
                     client.Do(ActionKind.SetBusiness, one.kindId, pick);
@@ -237,10 +237,10 @@ namespace SimsBabi.Game
         }
 
         void ShowUpgrade() => Confirm("Agrandir ?", $"{trade.Name}, niveau {Owned?.level + 1}", Owned?.UpgradePrice ?? 0, "Plus de clients, une équipe plus grande, et des marchandises qui partent plus vite.", "Agrandir",
-            () => client.Do(ActionKind.UpgradeBusiness, trade.Id), BusinessColor, ShowMine);
+            () => client.Do(ActionKind.UpgradeBusiness, trade.Id), ShowMine);
 
         void ShowSale() => Confirm("Vendre ce commerce ?", trade.Name, Math.Max(0, (Owned?.ResaleValue ?? 0) + (Owned?.till ?? 0)), "Caisse comprise. Les marchandises restent à l'acheteur.", "Vendre",
-            () => client.Do(ActionKind.SellBusiness, trade.Id), BusinessColor, ShowBusinesses);
+            () => client.Do(ActionKind.SellBusiness, trade.Id), ShowBusinesses);
 
         /// <summary>Un mois sans ennui, au niveau d'aujourd'hui.</summary>
         void ShowBooks()
@@ -251,7 +251,7 @@ namespace SimsBabi.Game
                 Back();
                 return;
             }
-            Head("Les comptes", BusinessColor);
+            Head("Les comptes");
             float y = TitleHeight + 14f;
             double profit = one.MonthlyProfit(world), ordinary = trade.Monthly * (double)one.Size;
             int Sized(int amount) => (int)Math.Round(amount * (double)one.Size);

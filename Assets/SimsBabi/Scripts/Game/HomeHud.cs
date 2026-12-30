@@ -98,6 +98,7 @@ namespace SimsBabi.Game
             wishes = new WishList(live, world, id => client.Do(ActionKind.DropWish, id), ShowDream);
 
             dock = Ui.Dock(live, 1f, -Ui.Margin, isNarrow ? 6 : 7);
+            dock.gameObject.AddComponent<UnderPhone>();
             Ui.DockButton(dock, 0, "Travail", "travail", sheet.ShowJobs);
             unread = StreetHud.AddUnread(Ui.DockButton(dock, 1, "Mobile", "telephone", onPhone));
             Ui.DockButton(dock, 2, "Sorties", "sortie", sheet.ShowActivities);

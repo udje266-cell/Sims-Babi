@@ -10,7 +10,7 @@ namespace SimsBabi.Game
     public sealed partial class PhoneScreen
     {
         const string NoContacts = "Pas encore de contacts.\nTes voisins passent le soir. Dans la rue, touche un joueur pour le demander en ami.";
-        static readonly Color ContactColor = new Color(0.33f, 0.36f, 0.46f), NeighbourColor = new Color(0.72f, 0.48f, 0.16f);
+        static readonly Color NeighbourColor = new Color(0.72f, 0.48f, 0.16f);
         const float Heading = 52f;
 
         string neighbourId = "";
@@ -23,7 +23,7 @@ namespace SimsBabi.Game
 
         void ShowContacts()
         {
-            Head("Contacts", ContactColor);
+            Head("Contacts");
             List<Friend> friends = Contacts();
             var known = new List<Bond>();
             foreach (Bond bond in world.Neighbours.All)
@@ -37,11 +37,11 @@ namespace SimsBabi.Game
             float y = 0f;
             foreach (Friend friend in friends)
             {
-                AddRow(list, y, friend.Name.Substring(0, 1).ToUpperInvariant(), ColorOf(friend.OperatorId), friend.Name, NumberOf(friend), () =>
+                AddFriendRow(list, y, friend, NumberOf(friend), friend.IsHere ? SocialScreen.StateLabel(friend.State) : "", () =>
                 {
                     chosenId = friend.Id;
                     Go(ShowContact);
-                }, friend.IsHere ? SocialScreen.StateLabel(friend.State) : "", friend.Unread > 0 ? Ui.GoldEdge : Ui.Muted);
+                });
                 y += Row;
             }
             if (known.Count == 0) return;
@@ -76,7 +76,7 @@ namespace SimsBabi.Game
         {
             Bond bond = world.Neighbours.Find(neighbourId);
             Neighbours neighbours = world.Neighbours;
-            Head(bond.Neighbour.Name, NeighbourColor);
+            Head(bond.Neighbour.Name);
             const float top = TitleHeight;
             Ui.Label(page, new Rect(Pad, top + 8f, Column, 40f), world.Quarter.LabelOf(bond.Neighbour), Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
             Ui.Fit(Ui.Label(page, new Rect(Pad, top + 58f, Column, 46f), CharacterOf(bond), Ui.Body, null, TextAnchor.MiddleCenter));
@@ -112,7 +112,7 @@ namespace SimsBabi.Game
         void ShowDates()
         {
             Neighbour neighbour = Neighbour.Find(neighbourId);
-            Head($"Avec {neighbour.Name}", NeighbourColor);
+            Head($"Avec {neighbour.Name}");
             bool isPartner = world.Love.Partner == neighbour;
             RectTransform list = List(4f, DatePlace.All.Count * Row + (isPartner ? Ui.Touch + 20f : 0f));
             for (int i = 0; i < DatePlace.All.Count; i++)

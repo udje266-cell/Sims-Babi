@@ -46,7 +46,7 @@ namespace SimsBabi.Game
 
         void ShowEstate()
         {
-            Head("UrImmobilier", EstateColor);
+            Head("UrImmobilier");
             float tab = (Column - 16f) / EstateTabs.Length;
             for (int i = 0; i < EstateTabs.Length; i++)
             {
@@ -87,7 +87,7 @@ namespace SimsBabi.Game
 
             List<Offer> offers = Offers();
             const float row = 140f, photoWidth = 180f;
-            float height = Height - 2f * Edge - StatusHeight - y - 8f;
+            float height = Height - 2f * Edge - StatusHeight - y - 18f;
             if (offers.Count == 0)
                 Ui.Label(page, new Rect(30f, y + 60f, Inside - 60f, 160f), "Rien avec ces filtres.\nÉlargis ta recherche.", Ui.Body, Ui.Muted, TextAnchor.UpperCenter);
             RectTransform list = Ui.Scroll(page, new Rect(0f, y, Inside, height), new Vector2(Inside, offers.Count * row));
@@ -140,7 +140,7 @@ namespace SimsBabi.Game
 
         void ShowFilters()
         {
-            Head("Ma recherche", EstateColor);
+            Head("Ma recherche");
             float y = TitleHeight + 4f, half = (Column - 10f) / 2f;
             void Choice(int column, float top, string label, bool isChosen, Action choose) =>
                 Ui.Tab(page, new Rect(Pad + column * (half + 10f), top, half, Ui.Touch), label, isChosen, () =>
@@ -188,7 +188,7 @@ namespace SimsBabi.Game
         void ShowOffer()
         {
             bool isStay = IsStayTab, furnished = isStay || IsFurnished;
-            Head(offer.Lot != null ? offer.Lot.Area.Name : offer.Commune.Name, EstateColor);
+            Head(offer.Lot != null ? offer.Lot.Area.Name : offer.Commune.Name);
             // Un séjour a une ligne de plus à montrer : la durée.
             float y = TitleHeight, photo = isStay ? 176f : Column * PhotoRatio;
             Ui.Picture(page, new Rect(Pad, y, Column, photo), PhotoOf(offer.Type, furnished));
@@ -240,9 +240,9 @@ namespace SimsBabi.Game
         void ShowSellConfirm() => Confirm("Vendre mon logement ?", $"{HomeLabel}, {world.MainCommune.Name}", world.HomeResale,
             "Tes meubles sont revendus avec. Il te faudra tout de suite un autre logement.", "Vendre", () => client.Do(ActionKind.SellHome));
 
-        void Confirm(string question, string what, int amount, string consequence, string label, Action accept, Color? color = null, Action place = null)
+        void Confirm(string question, string what, int amount, string consequence, string label, Action accept, Action place = null)
         {
-            Head("Confirmer", color ?? EstateColor);
+            Head("Confirmer");
             Ui.Label(page, new Rect(Pad, TitleHeight + 60f, Column, 50f), question, Ui.Body, null, TextAnchor.MiddleCenter);
             Ui.Label(page, new Rect(Pad, TitleHeight + 112f, Column, 64f), what, Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
             Ui.Label(page, new Rect(Pad, TitleHeight + 176f, Column, 70f), Ui.Money(amount), Ui.Title, Ui.GoldEdge, TextAnchor.MiddleCenter);

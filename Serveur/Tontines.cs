@@ -34,6 +34,7 @@ namespace SimsBabi.Server
         string WhyCannotJoin(Account account)
         {
             if (SimOf(account) == null) return "pas encore de puce";
+            if (!account.World.Phone.IsSmart) return "pas de téléphone à applications";
             return CircleOf(account) != null ? "déjà dans une tontine" : null;
         }
 

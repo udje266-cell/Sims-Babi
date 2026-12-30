@@ -851,6 +851,26 @@ namespace SimsBabi.Server.Tests
         }
 
         [Test]
+        public void KeypadPhone_OnlyCallsAndWrites()
+        {
+            Phone aya = Join("Aya"), koffi = Equip(Join("Koffi"));
+            aya.World.Phone.BuyHandset(Handset.Find("brique"));
+            aya.World.Phone.BuySim(Operator.All[0]);
+            Assert.That(aya.World.Wave.Deposit(50000));
+            Befriend(aya, koffi);
+            Wait(3600);
+            Do(aya, ActionKind.SendMoney, koffi.Id, 10000);
+            Do(aya, ActionKind.AskMoney, koffi.Id, 10000);
+            Do(aya, ActionKind.CreateCircle, "", 25000);
+            Assert.That(aya.World.Wave.Balance, Is.EqualTo(50000));
+            Assert.That(koffi.Player.Account.Talks, Is.Empty);
+            Assert.That(aya.Player.Account.Circle, Is.Null);
+            Do(aya, ActionKind.SendText, $"{koffi.Id} On dit quoi ?");
+            Assert.That(koffi.Player.Account.Talks[aya.Id].Count, Is.EqualTo(1));
+            Assert.That(aya.World.Wave.Withdraw(10000), "l'argent se retire en agence");
+        }
+
+        [Test]
         public void Money_MovesBetweenFriends_OnceAndWithoutLoss()
         {
             Phone aya = Equip(Join("Aya"), deposit: 100000), koffi = Equip(Join("Koffi"));
@@ -1076,7 +1096,7 @@ namespace SimsBabi.Server.Tests
             Phone[] members = { JoinStreet("Aya"), JoinStreet("Koffi"), JoinStreet("Mariam") };
             foreach (Phone member in members)
             {
-                member.World.Phone.BuyHandset(Handset.All[0]);
+                member.World.Phone.BuyHandset(Handset.Find("occasion"));
                 member.World.Phone.BuySim(Operator.All[0]);
                 Assert.That(member.World.Wave.Deposit(200000));
             }

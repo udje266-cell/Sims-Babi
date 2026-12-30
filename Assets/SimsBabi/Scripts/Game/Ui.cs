@@ -125,10 +125,13 @@ namespace SimsBabi.Game
             return glass;
         }
 
-        public static Image Box(Transform parent, Rect area, Color color, string sprite = "_cadre")
+        public static Image Box(Transform parent, Rect area, Color color, string sprite = "_cadre") => Plain(parent, area, Daylight.Surface(parent, color), sprite);
+
+        /// <summary>Boîte dont la couleur est déjà celle de l'écran : la traduire deux fois la fausserait.</summary>
+        static Image Plain(Transform parent, Rect area, Color color, string sprite = "_cadre")
         {
             RectTransform rect = Place(Rect(parent, "Boîte"), area);
-            Image image = Paint(rect, sprite, Daylight.Surface(parent, color));
+            Image image = Paint(rect, sprite, color);
             image.raycastTarget = false;
             return image;
         }
@@ -153,7 +156,7 @@ namespace SimsBabi.Game
         static bool IsSliced(string sprite) => sprite == "_cadre" || sprite == "_contour";
 
         public static Image Icon(Transform parent, Rect area, string name, Color? color = null) =>
-            Box(parent, area, Daylight.Writing(parent, color ?? Color.white), name);
+            Plain(parent, area, Daylight.Writing(parent, color ?? Color.white), name);
 
         /// <summary>Image 3D d'un meuble, d'une sortie ou d'un métier, sans la déformer.</summary>
         public static Image Picture(Transform parent, Rect area, string name, bool isLocked = false)
@@ -200,7 +203,7 @@ namespace SimsBabi.Game
         public static Image Button(Transform parent, Rect area, string label, Color color, Action onClick, int size = Body, string icon = null)
         {
             color = Daylight.Surface(parent, color);
-            Image image = Box(parent, area, color);
+            Image image = Plain(parent, area, color);
             MakeClickable(image, onClick);
             Color tint = onClick != null ? On(color) : Muted;
             float left = 0f;
