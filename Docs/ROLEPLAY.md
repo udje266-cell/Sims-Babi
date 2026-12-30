@@ -1,26 +1,114 @@
 # Roleplay
 
-Demandé le 30 décembre 2026, avant les petites annonces. **Plan proposé, à valider.** Une étape à la fois, testée et présentée avant la suivante.
+Demandé le 30 décembre 2026, avant les petites annonces. **Plan complet écrit ce jour-là, à valider.** Métiers, prix et sources : `Docs/METIERS_RP.md`.
 
-## Ce qui existe
+Une étape à la fois : écrite, testée, montrée en captures, validée, puis la suivante. Rien de ce qui marche n'est refait ni retiré, sauf le crime sur le serveur des moins de 18 ans (validé).
 
-- Se parler par écrit ou de vive voix dans la rue ; deux gestes entre joueurs, saluer et danser.
-- Police : tenue par le jeu, et un métier de joueur avec concours et cinq grades. Un joueur policier peut arrêter une personne recherchée proche de lui, et rien d'autre.
-- Prison, caution, casier, hôpital, permis, dix commerces tenus par un patron seul.
+## Déjà décidé par le créateur
 
-## Étapes proposées
+- Mises de départ : table de garba 500 000 F, kiosque 1 200 000 F, maquis 3 000 000 F, petit immeuble vers 150 millions.
+- Un maire par commune, élu pour un mois réel.
+- Cinq biens immobiliers au plus par joueur ; il peut en vendre un pour en acheter un autre.
+- Des groupes illégaux, chez les adultes.
+- Un serveur à part pour les moins de 18 ans, sans aucun crime.
+- Âge non vérifié : gestes et phrases toutes faites, ni voix ni messages libres.
+- Premiers métiers joués : policier, soignant, mécanicien, avocat ; puis le maire et l'immobilier.
 
-1. **Jouer son personnage** : une dizaine de gestes (montrer du doigt, applaudir, se fâcher, téléphoner, lever les mains, s'adosser…) ; l'action écrite, « Koffi cherche ses clés », vue par les gens proches ; une courte histoire du personnage sur sa fiche.
-2. **Papiers du jeu** : carte d'identité, permis, carte grise, que l'on choisit de montrer à quelqu'un à côté de soi.
-3. **Factures et contrats** : un joueur facture un autre joueur, qui accepte ou refuse ; un contrat (travail, prêt, location de voiture) se signe à deux, et le serveur le fait respecter.
-4. **Policier en service** : prise de service et tenue, appels des habitants reçus par les joueurs policiers d'abord, contrôle des papiers, contravention, fouille d'un joueur recherché, escorte au commissariat.
-5. **Soignant et pompier** : appels reçus, déplacement, soin, payés à l'intervention. Le jeu prend le relais si personne ne répond.
-6. **Entreprises jouées** : un patron embauche des joueurs, les paie, et sert des clients joueurs.
-7. **Événements** : un joueur organise une fête, un concert ou un match dans un lieu de la ville, et les joueurs y viennent.
+Tout le reste de ce document est proposé.
 
-## Règles proposées
+## Règles communes
 
-- Le serveur décide de tout. Ni drogue ni armes. Personne ne meurt du fait d'un autre joueur.
-- Rien d'imposé : une facture ou un contrat se refuse. Seule la police contraint, et seulement une personne que le serveur déclare recherchée.
-- Un policier qui abuse perd son grade : contraventions limitées, chacune avec un motif vérifié par le serveur.
-- Textes filtrés, blocage et signalement partout, car des mineurs joueront. Les papiers ne montrent que le personnage : jamais l'âge, le vrai nom ni le compte Google.
+- Le serveur décide de tout et chaque paiement passe une seule fois.
+- **Service** : le salaire d'aujourd'hui continue de tomber seul. « Prendre mon service » ajoute une prime par intervention terminée et bien notée, jamais par arrestation ni par amende, pour ne pas pousser aux abus.
+- **Appels** : aux joueurs en service les plus proches d'abord, puis au jeu après 20 secondes, comme UriGo.
+- **Anti-triche** : la même paire de joueurs gagne deux fois moins à chaque nouvelle intervention du jour. Deux joueurs dont l'un a bloqué l'autre ne sont jamais mis ensemble.
+- Une facture ou un contrat se refuse toujours. Ni drogue ni armes. Personne ne meurt du fait d'un autre joueur.
+- Textes filtrés, blocage et signalement partout. Les papiers ne montrent que le personnage.
+
+## Étapes
+
+### 1. Jouer son personnage
+- Dix gestes de plus : applaudir, montrer du doigt, lever les mains, se fâcher, rire, refuser, téléphoner, s'adosser, faire signe de venir, s'incliner.
+- L'action écrite, « Koffi cherche ses clés », lue par les gens proches, d'une autre couleur que la parole.
+- Des phrases toutes faites, rangées par sujet (bonjour, travail, aide, prix) : elles serviront aux comptes à l'âge non vérifié.
+- Une histoire du personnage sur sa fiche, 200 signes, filtrée, visible selon ses réglages.
+- Refus à tester : trop loin, trop vite, bloqué, au volant, mot interdit.
+
+### 2. Deux villes selon l'âge
+- Deux serveurs avec leurs propres données. Aucun contact de l'un à l'autre : recherche, amis, messages, appels, annonces.
+- Ville des moins de 18 ans : ni crime, ni recherche, ni prison, ni amour, ni groupes ; voix entre amis seulement.
+- Trois états : adulte vérifié, moins de 18 ans vérifié, non vérifié. Le compte garde l'état et la source, jamais la pièce ni la date.
+- Un compte non vérifié va dans la ville de l'âge qu'il déclare, avec gestes et phrases toutes faites seulement.
+- **Google Play ne suffit pas.** Hors des pays où la vérification est obligatoire, il transmet pour un adulte un âge déclaré, que Google [a pu confirmer ou non](https://developer.android.com/google/play/age-signals/understand-age-signals-responses). Il aide surtout à reconnaître un enfant dont le compte est géré par un parent. Pour les autres, il faut un service spécialisé.
+- Avant l'ouverture au public : prix des services comparés puis choisis par le créateur, avis d'un juriste, modération humaine des signalements.
+- À 18 ans : passage chez les adultes avec argent et objets ; biens immobiliers remboursés au prix payé. Les amis restés mineurs ne suivent pas.
+- Refus à tester : ami de l'autre ville, compte non vérifié qui écrit ou parle, changement d'état pendant une conversation.
+
+### 3. Papiers, factures et contrats
+- Carte d'identité, permis et carte grise du jeu, montrés à quelqu'un à côté de soi.
+- Facture : motif et montant ; l'autre paie ou refuse. Au plus 3 factures en attente vers une même personne.
+- Contrats : travail, prêt, location de voiture. Signés à deux ; échéances prélevées par le serveur ; rupture prévue dès la signature.
+- Refus à tester : double appui, solde insuffisant, coupure, contrat modifié avant signature.
+
+### 4. Policier et soignant
+- Policier : tenue, appels, contrôle des papiers, contravention avec motif vérifié par le serveur, fouille d'une personne recherchée, escorte au commissariat. Trop de contraventions annulées : suspension, puis perte de grade.
+- Santé : ambulancier, aide-soignant, infirmier et médecin. Malaise, chute ou faim : appel, examen, soin, transport. Une ambulance part à deux, le jeu complète l'équipe.
+- Nouveaux modèles : ambulance, brancard, tenues.
+- Chez les moins de 18 ans : police de la route, objets perdus et secours, sans personne recherchée.
+
+### 5. Mécanicien et avocat
+- Mécanicien : dépannage sur la route, diagnostic, réparation, peinture, dépanneuse.
+- Avocat : appelé au commissariat, il demande une baisse de peine ou de caution, dans des bornes fixées par le serveur. Il rédige aussi les contrats.
+- Juge du jeu au début ; juge joueur plus tard, sur un petit nombre de cas bornés.
+
+### 6. Mairie
+- Candidature : habiter la commune depuis 7 jours réels, sans casier, avec une caution de 2 000 000 F rendue au-delà de 10 % des voix.
+- Vote : un compte, une voix, réservé aux comptes de plus de 7 jours qui habitent la commune. Trois jours de campagne, un jour de vote. Programme choisi dans une liste, sans vrai parti.
+- Pouvoirs : taxes entre 2 et 10 % sur les commerces, permis de construire, mariages, fêtes, budget de travaux (lampadaires, propreté, marché, plantations).
+- Limites : budget public visible de tous, jamais versé à un joueur ; destitution par vote ; absence de 5 jours, l'adjoint prend la place.
+- Sans candidat, un maire du jeu.
+
+### 7. Terrains et construction
+- Tailles : 200, 400, 600 et 1 000 m², au prix du mètre carré de la commune. Les terrains déjà achetés gardent leur prix et leur usage.
+- Plusieurs biens par joueur, cinq au plus, logement compris. Les commerces gardent leur propre limite de trois.
+- Immeubles de 2 et 4 étages, puis grand immeuble : modélisés dans Blender, avec couleurs et finitions au choix.
+- Permis à la mairie, puis les cinq étapes de chantier qui existent déjà. Architecte et chef de chantier joueurs, plus tard.
+
+### 8. Louer, vendre, tenir un hôtel
+- Location à un joueur ou à un habitant du jeu : bail, deux mois de caution au plus, loyer dans une fourchette par commune.
+- Impayé : rappel, délai, puis fin du bail. Personne ne se retrouve sans toit : le locataire repasse chez un parent.
+- Vente entre joueurs dans UrImmobilier : l'argent est gardé par le serveur jusqu'à la signature.
+- Hôtel sur 1 000 m² : chambres à la nuit, personnel, étoiles selon chambres, équipement, propreté et avis.
+- Repère d'équilibre : un immeuble se rembourse en 48 à 60 mois de jeu, soit 14 à 18 jours réels.
+
+### 9. Entreprises jouées
+- Créer : nom et logo filtrés, déclaration à la mairie (25 000 F, ou 150 000 F pour une société).
+- Embaucher de vrais joueurs : contrat, rôles, salaire, licenciement, démission.
+- Caisse séparée, journal de chaque mouvement, plafond de retrait par rôle.
+- Jusqu'à quatre associés avec des parts.
+- Faillite : salaires impayés deux mois de suite, l'entreprise ferme et se vend ; le patron garde ses biens personnels.
+
+### 10. Groupes illégaux (adultes seulement)
+- De 3 à 10 membres, planque louée, caisse commune en liquide, coups à plusieurs rôles.
+- Enquêteur joueur : indices, recoupements, perquisition de la planque accordée par le serveur.
+- Ni vol ni racket entre joueurs. Le gain par membre reste sous celui d'un métier honnête sur un mois.
+- N'ouvre qu'après la séparation des deux villes et un vrai contrôle d'âge.
+
+### 11. Autres métiers, par lots
+1. Pompier, sage-femme, urgentiste, chirurgien, pharmacien.
+2. Agent immobilier, notaire, architecte, chef de chantier.
+3. Électricien, technicien télécom, plombier, éboueur.
+4. Chef de gare, apprenti gbaka, docker, cariste, transitaire.
+5. Journaliste, animateur radio, photographe, DJ.
+6. Vulcanisateur, couturier, coiffeur, cireur, menuisier, soudeur, vendeur de marché.
+7. Instituteur, professeur, moniteur, agent de sécurité, juge, huissier.
+
+### 12. Événements
+- Fêtes, concerts, matchs et mariages : lieu réservé, autorisation de la mairie, billets, sécurité, retour au budget de la commune.
+
+## Ce qui peut bloquer
+
+- Contrôle d'âge : service payant à choisir. Sans lui, pas d'ouverture au public ni d'étape 10 chez les joueurs.
+- Deux villes, c'est deux fois moins de monde dans chacune : les habitants et travailleurs du jeu comblent les vides.
+- Hébergement et base de données : à choisir avant l'ouverture.
+- Un vrai téléphone n'a pas encore servi à mesurer le jeu.

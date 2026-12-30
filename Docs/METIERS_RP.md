@@ -58,9 +58,9 @@ Demandé le 30 décembre 2026 : les moins de 18 ans jouent sur un serveur à eux
 
 - Deux villes identiques, sans aucun contact : ni recherche, ni message, ni voix, ni annonces de l'une à l'autre.
 - Une date de naissance tapée ne suffit pas : un adulte peut mentir pour entrer chez les mineurs. C'est le risque principal.
-- L'âge vient d'une source extérieure : tranche d'âge donnée par Google Play quand elle existe, sinon un service spécialisé (payant, à comparer). Le compte garde seulement la tranche, jamais la pièce ni la date.
-- Âge non vérifié : ni voix, ni messages libres, dans aucune des deux villes ; seulement des phrases toutes faites et des gestes.
-- Chez les moins de 18 ans : pas de voix avec un inconnu, pas de groupes illégaux ni de crime, pas d'amour, modération plus stricte.
+- L'âge vient d'une source extérieure : un service spécialisé (payant, à comparer). Google Play ne donne le plus souvent qu'un âge déclaré, voir `Docs/ROLEPLAY.md`, étape 2. Le compte garde seulement la tranche, jamais la pièce ni la date.
+- Âge non vérifié (validé) : ni voix, ni messages libres, dans aucune des deux villes ; seulement des phrases toutes faites et des gestes.
+- Chez les moins de 18 ans : pas de voix avec un inconnu, pas de groupes illégaux ni de crime (validé), pas d'amour, modération plus stricte.
 - À 18 ans, le compte passe chez les adultes avec son argent et ses objets. Ses biens immobiliers sont repris au prix payé.
 - L'amour entre joueurs reste bloqué tant que l'âge des deux n'est pas vérifié.
 - À vérifier avec un juriste avant l'ouverture : accord des parents et données des mineurs, [loi 2013-450](https://lexterra.ci/data/civil/Data_perso/2013-06-19_Loi_2013-450_Protection_donn%C3%A9es_personnelles.pdf).
