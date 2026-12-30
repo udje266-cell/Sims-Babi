@@ -129,7 +129,7 @@ namespace SimsBabi.Game
             section = chosen;
             cancelId = null;
             pending = Pending.None;
-            isPlanning = isCancelling = false;
+            isPlanning = isCancelling = isWritingStory = false;
             meetupId = null;
             bool hasField = section == Section.Friends || section == Section.Find;
             float head = hasField || section == Section.Outings ? 136f : 108f;
@@ -492,17 +492,18 @@ namespace SimsBabi.Game
             float inside = listWidth - 2f * Pad;
             // Sur tablette, les choix passent sous leur titre.
             bool isTall = inside < 780f;
-            float choice = isTall ? inside / 3f : 158f, step = isTall ? 146f : 128f;
+            float choice = isTall ? inside / 3f : 158f, step = isTall ? 146f : 120f;
+            OpenList(5f * step + 82f);
             void Line(int row, string label, string detail, string[] choices, int current, Action<int> choose)
             {
-                float y = row * step, left = Pad + inside - choices.Length * choice;
-                if (isTall) left = Pad;
-                Ui.Label(body, new Rect(Pad + 4f, y + (isTall ? 0f : 12f), isTall ? inside : left - Pad - 12f, isTall ? 42f : 46f), label, Ui.Body);
-                if (!isTall) Ui.Label(body, new Rect(Pad + 4f, y + 58f, left - Pad - 12f, 40f), detail, Ui.Small, Ui.Muted);
+                float y = row * step, left = inside - choices.Length * choice;
+                if (isTall) left = 0f;
+                Ui.Label(list, new Rect(4f, y + (isTall ? 0f : 12f), isTall ? inside : left - 12f, isTall ? 42f : 46f), label, Ui.Body);
+                if (!isTall) Ui.Label(list, new Rect(4f, y + 58f, left - 12f, 40f), detail, Ui.Small, Ui.Muted);
                 for (int i = 0; i < choices.Length; i++)
                 {
                     int picked = i;
-                    Ui.Button(body, new Rect(left + i * choice, y + (isTall ? 44f : 14f), choice - 8f, Ui.Touch), choices[i], i == current ? Ui.Accent : Ui.Card, () =>
+                    Ui.Button(list, new Rect(left + i * choice, y + (isTall ? 44f : 14f), choice - 8f, Ui.Touch), choices[i], i == current ? Ui.Accent : Ui.Card, () =>
                     {
                         if (picked != current) choose(picked);
                     }, Ui.Small);
@@ -510,14 +511,15 @@ namespace SimsBabi.Game
             }
             void Set(PrivacySetting setting, Audience audience) => client.Do(ActionKind.SetPrivacy, "", (int)setting * 4 + (int)audience);
 
-            Audience place = client.Privacy[0], state = client.Privacy[1], asks = client.Privacy[2];
+            Audience place = client.Privacy[0], state = client.Privacy[1], asks = client.Privacy[2], story = client.Privacy[3];
             Line(0, "Où je suis", place == Audience.Nobody ? "Personne ne te rejoint" : "La commune ou le quartier", new[] { "Amis", "Personne" }, place == Audience.Nobody ? 1 : 0,
                 i => Set(PrivacySetting.Place, i == 0 ? Audience.Known : Audience.Nobody));
             Line(1, "Mon état", state == Audience.Nobody ? "On te voit hors ligne" : "En ligne ou absent", new[] { "Tous", "Amis", "Personne" }, (int)state, i => Set(PrivacySetting.State, (Audience)i));
             Line(2, "Demandes d'ami", "Qui peut t'en envoyer", new[] { "Tous", "Croisés", "Personne" }, (int)asks, i => Set(PrivacySetting.Requests, (Audience)i));
-            Line(3, "Me trouver par mon nom", client.IsFindable ? "Dans la recherche" : "Ton code marche toujours", new[] { "Oui", "Non" }, client.IsFindable ? 0 : 1,
+            Line(3, "Mon histoire", "Qui la lit sur ta fiche", new[] { "Tous", "Amis", "Personne" }, (int)story, i => Set(PrivacySetting.Story, (Audience)i));
+            Line(4, "Me trouver par mon nom", client.IsFindable ? "Dans la recherche" : "Ton code marche toujours", new[] { "Oui", "Non" }, client.IsFindable ? 0 : 1,
                 i => client.Do(ActionKind.SetFindable, "", i == 0 ? 1 : 0));
-            Ui.Label(body, new Rect(Pad + 4f, 4f * step + 12f, inside, 70f), "Dans la même rue, les autres te voient quand même.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
+            Ui.Label(list, new Rect(4f, 5f * step + 6f, inside, 70f), "Dans la même rue, les autres te voient quand même.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
         }
 
         // ---------------------------------------------------------------- États

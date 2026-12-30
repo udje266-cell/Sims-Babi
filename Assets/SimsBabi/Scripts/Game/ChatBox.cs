@@ -15,7 +15,8 @@ namespace SimsBabi.Game
         const int Lines = 5, MaxLine = 44;
 
         readonly Text[] rows = new Text[Lines];
-        readonly List<string> heard = new List<string>();
+        readonly List<(string Text, bool IsAct)> heard = new List<(string, bool)>();
+        readonly Color plain, act;
         readonly InputField input;
         readonly OnlineClient client;
 
@@ -23,19 +24,24 @@ namespace SimsBabi.Game
 
         public GameObject Root { get; }
 
-        public ChatBox(Transform parent, OnlineClient client, Vector2 anchor, Vector2 offset, string invitation)
+        /// <param name="onPlay">Ouvre les gestes, les phrases et l'action écrite ; null pour ne pas montrer le bouton.</param>
+        public ChatBox(Transform parent, OnlineClient client, Vector2 anchor, Vector2 offset, string invitation, Action onPlay = null)
         {
             this.client = client;
             panel = Ui.Anchored(parent, anchor, offset, new Vector2(Width, Height), Ui.Panel, "Discussion");
             Root = panel.gameObject;
             for (int i = 0; i < Lines; i++) rows[i] = Ui.Label(panel, new Rect(22f, 8f + i * 37f, 600f, 37f), "", Ui.Small);
-            Image field = Ui.Box(panel, new Rect(14f, 202f, 500f, Ui.Touch), Ui.Card);
+            plain = rows[0].color;
+            act = RoleplayPanel.ActColorOn(panel);
+            float wide = onPlay != null ? 398f : 500f;
+            Image field = Ui.Box(panel, new Rect(14f, 202f, wide, Ui.Touch), Ui.Card);
             field.raycastTarget = true;
             input = field.gameObject.AddComponent<InputField>();
-            input.textComponent = Ui.Label(field.transform, new Rect(24f, 0f, 460f, Ui.Touch), "", Ui.Body);
-            Text hint = Ui.Label(field.transform, new Rect(24f, 0f, 460f, Ui.Touch), invitation, Ui.Body, Ui.Muted);
+            input.textComponent = Ui.Label(field.transform, new Rect(24f, 0f, wide - 40f, Ui.Touch), "", Ui.Body);
+            Text hint = Ui.Label(field.transform, new Rect(24f, 0f, wide - 40f, Ui.Touch), invitation, Ui.Body, Ui.Muted);
             input.placeholder = hint;
             input.characterLimit = Protocol.MaxChatLength;
+            if (onPlay != null) Ui.Button(panel, new Rect(422f, 202f, Ui.Touch, Ui.Touch), null, Ui.Card, onPlay, Ui.Body, "humeur");
             Ui.Button(panel, new Rect(526f, 202f, 100f, Ui.Touch), null, Ui.Accent, Send, Ui.Body, "suivant");
         }
 
@@ -52,9 +58,29 @@ namespace SimsBabi.Game
         public void Add(string author, string text)
         {
             string line = $"{author} : {text}";
-            heard.Add(line.Length > MaxLine ? line.Substring(0, MaxLine - 1) + "…" : line);
-            if (heard.Count > Lines) heard.RemoveAt(0);
+            Push(line.Length > MaxLine ? line.Substring(0, MaxLine - 1) + "…" : line, false);
             Refresh();
+        }
+
+        /// <summary>Une action écrite, « Koffi cherche ses clés » : sans deux-points et d'une autre couleur. À la maison elle n'a pas de bulle, on la montre donc entière.</summary>
+        public void AddAct(string name, string text)
+        {
+            string left = $"{Protocol.FirstName(name)} {text}";
+            while (left.Length > MaxLine)
+            {
+                int cut = left.LastIndexOf(' ', MaxLine);
+                if (cut <= 0) cut = MaxLine;
+                Push(left.Substring(0, cut), true);
+                left = left.Substring(cut).TrimStart();
+            }
+            if (left.Length > 0) Push(left, true);
+            Refresh();
+        }
+
+        void Push(string line, bool isAct)
+        {
+            heard.Add((line, isAct));
+            if (heard.Count > Lines) heard.RemoveAt(0);
         }
 
         public void Clear()
@@ -65,7 +91,11 @@ namespace SimsBabi.Game
 
         void Refresh()
         {
-            for (int i = 0; i < Lines; i++) rows[i].text = i < heard.Count ? heard[i] : "";
+            for (int i = 0; i < Lines; i++)
+            {
+                rows[i].text = i < heard.Count ? heard[i].Text : "";
+                rows[i].color = i < heard.Count && heard[i].IsAct ? act : plain;
+            }
         }
     }
 }

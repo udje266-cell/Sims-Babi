@@ -208,7 +208,10 @@ namespace SimsBabi.Game
             voice = new VoiceLine(client, overlay.Say);
             client.GestureReceived += (id, gesture, targetId) =>
             {
-                if (avatars.TryGetValue(id, out AvatarView performer) && avatars.TryGetValue(targetId, out AvatarView target)) performer.Perform(gesture, target.transform.localPosition);
+                if (!avatars.TryGetValue(id, out AvatarView performer)) return;
+                // Sans personne en face, il reste tourné comme il est.
+                Transform body = performer.transform;
+                performer.Perform(gesture, avatars.TryGetValue(targetId, out AvatarView target) ? target.transform.localPosition : body.localPosition + body.localRotation * Vector3.forward);
             };
             client.TenderShown += (neighbour, gesture) =>
             {
@@ -225,6 +228,10 @@ namespace SimsBabi.Game
             client.ChatReceived += (author, text) =>
             {
                 if (avatars.TryGetValue(author.Id, out AvatarView avatar)) avatar.Say(text);
+            };
+            client.ActReceived += (id, name, text) =>
+            {
+                if (avatars.TryGetValue(id, out AvatarView avatar)) avatar.Say($"{Protocol.FirstName(name)} {text}", true);
             };
         }
 

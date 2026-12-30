@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 namespace SimsBabi.Game
 {
-    /// <summary>La colonne de droite de l'écran social : la fiche d'un joueur, ou les joueurs bloqués.</summary>
+    /// <summary>La colonne de droite de l'écran social : la fiche d'un joueur, ou son histoire à soi et les joueurs bloqués.</summary>
     public sealed partial class SocialScreen
     {
         /// <summary>Ce que l'on s'apprête à faire : retirer et bloquer demandent un deuxième appui, signaler un motif.</summary>
@@ -36,8 +36,8 @@ namespace SimsBabi.Game
                 wasFriend = !wasFriend;
                 client.Do(ActionKind.SeePlayer, selectedId);
             }
-            Refresh(ref sideKey, $"{section} {selectedId} {client.FriendsVersion} {client.FoundVersion} {client.DetailsVersion} {pending} {cancelId} {OutingsKey}", side,
-                section == Section.Privacy ? BuildBlocked : section == Section.Outings && selectedId == null ? BuildOutingSide : (Action)BuildProfile);
+            Refresh(ref sideKey, isWritingStory ? "histoire" : $"{section} {selectedId} {client.FriendsVersion} {client.FoundVersion} {client.DetailsVersion} {pending} {cancelId} {OutingsKey}", side,
+                section == Section.Privacy ? BuildMine : section == Section.Outings && selectedId == null ? BuildOutingSide : (Action)BuildProfile);
         }
 
         void AddRule() => AddLine(side, new Rect(0f, 0f, 2f, Height));
@@ -79,13 +79,19 @@ namespace SimsBabi.Game
                 return;
             }
 
-            const float face = 212f;
-            var place = new Rect((sideWidth - face) / 2f, 34f, face, face);
+            // Une histoire à lire : le visage rapetisse pour lui laisser la place.
+            bool hasStory = card.Story.Length > 0;
+            float face = hasStory ? 112f : 212f, y = hasStory ? 18f : 34f;
+            var place = new Rect((sideWidth - face) / 2f, y, face, face);
             faces.Show(side, place, id, card.Look, 320, true);
-            void Line(float y, float height, string words, int size, Color? color = null) =>
+            y += face + (hasStory ? 4f : 14f);
+            void Line(float height, string words, int size, Color? color = null)
+            {
                 Ui.Fit(Ui.Label(side, new Rect(Pad, y, inside, height), words, size, color, TextAnchor.MiddleCenter));
-            Line(260f, 56f, card.Name, 40);
-            Line(314f, 38f, Protocol.CodePrefix + card.Code, Ui.Small, Ui.Muted);
+                y += height;
+            }
+            Line(hasStory ? 48f : 56f, card.Name, 40);
+            Line(hasStory ? 36f : 42f, Protocol.CodePrefix + card.Code, Ui.Small, Ui.Muted);
             // La liste d'amis est plus fraîche que la fiche.
             Friend friend = client.FindFriend(id);
             bool isFriend = IsFriend(friend);
@@ -93,23 +99,25 @@ namespace SimsBabi.Game
             if (state != FriendState.Hidden)
             {
                 string at = client.DetailOf(id)?.Place ?? card.Place;
-                Line(358f, 42f, isFriend && friend.IsHere && at.Length > 0 ? $"{StateLabel(state)}, {at}" : StateLabel(state), Ui.Small);
+                Line(hasStory ? 36f : 44f, isFriend && friend.IsHere && at.Length > 0 ? $"{StateLabel(state)}, {at}" : StateLabel(state), Ui.Small);
                 AddDot(side, new Rect(place.x, place.y, face - 14f, face - 8f), state, 30f);
             }
             if (isFriend && card.PersonaId.Length > 0)
             {
                 string job = card.JobId.Length > 0 ? Job.Find(card.JobId)?.Name : null;
-                Line(402f, 40f, Persona.Find(card.PersonaId).Name + (job != null ? $", {job}" : ""), Ui.Small, Ui.Muted);
+                Line(hasStory ? 36f : 40f, Persona.Find(card.PersonaId).Name + (job != null ? $", {job}" : ""), Ui.Small, Ui.Muted);
             }
 
             // Du bas vers le haut : ce qui éloigne, puis ce qui rapproche.
             const float step = Ui.Touch + 10f, gap = 10f;
             float half = (inside - gap) / 2f, low = Height - Pad - Ui.Touch, middle = low - step, high = middle - step;
-            void Act(float y, int part, int parts, string label, Color color, string icon, Action onClick, int size = Ui.Body)
+            void Act(float top, int part, int parts, string label, Color color, string icon, Action onClick, int size = Ui.Body)
             {
                 float each = (inside - (parts - 1) * gap) / parts;
-                Ui.Button(side, new Rect(Pad + part * (each + gap), y, each, Ui.Touch), label, color, onClick, size, icon);
+                Ui.Button(side, new Rect(Pad + part * (each + gap), top, each, Ui.Touch), label, color, onClick, size, icon);
             }
+            // L'histoire s'arrête au premier bouton ou texte du bas, qui dépend de ce que l'on est l'un pour l'autre.
+            if (hasStory) ShowStory(card.Story, y + 8f, (pending != Pending.None || isFriend ? high : card.IsAsked ? high - 40f : middle) - 12f);
             if (pending != Pending.None)
             {
                 bool isBlock = pending == Pending.Block;
@@ -178,19 +186,89 @@ namespace SimsBabi.Game
             Close();
         }
 
-        // ---------------------------------------------------------------- Joueurs bloqués
+        /// <summary>Le texte d'une histoire entre ces deux hauteurs ; il défile s'il est trop long.</summary>
+        void ShowStory(string story, float top, float bottom)
+        {
+            float inside = sideWidth - 2f * Pad;
+            Image box = Ui.Box(side, new Rect(Pad, top, inside, bottom - top), Ui.Card);
+            RectTransform sheet = Ui.Scroll(box.transform, new Rect(18f, 10f, inside - 36f, bottom - top - 20f), new Vector2(inside - 36f, 100f));
+            Text text = Ui.Label(sheet, new Rect(0f, 0f, inside - 36f, 100f), story, Ui.Small, null, TextAnchor.UpperLeft);
+            float tall = text.preferredHeight + 4f;
+            text.rectTransform.sizeDelta = sheet.sizeDelta = new Vector2(inside - 36f, tall);
+        }
 
-        void BuildBlocked()
+        // ---------------------------------------------------------------- Son histoire, et les joueurs bloqués
+
+        /// <summary>Son histoire, en train d'être écrite ; gardée si le serveur la refuse, pour la corriger.</summary>
+        string storyDraft, storyBefore;
+        bool isWritingStory;
+
+        void BuildMine()
         {
             AddRule();
             float inside = sideWidth - 2f * Pad;
-            Ui.Label(side, new Rect(Pad, 28f, inside - Ui.Touch, 60f), "Bloqués", Ui.Heading);
-            if (client.BlockedPlayers.Count == 0)
+            Ui.Fit(Ui.Label(side, new Rect(Pad, 28f, inside - Ui.Touch, 60f), "Mon histoire", Ui.Heading));
+            if (isWritingStory)
             {
-                Ui.Label(side, new Rect(Pad, 150f, inside, 80f), "Tu n'as bloqué personne.", Ui.Body, Ui.Muted, TextAnchor.UpperCenter);
+                WriteStory(inside);
                 return;
             }
-            RectTransform people = Ui.Scroll(side, new Rect(Pad, 120f, inside, Height - 136f), new Vector2(inside, client.BlockedPlayers.Count * 112f));
+            bool hasStory = client.MyStory.Length > 0;
+            if (hasStory) ShowStory(client.MyStory, 108f, 318f);
+            else Ui.Label(side, new Rect(Pad, 120f, inside, 190f), "D'où vient ton personnage ? Que cherche-t-il ? Les autres le liront sur ta fiche.", Ui.Body, Ui.Muted, TextAnchor.UpperLeft);
+            Ui.Button(side, new Rect(Pad, 330f, inside, Ui.Touch), hasStory ? "Modifier" : "Écrire", hasStory ? Ui.Card : Ui.Accent, () =>
+            {
+                if (storyDraft == null || storyBefore != client.MyStory) storyDraft = client.MyStory;
+                storyBefore = client.MyStory;
+                isWritingStory = true;
+            }, Ui.Body, "lecture");
+            BuildBlocked(inside, 442f);
+        }
+
+        void WriteStory(float inside)
+        {
+            Image field = Ui.Box(side, new Rect(Pad, 108f, inside, 330f), Ui.Card);
+            field.raycastTarget = true;
+            var place = new Rect(20f, 16f, inside - 40f, 298f);
+            var input = field.gameObject.AddComponent<InputField>();
+            input.textComponent = Ui.Label(field.transform, place, "", Ui.Small, null, TextAnchor.UpperLeft);
+            input.placeholder = Ui.Label(field.transform, place, "Koffi vient de Bouaké. Il rêve d'ouvrir son maquis…", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
+            input.lineType = InputField.LineType.MultiLineSubmit;
+            input.customCaretColor = true;
+            input.caretColor = Daylight.Ink;
+            input.characterLimit = Protocol.MaxStoryLength;
+            input.text = storyDraft;
+            Text count = Ui.Label(side, new Rect(Pad, 442f, inside - 4f, 40f), "", Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
+            void Count() => count.text = $"{storyDraft.Length} / {Protocol.MaxStoryLength}";
+            Count();
+            input.onValueChanged.AddListener(text =>
+            {
+                storyDraft = text;
+                Count();
+            });
+            Ui.Label(side, new Rect(Pad, 480f, inside, 96f), "Parle du personnage, jamais de toi : ni ton vrai nom, ni ton adresse.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
+            Ui.Button(side, new Rect(Pad, Height - Pad - 2f * Ui.Touch - 10f, inside, Ui.Touch), "Enregistrer", Ui.Accent, () =>
+            {
+                storyDraft = storyDraft.Trim();
+                if (storyDraft != client.MyStory) client.Do(ActionKind.SetStory, storyDraft);
+                isWritingStory = false;
+            }, Ui.Body, "ok");
+            Ui.Button(side, new Rect(Pad, Height - Pad - Ui.Touch, inside, Ui.Touch), "Annuler", Ui.Card, () =>
+            {
+                storyDraft = null;
+                isWritingStory = false;
+            });
+        }
+
+        void BuildBlocked(float inside, float top)
+        {
+            Ui.Label(side, new Rect(Pad, top, inside, 60f), "Bloqués", Ui.Heading);
+            if (client.BlockedPlayers.Count == 0)
+            {
+                Ui.Label(side, new Rect(Pad, top + 76f, inside, 80f), "Tu n'as bloqué personne.", Ui.Body, Ui.Muted, TextAnchor.UpperCenter);
+                return;
+            }
+            RectTransform people = Ui.Scroll(side, new Rect(Pad, top + 68f, inside, Height - top - 84f), new Vector2(inside, client.BlockedPlayers.Count * 112f));
             for (int i = 0; i < client.BlockedPlayers.Count; i++)
             {
                 Friend other = client.BlockedPlayers[i];
