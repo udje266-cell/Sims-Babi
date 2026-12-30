@@ -16,7 +16,7 @@ namespace SimsBabi.Server
     /// <summary>Fait tourner le jeu sur un seul fil ; les connexions y déposent leur travail.</summary>
     public sealed class GameLoop
     {
-        const int TickMilliseconds = 50, SaveMilliseconds = 60000;
+        const int TickMilliseconds = 50;
 
         readonly BlockingCollection<Action> work = new BlockingCollection<Action>();
         readonly ILogger logger;
@@ -45,7 +45,7 @@ namespace SimsBabi.Server
 
         public void Run(CancellationToken stopping)
         {
-            long nextTick = 0, nextSave = Environment.TickCount64 + SaveMilliseconds;
+            long nextTick = 0;
             while (!stopping.IsCancellationRequested)
             {
                 int wait = (int)Math.Max(0, nextTick - Environment.TickCount64);
@@ -53,9 +53,7 @@ namespace SimsBabi.Server
                 if (Environment.TickCount64 < nextTick) continue;
                 nextTick = Environment.TickCount64 + TickMilliseconds;
                 Guard(Game.Tick);
-                if (Environment.TickCount64 < nextSave) continue;
-                nextSave = Environment.TickCount64 + SaveMilliseconds;
-                Guard(Game.SaveAll);
+                Guard(Game.SaveSome);
             }
             Guard(Game.SaveAll);
         }

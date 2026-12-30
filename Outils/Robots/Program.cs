@@ -1,10 +1,16 @@
 // Faux joueurs pour mesurer le serveur : la moitié dans la rue, l'autre à la maison. Usage : dotnet run -c Release -- ws://127.0.0.1:8080/jeu 1000 30
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using SimsBabi.Core;
 using SimsBabi.Core.Online;
+
+string Data(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, name));
+AreaFile.Load(Data("quartiers.txt"));
+StoreLooks.Load(Data("grandes_surfaces.txt"));
+Shop.Load(Data("commerces.txt"));
 
 string address = args[0];
 int count = int.Parse(args[1]), seconds = int.Parse(args[2]);

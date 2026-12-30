@@ -42,18 +42,42 @@ namespace SimsBabi.Server
         }
 
         readonly List<SentInvite> invites = new List<SentInvite>();
-        readonly List<PlannedMeetup> meetups = new List<PlannedMeetup>();
+        readonly Dictionary<string, PlannedMeetup> meetups = new Dictionary<string, PlannedMeetup>();
+        readonly Dictionary<string, HashSet<PlannedMeetup>> meetupsOf = new Dictionary<string, HashSet<PlannedMeetup>>();
         readonly Dictionary<string, Queue<long>> inviteTimes = new Dictionary<string, Queue<long>>();
         long nextOutings;
 
-        void LoadMeetups()
+        /// <summary>Le rendez-vous garde son hôte en mémoire jusqu'à ce qu'il soit passé.</summary>
+        void LoadMeetups(Account host)
         {
-            foreach (Account account in store.All)
-                foreach (PlannedMeetup meetup in account.Meetups)
-                {
-                    meetup.Host = account;
-                    meetups.Add(meetup);
-                }
+            foreach (PlannedMeetup meetup in host.Meetups)
+            {
+                meetup.Host = host;
+                Track(meetup);
+            }
+        }
+
+        void Track(PlannedMeetup meetup)
+        {
+            meetups[meetup.Id] = meetup;
+            foreach (string id in meetup.Guests.Keys.Append(meetup.Host.Id)) MeetupsOf(id, true).Add(meetup);
+        }
+
+        /// <summary>Le rendez-vous ne regarde plus ce joueur.</summary>
+        void Untrack(PlannedMeetup meetup, string id)
+        {
+            HashSet<PlannedMeetup> mine = MeetupsOf(id);
+            mine.Remove(meetup);
+            if (mine.Count == 0) meetupsOf.Remove(id);
+        }
+
+        /// <summary>Les rendez-vous où ce joueur est invité, ou qu'il a proposés.</summary>
+        HashSet<PlannedMeetup> MeetupsOf(string id, bool isKept = false)
+        {
+            if (meetupsOf.TryGetValue(id, out HashSet<PlannedMeetup> mine)) return mine;
+            mine = new HashSet<PlannedMeetup>();
+            if (isKept) meetupsOf.Add(id, mine);
+            return mine;
         }
 
         bool ApplyOuting(Player player, ClientAction action)
@@ -168,7 +192,7 @@ namespace SimsBabi.Server
             var meetup = new PlannedMeetup { Id = Guid.NewGuid().ToString("N"), Host = me, CommuneId = commune.Id, Place = place.Name, At = utcNow().AddMinutes(delay) };
             foreach (string id in guests) meetup.Guests[id] = MeetupAnswer.Waiting;
             me.Meetups.Add(meetup);
-            meetups.Add(meetup);
+            Track(meetup);
             foreach (string id in guests)
                 if (players.GetValueOrDefault(id) is { IsConnected: true } guest)
                 {
@@ -189,7 +213,7 @@ namespace SimsBabi.Server
         void AnswerMeetup(Player player, string id, bool isYes)
         {
             Account me = player.Account;
-            PlannedMeetup meetup = meetups.Find(one => one.Id == id);
+            PlannedMeetup meetup = meetups.GetValueOrDefault(id);
             var answer = isYes ? MeetupAnswer.Yes : MeetupAnswer.No;
             if (meetup == null || !meetup.Guests.TryGetValue(me.Id, out MeetupAnswer before))
             {
@@ -219,7 +243,8 @@ namespace SimsBabi.Server
 
         void Drop(PlannedMeetup meetup)
         {
-            meetups.Remove(meetup);
+            meetups.Remove(meetup.Id);
+            foreach (string id in meetup.Guests.Keys.Append(meetup.Host.Id)) Untrack(meetup, id);
             meetup.Host.Meetups.Remove(meetup);
             Save(meetup.Host);
             ShowMeetup(meetup);
@@ -232,7 +257,7 @@ namespace SimsBabi.Server
         void GoToMeetup(Player player, string id)
         {
             Account me = player.Account;
-            PlannedMeetup meetup = meetups.Find(one => one.Id == id);
+            PlannedMeetup meetup = meetups.GetValueOrDefault(id);
             if (meetup == null || !Comers(meetup).Contains(me.Id)) return;
             StreetPlace place = Meetup.PlacesOf(meetup.CommuneId).Find(one => one.Name == meetup.Place);
             string problem = !Meetup.IsOpen(meetup.AtMilliseconds, Now) ? $"C'est trop tôt. On peut y aller {Meetup.ReminderMinutes} minutes avant."
@@ -286,7 +311,7 @@ namespace SimsBabi.Server
                 invites.Remove(invite);
                 SendOutings(players.GetValueOrDefault(invite.To));
             }
-            foreach (PlannedMeetup meetup in meetups.ToArray())
+            foreach (PlannedMeetup meetup in meetups.Values.ToArray())
             {
                 long at = meetup.AtMilliseconds;
                 if (now < at - Meetup.ReminderMinutes * 60000L) continue;
@@ -310,7 +335,7 @@ namespace SimsBabi.Server
         void TellMeetups(Player player)
         {
             string id = player.Account.Id;
-            List<PlannedMeetup> untold = meetups.Where(meetup => meetup.Guests.ContainsKey(id) && !meetup.Told.Contains(id)).OrderBy(meetup => meetup.At).ToList();
+            List<PlannedMeetup> untold = MeetupsOf(id).Where(meetup => meetup.Guests.ContainsKey(id) && !meetup.Told.Contains(id)).OrderBy(meetup => meetup.At).ToList();
             foreach (PlannedMeetup meetup in untold)
             {
                 meetup.Told.Add(id);
@@ -324,9 +349,11 @@ namespace SimsBabi.Server
         void ForgetOutings(Account a, Account b)
         {
             invites.RemoveAll(invite => invite.From == a.Id && invite.To == b.Id || invite.From == b.Id && invite.To == a.Id);
-            foreach (PlannedMeetup meetup in meetups.ToArray())
+            foreach (PlannedMeetup meetup in MeetupsOf(a.Id).ToArray())
             {
-                if (meetup.Host != a && meetup.Host != b || !meetup.Guests.Remove(meetup.Host == a ? b.Id : a.Id)) continue;
+                string guest = meetup.Host == a ? b.Id : a.Id;
+                if (meetup.Host != a && meetup.Host != b || !meetup.Guests.Remove(guest)) continue;
+                Untrack(meetup, guest);
                 if (meetup.Guests.Count == 0) Drop(meetup);
                 else
                 {
@@ -355,7 +382,7 @@ namespace SimsBabi.Server
                 new Invite { Id = invite.From, Name = from.Account.Name, Look = from.Account.Look, Place = WhereIs(from), Until = invite.Until }.Write(packet);
             }
             // Un « non » retire le rendez-vous de l'écran de celui qui refuse.
-            var mine = meetups.Where(meetup => meetup.Host == me || meetup.Guests.TryGetValue(me.Id, out MeetupAnswer answer) && answer != MeetupAnswer.No).OrderBy(meetup => meetup.At).Take(MaxShownMeetups).ToList();
+            var mine = MeetupsOf(me.Id).Where(meetup => meetup.Host == me || meetup.Guests.TryGetValue(me.Id, out MeetupAnswer answer) && answer != MeetupAnswer.No).OrderBy(meetup => meetup.At).Take(MaxShownMeetups).ToList();
             packet.Add((byte)mine.Count);
             foreach (PlannedMeetup meetup in mine)
             {

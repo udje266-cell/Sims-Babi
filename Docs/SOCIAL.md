@@ -1,11 +1,11 @@
 # Système social central
 
-Plan validé par le créateur le 30 décembre 2026. Les étapes 1 à 4 sont validées, la 5 est à valider, la 6 n'est pas commencée.
+Plan validé par le créateur le 30 décembre 2026. Les étapes 1 à 4 sont validées, la 5 aussi. La 6 est faite pour l'essai de charge ; PostgreSQL attend le choix de l'hébergement.
 
 ## Ce qui existe
 
 - **Comptes** : `Serveur/Account.cs`. Un numéro interne, un nom, une apparence, les amis, les demandes reçues, les joueurs bloqués, les messages. Récupération avec Google.
-- **Sauvegarde** : `IStore`, avec `FileStore` (un fichier par compte, tous en mémoire). Prévu pour être remplacé par PostgreSQL.
+- **Sauvegarde** : `IStore`, avec `FileStore` (un fichier par compte, seuls les comptes utiles en mémoire). Prévu pour être remplacé par PostgreSQL.
 - **Réseau** : un seul serveur tient toutes les rues. L'état « en ligne » vaut donc déjà pour toute la ville.
 - **Amis** (`GameServer.cs`) : demander, accepter, retirer, bloquer, débloquer, rejoindre, signaler. 200 amis au plus.
 - **Messages et appels** (`Phones.cs`) : entre amis, gardés pour un ami hors ligne, 40 par conversation.
@@ -49,8 +49,8 @@ Chacune se termine par ses tests, refus compris, et des captures.
 2. **Fiches et confidentialité** (faite, protocole 37 ; voir plus bas) : profil, avatar, états en ligne, absent, hors ligne, réglages.
 3. **Demandes d'amitié** (faite, protocole 38 ; voir plus bas) : reçues et envoyées, annuler, refuser, limites, notifications gardées pour un joueur absent.
 4. **Écran social** (fait, protocole 39, validé ; voir plus bas) : barre de recherche, résultats, fiches, amis, demandes. Les messages restent dans le téléphone, à la demande du créateur. `DoorPanel`, l'ancien `FriendsPanel`, garde la porte et le compte.
-5. **Sorties** (faites, protocole 41, à valider ; voir plus bas) : inviter, donner rendez-vous dans un lieu de la ville, rejoindre.
-6. **Montée en charge** : essai avec 100 000 comptes fictifs, puis PostgreSQL quand l'hébergement sera choisi.
+5. **Sorties** (faites, protocole 41, validées ; voir plus bas) : inviter, donner rendez-vous dans un lieu de la ville, rejoindre.
+6. **Montée en charge** : essai avec 100 000 comptes fictifs (fait ; voir plus bas), puis PostgreSQL quand l'hébergement sera choisi.
 
 Notifications sur un téléphone fermé : elles demandent un service extérieur, à décider plus tard.
 
@@ -113,6 +113,24 @@ Réglages proposés, que le créateur peut changer. Code : `Serveur/Outings.cs`,
 - Ne plus être amis, ou bloquer, efface les invitations et retire des rendez-vous de l'autre. Deux invités dont l'un a bloqué l'autre ne se voient pas dans la liste.
 - Les invités d'un même rendez-vous voient le nom des autres invités, même sans être amis.
 - Carte en haut à gauche, à la maison comme dans la rue : un appui pour y aller. Rien au volant, ni sur le téléphone ou l'écran social.
+
+## Étape 6, en détail
+
+Mesuré le 30 décembre 2026 sur la machine d'essai (quatre cœurs), avec 100 000 comptes fictifs de 18 Ko et 20 amis chacun.
+
+| | Avant | Après |
+|---|---|---|
+| Mémoire des comptes | 3 047 Mo | 402 Mo |
+| Démarrage | 26 s | 10 s |
+| Enregistrement de 500 joueurs | 107 ms d'un coup | étalé, 12 ms au pire par tour |
+| Rendez-vous proposé | 2,0 ms | 0,9 ms |
+
+- Recherche par nom, par code, fiche et écran social : moins de 0,1 ms en moyenne.
+- Vrai serveur et vrai réseau, 500 robots connectés : 693 Mo en tout, 29 % d'un cœur, aucune erreur.
+- Un compte dont personne ne se sert depuis cinq minutes quitte la mémoire et se relit à la demande. Un changement oublié est écrit avant. `Load` lit tout une seule fois au démarrage.
+- Chaque joueur connecté est enregistré une fois par minute, chacun à son tour (`GameServer.SaveSome`).
+- Limite connue : le nettoyage de mémoire de .NET arrête le jeu environ 60 ms de temps en temps. Un hébergement plus lent donnera de moins bons chiffres.
+- Refaire l'essai : `Outils/Charge` (mode d'emploi dans `Charge.cs`), puis `Outils/Robots` pour le réseau. Jamais sur les vraies données.
 
 ## Décidé avec le plan
 

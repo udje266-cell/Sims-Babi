@@ -4,6 +4,8 @@
     <RootNamespace>SimsBabi.Server</RootNamespace>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
+    <!-- Le jeu tourne sur un seul fil : le nettoyage de mémoire prévu pour les gros serveurs prendrait un tiers de plus. -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>

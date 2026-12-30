@@ -95,7 +95,12 @@ namespace SimsBabi.Server
         Account FindByToken(string tokenHash);
         Account Find(string id);
         Account FindByGoogle(string googleId);
-        IEnumerable<Account> All { get; }
+
+        /// <summary>Au démarrage : montre chaque compte une fois, sans tous les garder en mémoire.</summary>
+        void Load(Action<Account> visit);
+
+        /// <summary>Appelé souvent : libère un peu de la mémoire prise par les comptes dont personne ne se sert.</summary>
+        void Rest();
         void Save(Account account);
         void Add(Report report);
     }

@@ -1,49 +1,150 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 
 namespace SimsBabi.Server
 {
-    /// <summary>Un fichier JSON par compte, tous chargés au démarrage.</summary>
+    /// <summary>
+    /// Un fichier JSON par compte. Seuls les comptes utiles restent en mémoire ; les autres se relisent à la demande.
+    /// Tant que quelqu'un tient un compte, Find rend ce même objet : jamais deux versions du même joueur.
+    /// </summary>
     public sealed class FileStore : IStore
     {
+        /// <summary>Un compte dont personne n'a eu besoin depuis ce temps retourne sur le disque.</summary>
+        const int RestMilliseconds = 300000;
+
+        /// <summary>Au plus ce nombre à chaque appel de Rest : le jeu ne doit pas s'arrêter pour ranger.</summary>
+        const int RestAtOnce = 10;
+
         static readonly JsonSerializerOptions Options = new JsonSerializerOptions { IncludeFields = true, IgnoreReadOnlyProperties = true };
 
-        readonly string folder;
-        readonly Dictionary<string, Account> byId = new Dictionary<string, Account>();
-        readonly Dictionary<string, Account> byToken = new Dictionary<string, Account>();
-        readonly Dictionary<string, Account> byGoogle = new Dictionary<string, Account>();
-        readonly Dictionary<string, string> tokens = new Dictionary<string, string>();
+        sealed class Entry
+        {
+            public string TokenHash, GoogleId;
 
-        public FileStore(string folder)
+            /// <summary>En mémoire, ou null ; puis le dernier objet rendu, peut-être encore tenu ailleurs.</summary>
+            public Account Account;
+            public WeakReference<Account> Last;
+            public long UsedAt;
+        }
+
+        readonly string folder;
+        readonly Dictionary<string, Entry> byId = new Dictionary<string, Entry>();
+        readonly Dictionary<string, string> byToken = new Dictionary<string, string>(), byGoogle = new Dictionary<string, string>();
+        readonly HashSet<string> awake = new HashSet<string>();
+        readonly Queue<string> resting = new Queue<string>();
+        readonly Func<long> clock;
+        bool isLoaded;
+
+        public int AwakeCount => awake.Count;
+
+        /// <param name="clock">Millisecondes écoulées ; à donner seulement dans les tests.</param>
+        public FileStore(string folder, Func<long> clock = null)
         {
             this.folder = Path.Combine(folder, "comptes");
+            this.clock = clock ?? (() => Environment.TickCount64);
             Directory.CreateDirectory(this.folder);
-            foreach (string file in Directory.GetFiles(this.folder, "*.json"))
-                Index(JsonSerializer.Deserialize<Account>(File.ReadAllText(file), Options));
         }
 
-        void Index(Account account)
+        string FileOf(string id) => Path.Combine(folder, id + ".json");
+        static Account Read(string file) => JsonSerializer.Deserialize<Account>(File.ReadAllBytes(file), Options);
+
+        /// <summary>Lit chaque compte une fois, sans le garder. Les fichiers se lisent à plusieurs, visit s'appelle un par un.</summary>
+        public void Load(Action<Account> visit)
         {
-            byId[account.Id] = account;
-            // Après une récupération, l'ancien secret ne doit plus ouvrir le compte.
-            if (tokens.TryGetValue(account.Id, out string old) && old != account.TokenHash) byToken.Remove(old);
-            tokens[account.Id] = account.TokenHash;
-            byToken[account.TokenHash] = account;
-            if (account.GoogleId != null) byGoogle[account.GoogleId] = account;
+            isLoaded = true;
+            foreach (Account account in Directory.EnumerateFiles(folder, "*.json").AsParallel().Select(Read))
+            {
+                Index(account);
+                visit?.Invoke(account);
+            }
         }
 
-        public Account FindByToken(string tokenHash) => byToken.GetValueOrDefault(tokenHash);
-        public Account FindByGoogle(string googleId) => byGoogle.GetValueOrDefault(googleId);
-        public IEnumerable<Account> All => byId.Values;
-        public Account Find(string id) => byId.GetValueOrDefault(id);
+        void Prepare()
+        {
+            if (!isLoaded) Load(null);
+        }
+
+        Entry Index(Account account)
+        {
+            if (!byId.TryGetValue(account.Id, out Entry entry)) byId.Add(account.Id, entry = new Entry());
+            // Après une récupération, l'ancien secret ne doit plus ouvrir le compte.
+            if (entry.TokenHash != null && entry.TokenHash != account.TokenHash) byToken.Remove(entry.TokenHash);
+            entry.TokenHash = account.TokenHash;
+            entry.GoogleId = account.GoogleId;
+            byToken[account.TokenHash] = account.Id;
+            if (account.GoogleId != null) byGoogle[account.GoogleId] = account.Id;
+            return entry;
+        }
+
+        public Account FindByToken(string tokenHash)
+        {
+            Prepare();
+            return Find(byToken.GetValueOrDefault(tokenHash));
+        }
+
+        public Account FindByGoogle(string googleId)
+        {
+            Prepare();
+            return Find(byGoogle.GetValueOrDefault(googleId));
+        }
+
+        public Account Find(string id)
+        {
+            Prepare();
+            if (id == null || !byId.TryGetValue(id, out Entry entry)) return null;
+            if (entry.Account == null) Wake(id, entry, entry.Last != null && entry.Last.TryGetTarget(out Account held) ? held : Read(FileOf(id)));
+            entry.UsedAt = clock();
+            return entry.Account;
+        }
+
+        void Wake(string id, Entry entry, Account account)
+        {
+            entry.Account = account;
+            entry.Last = null;
+            if (awake.Add(id)) resting.Enqueue(id);
+        }
 
         public void Save(Account account)
         {
-            Index(account);
-            string file = Path.Combine(folder, account.Id + ".json");
-            File.WriteAllText(file + ".tmp", JsonSerializer.Serialize(account, Options));
+            Prepare();
+            Entry entry = Index(account);
+            if (entry.Account != account) Wake(account.Id, entry, account);
+            entry.UsedAt = clock();
+            Write(account.Id, JsonSerializer.SerializeToUtf8Bytes(account, Options));
+        }
+
+        void Write(string id, byte[] data)
+        {
+            string file = FileOf(id);
+            File.WriteAllBytes(file + ".tmp", data);
             File.Move(file + ".tmp", file, true);
+        }
+
+        /// <summary>Range quelques comptes dont personne ne se sert plus. Un changement oublié est écrit avant.</summary>
+        public void Rest()
+        {
+            long now = clock();
+            // Chacun passe à son tour ; ceux qui servent encore retournent au bout de la file.
+            for (int left = Math.Min(resting.Count, RestAtOnce * 20), rested = 0; left > 0 && rested < RestAtOnce; left--)
+            {
+                string id = resting.Dequeue();
+                Entry entry = byId[id];
+                if (entry.Account.World != null || now - entry.UsedAt < RestMilliseconds)
+                {
+                    resting.Enqueue(id);
+                    continue;
+                }
+                byte[] data = JsonSerializer.SerializeToUtf8Bytes(entry.Account, Options);
+                string file = FileOf(id);
+                if (!File.Exists(file) || !data.AsSpan().SequenceEqual(File.ReadAllBytes(file))) Write(id, data);
+                entry.Last = new WeakReference<Account>(entry.Account);
+                entry.Account = null;
+                awake.Remove(id);
+                rested++;
+            }
         }
 
         public void Add(Report report) =>

@@ -21,6 +21,8 @@ namespace SimsBabi.Server
 
         /// <summary>À la maison, on suit l'habitant de près ; dans la rue, sa vie avance plus lentement à l'écran.</summary>
         const int HomeMilliseconds = 250;
+        /// <summary>Un tour sur 1200 dans la minute ; on en compte deux fois moins pour rattraper un retard.</summary>
+        const int SaveMilliseconds = 60000, SavesPerTurn = 600;
         const int ChatWindowMilliseconds = 10000, ChatPerWindow = 5;
         const int MaxFriends = 200, HeardMessagesKept = 20;
 
@@ -43,8 +45,7 @@ namespace SimsBabi.Server
             this.store = store;
             this.filter = filter;
             this.utcNow = utcNow;
-            LoadLots();
-            LoadDirectory();
+            LoadAccounts();
         }
 
         /// <param name="block">La tranche, dans un quartier ou une cité : chacune est une rue à part.</param>
@@ -99,7 +100,7 @@ namespace SimsBabi.Server
                 account.World ??= LoadWorld(account);
                 player = new Player
                 {
-                    Account = account, Connection = connection
+                    Account = account, Connection = connection, NextSave = Now + SaveMilliseconds
                 };
                 players.Add(account.Id, player);
             }
@@ -944,6 +945,20 @@ namespace SimsBabi.Server
         {
             if (account.World != null) account.Life = account.World.Save();
             store.Save(account);
+        }
+
+        /// <summary>Enregistre quelques joueurs connectés, chacun une fois par minute : les enregistrer tous d'un coup figerait le jeu.</summary>
+        public void SaveSome()
+        {
+            int left = 1 + players.Count / SavesPerTurn;
+            foreach (Player player in players.Values)
+            {
+                if (Now < player.NextSave) continue;
+                player.NextSave = Now + SaveMilliseconds;
+                Save(player.Account);
+                if (--left == 0) break;
+            }
+            store.Rest();
         }
 
         public void SaveAll()

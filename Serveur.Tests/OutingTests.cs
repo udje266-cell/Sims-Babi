@@ -1,3 +1,5 @@
+using System;
+using System.IO;
 using System.Linq;
 using System.Collections.Generic;
 using NUnit.Framework;
@@ -223,6 +225,51 @@ namespace SimsBabi.Server.Tests
             Do(awa, ActionKind.Block, koffi.Id);
             Plan(aya, 30, koffi, awa);
             Assert.That(Outings(koffi).Meetups.Single().Guests.Select(guest => guest.Name), Is.EqualTo(new[] { "Koffi" }));
+        }
+
+        [Test]
+        public void Saving_IsSpread_ButEveryoneIsSavedEachMinute()
+        {
+            Phone[] phones = Enumerable.Range(0, 6).Select(i => JoinStreet("Aya" + i)).ToArray();
+            foreach (Phone phone in phones) phone.Player.Account.PlannedCount = 7;
+            DateTime Written(Phone phone) => File.GetLastWriteTimeUtc(Path.Combine(folder, "comptes", phone.Id + ".json"));
+            foreach (Phone phone in phones) File.SetLastWriteTimeUtc(Path.Combine(folder, "comptes", phone.Id + ".json"), DateTime.UnixEpoch);
+            server.SaveSome();
+            Assert.That(phones.Count(phone => Written(phone) > DateTime.UnixEpoch), Is.Zero, "pas encore l'heure");
+            now = now.AddSeconds(61);
+            server.SaveSome();
+            Assert.That(phones.Count(phone => Written(phone) > DateTime.UnixEpoch), Is.EqualTo(1), "un par tour");
+            for (int i = 0; i < 10; i++) server.SaveSome();
+            Assert.That(phones.Count(phone => Written(phone) > DateTime.UnixEpoch), Is.EqualTo(6));
+            Assert.That(new FileStore(folder).Find(phones[5].Id).PlannedCount, Is.EqualTo(7));
+        }
+
+        [Test]
+        public void SleepingFriends_StillAnswer()
+        {
+            // Ami absent, sorti de la mémoire : la liste, la recherche et les messages marchent comme avant.
+            long clock = 0;
+            var store = new FileStore(folder, () => clock);
+            var other = new GameServer(store, ChatFilter.FromFile(Path.Combine(AppContext.BaseDirectory, "mots_interdits.txt")), () => now) { HasTraffic = false };
+            Phone aya = Join("Aya", on: other), koffi = Join("Koffi", on: other);
+            Do(koffi, ActionKind.SetFindable, "", 1, on: other);
+            Do(aya, ActionKind.AskFriend, koffi.Id, on: other);
+            Do(koffi, ActionKind.AcceptFriend, aya.Id, on: other);
+            other.Disconnect(koffi.Player, koffi);
+            now = now.AddSeconds(60);
+            other.Tick();
+            clock += 600000;
+            for (int i = 0; i < 5; i++) other.SaveSome();
+            Assert.That(store.AwakeCount, Is.EqualTo(1), "seule Aya joue");
+            Do(aya, ActionKind.SearchPlayers, "koffi", on: other);
+            PacketReader found = aya.All(ServerMessage.Found).Last();
+            found.Byte();
+            Assert.That(found.Byte(), Is.EqualTo(1));
+            Do(aya, ActionKind.PlanMeetup, "cocody|Allokodrome|" + koffi.Id, 30, on: other);
+            Do(aya, ActionKind.RemoveFriend, koffi.Id, on: other);
+            Phone back = Join("", koffi.Token, other);
+            Assert.That(back.Player.Account.Friends, Is.Empty);
+            Assert.That(Outings(back).Meetups, Is.Empty);
         }
     }
 }

@@ -32,14 +32,11 @@ namespace SimsBabi.Server
         /// <summary>Par Lot.Id.</summary>
         readonly Dictionary<string, Owned> lots = new Dictionary<string, Owned>();
 
-        void LoadLots()
+        void LoadLots(Account account)
         {
-            foreach (Account account in store.All)
-            {
-                if (account.Life == null) continue;
-                Claim(account.Id, Lot.Parse(Abidjan.City, account.Life.homeLot), false, 0);
-                Claim(account.Id, Lot.Parse(Abidjan.City, account.Life.siteLot), true, account.Life.siteStage);
-            }
+            if (account.Life == null) return;
+            Claim(account.Id, Lot.Parse(Abidjan.City, account.Life.homeLot), false, 0);
+            Claim(account.Id, Lot.Parse(Abidjan.City, account.Life.siteLot), true, account.Life.siteStage);
         }
 
         void Claim(string ownerId, Lot lot, bool isSite, int version)

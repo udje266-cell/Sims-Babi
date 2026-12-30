@@ -33,11 +33,13 @@ namespace SimsBabi.Server
         const int DaysBetweenRequests = 7, MaxNews = 40, NewsDays = 14;
 
         /// <summary>Les demandes d'avant n'étaient notées que chez celui qui les a reçues.</summary>
-        void LoadRequests()
+        void LoadRequests(List<(string From, string To)> asked)
         {
-            foreach (Account account in store.All)
-                foreach (string id in account.FriendRequests)
-                    if (store.Find(id) is { } asker && !asker.AskedTo.ContainsKey(account.Id)) asker.AskedTo.Add(account.Id, new SentRequest { At = utcNow(), IsOpen = true });
+            foreach ((string from, string to) in asked)
+            {
+                if (store.Find(from) is not { } asker || !asker.AskedTo.TryAdd(to, new SentRequest { At = utcNow(), IsOpen = true })) continue;
+                store.Save(asker);
+            }
         }
 
         static bool IsWaitingFor(Account me, string id) => me.AskedTo.TryGetValue(id, out SentRequest sent) && sent.IsOpen;

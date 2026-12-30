@@ -17,19 +17,27 @@ namespace SimsBabi.Server
         readonly Dictionary<string, Queue<long>> searches = new Dictionary<string, Queue<long>>(), profiles = new Dictionary<string, Queue<long>>();
 
         /// <summary>Au démarrage, tous les comptes entrent dans l'annuaire. Ceux d'avant reçoivent leur code.</summary>
-        void LoadDirectory()
+        void LoadAccounts()
         {
-            var newcomers = new List<Account>();
-            foreach (Account account in store.All)
-                if (string.IsNullOrEmpty(account.Code)) newcomers.Add(account);
-                else List(account);
-            foreach (Account account in newcomers)
+            // Un seul passage : avec beaucoup de comptes, c'est la lecture du disque qui coûte.
+            List<string> newcomers = new List<string>(), hosts = new List<string>();
+            var asked = new List<(string From, string To)>();
+            store.Load(account =>
             {
+                LoadLots(account);
+                if (string.IsNullOrEmpty(account.Code)) newcomers.Add(account.Id);
+                else List(account);
+                if (account.Meetups.Count > 0) hosts.Add(account.Id);
+                foreach (string id in account.FriendRequests) asked.Add((id, account.Id));
+            });
+            foreach (string id in newcomers)
+            {
+                Account account = store.Find(id);
                 List(account);
                 store.Save(account);
             }
-            LoadRequests();
-            LoadMeetups();
+            LoadRequests(asked);
+            foreach (string id in hosts) LoadMeetups(store.Find(id));
         }
 
         void List(Account account)

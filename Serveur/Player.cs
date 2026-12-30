@@ -24,6 +24,9 @@ namespace SimsBabi.Server
     public sealed class Player
     {
         public Account Account;
+
+        /// <summary>Prochain enregistrement de sa partie.</summary>
+        public long NextSave;
         public IConnection Connection;
 
         /// <summary>Rue où il se trouve, ou null s'il est chez lui.</summary>
