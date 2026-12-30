@@ -199,7 +199,8 @@ namespace SimsBabi.Game
                 Ui.Button(panel, new Rect(18f + side * 226f, PlayerHeader + row * RowHeight, 218f, Ui.Touch), label, color, onClick, Ui.Small, icon);
 
             if (client.IsVisiting) Act(0, "Discuter", Ui.Accent, "message", ActionKind.TalkTo);
-            if (friend == null) Act(first, "Demander en ami", Ui.Accent, "coeur", ActionKind.AskFriend);
+            if (friend == null && client.HasAsked(id)) Act(first, "Annuler ma demande", Ui.Card, "fermer", ActionKind.CancelRequest);
+            else if (friend == null) Act(first, "Demander en ami", Ui.Accent, "coeur", ActionKind.AskFriend);
             else if (friend.State == FriendState.AskedMe) Act(first, "Accepter la demande", Ui.Accent, "ok", ActionKind.AcceptFriend);
             else Act(first, "Retirer de mes amis", Ui.Card, "fermer", ActionKind.RemoveFriend);
             if (gestures > 0)

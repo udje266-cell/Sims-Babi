@@ -253,7 +253,7 @@ Un message n'est entendu qu'à 15 mètres. Le blocage vaut dans les deux sens, j
 
 ## Annuaire des joueurs
 
-`Serveur/PlayerDirectory.cs` range tous les comptes par nom et par code public, sans connaître les rues. `Serveur/Social.cs` répond aux recherches et applique les limites. `StateFor` et `PlaceFor` décident de ce que chacun voit d'un joueur : tout nouvel écran passe par elles. Protocole 37. Règles et suite : `Docs/SOCIAL.md`.
+`Serveur/PlayerDirectory.cs` range tous les comptes par nom et par code public, sans connaître les rues. `Serveur/Social.cs` répond aux recherches et applique les limites. `StateFor` et `PlaceFor` décident de ce que chacun voit d'un joueur : tout nouvel écran passe par elles. Protocole 38. Règles et suite : `Docs/SOCIAL.md`.
 
 ## Jeu web
 

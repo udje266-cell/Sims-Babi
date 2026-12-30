@@ -192,6 +192,26 @@ namespace SimsBabi.Core.Online
         /// <summary>Ses réglages de confidentialité, dans l'ordre de PrivacySetting.</summary>
         public Audience[] Privacy { get; private set; } = { Audience.Nobody, Audience.Known, Audience.Everyone };
 
+        /// <summary>Demandes d'amitié reçues, envoyées, et celles que d'autres ont acceptées. Changent FriendsVersion.</summary>
+        public IReadOnlyList<PlayerNote> Received { get; private set; } = Array.Empty<PlayerNote>();
+        public IReadOnlyList<PlayerNote> Sent { get; private set; } = Array.Empty<PlayerNote>();
+        public IReadOnlyList<PlayerNote> Accepted { get; private set; } = Array.Empty<PlayerNote>();
+
+        public bool HasAsked(string id)
+        {
+            foreach (PlayerNote note in Sent)
+                if (note.Id == id) return true;
+            return false;
+        }
+
+        static List<PlayerNote> ReadNotes(PacketReader packet)
+        {
+            var notes = new List<PlayerNote>();
+            for (int count = packet.Int(); count > 0; count--)
+                notes.Add(new PlayerNote { Id = packet.Text(), Name = packet.Text(), Code = packet.Text(), Look = packet.Look(), Days = packet.Byte(), Flag = packet.Byte() == 1 });
+            return notes;
+        }
+
         /// <summary>Dernière fiche reçue ; change FoundVersion.</summary>
         public PlayerCard Profile { get; private set; } = new PlayerCard();
 
@@ -604,6 +624,15 @@ namespace SimsBabi.Core.Online
                     }
                     Friends = friends;
                     BlockedPlayers = blocked;
+                    FriendsVersion++;
+                    break;
+                case ServerMessage.Requests:
+                    Received = ReadNotes(packet);
+                    Sent = ReadNotes(packet);
+                    Accepted = ReadNotes(packet);
+                    // Le serveur a le dernier mot sur ce que l'écran affichait déjà.
+                    foreach (FoundPlayer one in Found) one.IsAsked = HasAsked(one.Id);
+                    Profile.IsAsked = HasAsked(Profile.Id);
                     FriendsVersion++;
                     break;
                 case ServerMessage.Card:

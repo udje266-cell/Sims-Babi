@@ -1,6 +1,6 @@
 # Système social central
 
-Plan validé par le créateur le 30 décembre 2026. L'étape 1 est validée ; l'étape 2 est faite et attend son avis ; les suivantes ne sont pas commencées.
+Plan validé par le créateur le 30 décembre 2026. Les étapes 1 et 2 sont validées ; l'étape 3 est faite et attend son avis ; les suivantes ne sont pas commencées.
 
 ## Ce qui existe
 
@@ -47,7 +47,7 @@ Chacune se termine par ses tests, refus compris, et des captures.
 
 1. **Annuaire et recherche** (faite, protocole 36) : code public, recherche par nom et par code, limites, blocages. Voir plus bas.
 2. **Fiches et confidentialité** (faite, protocole 37 ; voir plus bas) : profil, avatar, états en ligne, absent, hors ligne, réglages.
-3. **Demandes d'amitié** : reçues et envoyées, annuler, refuser, limites, notifications gardées pour un joueur absent.
+3. **Demandes d'amitié** (faite, protocole 38 ; voir plus bas) : reçues et envoyées, annuler, refuser, limites, notifications gardées pour un joueur absent.
 4. **Écran social** : barre de recherche, résultats, fiches, amis, demandes, messages au même endroit. `FriendsPanel` garde la porte et le compte.
 5. **Activités** : inviter, donner rendez-vous dans un lieu de la ville, rejoindre.
 6. **Montée en charge** : essai avec 100 000 comptes fictifs, puis PostgreSQL quand l'hébergement sera choisi.
@@ -77,6 +77,17 @@ Notifications sur un téléphone fermé : elles demandent un service extérieur,
 - 40 fiches par minute au plus. Une fiche bloquée répond comme un compte inexistant.
 - Limite connue : dans la même rue, on voit toujours le joueur, sa maison et ses commerces.
 - Visages : `FaceShelf.cs`, une photo toutes les quatre images, gardées tant que le panneau est ouvert.
+
+## Étape 3, en détail
+
+- Onglet « Demandes » du menu Amis : reçues, acceptées par d'autres, envoyées. Une pastille rouge compte celles qui attendent. Code dans `Serveur/FriendRequests.cs`.
+- Annuler demande un deuxième appui et retire la demande chez l'autre.
+- Une demande par semaine au même joueur, même après l'avoir annulée. Sans réponse au bout de sept jours, on peut relancer.
+- Refus silencieux : chez celui qui a demandé, rien ne change. S'il relance moins de sept jours après le refus, la demande n'est pas transmise et il ne l'apprend pas. Un blocage se passe de la même façon.
+- Liste d'amis pleine : la demande reste en attente au lieu d'être perdue.
+- Nouvelles gardées (`Account.News`) : une seule phrase à la connexion, « Pendant ton absence », puis l'onglet. Elles s'effacent après 14 jours ; 40 au plus. Les demandes reçues, elles, restent jusqu'à la réponse.
+- Tout marche sans téléphone du jeu, depuis la maison comme dans la rue.
+- Anciennes demandes : elles apparaissent aussi chez celui qui les avait envoyées.
 
 ## Décidé avec le plan
 

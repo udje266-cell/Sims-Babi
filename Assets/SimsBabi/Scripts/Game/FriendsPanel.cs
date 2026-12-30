@@ -28,7 +28,7 @@ namespace SimsBabi.Game
         string seenId, seenName;
         bool isReporting, isBlocking;
         string shownHome = "";
-        const int FriendsTab = 0, BlockedTab = 1, HomeTab = 2, PrivacyTab = 3;
+        const int FriendsTab = 0, BlockedTab = 1, HomeTab = 2, PrivacyTab = 3, RequestsTab = 4;
 
         /// <summary>Ouvre la maisonnée depuis l'onglet « Porte ».</summary>
         public Action OnHousehold;
@@ -48,14 +48,30 @@ namespace SimsBabi.Game
             panel.gameObject.SetActive(false);
         }
 
-        /// <summary>Vrai si quelqu'un attend une réponse.</summary>
+        /// <summary>Demande envoyée que l'on s'apprête à annuler : elle demande un deuxième appui.</summary>
+        string cancelId;
+
+        /// <summary>Liste des demandes à l'écran, pour rester au même endroit quand elle se refait.</summary>
+        RectTransform requests;
+
+        /// <summary>Vrai si quelqu'un attend une réponse, ou a accepté pendant l'absence.</summary>
         public bool HasRequest
         {
             get
             {
                 foreach (Friend friend in client.Friends)
                     if (friend.State == FriendState.AskedMe) return true;
-                return client.FlatAsker.Length > 0;
+                return HasNews || client.FlatAsker.Length > 0;
+            }
+        }
+
+        bool HasNews
+        {
+            get
+            {
+                foreach (PlayerNote note in client.Accepted)
+                    if (!note.Flag) return true;
+                return false;
             }
         }
 
@@ -65,7 +81,8 @@ namespace SimsBabi.Game
             panel.gameObject.SetActive(open);
             tab = FriendsTab;
             typed = asked = "";
-            seenId = null;
+            seenId = cancelId = null;
+            requests = null;
             if (open) Build();
             else faces.Clear();
         }
@@ -99,18 +116,26 @@ namespace SimsBabi.Game
                 BuildProfile();
                 return;
             }
-            Ui.Tab(panel, new Rect(18f, 14f, 138f, 88f), "Amis", tab == FriendsTab, () => ShowTab(FriendsTab));
-            Ui.Tab(panel, new Rect(162f, 14f, 138f, 88f), "Bloqués", tab == BlockedTab, () => ShowTab(BlockedTab));
+            Ui.Tab(panel, new Rect(18f, 14f, 92f, 88f), "Amis", tab == FriendsTab, () => ShowTab(FriendsTab));
+            Ui.Tab(panel, new Rect(114f, 14f, 148f, 88f), "Demandes", tab == RequestsTab, () => ShowTab(RequestsTab));
+            if (tab != RequestsTab && (client.Received.Count > 0 || HasNews))
+                Ui.Badge(panel, new Rect(222f, 6f, 46f, 38f), client.Received.Count > 0 ? client.Received.Count.ToString() : "!", Ui.Red);
+            Ui.Tab(panel, new Rect(266f, 14f, 126f, 88f), "Bloqués", tab == BlockedTab, () => ShowTab(BlockedTab));
             // Sa porte et son compte se règlent depuis chez soi.
             if (openAccount != null)
             {
-                Ui.Tab(panel, new Rect(306f, 14f, 138f, 88f), "Porte", tab == HomeTab, () => ShowTab(HomeTab));
-                Ui.Tab(panel, new Rect(450f, 14f, 138f, 88f), "Compte", false, () => { Close(); openAccount(); });
+                Ui.Tab(panel, new Rect(396f, 14f, 96f, 88f), "Porte", tab == HomeTab, () => ShowTab(HomeTab));
+                Ui.Tab(panel, new Rect(496f, 14f, 114f, 88f), "Compte", false, () => { Close(); openAccount(); });
             }
             Ui.CloseButton(panel, Width, Close);
             if (tab == HomeTab)
             {
                 BuildHome();
+                return;
+            }
+            if (tab == RequestsTab)
+            {
+                BuildRequests();
                 return;
             }
             if (tab == PrivacyTab)
@@ -132,7 +157,9 @@ namespace SimsBabi.Game
                 BuildCard(top);
                 top += CardHeight;
             }
-            IReadOnlyList<Friend> people = tab == BlockedTab ? client.BlockedPlayers : client.Friends;
+            var people = new List<Friend>();
+            foreach (Friend friend in tab == BlockedTab ? client.BlockedPlayers : client.Friends)
+                if (friend.State != FriendState.AskedMe) people.Add(friend);
             if (people.Count == 0)
                 Ui.Label(panel, new Rect(40f, top + 30f, Width - 80f, 160f), tab == BlockedTab
                     ? "Tu n'as bloqué personne."
@@ -144,8 +171,77 @@ namespace SimsBabi.Game
         void ShowTab(int chosen)
         {
             tab = chosen;
+            cancelId = null;
+            requests = null;
             Build();
         }
+
+        // ---------------------------------------------------------------- Demandes
+
+        /// <summary>Qui veut être ami, qui a dit oui, et à qui l'on a demandé.</summary>
+        void BuildRequests()
+        {
+            bool hadNews = HasNews;
+            float scrolled = requests != null ? requests.anchoredPosition.y : 0f;
+            requests = null;
+            if (client.Received.Count + client.Sent.Count + client.Accepted.Count == 0)
+            {
+                Ui.Label(panel, new Rect(40f, Header + 60f, Width - 80f, 160f), "Aucune demande.\nCherche quelqu'un dans l'onglet Amis pour lui en envoyer une.", Ui.Body, Ui.Muted, TextAnchor.UpperCenter);
+                return;
+            }
+            const float title = 48f;
+            int lists = (client.Received.Count > 0 ? 1 : 0) + (client.Sent.Count > 0 ? 1 : 0) + (client.Accepted.Count > 0 ? 1 : 0);
+            float tall = lists * title + (client.Received.Count + client.Sent.Count + client.Accepted.Count) * RowStep, view = Height - Header - 16f;
+            RectTransform list = Ui.Scroll(panel, new Rect(18f, Header, Inside, view), new Vector2(Inside, tall));
+            list.anchoredPosition = new Vector2(0f, Mathf.Clamp(scrolled, 0f, Mathf.Max(0f, tall - view)));
+            requests = list;
+            float y = 0f;
+            void Part(IReadOnlyList<PlayerNote> notes, string label, Action<Image, PlayerNote> fill)
+            {
+                if (notes.Count == 0) return;
+                Ui.Label(list, new Rect(8f, y, Inside - 16f, title - 4f), label, Ui.Small, Ui.Muted);
+                y += title;
+                foreach (PlayerNote note in notes)
+                {
+                    Image row = Ui.Box(list, new Rect(0f, y, Inside, RowStep - 10f), Ui.Card);
+                    Ui.MakeClickable(row, () => OpenProfile(note.Id, note.Name));
+                    faces.Show(row.transform, new Rect(9f, 9f, 84f, 84f), note.Id, note.Look, 128);
+                    fill(row, note);
+                    y += RowStep;
+                }
+            }
+            void Words(Image row, float width, string name, string detail)
+            {
+                Ui.Fit(Ui.Label(row.transform, new Rect(110f, 6f, width, 50f), name, 30));
+                Ui.Fit(Ui.Label(row.transform, new Rect(110f, 52f, width, 38f), detail, Ui.Small, Ui.Muted));
+            }
+
+            var right = new Rect(Inside - 206f, 5f, 194f, Ui.Touch);
+            Part(client.Received, "Reçues", (row, note) =>
+            {
+                Words(row, 256f, note.Name, note.Days == PlayerNote.NoDate ? "Veut être ton ami" : $"Demande {Since(note.Days)}");
+                Ui.Button(row.transform, right, "Accepter", Ui.Accent, () => client.Do(ActionKind.AcceptFriend, note.Id));
+                Ui.Button(row.transform, new Rect(Inside - 308f, 5f, 94f, Ui.Touch), null, Ui.Card, () => client.Do(ActionKind.RemoveFriend, note.Id), Ui.Body, "fermer");
+            });
+            Part(client.Accepted, "Acceptées", (row, note) => Words(row, Inside - 130f, note.Name, $"A dit oui {Since(note.Days)}"));
+            Part(client.Sent, "Envoyées", (row, note) =>
+            {
+                Words(row, note.Flag ? 220f : 350f, note.Name, $"Envoyée {Since(note.Days)}");
+                bool isSure = cancelId == note.Id;
+                Ui.Button(row.transform, right, isSure ? "Oui, annuler" : "Annuler", isSure ? Ui.Red : Ui.Card, () =>
+                {
+                    if (isSure) client.Do(ActionKind.CancelRequest, note.Id);
+                    cancelId = isSure ? null : note.Id;
+                    Build();
+                }, isSure ? Ui.Small : Ui.Body);
+                if (note.Flag) Ui.Button(row.transform, new Rect(Inside - 354f, 5f, 142f, Ui.Touch), "Relancer", Ui.Accent, () => client.Do(ActionKind.AskFriend, note.Id), Ui.Small);
+            });
+            if (!hadNews) return;
+            client.Do(ActionKind.SeeRequests);
+            foreach (PlayerNote note in client.Accepted) note.Flag = true;
+        }
+
+        static string Since(int days) => days == 0 ? "aujourd'hui" : days == 1 ? "hier" : $"il y a {days} jours";
 
         const float SearchHeight = 104f, CardHeight = 98f;
 
@@ -228,6 +324,7 @@ namespace SimsBabi.Game
             seenId = id;
             seenName = name;
             isReporting = isBlocking = false;
+            cancelId = null;
             client.Do(ActionKind.SeePlayer, id);
             Build();
         }
@@ -316,7 +413,17 @@ namespace SimsBabi.Game
                 });
                 Act(canJoin ? 1 : 0, !canJoin, canJoin ? "Retirer" : "Retirer de mes amis", Ui.Card, "fermer", () => client.Do(ActionKind.RemoveFriend, id));
             }
-            else if (card.IsAsked) Ui.Label(panel, new Rect(18f, y, Inside, Ui.Touch), "Demande envoyée", Ui.Body, Ui.Muted, TextAnchor.MiddleCenter);
+            else if (card.IsAsked)
+            {
+                Ui.Label(panel, new Rect(18f, y, half, Ui.Touch), "Demande envoyée", Ui.Body, Ui.Muted, TextAnchor.MiddleCenter);
+                bool isSure = cancelId == id;
+                Act(1, false, isSure ? "Oui, annuler" : "Annuler", isSure ? Ui.Red : Ui.Card, "fermer", () =>
+                {
+                    if (isSure) client.Do(ActionKind.CancelRequest, id);
+                    cancelId = isSure ? null : id;
+                    Build();
+                });
+            }
             else if (!card.TakesRequests) Ui.Label(panel, new Rect(18f, y, Inside, Ui.Touch), "Ses demandes d'ami sont fermées pour l'instant.", Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
             else Act(0, true, "Demander en ami", Ui.Accent, "coeur", () =>
             {
@@ -455,11 +562,6 @@ namespace SimsBabi.Game
             var area = new Rect(Inside - 206f, 5f, 194f, Ui.Touch);
             if (friend.State == FriendState.Blocked) Answer(row, area, "Débloquer", Ui.Card, ActionKind.Unblock, friend);
             else if (friend.IsHere && friend.SharesPlace) Answer(row, area, "Rejoindre", Ui.Card, ActionKind.JoinFriend, friend);
-            else if (friend.State == FriendState.AskedMe)
-            {
-                Answer(row, area, "Accepter", Ui.Accent, ActionKind.AcceptFriend, friend);
-                Ui.Button(row.transform, new Rect(Inside - 308f, 5f, 94f, Ui.Touch), null, Ui.Card, () => client.Do(ActionKind.RemoveFriend, friend.Id), Ui.Body, "fermer");
-            }
         }
 
         void Answer(Image row, Rect area, string label, Color color, ActionKind kind, Friend friend) =>

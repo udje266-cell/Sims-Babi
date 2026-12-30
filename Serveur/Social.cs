@@ -28,6 +28,7 @@ namespace SimsBabi.Server
                 List(account);
                 store.Save(account);
             }
+            LoadRequests();
         }
 
         void List(Account account)
@@ -48,6 +49,8 @@ namespace SimsBabi.Server
                     return true;
                 case ActionKind.SetPrivacy: SetPrivacy(player, action.Value); return true;
                 case ActionKind.SeePlayer: SeePlayer(player, action.Text); return true;
+                case ActionKind.CancelRequest: CancelRequest(player, action.Text); return true;
+                case ActionKind.SeeRequests: SeeRequests(player); return true;
                 default: return false;
             }
         }
@@ -97,7 +100,7 @@ namespace SimsBabi.Server
         {
             var packet = new PacketWriter(ServerMessage.Found).Add((byte)state).Add((byte)found.Count);
             foreach (Account other in found)
-                packet.Add(other.Id).Add(other.Name).Add(other.Code).Add((byte)(other.FriendRequests.Contains(player.Account.Id) ? 1 : 0))
+                packet.Add(other.Id).Add(other.Name).Add(other.Code).Add((byte)(IsWaitingFor(player.Account, other.Id) ? 1 : 0))
                     .Add((byte)StateFor(player.Account, other)).Add(other.Look);
             player.Send(packet);
         }
@@ -187,7 +190,7 @@ namespace SimsBabi.Server
             // Un métier illégal ne se lit nulle part.
             Job job = isFriend ? other.World?.Job ?? Job.Find(other.Life?.jobId) : null;
             packet.Add(job == null || job.IsIllegal ? "" : job.Id);
-            packet.Add((byte)((isFriend ? 1 : 0) | (other.FriendRequests.Contains(me.Id) ? 2 : 0) | (TakesRequests(other, me) ? 4 : 0)));
+            packet.Add((byte)((isFriend ? 1 : 0) | (IsWaitingFor(me, id) ? 2 : 0) | (TakesRequests(other, me) ? 4 : 0)));
             player.Send(packet);
         }
 

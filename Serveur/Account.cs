@@ -35,6 +35,11 @@ namespace SimsBabi.Server
         public DateTime AskedOn { get; set; }
         public int AskedCount { get; set; }
 
+        /// <summary>Demandes envoyées, par joueur ; puis demandes refusées, avec le jour du refus.</summary>
+        public Dictionary<string, SentRequest> AskedTo { get; set; } = new Dictionary<string, SentRequest>();
+        public Dictionary<string, DateTime> Refused { get; set; } = new Dictionary<string, DateTime>();
+        public List<SocialNews> News { get; set; } = new List<SocialNews>();
+
         /// <summary>Empreinte du secret gardé par le téléphone ; le secret lui-même n'est jamais écrit.</summary>
         public string TokenHash { get; set; }
 

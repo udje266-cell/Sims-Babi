@@ -195,6 +195,7 @@ namespace SimsBabi.Game
             });
             if (resident.IsSite && (resident.IsMe || isFriend)) return;
             if (resident.IsMe) Act("Rentrer", Ui.Accent, ActionKind.GoHome);
+            else if (friend == null && client.HasAsked(resident.Id)) Act("Annuler", Ui.Card, ActionKind.CancelRequest);
             else if (friend == null) Act("Ami ?", Ui.Card, ActionKind.AskFriend);
             else if (!isFriend) Act("Accepter", Ui.Accent, ActionKind.AcceptFriend);
             else if (friend.IsHomeOpen) Act("Entrer", Ui.Accent, ActionKind.Visit);

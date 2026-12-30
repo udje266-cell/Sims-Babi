@@ -112,6 +112,8 @@ namespace SimsBabi.Server
             SyncPrison(player, true);
             SendWelcome(player, newToken);
             SendFriends(player);
+            SendRequests(player);
+            TellNews(player);
             foreach (string friend in account.Friends) SendFriends(players.GetValueOrDefault(friend));
             return player;
         }
@@ -675,73 +677,25 @@ namespace SimsBabi.Server
             if (listener.HeardMessages.Count > HeardMessagesKept) listener.HeardMessages.Dequeue();
         }
 
-        void AskFriend(Player player, string id)
-        {
-            Account other = store.Find(id), me = player.Account;
-            if (other == null || other == me || me.Friends.Contains(id)) return;
-            if (me.FriendRequests.Contains(id))
-            {
-                AcceptFriend(player, id);
-                return;
-            }
-            // Le réglage se dit avant tout le reste : un joueur bloqué reçoit la même réponse que les autres.
-            if (!TakesRequests(other, me))
-            {
-                player.Notify(other.TakesRequestsFrom == Audience.Nobody ? $"{other.Name} ne prend pas de demandes d'ami." : $"{other.Name} ne prend que les demandes de joueurs déjà croisés.");
-                return;
-            }
-            if (!other.FriendRequests.Contains(me.Id) && !MayAskToday(me))
-            {
-                player.Notify("Tu as envoyé beaucoup de demandes. Réessaie demain.");
-                return;
-            }
-            // Réponse identique en cas de blocage : la personne bloquée n'a pas à le savoir.
-            player.Notify($"Demande envoyée à {other.Name}.");
-            if (me.Blocked.Contains(id) || other.Blocked.Contains(me.Id) || other.FriendRequests.Count >= MaxFriends) return;
-            if (!other.FriendRequests.Add(me.Id)) return;
-            Save(other);
-            Player online = players.GetValueOrDefault(id);
-            online?.Notify($"{me.Name} veut devenir ton ami.");
-            SendFriends(online);
-        }
-
-        void AcceptFriend(Player player, string id)
-        {
-            Account other = store.Find(id), me = player.Account;
-            if (other == null || !me.FriendRequests.Remove(id)) return;
-            if (me.Friends.Count >= MaxFriends || other.Friends.Count >= MaxFriends)
-            {
-                player.Notify("Liste d'amis pleine.");
-                return;
-            }
-            me.Friends.Add(id);
-            other.Friends.Add(me.Id);
-            other.FriendRequests.Remove(me.Id);
-            Save(other);
-            player.Notify($"{other.Name} et toi êtes amis !");
-            me.World.Report(Wish.MadeFriend);
-            Player online = players.GetValueOrDefault(id);
-            online?.Account.World.Report(Wish.MadeFriend);
-            online?.Notify($"{me.Name} et toi êtes amis !");
-            SendFriends(player);
-            SendFriends(online);
-        }
-
         void RemoveFriend(Player player, string id)
         {
             Account other = store.Find(id), me = player.Account;
             if (other == null) return;
-            me.FriendRequests.Remove(id);
+            RefuseFriend(me, id);
             if (player.Call != null && player.Call.Other(player).Account.Id == id) EndCall(player, "Appel terminé.");
             ForgetFlat(me, other);
             if (me.Friends.Remove(id))
             {
                 EndVisits(player, id);
                 other.Friends.Remove(me.Id);
+                Forget(me, other);
+                Forget(other, me);
                 Save(other);
                 SendFriends(players.GetValueOrDefault(id));
+                SendRequests(players.GetValueOrDefault(id));
             }
             SendFriends(player);
+            SendRequests(player);
         }
 
         void Block(Player player, string id)
@@ -749,7 +703,9 @@ namespace SimsBabi.Server
             Account other = store.Find(id);
             if (other == null || other == player.Account) return;
             RemoveFriend(player, id);
-            if (other.FriendRequests.Remove(player.Account.Id)) Save(other);
+            // Fermée, mais pas oubliée : bloquer puis débloquer n'efface pas la semaine d'attente.
+            if (player.Account.AskedTo.TryGetValue(id, out SentRequest sent)) sent.IsOpen = false;
+            TakeBack(player.Account, other);
             player.Account.Blocked.Add(id);
             Player online = players.GetValueOrDefault(id);
             if (online != null && online.Instance != null && online.Instance == player.Instance)
@@ -766,6 +722,7 @@ namespace SimsBabi.Server
             }
             SendFriends(online);
             SendFriends(player);
+            SendRequests(player);
             player.Notify($"{other.Name} est bloqué.");
         }
 

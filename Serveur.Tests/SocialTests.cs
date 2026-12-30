@@ -316,6 +316,148 @@ namespace SimsBabi.Server.Tests
             Assert.That(asked, Is.EquivalentTo(new[] { aya.Id }), "croisée dans la rue");
         }
 
+        /// <summary>Demandes reçues, envoyées, puis acceptées, telles que ce téléphone les montre.</summary>
+        static List<PlayerNote>[] Requests(Phone phone)
+        {
+            PacketReader packet = phone.All(ServerMessage.Requests).Last();
+            return Enumerable.Range(0, 3).Select(_ =>
+            {
+                var notes = new List<PlayerNote>();
+                for (int count = packet.Int(); count > 0; count--)
+                    notes.Add(new PlayerNote { Id = packet.Text(), Name = packet.Text(), Code = packet.Text(), Look = packet.Look(), Days = packet.Byte(), Flag = packet.Byte() == 1 });
+                return notes;
+            }).ToArray();
+        }
+
+
+        [Test]
+        public void Request_ShowsOnBothSides_ThenGoesWhenAccepted()
+        {
+            Phone aya = Join("Aya"), koffi = Join("Koffi");
+            Do(aya, ActionKind.AskFriend, koffi.Id);
+            Assert.That(Requests(aya)[1].Single().Id, Is.EqualTo(koffi.Id));
+            Assert.That(Requests(koffi)[0].Single().Name, Is.EqualTo("Aya"));
+            Do(koffi, ActionKind.AcceptFriend, aya.Id);
+            Assert.That(aya.Player.Account.Friends, Does.Contain(koffi.Id));
+            Assert.That(Requests(aya)[1], Is.Empty);
+            Assert.That(Requests(koffi)[0], Is.Empty);
+            Assert.That(Requests(aya)[2].Single().Flag, Is.True, "dite tout de suite : déjà vue");
+            Do(aya, ActionKind.RemoveFriend, koffi.Id);
+            Assert.That(Requests(aya)[2], Is.Empty);
+        }
+
+        [Test]
+        public void Request_Cancelled_LeavesTheOtherSide_AndWaitsAWeek()
+        {
+            Phone aya = Join("Aya"), koffi = Join("Koffi");
+            HashSet<string> asked = koffi.Player.Account.FriendRequests;
+            Do(aya, ActionKind.CancelRequest, koffi.Id);
+            Do(aya, ActionKind.AskFriend, koffi.Id);
+            Do(aya, ActionKind.CancelRequest, koffi.Id);
+            Do(aya, ActionKind.CancelRequest, koffi.Id);
+            Assert.That(asked, Is.Empty);
+            Assert.That(Requests(koffi)[0], Is.Empty);
+            Assert.That(Requests(aya)[1], Is.Empty);
+            Do(koffi, ActionKind.AcceptFriend, aya.Id);
+            Assert.That(koffi.Player.Account.Friends, Is.Empty, "trop tard");
+
+            Do(aya, ActionKind.AskFriend, koffi.Id);
+            Assert.That(asked, Is.Empty, "envoyer et annuler en boucle dérangerait");
+            Assert.That(LastNotice(aya), Does.Contain("dans 7 jours"));
+            Do(aya, ActionKind.Block, koffi.Id);
+            Do(aya, ActionKind.Unblock, koffi.Id);
+            Do(aya, ActionKind.AskFriend, koffi.Id);
+            Assert.That(asked, Is.Empty, "bloquer puis débloquer n'efface pas l'attente");
+            now = now.AddDays(7);
+            Do(aya, ActionKind.AskFriend, koffi.Id);
+            Assert.That(asked, Is.EquivalentTo(new[] { aya.Id }));
+        }
+
+        [Test]
+        public void Refusal_IsSilent_AndHoldsForAWeek()
+        {
+            Phone aya = Join("Aya"), koffi = Join("Koffi");
+            HashSet<string> asked = koffi.Player.Account.FriendRequests;
+            Do(aya, ActionKind.AskFriend, koffi.Id);
+            now = now.AddDays(6);
+            int notices = aya.All(ServerMessage.Notice).Count(), lists = aya.All(ServerMessage.Requests).Count();
+            Do(koffi, ActionKind.RemoveFriend, aya.Id);
+            Assert.That(asked, Is.Empty);
+            Assert.That((aya.All(ServerMessage.Notice).Count(), aya.All(ServerMessage.Requests).Count()), Is.EqualTo((notices, lists)), "rien n'arrive chez celle qui a demandé");
+            Assert.That(See(aya, koffi.Id).IsAsked, Is.True);
+
+            now = now.AddDays(2);
+            Do(aya, ActionKind.AskFriend, koffi.Id);
+            Assert.That(LastNotice(aya), Is.EqualTo("Demande envoyée à Koffi."));
+            Assert.That(asked, Is.Empty, "refusée il y a deux jours");
+            now = now.AddDays(7);
+            Do(aya, ActionKind.AskFriend, koffi.Id);
+            Assert.That(asked, Is.EquivalentTo(new[] { aya.Id }));
+        }
+
+        [Test]
+        public void Request_ToSomeoneWhoBlocks_LooksLikeAnyOther()
+        {
+            Phone aya = Join("Aya"), koffi = Join("Koffi"), awa = Join("Awa");
+            Do(koffi, ActionKind.Block, aya.Id);
+            Do(aya, ActionKind.AskFriend, koffi.Id);
+            Do(aya, ActionKind.AskFriend, awa.Id);
+            Assert.That(koffi.Player.Account.FriendRequests, Is.Empty);
+            Assert.That(Requests(aya)[1].Select(note => note.Id), Is.EquivalentTo(new[] { koffi.Id, awa.Id }));
+            Do(koffi, ActionKind.AskFriend, aya.Id);
+            Assert.That(aya.Player.Account.FriendRequests, Is.Empty);
+            Assert.That(LastNotice(koffi), Does.StartWith("Débloque d'abord"));
+        }
+
+        [Test]
+        public void News_WaitForAnAbsentPlayer_AndAreToldOnce()
+        {
+            Phone aya = Join("Aya"), koffi = Join("Koffi"), awa = Join("Awa");
+            Do(aya, ActionKind.AskFriend, koffi.Id);
+            server.Disconnect(aya.Player, aya);
+            Wait(60);
+            Do(koffi, ActionKind.AcceptFriend, aya.Id);
+            Do(awa, ActionKind.AskFriend, aya.Id);
+            server.SaveAll();
+            server = NewServer();
+
+            aya = Join("Aya", aya.Token);
+            Assert.That(LastNotice(aya), Is.EqualTo("Pendant ton absence : Koffi a accepté ta demande d'ami. Awa veut devenir ton ami."));
+            Assert.That(Requests(aya)[2].Single().Flag, Is.False);
+            Do(aya, ActionKind.SeeRequests);
+            server.Disconnect(aya.Player, aya);
+            Wait(1);
+            aya = Join("Aya", aya.Token);
+            Assert.That(aya.All(ServerMessage.Notice).Select(notice => notice.Text()), Has.None.StartsWith("Pendant"));
+            Assert.That(Requests(aya)[2].Single().Flag, Is.True);
+            Assert.That(Requests(aya)[0].Single().Id, Is.EqualTo(awa.Id), "la demande attend toujours");
+        }
+
+        [Test]
+        public void FullList_KeepsTheRequest()
+        {
+            Phone aya = Join("Aya"), koffi = Join("Koffi");
+            Do(aya, ActionKind.AskFriend, koffi.Id);
+            var fake = Enumerable.Range(0, 200).Select(i => "faux" + i).ToList();
+            koffi.Player.Account.Friends.UnionWith(fake);
+            Do(koffi, ActionKind.AcceptFriend, aya.Id);
+            Assert.That(koffi.Player.Account.Friends, Does.Not.Contain(aya.Id));
+            koffi.Player.Account.Friends.ExceptWith(fake);
+            Do(koffi, ActionKind.AcceptFriend, aya.Id);
+            Assert.That(koffi.Player.Account.Friends, Does.Contain(aya.Id));
+        }
+
+        [Test]
+        public void OldRequests_AppearAsSent_AfterTheUpdate()
+        {
+            Phone aya = Join("Aya"), koffi = Join("Koffi");
+            Do(aya, ActionKind.AskFriend, koffi.Id);
+            aya.Player.Account.AskedTo.Clear();
+            server.SaveAll();
+            server = NewServer();
+            Assert.That(Requests(Join("Aya", aya.Token))[1].Single().Id, Is.EqualTo(koffi.Id));
+        }
+
         [Test]
         public void Privacy_SurvivesARestart()
         {

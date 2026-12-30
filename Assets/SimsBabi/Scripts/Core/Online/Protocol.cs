@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 37;
+        public const int Version = 38;
         /// <summary>Code public d'un joueur : six signes sans voyelle ni signe qui se confond avec un autre, écrits « BABI-7K3M9Q ».</summary>
         public const string CodePrefix = "BABI-", CodeSigns = "23456789BCDFGHJKMNPQRSTVWXZ";
         public const int CodeLength = 6;
@@ -337,6 +337,8 @@ namespace SimsBabi.Core.Online
         SetPrivacy,
         /// <summary>Text = joueur dont on ouvre la fiche.</summary>
         SeePlayer,
+        /// <summary>Annule la demande d'amitié envoyée à Text ; puis les nouvelles de l'onglet « Demandes » sont vues.</summary>
+        CancelRequest, SeeRequests,
     }
 
     /// <summary>Un geste du corps. Les joueurs s'adressent les deux premiers ; les voisins rient ou se ferment.</summary>
@@ -373,7 +375,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Son code public et s'il est trouvable par son nom, puis la réponse à une recherche.</summary>
         Card, Found,
         /// <summary>La fiche d'un joueur (PlayerCard).</summary>
-        Profile }
+        Profile,
+        /// <summary>Demandes d'amitié reçues, envoyées, puis acceptées par d'autres : trois listes de PlayerNote.</summary>
+        Requests }
 
     public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 
@@ -497,6 +501,22 @@ namespace SimsBabi.Core.Online
         public FriendState State;
         /// <summary>On lui a déjà demandé d'être ami, sans réponse.</summary>
         public bool IsAsked;
+    }
+
+    /// <summary>Une ligne de l'onglet « Demandes ».</summary>
+    public sealed class PlayerNote
+    {
+        /// <summary>Demande d'avant que les dates soient gardées.</summary>
+        public const byte NoDate = 255;
+
+        public string Id, Name, Code;
+        public PlayerLook Look;
+
+        /// <summary>Âge en jours réels, ou NoDate.</summary>
+        public int Days;
+
+        /// <summary>Demande envoyée : on peut la refaire. Demande acceptée : déjà vue.</summary>
+        public bool Flag;
     }
 
     public enum ProfileState : byte { Unknown, Shown, TooMany }
