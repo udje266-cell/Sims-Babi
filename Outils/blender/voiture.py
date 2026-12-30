@@ -350,7 +350,7 @@ def carve(s, arch):
     s.cut(limited(GRILLE, lambda x, y, z: x, lambda x, y, z: y, lambda x, y, z: z + 1.9), 'calandre')
     # Filet noir entre les phares, bandeau de feu à l'arrière.
     if P.panel:
-        s.cut(lambda x, y, z: 1.15 - z, 'tole', ['vitre'])
+        s.cut(lambda x, y, z: (.36 if P.ambulance else 1.15) - z, 'tole', ['vitre'])
         s.tag[s.tag == 'tole'] = 'corps'
     s.cut(lambda x, y, z: np.maximum(x - .5, z + 2), 'nez', ['corps'])
     if P.strip:
@@ -821,7 +821,7 @@ def details(car, s):
     car.add('caisse', 'chrome', turned_front(emblem(.045, .006)).moved((0, P.badge, s.near(.02, P.badge) - .012)), None if P.spare and P.prestige else emblem(.04, .006).moved((0, .985 if P.family == 'berline' else .93, 2.262)), both=False)
     room, away = (.16, .47) if P.spare and P.prestige else (.34, .42)
     for label, height, x in ((P.name.upper(), .05, away), (P.brand.upper(), .042, -away)):
-        if DETAIL > 1:
+        if DETAIL > 1 and not P.ambulance:
             letters = words(label, height, room).moved((x, .765 if P.family == 'berline' else .67, 0))
             letters.v[:, 2] = prestige.relief(s.whole, letters.v, False) + .004 if P.prestige else [s.at(abs(a), b, False) + .004 for a, b, _ in letters.v]
             car.add('caisse', 'lettrage' if P.prestige else 'chrome', letters, both=False)
@@ -1041,12 +1041,62 @@ def build():
                 piece = Skin(piece.v * size, piece.n, piece.t)
                 car.add(node, paint, (piece if sign > 0 else mirrored(piece)).moved(np.array(car.pivots[node])), both=False)
     prestige.calipers(car)
+    if P.ambulance:
+        livery(car)
     # Volant incliné face au conducteur.
     if wheel_rim:
         tilt = math.radians(-24)
         turn = np.array([[1, 0, 0], [0, math.cos(tilt), -math.sin(tilt)], [0, math.sin(tilt), math.cos(tilt)]])
         car.parts['volant'] = [(p, Skin(q.v @ turn.T + np.array(car.pivots['volant']), q.n @ turn.T, q.t)) for p, q in wheel_rim]
     return car
+
+
+def livery(car):
+    """Ambulance : bande bleue et filet orange tout autour, son nom sur trois côtés, un coeur, une rampe éteinte sur le toit."""
+    low, high = P.belt - .27, P.belt - .06
+    for node in list(car.parts):
+        pieces = []
+        for paint, q in car.parts[node]:
+            if paint != 'peinture':
+                pieces.append((paint, q))
+                continue
+            q = Skin(q.v, q.n, q.t)
+            aside = lambda x, z: np.minimum(.62 - np.abs(x), P.wheelbase / 2 + .1 - z)
+            # Une ligne à la fois : une bande fine coupée d'un coup laisse des dents.
+            for name, top, bottom in (('or', high, low), ('orange', low - .025, low - .075)):
+                q.cut(lambda x, y, z: y - top, name + '?', ['corps'])
+                q.cut(lambda x, y, z: bottom - y, name, [name + '?'])
+                q.tag[q.tag == name + '?'] = 'corps'
+                q.cut(lambda x, y, z: -aside(x, z), 'corps', [name])
+            pieces += [(name if name != 'corps' else 'peinture', q.take(name)) for name in ('corps', 'or', 'orange') if (q.tag == name).any()]
+        car.parts[node] = pieces
+    skins = [q for pieces in car.parts.values() for paint, q in pieces if paint in ('peinture', 'or', 'orange')]
+    points, facing = np.concatenate([q.v for q in skins]), np.concatenate([q.n for q in skins])
+    if not DETAIL:
+        return
+
+    def lay(letters, axis, sign, paint):
+        """Pose des lettres plates sur la tôle la plus proche, le long de l'axe donné."""
+        other = 2 if axis == 0 else 0
+        near = points[facing[:, axis] * sign > .5]
+        v = letters.v.copy()
+        for i, p in enumerate(v):
+            d = np.hypot(near[:, 1] - p[1], near[:, other] - p[other])
+            k = np.argsort(d)[:4]
+            w = 1 / (d[k] + .02)
+            v[i, axis] = (near[k, axis] * w).sum() / w.sum() + sign * .008
+        car.add('caisse', paint, Skin(v, letters.n, letters.t), both=False)
+
+    turned = lambda s, a: Skin(s.v @ a.T, s.n @ a.T, s.t)
+    left, right = np.array([[0, 0, 1.], [0, 1, 0], [-1, 0, 0]]), np.array([[0, 0, -1.], [0, 1, 0], [1, 0, 0]])
+    a = np.linspace(0, 2 * np.pi, 25)[:-1]
+    heart = np.stack([.0095 * 16 * np.sin(a) ** 3, .0095 * (13 * np.cos(a) - 5 * np.cos(2 * a) - 2 * np.cos(3 * a) - np.cos(4 * a)), 0 * a], 1)
+    heart = Skin(np.vstack([heart, [[0, 0, 0]]]), np.tile([0, 0, 1.], (25, 1)), [(i, (i + 1) % 24, 24) for i in range(24)])
+    y = P.belt + .36
+    for sign, turn in ((1, left), (-1, right)):
+        lay(turned(words('AMBULANCE', .19, 1.05), turn).moved((0, y, .92)), 0, sign, 'or')
+        lay(turned(heart, turn).moved((0, y - .01, 1.74)), 0, sign, 'orange')
+    lay(words('AMBULANCE', .13, .8).moved((0, P.belt - .165, 0)), 2, 1, 'plaque')
 
 
 def produce(model, levels=(2, 1, 0)):

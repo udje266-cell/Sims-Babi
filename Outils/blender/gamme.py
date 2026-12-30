@@ -16,7 +16,7 @@ BASE = dict(family='berline', wheelbase=2.70, front=.95, rear=.95, width=1.78, h
             steps=False, spare=False, panel=False, sign=False, kind='berline',
             # Prestige, voir `prestige.py` : retouche de la cage, vivacité des plis, prises d'air, aileron, échappements (x, y, rayon), sellerie, pneus.
             sculpt='', sharp=1., intake='', scoop='', vent='', wing='', exhaust=(), trim={}, low=1., tread=(1., 1.), caliper=False, louver=False, plate_y=(.30, .42), name_x=.34, name_y=.62, name_wide=.32, tail_ring=9., tail_edge=.012,
-            prestige=False, nostril='', canopy=False, corner=2)
+            ambulance=False, prestige=False, nostril='', canopy=False, corner=2)
 # Teintes : nom affiché, code.
 WHITE, PEARL, SILVER, GREY, BLACK = ('Blanc', 'E9E8E2'), ('Nacre', 'DAD5C8'), ('Argent', 'A9AEB2'), ('Gris bitume', '4B4F54'), ('Noir', '101114')
 RED, WINE, ORANGE, YELLOW = ('Rouge bissap', '780E13'), ('Bordeaux', '45101A'), ('Orange', 'C4521A'), ('Jaune mangue', 'D9A21C')
@@ -86,6 +86,9 @@ CARS = [
           width=1.86, height=1.46, belt=.95, clearance=.15, wheel=.345, lamp='goutte', tail='large', grille='bouclier', rim='lame', strip=False, shiny=True, badge=.80),
     model('serienoire', 'BMV', 'Série Noire', '0007 SN 01', [NAVY, BLACK, WHITE, GREY, RED, GREEN], kind='haut de gamme', wheelbase=2.90, front=.84, rear=1.08,
           width=1.85, height=1.44, belt=.94, clearance=.145, wheel=.345, lamp='biseau', tail='coude', grille='sourire', rim='y', strip=True, shiny=True),
+    model('ambulance', 'Kiadi', 'Ambulance', '0185 SA 01', [WHITE], family='deux', kind='secours', wheelbase=3.20, front=.92, rear=1.24,
+          width=1.96, height=2.24, belt=1.24, clearance=.24, wheel=.35, upright=.16, back=.17, boxy=.12, nose=.12, lamp='large', tail='carre', grille='fente', rim='tole',
+          strip=False, bar=False, badge=.80, panel=True, cladding=1, ambulance=True, trim={'or': ('1B4F9C', 0, .4)}),
 ]
 
 LUXURY = [
@@ -139,7 +142,7 @@ def catalogue():
     lines = ['# identifiant ; marque ; nom ; genre ; noms dans la rue ; couleurs. Écrit par Outils/blender/gamme.py']
     coats = lambda colors: ','.join(f'{name}={code}' for name, code in colors)
     for car in CARS + LUXURY + BIKES:
-        if car.kind != 'taxi':
+        if car.kind not in ('taxi', 'secours'):
             street = 'voiture,voiture_b' if car.id in STREET else 'voiture_chic' if car in LUXURY else ''
             lines.append(';'.join((car.id, car.brand, car.name, car.kind, street, coats(car.colors))))
     lines += [f'{name};desire_taxi;;taxi;;{coats([color])}' for name, color in TAXIS.items()]
