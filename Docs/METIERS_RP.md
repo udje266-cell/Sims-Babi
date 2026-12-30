@@ -1,6 +1,6 @@
 # Métiers et entrepreneuriat joués
 
-**Base de discussion du 30 décembre 2026. Rien n'est validé, rien n'est codé.** À fixer avant le plan de `Docs/ROLEPLAY.md`.
+**Validé par le créateur le 30 décembre 2026 :** les mises de départ, le maire et son mandat d'un mois réel, cinq biens au plus par joueur (on peut en vendre un pour en acheter un autre), des groupes illégaux, et un serveur à part pour les moins de 18 ans. Le reste est proposé. Rien n'est codé.
 
 Demandé par le créateur : une mise de départ plus élevée que 150 000 F ; plusieurs métiers de soignant ; des terrains de tailles différentes, au prix selon la taille, où bâtir un immeuble, une villa ou un duplex à habiter, louer, vendre ou transformer en hôtel ; des métiers comme maire.
 
@@ -22,11 +22,18 @@ Demandé par le créateur : une mise de départ plus élevée que 150 000 F ; pl
 | Hôtel et restauration | réceptionniste, agent d'entretien, cuisinier, serveur, directeur |
 | Automobile et transport | mécanicien, dépanneur, vendeur auto, moniteur, chauffeur, livreur |
 | Médias et fête | journaliste, animateur radio, photographe, DJ, organisateur |
+| Petits métiers de la rue | vulcanisateur, laveur de voitures, couturier, coiffeur, cireur, menuisier, soudeur, vendeur de marché |
+| Transport en commun | apprenti gbaka, chef de gare |
+| Port et logistique | docker, cariste, transitaire, chauffeur de camion |
+| Courant et réseau | électricien du réseau, technicien télécom |
+| Commerce et bureau | caissier, vendeur, comptable, conseiller bancaire, agent La Vague |
+| École | instituteur, professeur, moniteur de sport |
+| Sécurité et nettoyage | agent de sécurité, éboueur, balayeur, jardinier |
 
 ## Maire
 
 - Réel : les habitants élisent le conseil, qui élit le maire. Il exécute les décisions du conseil et il est officier de police administrative. Les communes vivent surtout de la patente, de l'impôt foncier et de l'impôt des petits commerces.
-- Jeu, proposé : un maire par commune, élu par les joueurs qui y habitent, pour 14 jours réels. Un maire du jeu tient la place sans candidat. Taxes entre un minimum et un maximum fixés par le serveur ; budget public, dépensé seulement pour la commune ; destitution par vote. Aucun vrai parti ni vraie personne.
+- Jeu, proposé : un maire par commune, élu par les joueurs qui y habitent, pour un mois réel (validé). Un maire du jeu tient la place sans candidat. Taxes entre un minimum et un maximum fixés par le serveur ; budget public, dépensé seulement pour la commune ; destitution par vote. Aucun vrai parti ni vraie personne.
 
 ## Terrains, immeubles, hôtels
 
@@ -35,6 +42,28 @@ Demandé par le créateur : une mise de départ plus élevée que 150 000 F ; pl
 - Permis de construire à la mairie, puis les cinq étapes qui existent déjà.
 - Un bien terminé se garde, se loue, se vend, ou devient un hôtel. Locataires joueurs d'abord, habitants du jeu ensuite. Deux mois d'avance et deux mois de caution au plus, comme la vraie règle.
 - Hôtel : étoiles selon les chambres, l'équipement, la propreté et les avis.
+
+## Groupes illégaux
+
+Demandés le 30 décembre 2026. Règles proposées :
+
+- De 3 à 10 membres, un chef, un nom, une planque louée et une caisse commune en liquide.
+- Coups à plusieurs, avec un rôle chacun : faux billets de concert, contrefaçon, trafic d'essence, arnaque en ligne, contrebande au port, cambriolage de magasin la nuit.
+- Ni drogue, ni armes, ni violence. On ne vole pas un autre joueur et on ne le force pas à payer.
+- Un coup de groupe laisse plus d'indices. Les enquêteurs peuvent remonter jusqu'à la planque et saisir la caisse. Un membre arrêté peut parler contre une peine plus courte.
+
+## Deux serveurs selon l'âge
+
+Demandé le 30 décembre 2026 : les moins de 18 ans jouent sur un serveur à eux. Propositions :
+
+- Deux villes identiques, sans aucun contact : ni recherche, ni message, ni voix, ni annonces de l'une à l'autre.
+- Une date de naissance tapée ne suffit pas : un adulte peut mentir pour entrer chez les mineurs. C'est le risque principal.
+- L'âge vient d'une source extérieure : tranche d'âge donnée par Google Play quand elle existe, sinon un service spécialisé (payant, à comparer). Le compte garde seulement la tranche, jamais la pièce ni la date.
+- Âge non vérifié : ni voix, ni messages libres, dans aucune des deux villes ; seulement des phrases toutes faites et des gestes.
+- Chez les moins de 18 ans : pas de voix avec un inconnu, pas de groupes illégaux ni de crime, pas d'amour, modération plus stricte.
+- À 18 ans, le compte passe chez les adultes avec son argent et ses objets. Ses biens immobiliers sont repris au prix payé.
+- L'amour entre joueurs reste bloqué tant que l'âge des deux n'est pas vérifié.
+- À vérifier avec un juriste avant l'ouverture : accord des parents et données des mineurs, [loi 2013-450](https://lexterra.ci/data/civil/Data_perso/2013-06-19_Loi_2013-450_Protection_donn%C3%A9es_personnelles.pdf).
 
 ## Démarrer
 
@@ -49,6 +78,10 @@ Demandé par le créateur : une mise de départ plus élevée que 150 000 F ; pl
 Déclaration : 25 000 F pour un petit commerce, 150 000 F pour une société.
 
 ## Sources et fiabilité
+
+- Petits métiers : [étude d'Abdou Touré](https://www.persee.fr/doc/tiers_0040-7356_1986_num_27_107_4417_t1_0719_0000_2), 1986 ; [liste d'un blog](http://wanset.ivoire-blog.com/archive/2014/05/16/les-petits-metiers-a-abidjan-445210.html), 2014.
+- Secteurs qui recrutent (bâtiment, énergie, numérique, logistique) : [Simoon](https://simoon-cv.com/blog/secteurs-qui-recrutent-cote-ivoire-2026), [Ivoiremploi](https://ivoiremploi.com/secteurs-qui-recrutent-cote-divoire-2026/), blogs de recrutement.
+- Âge : [déploiement de Google Play Age Signals](https://betanews.com/article/google-play-age-signals-api-global-rollout/) ; [contrôle d'âge de Roblox](https://ir.roblox.com/news/news-details/2026/Roblox-Requires-Users-Worldwide-to-Age-Check-to-Access-Chat/default.aspx).
 
 - Petits commerces : garbadrome 300 000 à 800 000 F, maquis 1 à 3 millions. [Un seul blog commercial](https://blog.iambeezy.app/fr/ouvrir-restaurant-fast-food-abidjan-2026-garba-alloco-street-food/).
 - Déclaration d'entreprise : 15 000 à 50 000 F seul, 30 000 à 150 000 F en société. [Blog Kolonell](https://kolonell.com/fr/blog/creer-entreprise-cote-ivoire-cepici-guichet-unique-cout-delai-2026), qui se contredit d'une page à l'autre.
