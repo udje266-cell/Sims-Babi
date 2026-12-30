@@ -10,6 +10,9 @@ namespace SimsBabi.Server
     {
         public Player Owner;
         public string KindId;
+
+        /// <summary>L'entreprise jouée qui s'y trouve, sans Owner ; null pour un commerce.</summary>
+        public Firm Firm;
         public byte[] Packet;
     }
 
@@ -93,8 +96,22 @@ namespace SimsBabi.Server
         void PlaceShop(Player player, Business business, Instance street = null)
         {
             street ??= player.Instance;
-            StreetMap map = StreetMap.Of(business.communeId);
-            int count = Plots.CommonCount(map), first = Plots.FavoriteOf(map, player.Account.Id + business.kindId), taken = -1;
+            int taken = TakeShopPlot(street, StreetMap.Of(business.communeId), player.Account.Id + business.kindId);
+            if (taken < 0) return;
+            var shop = new StreetShop
+            {
+                Owner = player, KindId = business.kindId,
+                Packet = new PacketWriter(ServerMessage.Facade).Add(new Facade { Plot = taken, Id = player.Account.Id, Name = player.Account.Name, BusinessId = business.kindId }).ToArray()
+            };
+            street.Shops[taken] = shop;
+            foreach (Player neighbour in street.Players)
+                if (CanSee(player, neighbour)) neighbour.Connection?.Send(shop.Packet);
+        }
+
+        /// <summary>Une parcelle pour un commerce, vidée de son locataire s'il le faut, ou -1 si la rue est pleine.</summary>
+        int TakeShopPlot(Instance street, StreetMap map, string key)
+        {
+            int count = Plots.CommonCount(map), first = Plots.FavoriteOf(map, key), taken = -1;
             for (int i = 0; i < count; i++)
             {
                 int plot = (first + i) % count;
@@ -107,16 +124,8 @@ namespace SimsBabi.Server
                 // Faute de parcelle libre, un locataire laisse la sienne.
                 if (taken < 0 && !resident.Account.World.IsOwner) taken = plot;
             }
-            if (taken < 0) return;
-            if (street.Houses.TryGetValue(taken, out Player tenant)) HideHouse(tenant);
-            var shop = new StreetShop
-            {
-                Owner = player, KindId = business.kindId,
-                Packet = new PacketWriter(ServerMessage.Facade).Add(new Facade { Plot = taken, Id = player.Account.Id, Name = player.Account.Name, BusinessId = business.kindId }).ToArray()
-            };
-            street.Shops[taken] = shop;
-            foreach (Player neighbour in street.Players)
-                if (CanSee(player, neighbour)) neighbour.Connection?.Send(shop.Packet);
+            if (taken >= 0 && street.Houses.TryGetValue(taken, out Player tenant)) HideHouse(tenant);
+            return taken;
         }
 
         /// <summary>Retire ses commerces de toutes les rues, ou un seul.</summary>
@@ -132,10 +141,10 @@ namespace SimsBabi.Server
         }
 
         /// <summary>Tous les commerces de la rue, pour celui qui arrive.</summary>
-        static void SendStreetShops(Player player)
+        void SendStreetShops(Player player)
         {
             foreach (StreetShop shop in player.Instance.Shops.Values)
-                if (CanSee(player, shop.Owner)) player.Connection?.Send(shop.Packet);
+                if (shop.Firm != null ? SeesFirm(player.Account, shop.Firm) : CanSee(player, shop.Owner)) player.Connection?.Send(shop.Packet);
         }
 
         /// <summary>Après un blocage ou un pardon.</summary>

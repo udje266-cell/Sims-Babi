@@ -28,6 +28,7 @@ namespace SimsBabi.Server
                 if (!LoadTown(account)) return;
                 LoadLots(account);
                 LoadProperties(account);
+                if (account.FirmPayments.Count > 0) firmPayers.Add(account.Id);
                 if (string.IsNullOrEmpty(account.Code)) newcomers.Add(account.Id);
                 else List(account);
                 if (account.Meetups.Count > 0) hosts.Add(account.Id);

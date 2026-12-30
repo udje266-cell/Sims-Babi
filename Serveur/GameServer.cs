@@ -104,6 +104,7 @@ namespace SimsBabi.Server
             {
                 // Retour après une coupure, ou même compte ouvert ailleurs : la nouvelle connexion l'emporte.
                 player.Connection?.Close();
+                StopShift(player, "");
                 player.Connection = connection;
             }
             else
@@ -131,6 +132,7 @@ namespace SimsBabi.Server
             TellPapers(player);
             SendPapers(player);
             SendProperties(player);
+            SendFirmFully(player);
             TellDuty(player);
             player.SentShift = null;
             SendShift(player);
@@ -250,6 +252,7 @@ namespace SimsBabi.Server
             if (player.Connection != connection) return;
             player.Connection = null;
             player.LostAt = Now;
+            StopShift(player, "");
             EndCall(player, "Appel coupé.");
             Save(player.Account);
         }
@@ -292,11 +295,13 @@ namespace SimsBabi.Server
             Broadcast(player, Here(player));
             ShowHouse(player);
             ShowShops(player);
+            if (FirmOf(player.Account.Id) is { } firm) SyncStreets(firm);
         }
 
         void Leave(Player player)
         {
             LeavePost(player, "");
+            StopShift(player, "Tu t'éloignes : service terminé.");
             DropDuties(player);
             ForgetTrips(player);
             CloseDesk(player);
@@ -309,6 +314,7 @@ namespace SimsBabi.Server
             player.District.Leave(left, player);
             player.Instance = null;
             PutAwayForgotten(left);
+            if (FirmOf(player.Account.Id) is { } firm) SyncStreets(firm);
         }
 
         static PacketWriter Here(Player player) => new PacketWriter(ServerMessage.PlayerHere).Add(new RemotePlayer
@@ -397,7 +403,8 @@ namespace SimsBabi.Server
             || kind == ActionKind.TalkTo || kind == ActionKind.CancelOrders || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.SayInCall || kind == ActionKind.AskVoice
             || kind == ActionKind.Board || kind == ActionKind.LeaveCar || kind == ActionKind.Honk || kind == ActionKind.MakeGesture || kind == ActionKind.TakeLift || kind == ActionKind.ReadNews
             || kind == ActionKind.SearchPlayers || kind == ActionKind.SeePlayer || kind == ActionKind.SeeFriends || kind == ActionKind.SeeCivic
-            || kind == ActionKind.AskProperties || kind == ActionKind.AskMarket;
+            || kind == ActionKind.AskProperties || kind == ActionKind.AskMarket
+            || kind == ActionKind.AskCompany || kind == ActionKind.WorkInCompany || kind == ActionKind.ServeOrder;
 
         void Move(Player player, MapPoint target)
         {
@@ -528,7 +535,7 @@ namespace SimsBabi.Server
                 return;
             }
             // Une facture ou un contrat se refuse toujours.
-            bool isRefusal = action.Value == 0 && (action.Kind == ActionKind.AnswerBill || action.Kind == ActionKind.AnswerDeal);
+            bool isRefusal = action.Value == 0 && (action.Kind == ActionKind.AnswerBill || action.Kind == ActionKind.AnswerDeal || action.Kind == ActionKind.AnswerCompany);
             if (world.Law.IsJailed && !isRefusal && !IsAllowedInPrison(action.Kind))
             {
                 player.Notify("Pas depuis la prison.");
@@ -540,7 +547,7 @@ namespace SimsBabi.Server
                 SendLife(player);
                 return;
             }
-            if (ApplySocial(player, action) || ApplyActing(player, action)) return;
+            if (ApplySocial(player, action) || ApplyActing(player, action) || ApplyCompany(player, action)) return;
             if (ApplyPhone(player, action) || ApplyCircle(player, action) || ApplyHousehold(player, action) || ApplyFamily(player, action) || ApplyLove(player, action) || ApplyDesk(player, action) || ApplyPastime(player, action)
                 || ApplyHousing(player, action) || ApplyProperty(player, action) || ApplyBusiness(player, action) || ApplyCar(player, action) || ApplyTrip(player, action) || ApplyPapers(player, action) || ApplyDeals(player, action))
             {
@@ -742,6 +749,7 @@ namespace SimsBabi.Server
             ForgetRomance(me, other);
             ForgetFlat(me, other);
             ForgetOutings(me, other);
+            ForgetFirmOffers(me, other);
             if (me.Friends.Remove(id))
             {
                 EndVisits(player, id);
@@ -782,6 +790,8 @@ namespace SimsBabi.Server
             }
             SendBuildings(player);
             SendBuildings(online);
+            ShowFirmsTo(player);
+            ShowFirmsTo(online);
             SendFriends(online);
             SendFriends(player);
             SendRequests(player);
@@ -795,6 +805,8 @@ namespace SimsBabi.Server
             Player other = players.GetValueOrDefault(id);
             SendBuildings(player);
             SendBuildings(other);
+            ShowFirmsTo(player);
+            ShowFirmsTo(other);
             if (other == null) return;
             ShowHouseTo(player, other);
             ShowShopsTo(player, other);
@@ -948,6 +960,7 @@ namespace SimsBabi.Server
             TickWork(now);
             TickCivic(now);
             TickProperties(now);
+            TickFirms(now);
             foreach (Player player in players.Values.ToArray())
             {
                 SyncAway(player);
@@ -1034,6 +1047,7 @@ namespace SimsBabi.Server
 
         public void SaveAll()
         {
+            if (isFirmDirty) SaveFirms();
             foreach (Player player in players.Values) Save(player.Account);
         }
     }
