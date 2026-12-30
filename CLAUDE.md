@@ -4,6 +4,8 @@ Donné par le créateur du jeu le 26 décembre 2026. À relire avant chaque éta
 En cas d'écart, les « Décisions prises depuis » passent avant le reste.
 
 # DÉCISIONS PRISES DEPUIS
+- Vision officielle (30 décembre 2026) : un mélange entre inZOI (personnages, vie quotidienne, relations, logement, famille, animations) et GTA RP (monde ouvert, véhicules, métiers, entreprises, police, roleplay, monde persistant partagé), situé à Abidjan. Notre propre expérience, pas une copie : une véritable seconde vie. Elle passe avant « Les Sims 3 » cité plus bas comme référence. « Stylized Premium », Unity 6 et la priorité Android restent. On ne reconstruit pas ce qui marche ; on ne supprime rien sans autorisation. État des lieux, manques et ordre proposé : `Docs/VISION.md`.
+- Système social central (demandé le 30 décembre 2026) : retrouver, ajouter, contacter et rejoindre n'importe quel joueur, où qu'il soit dans la ville. Annuaire indépendant des rues, confidentialité, blocage, anti-spam. Une fonction à la fois, testée et présentée avant la suivante. Plan en attente d'accord : `Docs/SOCIAL.md`.
 - Une journée de jeu dure une heure réelle (validé le 26 décembre 2026).
 - APK de nouveau (29 décembre 2026) : BabiSims redevient une application Android, avant tout le reste. La version web est abandonnée ; son code reste, mais on ne la fabrique plus. Remplace la ligne suivante, et « Jeu web » dans la vision et la méthode.
 - Direction artistique « Stylized Premium », validée le 29 décembre 2026 : proportions humaines naturelles et visages légèrement stylisés, architecture détaillée et matériaux riches, ambiance élégante et moderne, couleurs maîtrisées, formes organiques et géométriques, éclairage soigné.
