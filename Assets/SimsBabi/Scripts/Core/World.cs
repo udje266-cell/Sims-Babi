@@ -483,7 +483,7 @@ namespace SimsBabi.Core
         /// <summary>Ce qu'il faut verser à l'entrée ; un propriétaire demande un mois de plus à qui a un casier.</summary>
         public int EntryCost(Commune commune, HousingType type) => commune.EntryCost(type) + (Law.RecordDaysLeft > 0 ? commune.Rent(type) : 0);
 
-        public bool LivesIn(Commune commune, HousingType type) => MainCommune == commune && MainHousing == type && (Rent > 0 || IsOwner);
+        public bool LivesIn(Commune commune, HousingType type) => MainCommune == commune && MainHousing == type && (Rent > 0 || IsOwner) && HomeProperty.Length == 0;
 
         public bool MoveTo(Commune commune, HousingType type)
         {
@@ -702,11 +702,14 @@ namespace SimsBabi.Core
             else
             {
                 // La caution paie d'abord : le mois qu'elle couvre n'est pas un impayé pour le propriétaire.
-                int covered = Math.Min(Deposit, IsTenant ? Rent : 0);
+                int covered = Math.Min(Math.Min(Deposit, due), IsTenant ? Rent : 0);
+                // Les colocataires ont payé le reste : le propriétaire reçoit tout.
+                int received = covered == due ? owed : covered;
                 Deposit -= covered;
                 Debt = due - covered;
-                if (covered > 0) OnRentPaid?.Invoke(HomeProperty, covered);
-                if (covered == 0 || covered < Rent) UnpaidMonths = Math.Min(UnpaidMonths + 1, MaxUnpaidMonths);
+                if (covered > 0) OnRentPaid?.Invoke(HomeProperty, received);
+                if (Debt == 0) UnpaidMonths = 0;
+                else if (covered == 0 || received < Rent) UnpaidMonths = Math.Min(UnpaidMonths + 1, MaxUnpaidMonths);
                 Notify(covered > 0 ? $"Loyer impayé : {Francs.Of(covered)} pris sur ta caution. Il t'en reste {Francs.Of(Deposit)}." : owed > 0 && due <= Funds ? "Ton propriétaire refuse l'argent sans origine connue : loyer impayé." : !IsOwner ? $"Impayé : {due} F. Le propriétaire s'impatiente."
                     : IsPowerCutForDebt ? $"Impayé : {due} F. Le courant est coupé jusqu'au paiement." : $"Impayé : {due} F. Le mois prochain, le courant sera coupé.");
             }

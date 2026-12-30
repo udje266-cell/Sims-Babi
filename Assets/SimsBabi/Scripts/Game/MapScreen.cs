@@ -155,7 +155,7 @@ namespace SimsBabi.Game
             {
                 var type = (HousingType)i;
                 if (!selected.Offers(type)) continue;
-                bool isHome = world.LivesIn(selected, type);
+                bool isHome = client.MyProperties.LeaseId.Length == 0 && world.LivesIn(selected, type);
                 bool affordable = world.CanAfford(selected, type) && !isHome;
                 var area = new Rect(20f, y, DetailWidth - 40f, 128f);
                 Image card = Ui.Box(detail, area, Ui.Card);

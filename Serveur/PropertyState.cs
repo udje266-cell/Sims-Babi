@@ -22,6 +22,9 @@ namespace SimsBabi.Server
         /// <summary>Taille du terrain, finition, étape, niveau, caution ou nuits, selon la demande.</summary>
         public int Value { get; set; }
 
+        /// <summary>Location : loyer versé en entrant, pour les jours qui restent dans le mois.</summary>
+        public int First { get; set; }
+
         /// <summary>Commune, type de bâtiment ou vendeur, selon la demande.</summary>
         public string Text { get; set; } = "";
     }
@@ -362,12 +365,12 @@ namespace SimsBabi.Server
                     free.Deposit = order.Value;
                     free.SinceDay = Today;
                     tenants[payer.Id] = holding;
-                    holding.Take(order.Amount);
+                    holding.Take(order.First);
                     toShow.Add(holding.OwnerId);
                     if (store.Find(holding.OwnerId) is { } landlord) TellSafely(landlord, $"{payer.Name} loue ton logement à {CommuneName(one.CommuneId)} : {Francs.Of(order.Amount)} par mois.");
                     return;
                 case OrderKind.Lease:
-                    // Le premier mois est rendu ici ; la caution, avec la fin du bail.
+                    // Le premier loyer est rendu ici ; la caution, avec la fin du bail.
                     moved.Add(payer.Id);
                     break;
                 case OrderKind.Rent when holding != null:
@@ -382,7 +385,8 @@ namespace SimsBabi.Server
                     toShow.Add(holding.OwnerId);
                     return;
             }
-            Pay(payer.Id, order.Amount, "UrImmobilier, remboursement", $"Ta demande n'a pas pu aboutir : {Francs.Of(order.Amount)} te sont rendus.");
+            int back = order.Kind == OrderKind.Lease ? order.First : order.Amount;
+            Pay(payer.Id, back, "UrImmobilier, remboursement", $"Ta demande n'a pas pu aboutir : {Francs.Of(back)} te sont rendus.");
         }
 
         /// <summary>L'ancien propriétaire reçoit sa caisse puis son prix. Pour l'agence, le bien ne vaudra jamais plus que ce qu'il a coûté à bâtir : deux complices ne gagnent rien à se le vendre.</summary>

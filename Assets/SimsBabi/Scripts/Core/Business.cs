@@ -299,6 +299,9 @@ namespace SimsBabi.Core
             IsOpen = data.hasBusinesses;
             owned.Clear();
             if (data.businesses != null) owned.AddRange(data.businesses.FindAll(business => business.Kind != null));
+            // Une journée de marchandises coûte moins depuis que le mois est plus long : la réserve déjà payée garde sa valeur.
+            if (data.version < 2)
+                foreach (Business business in owned) business.stock = Math.Min(byte.MaxValue, business.stock * GameClock.DaysPerMonth / GameClock.DaysPerWeek);
             day = world.Clock.Day;
         }
     }

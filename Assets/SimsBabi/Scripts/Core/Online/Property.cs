@@ -113,9 +113,12 @@ namespace SimsBabi.Core.Online
         public static double ArrivalChance(int askPercent)
         {
             double left = 1 - Math.Max(0, askPercent - 100) / (double)(MostForGame - 100);
-            return askPercent > MostForGame ? 0 : 0.1 + 0.85 * left * left;
+            return askPercent > MostForGame ? 0 : 0.05 + 0.9 * left * left;
         }
         public static double LeaveChance(int rentPercent) => 0.015 + 0.335 * Math.Max(0, Math.Min(rentPercent, MostForGame) - 100) / (MostForGame - 100);
+
+        /// <summary>Le loyer se paie en fin de mois, à la même date pour tous : en entrant, on ne règle que les jours qui restent.</summary>
+        public static int FirstRent(int rent, GameClock clock) => (int)((long)rent * Math.Min(DaysPerMonth, clock.DaysToMonthEnd) / DaysPerMonth);
 
         /// <summary>Toutes les nuits d'un joueur, avec la remise des longs séjours.</summary>
         public static int StayPrice(int night, int nights) => night * nights / 100 * (100 - Estate.Discount(nights));
@@ -232,7 +235,8 @@ namespace SimsBabi.Core.Online
         {
             packet.Add(Id).Add(CommuneId).Add(Size).Add(KindId).Add(Look).Add((byte)Stage).Add((long)WorksUntil).Add(Paid).Add(Condition).Add(Ask).Add((byte)DepositMonths).Add(SalePrice).Add(Till).Add(LastMonth)
                 .Add((byte)(IsLivedIn ? 1 : 0)).Add((byte)Level).Add((byte)Staff).Add((byte)Guests).Add(StarSum).Add(StarCount).Add((byte)Units.Count);
-            foreach (Tenancy unit in Units) packet.Add(unit.TenantId).Add(unit.Name).Add(unit.Rent).Add(unit.Deposit).Add(unit.SinceDay).Add(unit.UnpaidMonths).Add(unit.EndDay);
+            // Le propriétaire n'a pas à connaître le compte de son locataire.
+            foreach (Tenancy unit in Units) packet.Add(unit.IsPlayer ? "joueur" : "").Add(unit.Name).Add(unit.Rent).Add(unit.Deposit).Add(unit.SinceDay).Add(unit.UnpaidMonths).Add(unit.EndDay);
         }
 
         public static Property Read(PacketReader packet)
