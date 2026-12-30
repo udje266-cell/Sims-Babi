@@ -90,8 +90,8 @@ namespace SimsBabi.Game
         void Confirm(DateTime? birth)
         {
             RectTransform panel = Panel(birth == null ? "Ne pas répondre ?" : "C'est bien ça ?", "Tu ne pourras plus changer ta réponse.");
-            string text = birth is DateTime date ? $"{(date.Day == 1 ? "1er" : date.Day.ToString())} {Months[date.Month - 1]} {date.Year}" : "La question ne sera plus posée.";
-            Ui.Label(panel, new Rect(Pad, 190f, Inside, 110f), text, birth == null ? Ui.Body : Ui.Title, null, TextAnchor.MiddleCenter);
+            string text = birth is DateTime date ? $"{(date.Day == 1 ? "1er" : date.Day.ToString())} {Months[date.Month - 1]} {date.Year}" : "Sans réponse, tu joueras dans la ville où l'on parle avec des phrases toutes faites, sans voix ni messages. Tes amis de l'autre ville seront perdus.";
+            Ui.Label(panel, new Rect(Pad, 160f, Inside, 190f), text, birth == null ? Ui.Body : Ui.Title, null, TextAnchor.MiddleCenter);
             Ui.Button(panel, new Rect(Pad, Height - Ui.Touch - 34f, Half, Ui.Touch), "Retour", Ui.Card, Ask, Ui.Body, "precedent");
             Ui.Button(panel, new Rect(Pad + Half + 16f, Height - Ui.Touch - 34f, Half, Ui.Touch), "Confirmer", Ui.Accent, () =>
             {

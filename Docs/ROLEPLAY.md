@@ -139,5 +139,5 @@ Refus testés dans `Serveur.Tests/DutyTests.cs` et `Serveur.Tests/TownTests.cs`.
 
 - Âge : la date déclarée suffit (décidé le 30 décembre 2026). Avant l'ouverture au public, faire relire ce choix par un juriste et prévoir une modération humaine.
 - Deux villes, c'est deux fois moins de monde dans chacune : les habitants et travailleurs du jeu comblent les vides.
-- Hébergement et base de données : à choisir avant l'ouverture.
+- Hébergement et base de données : à choisir avant l'ouverture. Garder deux dossiers sur le disque : `donnees` et, juste à côté, `donnees-jeunes`. Sans le second, les comptes de la ville des jeunes seraient perdus à chaque mise à jour.
 - Un vrai téléphone n'a pas encore servi à mesurer le jeu.

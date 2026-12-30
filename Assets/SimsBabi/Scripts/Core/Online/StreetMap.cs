@@ -186,7 +186,9 @@ namespace SimsBabi.Core.Online
 
         // Cherchées au premier besoin : c'est trop long pour les onze communes au lancement.
         List<StreetProp> tables;
-        List<StreetSeat> seats;
+        // Publiée en dernier : les deux villes lisent la même rue, chacune sur son fil.
+        volatile List<StreetSeat> seats;
+        readonly object seatsLock = new object();
 
         readonly HouseGrid grid;
         // Le même contenu que grid, en tableau : la recherche de ligne droite l'interroge des milliers de fois.
@@ -235,8 +237,14 @@ namespace SimsBabi.Core.Online
 
         void FindSeats()
         {
-            seats = new List<StreetSeat>();
-            tables = new List<StreetProp>();
+            lock (seatsLock)
+                if (seats == null) SearchSeats();
+        }
+
+        void SearchSeats()
+        {
+            var foundSeats = new List<StreetSeat>();
+            var foundTables = new List<StreetProp>();
             foreach (StreetProp table in Props)
             {
                 if (table.Model != "tablee") continue;
@@ -246,11 +254,13 @@ namespace SimsBabi.Core.Online
                     MapPoint way = table.ToWorld(chair);
                     var place = new MapPoint(table.X + way.X, table.Y + way.Y);
                     if (IsTaken(place) || !FindAccess(place, way, out MapPoint access)) continue;
-                    seats.Add(new StreetSeat { Table = tables.Count, Place = place, Facing = new MapPoint(-way.X, -way.Y), Access = access });
+                    foundSeats.Add(new StreetSeat { Table = foundTables.Count, Place = place, Facing = new MapPoint(-way.X, -way.Y), Access = access });
                     isUsed = true;
                 }
-                if (isUsed) tables.Add(table);
+                if (isUsed) foundTables.Add(table);
             }
+            tables = foundTables;
+            seats = foundSeats;
         }
 
         /// <summary>Un client du décor occupe déjà la chaise.</summary>
