@@ -1,6 +1,6 @@
 # Lieux de travail et tenues de métier
 
-Demandé par le créateur le 30 décembre 2026 : « faire des Hôpitaux, Commissariat, Mairies etc (lieux de travail) fonctionnel ou les joueurs pourront aller quand c'est l'heure de travailler. Et les tenues aussi des différents métiers ». Fait et testé, à valider. Règles proposées, que le créateur peut changer.
+Demandé par le créateur le 30 décembre 2026 : « faire des Hôpitaux, Commissariat, Mairies etc (lieux de travail) fonctionnel ou les joueurs pourront aller quand c'est l'heure de travailler. Et les tenues aussi des différents métiers ». Fait, testé et validé le 30 décembre 2026.
 
 ## Où
 
