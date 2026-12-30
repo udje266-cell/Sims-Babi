@@ -32,10 +32,15 @@ namespace SimsBabi.Game
         float bubbleUntil, facesUntil;
 
         /// <summary>Le geste à deux en cours, ou attendu tant que l'un des deux marche encore.</summary>
-        const float WaitSeconds = 8f, EmbraceSeconds = 3.6f, FarMeters = 2.2f, HandMeters = 0.92f, HugMeters = 0.3f, KissMeters = 0.34f, AsideMeters = -0.1f, HandAsideMeters = -0.17f;
+        const float WaitSeconds = 8f, FarMeters = 2.2f, StepSpeed = 0.9f, NearMeters = 0.02f, LeaveSpeed = 4f, StepRate = 0.8f;
         AvatarView partner;
         Gesture tender;
         bool isEmbracing;
+        Duet duet;
+
+        /// <summary>Les quelques pas faits à l'écran pour se rejoindre, puis pour revenir à sa place.</summary>
+        Vector3 stray;
+        bool isStepping, isClose;
         float embraceUntil;
         MapPoint facing;
         Image dish;
@@ -149,12 +154,14 @@ namespace SimsBabi.Game
             facesUntil = Time.unscaledTime + FacingSeconds;
         }
 
-        /// <summary>Un geste à deux : chacun attend que l'autre soit arrivé, puis ils se placent face à face, à la bonne distance.</summary>
-        public void Embrace(Gesture gesture, AvatarView other)
+        /// <summary>Un geste à deux : chacun attend que l'autre soit arrivé, puis ils se rejoignent en quelques pas, face à face.</summary>
+        /// <param name="leads">Vrai pour celui qui l'a proposé.</param>
+        public void Embrace(Gesture gesture, AvatarView other, bool leads)
         {
             partner = other;
             tender = gesture;
-            isEmbracing = false;
+            isEmbracing = isClose = false;
+            duet = new Duet(gesture, leads, worn, other.body.transform, other.worn);
             embraceUntil = Time.unscaledTime + WaitSeconds;
         }
 
@@ -167,26 +174,39 @@ namespace SimsBabi.Game
             bool isBusy = partner.Player.Walk.At(now, out MapPoint other, out _);
             var there = new Vector3(other.X, 0f, other.Y);
             Vector3 gap = there - goal;
-            if (Time.unscaledTime > embraceUntil || isEmbracing && (isWalking || isBusy) || !isWalking && !isBusy && gap.magnitude > FarMeters)
+            bool isLeaving = isEmbracing && (isWalking || isBusy);
+            if (isLeaving) duet.IsCut = true;
+            // Personne ne repart les bras encore autour de l'autre.
+            bool isOver = isEmbracing && duet.IsOver && (partner.partner != this || partner.duet.IsOver);
+            if (Time.unscaledTime > embraceUntil || isOver || isLeaving || !isWalking && !isBusy && gap.magnitude > FarMeters)
             {
                 partner = null;
+                isClose = false;
                 return false;
             }
             if (isWalking || isBusy) return false;
-            if (!isEmbracing)
-            {
-                isEmbracing = true;
-                embraceUntil = Time.unscaledTime + EmbraceSeconds;
-                player.Perform(tender);
-            }
             // Au même endroit, le rang des identifiants dit qui est de quel côté.
             Vector3 way = gap.magnitude > 0.05f ? gap.normalized : string.CompareOrdinal(Player.Id, partner.Player.Id) < 0 ? Vector3.right : Vector3.left;
-            float apart = tender == Gesture.Hug ? HugMeters : tender == Gesture.CheekKiss ? KissMeters : HandMeters;
-            // Un peu décalés : chaque tête passe à côté de l'autre, et les deux mains droites se retrouvent en face.
-            Vector3 aside = Vector3.Cross(Vector3.up, way) * (tender == Gesture.HoldHand ? HandAsideMeters : AsideMeters);
-            place = (goal + there) / 2f - way * (apart / 2f) + aside;
+            place = (goal + there) / 2f - way * (duet.Apart / 2f) + Vector3.Cross(Vector3.up, way) * duet.Aside;
             toward = new MapPoint(way.x, way.z);
+            isClose = (transform.localPosition - place).magnitude < NearMeters * 2f && Vector3.Angle(transform.localRotation * Vector3.forward, way) < 8f;
+            // Le geste commence quand les deux sont en place, jamais dans le vide.
+            if (!isEmbracing && isClose && (partner.isClose || partner.isEmbracing))
+            {
+                isEmbracing = true;
+                embraceUntil = Time.unscaledTime + Duet.Seconds * 2f;
+                player.Perform(tender, duet);
+            }
             return true;
+        }
+
+        /// <summary>Va vers sa place à deux, ou revient à la sienne, d'un pas tranquille.</summary>
+        Vector3 StepTo(Vector3 wanted, bool isWalking)
+        {
+            Vector3 before = stray;
+            stray = Vector3.MoveTowards(stray, wanted, (isWalking ? LeaveSpeed : StepSpeed) * Time.deltaTime);
+            isStepping = !isWalking && (stray - wanted).magnitude > NearMeters;
+            return stray - before;
         }
 
         public void ShowVoice(bool isTalking)
@@ -260,12 +280,9 @@ namespace SimsBabi.Game
             // Le joueur garde sa place : ce sont les autres qui s'écartent de lui. Un corps porté, menotté ou soigné reste où il est.
             bool isHeld = isMine || isSeated || isLying || activity != null || Player.Body != BodyState.Standing;
             bool isJoined = Join(walking, goal, now, out Vector3 beside, out MapPoint toward);
-            goal += steps.Of(transform, goal, walking ? new Vector3(direction.X, 0f, direction.Y) : Vector3.zero, isHeld || isJoined, Time.deltaTime);
-            if (isJoined)
-            {
-                goal = beside;
-                direction = toward;
-            }
+            Vector3 step = StepTo(isJoined ? beside - goal : Vector3.zero, walking);
+            goal += stray + steps.Of(transform, goal, walking ? new Vector3(direction.X, 0f, direction.Y) : Vector3.zero, isHeld || isJoined, Time.deltaTime);
+            if (isJoined) direction = toward;
             // Une correction du serveur se fait en glissant ; un vrai saut (changement d'instance) est immédiat.
             float gap = (goal - transform.localPosition).magnitude;
             transform.localPosition = gap > 4f ? goal : Vector3.Lerp(transform.localPosition, goal, 1f - Mathf.Exp(-15f * Time.deltaTime));
@@ -275,6 +292,8 @@ namespace SimsBabi.Game
             player.HasFloor = !isLying;
             if (isLying) player.Play("Idle", 0.6f);
             else if (walking) player.Move(Player.Walk.Speed, Player.Look.Height);
+            // À reculons quand il s'éloigne de celui qu'il regarde.
+            else if (isStepping && !isLying && !isSeated) player.Play("Walk", Vector3.Dot(step, transform.localRotation * Vector3.forward) < 0f ? -StepRate : StepRate);
             else player.Play(isSeated ? "Sit" : activity != null && activity.IsWork ? "Clap" : "Idle");
             player.Tick(Time.deltaTime);
 

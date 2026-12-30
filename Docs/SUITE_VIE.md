@@ -140,7 +140,7 @@ Accord du créateur donné pour tout ce qui suit. On ne supprime rien de ce qui 
    - demandé par le créateur, dans l'esprit d'inZOI : un niveau d'amour entre les deux joueurs, qu'il faut faire monter avant de pouvoir proposer de sortir ensemble, de se fiancer, de se marier ;
    - ville des adultes seulement, les deux joueurs adultes d'après leur réponse, et déjà amis ;
    - chaque pas se demande et s'accepte (se mettre en couple, s'installer ensemble, se fiancer, se marier) ; un refus reste discret, et on ne redemande pas avant le lendemain ;
-   - gestes tout public : une main, un câlin, un bisou sur la joue, chacun accepté ;
+   - gestes tout public : une main, un câlin, un bisou sur la joue, chacun accepté ; les bras et la tête visent le corps de l'autre selon sa taille et sa corpulence (`Duet.cs`), et le plus grand se penche pour le bisou ;
    - rompre à tout moment, sans accord ; bloquer ou retirer l'ami met fin au couple tout de suite ;
    - un seul couple à la fois, habitants du jeu compris ; l'argent et les biens restent séparés ;
    - rien ne s'en voit chez les jeunes.

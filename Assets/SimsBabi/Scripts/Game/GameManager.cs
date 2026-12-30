@@ -228,8 +228,8 @@ namespace SimsBabi.Game
                 if (gesture == Gesture.HoldHand || gesture == Gesture.Hug || gesture == Gesture.CheekKiss)
                 {
                     if (!avatars.TryGetValue(targetId, out AvatarView other)) return;
-                    performer.Embrace(gesture, other);
-                    other.Embrace(gesture, performer);
+                    performer.Embrace(gesture, other, true);
+                    other.Embrace(gesture, performer, false);
                     return;
                 }
                 // Sans personne en face, il reste tourné comme il est.

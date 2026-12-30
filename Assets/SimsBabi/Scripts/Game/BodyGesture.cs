@@ -17,6 +17,7 @@ namespace SimsBabi.Game
 
         readonly Dictionary<string, Transform> bones = new Dictionary<string, Transform>();
         Gesture gesture;
+        Duet duet;
         float time;
         bool isHolding, isGesturing, isCuffed;
         float hold, cuff;
@@ -51,9 +52,11 @@ namespace SimsBabi.Game
             return added;
         }
 
-        public void Play(Gesture newGesture)
+        /// <param name="newDuet">La pose à deux, ou null pour un geste seul.</param>
+        public void Play(Gesture newGesture, Duet newDuet = null)
         {
             gesture = newGesture;
+            duet = newDuet;
             time = 0f;
             isGesturing = true;
             enabled = true;
@@ -70,11 +73,18 @@ namespace SimsBabi.Game
             // Les mains prises, il ne fait plus de grands gestes.
             if (isCuffed) isGesturing = false;
             if (!isGesturing) return;
+            if (duet != null && duet.IsCut) time = Mathf.Max(time, Duet.Seconds - Mathf.Min(time, SlowEase));
             time += Time.deltaTime;
-            float left = Seconds[(int)gesture] - time;
+            float left = (duet == null ? Seconds[(int)gesture] : Duet.Seconds) - time;
             if (left <= 0f)
             {
                 isGesturing = false;
+                if (duet != null) duet.IsOver = true;
+                return;
+            }
+            if (duet != null)
+            {
+                duet.Pose(transform, bones, time, Mathf.SmoothStep(0f, 1f, Mathf.Min(time, left) / SlowEase));
                 return;
             }
             // S'adosser et s'incliner engagent tout le corps : plus lents, sinon il tombe d'un bloc.

@@ -94,10 +94,10 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Ajoute un geste par-dessus l'animation en cours.</summary>
-        public void Perform(Gesture gesture)
+        public void Perform(Gesture gesture, Duet duet = null)
         {
             if (gestures == null) gestures = BodyGesture.Add(Body);
-            gestures.Play(gesture);
+            gestures.Play(gesture, duet);
         }
 
         /// <summary>Porte un bébé dans ses bras, ou le repose.</summary>
