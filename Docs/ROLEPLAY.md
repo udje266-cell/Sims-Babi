@@ -165,3 +165,16 @@ Reste à faire : fêtes de quartier organisées par la mairie, contrats écrits 
 - Deux villes, c'est deux fois moins de monde dans chacune : les habitants et travailleurs du jeu comblent les vides.
 - Hébergement et base de données : à choisir avant l'ouverture. Garder deux dossiers sur le disque : `donnees` et, juste à côté, `donnees-jeunes`. Sans le second, les comptes de la ville des jeunes seraient perdus à chaque mise à jour.
 - Un vrai téléphone n'a pas encore servi à mesurer le jeu.
+
+## Fait : étapes 7 et 8, à valider par le créateur
+
+Règles choisies en les écrivant, que le créateur peut changer :
+
+- Loyers et nuits payés en argent propre seulement. Le loyer tombe en fin de mois, à la même date pour tous ; en entrant, on paie les jours qui restent, plus la caution.
+- Une caution de deux mois couvre deux loyers manqués, puis deux mois impayés arrêtent le bail. Un bail continue quand l'immeuble est vendu.
+- On n'achète pas le logement que l'on loue, ni un immeuble dont un locataire est bloqué. Une maison où l'on habite ne se loue pas et ne se vend pas.
+- Un visiteur tous les deux jours de jeu par tranche de douze logements. À 20 % au-dessus du loyer conseillé, l'immeuble se remplit mal.
+- Après un arrêt du serveur, six mois rattrapés au plus.
+- Les immeubles se voient dans la rue à Bingerville, Yopougon, Cocody et Marcory. Ailleurs, il manque des parcelles assez grandes.
+
+Refus, triche et pannes testés dans `Serveur.Tests/PropertyTests.cs`.
