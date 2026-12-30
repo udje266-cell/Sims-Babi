@@ -73,7 +73,7 @@ namespace SimsBabi.Server
             || kind == ActionKind.SearchPlayers || kind == ActionKind.SetFindable
             || kind == ActionKind.SetPrivacy || kind == ActionKind.SeePlayer || kind == ActionKind.SeeFriends
             || kind == ActionKind.AnswerInvite || kind == ActionKind.AnswerMeetup || kind == ActionKind.CancelMeetup
-            || kind == ActionKind.RateHelp;
+            || kind == ActionKind.RateHelp || kind == ActionKind.CallHelp || kind == ActionKind.CancelHelp || kind == ActionKind.AnswerAsked;
 
         void Imprison(Player player, string reason, bool isSurrender = false)
         {
