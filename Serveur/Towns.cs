@@ -218,6 +218,8 @@ namespace SimsBabi.Server
             me.Met.Clear();
             me.Talks.Clear();
             me.Unread.Clear();
+            me.Romances.Clear();
+            me.ClosedTo.Clear();
             me.Collected.Clear();
             me.Squared.Clear();
             me.PaperNews.Clear();
@@ -234,6 +236,7 @@ namespace SimsBabi.Server
         /// <summary>Efface chez l'autre tout ce qui menait à celui qui part.</summary>
         void ForgetGone(Account other, Account me)
         {
+            ForgetRomance(me, other);
             ForgetFlat(me, other);
             other.Friends.Remove(me.Id);
             Forget(other, me);

@@ -328,6 +328,22 @@ namespace SimsBabi.Core.Online
         /// <summary>Quelqu'un montre un papier.</summary>
         public event Action<Paper> PaperShown;
 
+        /// <summary>Ses histoires avec d'autres joueurs ; vide pour un joueur qui n'est pas adulte.</summary>
+        public IReadOnlyList<RomanceView> Romances { get; private set; } = Array.Empty<RomanceView>();
+        public int RomancesVersion { get; private set; }
+        public event Action<CourtAsked> CourtReceived;
+
+        /// <summary>L'histoire avec ce joueur ; vide si rien n'est commencé.</summary>
+        public RomanceView RomanceWith(string id)
+        {
+            foreach (RomanceView romance in Romances)
+                if (romance.OtherId == id) return romance;
+            return new RomanceView { OtherId = id };
+        }
+
+        /// <summary>Vrai si le jeu propose de se rapprocher de ce joueur : un ami, entre adultes.</summary>
+        public bool MayCourt(string id) => World != null && World.Love.IsOpen && FindFriend(id) is Friend friend && friend.State != FriendState.AskedMe && friend.State != FriendState.Blocked;
+
         /// <summary>Quelqu'un en service demande un papier, ou propose un soin payant.</summary>
         public event Action<Asked> AskedReceived;
 
@@ -724,6 +740,16 @@ namespace SimsBabi.Core.Online
                     break;
                 case ServerMessage.Asked:
                     AskedReceived?.Invoke(Asked.Read(packet));
+                    break;
+                case ServerMessage.Courted:
+                    CourtReceived?.Invoke(CourtAsked.Read(packet));
+                    break;
+                case ServerMessage.Romances:
+                    var romances = new List<RomanceView>();
+                    for (int count = packet.Byte(); count > 0; count--) romances.Add(RomanceView.Read(packet));
+                    Romances = romances;
+                    RomancesVersion++;
+                    World?.Love.SetTaken(romances.Exists(one => one.IsCouple));
                     break;
                 case ServerMessage.Papers:
                     var bills = new List<Bill>();

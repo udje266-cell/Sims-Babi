@@ -88,6 +88,13 @@ namespace SimsBabi.Server
         public string FlatId { get; set; } = "";
         public string FlatInvite { get; set; } = "";
         public int FlatInviteShare { get; set; }
+
+        /// <summary>Histoires avec d'autres joueurs, par identifiant. Chacune n'est rangée qu'une fois, chez celui des deux qui vient en premier dans l'ordre des identifiants.</summary>
+        public Dictionary<string, Romance> Romances { get; set; } = new Dictionary<string, Romance>();
+
+        /// <summary>Joueurs dont ce compte ne veut plus de questions d'amour.</summary>
+        public HashSet<string> ClosedTo { get; set; } = new HashSet<string>();
+
         /// <summary>Adulte d'après sa date de naissance, demandée une seule fois. La date elle-même n'est jamais gardée. Sans réponse : pas adulte.</summary>
         public bool IsAdult { get; set; }
         public bool HasToldBirth { get; set; }

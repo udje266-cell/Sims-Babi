@@ -57,6 +57,8 @@ namespace SimsBabi.Game
         readonly RectTransform paperButton;
         readonly ChatBox chat;
         readonly RoleplayPanel roleplay;
+        readonly CourtCard courted;
+        readonly TogetherPanel together;
         readonly VoicePill voicePill;
         readonly CookScreen cooking;
         readonly RepairScreen repair;
@@ -161,6 +163,13 @@ namespace SimsBabi.Game
             neighbour = new NeighbourPanel(live, client, shapes, onReaction);
             household = new HouseholdPanel(live, client, shapes, OpenTalk);
             roleplay = new RoleplayPanel(live, client);
+            courted = new CourtCard(live, client);
+            together = new TogetherPanel(live, client);
+            Social.OnTogether = (id, name) =>
+            {
+                CloseAll();
+                together.Open(id, name);
+            };
 
             // Aménagement : outils en haut, catalogue en bas, couleurs et validation à gauche : le meuble en main reste visible au milieu.
             RectTransform tools = Ui.Anchored(build, new Vector2(0f, 1f), new Vector2(Ui.Margin, -16f), new Vector2(780f, 124f), Ui.Panel);
@@ -469,6 +478,8 @@ namespace SimsBabi.Game
             dock.gameObject.SetActive(!neighbour.IsOpen && !household.IsOpen);
             door.Tick();
             Social.Tick();
+            together.Tick();
+            courted.Tick(builder.Active || Social.IsOpen || papers.IsOpen || paperCard.IsOpen || together.IsOpen || roleplay.IsOpen, true);
             papers.Tick();
             if (!papers.IsOpen || paperCard.IsOpen) paperCard.Tick();
             bag.Tick();

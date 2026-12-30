@@ -33,6 +33,8 @@ namespace SimsBabi.Game
             };
         }
 
+        public bool IsShown => root.gameObject.activeSelf;
+
         /// <param name="isCovered">Un panneau est ouvert à cet endroit.</param>
         /// <param name="isLower">Quelque chose occupe déjà le haut de l'écran.</param>
         public void Tick(bool isCovered, bool isLower)

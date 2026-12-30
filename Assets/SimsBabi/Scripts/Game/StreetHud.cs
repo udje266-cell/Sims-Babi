@@ -51,6 +51,8 @@ namespace SimsBabi.Game
         public DutyHud Duty { get; }
         readonly HelpHud help;
         readonly AskedCard question;
+        readonly CourtCard courted;
+        readonly TogetherPanel together;
 
         /// <summary>Joueur que l'on contrôle : sa fiche se ferme s'il s'en va.</summary>
         string controlled = "";
@@ -173,6 +175,9 @@ namespace SimsBabi.Game
             Social = new SocialScreen(root, client, shapes, friend => ShowPlayer(friend.Id, friend.Name), null);
             bag = new BagPanel(root, client);
             question = new AskedCard(root, client);
+            courted = new CourtCard(root, client);
+            together = new TogetherPanel(root, client);
+            Social.OnTogether = OpenTogether;
             roleplay = new RoleplayPanel(root, client);
             client.ChatReceived += (author, text) =>
             {
@@ -195,6 +200,16 @@ namespace SimsBabi.Game
 
         /// <summary>Point rouge sur le téléphone quand un message attend.</summary>
         internal static GameObject AddUnread(Transform button) => Ui.Box(button, new Rect(74f, 8f, 28f, 28f), Ui.Red, "_rond").gameObject;
+
+        void OpenTogether(string id, string name)
+        {
+            CloseCard();
+            Social.Close();
+            bag.Close();
+            papers.Close();
+            roleplay.Close();
+            together.Open(id, name);
+        }
 
         /// <param name="id">Joueur à qui les gestes s'adressent ; vide pour tout le monde autour.</param>
         void Play(string id = "", string name = "")
@@ -324,6 +339,11 @@ namespace SimsBabi.Game
             if (friend == null && client.HasAsked(id)) Act(first, "Annuler ma demande", Ui.Card, "fermer", ActionKind.CancelRequest);
             else if (friend == null) Act(first, "Demander en ami", Ui.Accent, "coeur", ActionKind.AskFriend);
             else if (friend.State == FriendState.AskedMe) Act(first, "Accepter la demande", Ui.Accent, "ok", ActionKind.AcceptFriend);
+            else if (client.MayCourt(id))
+            {
+                Pair(first, 0, "À deux", "coeur", Ui.Card, () => OpenTogether(id, name));
+                Pair(first, 1, "Retirer", "fermer", Ui.Card, () => { client.Do(ActionKind.RemoveFriend, id); CloseCard(); });
+            }
             else Act(first, "Retirer de mes amis", Ui.Card, "fermer", ActionKind.RemoveFriend);
             if (gestures > 0)
             {
@@ -381,7 +401,7 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Un panneau ouvert prend la place des petites cartes du haut. Sur un écran étroit, les menus de droite aussi.</summary>
-        bool IsCovered => Social.IsOpen || papers.IsOpen || paperCard.IsOpen || roleplay.IsOpen || map.IsOpen || client.IsDeskOpen || fishing.IsBusy || PhoneScreen.IsOut
+        bool IsCovered => Social.IsOpen || papers.IsOpen || paperCard.IsOpen || roleplay.IsOpen || together.IsOpen || map.IsOpen || client.IsDeskOpen || fishing.IsBusy || PhoneScreen.IsOut
             || Ui.Width < 1500f && (bag.IsOpen || Cars.IsOpen || travel.IsOpen || areas.IsOpen || Kiosks.IsOpen);
 
         /// <summary>Le joueur a changé de tête ou de tenue.</summary>
@@ -403,6 +423,7 @@ namespace SimsBabi.Game
                 Social.Close();
                 bag.Close();
                 roleplay.Close();
+                together.Close();
                 papers.Close();
                 paperCard.Close();
             }
@@ -448,6 +469,7 @@ namespace SimsBabi.Game
             Duty.Tick(isFree && client.IsInStreet && !client.IsVisiting && !client.IsDeskOpen && !fishing.IsBusy, canTravel, isTopTaken);
             help.Tick(canTravel && !Duty.IsShown, card == null && !isTopTaken && !Duty.IsShown && !IsCovered);
             question.Tick(IsCovered, isTopTaken || Duty.IsShown);
+            courted.Tick(IsCovered, isTopTaken || Duty.IsShown || question.IsShown);
             voicePill.Tick(!client.IsDeskOpen && !fishing.IsBusy);
             if (leaveDock.activeSelf != client.IsVisiting) leaveDock.SetActive(client.IsVisiting);
             if (world != null)
@@ -459,7 +481,9 @@ namespace SimsBabi.Game
             Social.Tick();
             bag.Tick();
             roleplay.Tick();
+            together.Tick();
             if (isBusy) roleplay.Close();
+            if (isBusy) together.Close();
             bool asked = Social.HasRequest;
             if (requestBadge.activeSelf != asked) requestBadge.SetActive(asked);
             if (asked) requestCount.text = Social.RequestCount > 0 ? Social.RequestCount.ToString() : "!";

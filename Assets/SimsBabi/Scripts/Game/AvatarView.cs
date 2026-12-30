@@ -30,6 +30,13 @@ namespace SimsBabi.Game
         Text bubbleText;
         Color bubbleColor;
         float bubbleUntil, facesUntil;
+
+        /// <summary>Le geste à deux en cours, ou attendu tant que l'un des deux marche encore.</summary>
+        const float WaitSeconds = 8f, EmbraceSeconds = 3.6f, FarMeters = 2.2f, HandMeters = 0.92f, HugMeters = 0.3f, KissMeters = 0.34f, AsideMeters = -0.1f, HandAsideMeters = -0.17f;
+        AvatarView partner;
+        Gesture tender;
+        bool isEmbracing;
+        float embraceUntil;
         MapPoint facing;
         Image dish;
         GameObject voice;
@@ -142,6 +149,46 @@ namespace SimsBabi.Game
             facesUntil = Time.unscaledTime + FacingSeconds;
         }
 
+        /// <summary>Un geste à deux : chacun attend que l'autre soit arrivé, puis ils se placent face à face, à la bonne distance.</summary>
+        public void Embrace(Gesture gesture, AvatarView other)
+        {
+            partner = other;
+            tender = gesture;
+            isEmbracing = false;
+            embraceUntil = Time.unscaledTime + WaitSeconds;
+        }
+
+        /// <summary>L'écart à l'écran pendant un geste à deux ; false quand il n'y en a pas.</summary>
+        bool Join(bool isWalking, Vector3 goal, long now, out Vector3 place, out MapPoint toward)
+        {
+            place = goal;
+            toward = default;
+            if (partner == null) return false;
+            bool isBusy = partner.Player.Walk.At(now, out MapPoint other, out _);
+            var there = new Vector3(other.X, 0f, other.Y);
+            Vector3 gap = there - goal;
+            if (Time.unscaledTime > embraceUntil || isEmbracing && (isWalking || isBusy) || !isWalking && !isBusy && gap.magnitude > FarMeters)
+            {
+                partner = null;
+                return false;
+            }
+            if (isWalking || isBusy) return false;
+            if (!isEmbracing)
+            {
+                isEmbracing = true;
+                embraceUntil = Time.unscaledTime + EmbraceSeconds;
+                player.Perform(tender);
+            }
+            // Au même endroit, le rang des identifiants dit qui est de quel côté.
+            Vector3 way = gap.magnitude > 0.05f ? gap.normalized : string.CompareOrdinal(Player.Id, partner.Player.Id) < 0 ? Vector3.right : Vector3.left;
+            float apart = tender == Gesture.Hug ? HugMeters : tender == Gesture.CheekKiss ? KissMeters : HandMeters;
+            // Un peu décalés : chaque tête passe à côté de l'autre, et les deux mains droites se retrouvent en face.
+            Vector3 aside = Vector3.Cross(Vector3.up, way) * (tender == Gesture.HoldHand ? HandAsideMeters : AsideMeters);
+            place = (goal + there) / 2f - way * (apart / 2f) + aside;
+            toward = new MapPoint(way.x, way.z);
+            return true;
+        }
+
         public void ShowVoice(bool isTalking)
         {
             if (voice.activeSelf != isTalking) voice.SetActive(isTalking);
@@ -212,7 +259,13 @@ namespace SimsBabi.Game
             }
             // Le joueur garde sa place : ce sont les autres qui s'écartent de lui. Un corps porté, menotté ou soigné reste où il est.
             bool isHeld = isMine || isSeated || isLying || activity != null || Player.Body != BodyState.Standing;
-            goal += steps.Of(transform, goal, walking ? new Vector3(direction.X, 0f, direction.Y) : Vector3.zero, isHeld, Time.deltaTime);
+            bool isJoined = Join(walking, goal, now, out Vector3 beside, out MapPoint toward);
+            goal += steps.Of(transform, goal, walking ? new Vector3(direction.X, 0f, direction.Y) : Vector3.zero, isHeld || isJoined, Time.deltaTime);
+            if (isJoined)
+            {
+                goal = beside;
+                direction = toward;
+            }
             // Une correction du serveur se fait en glissant ; un vrai saut (changement d'instance) est immédiat.
             float gap = (goal - transform.localPosition).magnitude;
             transform.localPosition = gap > 4f ? goal : Vector3.Lerp(transform.localPosition, goal, 1f - Mathf.Exp(-15f * Time.deltaTime));

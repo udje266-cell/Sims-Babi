@@ -224,6 +224,14 @@ namespace SimsBabi.Game
             client.GestureReceived += (id, gesture, targetId) =>
             {
                 if (!avatars.TryGetValue(id, out AvatarView performer)) return;
+                // Un geste tendre se fait à deux.
+                if (gesture == Gesture.HoldHand || gesture == Gesture.Hug || gesture == Gesture.CheekKiss)
+                {
+                    if (!avatars.TryGetValue(targetId, out AvatarView other)) return;
+                    performer.Embrace(gesture, other);
+                    other.Embrace(gesture, performer);
+                    return;
+                }
                 // Sans personne en face, il reste tourné comme il est.
                 Transform body = performer.transform;
                 performer.Perform(gesture, avatars.TryGetValue(targetId, out AvatarView target) ? target.transform.localPosition : body.localPosition + body.localRotation * Vector3.forward);

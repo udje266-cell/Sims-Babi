@@ -107,6 +107,9 @@ namespace SimsBabi.Server
 
         /// <summary>Ce qu'on lui demande, le policier qui l'a menotté, celui qu'il escorte lui-même et jusqu'à quand.</summary>
         public Question Question;
+
+        /// <summary>La question d'amour à laquelle il n'a pas encore répondu.</summary>
+        public CourtAsked Courted;
         public Player Escort, Held;
         public long EscortUntil;
 

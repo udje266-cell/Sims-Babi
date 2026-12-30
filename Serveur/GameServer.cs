@@ -167,6 +167,7 @@ namespace SimsBabi.Server
             account.World = World.Load(Abidjan.City, account.Life, NewSeed());
             // Seul le compte ouvre l'amour, jamais la partie enregistrée.
             if (MayLove(account)) account.World.Love.Open();
+            account.World.Love.SetTaken(CoupleOf(account) != null);
             if (Town == Town.Youth) account.World.Law.Close();
             account.World.Bag.KeepWorn(account.Look);
             Listen(account);
@@ -197,6 +198,7 @@ namespace SimsBabi.Server
             if (Town == Town.Youth) SendTown(player);
             SendCircle(player);
             SendFlat(player);
+            SendRomances(player);
             SendAskBirth(player);
             SendDesk(player);
             DropPastime(player);
@@ -720,6 +722,7 @@ namespace SimsBabi.Server
             if (other == null) return;
             RefuseFriend(me, id);
             if (player.Call != null && player.Call.Other(player).Account.Id == id) EndCall(player, "Appel terminé.");
+            ForgetRomance(me, other);
             ForgetFlat(me, other);
             ForgetOutings(me, other);
             if (me.Friends.Remove(id))
@@ -916,6 +919,7 @@ namespace SimsBabi.Server
             TickShops(now);
             TickCircles();
             TickFlats();
+            TickRomances(now);
             TickDesks(now);
             TickOutings(now);
             TickPapers(now);

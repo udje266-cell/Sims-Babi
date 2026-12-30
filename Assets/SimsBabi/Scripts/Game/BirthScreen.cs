@@ -22,6 +22,7 @@ namespace SimsBabi.Game
         {
             this.client = client;
             root = Ui.Fill(parent, "Naissance");
+            root.gameObject.AddComponent<Daylight>();
             // Sous les messages et l'état de la connexion.
             root.SetAsFirstSibling();
         }

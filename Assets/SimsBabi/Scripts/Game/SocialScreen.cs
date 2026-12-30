@@ -47,6 +47,9 @@ namespace SimsBabi.Game
         /// <summary>Sort le téléphone sur la conversation avec cet ami.</summary>
         public Action<Friend> OnWrite;
 
+        /// <summary>Ouvre l'histoire avec cet ami (identifiant, nom).</summary>
+        public Action<string, string> OnTogether;
+
         public bool IsOpen => root.gameObject.activeSelf;
 
         /// <param name="onGreet">Un ami présent dans la même rue, à qui l'on peut faire signe ; null à la maison.</param>

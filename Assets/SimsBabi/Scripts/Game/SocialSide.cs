@@ -84,6 +84,12 @@ namespace SimsBabi.Game
             float face = hasStory ? 112f : 212f, y = hasStory ? 18f : 34f;
             var place = new Rect((sideWidth - face) / 2f, y, face, face);
             faces.Show(side, place, id, card.Look, 320, true);
+            // Entre amis adultes seulement ; de loin aussi, pour pouvoir rompre sans se revoir.
+            if (OnTogether != null && pending == Pending.None && client.MayCourt(id)) Ui.Button(side, new Rect(Pad, 24f, Ui.Touch, Ui.Touch), null, Ui.Card, () =>
+            {
+                Close();
+                OnTogether(id, card.Name);
+            }, Ui.Body, "coeur");
             y += face + (hasStory ? 4f : 14f);
             void Line(float height, string words, int size, Color? color = null)
             {

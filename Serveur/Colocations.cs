@@ -123,6 +123,13 @@ namespace SimsBabi.Server
                 SendFlat(player);
                 return;
             }
+            StartFlat(player, other, share);
+        }
+
+        /// <summary>Le colocataire reçoit la clé. Tout est déjà vérifié.</summary>
+        void StartFlat(Player player, Player other, int share)
+        {
+            Account me = player.Account, host = other.Account;
             host.Flat = new Flat { TenantId = me.Id, Share = share, NextAt = SharedTime.At(utcNow()) + FlatMonth };
             me.FlatId = host.Id;
             host.World.Household.SetFlatmate(me.Id, me.Name);

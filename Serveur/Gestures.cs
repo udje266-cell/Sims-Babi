@@ -15,7 +15,7 @@ namespace SimsBabi.Server
         /// <summary>Des gestes qui se font debout.</summary>
         static bool NeedsToStand(Gesture gesture) => gesture == Gesture.Dance || gesture == Gesture.Lean || gesture == Gesture.Bow;
 
-        /// <summary>Les gestes tendres restent entre un joueur et son voisin, chez lui.</summary>
+        /// <summary>Les gestes tendres demandent l'accord de l'autre (voir Romances).</summary>
         static bool IsOpenToPlayers(Gesture gesture) => gesture <= Gesture.Bow && gesture != Gesture.HoldHand && gesture != Gesture.Hug && gesture != Gesture.CheekKiss;
 
         /// <summary>Ce que l'autre lit quand on lui adresse un geste sans attendre de réponse ; null s'il n'y a rien à en dire.</summary>
@@ -59,6 +59,7 @@ namespace SimsBabi.Server
                 if (Describe(gesture) is not { } text || Now < player.NextGestureNotice) return;
                 player.NextGestureNotice = Now + AnswerMilliseconds;
                 other.Notify($"{name} {text}.");
+                if (gesture == Gesture.Anger) Quarrel(player.Account, other.Account);
                 return;
             }
             bool isAnswer = other.GestureTo == player.Account.Id && other.Gesture == gesture && Now - other.GestureAt < AnswerMilliseconds;

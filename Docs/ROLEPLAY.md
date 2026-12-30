@@ -120,7 +120,7 @@ Règles choisies en les écrivant, que le créateur peut changer :
 
 Refus testés dans `Serveur.Tests/RoleplayTests.cs`, pannes au milieu d'un paiement comprises.
 
-## Fait, à valider : étapes 2 et 4
+## Fait : étapes 2 et 4, validées le 30 décembre 2026
 
 Règles choisies en les écrivant, que le créateur peut changer :
 

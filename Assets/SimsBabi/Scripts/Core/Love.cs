@@ -152,6 +152,31 @@ namespace SimsBabi.Core
             world.CloseEvent(id => id.StartsWith(LifeEvents.LovePrefix, StringComparison.Ordinal));
         }
 
+        /// <summary>En couple avec un autre joueur. Le serveur le dit ; ce n'est pas dans la partie enregistrée.</summary>
+        public bool IsTaken { get; private set; }
+
+        /// <summary>Une histoire commence ou finit avec un autre joueur : on ne court pas deux histoires à la fois.</summary>
+        public void SetTaken(bool isTaken)
+        {
+            if (IsTaken == isTaken) return;
+            IsTaken = isTaken;
+            if (isTaken && Partner == null)
+            {
+                Array.Clear(hearts, 0, hearts.Length);
+                dateWith = sceneWith = null;
+                world.CloseEvent(id => id.StartsWith(LifeEvents.LovePrefix, StringComparison.Ordinal));
+            }
+            Changed();
+        }
+
+        /// <summary>Ce que le joueur ressent d'un moment partagé avec un autre joueur (Emotion).</summary>
+        public void Live(string emotion, bool isOuting = false)
+        {
+            if (!IsOpen) return;
+            world.Feelings.Feel(emotion);
+            if (isOuting) world.Report(Outing);
+        }
+
         /// <summary>Augmente quand quelque chose change.</summary>
         public int Version { get; private set; }
 
@@ -192,7 +217,7 @@ namespace SimsBabi.Core
         internal bool IsCourting(Neighbour person) => IsOpen && (person == Partner || HeartOf(person) >= CourtedFrom);
 
         /// <summary>Quelqu'un lui plaît, sans être encore en couple.</summary>
-        internal bool HasCrush => IsOpen && Partner == null && Array.Exists(hearts, heart => heart > 0f);
+        internal bool HasCrush => IsOpen && !IsTaken && Partner == null && Array.Exists(hearts, heart => heart > 0f);
 
         /// <summary>« ta compagne », « ton mari » ; null pour les autres.</summary>
         public string TitleFor(Neighbour person)
@@ -226,7 +251,7 @@ namespace SimsBabi.Core
         string WhyCannotCourt(Neighbour person)
         {
             if (!CanLove(person)) return "Impossible";
-            if (Partner != null && Partner != person) return "Tu es déjà en couple";
+            if (IsTaken || Partner != null && Partner != person) return "Tu es déjà en couple";
             if (person == former && Today < coolUntil) return "Laisse passer un peu de temps";
             return world.Neighbours.IsUpset(BondOf(person)) ? "Excuse-toi d'abord" : null;
         }
@@ -237,7 +262,7 @@ namespace SimsBabi.Core
         public List<LoveAct> ActsFor(Neighbour person)
         {
             var list = new List<LoveAct>();
-            if (!CanLove(person) || Partner != null && Partner != person) return list;
+            if (!CanLove(person) || IsTaken || Partner != null && Partner != person) return list;
             // Rien à proposer à quelqu'un que l'on connaît à peine.
             if (Partner == null && HeartOf(person) <= 0f && BondOf(person).Level < BondLevel.Friend) return list;
             foreach (LoveAct act in LoveAct.All)

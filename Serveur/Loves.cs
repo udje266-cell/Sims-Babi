@@ -15,10 +15,11 @@ namespace SimsBabi.Server
         const int AdultYears = 18, OldestYears = 120;
 
         /// <summary>
-        /// Deux joueurs ne se courtisent jamais, même adultes d'après leur réponse : rien ne vérifie vraiment leur âge, et des mineurs jouent.
-        /// Volontairement sans réglage ni commande : l'ouvrir demande un vrai contrôle d'âge, et une décision du créateur.
+        /// Deux joueurs amis, adultes tous les deux d'après la date qu'ils ont donnée (décidé par le créateur), et jamais dans la ville des jeunes.
+        /// Vérifié à chaque question, à chaque réponse, et tant que l'histoire dure.
         /// </summary>
-        static bool MayCourt(Account one, Account other) => false;
+        bool MayCourt(Account one, Account other) =>
+            one != other && MayLove(one) && MayLove(other) && one.Friends.Contains(other.Id) && other.Friends.Contains(one.Id) && !one.Blocked.Contains(other.Id) && !other.Blocked.Contains(one.Id);
 
         /// <summary>Un adulte, et jamais dans la ville des jeunes.</summary>
         bool MayLove(Account account) => account.IsAdult && Town == Town.Main;
@@ -31,10 +32,10 @@ namespace SimsBabi.Server
                 TellBirth(player, action.Value);
                 return true;
             }
+            if (ApplyRomance(player, action)) return true;
             if (action.Kind != ActionKind.LoveAct && action.Kind != ActionKind.AskOnDate && action.Kind != ActionKind.BreakUp) return false;
             Account me = player.Account;
             if (!MayLove(me)) return true;
-            if (store.Find(action.Text) is { } someone && !MayCourt(me, someone)) return true;
             Neighbour person = Neighbour.Find(action.Text);
             if (person == null) return true;
             Love love = me.World.Love;

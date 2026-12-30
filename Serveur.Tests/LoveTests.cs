@@ -214,7 +214,7 @@ namespace SimsBabi.Server.Tests
         }
 
         [Test]
-        public void Love_BetweenPlayers_IsAlwaysRefused_EvenForAdults()
+        public void NeighbourActs_NeverReachAnotherPlayer()
         {
             Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
             foreach (Phone phone in new[] { aya, koffi }) Do(phone, ActionKind.TellBirth, "", Adult);

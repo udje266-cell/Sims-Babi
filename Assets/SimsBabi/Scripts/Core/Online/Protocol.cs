@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 44;
+        public const int Version = 45;
         /// <summary>Code public d'un joueur : six signes sans voyelle ni signe qui se confond avec un autre, écrits « BABI-7K3M9Q ».</summary>
         public const string CodePrefix = "BABI-", CodeSigns = "23456789BCDFGHJKMNPQRSTVWXZ";
         public const int CodeLength = 6;
@@ -304,7 +304,7 @@ namespace SimsBabi.Core.Online
         SayToNeighbour,
         /// <summary>Text = voisin (Neighbour), pour les trois actions suivantes : l'appeler, l'inviter chez soi, le retrouver au maquis.</summary>
         CallNeighbour, InviteNeighbour, MeetNeighbour,
-        /// <summary>Text = joueur de la même rue, ou vide pour tout le monde ; Number = geste (Gesture), sauf les gestes tendres.</summary>
+        /// <summary>Text = joueur de la même rue, ou vide pour tout le monde ; Number = geste (Gesture), sauf les gestes tendres, qui se demandent (Court).</summary>
         MakeGesture,
         /// <summary>Text = l'un des rêves que le caractère propose (Dream).</summary>
         ChooseDream,
@@ -384,9 +384,15 @@ namespace SimsBabi.Core.Online
         AskPaper, GiveFine, FriskPlayer, EscortPlayer,
         /// <summary>Répond à la question de quelqu'un en service. Text = ce joueur, Number = 1 pour oui.</summary>
         AnswerAsked,
+        /// <summary>Entre deux joueurs adultes et amis, l'un près de l'autre. Text = ce joueur, Number = ce que l'on dit ou demande (CourtKind).</summary>
+        Court,
+        /// <summary>Répond à sa question. Text = ce joueur, Number = rang de la question (CourtKind) fois 4, plus 1 pour oui, 0 pour non, 2 pour ne plus recevoir ses questions.</summary>
+        AnswerCourt,
+        /// <summary>Met fin à l'histoire avec Text, sans son accord ; puis Number = 1 pour ne plus recevoir ses questions, 0 pour les rouvrir.</summary>
+        LeaveLove, CloseCourt,
     }
 
-    /// <summary>Un geste du corps. Les gestes tendres restent entre un joueur et son voisin ; tous les autres sont ouverts aux joueurs.</summary>
+    /// <summary>Un geste du corps. Les gestes tendres demandent l'accord de l'autre ; tous les autres sont libres.</summary>
     public enum Gesture : byte { Wave, Dance, Laugh, Refuse,
         /// <summary>Entre un joueur adulte et son voisin, chez lui seulement (voir Love).</summary>
         HoldHand, Hug, CheekKiss,
@@ -440,7 +446,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Son compte est dans l'autre ville : s'y reconnecter avec le même secret.</summary>
         MoveTown,
         /// <summary>Son service (DutyState), son propre appel (HelpStatus), puis une question à laquelle répondre (Asked).</summary>
-        Duty, Help, Asked }
+        Duty, Help, Asked,
+        /// <summary>Ses histoires avec d'autres joueurs (RomanceView), puis une question à laquelle répondre (CourtAsked). Jamais envoyés à un joueur qui n'est pas adulte.</summary>
+        Romances, Courted }
 
     public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 

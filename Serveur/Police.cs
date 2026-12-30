@@ -69,7 +69,7 @@ namespace SimsBabi.Server
             || kind == ActionKind.DropWish || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.DoInPrison
             || kind == ActionKind.PayBail || kind == ActionKind.LeaveHospital || kind == ActionKind.OpenTalk || kind == ActionKind.AskVoice
             || kind == ActionKind.EndFlat || kind == ActionKind.ChooseTraits || kind == ActionKind.SetAutonomy || kind == ActionKind.ChooseDream || kind == ActionKind.TakePerk
-            || kind == ActionKind.TellBirth || kind == ActionKind.BreakUp
+            || kind == ActionKind.TellBirth || kind == ActionKind.BreakUp || kind == ActionKind.LeaveLove || kind == ActionKind.CloseCourt
             || kind == ActionKind.SearchPlayers || kind == ActionKind.SetFindable
             || kind == ActionKind.SetPrivacy || kind == ActionKind.SeePlayer || kind == ActionKind.SeeFriends
             || kind == ActionKind.AnswerInvite || kind == ActionKind.AnswerMeetup || kind == ActionKind.CancelMeetup

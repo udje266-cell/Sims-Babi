@@ -136,14 +136,26 @@ Croiser les voisins **dans la rue** : écrit et testé, pas encore vu à l'écra
 Accord du créateur donné pour tout ce qui suit. On ne supprime rien de ce qui existe.
 
 1. **Étape 5, vivre à plusieurs** : écrite, voir plus haut.
-2. **Étape 6, l'amour** : écrite, voir plus haut. Entre deux joueurs : débloqué par le créateur le 30 décembre 2026, d'après la date de naissance ; à écrire après la vague 2 du roleplay. Règles validées le même jour :
-   - demandé par le créateur, dans l'esprit d'inZOI : un niveau d'amour entre les deux joueurs, qu'il faut faire monter avant de pouvoir proposer de sortir ensemble, de se fiancer, de se marier (proposé : mêmes seuils qu'avec un habitant du jeu) ;
+2. **Étape 6, l'amour** : écrite, voir plus haut. Entre deux joueurs : débloqué par le créateur le 30 décembre 2026, d'après la date de naissance. Écrit, testé et vu à l'écran, à valider (`Core/Online/Romance.cs`, `Serveur/Romances.cs`, `TogetherPanel.cs`, `CourtCard.cs`). Règles validées le même jour :
+   - demandé par le créateur, dans l'esprit d'inZOI : un niveau d'amour entre les deux joueurs, qu'il faut faire monter avant de pouvoir proposer de sortir ensemble, de se fiancer, de se marier ;
    - ville des adultes seulement, les deux joueurs adultes d'après leur réponse, et déjà amis ;
    - chaque pas se demande et s'accepte (se mettre en couple, s'installer ensemble, se fiancer, se marier) ; un refus reste discret, et on ne redemande pas avant le lendemain ;
-   - mêmes gestes tout public qu'avec un habitant du jeu : une main, un câlin, un bisou sur la joue, chacun accepté ;
+   - gestes tout public : une main, un câlin, un bisou sur la joue, chacun accepté ;
    - rompre à tout moment, sans accord ; bloquer ou retirer l'ami met fin au couple tout de suite ;
    - un seul couple à la fois, habitants du jeu compris ; l'argent et les biens restent séparés ;
    - rien ne s'en voit chez les jeunes.
+
+   Réglages proposés, que le créateur peut changer :
+   - l'aveu ouvre la jauge à 12 ; il suffit d'être amis, car aucune jauge d'amitié n'existe entre joueurs ;
+   - niveaux : couple à 45, après un tête-à-tête ; vie à deux à 60 ; fiançailles à 80 et sept jours de couple ; mariage un samedi du jeu, de 9 h à 20 h, trois jours au moins après ;
+   - une fois par jour de jeu, pour les deux ensemble : compliment 3, blague 3, confidence 4, main 3, câlin 4, bisou 4, tête-à-tête 14 ;
+   - un tête-à-tête : 90 secondes réelles côte à côte, dehors. S'éloigner plus de 20 secondes le coupe ;
+   - se fâcher retire 5 par jour ; après quatre jours où les deux jouent sans un mot, 3 par jour. Une absence ne coûte rien, et le jeu ne sépare jamais un couple ;
+   - une question attend 30 secondes. On peut répondre « Ne plus recevoir ses questions » : l'autre lit seulement que ce n'est pas le moment, comme pour quelqu'un qui n'est pas libre ;
+   - vivre ensemble crée la colocation déjà en place, avec sa part de loyer, affichée avant de dire oui ; la rupture y met fin ;
+   - cinq jours de jeu avant de recommencer après une rupture.
+
+   Reste à faire : les gestes à deux dans la maison (dehors seulement pour l'instant), une vraie cérémonie de mariage, un enfant à deux joueurs.
 3. **Étape 7, les enfants** : écrite, voir plus haut. Demande du créateur : naissance ou adoption, puis enfant et adolescent. L'école, les devoirs, et des traits qui dépendent de la façon dont on s'en occupe. Un petit cousin peut aussi venir vivre chez soi, sans être en couple. L'enfant grandit seulement quand le joueur est connecté.
 4. **Pas de soif.** Le créateur l'a retirée le 27 décembre 2026 : boire va avec la faim. Mourir de faim est fait (`Core/Hospital.cs`).
 5. **Réunir** la branche des quartiers, seule restée à part.
