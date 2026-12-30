@@ -1,6 +1,6 @@
 # Roleplay
 
-Demandé le 30 décembre 2026, avant les petites annonces. **Plan complet écrit ce jour-là, à valider.** Métiers, prix et sources : `Docs/METIERS_RP.md`.
+Demandé le 30 décembre 2026, avant les petites annonces. **Plan complet validé ce jour-là, à faire en parallèle avec des agents, par vagues.** Métiers, prix et sources : `Docs/METIERS_RP.md`.
 
 Une étape à la fois : écrite, testée, montrée en captures, validée, puis la suivante. Rien de ce qui marche n'est refait ni retiré, sauf le crime sur le serveur des moins de 18 ans (validé).
 

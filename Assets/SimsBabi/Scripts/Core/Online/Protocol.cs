@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 41;
+        public const int Version = 42;
         /// <summary>Code public d'un joueur : six signes sans voyelle ni signe qui se confond avec un autre, écrits « BABI-7K3M9Q ».</summary>
         public const string CodePrefix = "BABI-", CodeSigns = "23456789BCDFGHJKMNPQRSTVWXZ";
         public const int CodeLength = 6;
@@ -58,6 +58,15 @@ namespace SimsBabi.Core.Online
             return word.Length > MaxNameLength ? word.Substring(0, MaxNameLength).Trim() : word;
         }
         public const int MaxChatLength = 120;
+
+        /// <summary>« cherche ses clés » : le nom du personnage s'écrit devant.</summary>
+        public const int MaxActLength = 80;
+
+        /// <summary>Histoire du personnage, sur sa fiche.</summary>
+        public const int MaxStoryLength = 200;
+
+        /// <summary>On montre un papier, on tend une facture ou un contrat à quelqu'un d'aussi près.</summary>
+        public const float HandMeters = 6f;
 
         /// <summary>Au-delà de cette distance, on n'entend plus quelqu'un parler dans la rue.</summary>
         public const float HearingMeters = 15f;
@@ -295,7 +304,7 @@ namespace SimsBabi.Core.Online
         SayToNeighbour,
         /// <summary>Text = voisin (Neighbour), pour les trois actions suivantes : l'appeler, l'inviter chez soi, le retrouver au maquis.</summary>
         CallNeighbour, InviteNeighbour, MeetNeighbour,
-        /// <summary>Text = joueur de la même rue, Number = geste (Gesture) : saluer ou danser.</summary>
+        /// <summary>Text = joueur de la même rue, ou vide pour tout le monde ; Number = geste (Gesture), sauf les gestes tendres.</summary>
         MakeGesture,
         /// <summary>Text = l'un des rêves que le caractère propose (Dream).</summary>
         ChooseDream,
@@ -347,12 +356,30 @@ namespace SimsBabi.Core.Online
         PlanMeetup,
         /// <summary>Text = rendez-vous. Number = 1 pour venir. Puis l'annuler, pour celui qui l'a proposé, et s'y rendre.</summary>
         AnswerMeetup, CancelMeetup, GoToMeetup,
+        /// <summary>Action écrite, lue par les gens proches. Text = la suite du prénom, « cherche ses clés ».</summary>
+        DoAct,
+        /// <summary>Number = phrase toute faite (rang dans Phrase.All), dite comme un message.</summary>
+        SayPhrase,
+        /// <summary>Text = histoire de son personnage ; vide pour l'effacer.</summary>
+        SetStory,
+        /// <summary>Text = joueur juste à côté, Number = papier (PaperKind).</summary>
+        ShowPaper,
+        /// <summary>Text = joueur juste à côté et motif, séparés par « | » ; Number = somme.</summary>
+        SendBill,
+        /// <summary>Text = facture. Number = 0 pour refuser, 1 pour payer en liquide, 2 avec La Vague. Puis la retirer, pour celui qui l'a faite.</summary>
+        AnswerBill, CancelBill,
+        /// <summary>Text = Deal.Encode.</summary>
+        ProposeDeal,
+        /// <summary>Text = contrat. Number = 1 pour signer, 0 pour refuser. Puis y mettre fin, ou retirer sa proposition.</summary>
+        AnswerDeal, EndDeal,
     }
 
-    /// <summary>Un geste du corps. Les joueurs s'adressent les deux premiers ; les voisins rient ou se ferment.</summary>
+    /// <summary>Un geste du corps. Les gestes tendres restent entre un joueur et son voisin ; tous les autres sont ouverts aux joueurs.</summary>
     public enum Gesture : byte { Wave, Dance, Laugh, Refuse,
         /// <summary>Entre un joueur adulte et son voisin, chez lui seulement (voir Love).</summary>
-        HoldHand, Hug, CheekKiss }
+        HoldHand, Hug, CheekKiss,
+        /// <summary>Applaudir, montrer du doigt, lever les mains, se fâcher, téléphoner, s'adosser, faire signe de venir, s'incliner.</summary>
+        Clap, Point, HandsUp, Anger, OnPhone, Lean, Beckon, Bow }
 
     /// <summary>Du serveur vers le téléphone.</summary>
     public enum ServerMessage : byte { Welcome, Refused, Pong, PlayerHere, PlayerGone, PlayerWalks, Chat, Life, Friends, Notice, ActionDone, Place, Home, Sims, Chase, Phone, Talk, Text, Call, CallText, HomeChat, Bag, Shelves,
@@ -389,7 +416,13 @@ namespace SimsBabi.Core.Online
         /// <summary>Visage, lieu et dernier message de chaque ami, pour l'écran social et le téléphone.</summary>
         FriendDetails,
         /// <summary>Invitations reçues, puis rendez-vous à venir.</summary>
-        Outings }
+        Outings,
+        /// <summary>Action écrite d'un joueur : son identifiant, son nom et le texte. Dans la rue comme à la maison.</summary>
+        Act,
+        /// <summary>Un papier que quelqu'un montre (Paper).</summary>
+        Paper,
+        /// <summary>Ses factures en attente, puis ses contrats.</summary>
+        Papers }
 
     public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 
@@ -398,7 +431,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Connecté mais sans rien toucher depuis quelques minutes, puis : ce joueur ne montre pas son état.</summary>
         Away, Hidden }
 
-    public enum PrivacySetting : byte { Place, State, Requests }
+    public enum PrivacySetting : byte { Place, State, Requests,
+        /// <summary>Histoire de son personnage.</summary>
+        Story }
 
     /// <summary>À qui un réglage s'ouvre. Known = ses amis ; pour les demandes d'amitié, ceux que l'on a déjà croisés.</summary>
     public enum Audience : byte { Everyone, Known, Nobody }
@@ -558,6 +593,9 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Pour un ami seulement : commune ou quartier où il se trouve, caractère et métier. Vides sinon.</summary>
         public string Place = "", PersonaId = "", JobId = "";
+
+        /// <summary>Histoire de son personnage ; vide s'il ne la montre pas.</summary>
+        public string Story = "";
 
         public bool IsFriend, IsAsked, TakesRequests;
     }

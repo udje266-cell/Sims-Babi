@@ -190,7 +190,10 @@ namespace SimsBabi.Core.Online
         public bool IsFindable { get; private set; }
 
         /// <summary>Ses réglages de confidentialité, dans l'ordre de PrivacySetting.</summary>
-        public Audience[] Privacy { get; private set; } = { Audience.Nobody, Audience.Known, Audience.Everyone };
+        public Audience[] Privacy { get; private set; } = { Audience.Nobody, Audience.Known, Audience.Everyone, Audience.Known };
+
+        /// <summary>Histoire de son personnage, telle que le serveur la garde.</summary>
+        public string MyStory { get; private set; } = "";
 
         /// <summary>Demandes d'amitié reçues, envoyées, et celles que d'autres ont acceptées. Changent FriendsVersion.</summary>
         public IReadOnlyList<PlayerNote> Received { get; private set; } = Array.Empty<PlayerNote>();
@@ -201,6 +204,11 @@ namespace SimsBabi.Core.Online
         public IReadOnlyList<Invite> Invites { get; private set; } = Array.Empty<Invite>();
         public IReadOnlyList<Meetup> Meetups { get; private set; } = Array.Empty<Meetup>();
         public int OutingsVersion { get; private set; }
+
+        /// <summary>Factures en attente, reçues et envoyées, puis contrats proposés ou en cours. Changent PapersVersion.</summary>
+        public IReadOnlyList<Bill> Bills { get; private set; } = Array.Empty<Bill>();
+        public IReadOnlyList<Deal> Deals { get; private set; } = Array.Empty<Deal>();
+        public int PapersVersion { get; private set; }
 
         public bool HasAsked(string id)
         {
@@ -311,8 +319,14 @@ namespace SimsBabi.Core.Online
         public event Action<RemotePlayer, string> ChatReceived;
         public event Action<string> NoticeReceived;
 
-        /// <summary>Un joueur de la rue fait un geste vers un autre : le premier, le geste, puis le second.</summary>
+        /// <summary>Un joueur de la rue fait un geste vers un autre : le premier, le geste, puis le second, vide si le geste est pour tous.</summary>
         public event Action<string, Gesture, string> GestureReceived;
+
+        /// <summary>Action écrite d'un joueur proche, dans la rue ou à la maison : son identifiant, son nom, puis la suite.</summary>
+        public event Action<string, string, string> ActReceived;
+
+        /// <summary>Quelqu'un montre un papier.</summary>
+        public event Action<Paper> PaperShown;
 
         /// <summary>Un geste tendre dans la maison où l'on se trouve, entre son habitant et ce voisin.</summary>
         public event Action<Neighbour, Gesture> TenderShown;
@@ -669,10 +683,27 @@ namespace SimsBabi.Core.Online
                     Meetups = meetups;
                     OutingsVersion++;
                     break;
+                case ServerMessage.Act:
+                    string actor = packet.Text(), actorName = packet.Text();
+                    ActReceived?.Invoke(actor, actorName, packet.Text());
+                    break;
+                case ServerMessage.Paper:
+                    PaperShown?.Invoke(Paper.Read(packet));
+                    break;
+                case ServerMessage.Papers:
+                    var bills = new List<Bill>();
+                    for (int count = packet.Byte(); count > 0; count--) bills.Add(Bill.Read(packet));
+                    var deals = new List<Deal>();
+                    for (int count = packet.Byte(); count > 0; count--) deals.Add(Deal.Read(packet));
+                    Bills = bills;
+                    Deals = deals;
+                    PapersVersion++;
+                    break;
                 case ServerMessage.Card:
                     MyCode = packet.Text();
                     IsFindable = packet.Byte() == 1;
-                    Privacy = new[] { (Audience)packet.Byte(), (Audience)packet.Byte(), (Audience)packet.Byte() };
+                    Privacy = new[] { (Audience)packet.Byte(), (Audience)packet.Byte(), (Audience)packet.Byte(), (Audience)packet.Byte() };
+                    MyStory = packet.Text();
                     FoundVersion++;
                     break;
                 case ServerMessage.Found:
@@ -698,6 +729,7 @@ namespace SimsBabi.Core.Online
                         card.IsFriend = (flags & 1) != 0;
                         card.IsAsked = (flags & 2) != 0;
                         card.TakesRequests = (flags & 4) != 0;
+                        card.Story = packet.Text();
                     }
                     Profile = card;
                     FoundVersion++;
