@@ -200,7 +200,7 @@ namespace SimsBabi.Server
             foreach (string id in firmPayers.Take(FirmPaymentsAtOnce).ToList())
             {
                 Account account = store.Find(id);
-                if (account == null || account.FirmPayments.Count == 0)
+                if (account == null)
                 {
                     firmPayers.Remove(id);
                     continue;
@@ -225,6 +225,10 @@ namespace SimsBabi.Server
             {
                 account.FirmPayments.Clear();
                 firmPayers.Remove(account.Id);
+                // Un compte absent ne sera pas réécrit de sitôt : le registre finirait par oublier cette somme avant lui.
+                if (players.ContainsKey(account.Id)) continue;
+                try { Save(account); }
+                catch (IOException) { firmPayers.Add(account.Id); }
             }
             return isFine;
         }

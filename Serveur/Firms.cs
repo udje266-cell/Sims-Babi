@@ -126,7 +126,7 @@ namespace SimsBabi.Server
             text = text.Trim(' ');
             if (text.Length < Company.MinName || text.Length > Company.MaxName) return $"Le nom compte de {Company.MinName} à {Company.MaxName} signes";
             if (!text.All(IsNameSign) || text.Contains("  ") || !text.Any(char.IsLetter)) return "Le nom ne prend que des lettres, des chiffres et des espaces";
-            if (filter.Clean(text) != text || filter.IsForbidden(text)) return "Ce nom n'est pas permis";
+            if (filter.Clean(text) != text || filter.IsForbidden(text) || text.Split(' ', '\'', '’', '-', '&', '.', '!').Any(filter.IsForbidden)) return "Ce nom n'est pas permis";
             if (IsNameTaken(text)) return "Ce nom est déjà pris";
             name = text;
             return "";
