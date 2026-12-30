@@ -67,11 +67,11 @@ namespace SimsBabi.Game
             patience = null;
             Ui.Clear(panel);
             WaveDesk desk = world.Wave.Desk;
-            Ui.Pane(panel, new Rect(0f, 0f, Width, 92f), PhoneScreen.ColorOf("vague"), 40f, Color.clear);
-            Ui.Icon(panel, new Rect(26f, 20f, 50f, 50f), "crabe");
-            Ui.Label(panel, new Rect(92f, 6f, 500f, 48f), "Mon guichet", Ui.Heading);
-            Ui.Label(panel, new Rect(92f, 48f, 500f, 38f), WaveDesk.Grades[desk.Grade], Ui.Small);
-            Ui.Button(panel, new Rect(Width - 220f, 0f, 200f, 92f), "Fermer", Color.clear, () => client.Do(ActionKind.SetDesk, "", 0), Ui.Body, "fermer");
+            Transform head = Ui.Pane(panel, new Rect(0f, 0f, Width, 92f), PhoneScreen.ColorOf("vague"), 40f, Color.clear).transform;
+            Ui.Icon(head, new Rect(26f, 20f, 50f, 50f), "crabe");
+            Ui.Label(head, new Rect(92f, 6f, 500f, 48f), "Mon guichet", Ui.Heading);
+            Ui.Label(head, new Rect(92f, 48f, 500f, 38f), WaveDesk.Grades[desk.Grade], Ui.Small);
+            Ui.Button(head, new Rect(Width - 220f, 0f, 200f, 92f), "Fermer", Color.clear, () => client.Do(ActionKind.SetDesk, "", 0), Ui.Body, "fermer");
 
             float tile = (Width - 2f * Pad - 36f) / 4f;
             void Tile(int index, string label, string value, Color? color = null)

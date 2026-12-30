@@ -12,11 +12,13 @@ namespace SimsBabi.Game
 
         readonly GameObject root;
         readonly Image[] stars = new Image[Law.MaxWanted];
+        readonly bool isLight;
 
         public WantedStars(Transform parent, Vector2 anchor, Vector2 offset)
         {
             RectTransform pill = Ui.Capsule(parent, anchor, offset, new Vector2(Width, Purse.Height), "Recherché");
             root = pill.gameObject;
+            isLight = Daylight.Covers(parent);
             Ui.Icon(pill, new Rect(20f, 13f, 38f, 38f), "police", Ui.Warning);
             for (int i = 0; i < stars.Length; i++) stars[i] = Ui.Icon(pill, new Rect(68f + i * 44f, 12f, 40f, 40f), "etoile", Ui.GoldEdge);
             root.SetActive(false);
@@ -25,7 +27,7 @@ namespace SimsBabi.Game
         public void Tick(Law law)
         {
             if (root.activeSelf != law.Wanted > 0) root.SetActive(law.Wanted > 0);
-            for (int i = 0; i < stars.Length; i++) stars[i].color = i < law.Wanted ? Ui.GoldEdge : Ui.Disabled;
+            for (int i = 0; i < stars.Length; i++) stars[i].color = isLight ? i < law.Wanted ? Daylight.Red : Daylight.Track : i < law.Wanted ? Ui.GoldEdge : Ui.Disabled;
         }
     }
 
@@ -40,7 +42,7 @@ namespace SimsBabi.Game
         public LawHud(RectTransform root, OnlineClient client)
         {
             this.client = client;
-            stars = new WantedStars(root, Vector2.one, new Vector2(-Ui.Margin, -92f));
+            stars = new WantedStars(root, Vector2.one, new Vector2(-Ui.Margin, -100f));
 
             RectTransform alert = Ui.Anchored(root, new Vector2(0.5f, 1f), new Vector2(0f, -100f), new Vector2(640f, 116f), Ui.Red, "Poursuite");
             chase = alert.gameObject;
@@ -73,7 +75,7 @@ namespace SimsBabi.Game
             int seconds = life.Law.JailSeconds;
             timeLeft.text = $"{seconds / 60}:{seconds % 60:00}";
             bail.text = $"Payer la caution, {Ui.Money(life.Law.Bail)}";
-            bail.color = life.Wave.CanPay(life.Law.Bail) ? Color.white : Ui.Warning;
+            bail.color = Daylight.Writing(bail.transform.parent, life.Wave.CanPay(life.Law.Bail) ? Color.white : Ui.Warning);
         }
 
         static void Show(GameObject target, bool isVisible)

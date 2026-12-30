@@ -12,7 +12,7 @@ namespace SimsBabi.Game
     /// <summary>La carte entière d'une commune, en plein écran : on la glisse, on la grossit, et l'on touche un lieu pour y aller.</summary>
     sealed class GpsMap
     {
-        static readonly Color Back = new Color(0.165f, 0.165f, 0.2f);
+        static readonly Color Back = Color.white;
         static readonly float[] Zooms = { 1f, 1.7f, 2.6f };
         const float Side = 420f, Header = 104f, Footer = 60f, Border = 64f, Row = 100f, CarSize = 46f, GoalSize = 46f, ReachUnits = 46f;
 
@@ -200,7 +200,7 @@ namespace SimsBabi.Game
             RectTransform rows = Ui.Scroll(side, area, new Vector2(area.width, count * Row));
             void Add(string label, string note, string icon, Color tint, bool isChosen, Action onClick)
             {
-                Image row = Ui.Box(rows, new Rect(0f, index++ * Row, area.width, Row - 8f), isChosen ? Ui.Selected : Ui.Card);
+                Image row = Ui.Box(rows, new Rect(0f, index++ * Row, area.width, Row - 8f), isChosen ? Ui.Accent : Ui.Card);
                 Ui.MakeClickable(row, onClick);
                 Color ink = isChosen ? Ui.Ink : Color.white;
                 Image dot = Ui.Box(row.transform, new Rect(16f, 24f, 44f, 44f), tint, "_rond");

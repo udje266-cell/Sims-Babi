@@ -454,7 +454,7 @@ namespace SimsBabi.Game
             });
         }
 
-        static Color DotOf(FriendState state) => state == FriendState.Online ? Ui.Gain : state == FriendState.Away ? Ui.GoldEdge : Ui.Disabled;
+        static Color DotOf(FriendState state) => state == FriendState.Online ? new Color(0.14f, 0.65f, 0.35f) : state == FriendState.Away ? new Color(0.94f, 0.63f, 0f) : new Color(0.6f, 0.64f, 0.69f);
 
         void BuildFound(float top)
         {

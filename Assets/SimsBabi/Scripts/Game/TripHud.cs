@@ -187,8 +187,8 @@ namespace SimsBabi.Game
             slot = onClick;
             if (button.gameObject.activeSelf != text.Length > 0) button.gameObject.SetActive(text.Length > 0);
             if (label.text != text) label.text = text;
-            button.color = isMain ? Ui.Accent : Ui.Card;
-            label.color = isMain ? Ui.Ink : Color.white;
+            button.color = Daylight.Surface(button.transform.parent, isMain ? Ui.Accent : Ui.Card);
+            label.color = Daylight.Writing(button.transform, isMain ? Ui.Ink : Color.white);
         }
 
         /// <summary>Le repère suit l'endroit à rejoindre ; hors de l'écran, il se range au bord, du bon côté.</summary>

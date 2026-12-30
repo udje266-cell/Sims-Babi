@@ -106,7 +106,7 @@ namespace SimsBabi.Game
         {
             progressBar.sizeDelta = new Vector2(Inside * progress, progressBar.sizeDelta.y);
             tensionBar.sizeDelta = new Vector2(Inside * Mathf.Min(1f, tension), tensionBar.sizeDelta.y);
-            tensionFill.color = tension > 0.75f ? Ui.Red : tension > 0.5f ? Ui.Warning : Ui.Gain;
+            tensionFill.color = tension > 0.75f ? Daylight.Red : tension > 0.5f ? Daylight.Amber : Daylight.Blue;
         }
 
         void Finish(int score)
@@ -121,10 +121,10 @@ namespace SimsBabi.Game
             Ui.Clear(panel);
             panel.gameObject.SetActive(next != Phase.None);
             if (next == Phase.None) return;
-            Ui.Pane(panel, new Rect(0f, 0f, Width, 92f), Ui.Accent, 40f, Color.clear);
-            Ui.Icon(panel, new Rect(26f, 20f, 50f, 50f), "eau");
-            Ui.Label(panel, new Rect(92f, 6f, 420f, 48f), "Pêche", Ui.Heading);
-            Ui.Label(panel, new Rect(92f, 48f, 420f, 38f), $"Niveau {Level}", Ui.Small);
+            Transform head = Ui.Pane(panel, new Rect(0f, 0f, Width, 92f), Ui.Accent, 40f, Color.clear).transform;
+            Ui.Icon(head, new Rect(26f, 20f, 50f, 50f), "eau");
+            Ui.Label(head, new Rect(92f, 6f, 420f, 48f), "Pêche", Ui.Heading);
+            Ui.Label(head, new Rect(92f, 48f, 420f, 38f), $"Niveau {Level}", Ui.Small);
             if (next == Phase.Rod) ShowRod();
             else if (next == Phase.Waiting) ShowWord("La ligne est à l'eau", "Attends que ça morde, puis ferre vite.", null);
             else if (next == Phase.Strike) ShowWord("Ça mord !", "", StartFight);
@@ -134,7 +134,7 @@ namespace SimsBabi.Game
 
         void ShowRod()
         {
-            Ui.Button(panel, new Rect(Width - 220f, 0f, 200f, 92f), "Fermer", Color.clear, () => Show(Phase.None), Ui.Body, "fermer");
+            Ui.Button(panel.Find("Panneau"), new Rect(Width - 220f, 0f, 200f, 92f), "Fermer", Color.clear, () => Show(Phase.None), Ui.Body, "fermer");
             Ui.Picture(panel, new Rect(Pad, 112f, 200f, 200f), "canne");
             Ui.Label(panel, new Rect(250f, 124f, Width - 280f, 176f), "Une canne, un hameçon, des appâts. Elle est à toi pour toujours, et le poisson se vend ou se cuisine.", Ui.Body, Ui.Muted);
             Ui.Button(panel, new Rect(Pad, 344f, Inside, 100f), $"Acheter la canne, {Ui.Money(Pastimes.RodPrice)}", Ui.Accent, () => client.Do(ActionKind.BuyRod), Ui.Body, "ok");

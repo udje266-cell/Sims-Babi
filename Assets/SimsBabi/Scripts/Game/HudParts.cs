@@ -6,8 +6,8 @@ using UnityEngine.UI;
 namespace SimsBabi.Game
 {
     /// <summary>
-    /// Besoins du joueur. Seuls ceux à surveiller s'affichent, pour laisser voir le jeu ;
-    /// Toggle montre les six.
+    /// Besoins du joueur. Seuls ceux à surveiller s'affichent, pour laisser voir le jeu,
+    /// au volant, au guichet ou à la pêche, quand la carte des besoins laisse sa place.
     /// </summary>
     public sealed class NeedChips
     {
@@ -21,7 +21,6 @@ namespace SimsBabi.Game
         readonly HungerPill hunger;
         readonly float top;
         readonly int perRow;
-        bool isOpen;
 
         /// <param name="onHunger">Touche de l'alerte de faim.</param>
         public NeedChips(Transform parent, float top, int perRow, Action onHunger)
@@ -36,13 +35,11 @@ namespace SimsBabi.Game
                 icons[i] = Ui.Icon(chips[i], new Rect(20f, 11f, 32f, 32f), Icons[i]);
                 Ui.Label(chips[i], new Rect(60f, 4f, ChipWidth - 68f, 44f), Needs.Label((NeedType)i), Ui.Small);
                 Ui.Box(chips[i], new Rect(24f, 49f, BarWidth, 5f), new Color(1f, 1f, 1f, 0.2f), "_rond");
-                bars[i] = Ui.Box(chips[i], new Rect(24f, 49f, BarWidth, 5f), Color.white, "_rond");
+                bars[i] = Ui.Box(chips[i], new Rect(24f, 49f, BarWidth, 5f), Ui.Accent, "_rond");
             }
         }
 
-        public void Toggle() => isOpen = !isOpen;
-
-        public void Tick(World world)
+        public void Tick(World world, bool isShown)
         {
             Needs needs = world.Player.Needs;
             hunger.Tick(world.Hospital);
@@ -53,15 +50,14 @@ namespace SimsBabi.Game
             for (int i = 0; i < chips.Length; i++)
             {
                 float value = needs[(NeedType)i];
-                bool isVisible = (isOpen || value < WatchedNeed) && !(isStarving && i == (int)NeedType.Hunger);
+                bool isVisible = isShown && value < WatchedNeed && !(isStarving && i == (int)NeedType.Hunger);
                 if (chips[i].gameObject.activeSelf != isVisible) chips[i].gameObject.SetActive(isVisible);
                 if (!isVisible) continue;
                 chips[i].anchoredPosition = new Vector2(Ui.Margin + shown % perRow * (ChipWidth + Gap), -first - shown / perRow * (ChipHeight + Gap));
                 shown++;
-                Color color = Ui.Level(value);
-                bars[i].color = color;
+                bars[i].color = Daylight.Surface(chips[i], Ui.Level(value));
                 bars[i].rectTransform.sizeDelta = new Vector2(BarWidth * value / Needs.Max, 5f);
-                icons[i].color = value < UrgentNeed ? Ui.Warning : Color.white;
+                icons[i].color = Daylight.Writing(chips[i], value < UrgentNeed ? Ui.Warning : Color.white);
             }
         }
     }
@@ -80,6 +76,7 @@ namespace SimsBabi.Game
         {
             RectTransform pill = Ui.Capsule(parent, anchor, offset, new Vector2(Width, Height), "Faim");
             pill.GetComponent<Glass>().color = Ui.Red;
+            if (Daylight.Covers(parent)) pill.GetComponent<Glass>().ShapeFlat(Daylight.Corner, Ui.Red, true);
             place = pill;
             root = pill.gameObject;
             Ui.Icon(pill, new Rect(22f, 13f, 34f, 34f), "faim", Color.white);

@@ -18,6 +18,16 @@ namespace SimsBabi.Game
 
         float radius = 40f, line = 2.5f;
         Color edge = Color.clear;
+        /// <summary>Style « Clair » : une seule couleur, sans reflet, avec une ombre dessous.</summary>
+        bool isFlat, hasShadow;
+        const float ShadowSize = 16f, ShadowDrop = 6f;
+
+        public void ShapeFlat(float newRadius, Color newEdge, bool isRaised)
+        {
+            isFlat = true;
+            hasShadow = isRaised;
+            Shape(newRadius, line, newEdge);
+        }
 
         /// <param name="newRadius">Arrondi des coins, réduit s'il dépasse la moitié du panneau.</param>
         public void Shape(float newRadius, float newLine, Color newEdge)
@@ -33,6 +43,7 @@ namespace SimsBabi.Game
             helper.Clear();
             Rect rect = rectTransform.rect;
             float corner = Mathf.Min(radius, Mathf.Min(rect.width, rect.height) / 2f);
+            if (hasShadow) AddShadow(helper, rect, corner);
             // Du bord vers l'intérieur : fondu, liseré, puis le fond.
             var rings = new List<int>();
             var outside = new Color(edge.r, edge.g, edge.b, 0f);
@@ -73,8 +84,24 @@ namespace SimsBabi.Game
             return first;
         }
 
+        void AddShadow(VertexHelper helper, Rect rect, float corner)
+        {
+            rect.y -= ShadowDrop;
+            Color dark = Daylight.Shadow, none = dark;
+            none.a = 0f;
+            dark.a *= color.a;
+            int outer = AddRing(helper, rect, corner, -ShadowSize, none, false), inner = AddRing(helper, rect, corner, ShadowDrop, dark, false), count = 4 * (CornerSteps + 1);
+            for (int i = 0; i < count; i++)
+            {
+                int next = (i + 1) % count;
+                helper.AddTriangle(outer + i, outer + next, inner + next);
+                helper.AddTriangle(outer + i, inner + next, inner + i);
+            }
+        }
+
         Color Shade(Rect rect, float y)
         {
+            if (isFlat) return color;
             float light = Mathf.Lerp(DarkBottom, LightTop, (y - rect.yMin) / rect.height);
             return new Color(Mathf.Clamp01(color.r * light), Mathf.Clamp01(color.g * light), Mathf.Clamp01(color.b * light), color.a);
         }

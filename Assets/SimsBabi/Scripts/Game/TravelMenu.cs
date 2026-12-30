@@ -84,8 +84,8 @@ namespace SimsBabi.Game
                     chosen = service;
                     Draw();
                 });
-                Ui.Box(row.transform, new Rect(16f, 16f, 60f, 60f), isLocal ? TintOf(client.StreetCommuneId) : Tints[i], "_rond");
-                Ui.Icon(row.transform, new Rect(30f, 30f, 32f, 32f), "voiture");
+                Image dot = Ui.Box(row.transform, new Rect(16f, 16f, 60f, 60f), isLocal ? TintOf(client.StreetCommuneId) : Tints[i], "_rond");
+                Ui.Icon(dot.transform, new Rect(14f, 14f, 32f, 32f), "voiture");
                 Ui.Label(row.transform, new Rect(94f, 6f, 320f, 44f), Fares.Name(service), Ui.Small);
                 Ui.Label(row.transform, new Rect(94f, 46f, 500f, 38f), isHere ? Lines[i] : "Il n'y en a pas au Plateau", Ui.Small, Ui.Muted);
                 Ui.Label(row.transform, new Rect(Width - 2f * Pad - 210f, 6f, 190f, 44f), !isHere ? "" : $"{(isLocal ? "" : "dès ")}{Ui.Money(Fares.Street(service, 1))}", Ui.Small, Ui.GoldEdge, TextAnchor.MiddleRight);

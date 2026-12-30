@@ -19,12 +19,14 @@ namespace SimsBabi.Game
         readonly InputField input;
         readonly OnlineClient client;
 
+        readonly RectTransform panel;
+
         public GameObject Root { get; }
 
         public ChatBox(Transform parent, OnlineClient client, Vector2 anchor, Vector2 offset, string invitation)
         {
             this.client = client;
-            RectTransform panel = Ui.Anchored(parent, anchor, offset, new Vector2(Width, Height), Ui.Panel, "Discussion");
+            panel = Ui.Anchored(parent, anchor, offset, new Vector2(Width, Height), Ui.Panel, "Discussion");
             Root = panel.gameObject;
             for (int i = 0; i < Lines; i++) rows[i] = Ui.Label(panel, new Rect(22f, 8f + i * 37f, 600f, 37f), "", Ui.Small);
             Image field = Ui.Box(panel, new Rect(14f, 202f, 500f, Ui.Touch), Ui.Card);
@@ -36,6 +38,8 @@ namespace SimsBabi.Game
             input.characterLimit = Protocol.MaxChatLength;
             Ui.Button(panel, new Rect(526f, 202f, 100f, Ui.Touch), null, Ui.Accent, Send, Ui.Body, "suivant");
         }
+
+        public void MoveTo(Vector2 offset) => panel.anchoredPosition = offset;
 
         void Send()
         {

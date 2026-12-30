@@ -13,6 +13,7 @@ namespace SimsBabi.Game
         const float PadWidth = 440f, PadHeight = 172f, PedalWidth = 176f, PedalHeight = 208f, Bottom = 16f, Gap = 14f, ExitWidth = 210f;
         const float DialWidth = 340f, DialHeight = 128f, BarWidth = 160f, SwitchWidth = 212f;
         const float SignMeters = 32f, MovedMeters = 2f;
+        static readonly Color Green = new Color(0.14f, 0.65f, 0.35f);
         const string HelpKey = "aide_conduite";
 
         readonly OnlineClient client;
@@ -88,7 +89,7 @@ namespace SimsBabi.Game
             });
             ShowHelp();
 
-            RectTransform next = Ui.Capsule(root, new Vector2(0.5f, 1f), new Vector2(0f, -96f), new Vector2(420f, 68f), "Sortie");
+            RectTransform next = Ui.Capsule(root, new Vector2(0.5f, 1f), new Vector2(0f, Ui.Width < 1500f ? -228f : -16f), new Vector2(420f, 68f), "Sortie");
             sign = next.gameObject;
             Ui.Icon(next, new Rect(26f, 14f, 40f, 40f), "carte", Ui.GoldEdge);
             signText = Ui.Label(next, new Rect(80f, 0f, 324f, 68f), "", Ui.Body);
@@ -113,8 +114,8 @@ namespace SimsBabi.Game
             isAuto = isOn;
             followed = null;
             auto = null;
-            autoButton.color = isOn ? Ui.Accent : Ui.Panel;
-            autoText.color = isOn ? Ui.On(Ui.Accent) : Color.white;
+            autoButton.color = Daylight.Surface(autoButton.transform.parent, isOn ? Ui.Accent : Ui.Panel);
+            autoText.color = Daylight.Writing(autoButton.transform, Color.white);
             autoText.text = isOn ? "Auto : oui" : "Auto : non";
             // Sans destination, elle ne sait pas où aller.
             if (isOn && !gps.HasGoal) gps.AskGoal();
@@ -177,9 +178,9 @@ namespace SimsBabi.Game
 
             int kilometers = Mathf.RoundToInt(Mathf.Abs(state.Speed) * 3.6f);
             speed.text = kilometers.ToString();
-            speed.color = kilometers > Garage.SpeedLimit ? Ui.Warning : Color.white;
+            speed.color = Daylight.Writing(speed.transform.parent, kilometers > Garage.SpeedLimit ? Ui.Warning : Color.white);
             float left = garage == null ? 1f : Mathf.Clamp01(garage.Fuel / car.Model.Tank);
-            fuel.color = Ui.Level(left * 100f);
+            fuel.color = Daylight.Level(left * 100f);
             fuel.rectTransform.sizeDelta = new Vector2(BarWidth * left, 12f);
             ShowSign(roads, state);
             ShowLight(state, car.Model);
@@ -200,7 +201,7 @@ namespace SimsBabi.Game
             if (light.activeSelf != isNear) light.SetActive(isNear);
             if (!isNear) return;
             lightText.text = color == LightColor.Green ? "Feu vert" : color == LightColor.Orange ? "Feu orange" : "Feu rouge";
-            lightLamp.color = color == LightColor.Green ? Ui.Accent : color == LightColor.Orange ? Ui.Warning : Ui.Red;
+            lightLamp.color = color == LightColor.Green ? Green : color == LightColor.Orange ? Daylight.Amber : Daylight.Red;
         }
 
         /// <summary>Annonce la commune où mène la route, assez tôt pour freiner ou tourner.</summary>

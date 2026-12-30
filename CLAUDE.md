@@ -5,7 +5,7 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
 
 # DÉCISIONS PRISES DEPUIS
 - Vision officielle (30 décembre 2026) : un mélange entre inZOI (personnages, vie quotidienne, relations, logement, famille, animations) et GTA RP (monde ouvert, véhicules, métiers, entreprises, police, roleplay, monde persistant partagé), situé à Abidjan. Notre propre expérience, pas une copie : une véritable seconde vie. Elle passe avant « Les Sims 3 » cité plus bas comme référence. « Stylized Premium », Unity 6 et la priorité Android restent. On ne reconstruit pas ce qui marche ; on ne supprime rien sans autorisation. État des lieux, manques et ordre proposé : `Docs/VISION.md`.
-- Système social central (demandé le 30 décembre 2026) : retrouver, ajouter, contacter et rejoindre n'importe quel joueur, où qu'il soit dans la ville. Annuaire indépendant des rues, confidentialité, blocage, anti-spam. Une fonction à la fois, testée et présentée avant la suivante. Plan validé le 30 décembre 2026 : `Docs/SOCIAL.md`. Étape 1, annuaire et recherche par nom ou par code : validée. Étape 2, fiches et confidentialité : validée. Étape 3, demandes d'amitié et nouvelles gardées : faite, en attente d'avis.
+- Système social central (demandé le 30 décembre 2026) : retrouver, ajouter, contacter et rejoindre n'importe quel joueur, où qu'il soit dans la ville. Annuaire indépendant des rues, confidentialité, blocage, anti-spam. Une fonction à la fois, testée et présentée avant la suivante. Plan validé le 30 décembre 2026 : `Docs/SOCIAL.md`. Étape 1, annuaire et recherche par nom ou par code : validée. Étape 2, fiches et confidentialité : validée. Étape 3, demandes d'amitié et nouvelles gardées : validée. Étape 4, écran social : à faire, dans le style Clair.
 - Une journée de jeu dure une heure réelle (validé le 26 décembre 2026).
 - APK de nouveau (29 décembre 2026) : BabiSims redevient une application Android, avant tout le reste. La version web est abandonnée ; son code reste, mais on ne la fabrique plus. Remplace la ligne suivante, et « Jeu web » dans la vision et la méthode.
 - Direction artistique « Stylized Premium », validée le 29 décembre 2026 : proportions humaines naturelles et visages légèrement stylisés, architecture détaillée et matériaux riches, ambiance élégante et moderne, couleurs maîtrisées, formes organiques et géométriques, éclairage soigné.
@@ -17,6 +17,8 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
 - Serveur .NET gardé, plutôt que Netcode for GameObjects ou Photon Fusion. Comparaison et coûts dans `Docs/ARCHITECTURE.md`.
 - Voix : Vivox. Les appels passent par le téléphone du jeu, même de loin. Entre joueurs côte à côte (rue, voiture, maison), on se parle directement, à quelques mètres, sans écrire. Détails dans `Docs/ARCHITECTURE.md`.
 - Création de personnage : UMA, lu et préparé par `Outils/Uma`. Taille et poids se tapent en vraies valeurs (186 cm, 75 kg).
+- Interface « Clair », choisie le 30 décembre 2026 parmi trois propositions, à la place du style « Verre » et des panneaux gris : panneaux blancs, texte presque noir, bleu pour agir, ambre et rouge pour alerter. Couleurs dans `Daylight.cs`, qui traduit celles de `Ui.cs` pour tout l'écran où il est posé.
+  - Rue faite, avec tout ce qui s'y ouvre (amis, sac, trajets, volant, boutiques, agences) : en attente d'avis. Restent l'écran social, la maison, le téléphone et la création.
 - Interface « allégée », choisie le 26 décembre 2026 d'après une image du créateur : panneaux gris foncé cerclés, icônes pleines, portrait et besoins en bas à gauche, une seule barre de menus en bas à droite, un seul souhait affiché. Un menu ne s'ajoute que quand il marche.
 - Besoins affichés : faim, sommeil, hygiène, social, moral. La vessie n'apparaît que quand elle presse.
 - Des captures à chaque étape.
@@ -133,7 +135,7 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
 Jeu web en 3D, pensé pour le téléphone, en ligne, toujours en paysage, sous Unity 6. Une simulation de vie à Abidjan : créer son personnage, se loger, travailler, conduire, se faire des amis. Référence de style et de profondeur : Les Sims 3 sur mobile. Personnages, objets, logos et noms originaux, aucune marque réelle.
 
 # INTERFACE
-- Style « Verre » : menus sombres et transparents, y compris dans le téléphone du jeu.
+- Style « Clair », voir les décisions plus haut. Il a remplacé « Verre » (menus sombres et transparents).
 - Pas de motifs ni de décor africains forcés dans les menus : Abidjan se voit dans la ville, les lieux et la vie du jeu.
 - Utilisable aux pouces en paysage, textes lisibles sur un petit écran, même en plein soleil.
 

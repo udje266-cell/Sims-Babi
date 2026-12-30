@@ -90,7 +90,7 @@ namespace SimsBabi.Game
         public static RectTransform Capsule(Transform parent, Vector2 anchor, Vector2 offset, Vector2 size, string name = "Capsule")
         {
             RectTransform rect = Anchored(parent, anchor, offset, size, Panel, name);
-            rect.GetComponent<Glass>().Shape(size.y / 2f, Line, Edge);
+            if (!Daylight.Covers(parent)) rect.GetComponent<Glass>().Shape(size.y / 2f, Line, Edge);
             return rect;
         }
 
@@ -111,6 +111,7 @@ namespace SimsBabi.Game
         public static Glass Pane(Transform parent, Rect area, Color color, float corner, Color edge)
         {
             Glass glass = AddGlass(Place(Rect(parent, "Panneau"), area), color, corner, edge);
+            if (Daylight.Covers(parent)) glass.ShapeFlat(Mathf.Min(corner, Daylight.Corner), edge.a > 0f ? edge : glass.color, false);
             glass.raycastTarget = false;
             return glass;
         }
@@ -118,15 +119,16 @@ namespace SimsBabi.Game
         static Glass AddGlass(RectTransform rect, Color color, float corner, Color edge)
         {
             var glass = rect.gameObject.AddComponent<Glass>();
-            glass.color = color;
-            glass.Shape(corner, Line, edge);
+            glass.color = Daylight.Surface(rect.parent, color);
+            if (Daylight.Covers(rect)) glass.ShapeFlat(Daylight.Corner, glass.color, true);
+            else glass.Shape(corner, Line, edge);
             return glass;
         }
 
         public static Image Box(Transform parent, Rect area, Color color, string sprite = "_cadre")
         {
             RectTransform rect = Place(Rect(parent, "Boîte"), area);
-            Image image = Paint(rect, sprite, color);
+            Image image = Paint(rect, sprite, Daylight.Surface(parent, color));
             image.raycastTarget = false;
             return image;
         }
@@ -151,7 +153,7 @@ namespace SimsBabi.Game
         static bool IsSliced(string sprite) => sprite == "_cadre" || sprite == "_contour";
 
         public static Image Icon(Transform parent, Rect area, string name, Color? color = null) =>
-            Box(parent, area, color ?? Color.white, name);
+            Box(parent, area, Daylight.Writing(parent, color ?? Color.white), name);
 
         /// <summary>Image 3D d'un meuble, d'une sortie ou d'un métier, sans la déformer.</summary>
         public static Image Picture(Transform parent, Rect area, string name, bool isLocked = false)
@@ -187,7 +189,7 @@ namespace SimsBabi.Game
             text.font = size >= Heading ? boldFont : font;
             text.fontSize = size;
             text.text = content;
-            text.color = color ?? Color.white;
+            text.color = Daylight.Writing(parent, color ?? Color.white);
             text.alignment = alignment;
             text.verticalOverflow = VerticalWrapMode.Overflow;
             text.raycastTarget = false;
@@ -197,6 +199,7 @@ namespace SimsBabi.Game
         /// <summary>Bouton arrondi. onClick nul = désactivé.</summary>
         public static Image Button(Transform parent, Rect area, string label, Color color, Action onClick, int size = Body, string icon = null)
         {
+            color = Daylight.Surface(parent, color);
             Image image = Box(parent, area, color);
             MakeClickable(image, onClick);
             Color tint = onClick != null ? On(color) : Muted;
@@ -240,7 +243,7 @@ namespace SimsBabi.Game
         /// <summary>Onglet : blanc quand il est ouvert.</summary>
         public static void Tab(Transform parent, Rect area, string label, bool isCurrent, Action onClick, string icon = null)
         {
-            Image tab = Box(parent, area, isCurrent ? Selected : Disabled);
+            Image tab = Box(parent, area, isCurrent ? Daylight.Covers(parent) ? Accent : Selected : Disabled);
             tab.pixelsPerUnitMultiplier = 96f / area.height;
             MakeClickable(tab, onClick);
             Color tint = isCurrent ? Ink : Muted;
@@ -257,7 +260,7 @@ namespace SimsBabi.Game
         public static void Badge(Transform parent, Rect area, string text, Color color)
         {
             Image image = Box(parent, area, color);
-            Label(image.transform, new Rect(0f, 0f, area.width, area.height), text, Small, On(color), TextAnchor.MiddleCenter);
+            Label(image.transform, new Rect(0f, 0f, area.width, area.height), text, Small, On(image.color), TextAnchor.MiddleCenter);
         }
 
         /// <summary>Jauge horizontale, remplie de 0 à 1.</summary>

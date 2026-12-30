@@ -11,17 +11,20 @@ namespace SimsBabi.Game
     public sealed class StreetHud
     {
         internal static readonly string[] ReportReasons = { "Insultes", "Arnaque", "Harcèlement", "Autre" };
-        const float RowHeight = 104f, HeaderHeight = 116f, PlayerHeader = 156f, AboveChat = ChatBox.Height + 28f;
+        const float RowHeight = 104f, HeaderHeight = 116f, PlayerHeader = 156f, AboveCard = 16f + NeedCard.Height + 12f;
 
         readonly OnlineClient client;
         readonly RectTransform root;
-        readonly Text place;
         readonly ChatBox chat;
         readonly RectTransform outside;
         readonly NeedChips needs;
-        readonly Purse purse;
+        readonly StreetBar bar;
+        readonly NeedCard life;
+        readonly RectTransform write;
+        readonly bool isNarrow = Ui.Width < 1500f;
         readonly GameObject requestBadge, unread, freeDock, leaveDock, carDock;
         readonly LawHud law;
+        readonly Text requestCount;
         readonly FriendsPanel friends;
         readonly BagPanel bag;
         RectTransform card;
@@ -52,30 +55,28 @@ namespace SimsBabi.Game
         /// <param name="onPhone">Sort ou range le téléphone.</param>
         /// <param name="openRides">Ouvre UriGo sur le téléphone.</param>
         /// <param name="openBusiness">Ouvre un de ses commerces sur le téléphone.</param>
-        public StreetHud(RectTransform parent, OnlineClient client, Shapes shapes, VoiceLine voice, Action onPhone, Action openRides, Action<string> openBusiness)
+        public StreetHud(RectTransform parent, OnlineClient client, Shapes shapes, VoiceLine voice, Action onPhone, Action openRides, Action<string> openBusiness, Texture face)
         {
             this.client = client;
             this.voice = voice;
             root = Ui.Fill(parent, "Rue");
             Root = root.gameObject;
+            Root.AddComponent<Daylight>();
             Labels = Ui.Fill(root, "Prénoms");
 
-            // Le lieu ; le toucher montre ou cache tous les besoins.
-            RectTransform where = Ui.Capsule(root, new Vector2(0f, 1f), new Vector2(Ui.Margin + Purse.Width + 12f, -16f), new Vector2(400f, Purse.Height), "Lieu");
-            Ui.Icon(where, new Rect(22f, 13f, 38f, 38f), "carte", Ui.GoldEdge);
-            place = Ui.Label(where, new Rect(72f, 0f, 316f, Purse.Height), "", Ui.Body);
-            // Zone à toucher plus haute que la pastille.
-            Ui.MakeClickable(Ui.Box(where, new Rect(0f, -14f, 400f, Ui.Touch), Color.clear), () => needs.Toggle());
-            needs = new NeedChips(root, 152f, Ui.Width < 1500f ? 2 : 3, () =>
+            needs = new NeedChips(root, 160f, isNarrow ? 2 : 3, () =>
             {
                 CloseCard();
                 friends.Close();
                 bag.Toggle();
             });
-            purse = new Purse(root);
+            bar = new StreetBar(root);
+            life = new NeedCard(root, face, isNarrow);
+            write = Ui.Anchored(root, Vector2.zero, Vector2.zero, new Vector2(Ui.Touch, Ui.Touch), Ui.Panel, "Écrire");
+            Ui.Button(write, new Rect(0f, 0f, Ui.Touch, Ui.Touch), null, Color.clear, () => isWriting = !isWriting, Ui.Body, "message");
 
-            chat = new ChatBox(root, client, Vector2.zero, new Vector2(Ui.Margin, 16f), "Écris aux gens autour…");
-            voicePill = new VoicePill(root, voice, Vector2.zero, new Vector2(Ui.Margin, AboveChat), () => isWriting = !isWriting);
+            chat = new ChatBox(root, client, Vector2.zero, new Vector2(Ui.Margin, AboveCard), "Écris aux gens autour…");
+            voicePill = new VoicePill(root, voice, Vector2.zero, new Vector2(Ui.Margin, AboveCard), () => isWriting = !isWriting);
 
             RectTransform dock = Ui.Dock(root, 1f, -Ui.Margin, 4);
             freeDock = dock.gameObject;
@@ -94,7 +95,8 @@ namespace SimsBabi.Game
                 bag.Toggle();
             });
             unread = AddUnread(Ui.DockButton(dock, 3, "Mobile", "telephone", onPhone));
-            requestBadge = Ui.Box(button, new Rect(82f, 8f, 28f, 28f), Ui.Accent, "_rond").gameObject;
+            requestBadge = Ui.Box(button, new Rect(74f, 4f, 36f, 36f), Ui.Red, "_rond").gameObject;
+            requestCount = Ui.Label(requestBadge.transform, new Rect(0f, 0f, 36f, 36f), "", 22, null, TextAnchor.MiddleCenter);
 
             // En visite, un bouton de plus : sortir dans la rue de son ami.
             RectTransform leave = Ui.Dock(root, 1f, -Ui.Margin - Ui.DockWidth(4) - 12f, 1);
@@ -241,13 +243,16 @@ namespace SimsBabi.Game
             }
         }
 
+        /// <summary>Le joueur a changé de tête ou de tenue.</summary>
+        public void ShowFace(Texture face) => life.ShowFace(face);
+
         public void Tick(GameClock now)
         {
             string here = client.IsVisiting ? $"Chez {Protocol.FirstName(client.HostHome.Player.Name)}" : client.InstanceName;
             if (lastPlace != here)
             {
                 lastPlace = here;
-                place.text = here;
+                bar.ShowPlace(here);
                 chat.Clear();
                 isWriting = false;
                 CloseCard();
@@ -258,33 +263,46 @@ namespace SimsBabi.Game
                 bag.Close();
             }
             if (outside.gameObject.activeSelf == client.IsVisiting) outside.gameObject.SetActive(!client.IsVisiting);
-            World life = client.World;
-            purse.Tick(life, now);
-            law.Tick(life);
+            World world = client.World;
+            bar.Tick(world, now);
+            law.Tick(world);
             driving.Tick();
             areas.Tick();
             desk.Tick();
             fishing.Tick();
             // Au volant, ni téléphone ni clavier : les pédales prennent leur place. Au guichet et à la pêche non plus.
-            bool isBusy = client.IsDriving || client.IsDeskOpen || fishing.IsBusy, isFree = life == null || !life.Law.IsJailed;
+            bool isBusy = client.IsDriving || client.IsDeskOpen || fishing.IsBusy, isFree = world == null || !world.Law.IsJailed;
             if (freeDock.activeSelf != (isFree && !isBusy)) freeDock.SetActive(isFree && !isBusy);
             // Ni dans un magasin ni dans un commissariat : on y entre à pied.
             bool canTravel = isFree && client.IsInStreet && client.MyCar == null && !isBusy && Abidjan.City.FindPlace(client.StreetCommuneId) != null;
             if (carDock.activeSelf != canTravel) carDock.SetActive(canTravel);
             map.Tick(canTravel);
-            // Quand on se parle de vive voix, la discussion écrite se range derrière son bouton.
-            bool isChatShown = !isBusy && (isWriting || !voice.IsAvailable || !voice.HearsAround);
+            // La discussion écrite s'ouvre avec son bouton, ou dès que quelqu'un parle.
+            bool isChatShown = !isBusy && isWriting;
             if (chat.Root.activeSelf != isChatShown) chat.Root.SetActive(isChatShown);
-            voicePill.MoveTo(new Vector2(Ui.Margin, isChatShown || client.IsDriving ? AboveChat : 16f));
+            life.Show(!isBusy);
+            if (write.gameObject.activeSelf == isBusy) write.gameObject.SetActive(!isBusy);
+            // Sur une tablette, la carte se pose au-dessus des menus. Quand elle s'élargit, le bouton passe au-dessus d'elle.
+            float side = Ui.Margin + life.Width + 12f, above = life.Bottom + NeedCard.Height + 12f;
+            bool isBeside = isNarrow || side + Ui.Touch < Ui.Width - Ui.DockWidth(4) - Ui.DockWidth(2) - Ui.Margin - 24f;
+            write.anchoredPosition = isBeside ? new Vector2(side, life.Bottom) : new Vector2(Ui.Margin, above);
+            if (!isBeside) above += Ui.Touch + 12f;
+            chat.MoveTo(new Vector2(Ui.Margin, above));
+            voicePill.MoveTo(new Vector2(Ui.Margin, client.IsDriving ? 334f : above + (isChatShown ? ChatBox.Height + 12f : 0f)));
             if (isBusy) friends.Close();
             voicePill.Tick(!client.IsDeskOpen && !fishing.IsBusy);
             if (leaveDock.activeSelf != client.IsVisiting) leaveDock.SetActive(client.IsVisiting);
-            if (life != null) needs.Tick(life);
+            if (world != null)
+            {
+                needs.Tick(world, isBusy);
+                life.Tick(world);
+            }
 
             friends.Tick();
             bag.Tick();
             bool asked = friends.HasRequest;
             if (requestBadge.activeSelf != asked) requestBadge.SetActive(asked);
+            if (asked) requestCount.text = client.Received.Count > 0 ? client.Received.Count.ToString() : "!";
             if (unread.activeSelf != client.Unread > 0) unread.SetActive(client.Unread > 0);
         }
     }

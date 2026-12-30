@@ -143,8 +143,8 @@ namespace SimsBabi.Game
             long money = withWave ? client.World.Wave.Total : client.World.Money;
             for (int i = 0; i < cards.Length; i++)
             {
-                prices[i].color = Dish.All[i].Price <= money ? Ui.Gain : Ui.Warning;
-                cards[i].color = me.Dish == i + 1 ? new Color(1f, 1f, 1f, 0.24f) : Ui.Card;
+                prices[i].color = Daylight.Writing(cards[i].transform, Dish.All[i].Price <= money ? Ui.Gain : Ui.Warning);
+                cards[i].color = Daylight.Surface(panel, me.Dish == i + 1 ? new Color(1f, 1f, 1f, 0.24f) : Ui.Card);
             }
             int guests = 0;
             foreach (RemotePlayer other in client.Players.Values)

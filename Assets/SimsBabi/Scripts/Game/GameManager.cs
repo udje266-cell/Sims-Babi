@@ -272,12 +272,12 @@ namespace SimsBabi.Game
         void StartLife()
         {
             phone = new PhoneScreen(handheld, client, voice, shapes, StartTour);
-            streetHud = new StreetHud(screens, client, shapes, voice, phone.Toggle, phone.OpenRides, phone.OpenBusiness);
+            face = FacePicture.Take(client.Look, shapes);
+            streetHud = new StreetHud(screens, client, shapes, voice, phone.Toggle, phone.OpenRides, phone.OpenBusiness, face);
             streetHud.Root.SetActive(false);
             home = CreateChild<HomeScene>("Maison");
             home.Initialize(client, client.World, shapes, cameraRig, gameCamera);
             sheet = new Sheet(screens, client, ShowMap);
-            face = FacePicture.Take(client.Look, shapes);
             shownLook = client.LookVersion;
             homeHud = new HomeHud(screens, client, shapes, home.Build, voice, sheet, face, () =>
                 new AccountScreen(screens, serverAddress, client.Token, client.IsLinked, _ =>
@@ -457,6 +457,7 @@ namespace SimsBabi.Game
             Texture old = face;
             face = FacePicture.Take(client.Look, shapes);
             homeHud.ShowFace(face);
+            streetHud.ShowFace(face);
             Destroy(old);
         }
 

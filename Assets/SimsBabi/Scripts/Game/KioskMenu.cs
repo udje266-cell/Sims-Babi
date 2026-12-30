@@ -117,11 +117,11 @@ namespace SimsBabi.Game
             drawn = State;
             Ui.Clear(panel);
             string sign = open.IsWaveAgent ? "vague" : open.Operator.Id;
-            Ui.Pane(panel, new Rect(0f, 0f, Width, Header - 8f), PhoneScreen.ColorOf(sign), 40f, Color.clear);
-            Ui.Icon(panel, new Rect(26f, 22f, 50f, 50f), open.IsWaveAgent ? "crabe" : "telephone");
-            Ui.Label(panel, new Rect(92f, 6f, 360f, 50f), open.Name, Ui.Heading);
-            Ui.Label(panel, new Rect(92f, 50f, 500f, 40f), open.IsWaveAgent ? Wave.Slogan : open.Operator.Slogan, Ui.Small);
-            Ui.CloseButton(panel, Width, Close);
+            Transform head = Ui.Pane(panel, new Rect(0f, 0f, Width, Header - 8f), PhoneScreen.ColorOf(sign), 40f, Color.clear).transform;
+            Ui.Icon(head, new Rect(26f, 22f, 50f, 50f), open.IsWaveAgent ? "crabe" : "telephone");
+            Ui.Label(head, new Rect(92f, 6f, 360f, 50f), open.Name, Ui.Heading);
+            Ui.Label(head, new Rect(92f, 50f, 500f, 40f), open.IsWaveAgent ? Wave.Slogan : open.Operator.Slogan, Ui.Small);
+            Ui.CloseButton(head, Width, Close);
             if (open.IsWaveAgent && tab == DeskTab) ShowDesk();
             else if (open.IsWaveAgent) ShowAgent();
             else ShowAgency(open.Operator);

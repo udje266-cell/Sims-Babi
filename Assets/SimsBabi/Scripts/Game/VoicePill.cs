@@ -57,13 +57,13 @@ namespace SimsBabi.Game
             if (listening.activeSelf != voice.HearsAround) listening.SetActive(voice.HearsAround);
             bool isOpen = voice.IsMicOpen;
             state.text = Describe(isOpen);
-            state.color = isOpen ? Ui.Accent : Ui.Muted;
+            state.color = Daylight.Writing(panel, isOpen ? Ui.Accent : Ui.Muted);
             if (isOpen == wasOpen) return;
             wasOpen = isOpen;
-            Color color = isOpen ? Ui.Accent : Ui.Card;
+            Color color = Daylight.Surface(mic.transform.parent, isOpen ? Ui.Accent : Ui.Card);
             mic.color = color;
             micIcon.sprite = Ui.Sprite(isOpen ? "Icones/micro" : "Icones/micro_coupe");
-            micIcon.color = micLabel.color = Ui.On(color);
+            micIcon.color = micLabel.color = Daylight.Writing(mic.transform, Ui.On(color));
             micLabel.text = isOpen ? "Couper" : "Parler";
         }
 
