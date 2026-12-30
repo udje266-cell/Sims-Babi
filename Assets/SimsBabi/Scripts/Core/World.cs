@@ -702,7 +702,9 @@ namespace SimsBabi.Core
             else
             {
                 // La caution paie d'abord : le mois qu'elle couvre n'est pas un impayé pour le propriétaire.
-                int covered = Math.Min(Math.Min(Deposit, due), IsTenant ? Rent : 0);
+                // Un loyer entier ou rien : le propriétaire ne doit jamais toucher deux fois le même bout de loyer.
+                int covered = Math.Min(due, IsTenant ? Rent : 0);
+                if (covered > Deposit) covered = 0;
                 // Les colocataires ont payé le reste : le propriétaire reçoit tout.
                 int received = covered == due ? owed : covered;
                 Deposit -= covered;
