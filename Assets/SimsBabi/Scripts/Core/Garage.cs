@@ -559,6 +559,31 @@ namespace SimsBabi.Core
             return true;
         }
 
+        public bool IsDry => Car != null && Fuel <= 0f;
+
+        /// <summary>Litres d'un bidon posé en panne sèche, puis prix d'un dépannage par un mécanicien. Une moto garde le même rabais sur son garage.</summary>
+        int CanLitres => Math.Min(Online.Duty.CanLitres, (int)Math.Ceiling(Car.Tank - Fuel));
+        public int RoadsidePrice => Car == null ? 0 : IsDry ? CanLitres * CanPrice
+            : (int)Math.Ceiling(Wear) * (Car.IsMoto ? MotoRepairPrice * Online.Duty.RepairPerWear / RepairPrice : Online.Duty.RepairPerWear);
+
+        /// <summary>Le dépannage est payé : un bidon si elle était à sec, sinon la réparation.</summary>
+        internal void FixOnRoad()
+        {
+            if (Car == null) return;
+            if (IsDry) Fuel = Math.Min(Car.Tank, Fuel + CanLitres);
+            else Wear = 0f;
+        }
+
+        /// <summary>Null si un mécanicien peut la repeindre de cette couleur, sinon la raison.</summary>
+        public string WhyCannotPaint(int color) => Car == null ? "Il n'y a pas de voiture à repeindre" : IsRented || Car.IsWork ? "Cette voiture ne se repeint pas"
+            : color < 0 || Clamp(Car, color) != color ? "Cette couleur n'existe pas pour elle" : color == Color ? "Elle a déjà cette couleur" : null;
+
+        /// <summary>Peinte dans la rue, et déjà payée au mécanicien.</summary>
+        internal void PaintOnRoad(int color)
+        {
+            if (WhyCannotPaint(color) == null) Color = color;
+        }
+
         public bool Paint(int color)
         {
             if (Car == null || IsRented || Car.IsWork || Clamp(Car, color) == Color) return false;

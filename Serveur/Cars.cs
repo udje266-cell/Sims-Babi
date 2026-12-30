@@ -52,7 +52,7 @@ namespace SimsBabi.Server
 
         public string Id => Owner != null ? Owner.Account.Id : IsTraffic ? StreetId : Chauffeur.Id;
 
-        /// <summary>Patrouille ou ambulance d'un joueur en service : ni garage, ni essence, ni usure.</summary>
+        /// <summary>Patrouille, ambulance ou dépanneuse d'un joueur en service : ni garage, ni essence, ni usure.</summary>
         public bool IsService;
         public bool CanRun => IsService || Garage.CanRun;
 
@@ -156,6 +156,11 @@ namespace SimsBabi.Server
             if (player.ServiceCar != null)
             {
                 player.Notify("Rends d'abord ta voiture de service.");
+                return;
+            }
+            if (player.Help != null && player.Help.IsTowed && player.Help.Step != HelpStep.Done)
+            {
+                player.Notify("Ta voiture est sur la dépanneuse. Elle revient bientôt.");
                 return;
             }
             if (player.OwnCar != null)

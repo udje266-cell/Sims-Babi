@@ -51,6 +51,7 @@ namespace SimsBabi.Server
                 case ActionKind.AnswerHelp: AnswerHelp(player, action.Text, action.Value == 1); return true;
                 case ActionKind.NextStep: NextStep(player, action.Text); return true;
                 case ActionKind.GiveCare: GiveCare(player, action.Text, action.Value); return true;
+                case ActionKind.OfferPaint: OfferPaint(player, action.Text, action.Value); return true;
                 case ActionKind.AskPaper: AskPaper(player, action.Text, action.Value); return true;
                 case ActionKind.GiveFine: GiveFine(player, action.Text, action.Value); return true;
                 case ActionKind.FriskPlayer: Frisk(player, action.Text); return true;
@@ -103,6 +104,7 @@ namespace SimsBabi.Server
             DutyKind kind = Duty.Of(world.Job);
             int suspended = SuspendedDaysOf(player);
             string problem = kind == DutyKind.None ? "Ton métier ne se fait pas en service"
+                : kind == DutyKind.Law && !world.Law.IsOpen ? "Ici, un avocat travaille au tribunal, pas en service"
                 : !IsInStreet(player) ? "Sors d'abord dans la rue" : player.Car != null ? "Descends d'abord de voiture"
                 : suspended > 0 ? $"Tu es suspendu encore {Days(suspended)} de jeu"
                 : world.Law.Wanted > 0 || player.IsChased ? "La police te cherche : pas de service"
@@ -118,7 +120,7 @@ namespace SimsBabi.Server
             RestBeforeCall(player);
             ShowToAll(player);
             SendDuty(player);
-            player.Notify("Tu es en service. Reste dans la rue : les appels arrivent.");
+            player.Notify(kind == DutyKind.Law ? "Tu es en service. Les dossiers arrivent ; tu plaides à l'accueil d'un commissariat." : "Tu es en service. Reste dans la rue : les appels arrivent.");
         }
 
         void RestBeforeCall(Player player) => player.NextRescue = Now + dice.Next(MinRescuePause, MaxRescuePause + 1);
@@ -149,8 +151,11 @@ namespace SimsBabi.Server
         {
             if (player.Held != null) HandToPatrol(player);
             Uncuff(player);
-            LeaveRescue(player);
-            if (player.Help != null && player.Help.Step != HelpStep.Done) Close(player.Help, "", $"{player.Account.Name} est parti. Intervention arrêtée.");
+            // Un avocat change de rue pour aller au commissariat. S'il rentre chez lui, KeepDuty finit son service.
+            if ((player.Rescue ?? player.Proposed)?.Duty != DutyKind.Law) LeaveRescue(player);
+            // Sa voiture est déjà sur la dépanneuse : il peut partir.
+            if (player.Help != null && player.Help.Step != HelpStep.Done && !player.Help.IsTowed)
+                Close(player.Help, "", player.Help.Duty == DutyKind.Law ? $"{player.Account.Name} est sorti de prison. Intervention arrêtée." : $"{player.Account.Name} est parti. Intervention arrêtée.");
             DropQuestions(player);
             player.Body = BodyState.Standing;
         }
@@ -160,6 +165,7 @@ namespace SimsBabi.Server
         {
             foreach (Rescue rescue in rescues.ToArray())
                 if (rescue.Step == HelpStep.Done && (rescue.By == player || rescue.Client == player)) Settle(rescue, DefaultStars);
+            if (player.Help != null && player.Help.IsTowed) Close(player.Help, "", $"{player.Account.Name} est parti. Intervention arrêtée.");
             if (player.Escort != null)
             {
                 player.Escort.Notify($"{player.Account.Name} a disparu : c'est la prison à son retour.");
@@ -182,7 +188,7 @@ namespace SimsBabi.Server
                 SendDuty(player);
                 return;
             }
-            string problem = player.OnDuty == DutyKind.None ? "Prends d'abord ton service" : !IsInStreet(player) ? "Sors d'abord dans la rue"
+            string problem = player.OnDuty == DutyKind.None ? "Prends d'abord ton service" : player.OnDuty == DutyKind.Law ? "Un avocat n'a pas de voiture de service" : !IsInStreet(player) ? "Sors d'abord dans la rue"
                 : !player.Account.World.Garage.HasLicence ? "Il faut le permis pour conduire" : player.Car != null ? "Descends d'abord de voiture"
                 : car != null && car.Instance == player.Instance ? "Ta voiture de service est déjà dans cette rue" : car != null && !car.IsEmpty ? "Un collègue roule avec"
                 : player.OwnCar != null && !player.OwnCar.IsEmpty ? "Quelqu'un roule avec ta voiture. Reprends-la d'abord" : null;
@@ -194,7 +200,7 @@ namespace SimsBabi.Server
             // Une seule voiture dehors : elles portent toutes les deux l'identifiant du joueur.
             if (car != null) PutAway(car, "");
             if (player.OwnCar != null) PutAway(player.OwnCar, "");
-            CarModel model = player.OnDuty == DutyKind.Police ? CarModel.Police : CarModel.Ambulance;
+            CarModel model = player.OnDuty == DutyKind.Police ? CarModel.Police : player.OnDuty == DutyKind.Repair ? CarModel.TowTruck : CarModel.Ambulance;
             car = new Car
             {
                 Owner = player, IsService = true, Model = model, Instance = player.Instance, District = player.District, Riders = new Player[model.Seats],
@@ -205,10 +211,10 @@ namespace SimsBabi.Server
             player.Instance.Cars.Add(car);
             ShowCar(car);
             SendDuty(player);
-            player.Notify(player.OnDuty == DutyKind.Police ? "Ta patrouille est garée tout près." : "Ton ambulance est garée tout près.");
+            player.Notify(player.OnDuty == DutyKind.Police ? "Ta patrouille est garée tout près." : player.OnDuty == DutyKind.Repair ? "Ta dépanneuse est garée tout près." : "Ton ambulance est garée tout près.");
         }
 
-        /// <summary>La sirène en route vers un appel ou avec quelqu'un à bord ; et une voiture oubliée rentre seule.</summary>
+        /// <summary>La sirène en route vers un appel ou avec quelqu'un à bord, et le gyrophare d'une dépanneuse chargée ; et une voiture oubliée rentre seule.</summary>
         void KeepServiceCar(Player player, long now)
         {
             Car car = player.ServiceCar;
@@ -220,7 +226,7 @@ namespace SimsBabi.Server
                 player.Notify("Ta voiture de service est rentrée : personne n'y montait plus.");
                 return;
             }
-            bool isUrgent = car.Riders.Any(rider => rider != null && (rider.Escort != null || rider.Rescue != null && (rider.Rescue.Step == HelpStep.Going || rider.Rescue.Step == HelpStep.Driving)));
+            bool isUrgent = car.Riders.Any(rider => rider != null && (rider.Escort != null || rider.Rescue != null && (rider.Rescue.Step == HelpStep.Going && car.Model != CarModel.TowTruck || rider.Rescue.Step == HelpStep.Driving)));
             byte color = isUrgent ? RemoteCar.SirenOn : RemoteCar.SirenOff;
             if (car.PilotColor == color) return;
             car.PilotColor = color;
@@ -281,7 +287,7 @@ namespace SimsBabi.Server
                 state = new DutyState
                 {
                     Kind = kind, IsOn = player.OnDuty != DutyKind.None, HasCar = player.ServiceCar != null, SuspendedDays = (byte)Math.Min(byte.MaxValue, SuspendedDaysOf(player)),
-                    Done = (byte)Math.Min(byte.MaxValue, record.Done), WrongFines = (byte)record.WrongFines, Earned = record.Earned, EscortId = player.Held?.Account.Id ?? "", Call = rescue == null ? null : Describe(rescue)
+                    Done = (byte)Math.Min(byte.MaxValue, record.Done), WrongFines = (byte)record.WrongFines, Earned = record.Earned, EscortId = player.Held?.Account.Id ?? "", Call = rescue == null ? null : Describe(rescue, player)
                 };
             var packet = new PacketWriter(ServerMessage.Duty);
             state.Write(packet);
