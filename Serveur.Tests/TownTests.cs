@@ -380,6 +380,15 @@ namespace SimsBabi.Server.Tests
                 budget.Used++;
                 store.Save(account);
             }
+
+            public string LoadProperties() => store.LoadProperties();
+
+            public void SaveProperties(string json)
+            {
+                if (budget.Left-- <= 0) throw new IOException("Panne");
+                budget.Used++;
+                store.SaveProperties(json);
+            }
         }
 
         /// <summary>Un disque qui se remet sans redémarrage : le passage recommence tout seul, et le téléphone attend.</summary>

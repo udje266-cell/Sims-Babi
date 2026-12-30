@@ -356,7 +356,7 @@ namespace SimsBabi.Server.Tests
 
         // ---------------------------------------------------------------- Pannes
 
-        /// <summary>Un disque qui lâche après ce nombre d'écritures, comptes et mairies ensemble.</summary>
+        /// <summary>Un disque qui lâche après ce nombre d'écritures : comptes, mairies et registre des biens ensemble.</summary>
         sealed class CivicDisk : IStore
         {
             readonly FileStore store;
@@ -385,6 +385,14 @@ namespace SimsBabi.Server.Tests
             {
                 Count();
                 store.SaveCivic(json);
+            }
+
+            public string LoadProperties() => store.LoadProperties();
+
+            public void SaveProperties(string json)
+            {
+                Count();
+                store.SaveProperties(json);
             }
         }
 
