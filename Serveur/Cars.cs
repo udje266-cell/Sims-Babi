@@ -52,9 +52,13 @@ namespace SimsBabi.Server
 
         public string Id => Owner != null ? Owner.Account.Id : IsTraffic ? StreetId : Chauffeur.Id;
 
+        /// <summary>Patrouille ou ambulance d'un joueur en service : ni garage, ni essence, ni usure.</summary>
+        public bool IsService;
+        public bool CanRun => IsService || Garage.CanRun;
+
         /// <summary>Null pour une voiture du jeu.</summary>
         public Garage Garage => Owner?.Account.World.Garage;
-        public byte Color => Owner != null ? (byte)Garage.Color : PilotColor;
+        public byte Color => Owner != null && !IsService ? (byte)Garage.Color : PilotColor;
 
         /// <summary>Gardé ici : la banque peut reprendre la voiture pendant qu'elle est dehors.</summary>
         public CarModel Model;
@@ -148,6 +152,11 @@ namespace SimsBabi.Server
                 player.Notify($"Ton woro-woro reste à {player.Account.World.City.Find(station).Name}.");
                 return;
             }
+            if (player.ServiceCar != null)
+            {
+                player.Notify("Rends d'abord ta voiture de service.");
+                return;
+            }
             if (player.OwnCar != null)
             {
                 if (player.OwnCar.Instance == player.Instance)
@@ -162,8 +171,22 @@ namespace SimsBabi.Server
                 }
                 PutAway(player.OwnCar, "");
             }
-            player.Walk.At(Now, out MapPoint position, out _);
             CarModel model = player.Account.World.Garage.Car;
+            var car = new Car
+            {
+                Owner = player, Model = model, Instance = player.Instance, District = player.District, Riders = new Player[model.Seats],
+                State = ParkingFor(player, model), Time = Now, HeardAt = Now
+            };
+            player.OwnCar = car;
+            player.Instance.Cars.Add(car);
+            ShowCar(car);
+            player.Notify("Ta voiture est garée tout près.");
+        }
+
+        /// <summary>La place libre la plus proche d'un joueur.</summary>
+        CarState ParkingFor(Player player, CarModel model)
+        {
+            MapPoint position = PlaceOf(player.Walk);
             // Ni sur un passant, ni sur une autre voiture.
             List<MapPoint> people = PeopleIn(player.Instance);
             bool IsFree(MapPoint place) => people.TrueForAll(person => StreetMap.Distance(person, place) > model.HalfLength + 0.5f)
@@ -171,17 +194,7 @@ namespace SimsBabi.Server
             Roads roads = Roads.Of(player.District.Commune.Id);
             CarState spot = roads.ParkNear(position, model, IsFree);
             // Rue pleine : la place la plus proche, comme avant.
-            if (spot.Place.X == position.X && spot.Place.Y == position.Y) spot = roads.ParkNear(position, model);
-            var car = new Car
-            {
-                Owner = player, Model = player.Account.World.Garage.Car, Instance = player.Instance, District = player.District,
-                Riders = new Player[player.Account.World.Garage.Car.Seats],
-                State = spot, Time = Now, HeardAt = Now
-            };
-            player.OwnCar = car;
-            player.Instance.Cars.Add(car);
-            ShowCar(car);
-            player.Notify("Ta voiture est garée tout près.");
+            return spot.Place.X == position.X && spot.Place.Y == position.Y ? roads.ParkNear(position, model) : spot;
         }
 
         /// <summary>Renvoie la voiture au garage ; ceux qui sont dedans descendent sur place.</summary>
@@ -196,7 +209,8 @@ namespace SimsBabi.Server
             }
             foreach (Npc npc in car.Instance.Npcs.FindAll(npc => npc.Car == car)) RemoveNpc(car.Instance, npc);
             car.Instance.Cars.Remove(car);
-            car.Owner.OwnCar = null;
+            if (car.IsService) car.Owner.ServiceCar = null;
+            else car.Owner.OwnCar = null;
             SendAll(car.Instance, new PacketWriter(ServerMessage.CarGone).Add(car.Id));
         }
 
@@ -212,8 +226,8 @@ namespace SimsBabi.Server
             .Add(car.IsTraffic ? "" : car.Owner == null ? car.Chauffeur.Name : viewer == car.Owner || CanSee(viewer, car.Owner) ? car.Owner.Account.Name : "").Add(car.Model.Id).Add(car.Color)
             .Add((byte)(car.Owner != null && LendsWheelTo(car, viewer) ? 1 : 0)).Add(car.LastStep).Add(car.Time).Add(car.State);
 
-        /// <summary>Prêtée à ses amis, ou louée à celui-ci par un contrat.</summary>
-        bool LendsWheelTo(Car car, Player driver) => car.Garage.IsLent || IsRentedTo(car.Owner.Account.Id, driver.Account.Id);
+        /// <summary>Prêtée à ses amis, ou louée à celui-ci par un contrat. Une voiture de service est à tous ceux du même service.</summary>
+        bool LendsWheelTo(Car car, Player driver) => car.IsService ? driver.OnDuty != DutyKind.None && driver.OnDuty == car.Owner.OnDuty : car.Garage.IsLent || IsRentedTo(car.Owner.Account.Id, driver.Account.Id);
 
         void ShowCar(Car car)
         {
@@ -257,7 +271,8 @@ namespace SimsBabi.Server
                 if (!isClient && (car.Trip == null || isDelivery || car.Trip.Phase != TripPhase.Waiting && car.Trip.Phase != TripPhase.Riding || !car.Trip.Client.Account.Friends.Contains(player.Account.Id)))
                     return "Cette voiture attend quelqu'un d'autre";
             }
-            else if (!isOwner && !isClient && !car.Owner.Account.Friends.Contains(player.Account.Id)) return "Seuls ses amis peuvent monter";
+            else if (car.IsService && !LendsWheelTo(car, player)) return "Cette voiture est réservée au service";
+            else if (!car.IsService && !isOwner && !isClient && !car.Owner.Account.Friends.Contains(player.Account.Id)) return "Seuls ses amis peuvent monter";
             if (car.Riders.Any(rider => rider != null && !CanSee(player, rider))) return "Il n'y a plus de place";
             if (Math.Abs(car.State.Speed) > 0.5f) return "Attends que la voiture s'arrête";
             if (!wantsToDrive) return FreeSeat(car) < 0 ? "Il n'y a plus de place" : null;
@@ -293,7 +308,7 @@ namespace SimsBabi.Server
             player.Walk = Walk.Standing(car.State.Place, Now);
             if (seat == 0) RestartDriving(car);
             ShowToAll(player);
-            if (seat == 0 && !car.Garage.CanRun) player.Notify(car.Garage.IsBroken ? "Elle est en panne. Il faut la réparer." : "Le réservoir est vide.");
+            if (seat == 0 && !car.CanRun) player.Notify(car.Garage.IsBroken ? "Elle est en panne. Il faut la réparer." : "Le réservoir est vide.");
         }
 
         void RestartDriving(Car car)
@@ -374,12 +389,13 @@ namespace SimsBabi.Server
                 car.LastStep = first + i;
                 car.Time += Drive.StepMilliseconds;
                 CarInput input = inputs[i];
-                if (!car.Garage.CanRun) input.Pedals = Math.Min(input.Pedals, (sbyte)0);
-                if (!car.Garage.CanRun && car.State.Speed <= 0f) input.Pedals = 0;
+                if (!car.CanRun) input.Pedals = Math.Min(input.Pedals, (sbyte)0);
+                if (!car.CanRun && car.State.Speed <= 0f) input.Pedals = 0;
                 CarState before = car.State;
                 float shock = Drive.Advance(ref car.State, input, model, roads, Drive.IsBlockedBy(car.State, model, people));
                 if (Crossing.IsRunningRed(car.District.Commune.Id, before, car.State, model, car.Time)) RunRed(car, now);
-                car.Garage.Roll(Math.Abs(car.State.Speed) * Drive.StepMilliseconds / 1000f, shock);
+                if (!car.IsService) car.Garage.Roll(Math.Abs(car.State.Speed) * Drive.StepMilliseconds / 1000f, shock);
+                if (shock > StrongShockSpeed) NoteOffence(car, OffenceKind.Shocks, now);
                 if (shock > HarmlessShockSpeed && car.Trip != null) car.Trip.Shocks++;
                 if (shock > HarmlessShockSpeed && car.Line != null) car.Line.Shocks++;
                 if (WoroWoro.Hold(ref car.State, before, model, roads) && before.Speed > 1f) player.Notify("Un woro-woro ne sort pas de sa commune.");
@@ -419,14 +435,17 @@ namespace SimsBabi.Server
 
         void CheckSpeed(Car car, long now)
         {
-            if (car.State.Speed >= SpeedingSpeed) FineIfSeen(car, now, $"Contrôle de vitesse : plus de {Garage.SpeedLimit} km/h");
+            if (car.State.Speed >= SpeedingSpeed) FineIfSeen(car, now, OffenceKind.Speeding, $"Contrôle de vitesse : plus de {Garage.SpeedLimit} km/h");
         }
 
-        void FineIfSeen(Car car, long now, string reason)
+        /// <summary>L'infraction est notée ; un policier du jeu qui la voit la punit, sauf si un joueur policier l'a déjà fait.</summary>
+        void FineIfSeen(Car car, long now, OffenceKind kind, string reason)
         {
-            if (now < car.NextFine) return;
+            Offence offence = NoteOffence(car, kind, now);
+            if (offence == null || offence.IsFined || now < car.NextFine) return;
             if (!IsPoliceNear(car.Instance, car.State.Place)) return;
             car.NextFine = now + FineMilliseconds;
+            offence.IsFined = true;
             car.Driver.Account.World.Garage.Fine(reason);
             if (car.Trip != null) car.Trip.Fines++;
             SendLife(car.Driver);
@@ -436,10 +455,12 @@ namespace SimsBabi.Server
         void Cross(Car car, RoadExit exit)
         {
             PayToll(car, car.District.Commune.Id, exit.To);
+            ReachExit(car);
             MoveCar(car, exit.To, Roads.Of(exit.To).ArriveFrom(car.District.Commune.Id, Math.Min(car.State.Speed, SpeedingSpeed)));
         }
 
-        void MoveCar(Car car, string to, CarState arrived, int block = 1)
+        /// <param name="into">L'exemplaire de la rue où l'on est attendu ; sinon le plus indiqué.</param>
+        void MoveCar(Car car, string to, CarState arrived, int block = 1, Instance into = null)
         {
             Instance left = car.Instance;
             string from = car.District.Commune.Id;
@@ -457,7 +478,7 @@ namespace SimsBabi.Server
             PutAwayForgotten(left);
 
             car.District = DistrictOf(to, block);
-            car.Instance = car.District.Choose(riders[0].Account);
+            car.Instance = into ?? MeetingStreet(car, riders) ?? car.District.Choose(riders[0].Account);
             car.State = arrived;
             car.Time = Now;
             car.Instance.Cars.Add(car);
@@ -477,7 +498,7 @@ namespace SimsBabi.Server
             {
                 Broadcast(rider, Here(rider));
                 SendPlace(rider);
-                rider.Notify(car.District.Area != null ? $"Te voilà ici : {car.District.NameOf(car.Instance)}." : $"Bienvenue à {car.District.Commune.Name}.");
+                if (into == null) rider.Notify(car.District.Area != null ? $"Te voilà ici : {car.District.NameOf(car.Instance)}." : $"Bienvenue à {car.District.Commune.Name}.");
             }
         }
 
@@ -501,7 +522,8 @@ namespace SimsBabi.Server
                 SendLife(player);
             }
             foreach (Player player in players.Values)
-                if (player.OwnCar != null && player.OwnCar.State.Speed != 0f && now - player.OwnCar.HeardAt > SilentMilliseconds) Halt(player.OwnCar);
+                foreach (Car car in new[] { player.OwnCar, player.ServiceCar })
+                    if (car != null && car.State.Speed != 0f && now - car.HeardAt > SilentMilliseconds) Halt(car);
         }
     }
 }

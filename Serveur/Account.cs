@@ -93,6 +93,9 @@ namespace SimsBabi.Server
         public bool HasToldBirth { get; set; }
         public SaveData Life { get; set; }
 
+        /// <summary>Son service dans la rue : bilan du jour, contraventions annulées, suspension.</summary>
+        public DutyRecord Duty { get; set; } = new DutyRecord();
+
         /// <summary>Partie en mémoire pendant que le joueur est connecté.</summary>
         internal World World;
     }

@@ -18,7 +18,7 @@ namespace SimsBabi.Server
         void TickPatrols(Instance street, long now)
         {
             foreach (Car car in street.Cars.ToArray())
-                if (car.Model.IsPolice) Pursue(car, now);
+                if (car.IsTraffic && car.Model.IsPolice) Pursue(car, now);
             foreach (Player player in street.Players.ToArray())
             {
                 if (!player.IsChased || player.Car == null || player.Car.Driver != player) continue;
@@ -98,9 +98,9 @@ namespace SimsBabi.Server
             ShowCar(car);
         }
 
-        /// <summary>Un policier à pied, ou une patrouille, à portée de vue.</summary>
+        /// <summary>Un policier à pied, ou une patrouille du jeu, à portée de vue. Une patrouille conduite par un joueur verbalise elle-même.</summary>
         bool IsPoliceNear(Instance street, MapPoint place) =>
             street.Officers.Exists(officer => StreetMap.Distance(PlaceOf(officer.Walk), place) < SightMeters)
-            || street.Cars.Exists(car => car.Model.IsPolice && StreetMap.Distance(car.State.Place, place) < SightMeters);
+            || street.Cars.Exists(car => car.IsTraffic && car.Model.IsPolice && StreetMap.Distance(car.State.Place, place) < SightMeters);
     }
 }

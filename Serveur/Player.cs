@@ -93,6 +93,29 @@ namespace SimsBabi.Server
         /// <summary>Quand il pourra reprendre un escalator ou un ascenseur.</summary>
         public long NextLift;
 
+        /// <summary>Son service en cours, sa posture, et la voiture de service sortie à son nom avec l'heure où elle s'est vidée.</summary>
+        public DutyKind OnDuty;
+        public BodyState Body;
+        public Car ServiceCar;
+        public long CarEmptyAt;
+
+        /// <summary>L'intervention dont il s'occupe, celle qu'on lui propose, puis son propre appel à l'aide.</summary>
+        public Rescue Rescue, Proposed, Help;
+
+        /// <summary>Heure du prochain appel du jeu, tant qu'il est en service.</summary>
+        public long NextRescue;
+
+        /// <summary>Ce qu'on lui demande, le policier qui l'a menotté, celui qu'il escorte lui-même et jusqu'à quand.</summary>
+        public Question Question;
+        public Player Escort, Held;
+        public long EscortUntil;
+
+        /// <summary>Ses infractions récentes.</summary>
+        public readonly List<Offence> Offences = new List<Offence>();
+
+        /// <summary>Derniers états envoyés à son téléphone, ou null pour tout renvoyer.</summary>
+        public byte[] SentDuty, SentHelp;
+
         /// <summary>Occupation en prison (PrisonActivity.Number), jusqu'à cette heure.</summary>
         public byte Doing;
         public long DoingUntil;

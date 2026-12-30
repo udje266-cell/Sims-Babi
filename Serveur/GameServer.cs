@@ -119,6 +119,7 @@ namespace SimsBabi.Server
             SendOutings(player);
             TellPapers(player);
             SendPapers(player);
+            TellDuty(player);
             foreach (string friend in account.Friends) SendFriends(players.GetValueOrDefault(friend));
             return player;
         }
@@ -154,6 +155,7 @@ namespace SimsBabi.Server
 
         World LoadWorld(Account account)
         {
+            LoseGrades(account);
             account.World = World.Load(Abidjan.City, account.Life, NewSeed());
             // Seul le compte ouvre l'amour, jamais la partie enregistrée.
             if (account.IsAdult) account.World.Love.Open();
@@ -212,6 +214,7 @@ namespace SimsBabi.Server
             foreach (RemotePlayer clerk in player.Instance.Clerks) player.Send(Here(clerk));
             if (ShopOf(player) is { } shop) player.Send(ShelvesPacket(player, shop));
             foreach (Npc npc in player.Instance.Npcs) player.Send(Here(npc));
+            SendGuests(player);
             SendHouses(player);
             SendStreetShops(player);
             SendChase(player);
@@ -230,6 +233,7 @@ namespace SimsBabi.Server
 
         void Remove(Player player)
         {
+            QuitDuties(player);
             // Quitter le jeu en pleine poursuite compte comme une arrestation.
             if (player.IsChased) player.Account.World.Law.Arrest("Tu as disparu en pleine poursuite.");
             foreach (Player visitor in VisitorsOf(player).ToArray()) PutOutside(visitor, $"{player.Account.Name} n'est plus là, sa porte se ferme.");
@@ -269,6 +273,7 @@ namespace SimsBabi.Server
 
         void Leave(Player player)
         {
+            DropDuties(player);
             ForgetTrips(player);
             CloseDesk(player);
             DropPastime(player);
@@ -287,7 +292,8 @@ namespace SimsBabi.Server
             Id = player.Account.Id, Name = player.Account.Name, Look = player.Account.Look, Walk = player.Walk,
             PersonaId = player.Account.World.Persona.Id, JobId = player.Account.World.Job?.Id ?? "", Seat = player.Seat, Dish = player.Dish,
             Wanted = player.ShownWanted, Doing = player.Doing, HomeId = player.Account.World.StreetId,
-            CarId = player.Car?.Id ?? "", CarSeat = (byte)(player.Car != null ? Array.IndexOf(player.Car.Riders, player) : 0)
+            CarId = player.Car?.Id ?? "", CarSeat = (byte)(player.Car != null ? Array.IndexOf(player.Car.Riders, player) : 0),
+            OnDuty = player.OnDuty, Body = player.Body
         });
 
         /// <summary>Un blocage vaut dans les deux sens.</summary>
@@ -340,7 +346,8 @@ namespace SimsBabi.Server
                     player.Send(new PacketWriter(ServerMessage.Pong).Add(packet.Long()).Add(Now));
                     break;
                 case ClientMessage.Move:
-                    Move(player, new MapPoint(packet.Float(), packet.Float()));
+                    var goal = new MapPoint(packet.Float(), packet.Float());
+                    if (MayMove(player)) Move(player, goal);
                     break;
                 case ClientMessage.Drive: DriveCar(player, packet); break;
                 case ClientMessage.Action:
@@ -494,6 +501,11 @@ namespace SimsBabi.Server
             if (world.Law.IsJailed && !isRefusal && !IsAllowedInPrison(action.Kind))
             {
                 player.Notify("Pas depuis la prison.");
+                SendLife(player);
+                return;
+            }
+            if (ApplyDuty(player, action))
+            {
                 SendLife(player);
                 return;
             }
@@ -886,6 +898,7 @@ namespace SimsBabi.Server
             TickDesks(now);
             TickOutings(now);
             TickPapers(now);
+            TickDuties(now);
             foreach (Player player in players.Values.ToArray())
             {
                 SyncAway(player);
