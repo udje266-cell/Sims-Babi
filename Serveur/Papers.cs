@@ -122,14 +122,14 @@ namespace SimsBabi.Server
             World world = me.World;
             string problem = kind == PaperKind.Licence && !world.Garage.HasLicence ? "Tu n'as pas encore le permis."
                 : kind == PaperKind.CarPapers && world.Garage.Car == null ? "Tu n'as pas de voiture."
-                : paperReaders.GetValueOrDefault($"{me.Id}>{other.Account.Id}") > Now ? $"{other.Account.Name} vient de voir un de tes papiers. Attends une minute."
+                : paperReaders.GetValueOrDefault($"{me.Id}>{other.Account.Id}>{kind}") > Now ? $"{other.Account.Name} vient de voir ce papier. Attends une minute."
                 : !IsUnder(paperShows, me.Id, PaperShowsPerWindow) ? "Doucement, attends un peu." : null;
             if (problem != null)
             {
                 player.Notify(problem);
                 return;
             }
-            paperReaders[$"{me.Id}>{other.Account.Id}"] = Now + SameReaderMilliseconds;
+            paperReaders[$"{me.Id}>{other.Account.Id}>{kind}"] = Now + SameReaderMilliseconds;
             if (me.PaperNumber.Length == 0) me.PaperNumber = RandomNumberGenerator.GetString("0123456789", 9);
             bool isIdentity = kind == PaperKind.Identity;
             var paper = new Paper

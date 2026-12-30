@@ -571,8 +571,8 @@ namespace SimsBabi.Game
 
         /// <summary>Ce que coûte une rupture, dit avant de signer.</summary>
         static string Breaking(Deal deal) => deal.Kind == DealKind.Work
-            ? "Chacun peut arrêter. Si l'employeur arrête, il paie la journée commencée ; si l'employé part, elle n'est pas payée."
-            : "Chacun peut arrêter. Si le locataire arrête, la journée commencée est due ; si le propriétaire arrête, elle est rendue.";
+            ? "Journée commencée : payée si l'employeur arrête, pas si l'employé part."
+            : "Journée commencée : due si le locataire arrête, rendue si c'est le propriétaire.";
 
         /// <summary>Les frais de La Vague sont pour celui qui paie : lui seul les lit.</summary>
         string Fee(Deal deal) => deal.PayerId == client.PlayerId ? $", plus {Ui.Money(Wave.FeeOf(deal.Due(0)))} de frais à chaque fois" : "";

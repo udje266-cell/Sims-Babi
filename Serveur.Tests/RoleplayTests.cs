@@ -281,11 +281,9 @@ namespace SimsBabi.Server.Tests
             GetCar(aya);
             Gather(aya, koffi);
             Do(aya, ActionKind.ShowPaper, koffi.Id, (int)PaperKind.Licence);
-            Do(aya, ActionKind.ShowPaper, koffi.Id, (int)PaperKind.CarPapers);
-            Assert.That(koffi.All(ServerMessage.Paper), Has.Count.EqualTo(1), "un par minute à la même personne");
+            Do(aya, ActionKind.ShowPaper, koffi.Id, (int)PaperKind.Licence);
+            Assert.That(koffi.All(ServerMessage.Paper), Has.Count.EqualTo(1), "le même papier, une fois par minute à la même personne");
             Assert.That(LastNotice(aya), Does.Contain("Attends une minute"));
-            Wait(61);
-            Gather(aya, koffi);
             Do(aya, ActionKind.ShowPaper, koffi.Id, (int)PaperKind.CarPapers);
             List<Paper> shown = koffi.All(ServerMessage.Paper).Select(Paper.Read).ToList();
             Assert.That(shown.Select(paper => (paper.CarId, paper.HomeId)), Is.EqualTo(new[] { ("", "yopougon"), ("expresso", "yopougon") }));
