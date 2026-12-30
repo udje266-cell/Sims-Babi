@@ -37,7 +37,7 @@ namespace SimsBabi.Game
         PrisonActivity shownActivity;
 
         /// <summary>Sur un escalier, on marche ; sur un escalator, on se laisse porter.</summary>
-        bool isClimbing;
+        bool isClimbing, isMine;
 
         /// <summary>Le trajet en cours sur un escalator : d'où, vers où, et depuis quand.</summary>
         Vector3 rideFrom, rideTo;
@@ -48,6 +48,7 @@ namespace SimsBabi.Game
 
         public void Initialize(RemotePlayer remote, bool isMe, Shapes shapes, RectTransform labels)
         {
+            isMine = isMe;
             body = new GameObject("Corps");
             body.transform.SetParent(transform, false);
             this.shapes = shapes;
@@ -149,7 +150,8 @@ namespace SimsBabi.Game
         /// <param name="street">Rue où l'on est : elle dit où sont les chaises.</param>
         /// <param name="car">Voiture où il est assis, ou null.</param>
         /// <param name="level">Le niveau du centre commercial que l'on regarde : on ne voit pas les gens des autres.</param>
-        public void Tick(long now, StreetMap street, Camera view, float labelScale, CarView car, int level)
+        /// <param name="steps">Pour s'écarter de ceux que l'on croise.</param>
+        public void Tick(long now, StreetMap street, Camera view, float labelScale, CarView car, int level, SideSteps steps)
         {
             Transform cushion = car == null ? null : car.SeatOf(Player.CarSeat);
             // Un modèle sans habitacle cache ses passagers.
@@ -208,6 +210,9 @@ namespace SimsBabi.Game
                 ShowLabels(view, labelScale, LabelHeight);
                 return;
             }
+            // Le joueur garde sa place : ce sont les autres qui s'écartent de lui. Un corps porté, menotté ou soigné reste où il est.
+            bool isHeld = isMine || isSeated || isLying || activity != null || Player.Body != BodyState.Standing;
+            goal += steps.Of(transform, goal, walking ? new Vector3(direction.X, 0f, direction.Y) : Vector3.zero, isHeld, Time.deltaTime);
             // Une correction du serveur se fait en glissant ; un vrai saut (changement d'instance) est immédiat.
             float gap = (goal - transform.localPosition).magnitude;
             transform.localPosition = gap > 4f ? goal : Vector3.Lerp(transform.localPosition, goal, 1f - Mathf.Exp(-15f * Time.deltaTime));

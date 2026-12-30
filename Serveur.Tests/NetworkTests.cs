@@ -76,9 +76,10 @@ namespace SimsBabi.Server.Tests
             Stop();
             var store = new FileStore(folder);
             Account me = store.Find(id);
+            me.HasToldBirth = me.IsAdult = true;
             for (int i = 0; i < count; i++)
             {
-                var friend = new Account { Id = Guid.NewGuid().ToString("N"), Name = $"Kouassi Jean-Baptiste Ouattara Coulibaly {i}", TokenHash = Guid.NewGuid().ToString("N"), Look = new PlayerLook() };
+                var friend = new Account { Id = Guid.NewGuid().ToString("N"), Name = $"Kouassi Jean-Baptiste Ouattara Coulibaly {i}", TokenHash = Guid.NewGuid().ToString("N"), Look = new PlayerLook(), HasToldBirth = true, IsAdult = true };
                 friend.Friends.Add(id);
                 store.Save(friend);
                 me.Friends.Add(friend.Id);
@@ -100,6 +101,7 @@ namespace SimsBabi.Server.Tests
             using OnlineClient aya = NewClient("Aya"), koffi = NewClient("Koffi");
             foreach (OnlineClient client in new[] { aya, koffi })
             {
+                client.Do(ActionKind.TellBirth, "", 19950317);
                 client.Do(ActionKind.MoveHome, "yopougon", (int)HousingType.Studio);
                 client.Do(ActionKind.GoOut);
             }

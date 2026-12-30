@@ -248,7 +248,7 @@ namespace SimsBabi.Game
             }, null, null);
             float y = Height;
             AddFact("Tu vois", known?.Signs ?? "", y, line);
-            AddFact("Il a", known?.Finding ?? "", y += line, line);
+            AddFact("C'est", known?.Finding ?? "", y += line, line);
             y += line + 8f;
             if (known != null && canAct && canCare)
                 foreach (int rank in Orders[Hash(call.Id) % Orders.Length])

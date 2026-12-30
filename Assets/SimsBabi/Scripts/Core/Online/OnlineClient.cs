@@ -709,7 +709,7 @@ namespace SimsBabi.Core.Online
                     Town = (Town)packet.Byte();
                     MayWrite = packet.Byte() == 1;
                     MaySpeak = packet.Byte() == 1;
-                    if (Town == Town.Youth) World.Law.Close();
+                    if (Town == Town.Youth) World?.Law.Close();
                     break;
                 case ServerMessage.MoveTown:
                     // L'écran du jeu se reconnecte à l'autre adresse, avec le même secret.

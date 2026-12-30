@@ -108,6 +108,8 @@ namespace SimsBabi.Core
 
         public Job Job { get; private set; }
         public int JobLevel { get; private set; } = 1;
+        /// <summary>Sanction d'un policier : un échelon de moins, salaire compris.</summary>
+        public void LoseGrade() => JobLevel = Math.Max(1, JobLevel - 1);
         public int DaysWorked { get; private set; }
         /// <summary>Recherche, prison et casier.</summary>
         public Law Law { get; }

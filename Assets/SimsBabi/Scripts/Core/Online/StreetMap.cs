@@ -115,7 +115,10 @@ namespace SimsBabi.Core.Online
     public sealed class StreetMap
     {
         /// <summary>On se tient à cette distance des obstacles.</summary>
-        const float Margin = 0.3f;
+        const float Margin = 0.3f, ThinnestWall = 0.5f, Building = 3f;
+
+        /// <summary>Un marcheur reste à cette distance des cases fermées : la moitié d'une carrure, et ce qu'un objet peut dépasser de sa case.</summary>
+        internal const float Shoulder = 0.45f;
 
         public const float TrenchDepth = 5f;
 
@@ -317,16 +320,33 @@ namespace SimsBabi.Core.Online
         {
             PropSize size = prop.Size;
             if (size.BlockX > 0f) Block(prop, size.BlockX, size.BlockY);
+            foreach (PropPart part in StreetModels.PartsOf(prop.Model))
+            {
+                MapPoint way = prop.ToWorld(new MapPoint(part.X, part.Y));
+                Block(new StreetProp { X = prop.X + way.X, Y = prop.Y + way.Y, Yaw = prop.Yaw }, part.Width, part.Depth);
+            }
         }
 
         void Block(StreetProp prop, float width, float depth)
         {
-            int reach = (int)Math.Ceiling(width + depth + 1f);
+            foreach (Cell cell in CellsUnder(prop, width, depth)) Block(cell.X, cell.Y);
+        }
+
+        /// <summary>Les cases que couvre un objet. Un muret plus fin compte pour ThinnestWall : posé entre deux cases, il ne fermerait ni l'une ni l'autre.</summary>
+        IEnumerable<Cell> CellsUnder(StreetProp prop, float width, float depth)
+        {
+            // De biais, le coin d'une case s'enfonce plus loin dans une façade que son côté.
+            double angle = prop.Yaw * Math.PI / 180;
+            float margin = Math.Min(width, depth) < Building ? Margin : Margin + (float)(Math.Abs(Math.Cos(angle)) + Math.Abs(Math.Sin(angle)) - 1) / 2f;
+            float halfWidth = Math.Max(width, ThinnestWall) / 2f + margin, halfDepth = Math.Max(depth, ThinnestWall) / 2f + margin;
+            int reach = (int)Math.Ceiling(halfWidth + halfDepth + 1f);
             for (int x = Math.Max(0, (int)prop.X - reach); x < Math.Min(Width, prop.X + reach); x++)
                 for (int y = Math.Max(0, (int)prop.Y - reach); y < Math.Min(Depth, prop.Y + reach); y++)
                 {
                     MapPoint local = prop.ToLocal(x + 0.5f, y + 0.5f);
-                    if (Math.Abs(local.X) < width / 2f + Margin && Math.Abs(local.Y) < depth / 2f + Margin) Block(x, y);
+                    // Un tronc planté au coin de quatre cases ferme au moins la sienne.
+                    bool isUnder = x == (int)Math.Floor(prop.X) && y == (int)Math.Floor(prop.Y);
+                    if (isUnder || Math.Abs(local.X) < halfWidth && Math.Abs(local.Y) < halfDepth) yield return new Cell(x, y);
                 }
         }
 
@@ -376,36 +396,80 @@ namespace SimsBabi.Core.Online
         }
 
         /// <summary>Trajet qui contourne les obstacles, ou null si la destination est inaccessible.</summary>
-        public MapPoint[] FindPath(MapPoint from, MapPoint to)
+        /// <param name="cars">Voitures à l'arrêt, à contourner aussi quand c'est possible.</param>
+        public MapPoint[] FindPath(MapPoint from, MapPoint to, IReadOnlyList<ParkedCar> cars = null)
         {
             if (float.IsNaN(to.X) || float.IsNaN(to.Y) || !IsFree(to)) return null;
-            if (IsClear(from, to)) return new[] { from, to };
-            List<Cell> cells = Pathfinder.Find(grid, CellOf(from), new[] { CellOf(to) });
-            if (cells == null) return null;
-
-            // On coupe au plus droit : seuls les vrais virages restent.
-            var points = new List<MapPoint> { from };
-            MapPoint previous = from;
-            foreach (Cell cell in cells)
+            if (cars != null && cars.Count > 0)
             {
-                MapPoint next = CenterOf(cell);
-                if (!IsClear(points[points.Count - 1], next)) points.Add(previous);
-                previous = next;
+                var closed = new HashSet<Cell>();
+                foreach (ParkedCar car in cars) closed.UnionWith(CellsUnder(new StreetProp { X = car.Place.X, Y = car.Place.Y, Yaw = car.Heading }, car.Width, car.Length));
+                // Une voiture mal garée ne doit enfermer personne : sans détour possible, on fait comme si elle n'était pas là.
+                MapPoint[] around = closed.Contains(CellOf(to)) ? null : FindPath(from, to, closed);
+                if (around != null) return around;
             }
-            if (!IsClear(points[points.Count - 1], to)) points.Add(previous);
+            return FindPath(from, to, (HashSet<Cell>)null);
+        }
+
+        MapPoint[] FindPath(MapPoint from, MapPoint to, HashSet<Cell> closed)
+        {
+            bool IsOpen(MapPoint p) => IsFree(p) && (closed == null || !closed.Contains(CellOf(p)));
+            to = AwayFromWalls(to, IsOpen);
+            if (HasRoom(IsOpen, from, to)) return new[] { from, to };
+            List<Cell> cells = Pathfinder.Find(grid, CellOf(from), new[] { CellOf(to) }, closed);
+            if (cells == null) return null;
+            List<MapPoint> points = Straighten(IsOpen, from, cells);
             points.Add(to);
             return points.ToArray();
         }
 
-        bool IsClear(MapPoint a, MapPoint b)
+        /// <summary>On coupe au plus droit, sans raser les obstacles : seuls les vrais virages restent.</summary>
+        /// <returns>Le départ et les virages, sans l'arrivée, qui est dans la dernière case.</returns>
+        internal static List<MapPoint> Straighten(Predicate<MapPoint> isOpen, MapPoint from, List<Cell> cells)
         {
-            int steps = Math.Max(1, (int)(Distance(a, b) / 0.05f));
+            var points = new List<MapPoint> { from };
+            MapPoint previous = from;
+            foreach (Cell cell in cells)
+            {
+                MapPoint next = CenterOf(cell), last = points[points.Count - 1];
+                if (!HasRoom(isOpen, last, next) && Distance(last, previous) > 0f) points.Add(previous);
+                previous = next;
+            }
+            if (Distance(points[points.Count - 1], previous) > 0f) points.Add(previous);
+            return points;
+        }
+
+        /// <summary>Un point touché contre un mur : on s'arrête à une épaule de lui.</summary>
+        static MapPoint AwayFromWalls(MapPoint p, Predicate<MapPoint> isOpen)
+        {
+            float left = (float)Math.Floor(p.X), low = (float)Math.Floor(p.Y), x = p.X, y = p.Y;
+            if (!isOpen(new MapPoint(left - 0.5f, low + 0.5f))) x = Math.Max(x, left + Shoulder);
+            if (!isOpen(new MapPoint(left + 1.5f, low + 0.5f))) x = Math.Min(x, left + 1f - Shoulder);
+            if (!isOpen(new MapPoint(left + 0.5f, low - 0.5f))) y = Math.Max(y, low + Shoulder);
+            if (!isOpen(new MapPoint(left + 0.5f, low + 1.5f))) y = Math.Min(y, low + 1f - Shoulder);
+            return new MapPoint(x, y);
+        }
+
+        /// <summary>Vrai si l'on passe tout droit, épaules comprises.</summary>
+        internal static bool HasRoom(Predicate<MapPoint> isOpen, MapPoint a, MapPoint b)
+        {
+            float length = Distance(a, b);
+            if (length < 0.001f) return isOpen(b);
+            float sideX = (b.Y - a.Y) / length * Shoulder, sideY = (a.X - b.X) / length * Shoulder;
+            int steps = Math.Max(1, (int)(length / 0.05f));
             for (int i = 1; i <= steps; i++)
             {
-                float t = i / (float)steps;
-                if (!IsFree(new MapPoint(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t))) return false;
+                float t = i / (float)steps, x = a.X + (b.X - a.X) * t, y = a.Y + (b.Y - a.Y) * t;
+                if (!isOpen(new MapPoint(x, y)) || !isOpen(new MapPoint(x + sideX, y + sideY)) || !isOpen(new MapPoint(x - sideX, y - sideY))) return false;
             }
             return true;
         }
+    }
+
+    /// <summary>Une voiture à l'arrêt, que les marcheurs contournent.</summary>
+    public struct ParkedCar
+    {
+        public MapPoint Place;
+        public float Heading, Width, Length;
     }
 }

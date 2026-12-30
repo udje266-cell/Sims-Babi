@@ -1084,7 +1084,7 @@ def livery(car):
             d = np.hypot(near[:, 1] - p[1], near[:, other] - p[other])
             k = np.argsort(d)[:4]
             w = 1 / (d[k] + .02)
-            v[i, axis] = (near[k, axis] * w).sum() / w.sum() + sign * .008
+            v[i, axis] = (near[k, axis] * w).sum() / w.sum() + sign * .022
         car.add('caisse', paint, Skin(v, letters.n, letters.t), both=False)
 
     turned = lambda s, a: Skin(s.v @ a.T, s.n @ a.T, s.t)

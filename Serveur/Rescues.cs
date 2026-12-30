@@ -584,7 +584,7 @@ namespace SimsBabi.Server
             World world = worker.Account.World;
             if (world == null || !players.ContainsValue(worker)) return;
             DutyRecord record = RecordOf(worker);
-            int amount = Duty.Bonus / 10 * (9 + (Duty.Of(world.Job) == rescue.Duty ? GradeOf(worker) : 1));
+            int amount = Duty.Bonus / 10 * (9 + (Duty.Of(world.Job) == rescue.Duty ? worker.Account.World.JobLevel : 1));
             if (rescue.HasGameAmbulance) amount = amount * NoAmbulancePercent / 100;
             if (rescue.Client != null)
             {

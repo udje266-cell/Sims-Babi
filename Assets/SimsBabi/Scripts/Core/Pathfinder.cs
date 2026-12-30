@@ -9,7 +9,8 @@ namespace SimsBabi.Core
         /// Plus court trajet vers la plus proche des cases d'arrivée (parcours en largeur).
         /// Le résultat exclut la case de départ ; il est vide si on y est déjà, null si c'est inaccessible.
         /// </summary>
-        public static List<Cell> Find(HouseGrid grid, Cell start, ICollection<Cell> goals)
+        /// <param name="closed">Cases fermées pour ce trajet seulement, comme sous une voiture garée ; null s'il n'y en a pas.</param>
+        public static List<Cell> Find(HouseGrid grid, Cell start, ICollection<Cell> goals, HashSet<Cell> closed = null)
         {
             if (goals.Contains(start)) return new List<Cell>();
 
@@ -33,7 +34,7 @@ namespace SimsBabi.Core
                 foreach (Cell direction in HouseGrid.Directions)
                 {
                     Cell next = current + direction;
-                    if (!cameFrom.ContainsKey(next) && grid.CanStep(current, next) && Reach(current, next)) return Rebuild(cameFrom, start, next);
+                    if (!cameFrom.ContainsKey(next) && (closed == null || !closed.Contains(next)) && grid.CanStep(current, next) && Reach(current, next)) return Rebuild(cameFrom, start, next);
                 }
                 if (!grid.IsPassage(current)) continue;
                 foreach (Cell other in grid.LevelsFrom(current))

@@ -283,7 +283,7 @@ namespace SimsBabi.Game
             Section($"Contravention, {Ui.Money(Core.Online.Duty.FineAmount)}");
             Line(("Trop vite", Ui.Card, ActionKind.GiveFine, (int)OffenceKind.Speeding), ("Feu grillé", Ui.Card, ActionKind.GiveFine, (int)OffenceKind.RedLight));
             Line(("Chocs", Ui.Card, ActionKind.GiveFine, (int)OffenceKind.Shocks), ("Sans papiers", Ui.Card, ActionKind.GiveFine, (int)OffenceKind.NoPapers));
-            Ui.Label(panel, new Rect(26f, y, width - 52f, note), $"Sans vrai motif, elle est annulée et compte contre toi. Déjà {client.MyDuty.WrongFines} sur {Core.Online.Duty.MaxWrongFines} aujourd'hui.", Ui.Small, client.MyDuty.WrongFines > 0 ? Ui.Warning : Ui.Muted, TextAnchor.UpperLeft);
+            Ui.Label(panel, new Rect(26f, y, width - 52f, note), $"Sans vrai motif, elle est annulée et compte contre toi : {client.MyDuty.WrongFines} sur {Core.Online.Duty.MaxWrongFines}.", Ui.Small, client.MyDuty.WrongFines > 0 ? Ui.Warning : Ui.Muted, TextAnchor.UpperLeft);
             y += note;
             if (canFrisk && canEscort) Line(("Fouiller", Ui.Card, ActionKind.FriskPlayer, 0), ("Emmener", Ui.Accent, ActionKind.EscortPlayer, 0));
             else if (canFrisk) Line(("Fouiller", Ui.Card, ActionKind.FriskPlayer, 0));

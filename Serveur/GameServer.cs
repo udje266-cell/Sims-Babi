@@ -164,7 +164,6 @@ namespace SimsBabi.Server
 
         World LoadWorld(Account account)
         {
-            LoseGrades(account);
             account.World = World.Load(Abidjan.City, account.Life, NewSeed());
             // Seul le compte ouvre l'amour, jamais la partie enregistrée.
             if (MayLove(account)) account.World.Love.Open();
@@ -392,7 +391,7 @@ namespace SimsBabi.Server
             if (player.Instance == null || player.Car != null) return;
             player.Boarding = null;
             player.Walk.At(Now, out MapPoint position, out _);
-            MapPoint[] path = StreetMap.Of(player.District.Commune.Id).FindPath(position, target);
+            MapPoint[] path = StreetMap.Of(player.District.Commune.Id).FindPath(position, target, ParkedIn(player.Instance));
             if (path == null) return;
             player.Walk = new Walk(path, Now, SpeedOf(player));
             if (player.Seat != RemotePlayer.NoSeat || player.Doing != 0)

@@ -39,7 +39,8 @@ namespace SimsBabi.Game
         }
 
         /// <param name="center">Ce que regarde la caméra.</param>
-        public void Tick(long now, float hour, Vector3 center)
+        /// <param name="steps">Pour s'écarter de ceux que l'on croise.</param>
+        public void Tick(long now, float hour, Vector3 center, SideSteps steps)
         {
             if (commune == null) return;
             float share = Passers.ShareAt(commune, hour);
@@ -53,8 +54,9 @@ namespace SimsBabi.Game
                 bool isShown = citizen.IsOut && isNear, wasShown = citizen.Body.activeSelf;
                 if (wasShown != isShown) citizen.Body.SetActive(isShown);
                 if (!isShown) continue;
-                citizen.Body.transform.localPosition = place;
-                Quaternion facing = Quaternion.LookRotation(new Vector3(direction.X, 0f, direction.Y));
+                var way = new Vector3(direction.X, 0f, direction.Y);
+                citizen.Body.transform.localPosition = place + steps.Of(citizen.Body.transform, place, isWalking ? way : Vector3.zero, false, Time.deltaTime);
+                Quaternion facing = Quaternion.LookRotation(way);
                 citizen.Body.transform.localRotation = wasShown ? Quaternion.Slerp(citizen.Body.transform.localRotation, facing, 1f - Mathf.Exp(-6f * Time.deltaTime)) : facing;
                 citizen.Player.Play(isWalking ? "Walk" : "Idle", isWalking ? ModelSpeed : 1f);
                 citizen.Player.Tick(Time.deltaTime);

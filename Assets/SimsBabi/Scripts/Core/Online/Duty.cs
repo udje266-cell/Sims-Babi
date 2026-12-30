@@ -63,12 +63,12 @@ namespace SimsBabi.Core.Online
 
         public static readonly IReadOnlyList<Case> All = new[]
         {
-            Of("chaleur", "Tête qui tourne, peau très chaude", "Coup de chaleur", false, 0, "L'installer à l'ombre et le faire boire", "Le faire marcher", "Le couvrir"),
-            Of("faim", "Jambes molles, mains qui tremblent", "Il n'a rien mangé depuis longtemps", false, 1, "Le faire courir un peu", "Lui donner à boire et à manger", "Lui bander la main"),
-            Of("cheville", "Il ne pose plus le pied par terre", "Cheville foulée", false, 2, "Lui faire faire des pas", "Masser fort", "Mettre du froid et un bandage"),
+            Of("chaleur", "Tête qui tourne, peau très chaude", "Coup de chaleur", false, 0, "À l'ombre, avec de l'eau", "Une petite marche", "Une couverture"),
+            Of("faim", "Jambes molles, mains qui tremblent", "Rien mangé depuis longtemps", false, 1, "Une petite course", "Lui donner à boire et à manger", "Lui bander la main"),
+            Of("cheville", "Ne pose plus le pied par terre", "Cheville foulée", false, 2, "Lui faire faire des pas", "Masser fort", "Mettre du froid et un bandage"),
             Of("coupure", "Une main qui saigne un peu", "Petite coupure", false, 0, "Nettoyer et mettre un pansement", "Attendre que ça passe", "Mettre du froid"),
-            Of("bras", "Un bras gonflé qu'il tient contre lui", "Bras sans doute cassé", true, 1, "Tirer sur le bras", "Immobiliser le bras", "Masser le bras"),
-            Of("malaise", "Pâle, il répond lentement", "Malaise à surveiller", true, 2, "Le mettre debout", "Le laisser seul", "L'allonger et surveiller sa respiration"),
+            Of("bras", "Un bras gonflé, impossible à bouger", "Bras sans doute cassé", true, 1, "Tirer sur le bras", "Immobiliser le bras", "Masser le bras"),
+            Of("malaise", "Pâleur, réponses lentes", "Malaise à surveiller", true, 2, "Mettre debout", "Attendre un peu plus loin", "Allonger et surveiller la respiration"),
         };
 
         public static Case Find(string id)

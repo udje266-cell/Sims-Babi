@@ -69,6 +69,7 @@ namespace SimsBabi.Server
     /// <summary>Les voitures dans la rue. Le téléphone du conducteur envoie ses gestes, le serveur calcule la route.</summary>
     public sealed partial class GameServer
     {
+        const float ParkedSpeed = 0.1f;
         const float BoardMeters = 3f, StationMeters = 9f;
         const float MaxCredit = 40f, FirstCredit = 20f;
         const int SilentMilliseconds = 1000, HonkMilliseconds = 700, FineMilliseconds = 60000;
@@ -422,6 +423,16 @@ namespace SimsBabi.Server
             foreach (Npc npc in street.Npcs)
                 if (npc.Car == null) people.Add(PlaceOf(npc.Walk));
             return people;
+        }
+
+        /// <summary>Les voitures arrêtées d'une rue : à pied, on en fait le tour. Celles de la circulation repartent, elles ne comptent pas.</summary>
+        static List<ParkedCar> ParkedIn(Instance street)
+        {
+            var parked = new List<ParkedCar>();
+            foreach (Car car in street.Cars)
+                if (!car.IsTraffic && Math.Abs(car.State.Speed) < ParkedSpeed)
+                    parked.Add(new ParkedCar { Place = car.State.Place, Heading = car.State.Heading, Width = car.Model.HalfWidth * 2f, Length = car.Model.HalfLength * 2f });
+            return parked;
         }
 
         MapPoint PlaceOf(Walk walk)

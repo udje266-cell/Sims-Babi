@@ -221,10 +221,10 @@ namespace SimsBabi.Server
         {
             record.WrongFines = 0;
             record.SuspendedUntil = player.Account.World.Clock.Day + Duty.SuspendedDays;
-            bool losesGrade = ++record.Suspensions % SuspensionsPerGrade == 0 && GradeOf(player) > 1;
-            if (losesGrade) record.LostGrades++;
+            bool losesGrade = ++record.Suspensions % SuspensionsPerGrade == 0 && player.Account.World.JobLevel > 1;
+            if (losesGrade) player.Account.World.LoseGrade();
             EndDuty(player, $"Trop de contraventions sans motif : tu es suspendu {Days(Duty.SuspendedDays)} de jeu."
-                + (losesGrade ? " Tu perds aussi un échelon : ton salaire baissera à ta prochaine connexion." : ""));
+                + (losesGrade ? " Tu perds aussi un échelon : ton salaire baisse." : ""));
             Save(player.Account);
         }
 

@@ -87,7 +87,7 @@ namespace SimsBabi.Core.Online
                     if (distance < ShortestPath || distance > LongestPath) continue;
                     List<Cell> cells = Pathfinder.Find(ground, CellOf(from), new[] { CellOf(to) });
                     if (cells == null || cells.Count < ShortestPath || cells.Count > LongestPath) continue;
-                    passers.Add(new Passer(Straighten(ground, CellOf(from), cells), dice.Next(200000), 4000 + dice.Next(14000)) { Seed = dice.Next(), Rank = i / (float)commune.Crowd });
+                    passers.Add(new Passer(StreetMap.Straighten(p => ground.IsFree(CellOf(p)), CenterOf(CellOf(from)), cells).ToArray(), dice.Next(200000), 4000 + dice.Next(14000)) { Seed = dice.Next(), Rank = i / (float)commune.Crowd });
                     break;
                 }
             return passers;
@@ -95,31 +95,6 @@ namespace SimsBabi.Core.Online
 
         static Cell CellOf(MapPoint p) => new Cell((int)Math.Floor(p.X), (int)Math.Floor(p.Y));
 
-        /// <summary>Ne garde que les vrais virages.</summary>
-        static MapPoint[] Straighten(HouseGrid ground, Cell start, List<Cell> cells)
-        {
-            var points = new List<MapPoint> { CenterOf(start) };
-            Cell previous = start;
-            foreach (Cell cell in cells)
-            {
-                if (!IsClear(ground, points[points.Count - 1], CenterOf(cell))) points.Add(CenterOf(previous));
-                previous = cell;
-            }
-            points.Add(CenterOf(previous));
-            return points.ToArray();
-        }
-
         static MapPoint CenterOf(Cell cell) => new MapPoint(cell.X + 0.5f, cell.Y + 0.5f);
-
-        static bool IsClear(HouseGrid ground, MapPoint a, MapPoint b)
-        {
-            int steps = Math.Max(1, (int)(StreetMap.Distance(a, b) / 0.05f));
-            for (int i = 1; i <= steps; i++)
-            {
-                float t = i / (float)steps;
-                if (!ground.IsFree(CellOf(new MapPoint(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t)))) return false;
-            }
-            return true;
-        }
     }
 }

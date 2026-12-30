@@ -20,8 +20,6 @@ namespace SimsBabi.Server
         public int SuspendedUntil { get; set; }
         public int Suspensions { get; set; }
 
-        /// <summary>Échelons perdus, retirés de sa partie quand elle s'ouvre de nouveau.</summary>
-        public int LostGrades { get; set; }
     }
 
     /// <summary>
@@ -87,21 +85,6 @@ namespace SimsBabi.Server
         }
 
         static int SuspendedDaysOf(Player player) => Duty.Of(player.Account.World.Job) == DutyKind.Police ? Math.Max(0, RecordOf(player).SuspendedUntil - player.Account.World.Clock.Day) : 0;
-
-        /// <summary>Son échelon, moins ceux qu'il vient de perdre.</summary>
-        static int GradeOf(Player player)
-        {
-            World world = player.Account.World;
-            return Math.Max(1, world.JobLevel - (world.Job != null && world.Job.IsPolice ? player.Account.Duty.LostGrades : 0));
-        }
-
-        /// <summary>Avant d'ouvrir une partie : les échelons perdus en sont retirés, une seule fois.</summary>
-        static void LoseGrades(Account account)
-        {
-            if (account.Duty.LostGrades == 0) return;
-            if (account.Life.jobId == Job.PoliceId) account.Life.jobLevel = Math.Max(1, account.Life.jobLevel - account.Duty.LostGrades);
-            account.Duty.LostGrades = 0;
-        }
 
         // ---------------------------------------------------------------- Prendre et finir son service
 

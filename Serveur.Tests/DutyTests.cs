@@ -743,7 +743,7 @@ namespace SimsBabi.Server.Tests
             Do(koffi, ActionKind.SetDuty, "", 1);
             Assert.That(koffi.Player.OnDuty, Is.EqualTo(DutyKind.Police), LastNotice(koffi));
             Abuse();
-            Assert.That(koffi.Player.Account.Duty.LostGrades, Is.EqualTo(1));
+            Assert.That(koffi.World.JobLevel, Is.EqualTo(2), "tout de suite");
             Quit(koffi);
             Pass(1);
             koffi = Join("Koffi", koffi.Token);

@@ -20,6 +20,20 @@ namespace SimsBabi.Core.Online
         }
     }
 
+    /// <summary>Une partie pleine d'un objet ouvert, vue depuis son milieu : un poteau, un banc, une cabine.</summary>
+    public readonly struct PropPart
+    {
+        public readonly float X, Y, Width, Depth;
+
+        public PropPart(float x, float y, float width, float depth)
+        {
+            X = x;
+            Y = y;
+            Width = width;
+            Depth = depth;
+        }
+    }
+
     /// <summary>Tailles des objets de rue. Le téléphone les dessine à ces dimensions, le serveur bloque le passage.</summary>
     public static class StreetModels
     {
@@ -29,6 +43,24 @@ namespace SimsBabi.Core.Online
           "marche_vivres", "marche_epices", "marche_viande", "marche_poisson", "marche_pagnes", "marche_ustensiles", "marche_beaute", "marche_perles", "marche_masques" };
 
         static readonly Dictionary<string, PropSize> Sizes = new Dictionary<string, PropSize>();
+
+        /// <summary>Ce qui gêne sous un toit ouvert, relevé sur les modèles entre le genou et l'épaule.</summary>
+        static readonly Dictionary<string, PropPart[]> Parts = new Dictionary<string, PropPart[]>
+        {
+            ["maquis"] = new[] { new PropPart(0f, 2.9f, 10f, 1.2f), new PropPart(-2.5f, 2f, 3.6f, 1f), new PropPart(-4.8f, -3.1f, 0.3f, 0.3f), new PropPart(0f, -3.1f, 0.3f, 0.3f), new PropPart(4.8f, -3.1f, 0.3f, 0.3f) },
+            ["quai_gare"] = new[] { new PropPart(-4f, 0.9f, 2.8f, 1.2f), new PropPart(0.1f, 0.9f, 2.8f, 1.2f), new PropPart(3.9f, 0.9f, 2.8f, 1.2f), new PropPart(-6.1f, 1.6f, 0.3f, 0.3f), new PropPart(6.1f, 1.6f, 0.3f, 0.3f) },
+            ["peage"] = new[] { new PropPart(-12f, 0.2f, 1.5f, 2f), new PropPart(-7.1f, 0.2f, 1.3f, 2f), new PropPart(-2.4f, 0.2f, 1.3f, 2f), new PropPart(2.4f, 0.2f, 1.3f, 2f), new PropPart(7.1f, 0.2f, 1.5f, 2f), new PropPart(12f, 0.2f, 1.5f, 2f) },
+            // Les plantes et les sacs posés derrière le muret.
+            ["muret"] = new[] { new PropPart(0f, 0.45f, 10f, 0.6f) },
+            ["parking_24"] = new[] { new PropPart(11.75f, -3.6f, 0.5f, 0.3f) },
+            ["portique"] = new[] { new PropPart(-4.8f, 0f, 0.5f, 0.5f), new PropPart(4.8f, 0f, 0.5f, 0.5f) },
+            ["marche_quartier"] = new[] { new PropPart(-9.6f, 0f, 0.3f, 6.5f), new PropPart(9.6f, 0f, 0.3f, 6.5f), new PropPart(-9.4f, -5.3f, 0.6f, 0.7f), new PropPart(-3.2f, -5.3f, 0.6f, 0.7f), new PropPart(3.2f, -5.3f, 0.6f, 0.7f),
+                new PropPart(9.4f, -5.3f, 0.6f, 0.7f), new PropPart(-9.4f, 5.3f, 0.6f, 0.7f), new PropPart(-3.2f, 5.3f, 0.6f, 0.7f), new PropPart(3.2f, 5.3f, 0.6f, 0.7f), new PropPart(9.4f, 5.3f, 0.6f, 0.7f) },
+            ["passerelle"] = new[] { new PropPart(13f, 8.6f, 2.5f, 2.8f), new PropPart(-13f, -8.6f, 2.5f, 2.8f), new PropPart(12.9f, 0f, 1.6f, 1.9f), new PropPart(-12.6f, 0f, 1.5f, 1.9f), new PropPart(13f, 5.5f, 1.8f, 0.8f), new PropPart(-12.9f, -5.5f, 1.8f, 0.6f) },
+            ["apatam"] = new[] { new PropPart(0f, 0f, 1.5f, 1.6f), new PropPart(-2.1f, 0f, 0.8f, 0.9f), new PropPart(2.1f, 0f, 0.8f, 0.9f), new PropPart(-1.1f, 1.9f, 1f, 0.8f), new PropPart(1.1f, 1.9f, 0.8f, 0.8f),
+                new PropPart(-1.1f, -1.9f, 1f, 0.8f), new PropPart(1.1f, -1.9f, 0.8f, 0.8f), new PropPart(-3.1f, 1.2f, 0.3f, 0.3f), new PropPart(3.1f, 1.2f, 0.3f, 0.3f), new PropPart(-3.1f, -1.2f, 0.3f, 0.3f), new PropPart(3.1f, -1.2f, 0.3f, 0.3f) }
+        };
+        static readonly PropPart[] NoParts = new PropPart[0];
 
         static StreetModels()
         {
@@ -296,5 +328,8 @@ namespace SimsBabi.Core.Online
         static void Wall(string model) => Sizes.Add(model, new PropSize(4f, 0.3f, 3.6f, 4f, 1f));
 
         public static PropSize SizeOf(string model) => Sizes[model];
+
+        /// <summary>Les parties pleines d'un objet que l'on traverse par ailleurs ; vide pour les autres.</summary>
+        public static PropPart[] PartsOf(string model) => model != null && Parts.TryGetValue(model, out PropPart[] parts) ? parts : NoParts;
     }
 }

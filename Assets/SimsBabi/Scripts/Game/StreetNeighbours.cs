@@ -33,7 +33,8 @@ namespace SimsBabi.Game
 
         /// <param name="talking">Celui à qui le joueur parle : il s'arrête et se tourne vers lui.</param>
         /// <param name="center">Ce que regarde la caméra, donc le joueur.</param>
-        public void Tick(Neighbour talking, Vector3 center)
+        /// <param name="steps">Pour s'écarter de ceux que l'on croise.</param>
+        public void Tick(Neighbour talking, Vector3 center, SideSteps steps)
         {
             World world = client.World;
             if (world == null || world.StreetId != communeId) return;
@@ -43,6 +44,7 @@ namespace SimsBabi.Game
                 figures.TryGetValue(neighbour, out Figure figure);
                 bool wasShown = figure != null && figure.Body.activeSelf;
                 var place = new Vector3(position.X, 0f, position.Y);
+                if (wasShown && isOut) place += steps.Of(figure.Body.transform, place, isWalking ? new Vector3(direction.X, 0f, direction.Y) : Vector3.zero, neighbour == talking, Time.deltaTime);
                 if (!isOut)
                 {
                     if (wasShown && ((figure.Body.transform.localPosition - center).magnitude > Sudden && neighbour != talking)) figure.Body.SetActive(false);
