@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 48;
+        public const int Version = 49;
         /// <summary>Code public d'un joueur : six signes sans voyelle ni signe qui se confond avec un autre, écrits « BABI-7K3M9Q ».</summary>
         public const string CodePrefix = "BABI-", CodeSigns = "23456789BCDFGHJKMNPQRSTVWXZ";
         public const int CodeLength = 6;
@@ -408,6 +408,30 @@ namespace SimsBabi.Core.Online
         SetTax, OrderWork,
         /// <summary>Habitant : demande le départ du maire de sa commune.</summary>
         VoteRecall,
+        /// <summary>UrImmobilier. Demande mes biens (réponse Properties), puis les annonces des joueurs d'une commune (Text = commune, réponse Market).</summary>
+        AskProperties, AskMarket,
+        /// <summary>Achète un terrain à la ville (Text = commune, Value = taille en mètres carrés).</summary>
+        BuyParcel,
+        /// <summary>À l'accueil de la mairie de la commune du terrain : permis de construire (Text = « bien|BuildingKind.Id », Value = finition).</summary>
+        AskPermit,
+        /// <summary>Text = bien, pour toute la suite. Paie l'étape suivante ; vend à l'agence.</summary>
+        BuildProperty, SellProperty,
+        /// <summary>Le propose aux joueurs (Value = prix, 0 = retire l'annonce), puis achète celui d'un joueur (Value = prix lu : refusé s'il a changé).</summary>
+        OfferProperty, BuyProperty,
+        /// <summary>Loyer ou prix d'une nuit (Value, 0 = ne plus louer), puis caution en mois.</summary>
+        SetAsk, SetDeposit,
+        /// <summary>Loue un logement libre d'un joueur (Value = loyer lu), puis donne son congé quand on est locataire.</summary>
+        RentUnit, LeaveUnit,
+        /// <summary>Propriétaire : fin de bail d'un logement (Value = son rang), un mois de jeu plus tard.</summary>
+        EndLease,
+        /// <summary>Remet le bien en état, puis retire ses loyers sur La Vague.</summary>
+        RepairProperty, CollectRent,
+        /// <summary>Habite sa propre maison.</summary>
+        LiveInProperty,
+        /// <summary>Hôtel : équipement suivant, puis nombre d'employés (Value).</summary>
+        UpgradeHotel, SetHotelStaff,
+        /// <summary>Client : dort dans l'hôtel d'un joueur (Text = « bien|prix lu », Value = nuits), puis le note de 1 à 5 (Text = bien).</summary>
+        BookHotel, RateHotel,
     }
 
     /// <summary>Un geste du corps. Les gestes tendres demandent l'accord de l'autre ; tous les autres sont libres.</summary>
@@ -472,7 +496,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Son poste, quand il travaille sur place (ShiftState).</summary>
         Shift,
         /// <summary>L'état d'une mairie (CivicView), puis les travaux visibles dans la rue où l'on est (Number = CivicWork.Bit additionnés).</summary>
-        Civic, Works }
+        Civic, Works,
+        /// <summary>Mes biens (PropertyBook), puis les annonces d'une commune : son identifiant, leur nombre, puis chaque Listing.</summary>
+        Properties, Market }
 
     public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 
@@ -952,6 +978,8 @@ namespace SimsBabi.Core.Online
             if (facade.Id.Length == 0) return this;
             Add(facade.BusinessId);
             if (facade.IsBusiness) return Add(facade.Name);
+            Add(facade.BuildingId);
+            if (facade.IsBuilding) return Add((byte)facade.Stage).Add(facade.Look).Add(facade.Name);
             Add((byte)facade.Stage).Add(facade.Look).Add((byte)facade.Pool);
             HouseGrid house = facade.House;
             Add(facade.Name).Add((byte)house.Width).Add((byte)house.Height).Add((byte)house.HighestLevel).Add(house.Roof).Add(house.Floors.Count);
@@ -1399,6 +1427,14 @@ namespace SimsBabi.Core.Online
             facade.BusinessId = Text();
             if (!facade.IsBusiness)
             {
+                facade.BuildingId = Text();
+                if (facade.IsBuilding)
+                {
+                    facade.Stage = (BuildStage)Byte();
+                    facade.Look = Byte();
+                    facade.Name = Text();
+                    return facade;
+                }
                 facade.Stage = (BuildStage)Byte();
                 facade.Look = Byte();
                 facade.Pool = (HomeParts)Byte();

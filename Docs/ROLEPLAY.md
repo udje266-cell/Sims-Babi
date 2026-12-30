@@ -135,9 +135,9 @@ Règles choisies en les écrivant, que le créateur peut changer :
 
 Refus testés dans `Serveur.Tests/DutyTests.cs` et `Serveur.Tests/TownTests.cs`.
 
-## Fait : étapes 5 et 6, à valider
+## Fait : étapes 5 et 6, validées le 30 décembre 2026
 
-Chiffres proposés, que le créateur peut changer. Ils sont dans `Core/Online/Duty.cs` et `Core/Online/Civic.cs`.
+Chiffres que le créateur peut changer. Ils sont dans `Core/Online/Duty.cs` et `Core/Online/Civic.cs`.
 
 **Mécanicien** (`Serveur/Breakdowns.cs`). Le conducteur appelle quand sa voiture a au moins 40 points d'usure ou plus d'essence. Le mécanicien trouve la panne d'après ce qu'il voit : 1 000 F le point réparé, 40 % pour lui. Un moteur cassé part sur la dépanneuse jusqu'au garage. Il peut aussi proposer une peinture à 22 000 F, dont 5 000 F pour lui. Sans joueur en service, le jeu envoie quelqu'un après 20 secondes.
 
@@ -151,7 +151,7 @@ Chiffres proposés, que le créateur peut changer. Ils sont dans `Core/Online/Du
 - Taxe sur le bénéfice des commerces, de 2 à 10 %, changée une fois par jour au plus. La ville ajoute 100 000 F par jour.
 - Travaux de 7 jours : lampadaires 600 000 F, propreté 400 000 F, marché 800 000 F (5 % de moins au maquis), plantations 500 000 F. Lampes et fleurs se voient dans la rue.
 - L'argent de la commune ne va jamais à un joueur, et chacun peut lire le budget.
-- Un maire absent 5 jours perd sa place : le maire du jeu la prend, à la place de l'adjoint prévu au plan. Les habitants peuvent demander son départ : cinq demandes au moins, et la moitié des votants de la dernière élection.
+- Un maire absent 5 jours perd sa place : le suivant de l'élection la prend, ou le maire du jeu s'il n'y en a pas. Même chose s'il déménage ou va en prison. Après un départ demandé par les habitants, c'est toujours le maire du jeu, pour que les battus n'y aient pas intérêt. Les habitants peuvent demander son départ : cinq demandes au moins, et la moitié des votants de la dernière élection.
 
 La taxe d'une journée est d'abord écrite dans le compte du patron, puis reçue par la mairie sous un numéro : une panne ne la perd pas et ne la double pas.
 

@@ -146,7 +146,7 @@ namespace SimsBabi.Server
             hall.Recallers.Add(player.Account.Id);
             if (hall.Recallers.Count >= RecallNeeded(hall))
             {
-                Dismiss(communeId, hall, "les habitants ont demandé ton départ");
+                Dismiss(communeId, hall, "les habitants ont demandé ton départ", true);
                 player.Notify("Les habitants sont assez nombreux : le maire s'en va.");
                 return "";
             }

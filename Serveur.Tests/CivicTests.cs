@@ -998,6 +998,38 @@ namespace SimsBabi.Server.Tests
             }
         }
 
+        /// <summary>Aya est élue devant Koffi, puis ne revient plus : Koffi prend la place, sauf s'il a déménagé, et pas après un départ demandé par les habitants.</summary>
+        [TestCase("absence")]
+        [TestCase("déménagement")]
+        [TestCase("renvoi")]
+        public void Mayor_WhoLeaves_IsReplacedByTheNextOne(string how)
+        {
+            Phone aya = Citizen("Aya", 5000000), koffi = Citizen("Koffi", 5000000);
+            Phone[] others = Citizens(5), all = others.Append(aya).Append(koffi).ToArray();
+            SkipTo(EntryDay, all);
+            Run(aya);
+            Run(koffi);
+            SkipTo(VoteDay, all);
+            for (int i = 0; i < 5; i++) Vote(others[i], i < 3 ? aya : koffi);
+            SkipTo(FirstOfMay.AddHours(1), all);
+            Assert.That(Look(koffi).MayorId, Is.EqualTo(aya.Id));
+            if (how == "renvoi") foreach (Phone phone in others) Do(phone, ActionKind.VoteRecall);
+            else
+            {
+                Quit(aya);
+                if (how == "déménagement") Do(koffi, ActionKind.MoveHome, "abobo", (int)HousingType.Studio);
+                SkipTo(FirstOfMay.AddDays(5.2), all);
+            }
+            Assert.That(Look(others[0]).MayorId, Is.EqualTo(how == "absence" ? koffi.Id : ""));
+            if (how != "absence") return;
+            Assert.That(Notices(koffi, "c'est toi le maire"), Is.EqualTo(1));
+            Wait(6);
+            Restart(others[0]);
+            Assert.That(Look(others[0]).MayorId, Is.EqualTo(koffi.Id), "écrit avant d'être annoncé");
+            SkipTo(FirstOfMay.AddDays(10.5), others[0]);
+            Assert.That(Look(others[0]).MayorId, Is.Empty, "Aya est déjà partie une fois : elle ne revient pas");
+        }
+
         [Test]
         public void Mayor_IsNotAway_WhileTheServerIsStopped()
         {

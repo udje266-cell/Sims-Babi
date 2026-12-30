@@ -227,6 +227,9 @@ namespace SimsBabi.Core
         /// <summary>Adresse du logement et du terrain dans une cité ou un quartier (Lot.Id), ou vide.</summary>
         public string homeLot = "", siteLot = "";
         public double stayUntil;
+
+        /// <summary>Le bien d'un joueur où l'on habite (Property.Id), comme locataire ou comme propriétaire ; puis l'hôtel d'un joueur où l'on dort. Vides sinon.</summary>
+        public string homeProperty = "", stayProperty = "";
         /// <summary>Terrain et chantier (voir Land).</summary>
         public string siteCommuneId = "";
         public int siteHousing, siteStage;

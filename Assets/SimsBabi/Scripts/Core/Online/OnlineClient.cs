@@ -376,6 +376,12 @@ namespace SimsBabi.Core.Online
         public byte StreetWorks { get; private set; }
         public HelpStatus MyHelp { get; private set; } = new HelpStatus();
 
+        /// <summary>Mes biens et mon bail, puis les dernières annonces reçues et leur commune ; RealtyVersion change à chaque fois.</summary>
+        public PropertyBook MyProperties { get; private set; } = new PropertyBook();
+        public List<Listing> Market { get; private set; } = new List<Listing>();
+        public string MarketCommuneId { get; private set; } = "";
+        public int RealtyVersion { get; private set; }
+
         /// <summary>Un geste tendre dans la maison où l'on se trouve, entre son habitant et ce voisin.</summary>
         public event Action<Neighbour, Gesture> TenderShown;
 
@@ -761,6 +767,17 @@ namespace SimsBabi.Core.Online
                     break;
                 case ServerMessage.Works:
                     StreetWorks = packet.Byte();
+                    break;
+                case ServerMessage.Properties:
+                    MyProperties = PropertyBook.Read(packet);
+                    RealtyVersion++;
+                    break;
+                case ServerMessage.Market:
+                    MarketCommuneId = packet.Text();
+                    var listings = new List<Listing>();
+                    for (int left = packet.Byte(); left > 0; left--) listings.Add(Listing.Read(packet));
+                    Market = listings;
+                    RealtyVersion++;
                     break;
                 case ServerMessage.Help:
                     MyHelp = HelpStatus.Read(packet);

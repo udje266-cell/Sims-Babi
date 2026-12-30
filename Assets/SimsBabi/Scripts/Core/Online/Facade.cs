@@ -14,6 +14,10 @@ namespace SimsBabi.Core.Online
         public string BusinessId = "";
         public bool IsBusiness => BusinessId.Length > 0;
 
+        /// <summary>L'immeuble ou l'hôtel d'un joueur (BuildingKind), ou vide. Il n'a pas de plan ; Look est alors sa finition.</summary>
+        public string BuildingId = "";
+        public bool IsBuilding => BuildingId.Length > 0;
+
         /// <summary>Avancement du chantier ; Finished pour une maison habitée.</summary>
         public BuildStage Stage = BuildStage.Finished;
 

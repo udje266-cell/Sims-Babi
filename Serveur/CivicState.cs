@@ -37,6 +37,8 @@ namespace SimsBabi.Server
         public string[] Promises { get; set; } = Array.Empty<string>();
         public DateTime At { get; set; }
         public int Votes { get; set; }
+        /// <summary>Il a été maire pendant ce mandat et il est parti : il ne revient pas avant la prochaine élection.</summary>
+        public bool HasLeft { get; set; }
     }
 
     /// <summary>Une caution à rendre ou à garder, notée avant de toucher au compte : la refaire deux fois ne change rien.</summary>
@@ -225,12 +227,30 @@ namespace SimsBabi.Server
             return Town == Town.Main && account.Life != null && account.Life.jailUntil > SharedTime.At(utcNow()) && account.Life.recordUntilDay > Today;
         }
 
-        void Dismiss(string communeId, TownHall hall, string reason)
+        void Dismiss(string communeId, TownHall hall, string reason, bool isRecalled = false)
         {
-            Account mayor = store.Find(hall.MayorId);
-            SeatStandIn(communeId, hall);
+            Account mayor = store.Find(hall.MayorId), next = Succeed(communeId, hall, isRecalled);
             SaveCivic();
             if (mayor != null) TellSafely(mayor, $"Tu n'es plus maire de {CommuneName(communeId)} : {reason}.");
+            if (next != null) TellSafely(next, $"Le maire de {CommuneName(communeId)} est parti. Tu étais le suivant à l'élection : c'est toi le maire.");
+        }
+
+        /// <summary>
+        /// Le suivant de l'élection prend la place, sinon le maire du jeu. Renvoie le nouveau maire, ou null.
+        /// Après un départ demandé par les habitants, c'est toujours le maire du jeu : sinon, les battus auraient intérêt à le demander.
+        /// </summary>
+        Account Succeed(string communeId, TownHall hall, bool isRecalled)
+        {
+            foreach (Runner runner in hall.Results.Where(runner => runner.Id == hall.MayorId)) runner.HasLeft = true;
+            Runner best = isRecalled ? null : hall.Results.Where(runner => !runner.HasLeft && runner.Votes > 0 && store.Find(runner.Id) is { } account && account.HomeCommune == communeId && !IsJailedWithRecord(account))
+                .OrderByDescending(runner => runner.Votes).ThenBy(runner => runner.At).FirstOrDefault();
+            SeatStandIn(communeId, hall);
+            if (best == null) return null;
+            hall.MayorId = best.Id;
+            hall.MayorName = best.Name;
+            hall.MayorLook = best.Look;
+            hall.MayorSeen = utcNow();
+            return store.Find(best.Id);
         }
 
         /// <summary>Un disque en panne ne doit pas arrêter les élections pour un message.</summary>
@@ -360,7 +380,8 @@ namespace SimsBabi.Server
             foreach (KeyValuePair<string, TownHall> hall in CivicNow.Halls)
             {
                 hall.Value.Race.RemoveAll(runner => runner.Id == account.Id);
-                if (hall.Value.MayorId == account.Id) SeatStandIn(hall.Key, hall.Value);
+                foreach (Runner runner in hall.Value.Results.Where(runner => runner.Id == account.Id)) runner.HasLeft = true;
+                if (hall.Value.MayorId == account.Id) Succeed(hall.Key, hall.Value, false);
             }
             if (account.Stake != null)
             {
