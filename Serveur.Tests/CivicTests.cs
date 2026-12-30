@@ -422,7 +422,8 @@ namespace SimsBabi.Server.Tests
                 {
                     SkipTo(VoteDay, all);
                     foreach (Phone phone in all) Vote(phone, scene == "battu" ? others[0] : aya);
-                    MoveClock(FirstOfMay, all);
+                    // Une heure après : à minuit pile, le loyer du mois se mêlerait aux comptes.
+                    MoveClock(FirstOfMay.AddHours(1), all);
                 }
                 Assert.That(aya.Player.Account.Stake != null, Is.EqualTo(scene != "candidature"));
                 int number = aya.Actions + 1;
@@ -794,7 +795,7 @@ namespace SimsBabi.Server.Tests
             if (!isOnline) Assert.That(Join("", koffi.Token).Player, Is.Not.Null);
             Wait(1);
             Business wash = server.FindByToken(koffi.Token).World.Businesses.Find("lavage");
-            int days = 3 - wash.stock;
+            int days = Business.StockGiven - wash.stock;
             Assert.That(days, Is.EqualTo(2));
             // Le patron touche 95 % du bénéfice affiché à 5 %, la commune 10 %.
             double due = wash.totalProfit / 0.95 * 0.10;

@@ -17,7 +17,7 @@ namespace SimsBabi.Core
         const int WaterBill = 4000;
         const int PowerBaseBill = 4000;
         const int PowerBillPerDevice = 2500;
-        const int WorkDaysPerRaise = 10;
+        const int WorkDaysPerRaise = 70;
         const float GuestArrives = 18f, GuestLeaves = 20.5f;
         const double InvitedMinutes = 150;
         const float TableSocialPerHour = 60f, TableFunPerHour = 25f, SharedGestureSocial = 8f;
@@ -294,7 +294,9 @@ namespace SimsBabi.Core
                 Love.NewDay(isOnline);
                 Family.NewDay(isOnline);
                 if (Garden.Crop != null && !Owns(Garden.FurnitureId)) Garden.Clear();
-                if (Clock.DayOfWeek == 0) CloseMonth();
+                // Le salaire d'abord : il aide à payer le loyer du même jour.
+                if (Clock.IsPayday) ReceiveSalary();
+                if (Clock.DayOfMonth == 0) CloseMonth();
                 if (UnpaidMonths > 0) Inspire("factures");
             }
             if (isOnline) Quarter.TellAbsence();
@@ -669,15 +671,17 @@ namespace SimsBabi.Core
             }
         }
 
+        void ReceiveSalary()
+        {
+            if (unpaidPay == 0) return;
+            int pay = unpaidPay;
+            unpaidPay = 0;
+            ReceivePay(pay);
+            Notify($"Salaire reçu : {pay} F");
+        }
+
         void CloseMonth()
         {
-            if (unpaidPay > 0)
-            {
-                ReceivePay(unpaidPay);
-                Notify($"Salaire reçu : {unpaidPay} F");
-                unpaidPay = 0;
-            }
-
             int due = Rent + UtilityBill + Debt;
             // En l'absence du joueur, la dette s'arrête à la limite : l'expulsion attend son retour.
             if (!isOnline && UnpaidMonths >= MaxUnpaidMonths) due = Debt;
@@ -850,7 +854,8 @@ namespace SimsBabi.Core
         }
 
         public float CommuteMinutes => City.CommuteMinutes(Commune.Id, Job.CommuneId);
-        public int CommuteCost => 2 * City.Fare(Commune.Id, Job.CommuneId);
+        // Un mois de jeu compte trois fois plus de journées de travail qu'un vrai : l'aller-retour coûte trois fois moins, pour que le mois revienne au même.
+        public int CommuteCost => (2 * City.Fare(Commune.Id, Job.CommuneId) / 3 + 49) / 50 * 50;
 
         const int SkillPerWorkDay = 25;
 
@@ -902,7 +907,7 @@ namespace SimsBabi.Core
         internal void OnWorkDayDone()
         {
             if (Job == null) return;
-            int pay = PayFor(Job, JobLevel) / Job.WorkDaysPerMonth, bonus = pay / 100 * workBonus;
+            int pay = (int)((long)PayFor(Job, JobLevel) * GameClock.DaysPerWeek / (GameClock.DaysPerMonth * Job.WorkDaysPerWeek)), bonus = pay * workBonus / 100;
             workBonus = 0;
             pay += bonus;
             if (Job.IsIllegal) EarnDirty(pay);

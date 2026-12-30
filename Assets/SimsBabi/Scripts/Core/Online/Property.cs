@@ -56,7 +56,7 @@ namespace SimsBabi.Core.Online
         public static readonly int[] Sizes = { 200, 400, 600, 1000 };
 
         /// <summary>Un mois des biens dure quatre jours réels (décidé par le créateur) ; loyers et salaires y tombent par petites parts, une par jour réel. En jours de jeu.</summary>
-        public const int DaysPerMonth = 96, DaysPerPaidDay = 24;
+        public const int DaysPerMonth = GameClock.DaysPerMonth, DaysPerPaidDay = GameClock.DaysPerPayday;
 
         /// <summary>Jours de jeu entre deux arrivées possibles d'un habitant du jeu dans un même bien.</summary>
         public const int DaysPerArrival = 2;

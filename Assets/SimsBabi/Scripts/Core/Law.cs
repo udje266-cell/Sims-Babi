@@ -26,7 +26,7 @@ namespace SimsBabi.Core
         const int SentencePerStar = 10, MaxSentence = 60;
         const int FirstFine = 25000, MaxFine = 200000, MaxDoublings = 4;
         const int BailPerMinute = 6000;
-        const int RecordDays = 3 * GameClock.DaysPerMonth;
+        const int RecordDays = 3 * GameClock.DaysPerWeek;
         /// <summary>Un travail retire une minute de peine, au plus une fois par demi-heure de jeu. Le reste revient plus vite.</summary>
         const double WorkshopPause = 30.0, LeisurePause = 8.0;
         const double SolvedChance = 0.45;

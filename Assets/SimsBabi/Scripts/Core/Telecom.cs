@@ -80,7 +80,7 @@ namespace SimsBabi.Core
         }
     }
 
-    /// <summary>Forfait vendu par un opérateur. Un mois de jeu dure sept jours, donc l'offre du milieu en couvre trois.</summary>
+    /// <summary>Forfait vendu par un opérateur. Un mois de jeu dure quatre jours réels.</summary>
     public sealed class Plan
     {
         public string Id, Name;
@@ -91,6 +91,8 @@ namespace SimsBabi.Core
         public string Length => Days == 1 ? "1 jour" : Days == GameClock.DaysPerMonth ? "1 mois" : $"{Days} jours";
 
         // Pour chaque durée : jours, prix de base et volume par rapport à une journée.
+        // Les forfaits du mois gardent leur ancien nom, pour ceux qui en ont déjà un.
+        const int OldMonth = 7;
         static readonly int[][] Lengths = { new[] { 1, 200, 1 }, new[] { 3, 500, 3 }, new[] { GameClock.DaysPerMonth, 1000, 8 } };
 
         public static readonly IReadOnlyList<Plan> All = Build();
@@ -114,7 +116,7 @@ namespace SimsBabi.Core
             int volume = length[2] * seller.PlanVolume;
             return new Plan
             {
-                Id = $"{seller.Id}-{id}-{length[0]}", Name = name, Operator = seller, Days = length[0],
+                Id = $"{seller.Id}-{id}-{(length[0] == GameClock.DaysPerMonth ? OldMonth : length[0])}", Name = name, Operator = seller, Days = length[0],
                 Price = Round(length[1] * price / 100 * seller.PlanPrice / 100),
                 Messages = messages * volume / 100, Minutes = minutes * volume / 100, Megabytes = megabytes * volume / 100
             };

@@ -322,7 +322,10 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void Share_LowersTheBill_ButNeverPaysItAll()
         {
-            World alone = Home(), world = With(Fatou);
+            const double lastDay = (GameClock.DaysPerMonth - 1) * Day + 600;
+            World alone = Home(minutes: lastDay), world = Home(minutes: lastDay);
+            world.Household.MoveIn(Fatou);
+            world.Tick(1f);
             Housemate mate = world.Household.Find(Fatou);
             int share = world.Household.ShareOf(mate);
             Assert.Greater(share, 0);
@@ -331,12 +334,12 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual(alone.UtilityBill + Household.BillPerHousemate, world.UtilityBill);
             Assert.Less(world.MonthlyCharges, alone.MonthlyCharges);
 
-            // Installée la veille de la fin du mois : elle ne paie qu'un septième.
+            // Installée la veille de la fin du mois : elle ne paie qu'une journée.
             int due = world.Rent + world.UtilityBill, before = world.Funds;
             world.Household.LoadFrom(world.Save());
             Assert.AreEqual(0, world.Household.Collect(false), "le jour même, rien");
             Pass(world, 0.7);
-            Assert.AreEqual(8, world.Clock.Day);
+            Assert.AreEqual(GameClock.DaysPerMonth + 1, world.Clock.Day);
             int paid = before - world.Funds;
             Assert.Less(paid, due);
             Assert.GreaterOrEqual(paid, due - share);
@@ -360,7 +363,7 @@ namespace SimsBabi.Core.Tests
             World world = Home();
             world.Household.MoveIn(Serge);
             Housemate mate = world.Household.Find(Serge);
-            mate.SinceDay = 0;
+            mate.SinceDay = world.Clock.Day - GameClock.DaysPerMonth;
             bool isLate = false;
             for (int month = 0; month < 400 && !mate.IsLeaving; month++)
             {

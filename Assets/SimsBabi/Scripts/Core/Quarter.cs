@@ -374,7 +374,7 @@ namespace SimsBabi.Core
             groom = Neighbour.All[a].IsWoman ? b : a;
             bride = groom == a ? b : a;
             weddingDay = Today + MinEngagedDays;
-            while ((weddingDay - 1) % GameClock.DaysPerMonth != WeddingDayOfWeek) weddingDay++;
+            while ((weddingDay - 1) % GameClock.DaysPerWeek != WeddingDayOfWeek) weddingDay++;
             Tell(NewsKind.Engaged, groom, bride);
         }
 

@@ -58,7 +58,7 @@ namespace SimsBabi.Core.Online
             NextRoundAt = MonthAfter(now);
         }
 
-        /// <summary>Minuit entre le dimanche et le lundi suivants.</summary>
+        /// <summary>Minuit entre ce mois et le suivant.</summary>
         public static double MonthAfter(double now)
         {
             const double month = GameClock.DaysPerMonth * GameClock.MinutesPerDay;

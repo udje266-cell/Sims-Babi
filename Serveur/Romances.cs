@@ -352,7 +352,7 @@ namespace SimsBabi.Server
 
         static int NextWeddingDay(int day)
         {
-            while ((day - 1) % GameClock.DaysPerMonth != RomanceView.WeddingDayOfWeek) day++;
+            while ((day - 1) % GameClock.DaysPerWeek != RomanceView.WeddingDayOfWeek) day++;
             return day;
         }
 

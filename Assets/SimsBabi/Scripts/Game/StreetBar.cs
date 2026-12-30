@@ -61,10 +61,10 @@ namespace SimsBabi.Game
             money.text = Ui.Money(world.Money);
             bool isOpen = world.Wave.IsOpen;
             if (isOpen) saved.text = Ui.Money(world.Wave.Total);
-            // La somme à payer ne se montre que quand elle presse : la veille de la fin du mois, ou en retard.
-            bool isLate = world.Debt > 0, isTomorrow = world.HasHome && world.MonthlyCharges > 0 && now.DayOfWeek == GameClock.DaysPerMonth - 1;
+            // La somme à payer ne se montre que quand elle presse : les trois dernières heures du mois, ou en retard.
+            bool isLate = world.Debt > 0, isTomorrow = world.HasHome && world.MonthlyCharges > 0 && now.DaysToMonthEnd <= 3;
             if (billPanel.activeSelf != (isLate || isTomorrow)) billPanel.SetActive(isLate || isTomorrow);
-            bill.text = $"{(isLate ? "En retard" : "Demain")} : {Ui.Money(isLate ? world.Debt : world.MonthlyCharges)}";
+            bill.text = $"{(isLate ? "En retard" : "Bientôt")} : {Ui.Money(isLate ? world.Debt : world.MonthlyCharges)}";
 
             // Les pastilles épousent leur texte ; on ne les remesure que quand il change.
             string state = money.text + saved.text + isOpen + place.text;

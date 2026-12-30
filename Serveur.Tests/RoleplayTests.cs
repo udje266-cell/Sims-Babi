@@ -646,9 +646,9 @@ namespace SimsBabi.Server.Tests
             Assert.That(PapersOf(koffi).Deals.Single().Id, Is.EqualTo(loan.Id));
             Quit(koffi);
             Quit(aya);
-            now = now.AddSeconds(7 * GameDay);
+            now = now.AddSeconds(GameClock.DaysPerMonth * GameDay);
             server.Tick();
-            now = now.AddSeconds(14 * GameDay);
+            now = now.AddSeconds(2 * GameClock.DaysPerMonth * GameDay);
             server.Tick();
             aya = Join("Aya", aya.Token);
             Assert.That(aya.World.Wave.History.Where(entry => entry.label == "Prêt à Koffi" && entry.amount > 0).Sum(entry => entry.amount), Is.EqualTo(110000));
@@ -665,7 +665,7 @@ namespace SimsBabi.Server.Tests
             Assert.That(LastNotice(koffi), Does.Contain("il faut rendre"));
             Assert.That(PapersOf(koffi).Deals, Has.Count.EqualTo(1), "tant qu'il doit, il reste lié");
             koffi.World.QuitJob();
-            now = now.AddSeconds(7 * GameDay + 60);
+            now = now.AddSeconds(GameClock.DaysPerMonth * GameDay + 60);
             server.Tick();
             Terms late = PapersOf(koffi).Deals.Single();
             Assert.That((late.State, late.Missed, late.Paid), Is.EqualTo((DealState.Late, 1, 0)));

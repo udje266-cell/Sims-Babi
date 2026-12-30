@@ -29,7 +29,7 @@ namespace SimsBabi.Core.Online
         public const int OfferSeconds = 20, ArriveSeconds = 180;
 
         /// <summary>Prime d'une intervention terminée, à l'échelon 1 ; 10 % de plus par échelon. Elle demande une note de 3 au moins.</summary>
-        public const int Bonus = 3000, MaxPaidPerDay = 10, MinStars = 3;
+        public const int Bonus = 1500, MaxPaidPerDay = 5, MinStars = 3;
 
         /// <summary>Contravention, et soin payé par un joueur soigné sur place ; bien moins que l'hôpital.</summary>
         public const int FineAmount = 10000, CareFee = 5000;

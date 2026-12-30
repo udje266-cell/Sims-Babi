@@ -3,13 +3,16 @@ using System;
 namespace SimsBabi.Core
 {
     /// <summary>
-    /// Horloge du jeu. Un mois de jeu dure une semaine, du lundi au dimanche :
-    /// loyers et salaires sont mensuels, les dépenses courantes restent à leur prix réel.
+    /// Horloge du jeu. Une journée dure une heure réelle, une semaine sept journées, et un mois quatre jours réels (décidé par le créateur) :
+    /// loyers, salaires et bénéfices sont mensuels, les dépenses courantes restent à leur prix réel.
     /// </summary>
     public sealed class GameClock
     {
         public const double MinutesPerDay = 24 * 60;
-        public const int DaysPerMonth = 7;
+        public const int DaysPerWeek = 7, DaysPerMonth = 96;
+
+        /// <summary>Le salaire et les recettes tombent quatre fois par mois : une fois par jour réel.</summary>
+        public const int DaysPerPayday = 24;
 
         static readonly string[] DayNames = { "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim" };
         static readonly string[] MonthNames =
@@ -28,12 +31,20 @@ namespace SimsBabi.Core
         public int Day => (int)(TotalMinutes / MinutesPerDay) + 1;
 
         /// <summary>0 = lundi, 6 = dimanche.</summary>
-        public int DayOfWeek => (Day - 1) % DaysPerMonth;
+        public int DayOfWeek => (Day - 1) % DaysPerWeek;
+
+        /// <summary>Journées déjà passées dans ce mois, puis celles qui restent, celle-ci comprise.</summary>
+        public int DayOfMonth => (Day - 1) % DaysPerMonth;
+        public int DaysToMonthEnd => DaysPerMonth - DayOfMonth;
+        public bool IsPayday => DayOfMonth % DaysPerPayday == 0;
+
+        /// <summary>Une durée en journées de jeu, dite en temps réel : c'est celui que le joueur attend.</summary>
+        public static string RealTime(int days) => days < DaysPerPayday ? $"{days} h" : days % DaysPerPayday == 0 || days > 3 * DaysPerPayday ? $"{days / DaysPerPayday} j" : $"{days / DaysPerPayday} j {days % DaysPerPayday} h";
 
         /// <summary>1 = janvier, 12 = décembre.</summary>
         public int Month => (Day - 1) / DaysPerMonth % 12 + 1;
 
-        public bool IsWorkDay => DayOfWeek < Job.WorkDaysPerMonth;
+        public bool IsWorkDay => DayOfWeek < Job.WorkDaysPerWeek;
 
         /// <summary>Heure décimale, de 0 à 24 (ex. 13,5 = 13h30).</summary>
         public float HourOfDay => (float)(TotalMinutes % MinutesPerDay / 60.0);

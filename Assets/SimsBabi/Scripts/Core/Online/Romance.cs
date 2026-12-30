@@ -122,7 +122,7 @@ namespace SimsBabi.Core.Online
                 case CourtKind.Marry:
                     if (Stage != LoveStage.Engaged) return Stage == LoveStage.Married ? "C'est déjà fait" : "Fiancez-vous d'abord";
                     if (day < WeddingDay) return Days(WeddingDay - day);
-                    if ((day - 1) % GameClock.DaysPerMonth != WeddingDayOfWeek || hour < WedFrom || hour >= WedUntil) return "Un samedi, de 9 h à 20 h";
+                    if ((day - 1) % GameClock.DaysPerWeek != WeddingDayOfWeek || hour < WedFrom || hour >= WedUntil) return "Un samedi, de 9 h à 20 h";
                     break;
                 case CourtKind.Date:
                     if (DateEndsAt > 0) return "Vous y êtes";
@@ -140,7 +140,7 @@ namespace SimsBabi.Core.Online
             double hour = now % GameClock.MinutesPerDay / 60.0;
             for (int next = Math.Max(day, WeddingDay); ; next++)
             {
-                if ((next - 1) % GameClock.DaysPerMonth != WeddingDayOfWeek || next == day && hour >= WedUntil) continue;
+                if ((next - 1) % GameClock.DaysPerWeek != WeddingDayOfWeek || next == day && hour >= WedUntil) continue;
                 return Math.Max(0.0, (next - 1) * GameClock.MinutesPerDay + WedFrom * 60.0 - now);
             }
         }

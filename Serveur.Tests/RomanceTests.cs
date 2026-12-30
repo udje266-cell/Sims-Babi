@@ -394,7 +394,7 @@ namespace SimsBabi.Server.Tests
             RomanceView view = StoryOf(koffi, aya);
             Assert.That(view.Stage, Is.EqualTo(LoveStage.Engaged));
             Assert.That(view.WeddingDay, Is.GreaterThanOrEqualTo(Today + RomanceView.MinEngagedDays));
-            Assert.That((view.WeddingDay - 1) % GameClock.DaysPerMonth, Is.EqualTo(RomanceView.WeddingDayOfWeek));
+            Assert.That((view.WeddingDay - 1) % GameClock.DaysPerWeek, Is.EqualTo(RomanceView.WeddingDayOfWeek));
 
             GoToDay(view.WeddingDay, 7, aya, koffi);
             Reunite(aya, koffi);

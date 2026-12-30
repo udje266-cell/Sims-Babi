@@ -393,7 +393,7 @@ namespace SimsBabi.Core
         int NextSaturday(int after)
         {
             int day = Today + after;
-            while ((day - 1) % GameClock.DaysPerMonth != WeddingDayOfWeek) day++;
+            while ((day - 1) % GameClock.DaysPerWeek != WeddingDayOfWeek) day++;
             return day;
         }
 

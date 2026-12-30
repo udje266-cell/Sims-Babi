@@ -365,7 +365,7 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void Holidays_HaveNoSchool()
         {
-            World world = Home(minutes: 6 * 7 * Day + 9 * 60);
+            World world = Home(minutes: 6 * GameClock.DaysPerMonth * Day + 9 * 60);
             Assert.AreEqual(7, world.Clock.Month);
             Assert.IsFalse(world.Family.IsSchoolDay);
         }

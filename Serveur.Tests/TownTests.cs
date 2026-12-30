@@ -219,7 +219,9 @@ namespace SimsBabi.Server.Tests
             Do(members[0], ActionKind.LaunchCircle);
             Circle circle = members[0].Player.Account.Circle;
             Assert.That(circle.IsRunning);
-            for (int minute = 0; minute < 8 * 60 && circle.RoundsDone == 0; minute++) Wait(60);
+            // Le tour tombe tout de suite : un mois entier viderait les comptes de ceux qui ne travaillent pas.
+            circle.NextRoundAt = SharedTime.At(now) + 60;
+            for (int minute = 0; minute < 10 && circle.RoundsDone == 0; minute++) Wait(60);
             Assert.That(circle.RoundsDone, Is.EqualTo(1));
             Assert.That(circle.Debts, Is.Empty);
             string winner = circle.Members[0].Id;

@@ -249,9 +249,9 @@ namespace SimsBabi.Server.Tests
             Do(aya, ActionKind.RateHelp, "", 5);
             Do(aya, ActionKind.RateHelp, "", 5);
             Pass(70);
-            Assert.That(koffi.World.Funds, Is.EqualTo(earned + 3600), "échelon 3, une seule fois");
+            Assert.That(koffi.World.Funds, Is.EqualTo(earned + Duty.Bonus * 12 / 10), "échelon 3, une seule fois");
             Assert.That(HelpOf(aya).Phase, Is.EqualTo(HelpPhase.None));
-            Assert.That((DutyOf(koffi).Done, DutyOf(koffi).Earned, koffi.Player.Rescue), Is.EqualTo(((byte)1, 3600, (Rescue)null)));
+            Assert.That((DutyOf(koffi).Done, DutyOf(koffi).Earned, koffi.Player.Rescue), Is.EqualTo(((byte)1, Duty.Bonus * 12 / 10, (Rescue)null)));
         }
 
         [Test]
@@ -428,8 +428,8 @@ namespace SimsBabi.Server.Tests
                 Do(aya, ActionKind.RateHelp, "", stars);
                 Pass(61);
             }
-            Assert.That(koffi.World.Funds, Is.EqualTo(earned + 3000 + 1500));
-            Assert.That((DutyOf(koffi).Done, DutyOf(koffi).Earned), Is.EqualTo(((byte)3, 4500)));
+            Assert.That(koffi.World.Funds, Is.EqualTo(earned + Duty.Bonus * 3 / 2));
+            Assert.That((DutyOf(koffi).Done, DutyOf(koffi).Earned), Is.EqualTo(((byte)3, Duty.Bonus * 3 / 2)));
         }
 
         [Test]
@@ -565,7 +565,7 @@ namespace SimsBabi.Server.Tests
             Do(aya, ActionKind.NextStep, id);
             Assert.That(Shown(aya, rescue.Guest.Id).Body, Is.EqualTo(BodyState.OnStretcher));
             Pass(6);
-            Assert.That(aya.World.Funds, Is.EqualTo(money + 2400));
+            Assert.That(aya.World.Funds, Is.EqualTo(money + Duty.Bonus * 8 / 10));
             Assert.That(aya.Player.Instance.Npcs, Is.Empty);
         }
 

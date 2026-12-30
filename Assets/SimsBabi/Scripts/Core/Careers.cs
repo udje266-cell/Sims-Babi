@@ -13,7 +13,7 @@ namespace SimsBabi.Core
 
     public sealed class Job
     {
-        public const int WorkDaysPerMonth = 5;
+        public const int WorkDaysPerWeek = 5;
         public const int MaxLevel = 5;
 
         public string Id;

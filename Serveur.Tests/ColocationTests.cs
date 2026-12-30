@@ -267,7 +267,7 @@ namespace SimsBabi.Server.Tests
             Account tenant = koffi.Player.Account;
             server.Disconnect(koffi.Player, koffi);
             Wait(600);
-            now = now.AddDays(3);
+            now = now.AddDays(9);
             Wait(1);
             Assert.That(aya.Player.Account.Flat.Missed, Is.Zero, "absent, il ne doit rien");
             Phone back = Join("Koffi", koffi.Token);

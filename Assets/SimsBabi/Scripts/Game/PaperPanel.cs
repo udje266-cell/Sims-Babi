@@ -593,7 +593,7 @@ namespace SimsBabi.Game
             }
             string part = Ui.Money(deal.Due(0)), last = Ui.Money(deal.Due(deal.Length - 1)), who = isFrom ? $"{other} te rend" : "Tu rends";
             string back = deal.Length == 1 ? $"{who} {part} en une fois, au bout d'un mois de jeu."
-                : $"{who} {part} par mois de jeu, pendant {deal.Length} mois" + (part == last ? "." : $" ; le dernier mois, {last}.");
+                : $"{who} {part} par mois, pendant {deal.Length} mois" + (part == last ? "." : $" ; le dernier mois, {last}.");
             string interest = deal.Total > deal.Amount ? $", dont {Ui.Money(deal.Total - deal.Amount)} d'intérêt" : ", sans intérêt";
             return (isFrom ? $"Tu prêtes {sum} à {other}, plus {Ui.Money(Wave.FeeOf(deal.Amount))} de frais." : $"{other} te prête {sum}.") + $"\n\n{back}\n\n{total}{interest}{Fee(deal)}. Un mois de jeu dure {GameClock.DaysPerMonth} jours.";
         }

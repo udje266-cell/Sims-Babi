@@ -261,7 +261,7 @@ namespace SimsBabi.Server.Tests
             Assert.That((Wealth(aya.World), Wealth(koffi.World), aya.World.Garage.Wear), Is.EqualTo((mine - 100000, his + 40000, 0f)));
             Assert.That(aya.Player.OwnCar, Is.Null, "rentrée au garage");
             Do(aya, ActionKind.RateHelp, "", 5);
-            Assert.That(Wealth(koffi.World), Is.EqualTo(his + 40000 + 2400), "prime réduite sans sa dépanneuse");
+            Assert.That(Wealth(koffi.World), Is.EqualTo(his + 40000 + Duty.Bonus * 8 / 10), "prime réduite sans sa dépanneuse");
             Do(aya, ActionKind.TakeCar);
             Assert.That(aya.Player.OwnCar, Is.Not.Null, "elle ressort, réparée");
         }

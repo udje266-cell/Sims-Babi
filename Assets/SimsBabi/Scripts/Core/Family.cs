@@ -460,7 +460,7 @@ namespace SimsBabi.Core
                 if (isLow) child.Cares[(int)CareKind.Alone]++;
                 Grow(child, isLow ? -4f : 1f);
             }
-            if (world.Clock.DayOfWeek == 0 && world.Clock.Month == SchoolStart)
+            if (world.Clock.DayOfMonth == 0 && world.Clock.Month == SchoolStart)
                 foreach (Child child in children)
                     if (child.Stage != ChildStage.Baby) Tell(Event.Supplies, child);
             Fuss();

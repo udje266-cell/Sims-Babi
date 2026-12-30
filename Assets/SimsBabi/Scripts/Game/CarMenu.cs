@@ -335,7 +335,7 @@ namespace SimsBabi.Game
         void DrawLoan()
         {
             Frame("Crédit auto", 180f + 2f * Row);
-            Line(0f, $"{Ui.Money(Garage.LoanPayment)} par mois de jeu, encore {Garage.LoanMonths} mois.", 44f);
+            Line(0f, $"{Ui.Money(Garage.LoanPayment)} par mois, encore {Garage.LoanMonths} mois.", 44f);
             Line(44f, $"Reste dû : {Ui.Money(Garage.LoanLeft)}", 48f, false);
             Line(96f, Garage.LoanMissed > 0 ? $"Un mois impayé. Au prochain, la banque reprend la {Garage.Car.Noun}." : $"Après deux mois impayés de suite, la banque reprend la {Garage.Car.Noun}.", 80f);
             Wide(180f, $"Vendre la {Garage.Car.Noun}", Ui.Card, () => Open(Page.Sell), "vendre");

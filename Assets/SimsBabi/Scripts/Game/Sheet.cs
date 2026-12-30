@@ -368,7 +368,7 @@ namespace SimsBabi.Game
             const float height = ContentHeight;
 
             Transform bills = Ui.Box(panel, new Rect(Pad, ContentTop, width, height), Ui.Card).transform;
-            Ui.Label(bills, new Rect(28f, 14f, width - 56f, 54f), "À payer dimanche soir", 32);
+            Ui.Label(bills, new Rect(28f, 14f, width - 56f, 54f), "À payer en fin de mois", 32);
             float y = 84f;
             void Line(string label, string value, Color? color = null, int size = 26)
             {

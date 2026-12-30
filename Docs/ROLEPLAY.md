@@ -79,7 +79,7 @@ Tout le reste de ce document est proposé.
 - Impayé : rappel, délai, puis fin du bail. Personne ne se retrouve sans toit : le locataire repasse chez un parent.
 - Vente entre joueurs dans UrImmobilier : l'argent est gardé par le serveur jusqu'à la signature.
 - Hôtel sur 1 000 m² : chambres à la nuit, personnel, étoiles selon chambres, équipement, propreté et avis.
-- Repère d'équilibre : un immeuble se rembourse en 48 à 60 mois de jeu, soit 14 à 18 jours réels.
+- Repère d'équilibre : un immeuble se rembourse en 48 à 60 mois de jeu, soit 192 à 240 jours réels.
 
 ### 9. Entreprises jouées
 - Créer : nom et logo filtrés, déclaration à la mairie (25 000 F, ou 150 000 F pour une société).

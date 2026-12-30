@@ -476,12 +476,12 @@ namespace SimsBabi.Server.Tests
             Wait(60);
             Assert.That(Yopougon.Instances, Is.Empty);
 
-            now = now.AddHours(14);
+            now = now.AddHours(26);
             GameServer restarted = NewServer();
             Phone back = JoinStreet("", aya.Token, restarted);
             Assert.That(back.Player.Account.Name, Is.EqualTo("Aya"));
-            Assert.That(back.World.DaysWorked, Is.InRange(8, 11));
-            Assert.That(back.World.Money, Is.GreaterThan(money + 200000), "deux salaires, moins deux mois de loyer");
+            Assert.That(back.World.DaysWorked, Is.InRange(16, 21));
+            Assert.That(back.World.Money, Is.GreaterThan(money), "ce qu'il a gagné dépasse ce qu'il a mangé");
             Assert.That(back.World.Clock.TotalMinutes, Is.EqualTo(SharedTime.At(now)).Within(0.01));
         }
 
@@ -1122,7 +1122,9 @@ namespace SimsBabi.Server.Tests
             server.Disconnect(mariam.Player, mariam);
             Account winner = members.Select(member => member.Player.Account).First(account => account.Id == circle.Winner.Id);
             Account[] payers = members.Select(member => member.Player.Account).Where(account => account != winner).ToArray();
-            for (int minute = 0; minute < 8 * 60 && circle.RoundsDone == 0; minute++) Wait(60);
+            // Le tour tombe tout de suite : un mois entier viderait les comptes de ceux qui ne travaillent pas.
+            circle.NextRoundAt = SharedTime.At(now) + 60;
+            for (int minute = 0; minute < 10 && circle.RoundsDone == 0; minute++) Wait(60);
             Assert.That(circle.RoundsDone, Is.EqualTo(1));
             Assert.That(away.World, Is.Null, "hors ligne");
             List<WaveEntry> HistoryOf(Account account) => (account.World?.Save() ?? account.Life).wave.history;
@@ -3044,8 +3046,8 @@ namespace SimsBabi.Server.Tests
             StandAt(aya, door);
             Do(aya, ActionKind.CollectBusiness, "lavage");
             Assert.That(wash.till, Is.Zero);
-            Do(aya, ActionKind.StockBusiness, "lavage", 14);
-            Assert.That(wash.stock, Is.EqualTo(14));
+            Do(aya, ActionKind.StockBusiness, "lavage", 30);
+            Assert.That(wash.stock, Is.EqualTo(30));
 
             // Celui qui arrive le voit, celui qui est bloqué non.
             Phone yao = JoinStreet("Yao");
@@ -3055,7 +3057,7 @@ namespace SimsBabi.Server.Tests
 
             // Le téléphone reçoit le commerce tel qu'il est, et un autre joueur ne peut pas y toucher.
             Business copy = aya.All(ServerMessage.Life).Last().Life().businesses.Single();
-            Assert.That((copy.kindId, copy.stock, copy.communeId), Is.EqualTo(("lavage", 14, "yopougon")));
+            Assert.That((copy.kindId, copy.stock, copy.communeId), Is.EqualTo(("lavage", 30, "yopougon")));
             Do(yao, ActionKind.SellBusiness, "lavage");
             Assert.That(aya.World.Businesses.Owned.Count, Is.EqualTo(1));
 

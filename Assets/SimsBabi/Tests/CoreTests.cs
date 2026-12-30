@@ -20,13 +20,19 @@ namespace SimsBabi.Core.Tests
             new World(Abidjan.City, "Aya", seed, start: new StartPoint { Money = money, Education = education });
 
         [Test]
-        public void Clock_MonthLastsSevenDays()
+        public void Clock_MonthLastsFourRealDays()
         {
             var clock = new GameClock();
             Assert.AreEqual("Lun · Janvier 09:00", clock.ToString());
-            clock.Advance(7 * GameClock.MinutesPerDay);
-            Assert.AreEqual("Lun · Février 09:00", clock.ToString());
-            clock.Advance(4 * 7 * GameClock.MinutesPerDay);
+            clock.Advance(95 * GameClock.MinutesPerDay);
+            Assert.AreEqual("Ven · Janvier 09:00", clock.ToString());
+            Assert.AreEqual(1, clock.DaysToMonthEnd);
+            clock.Advance(GameClock.MinutesPerDay);
+            Assert.AreEqual("Sam · Février 09:00", clock.ToString());
+            Assert.AreEqual("23 h", GameClock.RealTime(23));
+            Assert.AreEqual("1 j 2 h", GameClock.RealTime(26));
+            Assert.AreEqual("4 j", GameClock.RealTime(clock.DaysToMonthEnd));
+            clock.Advance(4 * GameClock.DaysPerMonth * GameClock.MinutesPerDay);
             Assert.IsTrue(clock.IsRainySeason, "juin");
         }
 
@@ -368,7 +374,7 @@ namespace SimsBabi.Core.Tests
             var purse = new Dictionary<string, int> { { "a", 100000 }, { "b", 100000 }, { "c", 0 } };
             foreach (string id in purse.Keys) circle.Members.Add(new CircleMember { Id = id, Name = id });
             circle.Launch(3 * GameClock.MinutesPerDay, new Random(4));
-            Assert.AreEqual(7 * GameClock.MinutesPerDay, circle.NextRoundAt);
+            Assert.AreEqual(GameClock.DaysPerMonth * GameClock.MinutesPerDay, circle.NextRoundAt);
             circle.Members.Sort((x, y) => string.CompareOrdinal(x.Id, y.Id));
 
             bool Pay(CircleMember member)
@@ -657,15 +663,17 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
-        public void FormalJob_PaysAtMonthEnd_AfterFiveDays()
+        public void FormalJob_PaysEachRealDay_AndRentWaitsForTheMonth()
         {
             World world = NewWorld();
             Assert.IsTrue(world.TakeJob(Job.Find("banque")));
             Live(world, 5 * 24 * 60);
             Assert.AreEqual(4, world.DaysWorked, "embauché lundi à 9h : premier jour le mardi");
             int before = world.Money;
-            Live(world, 2 * 24 * 60);
-            Assert.Greater(world.Money, before + 150000);
+            Live(world, 20 * 24 * 60);
+            Assert.Greater(world.Money, before + 60000);
+            Assert.AreEqual(0, world.MonthsPaid);
+            Live(world, 72 * 24 * 60);
             Assert.AreEqual(1, world.MonthsPaid);
         }
 
@@ -729,7 +737,7 @@ namespace SimsBabi.Core.Tests
         {
             var world = Homeless(200000);
             world.MoveTo(Abidjan.City.Find("abobo"), HousingType.Studio);
-            Live(world, 15 * 24 * 60);
+            Live(world, (2 * GameClock.DaysPerMonth + 1) * 24 * 60);
             Assert.IsFalse(world.HasHome);
             Assert.GreaterOrEqual(world.Money, 0);
             world.StayWithFamily();
@@ -743,14 +751,14 @@ namespace SimsBabi.Core.Tests
             World worker = NewWorld();
             worker.TakeJob(Job.Find("banque"));
             int before = worker.Money;
-            worker.AdvanceTo(worker.Clock.TotalMinutes + 14 * GameClock.MinutesPerDay, false);
+            worker.AdvanceTo(worker.Clock.TotalMinutes + 25 * GameClock.MinutesPerDay, false);
             Assert.Greater(worker.DaysWorked, 7);
             Assert.Greater(worker.Money, before);
             Assert.IsNull(worker.PendingEvent);
 
             var idle = Homeless(200000);
             idle.MoveTo(Abidjan.City.Find("abobo"), HousingType.Studio);
-            idle.AdvanceTo(idle.Clock.TotalMinutes + 100 * GameClock.MinutesPerDay, false);
+            idle.AdvanceTo(idle.Clock.TotalMinutes + 300 * GameClock.MinutesPerDay, false);
             Assert.IsTrue(idle.HasHome);
             Assert.LessOrEqual(idle.Debt, 2 * idle.MonthlyCharges);
             Assert.Greater(idle.Player.Needs[NeedType.Hunger], 0f);
@@ -816,14 +824,14 @@ namespace SimsBabi.Core.Tests
 
         // Un joueur raisonnable : le logement le moins cher, le meilleur emploi accessible, des provisions.
         [Test]
-        public void SixMonths_AreLivable([Values(200000, 300000)] int money, [Values(1, 2, 3)] int seed)
+        public void TwoMonths_AreLivable([Values(200000, 300000)] int money, [Values(1, 2, 3)] int seed)
         {
             var world = Homeless(money, Education.Bac, seed);
             Assert.IsTrue(world.MoveTo(Abidjan.City.Find("abobo"), HousingType.Studio));
             var lowest = new float[Needs.Count];
             for (int i = 0; i < lowest.Length; i++) lowest[i] = 100f;
             double mood = 0;
-            int minutes = 6 * 7 * 24 * 60, unpaid = 0, events = 0;
+            int minutes = 2 * GameClock.DaysPerMonth * 24 * 60, unpaid = 0, events = 0;
 
             for (int minute = 0; minute < minutes; minute++)
             {
@@ -842,7 +850,7 @@ namespace SimsBabi.Core.Tests
                     if (world.Provisions < 2 && world.Clock.HourOfDay > 17f && world.Clock.HourOfDay < 20f && world.Money > 6000)
                         world.Do(Activity.Find("marche"));
                     if (world.Player.Needs[NeedType.Fun] < 30f && !world.Clock.IsNight && world.Player.QueuedCount == 0)
-                        world.Do(Activity.Find(world.Money > 60000 ? "maquis" : "football"));
+                        world.Do(Activity.Find(world.Money > 100000 ? "maquis" : "football"));
                 }
                 for (int i = 0; i < lowest.Length; i++) lowest[i] = Math.Min(lowest[i], world.Player.Needs[(NeedType)i]);
                 mood += world.Player.Mood / minutes;
@@ -1464,7 +1472,7 @@ namespace SimsBabi.Core.Tests
             world.TryPay(world.Funds, "Test");
             for (int i = 0; i < World.MaxUnpaidMonths; i++)
             {
-                world.Tick(7 * Day);
+                world.Tick(GameClock.DaysPerMonth * Day);
                 world.TryPay(world.Funds, "Test");
             }
             Assert.IsTrue(world.HasHome);
@@ -2262,8 +2270,8 @@ namespace SimsBabi.Core.Tests
                 string place = Array.IndexOf(kind.BestCommunes, "koumassi") < 0 ? "koumassi" : "treichville";
                 Business business = Owned(world, kind.Id, place);
                 if (!kind.HasAsset(world)) Assert.AreEqual(kind.Monthly, business.MonthlyProfit(world), 1.0, kind.Id);
-                const int months = 60;
-                for (int day = 0; day < months * 7; day++)
+                const int months = 12;
+                for (int day = 0; day < months * GameClock.DaysPerMonth; day++)
                 {
                     business.visitDay = world.Clock.Day;
                     business.stock = 5;
@@ -2271,7 +2279,7 @@ namespace SimsBabi.Core.Tests
                 }
                 double expected = business.MonthlyProfit(world) * months;
                 Assert.AreEqual(expected, business.totalProfit, expected * (kind.Swing > 1f ? 0.25 : 0.05), kind.Id);
-                Assert.AreEqual(business.totalProfit + (long)business.StockPrice * months * 7, business.till, 1.0, kind.Id);
+                Assert.AreEqual(business.totalProfit + (long)business.StockPrice * months * GameClock.DaysPerMonth, business.till, 1.0, kind.Id);
             }
         }
 
@@ -2281,10 +2289,10 @@ namespace SimsBabi.Core.Tests
             World world = Boss();
             Business business = Owned(world, "lavage", "yopougon");
             Assert.AreEqual(Business.StockGiven, business.stock);
-            Assert.IsTrue(world.Businesses.Restock(business, 14));
-            Assert.IsFalse(world.Businesses.Restock(business, 14), "déjà pleine");
-            NextDay(world, 10);
-            Assert.AreEqual(14 - Business.AloneDays, business.stock, "trois jours sans patron, puis fermé");
+            Assert.IsTrue(world.Businesses.Restock(business, Business.StockLimit));
+            Assert.IsFalse(world.Businesses.Restock(business, Business.StockLimit), "déjà pleine");
+            NextDay(world, 40);
+            Assert.AreEqual(Business.StockLimit - Business.AloneDays, business.stock, "un jour réel sans patron, puis fermé");
             int till = business.till, before = world.Wave.Balance;
             Assert.Greater(till, 0);
             Assert.IsTrue(world.Businesses.Collect(business));
@@ -2292,7 +2300,7 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual(0, business.till);
 
             world.Businesses.SetManager(business, true);
-            NextDay(world, 30);
+            NextDay(world, 100);
             Assert.AreEqual(0, business.stock, "le gérant tient jusqu'au bout de la réserve");
             Assert.IsNotNull(business.WhyClosed(world.Clock.Day));
             Business copy = World.Load(Abidjan.City, world.Save(), 1).Businesses.Find("lavage");
@@ -3178,8 +3186,8 @@ namespace SimsBabi.Core.Tests
             var fast = new Needs(80f);
             slow.Decay(5f, happy);
             fast.Decay(5f, plain);
-            Assert.AreEqual(65f, slow[NeedType.Hunger], 0.01f);
-            Assert.AreEqual(60f, fast[NeedType.Hunger], 0.01f);
+            Assert.AreEqual(72.5f, slow[NeedType.Hunger], 0.01f);
+            Assert.AreEqual(70f, fast[NeedType.Hunger], 0.01f);
             Assert.AreEqual(fast[NeedType.Energy], slow[NeedType.Energy]);
 
             World copy = World.Load(Abidjan.City, happy.Save(), 1);

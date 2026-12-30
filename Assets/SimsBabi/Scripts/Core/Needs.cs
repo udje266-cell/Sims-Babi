@@ -11,7 +11,7 @@ namespace SimsBabi.Core
         public const int Count = 6;
 
         // Points perdus par heure de jeu, dans l'ordre de NeedType.
-        static readonly float[] DecayPerHour = { 4f, 4f, 3f, 6f, 3f, 2.5f };
+        static readonly float[] DecayPerHour = { 2f, 4f, 3f, 6f, 3f, 2.5f };
 
         readonly float[] values = new float[Count];
 

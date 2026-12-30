@@ -139,10 +139,10 @@ namespace SimsBabi.Game
             if (world == null) return;
             money.text = Ui.Money(world.Money);
             money.fontSize = world.Money >= 10000000 ? Ui.Small : Ui.Body + 2;
-            // La somme à payer ne se montre que quand elle presse : la veille de la fin du mois, ou en retard.
-            bool isLate = world.Debt > 0, isTomorrow = world.HasHome && world.MonthlyCharges > 0 && now.DayOfWeek == GameClock.DaysPerMonth - 1;
+            // La somme à payer ne se montre que quand elle presse : les trois dernières heures du mois, ou en retard.
+            bool isLate = world.Debt > 0, isTomorrow = world.HasHome && world.MonthlyCharges > 0 && now.DaysToMonthEnd <= 3;
             if (billPanel.activeSelf != (isLate || isTomorrow)) billPanel.SetActive(isLate || isTomorrow);
-            bill.text = $"{(isLate ? "En retard" : "Demain")} : {Ui.Money(isLate ? world.Debt : world.MonthlyCharges)}";
+            bill.text = $"{(isLate ? "En retard" : "Bientôt")} : {Ui.Money(isLate ? world.Debt : world.MonthlyCharges)}";
         }
     }
 }

@@ -97,7 +97,7 @@ namespace SimsBabi.Core
     /// </summary>
     public sealed class Workplace
     {
-        public const int TasksPerDay = 8, BonusPerTask = 3;
+        public const int TasksPerDay = 8, BonusPerTask = 20;
         public const string Station = "commissariat";
 
         public string Id, Name, Icon;

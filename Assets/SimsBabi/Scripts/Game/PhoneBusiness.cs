@@ -138,7 +138,7 @@ namespace SimsBabi.Game
         void ShowTradeConfirm()
         {
             Commune commune = world.City.Communes[tradeCommune];
-            Confirm("Acheter ce commerce ?", $"{trade.Name}, {commune.Name}", trade.Price, "Payé avec La Vague. Il ne changera plus de commune. Passe le voir au moins tous les trois jours de jeu.", "Acheter",
+            Confirm("Acheter ce commerce ?", $"{trade.Name}, {commune.Name}", trade.Price, "Payé avec La Vague. Il ne changera plus de commune. Passe le voir au moins une fois par jour réel.", "Acheter",
                 () => client.Do(ActionKind.BuyBusiness, $"{trade.Id} {commune.Id}"), ShowBusinesses);
         }
 
@@ -175,7 +175,7 @@ namespace SimsBabi.Game
             RectTransform list = List(4f, card + rows * Row);
 
             int days = one.DaysLeft(today);
-            string line = closed != null ? $"Fermé. {closed}." : trouble != null ? trouble.Text : $"Ouvert à {place}. Il tourne encore {days} jour{(days > 1 ? "s" : "")} sans toi.";
+            string line = closed != null ? $"Fermé. {closed}." : trouble != null ? trouble.Text : $"Ouvert à {place}. Il tourne encore {GameClock.RealTime(days)} sans toi.";
             Image notice = Ui.Box(list, new Rect(0f, 0f, Inside, card - 8f), closed != null || trouble != null ? Ui.Gold : Ui.Card);
             Ui.Label(notice.transform, new Rect(20f, 6f, Inside - 40f, card - 20f), line, Ui.Small);
 
@@ -194,13 +194,13 @@ namespace SimsBabi.Game
 
             // Autant de jours que le solde le permet.
             int missing = Business.StockLimit - one.stock, bought = Math.Min(missing, world.Wave.Balance / Math.Max(1, one.StockPrice));
-            string reserve = $"{one.stock} jour{(one.stock > 1 ? "s" : "")} sur {Business.StockLimit}";
+            string reserve = $"{GameClock.RealTime(one.stock)} sur {GameClock.RealTime(Business.StockLimit)}";
             if (missing == 0) Line("colis", "Réserve pleine", reserve, null);
             else if (bought == 0) Line("colis", "Remplir la réserve", reserve, null, Ui.Money(one.StockPrice), Ui.Warning);
             else OnSpot("colis", "Remplir", reserve, ActionKind.StockBusiness, one.stock + bought, Ui.Money(bought * one.StockPrice));
 
             Line(trade.Icon, one.Option.Name, Tastes[Math.Abs(one.option - Business.StandingOf(world.City.Find(one.communeId)))], () => Go(ShowOptions));
-            Line("groupe", one.hasManager ? "Renvoyer le gérant" : "Prendre un gérant", one.hasManager ? "Il tient 14 jours sans toi" : "20 % du bénéfice",
+            Line("groupe", one.hasManager ? "Renvoyer le gérant" : "Prendre un gérant", one.hasManager ? "Il tient 4 jours réels sans toi" : "20 % du bénéfice",
                 () => client.Do(ActionKind.SetManager, one.kindId, one.hasManager ? 0 : 1));
             if (one.level == Business.MaxLevel) Line("monter", "Niveau 3 sur 3", "On ne peut pas faire plus grand", null);
             else if (!world.Wave.CanPay(one.UpgradePrice)) Line("monter", "Agrandir", "Solde insuffisant", null, Millions(one.UpgradePrice), Ui.Warning);
