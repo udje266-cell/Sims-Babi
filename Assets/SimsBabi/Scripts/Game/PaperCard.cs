@@ -82,6 +82,7 @@ namespace SimsBabi.Game
         /// <param name="color">Couleur de la voiture, connue seulement pour la sienne.</param>
         public void Show(Paper paper, int color = 0)
         {
+            if (color == 0) color = paper.CarColor;
             held = null;
             // Une version plus récente du jeu peut montrer un papier inconnu ici.
             if ((int)paper.Kind >= Titles.Length) return;

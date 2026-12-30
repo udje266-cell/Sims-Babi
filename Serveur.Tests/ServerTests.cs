@@ -358,7 +358,7 @@ namespace SimsBabi.Server.Tests
         {
             Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
             Gather(aya, koffi);
-            Do(aya, ActionKind.MakeGesture, koffi.Id, (int)Gesture.Refuse);
+            Do(aya, ActionKind.MakeGesture, koffi.Id, (int)Gesture.Hug);
             Do(aya, ActionKind.MakeGesture, aya.Id, (int)Gesture.Wave);
             Do(aya, ActionKind.MakeGesture, koffi.Id, -1);
             MapPoint place = StreetMap.Of("yopougon").Places[0].Entrance;

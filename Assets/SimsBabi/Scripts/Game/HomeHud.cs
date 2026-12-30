@@ -52,6 +52,9 @@ namespace SimsBabi.Game
         /// <summary>Amis, demandes et messages.</summary>
         public SocialScreen Social { get; }
         readonly BagPanel bag;
+        readonly PaperPanel papers;
+        readonly PaperCard paperCard;
+        readonly RectTransform paperButton;
         readonly ChatBox chat;
         readonly RoleplayPanel roleplay;
         readonly VoicePill voicePill;
@@ -138,6 +141,15 @@ namespace SimsBabi.Game
                 chat.AddAct(name, text);
                 heard.SetActive(!chat.Root.activeSelf);
             };
+
+            paperCard = new PaperCard(live, client, shapes);
+            papers = new PaperPanel(live, client, shapes, paperCard);
+            papers.OnOpen = () =>
+            {
+                CloseAll();
+                Social.OnOpen?.Invoke();
+            };
+            paperButton = papers.AddButton(live, new Vector2(-Ui.Margin, 144f));
 
             bag = new BagPanel(live, client, isNarrow ? OpenCloset : (Action)null);
             closet = new ClosetPanel(live, client, shapes);
@@ -457,6 +469,8 @@ namespace SimsBabi.Game
             dock.gameObject.SetActive(!neighbour.IsOpen && !household.IsOpen);
             door.Tick();
             Social.Tick();
+            papers.Tick();
+            paperCard.Tick();
             bag.Tick();
             closet.Tick();
             wishes.Tick();
@@ -467,6 +481,9 @@ namespace SimsBabi.Game
 
             int company = world.VisitorCount;
             Show(visitorPill, company > 0);
+            // Au-dessus de la pastille des amis ; la discussion et les fiches prennent sa place.
+            paperButton.anchoredPosition = new Vector2(-Ui.Margin, company > 0 ? 232f : 144f);
+            Show(paperButton.gameObject, !chat.Root.activeSelf && !neighbour.IsOpen && !household.IsOpen);
             visitors.text = company > 1 ? $"{company} amis ici" : "1 ami ici";
             // Les souhaits se déplient au même endroit.
             if (chat.Root.activeSelf && (company == 0 || wishes.IsOpen)) chat.Root.SetActive(false);
@@ -483,6 +500,8 @@ namespace SimsBabi.Game
             voicePill.Tick(false);
             Social.Close();
             roleplay.Close();
+            papers.Close();
+            paperCard.Close();
             Root.SetActive(false);
         }
 

@@ -579,8 +579,8 @@ namespace SimsBabi.Game
                 return (isFrom ? $"Tu paies {sum} par jour à {other}, {days}." : $"{other} te paie {sum} par jour, {days}.") + $"\n\nTâche : {deal.Task}\n\n{total}.";
             if (deal.Kind == DealKind.CarRent)
             {
-                string car = isFrom && MyCar != null ? $" ({MyCar.Name})" : "";
-                return (isFrom ? $"Tu loues ta voiture{car} à {other}, {days}.\n\n{other} te paie {sum} par jour." : $"{other} te loue sa voiture, {days}.\n\nTu paies {sum} par jour.") + $"\n\n{total}.";
+                string model = CarModel.Find(deal.CarId)?.Name ?? (isFrom ? MyCar?.Name : null), car = model != null ? $" ({model})" : "";
+                return (isFrom ? $"Tu loues ta voiture{car} à {other}, {days}.\n\n{other} te paie {sum} par jour." : $"{other} te loue sa voiture{car}, {days}.\n\nTu paies {sum} par jour.") + $"\n\n{total}.";
             }
             string part = Ui.Money(deal.Due(0)), last = Ui.Money(deal.Due(deal.Length - 1)), who = isFrom ? $"{other} te rend" : "Tu rends";
             string back = deal.Length == 1 ? $"{who} {part} en une fois, au bout d'un mois de jeu."

@@ -16,6 +16,8 @@ namespace SimsBabi.Game
         readonly OnlineClient client;
         readonly RectTransform root;
         readonly ChatBox chat;
+        readonly RoleplayPanel roleplay;
+        const float WriteWidth = 2f * Ui.Touch + 8f;
         readonly RectTransform outside;
         readonly NeedChips needs;
         readonly StreetBar bar;
@@ -28,6 +30,9 @@ namespace SimsBabi.Game
         /// <summary>Amis, demandes et messages.</summary>
         public SocialScreen Social { get; }
         readonly BagPanel bag;
+        readonly PaperPanel papers;
+        readonly PaperCard paperCard;
+        readonly RectTransform paperButton;
         RectTransform card;
         string lastPlace = "";
         bool isWriting;
@@ -73,8 +78,9 @@ namespace SimsBabi.Game
             });
             bar = new StreetBar(root);
             life = new NeedCard(root, face, isNarrow);
-            write = Ui.Anchored(root, Vector2.zero, Vector2.zero, new Vector2(Ui.Touch, Ui.Touch), Ui.Panel, "Écrire");
+            write = Ui.Anchored(root, Vector2.zero, Vector2.zero, new Vector2(WriteWidth, Ui.Touch), Ui.Panel, "Écrire");
             Ui.Button(write, new Rect(0f, 0f, Ui.Touch, Ui.Touch), null, Color.clear, () => isWriting = !isWriting, Ui.Body, "message");
+            Ui.Button(write, new Rect(Ui.Touch + 8f, 0f, Ui.Touch, Ui.Touch), null, Color.clear, () => Play(), Ui.Body, "humeur");
 
             chat = new ChatBox(root, client, Vector2.zero, new Vector2(Ui.Margin, AboveCard), "Écris aux gens autour…");
             voicePill = new VoicePill(root, voice, Vector2.zero, new Vector2(Ui.Margin, AboveCard), () => isWriting = !isWriting);
@@ -123,6 +129,19 @@ namespace SimsBabi.Game
                 travel.Toggle();
             });
 
+            paperCard = new PaperCard(root, client, shapes);
+            papers = new PaperPanel(root, client, shapes, paperCard);
+            papers.OnOpen = () =>
+            {
+                CloseCard();
+                bag.Close();
+                roleplay.Close();
+                Social.Close();
+                Social.OnOpen?.Invoke();
+            };
+            // Avant « Dehors » : les menus de la rue se posent par-dessus.
+            paperButton = papers.AddButton(root, new Vector2(-Ui.Margin, 144f));
+
             law = new LawHud(root, client);
             outside = Ui.Fill(root, "Dehors");
             Maquis = new MaquisMenu(outside, client);
@@ -141,9 +160,16 @@ namespace SimsBabi.Game
             map = new TravelMap(outside, client);
             Social = new SocialScreen(root, client, shapes, friend => ShowPlayer(friend.Id, friend.Name), null);
             bag = new BagPanel(root, client);
+            roleplay = new RoleplayPanel(root, client);
             client.ChatReceived += (author, text) =>
             {
                 chat.Add(Protocol.FirstName(author.Name), text);
+                isWriting = true;
+            };
+            client.ActReceived += (id, name, text) =>
+            {
+                if (!client.IsInStreet && !client.IsVisiting) return;
+                chat.AddAct(name, text);
                 isWriting = true;
             };
             client.HomeChatReceived += (author, text) =>
@@ -156,6 +182,16 @@ namespace SimsBabi.Game
 
         /// <summary>Point rouge sur le téléphone quand un message attend.</summary>
         internal static GameObject AddUnread(Transform button) => Ui.Box(button, new Rect(74f, 8f, 28f, 28f), Ui.Red, "_rond").gameObject;
+
+        /// <param name="id">Joueur à qui les gestes s'adressent ; vide pour tout le monde autour.</param>
+        void Play(string id = "", string name = "")
+        {
+            CloseCard();
+            Social.Close();
+            bag.Close();
+            papers.Close();
+            roleplay.Open(id, name);
+        }
 
         RectTransform OpenCard(Vector2 size)
         {
@@ -180,12 +216,12 @@ namespace SimsBabi.Game
             bool isWanted = isHere && player.Wanted > 0;
             // Dans une maison, on se parle ; dans la rue, la discussion suffit.
             int first = client.IsVisiting ? 1 : 0;
-            bool canHear = voice.IsAvailable && voice.HearsAround;
+            bool canHear = voice.IsAvailable && voice.HearsAround, isNear = isHere || client.IsVisiting;
             Social.Close();
             bag.Close();
             // Un salut ou une danse, entre joueurs de la même rue.
             int gestures = isHere && !client.IsVisiting ? 1 : 0;
-            RectTransform panel = OpenCard(new Vector2(480f, PlayerHeader + (first + gestures + (isWanted ? 3f : 2f) + (canHear ? 1f : 0f)) * RowHeight + 8f));
+            RectTransform panel = OpenCard(new Vector2(480f, PlayerHeader + (first + gestures + (isWanted ? 3f : 2f) + (canHear || isNear ? 1f : 0f)) * RowHeight + 8f));
             Job job = isHere ? Job.Find(player.JobId) : null;
             Ui.Fit(Ui.Label(panel, new Rect(26f, 14f, 340f, isHere ? 50f : 86f), name, Ui.Heading));
             if (isHere) Ui.Label(panel, new Rect(26f, 62f, 340f, 40f), Persona.Find(player.PersonaId).Name, Ui.Small, Ui.Muted);
@@ -210,17 +246,26 @@ namespace SimsBabi.Game
             if (gestures > 0)
             {
                 Pair(1, 0, "Saluer", "humeur", Ui.Card, () => client.Do(ActionKind.MakeGesture, id, (int)Gesture.Wave));
-                Pair(1, 1, "Danser", "radio", Ui.Card, () => client.Do(ActionKind.MakeGesture, id, (int)Gesture.Dance));
+                Pair(1, 1, "Gestes", "fete", Ui.Card, () => Play(id, name));
             }
             int last = first + gestures + 1;
             Pair(last, 0, "Bloquer", "alerte", Ui.Card, () => { client.Do(ActionKind.Block, id); CloseCard(); });
             Pair(last, 1, "Signaler", "drapeau", Ui.Red, () => ShowReport(id, name));
-            if (canHear)
-                AddRow(panel, last + (isWanted ? 2 : 1), voice.IsMuted(id) ? "Réentendre sa voix" : "Couper sa voix", Ui.Card, () =>
-                {
-                    voice.Toggle(id);
-                    CloseCard();
-                }, voice.IsMuted(id) ? "micro" : "micro_coupe", PlayerHeader);
+            int extra = last + (isWanted ? 2 : 1);
+            void OpenPapers() => papers.Open(id, name);
+            void Mute()
+            {
+                voice.Toggle(id);
+                CloseCard();
+            }
+            // Une seule ligne pour les deux : avec une étoile de recherche, la fiche dépasserait l'écran.
+            if (canHear && isNear)
+            {
+                Pair(extra, 0, "Papiers", "lecture", Ui.Card, OpenPapers);
+                Pair(extra, 1, voice.IsMuted(id) ? "Réentendre" : "Couper sa voix", null, Ui.Card, Mute);
+            }
+            else if (canHear) AddRow(panel, extra, voice.IsMuted(id) ? "Réentendre sa voix" : "Couper sa voix", Ui.Card, Mute, voice.IsMuted(id) ? "micro" : "micro_coupe", PlayerHeader);
+            else if (isNear) AddRow(panel, extra, "Papiers et contrats", Ui.Card, OpenPapers, "lecture", PlayerHeader);
             if (!isWanted) return;
             Job mine = client.World.Job;
             if (mine != null && mine.IsPolice) Act(last + 1, "Arrêter", Ui.Accent, "police", ActionKind.Arrest);
@@ -263,6 +308,9 @@ namespace SimsBabi.Game
                 areas.Close();
                 Social.Close();
                 bag.Close();
+                roleplay.Close();
+                papers.Close();
+                paperCard.Close();
             }
             if (outside.gameObject.activeSelf == client.IsVisiting) outside.gameObject.SetActive(!client.IsVisiting);
             World world = client.World;
@@ -286,12 +334,20 @@ namespace SimsBabi.Game
             if (write.gameObject.activeSelf == isBusy) write.gameObject.SetActive(!isBusy);
             // Sur une tablette, la carte se pose au-dessus des menus. Quand elle s'élargit, le bouton passe au-dessus d'elle.
             float side = Ui.Margin + life.Width + 12f, above = life.Bottom + NeedCard.Height + 12f;
-            bool isBeside = isNarrow || side + Ui.Touch < Ui.Width - Ui.DockWidth(4) - Ui.DockWidth(2) - Ui.Margin - 24f;
+            bool isBeside = isNarrow || side + WriteWidth < Ui.Width - Ui.DockWidth(4) - Ui.DockWidth(2) - Ui.Margin - 24f;
             write.anchoredPosition = isBeside ? new Vector2(side, life.Bottom) : new Vector2(Ui.Margin, above);
             if (!isBeside) above += Ui.Touch + 12f;
             chat.MoveTo(new Vector2(Ui.Margin, above));
             voicePill.MoveTo(new Vector2(Ui.Margin, client.IsDriving ? 334f : above + (isChatShown ? ChatBox.Height + 12f : 0f)));
-            if (isBusy) Social.Close();
+            if (isBusy)
+            {
+                Social.Close();
+                papers.Close();
+                paperCard.Close();
+            }
+            if (paperButton.gameObject.activeSelf != (isFree && !isBusy)) paperButton.gameObject.SetActive(isFree && !isBusy);
+            papers.Tick();
+            paperCard.Tick();
             voicePill.Tick(!client.IsDeskOpen && !fishing.IsBusy);
             if (leaveDock.activeSelf != client.IsVisiting) leaveDock.SetActive(client.IsVisiting);
             if (world != null)
@@ -302,6 +358,8 @@ namespace SimsBabi.Game
 
             Social.Tick();
             bag.Tick();
+            roleplay.Tick();
+            if (isBusy) roleplay.Close();
             bool asked = Social.HasRequest;
             if (requestBadge.activeSelf != asked) requestBadge.SetActive(asked);
             if (asked) requestCount.text = Social.RequestCount > 0 ? Social.RequestCount.ToString() : "!";

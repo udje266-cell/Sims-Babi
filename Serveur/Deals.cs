@@ -95,6 +95,7 @@ namespace SimsBabi.Server
             terms.FromId = me.Id;
             terms.FromName = me.Name;
             terms.ToName = signer.Name;
+            terms.CarId = terms.Kind == DealKind.CarRent ? me.World.Garage.Car?.Id ?? "" : "";
 
             problem = terms.Kind == DealKind.Work && !terms.Task.Any(char.IsLetterOrDigit) ? "Écris d'abord la tâche à faire"
                 : DealsOf(me.Id).Count(deal => deal.Terms.State == DealState.Proposed && deal.Has(signer.Id)) > 0 ? $"Une proposition attend déjà entre {signer.Name} et toi"

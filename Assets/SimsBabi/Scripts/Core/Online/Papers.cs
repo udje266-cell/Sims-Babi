@@ -13,14 +13,15 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Commune où il habite, métier affiché (vide s'il est illégal) et, pour la carte grise, modèle de la voiture.</summary>
         public string HomeId = "", JobId = "", CarId = "";
+        public byte CarColor;
 
         public void Write(PacketWriter packet) =>
-            packet.Add((byte)Kind).Add(OwnerId).Add(OwnerName).Add(Number).Add(Look).Add(HomeId).Add(JobId).Add(CarId);
+            packet.Add((byte)Kind).Add(OwnerId).Add(OwnerName).Add(Number).Add(Look).Add(HomeId).Add(JobId).Add(CarId).Add(CarColor);
 
         public static Paper Read(PacketReader packet) => new Paper
         {
             Kind = (PaperKind)packet.Byte(), OwnerId = packet.Text(), OwnerName = packet.Text(), Number = packet.Text(),
-            Look = packet.Look(), HomeId = packet.Text(), JobId = packet.Text(), CarId = packet.Text(),
+            Look = packet.Look(), HomeId = packet.Text(), JobId = packet.Text(), CarId = packet.Text(), CarColor = packet.Byte(),
         };
     }
 
@@ -76,6 +77,9 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Tâche à faire, écrite par celui qui embauche ; vide pour les autres contrats.</summary>
         public string Task { get; set; } = "";
+
+        /// <summary>Voiture louée, remplie par le serveur ; vide pour les autres contrats.</summary>
+        public string CarId { get; set; } = "";
 
         /// <summary>Par jour pour un travail ou une location, somme prêtée pour un prêt.</summary>
         public int Amount { get; set; }
@@ -134,13 +138,13 @@ namespace SimsBabi.Core.Online
         }
 
         public void Write(PacketWriter packet) => packet.Add(Id).Add((byte)Kind).Add((byte)State).Add(FromId).Add(FromName).Add(ToId).Add(ToName)
-            .Add(Task).Add(Amount).Add((byte)Length).Add((byte)Interest).Add((byte)Paid).Add((byte)Missed).Add(NextDay);
+            .Add(Task).Add(Amount).Add((byte)Length).Add((byte)Interest).Add((byte)Paid).Add((byte)Missed).Add(NextDay).Add(CarId);
 
         public static Deal Read(PacketReader packet) => new Deal
         {
             Id = packet.Text(), Kind = (DealKind)packet.Byte(), State = (DealState)packet.Byte(), FromId = packet.Text(), FromName = packet.Text(),
             ToId = packet.Text(), ToName = packet.Text(), Task = packet.Text(), Amount = packet.Int(), Length = packet.Byte(), Interest = packet.Byte(),
-            Paid = packet.Byte(), Missed = packet.Byte(), NextDay = packet.Int(),
+            Paid = packet.Byte(), Missed = packet.Byte(), NextDay = packet.Int(), CarId = packet.Text(),
         };
     }
 }

@@ -120,7 +120,8 @@ namespace SimsBabi.Server
                 HomeId = isIdentity ? world.Commune?.Id ?? "" : "",
                 // Un métier illégal ne se lit nulle part.
                 JobId = isIdentity && world.Job is { IsIllegal: false } job ? job.Id : "",
-                CarId = kind == PaperKind.CarPapers ? world.Garage.Car.Id : ""
+                CarId = kind == PaperKind.CarPapers ? world.Garage.Car.Id : "",
+                CarColor = (byte)(kind == PaperKind.CarPapers ? world.Garage.Color : 0)
             };
             var packet = new PacketWriter(ServerMessage.Paper);
             paper.Write(packet);
