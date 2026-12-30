@@ -142,7 +142,7 @@ namespace SimsBabi.Game
                 bone.Key.localScale = bone.Value.Scale;
             }
             BodyTuning.Apply(look.Shape, FatnessOf(look), look.Sex % 2, bones);
-            seatDrop = IsRefined ? Refinement.Pose(look.Sex % 2, bones) : 0f;
+            seatDrop = IsRefined && child == null ? Refinement.Pose(look.Sex % 2, bones) : 0f;
             if (child != null) ChildBody.Of(child).Apply(bones);
             float sole = float.MaxValue;
             foreach (Worn worn in outfit) sole = Mathf.Min(sole, worn.Part.Bottom);
@@ -200,7 +200,7 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Le nouveau style, à l'essai : les enfants gardent l'ancien.</summary>
-        bool IsRefined => Refinement.IsOn && child == null;
+        bool IsRefined => Refinement.IsOn;
 
         float FatnessOf(PlayerLook look) => child == null ? BodyMeasures.FatnessOf(look) : ChildBody.Of(child).Fatness;
 
@@ -226,10 +226,12 @@ namespace SimsBabi.Game
             if (IsRefined)
             {
                 Worn skin = outfit[0];
-                skin.Texture = Refinement.SkinTexture(sex);
+                skin.Texture = child == null ? Refinement.SkinTexture(sex) : "Personnage/peau_jeune_soin";
                 outfit[0] = skin;
+                Worn blouse = outfit.Find(worn => worn.Part.Name == "male_tshirt_white" && Refinement.HasCollar(worn.Texture));
+                if (child != null && blouse.Part != null) outfit.Add(new Worn { Part = BodyPart.Load("soin/h/col"), Color = blouse.Color, Texture = blouse.Texture });
                 Wardrobe.Item shirt = Pick(Wardrobe.Tops(sex), look.Top);
-                if (Refinement.HasCollar(shirt.Texture) && !Refinement.TryOutfit(sex == 0 ? "haut_f" : "haut_h", look.Top, out _)) outfit.Add(new Worn { Part = BodyPart.Load("soin/" + folder + "col"), Color = Pick(Wardrobe.Fabrics, look.TopColor), Texture = shirt.Texture });
+                if (child == null && Refinement.HasCollar(shirt.Texture) && !Refinement.TryOutfit(sex == 0 ? "haut_f" : "haut_h", look.Top, out _)) outfit.Add(new Worn { Part = BodyPart.Load("soin/" + folder + "col"), Color = Pick(Wardrobe.Fabrics, look.TopColor), Texture = shirt.Texture });
             }
             Color hair = Pick(Wardrobe.HairColors, look.HairColor);
             if (!AddOnHead(outfit, folder, "coiffure", look.Hair, hair)) AddHair(outfit, Pick(Wardrobe.Hairs, look.Hair), hair);
@@ -241,6 +243,8 @@ namespace SimsBabi.Game
                 {
                     Worn worn = outfit[i];
                     if (worn.Texture == Refinement.AccessorySheet) continue;
+                    // Un enfant garde ses propres vêtements ; seuls la peau, les yeux et la tête changent.
+                    if (child != null && i > 1 && !worn.IsHair) continue;
                     if (worn.IsHair) worn.Part = Refinement.Part("tete/" + worn.Part.Name);
                     else if (worn.Part.Name != "col" && worn.Part.Name != "yeux" && (!worn.Texture.Contains("_chaussures_") || worn.Texture.EndsWith("_4"))) worn.Part = Refinement.Part(folder + worn.Part.Name);
                     outfit[i] = worn;
@@ -305,9 +309,11 @@ namespace SimsBabi.Game
                 byte[] covered = CoveredBy(part, outfit, isSkin);
                 Vector3[] positions = part.Vertices, partNormals = part.Normals;
                 if (part.Shapes.Count > 0) positions = Deform(part, strengths);
-                if (IsRefined && isSkin) positions = Refinement.Smile(positions);
-                if (child != null) positions = ChildBody.Of(child).Remodel(positions, part.Name == "yeux");
+                if (IsRefined && isSkin && child == null) positions = Refinement.Smile(positions);
+                if (child != null) positions = ChildBody.Of(child).Remodel(positions, part.Name == "yeux", IsRefined);
+                if (child != null && IsRefined && !isSkin && !worn.IsHair && part.Name != "yeux") positions = ChildBody.Of(child).FitCollar(part, positions);
                 if (positions != part.Vertices && !worn.IsHair) partNormals = part.NormalsFor(positions);
+                if (child != null && IsRefined && isSkin) partNormals = ChildBody.Soften(positions, partNormals);
 
                 Material material = IsRefined ? RefinedMaterial(worn, isSkin, level >= Far) : worn.IsHair ? HairMaterial(worn.Color, level == Far) : part.Name == "yeux" ? EyeMaterial(worn.Texture) : shapes.GetMaterial(worn.Color, worn.Texture);
                 int slot = materials.IndexOf(material);

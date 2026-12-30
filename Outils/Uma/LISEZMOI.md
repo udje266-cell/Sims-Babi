@@ -46,6 +46,7 @@ Lot 3, vestes, costumes, sweats et marques, puis lot 4, chaussures. Toujours pou
 - `cordonnier.py <sortie> [noms…]` fabrique les chaussures : une forme par modèle (`FORMES`), le dessin à plat (`Plan`), la liste dans `MODELES`. À lancer après `tailleur.py`, dont il complète `tenues.txt`.
 - `coiffeur.py <sortie> [noms…]` fabrique les coiffures et les accessoires (`COIFFURES`, `COIFFES`, `OBJETS`, `POIGNETS`), leur planche `accessoires.png`, et ajoute ses cases à `poils_soin.png`. À lancer en dernier, après `cordonnier.py`. Dans `tenues.txt`, `coiffure` remplace ou suit les coiffures d'origine ; `accessoire` n'est porté que dans l'essai (`Refinement.TrialAccessories`), car `PlayerLook` n'a pas encore de place pour lui.
 - `couturier.py <sortie> [morceaux et images…]` fabrique les boubous, les tuniques, les ensembles en pagne et les sandales (`PIECES`, `MODELES_S`, `IMAGES`, `TENUES`). À lancer après `cordonnier.py`, avant ou après `coiffeur.py`. Le boubou se dessine bras baissés, puis il est ramené à la pose du modèle. `Refinement.HidesBottomAbove` cache le haut du pantalon ou de la jupe sous ces vêtements.
+- `enfants_soin.py <sortie> [noms…]` fait la peau des enfants, puis la robe d'école, le chemisier, la jupe longue et leurs tissus. À lancer après `soin.py` et `couturier.py`.
 - `marques.py` dessine les logos. Toutes les marques sont inventées : ni nom, ni dessin, ni nombre de bandes d'une vraie marque.
 
 Une tenue ajoutée ici n'est ni en boutique ni dans la création de personnage tant que le style n'est pas ouvert aux joueurs.

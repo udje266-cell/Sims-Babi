@@ -138,18 +138,73 @@ namespace SimsBabi.Game
         /// La peau, les sourcils, les cheveux et le col suivent la même règle, donc rien ne se décolle.
         /// </summary>
         /// <param name="isEye">L'œil lui-même : il grandit moins que les paupières ne s'ouvrent, ce qui arrondit le regard.</param>
-        public Vector3[] Remodel(Vector3[] rest, bool isEye)
+        /// <param name="isRefined">Style soigné : sourcils posés au lieu d'être inquiets, visage d'adolescent plus rond, et poitrine plate.</param>
+        public Vector3[] Remodel(Vector3[] rest, bool isEye, bool isRefined = false)
         {
             var points = new Vector3[rest.Length];
-            for (int i = 0; i < rest.Length; i++) points[i] = rest[i].y > NeckLine ? Remodel(rest[i], isEye) : rest[i];
+            for (int i = 0; i < rest.Length; i++) points[i] = rest[i].y > NeckLine ? Remodel(rest[i], isEye, isRefined) : isRefined ? Flatten(rest[i]) : rest[i];
             return points;
         }
 
         // Hauteurs du modèle au repos : bouche 1,778, nez 1,808, yeux 1,853, sourcils 1,871.
         const float NeckLine = 1.6f, EyeLine = 1.852f, Jaw = 1.735f, NoseDepth = 0.085f;
 
-        Vector3 Remodel(Vector3 p, bool isEye)
+        /// <summary>Le modèle a la poitrine d'un homme : la peau et les vêtements s'aplatissent ensemble, donc rien ne se traverse.</summary>
+        Vector3 Flatten(Vector3 p)
         {
+            float side = Mathf.Abs(p.x);
+            if (p.z > 0f && side < 0.24f && p.y > 1.1f)
+                p.z -= Mathf.Lerp(0.5f, 1f, this.face) * Mathf.Clamp01(p.z / 0.05f) * 0.024f * Bump(p.y - 1.45f, 0.075f) * Bump(side - 0.085f, 0.075f);
+            return p;
+        }
+
+        /// <summary>
+        /// Lumière d'une peau d'enfant : front, joues et menton s'éclairent comme des formes rondes, sans creux ni plis d'adulte.
+        /// Le nez, la bouche et le tour des yeux gardent leur dessin.
+        /// </summary>
+        public static Vector3[] Soften(Vector3[] points, Vector3[] normals)
+        {
+            var result = (Vector3[])normals.Clone();
+            for (int i = 0; i < result.Length; i++)
+            {
+                Vector3 p = points[i];
+                if (p.y < 1.70f || p.z < 0f) continue;
+                Vector3 round = p - new Vector3(0f, 1.84f, -0.01f);
+                round.y *= 0.7f;
+                float side = Mathf.Abs(p.x);
+                float kept = Mathf.Max(0.75f * Bump(side, 0.02f) * Bump(p.y - 1.825f, 0.028f), 0.6f * Bump(side - 0.035f, 0.022f) * Bump(p.y - 1.853f, 0.014f));
+                result[i] = Vector3.Slerp(result[i], round.normalized, 0.8f * Mathf.Clamp01(p.z / 0.03f) * Mathf.Clamp01((p.y - 1.70f) / 0.03f) * (1f - kept)).normalized;
+            }
+            return result;
+        }
+
+        /// <summary>Le cou d'un enfant est plus fin : le col se resserre d'autant, là où il ne suit pas déjà le cou.</summary>
+        public Vector3[] FitCollar(BodyPart part, Vector3[] points)
+        {
+            var result = (Vector3[])points.Clone();
+            int count = part.BoneIndices.Length / result.Length;
+            for (int i = 0; i < result.Length; i++)
+            {
+                Vector3 p = result[i];
+                if (p.y < 1.5f) continue;
+                float carried = 0f;
+                for (int k = i * count; k < (i + 1) * count; k++)
+                {
+                    string bone = part.Bones[part.BoneIndices[k]];
+                    if (bone.StartsWith("Neck") || bone.StartsWith("Head")) carried += part.BoneWeights[k] / 255f;
+                }
+                float away = new Vector2(p.x, p.z - NeckDepth).magnitude;
+                float by = 1f - CollarShare * (1f - neck.x) * (1f - Mathf.Clamp01(carried)) * Smooth(1.5f, 1.6f, p.y) * (1f - Smooth(0.09f, 0.16f, away));
+                result[i] = new Vector3(p.x * by, p.y, NeckDepth + (p.z - NeckDepth) * by);
+            }
+            return result;
+        }
+
+        const float NeckDepth = -0.045f, CollarShare = 0.7f;
+
+        Vector3 Remodel(Vector3 p, bool isEye, bool isRefined)
+        {
+            float face = isRefined ? Mathf.Max(this.face, 0.86f) : this.face;
             float low = Smooth(NeckLine, Jaw, p.y), front = Mathf.Clamp01((p.z + 0.03f) / 0.06f), side = Mathf.Abs(p.x), outward = p.x < 0f ? -1f : p.x > 0f ? 1f : 0f;
             // Largeur : joues pleines, mâchoire douce, tempes et crâne ronds.
             float x = p.x * (1f + face * low * (0.12f * Bump(p.y - 1.815f, 0.032f) - 0.11f * Bump(p.y - 1.752f, 0.03f))
@@ -166,7 +221,7 @@ namespace SimsBabi.Game
             x += outward * near * (across * 0.3f + 0.0022f);
             y += up * near * (isEye ? 0.45f : 1.05f);
             // Sourcils relevés, en arc.
-            y += smile * front * Bump(p.y - 1.874f, 0.012f) * (0.0085f * Bump(side, 0.03f) + 0.0075f * Bump(side - 0.043f, 0.02f));
+            y += smile * front * Bump(p.y - 1.874f, 0.012f) * (isRefined ? 0.0068f * Bump(side, 0.026f) + 0.0085f * Bump(side - 0.042f, 0.022f) : 0.0085f * Bump(side, 0.03f) + 0.0075f * Bump(side - 0.043f, 0.02f));
             // Léger sourire : les coins de la bouche montent et s'écartent.
             float corner = smile * front * Bump(side - 0.027f, 0.013f) * Bump(p.y - 1.779f, 0.011f);
             return new Vector3(x + outward * 0.004f * corner, y + 0.0095f * corner, z);

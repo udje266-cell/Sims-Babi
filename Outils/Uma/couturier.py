@@ -148,7 +148,7 @@ class Tissu:
 OS = ['Hips', 'LowerBackAdjust', 'SpineAdjust', 'Spine1Adjust', 'LeftArmAdjust', 'LeftForeArmAdjust', 'RightArmAdjust', 'RightForeArmAdjust', 'LeftUpLegAdjust', 'LeftLegAdjust', 'RightUpLegAdjust', 'RightLegAdjust']
 
 
-def attaches(v, bras=False):
+def attaches(v, bras=False, tendu=0.):
     """Le buste porte le haut, les deux cuisses puis les mollets se partagent le bas ; bras : le pan de côté suit le bras."""
     x, y, z = v.T
     w = np.zeros((len(v), len(OS)))
@@ -164,7 +164,8 @@ def attaches(v, bras=False):
             b += k
     t = doux(x / .30 + .5)
     j = doux((1.10 - y) / .18) * .98
-    bas = doux((.70 - y) / .22) * .85
+    # tendu : entre les genoux, le devant reste porté par les cuisses et ne plonge pas une fois assis.
+    bas = doux((.70 - y) / .22) * .85 * (1 - tendu * np.exp(-(x / .07) ** 2) * doux((z - CZ(y)) / .06 + .5))
     for c, n, q in ((-1, 'Left', 1 - t), (1, 'Right', t)):
         w[:, OS.index(n + 'UpLegAdjust')] = j * q * (1 - bas) * (1 - b)
         w[:, OS.index(n + 'LegAdjust')] = j * q * bas * (1 - b)
@@ -344,7 +345,7 @@ def robe(sexe):
     # L'épaule s'arrondit : le tissu glisse du cou au bras au lieu de former un coin.
     q = x.v.reshape(P.shape)
     cote = (doux((np.abs(np.sin(a)) - .25) / .45) * (np.arange(len(P))[:, None] >= 5))[..., None] * doux((q[..., 1:2] - 1.24) / .10)
-    for _ in range(14):
+    for _ in range(30 if sexe == 'h' else 14):
         g = q.copy()
         g[1:-1] = (q[:-2] + 2 * q[1:-1] + q[2:]) / 4
         g[:, 1:-1] = (g[:, :-2] + 4 * g[:, 1:-1] + g[:, 2:]) / 6
@@ -460,8 +461,8 @@ def volant(T, m, c, debut, fin, evase, case, ondes=(7, .010)):
     T.nappe(P, F, case, [[0, 3, 6, 7], [0, 6]], (1, 2, 4), lambda z: o + ce + ((z - o - ce) @ d)[:, None] * d)
 
 
-def attache_bras(v):
-    w = attaches(v)
+def attache_bras(v, tendu=0.):
+    w = attaches(v, tendu=tendu)
     k = np.zeros(len(v), bool)
     for c, n in COTES:
         q = (v[:, 0] * c > .205) & (v[:, 1] > 1.34)
@@ -544,7 +545,7 @@ def piece(a):
         k = fb.dedans(fb.bouche(fb.couvert(B.v, B.n, m), B), B.v)
         return sexe, nom, fb.ecrit(m, dossier(sexe + '/' + nom), [('corps', k)])
     T = tissu(sexe, nom)
-    m = corpulence(T.morceau(OS, attache_bras(T.v)), T.v, sexe)
+    m = corpulence(T.morceau(OS, attache_bras(T.v, .22 if nom == 'pan' else 0.)), T.v, sexe)
     if nom == 'pan':
         m = raccord(m, sexe)
     M = []
