@@ -213,9 +213,8 @@ namespace SimsBabi.Game
                 new Worn { Part = BodyPart.Load(folder + "corps"), Color = Pick(Wardrobe.Skins, look.Skin), Texture = child == null ? "Personnage/peau" : "Personnage/peau_jeune" },
                 new Worn { Part = BodyPart.Load(folder + "yeux"), Color = Color.white, Texture = Pick(Wardrobe.Eyes, look.Eyes).Texture }
             };
-            bool isRefinedUniform = child != null && IsRefined && isInUniform;
-            if (isRefinedUniform)
-                foreach (ChildBody.Cloth cloth in ChildBody.UniformOf(child)) outfit.Add(new Worn { Part = Refinement.Part(cloth.Part), Color = cloth.Color, Texture = cloth.Texture });
+            if (child != null && IsRefined)
+                foreach (ChildBody.Cloth cloth in isInUniform ? ChildBody.UniformOf(child) : ChildBody.EverydayOf(child)) outfit.Add(new Worn { Part = Refinement.Part(cloth.Part), Color = cloth.Color, Texture = cloth.Texture });
             else if (child != null)
                 foreach (ChildBody.Cloth cloth in ChildBody.OutfitOf(child, isInUniform)) outfit.Add(new Worn { Part = BodyPart.Load(cloth.Part), Color = cloth.Color, Texture = cloth.Texture });
             else
@@ -231,8 +230,6 @@ namespace SimsBabi.Game
                 Worn skin = outfit[0];
                 skin.Texture = child == null ? Refinement.SkinTexture(sex) : "Personnage/peau_jeune_soin";
                 outfit[0] = skin;
-                Worn blouse = outfit.Find(worn => worn.Part.Name == "male_tshirt_white" && Refinement.HasCollar(worn.Texture));
-                if (child != null && !isRefinedUniform && blouse.Part != null) outfit.Add(new Worn { Part = BodyPart.Load("soin/h/col"), Color = blouse.Color, Texture = blouse.Texture });
                 Wardrobe.Item shirt = Pick(Wardrobe.Tops(sex), look.Top);
                 if (child == null && Refinement.HasCollar(shirt.Texture) && !Refinement.TryOutfit(sex == 0 ? "haut_f" : "haut_h", look.Top, out _)) outfit.Add(new Worn { Part = BodyPart.Load("soin/" + folder + "col"), Color = Pick(Wardrobe.Fabrics, look.TopColor), Texture = shirt.Texture });
             }

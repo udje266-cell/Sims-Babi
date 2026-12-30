@@ -123,14 +123,75 @@ namespace SimsBabi.Game
             }
             // Un col blanc sur certaines robes, selon l'école.
             if (!child.IsGirl || isTeen || random.Next(2) == 0) outfit.Add(Wear("h/col", "h_haut_8", child.IsGirl ? Color.white : Khaki));
-            Shoe[] shoes = child.IsGirl ? isTeen ? BigGirlShoes : GirlShoes : isTeen ? BigBoyShoes : BoyShoes;
+            AddShoes(outfit, child.IsGirl, child.IsGirl ? isTeen ? BigGirlShoes : GirlShoes : isTeen ? BigBoyShoes : BoyShoes, random);
+            return outfit;
+        }
+
+        static void AddShoes(List<Cloth> outfit, bool isGirl, Shoe[] shoes, System.Random random)
+        {
             Shoe shoe = shoes[random.Next(shoes.Length)];
-            string folder = child.IsGirl ? "f" : "h";
+            string folder = isGirl ? "f" : "h";
             if (Refinement.TryOutfit("chaussures_" + folder, shoe.Number, out Refinement.Piece[] pieces))
                 foreach (Refinement.Piece piece in pieces)
                     outfit.Add(new Cloth { Part = folder + "/" + piece.Part, Texture = piece.Texture, Color = piece.IsPlayerColor ? shoe.Color : piece.Color });
+        }
+
+        /// <summary>
+        /// Les tenues de tous les jours du style soigné. Un enfant garde la sienne, tirée de sa graine : robe en pagne ou à pois, tee-shirt rayé, maillot de quartier,
+        /// marques parodiées, short, jean, jupe en pagne. Rien de moulant ni d'adulte.
+        /// </summary>
+        public static List<Cloth> EverydayOf(Child child)
+        {
+            var random = new System.Random(child.LookSeed * 19 + child.Slot);
+            bool isTeen = child.Stage == ChildStage.Teen;
+            var outfit = new List<Cloth>();
+            Color bright = Brights[random.Next(Brights.Length)];
+            int cut = random.Next(10);
+            if (child.IsGirl && !isTeen && cut < 5)
+            {
+                string cloth = new[] { "palmes", "soleils", "pois" }[random.Next(3)];
+                outfit.Add(Wear("h/robe_haut", "e_v_tee_" + cloth, Color.white));
+                outfit.Add(Wear("h/robe_bas", "e_v_robe_" + cloth, Color.white));
+                AddShoes(outfit, true, DressShoes, random);
+                return outfit;
+            }
+            bool isInSkirt = child.IsGirl && cut < 7;
+            // Avec une jupe imprimée, un haut uni ; sinon, tout est permis.
+            Cloth top = isInSkirt ? Wear("h/chemisier", "h_haut_0", bright) : TopOf(random.Next(isTeen ? 7 : 8), bright);
+            outfit.Add(top);
+            if (isInSkirt) outfit.Add(Wear("h/jupe_jour", new[] { "e_v_jupe_baoule", "e_v_jupe_jean", "e_v_jupe_soleils" }[random.Next(3)], Color.white));
+            else if (isTeen) outfit.Add(random.Next(3) == 0 ? Wear("h/male_sportpants_grey", "h_bas_6", Sober[random.Next(Sober.Length)]) : Wear("h/male_sportpants_grey", random.Next(2) == 0 ? "h_bas_0" : "h_bas_7", Color.white));
+            else
+            {
+                int low = random.Next(4);
+                outfit.Add(low == 0 ? Wear("h/male_shorts_black_cotton", "e_v_short_jean", Color.white) : low == 1 ? Wear("h/male_shorts_black_cotton", "e_v_short_sport", Color.white)
+                    : low == 2 ? Wear("h/male_shorts_black_cotton", "h_bas_4", Sober[random.Next(Sober.Length)]) : Wear("h/male_sportpants_grey", "h_bas_0", Color.white));
+            }
+            AddShoes(outfit, child.IsGirl, isInSkirt ? DressShoes : isTeen ? BigPlayShoes : PlayShoes, random);
             return outfit;
         }
+
+        static Cloth TopOf(int number, Color bright)
+        {
+            const string shirt = "h/male_tshirt_white";
+            switch (number)
+            {
+                case 0: return Wear(shirt, "e_v_tee_rayures", Color.white);
+                case 1: return Wear(shirt, "e_v_tee_maillot", Color.white);
+                case 2: return Wear(shirt, "e_v_tee_raglan", Color.white);
+                case 3: return Wear(shirt, "e_v_tee_niake", Color.white);
+                case 4: return Wear(shirt, "e_v_tee_balance", Color.white);
+                case 5: return Wear(shirt, "h_haut_0", bright);
+                case 6: return Wear(shirt, "e_v_tee_adidou", Color.white);
+                default: return Wear(shirt, "e_v_tee_etoile", Color.white);
+            }
+        }
+
+        static readonly Color[] Brights =
+            {
+                new Color(0.93f, 0.91f, 0.86f), new Color(0.93f, 0.68f, 0.20f), new Color(0.78f, 0.28f, 0.22f), new Color(0.18f, 0.52f, 0.50f), new Color(0.36f, 0.58f, 0.78f), new Color(0.32f, 0.55f, 0.34f)
+            },
+            Sober = { new Color(0.16f, 0.20f, 0.33f), new Color(0.24f, 0.25f, 0.27f), new Color(0.55f, 0.47f, 0.33f), new Color(0.30f, 0.36f, 0.26f) };
 
         struct Shoe
         {
@@ -144,6 +205,11 @@ namespace SimsBabi.Game
                 Color = color;
             }
         }
+
+        // 5 Niaké Vitesse, 6 Adidou Lagune, 7 Air Gourdon, 14 Balance Gars (garçon), 15 et 16 claquettes de marque, 17 tongs, 20 brides en tissu.
+        static readonly Shoe[] PlayShoes = { new Shoe(19, Color.white), new Shoe(17, Color.white), new Shoe(5, Color.white), new Shoe(8, Color.white), new Shoe(16, Color.white), new Shoe(3, Color.white) },
+            BigPlayShoes = { new Shoe(5, Color.white), new Shoe(6, Color.white), new Shoe(7, Color.white), new Shoe(8, Color.white), new Shoe(15, Color.white), new Shoe(2, Color.white) },
+            DressShoes = { new Shoe(18, Color.white), new Shoe(20, Color.white), new Shoe(17, Color.white), new Shoe(10, Color.white), new Shoe(8, Color.white) };
 
         // 2 baskets, 4 chaussures de ville, 8 toile, 10 ballerines, 18 sandales en cuir, 19 lêkê.
         static readonly Shoe[] GirlShoes = { new Shoe(18, Color.white), new Shoe(10, Dark), new Shoe(19, Color.white), new Shoe(2, Color.white) },

@@ -114,10 +114,22 @@ def mot(texte, teinte, corps=60, penche=0., gras=3):
     return i
 
 
+def huit():
+    """Le numéro d'un maillot de quartier : aucun club, aucune fédération."""
+    return mot('8', '#ffffff', 100, 0, 8)
+
+
+def etoile():
+    i, d = feuille(200, 200)
+    P = [(100 + r * np.sin(k * np.pi / 5), 104 - r * np.cos(k * np.pi / 5)) for k in range(10) for r in [84 if k % 2 == 0 else 40]]
+    d.polygon([(x * X, y * X) for x, y in P], '#f2b53a')
+    return i
+
+
 @functools.lru_cache(None)
 def image(nom):
     """Le logo en couleurs, entre 0 et 1, transparence comprise."""
-    i = {'niake': niake, 'adidou': adidou, 'langouste': langouste, 'balance': balance, 'goudji': goudji, 'gourdon': gourdon}[nom]()
+    i = {'niake': niake, 'adidou': adidou, 'langouste': langouste, 'balance': balance, 'goudji': goudji, 'gourdon': gourdon, 'huit': huit, 'etoile': etoile}[nom]()
     return np.asarray(i.resize((i.width // 2, i.height // 2), Image.LANCZOS), float) / 255
 
 

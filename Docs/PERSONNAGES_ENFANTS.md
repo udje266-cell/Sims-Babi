@@ -3,7 +3,8 @@
 Validée par le créateur le 30 décembre 2026. Rien ne se voit chez les joueurs tant que `Refinement.IsOn` est faux.
 
 - **Lot 1, visage, peau et torse : validé.** `ChildBody.Remodel` (sourcils posés, adolescents plus ronds, torse plat), `Soften` (lumière douce), `FitCollar` (col ajusté au cou), peau `peau_jeune_soin` par `Outils/Uma/enfants_soin.py`.
-- **Lot 2, uniformes : fait, présenté, en attente d'un avis.** `ChildBody.UniformOf` : robe à carreaux avec ou sans col blanc, chemise et short kaki, chemisier rentré et jupe à 11 cm au-dessus de la cheville, chemise et pantalon kaki. Les chaussures varient d'un élève à l'autre. Pièces et tissus : `enfants_soin.py`.
+- **Lot 2, uniformes : validé.** `ChildBody.UniformOf` : robe à carreaux avec ou sans col blanc, chemise et short kaki, chemisier rentré et jupe à 11 cm au-dessus de la cheville, chemise et pantalon kaki. Les chaussures varient d'un élève à l'autre. Pièces et tissus : `enfants_soin.py`.
+- **Lot 3, tous les jours et chaussures : fait, présenté, en attente d'un avis.** `ChildBody.EverydayOf` : robes à palmes, à soleils ou à pois, jupes en pagne baoulé, à soleils ou en jean, tee-shirts (rayures, maillot de quartier numéro 8, deux tons, étoile, Niaké, Adidou, Balance Gars, unis), shorts et jeans. Baskets, toile, lêkê, tongs, claquettes, sandales. Chaque enfant garde sa tenue, tirée de sa graine.
 - Essayer une tenue pas encore dans le jeu, sur une copie du projet : `Outils/Uma/essai_enfants/person.patch`.
 
 ## Ce qui ne change pas
