@@ -376,6 +376,12 @@ namespace SimsBabi.Core.Online
         public byte StreetWorks { get; private set; }
         public HelpStatus MyHelp { get; private set; } = new HelpStatus();
 
+        /// <summary>Mon entreprise (Id vide si je n'en ai pas), les propositions reçues, puis mon service ; CompanyVersion change à chaque fois.</summary>
+        public Company MyCompany { get; private set; } = new Company();
+        public List<CompanyOffer> CompanyOffers { get; private set; } = new List<CompanyOffer>();
+        public CompanyOrder CompanyShift { get; private set; } = new CompanyOrder();
+        public int CompanyVersion { get; private set; }
+
         /// <summary>Mes biens et mon bail, puis les dernières annonces reçues et leur commune ; RealtyVersion change à chaque fois.</summary>
         public PropertyBook MyProperties { get; private set; } = new PropertyBook();
         public List<Listing> Market { get; private set; } = new List<Listing>();
@@ -459,7 +465,7 @@ namespace SimsBabi.Core.Online
         }
 
         void Send(ClientAction action) =>
-            Send(new PacketWriter(ClientMessage.Action).Add(action.Number).Add((byte)action.Kind).Add(action.Text).Add(action.Value));
+            Send(new PacketWriter(ClientMessage.Action).Add(action.Number).Add((short)action.Kind).Add(action.Text).Add(action.Value));
 
         void Send(PacketWriter packet)
         {
@@ -778,6 +784,20 @@ namespace SimsBabi.Core.Online
                     for (int left = packet.Byte(); left > 0; left--) listings.Add(Listing.Read(packet));
                     Market = listings;
                     RealtyVersion++;
+                    break;
+                case ServerMessage.Company:
+                    MyCompany = Company.Read(packet);
+                    CompanyVersion++;
+                    break;
+                case ServerMessage.CompanyOffers:
+                    var offers = new List<CompanyOffer>();
+                    for (int left = packet.Byte(); left > 0; left--) offers.Add(CompanyOffer.Read(packet));
+                    CompanyOffers = offers;
+                    CompanyVersion++;
+                    break;
+                case ServerMessage.CompanyOrder:
+                    CompanyShift = CompanyOrder.Read(packet);
+                    CompanyVersion++;
                     break;
                 case ServerMessage.Help:
                     MyHelp = HelpStatus.Read(packet);

@@ -1,0 +1,223 @@
+using System;
+using System.Collections.Generic;
+
+namespace SimsBabi.Core.Online
+{
+    /// <summary>Un article de la carte : ce que demande le client, son prix et le bien que cela fait.</summary>
+    public sealed class CompanyItem
+    {
+        public readonly string Name;
+        public readonly int Price, Hunger;
+        public CompanyItem(string name, int price, int hunger) { Name = name; Price = price; Hunger = hunger; }
+    }
+
+    /// <summary>
+    /// Une entreprise que des joueurs font tourner eux-mêmes. À ne pas confondre avec BusinessKind, un commerce qui tourne sans eux.
+    /// Prix de départ validés par le créateur ; le reste est réglé ici.
+    /// </summary>
+    public sealed class CompanyKind
+    {
+        public string Id, Name, Icon, Model, StockName;
+
+        /// <summary>Mise de départ, emplacement et matériel compris ; personnes au plus, patron et associés compris ; employés en service en même temps.</summary>
+        public int Stake, MaxTeam, MaxOnShift;
+
+        /// <summary>Recette avec les clients du jeu par journée de jeu, pour toute l'entreprise. Les achats des joueurs ne comptent pas.</summary>
+        public int DayLimit;
+        public CompanyItem[] Items;
+
+        /// <summary>La façon de le servir. Une commande est un article et une façon : trouver les deux, c'est bien servir.</summary>
+        public string[] Extras;
+
+        public static readonly IReadOnlyList<CompanyKind> All = new[]
+        {
+            new CompanyKind
+            {
+                Id = "garba", Name = "Table de garba", Icon = "repas", Model = "garbadrome_1", StockName = "attiéké, thon et piment", Stake = 500000, MaxTeam = 3, MaxOnShift = 2, DayLimit = 25000,
+                Items = new[] { new CompanyItem("Garba simple", 500, 35), new CompanyItem("Garba double", 1000, 55), new CompanyItem("Garba et œuf", 800, 45), new CompanyItem("Alloco", 500, 30) },
+                Extras = new[] { "bien pimenté", "sans piment", "à emporter" }
+            },
+            new CompanyKind
+            {
+                Id = "kiosque", Name = "Kiosque à café", Icon = "cuisine", Model = "kiosque_cafe", StockName = "café, pain et lait", Stake = 1200000, MaxTeam = 4, MaxOnShift = 2, DayLimit = 40000,
+                Items = new[] { new CompanyItem("Café au lait", 500, 15), new CompanyItem("Pain omelette", 1000, 45), new CompanyItem("Pain avocat", 800, 35), new CompanyItem("Spaghetti sauté", 1200, 55) },
+                Extras = new[] { "bien sucré", "sans sucre", "à emporter" }
+            },
+            new CompanyKind
+            {
+                Id = "maquis", Name = "Maquis", Icon = "fete", Model = "maquis_1", StockName = "poisson, poulet et attiéké", Stake = 3000000, MaxTeam = 8, MaxOnShift = 4, DayLimit = 75000,
+                Items = new[] { new CompanyItem("Poulet braisé", 4000, 70), new CompanyItem("Poisson braisé", 5000, 75), new CompanyItem("Kedjenou", 3500, 70), new CompanyItem("Choukouya", 3000, 60) },
+                Extras = new[] { "avec attiéké", "avec alloco", "avec frites d'igname" }
+            },
+        };
+
+        public static CompanyKind Find(string id)
+        {
+            foreach (CompanyKind kind in All)
+                if (kind.Id == id) return kind;
+            return null;
+        }
+    }
+
+    /// <summary>Boss : le fondateur. Partner : il a des parts. Manager : il embauche, achète et retire un peu. Seller : il sert.</summary>
+    public enum CompanyRole : byte { Seller, Manager, Partner, Boss }
+
+    public sealed class CompanyMember
+    {
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+        public CompanyRole Role { get; set; }
+
+        /// <summary>Salaire d'un jour réel (GameClock.DaysPerPayday), 0 pour qui vit de ses parts. Dû seulement s'il a assez travaillé.</summary>
+        public int Pay { get; set; }
+
+        /// <summary>Parts en pour cent. Le total fait toujours cent.</summary>
+        public int Shares { get; set; }
+
+        /// <summary>Minutes réelles de service depuis la dernière paie, puis salaires qu'on lui doit encore.</summary>
+        public int Worked { get; set; }
+        public int Owed { get; set; }
+
+        /// <summary>Rempli à l'envoi : il sert en ce moment.</summary>
+        public bool IsOnShift;
+
+        internal void Write(PacketWriter packet) => packet.Add(Id).Add(Name).Add((byte)Role).Add(Pay).Add((byte)Shares).Add(Worked).Add(Owed).Add((byte)(IsOnShift ? 1 : 0));
+
+        internal static CompanyMember Read(PacketReader packet) => new CompanyMember
+        {
+            Id = packet.Text(), Name = packet.Text(), Role = (CompanyRole)packet.Byte(), Pay = packet.Int(), Shares = packet.Byte(), Worked = packet.Int(), Owed = packet.Int(), IsOnShift = packet.Byte() == 1
+        };
+    }
+
+    public enum EntryKind : byte { Stake, Sales, Stock, Wages, Deposit, Withdrawal, Profit, Shares, Fees, Closing }
+
+    /// <summary>Une ligne du journal de caisse, que toute l'équipe peut lire à partir du gérant.</summary>
+    public sealed class CompanyEntry
+    {
+        public int Day { get; set; }
+        public EntryKind Kind { get; set; }
+
+        /// <summary>Qui l'a fait ; vide pour le jeu. Les ventes d'une journée tiennent sur une ligne.</summary>
+        public string Who { get; set; } = "";
+
+        /// <summary>Négatif quand l'argent sort.</summary>
+        public int Amount { get; set; }
+
+        internal void Write(PacketWriter packet) => packet.Add(Day).Add((byte)Kind).Add(Who).Add(Amount);
+        internal static CompanyEntry Read(PacketReader packet) => new CompanyEntry { Day = packet.Int(), Kind = (EntryKind)packet.Byte(), Who = packet.Text(), Amount = packet.Int() };
+    }
+
+    /// <summary>L'entreprise telle que la voit un membre. Le journal, la caisse et les salaires des autres ne partent que vers le gérant, les associés et le patron.</summary>
+    public sealed class Company
+    {
+        /// <summary>Déclaration à la mairie : seul, ou en société avec des associés.</summary>
+        public const int SoloFee = 25000, SocietyFee = 150000, MaxPartners = 4;
+        public const int MinName = 3, MaxName = 24, LogoIcons = 8, LogoColors = 8;
+
+        /// <summary>Salaire d'un jour réel, et minutes de service qui le rendent dû.</summary>
+        public const int MinPay = 2000, MaxPay = 50000, MinutesForPay = 15;
+
+        /// <summary>Retraits par journée de jeu. Les associés et le patron se partagent surtout le bénéfice, voir ShareProfit.</summary>
+        public const int ManagerLimit = 25000, PartnerLimit = 100000;
+
+        /// <summary>Marchandises : leur part du prix de vente, et le stock le plus grand, en journées de recette.</summary>
+        public const int StockPercent = 40, StockDays = 24;
+
+        /// <summary>Paies manquées de suite avant la faillite (deux mois), reprise du matériel, puis attente avant d'en créer une autre, en mois de jeu.</summary>
+        public const int MissedBeforeFailure = 8, ResalePercent = 70, WaitAfterFailure = 1;
+        public const int JournalLength = 40, OfferMinutes = 10;
+
+        public string Id = "", Name = "", KindId = "", CommuneId = "";
+
+        /// <summary>Icône et couleur : icône * LogoColors + couleur.</summary>
+        public byte Logo;
+        public bool IsSociety;
+
+        /// <summary>Marchandises restantes, en francs de vente. Le reste vaut 0 pour un simple vendeur.</summary>
+        public int Stock, Till, SoldToday, MissedPays;
+        public List<CompanyMember> Team = new List<CompanyMember>();
+        public List<CompanyEntry> Journal = new List<CompanyEntry>();
+
+        public CompanyKind Kind => CompanyKind.Find(KindId);
+        public int MaxStock => Kind.DayLimit * StockDays;
+        public static int StockCost(int stock) => (int)((long)stock * StockPercent / 100);
+        public static int CreationCost(CompanyKind kind, bool isSociety) => kind.Stake + (isSociety ? SocietyFee : SoloFee);
+
+        public CompanyMember Find(string playerId) => Team.Find(member => member.Id == playerId);
+
+        /// <summary>Le premier mot puis le second : dans la ville des jeunes, le nom se compose au lieu de s'écrire.</summary>
+        public static readonly string[] FirstWords = { "Chez", "Le Coin de", "La Table de", "Au Bon", "Tonton", "Tantie" };
+        public static readonly string[] SecondWords = { "la Lagune", "Babi", "Goût", "Carrefour", "Soleil", "Quartier", "Champion", "Sourire" };
+
+        public void Write(PacketWriter packet)
+        {
+            packet.Add(Id);
+            if (Id.Length == 0) return;
+            packet.Add(Name).Add(KindId).Add(CommuneId).Add(Logo).Add((byte)(IsSociety ? 1 : 0)).Add(Stock).Add(Till).Add(SoldToday).Add((byte)MissedPays).Add((byte)Team.Count);
+            foreach (CompanyMember member in Team) member.Write(packet);
+            packet.Add((byte)Journal.Count);
+            foreach (CompanyEntry entry in Journal) entry.Write(packet);
+        }
+
+        public static Company Read(PacketReader packet)
+        {
+            var one = new Company { Id = packet.Text() };
+            if (one.Id.Length == 0) return one;
+            one.Name = packet.Text();
+            one.KindId = packet.Text();
+            one.CommuneId = packet.Text();
+            one.Logo = packet.Byte();
+            one.IsSociety = packet.Byte() == 1;
+            one.Stock = packet.Int();
+            one.Till = packet.Int();
+            one.SoldToday = packet.Int();
+            one.MissedPays = packet.Byte();
+            for (int left = packet.Byte(); left > 0; left--) one.Team.Add(CompanyMember.Read(packet));
+            for (int left = packet.Byte(); left > 0; left--) one.Journal.Add(CompanyEntry.Read(packet));
+            return one;
+        }
+    }
+
+    public enum CompanyOfferKind : byte { Job, Shares }
+
+    /// <summary>Une embauche ou des parts proposées à ce joueur. Les termes ne changent plus une fois envoyés.</summary>
+    public sealed class CompanyOffer
+    {
+        public string Id { get; set; } = "";
+        public CompanyOfferKind Kind { get; set; }
+        public string CompanyName { get; set; } = "";
+        public string KindId { get; set; } = "";
+        public string FromName { get; set; } = "";
+
+        /// <summary>Job : Role et Amount = salaire. Shares : Percent et Amount = prix, versé dans la caisse de l'entreprise.</summary>
+        public CompanyRole Role { get; set; }
+        public int Percent { get; set; }
+        public int Amount { get; set; }
+
+        public void Write(PacketWriter packet) => packet.Add(Id).Add((byte)Kind).Add(CompanyName).Add(KindId).Add(FromName).Add((byte)Role).Add((byte)Percent).Add(Amount);
+        public static CompanyOffer Read(PacketReader packet) => new CompanyOffer
+        {
+            Id = packet.Text(), Kind = (CompanyOfferKind)packet.Byte(), CompanyName = packet.Text(), KindId = packet.Text(), FromName = packet.Text(), Role = (CompanyRole)packet.Byte(), Percent = packet.Byte(), Amount = packet.Int()
+        };
+    }
+
+    /// <summary>Un client du jeu devant celui qui sert, ou rien (Number = 0). Il attend jusqu'à Until (horloge du serveur), puis s'en va.</summary>
+    public sealed class CompanyOrder
+    {
+        public const int PatienceSeconds = 25, PauseSeconds = 8;
+
+        public bool IsOnShift;
+        public int Number;
+        public byte Item, Extra;
+        public long Until;
+
+        /// <summary>Servis et ratés pendant ce service, puis recette apportée.</summary>
+        public int Served, Missed, Earned;
+
+        public void Write(PacketWriter packet) => packet.Add((byte)(IsOnShift ? 1 : 0)).Add(Number).Add(Item).Add(Extra).Add(Until).Add(Served).Add(Missed).Add(Earned);
+        public static CompanyOrder Read(PacketReader packet) => new CompanyOrder
+        {
+            IsOnShift = packet.Byte() == 1, Number = packet.Int(), Item = packet.Byte(), Extra = packet.Byte(), Until = packet.Long(), Served = packet.Int(), Missed = packet.Int(), Earned = packet.Int()
+        };
+    }
+}

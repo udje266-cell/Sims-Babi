@@ -65,6 +65,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Prêt entre amis : somme, intérêt en pour cent et mensualités, une par mois de jeu.</summary>
         public const int MinLoan = 10000, MaxLoan = 500000, MaxInterest = 10, MaxMonths = 6;
 
+        /// <summary>Écrit par un avocat : prêt plus grand et plus long, travail d'un mois. Honoraires permis, payés par celui qui propose quand les deux ont signé.</summary>
+        public const int MaxDraftedLoan = 2000000, MaxDraftedMonths = 12, MaxDraftedDays = GameClock.DaysPerMonth, MinFee = 5000, MaxFee = 50000;
+
         public string Id { get; set; } = "";
         public DealKind Kind { get; set; }
         public DealState State { get; set; }
@@ -89,6 +92,12 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Intérêt du prêt, en pour cent.</summary>
         public int Interest { get; set; }
+
+        /// <summary>L'avocat qui l'a écrit, ou vide, et ses honoraires. NeedsMe : proposé et pas encore signé par celui qui le reçoit dans ce paquet.</summary>
+        public string LawyerName { get; set; } = "";
+        public int Fee { get; set; }
+        public bool NeedsMe;
+        public bool IsDrafted => LawyerName.Length > 0;
 
         /// <summary>Échéances déjà payées, et celles manquées de suite.</summary>
         public int Paid { get; set; }
@@ -117,12 +126,12 @@ namespace SimsBabi.Core.Online
             if (Kind > DealKind.CarRent) return "Ce contrat n'existe pas.";
             if (Kind == DealKind.Loan)
             {
-                if (Amount < MinLoan || Amount > MaxLoan) return $"Un prêt va de {Francs.Of(MinLoan)} à {Francs.Of(MaxLoan)}.";
+                if (Amount < MinLoan || Amount > (IsDrafted ? MaxDraftedLoan : MaxLoan)) return $"Un prêt va de {Francs.Of(MinLoan)} à {Francs.Of(IsDrafted ? MaxDraftedLoan : MaxLoan)}.";
                 if (Interest < 0 || Interest > MaxInterest) return $"L'intérêt ne dépasse pas {MaxInterest} %.";
-                return Length < 1 || Length > MaxMonths ? $"Un prêt se rend en {MaxMonths} mois au plus." : "";
+                return Length < 1 || Length > (IsDrafted ? MaxDraftedMonths : MaxMonths) ? $"Un prêt se rend en {(IsDrafted ? MaxDraftedMonths : MaxMonths)} mois au plus." : "";
             }
             if (Amount < MinDaily || Amount > MaxDaily) return $"Le prix va de {Francs.Of(MinDaily)} à {Francs.Of(MaxDaily)} par jour.";
-            return Length < 1 || Length > MaxDays ? $"Un contrat dure {MaxDays} jours au plus." : "";
+            return Length < 1 || Length > (IsDrafted ? MaxDraftedDays : MaxDays) ? $"Un contrat dure {(IsDrafted ? MaxDraftedDays : MaxDays)} jours au plus." : "";
         }
 
         /// <summary>Texte de ProposeDeal : joueur, genre, somme, durée, intérêt, tâche. La tâche vient en dernier : elle peut contenir n'importe quoi.</summary>
@@ -138,13 +147,13 @@ namespace SimsBabi.Core.Online
         }
 
         public void Write(PacketWriter packet) => packet.Add(Id).Add((byte)Kind).Add((byte)State).Add(FromId).Add(FromName).Add(ToId).Add(ToName)
-            .Add(Task).Add(Amount).Add((byte)Length).Add((byte)Interest).Add((byte)Paid).Add((byte)Missed).Add(NextDay).Add(CarId);
+            .Add(Task).Add(Amount).Add((byte)Length).Add((byte)Interest).Add((byte)Paid).Add((byte)Missed).Add(NextDay).Add(CarId).Add(LawyerName).Add(Fee).Add((byte)(NeedsMe ? 1 : 0));
 
         public static Deal Read(PacketReader packet) => new Deal
         {
             Id = packet.Text(), Kind = (DealKind)packet.Byte(), State = (DealState)packet.Byte(), FromId = packet.Text(), FromName = packet.Text(),
             ToId = packet.Text(), ToName = packet.Text(), Task = packet.Text(), Amount = packet.Int(), Length = packet.Byte(), Interest = packet.Byte(),
-            Paid = packet.Byte(), Missed = packet.Byte(), NextDay = packet.Int(), CarId = packet.Text(),
+            Paid = packet.Byte(), Missed = packet.Byte(), NextDay = packet.Int(), CarId = packet.Text(), LawyerName = packet.Text(), Fee = packet.Int(), NeedsMe = packet.Byte() == 1,
         };
     }
 }

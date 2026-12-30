@@ -165,3 +165,19 @@ Reste à faire : fêtes de quartier organisées par la mairie, contrats écrits 
 - Deux villes, c'est deux fois moins de monde dans chacune : les habitants et travailleurs du jeu comblent les vides.
 - Hébergement et base de données : à choisir avant l'ouverture. Garder deux dossiers sur le disque : `donnees` et, juste à côté, `donnees-jeunes`. Sans le second, les comptes de la ville des jeunes seraient perdus à chaque mise à jour.
 - Un vrai téléphone n'a pas encore servi à mesurer le jeu.
+
+## Étape 9 : règles des entreprises jouées
+
+Choisies en les écrivant, que le créateur peut changer. Prix de départ validés ; réglages dans `Core/Online/Company.cs`.
+
+- Une entreprise par joueur, comme patron, associé ou employé. Elle ne compte pas dans les trois commerces, qui continuent de tourner seuls. Un employé garde son métier et son salaire.
+- Trois genres : table de garba 500 000 F (3 personnes), kiosque à café 1 200 000 F (4), maquis 3 000 000 F (8). Déclaration à la mairie de la commune : 25 000 F seul, 150 000 F en société. Payée avec La Vague, en argent propre, sans casier.
+- Personne en service : rien ne se vend. En service devant l'entreprise, un client du jeu toutes les 8 secondes environ demande un article et une façon de le servir. Les deux justes : prix entier. Un seul juste : moitié prix. Sinon, ou après 25 secondes, il s'en va.
+- Recette avec les clients du jeu, par journée de jeu et pour toute l'entreprise : 25 000, 40 000 et 75 000 F. Les marchandises en coûtent 40 %. Les achats des vrais joueurs ne sont pas limités ; ils nourrissent vraiment.
+- Le salaire se paie chaque jour réel, de 2 000 à 50 000 F, à qui a servi au moins 15 minutes. La caisse vide, il reste dû. Huit paies manquées de suite, soit deux mois : faillite.
+- Caisse séparée, journal des 40 derniers mouvements. Retraits par journée de jeu : gérant 25 000 F, associé 100 000 F, patron sans limite ; aucun tant qu'un salaire est dû. Chaque retrait prévient le patron et les associés.
+- Quatre associés au plus, en société seulement ; le patron garde au moins 51 %. Le prix des parts va dans la caisse. Un associé qui part reprend sa part de la caisse et du matériel à 70 % ; si la caisse ne suffit pas, il attend.
+- Fermeture ou faillite : matériel repris à 70 %, salaires dus d'abord, le reste selon les parts. Les biens personnels ne sont jamais touchés. Après une faillite, un mois de jeu avant d'en créer une autre.
+- Nom et logo : filtrés, uniques dans la ville. Chez les jeunes, le nom se compose à partir de deux listes.
+- Un joueur bloqué ne peut ni être embauché ni acheter à celui qui l'a bloqué. Bloquer un collègue ne met pas fin au contrat, mais plus aucun message ne passe.
+- Contrat d'avocat : l'avocat en service, à côté des deux joueurs, l'écrit et fixe ses honoraires, de 5 000 à 50 000 F, payés par celui qui propose quand les deux ont signé. Prêt jusqu'à 2 000 000 F sur 12 mois, travail jusqu'à un mois. Mêmes règles de paiement que les autres contrats.

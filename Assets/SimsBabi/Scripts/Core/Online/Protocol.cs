@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 50;
+        public const int Version = 51;
         /// <summary>Code public d'un joueur : six signes sans voyelle ni signe qui se confond avec un autre, écrits « BABI-7K3M9Q ».</summary>
         public const string CodePrefix = "BABI-", CodeSigns = "23456789BCDFGHJKMNPQRSTVWXZ";
         public const int CodeLength = 6;
@@ -110,7 +110,7 @@ namespace SimsBabi.Core.Online
     /// Actions numérotées : renvoyées après une coupure, elles ne s'appliquent qu'une fois.
     /// Text et Number dépendent de l'action.
     /// </summary>
-    public enum ActionKind : byte
+    public enum ActionKind : ushort
     {
         /// <summary>Text = message.</summary>
         Say,
@@ -432,6 +432,30 @@ namespace SimsBabi.Core.Online
         UpgradeHotel, SetHotelStaff,
         /// <summary>Client : dort dans l'hôtel d'un joueur (Text = « bien|prix lu », Value = nuits), puis le note de 1 à 5 (Text = bien).</summary>
         BookHotel, RateHotel,
+        /// <summary>Entreprise. Demande la sienne et les propositions reçues (réponses Company et CompanyOffers).</summary>
+        AskCompany,
+        /// <summary>À l'accueil de la mairie : Text = « CompanyKind.Id|logo|nom », Value = 1 pour une société. Mise et déclaration payées avec La Vague. Jeunes : le nom vaut « rang du premier mot|rang du second ».</summary>
+        CreateCompany,
+        /// <summary>À un ami, ou à quelqu'un juste à côté. Text = « joueur|CompanyRole », Value = salaire d'un jour réel ; puis Text = « joueur|pour cent », Value = prix.</summary>
+        OfferJob, OfferShares,
+        /// <summary>Text = proposition, Value = 1 pour accepter.</summary>
+        AnswerCompany,
+        /// <summary>Text = « joueur|CompanyRole », Value = salaire. Un salaire ne baisse pas : on propose un autre contrat.</summary>
+        SetMember,
+        /// <summary>Renvoie (Text = joueur), puis s'en va soi-même : un associé reprend la valeur de ses parts.</summary>
+        FireMember, LeaveCompany,
+        /// <summary>Value = somme. Verse dans la caisse, retire (plafond selon le rôle), partage un bénéfice selon les parts.</summary>
+        PayIntoCompany, TakeFromCompany, ShareProfit,
+        /// <summary>Value = marchandises, en francs de vente.</summary>
+        StockCompany,
+        /// <summary>Patron : vend le matériel, règle les salaires puis partage le reste.</summary>
+        CloseCompany,
+        /// <summary>Devant son entreprise : prend (Value = 1) ou finit son service ; puis sert le client (Text = CompanyOrder.Number, Value = article * 8 + façon).</summary>
+        WorkInCompany, ServeOrder,
+        /// <summary>Client : achète à quelqu'un en service (Text = « entreprise|article », Value = 1 avec La Vague).</summary>
+        BuyFromCompany,
+        /// <summary>Avocat en service, devant les deux joueurs : écrit un contrat entre eux (Text = « celui qui propose|Deal.Encode() », Value = honoraires). Chacun signe avec AnswerDeal.</summary>
+        DraftDeal,
     }
 
     /// <summary>Un geste du corps. Les gestes tendres demandent l'accord de l'autre ; tous les autres sont libres.</summary>
@@ -498,7 +522,9 @@ namespace SimsBabi.Core.Online
         /// <summary>L'état d'une mairie (CivicView), puis les travaux visibles dans la rue où l'on est (Number = CivicWork.Bit additionnés).</summary>
         Civic, Works,
         /// <summary>Mes biens (PropertyBook), puis les annonces d'une commune : son identifiant, leur nombre, puis chaque Listing.</summary>
-        Properties, Market }
+        Properties, Market,
+        /// <summary>Mon entreprise (Company, vide si je n'en ai pas), les propositions reçues (nombre, puis CompanyOffer), puis mon service et le client à servir (CompanyOrder).</summary>
+        Company, CompanyOffers, CompanyOrder }
 
     public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 
@@ -977,7 +1003,7 @@ namespace SimsBabi.Core.Online
             Add((byte)facade.Plot).Add(facade.Id);
             if (facade.Id.Length == 0) return this;
             Add(facade.BusinessId);
-            if (facade.IsBusiness) return Add(facade.Name);
+            if (facade.IsBusiness) return Add(facade.Name).Add(facade.CompanyId).Add(facade.Look);
             Add(facade.BuildingId);
             if (facade.IsBuilding) return Add(facade.PropertyId).Add((byte)facade.Stage).Add(facade.Look).Add(facade.Name);
             Add((byte)facade.Stage).Add(facade.Look).Add((byte)facade.Pool);
@@ -1441,7 +1467,12 @@ namespace SimsBabi.Core.Online
                 facade.Pool = (HomeParts)Byte();
             }
             facade.Name = Text();
-            if (facade.IsBusiness) return facade;
+            if (facade.IsBusiness)
+            {
+                facade.CompanyId = Text();
+                facade.Look = Byte();
+                return facade;
+            }
             var house = new HouseGrid(Byte(), Byte()) { HighestLevel = Byte(), Roof = Byte() };
             for (int count = Int(); count > 0; count--)
             {

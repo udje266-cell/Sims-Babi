@@ -375,7 +375,7 @@ namespace SimsBabi.Server
                     break;
                 case ClientMessage.Drive: DriveCar(player, packet); break;
                 case ClientMessage.Action:
-                    var action = new ClientAction { Number = packet.Int(), Kind = (ActionKind)packet.Byte(), Text = packet.Text(), Value = packet.Int() };
+                    var action = new ClientAction { Number = packet.Int(), Kind = (ActionKind)(ushort)packet.Short(), Text = packet.Text(), Value = packet.Int() };
                     // Déjà appliquée avant une coupure : on confirme sans la refaire.
                     if (action.Number > player.Account.LastAction)
                     {
