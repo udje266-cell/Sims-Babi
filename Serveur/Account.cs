@@ -18,6 +18,19 @@ namespace SimsBabi.Server
         public bool? IsFindable { get; set; }
         internal bool CanBeFoundByName => IsFindable ?? IsAdult;
 
+        /// <summary>Qui voit où il est, qui voit s'il est en ligne, qui peut le demander en ami. Null tant qu'il n'a rien choisi.</summary>
+        public Audience? PlaceFor { get; set; }
+        public Audience? StateFor { get; set; }
+        public Audience? RequestsFrom { get; set; }
+
+        /// <summary>Sans choix, seul un adulte montre à ses amis où il est.</summary>
+        internal Audience ShowsPlaceTo => PlaceFor ?? (IsAdult ? Audience.Known : Audience.Nobody);
+        internal Audience ShowsStateTo => StateFor ?? Audience.Known;
+        internal Audience TakesRequestsFrom => RequestsFrom ?? Audience.Everyone;
+
+        /// <summary>Derniers joueurs croisés dans une rue ou un magasin, du plus ancien au plus récent.</summary>
+        public List<string> Met { get; set; } = new List<string>();
+
         /// <summary>Demandes d'amitié envoyées ce jour-là (jour réel).</summary>
         public DateTime AskedOn { get; set; }
         public int AskedCount { get; set; }

@@ -99,7 +99,7 @@ namespace SimsBabi.Game
             if (!isNarrow) Ui.DockButton(dock, 5, "Tenue", "garderobe", OpenCloset);
             Ui.DockButton(dock, isNarrow ? 5 : 6, "Rue", "carte", () => client.Do(ActionKind.GoOut));
 
-            friends = new FriendsPanel(live, client, Vector2.zero, new Vector2(Ui.Margin, LifeCard.Height + 30f), null, openAccount);
+            friends = new FriendsPanel(live, client, shapes, Vector2.zero, new Vector2(Ui.Margin, LifeCard.Height + 30f), null, openAccount);
 
             // Des amis sont là : la pastille ouvre la discussion.
             RectTransform company = Ui.Capsule(live, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 148f), new Vector2(300f, 72f), "Visites");

@@ -17,7 +17,7 @@ namespace SimsBabi.Server.Tests
             var state = (SearchState)packet.Byte();
             var found = new List<FoundPlayer>();
             for (int count = packet.Byte(); count > 0; count--)
-                found.Add(new FoundPlayer { Id = packet.Text(), Name = packet.Text(), Code = packet.Text(), IsAsked = packet.Byte() == 1 });
+                found.Add(new FoundPlayer { Id = packet.Text(), Name = packet.Text(), Code = packet.Text(), IsAsked = packet.Byte() == 1, State = (FriendState)packet.Byte(), Look = packet.Look() });
             return (state, found);
         }
 
@@ -29,6 +29,47 @@ namespace SimsBabi.Server.Tests
             Phone phone = Join(name);
             Do(phone, ActionKind.SetFindable, "", 1);
             return phone;
+        }
+
+        void Choose(Phone phone, PrivacySetting setting, Audience audience) => Do(phone, ActionKind.SetPrivacy, "", (int)setting * 4 + (int)audience);
+
+        /// <summary>Laisse ses amis voir où il est.</summary>
+        void Share(Phone phone) => Choose(phone, PrivacySetting.Place, Audience.Known);
+
+        PlayerCard See(Phone phone, string id)
+        {
+            Do(phone, ActionKind.SeePlayer, id);
+            PacketReader packet = phone.All(ServerMessage.Profile).Last();
+            var card = new PlayerCard { Id = packet.Text(), Status = (ProfileState)packet.Byte() };
+            if (card.Status != ProfileState.Shown) return card;
+            card.Name = packet.Text();
+            card.Code = packet.Text();
+            card.Look = packet.Look();
+            card.State = (FriendState)packet.Byte();
+            card.Place = packet.Text();
+            card.PersonaId = packet.Text();
+            card.JobId = packet.Text();
+            int flags = packet.Byte();
+            card.IsFriend = (flags & 1) != 0;
+            card.IsAsked = (flags & 2) != 0;
+            card.TakesRequests = (flags & 4) != 0;
+            return card;
+        }
+
+        /// <summary>Ce que la liste d'amis de ce téléphone dit d'un joueur.</summary>
+        static Friend InList(Phone phone, string id)
+        {
+            PacketReader packet = phone.All(ServerMessage.Friends).Last();
+            for (int count = packet.Int(); count > 0; count--)
+            {
+                var friend = new Friend
+                {
+                    Id = packet.Text(), Name = packet.Text(), State = (FriendState)packet.Byte(), OperatorId = packet.Text(), Number = packet.Text(), Unread = packet.Byte(),
+                    HomeId = packet.Text(), IsHomeOpen = packet.Byte() == 1, SharesPlace = packet.Byte() == 1
+                };
+                if (friend.Id == id) return friend;
+            }
+            return null;
         }
 
         static (string Code, bool IsFindable) CardOf(Phone phone)
@@ -140,6 +181,151 @@ namespace SimsBabi.Server.Tests
             now = now.AddDays(1);
             Do(aya, ActionKind.AskFriend, others[19].Id);
             Assert.That(others[19].Player.Account.FriendRequests, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void Profile_TellsAStrangerLittle_AndAFriendMore()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
+            koffi.Player.Account.Look.Skin = 3;
+            PlayerCard seen = See(aya, koffi.Id);
+            Assert.That((seen.Name, seen.Code, seen.Look.Skin), Is.EqualTo(("Koffi", CardOf(koffi).Code, (byte)3)));
+            Assert.That(seen.State, Is.EqualTo(FriendState.Hidden));
+            Assert.That(seen.Place + seen.PersonaId + seen.JobId, Is.Empty, "un inconnu n'a ni lieu, ni caractère, ni métier");
+
+            Befriend(aya, koffi);
+            seen = See(aya, koffi.Id);
+            Assert.That(seen.IsFriend, Is.True);
+            Assert.That(seen.State, Is.EqualTo(FriendState.Online));
+            Assert.That(seen.PersonaId, Is.EqualTo("gourmand"));
+            Assert.That(seen.Place, Is.Empty, "il n'a pas dit être adulte");
+            Share(koffi);
+            Assert.That(See(aya, koffi.Id).Place, Is.EqualTo("Yopougon"));
+            Do(koffi, ActionKind.GoHome);
+            Assert.That(See(aya, koffi.Id).Place, Is.EqualTo("à la maison"), "sans l'adresse");
+
+            server.Disconnect(koffi.Player, koffi);
+            Wait(60);
+            seen = See(aya, koffi.Id);
+            Assert.That((seen.State, seen.Place, seen.PersonaId), Is.EqualTo((FriendState.Offline, "", "gourmand")));
+            Assert.That(See(aya, "rien").Status, Is.EqualTo(ProfileState.Unknown));
+        }
+
+        [Test]
+        public void Profile_NamesTheQuarter_NeverTheShop()
+        {
+            GoToHour(10);
+            Phone aya = JoinShop("Aya"), koffi = Join("Koffi");
+            Befriend(aya, koffi);
+            Share(aya);
+            string place = See(koffi, aya.Id).Place;
+            Assert.That(place, Does.Contain("Yopougon"));
+            Assert.That(place, Does.Not.Contain("Galaxie"));
+        }
+
+        [Test]
+        public void Profile_IsClosedToBlockedPlayers_AndLimited()
+        {
+            Phone aya = Join("Aya"), koffi = Join("Koffi");
+            Do(koffi, ActionKind.Block, aya.Id);
+            Assert.That(See(aya, koffi.Id).Status, Is.EqualTo(ProfileState.Unknown), "comme un compte qui n'existe pas");
+            Do(koffi, ActionKind.Unblock, aya.Id);
+            for (int i = 0; i < 39; i++) See(aya, koffi.Id);
+            Assert.That(See(aya, koffi.Id).Status, Is.EqualTo(ProfileState.TooMany));
+        }
+
+        [Test]
+        public void State_FollowsTheChoice()
+        {
+            Phone aya = Join("Aya"), koffi = JoinListed("Koffi"), awa = Join("Awa");
+            Befriend(aya, koffi);
+            Assert.That(InList(aya, koffi.Id).State, Is.EqualTo(FriendState.Online));
+            Assert.That(Search(awa, "koffi").Found.Single().State, Is.EqualTo(FriendState.Hidden));
+
+            Choose(koffi, PrivacySetting.State, Audience.Everyone);
+            Assert.That(Search(awa, "koffi").Found.Single().State, Is.EqualTo(FriendState.Online));
+
+            Share(koffi);
+            Choose(koffi, PrivacySetting.State, Audience.Nobody);
+            Assert.That(InList(aya, koffi.Id).State, Is.EqualTo(FriendState.Offline), "l'ami le voit hors ligne");
+            Assert.That(InList(aya, koffi.Id).HomeId, Is.Empty);
+            Assert.That(See(aya, koffi.Id).Place, Is.Empty);
+            Assert.That(See(awa, koffi.Id).State, Is.EqualTo(FriendState.Hidden));
+        }
+
+        [Test]
+        public void State_BecomesAway_ThenBack()
+        {
+            Phone aya = Join("Aya"), koffi = Join("Koffi");
+            Befriend(aya, koffi);
+            Wait(290);
+            Assert.That(InList(aya, koffi.Id).State, Is.EqualTo(FriendState.Online));
+            server.Receive(koffi.Player, Read(new PacketWriter(ClientMessage.Ping).Add(0L)));
+            Wait(20);
+            Assert.That(InList(aya, koffi.Id).State, Is.EqualTo(FriendState.Away), "un ping n'est pas un geste");
+            Do(koffi, ActionKind.CancelOrders);
+            Wait(1);
+            Assert.That(InList(aya, koffi.Id).State, Is.EqualTo(FriendState.Online));
+        }
+
+        [Test]
+        public void Place_HiddenFromFriends_CannotBeJoined()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = Join("Koffi");
+            Do(koffi, ActionKind.MoveHome, "abobo", (int)Core.HousingType.Studio);
+            Do(koffi, ActionKind.GoOut);
+            Befriend(aya, koffi);
+            Assert.That(InList(koffi, aya.Id).SharesPlace, Is.False, "au départ, si l'on n'a pas dit être adulte");
+            Do(koffi, ActionKind.JoinFriend, aya.Id);
+            Assert.That(koffi.Player.District.Commune.Id, Is.EqualTo("abobo"));
+
+            Do(aya, ActionKind.TellBirth, "", 19900101);
+            Assert.That(InList(koffi, aya.Id).SharesPlace, Is.True);
+            Choose(aya, PrivacySetting.State, Audience.Nobody);
+            Do(koffi, ActionKind.JoinFriend, aya.Id);
+            Assert.That(koffi.Player.District.Commune.Id, Is.EqualTo("abobo"), "elle se dit hors ligne");
+            Choose(aya, PrivacySetting.State, Audience.Known);
+            Do(koffi, ActionKind.JoinFriend, aya.Id);
+            Assert.That(koffi.Player.Instance, Is.SameAs(aya.Player.Instance));
+        }
+
+        [Test]
+        public void Place_IsNeverOpenToEveryone()
+        {
+            Phone aya = Join("Aya");
+            Choose(aya, PrivacySetting.Place, Audience.Everyone);
+            foreach (int value in new[] { -1, 3, 7, 12, 400, int.MaxValue }) Do(aya, ActionKind.SetPrivacy, "", value);
+            Account account = aya.Player.Account;
+            Assert.That((account.PlaceFor, account.StateFor, account.RequestsFrom), Is.EqualTo(((Audience?)null, (Audience?)null, (Audience?)null)));
+        }
+
+        [Test]
+        public void Requests_FollowTheChoice()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi"), awa = Join("Awa");
+            HashSet<string> asked = koffi.Player.Account.FriendRequests;
+            Choose(koffi, PrivacySetting.Requests, Audience.Nobody);
+            Assert.That(See(aya, koffi.Id).TakesRequests, Is.False);
+            Do(aya, ActionKind.AskFriend, koffi.Id);
+            Assert.That(asked, Is.Empty);
+
+            Choose(koffi, PrivacySetting.Requests, Audience.Known);
+            Do(awa, ActionKind.AskFriend, koffi.Id);
+            Assert.That(asked, Is.Empty, "jamais croisée");
+            Do(aya, ActionKind.AskFriend, koffi.Id);
+            Assert.That(asked, Is.EquivalentTo(new[] { aya.Id }), "croisée dans la rue");
+        }
+
+        [Test]
+        public void Privacy_SurvivesARestart()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
+            Choose(aya, PrivacySetting.State, Audience.Nobody);
+            Share(aya);
+            server.SaveAll();
+            Account saved = new FileStore(folder).Find(aya.Id);
+            Assert.That((saved.ShowsPlaceTo, saved.ShowsStateTo, saved.TakesRequestsFrom), Is.EqualTo((Audience.Known, Audience.Nobody, Audience.Everyone)));
+            Assert.That(saved.Met, Does.Contain(koffi.Id));
         }
 
         [Test]

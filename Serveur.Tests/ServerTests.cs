@@ -434,6 +434,7 @@ namespace SimsBabi.Server.Tests
             Do(koffi, ActionKind.GoOut);
             Assert.That(koffi.Player.District.Commune.Id, Is.EqualTo("abobo"));
             Befriend(aya, koffi);
+            Share(aya);
             Do(koffi, ActionKind.JoinFriend, aya.Id);
             Assert.That(koffi.Player.Instance, Is.SameAs(aya.Player.Instance));
 
@@ -1683,6 +1684,7 @@ namespace SimsBabi.Server.Tests
             foreach (StreetPlace place in plan.Places) Assert.That(starts.Any(start => plan.FindPath(start, place.Entrance) != null), Is.True, $"{place.Name} {place.Entrance.X} {place.Entrance.Y}");
             Phone aya = JoinShop("Aya"), koffi = JoinStreet("Koffi");
             Befriend(aya, koffi);
+            Share(aya);
             Do(koffi, ActionKind.JoinFriend, aya.Id);
             Assert.That(koffi.Player.Instance, Is.SameAs(aya.Player.Instance));
             Assert.That(koffi.All(ServerMessage.PlayerHere).Select(p => p.Player()).Count(p => p.IsNpc && !p.IsOfficer), Is.EqualTo(3));
@@ -1744,6 +1746,7 @@ namespace SimsBabi.Server.Tests
             // Un achat neuf se met tout de suite, et les autres le voient.
             Phone koffi = JoinStreet("Koffi");
             Befriend(aya, koffi);
+            Share(aya);
             Do(koffi, ActionKind.JoinFriend, aya.Id);
             Do(aya, ActionKind.UseGood, dress.Id);
             Assert.That(Garment.WornBy(aya.Player.Account.Look, GarmentSlot.Top), Is.EqualTo(dress.Garment));

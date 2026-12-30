@@ -41,7 +41,7 @@ namespace SimsBabi.Game
                 {
                     chosenId = friend.Id;
                     Go(ShowContact);
-                }, friend.State == FriendState.Online ? "En ligne" : "", friend.Unread > 0 ? Ui.GoldEdge : Ui.Muted);
+                }, friend.IsHere ? FriendsPanel.StateLabel(friend.State) : "", friend.Unread > 0 ? Ui.GoldEdge : Ui.Muted);
                 y += Row;
             }
             if (known.Count == 0) return;

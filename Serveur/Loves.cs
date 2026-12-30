@@ -66,6 +66,8 @@ namespace SimsBabi.Server
             // Un adulte devient trouvable par son nom, sauf s'il a déjà choisi.
             List(account);
             SendCard(player);
+            // Un adulte montre à ses amis où il est, sauf choix contraire.
+            TellFriends(player);
             if (account.IsAdult) account.World.Love.Open();
             SendAskBirth(player);
         }

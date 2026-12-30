@@ -189,6 +189,12 @@ namespace SimsBabi.Core.Online
         public string MyCode { get; private set; } = "";
         public bool IsFindable { get; private set; }
 
+        /// <summary>Ses réglages de confidentialité, dans l'ordre de PrivacySetting.</summary>
+        public Audience[] Privacy { get; private set; } = { Audience.Nobody, Audience.Known, Audience.Everyone };
+
+        /// <summary>Dernière fiche reçue ; change FoundVersion.</summary>
+        public PlayerCard Profile { get; private set; } = new PlayerCard();
+
         /// <summary>Réponse à la dernière recherche de joueurs.</summary>
         public IReadOnlyList<FoundPlayer> Found { get; private set; } = Array.Empty<FoundPlayer>();
         public SearchState FoundState { get; private set; }
@@ -592,7 +598,7 @@ namespace SimsBabi.Core.Online
                         var friend = new Friend
                         {
                             Id = packet.Text(), Name = packet.Text(), State = (FriendState)packet.Byte(), OperatorId = packet.Text(), Number = packet.Text(), Unread = packet.Byte(),
-                            HomeId = packet.Text(), IsHomeOpen = packet.Byte() == 1
+                            HomeId = packet.Text(), IsHomeOpen = packet.Byte() == 1, SharesPlace = packet.Byte() == 1
                         };
                         (friend.State == FriendState.Blocked ? blocked : friends).Add(friend);
                     }
@@ -603,14 +609,34 @@ namespace SimsBabi.Core.Online
                 case ServerMessage.Card:
                     MyCode = packet.Text();
                     IsFindable = packet.Byte() == 1;
+                    Privacy = new[] { (Audience)packet.Byte(), (Audience)packet.Byte(), (Audience)packet.Byte() };
                     FoundVersion++;
                     break;
                 case ServerMessage.Found:
                     FoundState = (SearchState)packet.Byte();
                     var found = new List<FoundPlayer>();
                     for (int count = packet.Byte(); count > 0; count--)
-                        found.Add(new FoundPlayer { Id = packet.Text(), Name = packet.Text(), Code = packet.Text(), IsAsked = packet.Byte() == 1 });
+                        found.Add(new FoundPlayer { Id = packet.Text(), Name = packet.Text(), Code = packet.Text(), IsAsked = packet.Byte() == 1, State = (FriendState)packet.Byte(), Look = packet.Look() });
                     Found = found;
+                    FoundVersion++;
+                    break;
+                case ServerMessage.Profile:
+                    var card = new PlayerCard { Id = packet.Text(), Status = (ProfileState)packet.Byte() };
+                    if (card.Status == ProfileState.Shown)
+                    {
+                        card.Name = packet.Text();
+                        card.Code = packet.Text();
+                        card.Look = packet.Look();
+                        card.State = (FriendState)packet.Byte();
+                        card.Place = packet.Text();
+                        card.PersonaId = packet.Text();
+                        card.JobId = packet.Text();
+                        int flags = packet.Byte();
+                        card.IsFriend = (flags & 1) != 0;
+                        card.IsAsked = (flags & 2) != 0;
+                        card.TakesRequests = (flags & 4) != 0;
+                    }
+                    Profile = card;
                     FoundVersion++;
                     break;
                 case ServerMessage.Chase:

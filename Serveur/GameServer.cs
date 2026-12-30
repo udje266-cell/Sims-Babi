@@ -104,6 +104,8 @@ namespace SimsBabi.Server
                 players.Add(account.Id, player);
             }
             player.SentHome = player.SentPoses = player.SentPhone = player.SentBag = player.SentNeighbours = player.SentLove = -1;
+            player.ActiveAt = Now;
+            player.IsShownAway = false;
 
             // Hors ligne jusqu'ici : la vie a continué sans lui.
             account.World.AdvanceTo(SharedTime.At(utcNow()), false);
@@ -248,6 +250,8 @@ namespace SimsBabi.Server
             player.Instance = instance;
             player.Walk = Walk.Standing(spot ?? StreetMap.Of(district.Commune.Id).FreeSpot(NewSeed()), Now);
             player.Account.World.SetOutside(true);
+            foreach (Player other in instance.Players)
+                if (CanSee(player, other)) Meet(player.Account, other.Account);
             instance.Players.Add(player);
             if (instance.Clerks.Count == 0 && ShopOf(player) != null) HireClerks(instance, StreetMap.Of(district.Commune.Id));
             Broadcast(player, Here(player));
@@ -319,7 +323,10 @@ namespace SimsBabi.Server
 
         public void Receive(Player player, PacketReader packet)
         {
-            switch ((ClientMessage)packet.Byte())
+            var message = (ClientMessage)packet.Byte();
+            // Le téléphone envoie « Ping » tout seul : ce n'est pas un signe de vie du joueur.
+            if (message != ClientMessage.Ping) player.ActiveAt = Now;
+            switch (message)
             {
                 case ClientMessage.Ping:
                     player.Send(new PacketWriter(ServerMessage.Pong).Add(packet.Long()).Add(Now));
@@ -350,7 +357,7 @@ namespace SimsBabi.Server
         static bool IsLight(ActionKind kind) => kind == ActionKind.Say || kind == ActionKind.WalkHome || kind == ActionKind.UseFurniture
             || kind == ActionKind.TalkTo || kind == ActionKind.CancelOrders || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.SayInCall || kind == ActionKind.AskVoice
             || kind == ActionKind.Board || kind == ActionKind.LeaveCar || kind == ActionKind.Honk || kind == ActionKind.MakeGesture || kind == ActionKind.TakeLift || kind == ActionKind.ReadNews
-            || kind == ActionKind.SearchPlayers;
+            || kind == ActionKind.SearchPlayers || kind == ActionKind.SeePlayer;
 
         void Move(Player player, MapPoint target)
         {
@@ -677,6 +684,12 @@ namespace SimsBabi.Server
                 AcceptFriend(player, id);
                 return;
             }
+            // Le réglage se dit avant tout le reste : un joueur bloqué reçoit la même réponse que les autres.
+            if (!TakesRequests(other, me))
+            {
+                player.Notify(other.TakesRequestsFrom == Audience.Nobody ? $"{other.Name} ne prend pas de demandes d'ami." : $"{other.Name} ne prend que les demandes de joueurs déjà croisés.");
+                return;
+            }
             if (!other.FriendRequests.Contains(me.Id) && !MayAskToday(me))
             {
                 player.Notify("Tu as envoyé beaucoup de demandes. Réessaie demain.");
@@ -774,7 +787,13 @@ namespace SimsBabi.Server
         void JoinFriend(Player player, string id)
         {
             Player friend = players.GetValueOrDefault(id);
-            if (friend == null || !player.Account.Friends.Contains(id)) return;
+            // Un ami qui se dit hors ligne l'est pour tout le monde.
+            if (friend == null || !player.Account.Friends.Contains(id) || StateFor(player.Account, friend.Account) == FriendState.Offline) return;
+            if (friend.Account.ShowsPlaceTo == Audience.Nobody)
+            {
+                player.Notify($"{friend.Account.Name} ne montre pas où il est.");
+                return;
+            }
             if (friend.Instance == null)
             {
                 if (friend.Host == null) Visit(player, id);
@@ -824,11 +843,13 @@ namespace SimsBabi.Server
                 SimCard sim = me.Friends.Contains(id) ? SimOf(other) : null;
                 packet.Add(id).Add(other.Name).Add((byte)state).Add(sim?.operatorId).Add(sim?.number).Add((byte)me.Unread.GetValueOrDefault(id));
                 // La maison d'un ami ne se visite que quand il est là.
-                World life = me.Friends.Contains(id) && players.ContainsKey(id) ? other.World : null;
-                packet.Add(life?.StreetId).Add((byte)(life != null && life.HasHome && (life.IsHomeOpen || life.Household.FlatmateId == me.Id) ? 1 : 0));
+                bool isFlatmate = other.World != null && other.World.Household.FlatmateId == me.Id;
+                World life = me.Friends.Contains(id) && players.ContainsKey(id) && (isFlatmate || other.ShowsStateTo != Audience.Nobody) ? other.World : null;
+                packet.Add(life?.StreetId).Add((byte)(life != null && life.HasHome && (life.IsHomeOpen || isFlatmate) ? 1 : 0));
+                packet.Add((byte)(me.Friends.Contains(id) && other.ShowsPlaceTo != Audience.Nobody ? 1 : 0));
             }
             foreach (string id in me.FriendRequests) Add(id, FriendState.AskedMe);
-            foreach (string id in me.Friends) Add(id, StateOf(id));
+            foreach (string id in me.Friends) Add(id, StateFor(me, store.Find(id)));
             foreach (string id in me.Blocked) Add(id, FriendState.Blocked);
             player.Send(packet);
         }
@@ -896,6 +917,7 @@ namespace SimsBabi.Server
             TickDesks(now);
             foreach (Player player in players.Values.ToArray())
             {
+                SyncAway(player);
                 if (!player.IsConnected)
                 {
                     if (now - player.LostAt > GraceMilliseconds) Remove(player);

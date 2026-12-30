@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SimsBabi.Core;
 using SimsBabi.Core.Online;
 
 namespace SimsBabi.Server
@@ -8,12 +9,12 @@ namespace SimsBabi.Server
     /// <summary>Retrouver un joueur où qu'il soit dans la ville, par son nom ou par son code.</summary>
     public sealed partial class GameServer
     {
-        const int SearchesPerWindow = 10, SearchWindowMilliseconds = 60000, AskedPerDay = 20;
+        const int SearchesPerWindow = 10, SearchWindowMilliseconds = 60000, AskedPerDay = 20, ProfilesPerWindow = 40, MaxMet = 200, AwayAfterMilliseconds = 300000;
 
         readonly IPlayerDirectory directory = new PlayerDirectory();
 
         /// <summary>Heures des dernières recherches, par compte : se reconnecter ne remet pas le compteur à zéro.</summary>
-        readonly Dictionary<string, Queue<long>> searches = new Dictionary<string, Queue<long>>();
+        readonly Dictionary<string, Queue<long>> searches = new Dictionary<string, Queue<long>>(), profiles = new Dictionary<string, Queue<long>>();
 
         /// <summary>Au démarrage, tous les comptes entrent dans l'annuaire. Ceux d'avant reçoivent leur code.</summary>
         void LoadDirectory()
@@ -45,12 +46,15 @@ namespace SimsBabi.Server
                     List(player.Account);
                     SendCard(player);
                     return true;
+                case ActionKind.SetPrivacy: SetPrivacy(player, action.Value); return true;
+                case ActionKind.SeePlayer: SeePlayer(player, action.Text); return true;
                 default: return false;
             }
         }
 
         static void SendCard(Player player) =>
-            player.Send(new PacketWriter(ServerMessage.Card).Add(player.Account.Code).Add((byte)(player.Account.CanBeFoundByName ? 1 : 0)));
+            player.Send(new PacketWriter(ServerMessage.Card).Add(player.Account.Code).Add((byte)(player.Account.CanBeFoundByName ? 1 : 0))
+                .Add((byte)player.Account.ShowsPlaceTo).Add((byte)player.Account.ShowsStateTo).Add((byte)player.Account.TakesRequestsFrom));
 
         void SearchPlayers(Player player, string text)
         {
@@ -62,7 +66,7 @@ namespace SimsBabi.Server
                 SendFound(player, SearchState.TooShort, new List<Account>());
                 return;
             }
-            if (!CanSearch(player.Account.Id))
+            if (!IsUnder(searches, player.Account.Id, SearchesPerWindow))
             {
                 SendFound(player, SearchState.TooMany, new List<Account>());
                 return;
@@ -93,20 +97,113 @@ namespace SimsBabi.Server
         {
             var packet = new PacketWriter(ServerMessage.Found).Add((byte)state).Add((byte)found.Count);
             foreach (Account other in found)
-                packet.Add(other.Id).Add(other.Name).Add(other.Code).Add((byte)(other.FriendRequests.Contains(player.Account.Id) ? 1 : 0));
+                packet.Add(other.Id).Add(other.Name).Add(other.Code).Add((byte)(other.FriendRequests.Contains(player.Account.Id) ? 1 : 0))
+                    .Add((byte)StateFor(player.Account, other)).Add(other.Look);
             player.Send(packet);
         }
 
-        bool CanSearch(string id)
+        bool IsUnder(Dictionary<string, Queue<long>> counts, string id, int most)
         {
             long now = Now;
-            if (searches.Count > 5000)
-                foreach (string old in searches.Where(pair => now - pair.Value.Last() > SearchWindowMilliseconds).Select(pair => pair.Key).ToList()) searches.Remove(old);
-            if (!searches.TryGetValue(id, out Queue<long> times)) searches.Add(id, times = new Queue<long>());
+            if (counts.Count > 5000)
+                foreach (string old in counts.Where(pair => now - pair.Value.Last() > SearchWindowMilliseconds).Select(pair => pair.Key).ToList()) counts.Remove(old);
+            if (!counts.TryGetValue(id, out Queue<long> times)) counts.Add(id, times = new Queue<long>());
             while (times.Count > 0 && now - times.Peek() > SearchWindowMilliseconds) times.Dequeue();
-            if (times.Count >= SearchesPerWindow) return false;
+            if (times.Count >= most) return false;
             times.Enqueue(now);
             return true;
+        }
+
+        // ---------------------------------------------------------------- Confidentialité
+
+        void SetPrivacy(Player player, int value)
+        {
+            Account me = player.Account;
+            var audience = (Audience)(value & 3);
+            if (value < 0 || audience > Audience.Nobody) return;
+            switch ((PrivacySetting)(value >> 2))
+            {
+                // Un inconnu ne voit jamais où l'on est.
+                case PrivacySetting.Place when audience != Audience.Everyone: me.PlaceFor = audience; break;
+                case PrivacySetting.State: me.StateFor = audience; break;
+                case PrivacySetting.Requests: me.RequestsFrom = audience; break;
+                default: return;
+            }
+            SendCard(player);
+            TellFriends(player);
+        }
+
+        /// <summary>L'état de ce joueur tel que « me » a le droit de le voir. Un ami à qui on le cache voit « hors ligne ».</summary>
+        FriendState StateFor(Account me, Account other)
+        {
+            bool isFriend = other.Friends.Contains(me.Id);
+            if (other.ShowsStateTo == Audience.Nobody) return isFriend ? FriendState.Offline : FriendState.Hidden;
+            FriendState state = StateOf(other.Id);
+            if (isFriend) return state;
+            // La prison ne regarde que les amis.
+            return other.ShowsStateTo != Audience.Everyone ? FriendState.Hidden : state == FriendState.Jailed ? FriendState.Online : state;
+        }
+
+        static bool TakesRequests(Account other, Account me) =>
+            other.TakesRequestsFrom == Audience.Everyone || other.TakesRequestsFrom == Audience.Known && other.Met.Contains(me.Id);
+
+        /// <summary>Deux joueurs se retrouvent dans la même rue ou le même magasin.</summary>
+        static void Meet(Account a, Account b)
+        {
+            void Note(Account account, string id)
+            {
+                account.Met.Remove(id);
+                account.Met.Add(id);
+                if (account.Met.Count > MaxMet) account.Met.RemoveAt(0);
+            }
+            Note(a, b.Id);
+            Note(b, a.Id);
+        }
+
+        bool IsAway(Player player) => !player.IsConnected || Now - player.ActiveAt > AwayAfterMilliseconds;
+
+        void SyncAway(Player player)
+        {
+            if (IsAway(player) == player.IsShownAway) return;
+            player.IsShownAway = !player.IsShownAway;
+            TellFriends(player);
+        }
+
+        // ---------------------------------------------------------------- Fiche
+
+        void SeePlayer(Player player, string id)
+        {
+            Account me = player.Account;
+            var packet = new PacketWriter(ServerMessage.Profile).Add(id);
+            bool isAllowed = IsUnder(profiles, me.Id, ProfilesPerWindow);
+            if (!isAllowed || !(Reachable(me, id) is { } other))
+            {
+                player.Send(packet.Add((byte)(isAllowed ? ProfileState.Unknown : ProfileState.TooMany)));
+                return;
+            }
+            bool isFriend = me.Friends.Contains(id);
+            packet.Add((byte)ProfileState.Shown).Add(other.Name).Add(other.Code).Add(other.Look).Add((byte)StateFor(me, other))
+                .Add(isFriend ? PlaceFor(me, other) : "").Add(isFriend ? other.World?.Persona.Id ?? other.Life?.persona ?? "" : "");
+            // Un métier illégal ne se lit nulle part.
+            Job job = isFriend ? other.World?.Job ?? Job.Find(other.Life?.jobId) : null;
+            packet.Add(job == null || job.IsIllegal ? "" : job.Id);
+            packet.Add((byte)((isFriend ? 1 : 0) | (other.FriendRequests.Contains(me.Id) ? 2 : 0) | (TakesRequests(other, me) ? 4 : 0)));
+            player.Send(packet);
+        }
+
+        /// <summary>La commune ou le quartier, jamais le logement ni le magasin. Vide si l'ami ne le montre pas.</summary>
+        string PlaceFor(Account me, Account other)
+        {
+            FriendState state = StateFor(me, other);
+            if (other.ShowsPlaceTo == Audience.Nobody || state != FriendState.Online && state != FriendState.Away) return "";
+            Player friend = players[other.Id];
+            if (friend.Host != null) return "en visite";
+            if (friend.Instance == null) return "à la maison";
+            // Une boutique est dans une galerie, qui est dans un quartier.
+            string id = friend.District.Commune.Id;
+            while (Shop.InPlan(id) is { } shop) id = shop.CommuneId;
+            Commune place = Abidjan.City.FindPlace(id);
+            return place is Area area ? area.IsCenter ? area.Parent.Name : $"{area.Name}, {area.Parent.Name}" : place?.Name ?? "";
         }
 
         /// <summary>Vingt demandes d'amitié par jour réel : la recherche ne doit pas servir à en envoyer à toute la ville.</summary>

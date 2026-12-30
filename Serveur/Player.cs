@@ -116,6 +116,10 @@ namespace SimsBabi.Server
         public string GestureTo = "";
         public long GestureAt, NextShared;
 
+        /// <summary>Dernier geste du joueur, et s'il est annoncé « absent » à ses amis.</summary>
+        public long ActiveAt;
+        public bool IsShownAway;
+
         public bool IsConnected => Connection != null;
 
         public void Send(PacketWriter packet) => Connection?.Send(packet.ToArray());

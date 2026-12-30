@@ -117,7 +117,7 @@ namespace SimsBabi.Server
         }
 
         FriendState StateOf(string id) => !players.TryGetValue(id, out Player friend) ? FriendState.Offline
-            : friend.Account.World.Law.IsJailed ? FriendState.Jailed : FriendState.Online;
+            : friend.Account.World.Law.IsJailed ? FriendState.Jailed : IsAway(friend) ? FriendState.Away : FriendState.Online;
 
         // ---------------------------------------------------------------- La cour
 

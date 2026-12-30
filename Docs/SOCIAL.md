@@ -1,6 +1,6 @@
 # Système social central
 
-Plan validé par le créateur le 30 décembre 2026. L'étape 1 est faite et attend son avis ; les suivantes ne sont pas commencées.
+Plan validé par le créateur le 30 décembre 2026. L'étape 1 est validée ; l'étape 2 est faite et attend son avis ; les suivantes ne sont pas commencées.
 
 ## Ce qui existe
 
@@ -46,7 +46,7 @@ Fiche d'un joueur éloigné, statut « absent », demandes envoyées, réglages 
 Chacune se termine par ses tests, refus compris, et des captures.
 
 1. **Annuaire et recherche** (faite, protocole 36) : code public, recherche par nom et par code, limites, blocages. Voir plus bas.
-2. **Fiches et confidentialité** : profil, avatar, états en ligne, absent, hors ligne, réglages.
+2. **Fiches et confidentialité** (faite, protocole 37 ; voir plus bas) : profil, avatar, états en ligne, absent, hors ligne, réglages.
 3. **Demandes d'amitié** : reçues et envoyées, annuler, refuser, limites, notifications gardées pour un joueur absent.
 4. **Écran social** : barre de recherche, résultats, fiches, amis, demandes, messages au même endroit. `FriendsPanel` garde la porte et le compte.
 5. **Activités** : inviter, donner rendez-vous dans un lieu de la ville, rejoindre.
@@ -63,8 +63,20 @@ Notifications sur un téléphone fermé : elles demandent un service extérieur,
 - Un nom inconnu, un joueur qui ne veut pas être trouvé et un blocage donnent la même réponse.
 - 10 recherches par minute et 20 demandes d'amitié par jour, comptées par compte : se reconnecter n'y change rien.
 - Un ancien compte reçoit son code au démarrage du serveur, enregistré tout de suite.
-- Reste pour l'étape 2 : le visage et l'état en ligne dans les résultats.
 - Tests : `Serveur.Tests/SocialTests.cs`. Avec 100 000 fiches, une recherche prend bien moins d'une milliseconde.
+
+## Étape 2, en détail
+
+- Toucher un résultat ou un ami ouvre sa fiche. Un inconnu voit le visage, le nom et le code, plus l'état si le joueur l'ouvre à tous. Un ami voit aussi le lieu, le caractère et le métier ; un métier illégal n'y figure jamais.
+- Le lieu est la commune ou le quartier, « à la maison » ou « en visite ». Jamais l'adresse, ni le magasin.
+- « Absent » : cinq minutes sans rien toucher, ou connexion coupée depuis moins de 45 secondes.
+- État caché : les amis voient « hors ligne » et ne peuvent ni rejoindre ni rendre visite, sauf celui qui habite avec soi.
+- Lieu caché : pas de « Rejoindre ». La porte de la maison garde son propre réglage, dans l'onglet « Porte ».
+- Un ami en prison reste affiché « En prison », même sans partage du lieu : il faut pouvoir lui apporter un repas.
+- Demandes « Croisés » : les 200 derniers joueurs vus dans la même rue ou le même magasin (`Account.Met`).
+- 40 fiches par minute au plus. Une fiche bloquée répond comme un compte inexistant.
+- Limite connue : dans la même rue, on voit toujours le joueur, sa maison et ses commerces.
+- Visages : `FaceShelf.cs`, une photo toutes les quatre images, gardées tant que le panneau est ouvert.
 
 ## Décidé avec le plan
 

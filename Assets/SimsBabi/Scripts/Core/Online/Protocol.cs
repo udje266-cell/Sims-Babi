@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 36;
+        public const int Version = 37;
         /// <summary>Code public d'un joueur : six signes sans voyelle ni signe qui se confond avec un autre, écrits « BABI-7K3M9Q ».</summary>
         public const string CodePrefix = "BABI-", CodeSigns = "23456789BCDFGHJKMNPQRSTVWXZ";
         public const int CodeLength = 6;
@@ -333,6 +333,10 @@ namespace SimsBabi.Core.Online
         TakeLift,
         /// <summary>Text = nom ou code d'un joueur, où qu'il soit. Puis Number = 1 si l'on accepte d'être trouvé par son nom, 0 sinon.</summary>
         SearchPlayers, SetFindable,
+        /// <summary>Number = réglage (PrivacySetting) fois 4, plus le public choisi (Audience).</summary>
+        SetPrivacy,
+        /// <summary>Text = joueur dont on ouvre la fiche.</summary>
+        SeePlayer,
     }
 
     /// <summary>Un geste du corps. Les joueurs s'adressent les deux premiers ; les voisins rient ou se ferment.</summary>
@@ -367,12 +371,21 @@ namespace SimsBabi.Core.Online
         /// <summary>L'histoire d'amour, puis un geste tendre à montrer dans la maison. Jamais envoyés à un joueur qui n'est pas adulte.</summary>
         Love, Tender,
         /// <summary>Son code public et s'il est trouvable par son nom, puis la réponse à une recherche.</summary>
-        Card, Found }
+        Card, Found,
+        /// <summary>La fiche d'un joueur (PlayerCard).</summary>
+        Profile }
 
     public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 
     /// <summary>Blocked n'est pas un ami : c'est un joueur que l'on a bloqué.</summary>
-    public enum FriendState : byte { Offline, Online, AskedMe, Blocked, Jailed }
+    public enum FriendState : byte { Offline, Online, AskedMe, Blocked, Jailed,
+        /// <summary>Connecté mais sans rien toucher depuis quelques minutes, puis : ce joueur ne montre pas son état.</summary>
+        Away, Hidden }
+
+    public enum PrivacySetting : byte { Place, State, Requests }
+
+    /// <summary>À qui un réglage s'ouvre. Known = ses amis ; pour les demandes d'amitié, ceux que l'on a déjà croisés.</summary>
+    public enum Audience : byte { Everyone, Known, Nobody }
 
     /// <summary>Apparence d'un personnage : des numéros dans les listes de l'affichage, qui ramène les valeurs inconnues dans ses listes.</summary>
     public sealed class PlayerLook
@@ -464,6 +477,10 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Messages privés pas encore lus.</summary>
         public int Unread;
+
+        /// <summary>Il laisse ses amis le rejoindre.</summary>
+        public bool SharesPlace;
+        public bool IsHere => State == FriendState.Online || State == FriendState.Away;
         public bool HasPhone => OperatorId.Length > 0;
     }
 
@@ -474,8 +491,28 @@ namespace SimsBabi.Core.Online
     public sealed class FoundPlayer
     {
         public string Id, Name, Code;
+        public PlayerLook Look;
+
+        /// <summary>Hidden tant qu'il ne le montre pas à tout le monde.</summary>
+        public FriendState State;
         /// <summary>On lui a déjà demandé d'être ami, sans réponse.</summary>
         public bool IsAsked;
+    }
+
+    public enum ProfileState : byte { Unknown, Shown, TooMany }
+
+    /// <summary>La fiche d'un joueur. Le serveur n'y met que ce que ce joueur laisse voir à celui qui la demande.</summary>
+    public sealed class PlayerCard
+    {
+        public string Id = "", Name = "", Code = "";
+        public ProfileState Status;
+        public PlayerLook Look;
+        public FriendState State;
+
+        /// <summary>Pour un ami seulement : commune ou quartier où il se trouve, caractère et métier. Vides sinon.</summary>
+        public string Place = "", PersonaId = "", JobId = "";
+
+        public bool IsFriend, IsAsked, TakesRequests;
     }
 
     /// <summary>Un message privé, tel qu'un des deux amis le garde.</summary>

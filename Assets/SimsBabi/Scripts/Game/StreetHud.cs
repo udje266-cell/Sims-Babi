@@ -10,7 +10,7 @@ namespace SimsBabi.Game
     /// <summary>Interface de la rue et des maisons où l'on est en visite : besoins du joueur, discussion, amis et fiche d'un joueur.</summary>
     public sealed class StreetHud
     {
-        static readonly string[] ReportReasons = { "Insultes", "Arnaque", "Harcèlement", "Autre" };
+        internal static readonly string[] ReportReasons = { "Insultes", "Arnaque", "Harcèlement", "Autre" };
         const float RowHeight = 104f, HeaderHeight = 116f, PlayerHeader = 156f, AboveChat = ChatBox.Height + 28f;
 
         readonly OnlineClient client;
@@ -135,7 +135,7 @@ namespace SimsBabi.Game
             desk = new DeskScreen(outside, client);
             fishing = new FishScreen(outside, client);
             map = new TravelMap(outside, client);
-            friends = new FriendsPanel(root, client, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 144f), friend => ShowPlayer(friend.Id, friend.Name), null);
+            friends = new FriendsPanel(root, client, shapes, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 144f), friend => ShowPlayer(friend.Id, friend.Name), null);
             bag = new BagPanel(root, client);
             client.ChatReceived += (author, text) =>
             {

@@ -303,7 +303,7 @@ namespace SimsBabi.Game
             Head(friend.Name, ColorOf(friend.OperatorId));
             string network = friend.HasPhone ? $"{Operator.Find(friend.OperatorId).Name}, {friend.Number}" : "Pas encore de puce";
             Ui.Label(page, new Rect(30f, TitleHeight + 20f, Inside - 60f, 44f), network, Ui.Body, null, TextAnchor.MiddleCenter);
-            Ui.Label(page, new Rect(30f, TitleHeight + 64f, Inside - 60f, 40f), friend.State == FriendState.Online ? "En ligne" : "Hors ligne", Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
+            Ui.Label(page, new Rect(30f, TitleHeight + 64f, Inside - 60f, 40f), FriendsPanel.StateLabel(friend.State), Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
             if (friend.IsHomeOpen) Ui.Button(page, new Rect(Pad, TitleHeight + 562f, Inside - 2f * Pad, Ui.Touch), "Rendre visite", Ui.Card, () =>
             {
                 client.Do(ActionKind.Visit, friend.Id);
@@ -321,7 +321,7 @@ namespace SimsBabi.Game
         }
 
         void ShowCallers() => AddContacts("Téléphone", new Color(0.24f, 0.6f, 0.3f), NoFriends,
-            friend => friend.HasPhone ? "Par minute : " + Phone.CostOf(Usage.Call, friend.OperatorId).Label(Usage.Call) : "Pas de puce", friend => friend.State == FriendState.Online ? "En ligne" : "",
+            friend => friend.HasPhone ? "Par minute : " + Phone.CostOf(Usage.Call, friend.OperatorId).Label(Usage.Call) : "Pas de puce", friend => friend.IsHere ? FriendsPanel.StateLabel(friend.State) : "",
             friend =>
             {
                 if (friend.HasPhone) client.Do(ActionKind.Call, friend.Id);
