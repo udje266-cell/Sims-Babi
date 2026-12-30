@@ -218,9 +218,10 @@ namespace SimsBabi.Game
             else
             {
                 Wardrobe.Item top = Pick(Wardrobe.Tops(sex), look.Top);
-                AddCloth(outfit, folder, top, look.TopColor);
-                if (!top.CoversLegs) AddCloth(outfit, folder, Pick(Wardrobe.Bottoms(sex), look.Bottom), look.BottomColor);
-                AddCloth(outfit, folder, Pick(Wardrobe.Shoes(sex), look.Shoes), look.ShoesColor);
+                bool isComposed = AddOutfit(outfit, sex, "haut_", look.Top, look.TopColor);
+                if (!isComposed) AddCloth(outfit, folder, top, look.TopColor);
+                if ((isComposed || !top.CoversLegs) && !AddOutfit(outfit, sex, "bas_", look.Bottom, look.BottomColor)) AddCloth(outfit, folder, Pick(Wardrobe.Bottoms(sex), look.Bottom), look.BottomColor);
+                if (!AddOutfit(outfit, sex, "chaussures_", look.Shoes, look.ShoesColor)) AddCloth(outfit, folder, Pick(Wardrobe.Shoes(sex), look.Shoes), look.ShoesColor);
             }
             if (IsRefined)
             {
@@ -228,7 +229,7 @@ namespace SimsBabi.Game
                 skin.Texture = Refinement.SkinTexture(sex);
                 outfit[0] = skin;
                 Wardrobe.Item shirt = Pick(Wardrobe.Tops(sex), look.Top);
-                if (Refinement.HasCollar(shirt.Texture)) outfit.Add(new Worn { Part = BodyPart.Load("soin/" + folder + "col"), Color = Pick(Wardrobe.Fabrics, look.TopColor), Texture = shirt.Texture });
+                if (Refinement.HasCollar(shirt.Texture) && !outfit.Exists(worn => worn.Part.Name.StartsWith("veste_"))) outfit.Add(new Worn { Part = BodyPart.Load("soin/" + folder + "col"), Color = Pick(Wardrobe.Fabrics, look.TopColor), Texture = shirt.Texture });
             }
             Color hair = Pick(Wardrobe.HairColors, look.HairColor);
             AddHair(outfit, Pick(Wardrobe.Hairs, look.Hair), hair);
@@ -243,6 +244,15 @@ namespace SimsBabi.Game
                     outfit[i] = worn;
                 }
             return outfit;
+        }
+
+        /// <summary>Dans le nouveau style, une veste ou un costume se compose de plusieurs morceaux. Faux si cette tenue n'en a pas.</summary>
+        bool AddOutfit(List<Worn> outfit, int sex, string list, byte index, byte color)
+        {
+            if (!IsRefined || !Refinement.TryOutfit(list + (sex == 0 ? "f" : "h"), index, out Refinement.Piece[] pieces)) return false;
+            foreach (Refinement.Piece piece in pieces)
+                outfit.Add(new Worn { Part = Refinement.Part((sex == 0 ? "f/" : "h/") + piece.Part), Color = piece.IsPlayerColor ? Pick(Wardrobe.Fabrics, color) : piece.Color, Texture = piece.Texture });
+            return true;
         }
 
         /// <summary>Le numéro vient d'un autre joueur : on le ramène dans la liste.</summary>
@@ -357,12 +367,22 @@ namespace SimsBabi.Game
                 if (other.Part.Name == "corps") continue;
                 // L'ourlet retombe sur la chaussure : on ne le découpe plus.
                 if (IsRefined && !isSkin && other.Texture.Contains("_chaussures_")) continue;
-                if (isSkin ? !other.Part.Covered.TryGetValue("corps", out some) : !part.Covered.TryGetValue(other.Part.Name, out some)) continue;
+                if (isSkin ? !other.Part.Covered.TryGetValue("corps", out some) : !part.Covered.TryGetValue(Refinement.CoverNameOf(other.Part.Name, part.Name.StartsWith("male_")), out some)) continue;
+                if (other.Part.Name.StartsWith("veste_") && !isSkin) some = WithoutFront(some, part);
                 if (all == null) all = (byte[])some.Clone();
                 else
                     for (int i = 0; i < all.Length && i < some.Length; i++) all[i] |= some[i];
             }
             return all;
+        }
+
+        /// <summary>Une veste s'ouvre vers le bas : on garde le devant du pantalon.</summary>
+        static byte[] WithoutFront(byte[] covered, BodyPart part)
+        {
+            var result = (byte[])covered.Clone();
+            for (int i = 0; i < part.Vertices.Length; i++)
+                if (part.Vertices[i].z > 0f && Mathf.Abs(part.Vertices[i].x) < 0.09f) result[i >> 3] &= (byte)~(1 << (i & 7));
+            return result;
         }
 
         static bool IsCovered(byte[] covered, int vertex) => covered != null && (covered[vertex >> 3] & (1 << (vertex & 7))) != 0;

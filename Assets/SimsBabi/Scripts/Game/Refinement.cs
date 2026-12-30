@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 
 namespace SimsBabi.Game
@@ -36,6 +37,53 @@ namespace SimsBabi.Game
             // Une coiffure sans enveloppe garde sa version de loin : personne ne devient chauve.
             return exists || !(hair.Name.StartsWith("Eyebrows") || hair.Name.StartsWith("Beard") || hair.Name.StartsWith("Mustache"));
         }
+
+        /// <summary>Un morceau d'une tenue composée : veste, chemise dessous, col, cravate.</summary>
+        public struct Piece
+        {
+            public string Part, Texture;
+            /// <summary>Vrai si le joueur choisit la couleur ; sinon <see cref="Color"/> est fixe.</summary>
+            public bool IsPlayerColor;
+            public Color Color;
+        }
+
+        static Dictionary<string, Piece[]> outfits;
+        static readonly Dictionary<string, float> Sheens = new Dictionary<string, float>();
+
+        /// <summary>
+        /// Les tenues en plusieurs morceaux de ce style, lues dans Personnage/soin/tenues.txt (écrit par Outils/Uma/tailleur.py).
+        /// Un numéro au-delà du catalogue est une variante nouvelle, que personne ne peut encore choisir dans le jeu.
+        /// </summary>
+        /// <param name="list">haut_f, haut_h, chaussures_f…</param>
+        public static bool TryOutfit(string list, byte index, out Piece[] pieces)
+        {
+            if (outfits == null) ReadOutfits();
+            return outfits.TryGetValue(list + index, out pieces);
+        }
+
+        static void ReadOutfits()
+        {
+            outfits = new Dictionary<string, Piece[]>();
+            var file = Resources.Load<TextAsset>("Personnage/soin/tenues");
+            if (file == null) return;
+            foreach (string line in file.text.Split('\n'))
+            {
+                string[] f = line.Trim().Split('|');
+                if (f[0] == "eclat") Sheens[f[1]] = float.Parse(f[2], CultureInfo.InvariantCulture);
+                if (f[0] != "tenue") continue;
+                var pieces = new Piece[f.Length - 4];
+                for (int i = 0; i < pieces.Length; i++)
+                {
+                    string[] part = f[i + 4].Split(';');
+                    pieces[i] = new Piece { Part = part[0], Texture = "Personnage/" + part[1], IsPlayerColor = part[2] == "*", Color = Color.white };
+                    if (part[2].StartsWith("#")) ColorUtility.TryParseHtmlString(part[2], out pieces[i].Color);
+                }
+                outfits[f[1] + f[2]] = pieces;
+            }
+        }
+
+        /// <summary>Le vêtement du jeu dont une veste retaillée reprend la place : il dit ce qui est caché dessous.</summary>
+        public static string CoverNameOf(string part, bool isMan) => part.StartsWith("veste_") ? isMan ? "male_jacket_hive" : "jacket_hive.001" : part;
 
         /// <summary>Vrai si ce vêtement a déjà sa version à vrais plis.</summary>
         public static bool Has(string cloth) => Resources.Load<Texture2D>("Textures/" + cloth + "_relief") != null;
@@ -108,6 +156,11 @@ namespace SimsBabi.Game
             {
                 material.SetTexture("_Relief", Resources.Load<Texture2D>("Textures/" + texture + "_relief"));
                 material.SetFloat("_Fold", 1f);
+                // Chaque étoffe a son éclat : le satin brille, la laine et le molleton non.
+                if (outfits == null) ReadOutfits();
+                if (Sheens.TryGetValue(texture.Substring(texture.LastIndexOf('/') + 1), out float sheen)) material.SetFloat("_Sheen", sheen);
+                // Une veste ouverte laisse voir l'envers du tissu.
+                if (texture.Contains("_v_")) material.SetFloat("_Cull", 0f);
             }
             Materials[key] = material;
             return material;

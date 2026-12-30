@@ -10,7 +10,7 @@ class R:
     def t(s): n=s.u('B');s.i+=n;return s.d[s.i-n:s.i].decode()
 @functools.lru_cache(None)
 def morceau(p):
-    r=R(fb.OUT+p+'.bytes');m={};m['os']=[r.t() for _ in range(r.u('B'))];n,*b=r.u('H6f');lo,e=np.array(b[:3]),np.array(b[3:])
+    r=R(p if p.endswith('.bytes') else fb.OUT+p+'.bytes');m={};m['os']=[r.t() for _ in range(r.u('B'))];n,*b=r.u('H6f');lo,e=np.array(b[:3]),np.array(b[3:])
     m['v']=lo+r.a('<u2',3*n).reshape(-1,3)/65535*e;m['n']=r.a('i1',3*n).reshape(-1,3)/127;m['uv']=r.a('<u2',2*n).reshape(-1,2)/65535;m['bi']=r.a('u1',4*n).reshape(-1,4);m['bw']=r.a('u1',4*n).reshape(-1,4)/255
     m['niv']=[r.a('<u2',3*r.u('H')).reshape(-1,3) for _ in range(3)];m['formes']={}
     for _ in range(r.u('B')): k,c,s=r.u('BHf');I=r.a('<u2',c);m['formes'][k]=(I,r.a('i1',3*c).reshape(-1,3)*s)

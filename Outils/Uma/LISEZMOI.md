@@ -39,4 +39,13 @@ Niveaux de détail de l'essai : portrait, près (jusqu'à 9 m), loin (jusqu'à 2
 
 `etoffes.py <sortie> [lot]` redessine les vêtements adultes : mêmes coupes et mêmes motifs, avec plis, coutures et ourlets en relief. Lot 1 : hommes, tenues de tous les jours ; lot 2 : femmes, de même. À lancer après `soin.py`. Un motif se cale sur le maillage du jeu (`Coupe`) et non sur l'original, sinon les rayures ondulent.
 
+Lot 3, vestes, costumes, sweats et marques, puis lot 4, chaussures. Toujours pour l'essai, dans cet ordre :
+
+- `tailleur.py <sortie>` taille des pièces dans les blousons d'UMA : blazer, croisé, col châle, col mao, surchemise, veste en jean, sweat à col rond, avec un vrai revers, plus la chemise dessous, la cravate et le nœud papillon. Il écrit aussi `soin/tenues.txt`, la liste des nouvelles tenues lue par `Refinement.ReadOutfits`. Ajouter une tenue : une ligne dans `TENUES`.
+- `vestiaire.py <sortie> [noms…]` peint les tissus (laine, lin, velours, bazin, pagnes baoulé, kita, Korhogo…). `LOT` dit quel tissu va sur quelle pièce, `ECLAT` comment il brille. Compter 4 minutes pour tout.
+- `cordonnier.py <sortie> [noms…]` fabrique les chaussures : une forme par modèle (`FORMES`), le dessin à plat (`Plan`), la liste dans `MODELES`. À lancer après `tailleur.py`, dont il complète `tenues.txt`.
+- `marques.py` dessine les logos. Toutes les marques sont inventées : ni nom, ni dessin, ni nombre de bandes d'une vraie marque.
+
+Une tenue ajoutée ici n'est ni en boutique ni dans la création de personnage tant que le style n'est pas ouvert aux joueurs.
+
 `course.py` ajoute le geste « Run » aux deux squelettes. À relancer après `fabrique.py squelettes` et `moto.py`. `ClipPlayer.Move` choisit entre marcher et courir d'après l'allure donnée par le serveur.

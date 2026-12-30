@@ -21,7 +21,8 @@ class Coupe:
 
     def __init__(s, nom):
         import jeu
-        m = jeu.morceau(('h/' if nom.startswith('male_') else 'f/') + nom)
+        # « soin:h/… » : un morceau retaillé pour ce style.
+        m = jeu.morceau(soin.dossier(nom[5:]) if nom.startswith('soin:') else ('h/' if nom.startswith('male_') else 'f/') + nom)
         tourne = lambda a: np.c_[a[:, 0], -a[:, 2], a[:, 1]]
         s.v, s.n, s.uv, s.niv = tourne(m['v']), tourne(m['n']), m['uv'], m['niv']
 
