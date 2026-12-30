@@ -83,7 +83,7 @@ Choix proposés, que le créateur peut changer :
 - sous 12 de cœur, l'autre s'en va. Une absence du jeu ne compte jamais ;
 - après une rupture : 25 points d'amitié en moins, deux jours de jeu de peine, cinq jours avant de pouvoir recommencer. Celui qui habitait là part en deux jours.
 
-Reste de l'étape 6 : voir les écrans et les trois gestes dans le jeu, sur téléphone ; un vrai contrôle d'âge avant tout couple entre joueurs ; un joueur qui atteint 18 ans après sa réponse reste « pas adulte ». Les mariages entre voisins (étape 4) restent visibles de tous.
+Reste de l'étape 6 : voir les écrans et les trois gestes dans le jeu, sur téléphone ; écrire les couples entre joueurs (débloqués, règles plus bas) ; un joueur qui atteint 18 ans après sa réponse reste « pas adulte ». Les mariages entre voisins (étape 4) restent visibles de tous.
 
 Pour l'étape 7 : `Love.Partner`, `Love.Stage` et `Household.Has` disent si le couple existe et vit ensemble. Un enfant devra avoir `IsAdult` à faux : `Love.CanLove` l'écarte déjà. `World.CloseEvent` ferme un événement devenu sans objet.
 
@@ -136,7 +136,13 @@ Croiser les voisins **dans la rue** : écrit et testé, pas encore vu à l'écra
 Accord du créateur donné pour tout ce qui suit. On ne supprime rien de ce qui existe.
 
 1. **Étape 5, vivre à plusieurs** : écrite, voir plus haut.
-2. **Étape 6, l'amour** : écrite, voir plus haut. Entre deux joueurs, tout reste bloqué tant qu'un service spécialisé (selfie ou pièce d'identité) n'a pas vérifié l'âge des deux : une date de naissance ne suffit pas. En attendant : meilleurs amis, et habiter ensemble.
+2. **Étape 6, l'amour** : écrite, voir plus haut. Entre deux joueurs : débloqué par le créateur le 30 décembre 2026, d'après la date de naissance ; à écrire après la vague 2 du roleplay. Règles proposées :
+   - ville des adultes seulement, les deux joueurs adultes d'après leur réponse, et déjà amis ;
+   - chaque pas se demande et s'accepte (se mettre en couple, s'installer ensemble, se fiancer, se marier) ; un refus reste discret, et on ne redemande pas avant le lendemain ;
+   - mêmes gestes tout public qu'avec un habitant du jeu : une main, un câlin, un bisou sur la joue, chacun accepté ;
+   - rompre à tout moment, sans accord ; bloquer ou retirer l'ami met fin au couple tout de suite ;
+   - un seul couple à la fois, habitants du jeu compris ; l'argent et les biens restent séparés ;
+   - rien ne s'en voit chez les jeunes.
 3. **Étape 7, les enfants** : écrite, voir plus haut. Demande du créateur : naissance ou adoption, puis enfant et adolescent. L'école, les devoirs, et des traits qui dépendent de la façon dont on s'en occupe. Un petit cousin peut aussi venir vivre chez soi, sans être en couple. L'enfant grandit seulement quand le joueur est connecté.
 4. **Pas de soif.** Le créateur l'a retirée le 27 décembre 2026 : boire va avec la faim. Mourir de faim est fait (`Core/Hospital.cs`).
 5. **Réunir** la branche des quartiers, seule restée à part.
