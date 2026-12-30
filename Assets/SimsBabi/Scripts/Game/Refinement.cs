@@ -88,6 +88,13 @@ namespace SimsBabi.Game
         /// <summary>Le vêtement du jeu dont une veste retaillée reprend la place : il dit ce qui est caché dessous.</summary>
         public static string CoverNameOf(string part, bool isMan) => part.StartsWith("veste_") ? isMan ? "male_jacket_hive" : "jacket_hive.001" : part;
 
+        /// <summary>Un boubou, une tunique ou une camisole tombe par-dessus le bas. Hauteur, au repos, à partir de laquelle ce bas ne se voit plus ; 0 si rien n'est caché.</summary>
+        public static float HidesBottomAbove(string top, string part)
+        {
+            if (!part.Contains("pants") && !part.Contains("shorts") && !part.StartsWith("jupe") && !part.StartsWith("tights")) return 0f;
+            return top == "boubou" ? 0.45f : top == "pan" ? 0.78f : top == "volants" ? 1.13f : 0f;
+        }
+
         /// <summary>Vrai si ce vêtement a déjà sa version à vrais plis.</summary>
         public static bool Has(string cloth) => Resources.Load<Texture2D>("Textures/" + cloth + "_relief") != null;
 

@@ -229,7 +229,7 @@ namespace SimsBabi.Game
                 skin.Texture = Refinement.SkinTexture(sex);
                 outfit[0] = skin;
                 Wardrobe.Item shirt = Pick(Wardrobe.Tops(sex), look.Top);
-                if (Refinement.HasCollar(shirt.Texture) && !outfit.Exists(worn => worn.Part.Name.StartsWith("veste_"))) outfit.Add(new Worn { Part = BodyPart.Load("soin/" + folder + "col"), Color = Pick(Wardrobe.Fabrics, look.TopColor), Texture = shirt.Texture });
+                if (Refinement.HasCollar(shirt.Texture) && !Refinement.TryOutfit(sex == 0 ? "haut_f" : "haut_h", look.Top, out _)) outfit.Add(new Worn { Part = BodyPart.Load("soin/" + folder + "col"), Color = Pick(Wardrobe.Fabrics, look.TopColor), Texture = shirt.Texture });
             }
             Color hair = Pick(Wardrobe.HairColors, look.HairColor);
             if (!AddOnHead(outfit, folder, "coiffure", look.Hair, hair)) AddHair(outfit, Pick(Wardrobe.Hairs, look.Hair), hair);
@@ -380,6 +380,14 @@ namespace SimsBabi.Game
             {
                 byte[] some;
                 if (other.Part.Name == "corps") continue;
+                float hem = isSkin || !IsRefined ? 0f : Refinement.HidesBottomAbove(other.Part.Name, part.Name);
+                if (hem > 0f)
+                {
+                    if (all == null) all = new byte[(part.Vertices.Length + 7) / 8];
+                    for (int i = 0; i < part.Vertices.Length; i++)
+                        if (part.Vertices[i].y > hem) all[i >> 3] |= (byte)(1 << (i & 7));
+                    continue;
+                }
                 // L'ourlet retombe sur la chaussure : on ne le découpe plus.
                 if (IsRefined && !isSkin && other.Texture.Contains("_chaussures_")) continue;
                 if (isSkin ? !other.Part.Covered.TryGetValue("corps", out some) : !part.Covered.TryGetValue(Refinement.CoverNameOf(other.Part.Name, part.Name.StartsWith("male_")), out some)) continue;
