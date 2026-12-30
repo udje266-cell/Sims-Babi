@@ -88,6 +88,7 @@ namespace SimsBabi.Core.Online
     public sealed class CivicWork
     {
         public const int Days = 7;
+        const int MarketDiscount = 5;
 
         public string Id, Name, Icon, Effect;
         public int Price;
@@ -100,6 +101,9 @@ namespace SimsBabi.Core.Online
             new CivicWork { Id = "marche", Bit = 4, Name = "Marché", Icon = "courses", Price = 800000, Effect = "5 % de moins sur les plats des maquis." },
             new CivicWork { Id = "arbres", Bit = 8, Name = "Plantations", Icon = "plante", Price = 500000, Effect = "Dans la rue, le moral remonte doucement." },
         };
+
+        /// <summary>Prix d'un plat ou d'une boisson de maquis dans une commune où ces travaux tournent.</summary>
+        public static int DishPrice(int price, int works) => (works & Find("marche").Bit) != 0 ? price - price * MarketDiscount / 100 : price;
 
         public static CivicWork Find(string id)
         {

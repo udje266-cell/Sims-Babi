@@ -112,7 +112,7 @@ namespace SimsBabi.Server
                 };
                 players.Add(account.Id, player);
             }
-            player.SentHome = player.SentPoses = player.SentPhone = player.SentBag = player.SentNeighbours = player.SentLove = -1;
+            player.SentHome = player.SentPoses = player.SentPhone = player.SentBag = player.SentNeighbours = player.SentLove = player.SentWorks = -1;
             player.ActiveAt = Now;
             player.IsShownAway = false;
 
@@ -390,7 +390,7 @@ namespace SimsBabi.Server
         static bool IsLight(ActionKind kind) => kind == ActionKind.Say || kind == ActionKind.DoAct || kind == ActionKind.SayPhrase || kind == ActionKind.WalkHome || kind == ActionKind.UseFurniture
             || kind == ActionKind.TalkTo || kind == ActionKind.CancelOrders || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.SayInCall || kind == ActionKind.AskVoice
             || kind == ActionKind.Board || kind == ActionKind.LeaveCar || kind == ActionKind.Honk || kind == ActionKind.MakeGesture || kind == ActionKind.TakeLift || kind == ActionKind.ReadNews
-            || kind == ActionKind.SearchPlayers || kind == ActionKind.SeePlayer || kind == ActionKind.SeeFriends;
+            || kind == ActionKind.SearchPlayers || kind == ActionKind.SeePlayer || kind == ActionKind.SeeFriends || kind == ActionKind.SeeCivic;
 
         void Move(Player player, MapPoint target)
         {
@@ -474,7 +474,7 @@ namespace SimsBabi.Server
         void OrderDish(Player player, Dish dish, bool withWave)
         {
             if (dish == null || !CanOrder(player)) return;
-            if (!player.Account.World.Eat(dish, withWave))
+            if (!player.Account.World.Eat(dish, withWave, DishPrice(player, dish.Price)))
             {
                 player.Notify(withWave ? "Solde La Vague insuffisant." : "Pas assez de liquide.");
                 return;
@@ -495,8 +495,8 @@ namespace SimsBabi.Server
             if (drink == null || !drink.IsDrink || !CanOrder(player)) return;
             List<Player> guests = TableOf(player);
             if (guests.Count == 0) player.Notify("Tu es seul à cette table.");
-            else if (withWave && !player.Account.World.Wave.TryPay(drink.Price * guests.Count, "Tournée au maquis")) player.Notify("Solde La Vague insuffisant.");
-            else if (!withWave && !player.Account.World.TrySpend(drink.Price * guests.Count)) player.Notify("Pas assez de liquide.");
+            else if (withWave && !player.Account.World.Wave.TryPay(DishPrice(player, drink.Price) * guests.Count, "Tournée au maquis")) player.Notify("Solde La Vague insuffisant.");
+            else if (!withWave && !player.Account.World.TrySpend(DishPrice(player, drink.Price) * guests.Count)) player.Notify("Pas assez de liquide.");
             else
             {
                 player.EatsUntil = Now + MealMilliseconds;

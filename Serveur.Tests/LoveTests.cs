@@ -163,7 +163,11 @@ namespace SimsBabi.Server.Tests
             texts.Add(written.ToString());
             foreach (PacketReader notice in aya.All(ServerMessage.Notice)) texts.Add(notice.Text());
             foreach (string text in texts)
-                foreach (string trace in new[] { "19950317", "1995-03", "17/03", "1995" }) Assert.That(text, Does.Not.Contain(trace));
+            {
+                foreach (string trace in new[] { "19950317", "1995-03", "17/03" }) Assert.That(text, Does.Not.Contain(trace));
+                // L'année seule peut tomber par hasard dans l'empreinte d'un secret : on la cherche isolée.
+                Assert.That(text, Does.Not.Match("(?<![0-9A-Za-z+/])1995(?![0-9A-Za-z+/=])"));
+            }
             byte[] number = BitConverter.GetBytes(Adult);
             foreach (byte[] packet in aya.Packets) Assert.That(packet.AsSpan().IndexOf(number), Is.EqualTo(-1));
             string account = File.ReadAllText(Directory.GetFiles(folder, aya.Id + ".json", SearchOption.AllDirectories).Single());

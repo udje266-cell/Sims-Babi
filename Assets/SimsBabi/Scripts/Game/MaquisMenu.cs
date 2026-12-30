@@ -137,20 +137,26 @@ namespace SimsBabi.Game
             Ui.Tab(payment, new Rect(176f, -2f, 214f, Ui.Touch), "La Vague", withWave, () => withWave = true, "qr");
         }
 
+        /// <summary>La mairie peut avoir baissé les prix de la commune.</summary>
+        int PriceOf(Dish dish) => CivicWork.DishPrice(dish.Price, client.StreetWorks);
+
         void RefreshMenu(RemotePlayer me)
         {
             RefreshPayment();
             long money = withWave ? client.World.Wave.Total : client.World.Money;
             for (int i = 0; i < cards.Length; i++)
             {
-                prices[i].color = Daylight.Writing(cards[i].transform, Dish.All[i].Price <= money ? Ui.Gain : Ui.Warning);
+                int price = PriceOf(Dish.All[i]);
+                string amount = Ui.Money(price);
+                if (prices[i].text != amount) prices[i].text = amount;
+                prices[i].color = Daylight.Writing(cards[i].transform, price <= money ? Ui.Gain : Ui.Warning);
                 cards[i].color = Daylight.Surface(panel, me.Dish == i + 1 ? new Color(1f, 1f, 1f, 0.24f) : Ui.Card);
             }
             int guests = 0;
             foreach (RemotePlayer other in client.Players.Values)
                 if (other != me && other.Seat != RemotePlayer.NoSeat && Street.Seats[other.Seat].Table == Street.Seats[me.Seat].Table) guests++;
             Show(treatButton, guests > 0);
-            if (guests > 0) treat.text = $"Offrir à boire · {Ui.Money(guests * drink.Price)}";
+            if (guests > 0) treat.text = $"Offrir à boire · {Ui.Money(guests * PriceOf(drink))}";
         }
 
         static void Show(GameObject target, bool isVisible)

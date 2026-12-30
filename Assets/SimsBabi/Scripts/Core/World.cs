@@ -943,9 +943,9 @@ namespace SimsBabi.Core
 
         /// <summary>Paie et mange à table, dans un maquis. Faux si l'argent manque.</summary>
         /// <param name="withWave">Payer par QR code avec La Vague.</param>
-        public bool Eat(Dish dish, bool withWave = false)
+        public bool Eat(Dish dish, bool withWave = false, int? price = null)
         {
-            if (withWave ? !Wave.TryPay(dish.Price, $"{dish.Name}, au maquis") : !TrySpend(dish.Price)) return false;
+            if (withWave ? !Wave.TryPay(price ?? dish.Price, $"{dish.Name}, au maquis") : !TrySpend(price ?? dish.Price)) return false;
             dish.ApplyTo(Player.Needs);
             Report(dish.Id);
             if (!dish.IsDrink) Report("maquis");

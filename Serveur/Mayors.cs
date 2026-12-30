@@ -12,8 +12,7 @@ namespace SimsBabi.Server
     /// </summary>
     public sealed partial class GameServer
     {
-        const byte LampsBit = 1, CleanBit = 2, MarketBit = 4, TreesBit = 8;
-        const int MarketDiscount = 5;
+        const byte LampsBit = 1, CleanBit = 2, TreesBit = 8;
 
         /// <summary>Hors de chez soi, les besoins baissent moins vite (voir SimAgent.AwayDecay) ; puis le moral gagné par heure de jeu parmi les arbres.</summary>
         const float StreetDecay = 0.6f, TreesFunPerHour = 3f;
@@ -158,12 +157,14 @@ namespace SimsBabi.Server
 
         // ---------------------------------------------------------------- Pouvoirs du maire
 
+        const string TaxOncePerDay = "Une seule fois par jour. Reviens demain";
+
         string SetTax(Player player, TownHall hall, int tax)
         {
             if (hall.MayorId != player.Account.Id) return "Seul le maire décide de la taxe";
             if (tax < Civic.MinTax || tax > Civic.MaxTax) return $"La taxe va de {Civic.MinTax} à {Civic.MaxTax} %";
             if (tax == hall.Tax) return $"La taxe est déjà à {tax} %";
-            if (hall.TaxDay == utcNow().Date) return "Une seule fois par jour. Reviens demain";
+            if (hall.TaxDay == utcNow().Date) return TaxOncePerDay;
             hall.Tax = tax;
             hall.TaxDay = utcNow().Date;
             SaveCivic();
@@ -202,7 +203,8 @@ namespace SimsBabi.Server
                 Ledger = hall.Ledger,
                 IsMayor = hall.MayorId == me.Id, IsCandidate = hall.Race.Exists(runner => runner.Id == me.Id), HasVoted = hall.Voters.Contains(me.Id), HasAskedRecall = hall.Recallers.Contains(me.Id),
                 RecallVotes = hall.Recallers.Count, RecallNeeded = RecallNeeded(hall),
-                RunProblem = WhyCannotRun(player, communeId, hall), VoteProblem = WhyCannotVote(me, communeId, hall), RecallProblem = WhyCannotRecall(me, communeId, hall)
+                RunProblem = WhyCannotRun(player, communeId, hall), VoteProblem = WhyCannotVote(me, communeId, hall), RecallProblem = WhyCannotRecall(me, communeId, hall),
+                TaxProblem = hall.MayorId == me.Id && hall.TaxDay == now.Date ? TaxOncePerDay : ""
             };
             var packet = new PacketWriter(ServerMessage.Civic);
             view.Write(packet);
@@ -293,6 +295,6 @@ namespace SimsBabi.Server
         int DishPrice(Player player, int price) => DishPriceIn(player.District.Commune.Id, price);
 
         int DishPriceIn(string communeId, int price) =>
-            HallOf(communeId) is { } hall && (WorksIn(hall) & MarketBit) != 0 ? price - price * MarketDiscount / 100 : price;
+            HallOf(communeId) is { } hall ? CivicWork.DishPrice(price, WorksIn(hall)) : price;
     }
 }

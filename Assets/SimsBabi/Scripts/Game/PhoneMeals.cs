@@ -58,6 +58,8 @@ namespace SimsBabi.Game
             return kitchens.IsCompleted ? kitchens.Result : null;
         }
 
+        int FoodPrice(int price) => client.IsInStreet ? CivicWork.DishPrice(price, client.StreetWorks) : price;
+
         int DeliveryPrice(Kitchen kitchen, MapPoint place) => Fares.Delivery(StreetMap.Distance(kitchen.Stop, place), world.Clock.HourOfDay);
 
         void ShowKitchens(float y)
@@ -116,14 +118,14 @@ namespace SimsBabi.Game
                 });
                 Color ink = Color.white;
                 Ui.Label(box.transform, new Rect(16f, 8f, side - 24f, 44f), dish.Name, Ui.Small, ink);
-                Ui.Label(box.transform, new Rect(16f, 50f, side - 24f, 40f), Ui.Money(dish.Price), Ui.Small, isChosen ? Ui.Ink : Ui.GoldEdge);
+                Ui.Label(box.transform, new Rect(16f, 50f, side - 24f, 40f), Ui.Money(FoodPrice(dish.Price)), Ui.Small, isChosen ? Ui.Ink : Ui.GoldEdge);
                 index++;
             }
             float y = TitleHeight + 4f + 3f * (cell + 8f) + 6f;
             Ui.Tab(page, new Rect(Pad, y, side, Ui.Touch), "La Vague", ridesWithWave, () => { ridesWithWave = true; Draw(); });
             Ui.Tab(page, new Rect(Pad + side + 10f, y, side, Ui.Touch), "Liquide", !ridesWithWave, () => { ridesWithWave = false; Draw(); });
             y += Ui.Touch + 10f;
-            int food = Kitchen.PriceOf(basket), delivery = DeliveryPrice(kitchen, place), total = food + delivery;
+            int food = FoodPrice(Kitchen.PriceOf(basket)), delivery = DeliveryPrice(kitchen, place), total = food + delivery;
             PriceLine(ref y, "Livraison", Ui.Money(delivery));
             PriceLine(ref y, "J'ai", Ui.Money(ridesWithWave ? Wave.Total : world.Money));
             bool canPay = world.CanPay(total, ridesWithWave), canOrder = basket.Count > 0 && canPay;
