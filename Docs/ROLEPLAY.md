@@ -106,7 +106,7 @@ Tout le reste de ce document est proposé.
 ### 12. Événements
 - Fêtes, concerts, matchs et mariages : lieu réservé, autorisation de la mairie, billets, sécurité, retour au budget de la commune.
 
-## Fait : étapes 1 et 3 (30 décembre 2026), à valider
+## Fait : étapes 1 et 3, validées le 30 décembre 2026
 
 Règles choisies en les écrivant, que le créateur peut changer :
 

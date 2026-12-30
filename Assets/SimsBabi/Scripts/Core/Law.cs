@@ -57,6 +57,19 @@ namespace SimsBabi.Core
 
         internal Law(World world) => this.world = world;
 
+        /// <summary>Faux dans la ville des moins de 18 ans : ni indice, ni recherche, ni prison, ni métier illégal. Ce n'est pas dans la partie enregistrée.</summary>
+        public bool IsOpen { get; private set; } = true;
+
+        /// <summary>Le serveur ferme le crime à chaque connexion. Tout ce qui restait s'efface.</summary>
+        public void Close()
+        {
+            IsOpen = false;
+            Wanted = 0;
+            Clues = 0f;
+            JailUntil = 0;
+            RecordUntilDay = 0;
+        }
+
         public bool IsJailed => world.Clock.TotalMinutes < JailUntil;
         public bool IsSuspect => Wanted > 0 || Clues >= SuspectClues;
 
@@ -71,6 +84,7 @@ namespace SimsBabi.Core
         /// <summary>Une journée de métier illégal vient de finir.</summary>
         internal void Commit(Job job)
         {
+            if (!IsOpen) return;
             lastCrimeDay = world.Clock.Day;
             Clues = Math.Min(MaxClues, Clues + job.Clues);
             if (world.Random.NextDouble() < WitnessChance + Clues / CluesPerWitnessChance) Raise("Un témoin a prévenu la police.");
@@ -78,10 +92,11 @@ namespace SimsBabi.Core
         }
 
         /// <summary>Des questions restées sans réponse, une recette trop belle…</summary>
-        internal void AddClues(float clues) => Clues = Math.Min(MaxClues, Clues + clues);
+        internal void AddClues(float clues) => Clues = IsOpen ? Math.Min(MaxClues, Clues + clues) : 0f;
 
         internal void Raise(string reason)
         {
+            if (!IsOpen) return;
             Wanted = Math.Min(MaxWanted, Wanted + 1);
             world.Notify($"{reason} Tu es recherché !");
         }
@@ -174,7 +189,7 @@ namespace SimsBabi.Core
         /// <param name="isSurrender">Se rendre divise la peine par deux.</param>
         public void Arrest(string reason, bool isSurrender = false)
         {
-            if (IsJailed) return;
+            if (IsJailed || !IsOpen) return;
             int doubled = 1 << Math.Min(Arrests, MaxDoublings);
             int minutes = Math.Min(MaxSentence, SentencePerStar * Math.Max(1, Wanted) * doubled);
             if (isSurrender) minutes /= 2;

@@ -113,10 +113,13 @@ namespace SimsBabi.Core
         };
 
         /// <summary>La voiture de police.</summary>
-        public static readonly CarModel Police = Passing("pasjero", "Patrouille de police", 0.95f, 2.4f);
+        public static readonly CarModel Police = Passing("pasjero", "Patrouille de police", 0.95f, 2.4f, 4);
 
-        static CarModel Passing(string file, string name, float halfWidth, float halfLength) =>
-            new CarModel { Id = file, Name = name, File = file, TopSpeed = 13f, Acceleration = 3f, HalfWidth = halfWidth, HalfLength = halfLength };
+        /// <summary>L'ambulance, conduite par un soignant en service. Comme la patrouille, elle ne se vend pas.</summary>
+        public static readonly CarModel Ambulance = Passing("ambulance", "Ambulance", 1f, 2.75f, 4);
+
+        static CarModel Passing(string file, string name, float halfWidth, float halfLength, int seats = 0) =>
+            new CarModel { Id = file, Seats = seats, Name = name, File = file, TopSpeed = 13f, Acceleration = 3f, HalfWidth = halfWidth, HalfLength = halfLength };
 
         public static CarModel Find(string id)
         {
@@ -126,7 +129,7 @@ namespace SimsBabi.Core
                 if (model.Id == id) return model;
             foreach (CarModel model in Street)
                 if (model.Id == id) return model;
-            return Police.Id == id ? Police : null;
+            return Police.Id == id ? Police : Ambulance.Id == id ? Ambulance : null;
         }
     }
 

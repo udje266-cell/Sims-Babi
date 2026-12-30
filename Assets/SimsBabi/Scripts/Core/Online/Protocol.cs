@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 43;
+        public const int Version = 44;
         /// <summary>Code public d'un joueur : six signes sans voyelle ni signe qui se confond avec un autre, écrits « BABI-7K3M9Q ».</summary>
         public const string CodePrefix = "BABI-", CodeSigns = "23456789BCDFGHJKMNPQRSTVWXZ";
         public const int CodeLength = 6;
@@ -372,6 +372,18 @@ namespace SimsBabi.Core.Online
         ProposeDeal,
         /// <summary>Text = contrat. Number = 1 pour signer, 0 pour refuser. Puis y mettre fin, ou retirer sa proposition.</summary>
         AnswerDeal, EndDeal,
+        /// <summary>Prendre (1) ou finir (0) son service ; puis sortir (1) ou rendre (0) la voiture de service.</summary>
+        SetDuty, TakeServiceCar,
+        /// <summary>Number = raison (HelpKind). Puis annuler son appel, et noter l'intervention (Number = 1 à 5).</summary>
+        CallHelp, CancelHelp, RateHelp,
+        /// <summary>En service. Text = appel ; Number = 1 pour y aller, 0 pour le laisser. Puis Text = appel, pour passer à l'étape suivante une fois sur place.</summary>
+        AnswerHelp, NextStep,
+        /// <summary>Text = appel, Number = soin choisi (rang dans Case.Cares).</summary>
+        GiveCare,
+        /// <summary>Policier en service, Text = joueur : lui demander un papier (Number = PaperKind), le verbaliser (Number = OffenceKind), le fouiller, l'emmener au commissariat.</summary>
+        AskPaper, GiveFine, FriskPlayer, EscortPlayer,
+        /// <summary>Répond à la question de quelqu'un en service. Text = ce joueur, Number = 1 pour oui.</summary>
+        AnswerAsked,
     }
 
     /// <summary>Un geste du corps. Les gestes tendres restent entre un joueur et son voisin ; tous les autres sont ouverts aux joueurs.</summary>
@@ -422,7 +434,13 @@ namespace SimsBabi.Core.Online
         /// <summary>Un papier que quelqu'un montre (Paper).</summary>
         Paper,
         /// <summary>Ses factures en attente, puis ses contrats.</summary>
-        Papers }
+        Papers,
+        /// <summary>Sa ville (Town), puis s'il peut écrire librement et parler de vive voix.</summary>
+        Town,
+        /// <summary>Son compte est dans l'autre ville : s'y reconnecter avec le même secret.</summary>
+        MoveTown,
+        /// <summary>Son service (DutyState), son propre appel (HelpStatus), puis une question à laquelle répondre (Asked).</summary>
+        Duty, Help, Asked }
 
     public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 
@@ -501,6 +519,10 @@ namespace SimsBabi.Core.Online
         /// <summary>Propriétaire de la voiture où il est assis, ou vide, et sa place : 0 au volant.</summary>
         public string CarId = "";
         public byte CarSeat;
+
+        /// <summary>En service : il porte la tenue de son métier. Puis sa posture.</summary>
+        public DutyKind OnDuty;
+        public BodyState Body;
         public bool IsInCar => CarId.Length > 0;
 
         /// <summary>Un policier géré par le serveur, pas un joueur.</summary>
@@ -654,7 +676,7 @@ namespace SimsBabi.Core.Online
         }
 
         public PacketWriter Add(RemotePlayer player) => 
-            Add(player.Id).Add(player.Name).Add(player.Look).Add(player.PersonaId).Add(player.JobId).Add(player.Walk).Add(player.Seat).Add(player.Dish).Add(player.Wanted).Add(player.Doing).Add(player.HomeId).Add(player.CarId).Add(player.CarSeat);
+            Add(player.Id).Add(player.Name).Add(player.Look).Add(player.PersonaId).Add(player.JobId).Add(player.Walk).Add(player.Seat).Add(player.Dish).Add(player.Wanted).Add(player.Doing).Add(player.HomeId).Add(player.CarId).Add(player.CarSeat).Add((byte)player.OnDuty).Add((byte)player.Body);
 
         public PacketWriter Add(RemoteTrip trip)
         {
@@ -962,7 +984,7 @@ namespace SimsBabi.Core.Online
         public RemotePlayer Player() => new RemotePlayer
         {
             Id = Text(), Name = Text(), Look = Look(), PersonaId = Text(), JobId = Text(), Walk = Walk(), Seat = Byte(), Dish = Byte(), Wanted = Byte(), Doing = Byte(), HomeId = Text(),
-            CarId = Text(), CarSeat = Byte()
+            CarId = Text(), CarSeat = Byte(), OnDuty = (DutyKind)Byte(), Body = (BodyState)Byte()
         };
 
         /// <summary>La course en cours, ou null.</summary>

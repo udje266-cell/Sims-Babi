@@ -691,6 +691,8 @@ namespace SimsBabi.Core
         public string WhyCannotTake(Job job)
         {
             if (Law.IsJailed) return "Tu es en prison";
+            if (job.IsIllegal && !Law.IsOpen) return "Ce métier n'existe pas ici";
+            if (job.NeedsLicence && !Garage.HasLicence) return "Demande le permis de conduire";
             if (job.NeedsCleanRecord && Law.RecordDaysLeft > 0) return $"Casier judiciaire : encore {Law.RecordDaysLeft} jours";
             if (job.ExamFee > 0 && lastExamDay == Clock.Day) return "Le concours reprend demain";
             if (Funds < job.ExamFee) return $"Le concours coûte {job.ExamFee} F";

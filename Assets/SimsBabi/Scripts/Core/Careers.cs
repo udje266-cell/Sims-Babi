@@ -44,6 +44,9 @@ namespace SimsBabi.Core
         /// <summary>Fermé à ceux qui ont un casier.</summary>
         public bool NeedsCleanRecord;
 
+        /// <summary>Demande le permis de conduire.</summary>
+        public bool NeedsLicence;
+
         /// <summary>Prix du concours d'entrée ; 0 s'il n'y en a pas.</summary>
         public int ExamFee;
 
@@ -67,6 +70,7 @@ namespace SimsBabi.Core
             new Job { Id = PoliceId, Name = "Police municipale", CommuneId = "plateau", MonthlyPay = 180000, StartHour = 8, EndHour = 18, ExamFee = 10000, NeedsCleanRecord = true,
                 Grades = new[] { "Gardien de la paix", "Brigadier", "Sergent", "Adjudant", "Commissaire" } },
 
+            new Job { Id = "ambulancier", Name = "Ambulancier", CommuneId = "treichville", MonthlyPay = 150000, StartHour = 7, EndHour = 17, Required = Education.Bac, NeedsLicence = true },
             new Job { Id = "comptable", Name = "Comptable", CommuneId = "plateau", MonthlyPay = 220000, StartHour = 8, EndHour = 17, Required = Education.Bts, Field = StudyField.Finance },
             new Job { Id = "controleur", Name = "Contrôle de gestion", CommuneId = "plateau", MonthlyPay = 300000, StartHour = 8, EndHour = 17, Required = Education.Licence, Field = StudyField.Finance },
             new Job { Id = "banque", NeedsCleanRecord = true, Name = "Banque d'affaires", CommuneId = "plateau", MonthlyPay = 450000, StartHour = 8, EndHour = 18, Required = Education.Master, Field = StudyField.Finance },

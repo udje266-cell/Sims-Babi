@@ -328,6 +328,21 @@ namespace SimsBabi.Core.Online
         /// <summary>Quelqu'un montre un papier.</summary>
         public event Action<Paper> PaperShown;
 
+        /// <summary>Quelqu'un en service demande un papier, ou propose un soin payant.</summary>
+        public event Action<Asked> AskedReceived;
+
+        /// <summary>La ville où l'on joue. Un compte à l'âge non vérifié n'écrit que des textes tout faits (SetTexts), et ne parle pas.</summary>
+        public Town Town { get; private set; }
+        public bool MayWrite { get; private set; } = true;
+        public bool MaySpeak { get; private set; } = true;
+
+        /// <summary>Le compte vient de changer de ville : ce client est fini, il en faut un autre à l'adresse de celle-ci.</summary>
+        public Town? MovedTo { get; private set; }
+
+        /// <summary>Son service, et son propre appel à l'aide. Jamais null.</summary>
+        public DutyState MyDuty { get; private set; } = new DutyState();
+        public HelpStatus MyHelp { get; private set; } = new HelpStatus();
+
         /// <summary>Un geste tendre dans la maison où l'on se trouve, entre son habitant et ce voisin.</summary>
         public event Action<Neighbour, Gesture> TenderShown;
 
@@ -689,6 +704,26 @@ namespace SimsBabi.Core.Online
                     break;
                 case ServerMessage.Paper:
                     PaperShown?.Invoke(Paper.Read(packet));
+                    break;
+                case ServerMessage.Town:
+                    Town = (Town)packet.Byte();
+                    MayWrite = packet.Byte() == 1;
+                    MaySpeak = packet.Byte() == 1;
+                    if (Town == Town.Youth) World.Law.Close();
+                    break;
+                case ServerMessage.MoveTown:
+                    // L'écran du jeu se reconnecte à l'autre adresse, avec le même secret.
+                    MovedTo = (Town)packet.Byte();
+                    stopping.Cancel();
+                    break;
+                case ServerMessage.Duty:
+                    MyDuty = DutyState.Read(packet);
+                    break;
+                case ServerMessage.Help:
+                    MyHelp = HelpStatus.Read(packet);
+                    break;
+                case ServerMessage.Asked:
+                    AskedReceived?.Invoke(Asked.Read(packet));
                     break;
                 case ServerMessage.Papers:
                     var bills = new List<Bill>();
