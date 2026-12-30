@@ -108,8 +108,43 @@ namespace SimsBabi.Server.Tests
             Assert.That(koffi.All(ServerMessage.Romances), Is.Empty);
             Assert.That(koffi.All(ServerMessage.Notice), Is.Empty);
             Assert.That(aya.All(ServerMessage.Courted), Is.Empty);
-            Assert.That(koffi.Player.Account.Romances, Is.Empty);
-            Assert.That(aya.Player.Account.Romances, Is.Empty);
+            Assert.That(StoryOf(aya, koffi).IsStarted, Is.False);
+        }
+
+        /// <summary>Tout ce que voit l'adulte qui insiste, de loin puis de près. Rien ne doit distinguer un mineur d'un ami qui ne veut plus de questions.</summary>
+        string Insist(bool isMinor)
+        {
+            (Phone aya, Phone koffi) = JoinFriends(Adult, isMinor ? BornYearsAgo(17) : Adult);
+            if (!isMinor) Do(koffi, ActionKind.CloseCourt, aya.Id, 1);
+            aya.Packets.Clear();
+            Do(koffi, ActionKind.GoHome);
+            foreach (CourtKind kind in Enum.GetValues<CourtKind>()) Ask(aya, koffi, kind);
+            Do(koffi, ActionKind.GoOut);
+            Reunite(aya, koffi);
+            for (int i = 0; i < 2; i++)
+                foreach (CourtKind kind in Enum.GetValues<CourtKind>()) Ask(aya, koffi, kind);
+            RomanceView view = StoryOf(aya, koffi);
+            return string.Join("|", aya.All(ServerMessage.Notice).Select(packet => packet.Text())) + $" {aya.All(ServerMessage.Romances).Count} {view.Tried} {view.IsStarted}";
+        }
+
+        [Test]
+        public void AMinor_LooksLikeAnyFriendWhoIsNotFree()
+        {
+            string minor = Insist(true);
+            Assert.That(minor, Is.EqualTo(Insist(false)));
+            Assert.That(minor, Does.Contain(BusyAnswer).And.Contain("Approche-toi"));
+        }
+
+        [Test]
+        public void NeverAgain_AlsoStopsTheWords()
+        {
+            (Phone aya, Phone koffi) = JoinFriends();
+            Agree(aya, koffi, CourtKind.Confess);
+            Do(koffi, ActionKind.CloseCourt, aya.Id, 1);
+            koffi.Packets.Clear();
+            foreach (CourtKind kind in new[] { CourtKind.Compliment, CourtKind.Joke, CourtKind.Secret }) Ask(aya, koffi, kind);
+            Assert.That(koffi.All(ServerMessage.Notice), Is.Empty);
+            Assert.That(StoryOf(aya, koffi).Heart, Is.EqualTo(12f));
         }
 
         [Test]

@@ -14,7 +14,7 @@ namespace SimsBabi.Game
 
         readonly OnlineClient client;
         readonly RectTransform root;
-        CourtAsked asked, shown, told;
+        CourtAsked shown, told;
         Text left;
 
         public CourtCard(Transform parent, OnlineClient client)
@@ -25,14 +25,13 @@ namespace SimsBabi.Game
             light.gameObject.AddComponent<Daylight>();
             root = Ui.Anchored(light, new Vector2(0f, 1f), new Vector2(Ui.Margin, Top), new Vector2(Width, Height), Ui.Window, "Carte");
             root.gameObject.SetActive(false);
-            // Une question sans temps restant annule la précédente.
-            client.CourtReceived += question => asked = question;
         }
 
         /// <param name="isCovered">Un panneau est ouvert à cet endroit.</param>
         /// <param name="isLower">Quelque chose occupe déjà le haut de l'écran.</param>
         public void Tick(bool isCovered, bool isLower)
         {
+            CourtAsked asked = client.Courted;
             if (asked != null && client.Now >= asked.Until) asked = null;
             bool isShown = asked != null && !isCovered;
             if (root.gameObject.activeSelf != isShown) root.gameObject.SetActive(isShown);
@@ -44,12 +43,12 @@ namespace SimsBabi.Game
                 Overlay.Current?.Say($"{Protocol.FirstName(asked.FromName)} te pose une question. Ferme ce panneau pour répondre.");
                 return;
             }
-            if (shown != asked) Draw();
+            if (shown != asked) Draw(asked);
             root.anchoredPosition = new Vector2(Ui.Margin, isLower ? Lower : Top);
             left.text = $"Sans réponse, c'est non. Encore {Mathf.Max(0, Mathf.CeilToInt((asked.Until - client.Now) / 1000f))} s";
         }
 
-        void Draw()
+        void Draw(CourtAsked asked)
         {
             shown = asked;
             Ui.Clear(root);
@@ -69,8 +68,7 @@ namespace SimsBabi.Game
 
         void Answer(int answer)
         {
-            client.Do(ActionKind.AnswerCourt, asked.FromId, (int)asked.Kind * 4 + answer);
-            asked = null;
+            client.AnswerCourt(answer);
             root.gameObject.SetActive(false);
         }
     }

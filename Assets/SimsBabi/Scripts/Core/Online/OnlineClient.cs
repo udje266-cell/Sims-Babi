@@ -331,7 +331,16 @@ namespace SimsBabi.Core.Online
         /// <summary>Ses histoires avec d'autres joueurs ; vide pour un joueur qui n'est pas adulte.</summary>
         public IReadOnlyList<RomanceView> Romances { get; private set; } = Array.Empty<RomanceView>();
         public int RomancesVersion { get; private set; }
-        public event Action<CourtAsked> CourtReceived;
+
+        /// <summary>La question d'amour qui attend sa réponse, ou null.</summary>
+        public CourtAsked Courted { get; private set; }
+
+        public void AnswerCourt(int answer)
+        {
+            if (Courted == null) return;
+            Do(ActionKind.AnswerCourt, Courted.FromId, (int)Courted.Kind * 4 + answer);
+            Courted = null;
+        }
 
         /// <summary>L'histoire avec ce joueur ; vide si rien n'est commencé.</summary>
         public RomanceView RomanceWith(string id)
@@ -742,7 +751,8 @@ namespace SimsBabi.Core.Online
                     AskedReceived?.Invoke(Asked.Read(packet));
                     break;
                 case ServerMessage.Courted:
-                    CourtReceived?.Invoke(CourtAsked.Read(packet));
+                    // Une question sans temps restant annule la précédente.
+                    Courted = CourtAsked.Read(packet);
                     break;
                 case ServerMessage.Romances:
                     var romances = new List<RomanceView>();

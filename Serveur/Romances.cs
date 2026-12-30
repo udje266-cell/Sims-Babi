@@ -38,7 +38,7 @@ namespace SimsBabi.Server
     /// </summary>
     public sealed partial class GameServer
     {
-        const int AskMilliseconds = 30000, RomanceMilliseconds = 1000, LostDateMilliseconds = 20000, NeglectedDays = 4, QuarrelBit = 1 << 15, MaxRomances = 60;
+        const int AskMilliseconds = 30000, RomanceMilliseconds = 1000, LostDateMilliseconds = 20000, NeglectedDays = 4, QuarrelBit = 1 << 15, MaxRomances = 200;
         const float NeglectLoss = 3f, QuarrelLoss = 5f;
 
         /// <summary>Même phrase si l'autre n'est pas libre ou ne veut plus de questions : on ne dit pas laquelle.</summary>
@@ -126,11 +126,12 @@ namespace SimsBabi.Server
             var views = new List<RomanceView>();
             foreach (string id in me.Friends)
             {
-                if (views.Count == MaxRomances) break;
                 if (store.Find(id) is not { } other) continue;
                 Romance romance = RomanceOf(me, other);
                 if (romance != null || me.ClosedTo.Contains(id)) views.Add(ViewOf(me, other, romance ?? new Romance()));
             }
+            // Le couple d'abord : il ne doit jamais manquer.
+            views = views.OrderByDescending(view => view.IsCouple).ThenByDescending(view => view.IsStarted).Take(MaxRomances).ToList();
             var packet = new PacketWriter(ServerMessage.Romances).Add((byte)views.Count);
             foreach (RomanceView view in views) view.Write(packet);
             player.Send(packet);
@@ -153,13 +154,13 @@ namespace SimsBabi.Server
             if (store.Find(action.Text) is not { } other) return true;
             if (!MayCourt(me, other))
             {
-                // Entre amis, la même réponse que pour quelqu'un qui n'est pas libre : jamais la vraie raison.
-                if (action.Kind == ActionKind.Court && MayLove(me) && me.Friends.Contains(other.Id)) player.Notify($"{Protocol.FirstName(other.Name)} {NotNow}");
+                // Un ami qui n'est pas adulte : même chemin et mêmes réponses que pour quelqu'un qui n'est pas libre, sinon l'écart dirait son âge.
+                if (action.Kind == ActionKind.Court && MayLove(me) && me.Friends.Contains(other.Id) && other.Friends.Contains(me.Id)) Court(player, other, CourtAct.At(action.Value), false);
                 return true;
             }
             switch (action.Kind)
             {
-                case ActionKind.Court: Court(player, other, CourtAct.At(action.Value)); break;
+                case ActionKind.Court: Court(player, other, CourtAct.At(action.Value), true); break;
                 case ActionKind.AnswerCourt: AnswerCourt(player, other, action.Value); break;
                 case ActionKind.LeaveLove: LeaveLove(me, other); break;
                 default: CloseCourt(player, other, action.Value == 1); break;
@@ -167,7 +168,8 @@ namespace SimsBabi.Server
             return true;
         }
 
-        void Court(Player player, Account other, CourtAct act)
+        /// <param name="isFree">Faux si l'autre ne peut pas être courtisé : celui qui demande n'en saura rien, et l'autre non plus.</param>
+        void Court(Player player, Account other, CourtAct act, bool isFree)
         {
             if (act == null) return;
             Account me = player.Account;
@@ -182,6 +184,17 @@ namespace SimsBabi.Server
                 return;
             }
             if (!IsCalm(player)) return;
+            // Ses propres questions rouvrent les siennes : on ne courtise pas quelqu'un que l'on a fermé.
+            if (act.IsAsked && me.ClosedTo.Remove(other.Id)) Save(me);
+            bool isCouple = RomanceOf(me, other) is { } story && story.Stage != LoveStage.None;
+            if (!isFree || other.ClosedTo.Contains(me.Id) || act.Kind <= CourtKind.Couple && IsTakenFor(other, me) || act.IsAsked && target.Courted != null && !isCouple)
+            {
+                Mark(OpenRomance(me, other), me, other, act.Kind);
+                SaveRomance(me, other);
+                SendRomances(player);
+                player.Notify($"{name} {NotNow}");
+                return;
+            }
             if (!act.IsAsked)
             {
                 Romance spoken = OpenRomance(me, other);
@@ -193,15 +206,6 @@ namespace SimsBabi.Server
                 player.Notify($"À {name} : « {said} »");
                 other.World.Love.Live("attention");
                 ShowRomance(me, other);
-                return;
-            }
-            // Ses propres questions rouvrent les siennes : on ne courtise pas quelqu'un que l'on a fermé.
-            if (me.ClosedTo.Remove(other.Id)) Save(me);
-            if (other.ClosedTo.Contains(me.Id) || act.Kind <= CourtKind.Couple && IsTakenFor(other, me))
-            {
-                Mark(OpenRomance(me, other), me, other, act.Kind);
-                ShowRomance(me, other);
-                player.Notify($"{name} {NotNow}");
                 return;
             }
             if (target.Courted != null)
@@ -260,7 +264,7 @@ namespace SimsBabi.Server
             // Tout se vérifie de nouveau : l'un des deux a pu partir, ou se mettre en couple ailleurs.
             Romance romance = RomanceOf(me, asker);
             string problem = romance == null || other == null || !other.IsConnected || !AreClose(player, other) ? "Vous n'êtes plus l'un près de l'autre"
-                : act.Kind <= CourtKind.Couple && (IsTakenFor(me, asker) || IsTakenFor(asker, me)) ? "L'un de vous est déjà en couple"
+                : act.Kind <= CourtKind.Couple && (IsTakenFor(me, asker) || IsTakenFor(asker, me)) ? "Ce n'est plus possible pour le moment"
                 : player.Car != null || other.Car != null ? "Descendez d'abord de voiture" : WhyNotHere(other, player, act);
             // Le jour, le niveau et l'étape ont pu changer pendant que la question attendait ; la demande elle-même est déjà comptée.
             if (problem == null)

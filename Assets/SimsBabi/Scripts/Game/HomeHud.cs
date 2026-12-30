@@ -273,6 +273,7 @@ namespace SimsBabi.Game
             neighbour.Close();
             household.Close();
             door.Close();
+            together.Close();
             chat.Root.SetActive(false);
         }
 
@@ -479,7 +480,7 @@ namespace SimsBabi.Game
             door.Tick();
             Social.Tick();
             together.Tick();
-            courted.Tick(builder.Active || Social.IsOpen || papers.IsOpen || paperCard.IsOpen || together.IsOpen || roleplay.IsOpen, true);
+            courted.Tick(builder.Active || PhoneScreen.IsOut || Social.IsOpen || papers.IsOpen || paperCard.IsOpen || together.IsOpen || roleplay.IsOpen, true);
             papers.Tick();
             if (!papers.IsOpen || paperCard.IsOpen) paperCard.Tick();
             bag.Tick();
@@ -512,6 +513,7 @@ namespace SimsBabi.Game
             voicePill.Tick(false);
             Social.Close();
             roleplay.Close();
+            together.Close();
             papers.Close();
             paperCard.Close();
             Root.SetActive(false);
