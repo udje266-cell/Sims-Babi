@@ -113,8 +113,8 @@ namespace SimsBabi.Game
                 Ui.Picture(card.transform, new Rect(10f, 10f, photoWidth, photoWidth * PhotoRatio), PhotoOf(shown.Type, IsStayTab || IsFurnished));
                 float left = photoWidth + 22f, width = Column - left - 8f;
                 Ui.Label(card.transform, new Rect(left, 8f, width, 42f), IsLand ? $"Terrain, {ShortLabel(shown.Type).ToLowerInvariant()}" : ShortLabel(shown.Type), IsLand ? Ui.Small : Ui.Body);
-                Ui.Label(card.transform, new Rect(left, 48f, width, 36f), IsStayTab ? shown.Commune.Name : $"À vendre, {shown.Commune.Name}", Ui.Small, Ui.Muted);
-                Ui.Label(card.transform, new Rect(left, 84f, width, 38f), IsStayTab ? Ui.Money(shown.Price) + " / nuit" : Ui.Money(shown.Price), Ui.Small, shown.Price <= EstateBudget ? Ui.Gain : Ui.Warning);
+                Ui.Label(card.transform, new Rect(left, 48f, width, 36f), shown.Commune.Name, Ui.Small, Ui.Muted);
+                Ui.Label(card.transform, new Rect(left, 84f, width, 38f), Ui.Money(shown.Price) + (IsStayTab ? " / nuit" : ""), Ui.Small, shown.Price <= EstateBudget ? Ui.Gain : Ui.Warning);
             }
         }
 
