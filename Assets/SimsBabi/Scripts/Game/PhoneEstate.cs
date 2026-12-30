@@ -250,15 +250,17 @@ namespace SimsBabi.Game
         void ShowSellConfirm() => Confirm("Vendre mon logement ?", $"{HomeLabel}, {world.MainCommune.Name}", world.HomeResale,
             "Tes meubles sont revendus avec. Il te faudra tout de suite un autre logement.", "Vendre", () => client.Do(ActionKind.SellHome));
 
-        void Confirm(string question, string what, int amount, string consequence, string label, Action accept, Action place = null)
+        /// <param name="amount">Null pour un geste sans argent.</param>
+        /// <param name="isLoss">On perd ou l'on quitte quelque chose : le bouton est rouge.</param>
+        void Confirm(string question, string what, int? amount, string consequence, string label, Action accept, Action place = null, bool isLoss = false)
         {
             Head("Confirmer");
-            Ui.Label(page, new Rect(Pad, TitleHeight + 60f, Column, 50f), question, Ui.Body, null, TextAnchor.MiddleCenter);
+            PaperCard.Shrink(Ui.Label(page, new Rect(Pad, TitleHeight + 60f, Column, 50f), question, Ui.Body, null, TextAnchor.MiddleCenter));
             Ui.Label(page, new Rect(Pad, TitleHeight + 112f, Column, 64f), what, Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
-            Ui.Label(page, new Rect(Pad, TitleHeight + 176f, Column, 70f), Ui.Money(amount), Ui.Title, Ui.GoldEdge, TextAnchor.MiddleCenter);
+            if (amount.HasValue) Ui.Label(page, new Rect(Pad, TitleHeight + 176f, Column, 70f), Ui.Money(amount.Value), Ui.Title, Ui.GoldEdge, TextAnchor.MiddleCenter);
             Ui.Label(page, new Rect(Pad + 16f, TitleHeight + 270f, Column - 32f, 160f), consequence, Ui.Small, Ui.Muted, TextAnchor.UpperCenter);
             float bottom = Height - 2f * Edge - StatusHeight - Ui.Touch - 14f;
-            Ui.Button(page, new Rect(Pad, bottom - Ui.Touch - 10f, Column, Ui.Touch), label, Ui.Accent, () =>
+            Ui.Button(page, new Rect(Pad, bottom - Ui.Touch - 10f, Column, Ui.Touch), label, isLoss ? Ui.Red : Ui.Accent, () =>
             {
                 accept();
                 if (place == null) estateTab = MineTab;

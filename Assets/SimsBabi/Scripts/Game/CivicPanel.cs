@@ -9,17 +9,17 @@ namespace SimsBabi.Game
 {
     /// <summary>
     /// « La vie de la commune », à l'accueil d'une mairie : le maire, l'élection, le budget public et les travaux.
-    /// À gauche, le maire ; à droite, trois rubriques, et le permis de construire pour qui a un terrain nu dans la commune. Le serveur dit ce qui est permis, et pourquoi quand ça ne l'est pas.
+    /// À gauche, le maire ; à droite, trois rubriques, l'ouverture d'une entreprise (CivicCompany.cs), et le permis de construire pour qui a un terrain nu dans la commune. Le serveur dit ce qui est permis, et pourquoi quand ça ne l'est pas.
     /// </summary>
-    public sealed class CivicPanel
+    public sealed partial class CivicPanel
     {
-        enum Tab { Town, Race, Budget, Permit }
+        enum Tab { Town, Race, Budget, Permit, Company }
 
         const float Height = 808f, Pad = 24f, Gap = 10f, Head = 132f, CompactWidth = 1500f;
         const long RefreshMilliseconds = 20000, MinuteMilliseconds = 60000, DayMilliseconds = 86400000;
         static readonly Color Rail = new Color(0.945f, 0.955f, 0.97f), Chosen = new Color(0.886f, 0.922f, 0.992f);
         static readonly string[] Months = { "janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre" };
-        static readonly ActionKind[] Actions = { ActionKind.RunForMayor, ActionKind.QuitRace, ActionKind.VoteMayor, ActionKind.SetTax, ActionKind.OrderWork, ActionKind.VoteRecall, ActionKind.AskPermit };
+        static readonly ActionKind[] Actions = { ActionKind.RunForMayor, ActionKind.QuitRace, ActionKind.VoteMayor, ActionKind.SetTax, ActionKind.OrderWork, ActionKind.VoteRecall, ActionKind.AskPermit, ActionKind.CreateCompany };
 
         /// <summary>Un choix qui engage : il se confirme avant de partir au serveur.</summary>
         sealed class Choice
@@ -83,6 +83,8 @@ namespace SimsBabi.Game
             drawn = "";
             // Pour savoir si l'on a un terrain à bâtir ici.
             client.Do(ActionKind.AskProperties);
+            client.Do(ActionKind.AskCompany);
+            ForgetFirm();
             Tick();
         }
 
@@ -127,7 +129,7 @@ namespace SimsBabi.Game
                 choice = null;
             }
             if (tab == Tab.Permit && view != null && choice == null && Lands(view).Count == 0) tab = Tab.Town;
-            string state = $"{client.RealtyVersion} {land} {plan} {finish} {client.CivicVersion} {view != null} {tab} {choice?.Title} {IsBusy} {tax} {string.Join(",", promises)} {client.Now / MinuteMilliseconds}";
+            string state = tab == Tab.Company && view != null ? FirmState : $"{client.CompanyVersion} {client.RealtyVersion} {land} {plan} {finish} {client.CivicVersion} {view != null} {tab} {choice?.Title} {IsBusy} {tax} {string.Join(",", promises)} {client.Now / MinuteMilliseconds}";
             if (state != drawn)
             {
                 drawn = state;
@@ -154,11 +156,12 @@ namespace SimsBabi.Game
                 BuildChoice();
                 return;
             }
-            BuildTabs(Lands(view).Count > 0);
+            BuildTabs(view);
             if (IsBusy) Say("La mairie enregistre…");
             else if (tab == Tab.Town) BuildTown(view);
             else if (tab == Tab.Race) BuildRace(view);
             else if (tab == Tab.Permit) BuildPermit(view);
+            else if (tab == Tab.Company) BuildFirm();
             else BuildBudget(view);
             if (list == null) return;
             float hidden = Mathf.Max(0f, list.sizeDelta.y - ((RectTransform)list.parent).sizeDelta.y);
@@ -240,15 +243,22 @@ namespace SimsBabi.Game
             });
         }
 
-        void BuildTabs(bool hasLand)
+        void BuildTabs(CivicView view)
         {
-            string[] names = hasLand ? new[] { "Commune", "Élection", "Budget", "Permis" } : new[] { "Commune", "Élection", "Budget" };
-            // La croix de fermeture garde sa place à droite.
-            float each = Mathf.Min(240f, (width - Pad - Ui.Touch - 40f - 2f * Gap) / names.Length);
-            for (int i = 0; i < names.Length; i++)
+            var tabs = new List<(Tab Own, string Name)> { (Tab.Town, "Commune"), (Tab.Race, "Élection"), (Tab.Budget, "Budget") };
+            if (Lands(view).Count > 0) tabs.Add((Tab.Permit, "Permis"));
+            if (MayFound || tab == Tab.Company) tabs.Add((Tab.Company, "Entreprise"));
+            // La croix de fermeture garde sa place à droite. À cinq sur un écran étroit, chaque onglet prend la place de son mot.
+            float room = width - Pad - Ui.Touch - 40f - (tabs.Count - 1) * Gap, x = Pad;
+            const float around = 2.6f;
+            float letters = 0f;
+            foreach ((Tab _, string name) in tabs) letters += name.Length + around;
+            foreach ((Tab own, string name) in tabs)
             {
-                var picked = (Tab)i;
-                Ui.Tab(body, new Rect(Pad + i * (each + Gap), 20f, each, Ui.Touch), names[i], tab == picked, () => tab = picked);
+                Tab picked = own;
+                float each = room / tabs.Count >= 180f ? Mathf.Min(240f, room / tabs.Count) : room * (name.Length + around) / letters;
+                Ui.Tab(body, new Rect(x, 20f, each, Ui.Touch), name, tab == picked, () => tab = picked);
+                x += each + Gap;
             }
         }
 

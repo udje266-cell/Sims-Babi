@@ -115,6 +115,7 @@ namespace SimsBabi.Game
             held = null;
             Dress();
             client.Do(ActionKind.SeeFriends);
+            client.Do(ActionKind.AskCompany);
             frame.gameObject.SetActive(true);
             frame.SetAsLastSibling();
             Go(first);
@@ -182,7 +183,7 @@ namespace SimsBabi.Game
         /// <summary>Ce qui fait refaire la page. Une conversation ne refait que ses lignes, pour garder ce que l'on tape.</summary>
         string State => $"{Phone.Version} {client.FriendsVersion} {client.DetailsVersion} {world.Quarter.Unread} {client.CircleVersion} {world.Tontine.IsActive} {world.Tontine.RoundsDone} {world.Money} {world.DirtyMoney} {world.StayUntil} {world.Debt} {world.IsOwner} {world.Commune?.Id} "
             + $"{client.TripVersion} {client.StreetCommuneId} {client.IsDriving} {world.Garage.HasLicence} {world.Garage.HasMotor} {world.Garage.IsRented} {world.Garage.Color} {world.Garage.Car?.Id} {world.Garage.Rides} {world.Garage.Deliveries} {kitchens?.IsCompleted} "
-            + $"{world.SiteCommune?.Id} {world.SiteStage} {world.WorksUntil} {world.Extension} {world.MainParts} {world.Wave.Best} {BusinessState} {NeighbourState} {client.SalesVersion} {RealtyState}";
+            + $"{world.SiteCommune?.Id} {world.SiteStage} {world.WorksUntil} {world.Extension} {world.MainParts} {world.Wave.Best} {BusinessState} {NeighbourState} {client.SalesVersion} {RealtyState} {CompanyState}";
 
         public void Tick(GameClock now)
         {
@@ -311,8 +312,8 @@ namespace SimsBabi.Game
             bool hasSim = Phone.HasSim;
             AddNotice(new Rect(Pad, 102f, Column, 88f), hasSim);
 
-            // Rien n'annonce UriMotor ni les commerces avant que le serveur les ouvre.
-            bool hasFourRows = hasSim && (world.Garage.HasMotor || Trades.IsOpen);
+            // Rien n'annonce UriMotor ni les commerces avant que le serveur les ouvre. Une entreprise ou une embauche ouvre aussi cette icône.
+            bool hasBusiness = Trades.IsOpen || HasCompany || client.CompanyOffers.Count > 0, hasFourRows = hasSim && (world.Garage.HasMotor || hasBusiness);
             float top = hasSim || hasFourRows ? 208f : 236f, step = hasFourRows ? 146f : 164f;
             int count = 0;
             void App(string label, string icon, Color color, Action open, bool isSmart = false, int badge = 0)
@@ -341,7 +342,7 @@ namespace SimsBabi.Game
             App("Quartier", "social", new Color(0.859f, 0.153f, 0.467f), ShowQuarter, false, world.Quarter.Unread);
             if (!hasSim) return;
             if (world.Garage.HasMotor) App("UriMotor", "voiture", MotorColor, ShowMotor, true);
-            if (Trades.IsOpen) App("Business", "travail", BusinessColor, ShowBusinesses, true, Troubled());
+            if (hasBusiness) App("Business", "travail", BusinessColor, ShowBusinesses, true, Troubled() + client.CompanyOffers.Count);
         }
 
         /// <summary>Sous l'heure : la puce qui manque, ou l'ami qui attend une réponse.</summary>

@@ -16,6 +16,9 @@ namespace SimsBabi.Core.Online
         /// <summary>L'entreprise jouée (Company.Id), ou vide. BusinessId est alors un CompanyKind, Name le nom de l'entreprise et Look son logo.</summary>
         public string CompanyId = "";
         public bool IsCompany => CompanyId.Length > 0;
+
+        /// <summary>Combien de membres servent en ce moment dans cette entreprise.</summary>
+        public byte OnShift;
         public bool IsBusiness => BusinessId.Length > 0;
 
         /// <summary>L'immeuble ou l'hôtel d'un joueur (BuildingKind), ou vide. Il n'a pas de plan ; Look est alors sa finition.</summary>

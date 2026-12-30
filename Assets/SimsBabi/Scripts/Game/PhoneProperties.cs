@@ -130,7 +130,7 @@ namespace SimsBabi.Game
 
         void SheetButton(string label, Color color, Action onClick)
         {
-            bool isOn = onClick != null && !IsRealtyBusy;
+            bool isOn = onClick != null && !IsRealtyBusy && !IsCompanyBusy;
             Ui.Button(sheet, new Rect(Pad, at, Column, Ui.Touch), label, isOn ? color : Ui.Disabled, isOn ? onClick : null, Ui.Small);
             at += Ui.Touch + 10f;
         }

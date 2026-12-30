@@ -783,7 +783,7 @@ namespace UnityEngine
     public class SerializeField : Attribute { }
     public class TooltipAttribute : Attribute { public TooltipAttribute(string text) { } }
     public class RequireComponent : Attribute { public RequireComponent(Type type) { } }
-    public enum RenderMode { ScreenSpaceOverlay }
+    public enum RenderMode { ScreenSpaceOverlay, ScreenSpaceCamera, WorldSpace }
     public class Canvas : Behaviour { public RenderMode renderMode; }
     public enum TextAnchor { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter, MiddleRight, LowerLeft, LowerCenter, LowerRight }
     public static class RectTransformUtility

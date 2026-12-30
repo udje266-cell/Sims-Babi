@@ -75,7 +75,7 @@ namespace SimsBabi.Game
                 if (shown == null || houses.ContainsKey(i) || plots[i].Width <= 0f) continue;
                 bool isLand = shown.House == null && !shown.IsBusiness && !shown.IsBuilding;
                 float height = isLand || shown.Stage <= BuildStage.Foundations ? Worksite.FenceHeight : 0f;
-                GameObject house = isLand ? BuildLand(plots[i], shown.Id.Length == 0) : shown.IsBuilding ? BuildBlock(shown, plots[i], out height) : shown.IsBusiness ? BuildShop(shown.BusinessId, plots[i]) : Build(shown, plots[i]);
+                GameObject house = isLand ? BuildLand(plots[i], shown.Id.Length == 0) : shown.IsBuilding ? BuildBlock(shown, plots[i], out height) : shown.IsCompany ? BuildCompany(shown, plots[i], out height) : shown.IsBusiness ? BuildShop(shown.BusinessId, plots[i]) : Build(shown, plots[i]);
                 // Dans une cité, rien n'attendait sur la parcelle, et un terrain vide ne cache personne. Ailleurs, il prend la place d'un bâtiment du décor.
                 if (unsold.Count > 0 ? !isLand && shown.Stage > BuildStage.Foundations : true) Show(plots[i], house, height);
                 houses.Add(i, new Built { Facade = shown, Object = house });
@@ -119,11 +119,33 @@ namespace SimsBabi.Game
             return shop;
         }
 
+        /// <summary>L'entreprise jouée d'un joueur : l'étal, le kiosque ou le maquis de la rue, au bord de sa parcelle, avec son enseigne à lui.</summary>
+        GameObject BuildCompany(Facade facade, Plot plot, out float height)
+        {
+            height = Worksite.FenceHeight;
+            CompanyKind kind = CompanyKind.Find(facade.BusinessId);
+            if (kind == null) return BuildLand(plot, false);
+            PropSize size = SizeOf(kind.Model);
+            float scale = Mathf.Min(1f, plot.Width / size.X, plot.Depth / size.Y);
+            height = CompanySign.TopOf(kind) * scale;
+            GameObject stand = Child(plot);
+            var body = new GameObject("Entreprise");
+            body.transform.SetParent(stand.transform, false);
+            body.transform.localScale = Vector3.one * scale;
+            body.transform.localPosition = new Vector3(0f, 0f, (size.Y * scale - plot.Depth) / 2f);
+            shapes.IsPremium = PremiumLight.Covers(street.CommuneId);
+            shapes.AddModel(body.transform, kind.Model, Vector3.zero);
+            shapes.IsPremium = false;
+            CompanySign.Build(shapes, body.transform, kind, facade.Name, facade.Look);
+            return stand;
+        }
+
         /// <summary>Taille d'un modèle d'immeuble : ses finitions ont toutes celle du modèle sans numéro.</summary>
         public static PropSize SizeOf(string model)
         {
             int end = model.LastIndexOf('_');
-            return StreetModels.SizeOf(end > 0 && char.IsDigit(model[model.Length - 1]) ? model.Substring(0, end) : model);
+            // Les kiosques portent le nom de leur métier au lieu d'un numéro.
+            return StreetModels.SizeOf(end > 0 && (char.IsDigit(model[model.Length - 1]) || model.StartsWith("kiosque_", System.StringComparison.Ordinal)) ? model.Substring(0, end) : model);
         }
 
         /// <summary>L'immeuble ou l'hôtel d'un joueur, au bord de sa parcelle, à vraie taille s'il y tient. Avant la fin, son chantier.</summary>

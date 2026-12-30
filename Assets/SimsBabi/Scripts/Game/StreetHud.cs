@@ -53,6 +53,9 @@ namespace SimsBabi.Game
 
         /// <summary>Le service d'un policier ou d'un soignant.</summary>
         public DutyHud Duty { get; }
+
+        /// <summary>Le service dans une entreprise jouée.</summary>
+        readonly CompanyHud company;
         readonly HelpHud help;
         readonly AskedCard question;
         readonly CourtCard courted;
@@ -76,7 +79,8 @@ namespace SimsBabi.Game
         /// <param name="openRides">Ouvre UriGo sur le téléphone.</param>
         /// <param name="openBusiness">Ouvre un de ses commerces sur le téléphone.</param>
         /// <param name="openBuilding">Ouvre les annonces de l'immeuble d'un joueur : sa commune, puis sa façade.</param>
-        public StreetHud(RectTransform parent, OnlineClient client, Shapes shapes, VoiceLine voice, Action onPhone, Action openRides, Action<string> openBusiness, Action<string, Facade> openBuilding, Texture face)
+        /// <param name="openCompany">Ouvre « Mon entreprise » sur le téléphone.</param>
+        public StreetHud(RectTransform parent, OnlineClient client, Shapes shapes, VoiceLine voice, Action onPhone, Action openRides, Action<string> openBusiness, Action<string, Facade> openBuilding, Action openCompany, Texture face)
         {
             this.client = client;
             this.voice = voice;
@@ -165,8 +169,11 @@ namespace SimsBabi.Game
             outside = Ui.Fill(root, "Dehors");
             Maquis = new MaquisMenu(outside, client);
             Kiosks = new KioskMenu(outside, client);
-            Doors = new DoorMenu(outside, client, openBusiness, openBuilding);
+            Doors = new DoorMenu(outside, client, openBusiness, openBuilding, openCompany);
             Shift = new ShiftHud(outside, client);
+            company = new CompanyHud(outside, client);
+            // La porte de son entreprise doit savoir tout de suite que l'on y travaille.
+            client.Do(ActionKind.AskCompany);
             Places = new PlaceMenu(outside, client, shapes);
             Strollers = new StrollMenu(outside, client);
             Lots = new LotMenu(outside, client);
@@ -447,19 +454,25 @@ namespace SimsBabi.Game
             if (freeDock.activeSelf != (isFree && !isBusy)) freeDock.SetActive(isFree && !isBusy);
             // Ni dans un magasin ni dans un commissariat : on y entre à pied.
             bool canTravel = isFree && client.IsInStreet && client.MyCar == null && !isBusy && Abidjan.City.FindPlace(client.StreetCommuneId) != null;
-            IsStrolling = isFree && client.IsInStreet && client.MyCar == null && !isBusy && !client.IsVisiting && !IsCovered && client.MyDuty.Call == null;
+            // Derrière son comptoir, les autres boutons de la rue laissent la place à la commande.
+            bool isServing = company.IsOn && isFree && client.IsInStreet && !client.IsVisiting && !isBusy;
+            IsStrolling = !isServing && isFree && client.IsInStreet && client.MyCar == null && !isBusy && !client.IsVisiting && !IsCovered && client.MyDuty.Call == null;
+            canTravel = canTravel && !isServing;
             if (carDock.activeSelf != canTravel) carDock.SetActive(canTravel);
             map.Tick(canTravel);
             // La discussion écrite s'ouvre avec son bouton, ou dès que quelqu'un parle.
             bool isChatShown = !isBusy && isWriting;
             if (chat.Root.activeSelf != isChatShown) chat.Root.SetActive(isChatShown);
-            life.Show(!isBusy);
+            // Sur un écran étroit, le service prend la place des besoins.
+            life.Show(!isBusy && !(isServing && isNarrow));
+            company.Tick(isServing, isNarrow ? 144f : life.Bottom + NeedCard.Height + 12f);
             if (write.gameObject.activeSelf == isBusy) write.gameObject.SetActive(!isBusy);
             // Sur une tablette, la carte se pose au-dessus des menus. Quand elle s'élargit, le bouton passe au-dessus d'elle.
             float side = Ui.Margin + life.Width + 12f, above = life.Bottom + NeedCard.Height + 12f;
             bool isBeside = isNarrow || side + WriteWidth < Ui.Width - Ui.DockWidth(4) - Ui.DockWidth(2) - Ui.Margin - 24f;
-            write.anchoredPosition = isBeside ? new Vector2(side, life.Bottom) : new Vector2(Ui.Margin, above);
+            write.anchoredPosition = isServing && isNarrow ? new Vector2(Ui.Margin, life.Bottom) : isBeside ? new Vector2(side, life.Bottom) : new Vector2(Ui.Margin, above);
             if (!isBeside) above += Ui.Touch + 12f;
+            if (isServing) above = Mathf.Max(above, company.Top + 12f);
             chat.MoveTo(new Vector2(Ui.Margin, above));
             chat.Tick();
             voicePill.MoveTo(new Vector2(Ui.Margin, client.IsDriving ? 334f : above + (isChatShown ? ChatBox.Height + 12f : 0f)));
@@ -474,7 +487,8 @@ namespace SimsBabi.Game
             if (!papers.IsOpen || paperCard.IsOpen) paperCard.Tick();
             if (controlled.Length > 0 && (!IsPolicing || !client.Players.ContainsKey(controlled))) CloseCard();
             bool isTopTaken = client.Trip != null || client.Offer != null || client.IsChased;
-            Duty.Tick(isFree && client.IsInStreet && !client.IsVisiting && !client.IsDeskOpen && !fishing.IsBusy, canTravel, isTopTaken);
+            // Un appel déjà accepté reste à l'écran.
+            Duty.Tick(isFree && client.IsInStreet && !client.IsVisiting && !client.IsDeskOpen && !fishing.IsBusy && (!isServing || client.MyDuty.IsOn), canTravel, isTopTaken);
             help.Tick(canTravel && !Duty.IsShown, card == null && !isTopTaken && !Duty.IsShown && !IsCovered);
             question.Tick(IsCovered, isTopTaken || Duty.IsShown);
             courted.Tick(IsCovered, isTopTaken || Duty.IsShown || question.IsShown);

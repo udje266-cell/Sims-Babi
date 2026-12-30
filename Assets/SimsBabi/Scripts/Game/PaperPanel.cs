@@ -11,11 +11,12 @@ namespace SimsBabi.Game
     /// <summary>
     /// Papiers, factures et contrats. Face à un joueur : lui montrer un papier, lui faire une facture, lui proposer un contrat.
     /// Sans personne en face : les siens. Le serveur décide ; une facture ou un contrat se refuse aussi facilement qu'il s'accepte.
+    /// Un avocat en service en écrit aussi pour les autres (PaperDraft.cs).
     /// Trois colonnes : les rubriques, la liste ou le formulaire, puis le détail ou le résumé.
     /// </summary>
-    public sealed class PaperPanel
+    public sealed partial class PaperPanel
     {
-        enum Section { Papers, Bills, Deals }
+        enum Section { Papers, Bills, Deals, Draft }
 
         /// <summary>Ce qui attend un deuxième appui.</summary>
         enum Pending { None, Cash, Wave, End }
@@ -72,7 +73,8 @@ namespace SimsBabi.Game
 
         int BillsToPay => client.Bills.Count(bill => !bill.IsMine);
         int DealsToSign => client.Deals.Count(IsToSign);
-        bool IsToSign(Deal deal) => deal.State == DealState.Proposed && deal.ToId == client.PlayerId;
+        /// <summary>Un contrat d'avocat se signe des deux côtés : le serveur dit qui n'a pas encore signé.</summary>
+        bool IsToSign(Deal deal) => deal.State == DealState.Proposed && (deal.NeedsMe || !deal.IsDrafted && deal.ToId == client.PlayerId);
 
         bool HasTarget => targetId.Length > 0;
         string Target => Protocol.FirstName(targetName);
@@ -170,7 +172,9 @@ namespace SimsBabi.Game
             pending = Pending.None;
             paper = PaperKind.Identity;
             sentWords = "";
-            isExpecting = false;
+            isExpecting = isWriting = false;
+            fromId = fromName = toId = toName = "";
+            lawDraft = new Deal { Length = 1 };
             list = null;
             menuKey = bodyKey = sideKey = "";
             // Seulement ici : si le suivant se choisissait tout seul après une réponse, un double appui y répondrait aussi.
@@ -192,9 +196,13 @@ namespace SimsBabi.Game
             if (!Has(paper)) paper = PaperKind.Identity;
             if (HasTarget && !CanPropose(draft.Kind)) draft.Kind = DealKind.Work;
 
+            // Fin de service : ce qu'il écrivait ne peut plus partir.
+            if (IsDrafting && !IsLawyer) Show(Section.Papers);
+
             string mine = $"{Has(PaperKind.Licence)} {Has(PaperKind.CarPapers)}";
-            Refresh(ref menuKey, $"{section} {BillsToPay} {DealsToSign}", menu, BuildMenu);
-            if (HasTarget && section != Section.Papers)
+            Refresh(ref menuKey, $"{section} {BillsToPay} {DealsToSign} {IsLawyer}", menu, BuildMenu);
+            if (IsDrafting) TickDraft();
+            else if (HasTarget && section != Section.Papers)
             {
                 // Le formulaire ne dépend pas de ce qui arrive du serveur, sauf d'une amitié ou d'une voiture perdue.
                 Refresh(ref bodyKey, $"{client.MayWrite} {section} {round} {draft.Kind} {CanPropose(DealKind.Loan)} {CanPropose(DealKind.CarRent)}", body, section == Section.Bills ? BuildBillForm : (Action)BuildDealForm);
@@ -316,6 +324,7 @@ namespace SimsBabi.Game
             Item(Section.Papers, "papier", isCompact ? "Papiers" : "Mes papiers", 0);
             Item(Section.Bills, "argent", "Factures", BillsToPay);
             Item(Section.Deals, "travail", "Contrats", DealsToSign);
+            if (IsLawyer) Item(Section.Draft, "crayon", isCompact ? "Rédiger" : "Rédiger un contrat", 0);
         }
 
         // ---------------------------------------------------------------- Briques
@@ -524,11 +533,12 @@ namespace SimsBabi.Game
             string other = OtherName(deal), title = DealNames[(int)deal.Kind % DealNames.Length];
             if (deal.State == DealState.Proposed)
             {
-                SideHead(isFrom ? $"Proposé à {other}" : $"{other} te propose", title);
-                SideText($"{Terms(deal)}\n\nSans réponse, la proposition tombe au bout de {Deal.ProposalMinutes} minutes.", 156f, Low - (isFrom ? 0f : Step) - 16f);
-                if (isFrom)
+                bool needsMe = IsToSign(deal), hasSigned = deal.IsDrafted && !needsMe;
+                SideHead(deal.IsDrafted ? $"Avec {Protocol.FirstName(other)}" : isFrom ? $"Proposé à {other}" : $"{other} te propose", title);
+                SideText($"{(hasSigned ? $"Tu as signé. On attend {Protocol.FirstName(other)}.\n\n" : "")}{LawyerWords(deal)}{Terms(deal)}\n\nSans réponse, la proposition tombe au bout de {Deal.ProposalMinutes} minutes.", 156f, Low - (needsMe ? Step : 0f) - 16f);
+                if (!needsMe)
                 {
-                    SideButton(0, "Retirer ma proposition", Ui.Card, () => Ask(ActionKind.EndDeal, deal.Id));
+                    SideButton(0, hasSigned ? "Annuler le contrat" : "Retirer ma proposition", Ui.Card, () => Ask(ActionKind.EndDeal, deal.Id));
                     return;
                 }
                 SideButton(1, "Signer", Ui.Accent, () => Ask(ActionKind.AnswerDeal, deal.Id, 1));
@@ -658,7 +668,7 @@ namespace SimsBabi.Game
             for (int i = 0; i < usual.Length; i++)
             {
                 int value = usual[i];
-                Ui.Button(body, new Rect(Pad + i % perRow * (each + Gap), y + i / perRow * Step, each, Ui.Touch), Ui.Money(value), Ui.Card, () => field.text = value.ToString(), Ui.Small);
+                Ui.Button(body, new Rect(Pad + i % perRow * (each + Gap), y + i / perRow * Step, each, Ui.Touch), value < 1000000 ? Ui.Money(value) : value < 2000000 ? "1 million" : $"{value / 1000000} millions", Ui.Card, () => field.text = value.ToString(), Ui.Small);
             }
             y += (usual.Length + perRow - 1) / perRow * Step;
         }
@@ -667,7 +677,7 @@ namespace SimsBabi.Game
         {
             const float middle = 164f;
             float x = Pad + BodyInside - middle - 2f * Ui.Touch;
-            Ui.Label(body, new Rect(Pad + 4f, y, x - Pad - 8f, Ui.Touch), label, Ui.Body);
+            PaperCard.Shrink(Ui.Label(body, new Rect(Pad + 4f, y, x - Pad - 8f, Ui.Touch), label, Ui.Body));
             Text shown = Ui.Label(body, new Rect(x + Ui.Touch, y, middle, Ui.Touch), words(value), Ui.Body, null, TextAnchor.MiddleCenter);
             void Turn(int by)
             {
@@ -723,7 +733,7 @@ namespace SimsBabi.Game
             float y = 28f;
             var kinds = new List<DealKind>();
             foreach (DealKind kind in new[] { DealKind.Work, DealKind.Loan, DealKind.CarRent })
-                if (CanPropose(kind)) kinds.Add(kind);
+                if (IsDrafting || CanPropose(kind)) kinds.Add(kind);
             if (kinds.Count == 1) Ui.Label(body, new Rect(Pad + 4f, y, BodyInside, 60f), "Proposer un travail", Ui.Heading);
             else
             {
@@ -731,28 +741,32 @@ namespace SimsBabi.Game
                 for (int i = 0; i < kinds.Count; i++)
                 {
                     DealKind kind = kinds[i];
-                    Ui.Tab(body, new Rect(Pad + i * (each + Gap), y, each, Ui.Touch), DealTabs[(int)kind], kind == draft.Kind, () =>
+                    Ui.Tab(body, new Rect(Pad + i * (each + Gap), y, each, Ui.Touch), DealTabs[(int)kind], kind == Form.Kind, () =>
                     {
-                        if (kind == draft.Kind) return;
+                        if (kind == Form.Kind) return;
                         // Un salaire n'est pas une somme prêtée : on repart de zéro.
-                        draft = new Deal { Kind = kind, Length = 1, Task = draft.Task };
+                        Form = new Deal { Kind = kind, Length = 1, Task = Form.Task };
                         sentWords = "";
                     });
                 }
             }
             y += Ui.Touch + 4f;
-            bool isLoan = draft.Kind == DealKind.Loan;
-            AddSum(ref y, isLoan ? "Somme prêtée" : draft.Kind == DealKind.Work ? "Salaire par jour de jeu" : "Prix par jour de jeu", draft.Amount, DealSums[(int)draft.Kind], value => draft.Amount = value);
+            bool isLoan = Form.Kind == DealKind.Loan;
+            int longest = !isLoan ? Deal.MaxDays : IsDrafting ? Deal.MaxDraftedMonths : Deal.MaxMonths;
+            AddSum(ref y, isLoan ? "Somme prêtée" : Form.Kind == DealKind.Work ? "Salaire par jour de jeu" : "Prix par jour de jeu", Form.Amount, IsDrafting && isLoan ? DraftedLoans : DealSums[(int)Form.Kind], value => Form.Amount = value);
             y += 6f;
-            AddStepper(ref y, "Durée", draft.Length, 1, isLoan ? Deal.MaxMonths : Deal.MaxDays, count => isLoan ? $"{count} mois" : count == 1 ? "1 jour" : $"{count} jours", value => draft.Length = value);
-            if (isLoan) AddStepper(ref y, "Intérêt", draft.Interest, 0, Deal.MaxInterest, percent => percent == 0 ? "Aucun" : $"{percent} %", value => draft.Interest = value);
-            else if (draft.Kind == DealKind.Work && !client.MayWrite)
+            // Un contrat d'avocat dure jusqu'à un mois : après quatorze jours, on avance de jour réel en jour réel.
+            if (IsDrafting && !isLoan) AddStepper(ref y, "Durée", RankOf(Form.Length), 1, RankOf(Deal.MaxDraftedDays), rank => rank == 1 ? "1 jour" : $"{DaysAt(rank)} jours", rank => Form.Length = DaysAt(rank));
+            else AddStepper(ref y, "Durée", Form.Length, 1, longest, count => isLoan ? $"{count} mois" : count == 1 ? "1 jour" : $"{count} jours", value => Form.Length = value);
+            if (IsDrafting) AddStepper(ref y, "Honoraires", fee / FeeStep, Deal.MinFee / FeeStep, Deal.MaxFee / FeeStep, count => Ui.Money(count * FeeStep), value => fee = value * FeeStep);
+            if (isLoan) AddStepper(ref y, "Intérêt", Form.Interest, 0, Deal.MaxInterest, percent => percent == 0 ? "Aucun" : $"{percent} %", value => Form.Interest = value);
+            else if (Form.Kind == DealKind.Work && !client.MayWrite)
             {
-                string task = draft.Task;
-                AddChoice(y, SetTexts.Tasks, ref task, "Quelle tâche ?", text => draft.Task = text);
-                draft.Task = task;
+                string task = Form.Task;
+                AddChoice(y, SetTexts.Tasks, ref task, "Quelle tâche ?", text => Form.Task = text);
+                Form.Task = task;
             }
-            else if (draft.Kind == DealKind.Work) AddField(y, isCompact ? "Quelle tâche ?" : "Quelle tâche ? Tenir l'étal, livrer…", draft.Task, Deal.MaxTaskLength, false, text => draft.Task = text);
+            else if (Form.Kind == DealKind.Work) AddField(y, isCompact ? "Quelle tâche ?" : "Quelle tâche ? Tenir l'étal, livrer…", Form.Task, Deal.MaxTaskLength, false, text => Form.Task = text);
         }
 
         void BuildDealSummary()

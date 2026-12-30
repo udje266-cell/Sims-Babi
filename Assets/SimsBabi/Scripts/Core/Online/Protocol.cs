@@ -1003,7 +1003,7 @@ namespace SimsBabi.Core.Online
             Add((byte)facade.Plot).Add(facade.Id);
             if (facade.Id.Length == 0) return this;
             Add(facade.BusinessId);
-            if (facade.IsBusiness) return Add(facade.Name).Add(facade.CompanyId).Add(facade.Look);
+            if (facade.IsBusiness) return Add(facade.Name).Add(facade.CompanyId).Add(facade.OnShift).Add(facade.Look);
             Add(facade.BuildingId);
             if (facade.IsBuilding) return Add(facade.PropertyId).Add((byte)facade.Stage).Add(facade.Look).Add(facade.Name);
             Add((byte)facade.Stage).Add(facade.Look).Add((byte)facade.Pool);
@@ -1470,6 +1470,7 @@ namespace SimsBabi.Core.Online
             if (facade.IsBusiness)
             {
                 facade.CompanyId = Text();
+                facade.OnShift = Byte();
                 facade.Look = Byte();
                 return facade;
             }
