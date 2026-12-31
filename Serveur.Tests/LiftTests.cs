@@ -27,7 +27,7 @@ namespace SimsBabi.Server.Tests
             const int step = 50;
             float before = from, most = 0f;
             int seconds = 0, ridden = 0, climbed = 0, closed = 0;
-            for (long now = 0; now < 12000; now += step)
+            for (long now = 1000000; now < 1012000; now += step)
             {
                 // Le serveur renvoie la maison toutes les 0,7 s : le trajet doit continuer sans à-coup.
                 if (now % 700 == 0 || real.State == SimState.Idle) shown.Show(real.Pose(now));

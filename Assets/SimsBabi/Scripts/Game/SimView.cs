@@ -144,23 +144,36 @@ namespace SimsBabi.Game
                 spiral.y += house.HeightOf(below);
                 if (Sim.Climb < 0f) spiralFacing = -spiralFacing;
             }
+            if (Sim.IsOnStairs && !IsBaby)
+            {
+                float lift = StairFeet.LiftOf(StepIn(house, out _, out _, out _), MansionParts.StepsOf(house.HasSpiral), Shapes.StoreyHeight / MansionParts.StepsOf(house.HasSpiral));
+                floor += lift;
+                spiral.y += lift;
+            }
             Refresh(1f - Mathf.Exp(-12f * Time.deltaTime));
             if (!IsBaby) player.Body.GetComponent<Person>().StepOn(Sim.IsOnStairs && isShown ? Feet(house) : null);
         }
 
         StairFeet feet;
 
+        /// <summary>La marche où il en est, comptée depuis le bas de la volée.</summary>
+        float StepIn(HouseView house, out Cell foot, out Cell head, out int below)
+        {
+            below = Sim.Climb > 0f || Sim.Climb == 0f && Sim.IsClimbing ? Sim.Cell.Level : Sim.Cell.Level - 1;
+            foot = HomeTemplate.StairFoot(house.Housing, below);
+            head = HomeTemplate.StairHead(house.Housing, below + 1);
+            return MansionParts.StepAt(foot, head, house.HasSpiral, Sim.Y, below == Sim.Cell.Level ? Sim.Climb : 1f + Sim.Climb);
+        }
+
         /// <summary>Où en est chaque pied sur les marches.</summary>
         StairFeet Feet(HouseView house)
         {
-            int below = Sim.Climb > 0f || Sim.Climb == 0f && Sim.IsClimbing ? Sim.Cell.Level : Sim.Cell.Level - 1;
-            Cell foot = HomeTemplate.StairFoot(house.Housing, below), head = HomeTemplate.StairHead(house.Housing, below + 1);
+            float step = StepIn(house, out Cell foot, out Cell head, out int below);
             if (feet == null) feet = new StairFeet();
             Vector3 forward = isOnSpiral ? spiralFacing : new Vector3(Sim.Facing.X, 0f, Sim.Facing.Y);
             bool isSpiral = house.HasSpiral;
             Vector3 ground = Vector3.up * house.HeightOf(below);
-            feet.Set(MansionParts.StepsOf(isSpiral), step => ground + MansionParts.Tread(foot, head, isSpiral, step),
-                MansionParts.StepAt(foot, head, isSpiral, Sim.Y, below == Sim.Cell.Level ? Sim.Climb : 1f + Sim.Climb), forward, transform.parent);
+            feet.Set(MansionParts.StepsOf(isSpiral), tread => ground + MansionParts.Tread(foot, head, isSpiral, tread), step, forward, transform.parent);
             return feet;
         }
 

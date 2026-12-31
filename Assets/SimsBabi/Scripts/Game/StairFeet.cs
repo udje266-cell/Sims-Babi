@@ -10,7 +10,7 @@ namespace SimsBabi.Game
     {
         // En marches : le pied se pose un peu avant que le corps arrive au-dessus, et repart un peu après.
         const float Early = 0.1f, Planted = 1.2f, Swing = 2f - Planted;
-        const float Clearance = 0.17f, HalfHips = 0.09f, Fade = 1f, ToeDown = 22f;
+        const float Clearance = 0.17f, HalfHips = 0.09f, Fade = 1f, ToeDown = 22f, Straighten = 0.55f;
 
         System.Func<int, Vector3> tread;
         int count;
@@ -30,10 +30,16 @@ namespace SimsBabi.Game
             home = newHome;
         }
 
+        static float ShareOf(float step, int count) => Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((Mathf.Min(step, count - step) + Fade) / Fade));
+
+        /// <summary>Le corps se tient au-dessus de la marche où il s'appuie, pas dans la pente : sans cela, il monterait accroupi.</summary>
+        /// <param name="rise">Hauteur d'une marche.</param>
+        public static float LiftOf(float step, int count, float rise) => ShareOf(step, count) * rise * Straighten;
+
         /// <returns>Part du geste : zéro sur les paliers, où il marche comme ailleurs.</returns>
         public float Of(bool isLeft, out Vector3 sole, out Quaternion heading, out float tilt)
         {
-            float share = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((Mathf.Min(step, count - step) + Fade) / Fade));
+            float share = ShareOf(step, count);
             // Un pied sur les marches paires, l'autre sur les impaires.
             float along = step + Early;
             int on = 2 * Mathf.FloorToInt((along - (isLeft ? 1 : 0)) / 2f) + (isLeft ? 1 : 0);

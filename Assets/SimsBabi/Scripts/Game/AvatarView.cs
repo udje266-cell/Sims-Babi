@@ -408,6 +408,7 @@ namespace SimsBabi.Game
             float t = (Time.time - rideAt) / (isClimbing ? StairSeconds : RideSeconds);
             Vector3 place = Vector3.Lerp(rideFrom, rideTo, t);
             place.y = rideTo.y * Mathf.Clamp01((t - flat) / (1f - 2f * flat));
+            if (isClimbing) place.y += StairFeet.LiftOf(((rideTo.y > 0f ? t : 1f - t) - flat) / (1f - 2f * flat) * MarketSteps, MarketSteps, StreetMap.LevelHeight / MarketSteps);
             transform.localPosition = place;
             Vector3 way = rideTo - rideFrom;
             way.y = 0f;
@@ -417,10 +418,13 @@ namespace SimsBabi.Game
             player.Tick(Time.deltaTime);
         }
 
-        /// <summary>L'escalier de marché (escalier_marche) : ses 26 marches, comptées depuis le bas.</summary>
+        /// <summary>Les marches du modèle escalier_marche.</summary>
+        const int MarketSteps = 26;
+
+        /// <summary>Les marches se comptent depuis le bas, à la montée comme à la descente.</summary>
         void StepOnStairs(float t, float flat, Vector3 way)
         {
-            const int count = 26;
+            const int count = MarketSteps;
             bool isUp = rideTo.y > 0f;
             Vector3 low = isUp ? rideFrom : rideTo, along = isUp ? way : -way;
             float slope = 1f - 2f * flat, done = isUp ? t : 1f - t;
