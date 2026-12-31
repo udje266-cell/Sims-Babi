@@ -92,16 +92,19 @@ namespace SimsBabi.Game
             Touchscreen screen = Touchscreen.current;
             if (screen != null)
                 foreach (TouchControl touch in screen.touches)
-                    if (touch.press.isPressed && fingers.Count < 2) fingers.Add(touch.position.ReadValue());
+                    // Le pouce sur le joystick n'empêche pas l'autre doigt de tourner la vue.
+                    if (touch.press.isPressed && fingers.Count < 2 && !IsOnStick(touch.startPosition.ReadValue())) fingers.Add(touch.position.ReadValue());
 
             Mouse mouse = Mouse.current;
             if (mouse == null || fingers.Count > 0) return;
-            if (mouse.leftButton.isPressed) fingers.Add(mouse.position.ReadValue());
+            if (mouse.leftButton.isPressed && Joystick.HeldFrom == null) fingers.Add(mouse.position.ReadValue());
             if (IsOverUi(mouse.position.ReadValue())) return;
             float scroll = mouse.scroll.ReadValue().y;
             if (scroll != 0f) Pinch = scroll > 0f ? 1.1f : 0.9f;
             if (mouse.rightButton.isPressed) Twist = mouse.delta.ReadValue().x * -0.25f;
         }
+
+        static bool IsOnStick(Vector2 start) => Joystick.HeldFrom is Vector2 held && (held - start).sqrMagnitude < 9f;
 
         bool IsOverUi(Vector2 position)
         {

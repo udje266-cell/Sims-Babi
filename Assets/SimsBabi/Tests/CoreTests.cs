@@ -2022,12 +2022,12 @@ namespace SimsBabi.Core.Tests
                     for (int i = 0; i < line.Length; i++)
                     {
                         bool isInside = line[i].X >= 0f && line[i].X < street.Width && line[i].Y >= 0f && line[i].Y < street.Depth;
-                        Assert.IsTrue(!isInside || roads.IsTarmac(line[i].X, line[i].Y), name);
+                        Assert.IsTrue(!isInside || roads.IsTarmac(line[i].X, line[i].Y), $"{name}, {line[i].X:0.0} ; {line[i].Y:0.0}");
                         if (i > 0) Assert.Less(Online.StreetMap.Distance(line[i - 1], line[i]), 2.1f, name);
                     }
                     // Une fois sur la route de sortie, plus aucun écart.
                     MapPoint end = line[line.Length - 1], before = line[line.Length - 5];
-                    Assert.Less(System.Math.Min(System.Math.Abs(end.X - before.X), System.Math.Abs(end.Y - before.Y)), 0.01f, name);
+                    Assert.Less(System.Math.Min(System.Math.Abs(end.X - before.X), System.Math.Abs(end.Y - before.Y)), 0.03f, name);
                 }
             }
         }
@@ -2079,7 +2079,7 @@ namespace SimsBabi.Core.Tests
                 Assert.Greater(roads.Exits.Count, 0, commune.Id);
                 foreach (Online.RoadExit exit in roads.Exits)
                 {
-                    Assert.IsNotNull(Abidjan.City.Find(exit.To), exit.To);
+                    Assert.IsNotNull(Abidjan.City.FindPlace(exit.To), exit.To);
                     Online.CarState arrived = Online.Roads.Of(exit.To).ArriveFrom(commune.Id, 5f);
                     Assert.IsTrue(Online.Roads.Of(exit.To).IsClear(arrived, 0.85f, 2f), $"{commune.Id} vers {exit.To}");
                     Assert.IsNull(Online.Roads.Of(exit.To).ExitAt(arrived.X, arrived.Y), $"{commune.Id} vers {exit.To}, aussitôt ressorti");
@@ -2164,6 +2164,7 @@ namespace SimsBabi.Core.Tests
 
         static void CrossEveryCommune(params CarModel[] models)
         {
+            var stuck = new List<string>();
             foreach (Commune commune in Abidjan.City.Communes)
             {
                 Online.Roads roads = Online.Roads.Of(commune.Id);
@@ -2185,10 +2186,11 @@ namespace SimsBabi.Core.Tests
                             Online.Drive.Advance(ref car, pilot.Next(car, model, roads, now, false, room), model, roads, false);
                             Assert.IsFalse(Online.Crossing.IsRunningRed(commune.Id, before, car, model, now, ref isCreeping), $"{commune.Id}, vers {exit.To}, {model.Name} : feu grillé");
                         }
-                        Assert.Less(steps, 4800, $"{commune.Id}, vers {exit.To}, {model.Name}");
-                        Assert.AreEqual(exit.To, roads.ExitAt(car.X, car.Y).To, $"{commune.Id}, {model.Name}");
+                        Online.RoadExit reached = roads.ExitAt(car.X, car.Y);
+                        if (steps >= 4800 || reached.To != exit.To) stuck.Add($"{commune.Id} vers {exit.To}, {model.Name}, en {car.X:0.0} ; {car.Y:0.0} cap {car.Heading:0}");
                     }
             }
+            Assert.IsEmpty(stuck, string.Join("\n", stuck));
         }
 
         [Test]

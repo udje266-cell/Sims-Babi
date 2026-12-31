@@ -25,10 +25,12 @@ namespace SimsBabi.Game
 
         readonly List<Citizen> citizens = new List<Citizen>();
         Commune commune;
+        StreetView street;
 
         /// <summary>Un passant à la fois : les habiller tous d'un coup figerait l'image.</summary>
-        public IEnumerable<object> Steps(string communeId, Shapes shapes)
+        public IEnumerable<object> Steps(string communeId, Shapes shapes, StreetView newStreet)
         {
+            street = newStreet;
             commune = Abidjan.City.FindPlace(communeId);
             // La cour de la prison n'est pas une commune.
             if (commune == null) yield break;
@@ -49,6 +51,7 @@ namespace SimsBabi.Game
         /// <param name="talking">Celui à qui le joueur parle : il s'arrête et se tourne vers lui.</param>
         public void Tick(long now, float hour, Neighbour talking, Vector3 center, SideSteps steps)
         {
+            Attend(now, talking, center);
             if (commune == null) return;
             float share = Passers.ShareAt(commune, hour);
             foreach (Citizen citizen in citizens)
@@ -87,6 +90,28 @@ namespace SimsBabi.Game
             }
         }
 
+        /// <summary>Celui du décor à qui l'on parle se tourne vers nous ; ensuite, il reprend sa pose.</summary>
+        void Attend(long now, Neighbour talking, Vector3 center)
+        {
+            if (street == null) return;
+            StreetView.Stander busy = talking == null ? null : street.Standers.Find(each => each.Person == talking && each.Body.activeInHierarchy);
+            StreetView.Stander before = street.Busy;
+            if (before != null && before != busy)
+            {
+                before.Player.Do(Habit.None);
+                before.Player.Play(before.Pose);
+                before.Body.transform.localRotation = before.Facing;
+            }
+            street.Busy = busy;
+            if (busy == null) return;
+            Vector3 way = center - busy.Body.transform.localPosition;
+            way.y = 0f;
+            // Assis, il tourne seulement la tête : le banc ne tourne pas avec lui.
+            if (!busy.IsSeated && way.sqrMagnitude > 0.001f) busy.Body.transform.localRotation = Quaternion.Slerp(busy.Body.transform.localRotation, Quaternion.LookRotation(way), 1f - Mathf.Exp(-6f * Time.deltaTime));
+            Chat.Tick(busy.Player, busy.Look, Chat.IsMyTurn(now, false), 0.9f, busy.IsSeated);
+            busy.Player.Tick(Time.deltaTime);
+        }
+
         static void Listen(Citizen citizen, Vector3 center, long now)
         {
             Vector3 way = center - citizen.Body.transform.localPosition;
@@ -110,6 +135,17 @@ namespace SimsBabi.Game
                 nearest = citizen.Person;
                 place = there;
             }
+            if (street == null) return nearest;
+            foreach (StreetView.Stander stander in street.Standers)
+            {
+                if (!stander.Body.activeInHierarchy) continue;
+                Vector3 there = stander.Body.transform.localPosition;
+                float distance = StreetMap.Distance(point, new MapPoint(there.x, there.z));
+                if (distance >= reach) continue;
+                reach = distance;
+                nearest = stander.Person;
+                place = there;
+            }
             return nearest;
         }
 
@@ -123,7 +159,10 @@ namespace SimsBabi.Game
                 place = citizen.Body.transform.localPosition;
                 return true;
             }
-            return false;
+            StreetView.Stander stander = street == null ? null : street.Standers.Find(each => each.Person == person && each.Body.activeInHierarchy);
+            if (stander == null) return false;
+            place = stander.Body.transform.localPosition;
+            return true;
         }
 
         /// <summary>Le passant touché du doigt, ou null.</summary>
@@ -136,11 +175,23 @@ namespace SimsBabi.Game
                 nearest = distance;
                 touched = citizen.Person;
             }
+            if (street == null) return touched;
+            foreach (StreetView.Stander stander in street.Standers)
+            {
+                if (!stander.Body.activeInHierarchy || !IsHit(stander.Body.transform, ray, out float distance) || distance >= nearest) continue;
+                nearest = distance;
+                touched = stander.Person;
+            }
             return touched;
         }
 
         /// <summary>Un peu plus large que le corps : un doigt vise mal quelqu'un qui marche.</summary>
-        public static bool IsHit(Transform body, Ray ray, out float distance) => new Bounds(body.position + Vector3.up * 0.9f, new Vector3(1f, 1.9f, 1f)).IntersectRay(ray, out distance);
+        public static bool IsHit(Transform body, Ray ray, out float distance)
+        {
+            // Loin, il est tout petit à l'écran : la zone grandit avec la distance.
+            float width = Mathf.Clamp((body.position - ray.origin).magnitude * 0.08f, 1.1f, 2.4f);
+            return new Bounds(body.position + Vector3.up * 0.95f, new Vector3(width, 2.1f, width)).IntersectRay(ray, out distance);
+        }
 
         void OnDestroy()
         {

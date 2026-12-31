@@ -97,7 +97,7 @@ namespace SimsBabi.Core.Online
         /// <summary>À la sortie de la commune, il s'arrête net : ce pas ne compte pas. Même calcul sur le téléphone et le serveur.</summary>
         internal static bool Hold(ref CarState state, CarState before, CarModel model, Roads roads)
         {
-            if (!StaysHome(model) || roads.ExitAt(state.X, state.Y) == null) return false;
+            if (!StaysHome(model) || !(roads.ExitAt(state.X, state.Y) is RoadExit exit) || Area.ParentId(exit.To) == Area.ParentId(roads.PlaceId)) return false;
             state = before;
             state.Speed = 0f;
             return true;

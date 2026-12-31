@@ -190,7 +190,7 @@ namespace SimsBabi.Game
             if (client.Me == null) return;
             StreetStage before = stage;
             Passage passage = beside.Passage;
-            bool isWalkedInto = beside.IsReady && isInStreet && IsNearEntry(passage);
+            bool isWalkedInto = isInStreet && IsNearEntry(passage);
             beside.Build(true);
             stage = beside;
             beside = null;
@@ -239,8 +239,17 @@ namespace SimsBabi.Game
         void SyncBeside()
         {
             // On prépare de loin, on ne change d'avis que pour une sortie nettement plus proche.
-            const float near = 46f, far = 75f, better = 12f;
+            const float better = 12f, aheadSeconds = 2f;
             var here = new MapPoint(cameraRig.Target.x, cameraRig.Target.z);
+            bool isRolling = client.MyCar != null;
+            // En voiture, on vise là où l'on sera dans deux secondes : la rue suivante est prête avant d'y être.
+            float near = isRolling ? 60f : 46f, far = near + 29f;
+            if (isRolling)
+            {
+                CarState state = client.MyCar.At(client.Now);
+                MapPoint way = CarState.Direction(state.Heading);
+                here = new MapPoint(state.X + way.X * state.Speed * aheadSeconds, state.Y + way.Y * state.Speed * aheadSeconds);
+            }
             RoadExit best = null;
             float nearest = near;
             Roads roads = PremiumLight.Covers(stage.CommuneId) ? Roads.Of(stage.CommuneId) : null;
@@ -498,6 +507,8 @@ namespace SimsBabi.Game
             avatars.Clear();
             foreach (CarView car in cars.Values) Destroy(car.gameObject);
             cars.Clear();
+            foreach ((CarView car, float _) in leavingCars) Destroy(car.gameObject);
+            leavingCars.Clear();
             home = null;
             homeHud = null;
             floors = null;
@@ -847,7 +858,9 @@ namespace SimsBabi.Game
             else
             {
                 cameraRig.LeaveCar();
-                cameraRig.Follow(follow, gestures);
+                Joystick stick = streetHud.Stick;
+                cameraRig.Follow(follow, gestures, stick.Pace > 0 ? stick.Value.x : 0f);
+                Stroll(stick);
             }
             guide.Tick(streetHud.Route.Line, streetHud.Route.Where().Place, client.MyCar != null);
             if (gestures.Tapped) Tap(gameCamera.ScreenPointToRay(gestures.Position));
@@ -867,6 +880,18 @@ namespace SimsBabi.Game
             streetHud.Cars.Tick(gameCamera, labelScale);
             streetHud.Trips.Tick(gameCamera, labelScale);
             streetHud.Duty.TickPin(gameCamera, labelScale);
+        }
+
+        /// <summary>Le joystick pousse le personnage dans le sens où l'on regarde.</summary>
+        void Stroll(Joystick stick)
+        {
+            if (stick.Pace > 0)
+            {
+                streetHud.Route.StopWalking();
+                streetHud.Strollers.Forget();
+            }
+            Vector3 way = Quaternion.LookRotation(cameraRig.Forward) * new Vector3(stick.Value.x, 0f, stick.Value.y);
+            client.Stroll(Mathf.Repeat(Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg, 360f), stick.Pace);
         }
 
         static bool IsDark(float hour) => hour < 6.2f || hour > 18.6f;
@@ -889,11 +914,39 @@ namespace SimsBabi.Game
             gone.Clear();
             foreach (string id in cars.Keys)
                 if (!client.Cars.ContainsKey(id)) gone.Add(id);
+            bool isSameStreet = carStreet == client.StreetCommuneId;
+            carStreet = client.StreetCommuneId;
             foreach (string id in gone)
             {
-                Destroy(cars[id].gameObject);
+                CarView car = cars[id];
                 cars.Remove(id);
+                if (isSameStreet && IsLeaving(car)) leavingCars.Add((car, Time.time + LeavingSeconds));
+                else Destroy(car.gameObject);
             }
+            for (int i = leavingCars.Count - 1; i >= 0; i--)
+            {
+                (CarView car, float until) = leavingCars[i];
+                if (isSameStreet && Time.time < until)
+                {
+                    car.transform.localPosition += car.transform.localRotation * Vector3.forward * (car.State.Speed * Time.deltaTime);
+                    continue;
+                }
+                Destroy(car.gameObject);
+                leavingCars.RemoveAt(i);
+            }
+        }
+
+        /// <summary>Les voitures parties vers une autre rue : elles roulent encore un peu au-delà du bord, au lieu de disparaître sous les yeux.</summary>
+        readonly List<(CarView Car, float Until)> leavingCars = new List<(CarView, float)>();
+        string carStreet = "";
+        const float LeavingSeconds = 2f, LeavingMeters = 14f;
+
+        bool IsLeaving(CarView car)
+        {
+            if (car.State.Speed < 1.5f) return false;
+            foreach (RoadExit exit in Roads.Of(client.StreetCommuneId).Exits)
+                if (StreetMap.Distance(exit.Place, car.State.Place) < LeavingMeters) return true;
+            return false;
         }
 
         DateTime ServerTime => client.PlayerId != null ? DateTimeOffset.FromUnixTimeMilliseconds(client.Now).UtcDateTime : DateTime.UtcNow;

@@ -6,7 +6,17 @@ namespace SimsBabi.Core.Online
 {
     public enum Side : byte { West, East, South, North }
 
-    /// <summary>Une route qui sort du plan, vers la commune voisine.</summary>
+    /// <summary>Un panneau de direction au bord d'une route qui sort du plan.</summary>
+    public sealed class Signpost
+    {
+        public string To;
+        public MapPoint Place;
+
+        /// <summary>Le sens de la route : le panneau regarde celui qui arrive.</summary>
+        public float Yaw;
+    }
+
+    /// <summary>Une route qui sort du plan, vers la commune ou le quartier voisin.</summary>
     public sealed class RoadExit
     {
         public Side Side;
@@ -62,32 +72,27 @@ namespace SimsBabi.Core.Online
         const int LengthPoints = 3;
 
         /// <summary>
-        /// Communes voisines, dans l'ordre de Side ; vide si aucune route du jeu n'y mène.
+        /// Où mènent les routes de chaque commune, dans l'ordre de Side ; vide si aucune route du jeu n'y mène. Les quartiers sont dans AreaRoads.
         /// « a|b » : la première route de ce côté mène à a, les suivantes à b.
         /// </summary>
         static readonly Dictionary<string, string[]> Neighbours = new Dictionary<string, string[]>
         {
-            ["abobo"] = new[] { "", "cocody", "adjame", "yopougon" },
-            ["adjame"] = new[] { "attecoube", "cocody", "plateau", "abobo" },
-            ["attecoube"] = new[] { "yopougon", "adjame", "", "" },
-            ["bingerville"] = new[] { "cocody", "", "", "" },
-            ["cocody"] = new[] { "plateau|adjame", "bingerville", "", "abobo|marcory" },
-            ["koumassi"] = new[] { "marcory", "", "port-bouet", "marcory" },
-            ["marcory"] = new[] { "treichville", "koumassi", "", "cocody" },
-            ["plateau"] = new[] { "adjame|attecoube", "cocody", "treichville", "" },
-            ["port-bouet"] = new[] { "treichville", "koumassi", "", "" },
-            ["treichville"] = new[] { "plateau", "marcory", "port-bouet", "plateau" },
-            ["yopougon"] = new[] { "", "attecoube", "", "abobo" },
+            ["abobo"] = new[] { "abobo/anador", "cocody", "adjame", "yopougon" },
+            ["adjame"] = new[] { "adjame/saint-michel", "cocody", "plateau", "abobo" },
+            ["attecoube"] = new[] { "yopougon", "plateau", "attecoube/boribana", "" },
+            ["bingerville"] = new[] { "cocody", "bingerville/feh-kesse", "", "bingerville/gbagba" },
+            ["cocody"] = new[] { "plateau|adjame", "bingerville", "cocody/cocorico", "abobo|marcory" },
+            ["koumassi"] = new[] { "marcory", "koumassi/allomaman|koumassi/divo", "port-bouet", "marcory" },
+            ["marcory"] = new[] { "treichville", "koumassi", "marcory/primo", "cocody" },
+            ["plateau"] = new[] { "adjame|attecoube", "cocody|plateau/commerce", "treichville", "" },
+            ["port-bouet"] = new[] { "treichville", "koumassi", "port-bouet/vridi", "" },
+            ["treichville"] = new[] { "plateau", "marcory", "treichville/biafra|treichville/biafra|port-bouet", "plateau" },
+            ["yopougon"] = new[] { "yopougon/niangon", "attecoube", "", "abobo" },
         };
 
-        /// <summary>D'un quartier ou d'une cité, toutes les routes ramènent au centre de la commune.</summary>
-        static bool TryNeighbours(string id, out string[] neighbours)
-        {
-            if (!Area.IsArea(id)) return Neighbours.TryGetValue(id, out neighbours);
-            string parent = Area.ParentId(id);
-            neighbours = new[] { parent, parent, parent, parent };
-            return true;
-        }
+        static bool TryNeighbours(string id, out string[] neighbours) => (Area.IsArea(id) ? AreaRoads.Neighbours : Neighbours).TryGetValue(id, out neighbours);
+
+        public string PlaceId => map.CommuneId;
 
         static readonly ConcurrentDictionary<string, Roads> Known = new ConcurrentDictionary<string, Roads>();
 
@@ -146,8 +151,10 @@ namespace SimsBabi.Core.Online
         {
             if (TryCell(x, y, out int cell, out bool isOutside)) return open[cell];
             if (!isOutside) return false;
+            if (!tarmac[cell]) return false;
             foreach (RoadExit exit in exits)
-                if (Beyond(exit.Side, x, y) > 0f && tarmac[cell]) return true;
+                // Une rue barrée, à côté d'une route ouverte, reste fermée.
+                if (Beyond(exit.Side, x, y) > 0f && Math.Abs(exit.Side == Side.West || exit.Side == Side.East ? y - exit.Place.Y : x - exit.Place.X) <= exit.Width / 2f) return true;
             return false;
         }
 
@@ -188,12 +195,13 @@ namespace SimsBabi.Core.Online
                 if (isRoad && start < 0) start = i;
                 if (isRoad || start < 0) continue;
                 // Moins de quatre mètres : une ruelle, pas une sortie.
+                string next = i - start >= 4 ? to[Math.Min(found++, to.Length - 1)] : "";
                 if (i - start >= 4)
                 {
                     float middle = (start + i) / 2f;
-                    exits.Add(new RoadExit
+                    (next.Length > 0 ? exits : closed).Add(new RoadExit
                     {
-                        Side = side, To = to[Math.Min(found++, to.Length - 1)], Width = i - start,
+                        Side = side, To = next, Width = i - start,
                         Place = isUpright ? new MapPoint(side == Side.West ? 0f : map.Width, middle) : new MapPoint(middle, side == Side.South ? 0f : map.Depth)
                     });
                 }
@@ -201,10 +209,37 @@ namespace SimsBabi.Core.Online
             }
         }
 
-        /// <summary>La frontière que cette route traverse, ou null si aucune route n'en revient (sortie d'un quartier).</summary>
+        readonly List<RoadExit> closed = new List<RoadExit>();
+
+        /// <summary>Les rues barrées : elles s'arrêtent au bord du plan et ne mènent nulle part.</summary>
+        public IReadOnlyList<RoadExit> Closed => closed;
+
+        /// <summary>Les panneaux au bord des routes qui mènent à un quartier, ou qui en sortent : à droite, on les lit en arrivant.</summary>
+        public List<Signpost> Signposts()
+        {
+            var posts = new List<Signpost>();
+            foreach (RoadExit exit in exits)
+            {
+                if (!Area.IsArea(exit.To) && !Area.IsArea(map.CommuneId)) continue;
+                MapPoint ahead = CarState.Direction(exit.Heading);
+                Signpost post = null;
+                foreach (int side in new[] { 1, -1 })
+                    for (float back = 5f; back < 16f && post == null; back++)
+                        for (float edge = 0.6f; edge < 2f && post == null; edge += 0.5f)
+                        {
+                            float across = side * (exit.Width / 2f + edge);
+                            var place = new MapPoint(exit.Place.X - ahead.X * back + ahead.Y * across, exit.Place.Y - ahead.Y * back - ahead.X * across);
+                            if (IsTarmac(place.X, place.Y) || !map.IsFree(place) || IsUnderProp(place) || posts.Exists(other => StreetMap.Distance(other.Place, place) < 6f)) continue;
+                            post = new Signpost { To = exit.To, Place = place, Yaw = exit.Heading };
+                        }
+                if (post != null) posts.Add(post);
+            }
+            return posts;
+        }
+
+        /// <summary>La frontière que cette route traverse, ou null si aucune route n'en revient.</summary>
         public Passage PassageOf(RoadExit exit)
         {
-            if (Area.IsArea(map.CommuneId)) return null;
             int rank = 0;
             foreach (RoadExit other in exits)
             {
@@ -240,6 +275,13 @@ namespace SimsBabi.Core.Online
                 best = exit;
             }
             return best;
+        }
+
+        /// <summary>La sortie que passe celui qui marche tout droit vers ce point, ou null.</summary>
+        public RoadExit StrollOut(MapPoint from, MapPoint goal)
+        {
+            RoadExit exit = ExitToward(goal);
+            return exit != null && Beyond(exit.Side, goal.X, goal.Y) > -EdgeMeters && StreetMap.Distance(from, exit.Place) < exit.Width / 2f + StreetMap.Distance(from, goal) ? exit : null;
         }
 
         /// <summary>Le chemin à pied jusqu'à cette sortie, en visant le plus droit possible ; null si rien n'y mène.</summary>
@@ -299,11 +341,17 @@ namespace SimsBabi.Core.Online
             if (passage != null)
             {
                 CarState next = car;
-                MapPoint place = passage.Into(car.Place);
-                next.X = place.X;
-                next.Y = place.Y;
                 next.Heading = Drive.Turn(car.Heading, passage.Turn);
-                if (into.IsClear(next, model.HalfWidth, model.HalfLength)) return next;
+                MapPoint place = passage.Into(car.Place), middle = passage.In.Place;
+                bool isUpright = passage.In.Side == Side.West || passage.In.Side == Side.East;
+                // Une route plus étroite en face : on se rapproche du milieu, juste ce qu'il faut.
+                for (int step = 0; step <= SqueezeSteps; step++)
+                {
+                    float kept = 1f - (float)step / SqueezeSteps;
+                    next.X = isUpright ? place.X : middle.X + (place.X - middle.X) * kept;
+                    next.Y = isUpright ? middle.Y + (place.Y - middle.Y) * kept : place.Y;
+                    if (into.IsClear(next, model.HalfWidth, model.HalfLength)) return next;
+                }
             }
             return into.ArriveFrom(from.map.CommuneId, car.Speed);
         }
@@ -578,7 +626,7 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Mètres ajoutés au bout d'un chemin pour franchir la sortie.</summary>
         public const int BeyondExit = 8;
-        const int LaneSmooth = 3;
+        const int LaneSmooth = 3, SqueezeSteps = 8;
         const float LaneSpare = 0.1f;
         static readonly float[] LaneShifts = { 2f, 1.5f, 1f, 0.5f };
         const float NearRoadMeters = 3f, OffRoadMeters = 1000f;
@@ -613,7 +661,16 @@ namespace SimsBabi.Core.Online
         public const int TollPrice = 500;
 
         /// <summary>Communes à traverser pour aller de l'une à l'autre, l'arrivée comprise ; vide si on y est déjà.</summary>
-        public static IReadOnlyList<string> Between(string from, string to)
+        public static IReadOnlyList<string> Between(string from, string to) 
+        {
+            string start = Area.ParentId(from);
+            List<string> path = Find(start, to, false);
+            // D'un quartier, on compte aussi le centre de sa commune.
+            if (start != from && from != to && (path.Count > 0 || start == to)) path.Insert(0, start);
+            return path;
+        }
+
+        static List<string> Find(string from, string to, bool withAreas)
         {
             var previous = new Dictionary<string, string> { [from] = null };
             var waiting = new Queue<string>();
@@ -625,7 +682,7 @@ namespace SimsBabi.Core.Online
                 foreach (string side in sides)
                     foreach (string next in side.Split('|'))
                     {
-                        if (next.Length == 0 || previous.ContainsKey(next)) continue;
+                        if (next.Length == 0 || !withAreas && Area.IsArea(next) || previous.ContainsKey(next)) continue;
                         previous.Add(next, here);
                         waiting.Enqueue(next);
                     }
@@ -635,6 +692,11 @@ namespace SimsBabi.Core.Online
             for (string step = to; step != from; step = previous[step]) path.Insert(0, step);
             return path;
         }
+
+        static readonly ConcurrentDictionary<string, IReadOnlyList<string>> KnownWays = new ConcurrentDictionary<string, IReadOnlyList<string>>();
+
+        /// <summary>Les rues à traverser au volant ou à pied, quartiers compris, jusqu'à l'arrivée comprise ; vide si l'on y est déjà. Les prix, eux, comptent les communes (Between).</summary>
+        public static IReadOnlyList<string> Way(string from, string to) => KnownWays.GetOrAdd($"{from}>{to}", _ => Find(from, to, true));
 
         /// <summary>Un endroit libre à côté d'une voiture, pour y descendre.</summary>
         public MapPoint StepOut(CarState car, int seat)

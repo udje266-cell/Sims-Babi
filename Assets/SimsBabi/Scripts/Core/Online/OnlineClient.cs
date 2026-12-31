@@ -416,6 +416,57 @@ namespace SimsBabi.Core.Online
         /// <summary>Heure du serveur, en millisecondes.</summary>
         public long Now => watch.ElapsedMilliseconds + clockOffset;
 
+        const long StrollMilliseconds = 250, TurnMilliseconds = 100;
+        const float StrollTurn = 6f;
+        long strolledAt;
+        float strollHeading;
+        byte strollPace;
+
+        /// <summary>
+        /// Le joystick, à chaque image. Mon personnage part tout de suite ; le serveur refait le même calcul, le montre aux autres,
+        /// et ne me corrige que s'il n'est pas d'accord.
+        /// </summary>
+        /// <param name="pace">0 arrêté, 1 marche, 2 course.</param>
+        public void Stroll(float heading, byte pace)
+        {
+            RemotePlayer me = Me;
+            if (me == null || !IsInStreet || me.IsInCar)
+            {
+                strollPace = 0;
+                return;
+            }
+            if (pace == 0 && strollPace == 0) return;
+            long now = Now, since = now - strolledAt;
+            bool isTurning = Math.Abs(Drive.Between(strollHeading, heading)) > StrollTurn;
+            if (pace == strollPace && since < (isTurning ? TurnMilliseconds : StrollMilliseconds)) return;
+            strolledAt = now;
+            strollHeading = heading;
+            strollPace = pace;
+            me.Walk.At(now, out MapPoint here, out _);
+            Send(new PacketWriter(ClientMessage.Stroll).Add(here.X).Add(here.Y).Add((short)heading).Add(pace));
+            // Assis ou occupé, il se lève d'abord : c'est le serveur qui le dit.
+            if (me.Seat != RemotePlayer.NoSeat || me.Doing != 0 || me.Body != BodyState.Standing) return;
+            StreetMap street = StreetMap.Of(StreetCommuneId);
+            bool canRun = World.Player.Needs[NeedType.Energy] > Walk.TiredEnergy;
+            float speed = (pace == 2 || IsChased) && canRun ? Walk.RunSpeed : Walk.MetersPerSecond, meters = speed * Walk.StrollSeconds;
+            if (pace == 0)
+            {
+                me.Walk = Walk.Standing(here, now);
+                return;
+            }
+            MapPoint ahead = CarState.Direction((short)heading);
+            if (Abidjan.City.FindPlace(StreetCommuneId) != null && Roads.Of(StreetCommuneId).StrollOut(here, new MapPoint(here.X + ahead.X * meters, here.Y + ahead.Y * meters)) != null) return;
+            var parked = new List<ParkedCar>();
+            foreach (RemoteCar car in cars.Values)
+            {
+                CarState state = car.At(now);
+                if (!car.Id.StartsWith(RemotePlayer.NpcPrefix, StringComparison.Ordinal) && Math.Abs(state.Speed) < 0.5f)
+                    parked.Add(new ParkedCar { Place = state.Place, Heading = state.Heading, Width = car.Model.HalfWidth * 2f, Length = car.Model.HalfLength * 2f });
+            }
+            MapPoint? end = street.Stroll(here, (short)heading, meters, parked);
+            me.Walk = end == null ? Walk.Standing(here, now) : new Walk(new[] { here, end.Value }, now, speed);
+        }
+
         public void MoveTo(MapPoint point) => Send(new PacketWriter(ClientMessage.Move).Add(point.X).Add(point.Y));
 
         /// <summary>Vrai si quelqu'un est juste devant la voiture que l'on conduit, ou si la rue suivante s'ouvre.</summary>
@@ -448,11 +499,15 @@ namespace SimsBabi.Core.Online
                 walkers.Add(place);
             }
             CarState state = MyCar.At(Now);
-            IsHeldUp = Drive.IsBlockedBy(state, MyCar.Model, walkers) || Roads.Of(StreetCommuneId).ExitAt(state.X, state.Y) != null;
+            IsHeldUp = Drive.IsBlockedBy(state, MyCar.Model, walkers);
+            driven = MyCar;
             PacketWriter packet = MyCar.Tick(Now, input, canRun, StreetCommuneId, walkers, out float shock);
             if (packet != null) Send(packet);
             return shock;
         }
+
+        /// <summary>La voiture que l'on conduisait à l'instant : elle passe d'une rue à l'autre sans s'arrêter.</summary>
+        RemoteCar driven;
 
         /// <summary>Une seule voiture suit le doigt : celle dont le joueur tient le volant.</summary>
         void SyncDriver()
@@ -640,6 +695,7 @@ namespace SimsBabi.Core.Online
                     int step = packet.Int();
                     // Une couleur ou un prêt changés en route ne doivent pas arrêter celui qui conduit.
                     shown.Show(step, packet.Long(), packet.Car(), StreetMap.Of(StreetCommuneId), !isKnown || step == 0);
+                    if (!isKnown && step > 0 && driven != null && driven != shown && driven.Id == owner && driven.Model == shown.Model && IsDriving && shown == MyCar) shown.Follow(driven, step, StreetMap.Of(StreetCommuneId));
                     SyncDriver();
                     break;
                 case ServerMessage.CarGone:

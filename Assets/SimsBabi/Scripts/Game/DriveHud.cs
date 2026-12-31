@@ -11,13 +11,15 @@ namespace SimsBabi.Game
     public sealed class DriveHud
     {
         const float PadWidth = 440f, PadHeight = 172f, PedalWidth = 176f, PedalHeight = 208f, Bottom = 16f, Gap = 14f, ExitWidth = 210f;
-        const float DialWidth = 372f, DialHeight = 128f, BarWidth = 160f, SwitchWidth = 212f;
+        const float DialWidth = 204f, DialHeight = 128f, BarWidth = 116f, SwitchWidth = 212f;
         const float SignMeters = 32f, MovedMeters = 2f;
         static readonly Color Green = new Color(0.14f, 0.65f, 0.35f);
         const string HelpKey = "aide_conduite";
 
         readonly OnlineClient client;
-        readonly GameObject driver, passenger, sign, light;
+        readonly GameObject driver, passenger, sign, light, menu, door;
+        readonly Image menuIcon;
+        bool isMenuOpen;
         readonly SteeringPad wheel;
         readonly Hold gas, brake;
         readonly Text speed, signText, help, autoText, lightText;
@@ -37,18 +39,11 @@ namespace SimsBabi.Game
         bool isAuto;
         bool isHelped = PlayerPrefs.GetInt(HelpKey, 1) == 1;
 
-        const float TurnSignMeters = 24f, LowTank = 0.15f, TurnRetrySeconds = 2f;
+        const float LowTank = 0.15f;
 
         readonly PumpPanel pump;
         public bool IsPumping => pump.IsPumping;
 
-        /// <summary>L'entrée de quartier annoncée, et celle où le joueur a dit de tourner.</summary>
-        readonly GameObject turn;
-        readonly Text turnText;
-        readonly Graphic turnFace;
-        Turning ahead;
-        string turningTo = "";
-        float nextTurn;
         bool isWarned;
 
         /// <summary>Le compte-tours et le rapport : pour l'œil et l'oreille, la conduite n'en dépend pas.</summary>
@@ -82,22 +77,27 @@ namespace SimsBabi.Game
             gas = Pedal(0f, PedalHeight, "Accélérer", "rapide", Ui.Accent);
             brake = Pedal(PedalWidth + Gap, PedalHeight * 0.8f, "Freiner", "pause", Ui.Red);
 
+            // Le reste se range derrière « Menu » : on n'y touche presque jamais en roulant.
             float above = Bottom + PedalHeight + Gap;
-            Ui.Button(Ui.Anchored(root, corner, new Vector2(-Ui.Margin, above), new Vector2(PedalWidth, Ui.Touch), Color.clear, "Klaxon"),
+            RectTransform opener = Ui.Anchored(root, corner, new Vector2(-Ui.Margin, above), new Vector2(Ui.Touch, Ui.Touch), Ui.Panel, "Menu");
+            menuIcon = Ui.Icon(opener, new Rect(24f, 24f, 44f, 44f), "etage");
+            Ui.MakeClickable(opener.GetComponent<Graphic>(), () => ShowMenu(!isMenuOpen));
+            RectTransform more = Ui.Fill(root, "Commandes");
+            menu = more.gameObject;
+            Ui.Button(Ui.Anchored(more, corner, new Vector2(-Ui.Margin - Ui.Touch - Gap, above), new Vector2(PedalWidth, Ui.Touch), Color.clear, "Klaxon"),
                 new Rect(0f, 0f, PedalWidth, Ui.Touch), "Klaxon", Ui.Panel, () => client.Do(ActionKind.Honk), Ui.Small);
-            AddExit(root, new Vector2(-Ui.Margin - PedalWidth - Gap, above));
+
+            // La porte se montre dès que l'on s'arrête.
+            RectTransform exit = Ui.Fill(root, "Arrêté");
+            door = exit.gameObject;
+            AddExit(exit, new Vector2(-Ui.Margin - Ui.Touch - PedalWidth - 2f * Gap, above));
 
             // Au milieu de l'espace entre le volant et les pédales.
             RectTransform dial = Ui.Anchored(root, new Vector2(0.5f, 0f), new Vector2((PadWidth - 2f * PedalWidth - Gap) / 2f, Bottom), new Vector2(DialWidth, DialHeight), Ui.Panel, "Compteur");
-            speed = Ui.Label(dial, new Rect(18f, 8f, 130f, 70f), "0", 58, Color.white, TextAnchor.MiddleCenter);
-            Ui.Label(dial, new Rect(18f, 74f, 130f, 40f), "km/h", Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
-            float right = DialWidth - BarWidth - 22f;
-            var turns = new Rect(right, 26f, BarWidth, 12f);
-            Ui.Box(dial, turns, new Color(1f, 1f, 1f, 0.2f), "_rond");
-            revs = Ui.Box(dial, turns, Color.white, "_rond");
-            gearText = Ui.Label(dial, new Rect(right - 46f, 8f, 40f, 48f), "N", Ui.Body, Color.white, TextAnchor.MiddleCenter);
-            Ui.Icon(dial, new Rect(right - 42f, 70f, 32f, 32f), "gaz", Ui.Muted);
-            var bar = new Rect(right, 80f, BarWidth, 12f);
+            speed = Ui.Label(dial, new Rect(14f, 6f, 104f, 78f), "0", 58, Color.white, TextAnchor.MiddleCenter);
+            Ui.Label(dial, new Rect(112f, 30f, 80f, 40f), "km/h", Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
+            Ui.Icon(dial, new Rect(28f, 96f, 26f, 26f), "gaz", Ui.Muted);
+            var bar = new Rect(62f, 104f, BarWidth, 10f);
             Ui.Box(dial, bar, new Color(1f, 1f, 1f, 0.2f), "_rond");
             fuel = Ui.Box(dial, bar, Color.white, "_rond");
 
@@ -108,7 +108,14 @@ namespace SimsBabi.Game
             });
             pump = new PumpPanel(root, client);
 
-            RectTransform lamp = Ui.Capsule(root, new Vector2(0.5f, 0f), new Vector2((PadWidth - 2f * PedalWidth - Gap) / 2f, Bottom + DialHeight + Gap), new Vector2(230f, 60f), "Feu");
+            // Le rapport et le compte-tours, pour ceux qui aiment les voir.
+            RectTransform engine = Ui.Anchored(more, new Vector2(0.5f, 0f), new Vector2((PadWidth - 2f * PedalWidth - Gap) / 2f, Bottom + DialHeight + Gap), new Vector2(DialWidth, 56f), Ui.Panel, "Moteur");
+            gearText = Ui.Label(engine, new Rect(12f, 0f, 42f, 56f), "N", Ui.Body, Color.white, TextAnchor.MiddleCenter);
+            var turns = new Rect(62f, 23f, BarWidth, 10f);
+            Ui.Box(engine, turns, new Color(1f, 1f, 1f, 0.2f), "_rond");
+            revs = Ui.Box(engine, turns, Color.white, "_rond");
+
+            RectTransform lamp = Ui.Capsule(root, new Vector2(0.5f, 0f), new Vector2((PadWidth - 2f * PedalWidth - Gap) / 2f, Bottom + DialHeight + 56f + 2f * Gap), new Vector2(230f, 60f), "Feu");
             light = lamp.gameObject;
             lightLamp = Ui.Box(lamp, new Rect(20f, 15f, 30f, 30f), Color.white, "_rond");
             lightText = Ui.Label(lamp, new Rect(64f, 0f, 156f, 60f), "", Ui.Small);
@@ -116,7 +123,7 @@ namespace SimsBabi.Game
 
             Graphic Switch(float x, string name, out Text label, Action onClick)
             {
-                RectTransform box = Ui.Anchored(root, Vector2.zero, new Vector2(Ui.Margin + x, Bottom + PadHeight + Gap), new Vector2(SwitchWidth, Ui.Touch), Ui.Panel, name);
+                RectTransform box = Ui.Anchored(more, Vector2.zero, new Vector2(Ui.Margin + x, Bottom + PadHeight + Gap), new Vector2(SwitchWidth, Ui.Touch), Ui.Panel, name);
                 label = Ui.Label(box, new Rect(0f, 0f, SwitchWidth, Ui.Touch), "", Ui.Small, Color.white, TextAnchor.MiddleCenter);
                 var button = box.GetComponent<Graphic>();
                 Ui.MakeClickable(button, onClick);
@@ -138,20 +145,13 @@ namespace SimsBabi.Game
             Ui.Icon(next, new Rect(26f, 14f, 40f, 40f), "carte", Ui.GoldEdge);
             signText = Ui.Label(next, new Rect(80f, 0f, 324f, 68f), "", Ui.Body);
 
-            RectTransform way = Ui.Anchored(root, new Vector2(0.5f, 1f), new Vector2(0f, (Ui.Width < 1500f ? -228f : -16f) - 82f), new Vector2(520f, Ui.Touch), Ui.Panel, "Tourner");
-            turn = way.gameObject;
-            turnFace = way.GetComponent<Graphic>();
-            Ui.Icon(way, new Rect(26f, 26f, 40f, 40f), "maison", Ui.GoldEdge);
-            turnText = Ui.Label(way, new Rect(80f, 0f, 424f, Ui.Touch), "", Ui.Small);
-            Ui.MakeClickable(turnFace, () => turningTo = ahead == null || turningTo == ahead.Area.Id ? "" : ahead.Area.Id);
-            turn.SetActive(false);
-
             RectTransform side = Ui.Fill(parent, "Passager");
             passenger = side.gameObject;
             AddExit(side, new Vector2(-Ui.Margin, 144f));
             AddSight(side, 144f + Ui.Touch + Gap);
             gps = new Gps(parent, client, areas, goal);
             SetAuto(false);
+            ShowMenu(false);
             driver.SetActive(false);
             passenger.SetActive(false);
         }
@@ -164,6 +164,14 @@ namespace SimsBabi.Game
         static void AddSight(RectTransform parent, float bottom) =>
             Ui.Button(Ui.Anchored(parent, new Vector2(1f, 0f), new Vector2(-Ui.Margin, bottom), new Vector2(PedalWidth, Ui.Touch), Color.clear, "Vue"),
                 new Rect(0f, 0f, PedalWidth, Ui.Touch), "Vue", Ui.Panel, CameraRig.NextSight, Ui.Small);
+
+        /// <summary>Klaxon, aide, conduite automatique, vue et moteur.</summary>
+        void ShowMenu(bool isOpen)
+        {
+            isMenuOpen = isOpen;
+            menu.SetActive(isOpen);
+            menuIcon.sprite = Ui.Sprite("Icones/" + (isOpen ? "fermer" : "etage"));
+        }
 
         void ShowHelp() => help.text = isHelped ? "Aide : oui" : "Aide : non";
 
@@ -188,7 +196,10 @@ namespace SimsBabi.Game
             {
                 followed = null;
                 auto = null;
-                return Pilot.Brake(state);
+                // Une rue vient de commencer : elle suit la route, le temps que le chemin se calcule.
+                if (!gps.HasGoal || !canRun || state.Speed < 1f) return Pilot.Brake(state);
+                bool isTooFast = state.Speed > Mathf.Min(7f, Pilot.SafeSpeed(client.RoomAhead(true)) + 0.3f);
+                return new CarInput { Pedals = (sbyte)(isTooFast ? -100 : 20), Wheel = Drive.Help(state, model, roads) };
             }
             if (auto == null || StreetMap.Distance(path[path.Length - 1], followed[followed.Length - 1]) > MovedMeters)
             {
@@ -209,6 +220,7 @@ namespace SimsBabi.Game
             if (!isDriver)
             {
                 if (isAuto) SetAuto(false);
+                if (isMenuOpen) ShowMenu(false);
                 pump.Close();
                 return;
             }
@@ -237,9 +249,11 @@ namespace SimsBabi.Game
             pump.Tick(garage, state);
             if (pump.IsPumping) input = Pilot.Brake(state);
             shock = Mathf.Max(shock, client.DriveCar(input, canRun));
+            bool canLeave = Mathf.Abs(state.Speed) < 0.5f || isMenuOpen;
+            if (door.activeSelf != canLeave) door.SetActive(canLeave);
             gears.Tick(car.Model, state.Speed, Mathf.Max(0f, input.Pedals / 100f));
             gearText.text = gears.Label;
-            revs.rectTransform.sizeDelta = new Vector2(BarWidth * Mathf.Clamp01(gears.Revs), 12f);
+            revs.rectTransform.sizeDelta = new Vector2(BarWidth * Mathf.Clamp01(gears.Revs), 10f);
             revs.color = gears.Revs > 0.92f ? Daylight.Amber : Daylight.Blue;
 
             int kilometers = Mathf.RoundToInt(Mathf.Abs(state.Speed) * 3.6f);
@@ -253,51 +267,9 @@ namespace SimsBabi.Game
                 client.World.Notify("Tu roules sur la réserve. Touche le compteur : le GPS te mène à la station.");
             }
             fuel.color = Daylight.Level(left * 100f);
-            fuel.rectTransform.sizeDelta = new Vector2(BarWidth * left, 12f);
+            fuel.rectTransform.sizeDelta = new Vector2(BarWidth * left, 10f);
             ShowSign(roads, state);
             ShowLight(state, car.Model);
-            ShowTurning(state);
-        }
-
-        /// <summary>Le panneau d'un quartier approche : un geste, et la voiture y tourne en passant devant. Avec le GPS, elle tourne seule.</summary>
-        (Turning Way, bool IsTurning) shownTurn;
-
-        void ShowTurning(CarState state)
-        {
-            World world = client.World;
-            string here = client.StreetCommuneId, goal = gps.ChosenArea;
-            ahead = null;
-            float nearest = TurnSignMeters;
-            MapPoint front = CarState.Direction(state.Heading);
-            if (client.Trip == null)
-                foreach (Turning turning in Turnings.Of(world.City, here))
-                {
-                    float x = turning.Place.X - state.X, y = turning.Place.Y - state.Y, distance = Mathf.Sqrt(x * x + y * y);
-                    // Celui où l'on va passe avant un autre plus proche ; derrière soi, il ne compte plus.
-                    if (turning.Area.Id != goal && (distance >= nearest || x * front.X + y * front.Y < -2f) || turning.Area.Id == goal && distance >= TurnSignMeters) continue;
-                    ahead = turning;
-                    nearest = turning.Area.Id == goal ? 0f : distance;
-                }
-            if (turn.activeSelf != (ahead != null)) turn.SetActive(ahead != null);
-            if (ahead == null)
-            {
-                turningTo = "";
-                return;
-            }
-            string id = ahead.Area.Id;
-            bool isTurning = id == goal || id == turningTo;
-            if (shownTurn != (ahead, isTurning))
-            {
-                shownTurn = (ahead, isTurning);
-                turnText.text = isTurning ? $"On tourne : {ahead.Area.Name}" : $"Tourner : {ahead.Area.Name}";
-                turnFace.color = Daylight.Surface(turn.transform.parent, isTurning ? Ui.Accent : Ui.Panel);
-                turnText.color = Daylight.Writing(turn.transform, Color.white);
-            }
-            if (!isTurning || Time.time < nextTurn || StreetMap.Distance(ahead.Place, state.Place) > Turnings.TurnMeters || Mathf.Abs(state.Speed) > Turnings.TurnSpeed) return;
-            nextTurn = Time.time + TurnRetrySeconds;
-            // Chez soi, on arrive dans sa tranche.
-            Lot home = world.HomeLot;
-            client.Do(ActionKind.TurnInto, id, id == goal ? gps.ChosenBlock : home != null && home.Area == ahead.Area ? home.Block : 1);
         }
 
         /// <summary>Derrière une voiture du jeu, la voiture freine seule : à lui de doubler ou d'attendre.</summary>
@@ -335,12 +307,13 @@ namespace SimsBabi.Game
             bool isShown = next != null && client.Trip == null && client.Offer == null;
             if (sign.activeSelf != isShown) sign.SetActive(isShown);
             if (next == null) return;
-            if (WoroWoro.StaysHome(client.MyCar.Model))
+            if (WoroWoro.StaysHome(client.MyCar.Model) && Area.ParentId(next.To) != Area.ParentId(client.StreetCommuneId))
             {
                 signText.text = "Limite de ta commune";
                 return;
             }
-            signText.text = $"Vers {client.World.City.FindPlace(next.To).Name}";
+            bool isBack = Area.ParentId(next.To) == next.To && Area.ParentId(client.StreetCommuneId) == next.To;
+            signText.text = isBack ? $"Centre de {client.World.City.Find(next.To).Name}" : $"Vers {client.World.City.FindPlace(next.To).Name}";
             if (next.To == prepared) return;
             // Le plan de la commune suivante se calcule avant d'y arriver, sans gêner l'image.
             string coming = prepared = next.To;

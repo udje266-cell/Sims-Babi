@@ -118,7 +118,7 @@ namespace SimsBabi.Game
             if (near < 0) return;
             StreetProp table = Street.Tables[Street.Seats[near].Table];
             Vector3 screen = view.WorldToScreenPoint(new Vector3(table.X, 1.25f, table.Y));
-            hint.anchoredPosition = new Vector2(screen.x, screen.y) * labelScale;
+            hint.anchoredPosition = Ui.Float(screen, labelScale, 230f);
         }
 
         int drawnPayment = -1;

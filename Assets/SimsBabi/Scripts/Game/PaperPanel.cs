@@ -119,6 +119,9 @@ namespace SimsBabi.Game
             return zone;
         }
 
+        /// <summary>Un contrat ou une facture attend une réponse.</summary>
+        public bool IsWaiting => WaitingCount > 0;
+
         void TickBadge()
         {
             if (badge == null) return;

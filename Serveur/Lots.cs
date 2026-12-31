@@ -143,6 +143,22 @@ namespace SimsBabi.Server
 
         // ---------------------------------------------------------------- D'un quartier à l'autre
 
+        /// <summary>Le joueur dit à son GPS dans quelle tranche il va : il y arrivera par la route, sans rien toucher.</summary>
+        static void HeadTo(Player player, string id, int block)
+        {
+            player.HeadedTo = id;
+            player.HeadedBlock = block;
+        }
+
+        /// <summary>La tranche où l'on entre par la route : celle que l'on a choisie, sinon la sienne, sinon la première.</summary>
+        int BlockFor(Player player, string id)
+        {
+            if (player == null || !(Abidjan.City.FindPlace(id) is Area area) || area.IsCenter) return 1;
+            World world = player.Account.World;
+            int block = player.HeadedTo == id ? player.HeadedBlock : world.StreetLot != null && world.StreetId == id ? world.StreetBlock : 1;
+            return block >= 1 && block <= SalesOf(area).Blocks ? block : 1;
+        }
+
         /// <summary>Tourne vers un quartier sans s'arrêter, devant son panneau.</summary>
         void TurnInto(Player player, string id, int block)
         {

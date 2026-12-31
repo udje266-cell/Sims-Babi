@@ -54,7 +54,7 @@ namespace SimsBabi.Game
             CreateChild<TurningsView>("Panneaux des quartiers").Initialize(CommuneId, shapes);
             yield return null;
             Crowd = CreateChild<StreetCrowd>("Passants");
-            foreach (object step in Crowd.Steps(CommuneId, shapes)) yield return step;
+            foreach (object step in Crowd.Steps(CommuneId, shapes, Street)) yield return step;
             Strollers = CreateChild<StreetNeighbours>("Voisins");
             Strollers.Initialize(client, CommuneId, shapes);
             Houses = CreateChild<StreetHouses>("Maisons");

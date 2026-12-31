@@ -13,7 +13,7 @@ namespace SimsBabi.Game
     /// </summary>
     public sealed class PlaceMenu
     {
-        const float NearMeters = 3f, SignMeters = 5f, Width = 620f, Header = 104f, Row = 104f;
+        const float NearMeters = 3f, Width = 620f, Header = 104f, Row = 104f;
 
         readonly OnlineClient client;
         readonly RectTransform root, hint;
@@ -29,7 +29,6 @@ namespace SimsBabi.Game
         StreetPlace near;
 
         /// <summary>Le panneau de quartier devant lequel on se trouve, quand il n'y a rien d'autre à faire là.</summary>
-        Turning turning;
         string street = "";
         RectTransform panel;
 
@@ -60,7 +59,6 @@ namespace SimsBabi.Game
                 shopping.Forget();
             }
             StreetPlace found = null;
-            Turning ahead = null;
             RemotePlayer me = client.Me;
             if (Time.time > quietUntil && me != null && me.Seat == RemotePlayer.NoSeat && me.Doing == 0 && !me.Walk.At(client.Now, out MapPoint position, out _))
             {
@@ -68,44 +66,26 @@ namespace SimsBabi.Game
                 StreetMap map = StreetMap.Of(client.StreetCommuneId);
                 if (client.MyShift.IsOn && client.MyShift.Task != null) found = map.NearestUse(position, NearMeters, place => place.Task == client.MyShift.Task);
                 found ??= map.NearestUse(position, NearMeters, IsForMe);
-                if (found == null && client.World != null) ahead = NearTurning(position);
             }
             // Pas de prison dans cette ville : rien à y visiter.
             if (found != null && found.Use == PlaceUse.VisitPrison && client.Town == Town.Youth) found = null;
-            if (found != near || ahead != turning)
+            if (found != near)
             {
                 near = found;
-                turning = ahead;
                 Close();
                 shopping.Close();
                 civic.Close();
                 if (near != null) Describe();
-                else if (turning != null) Describe($"Entrer · {turning.Area.Name}", "carte");
             }
             else if (near != null && near.Use == PlaceUse.Post) Describe();
             shopping.Tick();
             civic.Tick();
-            bool isShown = (near != null || turning != null) && panel == null && !shopping.IsOpen && !civic.IsOpen;
+            bool isShown = near != null && panel == null && !shopping.IsOpen && !civic.IsOpen;
             if (hint.gameObject.activeSelf != isShown) hint.gameObject.SetActive(isShown);
             if (!isShown) return;
-            MapPoint spot = near != null ? near.Entrance : turning.Post;
+            MapPoint spot = near.Entrance;
             Vector3 screen = view.WorldToScreenPoint(new Vector3(spot.X, 2.6f, spot.Y));
-            hint.anchoredPosition = new Vector2(screen.x, screen.y) * labelScale;
-        }
-
-        /// <summary>Le panneau du quartier où l'on peut entrer d'ici, à pied.</summary>
-        Turning NearTurning(MapPoint place)
-        {
-            Turning best = null;
-            float nearest = SignMeters;
-            foreach (Turning way in Turnings.Of(client.World.City, client.StreetCommuneId))
-            {
-                float distance = StreetMap.Distance(place, way.Post);
-                if (distance >= nearest) continue;
-                nearest = distance;
-                best = way;
-            }
-            return best;
+            hint.anchoredPosition = Ui.Float(screen, labelScale, hint.sizeDelta.x);
         }
 
         /// <summary>Un poste ne se montre qu'à ceux qui travaillent là, et une tâche que quand elle est demandée.</summary>
@@ -156,13 +136,7 @@ namespace SimsBabi.Game
 
         void Use()
         {
-            if (near == null)
-            {
-                if (turning == null) return;
-                Lot home = client.World.HomeLot;
-                client.Do(ActionKind.TurnInto, turning.Area.Id, home != null && home.Area == turning.Area ? home.Block : 1);
-                return;
-            }
+            if (near == null) return;
             switch (near.Use)
             {
                 case PlaceUse.EnterStation: client.Do(ActionKind.EnterStation); break;

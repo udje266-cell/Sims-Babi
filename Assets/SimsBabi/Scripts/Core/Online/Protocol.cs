@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 55;
+        public const int Version = 56;
         /// <summary>Code public d'un joueur : six signes sans voyelle ni signe qui se confond avec un autre, écrits « BABI-7K3M9Q ».</summary>
         public const string CodePrefix = "BABI-", CodeSigns = "23456789BCDFGHJKMNPQRSTVWXZ";
         public const int CodeLength = 6;
@@ -104,7 +104,9 @@ namespace SimsBabi.Core.Online
     /// <summary>Du téléphone vers le serveur.</summary>
     public enum ClientMessage : byte { Hello, Ping, Move, Action,
         /// <summary>Commandes du conducteur : numéro du premier pas, nombre de pas, puis pédales et volant de chacun.</summary>
-        Drive }
+        Drive,
+        /// <summary>Le joystick, à pied : où l'on est, le cap en degrés, et l'allure (0 arrêté, 1 marche, 2 course).</summary>
+        Stroll }
 
     /// <summary>
     /// Actions numérotées : renvoyées après une coupure, elles ne s'appliquent qu'une fois.
@@ -474,6 +476,8 @@ namespace SimsBabi.Core.Online
         OpenTrunk,
         /// <summary>Coffre ouvert : y met (Value = 1) ou en sort (Value = 0) un article, ou tout ce qui tient si Text est vide.</summary>
         UseTrunk,
+        /// <summary>Le GPS mène à ce quartier : il y arrivera par la route, dans cette tranche. Text = quartier, vide pour rien, Value = tranche.</summary>
+        HeadTo,
     }
 
     /// <summary>Un geste du corps. Les gestes tendres demandent l'accord de l'autre ; tous les autres sont libres.</summary>

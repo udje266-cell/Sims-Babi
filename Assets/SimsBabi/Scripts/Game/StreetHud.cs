@@ -24,6 +24,20 @@ namespace SimsBabi.Game
         readonly NeedCard life;
         readonly RectTransform write;
         readonly bool isNarrow = Ui.Width < 1500f;
+        /// <summary>Le joystick, à pied.</summary>
+        public Joystick Stick { get; }
+        readonly RectTransform leaveSpot;
+        readonly GameObject mainDock, menuBadge;
+        readonly Image menuIcon;
+        bool isMenuOpen;
+
+        /// <summary>Montre ou range tout ce qui ne sert pas en marchant.</summary>
+        public void ShowMenu(bool isOpen)
+        {
+            isMenuOpen = isOpen;
+            menuIcon.sprite = Ui.Sprite("Icones/" + (isOpen ? "fermer" : "etage"));
+        }
+
         readonly GameObject requestBadge, unread, freeDock, leaveDock, carDock;
         readonly LawHud law;
         readonly Text requestCount;
@@ -112,7 +126,17 @@ namespace SimsBabi.Game
             chat = new ChatBox(root, client, Vector2.zero, new Vector2(Ui.Margin, AboveCard), "Écris aux gens autour…", PickPhrase);
             voicePill = new VoicePill(root, voice, Vector2.zero, new Vector2(Ui.Margin, AboveCard), () => isWriting = !isWriting);
 
-            RectTransform dock = Ui.Dock(root, 1f, -Ui.Margin, 4);
+            Stick = Joystick.Add(root);
+            // Toujours là : le menu et le téléphone. Le reste ne se montre que menu ouvert.
+            RectTransform main = Ui.Dock(root, 1f, -Ui.Margin, 2);
+            main.gameObject.AddComponent<UnderPhone>();
+            mainDock = main.gameObject;
+            Transform opener = Ui.DockButton(main, 0, "Menu", "etage", () => ShowMenu(!isMenuOpen));
+            menuIcon = opener.GetChild(0).GetComponent<Image>();
+            menuBadge = Ui.Box(opener, new Rect(74f, 8f, 28f, 28f), Ui.Red, "_rond").gameObject;
+            unread = AddUnread(Ui.DockButton(main, 1, "Mobile", "telephone", onPhone));
+
+            RectTransform dock = Ui.Dock(root, 1f, -Ui.Margin - Ui.DockWidth(2) - 12f, 3);
             dock.gameObject.AddComponent<UnderPhone>();
             freeDock = dock.gameObject;
             Ui.DockButton(dock, 0, "Rentrer", "maison", () => client.Do(ActionKind.GoHome));
@@ -129,16 +153,16 @@ namespace SimsBabi.Game
                 Places.CloseShop();
                 bag.Toggle();
             });
-            unread = AddUnread(Ui.DockButton(dock, 3, "Mobile", "telephone", onPhone));
             requestBadge = Ui.Box(button, new Rect(74f, 4f, 36f, 36f), Ui.Red, "_rond").gameObject;
             requestCount = Ui.Label(requestBadge.transform, new Rect(0f, 0f, 36f, 36f), "", 22, null, TextAnchor.MiddleCenter);
 
             // En visite, un bouton de plus : sortir dans la rue de son ami.
-            RectTransform leave = Ui.Dock(root, 1f, -Ui.Margin - Ui.DockWidth(4) - 12f, 1);
+            RectTransform leave = Ui.Dock(root, 1f, 0f, 1);
+            leaveSpot = leave;
             leaveDock = leave.gameObject;
             Ui.DockButton(leave, 0, "Rue", "carte", () => client.Do(ActionKind.GoOut));
 
-            RectTransform auto = Ui.Dock(root, 1f, -Ui.Margin - Ui.DockWidth(4) - 12f, 2);
+            RectTransform auto = Ui.Dock(root, 1f, -Ui.Margin - Ui.DockWidth(2) - Ui.DockWidth(3) - 24f, 2);
             carDock = auto.gameObject;
             Ui.DockButton(auto, 0, "Carte", "carte", () =>
             {
@@ -431,6 +455,8 @@ namespace SimsBabi.Game
         bool IsCovered => trunk.IsOpen || Social.IsOpen || papers.IsOpen || paperCard.IsOpen || roleplay.IsOpen || together.IsOpen || Places.IsCivicOpen || map.IsOpen || driving.Gps.IsMapOpen || client.IsDeskOpen || fishing.IsBusy || PhoneScreen.IsOut
             || Ui.Width < 1500f && (bag.IsOpen || Cars.IsOpen || travel.IsOpen || areas.IsOpen || Kiosks.IsOpen);
 
+        bool HasPanel => card != null || trunk.IsOpen || Social.IsOpen || papers.IsOpen || roleplay.IsOpen || together.IsOpen || bag.IsOpen || travel.IsOpen || areas.IsOpen || driving.Gps.IsMapOpen;
+
         /// <summary>Le trajet choisi sur la carte.</summary>
         public Gps Route => driving.Gps;
 
@@ -460,7 +486,7 @@ namespace SimsBabi.Game
             }
             if (outside.gameObject.activeSelf == client.IsVisiting) outside.gameObject.SetActive(!client.IsVisiting);
             World world = client.World;
-            bar.Tick(world, now);
+            bar.Tick(world, now, isMenuOpen || client.IsVisiting, client.MyCar != null);
             law.Tick(world);
             driving.Tick();
             areas.Tick();
@@ -468,14 +494,22 @@ namespace SimsBabi.Game
             fishing.Tick();
             // Au volant, ni téléphone ni clavier : les pédales prennent leur place. Au guichet et à la pêche non plus.
             bool isBusy = client.IsDriving || client.IsDeskOpen || fishing.IsBusy, isFree = world == null || !world.Law.IsJailed;
-            if (freeDock.activeSelf != (isFree && !isBusy)) freeDock.SetActive(isFree && !isBusy);
+            // Un panneau ouvert, un volant ou un joystick poussé rangent le menu.
+            if (isMenuOpen && (isBusy || !isFree || client.MyCar != null || Stick.Pace > 0 || HasPanel || PhoneScreen.IsOut)) ShowMenu(false);
+            void Set(GameObject item, bool isShown)
+            {
+                if (item.activeSelf != isShown) item.SetActive(isShown);
+            }
+            Set(mainDock, isFree && !isBusy);
+            Set(freeDock, isFree && !isBusy && isMenuOpen);
+            Set(Stick.gameObject, isFree && !isBusy && client.IsInStreet && !client.IsVisiting && client.MyCar == null && !isMenuOpen && !IsCovered);
             // Ni dans un magasin ni dans un commissariat : on y entre à pied.
             bool canTravel = isFree && client.IsInStreet && client.MyCar == null && !isBusy && Abidjan.City.FindPlace(client.StreetCommuneId) != null;
             // Derrière son comptoir, les autres boutons de la rue laissent la place à la commande.
             bool isServing = company.IsOn && isFree && client.IsInStreet && !client.IsVisiting && !isBusy;
             IsStrolling = !isServing && isFree && client.IsInStreet && client.MyCar == null && !isBusy && !client.IsVisiting && !IsCovered && client.MyDuty.Call == null;
             canTravel = canTravel && !isServing;
-            if (carDock.activeSelf != canTravel) carDock.SetActive(canTravel);
+            Set(carDock, canTravel && isMenuOpen);
             driving.Gps.CanWalk = canTravel && client.Trip == null;
             driving.Gps.IsHidden = trunk.IsOpen || Social.IsOpen || papers.IsOpen || paperCard.IsOpen || roleplay.IsOpen || together.IsOpen || Places.IsCivicOpen || map.IsOpen || PhoneScreen.IsOut || bag.IsOpen || Cars.IsOpen || travel.IsOpen || areas.IsOpen
                 || Kiosks.IsOpen || Strollers.Talking != null || card != null;
@@ -484,14 +518,15 @@ namespace SimsBabi.Game
             bool isChatShown = !isBusy && isWriting;
             if (chat.Root.activeSelf != isChatShown) chat.Root.SetActive(isChatShown);
             // Sur un écran étroit, le service prend la place des besoins.
-            life.Show(!isBusy && !(isServing && isNarrow));
+            life.Show(isMenuOpen && !isServing);
             company.Tick(isServing, isNarrow ? 144f : life.Bottom + NeedCard.Height + 12f);
-            if (write.gameObject.activeSelf == isBusy) write.gameObject.SetActive(!isBusy);
+            Set(write.gameObject, isMenuOpen);
             // Sur une tablette, la carte se pose au-dessus des menus. Quand elle s'élargit, le bouton passe au-dessus d'elle.
             float side = Ui.Margin + life.Width + 12f, above = life.Bottom + NeedCard.Height + 12f;
             bool isBeside = isNarrow || side + WriteWidth < Ui.Width - Ui.DockWidth(4) - Ui.DockWidth(2) - Ui.Margin - 24f;
             write.anchoredPosition = isServing && isNarrow ? new Vector2(Ui.Margin, life.Bottom) : isBeside ? new Vector2(side, life.Bottom) : new Vector2(Ui.Margin, above);
             if (!isBeside) above += Ui.Touch + 12f;
+            if (Stick.gameObject.activeSelf) above = Mathf.Max(above, Joystick.Size + 36f);
             if (isServing) above = Mathf.Max(above, company.Top + 12f);
             chat.MoveTo(new Vector2(Ui.Margin, above));
             chat.Tick();
@@ -502,21 +537,22 @@ namespace SimsBabi.Game
                 papers.Close();
                 paperCard.Close();
             }
-            if (paperButton.gameObject.activeSelf != (isFree && !isBusy)) paperButton.gameObject.SetActive(isFree && !isBusy);
+            Set(paperButton.gameObject, isMenuOpen);
             papers.Tick();
             if (!papers.IsOpen || paperCard.IsOpen) paperCard.Tick();
             if (controlled.Length > 0 && (!IsPolicing || !client.Players.ContainsKey(controlled))) CloseCard();
             bool isTopTaken = client.Trip != null || client.Offer != null || client.IsChased;
             // Un appel déjà accepté reste à l'écran.
             Duty.Tick(isFree && client.IsInStreet && !client.IsVisiting && !client.IsDeskOpen && !fishing.IsBusy && (!isServing || client.MyDuty.IsOn), canTravel, isTopTaken);
-            help.Tick(canTravel && !Duty.IsShown, card == null && !isTopTaken && !Duty.IsShown && !IsCovered);
+            help.Tick(canTravel && !Duty.IsShown, card == null && !isTopTaken && !Duty.IsShown && !IsCovered, isMenuOpen);
             question.Tick(IsCovered, isTopTaken || Duty.IsShown);
             courted.Tick(IsCovered, isTopTaken || Duty.IsShown || question.IsShown);
             voicePill.Tick(!client.IsDeskOpen && !fishing.IsBusy);
-            if (leaveDock.activeSelf != client.IsVisiting) leaveDock.SetActive(client.IsVisiting);
+            Set(leaveDock, client.IsVisiting);
+            leaveSpot.anchoredPosition = new Vector2(-Ui.Margin - Ui.DockWidth(2) - 12f - (isMenuOpen ? Ui.DockWidth(3) + 12f : 0f), leaveSpot.anchoredPosition.y);
             if (world != null)
             {
-                needs.Tick(world, isBusy);
+                needs.Tick(world, !isMenuOpen);
                 life.Tick(world);
             }
 
@@ -529,6 +565,7 @@ namespace SimsBabi.Game
             if (isBusy) together.Close();
             bool asked = Social.HasRequest;
             if (requestBadge.activeSelf != asked) requestBadge.SetActive(asked);
+            Set(menuBadge, !isMenuOpen && (asked || papers.IsWaiting));
             if (asked) requestCount.text = Social.RequestCount > 0 ? Social.RequestCount.ToString() : "!";
             if (unread.activeSelf != client.Unread > 0) unread.SetActive(client.Unread > 0);
         }

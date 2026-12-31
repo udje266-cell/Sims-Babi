@@ -164,12 +164,14 @@ namespace SimsBabi.Game
         }
 
         /// <param name="isOnFoot">Dans la rue, à pied, les mains libres.</param>
+        /// <param name="isMenuOpen">Sans aide en route, le bouton attend dans le menu.</param>
         /// <param name="isTopFree">Rien d'autre n'occupe le haut de l'écran.</param>
-        public void Tick(bool isOnFoot, bool isTopFree)
+        public void Tick(bool isOnFoot, bool isTopFree, bool isMenuOpen)
         {
             HelpStatus help = client.MyHelp;
             TickDefence();
-            if (pill.gameObject.activeSelf != isOnFoot) pill.gameObject.SetActive(isOnFoot);
+            bool isPillShown = isOnFoot && (isMenuOpen || help.Phase != HelpPhase.None || card != null);
+            if (pill.gameObject.activeSelf != isPillShown) pill.gameObject.SetActive(isPillShown);
             bool isOffered = isOnFoot && isTopFree && IsStarving && help.Phase == HelpPhase.None;
             if (caregiver.activeSelf != isOffered) caregiver.SetActive(isOffered);
             if (!isOnFoot) return;

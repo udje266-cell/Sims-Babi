@@ -380,6 +380,11 @@ namespace SimsBabi.Server
                     var goal = new MapPoint(packet.Float(), packet.Float());
                     if (MayMove(player)) Move(player, goal);
                     break;
+                case ClientMessage.Stroll:
+                    var told = new MapPoint(packet.Float(), packet.Float());
+                    int heading = packet.Short(), pace = packet.Byte();
+                    if (pace == 0 || MayMove(player)) Stroll(player, told, heading, pace);
+                    break;
                 case ClientMessage.Drive: DriveCar(player, packet); break;
                 case ClientMessage.Action:
                     var action = new ClientAction { Number = packet.Int(), Kind = (ActionKind)(ushort)packet.Short(), Text = packet.Text(), Value = packet.Int() };
@@ -413,13 +418,54 @@ namespace SimsBabi.Server
             player.Boarding = null;
             player.OpeningTrunk = false;
             player.Walk.At(Now, out MapPoint position, out _);
+            player.IsRunning = false;
             if (WalkOut(player, position, target)) return;
             MapPoint[] path = StreetMap.Of(player.District.Commune.Id).FindPath(position, target, ParkedIn(player.Instance));
             if (path != null) StartWalk(player, path);
         }
 
-        void StartWalk(Player player, MapPoint[] path)
+        /// <summary>Ce que le téléphone peut avancer sur le serveur, en mètres et en mètres par seconde : l'écart du réseau, pas une course gratuite.</summary>
+        const float MaxLead = 1.5f, LeadPerSecond = 0.5f;
+
+        /// <summary>Le joystick : tout droit, ou le long des murs. Le joueur est là où il le dit si c'est possible ; sinon on le remet à sa place.</summary>
+        void Stroll(Player player, MapPoint told, int heading, int pace)
         {
+            if (player.Instance == null || player.Car != null || float.IsNaN(told.X) || float.IsNaN(told.Y) || pace > 2) return;
+            long now = Now;
+            player.Boarding = null;
+            player.OpeningTrunk = false;
+            bool isUp = player.Seat != RemotePlayer.NoSeat || player.Doing != 0;
+            if (pace == 0 && (isUp || player.Leaving != null || !player.IsStrolling)) return;
+            StreetMap street = StreetMap.Of(player.District.Commune.Id);
+            player.Walk.At(now, out MapPoint place, out _);
+            player.Lead = Math.Min(MaxLead, player.Lead + (now - player.LeadAt) / 1000f * LeadPerSecond);
+            player.LeadAt = now;
+            float gap = StreetMap.Distance(place, told);
+            bool isTrusted = gap <= player.Lead && (gap < 0.05f || street.CanStep(place, told));
+            if (isTrusted)
+            {
+                player.Lead -= gap;
+                place = told;
+            }
+            player.IsRunning = pace == 2;
+            float meters = SpeedOf(player) * Walk.StrollSeconds;
+            MapPoint way = CarState.Direction(heading);
+            var goal = new MapPoint(place.X + way.X * meters, place.Y + way.Y * meters);
+            if (pace > 0 && Abidjan.City.FindPlace(street.CommuneId) != null && Roads.Of(street.CommuneId).StrollOut(place, goal) is RoadExit exit)
+            {
+                // Il sort déjà par là : on le laisse finir.
+                if (player.Leaving == exit) return;
+                if (WalkOut(player, place, goal)) return;
+            }
+            MapPoint? end = pace == 0 ? null : street.Stroll(place, heading, meters, ParkedIn(player.Instance));
+            StartWalk(player, end == null ? new[] { place } : new[] { place, end.Value }, isTrusted && !isUp);
+            player.IsStrolling = pace > 0;
+        }
+
+        /// <param name="isKnown">Son téléphone le montre déjà.</param>
+        void StartWalk(Player player, MapPoint[] path, bool isKnown = false)
+        {
+            player.IsStrolling = false;
             player.Leaving = null;
             player.Walk = new Walk(path, Now, SpeedOf(player));
             if (player.Seat != RemotePlayer.NoSeat || player.Doing != 0)
@@ -431,7 +477,7 @@ namespace SimsBabi.Server
                 return;
             }
             PacketWriter packet = new PacketWriter(ServerMessage.PlayerWalks).Add(player.Account.Id).Add(player.Walk);
-            player.Send(packet);
+            if (!isKnown) player.Send(packet);
             Broadcast(player, packet);
         }
 

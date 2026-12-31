@@ -10,6 +10,12 @@ namespace SimsBabi.Core.Online
     {
         public const float MetersPerSecond = 1.6f;
 
+        /// <summary>L'allure de celui qui court, et l'énergie sous laquelle il ne peut plus.</summary>
+        public const float RunSpeed = 3.2f, TiredEnergy = 10f;
+
+        /// <summary>Au joystick, le trajet envoyé couvre ce temps : assez pour attendre le geste suivant.</summary>
+        public const float StrollSeconds = 1.3f;
+
         public readonly MapPoint[] Points;
 
         /// <summary>Départ, en millisecondes de l'heure du serveur.</summary>

@@ -1223,7 +1223,7 @@ namespace SimsBabi.Server.Tests
             ParkAt(driver, TripOf(driver).Target);
             WaitFor(() => TripOf(driver).Phase == TripPhase.Riding, 3, "en route");
             // La destination est tirée au sort : on saute la route, qui a ses propres tests.
-            if (offer.Service == Service.UriGo) Call("MoveCar", null, driver.Player.OwnCar, offer.To, Roads.Of(offer.To).ParkNear(StreetMap.Of(offer.To).Spawn, driver.Player.OwnCar.Model), 1, null);
+            if (offer.Service == Service.UriGo) Call("MoveCar", null, driver.Player.OwnCar, offer.To, Roads.Of(offer.To).ParkNear(StreetMap.Of(offer.To).Spawn, driver.Player.OwnCar.Model), 1, null, false);
             driver.Player.OwnCar.Trip.Shocks = driver.Player.OwnCar.Trip.Fines = 0;
             FieldInfo dice = typeof(GameServer).GetField("dice", Hidden);
             object usual = dice.GetValue(server);

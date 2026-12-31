@@ -48,6 +48,14 @@ namespace SimsBabi.Game
         /// <summary>Largeur utile de l'écran : 1200 sur une tablette, 1600 en 16:9, 2000 sur un téléphone allongé.</summary>
         public static float Width => Height * Screen.safeArea.width / Screen.height;
 
+        /// <summary>Où poser un bouton accroché à un point de la rue : jamais hors de l'écran, ni sous le joystick ou la barre du bas.</summary>
+        public static Vector2 Float(Vector3 screen, float scale, float width)
+        {
+            float x = Mathf.Clamp(screen.x * scale, Margin + width / 2f, Width - Margin - width / 2f);
+            float lowest = x - width / 2f < Joystick.Reach ? Joystick.Reach : 160f;
+            return new Vector2(x, Mathf.Clamp(screen.y * scale, lowest, Height - 220f));
+        }
+
         public static string Money(long amount) => Core.Francs.Of(amount);
 
         /// <summary>Canevas en paysage : la hauteur vaut toujours 900 unités, la largeur suit l'écran.</summary>

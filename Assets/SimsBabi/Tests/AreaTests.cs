@@ -154,10 +154,12 @@ namespace SimsBabi.Core.Tests
             {
                 Roads roads = Roads.Of(area.Id);
                 Assert.Greater(roads.Exits.Count, 0, area.Id);
-                foreach (RoadExit exit in roads.Exits) Assert.AreEqual(area.Parent.Id, exit.To, area.Id);
-                CarState car = roads.ArriveFrom(area.Parent.Id, 0f);
+                // Une rue mène à sa commune, ou à un quartier de la même commune.
+                foreach (RoadExit exit in roads.Exits) Assert.IsTrue(exit.To == area.Parent.Id || (Abidjan.City.FindPlace(exit.To) as Area)?.Parent == area.Parent, area.Id);
+                string next = Roads.Way(area.Id, area.Parent.Id)[0];
+                CarState car = roads.ArriveFrom(next, 0f);
                 Assert.IsTrue(roads.IsClear(car, 1f, 2.2f), area.Id);
-                Assert.IsNotNull(roads.RouteOut(car.Place, roads.ExitTo(area.Parent.Id, car.Place)), area.Id);
+                Assert.IsNotNull(roads.RouteOut(car.Place, roads.ExitTo(next, car.Place)), area.Id);
                 Assert.AreEqual(area.Parent.Id, Roads.Between(area.Id, "abobo").Count > 0 ? Roads.Between(area.Id, "abobo")[0] : area.Parent.Id);
             }
         }

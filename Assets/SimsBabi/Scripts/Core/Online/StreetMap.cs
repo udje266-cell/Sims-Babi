@@ -436,8 +436,7 @@ namespace SimsBabi.Core.Online
             if (float.IsNaN(to.X) || float.IsNaN(to.Y) || !IsFree(to)) return null;
             if (cars != null && cars.Count > 0)
             {
-                var closed = new HashSet<Cell>();
-                foreach (ParkedCar car in cars) closed.UnionWith(CellsUnder(new StreetProp { X = car.Place.X, Y = car.Place.Y, Yaw = car.Heading }, car.Width, car.Length));
+                HashSet<Cell> closed = CellsUnder(cars);
                 // Une voiture mal garée ne doit enfermer personne : sans détour possible, on fait comme si elle n'était pas là.
                 MapPoint[] around = closed.Contains(CellOf(to)) ? null : FindPath(from, to, closed);
                 if (around != null) return around;
@@ -447,7 +446,8 @@ namespace SimsBabi.Core.Online
 
         MapPoint[] FindPath(MapPoint from, MapPoint to, HashSet<Cell> closed)
         {
-            bool IsOpen(MapPoint p) => IsFree(p) && (closed == null || !closed.Contains(CellOf(p)));
+            Predicate<MapPoint> isOpen = OpenBut(closed);
+            bool IsOpen(MapPoint p) => isOpen(p);
             to = AwayFromWalls(to, IsOpen);
             if (HasRoom(IsOpen, from, to)) return new[] { from, to };
             List<Cell> cells = Pathfinder.Find(grid, CellOf(from), new[] { CellOf(to) }, closed);
@@ -455,6 +455,48 @@ namespace SimsBabi.Core.Online
             List<MapPoint> points = Straighten(IsOpen, from, cells);
             points.Add(to);
             return points.ToArray();
+        }
+
+        HashSet<Cell> CellsUnder(IReadOnlyList<ParkedCar> cars)
+        {
+            var closed = new HashSet<Cell>();
+            foreach (ParkedCar car in cars) closed.UnionWith(CellsUnder(new StreetProp { X = car.Place.X, Y = car.Place.Y, Yaw = car.Heading }, car.Width, car.Length));
+            return closed;
+        }
+
+        Predicate<MapPoint> OpenBut(HashSet<Cell> closed) => p => IsFree(p) && (closed == null || !closed.Contains(CellOf(p)));
+
+        /// <summary>Au joystick : tout droit jusqu'à l'obstacle, ou en glissant le long de lui. Le téléphone et le serveur font le même calcul.</summary>
+        /// <param name="heading">Le cap, en degrés : 0 vers le nord du plan.</param>
+        /// <returns>Le bout de la ligne droite, ou null si l'on est contre un mur.</returns>
+        public MapPoint? Stroll(MapPoint from, float heading, float meters, IReadOnlyList<ParkedCar> cars)
+        {
+            const float step = 0.25f;
+            HashSet<Cell> closed = cars == null || cars.Count == 0 ? null : CellsUnder(cars);
+            // Une voiture arrêtée sur nous ne nous retient pas.
+            if (closed != null && closed.Contains(CellOf(from))) closed = null;
+            Predicate<MapPoint> isOpen = OpenBut(closed);
+            foreach (float aside in new[] { 0f, 25f, -25f, 50f, -50f, 72f, -72f })
+            {
+                MapPoint way = CarState.Direction(heading + aside);
+                float wanted = meters * (float)Math.Cos(aside * Math.PI / 180.0), reach = 0f;
+                for (float next = step; next <= wanted + 0.001f; next += step)
+                {
+                    if (!HasRoom(isOpen, new MapPoint(from.X + way.X * reach, from.Y + way.Y * reach), new MapPoint(from.X + way.X * next, from.Y + way.Y * next))) break;
+                    reach = next;
+                }
+                if (reach >= step * 2f) return new MapPoint(from.X + way.X * reach, from.Y + way.Y * reach);
+            }
+            return null;
+        }
+
+        /// <summary>Vrai si aucun mur ne sépare ces deux points. Les épaules ne comptent pas : au ras d'un coin, un centimètre d'écart ne doit pas renvoyer le joueur en arrière.</summary>
+        public bool CanStep(MapPoint from, MapPoint to)
+        {
+            int steps = Math.Max(1, (int)(Distance(from, to) / 0.05f));
+            for (int i = 1; i <= steps; i++)
+                if (!IsFree(new MapPoint(from.X + (to.X - from.X) * i / steps, from.Y + (to.Y - from.Y) * i / steps))) return false;
+            return true;
         }
 
         /// <summary>On coupe au plus droit, sans raser les obstacles : seuls les vrais virages restent.</summary>

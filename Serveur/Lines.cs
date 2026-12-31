@@ -20,7 +20,7 @@ namespace SimsBabi.Server
     {
         public Player Driver;
         public Car Car;
-        public string From, To;
+        public string From, To, CommuneId;
         public readonly List<LineStop> Stops = new List<LineStop>();
         public int Aboard, Shocks;
 
@@ -59,9 +59,9 @@ namespace SimsBabi.Server
             string from = car.District.Commune.Id;
             bool isLocal = WoroWoro.StaysHome(car.Model);
             StreetPlace end = isLocal ? WoroWoro.Find(from, to) : null;
-            if (LineOf(player) != null || TripOf(player) != null || (isLocal ? end == null : !Roads.Of(from).Exits.Any(exit => exit.To == to))) return;
+            if (LineOf(player) != null || TripOf(player) != null || (isLocal ? end == null : Abidjan.City.Find(to) == null || !Roads.Of(from).Exits.Any(exit => exit.To == to))) return;
             if (isLocal) from = WoroWoro.Opposite(from, end).Name;
-            var line = new Line { Driver = player, Car = car, From = from, To = to };
+            var line = new Line { CommuneId = car.District.Commune.Id, Driver = player, Car = car, From = from, To = to };
             car.Line = line;
             lines.Add(line);
             FillStops(line);
@@ -130,7 +130,7 @@ namespace SimsBabi.Server
                     continue;
                 }
                 string here = car.District.Commune.Id;
-                if (!line.IsLocal && here != line.From && here != line.To)
+                if (line.IsLocal ? here != line.CommuneId : here != line.From && here != line.To)
                 {
                     EndLine(line, line.Aboard > 0 ? "Ce n'est pas la ligne ! Tes passagers descendent sans payer." : "Tu as quitté ta ligne.");
                     continue;

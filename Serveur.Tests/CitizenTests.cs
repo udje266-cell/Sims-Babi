@@ -42,6 +42,45 @@ namespace SimsBabi.Server.Tests
         }
 
         [Test]
+        public void Citizen_EveryoneInTheStreet_CanBeTalkedTo()
+        {
+            var places = Abidjan.City.Communes.Select(commune => commune.Id).Concat(Abidjan.City.Areas.Select(area => area.Id)).ToList();
+            int standing = 0;
+            foreach (string place in places)
+            {
+                foreach (StreetProp prop in StreetMap.Of(place).Props.Where(prop => StreetModels.IsPerson(prop.Model)))
+                {
+                    Neighbour person = Core.Online.Citizens.Of(place, prop);
+                    Citizen citizen = Core.Online.Citizens.Find(place, person.Id);
+                    Assert.That(citizen, Is.Not.Null, $"{place}, {prop.Model} {prop.X} ; {prop.Y}");
+                    Assert.That(person.IsWoman, Is.EqualTo(StreetModels.IsWoman(prop.Model)));
+                    Assert.That(citizen.Post.Value.X, Is.EqualTo(prop.X).Within(0.01f), $"{place}, deux personnes du même nom");
+                    // Le téléphone calcule parfois un cheveu à côté : c'est quand même la même personne.
+                    foreach (float hair in new[] { -0.0001f, 0.0001f })
+                        Assert.That(Core.Online.Citizens.SeedAt(place, new StreetProp { Model = prop.Model, X = prop.X + hair, Y = prop.Y - hair }), Is.EqualTo(citizen.Seed), $"{place}, {prop.X} ; {prop.Y}");
+                    standing++;
+                }
+                foreach (Passer walk in Passers.Of(Abidjan.City.FindPlace(place))) Assert.That(Core.Online.Citizens.Of(place, walk), Is.Not.Null, place);
+            }
+            Assert.That(standing, Is.GreaterThan(200));
+        }
+
+        [Test]
+        public void Citizen_StandingInTheStreet_Answers_ButOnlyNearby()
+        {
+            Phone aya = JoinStreet("Aya");
+            StreetProp prop = StreetMap.Of("yopougon").Props.First(each => StreetModels.IsPerson(each.Model));
+            string id = Core.Online.Citizens.Of("yopougon", prop).Id;
+            StreetMap street = StreetMap.Of("yopougon");
+            AtDoor(aya, new MapPoint(prop.X < street.Width / 2f ? street.Width - 2f : 2f, prop.Y));
+            Say(aya, id, Topic.Hello);
+            Assert.That(aya.Player.Account.World.Neighbours.Find(id), Is.Null, "trop loin");
+            AtDoor(aya, street.FreeNear(new MapPoint(prop.X, prop.Y)));
+            Say(aya, id, Topic.Hello);
+            Assert.That(aya.Player.Account.World.Neighbours.Find(id).HasMet);
+        }
+
+        [Test]
         public void Citizen_BecomesFriend_ThenOpensTheDoor()
         {
             Phone aya = JoinStreet("Aya");

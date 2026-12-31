@@ -68,6 +68,8 @@ namespace SimsBabi.Core.Online
         /// <summary>Les habitants immobiles du décor.</summary>
         static readonly string[] People = { "passante", "passant", "vendeuse", "vendeur", "assis", "assise", "danseur", "danseuse" };
 
+        public static bool IsWoman(string model) => model == "passante" || model == "vendeuse" || model == "assise" || model == "danseuse";
+
         public static bool IsPerson(string model) => System.Array.IndexOf(People, model) >= 0;
 
         static readonly PropPart[] NoParts = new PropPart[0];

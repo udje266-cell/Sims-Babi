@@ -11,6 +11,9 @@ namespace SimsBabi.Game
         const float Height = 72f, Gap = 24f, Side = 36f, Longest = 460f;
 
         readonly RectTransform cash, where, split, wave, sky;
+        readonly Graphic pin;
+        const float PlaceSeconds = 5f;
+        float placeUntil;
         readonly Text money, saved, place, time, day, bill;
         readonly Image skyIcon;
         readonly GameObject billPanel;
@@ -29,7 +32,7 @@ namespace SimsBabi.Game
 
             where = Ui.Capsule(parent, Vector2.one, new Vector2(-Ui.Margin, -16f), new Vector2(500f, Height), "Lieu et heure");
             where.gameObject.AddComponent<UnderPhone>();
-            Ui.Icon(where, new Rect(Gap, 18f, Side, Side), "carte", Ui.Accent);
+            pin = Ui.Icon(where, new Rect(Gap, 18f, Side, Side), "carte", Ui.Accent);
             place = Ui.Label(where, new Rect(Gap + Side + 12f, 0f, Longest, Height), "", Ui.Body);
             skyIcon = Ui.Icon(where, new Rect(0f, 18f, Side, Side), "soleil");
             sky = skyIcon.rectTransform;
@@ -47,12 +50,20 @@ namespace SimsBabi.Game
         {
             place.fontSize = Ui.Body;
             place.text = name;
+            placeUntil = Time.unscaledTime + PlaceSeconds;
             Ui.Fit(place);
             shown = "";
         }
 
-        public void Tick(World world, GameClock now)
+        /// <param name="isFull">Le menu est ouvert : tout se montre, le compte La Vague et le lieu aussi.</param>
+        /// <param name="isDriving">Au volant, seul le nom d'un nouveau quartier passe un instant.</param>
+        public void Tick(World world, GameClock now, bool isFull = true, bool isDriving = false)
         {
+            bool withPlace = isFull || Time.unscaledTime < placeUntil, isWhere = withPlace || !isDriving, isCash = isFull || !isDriving;
+            if (where.gameObject.activeSelf != isWhere) where.gameObject.SetActive(isWhere);
+            // Au volant, la petite carte tient le coin : le nom passe à sa gauche.
+            where.anchoredPosition = new Vector2(-Ui.Margin - (isDriving ? Gps.DrivingWidth + 12f : 0f), where.anchoredPosition.y);
+            if (cash.gameObject.activeSelf != isCash) cash.gameObject.SetActive(isCash);
             time.text = now.TimeLabel;
             day.text = now.DayLabel;
             bool isDay = now.HourOfDay >= 6f && now.HourOfDay < 18.5f, isCut = world != null && world.IsBlackout;
@@ -60,7 +71,7 @@ namespace SimsBabi.Game
             skyIcon.color = isCut ? Daylight.Red : isDay ? Daylight.Amber : Daylight.Ink;
             if (world == null) return;
             money.text = Ui.Money(world.Money);
-            bool isOpen = world.Wave.IsOpen;
+            bool isOpen = isFull && world.Wave.IsOpen;
             if (isOpen) saved.text = Ui.Money(world.Wave.Total);
             // La somme à payer ne se montre que quand elle presse : les trois dernières heures du mois, ou en retard.
             bool isLate = world.Debt > 0, isTomorrow = world.HasHome && world.MonthlyCharges > 0 && now.DaysToMonthEnd <= 3;
@@ -68,7 +79,7 @@ namespace SimsBabi.Game
             bill.text = $"{(isLate ? "En retard" : "Bientôt")} : {Ui.Money(isLate ? world.Debt : world.MonthlyCharges)}";
 
             // Les pastilles épousent leur texte ; on ne les remesure que quand il change.
-            string state = money.text + saved.text + isOpen + place.text;
+            string state = money.text + saved.text + isOpen + withPlace + place.text;
             if (state == shown) return;
             shown = state;
             float x = Gap + Side + 12f + money.preferredWidth;
@@ -86,7 +97,9 @@ namespace SimsBabi.Game
             // Un petit écran garde de la place entre les deux pastilles.
             float room = Mathf.Min(Longest, Ui.Width - 2f * Ui.Margin - cash.sizeDelta.x - 340f), width = Mathf.Clamp(place.preferredWidth + 4f, 60f, Mathf.Max(120f, room));
             place.rectTransform.sizeDelta = new Vector2(width, Height);
-            x = Gap + Side + 12f + width + 22f;
+            place.gameObject.SetActive(withPlace);
+            pin.gameObject.SetActive(withPlace);
+            x = withPlace ? Gap + Side + 12f + width + 22f : Gap;
             x = Put(sky, x) + 12f;
             x = Put(time.rectTransform, x) + 4f;
             x = Put(day.rectTransform, x);

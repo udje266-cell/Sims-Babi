@@ -41,6 +41,7 @@ namespace SimsBabi.Game
 
         Camera lens;
         float clip, look, shake, shakeEnd;
+        const float AsideDegrees = 48f;
         float yaw = 12f, pitch = 22f, distance = 8.5f;
         Vector3 target;
 
@@ -115,8 +116,10 @@ namespace SimsBabi.Game
         /// <summary>Glisse vers un point de la maison, sans changer ni l'angle ni le recul.</summary>
         public void GlideTo(Vector3 place) => target = Vector3.Lerp(target, place, 1f - Mathf.Exp(-6f * Time.deltaTime));
 
-        public void Follow(Vector3 newTarget, Gestures gestures)
+        /// <param name="aside">De -1 à 1, le joystick poussé sur le côté : la vue tourne doucement avec le personnage.</param>
+        public void Follow(Vector3 newTarget, Gestures gestures, float aside = 0f)
         {
+            if (!gestures.Dragging) yaw += aside * AsideDegrees * Time.deltaTime;
             // Un autre étage : on y est d'un coup, sans traverser le vide entre les deux.
             target = (newTarget - target).magnitude > JumpMeters ? newTarget : Vector3.Lerp(target, newTarget, 1f - Mathf.Exp(-8f * Time.deltaTime));
             yaw += gestures.Drag.x / Screen.height * DegreesPerScreen + gestures.Twist;

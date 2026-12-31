@@ -171,7 +171,7 @@ namespace SimsBabi.Server.Tests
             Assert.That(koffi.Player.District.Commune.Id, Is.EqualTo(Papayes));
             Assert.That(koffi.Player.Car.District, Is.SameAs(koffi.Player.District));
             int step = 0;
-            CrossTo(koffi, "cocody", ref step);
+            foreach (string next in Roads.Way(koffi.Player.District.Commune.Id, "cocody")) CrossTo(koffi, next, ref step);
             Assert.That(koffi.Player.District.Commune.Id, Is.EqualTo("cocody"), "la route de la cité ramène dans la commune");
         }
     }

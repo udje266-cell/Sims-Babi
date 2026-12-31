@@ -33,8 +33,8 @@ namespace SimsBabi.Server
         const int MaxOfficers = 4, PrisonGuards = 2, StationOfficers = 2;
 
         /// <summary>On court plus vite qu'eux, mais ils tiennent plus longtemps.</summary>
-        const float RunSpeed = 3.2f, OfficerSpeed = 2.6f;
-        const float TiredEnergy = 10f, EnergyPerRunSecond = 1.2f;
+        const float RunSpeed = Walk.RunSpeed, OfficerSpeed = 2.6f;
+        const float TiredEnergy = Walk.TiredEnergy, EnergyPerRunSecond = 1.2f;
 
         static readonly Commune Prison = new Commune { Id = StreetMap.PrisonId, Name = "Prison", Rents = new int[Housing.Count] };
 
@@ -159,7 +159,7 @@ namespace SimsBabi.Server
         float SpeedOf(Player player)
         {
             World world = player.Account.World;
-            bool isRunning = player.IsChased || world.Job != null && world.Job.IsPolice && player.Instance.Players.Exists(other => other.IsChased);
+            bool isRunning = player.IsRunning || player.IsChased || world.Job != null && world.Job.IsPolice && player.Instance.Players.Exists(other => other.IsChased);
             return isRunning && world.Player.Needs[NeedType.Energy] > TiredEnergy ? RunSpeed : Walk.MetersPerSecond;
         }
 
@@ -351,7 +351,9 @@ namespace SimsBabi.Server
             }
             if (player.Walk.Speed <= Walk.MetersPerSecond || !player.Walk.At(now, out _, out _)) return;
             Needs needs = player.Account.World.Player.Needs;
-            needs[NeedType.Energy] -= EnergyPerRunSecond * PoliceMilliseconds / 1000f;
+            // Courir pour le plaisir ne fatigue pas : seule une poursuite épuise.
+            bool isFree = player.IsRunning && !player.IsChased;
+            if (!isFree) needs[NeedType.Energy] -= EnergyPerRunSecond * PoliceMilliseconds / 1000f;
             // À bout de souffle, ou plus personne à ses trousses : le trajet reprend au pas.
             if (SpeedOf(player) < player.Walk.Speed) Move(player, player.Walk.End);
         }

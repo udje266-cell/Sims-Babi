@@ -54,6 +54,8 @@ namespace UnityEngine
 
     public struct Vector2
     {
+        public float sqrMagnitude => x * x + y * y;
+        public static Vector2 ClampMagnitude(Vector2 v, float max) => v.x * v.x + v.y * v.y > max * max ? v * (max / v.magnitude) : v;
         public float x, y;
         public Vector2(float x, float y) { this.x = x; this.y = y; }
         public static Vector2 zero => default;
@@ -920,7 +922,7 @@ namespace UnityEngine.EventSystems
     public interface IPointerDownHandler { void OnPointerDown(PointerEventData eventData); }
     public interface IPointerUpHandler { void OnPointerUp(PointerEventData eventData); }
     public interface IDragHandler { void OnDrag(PointerEventData eventData); }
-    public class PointerEventData { public Camera pressEventCamera; public Vector2 position; public PointerEventData(EventSystem system) { } }
+    public class PointerEventData { public Camera pressEventCamera; public Vector2 position, pressPosition; public PointerEventData(EventSystem system) { } }
     public struct RaycastResult { public GameObject gameObject; }
 }
 
@@ -928,7 +930,7 @@ namespace UnityEngine.InputSystem.Controls
 {
     public class Press { public bool isPressed; }
     public class Value2 { public Vector2 Value; public Vector2 ReadValue() => Value; }
-    public class TouchControl { public readonly Press press = new(); public readonly Value2 position = new(); }
+    public class TouchControl { public readonly Press press = new(); public readonly Value2 position = new(), startPosition = new(); }
 }
 
 namespace UnityEngine.InputSystem

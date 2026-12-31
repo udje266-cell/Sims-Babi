@@ -107,7 +107,7 @@ namespace SimsBabi.Game
 
         static string NextTo(OnlineClient client)
         {
-            var way = Roads.Between(client.StreetCommuneId, client.Trip.TargetCommuneId);
+            var way = Roads.Way(client.StreetCommuneId, client.Trip.TargetCommuneId);
             return way.Count > 0 ? client.World.City.FindPlace(way[0]).Name : "";
         }
 
@@ -145,7 +145,7 @@ namespace SimsBabi.Game
                 foreach (StreetPlace place in WoroWoro.From(here, client.MyCar.At(client.Now).Place)) places.Add(place.Name);
             else
                 foreach (RoadExit exit in Roads.Of(here).Exits)
-                    if (!places.Contains(exit.To)) places.Add(exit.To);
+                    if (!Area.IsArea(exit.To) && !places.Contains(exit.To)) places.Add(exit.To);
             icon.sprite = Ui.Sprite("voiture");
             string to = places[choice % places.Count];
             title.text = client.World.City.Find(to) is Commune commune ? $"Vers {commune.Name} ?" : to;
@@ -231,7 +231,7 @@ namespace SimsBabi.Game
         bool TryFindRoad(RemoteTrip trip, out MapPoint goal)
         {
             goal = default;
-            var way = Roads.Between(client.StreetCommuneId, trip.TargetCommuneId);
+            var way = Roads.Way(client.StreetCommuneId, trip.TargetCommuneId);
             if (way.Count == 0 || client.MyCar == null) return false;
             MapPoint here = client.MyCar.At(client.Now).Place;
             RoadExit exit = Roads.Of(client.StreetCommuneId).ExitTo(way[0], here);

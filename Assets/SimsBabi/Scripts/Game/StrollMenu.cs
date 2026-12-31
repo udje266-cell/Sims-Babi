@@ -12,7 +12,7 @@ namespace SimsBabi.Game
     /// </summary>
     public sealed class StrollMenu
     {
-        const float NearMeters = 3f, FarMeters = 9f, OpenMeters = 4f, Width = 620f, Header = 112f, Row = 104f;
+        const float NearMeters = 3f, FarMeters = 9f, OpenMeters = 4f, Width = 620f, Header = 112f, Row = 98f;
         const float StepSeconds = 0.8f, PatienceSeconds = 25f;
         const int MostTopics = 5;
 
@@ -59,7 +59,7 @@ namespace SimsBabi.Game
         public void Knock(Neighbour person)
         {
             Citizen citizen = Citizens.Find(client.StreetCommuneId, person.Id);
-            if (citizen == null) return;
+            if (citizen?.Home == null) return;
             door = citizen.Home.Door;
             Open(person, Spot.Door);
         }
@@ -110,7 +110,7 @@ namespace SimsBabi.Game
             if (hint.gameObject.activeSelf != isShown) hint.gameObject.SetActive(isShown);
             if (!isShown) return;
             Vector3 screen = view.WorldToScreenPoint(place + Vector3.up * 2f);
-            hint.anchoredPosition = new Vector2(screen.x, screen.y) * labelScale;
+            hint.anchoredPosition = Ui.Float(screen, labelScale, hint.sizeDelta.x);
         }
 
         static bool TryFind(StreetNeighbours strollers, StreetCrowd crowd, Neighbour person, out Vector3 place) => person.IsCitizen ? crowd.TryFind(person, out place) : strollers.TryFind(person, out place);
@@ -179,7 +179,7 @@ namespace SimsBabi.Game
             return topics;
         }
 
-        bool CanEnter(Bond bond) => Talking.IsCitizen && spot != Spot.Home && bond.Level >= BondLevel.Friend && !Neighbours.IsUpset(bond);
+        bool CanEnter(Bond bond) => Talking.IsCitizen && spot != Spot.Home && Citizens.Find(client.StreetCommuneId, Talking.Id)?.Home != null && bond.Level >= BondLevel.Friend && !Neighbours.IsUpset(bond);
 
         string State
         {
@@ -201,7 +201,7 @@ namespace SimsBabi.Game
             bool canEnter = CanEnter(bond), isCitizen = Talking.IsCitizen;
             float header = isCitizen ? Header + 64f : Header;
             int rows = topics.Count + (canEnter ? 1 : 0);
-            panel = Ui.Anchored(root, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 144f), new Vector2(Width, header + Mathf.Max(1, rows) * Row + 8f), Ui.Window, "Voisin");
+            panel = Ui.Anchored(root, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 134f), new Vector2(Width, header + Mathf.Max(1, rows) * Row + 8f), Ui.Window, "Voisin");
             Ui.Label(panel, new Rect(28f, 10f, Width - 140f, 52f), Talking.FullName, Ui.Heading);
             string trade = isCitizen ? $"{Talking.Trade.Substring(0, 1).ToUpperInvariant()}{Talking.Trade.Substring(1)}" : client.World.Quarter.LabelOf(Talking);
             Ui.Fit(Ui.Label(panel, new Rect(28f, 60f, Width - 140f, 40f), trade, Ui.Small, Ui.Muted));

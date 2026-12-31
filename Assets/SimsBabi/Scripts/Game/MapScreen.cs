@@ -92,7 +92,7 @@ namespace SimsBabi.Game
         /// Place un nom au plus près de sa commune, sans recouvrir ceux déjà posés.
         /// Nul s'il n'y a pas la place (petite carte) : le nom s'affiche alors quand on touche la commune.
         /// </summary>
-        static Vector2? FreeSpot(Vector2 wanted, float width, List<Rect> placed)
+        internal static Vector2? FreeSpot(Vector2 wanted, float width, List<Rect> placed)
         {
             const float height = 30f, step = 6f, farthest = 42f;
             for (float distance = 0f; distance <= farthest; distance += step)

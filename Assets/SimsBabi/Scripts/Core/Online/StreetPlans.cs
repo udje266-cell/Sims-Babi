@@ -90,6 +90,8 @@ namespace SimsBabi.Core.Online
         /// <summary>Le grand marché et ses allées serrées, la gare routière et la grande mosquée.</summary>
         static StreetMap Adjame() => new Plan("adjame", 88, 66, 49, 24, Laterite)
             .Road(51, 0, 58, 66).Zone(Tarmac, 58, 8, 88, 36).Zone(Paving, 47, 0, 51, 66).Zone(Tiles, 60, 40, 88, 48).Zone(Paving, 0, 42, 47, 47)
+            // Sous le viaduc, la rue qui mène aux quartiers.
+            .Zone(Tarmac, 0, 36, 51, 42)
             .Put("halle", 23, 54, 0, "forum").Put("portique_yougou", 23, 47.2f, 0)
             .Put("mairie_adjame", 24, -4.5f, 180)
             // Quatre rangées d'étals, trois mètres entre chaque.
@@ -110,7 +112,7 @@ namespace SimsBabi.Core.Online
             .Put("passage_pieton", 54.5f, 25, 90).Put("passage_pieton", 54.5f, 43, 90)
             .Put("tablee", 65.5f, 5, 0).Put("tablee", 74.5f, 5, 0)
             .Put("vendeuse", 7, 11, 0).Put("vendeur", 19, 16, 180).Put("vendeuse", 30, 21, 0).Put("vendeuse", 40, 31, 180).Put("passant", 13, 23, 90)
-            .Put("passante", 25, 40, 200).Put("passant", 66, 28.5f, 170).Put("passante", 76.5f, 14.5f, 20)
+            .Put("passante", 25, 43.2f, 200).Put("passant", 66, 28.5f, 170).Put("passante", 76.5f, 14.5f, 20)
             .Place("Foroum des Marchés", 23, 45.6f, PlaceUse.EnterShop).Work("Mairie", "mairie", 24, 3).Place("Gare routière", 72, 30).Place("Grande mosquée", 74, 49).Place("Sous le viaduc", 66, 39)
             // La station-service.
             .Put("station_borne_jaune", 61, 58, 90, "coquillage").Build();
@@ -119,6 +121,8 @@ namespace SimsBabi.Core.Online
         static StreetMap Attecoube() => new Plan("attecoube", 74, 62, 37, 30, Laterite)
             .Zone(Water, 0, 44, 74, 62).Zone(Paving, 0, 40, 74, 44).Zone(Wood, 34, 44, 38, 56).Zone(Wood, 54, 44, 57, 53)
             .Road(0, 6, 74, 12).Zone(Paving, 33, 12, 39, 40)
+            // La rue qui descend vers les quartiers.
+            .Zone(Tarmac, 66.5f, 0, 73, 6)
             .Put("gare_lagunaire", 31, 48.8f, 90, "sotraki").Put("bateau_bus", 45.5f, 52, 0, "sotraki").Put("panneau", 43, 41.5f, 0, "gare_lagunaire")
             .Put("pirogue", 60.8f, 47, 8).Put("pirogue", 61.5f, 50, -6).Put("pirogue", 50, 46.5f, 170).Put("pirogue", 12, 47, 4).Put("pirogue", 18, 51, -12).Put("pirogue", 5, 53, 20)
             // Le quatrième pont, et la bretelle qui descend derrière les maisons.
@@ -141,7 +145,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Le boulevard planté, le grand hôtel et son bassin, l'allocodrome, les villas derrière leurs murs.</summary>
         static StreetMap Cocody() => new Plan("cocody", 200, 66, 32, 24, Grass)
             .Road(0, 6, 200, 12).Road(0, 14, 200, 20).Zone(Grass, 0, 12, 200, 14).Zone(Paving, 0, 20, 200, 23).Zone(Paving, 0, 4, 200, 6)
-            .Road(52, 20, 58, 66).Zone(Tarmac, 52, 12, 58, 14).Zone(Paving, 50, 23, 52, 66).Zone(Paving, 58, 23, 60, 66)
+            .Road(52, 20, 58, 66).Zone(Tarmac, 52, 12, 58, 14)
+            // La rue qui part vers les quartiers.
+            .Zone(Tarmac, 117, 0, 123, 6).Zone(Paving, 50, 23, 52, 66).Zone(Paving, 58, 23, 60, 66)
             // Les galeries de la Riviera et la mairie.
             .Zone(Tarmac, 154, 23, 196, 34).Zone(Tiles, 152, 34, 198, 37).Put("babi_mall", 175, 45, 0).Put("voiture", 160, 31, 0).Put("voiture", 164, 31, 0).Put("woro", 168, 31, 0).Put("voiture", 183, 31, 0).Put("voiture", 187, 31, 180)
             .Zone(Tiles, 148, 1, 200, 4).Put("cap_perdu", 160, -5, 180).Put("mairie_cocody", 187, -4, 180).Put("palmier_a", 174.5f, 2.6f, 0).Put("palmier_b", 152.5f, 26, 0).Put("palmier_a", 198, 26, 60)
@@ -243,6 +249,8 @@ namespace SimsBabi.Core.Online
         /// <summary>Le grand boulevard et ses galeries marchandes, puis la rue des restos de la Zone 4.</summary>
         static StreetMap Marcory() => new Plan("marcory", 156, 62, 46, 23, Paving)
             .Road(0, 4, 156, 10).Road(0, 12, 156, 18).Zone(Grass, 0, 10, 156, 12).Road(50, 18, 56, 62).Zone(Tarmac, 50, 10, 56, 12)
+            // La rue qui part vers les quartiers.
+            .Zone(Tarmac, 117, 0, 123.5f, 4)
             // Cap Sous et son parking.
             .Zone(Tarmac, 6, 22, 44, 34).Zone(Tiles, 4, 34, 48, 38)
             .Put("cap_sous", 26, 46.5f, 0).Put("affiche", 4, 20.5f, 0, "pub_choko")
@@ -277,7 +285,9 @@ namespace SimsBabi.Core.Online
         static StreetMap Koumassi() => new Plan("koumassi", 92, 72, 33, 29, Laterite)
             .Road(0, 32, 92, 41).Road(37, 0, 46, 72).Zone(Paving, 0, 30, 37, 32).Zone(Paving, 46, 41, 92, 44).Zone(Paving, 46, 30, 92, 32)
             // Le viaduc du Grand Carrefour, posé sur le terre-plein.
-            .Zone(Paving, 0, 36, 33, 37).Zone(Paving, 50, 36, 92, 37)
+            .Zone(Paving, 0, 36, 33, 37).Zone(Paving, 86, 36, 92, 37)
+            // La chaussée s'écarte pour passer la pile du viaduc, vers Allomaman et Divo.
+            .Zone(Tarmac, 72, 30, 92, 32).Zone(Tarmac, 46, 41, 92, 43)
             .Viaduct(DeckKind.Road, 8.6f, "grand_carrefour", -150, 36.5f, 0, -70, 36.5f, 7, 46, 36.5f, 7, 162, 36.5f, 7, 242, 36.5f, 0)
             // La place.
             .Zone(Tiles, 6, 43, 34, 66).Zone(Grass, 9, 46, 16, 63).Zone(Grass, 24, 46, 31, 63).Put("monument", 20, 55, 0, "place_espoir")
@@ -290,7 +300,7 @@ namespace SimsBabi.Core.Online
             .Put("cour", 8, 21, 0, "menuiserie").Put("cour", 22, 21, 0, "tapisserie").Put("bigbed", 5, 14.5f, 0).Put("bigbed", 8.5f, 14.5f, 0).Put("bigbed", 12, 14.5f, 0).Put("table", 5, 11, 0)
             .Put("sofa", 19, 15, 0).Put("sofa", 22, 15, 0).Put("sofa", 25, 15, 0).Put("sofa", 20.5f, 12.5f, 0).Put("sofa", 23.5f, 12.5f, 0)
             .Police("Koumassi", 10, 4, 180).Put("mairie_koumassi", 26.5f, 3, 180).Put("arbre", 32, 20, 0).Put("arbre", 15, 11, 90)
-            .Put("affiche", 33, 27, 0, "pub_mandarine").Put("gbaka", 16, 33.6f, -90).Put("gbaka", 24, 39.4f, 90).Put("taxi", 60, 39.4f, 90).Put("gbaka", 74, 33.6f, -90).Put("woro_vert", 38.6f, 14, 180).Put("taxi", 44.4f, 60, 0)
+            .Put("affiche", 33, 27, 0, "pub_mandarine").Put("gbaka", 16, 33.6f, -90).Put("gbaka", 24, 39.4f, 90).Put("taxi", 44.4f, 52, 0).Put("gbaka", 65, 43.4f, 90).Put("woro_vert", 38.6f, 14, 180).Put("taxi", 44.4f, 60, 0)
             .Put("passage_pieton", 35, 36.5f, 0).Put("passage_pieton", 48, 36.5f, 0).Put("passage_pieton", 41.5f, 29.5f, 90).Put("passage_pieton", 41.5f, 43.5f, 90)
             .Lamps(8, 42.2f, 12, 0, 3).Poles(5, 29.4f, 24, 4)
             .Put("vendeur", 63, 12, 180).Put("vendeur", 53, 17.4f, 0).Put("vendeuse", 54, 44.6f, 0).Put("vendeuse", 84, 44.6f, 0).Put("passant", 28, 15, 90).Put("assise", 20, 47, 0).Put("passante", 70, 43, 180).Put("passant", 35, 27.8f, 160)
@@ -304,7 +314,7 @@ namespace SimsBabi.Core.Online
             // Le carrefour de l'aéroport, sa bretelle et son rond-point.
             .Road(114, 0, 122, 12).Zone(Tarmac, 108, 7, 128, 24).Put("rond_point", 118, 15.5f, 0, "akwabaa")
             .Viaduct(DeckKind.Road, 7, "akwabaa", 132, -150, 0, 132, -70, 7, 132, -14, 7, 137, 4, 7, 152, 14, 7, 176, 15.5f, 6.5f, 250, 15.5f, 0)
-            .Put("palmier_a", 104, 27, 0).Put("palmier_a", 128, 28, 60).Put("palmier_b", 142, 30, 20).Put("parasol", 112, 40, 0).Put("parasol", 122, 42, 30).Put("pirogue", 136, 42, 20).Put("cour", 103, 5, 180).Put("kiosque", 144, 7, 180, "vague").Put("taxi", 108.5f, 13, -90).Put("gbaka", 132, 17.4f, 90).Put("woro", 120.5f, 4, 0).Put("passant", 110, 25.5f, 30).Put("banc", 118, 26.5f, 180)
+            .Put("palmier_a", 104, 27, 0).Put("palmier_a", 128, 28, 60).Put("palmier_b", 142, 30, 20).Put("parasol", 112, 40, 0).Put("parasol", 122, 42, 30).Put("pirogue", 136, 42, 20).Put("cour", 103, 5, 180).Put("kiosque", 144, 7, 180, "vague").Put("taxi", 108.5f, 13, -90).Put("gbaka", 132, 17.4f, 90).Put("woro", 110.5f, 3.6f, 0).Put("passant", 110, 25.5f, 30).Put("banc", 118, 26.5f, 180)
             .Put("phare", 73, 30, 0).Put("panneau", 67, 23, 0, "phare")
             .Maquis(17, 33, 180, "poisson_braise").Maquis(45, 33, 180, "pieds_eau").Terrace(10, 39, 4, 4.5f).Terrace(38, 39, 4, 4.5f)
             .Put("gril", 25, 33, 0).Put("gril", 53, 33, 0).Put("parasol", 30, 41, 0).Put("parasol", 34, 43, 40).Put("parasol", 61, 42, 0).Put("parasol", 66, 44, 60).Put("parasol", 71, 42, 10)

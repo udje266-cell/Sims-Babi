@@ -7,7 +7,7 @@ namespace SimsBabi.Core.Online
         static readonly Dictionary<string, float[]> Places = new Dictionary<string, float[]>
         {
             ["abobo"] = new[] { 33.4f, 62.38f, 0, 6.08f, 52.6f, 90, 55.7f, 7.28f, 0, 23.1f, 50.88f, 0 },
-            ["attecoube"] = new[] { 2.5f, 3.5f, 180, 67.5f, 3.5f, 180, 56.5f, 20.5f, 0, 18.5f, 2.5f, 180 },
+            ["attecoube"] = new[] { 2.5f, 3.5f, 180, 69.5f, 14.5f, 0, 56.5f, 20.5f, 0, 18.5f, 2.5f, 180 },
             ["yopougon"] = new[] { 32.8f, 8.72f, 180, 62.38f, 65.3f, 90, 85.7f, 26.58f, 0, 84.8f, 8.72f, 180 },
             ["port-bouet"] = new[] { 82.3f, 9.72f, 180, 68.98f, 30.5f, 90, 27.08f, 5.1f, 90, 34.9f, 9.62f, 180 },
             ["adjame"] = new[] { 48.5f, 17.5f, -90, 48.5f, 47.5f, -90, 77.5f, 38.5f, 0, 60.5f, 63.5f, 90 },

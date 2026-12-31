@@ -11,6 +11,7 @@ namespace SimsBabi.Core.Online
     {
         const long DelayMilliseconds = 350;
         const int StepsPerPacket = 4, MaxWaitingSteps = 60;
+        const float MaxBeyond = 14f;
 
         struct Snapshot
         {
@@ -80,6 +81,26 @@ namespace SimsBabi.Core.Online
             mine = replayed;
         }
 
+        /// <summary>La même voiture, dans la rue d'avant : les gestes que le serveur n'a pas encore vus se refont dans celle-ci, sans arrêt ni saut.</summary>
+        internal void Follow(RemoteCar old, int step, StreetMap street)
+        {
+            IsMine = true;
+            lastStep = old.lastStep;
+            nextStepAt = old.nextStepAt;
+            toldWheel = old.toldWheel;
+            waiting.AddRange(old.waiting.FindAll(later => later.Number > step));
+            unsent.AddRange(old.unsent.FindAll(later => later.Number > step));
+            Roads roads = Roads.Of(street.CommuneId);
+            foreach (Step later in waiting) Replay(later, roads);
+            foreach (Step later in unsent) Replay(later, roads);
+        }
+
+        void Replay(Step later, Roads roads)
+        {
+            before = mine;
+            Drive.Advance(ref mine, later.Input, Model, roads, false);
+        }
+
         internal void SetDriver(bool isMe)
         {
             if (IsMine == isMe) return;
@@ -111,8 +132,8 @@ namespace SimsBabi.Core.Online
                 if (waiting.Count >= MaxWaitingSteps) return null;
                 before = mine;
                 shock = Math.Max(shock, Drive.Advance(ref mine, input, Model, roads, Drive.IsBlockedBy(mine, Model, people)));
-                // Au bord du plan, on attend que le serveur ouvre la rue suivante.
-                if (!WoroWoro.Hold(ref mine, before, Model, roads) && roads.ExitAt(mine.X, mine.Y) != null) mine.Speed = 0f;
+                // Passé le bord du plan, on roule encore un peu sur la route d'en face, le temps que le serveur ouvre la rue suivante (voir Follow).
+                if (!WoroWoro.Hold(ref mine, before, Model, roads) && roads.ExitAt(mine.X, mine.Y) is RoadExit exit && StreetMap.Distance(exit.Place, mine.Place) > MaxBeyond) mine.Speed = 0f;
                 unsent.Add(new Step { Number = ++lastStep, Input = input });
             }
             if (unsent.Count < StepsPerPacket) return null;

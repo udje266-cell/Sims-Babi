@@ -41,7 +41,7 @@ namespace SimsBabi.Server.Tests
             while (queue.Count > 0)
                 foreach (string next in Walkable(queue.Dequeue()))
                     if (seen.Add(next)) queue.Enqueue(next);
-            Assert.That(seen, Is.EquivalentTo(Communes));
+            Assert.That(seen, Is.SupersetOf(Communes));
         }
 
         /// <summary>Marche jusqu'à la sortie et la passe.</summary>
@@ -91,9 +91,11 @@ namespace SimsBabi.Server.Tests
             aya.Player.Walk = Walk.Standing(turning.Post, new DateTimeOffset(now).ToUnixTimeMilliseconds());
             Do(aya, ActionKind.TurnInto, turning.Area.Id, 1);
             Assert.That(aya.Player.District.Commune.Id, Is.EqualTo(turning.Area.Id));
-            WalkOutTo(aya, "yopougon", 2f);
+            // On en repart par n'importe laquelle de ses rues, sans rien toucher, et l'on arrive juste en face.
+            string next = Walkable(turning.Area.Id).First();
+            WalkOutTo(aya, next, 2f);
             aya.Player.Walk.At(0, out MapPoint place, out _);
-            Assert.That(StreetMap.Distance(place, turning.Post), Is.LessThan(8f));
+            Assert.That(Roads.Of(next).Exits.Where(exit => exit.To == turning.Area.Id).Min(exit => StreetMap.Distance(place, exit.Place)), Is.LessThan(8f));
         }
     }
 }

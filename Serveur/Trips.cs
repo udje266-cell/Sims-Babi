@@ -107,6 +107,7 @@ namespace SimsBabi.Server
                 case ActionKind.FastTravel: FastTravel(player, action.Text, action.Value == 1); return true;
                 case ActionKind.GoToArea: GoToArea(player, action.Text, action.Value); return true;
                 case ActionKind.TurnInto: TurnInto(player, action.Text, action.Value); return true;
+                case ActionKind.HeadTo: HeadTo(player, action.Text, action.Value); return true;
                 case ActionKind.StartLine: StartLine(player, action.Text); return true;
                 case ActionKind.OrderMeal: OrderMeal(player, action.Text, action.Value == 1); return true;
                 default: return false;
@@ -515,7 +516,7 @@ namespace SimsBabi.Server
                 car.Pilot = PilotTo(car.State.Place, here, trip.Drop, car.Model);
                 return;
             }
-            string next = trip != null ? Roads.Between(here, trip.To)[0] : null;
+            string next = trip != null ? Roads.Way(here, trip.To)[0] : null;
             RoadExit way = roads.ExitTo(next, car.State.Place);
             car.Pilot = new Pilot(roads.KeepRight(roads.RouteOut(car.State.Place, way), car.Model, true));
         }
@@ -758,7 +759,7 @@ namespace SimsBabi.Server
         void Finish(Trip trip, bool isCutShort = false)
         {
             // Un chauffeur qui traîne exprès ne retient pas son client : passé ce délai, on descend sans payer.
-            if (isCutShort && trip.Driver != null && Now - trip.StartedAt > TooLongFactor * SlowRideMilliseconds * Roads.Between(trip.From, trip.To).Count)
+            if (isCutShort && trip.Driver != null && Now - trip.StartedAt > TooLongFactor * SlowRideMilliseconds * Roads.Way(trip.From, trip.To).Count)
             {
                 End(trip, "Trajet trop long : tu ne paies pas.", "Trajet trop long : le client est parti sans payer.");
                 return;
@@ -842,7 +843,7 @@ namespace SimsBabi.Server
                 driver.Notify($"{outcome} : +{gain} F.");
                 return;
             }
-            int stars = Math.Max(1, 5 - Math.Min(2, trip.Shocks) - Math.Min(1, trip.Fines) - (isLate || !trip.IsDelivery && Now - trip.StartedAt > SlowRideMilliseconds * Roads.Between(trip.From, trip.To).Count ? 1 : 0));
+            int stars = Math.Max(1, 5 - Math.Min(2, trip.Shocks) - Math.Min(1, trip.Fines) - (isLate || !trip.IsDelivery && Now - trip.StartedAt > SlowRideMilliseconds * Roads.Way(trip.From, trip.To).Count ? 1 : 0));
             int tip = stars == 5 && dice.Next(3) == 0 ? Fares.Tips[1] : 0;
             if (tip > 0) world.EarnRide(tip, trip.WithWave, "Pourboire");
             AddTakings(driver, gain + tip);

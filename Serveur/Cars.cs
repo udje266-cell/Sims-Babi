@@ -428,7 +428,10 @@ namespace SimsBabi.Server
                 RoadExit exit = roads.ExitAt(car.State.X, car.State.Y);
                 if (exit == null) continue;
                 Cross(car, exit);
-                return;
+                // Les gestes suivants du même envoi comptent dans la rue où l'on arrive.
+                if (car.Driver != player || car.Instance == null) return;
+                roads = Roads.Of(car.District.Commune.Id);
+                people = PeopleIn(car.Instance);
             }
             // Le téléphone a pris du retard ou de l'avance : on recale l'heure des pas.
             if (Math.Abs(now - car.Time) > SilentMilliseconds) car.Time = now;
@@ -493,11 +496,14 @@ namespace SimsBabi.Server
             PayToll(car, car.District.Commune.Id, exit.To);
             ReachExit(car);
             car.State.Speed = Math.Min(car.State.Speed, SpeedingSpeed);
-            MoveCar(car, exit.To, Roads.Pass(Roads.Of(car.District.Commune.Id), exit, car.State, car.Model));
+            Roads roads = Roads.Of(car.District.Commune.Id);
+            bool isNext = roads.PassageOf(exit) != null && Area.ParentId(exit.To) == Area.ParentId(roads.PlaceId);
+            MoveCar(car, exit.To, Roads.Pass(roads, exit, car.State, car.Model), BlockFor(car.Driver, exit.To), null, isNext);
         }
 
         /// <param name="into">L'exemplaire de la rue où l'on est attendu ; sinon le plus indiqué.</param>
-        void MoveCar(Car car, string to, CarState arrived, int block = 1, Instance into = null)
+        /// <param name="isQuiet">D'un quartier à l'autre : la barre du haut dit déjà où l'on est.</param>
+        void MoveCar(Car car, string to, CarState arrived, int block = 1, Instance into = null, bool isQuiet = false)
         {
             Instance left = car.Instance;
             string from = car.District.Commune.Id;
@@ -535,7 +541,7 @@ namespace SimsBabi.Server
             {
                 Broadcast(rider, Here(rider));
                 SendPlace(rider);
-                if (into == null) rider.Notify(car.District.Area != null ? $"Te voilà ici : {car.District.NameOf(car.Instance)}." : $"Bienvenue à {car.District.Commune.Name}.");
+                if (into == null && !isQuiet) rider.Notify(car.District.Area != null ? $"Te voilà ici : {car.District.NameOf(car.Instance)}." : $"Bienvenue à {car.District.Commune.Name}.");
             }
         }
 

@@ -10,8 +10,15 @@ namespace SimsBabi.Game
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class MapGraphic : MaskableGraphic, IPointerClickHandler
     {
-        static readonly Color Border = new Color(1f, 1f, 1f, 0.95f);
-        static readonly Color Road = new Color(1f, 0.97f, 0.85f, 0.75f);
+        public Color Border = new Color(1f, 1f, 1f, 0.95f);
+        public Color Road = new Color(1f, 0.97f, 0.85f, 0.75f);
+
+        /// <summary>Épaisseur des contours et des routes.</summary>
+        public float BorderWidth = 2.2f, RoadWidth = 1.6f;
+
+        /// <summary>Le trajet choisi, de commune en commune, ou null.</summary>
+        public MapPoint[] Trail;
+        public Color TrailColor;
 
         CityMap map;
         Func<string, Color> colorOf;
@@ -56,10 +63,11 @@ namespace SimsBabi.Game
                         mesh.AddTriangle(first + polygon.Triangles[i], first + polygon.Triangles[i + 1], first + polygon.Triangles[i + 2]);
                 }
             }
-            foreach (MapPoint[] road in map.Roads) AddLine(mesh, road, road.Length, false, 1.6f, Road);
+            foreach (MapPoint[] road in map.Roads) AddLine(mesh, road, road.Length, false, RoadWidth, Road);
             foreach (MapArea area in map.Areas)
                 foreach (MapPolygon polygon in area.Polygons)
-                    AddLine(mesh, polygon.Points, polygon.OutlineCount, true, 2.2f, Border);
+                    AddLine(mesh, polygon.Points, polygon.OutlineCount, true, BorderWidth, Border);
+            if (Trail != null) AddLine(mesh, Trail, Trail.Length, false, 9f, TrailColor);
         }
 
         void AddLine(VertexHelper mesh, MapPoint[] points, int count, bool closed, float width, Color tint)

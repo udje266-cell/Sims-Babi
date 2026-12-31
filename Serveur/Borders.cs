@@ -36,7 +36,7 @@ namespace SimsBabi.Server
                 if (exit == null || player.Instance != null && player.Walk.At(now + ahead, out _, out _)) continue;
                 player.Leaving = null;
                 if (player.Instance == null || player.Car != null || player.Escort != null || !player.IsConnected || StreetMap.Distance(PlaceOf(player.Walk), exit.Place) > exit.Width) continue;
-                if (player.IsChased) player.Notify("La police te suit : tu ne peux pas quitter la commune à pied.");
+                if (player.IsChased) player.Notify("La police te suit : tu ne peux pas quitter la rue à pied.");
                 else CrossOnFoot(player, exit);
             }
         }
@@ -58,12 +58,12 @@ namespace SimsBabi.Server
             }
             else if (Turnings.To(Abidjan.City, exit.To, from) is { } turning) spot = Beside(street, turning);
             MapPoint goal = player.LeavingTo;
-            District district = DistrictOf(exit.To);
+            District district = DistrictOf(exit.To, BlockFor(player, exit.To));
             Leave(player);
             Enter(player, district, district.Choose(player.Account), spot);
             SendPlace(player);
             SendTrip(player);
-            player.Notify(passage != null ? $"Bienvenue à {district.Commune.Name}." : $"Te revoilà à {district.Commune.Name}.");
+            if (passage == null || Area.ParentId(exit.To) != Area.ParentId(from)) player.Notify(passage != null ? $"Bienvenue à {district.Commune.Name}." : $"Te revoilà à {district.Commune.Name}.");
             // Il visait plus loin que la limite : il continue sur sa lancée.
             if (passage == null || spot == null) return;
             Move(player, passage.Into(goal));

@@ -412,7 +412,7 @@ namespace SimsBabi.Game
             string here = client.StreetCommuneId;
             if (communeId == here) return true;
             if (client.MyCar == null) return false;
-            var way = Roads.Between(here, communeId);
+            var way = Roads.Way(here, communeId);
             RoadExit exit = way.Count > 0 ? Roads.Of(here).ExitTo(way[0], client.MyCar.At(client.Now).Place) : null;
             if (exit != null) place = exit.Place;
             return exit != null;

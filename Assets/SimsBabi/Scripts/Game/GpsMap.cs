@@ -3,31 +3,49 @@ using System.Collections.Generic;
 using SimsBabi.Core;
 using SimsBabi.Core.Online;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 using Spot = SimsBabi.Core.Online.Spot;
 
 namespace SimsBabi.Game
 {
-    /// <summary>La carte entière d'une commune, en plein écran : on la glisse, on la grossit, et l'on touche un lieu pour y aller.</summary>
+    /// <summary>
+    /// La carte en plein écran. Elle s'ouvre sur toute la ville ; en grossissant, on voit une commune, ses rues et ses lieux.
+    /// On la glisse, et l'on touche un lieu pour y aller.
+    /// </summary>
     sealed class GpsMap
     {
         static readonly Color Back = Color.white;
         static readonly float[] Zooms = { 1f, 1.7f, 2.6f };
+        static readonly Color Lagoon = new Color(0.6f, 0.79f, 0.9f), Coast = new Color(0.98f, 0.97f, 0.94f), Highway = new Color(0.95f, 0.72f, 0.3f), Ink = new Color(0.12f, 0.15f, 0.2f);
+        static readonly Color Around = new Color(0.8f, 0.83f, 0.8f), Mine = new Color(0.62f, 0.8f, 0.98f), Goal = new Color(1f, 0.83f, 0.55f), Trail = new Color(0.98f, 0.45f, 0.1f, 0.95f);
+
+        /// <summary>Des verts et des sables proches : deux communes voisines se distinguent sans bariolage.</summary>
+        static readonly Color[] Lands = { new Color(0.86f, 0.9f, 0.78f), new Color(0.92f, 0.88f, 0.76f), new Color(0.8f, 0.88f, 0.8f), new Color(0.94f, 0.91f, 0.84f) };
+
+        /// <summary>Le niveau de toute la ville, avant ceux d'une commune.</summary>
+        const int WholeCity = -1;
+
+        /// <summary>Écart des doigts qui fait passer au niveau suivant.</summary>
+        const float PinchStep = 1.3f;
         const float Side = 420f, Header = 104f, Footer = 60f, Border = 64f, Row = 100f, CarSize = 46f, GoalSize = 46f, ReachUnits = 46f;
 
         readonly RectTransform parent;
         readonly OnlineClient client;
         readonly Gps gps;
         readonly AreaMenu areas;
-        RectTransform root, frame, content, side, car, goal;
+        RectTransform root, frame, content, side, car, goal, legend;
         StreetPlan plan;
+        CityMap cityMap;
+        Text title;
         Spot home;
         MapPoint[] shownPath;
         MapPoint lastCar;
         Vector2 view;
-        string commune = "", shownText = "";
+        string commune = "", shown = "", shownText = "";
         int zoom;
+        float pinch;
         bool isElsewhere, wasOnFoot;
 
         public GpsMap(RectTransform parent, OnlineClient client, Gps gps, AreaMenu areas)
@@ -39,6 +57,9 @@ namespace SimsBabi.Game
         }
 
         public bool IsOpen => root != null;
+
+        /// <summary>Vrai quand la rue montrée est celle où l'on est.</summary>
+        bool IsHere => shown == commune;
         bool IsOnFoot => client.MyCar == null;
 
         bool CanChoose => client.Trip == null;
@@ -52,16 +73,18 @@ namespace SimsBabi.Game
             Close();
             home = homeSpot;
             wasOnFoot = IsOnFoot;
-            commune = client.StreetCommuneId;
+            shown = commune = client.StreetCommuneId;
             lastCar = gps.Where().Place;
             isElsewhere = gps.Chosen.Length > 0 && gps.Chosen != commune;
-            zoom = 0;
+            zoom = WholeCity;
+            pinch = 0f;
             root = MapScreen.Cover(parent, "Carte", out RectTransform page);
             root.GetComponent<Image>().color = Back;
-            Ui.Label(page, new Rect(32f, 6f, 420f, Ui.Touch), client.World.City.FindPlace(commune).Name, Ui.Title);
+            title = Ui.Label(page, new Rect(32f, 6f, 470f, Ui.Touch), "", Ui.Title);
             view = new Vector2(Ui.Width - Side - 72f, Ui.Height - Header - Footer);
             frame = Ui.Place(Ui.Rect(page, "Cadre"), new Rect(24f, Header, view.x, view.y));
-            Legend(page);
+            legend = Ui.Rect(page, "Légende");
+            Ui.Place(legend, new Rect(0f, Ui.Height - Footer, view.x + 40f, Footer));
             Ui.Button(page, new Rect(24f + view.x - 2f * Ui.Touch - 12f, 6f, Ui.Touch, Ui.Touch), "−", Ui.Card, () => Zoom(-1), Ui.Heading);
             Ui.Button(page, new Rect(24f + view.x - Ui.Touch, 6f, Ui.Touch, Ui.Touch), "+", Ui.Card, () => Zoom(1), Ui.Heading);
             // Marcher jusqu'à l'autre bout de la ville prend du temps : on peut toujours payer pour y être tout de suite.
@@ -84,14 +107,20 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Les couleurs des bâtiments.</summary>
-        void Legend(RectTransform page)
+        void Legend()
         {
+            Ui.Clear(legend);
             float x = 32f;
             void Add(string name, Color tint)
             {
-                Ui.Box(page, new Rect(x, Ui.Height - Footer + 19f, 24f, 24f), tint).pixelsPerUnitMultiplier = 6f;
-                Ui.Label(page, new Rect(x + 34f, Ui.Height - Footer + 8f, 210f, 46f), name, Ui.Small, Ui.Muted);
+                Ui.Box(legend, new Rect(x, 19f, 24f, 24f), tint).pixelsPerUnitMultiplier = 6f;
+                Ui.Label(legend, new Rect(x + 34f, 8f, 210f, 46f), name, Ui.Small, Ui.Muted);
                 x += 34f + name.Length * 14.5f + 26f;
+            }
+            if (zoom == WholeCity)
+            {
+                Ui.Label(legend, new Rect(32f, 8f, 1400f, 46f), "Touche une commune pour voir ses rues. Carte © les contributeurs d'OpenStreetMap", Ui.Small, Ui.Muted);
+                return;
             }
             Add("Maisons", PlanGraphic.Homes);
             Add("Immeubles", PlanGraphic.Blocks);
@@ -102,34 +131,173 @@ namespace SimsBabi.Game
 
         void Zoom(int step)
         {
-            int next = Mathf.Clamp(zoom + step, 0, Zooms.Length - 1);
+            // D'un quartier, on recule d'abord sur sa commune, puis sur la ville.
+            if (step < 0 && zoom == 0 && Area.IsArea(shown))
+            {
+                Show(Area.ParentId(shown));
+                return;
+            }
+            int next = Mathf.Clamp(zoom + step, WholeCity, Zooms.Length - 1);
             if (next == zoom) return;
+            // De la ville, on grossit sur l'endroit où l'on est.
+            if (zoom == WholeCity) shown = commune;
             zoom = next;
             DrawMap();
+            DrawSide();
+        }
+
+        /// <summary>Les rues d'une commune, même si l'on n'y est pas.</summary>
+        void Show(string communeId)
+        {
+            shown = communeId;
+            zoom = 0;
+            isElsewhere = false;
+            DrawMap();
+            DrawSide();
+        }
+
+        /// <summary>Deux doigts qui s'écartent ou se rapprochent : un niveau à la fois.</summary>
+        void Pinch()
+        {
+            Touchscreen screen = Touchscreen.current;
+            Vector2 first = default;
+            int count = 0;
+            float spread = 0f;
+            if (screen != null)
+                foreach (var touch in screen.touches)
+                {
+                    if (!touch.press.isPressed) continue;
+                    Vector2 at = touch.position.ReadValue();
+                    if (count++ == 0) first = at;
+                    else if (count == 2) spread = (at - first).magnitude;
+                }
+            if (count != 2 || spread < 1f)
+            {
+                pinch = 0f;
+                return;
+            }
+            if (pinch == 0f) pinch = spread;
+            else if (spread > pinch * PinchStep || spread < pinch / PinchStep)
+            {
+                int step = spread > pinch ? 1 : -1;
+                pinch = spread;
+                Zoom(step);
+            }
+        }
+
+        /// <summary>Toute la ville : la lagune, les communes, les grands axes, et où l'on est.</summary>
+        void DrawCity()
+        {
+            title.text = client.World.City.Name;
+            Ui.Box(frame, new Rect(Vector2.zero, view), Lagoon);
+            cityMap ??= CityMap.Parse(Resources.Load<TextAsset>(client.World.City.Id + "_carte").text);
+            RectTransform area = Ui.Place(Ui.Rect(frame, "Ville"), new Rect(24f, 16f, view.x - 48f, view.y - 32f));
+            MapGraphic graphic = area.gameObject.AddComponent<MapGraphic>();
+            graphic.Border = Coast;
+            graphic.Road = Highway;
+            graphic.BorderWidth = 4f;
+            graphic.RoadWidth = 5f;
+            string here = Area.ParentId(commune), to = gps.Chosen.Length > 0 ? Area.ParentId(gps.Chosen) : "";
+            graphic.Initialize(cityMap, id => client.World.City.Find(id) == null ? Around : id == here ? Mine : id == to ? Goal : Lands[Mathf.Abs(IndexOf(id)) % Lands.Length], touched =>
+            {
+                if (client.World.City.Find(touched.CommuneId) != null) Show(touched.CommuneId);
+            });
+            if (to.Length > 0 && to != here)
+            {
+                var stops = new List<MapPoint> { CenterOf(here) };
+                foreach (string stop in Roads.Between(here, to)) stops.Add(CenterOf(stop));
+                graphic.Trail = stops.ToArray();
+                graphic.TrailColor = Trail;
+            }
+            string mine = client.World.HasHome && client.World.Commune != null ? Area.ParentId(client.World.Commune.Id) : "";
+            var placed = new List<Rect>();
+            foreach (Commune each in client.World.City.Communes)
+            {
+                Vector2 center = graphic.ToLocal(each.X, each.Y) - graphic.rectTransform.rect.center;
+                // Les signes d'abord, juste au-dessus du nom.
+                float pin = -((each.Id == here ? 1 : 0) + (each.Id == mine ? 1 : 0) + (each.Id == to ? 1 : 0) - 1) * 27f;
+                void Pin(string icon, Color tint)
+                {
+                    Vector2 at = center + new Vector2(pin, 42f);
+                    pin += 54f;
+                    Image dot = Centered(area, at, new Vector2(50f, 50f), tint, "_rond");
+                    dot.raycastTarget = false;
+                    Ui.Icon(dot.transform, new Rect(10f, 10f, 30f, 30f), icon, Ui.On(tint));
+                    placed.Add(new Rect(at.x - 25f, at.y - 25f, 50f, 50f));
+                }
+                if (each.Id == here) Pin(IsOnFoot ? "humeur" : "voiture", Ui.Accent);
+                if (each.Id == mine) Pin("maison", Ui.GoldEdge);
+                if (each.Id == to) Pin("drapeau", Ui.Red);
+            }
+            foreach (Commune each in client.World.City.Communes)
+            {
+                Vector2? spot = MapScreen.FreeSpot(graphic.ToLocal(each.X, each.Y) - graphic.rectTransform.rect.center, each.Name.Length * 15f, placed);
+                if (spot == null) continue;
+                Image label = Centered(area, spot.Value, new Vector2(240f, 40f), Color.clear, null);
+                label.raycastTarget = false;
+                Text name = Ui.Label(label.transform, new Rect(0f, 0f, 240f, 40f), each.Name, Ui.Small, Ink, TextAnchor.MiddleCenter);
+                name.raycastTarget = false;
+                var halo = name.gameObject.AddComponent<Outline>();
+                halo.effectColor = new Color(1f, 1f, 1f, 0.9f);
+                halo.effectDistance = new Vector2(2f, -2f);
+            }
+        }
+
+        static Image Centered(RectTransform area, Vector2 at, Vector2 size, Color tint, string sprite)
+        {
+            RectTransform rect = Ui.Rect(area, "Repère");
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one * 0.5f;
+            rect.sizeDelta = size;
+            rect.anchoredPosition = at;
+            return sprite == null ? Ui.Box(rect, new Rect(Vector2.zero, size), tint) : Ui.Box(rect, new Rect(Vector2.zero, size), tint, sprite);
+        }
+
+        int IndexOf(string communeId)
+        {
+            IReadOnlyList<Commune> all = client.World.City.Communes;
+            for (int i = 0; i < all.Count; i++)
+                if (all[i].Id == communeId) return i;
+            return 0;
+        }
+
+        MapPoint CenterOf(string communeId)
+        {
+            Commune place = client.World.City.Find(communeId);
+            return new MapPoint(place.X, place.Y);
         }
 
         void DrawMap()
         {
             Ui.Clear(frame);
+            Legend();
+            plan = null;
+            car = goal = null;
+            shownPath = null;
+            if (zoom == WholeCity)
+            {
+                DrawCity();
+                return;
+            }
+            title.text = client.World.City.FindPlace(shown).Name;
             Vector2 size = view * Zooms[zoom];
             Ui.Box(frame, new Rect(Vector2.zero, view), StreetPlan.Land);
             content = Ui.Scroll(frame, new Rect(Vector2.zero, view), size);
             var scroll = content.parent.GetComponent<ScrollRect>();
             scroll.horizontal = scroll.vertical = true;
             scroll.movementType = ScrollRect.MovementType.Clamped;
-            plan = new StreetPlan(content, size, StreetMap.Of(commune), Border, Touch);
+            plan = new StreetPlan(content, size, StreetMap.Of(shown), Border, Touch);
             float spot = zoom == 0 ? 32f : 40f;
-            plan.AddExits(Roads.Of(commune).Exits, id => client.World.City.FindPlace(id).Name);
+            plan.AddExits(Roads.Of(shown).Exits, id => client.World.City.FindPlace(id).Name);
             // Ma maison d'abord : son nom a toujours la place.
-            if (home != null) plan.AddSpots(new[] { home }, spot + 8f, true);
-            plan.AddSpots(Spots.Of(commune), spot, true);
+            if (home != null && IsHere) plan.AddSpots(new[] { home }, spot + 8f, true);
+            plan.AddSpots(Spots.Of(shown), spot, true);
             goal = plan.AddDot(GoalSize, Ui.GoldEdge, "drapeau");
             goal.gameObject.SetActive(false);
             car = plan.AddCar(CarSize);
-            shownPath = null;
+            car.gameObject.SetActive(IsHere);
             if (zoom == 0) return;
             // Grossie, la carte s'ouvre sur la voiture.
-            Vector2 at = plan.FromTop(lastCar, size);
+            Vector2 at = IsHere ? plan.FromTop(lastCar, size) : size / 2f;
             content.anchoredPosition = new Vector2(-Mathf.Clamp(at.x - view.x / 2f, 0f, size.x - view.x), Mathf.Clamp(at.y - view.y / 2f, 0f, size.y - view.y));
         }
 
@@ -143,12 +311,14 @@ namespace SimsBabi.Game
                 return;
             }
             lastCar = state.Place;
+            if (TextNow() != shownText) DrawSide();
+            Pinch();
+            if (plan == null || !IsHere) return;
             plan.MoveCar(car, state);
             if (goal.gameObject.activeSelf != hasGoal) goal.gameObject.SetActive(hasGoal);
             if (hasGoal) plan.Move(goal, place);
             if (path != shownPath) plan.ShowPath(shownPath = path);
             plan.TrimPath(state.Place);
-            if (TextNow() != shownText) DrawSide();
         }
 
         /// <summary>Ce que dit le haut de la fiche, sans les mètres : elle ne se redessine pas à chaque seconde.</summary>
@@ -173,7 +343,7 @@ namespace SimsBabi.Game
             if (!IsLocal)
             {
                 float half = (Side - 10f) / 2f;
-                Ui.Tab(side, new Rect(0f, y, half, Ui.Touch), "Ici", !isElsewhere, () => Turn(false));
+                Ui.Tab(side, new Rect(0f, y, half, Ui.Touch), IsHere ? "Ici" : "Lieux", !isElsewhere, () => Turn(false));
                 Ui.Tab(side, new Rect(half + 10f, y, half, Ui.Touch), "Ailleurs", isElsewhere, () => Turn(true));
                 y += Ui.Touch + 12f;
             }
@@ -203,8 +373,8 @@ namespace SimsBabi.Game
             }
             else
             {
-                if (home != null) spots.Add(home);
-                spots.AddRange(Spots.Of(commune));
+                if (home != null && IsHere) spots.Add(home);
+                spots.AddRange(Spots.Of(shown));
             }
             bool hasChoice = gps.Chosen.Length > 0;
             int count = spots.Count + communes.Count + (hasChoice ? 1 : 0) + (client.IsDriving ? 1 : 0), index = 0;
@@ -223,7 +393,7 @@ namespace SimsBabi.Game
             // Le GPS mène au panneau du quartier, et l'on y tourne sans s'arrêter.
             if (client.IsDriving) Add("Quartiers et cités", "", "maison", Ui.GoldEdge, false, areas.Open);
             foreach (Spot spot in spots)
-                Add(spot.Name, $"{Mathf.RoundToInt(StreetMap.Distance(lastCar, spot.Front))} m", StreetPlan.IconOf(spot.Kind), StreetPlan.ColorOf(spot.Kind), IsChosen(spot), () => Choose(commune, spot));
+                Add(spot.Name, IsHere ? $"{Mathf.RoundToInt(StreetMap.Distance(lastCar, spot.Front))} m" : "", StreetPlan.IconOf(spot.Kind), StreetPlan.ColorOf(spot.Kind), IsChosen(spot), () => Choose(shown, spot));
             foreach (Commune other in communes)
             {
                 bool isMine = other == client.World.Commune;
@@ -232,11 +402,13 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Ma maison est recréée à chaque ouverture : on compare aussi le nom et la place.</summary>
-        bool IsChosen(Spot spot) => gps.ChosenSpot != null && gps.Chosen == commune && gps.ChosenSpot.Name == spot.Name && StreetMap.Distance(gps.ChosenSpot.Mark, spot.Mark) < 0.1f;
+        bool IsChosen(Spot spot) => gps.ChosenSpot != null && gps.Chosen == shown && gps.ChosenSpot.Name == spot.Name && StreetMap.Distance(gps.ChosenSpot.Mark, spot.Mark) < 0.1f;
 
         void Choose(string communeId, Spot spot)
         {
             gps.Choose(communeId, spot);
+            // Le drapeau et le chemin changent aussi sur la ville.
+            if (zoom == WholeCity) DrawMap();
             DrawSide();
         }
 
@@ -245,7 +417,7 @@ namespace SimsBabi.Game
         /// <summary>Le lieu ou la sortie la plus proche du doigt, sinon l'endroit même.</summary>
         void Touch(MapPoint point)
         {
-            if (!CanChoose) return;
+            if (!CanChoose || IsLocal && !IsHere) return;
             float nearest = plan.ToMeters(ReachUnits);
             Spot found = null;
             RoadExit way = null;
@@ -256,10 +428,10 @@ namespace SimsBabi.Game
                 nearest = distance;
                 found = spot;
             }
-            if (home != null) Try(home);
-            foreach (Spot spot in Spots.Of(commune)) Try(spot);
+            if (home != null && IsHere) Try(home);
+            foreach (Spot spot in Spots.Of(shown)) Try(spot);
             if (!IsLocal)
-                foreach (RoadExit exit in Roads.Of(commune).Exits)
+                foreach (RoadExit exit in Roads.Of(shown).Exits)
                 {
                     float distance = StreetMap.Distance(exit.Place, point);
                     if (distance >= nearest) continue;
@@ -270,7 +442,7 @@ namespace SimsBabi.Game
             if (way == null && found == null)
             {
                 isElsewhere = false;
-                Choose(commune, new Spot { Kind = SpotKind.Home, Name = PointName, Mark = point, Front = point });
+                Choose(shown, new Spot { Kind = SpotKind.Home, Name = PointName, Mark = point, Front = point });
             }
             else if (way != null)
             {
@@ -280,7 +452,7 @@ namespace SimsBabi.Game
             else if (found != null)
             {
                 isElsewhere = false;
-                Choose(commune, found);
+                Choose(shown, found);
             }
         }
     }

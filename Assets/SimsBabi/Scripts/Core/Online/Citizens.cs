@@ -29,7 +29,11 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Sa promenade dans la rue, ou null s'il reste chez lui.</summary>
         public Passer Walk;
+        /// <summary>Sa maison, ou null s'il n'habite pas cette rue : on lui parle, mais on n'entre pas chez lui.</summary>
         public Dwelling Home;
+
+        /// <summary>Où il se tient, debout ou assis, s'il ne marche pas dans la rue ; sinon null.</summary>
+        public MapPoint? Post;
 
         /// <summary>Vrai s'il est en promenade à cette heure.</summary>
         public bool IsOut(Commune commune, float hour) => Walk != null && commune != null && Walk.Rank < Passers.ShareAt(commune, hour);
@@ -87,7 +91,21 @@ namespace SimsBabi.Core.Online
             "J'ai gagné au awalé contre mon oncle, il ne me parle plus.", "Il paraît que le maquis du coin a une nouvelle sauce.", "J'ai marché jusqu'à la commune d'à côté, ça fait du bien."
         };
 
-        static readonly ConcurrentDictionary<string, List<Dwelling>> Known = new ConcurrentDictionary<string, List<Dwelling>>();
+        /// <summary>Les maisons d'une rue, et tous ceux que l'on y croise.</summary>
+        sealed class Street
+        {
+            public readonly List<Dwelling> Dwellings = new List<Dwelling>();
+            public readonly Dictionary<string, Citizen> ById = new Dictionary<string, Citizen>();
+            public readonly Dictionary<Passer, Citizen> ByWalk = new Dictionary<Passer, Citizen>();
+
+            public void Add(Citizen citizen)
+            {
+                ById[citizen.Person.Id] = citizen;
+                if (citizen.Walk != null) ByWalk[citizen.Walk] = citizen;
+            }
+        }
+
+        static readonly ConcurrentDictionary<string, Street> Known = new ConcurrentDictionary<string, Street>();
         static readonly ConcurrentDictionary<string, Neighbour> People = new ConcurrentDictionary<string, Neighbour>();
 
         public static bool Is(string id) => id != null && id.StartsWith(Prefix, StringComparison.Ordinal);
@@ -125,25 +143,36 @@ namespace SimsBabi.Core.Online
         }
 
         /// <summary>Les maisons ordinaires de cette rue. Vide dans un magasin ou en prison.</summary>
-        public static IReadOnlyList<Dwelling> Of(string streetId) => Known.GetOrAdd(streetId, Find);
+        public static IReadOnlyList<Dwelling> Of(string streetId) => At(streetId).Dwellings;
+
+        static Street At(string streetId) => Known.GetOrAdd(streetId, Find);
 
         /// <summary>L'habitant de cette rue qui porte cet identifiant, ou null.</summary>
-        public static Citizen Find(string streetId, string id)
+        public static Citizen Find(string streetId, string id) => id != null && At(streetId).ById.TryGetValue(id, out Citizen citizen) ? citizen : null;
+
+        /// <summary>Le tirage de quelqu'un posé dans le décor : toujours le même au même endroit, et du bon sexe.</summary>
+        public static int SeedAt(string streetId, StreetProp prop)
         {
-            foreach (Dwelling dwelling in Of(streetId))
-                foreach (Citizen citizen in dwelling.People)
-                    if (citizen.Person.Id == id) return citizen;
-            return null;
+            uint hash = 17;
+            foreach (char letter in streetId) hash = hash * 31 + letter;
+            hash = hash * 31 + (uint)Tenths(prop.X);
+            hash = hash * 31 + (uint)Tenths(prop.Y);
+            // Bien mélangé : deux voisins de banc n'ont pas le même nom.
+            hash = (hash ^ (hash >> 15)) * 2246822519u;
+            hash ^= hash >> 13;
+            return (int)(hash & 0x7FFFFFFE) + (StreetModels.IsWoman(prop.Model) ? 0 : 1);
         }
 
+        /// <summary>
+        /// Au décimètre. Le téléphone et le serveur n'arrondissent pas pareil 31,85 : le seuil est décalé, loin des places du plan.
+        /// </summary>
+        static int Tenths(float meters) => (int)Math.Floor((double)meters * 10.0 + 0.35);
+
+        /// <summary>L'habitant posé là dans le décor.</summary>
+        public static Neighbour Of(string streetId, StreetProp prop) => Person(Prefix + SeedAt(streetId, prop));
+
         /// <summary>Celui qui se promène sur ce chemin.</summary>
-        public static Citizen Of(string streetId, Passer walk)
-        {
-            foreach (Dwelling dwelling in Of(streetId))
-                foreach (Citizen citizen in dwelling.People)
-                    if (citizen.Walk == walk) return citizen;
-            return null;
-        }
+        public static Citizen Of(string streetId, Passer walk) => At(streetId).ByWalk.TryGetValue(walk, out Citizen citizen) ? citizen : null;
 
         /// <summary>La maison libre de cette parcelle, ou null.</summary>
         public static Dwelling VacantAt(string streetId, int plot)
@@ -157,7 +186,8 @@ namespace SimsBabi.Core.Online
         public static bool CanTalk(Commune commune, Citizen citizen, long now, float hour, MapPoint player)
         {
             const long leeway = 120000, step = 3000;
-            if (StreetMap.Distance(player, citizen.Home.Door) <= DoorMeters) return hour >= OpensAt && hour < ClosesAt;
+            if (citizen.Post is MapPoint post && StreetMap.Distance(player, post) <= TalkMeters) return true;
+            if (citizen.Home != null && StreetMap.Distance(player, citizen.Home.Door) <= DoorMeters) return hour >= OpensAt && hour < ClosesAt;
             if (citizen.Walk == null) return false;
             for (long ago = 0; ago <= leeway; ago += step)
             {
@@ -167,18 +197,41 @@ namespace SimsBabi.Core.Online
             return false;
         }
 
-        static List<Dwelling> Find(string streetId)
+        static Street Find(string streetId)
         {
-            var dwellings = new List<Dwelling>();
+            var found = new Street();
             Commune commune = Abidjan.City.FindPlace(streetId);
-            if (commune == null) return dwellings;
+            Settle(streetId, commune, found.Dwellings);
+            var homes = new List<Dwelling>();
+            foreach (Dwelling dwelling in found.Dwellings)
+            {
+                if (!dwelling.IsVacant) homes.Add(dwelling);
+                foreach (Citizen citizen in dwelling.People) found.Add(citizen);
+            }
+            // Dans une cité, les maisons sont toutes à vendre : ceux qui s'y promènent habitent ailleurs.
+            if (commune != null)
+                foreach (Passer walk in Passers.Of(commune))
+                    if (!found.ByWalk.ContainsKey(walk)) found.Add(new Citizen { Person = Person(Prefix + walk.Seed), Seed = walk.Seed, Walk = walk });
+            // Et tous ceux qui attendent, vendent ou discutent, dans la rue comme dans les magasins.
+            foreach (StreetProp prop in StreetMap.Of(streetId).Props)
+            {
+                if (!StreetModels.IsPerson(prop.Model)) continue;
+                int seed = SeedAt(streetId, prop);
+                found.Add(new Citizen { Person = Person(Prefix + seed), Seed = seed, Post = new MapPoint(prop.X, prop.Y), Home = homes.Count > 0 ? homes[seed / 2 % homes.Count] : null });
+            }
+            return found;
+        }
+
+        static void Settle(string streetId, Commune commune, List<Dwelling> dwellings)
+        {
+            if (commune == null) return;
             StreetMap street = StreetMap.Of(streetId);
             bool isArea = Area.IsArea(streetId);
             Commune parent = Abidjan.City.Find(Area.ParentId(streetId)) ?? commune;
             var types = new List<HousingType>();
             for (int i = 0; i < Housing.Count; i++)
                 if (parent.Offers((HousingType)i) && !Mansions.IsMansion((HousingType)i)) types.Add((HousingType)i);
-            if (types.Count == 0) return dwellings;
+            if (types.Count == 0) return;
             IReadOnlyList<Plot> plots = Plots.Of(street);
             int common = Plots.CommonCount(street);
             // Calcul maison : GetHashCode change d'un appareil à l'autre.
@@ -209,13 +262,12 @@ namespace SimsBabi.Core.Online
                 dwellings.Add(dwelling);
             }
             List<Dwelling> homes = dwellings.FindAll(dwelling => !dwelling.IsVacant);
-            if (homes.Count == 0) return dwellings;
+            if (homes.Count == 0) return;
             // Les passants d'abord, chacun dans une maison différente tant qu'il en reste.
             int next = dice.Next(homes.Count);
             foreach (Passer walk in Passers.Of(commune)) Settle(homes[next++ % homes.Count], walk.Seed, walk);
             foreach (Dwelling home in homes)
                 if (home.People.Count == 0) Settle(home, dice.Next(), null);
-            return dwellings;
         }
 
         static void Settle(Dwelling home, int seed, Passer walk) => home.People.Add(new Citizen { Person = Person(Prefix + seed), Seed = seed, Walk = walk, Home = home });

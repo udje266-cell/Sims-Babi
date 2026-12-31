@@ -532,20 +532,40 @@ namespace SimsBabi.Game
         /// <summary>Ce que font les gens arrêtés dans la rue ; le premier revient plus souvent.</summary>
         static readonly string[] Poses = { "Idle", "Talk", "Arms", "Phone", "Idle", "Talk" };
 
+        /// <summary>Quelqu'un du décor : il ne se promène pas, mais on peut lui parler.</summary>
+        internal sealed class Stander
+        {
+            public Neighbour Person;
+            public GameObject Body;
+            public ClipPlayer Player;
+            public PlayerLook Look;
+            public Quaternion Facing;
+            public string Pose;
+            public bool IsSeated;
+        }
+
+        internal readonly List<Stander> Standers = new List<Stander>();
+
+        /// <summary>Celui à qui le joueur parle, ou null : la discussion l'anime, plus le décor.</summary>
+        internal Stander Busy;
+
         bool AddPerson(StreetProp prop)
         {
-            bool isWoman = prop.Model == "passante" || prop.Model == "vendeuse" || prop.Model == "assise" || prop.Model == "danseuse";
-            if (!isWoman && prop.Model != "passant" && prop.Model != "vendeur" && prop.Model != "assis" && prop.Model != "danseur") return false;
-
-            int seed = Mathf.RoundToInt(prop.X * 7f + prop.Y * 3f);
+            if (!StreetModels.IsPerson(prop.Model)) return false;
+            int seed = Citizens.SeedAt(map.CommuneId, prop);
             var person = new GameObject(prop.Model);
             person.transform.SetParent(ParentAt(prop.X, prop.Y), false);
             person.transform.localPosition = new Vector3(prop.X, 0f, prop.Y);
             // Les personnages regardent vers +Z, les objets vers -Z.
             person.transform.localRotation = Quaternion.Euler(0f, prop.Yaw + 180f, 0f);
-            ClipPlayer player = Look.Create(Look.ForPasser(seed, isWoman), person.transform, shapes, false, PersonDistance);
-            player.Play(prop.Model.StartsWith("danse") ? "Dance" : prop.Model.StartsWith("assis") ? seed % 3 == 0 ? "SitTalk" : "SitIdle" : Poses[Mathf.Abs(seed) % Poses.Length]);
+            PlayerLook look = Look.ForPasser(seed, StreetModels.IsWoman(prop.Model));
+            ClipPlayer player = Look.Create(look, person.transform, shapes, false, PersonDistance);
+            bool isSeated = prop.Model.StartsWith("assis");
+            // La parité donne le sexe : la pose se tire à côté.
+            string pose = prop.Model.StartsWith("danse") ? "Dance" : isSeated ? seed / 2 % 3 == 0 ? "SitTalk" : "SitIdle" : Poses[seed / 2 % Poses.Length];
+            player.Play(pose);
             people.Add(player);
+            Standers.Add(new Stander { Person = Citizens.Of(map.CommuneId, prop), Body = person, Player = player, Look = look, Facing = person.transform.localRotation, Pose = pose, IsSeated = isSeated });
             return true;
         }
 
@@ -579,7 +599,7 @@ namespace SimsBabi.Game
         public void Animate()
         {
             foreach (ClipPlayer person in people)
-                if (person.Body.gameObject.activeInHierarchy) person.Tick(Time.deltaTime);
+                if (person != Busy?.Player && person.Body.gameObject.activeInHierarchy) person.Tick(Time.deltaTime);
         }
 
         public void Tick(Vector3 cameraPosition, Vector3 target)

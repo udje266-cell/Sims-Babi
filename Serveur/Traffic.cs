@@ -28,6 +28,9 @@ namespace SimsBabi.Server
                 if (district.Instances.Count == 0) continue;
                 Roads roads = Roads.Of(district.Commune.Id);
                 RoadExit[] ways = roads.Exits.Where(exit => exit.IsOnRoad).ToArray();
+                // Dans une commune, la circulation garde les grands axes : les petites rues des quartiers restent aux joueurs.
+                RoadExit[] avenues = ways.Where(exit => Abidjan.City.Find(exit.To) != null).ToArray();
+                if (avenues.Select(exit => exit.Side).Distinct().Count() > 1) ways = avenues;
                 // Sans deuxième sortie, une voiture ne ferait que tourner en rond.
                 if (ways.Length < 2) continue;
                 foreach (Instance street in district.Instances)

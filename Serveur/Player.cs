@@ -52,6 +52,15 @@ namespace SimsBabi.Server
         public RoadExit Leaving;
         public MapPoint LeavingTo;
 
+        /// <summary>Il se déplace au joystick, poussé à fond ou non, et l'avance que son téléphone peut encore prendre.</summary>
+        public bool IsStrolling, IsRunning;
+        public float Lead = 1.5f;
+        public long LeadAt;
+
+        /// <summary>Le quartier choisi au GPS, et sa tranche (voir Lots.cs).</summary>
+        public string HeadedTo = "";
+        public int HeadedBlock = 1;
+
         /// <summary>Chaise de maquis (rang dans StreetMap.Seats), ou RemotePlayer.NoSeat.</summary>
         public byte Seat = RemotePlayer.NoSeat;
         /// <summary>Plat posé devant lui : rang dans Dish.All plus un, ou 0.</summary>

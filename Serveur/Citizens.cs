@@ -56,6 +56,7 @@ namespace SimsBabi.Server
             float hour = HourNow(world);
             citizenHomes.TryGetValue(id, out Player host);
             string problem = player.IsChased ? "Pas maintenant : la police te suit"
+                : citizen.Home == null ? $"{person.Name} n'habite pas ici"
                 : !(world.Neighbours.Find(id) is { } bond) || bond.Level < BondLevel.Friend ? $"Deviens d'abord ami avec {person.Name}"
                 : world.Neighbours.IsUpset(bond) ? $"{person.Name} est encore fâché{(person.IsWoman ? "e" : "")}"
                 : hour < Citizens.OpensAt || hour >= Citizens.ClosesAt ? $"{person.Name} dort à cette heure-ci"
