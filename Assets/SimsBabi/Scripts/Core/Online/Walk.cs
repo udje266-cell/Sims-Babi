@@ -24,6 +24,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Allure en mètres par seconde.</summary>
         public readonly float Speed;
 
+        /// <summary>Part de cette allure sur le dernier pas : on monte un escalier moins vite que l'on ne marche.</summary>
+        public float LastPace { get; set; } = 1f;
+
         public Walk(MapPoint[] points, long startedAt, float speed = MetersPerSecond)
         {
             Speed = speed;
@@ -47,6 +50,7 @@ namespace SimsBabi.Core.Online
                 float length = StreetMap.Distance(a, b);
                 if (length < 0.001f) continue;
                 direction = new MapPoint((b.X - a.X) / length, (b.Y - a.Y) / length);
+                if (i == Points.Length - 1) left *= LastPace;
                 if (left < length)
                 {
                     position = new MapPoint(a.X + direction.X * left, a.Y + direction.Y * left);
@@ -64,7 +68,18 @@ namespace SimsBabi.Core.Online
             float left = Math.Max(0L, now - StartedAt) / 1000f * Speed;
             for (int i = 1; i < Points.Length - 1; i++) left -= StreetMap.Distance(Points[i - 1], Points[i]);
             length = Points.Length < 2 ? 0f : StreetMap.Distance(Points[Points.Length - 2], End);
-            return left < 0f ? 0f : length < 0.001f ? 1f : Math.Min(1f, left / length);
+            return left < 0f ? 0f : length < 0.001f ? 1f : Math.Min(1f, left * LastPace / length);
+        }
+
+        /// <summary>L'heure où l'on arrive au bout.</summary>
+        public long EndsAt
+        {
+            get
+            {
+                float seconds = 0f;
+                for (int i = 1; i < Points.Length; i++) seconds += StreetMap.Distance(Points[i - 1], Points[i]) / (Speed * (i == Points.Length - 1 ? LastPace : 1f));
+                return StartedAt + (long)(seconds * 1000f);
+            }
         }
     }
 }

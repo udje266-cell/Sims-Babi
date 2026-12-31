@@ -32,9 +32,11 @@ namespace SimsBabi.Server.Tests
                 // Chaque plus grande maison y tient à vraie taille, avec son jardin.
                 foreach (Mansion mansion in Mansions.All.Where(mansion => mansion.CommuneId == commune.Id))
                 {
+                    // Un plan unique occupe tout son terrain, jardin et piscine compris.
+                    bool isDrawn = HomePlan.Of(mansion.Type) != null;
                     HouseGrid house = Facade.Of(World.Plan(mansion.Type, Fitting.Empty, commune).Grid);
-                    Assert.That(house.Floors.Max(cell => cell.X) - house.Floors.Min(cell => cell.X) + 1, Is.LessThanOrEqualTo(16));
-                    Assert.That(house.Floors.Max(cell => cell.Y) - house.Floors.Min(cell => cell.Y) + 1, Is.LessThanOrEqualTo(10));
+                    Assert.That(house.Floors.Max(cell => cell.X) - house.Floors.Min(cell => cell.X) + 1, Is.LessThanOrEqualTo(isDrawn ? 24 : 16), mansion.Type.ToString());
+                    Assert.That(house.Floors.Max(cell => cell.Y) - house.Floors.Min(cell => cell.Y) + 1, Is.LessThanOrEqualTo(isDrawn ? 13 : 10), mansion.Type.ToString());
                 }
             }
         }

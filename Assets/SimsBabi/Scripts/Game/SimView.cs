@@ -30,6 +30,7 @@ namespace SimsBabi.Game
         float floor;
 
         // Dans le colimaçon, on tourne autour du mât au lieu de marcher tout droit.
+        const float StickSpeed = 9f;
         bool isOnSpiral;
         Vector3 spiral, spiralFacing;
 
@@ -132,8 +133,7 @@ namespace SimsBabi.Game
         {
             now = time;
             Sim.Follow(now);
-            // Derrière les portes de l'ascenseur, on ne le voit plus.
-            isShown = !Sim.IsInLift && house.IsShown(Sim.Cell);
+            isShown = house.IsShown(Sim.Cell);
             floor = house.HeightOf(Sim.Cell.Level) + Sim.Climb * Shapes.StoreyHeight;
             isOnSpiral = Sim.Climb != 0f && !Sim.IsInLift && house.HasSpiral;
             if (isOnSpiral)
@@ -145,6 +145,23 @@ namespace SimsBabi.Game
                 if (Sim.Climb < 0f) spiralFacing = -spiralFacing;
             }
             Refresh(1f - Mathf.Exp(-12f * Time.deltaTime));
+            if (!IsBaby) player.Body.GetComponent<Person>().StepOn(Sim.IsOnStairs && isShown ? Feet(house) : null);
+        }
+
+        StairFeet feet;
+
+        /// <summary>Où en est chaque pied sur les marches.</summary>
+        StairFeet Feet(HouseView house)
+        {
+            int below = Sim.Climb > 0f || Sim.Climb == 0f && Sim.IsClimbing ? Sim.Cell.Level : Sim.Cell.Level - 1;
+            Cell foot = HomeTemplate.StairFoot(house.Housing, below), head = HomeTemplate.StairHead(house.Housing, below + 1);
+            if (feet == null) feet = new StairFeet();
+            Vector3 forward = isOnSpiral ? spiralFacing : new Vector3(Sim.Facing.X, 0f, Sim.Facing.Y);
+            bool isSpiral = house.HasSpiral;
+            Vector3 ground = Vector3.up * house.HeightOf(below);
+            feet.Set(MansionParts.StepsOf(isSpiral), step => ground + MansionParts.Tread(foot, head, isSpiral, step),
+                MansionParts.StepAt(foot, head, isSpiral, Sim.Y, below == Sim.Cell.Level ? Sim.Climb : 1f + Sim.Climb), forward, transform.parent);
+            return feet;
         }
 
         /// <summary>Hauteur du matelas.</summary>
@@ -595,13 +612,15 @@ namespace SimsBabi.Game
         {
             // Le temps de se relever, le serveur l'a déjà fait partir : il rattrape son retard en marchant.
             Vector3 late = transform.localPosition - at;
-            if (late.magnitude > 0.35f && !isOnSpiral)
+            bool isBetween = Sim.IsOnStairs || Sim.IsInLift;
+            if (late.magnitude > 0.35f && !isBetween)
             {
                 player.Do(Habit.None);
                 Approach(transform.localPosition, HurrySpeed);
                 return;
             }
-            at = Sim.IsMoving ? Vector3.MoveTowards(at, transform.localPosition, HurrySpeed * Time.deltaTime) : Vector3.Lerp(at, transform.localPosition, blend);
+            // Entre deux étages, il colle aux marches ou au plancher de la cabine.
+            at = isBetween ? Vector3.MoveTowards(at, transform.localPosition, StickSpeed * Time.deltaTime) : Sim.IsMoving ? Vector3.MoveTowards(at, transform.localPosition, HurrySpeed * Time.deltaTime) : Vector3.Lerp(at, transform.localPosition, blend);
             Turn(isOnSpiral ? Quaternion.LookRotation(spiralFacing) : Quaternion.LookRotation(new Vector3(Sim.Facing.X, 0f, Sim.Facing.Y)), 12f);
             if (Sim.State == SimState.Talking && !Sim.IsMoving)
             {
@@ -618,7 +637,7 @@ namespace SimsBabi.Game
             bool isWashing = Sim.State == SimState.Busy && Sim.Current?.Activity?.Id == "vaisselle";
             player.Do(isWashing ? Habit.Handle : Habit.None);
             if (isWashing) Sounds.Hear("vie_douche", 0.25f);
-            player.Play(Sim.IsMoving ? "Walk" : "Idle", Sim.IsMoving ? 1.25f : 1f);
+            player.Play(Sim.IsMoving ? "Walk" : "Idle", Sim.IsOnStairs ? 0.8f : Sim.IsMoving ? 1.25f : 1f);
         }
 
         public bool IsHit(Ray ray, out float distance)

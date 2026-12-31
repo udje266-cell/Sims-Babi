@@ -184,7 +184,8 @@ namespace SimsBabi.Game
         /// <summary>Après l'animation : assis, les deux semelles se posent à plat, quelle que soit la taille.</summary>
         void LateUpdate()
         {
-            if (planted > 0f && IsRefined) PlantFeet(planted);
+            if (stairs != null) ClimbSteps();
+            else if (planted > 0f && IsRefined) PlantFeet(planted);
         }
 
         void PlantFeet(float share)
@@ -192,19 +193,46 @@ namespace SimsBabi.Game
             Vector3 up = transform.up;
             foreach (string side in Sides)
             {
-                Transform thigh = bones[side + "UpLeg"], shin = bones[side + "Leg"], foot = bones[side + "Foot"], toes = bones[side + "ToeBase"];
-                Vector3 hip = thigh.position, knee = shin.position, ankle = foot.position;
+                Transform foot = bones[side + "Foot"], toes = bones[side + "ToeBase"];
+                Vector3 ankle = foot.position;
                 float level = Vector3.Dot(ankle - transform.position, up);
-                Vector3 way = ankle + up * ((standingFoot * transform.lossyScale.y - level) * share) - hip;
+                Vector3 goal = ankle + up * ((standingFoot * transform.lossyScale.y - level) * share);
                 Quaternion flat = transform.rotation * flatFeet[side];
                 Quaternion turned = Quaternion.Slerp(foot.rotation, flat, share);
 
-                float upper = (knee - hip).magnitude, lower = (ankle - knee).magnitude, far = Mathf.Min(way.magnitude, (upper + lower) * 0.995f);
-                way.Normalize();
-                float along = (upper * upper - lower * lower + far * far) / (2f * far);
-                Vector3 bend = Vector3.ProjectOnPlane(knee - hip, way).normalized * Mathf.Sqrt(Mathf.Max(0f, upper * upper - along * along));
-                thigh.rotation = Quaternion.FromToRotation(knee - hip, way * along + bend) * thigh.rotation;
-                shin.rotation = Quaternion.FromToRotation(foot.position - shin.position, hip + way * far - shin.position) * shin.rotation;
+                Reach(side, goal);
+                foot.rotation = turned;
+                toes.localRotation = Quaternion.Slerp(toes.localRotation, rest[toes].Rotation, share);
+            }
+        }
+
+        /// <summary>Plie une jambe pour mener la cheville à ce point.</summary>
+        void Reach(string side, Vector3 goal)
+        {
+            Transform thigh = bones[side + "UpLeg"], shin = bones[side + "Leg"], foot = bones[side + "Foot"];
+            Vector3 hip = thigh.position, knee = shin.position, ankle = foot.position, way = goal - hip;
+            float upper = (knee - hip).magnitude, lower = (ankle - knee).magnitude, far = Mathf.Min(way.magnitude, (upper + lower) * 0.995f);
+            way.Normalize();
+            float along = (upper * upper - lower * lower + far * far) / (2f * far);
+            Vector3 bend = Vector3.ProjectOnPlane(knee - hip, way).normalized * Mathf.Sqrt(Mathf.Max(0f, upper * upper - along * along));
+            thigh.rotation = Quaternion.FromToRotation(knee - hip, way * along + bend) * thigh.rotation;
+            shin.rotation = Quaternion.FromToRotation(foot.position - shin.position, hip + way * far - shin.position) * shin.rotation;
+        }
+
+        StairFeet stairs;
+
+        /// <summary>Dans un escalier, chaque pied se pose sur sa marche ; null ailleurs.</summary>
+        public void StepOn(StairFeet feet) => stairs = feet;
+
+        void ClimbSteps()
+        {
+            foreach (string side in Sides)
+            {
+                Transform foot = bones[side + "Foot"], toes = bones[side + "ToeBase"];
+                float share = stairs.Of(side == "Left", out Vector3 sole, out Quaternion heading, out float tilt);
+                if (share <= 0f) continue;
+                Quaternion turned = Quaternion.Slerp(foot.rotation, heading * Quaternion.Euler(tilt, 0f, 0f) * flatFeet[side], share);
+                Reach(side, Vector3.Lerp(foot.position, sole + Vector3.up * (standingFoot * transform.lossyScale.y), share));
                 foot.rotation = turned;
                 toes.localRotation = Quaternion.Slerp(toes.localRotation, rest[toes].Rotation, share);
             }

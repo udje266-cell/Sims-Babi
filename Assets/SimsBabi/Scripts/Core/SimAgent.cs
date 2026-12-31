@@ -190,9 +190,24 @@ namespace SimsBabi.Core
         /// <summary>Temps déjà passé dans l'ascenseur, en minutes de jeu.</summary>
         float liftMinutes;
 
-        /// <summary>Sur le téléphone : hauteur dans l'escalier, en étages (négative en descendant), et vrai derrière les portes de l'ascenseur.</summary>
+        /// <summary>Sur le téléphone : hauteur dans l'escalier, en étages (négative en descendant), et vrai dans la cabine de l'ascenseur.</summary>
         public float Climb { get; private set; }
         public bool IsInLift { get; private set; }
+
+        /// <summary>Vrai du premier au dernier pas entre deux étages, par l'escalier.</summary>
+        public bool IsOnStairs { get; private set; }
+
+        /// <summary>Vrai s'il va vers un étage plus haut.</summary>
+        public bool IsClimbing => shownNextLevel > shownLevel;
+
+        /// <summary>Les portes de la cabine sont ouvertes : au départ, puis à l'arrivée.</summary>
+        public bool AreDoorsOpen { get; private set; }
+
+        /// <summary>Allure dans l'escalier, par rapport à la marche, et durée réelle d'un trajet en ascenseur, portes comprises.</summary>
+        public const float StairPace = 0.5f, LiftSeconds = 4.6f;
+
+        // Dans la cabine, en secondes : les portes se ferment, elle bouge, elles se rouvrent.
+        const float DoorsClose = 0.35f, LiftStarts = 1.1f, LiftStops = LiftSeconds - 0.7f;
 
         public int QueuedCount => shownWalk != null ? shownQueue : queue.Count;
 
@@ -566,7 +581,7 @@ namespace SimsBabi.Core
                 Cell next = path[pathIndex];
                 if (next.DistanceTo(Cell) > 0) Facing = new Cell(Math.Sign(next.X - Cell.X), Math.Sign(next.Y - Cell.Y));
                 bool changesLevel = next.Level != Cell.Level, isLift = changesLevel && next.DistanceTo(Cell) == 0;
-                if (isLift ? !RideLift(ref minutes) : !MoveTowards(next, ref minutes)) return;
+                if (isLift ? !RideLift(ref minutes) : !MoveTowards(next, ref minutes, changesLevel ? StairPace : 1f)) return;
 
                 Cell = next;
                 if (changesLevel) world.PoseVersion++;
@@ -583,7 +598,7 @@ namespace SimsBabi.Core
         /// <summary>Le temps de l'ascenseur, le même quel que soit l'étage. Vrai quand il est arrivé.</summary>
         bool RideLift(ref float minutes)
         {
-            const float ride = 4f / CellsPerMinute;
+            const float ride = (float)(LiftSeconds * SharedTime.GameMinutesPerSecond);
             float left = ride - liftMinutes;
             if (left > minutes)
             {
@@ -597,11 +612,11 @@ namespace SimsBabi.Core
         }
 
         /// <summary>Avance vers le centre d'une case et rend le temps restant. Vrai si on y est.</summary>
-        bool MoveTowards(Cell target, ref float minutes)
+        bool MoveTowards(Cell target, ref float minutes, float pace = 1f)
         {
             float dx = target.X - X, dy = target.Y - Y;
             float distance = (float)Math.Sqrt(dx * dx + dy * dy);
-            float reach = CellsPerMinute * minutes;
+            float reach = CellsPerMinute * pace * minutes;
             if (distance > reach)
             {
                 X += dx / distance * reach;
@@ -611,7 +626,7 @@ namespace SimsBabi.Core
             }
             X = target.X;
             Y = target.Y;
-            minutes -= distance / CellsPerMinute;
+            minutes -= distance / (CellsPerMinute * pace);
             return true;
         }
 
@@ -886,6 +901,8 @@ namespace SimsBabi.Core
                 pose.Since = now - (long)(past / SharedTime.GameMinutesPerSecond * 1000.0);
                 pose.Until = pose.Since + (long)(whole / SharedTime.GameMinutesPerSecond * 1000.0);
             }
+            // Déjà dans la cabine : le téléphone reprend le trajet où il en est.
+            if (liftMinutes > 0f) pose.Since = now - (long)(liftMinutes / SharedTime.GameMinutesPerSecond * 1000.0);
             for (int i = 0; i < world.Furniture.Count; i++)
             {
                 if (Current?.Furniture == world.Furniture[i]) pose.Furniture = i;
@@ -915,7 +932,16 @@ namespace SimsBabi.Core
             shownQueue = pose.Queued;
             shownSince = pose.Since;
             shownUntil = pose.Until;
+            shownLevel = pose.Level;
+            if (shownNextLevel != shownLevel && !IsRide) shownWalk.LastPace = StairPace;
+            // Le même trajet, renvoyé en chemin : on reste à l'étage où l'on est déjà à l'écran.
+            Follow(shownWalk.StartedAt);
         }
+
+        int shownLevel;
+
+        /// <summary>Le trajet finit sur place, à un autre étage : c'est l'ascenseur.</summary>
+        bool IsRide => shownNextLevel != shownLevel && shownWalk.Points.Length > 1 && StreetMap.Distance(shownWalk.Points[shownWalk.Points.Length - 2], shownWalk.End) < 0.001f;
 
         /// <summary>Place l'habitant là où il est à l'heure du serveur.</summary>
         public void Follow(long now)
@@ -925,12 +951,49 @@ namespace SimsBabi.Core
             X = position.X;
             Y = position.Y;
             Cell = new Cell((int)Math.Round(X), (int)Math.Round(Y), Cell.Level);
-            float length = 0f, step = shownNextLevel == Cell.Level ? 0f : shownWalk.LastStep(now, out length);
-            IsInLift = step > 0f && length < 0.5f;
-            // Dans l'escalier : une demi-case à plat, les marches, puis une demi-case à plat.
-            float rise = step * length <= 0.5f ? 0f : Math.Min(1f, (step * length - 0.5f) / Math.Max(1f, length - 1f));
-            Climb = (shownNextLevel - Cell.Level) * rise;
+            Climb = 0f;
+            IsInLift = IsOnStairs = AreDoorsOpen = false;
+            if (shownNextLevel == shownLevel)
+            {
+                FaceAhead(direction);
+                return;
+            }
+            if (IsRide) FollowLift(now);
+            else FollowStairs(now, position);
+            if (!IsInLift) FaceAhead(direction);
+        }
+
+        void FaceAhead(MapPoint direction)
+        {
             if (IsMoving) Facing = new Cell(Math.Sign(Math.Round(direction.X)), Math.Sign(Math.Round(direction.Y)));
+        }
+
+        /// <summary>À mi-chemin, on passe à l'étage d'arrivée : la vue le suit, et la cabine finit d'y monter.</summary>
+        void FollowLift(long now)
+        {
+            float seconds = (now - (shownSince > 0 ? shownSince : shownWalk.EndsAt)) / 1000f;
+            if (seconds < 0f) return;
+            IsInLift = true;
+            AreDoorsOpen = seconds < DoorsClose || seconds > LiftStops;
+            // Il se retourne vers les portes.
+            Facing = new Cell(0, -1);
+            float way = Math.Max(0f, Math.Min(1f, (seconds - LiftStarts) / (LiftStops - LiftStarts)));
+            way = way * way * (3f - 2f * way);
+            bool isPast = way >= 0.5f;
+            Cell = Cell.At(isPast ? shownNextLevel : shownLevel);
+            Climb = (shownNextLevel - shownLevel) * (isPast ? way - 1f : way);
+        }
+
+        /// <summary>Une demi-case à plat, les marches, puis une demi-case à plat. On compte depuis le bout : un trajet renvoyé en chemin est plus court.</summary>
+        void FollowStairs(long now, MapPoint position)
+        {
+            if (shownWalk.LastStep(now, out _) <= 0f && shownWalk.Points.Length > 2) return;
+            var end = new Cell((int)Math.Round(shownWalk.End.X), (int)Math.Round(shownWalk.End.Y), shownNextLevel);
+            if (!world.Grid.Links.TryGetValue(end, out Cell start)) return;
+            float length = start.DistanceTo(end), done = length - StreetMap.Distance(position, shownWalk.End);
+            if (done < 0f) return;
+            IsOnStairs = true;
+            Climb = (shownNextLevel - shownLevel) * Math.Max(0f, Math.Min(1f, (done - 0.5f) / Math.Max(1f, length - 1f)));
         }
 
         internal void SaveTo(SaveData data)

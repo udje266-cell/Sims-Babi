@@ -204,6 +204,7 @@ namespace SimsBabi.Game
             SimView held = carer != null ? BabyNear(carer) : null;
             foreach (SimView sim in simViews)
                 if (sim.IsBaby) sim.TickBaby(CribOf(sim.Sim.Child), sim == held ? carer : null, IsTired(sim.Sim.Child), house);
+            house.TickLifts();
         }
 
         /// <summary>Le bébé juste à côté, s'il y en a un et si aucun enfant n'est plus près : le câlin peut être pour un grand.</summary>

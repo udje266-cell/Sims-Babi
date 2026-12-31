@@ -156,7 +156,7 @@ namespace SimsBabi.Game
                     else
                     {
                         client.Do(ActionKind.TakeLift);
-                        quietUntil = Time.time + AvatarView.RideSeconds;
+                        quietUntil = Time.time + (near.Lift == LiftKind.StairsUp || near.Lift == LiftKind.StairsDown ? AvatarView.StairSeconds : AvatarView.RideSeconds);
                     }
                     break;
                 case PlaceUse.Shelf: shopping.ShowShelf(Here, near.AisleId); break;
@@ -187,6 +187,7 @@ namespace SimsBabi.Game
                 else Button(i, name, Ui.Card, "ascenseur", () =>
                 {
                     client.Do(ActionKind.TakeLift, "", level);
+                    quietUntil = Time.time + AvatarView.RideSeconds;
                     Close();
                 });
             }

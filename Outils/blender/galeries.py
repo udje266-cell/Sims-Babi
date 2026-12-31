@@ -62,12 +62,17 @@ def lift():
     m.box('LightGlass', (0, 3.7, -1.42), (2.7, 1.8, .04))
     m.box('LightGlass', (0, 2.3, 1.42), (2.7, 4.5, .04))
     m.block('DarkGrey', 0, 0, 0, 2.8, .08, 2.8)
-    for x in (-.5, .5):
-        m.box('Chrome', (x, 1.33, -1.44), (.96, 2.5, .05), .01)
-    m.box('Black', (0, 1.33, -1.47), (.025, 2.5, .01))
     m.box('Yellow', (1.2, 1.25, -1.47), (.14, .3, .04), .01)
     for y in (1.18, 1.32):
         m.lathe('White', (1.2, y, -1.49), [(.035, 0), (.035, -.012)], 10, 'z')
+    m.save()
+
+
+def lift_door():
+    """Un battant de l'ascenseur, à part : il coulisse (MallLift.cs). Son bord extérieur est à x = 0."""
+    m = make('ascenseur_porte', 256)
+    m.box('Chrome', (.48, 1.33, 0), (.96, 2.5, .05), .01)
+    m.box('Black', (.955, 1.33, -.03), (.02, 2.5, .01))
     m.save()
 
 
@@ -1183,7 +1188,7 @@ GOODS = {
 }
 
 MODELS = {
-    'escalator': escalator, 'ascenseur': lift, 'etal_pains': bread_stall, 'fontaine_galerie': fountain, 'palmier_galerie': palm, 'verriere_galerie': skylight, 'suspension_galerie': pendant,
+    'escalator': escalator, 'ascenseur': lift, 'ascenseur_porte': lift_door, 'etal_pains': bread_stall, 'fontaine_galerie': fountain, 'palmier_galerie': palm, 'verriere_galerie': skylight, 'suspension_galerie': pendant,
     'facade_resto': front('resto', 'Orange', 'Cream', resto), 'facade_douceurs': front('douceurs', 'Bronze', 'Cream', sweets), 'facade_beaute': front('beaute', 'Black', 'Pink', beauty),
     'facade_livres': front('livres', 'Ochre', 'Cream', books), 'facade_jouets': front('jouets', 'Blue', 'Lemon', toys), 'facade_telephones': front('telephones', 'Teal', 'White', phones),
     'facade_bijoux': front('bijoux', 'Black', 'Cream', jewels), 'facade_pharmacie': front('pharmacie', 'Green', 'White', drugs), 'facade_sport': front('sport', 'Navy', 'White', sport),

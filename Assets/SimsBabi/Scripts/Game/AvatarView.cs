@@ -11,7 +11,7 @@ namespace SimsBabi.Game
         /// <summary>Le joueur se tient à peu près là, devant la caméra.</summary>
         const float EarMeters = 7f;
         const float LowFit = 0.82f, LowRecline = 16f;
-        public const float RideSeconds = 5.5f;
+        public const float RideSeconds = 5.5f, StairSeconds = 9f;
         const float BubbleSeconds = 6f, FacingSeconds = 7f;
         const float LabelHeight = 1.95f, SeatedLabelHeight = 1.6f, SitDrop = 0.02f;
         const float CushionHeight = 0.45f, CabinHeight = 150f, RearDrop = 0.07f, RoofLabelHeight = 1.9f, RoofLabelStep = 0.42f;
@@ -68,8 +68,10 @@ namespace SimsBabi.Game
 
         /// <summary>Le trajet en cours sur un escalator : d'où, vers où, et depuis quand.</summary>
         Vector3 rideFrom, rideTo;
-        float rideAt = -RideSeconds;
-        bool IsRiding => Time.time < rideAt + RideSeconds;
+        float rideAt = -StairSeconds;
+        bool isInCabin;
+        readonly StairFeet feet = new StairFeet();
+        bool IsRiding => Time.time < rideAt + (isClimbing ? StairSeconds : RideSeconds);
 
         public RemotePlayer Player { get; private set; }
 
@@ -317,6 +319,11 @@ namespace SimsBabi.Game
                 ShowLabels(view, labelScale, LabelHeight);
                 return;
             }
+            if (isClimbing)
+            {
+                isClimbing = false;
+                player.Body.GetComponent<Person>().StepOn(null);
+            }
             // Le joueur garde sa place : ce sont les autres qui s'écartent de lui. Un corps porté, menotté ou soigné reste où il est.
             bool isHeld = isMine || isSeated || isLying || activity != null || task != null || Player.Body != BodyState.Standing;
             bool isJoined = Join(walking, goal, now, out Vector3 beside, out MapPoint toward);
@@ -370,12 +377,20 @@ namespace SimsBabi.Game
             if (from == to) return;
             foreach (StreetPlace place in street.Places)
             {
-                if (place.Lift == LiftKind.Elevator || place.Use != PlaceUse.Lift || street.LevelOf(place.Target.Y) != to) continue;
+                bool isCabin = place.Lift == LiftKind.Elevator;
+                if (place.Use != PlaceUse.Lift || !isCabin && street.LevelOf(place.Target.Y) != to) continue;
                 var foot = new Vector3(place.Entrance.X, 0f, place.Entrance.Y);
                 if ((foot - transform.localPosition).sqrMagnitude > reach * reach) continue;
                 rideFrom = foot;
-                rideTo = new Vector3(place.Target.X, (to - from) * StreetMap.LevelHeight, place.Target.Y - (to - from) * street.LevelDepth);
                 rideAt = Time.time;
+                isInCabin = isCabin;
+                isClimbing = false;
+                if (isCabin)
+                {
+                    rideTo = foot + Vector3.forward * ((to - from) * street.LevelDepth);
+                    return;
+                }
+                rideTo = new Vector3(place.Target.X, (to - from) * StreetMap.LevelHeight, place.Target.Y - (to - from) * street.LevelDepth);
                 isClimbing = place.Lift == LiftKind.StairsUp || place.Lift == LiftKind.StairsDown;
                 return;
             }
@@ -383,16 +398,50 @@ namespace SimsBabi.Game
 
         void Ride()
         {
+            if (isInCabin)
+            {
+                RideCabin();
+                return;
+            }
             // La pente ne commence qu'après le palier.
             const float flat = 0.17f;
-            float t = (Time.time - rideAt) / RideSeconds;
+            float t = (Time.time - rideAt) / (isClimbing ? StairSeconds : RideSeconds);
             Vector3 place = Vector3.Lerp(rideFrom, rideTo, t);
             place.y = rideTo.y * Mathf.Clamp01((t - flat) / (1f - 2f * flat));
             transform.localPosition = place;
             Vector3 way = rideTo - rideFrom;
             way.y = 0f;
             transform.localRotation = Quaternion.Slerp(transform.localRotation, Quaternion.LookRotation(way), 1f - Mathf.Exp(-10f * Time.deltaTime));
+            if (isClimbing) StepOnStairs(t, flat, way);
             player.Play(isClimbing || t < flat / 2f || t > 1f - flat / 2f ? "Walk" : "Idle");
+            player.Tick(Time.deltaTime);
+        }
+
+        /// <summary>L'escalier de marché (escalier_marche) : ses 26 marches, comptées depuis le bas.</summary>
+        void StepOnStairs(float t, float flat, Vector3 way)
+        {
+            const int count = 26;
+            bool isUp = rideTo.y > 0f;
+            Vector3 low = isUp ? rideFrom : rideTo, along = isUp ? way : -way;
+            float slope = 1f - 2f * flat, done = isUp ? t : 1f - t;
+            feet.Set(count, step => low + along * (flat + (step + 0.5f) / count * slope) + Vector3.up * (StreetMap.LevelHeight * Mathf.Clamp(step + 1, 0, count) / count),
+                (done - flat) / slope * count, way.normalized, transform.parent);
+            player.Body.GetComponent<Person>().StepOn(t < 0.98f ? feet : null);
+        }
+
+        /// <summary>Il entre dans la cabine, se retourne, les portes se ferment ; elles se rouvrent à l'autre niveau et il ressort.</summary>
+        void RideCabin()
+        {
+            const float walkIn = 0.6f, inside = 1.9f, change = 3f, walkOut = 3.7f, end = 5.1f, depth = 2.5f, floor = 0.08f;
+            float s = Time.time - rideAt;
+            bool isThere = s >= change;
+            Vector3 door = isThere ? rideTo : rideFrom;
+            float deep = isThere ? 1f - Mathf.InverseLerp(walkOut, end, s) : Mathf.InverseLerp(walkIn, inside, s);
+            transform.localPosition = door + new Vector3(0f, deep > 0.45f ? floor : 0f, depth * deep);
+            Quaternion toward = Quaternion.LookRotation(s < inside ? Vector3.forward : Vector3.back);
+            transform.localRotation = Quaternion.Slerp(transform.localRotation, toward, 1f - Mathf.Exp(-8f * Time.deltaTime));
+            if (s < inside + 0.2f || s > change + 0.1f && s < end + 0.2f) MallLift.Open(transform.parent, door);
+            player.Play(deep > 0f && deep < 1f ? "Walk" : "Idle", 1.1f);
             player.Tick(Time.deltaTime);
         }
 

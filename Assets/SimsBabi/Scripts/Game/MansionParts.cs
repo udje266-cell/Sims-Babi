@@ -111,6 +111,27 @@ namespace SimsBabi.Game
             builder.Box(wood, new Vector3(foot.X, Shapes.StoreyHeight - 0.03f, (edge + end) / 2f), new Vector3(0.86f, 0.06f, Mathf.Abs(end - edge)));
         }
 
+        /// <summary>Nombre de marches, et la marche où l'on se trouve : 0 au pied, ce nombre en haut, moins ou plus sur les paliers.</summary>
+        public static int StepsOf(bool isSpiral) => isSpiral ? SpiralSteps : Steps;
+
+        public static float StepAt(Cell foot, Cell head, bool isSpiral, float along, float progress)
+        {
+            if (isSpiral) return (progress - Landing) / (1f - 2f * Landing) * SpiralSteps;
+            float way = head.Y > foot.Y ? 1f : -1f, length = Mathf.Abs(head.Y - foot.Y) - 1f;
+            return (along - foot.Y - way * 0.5f) * way / length * Steps;
+        }
+
+        /// <summary>Le milieu du dessus d'une marche, là où se pose un pied ; au-delà, les paliers.</summary>
+        public static Vector3 Tread(Cell foot, Cell head, bool isSpiral, int step)
+        {
+            float way = head.Y > foot.Y ? 1f : -1f;
+            int count = StepsOf(isSpiral);
+            float top = Mathf.Clamp(step + 1, 0, count) * Shapes.StoreyHeight / count;
+            if (!isSpiral) return new Vector3(foot.X, top, foot.Y + way * (0.5f + (step + 0.5f) * (Mathf.Abs(head.Y - foot.Y) - 1f) / count));
+            float angle = SpiralAngle(way, (step + 0.5f) / count), walk = SpiralRadius * 0.62f;
+            return new Vector3(foot.X + walk * Mathf.Cos(angle), top, (foot.Y + head.Y) / 2f + walk * Mathf.Sin(angle));
+        }
+
         static Vector3 Out(float angle) => new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
 
         /// <summary>Une marche en part de tarte.</summary>
@@ -158,12 +179,13 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Tout ce qui relie ce niveau aux autres : les marches qui montent, la trémie et l'ascenseur.</summary>
-        public static void AddPassages(MeshBuilder builder, Shapes shapes, HouseGrid grid, int level)
+        /// <param name="withLift">Faux au niveau montré : sa cabine bouge, voir HomeLift.</param>
+        public static void AddPassages(MeshBuilder builder, Shapes shapes, HouseGrid grid, int level, bool withLift = true)
         {
             foreach (KeyValuePair<Cell, Cell> link in grid.Links)
                 if (link.Key.Level == level && link.Value.Level > level) AddStairs(builder, shapes, link.Key, link.Value, grid.StairStyle);
             foreach (Cell stop in grid.Lift)
-                if (stop.Level == level) AddLift(builder, shapes, stop, grid.LiftStyle);
+                if (withLift && stop.Level == level) AddLift(builder, shapes, stop, grid.LiftStyle);
             if (!HasOpening(grid, level)) return;
 
             // Garde-corps autour de la trémie, sauf du côté des marches.
@@ -187,24 +209,27 @@ namespace SimsBabi.Game
             builder.Box(shapes.GetMaterial(color ?? Metal), center, edge.Vertical ? new Vector3(depth, height, 1.16f) : new Vector3(1.16f, height, depth));
         }
 
-        /// <summary>La cabine choisie (Finish.Lifts) et ses portes ouvertes, face à -Y.</summary>
+        /// <summary>L'ascenseur choisi (Finish.Lifts), portes ouvertes, face à -Y : pour un niveau que l'on ne fait qu'apercevoir.</summary>
         public static void AddLift(MeshBuilder builder, Shapes shapes, Cell stop, byte style = 0)
         {
-            Material dark = shapes.GetMaterial(Metal), pane = shapes.GetMaterial(Pane), gold = shapes.GetMaterial(Gold);
-            Material metal = style == 4 ? gold : style == 2 ? shapes.GetMaterial(Wood) : shapes.GetMaterial(new Color(0.74f, 0.77f, 0.8f));
             var foot = new Vector3(stop.X, 0f, stop.Y);
-            builder.Box(style == 4 ? shapes.GetMaterial(Color.white, "marbre") : dark, foot + Vector3.up * 0.02f, new Vector3(0.86f, 0.03f, 0.86f));
+            AddLiftFrame(builder, shapes, foot, style);
+            AddLiftCar(builder, shapes, foot, style);
+        }
+
+        static Material LiftMetal(Shapes shapes, byte style) => style == 4 ? shapes.GetMaterial(Gold) : style == 2 ? shapes.GetMaterial(Wood) : shapes.GetMaterial(new Color(0.74f, 0.77f, 0.8f));
+
+        /// <summary>Ce qui ne bouge pas : la gaine, son encadrement et son voyant.</summary>
+        public static void AddLiftFrame(MeshBuilder builder, Shapes shapes, Vector3 foot, byte style)
+        {
+            Material dark = shapes.GetMaterial(Metal), pane = shapes.GetMaterial(Pane), metal = LiftMetal(shapes, style), light = shapes.GetMaterial(new Color(1f, 0.72f, 0.25f));
+            // Le fond de la gaine, quand la cabine est partie.
+            builder.Box(shapes.GetMaterial(new Color(0.1f, 0.1f, 0.12f)), foot + Vector3.up * 0.007f, new Vector3(0.88f, 0.01f, 0.88f));
             if (style == 1)
             {
-                // Une plateforme ouverte, le long de son mât.
-                foreach (float side in Sides)
-                {
-                    builder.Box(dark, foot + new Vector3(side * 0.2f, Shapes.StoreyHeight / 2f, 0.44f), new Vector3(0.07f, Shapes.StoreyHeight, 0.07f));
-                    builder.Box(metal, foot + new Vector3(side * 0.41f, 0.95f, 0f), new Vector3(0.05f, 0.05f, 0.84f));
-                    builder.Box(pane, foot + new Vector3(side * 0.41f, 0.5f, 0f), new Vector3(0.02f, 0.86f, 0.8f));
-                    builder.Box(metal, foot + new Vector3(side * 0.41f, 0.48f, -0.4f), new Vector3(0.05f, 0.92f, 0.05f));
-                }
-                builder.Box(shapes.GetMaterial(new Color(1f, 0.72f, 0.25f)), foot + new Vector3(0.41f, 1.02f, -0.3f), new Vector3(0.09f, 0.09f, 0.14f));
+                foreach (float side in Sides) builder.Box(dark, foot + new Vector3(side * 0.2f, Shapes.StoreyHeight / 2f, 0.46f), new Vector3(0.07f, Shapes.StoreyHeight, 0.07f));
+                foreach (float side in Sides) builder.Box(dark, foot + new Vector3(side * 0.47f, 0.5f, -0.5f), new Vector3(0.06f, 1f, 0.06f));
+                builder.Box(light, foot + new Vector3(0.47f, 1.04f, -0.5f), new Vector3(0.09f, 0.09f, 0.09f));
                 return;
             }
             if (style == 3)
@@ -214,26 +239,57 @@ namespace SimsBabi.Game
                 for (int i = 0; i < sides; i++)
                 {
                     float from = Mathf.PI * (-0.28f + 1.56f * i / sides), to = Mathf.PI * (-0.28f + 1.56f * (i + 1) / sides);
-                    Vector3 a = foot + Out(from) * 0.46f, b = foot + Out(to) * 0.46f;
+                    Vector3 a = foot + Out(from) * 0.48f, b = foot + Out(to) * 0.48f;
                     foreach (float height in new[] { 0.06f, DoorHeight + 0.14f, Shapes.StoreyHeight - 0.05f })
                         Beam(builder, metal, a + Vector3.up * height, b + Vector3.up * height, 0.06f);
                     if (i % 3 == 0) Beam(builder, metal, a, a + Vector3.up * Shapes.StoreyHeight, 0.03f);
                     if (i % 3 != 1) continue;
                     Beam(builder, pane, (a + b) / 2f, (a + b) / 2f + Vector3.up * Shapes.StoreyHeight, 0.05f);
                 }
-                builder.Box(shapes.GetMaterial(new Color(1f, 0.93f, 0.72f)), foot + Vector3.up * (DoorHeight + 0.1f), new Vector3(0.5f, 0.03f, 0.5f));
                 return;
             }
-            builder.Box(metal, foot + new Vector3(0f, DoorHeight / 2f, 0.4f), new Vector3(0.86f, DoorHeight, 0.04f));
-            if (style != 0) builder.Box(style == 2 ? shapes.GetMaterial(new Color(0.81f, 0.89f, 0.93f)) : pane, foot + new Vector3(0f, 1.35f, 0.375f), new Vector3(0.62f, 1.2f, 0.02f));
-            foreach (float side in Sides)
+            Material post = style == 2 ? shapes.GetMaterial(DarkWood) : dark;
+            foreach (float side in Sides) builder.Box(post, foot + new Vector3(side * 0.47f, DoorHeight / 2f, -0.5f), new Vector3(0.1f, DoorHeight, 0.16f));
+            builder.Box(post, foot + new Vector3(0f, DoorHeight + 0.09f, -0.5f), new Vector3(1.04f, 0.18f, 0.16f));
+            builder.Box(light, foot + new Vector3(0f, DoorHeight + 0.09f, -0.59f), new Vector3(0.22f, 0.08f, 0.02f));
+            builder.Box(light, foot + new Vector3(0.47f, 1.1f, -0.59f), new Vector3(0.05f, 0.09f, 0.02f));
+        }
+
+        /// <summary>La cabine : son plancher, son fond et ses mains courantes. Sans plafond, pour voir qui la prend.</summary>
+        public static void AddLiftCar(MeshBuilder builder, Shapes shapes, Vector3 foot, byte style)
+        {
+            Material dark = shapes.GetMaterial(Metal), pane = shapes.GetMaterial(Pane), gold = shapes.GetMaterial(Gold), metal = LiftMetal(shapes, style);
+            builder.Box(style == 4 ? shapes.GetMaterial(Color.white, "marbre") : dark, foot + Vector3.up * -0.01f, new Vector3(style == 3 ? 0.66f : 0.84f, 0.06f, style == 3 ? 0.66f : 0.84f));
+            if (style == 1)
             {
-                builder.Box(style == 2 ? shapes.GetMaterial(DarkWood) : dark, foot + new Vector3(side * 0.46f, DoorHeight / 2f, -0.5f), new Vector3(0.08f, DoorHeight, 0.16f));
-                builder.Box(metal, foot + new Vector3(side * 0.34f, DoorHeight / 2f, -0.5f), new Vector3(0.16f, DoorHeight, 0.05f));
-                if (style != 0) builder.Box(gold, foot + new Vector3(side * 0.36f, 0.95f, 0.05f), new Vector3(0.04f, 0.04f, 0.6f));
+                foreach (float side in Sides)
+                {
+                    builder.Box(metal, foot + new Vector3(side * 0.4f, 0.95f, 0f), new Vector3(0.05f, 0.05f, 0.8f));
+                    builder.Box(pane, foot + new Vector3(side * 0.4f, 0.5f, 0f), new Vector3(0.02f, 0.86f, 0.78f));
+                    builder.Box(metal, foot + new Vector3(side * 0.4f, 0.48f, -0.38f), new Vector3(0.05f, 0.92f, 0.05f));
+                }
+                return;
             }
-            builder.Box(style == 2 ? shapes.GetMaterial(DarkWood) : dark, foot + new Vector3(0f, DoorHeight + 0.09f, -0.5f), new Vector3(1f, 0.18f, 0.16f));
-            builder.Box(shapes.GetMaterial(new Color(1f, 0.72f, 0.25f)), foot + new Vector3(0f, DoorHeight + 0.09f, -0.59f), new Vector3(0.22f, 0.08f, 0.02f));
+            if (style == 3)
+            {
+                Beam(builder, metal, foot + new Vector3(-0.3f, 0.95f, 0.26f), foot + new Vector3(0.3f, 0.95f, 0.26f), 0.04f);
+                foreach (float side in Sides) Beam(builder, metal, foot + new Vector3(side * 0.3f, 0f, 0.26f), foot + new Vector3(side * 0.3f, 0.95f, 0.26f), 0.03f);
+                return;
+            }
+            builder.Box(metal, foot + new Vector3(0f, DoorHeight / 2f, 0.4f), new Vector3(0.84f, DoorHeight, 0.04f));
+            foreach (float side in Sides) builder.Box(metal, foot + new Vector3(side * 0.4f, 0.5f, 0f), new Vector3(0.03f, 1f, 0.8f));
+            if (style != 0) builder.Box(style == 2 ? shapes.GetMaterial(new Color(0.81f, 0.89f, 0.93f)) : pane, foot + new Vector3(0f, 1.35f, 0.375f), new Vector3(0.62f, 1.2f, 0.02f));
+            foreach (float side in Sides) builder.Box(style == 0 ? dark : gold, foot + new Vector3(side * 0.37f, 0.95f, 0.02f), new Vector3(0.04f, 0.04f, 0.6f));
+        }
+
+        /// <summary>Un battant, large de 1 et posé à gauche de son bord extérieur : on l'étire pour fermer.</summary>
+        public static void AddLiftDoor(MeshBuilder builder, Shapes shapes, byte style)
+        {
+            float height = style == 1 ? 0.95f : DoorHeight;
+            Material panel = style == 1 || style == 3 ? shapes.GetMaterial(Pane) : LiftMetal(shapes, style);
+            builder.Box(panel, new Vector3(0.5f, height / 2f, 0f), new Vector3(0.98f, height - 0.04f, 0.03f));
+            // Le bord qui rejoint l'autre battant.
+            builder.Box(shapes.GetMaterial(Metal), new Vector3(0.98f, height / 2f, 0f), new Vector3(0.05f, height - 0.02f, 0.045f));
         }
 
         /// <summary>Le bassin, sa plage, une échelle, des chaises longues et de l'ombre.</summary>

@@ -98,6 +98,7 @@ namespace SimsBabi.Game
                 if (shapes.IsPremium && prop.Model == Crossing.Zebra) PaintZebra(prop);
                 else if (map.LevelDepth == 0 && low.Knows(prop.Model) && (prop.Size.Height < LowHeight || IsFar(prop))) low.Draw(prop, true);
                 else Add(prop);
+                if (prop.Model == "ascenseur") MallLift.Add(ParentAt(prop.X, prop.Y), shapes, new Vector3(prop.X, 0f, prop.Y));
                 yield return null;
             }
             // Dans un magasin, pas de ville autour des murs.

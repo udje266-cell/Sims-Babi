@@ -92,12 +92,16 @@ namespace SimsBabi.Game
             if (world.Stage >= BuildStage.Walls)
                 foreach (WallEdge edge in world.Grid.Walls)
                     if (edge.Level == Level) house.AddWall(edge, IsLow(edge));
-            if (!isBare) MansionParts.AddPassages(builder, shapes, world.Grid, Level);
+            if (!isBare) MansionParts.AddPassages(builder, shapes, world.Grid, Level, false);
             if (!isBare && Level == 0) AddCellarSteps(builder);
             // Autour du sous-sol, la terre.
             if (Level < 0) builder.Floor(shapes.GetMaterial(new Color(0.9f, 0.86f, 0.82f), "laterite"), -60f, -60f, 80f, 80f, -0.02f, 0.25f);
             if (world.Extension != HomeParts.None && Level == 0) Worksite.AddSupplies(builder, shapes, new Vector3(17f, 0f, 1.6f));
             builder.Build(shell.transform);
+            lifts.Clear();
+            if (!isBare)
+                foreach (Cell stop in world.Grid.Lift)
+                    if (stop.Level == Level) lifts.Add(HomeLift.Create(shell.transform, shapes, stop, world.Grid.LiftStyle));
             for (int below = 0; below < Level; below++) AddStoreyBelow(below);
         }
 
@@ -140,6 +144,36 @@ namespace SimsBabi.Game
             }
             builder.Build(root.transform);
         }
+
+        /// <summary>La cabine porte celui qui la prend ; ses portes s'ouvrent devant celui qui approche.</summary>
+        public void TickLifts()
+        {
+            const float near = 2.1f;
+            foreach (HomeLift lift in lifts)
+            {
+                if (lift == null) continue;
+                float height = 0f;
+                bool isOpen = false, isRidden = false;
+                foreach (SimAgent sim in world.Sims)
+                {
+                    if (!sim.IsHome) continue;
+                    if (sim.IsInLift && sim.Cell.X == lift.Stop.X && sim.Cell.Y == lift.Stop.Y)
+                    {
+                        height = HeightOf(sim.Cell.Level) + sim.Climb * Shapes.StoreyHeight;
+                        isOpen = sim.AreDoorsOpen && Mathf.Abs(height) < 0.1f;
+                        isRidden = true;
+                        break;
+                    }
+                    if (sim.Cell.Level != Level || !sim.IsMoving) continue;
+                    // Un simple passant ne l'ouvre pas : il faut venir vers elle, ou en sortir.
+                    float x = sim.X - lift.Stop.X, y = sim.Y - lift.Stop.Y;
+                    if (Mathf.Abs(x) < 0.6f && y < 0.6f && y > -near) isOpen = true;
+                }
+                lift.Tick(height, isOpen, isRidden);
+            }
+        }
+
+        readonly List<HomeLift> lifts = new List<HomeLift>();
 
         public HousingType Housing => world.Housing;
         public bool HasSpiral => world.Grid.StairStyle == Finish.Spiral;
