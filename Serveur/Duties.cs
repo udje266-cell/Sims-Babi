@@ -188,7 +188,7 @@ namespace SimsBabi.Server
                 SendDuty(player);
                 return;
             }
-            string problem = player.OnDuty == DutyKind.None ? "Prends d'abord ton service" : player.OnDuty == DutyKind.Law || player.OnDuty == DutyKind.Fire ? "Pas de voiture de service pour ton métier" : !IsInStreet(player) ? "Sors d'abord dans la rue"
+            string problem = player.OnDuty == DutyKind.None ? "Prends d'abord ton service" : player.OnDuty == DutyKind.Law ? "Un avocat n'a pas de voiture de service" : player.OnDuty == DutyKind.Fire ? "Un pompier n'a pas de voiture de service" : !IsInStreet(player) ? "Sors d'abord dans la rue"
                 : !player.Account.World.Garage.HasLicence ? "Il faut le permis pour conduire" : player.Car != null ? "Descends d'abord de voiture"
                 : car != null && car.Instance == player.Instance ? "Ta voiture de service est déjà dans cette rue" : car != null && !car.IsEmpty ? "Un collègue roule avec"
                 : player.OwnCar != null && !player.OwnCar.IsEmpty ? "Quelqu'un roule avec ta voiture. Reprends-la d'abord" : null;

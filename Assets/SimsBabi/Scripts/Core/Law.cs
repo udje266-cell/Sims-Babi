@@ -145,6 +145,16 @@ namespace SimsBabi.Core
             return gain;
         }
 
+        /// <summary>Un coup de groupe est fini, ou il l'a laissé tomber en route : des indices dans tous les cas, une étoile si le coup a raté.</summary>
+        public void FinishHeist(int clues, bool hasFailed)
+        {
+            if (!IsOpen || IsJailed) return;
+            lastCrimeDay = world.Clock.Day;
+            AddClues(clues);
+            if (hasFailed) Raise("Le coup a raté, et on t'a vu.");
+            else if (Clues >= KnownClues && Wanted == 0) Raise("À force d'indices, la police a trouvé ton nom.");
+        }
+
         /// <summary>Des questions restées sans réponse, une recette trop belle…</summary>
         internal void AddClues(float clues) => Clues = IsOpen ? Math.Min(MaxClues, Clues + clues) : 0f;
 
@@ -289,6 +299,14 @@ namespace SimsBabi.Core
             double now = world.Clock.TotalMinutes;
             JailUntil = now + (JailUntil - now) * (100 - BailCut) / 100.0;
             return true;
+        }
+
+        /// <summary>Il a parlé : la peine qui reste baisse d'autant, en pour cent. Une fois par peine, au serveur de le vérifier.</summary>
+        internal void ShortenFor(int percent)
+        {
+            if (!IsJailed) return;
+            double now = world.Clock.TotalMinutes;
+            JailUntil = now + (JailUntil - now) * (100 - percent) / 100.0;
         }
 
         /// <summary>Prix de la sortie immédiate : il baisse avec la peine qui reste.</summary>

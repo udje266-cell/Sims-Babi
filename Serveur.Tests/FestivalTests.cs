@@ -631,7 +631,7 @@ namespace SimsBabi.Server.Tests
         {
             Phone aya = OnDuty("Aya", Job.FireId), koffi = JoinStreet("Koffi");
             Do(aya, ActionKind.TakeServiceCar, "", 1);
-            Assert.That((aya.Player.ServiceCar, LastNotice(aya)), Is.EqualTo(((Car)null, "Pas de voiture de service pour ton métier.")));
+            Assert.That((aya.Player.ServiceCar, LastNotice(aya)), Is.EqualTo(((Car)null, "Un pompier n'a pas de voiture de service.")));
             Do(koffi, ActionKind.CallHelp, "", (int)HelpKind.Fall);
             Assert.That((koffi.Player.Help != null, aya.Player.Proposed), Is.EqualTo((true, (Rescue)null)));
             Do(aya, ActionKind.SetDuty);

@@ -123,13 +123,16 @@ namespace SimsBabi.Core.Online
         public const int BaseChance = 25, ChancePerRole = 20, MaxChance = 85;
 
         /// <summary>Indices contre le groupe : à partir de là une perquisition peut être demandée ; ce qui s'efface par jour réel.</summary>
-        public const int WarrantClues = 60, MaxClues = 100, CluesLostPerDay = 10;
+        public const int WarrantClues = 60, MaxClues = 100, CluesLostPerDay = 5;
 
         /// <summary>Relevés d'enquêteurs joueurs à réunir pour trouver la planque, et heures réelles pendant lesquelles un lieu garde des traces.</summary>
         public const int ReportsNeeded = 3, TraceHours = 24;
 
         /// <summary>Celui qui parle : sa peine baisse d'autant, en pour cent, et cela vaut un relevé. Après une perquisition, jours réels sans planque.</summary>
         public const int TalkCut = 50, ClosedDays = 2;
+
+        /// <summary>Chances de réussir, en pour cent, avec tant de rôles bien joués.</summary>
+        public static int ChanceOf(int right) => Math.Min(MaxChance, BaseChance + ChancePerRole * Math.Max(0, right));
 
         public string Id = "", Name = "", CommuneId = "";
         public int Till, Clues, Reports;

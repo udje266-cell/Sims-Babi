@@ -171,6 +171,10 @@ namespace SimsBabi.Server
         public byte[] SentAtms;
         public byte[] SentFirm, SentFirmOffers;
 
+        /// <summary>Ce que son téléphone sait de son groupe, de ses invitations, du coup et des enquêtes ; et la connexion à qui on l'a dit.</summary>
+        public byte[] SentGang, SentGangInvites, SentHeist, SentInquiries;
+        public IConnection GangConnection;
+
         /// <summary>Départ du mini-jeu en cours, ou heure où le poisson mord.</summary>
         public long PastimeAt;
 
