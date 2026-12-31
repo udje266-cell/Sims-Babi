@@ -1,0 +1,19 @@
+# Hébergement du serveur sur Render. Payant : ne rien approuver sans l'accord du créateur.
+services:
+  - type: web
+    name: babisims
+    runtime: docker
+    plan: starter
+    region: frankfurt
+    branch: claude/pensive-carson-oemocs
+    # Une mise à jour coupe les joueurs : on la lance à la main.
+    autoDeployTrigger: "off"
+    healthCheckPath: /
+    envVars:
+      - key: PORT
+        value: "8080"
+    # Sans ce disque, les parties seraient effacées à chaque redémarrage.
+    disk:
+      name: parties
+      mountPath: /var/data
+      sizeGB: 1

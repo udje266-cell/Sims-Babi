@@ -1,0 +1,7 @@
+*
+!Assets/SimsBabi/Scripts/Core
+!Assets/SimsBabi/Resources/*.txt
+!Serveur
+Serveur/bin
+Serveur/obj
+**/*.meta
