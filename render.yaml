@@ -22,3 +22,10 @@ services:
         fromDatabase:
           name: babisims-parties
           property: connectionString
+      # Liaison d'un personnage à un compte Google. L'identifiant et le secret se tapent dans Render, jamais ici.
+      - key: Google__AdressePublique
+        value: https://babisims-wtny.onrender.com
+      - key: Google__ClientId
+        sync: false
+      - key: Google__ClientSecret
+        sync: false
