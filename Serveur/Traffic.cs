@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using SimsBabi.Core;
 using SimsBabi.Core.Online;
@@ -70,7 +71,7 @@ namespace SimsBabi.Server
             ShowCar(NewStreetCar(model, street, district, start, PilotTo(start.Place, district.Commune.Id, end.Place, model)));
         }
 
-        Car NewStreetCar(CarModel model, Instance street, District district, CarState start, Pilot pilot)
+        internal Car NewStreetCar(CarModel model, Instance street, District district, CarState start, Pilot pilot)
         {
             var car = new Car
             {
@@ -84,16 +85,89 @@ namespace SimsBabi.Server
         const float EntrySpeed = 6f;
 
         /// <summary>La place libre devant une voiture du jeu : un feu, ou une autre voiture.</summary>
-        static float RoomAhead(Car car, out bool isLight)
+        static float RoomAhead(Car car, out bool isLight, out Car facing)
         {
+            facing = null;
             isLight = false;
             // Sirène allumée, on la laisse passer.
             if (car.Suspect != null) return float.PositiveInfinity;
             float room = Crossing.RoomBefore(car.District.Commune.Id, car.State, car.Model, car.Time);
             isLight = room < LightRoomMeters;
             foreach (Car other in car.Instance.Cars)
-                if (other != car) room = Math.Min(room, Drive.RoomBehind(car.State, car.Model, other.State, other.Model));
+            {
+                if (other == car) continue;
+                room = Math.Min(room, Drive.RoomBehind(car.State, car.Model, other.State, other.Model));
+                float before = Drive.RoomFacing(car.State, car.Model, other.State, other.Model);
+                // Garée là, ou nez à nez sans issue : une course finit par passer, plutôt que de laisser son client en plan.
+                if (before >= room || IsClearedBy(car, other) || !car.IsTraffic && car.FacedSince > 0 && car.Time - car.FacedSince > HeldMilliseconds) continue;
+                room = before;
+                facing = other;
+            }
             return room;
+        }
+
+        const long FaceMilliseconds = 700, SwapMilliseconds = 5000, AsideAgainMilliseconds = 1500, AsideMilliseconds = 12000;
+        const float FaceRoomMeters = 2.5f, StoppedSpeed = 0.3f, PassedMeters = 1f;
+        const int ComingMeters = 18;
+
+        /// <summary>
+        /// Nez à nez : les deux s'arrêtent, puis l'une recule et se range pour laisser passer l'autre. Celle du jeu cède toujours à un joueur ;
+        /// entre deux voitures du jeu, la dernière arrivée, puis l'autre si la première n'a pas la place.
+        /// </summary>
+        static void SettleFacing(Car car, Car facing, float room, Roads roads)
+        {
+            if (car.Pilot.IsGivingWay)
+            {
+                if (IsPast(car, car.GivesWayTo) || car.Time - car.AsideSince > AsideMilliseconds)
+                {
+                    car.Pilot.Resume(car.State, car.Time);
+                    car.GivesWayTo = null;
+                    car.FacedSince = 0;
+                }
+                return;
+            }
+            if (facing == null || room > FaceRoomMeters || Math.Abs(car.State.Speed) > StoppedSpeed)
+            {
+                if (facing == null) car.FacedSince = 0;
+                return;
+            }
+            if (car.FacedSince == 0) car.FacedSince = car.Time;
+            long waited = car.Time - car.FacedSince;
+            if (waited < FaceMilliseconds || car.Time < car.NextGiveWay || Math.Abs(facing.State.Speed) > StoppedSpeed || facing.Pilot?.IsGivingWay == true) return;
+            bool isLast = facing.Pilot == null || car.StreetId.Length != facing.StreetId.Length ? facing.Pilot == null || car.StreetId.Length > facing.StreetId.Length : string.CompareOrdinal(car.StreetId, facing.StreetId) > 0;
+            if (!isLast && waited < SwapMilliseconds) return;
+            car.NextGiveWay = car.Time + AsideAgainMilliseconds;
+            List<CarState> coming = facing.Pilot?.Coming(ComingMeters) ?? Straight(facing.State);
+            coming.Add(facing.State);
+            List<Car> others = car.Instance.Cars.Where(other => other != car && StreetMap.Distance(other.State.Place, car.State.Place) < FarMeters).ToList();
+            if (!car.Pilot.GiveWay(car.State, car.Model, roads, car.Time, coming, facing.Model, place => !others.Exists(other => Drive.Touch(place, car.Model, other.State, other.Model, 0f)))) return;
+            car.GivesWayTo = facing;
+            car.AsideSince = car.Time;
+        }
+
+        /// <summary>Vrai si l'autre s'est déjà rangée pour elle : on regarde son vrai chemin, et plus un couloir tout droit.</summary>
+        static bool IsClearedBy(Car car, Car other)
+        {
+            const float spare = 0.05f;
+            return other.GivesWayTo == car && other.Pilot?.IsGivingWay == true && Math.Abs(other.State.Speed) < StoppedSpeed && car.Pilot != null
+                && !car.Pilot.Coming(ComingMeters).Exists(place => Drive.Touch(place, car.Model, other.State, other.Model, spare));
+        }
+
+        static List<CarState> Straight(CarState car)
+        {
+            MapPoint ahead = CarState.Direction(car.Heading);
+            var places = new List<CarState>();
+            for (int meters = 1; meters < ComingMeters; meters++) places.Add(new CarState { X = car.X + ahead.X * meters, Y = car.Y + ahead.Y * meters, Heading = car.Heading });
+            return places;
+        }
+
+        /// <summary>Vrai si l'autre a dépassé la voiture rangée, ou n'est plus là.</summary>
+        static bool IsPast(Car car, Car other)
+        {
+            if (other == null || other.Instance != car.Instance || !car.Instance.Cars.Contains(other)) return true;
+            MapPoint ahead = CarState.Direction(other.State.Heading);
+            float forward = (car.State.X - other.State.X) * ahead.X + (car.State.Y - other.State.Y) * ahead.Y;
+            return forward < -(car.Model.HalfLength + PassedMeters) || StreetMap.Distance(car.State.Place, other.State.Place) > FarMeters;
         }
 
         const float LightRoomMeters = 3f;

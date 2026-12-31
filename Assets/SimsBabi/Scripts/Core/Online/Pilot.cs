@@ -52,13 +52,19 @@ namespace SimsBabi.Core.Online
         int escapeTo;
         long escapeAt;
 
+        /// <summary>Les gestes pour se ranger devant une voiture qui vient en face, puis l'attente.</summary>
+        CarInput[] aside;
+        long asideAt;
+
+        public bool IsGivingWay => aside != null;
+
         /// <summary>Allure en ligne droite, en mètres par seconde.</summary>
         public float Cruise = 8f;
 
         public Pilot(MapPoint[] route) => path = route;
 
         /// <summary>Arrivé au bout du chemin, ou presque et à l'arrêt.</summary>
-        public bool IsDone(CarState car) => index >= path.Length - 2 && Math.Abs(car.Speed) < 1.2f;
+        public bool IsDone(CarState car) => aside == null && index >= path.Length - 2 && Math.Abs(car.Speed) < 1.2f;
 
         /// <summary>Avance une voiture du jeu d'un pas. Si rien ne la débloque, elle finit par repartir un peu plus loin.</summary>
         /// <param name="now">L'heure de ce pas.</param>
@@ -80,6 +86,15 @@ namespace SimsBabi.Core.Online
         /// <param name="room">Mètres libres devant : feu, ou voiture qui précède.</param>
         public CarInput Next(CarState car, CarModel model, Roads roads, long now, bool isHeldUp, float room = float.PositiveInfinity)
         {
+            if (aside != null)
+            {
+                int turn = (int)((now - asideAt) / (MoveSteps * Drive.StepMilliseconds));
+                if (turn >= aside.Length) return Brake(car);
+                if (!isHeldUp) return aside[turn];
+                // Quelqu'un derrière : la manœuvre reprendra là où elle s'est arrêtée.
+                asideAt += Drive.StepMilliseconds;
+                return new CarInput();
+            }
             if (escape != null)
             {
                 int turn = (int)((now - escapeAt) / (MoveSteps * Drive.StepMilliseconds));
@@ -238,6 +253,70 @@ namespace SimsBabi.Core.Online
                     }
             }
             return false;
+        }
+
+        /// <summary>Ce qui vient sur son chemin, tous les mètres : là où elle passera.</summary>
+        public List<CarState> Coming(int meters)
+        {
+            var places = new List<CarState>();
+            for (int at = index; at < Math.Min(path.Length - 1, index + meters); at++)
+                places.Add(new CarState { X = path[at].X, Y = path[at].Y, Heading = Along(at, 0f) });
+            return places;
+        }
+
+        /// <summary>Recule et se range là où l'autre pourra passer. Faux s'il n'y a pas la place.</summary>
+        /// <param name="coming">Là où passera l'autre voiture.</param>
+        /// <param name="isFree">Vrai si aucune autre voiture n'est à cette place.</param>
+        public bool GiveWay(CarState car, CarModel model, Roads roads, long now, List<CarState> coming, CarModel other, Func<CarState, bool> isFree)
+        {
+            const int most = 1500;
+            const float spare = 0.3f, wheelCost = 0.1f;
+            car.Speed = 0f;
+            var moves = new List<Move> { new Move { Car = car, After = -1 } };
+            var queue = new SortedSet<long> { 0 };
+            var seen = new HashSet<long>();
+            for (int looked = 0; looked < most && queue.Count > 0; looked++)
+            {
+                long best = queue.Min;
+                queue.Remove(best);
+                int at = (int)(best & RankMask);
+                Move move = moves[at];
+                if (at > 0 && !coming.Exists(place => Drive.Touch(move.Car, model, place, other, spare)))
+                {
+                    var gestures = new List<CarInput>();
+                    for (; moves[at].After >= 0; at = moves[at].After) gestures.Add(moves[at].Input);
+                    gestures.Reverse();
+                    aside = gestures.ToArray();
+                    asideAt = now;
+                    escape = null;
+                    backUntil = 0;
+                    return true;
+                }
+                for (int gear = -1; gear <= 1; gear += 2)
+                    foreach (sbyte wheel in BackWheels)
+                    {
+                        var next = new Move { Car = move.Car, Input = new CarInput { Pedals = (sbyte)(gear * 100), Wheel = wheel }, After = at, Cost = move.Cost + 1f + (wheel == 0 ? 0f : wheelCost) };
+                        if (at > 0 && next.Input.Pedals != move.Input.Pedals) next.Cost += TurnBackCost;
+                        bool isClear = true;
+                        for (int step = 0; step < MoveSteps && isClear; step++)
+                            isClear = Drive.Advance(ref next.Car, next.Input, model, roads, false) <= Touch && isFree(next.Car);
+                        if (!isClear || !seen.Add(PlaceOf(next.Car)) || roads.ExitAt(next.Car.X, next.Car.Y) != null) continue;
+                        queue.Add((long)(next.Cost * 1000f) << RankBits | (uint)moves.Count);
+                        moves.Add(next);
+                    }
+            }
+            return false;
+        }
+
+        /// <summary>L'autre est passée : elle reprend son chemin là où elle se trouve.</summary>
+        public void Resume(CarState car, long now)
+        {
+            aside = null;
+            int nearest = index;
+            for (int at = Math.Max(0, index - PathAhead * 2); at < Math.Min(path.Length, index + PathBehind); at++)
+                if (StreetMap.Distance(path[at], car.Place) < StreetMap.Distance(path[nearest], car.Place)) nearest = at;
+            index = nearest;
+            movedAt = queuedAt = now;
         }
 
         /// <summary>Deux gestes qui mènent presque au même endroit, dans le même sens, ne comptent qu'une fois.</summary>

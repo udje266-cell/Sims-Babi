@@ -431,7 +431,7 @@ namespace SimsBabi.Core.Online
             float room = isAuto ? Crossing.RoomBefore(StreetCommuneId, state, MyCar.Model, Now) : float.PositiveInfinity;
             foreach (RemoteCar car in cars.Values)
                 if (car != MyCar && (isAuto || car.Id.StartsWith(RemotePlayer.NpcPrefix, StringComparison.Ordinal)))
-                    room = Math.Min(room, Drive.RoomBehind(state, MyCar.Model, car.At(Now), car.Model));
+                    room = Math.Min(room, Math.Min(Drive.RoomBehind(state, MyCar.Model, car.At(Now), car.Model), Drive.RoomFacing(state, MyCar.Model, car.At(Now), car.Model)));
             return room;
         }
 

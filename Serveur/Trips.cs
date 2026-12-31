@@ -451,7 +451,13 @@ namespace SimsBabi.Server
                         Stop(car);
                         break;
                     }
-                    float room = RoomAhead(car, out bool isLight);
+                    float room = RoomAhead(car, out bool isLight, out Car facing);
+                    SettleFacing(car, facing, room, roads);
+                    if (car.IsTraffic && car.FacedSince > 0 && car.Time - car.FacedSince > HeldMilliseconds)
+                    {
+                        Stop(car);
+                        break;
+                    }
                     CarState before = car.State;
                     car.Pilot.Advance(ref car.State, car.Model, roads, car.Time, mustBrake, room, isLight);
                     WoroWoro.Hold(ref car.State, before, car.Model, roads);

@@ -48,6 +48,10 @@ namespace SimsBabi.Server
 
         /// <summary>Voiture du jeu : depuis quand quelqu'un sur la chaussée l'arrête, ou 0.</summary>
         public long HeldSince;
+
+        /// <summary>Nez à nez : depuis quand, quand réessayer de se ranger, pour qui et depuis quand elle attend rangée.</summary>
+        public long FacedSince, NextGiveWay, AsideSince;
+        public Car GivesWayTo;
         public MapPoint Aim;
 
         /// <summary>La course UriGo en cours, ou null.</summary>

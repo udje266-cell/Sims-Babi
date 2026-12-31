@@ -174,6 +174,42 @@ namespace SimsBabi.Core.Online
             return Math.Max(0f, forward - model.HalfLength - otherModel.HalfLength - BumperMeters);
         }
 
+        /// <summary>
+        /// La place libre jusqu'à une voiture qui vient en face ou qui coupe la route, ou l'infini. Deux voitures déjà l'une dans l'autre
+        /// ne se gênent plus : elles doivent pouvoir se dégager.
+        /// </summary>
+        public static float RoomFacing(CarState car, CarModel model, CarState other, CarModel otherModel)
+        {
+            float gap = Between(car.Heading, other.Heading);
+            if (Math.Abs(gap) <= SameWayDegrees) return float.PositiveInfinity;
+            const float side = 0.1f, front = 1f;
+            double angle = gap * Math.PI / 180.0;
+            float cos = (float)Math.Abs(Math.Cos(angle)), sin = (float)Math.Abs(Math.Sin(angle));
+            float along = otherModel.HalfLength * cos + otherModel.HalfWidth * sin, across = otherModel.HalfLength * sin + otherModel.HalfWidth * cos;
+            MapPoint ahead = CarState.Direction(car.Heading);
+            float x = other.X - car.X, y = other.Y - car.Y, forward = x * ahead.X + y * ahead.Y, beside = Math.Abs(x * ahead.Y - y * ahead.X);
+            float room = forward - model.HalfLength - along;
+            if (room < 0f || beside > model.HalfWidth + across + side) return float.PositiveInfinity;
+            return Math.Max(0f, room - front);
+        }
+
+        /// <summary>Vrai si les deux voitures se touchent, ou presque.</summary>
+        public static bool Touch(CarState car, CarModel model, CarState other, CarModel otherModel, float spare)
+        {
+            return !IsApart(car, model, other, otherModel, spare) && !IsApart(other, otherModel, car, model, spare);
+        }
+
+        /// <summary>Vrai si l'un des deux axes de la première les sépare.</summary>
+        static bool IsApart(CarState car, CarModel model, CarState other, CarModel otherModel, float spare)
+        {
+            double angle = Between(car.Heading, other.Heading) * Math.PI / 180.0;
+            float cos = (float)Math.Abs(Math.Cos(angle)), sin = (float)Math.Abs(Math.Sin(angle));
+            MapPoint ahead = CarState.Direction(car.Heading);
+            float x = other.X - car.X, y = other.Y - car.Y;
+            return Math.Abs(x * ahead.X + y * ahead.Y) > model.HalfLength + otherModel.HalfLength * cos + otherModel.HalfWidth * sin + spare
+                || Math.Abs(x * ahead.Y - y * ahead.X) > model.HalfWidth + otherModel.HalfLength * sin + otherModel.HalfWidth * cos + spare;
+        }
+
         /// <summary>Écarts essayés par l'aide, du plus simple au plus grand, en mètres vers la droite.</summary>
         static readonly float[] Shifts = { 0f, 0.8f, -0.8f, 1.6f, -1.6f, 2.4f, -2.4f, 3.2f, -3.2f, 4.2f, -4.2f };
 
