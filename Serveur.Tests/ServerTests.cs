@@ -2763,6 +2763,8 @@ namespace SimsBabi.Server.Tests
                 // Au début du rouge, pour qu'il dure.
                 while (crossing.LightFor(isAlongX, new DateTimeOffset(now).ToUnixTimeMilliseconds()) == LightColor.Red) now = now.AddSeconds(0.5);
                 while (crossing.LightFor(isAlongX, new DateTimeOffset(now).ToUnixTimeMilliseconds()) != LightColor.Red) now = now.AddSeconds(0.5);
+                // Une seconde de grâce après l'orange : on la laisse passer.
+                now = now.AddSeconds(1);
                 aya.Player.Car.State = before;
                 aya.Player.Car.Time = new DateTimeOffset(now).ToUnixTimeMilliseconds();
                 aya.Player.Instance.Officers.Clear();

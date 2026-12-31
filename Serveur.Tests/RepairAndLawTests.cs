@@ -223,14 +223,14 @@ namespace SimsBabi.Server.Tests
             Phone aya = Stranded("Aya", 20f, 0f), koffi = OnDuty("Koffi", "mecanicien");
             long mine = Wealth(aya.World), his = Wealth(koffi.World);
             string id = TakeBreakdown(aya, koffi);
-            Agree(aya, koffi, id, AskKind.Repair, 10000);
+            Agree(aya, koffi, id, AskKind.Repair, 11000);
             Assert.That(DutyOf(koffi).Call.CaseId, Is.EqualTo("seche"));
             Finish(koffi, id);
-            Assert.That((aya.World.Garage.Fuel, aya.World.Garage.Wear, Wealth(aya.World), Wealth(koffi.World)), Is.EqualTo((10f, 20f, mine - 10000, his + 4000)));
+            Assert.That((aya.World.Garage.Fuel, aya.World.Garage.Wear, Wealth(aya.World), Wealth(koffi.World)), Is.EqualTo((10f, 20f, mine - 11000, his + 4400)));
         }
 
         [TestCase(50f, 2f, 8300, 3320)]
-        [TestCase(20f, 0f, 4000, 1600)]
+        [TestCase(20f, 0f, 4400, 1760)]
         public void Repair_Moto_CostsLess(float wear, float fuel, int price, int share)
         {
             Phone aya = JoinStreet("Aya"), koffi = OnDuty("Koffi", "mecanicien");

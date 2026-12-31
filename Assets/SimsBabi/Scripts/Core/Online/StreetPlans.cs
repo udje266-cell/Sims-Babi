@@ -172,7 +172,7 @@ namespace SimsBabi.Core.Online
             .Put("vendeuse", 68, 38, 0).Put("vendeuse", 78, 38, 0).Put("vendeur", 86.3f, 34, 90).Seated(71, 34).Seated(76, 34).Seated(73.5f, 28).Put("passante", 24, 25, 200).Put("passant", 74, 50, 160)
             .Place("Hôtel Ivoiro", 27, 42).Place("Allokodrome", 74, 31).Work("Université", "universite", 76, 51).Place("Babi Mall", 175, 36, PlaceUse.EnterShop).Place("Cap Perdu", 160, 2.5f, PlaceUse.EnterShop).Work("Mairie", "mairie", 187, 2.5f).Put("hopital", 137.4f, -5.2f, 180).Work("Hôpital", "hopital", 137.4f, 1.4f).Place("Péage du 3e pont", 104.5f, 44)
             // La station-service.
-            .Put("station_borne_jaune", 31, 23, 0, "coquillage").Build();
+            .Put("station_borne_jaune", 97, 23, 0, "coquillage").Build();
 
         /// <summary>Les affaires : deux avenues, la pyramide, la cathédrale, les tours et leurs parvis.</summary>
         static StreetMap Plateau() => new Plan("plateau", 96, 100, 39, 24, Paving)
