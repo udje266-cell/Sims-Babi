@@ -198,3 +198,27 @@ Refus, triche et pannes testés dans `Serveur.Tests/PropertyTests.cs`.
 - Changer de ville ferme l'entreprise.
 - Un employé qui perd plus de clients qu'il n'en sert touche 85 % de sa paie (décidé par le créateur le 31 décembre 2026). Sans client, ou faute de marchandises, la paie reste entière.
 - Contrat d'avocat : l'avocat en service, à côté des deux joueurs, l'écrit et fixe ses honoraires, de 5 000 à 50 000 F, payés par celui qui propose quand les deux ont signé. Prêt jusqu'à 2 000 000 F sur 12 mois, travail jusqu'à un mois. Mêmes règles de paiement que les autres contrats.
+
+## Écrit : étapes 10 à 12, le 31 décembre 2026, à valider
+
+Tous les montants sont proposés. Règles dans `Core/Online/Gangs.cs`, `Core/Online/Festivals.cs` et `Core/Careers.cs`.
+
+**Groupes illégaux**, ville des adultes seulement
+- 3 à 10 membres, sur invitation d'un ami ou d'un joueur à côté. Un groupe par joueur. Sous trois membres pendant trois jours réels, il ferme.
+- Planque : une porte discrète dans la grande rue d'une commune, 60 000 F en liquide pour un mois. Une adresse nouvelle à chaque location.
+- Caisse de 1 000 000 F au plus, en liquide. Ce qui en sort est de l'argent illégal. 50 000 F par jour réel et par membre, sans limite pour le chef.
+- Six coups, de trois rôles ou plus, un par membre et par jour réel : deux minutes pour réunir l'équipe, huit minutes en tout, 15 secondes à son poste. Chances : 25 %, plus 20 par rôle bien joué, 85 % au plus. Raté : une étoile chacun.
+- Indices contre le groupe : 5 s'effacent par jour réel. À 60 indices et trois relevés de policiers joueurs, le serveur accorde la perquisition : caisse détruite, planque fermée deux jours. Aucune prime de saisie.
+- Un membre en cellule peut parler, une fois par peine : peine divisée par deux, un relevé de plus. Les autres apprennent que quelqu'un a parlé, pas qui.
+- Le dernier membre ne peut pas fermer le groupe tant que la police enquête, ni emporter la caisse ailleurs qu'à la planque.
+
+**Événements**
+- Demandés à l'accueil d'une mairie, de dix minutes à sept jours d'avance. Un seul prévu par joueur, un seul à la fois par commune, 25 places.
+- Fête de quartier : décidée par le maire, payée par la commune, entrée libre. Concert et match : billets, dont 10 % vont à la commune. Mariage : pour un couple, invitations gratuites ; l'autre est prévenu et peut annuler, et la fête tombe si le couple se sépare.
+- Sécurité : un agent par dizaine de personnes à partir de dix, 10 000 F chacun, trois au plus. Pas assez d'agents : l'événement s'arrête à la moitié.
+- L'argent des billets attend la fin. Annulé, ou serveur arrêté pendant l'événement : tout est rendu.
+
+**Autres métiers**
+- Trente de plus. Le pompier a son concours, ses grades et ses appels : feu, inondation, personne coincée. Cinq ont leurs tâches à l'hôpital ou au tribunal. Pour les autres, le salaire tombe seul ; leurs tâches sur place restent à décider.
+
+Refus et pannes testés dans `Serveur.Tests/GangTests.cs` et `FestivalTests.cs`.
