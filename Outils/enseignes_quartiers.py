@@ -17,6 +17,7 @@ COLORS = {
 }
 SIGNS = {
     'a_vendre': (512, 128, Y, R, [('À VENDRE', R, .62), ('Voir UrImmobilier', K, .28)]),
+    'a_louer': (512, 128, '#1f3563', W, [('À LOUER', W, .62), ('Clés remises tout de suite', Y, .28)]),
     'maquis_coude': (512, 128, '#b3261e', Y, [('LE COUDE-À-COUDE', Y, .52), ('Deux tables, vingt amis', W, .3)]),
     'maquis_virage': (512, 128, '#1f3563', Y, [('LE DERNIER VIRAGE', Y, .52), ('Après, il n’y a plus rien', W, .3)]),
     'maquis_manguier': (512, 128, '#23603a', W, [('SOUS LE MANGUIER', W, .52), ('Attention à la tête', Y, .3)]),

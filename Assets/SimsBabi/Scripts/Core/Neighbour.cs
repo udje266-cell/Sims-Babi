@@ -18,6 +18,11 @@ namespace SimsBabi.Core
         /// <summary>À dire pour chaque voisin : sans cela, il ne se fiance ni ne se marie jamais (voir Quarter).</summary>
         public bool IsAdult;
 
+        /// <summary>Un habitant ordinaire rencontré dans la rue (voir Citizens) : un ami possible, jamais un amoureux.</summary>
+        public bool IsCitizen;
+        public string FamilyName = "";
+        public string FullName => FamilyName.Length > 0 ? $"{Name} {FamilyName}" : Name;
+
         /// <summary>Ses trois traits, dans l'ordre où le joueur les découvre.</summary>
         public string[] Character;
 
@@ -110,6 +115,9 @@ namespace SimsBabi.Core
         /// <summary>Se passe hors de la maison : jamais dans la liste des choses à dire.</summary>
         public bool IsOuting;
 
+        /// <summary>Seulement dans la rue ou devant une porte : premier bonjour, puis demander à devenir amis.</summary>
+        public bool IsMeeting;
+
         /// <summary>La réaction, après le prénom : bien, tiède, puis mal.</summary>
         public string Good, Flat, Bad;
 
@@ -122,7 +130,7 @@ namespace SimsBabi.Core
         /// <summary>Action annoncée à World.Report quand ça se passe bien.</summary>
         public string Deed = "";
 
-        public const string News = "nouvelles", Sorry = "excuses", Outing = "maquis";
+        public const string News = "nouvelles", Sorry = "excuses", Outing = "maquis", Hello = "saluer", Friends = "amis";
 
         /// <summary>Le rang sert dans les paquets et les sauvegardes : on ajoute à la fin, on ne change pas l'ordre.</summary>
         public static readonly IReadOnlyList<Topic> All = new[]
@@ -159,6 +167,12 @@ namespace SimsBabi.Core
                 Likes = new[] { "melomane", "couche_tard", "sociable", "aventurier" }, Dislikes = new[] { "solitaire", "pantouflard", "leve_tot" },
                 Good = "a passé une très belle soirée.", Flat = "a trouvé la soirée agréable.", Bad = "a regardé l'heure toute la soirée.",
                 GoodMemory = "vous avez passé une belle soirée au maquis", BadMemory = "la soirée au maquis était trop longue" },
+            new Topic { Id = Hello, Label = "Dire bonjour", Icon = "humeur", Points = 6f, Talent = "sociable", IsMeeting = true,
+                Likes = new[] { "sociable", "optimiste", "zen", "drole", "leve_tot" },
+                Good = "te rend ton bonjour avec le sourire.", Flat = "te fait un signe de tête.", Bad = "" },
+            new Topic { Id = Friends, Label = "Devenir amis", Icon = "groupe", Points = 30f, Talent = "sociable", IsMeeting = true,
+                Likes = new[] { "sociable", "optimiste", "aventurier" }, Dislikes = new[] { "solitaire" },
+                Good = "est d'accord : vous êtes amis ! Sa porte t'est ouverte.", Flat = "préfère te connaître encore un peu.", Bad = "préfère garder ses distances pour l'instant." },
         };
 
         public static int IndexOf(Topic topic)
@@ -167,6 +181,8 @@ namespace SimsBabi.Core
                 if (All[i] == topic) return i;
             return -1;
         }
+
+        public static Topic At(int rank) => rank >= 0 && rank < All.Count ? All[rank] : null;
 
         /// <summary>Null si l'identifiant est inconnu.</summary>
         public static Topic Find(string id)

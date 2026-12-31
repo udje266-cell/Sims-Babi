@@ -9,7 +9,8 @@ namespace SimsBabi.Core
     {
         public const float Max = 100f;
         const int MaxMemories = 4;
-        static readonly float[] Steps = { 10f, 30f, 60f, 85f };
+        static readonly float[] Steps = { 10f, 30f, FriendFrom, 85f };
+        internal const float FriendFrom = 60f;
         static readonly string[] Labels = { "Inconnu", "Connaissance", "Copain", "Ami", "Ami proche" };
         static readonly string[] Feminine = { "Inconnue", "Connaissance", "Copine", "Amie", "Amie proche" };
 
@@ -135,13 +136,41 @@ namespace SimsBabi.Core
         readonly World world;
         readonly List<Bond> bonds = new List<Bond>();
 
+        /// <summary>Les habitants rencontrés dans la rue (voir Online.Citizens), du plus ancien au plus récent.</summary>
+        readonly List<Bond> met = new List<Bond>();
+        const int MostMet = 60;
+        const float CitizenGain = 1.6f, FriendsFrom = 30f;
+
         internal Neighbours(World world)
         {
             this.world = world;
             foreach (Neighbour neighbour in Neighbour.All) bonds.Add(new Bond(neighbour));
         }
 
+        /// <summary>Les huit voisins.</summary>
         public IReadOnlyList<Bond> All => bonds;
+        public IReadOnlyList<Bond> Met => met;
+
+        /// <summary>L'histoire avec un habitant de la rue, commencée s'il le faut. Au-delà de soixante, le moins proche s'oublie. Null s'il n'existe pas.</summary>
+        internal Bond Encounter(string id)
+        {
+            Bond known = Find(id);
+            if (known != null || !Citizens.Is(id)) return known;
+            Neighbour person = Citizens.Person(id);
+            if (person == null) return null;
+            if (met.Count >= MostMet)
+            {
+                Bond least = met[0];
+                foreach (Bond bond in met)
+                    if (bond.Friendship < least.Friendship) least = bond;
+                met.Remove(least);
+            }
+            met.Add(known = new Bond(person));
+            return known;
+        }
+
+        /// <summary>Ce que le téléphone montre d'un habitant : l'histoire en cours, ou une feuille blanche.</summary>
+        public Bond Meeting(Neighbour person) => Find(person.Id) ?? new Bond(person);
 
         /// <summary>Augmente quand une relation change.</summary>
         public int Version { get; private set; }
@@ -190,7 +219,7 @@ namespace SimsBabi.Core
             if (missed != null) world.Inspire(Wish.Miss(missed.Neighbour));
         }
 
-        public Bond Find(string id) => bonds.Find(bond => bond.Neighbour.Id == id);
+        public Bond Find(string id) => bonds.Find(bond => bond.Neighbour.Id == id) ?? met.Find(bond => bond.Neighbour.Id == id);
         internal Bond Of(SimAgent guest) => bonds.Find(bond => bond.Neighbour.Name == guest.Name);
 
         int Today => world.Clock.Day;
@@ -214,12 +243,19 @@ namespace SimsBabi.Core
         {
             var topics = new List<Topic>();
             foreach (Topic topic in Topic.All)
-                if (!topic.IsOuting && (topic.Id == Topic.Sorry) == IsUpset(bond)) topics.Add(topic);
+                if (!topic.IsOuting && !topic.IsMeeting && (topic.Id == Topic.Sorry) == IsUpset(bond)) topics.Add(topic);
             return topics;
         }
 
         /// <summary>Dans la rue : rien qui demande une cuisine, ni une plainte pour le bruit.</summary>
-        public List<Topic> TopicsOutside(Bond bond) => TopicsFor(bond).FindAll(topic => topic.Meals == 0 && !topic.IsHarsh);
+        public List<Topic> TopicsOutside(Bond bond)
+        {
+            List<Topic> topics = TopicsFor(bond).FindAll(topic => topic.Meals == 0 && !topic.IsHarsh);
+            if (!bond.Neighbour.IsCitizen || IsUpset(bond)) return topics;
+            if (bond.Level == BondLevel.Stranger) topics.Insert(0, Topic.Find(Topic.Hello));
+            else if (bond.Friendship >= FriendsFrom && bond.Level < BondLevel.Friend) topics.Insert(0, Topic.Find(Topic.Friends));
+            return topics;
+        }
 
         /// <summary>Croisé dans la rue (voir Strolls) : le voisin réagit tout de suite.</summary>
         public bool SayOutside(Bond bond, Topic topic)
@@ -268,14 +304,17 @@ namespace SimsBabi.Core
             {
                 float points = topic.Points * (topic.IsHarsh ? 1f : 1f + PerLikenessGain * Math.Max(-2, Math.Min(2, likeness)));
                 if (points > 0f) points *= world.Dreams.Friendship;
+                bool isCitizen = bond.Neighbour.IsCitizen;
+                if (isCitizen && points > 0f) points *= CitizenGain;
+                if (topic.Id == Topic.Friends) points = Math.Max(points, Bond.FriendFrom - bond.Friendship);
                 bond.Grow(points);
                 if (topic.Id == Topic.Sorry)
                 {
-                    world.Report(Wish.PardonOf(bond.Neighbour));
+                    if (!isCitizen) world.Report(Wish.PardonOf(bond.Neighbour));
                     bond.Forgive();
-                    world.Love.OnForgiven(bond.Neighbour);
+                    if (!isCitizen) world.Love.OnForgiven(bond.Neighbour);
                 }
-                bond.Remember(topic, true);
+                if (!topic.IsMeeting) bond.Remember(topic, true);
                 world.Feelings.Feel(topic.Joy);
                 if (topic.Deed.Length > 0) world.Report(topic.Deed);
                 if (topic.Id == Topic.News) TellNews(bond);
@@ -285,11 +324,11 @@ namespace SimsBabi.Core
             {
                 float points = topic.IsHarsh ? FightPoints : -topic.Points * BadShare;
                 bond.Grow(points);
-                bond.Remember(topic, false);
+                if (!topic.IsMeeting) bond.Remember(topic, false);
                 if (topic.IsHarsh) bond.Upset(Today + UpsetDays);
                 world.Feelings.Fail(topic.IsHarsh ? "dispute" : "gene");
                 world.Notify($"{name} {topic.Bad} {Signed(points)}");
-                if (topic.IsHarsh) world.Inspire(Wish.ReconcileWith(bond.Neighbour));
+                if (topic.IsHarsh && !bond.Neighbour.IsCitizen) world.Inspire(Wish.ReconcileWith(bond.Neighbour));
             }
             else
             {
@@ -323,7 +362,7 @@ namespace SimsBabi.Core
         void TellNews(Bond bond)
         {
             Neighbour neighbour = bond.Neighbour;
-            string news = $"{neighbour.Name} : « {world.Quarter.StoryOf(neighbour)} »";
+            string news = $"{neighbour.Name} : « {(neighbour.IsCitizen ? neighbour.News[Today % neighbour.News.Length] : world.Quarter.StoryOf(neighbour))} »";
             if (bond.Known < Trait.PerPerson)
             {
                 Trait learned = neighbour.Traits[bond.Known];
@@ -339,7 +378,7 @@ namespace SimsBabi.Core
             if (!world.IsFree || !world.IsPlaying) return;
             foreach (Topic topic in Topic.All)
             {
-                bool isEasy = topic.Cost == 0 && topic.Meals == 0 && !topic.IsHarsh && !topic.IsOuting;
+                bool isEasy = topic.Cost == 0 && topic.Meals == 0 && !topic.IsHarsh && !topic.IsOuting && !topic.IsMeeting;
                 if (!isEasy || topic.Talent == null || !world.Traits.Has(topic.Talent) || WhyCannotSay(bond, topic) != null) continue;
                 Settle(bond, topic);
                 return;
@@ -385,6 +424,7 @@ namespace SimsBabi.Core
             string problem = WhyCannotReach(bond);
             if (problem != null) return problem;
             if (LivesHere(bond)) return "Vous habitez ensemble";
+            if (bond.Neighbour.IsCitizen) return "Passe plutôt chez " + (bond.Neighbour.IsWoman ? "elle" : "lui");
             if (IsUpset(bond)) return "Excuse-toi d'abord";
             if (bond.Level < BondLevel.Acquaintance) return "Vous vous connaissez à peine";
             if (!world.HasHome || !world.Player.IsHome) return "Rentre d'abord chez toi";
@@ -409,6 +449,7 @@ namespace SimsBabi.Core
             string problem = WhyCannotReach(bond);
             if (problem != null) return problem;
             if (LivesHere(bond)) return "Vous habitez ensemble";
+            if (bond.Neighbour.IsCitizen) return "Passe plutôt chez " + (bond.Neighbour.IsWoman ? "elle" : "lui");
             if (IsUpset(bond)) return "Excuse-toi d'abord";
             if (bond.Level < BondLevel.Buddy) return "Pas encore assez proches";
             if (bond.HasSaid(Topic.Find(Topic.Outing), Today)) return "Déjà fait aujourd'hui";
@@ -464,11 +505,12 @@ namespace SimsBabi.Core
         internal void SaveTo(SaveData data)
         {
             foreach (Bond bond in bonds) data.bonds.Add(bond.Save());
+            foreach (Bond bond in met) data.bonds.Add(bond.Save());
         }
 
         internal void LoadFrom(SaveData data)
         {
-            foreach (SaveData.BondState state in data.bonds) Find(state.id)?.Load(state);
+            foreach (SaveData.BondState state in data.bonds) Encounter(state.id)?.Load(state);
             // Une partie d'avant les huit voisins n'avait qu'une jauge pour tout le quartier.
             if (data.bonds.Count == 0)
                 foreach (Bond bond in bonds) bond.Grow(Math.Min(data.friendship, MaxInherited));

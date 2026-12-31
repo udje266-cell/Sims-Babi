@@ -28,6 +28,7 @@ namespace SimsBabi.Core.Online
         {
             StreetMap street = StreetMap.Of(world.StreetId);
             return world.StreetLot != null ? Plots.Of(street)[world.StreetLot.Number - 1].Door
+                : world.HomePlot >= 0 && !world.IsStaying && world.HomePlot < Plots.Of(street).Count ? Plots.Of(street)[world.HomePlot].Door
                 : Mansions.IsMansion(world.MainHousing) && Plots.EstateOf(street, playerId) is int estate && estate >= 0 ? Plots.Of(street)[estate].Door : Of(street, playerId);
         }
 

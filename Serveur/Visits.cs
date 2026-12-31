@@ -43,6 +43,7 @@ namespace SimsBabi.Server
             player.Host = host;
             player.HostCommune = friend.World.City.FindPlace(friend.World.StreetId);
             player.HostBlock = friend.World.StreetBlock;
+            player.HostDoor = null;
             me.World.SetOutside(true);
             friend.World.Welcome(me.Id, me.Name, me.Look, me.World);
             player.SentHome = player.SentPoses = -1;
@@ -64,7 +65,7 @@ namespace SimsBabi.Server
         {
             District district = DistrictOf(player.HostCommune.Id, player.HostBlock);
             LeaveHost(player);
-            Enter(player, district, district.Choose(player.Account));
+            Enter(player, district, district.Choose(player.Account), player.HostDoor);
             SendPlace(player);
             player.Notify(reason);
         }

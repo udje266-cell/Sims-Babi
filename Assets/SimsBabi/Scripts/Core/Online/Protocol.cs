@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 54;
+        public const int Version = 55;
         /// <summary>Code public d'un joueur : six signes sans voyelle ni signe qui se confond avec un autre, écrits « BABI-7K3M9Q ».</summary>
         public const string CodePrefix = "BABI-", CodeSigns = "23456789BCDFGHJKMNPQRSTVWXZ";
         public const int CodeLength = 6;
@@ -462,6 +462,12 @@ namespace SimsBabi.Core.Online
         TurnInto,
         /// <summary>Devant un distributeur : commence à le forcer (Value = 1), ou laisse tomber (Value = 0). Adultes seulement.</summary>
         RobAtm,
+        /// <summary>Un habitant du jeu (voir Citizens), dans la rue, à sa porte ou chez lui. Text = habitant, Value = rang dans Topic.All.</summary>
+        SayToCitizen,
+        /// <summary>Entre chez un habitant du jeu dont on est l'ami. Text = habitant.</summary>
+        VisitCitizen,
+        /// <summary>Devant un panneau « À vendre » ou « À louer ». Text = commune, Value = parcelle * 2 + 1 si meublé.</summary>
+        TakeDwelling,
     }
 
     /// <summary>Un geste du corps. Les gestes tendres demandent l'accord de l'autre ; tous les autres sont libres.</summary>
@@ -794,7 +800,7 @@ namespace SimsBabi.Core.Online
             Add(data.money).Add(data.dirtyMoney).Add(data.provisions).Add(data.gas).Add((byte)(data.studyField + 1)).Add((byte)data.lessonsDone);
             foreach (int diploma in data.diplomas) Add((byte)diploma);
             Add(data.rent).Add(data.deposit).Add(data.debt).Add((byte)data.unpaidMonths);
-            Add((byte)(data.isOwner ? 1 : 0)).Add(data.homePrice).Add(data.homeLot);
+            Add((byte)(data.isOwner ? 1 : 0)).Add(data.homePrice).Add(data.homeLot).Add((short)data.homePlot);
             writer.Write(data.stayUntil);
             Add(data.siteCommuneId).Add((byte)data.siteHousing).Add((byte)data.siteStage).Add(data.siteLot);
             writer.Write(data.worksUntil);
@@ -1149,7 +1155,7 @@ namespace SimsBabi.Core.Online
             {
                 totalMinutes = minutes, homeOpen = (access & 1) != 0, lendsBedAndShower = (access & 2) != 0, money = Int(), dirtyMoney = Int(), provisions = Int(), gas = Float(), studyField = Byte() - 1, lessonsDone = Byte(), diplomas = Diplomas(),
                 rent = Int(), deposit = Int(), debt = Int(), unpaidMonths = Byte(),
-                isOwner = Byte() == 1, homePrice = Int(), homeLot = Text(), stayUntil = reader.ReadDouble(),
+                isOwner = Byte() == 1, homePrice = Int(), homeLot = Text(), homePlot = Short(), stayUntil = reader.ReadDouble(),
                 siteCommuneId = Text(), siteHousing = Byte(), siteStage = Byte(), siteLot = Text(), worksUntil = reader.ReadDouble(),
                 extension = Byte(), extensionUntil = reader.ReadDouble(),
                 main = new SaveData.Place { communeId = Text(), housing = Byte(), bill = Int(), parts = Byte() }, jobId = Text(), jobLevel = Int(), daysWorked = Int(),

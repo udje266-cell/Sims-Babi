@@ -10,6 +10,7 @@ namespace SimsBabi.Game
     {
         /// <summary>Au-delà, le personnage n'est plus dessiné : inutile de l'animer.</summary>
         const float Reach = 45f;
+        const float CatchUp = 0.4f, Sudden = 25f, HurrySpeed = 2.5f;
         const float ModelSpeed = 1.25f / Walk.MetersPerSecond;
 
         sealed class Citizen
@@ -18,6 +19,7 @@ namespace SimsBabi.Game
             public ClipPlayer Player;
             public GameObject Body;
             public bool IsOut;
+            public Neighbour Person;
         }
 
         readonly List<Citizen> citizens = new List<Citizen>();
@@ -35,19 +37,25 @@ namespace SimsBabi.Game
                 body.transform.SetParent(transform, false);
                 ClipPlayer player = Look.Create(Look.ForPasser(passer.Seed, passer.Seed % 2 == 0), body.transform, shapes, false, Reach);
                 body.SetActive(false);
-                citizens.Add(new Citizen { Passer = passer, Player = player, Body = body });
+                citizens.Add(new Citizen { Passer = passer, Player = player, Body = body, Person = Citizens.Of(communeId, passer)?.Person });
                 yield return null;
             }
         }
 
         /// <param name="center">Ce que regarde la caméra.</param>
         /// <param name="steps">Pour s'écarter de ceux que l'on croise.</param>
-        public void Tick(long now, float hour, Vector3 center, SideSteps steps)
+        /// <param name="talking">Celui à qui le joueur parle : il s'arrête et se tourne vers lui.</param>
+        public void Tick(long now, float hour, Neighbour talking, Vector3 center, SideSteps steps)
         {
             if (commune == null) return;
             float share = Passers.ShareAt(commune, hour);
             foreach (Citizen citizen in citizens)
             {
+                if (talking != null && citizen.Person == talking && citizen.Body.activeSelf)
+                {
+                    Listen(citizen, center);
+                    continue;
+                }
                 bool isWalking = citizen.Passer.At(now, out MapPoint position, out MapPoint direction);
                 var place = new Vector3(position.X, 0f, position.Y);
                 bool isNear = (place - center).magnitude < Reach;
@@ -57,13 +65,78 @@ namespace SimsBabi.Game
                 if (wasShown != isShown) citizen.Body.SetActive(isShown);
                 if (!isShown) continue;
                 var way = new Vector3(direction.X, 0f, direction.Y);
-                citizen.Body.transform.localPosition = place + steps.Of(citizen.Body.transform, place, isWalking ? way : Vector3.zero, false, Time.deltaTime);
+                place += steps.Of(citizen.Body.transform, place, isWalking ? way : Vector3.zero, false, Time.deltaTime);
+                // Après une discussion, il rattrape sa promenade au lieu de sauter.
+                Vector3 late = place - citizen.Body.transform.localPosition;
+                if (wasShown && late.magnitude > CatchUp && late.magnitude < Sudden)
+                {
+                    place = Vector3.MoveTowards(citizen.Body.transform.localPosition, place, HurrySpeed * Time.deltaTime);
+                    way = late;
+                    way.y = 0f;
+                    isWalking = true;
+                }
+                citizen.Body.transform.localPosition = place;
                 Quaternion facing = Quaternion.LookRotation(way);
                 citizen.Body.transform.localRotation = wasShown ? Quaternion.Slerp(citizen.Body.transform.localRotation, facing, 1f - Mathf.Exp(-6f * Time.deltaTime)) : facing;
                 citizen.Player.Play(isWalking ? "Walk" : "Idle", isWalking ? ModelSpeed : 1f);
                 citizen.Player.Tick(Time.deltaTime);
             }
         }
+
+        static void Listen(Citizen citizen, Vector3 center)
+        {
+            Vector3 way = center - citizen.Body.transform.localPosition;
+            way.y = 0f;
+            if (way.sqrMagnitude > 0.001f) citizen.Body.transform.localRotation = Quaternion.Slerp(citizen.Body.transform.localRotation, Quaternion.LookRotation(way), 1f - Mathf.Exp(-6f * Time.deltaTime));
+            citizen.Player.Play("Idle", 1f);
+            citizen.Player.Tick(Time.deltaTime);
+        }
+
+        /// <summary>Le passant visible le plus proche de ce point, ou null.</summary>
+        public Neighbour Nearest(MapPoint point, ref float reach, ref Vector3 place)
+        {
+            Neighbour nearest = null;
+            foreach (Citizen citizen in citizens)
+            {
+                if (citizen.Person == null || !citizen.Body.activeSelf) continue;
+                Vector3 there = citizen.Body.transform.localPosition;
+                float distance = StreetMap.Distance(point, new MapPoint(there.x, there.z));
+                if (distance >= reach) continue;
+                reach = distance;
+                nearest = citizen.Person;
+                place = there;
+            }
+            return nearest;
+        }
+
+        /// <summary>Où se trouve cette personne, si elle est à l'écran.</summary>
+        public bool TryFind(Neighbour person, out Vector3 place)
+        {
+            place = default;
+            foreach (Citizen citizen in citizens)
+            {
+                if (citizen.Person != person || !citizen.Body.activeSelf) continue;
+                place = citizen.Body.transform.localPosition;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>Le passant touché du doigt, ou null.</summary>
+        public Neighbour Hit(Ray ray, ref float nearest)
+        {
+            Neighbour touched = null;
+            foreach (Citizen citizen in citizens)
+            {
+                if (citizen.Person == null || !citizen.Body.activeSelf || !IsHit(citizen.Body.transform, ray, out float distance) || distance >= nearest) continue;
+                nearest = distance;
+                touched = citizen.Person;
+            }
+            return touched;
+        }
+
+        /// <summary>Un peu plus large que le corps : un doigt vise mal quelqu'un qui marche.</summary>
+        public static bool IsHit(Transform body, Ray ray, out float distance) => new Bounds(body.position + Vector3.up * 0.9f, new Vector3(1f, 1.9f, 1f)).IntersectRay(ray, out distance);
 
         void OnDestroy()
         {

@@ -127,7 +127,7 @@ namespace SimsBabi.Game
             {
                 if (simViews.Exists(existing => existing.Sim == sim)) continue;
                 SimView added = CreateChild<SimView>(sim.Name);
-                added.Initialize(sim, sim.IsChild ? ChildBody.LookOf(sim.Child, world == client.World || IsTour ? client.Look : client.HostLook) : sim.IsHousemate ? Look.ForNeighbour(sim.Housemate) : sim.IsGuest ? Look.ForNeighbour(Neighbour.Named(sim.Name)) : sim.Look ?? (world == client.World || IsTour ? client.Look : client.HostLook), shapes);
+                added.Initialize(sim, sim.IsChild ? ChildBody.LookOf(sim.Child, world == client.World || IsTour ? client.Look : client.HostLook) : sim.IsHousemate ? Look.ForNeighbour(sim.Housemate) : sim.IsGuest ? Look.ForNeighbour(Neighbour.Named(sim.Name)) : sim.Look ?? (world == client.World || IsTour ? client.Look : Look.ForHost(client)), shapes);
                 simViews.Add(added);
             }
         }

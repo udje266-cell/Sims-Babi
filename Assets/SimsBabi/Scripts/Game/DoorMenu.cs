@@ -25,6 +25,9 @@ namespace SimsBabi.Game
 
             /// <summary>Un terrain ou un chantier : personne n'y habite encore.</summary>
             public bool IsSite;
+
+            /// <summary>Un habitant du jeu (voir Citizens), ou null.</summary>
+            public Neighbour Person;
         }
 
         readonly OnlineClient client;
@@ -34,6 +37,9 @@ namespace SimsBabi.Game
         readonly System.Action<string, Facade> openBuilding;
         readonly Image shopIcon;
         readonly CompanyMenu company;
+
+        /// <summary>On frappe chez un habitant du jeu : sa discussion s'ouvre.</summary>
+        public System.Action<Neighbour> OnKnock;
 
         /// <summary>Les annonces de la commune se redemandent de temps en temps, devant un immeuble seulement.</summary>
         const long MarketRefresh = 30000;
@@ -186,6 +192,7 @@ namespace SimsBabi.Game
             {
                 foreach (Facade house in client.Facades.Values)
                     if (IsHome(house) && house.Id != Facade.Someone) AddAt(Plots.Of(street)[house.Plot].Door, house.Id, house.Name, client.FindFriend(house.Id), house.Id == client.PlayerId, house.Stage != BuildStage.Finished);
+                AddCitizens(street.CommuneId, nearest);
                 return nearest;
             }
             if (client.World.StreetId == street.CommuneId) Add(client.PlayerId, client.Me.Name, null, true);
@@ -195,7 +202,40 @@ namespace SimsBabi.Game
                 if (friend.HomeId == street.CommuneId) Add(friend.Id, friend.Name, friend, false);
             foreach (RemotePlayer player in client.Players.Values)
                 if (!player.IsNpc && player.HomeId == street.CommuneId) Add(player.Id, player.Name, client.FindFriend(player.Id), false);
+            AddCitizens(street.CommuneId, nearest);
             return nearest;
+        }
+
+        /// <summary>Les habitants du jeu ; un joueur dont la maison est montrée ici prend leur place.</summary>
+        void AddCitizens(string streetId, MapPoint door)
+        {
+            foreach (Facade house in client.Facades.Values)
+                if (StreetMap.Distance(Plots.Of(StreetMap.Of(streetId))[house.Plot].Door, door) < 0.6f) return;
+            foreach (Dwelling dwelling in Citizens.Of(streetId))
+            {
+                if (StreetMap.Distance(dwelling.Door, door) > 0.6f) continue;
+                foreach (Citizen citizen in dwelling.People)
+                    if (residents.Count < MaxRows) residents.Add(new Resident { Id = citizen.Person.Id, Name = citizen.Person.Name, Person = citizen.Person });
+            }
+        }
+
+        float Hour => client.World.Clock.HourOfDay;
+        bool IsLate => Hour < Citizens.OpensAt || Hour >= Citizens.ClosesAt;
+
+        void DrawCitizen(Neighbour person, float y)
+        {
+            Image row = Ui.Box(panel, new Rect(18f, y, Width - 36f, Row - 10f), Ui.Card);
+            Bond bond = client.World.Neighbours.Meeting(person);
+            bool isFriend = bond.Level >= BondLevel.Friend && !client.World.Neighbours.IsUpset(bond);
+            Ui.Fit(Ui.Label(row.transform, new Rect(22f, 4f, 370f, 48f), person.FullName, Ui.Body));
+            Ui.Fit(Ui.Label(row.transform, new Rect(22f, 48f, 380f, 38f), IsLate ? "Dort à cette heure-ci" : isFriend ? "Sa porte t'est ouverte" : bond.HasMet ? $"{bond.LevelLabel}, {person.Trade}" : $"{person.Trade.Substring(0, 1).ToUpperInvariant()}{person.Trade.Substring(1)}", Ui.Small, Ui.Muted));
+            if (IsLate) return;
+            Ui.Button(row.transform, new Rect(Width - 36f - 196f, 1f, 194f, Ui.Touch), isFriend ? "Entrer" : "Frapper", isFriend ? Ui.Accent : Ui.Card, () =>
+            {
+                Close();
+                if (isFriend) client.Do(ActionKind.VisitCitizen, person.Id);
+                else OnKnock?.Invoke(person);
+            });
         }
 
         /// <summary>Devant sa maison si elle est montrée, sinon devant sa parcelle préférée.</summary>
@@ -212,6 +252,7 @@ namespace SimsBabi.Game
             {
                 string state = "";
                 foreach (Resident resident in residents) state += $"{resident.Id} {resident.IsSite} {resident.Friend?.State} {resident.Friend?.IsHomeOpen};";
+                state += $"{IsLate} {client.World.Neighbours.Version}";
                 return state;
             }
         }
@@ -223,7 +264,9 @@ namespace SimsBabi.Game
             panel.sizeDelta = new Vector2(Width, Header + residents.Count * Row + 6f);
             Ui.Label(panel, new Rect(26f, 14f, Width - 140f, 86f), "Ils habitent ici", Ui.Heading);
             Ui.CloseButton(panel, Width, Close);
-            for (int i = 0; i < residents.Count; i++) DrawRow(residents[i], Header + i * Row);
+            for (int i = 0; i < residents.Count; i++)
+                if (residents[i].Person != null) DrawCitizen(residents[i].Person, Header + i * Row);
+                else DrawRow(residents[i], Header + i * Row);
         }
 
         void DrawRow(Resident resident, float y)

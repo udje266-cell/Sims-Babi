@@ -541,6 +541,7 @@ namespace SimsBabi.Core
             IsOwner = false;
             ForgetExtension();
             HomeLot = null;
+            HomePlot = -1;
             if (!wasInDeal) EndDeal();
         }
 
@@ -1531,6 +1532,7 @@ namespace SimsBabi.Core
             data.isOwner = IsOwner;
             data.homePrice = HomePrice;
             data.homeLot = HomeLot?.Id ?? "";
+            data.homePlot = HomePlot + 1;
             data.stayUntil = StayUntil;
             data.homeProperty = HomeProperty;
             data.stayProperty = StayProperty;
@@ -1595,6 +1597,7 @@ namespace SimsBabi.Core
             IsOwner = data.isOwner;
             HomePrice = data.homePrice;
             HomeLot = Lot.Parse(City, data.homeLot);
+            HomePlot = data.homePlot - 1;
             StayUntil = data.stayUntil;
             HomeProperty = data.homeProperty ?? "";
             StayProperty = data.stayProperty ?? "";

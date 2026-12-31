@@ -106,6 +106,17 @@ namespace SimsBabi.Core
             return plan;
         }
 
+        /// <summary>La commune d'une rue : la sienne, ou celle du quartier.</summary>
+        public static Commune ParentOf(Commune street) => Abidjan.City.Find(Core.Area.ParentId(street.Id)) ?? street;
+
+        /// <summary>La maison meublée d'un habitant du jeu (voir Online.Citizens), le temps d'une visite. Elle ne s'enregistre jamais.</summary>
+        internal static World HomeOf(Online.Citizen citizen, Commune commune, double now)
+        {
+            var home = new World(Abidjan.City, citizen.Person.Name, citizen.Seed, now) { Commune = commune, Housing = citizen.Home.Type, Parts = Mansions.PartsOf(commune, citizen.Home.Type), IsFree = true };
+            home.BuildLot(citizen.Home.Type, Fitting.Furnished);
+            return home;
+        }
+
         // ---------------------------------------------------------------- Acheter et vendre
 
         /// <summary>Ce que l'agence rend pour le logement actuel, meubles non compris.</summary>

@@ -28,6 +28,12 @@ namespace SimsBabi.Game
             var known = new List<Bond>();
             foreach (Bond bond in world.Neighbours.All)
                 if (bond.HasMet) known.Add(bond);
+            // Les habitants de la rue une fois devenus copains, du plus proche au moins proche.
+            var others = new List<Bond>();
+            foreach (Bond bond in world.Neighbours.Met)
+                if (bond.Level >= BondLevel.Buddy) others.Add(bond);
+            others.Sort((a, b) => b.Friendship.CompareTo(a.Friendship));
+            known.AddRange(others);
             if (friends.Count + known.Count == 0)
             {
                 Empty(NoContacts);

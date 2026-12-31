@@ -43,6 +43,9 @@ namespace SimsBabi.Server
         public Player Host;
         public Commune HostCommune;
         public int HostBlock = 1;
+
+        /// <summary>La porte par où il ressortira de chez un habitant du jeu ; null chez un joueur.</summary>
+        public MapPoint? HostDoor;
         public Walk Walk;
 
         /// <summary>La sortie vers laquelle il marche, ou null, et le point qu'il a touché au-delà (voir Borders.cs).</summary>

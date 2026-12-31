@@ -347,7 +347,7 @@ namespace SimsBabi.Server
             bool isHome = player.Host == null;
             District district = isHome ? HomeStreetOf(world) : DistrictOf(player.HostCommune.Id, player.HostBlock);
             Leave(player);
-            Enter(player, district, district.Choose(player.Account), isHome && world.StreetLot != null ? Doors.HomeOf(world, player.Account.Id) : (MapPoint?)null);
+            Enter(player, district, district.Choose(player.Account), isHome ? world.StreetLot != null || world.HomePlot >= 0 ? Doors.HomeOf(world, player.Account.Id) : (MapPoint?)null : player.HostDoor);
             SendPlace(player);
         }
 
@@ -658,6 +658,9 @@ namespace SimsBabi.Server
                     if (player.Instance != null) SayInStreet(player, Household.At(action.Value - 1), Topic.Find(action.Text));
                     else if (player.Host == null) world.Neighbours.Say(Topic.Find(action.Text), Household.At(action.Value - 1));
                     break;
+                case ActionKind.SayToCitizen: SayToCitizen(player, action.Text, Topic.At(action.Value)); break;
+                case ActionKind.VisitCitizen: VisitCitizen(player, action.Text); break;
+                case ActionKind.TakeDwelling: TakeDwelling(player, action.Text, action.Value); break;
                 case ActionKind.CallNeighbour:
                 case ActionKind.InviteNeighbour:
                 case ActionKind.MeetNeighbour:
@@ -958,6 +961,7 @@ namespace SimsBabi.Server
             TickTraffic(now);
             TickTrips(now);
             TickVisits();
+            TickCitizens(gameTime);
             TickShops(now);
             TickCircles();
             TickFlats();

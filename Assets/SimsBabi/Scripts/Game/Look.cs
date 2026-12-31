@@ -22,6 +22,9 @@ namespace SimsBabi.Game
             return AtRandom(neighbour.IsWoman ? 0 : 1, new System.Random(seed));
         }
 
+        /// <summary>Celui chez qui l'on est : un joueur, ou un habitant du jeu dont le visage vient de son tirage.</summary>
+        public static PlayerLook ForHost(OnlineClient client) => Citizens.Is(client.HostId) ? ForPasser(Citizens.SeedOf(client.HostId), Citizens.IsWoman(Citizens.SeedOf(client.HostId))) : client.HostLook;
+
         /// <summary>Passant de la rue, toujours le même pour une place donnée.</summary>
         public static PlayerLook ForPasser(int seed, bool isWoman) => AtRandom(isWoman ? 0 : 1, new System.Random(seed));
 

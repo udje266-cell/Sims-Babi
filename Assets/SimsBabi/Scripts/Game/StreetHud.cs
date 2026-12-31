@@ -45,6 +45,7 @@ namespace SimsBabi.Game
         /// <summary>À pied dans la rue ou dans un bâtiment, sans rien qui couvre l'écran.</summary>
         public bool IsStrolling { get; private set; }
         public StrollMenu Strollers { get; }
+        public VacantMenu Vacant { get; }
         public KioskMenu Kiosks { get; }
         public DoorMenu Doors { get; }
         public LotMenu Lots { get; }
@@ -181,7 +182,9 @@ namespace SimsBabi.Game
             // La porte de son entreprise doit savoir tout de suite que l'on y travaille.
             client.Do(ActionKind.AskCompany);
             Places = new PlaceMenu(outside, client, shapes);
-            Strollers = new StrollMenu(outside, client);
+            Strollers = new StrollMenu(root, client);
+            Doors.OnKnock = Strollers.Knock;
+            Vacant = new VacantMenu(outside, client);
             Lots = new LotMenu(outside, client);
             Cars = new CarMenu(outside, client, ShowControl);
             areas = new AreaMenu(outside, client);

@@ -572,7 +572,11 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Fiche d'un joueur touché chez un ami ; l'habitant, lui, n'a pas d'identifiant dans sa propre maison.</summary>
-        void ShowPerson(SimAgent person) => streetHud.ShowPlayer(person.IsVisitor ? person.Id : client.HostId, person.Name);
+        void ShowPerson(SimAgent person)
+        {
+            if (!person.IsVisitor && Citizens.Is(client.HostId)) streetHud.Strollers.Host();
+            else streetHud.ShowPlayer(person.IsVisitor ? person.Id : client.HostId, person.Name);
+        }
 
         // ---------------------------------------------------------------- Boucle
 
@@ -691,6 +695,7 @@ namespace SimsBabi.Game
             homeHud.Hide();
             CloseMap();
             streetHud.Tick(clock);
+            streetHud.Strollers.TickHome();
             visit.Tick(gestures);
         }
 
@@ -707,7 +712,7 @@ namespace SimsBabi.Game
             }
             stage.Houses.Tick(client);
             steps.Clean();
-            stage.Crowd.Tick(client.Now, clock.HourOfDay, cameraRig.Target, steps);
+            stage.Crowd.Tick(client.Now, clock.HourOfDay, streetHud.Strollers.Talking, cameraRig.Target, steps);
             stage.Strollers.Tick(streetHud.Strollers.Talking, cameraRig.Target, steps);
             streetHud.Tick(clock);
             Roads roads = Roads.Of(client.StreetCommuneId);
@@ -749,10 +754,11 @@ namespace SimsBabi.Game
             streetHud.Maquis.Tick(gameCamera, labelScale);
             streetHud.Shift.Tick(streetHud.IsStrolling, gameCamera, labelScale);
             streetHud.Places.Tick(gameCamera, labelScale);
-            streetHud.Strollers.Tick(stage.Strollers, gameCamera, labelScale);
+            streetHud.Strollers.Tick(stage.Strollers, stage.Crowd, streetHud.IsStrolling, gameCamera, labelScale);
             streetHud.Kiosks.Tick(gameCamera, labelScale);
             streetHud.Doors.Tick(gameCamera, labelScale);
             streetHud.Lots.Tick(gameCamera, labelScale);
+            streetHud.Vacant.Tick(gameCamera, labelScale);
             streetHud.Cars.Tick(gameCamera, labelScale);
             streetHud.Trips.Tick(gameCamera, labelScale);
             streetHud.Duty.TickPin(gameCamera, labelScale);
@@ -830,6 +836,14 @@ namespace SimsBabi.Game
             }
             // Assis en voiture, toucher le sol ne fait pas marcher.
             if (client.MyCar != null) return;
+            Neighbour someone = stage.Crowd.Hit(ray, ref nearest);
+            someone = stage.Strollers.Hit(ray, ref nearest) ?? someone;
+            if (someone != null && streetHud.IsStrolling)
+            {
+                streetHud.Strollers.Approach(someone);
+                return;
+            }
+            streetHud.Strollers.Forget();
             foreach (CarView car in cars.Values)
                 if (car.IsHit(ray, out _))
                 {

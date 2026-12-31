@@ -164,6 +164,7 @@ namespace SimsBabi.Core
         /// <summary>« Voisine, couturière », ou « Couturière, mariée à Koffi ».</summary>
         public string LabelOf(Neighbour neighbour)
         {
+            if (neighbour.IsCitizen) return $"{neighbour.FullName}, {neighbour.Trade}";
             string trade = TradeOf(neighbour).NameFor(neighbour.IsWoman);
             if (LivesWithPlayer(neighbour)) return $"{Capital(trade)}, habite chez toi";
             Neighbour spouse = SpouseOf(neighbour);
@@ -208,6 +209,7 @@ namespace SimsBabi.Core
         /// <summary>« au marché », « au travail », « chez elle », « dort ».</summary>
         public string PlaceOf(Neighbour neighbour)
         {
+            if (neighbour.IsCitizen) return neighbour.Trade;
             if (LivesWithPlayer(neighbour)) return WhereIs(neighbour) == Spot.Home ? "chez toi" : "au travail";
             if (IsAsleep(neighbour)) return "dort";
             switch (WhereIs(neighbour))

@@ -25,6 +25,7 @@ namespace SimsBabi.Game
 
         readonly Dictionary<int, Built> houses = new Dictionary<int, Built>();
         readonly List<int> gone = new List<int>();
+        readonly Dictionary<int, GameObject> signs = new Dictionary<int, GameObject>();
         StreetView street;
         Shapes shapes;
         IReadOnlyList<Plot> plots;
@@ -68,6 +69,7 @@ namespace SimsBabi.Game
                 MeshBuilder.Clear(houses[plot].Object);
                 houses.Remove(plot);
             }
+            ShowSigns(client);
             for (int i = 0; i < plots.Count; i++)
             {
                 Facade shown = ShownAt(client, i);
@@ -81,6 +83,31 @@ namespace SimsBabi.Game
                 houses.Add(i, new Built { Facade = shown, Object = house });
             }
         }
+
+        /// <summary>« À vendre » ou « À louer » devant les maisons vides de la commune, tant que personne ne s'y installe.</summary>
+        void ShowSigns(OnlineClient client)
+        {
+            foreach (Dwelling dwelling in Citizens.Of(street.CommuneId))
+            {
+                if (!dwelling.IsVacant) continue;
+                bool isFree = IsFree(client, plots, dwelling.Plot);
+                if (!signs.TryGetValue(dwelling.Plot, out GameObject sign))
+                {
+                    if (!isFree) continue;
+                    Plot plot = plots[dwelling.Plot];
+                    sign = Child(plot);
+                    sign.name = "Panneau";
+                    var builder = new MeshBuilder();
+                    AddSaleSign(builder, shapes, plot.Width / 2f - 1.3f, -plot.Depth / 2f - 0.15f, 2.2f, dwelling.IsForSale ? "a_vendre" : "a_louer");
+                    builder.Build(sign.transform);
+                    signs.Add(dwelling.Plot, sign);
+                }
+                if (sign.activeSelf != isFree) sign.SetActive(isFree);
+            }
+        }
+
+        /// <summary>Vrai si aucun joueur n'occupe cette parcelle, ni une grande maison posée dessus.</summary>
+        public static bool IsFree(OnlineClient client, IReadOnlyList<Plot> plots, int plot) => !client.Facades.ContainsKey(plot) && (plots[plot].CoveredBy < 0 || !client.Facades.ContainsKey(plots[plot].CoveredBy));
 
         static Plot PlaceOf(MapPoint slot) => new Plot { X = slot.X, Y = slot.Y };
 
@@ -200,9 +227,8 @@ namespace SimsBabi.Game
         }
 
         /// <summary>« À vendre », tourné vers la rue et lisible des deux côtés.</summary>
-        static void AddSaleSign(MeshBuilder builder, Shapes shapes, float x, float z, float width)
+        static void AddSaleSign(MeshBuilder builder, Shapes shapes, float x, float z, float width, string sign = "a_vendre")
         {
-            const string sign = "a_vendre";
             const float bottom = 0.75f;
             float height = Sculptor.SignHeight(sign, width);
             var sculptor = new Sculptor(builder, shapes);

@@ -53,7 +53,7 @@ namespace SimsBabi.Server
             {
                 if (!instance.Houses.TryGetValue(plot, out Player tenant)) continue;
                 HideHouse(tenant);
-                if (plot != taken) moved.Add(tenant);
+                if (plot != taken || player.Account.World.HomePlot == taken && tenant.Account.World.HomePlot != taken) moved.Add(tenant);
             }
             instance.Houses[taken] = player;
             player.Street = instance;
@@ -69,7 +69,11 @@ namespace SimsBabi.Server
 
         static int FreePlot(Instance instance, StreetMap street, Player player)
         {
-            int count = Plots.CommonCount(street), first = Plots.FavoriteOf(street, player.Account.Id), taken = -1;
+            int count = Plots.CommonCount(street), chosen = player.Account.World.HomePlot;
+            if (chosen >= count || instance.Shops.ContainsKey(chosen) || chosen >= 0 && IsCovered(instance, street, chosen)) chosen = -1;
+            // Une maison choisie devant son panneau passe avant celui qui s'y trouvait par hasard.
+            if (chosen >= 0 && (!instance.Houses.TryGetValue(chosen, out Player there) || there.Account.World.HomePlot != chosen)) return chosen;
+            int first = chosen >= 0 ? chosen : Plots.FavoriteOf(street, player.Account.Id), taken = -1;
             for (int i = 0; i < count; i++)
             {
                 int plot = (first + i) % count;

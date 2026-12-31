@@ -108,6 +108,27 @@ namespace SimsBabi.Game
             return nearest;
         }
 
+        /// <summary>Où se trouve cette personne, si elle est à l'écran.</summary>
+        public bool TryFind(Neighbour person, out Vector3 place)
+        {
+            bool isShown = figures.TryGetValue(person, out Figure figure) && figure.Body.activeSelf;
+            place = isShown ? figure.Body.transform.localPosition : default;
+            return isShown;
+        }
+
+        /// <summary>Le voisin touché du doigt, ou null.</summary>
+        public Neighbour Hit(Ray ray, ref float nearest)
+        {
+            Neighbour touched = null;
+            foreach (KeyValuePair<Neighbour, Figure> each in figures)
+            {
+                if (!each.Value.Body.activeSelf || !StreetCrowd.IsHit(each.Value.Body.transform, ray, out float distance) || distance >= nearest) continue;
+                nearest = distance;
+                touched = each.Key;
+            }
+            return touched;
+        }
+
         Figure Create(Neighbour neighbour)
         {
             var body = new GameObject(neighbour.Name);
