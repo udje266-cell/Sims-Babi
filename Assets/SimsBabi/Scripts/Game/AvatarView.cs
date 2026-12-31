@@ -390,7 +390,10 @@ namespace SimsBabi.Game
                     rideTo = foot + Vector3.forward * ((to - from) * street.LevelDepth);
                     return;
                 }
-                rideTo = new Vector3(place.Target.X, (to - from) * StreetMap.LevelHeight, place.Target.Y - (to - from) * street.LevelDepth);
+                // Les marches ne sont dessinées qu'au niveau du bas : pour descendre, il part donc de leur sommet, vu d'en bas.
+                bool isUp = to > from;
+                if (!isUp) rideFrom += new Vector3(0f, StreetMap.LevelHeight, (to - from) * street.LevelDepth);
+                rideTo = new Vector3(place.Target.X, isUp ? StreetMap.LevelHeight : 0f, isUp ? place.Target.Y - (to - from) * street.LevelDepth : place.Target.Y);
                 isClimbing = place.Lift == LiftKind.StairsUp || place.Lift == LiftKind.StairsDown;
                 return;
             }
@@ -407,8 +410,8 @@ namespace SimsBabi.Game
             const float flat = 0.17f;
             float t = (Time.time - rideAt) / (isClimbing ? StairSeconds : RideSeconds);
             Vector3 place = Vector3.Lerp(rideFrom, rideTo, t);
-            place.y = rideTo.y * Mathf.Clamp01((t - flat) / (1f - 2f * flat));
-            if (isClimbing) place.y += StairFeet.LiftOf(((rideTo.y > 0f ? t : 1f - t) - flat) / (1f - 2f * flat) * MarketSteps, MarketSteps, StreetMap.LevelHeight / MarketSteps);
+            place.y = Mathf.Lerp(rideFrom.y, rideTo.y, (t - flat) / (1f - 2f * flat));
+            if (isClimbing) place.y += StairFeet.LiftOf(((rideTo.y > rideFrom.y ? t : 1f - t) - flat) / (1f - 2f * flat) * MarketSteps, MarketSteps, StreetMap.LevelHeight / MarketSteps);
             transform.localPosition = place;
             Vector3 way = rideTo - rideFrom;
             way.y = 0f;
@@ -425,7 +428,7 @@ namespace SimsBabi.Game
         void StepOnStairs(float t, float flat, Vector3 way)
         {
             const int count = MarketSteps;
-            bool isUp = rideTo.y > 0f;
+            bool isUp = rideTo.y > rideFrom.y;
             Vector3 low = isUp ? rideFrom : rideTo, along = isUp ? way : -way;
             float slope = 1f - 2f * flat, done = isUp ? t : 1f - t;
             feet.Set(count, step => low + along * (flat + (step + 0.5f) / count * slope) + Vector3.up * (StreetMap.LevelHeight * Mathf.Clamp(step + 1, 0, count) / count),

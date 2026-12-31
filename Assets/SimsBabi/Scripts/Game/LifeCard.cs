@@ -58,7 +58,8 @@ namespace SimsBabi.Game
             photo.raycastTarget = false;
             ShowFace(face);
             Ui.Pane(portrait.transform, new Rect(14f, Height - 48f, Face - 28f, 40f), new Color(0.08f, 0.13f, 0.2f, 0.92f), 20f, Color.clear);
-            Ui.Label(portrait.transform, new Rect(56f, Height - 48f, Face - 74f, 40f), Shorten(Protocol.FirstName(playerName)), Ui.Small, null, TextAnchor.MiddleCenter);
+            // Un prénom un peu long rétrécit, au lieu de passer à la ligne.
+            Ui.Fit(Ui.Label(portrait.transform, new Rect(56f, Height - 48f, Face - 74f, 40f), Shorten(Protocol.FirstName(playerName)), Ui.Small, null, TextAnchor.MiddleCenter));
             Ui.Box(portrait.transform, new Rect(2f, Height - 54f, 52f, 52f), Color.white, "_rond");
             smile = Ui.Icon(portrait.transform, new Rect(4f, Height - 52f, 48f, 48f), "humeur");
             Image dot = Ui.Box(portrait.transform, new Rect(Face - 46f, 8f, 38f, 38f), Ui.Red, "_rond");
@@ -104,7 +105,7 @@ namespace SimsBabi.Game
             thought = bubble.gameObject;
         }
 
-        static string Shorten(string name) => name.Length > 9 ? name.Substring(0, 8) + "…" : name;
+        static string Shorten(string name) => name.Length > 11 ? name.Substring(0, 10) + "…" : name;
 
         /// <param name="hasRequest">Quelqu'un veut devenir ami.</param>
         public void Tick(SimAgent player, bool hasRequest)

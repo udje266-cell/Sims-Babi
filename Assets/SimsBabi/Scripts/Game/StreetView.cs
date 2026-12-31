@@ -678,6 +678,8 @@ namespace SimsBabi.Game
         static bool Hides(Hideable item, Vector3 camera, Vector3 target)
         {
             const float margin = 0.6f;
+            // La cabine non plus ne s'efface pas autour de celui qui la prend : il resterait ses portes, toutes seules.
+            if (item.Prop.Model == "ascenseur") return false;
             PropSize size = item.House != null && item.HouseSize.HasValue ? item.HouseSize.Value : item.Size;
             // L'escalator reste sous les pieds de celui qui le prend.
             if (target.y > 0.05f && (item.Prop.Model == "escalator" || item.Prop.Model == "escalier_marche")) return false;

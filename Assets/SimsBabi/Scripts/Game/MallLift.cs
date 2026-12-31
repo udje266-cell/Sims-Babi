@@ -7,7 +7,7 @@ namespace SimsBabi.Game
     public sealed class MallLift : MonoBehaviour
     {
         const string Door = "ascenseur_porte";
-        const float HalfWidth = 0.98f, DoorDepth = -1.44f, Speed = 1.8f, Hold = 0.25f, Reach = 4f, Parked = 0.36f;
+        const float HalfWidth = 1.33f, Closed = 1.37f, DoorDepth = -1.44f, Speed = 1.8f, Hold = 0.25f, Reach = 4f, Parked = 0.36f;
 
         static readonly List<MallLift> all = new List<MallLift>();
 
@@ -27,7 +27,7 @@ namespace SimsBabi.Game
                 door.SetParent(root.transform, false);
                 door.localPosition = new Vector3(i == 0 ? -HalfWidth : HalfWidth, 0f, DoorDepth);
                 // L'autre battant est le même, retourné comme dans un miroir.
-                door.localScale = new Vector3(i == 0 ? 1f : -1f, 1f, 1f);
+                door.localScale = new Vector3(i == 0 ? Closed : -Closed, 1f, 1f);
                 shapes.AddModel(door, Door, Vector3.zero);
             }
         }
@@ -49,13 +49,10 @@ namespace SimsBabi.Game
             float wanted = Time.time < openUntil ? 1f : 0f;
             if (open == wanted) return;
             open = Mathf.MoveTowards(open, wanted, Speed * Time.deltaTime);
-            // Derrière le montant, le battant n'a pas toute la place : il se resserre en coulissant.
-            float width = Mathf.Lerp(1f, Parked, Mathf.SmoothStep(0f, 1f, open));
+            // Derrière le montant, le battant n'a pas toute la place : il se resserre contre lui.
+            float width = Mathf.Lerp(Closed, Parked, Mathf.SmoothStep(0f, 1f, open));
             doors[0].localScale = new Vector3(width, 1f, 1f);
             doors[1].localScale = new Vector3(-width, 1f, 1f);
-            float slide = Mathf.SmoothStep(0f, 1f, open) * 0.3f;
-            doors[0].localPosition = new Vector3(-HalfWidth - slide, 0f, DoorDepth);
-            doors[1].localPosition = new Vector3(HalfWidth + slide, 0f, DoorDepth);
         }
     }
 }
