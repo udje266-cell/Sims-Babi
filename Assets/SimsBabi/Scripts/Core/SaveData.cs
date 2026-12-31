@@ -266,6 +266,9 @@ namespace SimsBabi.Core
         /// <summary>Niveau (Education) dans chaque filière, puis la filière en cours, ou -1.</summary>
         public int[] diplomas = new int[StudyField.All.Count];
         public int studyField = -1, lessonsDone;
+        /// <summary>Les questions du cours (voir LessonQuiz).</summary>
+        public int lessonState, lessonMistakes, lessonSeed;
+        public bool lessonAttended;
         public float gas;
         public string communeId;
         public int housing, rent, deposit, debt, unpaidMonths, monthsPaid;

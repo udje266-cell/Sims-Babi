@@ -56,6 +56,9 @@ namespace SimsBabi.Game
 
         public bool IsOpen => shade.gameObject.activeSelf;
 
+        /// <summary>Ouvre les questions du cours.</summary>
+        public Action OnLesson;
+
         /// <summary>Événement affiché, ou null.</summary>
         public LifeEvent Event { get; private set; }
 
@@ -247,11 +250,7 @@ namespace SimsBabi.Game
                             : job.ExamFee > 0 ? $"Concours à {Ui.Money(job.ExamFee)}, {world.ExamChance * 100:0} % de chances."
                             : job.Craft != null ? $"{Skills.NameOf(job.Craft.Value)} niveau {job.CraftLevel} demandé ; ce travail la fait monter."
                             : job.Field == null ? job.Required > Education.Bac ? $"Diplôme demandé : {Degree.Of(job.Required).Name}, toutes filières." : "Le bac suffit." : $"Diplôme demandé : {Degree.Of(job.Required).Name}, {job.Field.Name}.";
-                        AddHead(detail, width, picture, job.Name, $"À {commune}. {level}" + (job.PaidDaily ? " Payé chaque soir." : ""));
-                        AddTile(detail, width, 0, 2, "argent", Ui.Money(pay), "Par mois", Ui.Gain);
-                        AddTile(detail, width, 1, 2, "horloge", $"{job.StartHour}h-{job.EndHour}h", "Horaires", Color.white);
-                        AddTile(detail, width, 2, 2, "carte", Ui.Money(fare), "Trajet par jour", fare > 0 ? Ui.Warning : Color.white);
-                        if (job.Investment > 0) AddTile(detail, width, 3, 2, "tontine", Ui.Money(job.Investment), "Mise de départ", Ui.Warning);
+                        ShowGuide(detail, width, job, picture, $"{(commune == "Plateau" ? "Au" : "À")} {commune}. {level}" + (job.PaidDaily ? " Payé chaque soir." : ""), pay, fare, isMine);
                         if (isMine)
                         {
                             Ui.Badge(detail, new Rect(28f, ContentHeight - 124f, width - 56f, 100f), job.Grades != null ? $"Ton grade : {job.Grades[world.JobLevel - 1]}" : $"Ton poste, échelon {world.JobLevel} sur {Job.MaxLevel}", Ui.Card);
@@ -270,6 +269,48 @@ namespace SimsBabi.Game
             var sorted = new List<Entry>(entries.FindAll(entry => !entry.IsLocked));
             sorted.AddRange(entries.FindAll(entry => entry.IsLocked));
             ShowList(1, $"{Pockets}\nNiveau : {Degree.Of(world.Education).Name}", sorted, sorted.IndexOf(chosen));
+        }
+
+        /// <summary>La fiche d'un métier défile : ce qu'il est, ce qu'il rapporte, puis ce qu'il faut faire, pas à pas.</summary>
+        void ShowGuide(Transform detail, float width, Job job, string picture, string need, int pay, int fare, bool isMine)
+        {
+            const float left = 24f, numberSize = 44f;
+            float inside = width - 2f * left;
+            RectTransform page = Ui.Scroll(detail, new Rect(0f, 8f, width, ContentHeight - 140f), new Vector2(width, ContentHeight));
+            Ui.Picture(page, new Rect(left, 4f, 120f, 110f), picture);
+            Ui.Fit(Ui.Label(page, new Rect(left + 136f, 4f, inside - 136f, 46f), job.Name, 36));
+            float facts = Mathf.Max(126f, 58f + Write(page, new Rect(left + 136f, 50f, inside - 136f, 40f), JobGuide.Of(job), Ui.Muted)), y = facts + 106f;
+            Fact(0, "argent", Ui.Money(pay), "par mois", Ui.Gain);
+            Fact(1, "horloge", $"{job.StartHour}h-{job.EndHour}h", "horaires", Color.white);
+            Fact(2, "carte", fare > 0 ? Ui.Money(fare) : "Gratuit", "trajet", fare > 0 ? Ui.Warning : Color.white);
+            if (!isMine) y += Write(page, new Rect(left, y, inside, 40f), need, Ui.Muted) + 14f;
+            Ui.Label(page, new Rect(left, y, inside, 44f), "Ce qu'il faut faire", 30);
+            y += 52f;
+            List<string> steps = JobGuide.Steps(job, isMine, Duty.Of(job) == DutyKind.Law && client.Town == Town.Youth ? DutyKind.None : Duty.Of(job));
+            for (int i = 0; i < steps.Count; i++)
+            {
+                Ui.Badge(page, new Rect(left, y, numberSize, numberSize), (i + 1).ToString(), Ui.Accent);
+                y += Mathf.Max(numberSize, Write(page, new Rect(left + numberSize + 14f, y + 4f, inside - numberSize - 14f, 40f), steps[i], Color.white)) + 18f;
+            }
+            page.sizeDelta = new Vector2(width, y + 10f);
+
+            void Fact(int index, string icon, string value, string label, Color color)
+            {
+                float third = (inside - 20f) / 3f;
+                Transform tile = Ui.Box(page, new Rect(left + index * (third + 10f), facts, third, 92f), Ui.Card).transform;
+                Ui.Icon(tile, new Rect(12f, 14f, 28f, 28f), icon);
+                Ui.Fit(Ui.Label(tile, new Rect(48f, 8f, third - 56f, 42f), value, 28, color));
+                Ui.Label(tile, new Rect(14f, 50f, third - 18f, 34f), label, Ui.Small, Ui.Muted);
+            }
+        }
+
+        /// <summary>Un texte sur autant de lignes qu'il faut ; renvoie sa hauteur.</summary>
+        static float Write(Transform parent, Rect area, string text, Color color)
+        {
+            Text label = Ui.Label(parent, area, text, Ui.Small, color, TextAnchor.UpperLeft);
+            float tall = label.preferredHeight;
+            label.rectTransform.sizeDelta = new Vector2(area.width, tall);
+            return tall;
         }
 
         /// <summary>Sert aussi à UriJob, dans le téléphone.</summary>
@@ -363,8 +404,17 @@ namespace SimsBabi.Game
             }
             if (isStudying)
             {
+                if (world.Quiz.IsOpen)
+                {
+                    AddAction(detail, width, "Répondre", $"Question {world.Quiz.Step} sur {world.Quiz.Count}", null, () =>
+                    {
+                        Close();
+                        OnLesson?.Invoke();
+                    });
+                    return;
+                }
                 Activity lesson = Activity.Find(Activity.Course);
-                AddAction(detail, width, "Aller en cours", $"{world.LessonsDone} sur {world.Study.Lessons} · {Duration(lesson.Minutes)}", world.WhyCannotDo(lesson), () =>
+                AddAction(detail, width, world.Quiz.IsFinal ? "Aller à l'examen" : "Aller en cours", $"{world.LessonsDone} sur {world.Study.Lessons} · {world.Quiz.Count} questions", world.WhyCannotDo(lesson), () =>
                 {
                     Close();
                     client.Do(ActionKind.DoActivity, lesson.Id);

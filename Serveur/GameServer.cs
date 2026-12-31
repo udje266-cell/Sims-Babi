@@ -656,6 +656,7 @@ namespace SimsBabi.Server
                     Activity activity = Activity.All.FirstOrDefault(a => a.Id == action.Text);
                     if (activity != null && world.HasHome) world.Do(activity);
                     break;
+                case ActionKind.AnswerLesson: world.Quiz.Answer(action.Value >> 2, action.Value & 3); break;
                 case ActionKind.Enroll:
                     if (action.Value >= 0 && action.Value < StudyField.All.Count) world.Enroll(StudyField.All[action.Value]);
                     break;

@@ -728,6 +728,7 @@ namespace SimsBabi.Core.Tests
             {
                 Assert.IsTrue(world.Do(Activity.Find(Activity.Course)));
                 Live(world, 200);
+                while (world.Quiz.IsOpen) world.Quiz.Answer(world.Quiz.Step, LessonQuestion.RightChoice(world.Quiz.Shuffle));
             }
             Assert.IsNull(world.Study);
         }

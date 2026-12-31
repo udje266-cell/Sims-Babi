@@ -284,6 +284,8 @@ namespace SimsBabi.Core.Online
         StartCooking, FinishCooking,
         /// <summary>Value = télé ou ordinateur, Text = « 1 » pour l'allumer, sinon l'éteindre.</summary>
         SwitchScreen,
+        /// <summary>Répond à une question du cours. Number = question fois 4, plus la réponse.</summary>
+        AnswerLesson,
         /// <summary>Pêcher au bord de l'eau : acheter la canne, lancer, rendre la note, puis Number = 1 pour vendre la prise, 0 pour la garder.</summary>
         BuyRod, CastLine, ReelIn, TakeCatch,
         /// <summary>Panne d'un appareil : l'ouvrir (Number = sa case), rendre la note, ou payer le technicien (Number = sa case).</summary>
@@ -847,6 +849,7 @@ namespace SimsBabi.Core.Online
             writer.Write(data.totalMinutes);
             Add((byte)((data.homeOpen ? 1 : 0) | (data.lendsBedAndShower ? 2 : 0)));
             Add(data.money).Add(data.dirtyMoney).Add(data.provisions).Add(data.gas).Add((byte)(data.studyField + 1)).Add((byte)data.lessonsDone);
+            Add((byte)data.lessonState).Add((byte)(data.lessonMistakes | (data.lessonAttended ? 128 : 0))).Add(data.lessonSeed);
             foreach (int diploma in data.diplomas) Add((byte)diploma);
             Add(data.rent).Add(data.deposit).Add(data.debt).Add((byte)data.unpaidMonths);
             Add((byte)(data.isOwner ? 1 : 0)).Add(data.homePrice).Add(data.homeLot).Add((short)data.homePlot);
@@ -1205,7 +1208,7 @@ namespace SimsBabi.Core.Online
             int access = Byte();
             var data = new SaveData
             {
-                totalMinutes = minutes, homeOpen = (access & 1) != 0, lendsBedAndShower = (access & 2) != 0, money = Int(), dirtyMoney = Int(), provisions = Int(), gas = Float(), studyField = Byte() - 1, lessonsDone = Byte(), diplomas = Diplomas(),
+                totalMinutes = minutes, homeOpen = (access & 1) != 0, lendsBedAndShower = (access & 2) != 0, money = Int(), dirtyMoney = Int(), provisions = Int(), gas = Float(), studyField = Byte() - 1, lessonsDone = Byte(), lessonState = Byte(), lessonMistakes = Byte(), lessonSeed = Int(), diplomas = Diplomas(),
                 rent = Int(), deposit = Int(), debt = Int(), unpaidMonths = Byte(),
                 isOwner = Byte() == 1, homePrice = Int(), homeLot = Text(), homePlot = Short(), stayUntil = reader.ReadDouble(),
                 siteCommuneId = Text(), siteHousing = Byte(), siteStage = Byte(), siteLot = Text(), worksUntil = reader.ReadDouble(),
@@ -1215,6 +1218,8 @@ namespace SimsBabi.Core.Online
                 tontine = new Tontine { IsActive = Byte() == 1, RoundsDone = Byte() },
                 persona = Text(), pendingEventId = Text(), blackoutDay = reader.ReadInt32(), garage = Garage()
             };
+            data.lessonAttended = data.lessonMistakes >= 128;
+            data.lessonMistakes &= 127;
             for (int i = 0; i < data.needs.Length; i++) data.needs[i] = Byte();
             for (int i = 0; i < data.skills.Length; i++) data.skills[i] = reader.ReadInt16();
             data.hasRod = Byte() == 1;

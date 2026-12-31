@@ -26,6 +26,7 @@ Demandé par le créateur : une mise de départ plus élevée que 150 000 F ; pl
 | Transport en commun | apprenti gbaka, chef de gare |
 | Port et logistique | docker, cariste, transitaire, chauffeur de camion |
 | Courant et réseau | électricien du réseau, technicien télécom |
+| Informatique | gérant de cybercafé, opérateur de saisie, réparateur de téléphones, technicien et administrateur réseau, développeur, analyste de données, chef de projet, cybersécurité, graphiste web, création de jeux |
 | Commerce et bureau | caissier, vendeur, comptable, conseiller bancaire, agent La Vague |
 | École | instituteur, professeur, moniteur de sport |
 | Sécurité et nettoyage | agent de sécurité, éboueur, balayeur, jardinier |

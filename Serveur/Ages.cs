@@ -24,7 +24,7 @@ namespace SimsBabi.Server
         static readonly HashSet<ActionKind> AloneAtHome = new HashSet<ActionKind>
         {
             ActionKind.TellBirth, ActionKind.RemoveFriend, ActionKind.Block, ActionKind.Unblock, ActionKind.Report, ActionKind.EndFlat, ActionKind.HangUp,
-            ActionKind.MoveHome, ActionKind.TakeJob, ActionKind.QuitJob, ActionKind.DoActivity, ActionKind.Enroll, ActionKind.StayWithFamily,
+            ActionKind.MoveHome, ActionKind.TakeJob, ActionKind.QuitJob, ActionKind.DoActivity, ActionKind.Enroll, ActionKind.AnswerLesson, ActionKind.StayWithFamily,
             ActionKind.BuyFurniture, ActionKind.SellFurniture, ActionKind.UseFurniture, ActionKind.EditHome, ActionKind.UndoEdit, ActionKind.RedoEdit,
             ActionKind.WalkHome, ActionKind.CancelOrders, ActionKind.EndWorkDay, ActionKind.BuyGas, ActionKind.PayDebt, ActionKind.AnswerEvent, ActionKind.GoHome,
             ActionKind.DropWish, ActionKind.ChooseTraits, ActionKind.SetAutonomy, ActionKind.ChooseDream, ActionKind.TakePerk, ActionKind.ReadNews,

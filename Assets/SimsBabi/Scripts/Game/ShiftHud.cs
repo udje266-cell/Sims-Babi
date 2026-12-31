@@ -68,7 +68,7 @@ namespace SimsBabi.Game
                     shown = shift;
                     shownMeters = now;
                     title.text = shift.Task == null ? "Ta part du jour est faite" : shift.Task.Name;
-                    detail.text = isBusy ? "En cours…" : isMarked ? $"À {now} m, {Progress(shift)}" : Progress(shift);
+                    detail.text = isBusy ? "En cours…" : isMarked ? shift.Done == 0 ? $"Suis le repère, à {now} m, puis touche l'endroit" : $"À {now} m, {Progress(shift)}" : Progress(shift);
                     icon.sprite = Ui.Sprite("Icones/" + (shift.Task?.Icon ?? "ok"));
                 }
             }

@@ -62,6 +62,7 @@ namespace SimsBabi.Game
         readonly TogetherPanel together;
         readonly VoicePill voicePill;
         readonly CookScreen cooking;
+        readonly LessonScreen lesson;
 
         /// <summary>Une recette commence.</summary>
         public Action OnCook;
@@ -166,6 +167,8 @@ namespace SimsBabi.Game
             bag = new BagPanel(live, client, isNarrow ? OpenCloset : (Action)null);
             closet = new ClosetPanel(live, client, shapes);
             cooking = new CookScreen(live, client) { OnBegin = () => OnCook?.Invoke() };
+            lesson = new LessonScreen(live, client);
+            sheet.OnLesson = lesson.Open;
             repair = new RepairScreen(live, client);
             garden = new GardenScreen(live, client);
             character = new CharacterPanel(live, client);
@@ -619,6 +622,7 @@ namespace SimsBabi.Game
             closet.Tick();
             wishes.Tick();
             cooking.Tick();
+            lesson.Tick(isFree && !cooking.IsOpen && !Social.IsOpen && !PhoneScreen.IsOut);
             repair.Tick();
             garden.Tick();
             Show(unread, client.Unread > 0);

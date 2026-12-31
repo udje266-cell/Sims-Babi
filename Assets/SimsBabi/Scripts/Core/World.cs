@@ -17,7 +17,7 @@ namespace SimsBabi.Core
         const int WaterBill = 4000;
         const int PowerBaseBill = 4000;
         const int PowerBillPerDevice = 2500;
-        const int WorkDaysPerRaise = 70;
+        internal const int WorkDaysPerRaise = 70;
         const float GuestArrives = 18f, GuestLeaves = 20.5f;
         const double InvitedMinutes = 150;
         const float TableSocialPerHour = 60f, TableFunPerHour = 25f, SharedGestureSocial = 8f;
@@ -93,6 +93,9 @@ namespace SimsBabi.Core
 
         /// <summary>Cours déjà suivis pour ce diplôme.</summary>
         public int LessonsDone { get; private set; }
+
+        /// <summary>Les questions du cours, posées dès qu'il part à l'université.</summary>
+        public LessonQuiz Quiz { get; }
         public Commune Commune { get; private set; }
         public HousingType Housing { get; private set; }
 
@@ -222,6 +225,7 @@ namespace SimsBabi.Core
             Player = new SimAgent(this, playerName, HomeTemplate.Entrance, false);
             Law = new Law(this);
             Hospital = new Hospital(this);
+            Quiz = new LessonQuiz(this);
             Garage = new Garage(this);
             Businesses = new Businesses(this);
             Skills = new Skills(this);
@@ -806,7 +810,7 @@ namespace SimsBabi.Core
             QuitJob();
             TryPay(job.Investment, job.Name);
             Job = job;
-            Notify($"Nouveau travail : {job.Name}");
+            Notify($"Nouveau travail : {job.Name}. « Travail » te dit quoi faire.");
             return true;
         }
 
@@ -862,9 +866,10 @@ namespace SimsBabi.Core
             Study = Degree.After(LevelIn(field));
             StudyField = field;
             LessonsDone = 0;
+            Quiz.Clear();
             TryPay(Study.Price, $"{Study.Name}, {field.Name}");
             Report(Wish.Deeds.Enrolled);
-            Notify($"Inscription faite : {Study.Name}, {field.Name}. {Study.Lessons} cours à suivre.");
+            Notify($"Inscription faite : {Study.Name}, {field.Name}. {Study.Lessons} cours à suivre, avec des questions à chaque fois.");
             return true;
         }
 
@@ -969,6 +974,7 @@ namespace SimsBabi.Core
             if (Player.State == SimState.Away) return $"{Player.Name} n'est pas à la maison";
             if (Money < activity.Cost) return "Pas assez d'argent";
             if (activity.IsLesson && Study == null) return "Inscris-toi d'abord à l'université";
+            if (activity.IsLesson && Quiz.IsAttended) return "Réponds d'abord aux questions du dernier cours";
             return null;
         }
 
@@ -994,7 +1000,17 @@ namespace SimsBabi.Core
             if (activity.IsHabit) Feelings.Feel("habitude");
             Report(activity.Id);
             Provisions += activity.Provisions;
-            if (!activity.IsLesson || Study == null || ++LessonsDone < Study.Lessons) return;
+            if (activity.IsLesson && Study != null) Quiz.OnAttended();
+        }
+
+        /// <summary>Un cours suivi, et ses questions réussies.</summary>
+        internal void OnLessonPassed()
+        {
+            if (++LessonsDone < Study.Lessons)
+            {
+                Notify($"Cours réussi : {LessonsDone} sur {Study.Lessons}. Le prochain sera un peu plus dur.");
+                return;
+            }
             string diploma = $"{Study.Name}, {StudyField.Name}";
             levels[StudyField.Index] = Study.Level;
             Study = null;
@@ -1659,6 +1675,7 @@ namespace SimsBabi.Core
             Wave.SaveTo(data);
             Bag.SaveTo(data);
             Closet.SaveTo(data);
+            Quiz.SaveTo(data);
             Garage.SaveTo(data);
             Businesses.SaveTo(data);
             Skills.SaveTo(data);
@@ -1762,6 +1779,7 @@ namespace SimsBabi.Core
             StudyField = data.studyField >= 0 ? StudyField.All[data.studyField] : null;
             Study = StudyField != null ? Degree.After(LevelIn(StudyField)) : null;
             LessonsDone = data.lessonsDone;
+            Quiz.Load(data);
             Rent = data.rent;
             Deposit = data.deposit;
             Debt = data.debt;

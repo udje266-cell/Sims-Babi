@@ -465,6 +465,7 @@ namespace SimsBabi.Core
                 }
                 awayMinutes = order.Activity.Minutes;
                 State = order.Activity.Outside ? SimState.Away : SimState.Busy;
+                if (order.Activity.IsLesson && this == world.Player && world.Study != null) world.Quiz.Begin();
                 return;
             }
 

@@ -78,8 +78,8 @@ namespace SimsBabi.Game
             Job job = posting;
             Head("Offre d'emploi");
             float y = TitleHeight;
-            Ui.Picture(page, new Rect((Inside - 130f) / 2f, y, 130f, 130f), Sheet.PictureOf(job));
-            y += 134f;
+            Ui.Picture(page, new Rect((Inside - 80f) / 2f, y, 80f, 80f), Sheet.PictureOf(job));
+            y += 84f;
             PaperCard.Shrink(Ui.Label(page, new Rect(Pad, y, Column, 48f), job.Name, Ui.Heading, null, TextAnchor.MiddleCenter));
             y += 56f;
             int pay = PayOf(job), fare = 2 * world.City.Fare(world.Commune.Id, job.CommuneId);
@@ -95,9 +95,11 @@ namespace SimsBabi.Game
             bool isMine = world.Job == job;
             string lack = isMine ? null : LackFor(job);
             float bottom = Height - 2f * Edge - StatusHeight - Ui.Touch - 14f;
+            Ui.Button(page, new Rect(Pad, y + 6f, Column, 72f), "Ce qu'il faut faire", Ui.Card, () => Go(ShowDuties), Ui.Small, "travail");
+            y += 84f;
             string note = isMine ? job.Grades != null ? $"Ton grade : {job.Grades[world.JobLevel - 1]}" : $"Ton poste, échelon {world.JobLevel} sur {Job.MaxLevel}"
                 : lack != null ? $"{lack}.{WayTo(job)}" : world.Job != null ? $"Tu quitteras ton poste : {world.Job.Name}." : "Tu remplis toutes les conditions.";
-            Ui.Label(page, new Rect(Pad + 6f, y + 4f, Column - 12f, bottom - y - 10f), note, Ui.Small, lack != null ? Ui.Warning : isMine || world.Job == null ? Ui.Gain : Ui.Muted, TextAnchor.UpperLeft);
+            Ui.Fit(Ui.Label(page, new Rect(Pad + 6f, y + 4f, Column - 12f, bottom - y - 10f), note, Ui.Small, lack != null ? Ui.Warning : isMine || world.Job == null ? Ui.Gain : Ui.Muted, TextAnchor.UpperLeft));
             if (isMine)
             {
                 Ui.Button(page, new Rect(Pad, bottom, Column, Ui.Touch), "Quitter ce travail", Ui.Card, () => Go(() => Confirm("Quitter ton travail ?", job.Name, PayOf(job), "C'est ton salaire du mois. Les journées déjà faites te seront payées.", "Quitter",
@@ -109,6 +111,31 @@ namespace SimsBabi.Game
                 client.Do(ActionKind.TakeJob, job.Id);
                 BackTo(ShowOffers);
             }, Ui.Body);
+        }
+
+        /// <summary>Le métier en une phrase, puis ce qu'il faut faire, pas à pas.</summary>
+        void ShowDuties()
+        {
+            Job job = posting;
+            Head(job.Name);
+            List<string> steps = JobGuide.Steps(job, world.Job == job, Duty.Of(job) == DutyKind.Law && client.Town == Town.Youth ? DutyKind.None : Duty.Of(job));
+            RectTransform list = List(0f, 100f);
+            float y = 0f;
+            Write(JobGuide.Of(job), 0f, Ui.Muted);
+            for (int i = 0; i < steps.Count; i++)
+            {
+                Ui.Badge(list, new Rect(Pad, y, 40f, 40f), (i + 1).ToString(), Ui.Accent);
+                Write(steps[i], 52f, Color.white);
+            }
+            list.sizeDelta = new Vector2(list.sizeDelta.x, y + 10f);
+
+            void Write(string text, float left, Color color)
+            {
+                Text label = Ui.Label(list, new Rect(Pad + left, y + 4f, Column - left - 6f, 40f), text, Ui.Small, color, TextAnchor.UpperLeft);
+                float tall = label.preferredHeight;
+                label.rectTransform.sizeDelta = new Vector2(label.rectTransform.sizeDelta.x, tall);
+                y += Mathf.Max(40f, tall) + 18f;
+            }
         }
 
         /// <summary>Comment ouvrir une offre fermée.</summary>
