@@ -297,7 +297,7 @@ namespace SimsBabi.Server
                 DropOffer(sent);
                 Join(firm, me, offer.Role, offer.Amount, 0);
                 SyncStreets(firm);
-                player.Notify($"Te voilà {RoleName(offer.Role)} chez {name}. Sers au moins {Company.MinutesForPay} minutes par jour réel pour toucher ta paie.");
+                player.Notify($"Te voilà {RoleName(offer.Role)} chez {name}. Sers au moins {Company.MinutesForPay} minutes par jour réel pour toucher ta paie. Si tu perds plus de clients que tu n'en sers, tu en touches {Company.CutPayPercent} %.");
                 TellOwners(firm, me, $"{me.Name} rejoint {name} comme {RoleName(offer.Role)}.", $"Une personne de plus dans l'équipe de {name}.");
                 return "";
             }
@@ -502,7 +502,7 @@ namespace SimsBabi.Server
                 bool seesPay = seesAll || member == viewer;
                 view.Team.Add(new CompanyMember
                 {
-                    Id = member.Id, Name = member.Name, Role = member.Role, Shares = member.Shares, Pay = seesPay ? member.Pay : 0, Worked = seesPay ? member.Worked : 0, Owed = seesPay ? member.Owed : 0,
+                    Id = member.Id, Name = member.Name, Role = member.Role, Shares = member.Shares, Pay = seesPay ? member.Pay : 0, Worked = seesPay ? member.Worked : 0, Served = seesPay ? member.Served : 0, Missed = seesPay ? member.Missed : 0, Owed = seesPay ? member.Owed : 0,
                     IsOnShift = firm.OnShift.Exists(player => player.Account.Id == member.Id)
                 });
             }

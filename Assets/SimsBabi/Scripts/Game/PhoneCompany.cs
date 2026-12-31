@@ -188,6 +188,8 @@ namespace SimsBabi.Game
         {
             SheetLine("Par jour réel", Ui.Money(one.Pay));
             SheetLine("Service", $"{one.Worked} min sur {Company.MinutesForPay}", one.Worked >= Company.MinutesForPay ? Ui.Gain : (Color?)null);
+            if (one.Served + one.Missed > 0) SheetLine("Clients", $"{one.Served} servis, {one.Missed} perdus", one.IsPayCut ? AmberText : (Color?)null);
+            if (one.IsPayCut) SheetNote($"Plus de clients perdus que servis : {Company.CutPayPercent} % de la paie.");
             if (one.Owed > 0) SheetLine("Encore dû", Ui.Money(one.Owed), AmberText);
         }
 
@@ -227,7 +229,7 @@ namespace SimsBabi.Game
             foreach (CompanyMember one in Firm.Team) wages += one.Pay;
             SheetTitle("Paie de l'équipe");
             SheetLine("Par jour réel, au plus", Ui.Money(wages));
-            SheetNote($"Payé à qui a servi {Company.MinutesForPay} minutes.");
+            SheetNote($"Payé à qui a servi {Company.MinutesForPay} minutes. {Company.CutPayPercent} % s'il perd plus de clients qu'il n'en sert.");
             EndSheet();
         }
 
@@ -444,7 +446,7 @@ namespace SimsBabi.Game
             }
             SheetNote(memberRole == CompanyRole.Manager ? $"Il sert, embauche, achète et retire jusqu'à {Ui.Money(Company.ManagerLimit)} par jour de jeu." : "Il sert les clients.");
             SheetStep(Ui.Money(memberPay), "par jour réel", memberPay > lowest ? () => memberPay = Mathf.Max(lowest, NextPay(memberPay, -1)) : (Action)null, memberPay < Company.MaxPay ? () => memberPay = NextPay(memberPay, 1) : (Action)null);
-            SheetNote($"Payé s'il a servi {Company.MinutesForPay} minutes ce jour-là.");
+            SheetNote($"Payé s'il a servi {Company.MinutesForPay} minutes ce jour-là. {Company.CutPayPercent} % s'il perd plus de clients qu'il n'en sert.");
         }
 
         void ShowMember()
@@ -602,7 +604,7 @@ namespace SimsBabi.Game
             {
                 SheetLine("Rôle", RoleName(offer.Role));
                 SheetLine("Par jour réel", Ui.Money(offer.Amount), Ui.Gain, Ui.Body);
-                SheetNote($"Payé les jours où tu sers {Company.MinutesForPay} minutes. Tu gardes ton métier et son salaire.");
+                SheetNote($"Payé les jours où tu sers {Company.MinutesForPay} minutes, à {Company.CutPayPercent} % si tu perds plus de clients que tu n'en sers. Tu gardes ton métier et son salaire.");
             }
             else
             {

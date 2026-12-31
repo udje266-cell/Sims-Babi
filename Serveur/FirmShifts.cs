@@ -119,10 +119,21 @@ namespace SimsBabi.Server
             {
                 if (now < order.Until) return;
                 order.Missed++;
+                CountClient(player, false);
                 player.Notify("Le client en a eu assez d'attendre.");
                 NextClient(player);
             }
             else if (now >= shift.NextAt) CallClient(player, now);
+        }
+
+        void CountClient(Player player, bool isServed)
+        {
+            Firm firm = player.Shift.Firm;
+            if (!(firm.Company.Find(player.Account.Id) is { } member)) return;
+            if (isServed) member.Served++;
+            else member.Missed++;
+            ShowFirm(firm);
+            isFirmDirty = true;
         }
 
         void NextClient(Player player)
@@ -184,6 +195,8 @@ namespace SimsBabi.Server
             if (earned <= 0)
             {
                 order.Missed++;
+                // Caisse ou marchandises : ce n'est pas la faute de celui qui sert.
+                if (right == 0) CountClient(player, false);
                 player.Notify(one.Stock < price ? "Plus assez de marchandises : le client s'en va." : right == 0 ? "Ce n'est pas ce qu'il voulait : le client s'en va." : "La recette du jour est faite.");
             }
             else
@@ -191,6 +204,7 @@ namespace SimsBabi.Server
                 firm.Sell(Today, earned, price);
                 one.SoldToday += earned;
                 order.Served++;
+                CountClient(player, true);
                 order.Earned += earned;
                 PayOwed(firm);
             }

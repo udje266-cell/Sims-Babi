@@ -78,14 +78,25 @@ namespace SimsBabi.Core.Online
         public int Worked { get; set; }
         public int Owed { get; set; }
 
+        /// <summary>Clients servis, puis partis par sa faute, depuis la dernière paie.</summary>
+        public int Served { get; set; }
+        public int Missed { get; set; }
+
+        /// <summary>Plus de clients perdus que servis. Sans client, ce n'est pas sa faute : paie entière.</summary>
+        public bool IsPayCut => Missed > Served;
+        public int PayDue => Worked < Company.MinutesForPay ? 0 : IsPayCut ? (int)((long)Pay * Company.CutPayPercent / 100) : Pay;
+
+        /// <summary>La paie est passée : tout repart de zéro.</summary>
+        public void StartDay() => Worked = Served = Missed = 0;
+
         /// <summary>Rempli à l'envoi : il sert en ce moment.</summary>
         public bool IsOnShift;
 
-        internal void Write(PacketWriter packet) => packet.Add(Id).Add(Name).Add((byte)Role).Add(Pay).Add((byte)Shares).Add(Worked).Add(Owed).Add((byte)(IsOnShift ? 1 : 0));
+        internal void Write(PacketWriter packet) => packet.Add(Id).Add(Name).Add((byte)Role).Add(Pay).Add((byte)Shares).Add(Worked).Add(Owed).Add(Served).Add(Missed).Add((byte)(IsOnShift ? 1 : 0));
 
         internal static CompanyMember Read(PacketReader packet) => new CompanyMember
         {
-            Id = packet.Text(), Name = packet.Text(), Role = (CompanyRole)packet.Byte(), Pay = packet.Int(), Shares = packet.Byte(), Worked = packet.Int(), Owed = packet.Int(), IsOnShift = packet.Byte() == 1
+            Id = packet.Text(), Name = packet.Text(), Role = (CompanyRole)packet.Byte(), Pay = packet.Int(), Shares = packet.Byte(), Worked = packet.Int(), Owed = packet.Int(), Served = packet.Int(), Missed = packet.Int(), IsOnShift = packet.Byte() == 1
         };
     }
 
@@ -116,6 +127,9 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Salaire d'un jour réel, et minutes de service qui le rendent dû.</summary>
         public const int MinPay = 2000, MaxPay = 50000, MinutesForPay = 15;
+
+        /// <summary>Part du salaire versée à qui a perdu plus de clients qu'il n'en a servi (décidé par le créateur).</summary>
+        public const int CutPayPercent = 85;
 
         /// <summary>Retraits par journée de jeu. Les associés et le patron se partagent surtout le bénéfice, voir ShareProfit.</summary>
         public const int ManagerLimit = 25000, PartnerLimit = 100000;

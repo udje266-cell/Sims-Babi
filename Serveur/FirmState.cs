@@ -343,12 +343,12 @@ namespace SimsBabi.Server
         /// <summary>Il part ou change de contrat avant la paie : la part des jours passés lui est due, s'il a assez servi.</summary>
         void Accrue(Firm firm, CompanyMember member)
         {
-            if (member.Pay > 0 && member.Worked >= Company.MinutesForPay)
+            if (member.PayDue > 0)
             {
                 int start = Today - (Today - 1) % GameClock.DaysPerPayday, days = Today - Math.Max(start, firm.NoteOf(member.Id).JoinedDay) + 1;
-                member.Owed = Francs.Sum(member.Owed, (long)member.Pay * days / GameClock.DaysPerPayday);
+                member.Owed = Francs.Sum(member.Owed, (long)member.PayDue * days / GameClock.DaysPerPayday);
             }
-            member.Worked = 0;
+            member.StartDay();
             isFirmDirty = true;
         }
 
@@ -387,8 +387,8 @@ namespace SimsBabi.Server
             Company one = firm.Company;
             foreach (CompanyMember member in one.Team)
             {
-                if (member.Pay > 0 && member.Worked >= Company.MinutesForPay) member.Owed = Francs.Sum(member.Owed, member.Pay);
-                member.Worked = 0;
+                member.Owed = Francs.Sum(member.Owed, member.PayDue);
+                member.StartDay();
             }
             PayOwed(firm);
             if (firm.Owed == 0) return;

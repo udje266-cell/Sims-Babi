@@ -181,7 +181,7 @@ Refus, triche et pannes testés dans `Serveur.Tests/PropertyTests.cs`.
 
 ## Étape 9 : règles des entreprises jouées
 
-Choisies en les écrivant, que le créateur peut changer. Prix de départ validés ; réglages dans `Core/Online/Company.cs`.
+Étape validée le 31 décembre 2026. Prix de départ validés ; réglages dans `Core/Online/Company.cs`.
 
 - Une entreprise par joueur, comme patron, associé ou employé. Elle ne compte pas dans les trois commerces, qui continuent de tourner seuls. Un employé garde son métier et son salaire.
 - Trois genres : table de garba 500 000 F (3 personnes), kiosque à café 1 200 000 F (4), maquis 3 000 000 F (8). Déclaration à la mairie de la commune : 25 000 F seul, 150 000 F en société. Payée avec La Vague, en argent propre, sans casier.
@@ -194,5 +194,6 @@ Choisies en les écrivant, que le créateur peut changer. Prix de départ valid�
 - Nom et logo : filtrés, uniques dans la ville. Chez les jeunes, le nom se compose à partir de deux listes.
 - Un joueur bloqué ne peut ni être embauché ni acheter à celui qui l'a bloqué. Bloquer un collègue ne met pas fin au contrat, mais plus aucun message ne passe.
 - Verser dans la caisse d'un autre coûte 1 %, comme un envoi La Vague, et les versements répétés sont signalés. Le patron ne paie rien.
-- Changer de ville ferme l'entreprise. Les minutes de service comptent même si l'employé laisse partir ses clients : à trancher avec le créateur.
+- Changer de ville ferme l'entreprise.
+- Un employé qui perd plus de clients qu'il n'en sert touche 85 % de sa paie (décidé par le créateur le 31 décembre 2026). Sans client, ou faute de marchandises, la paie reste entière.
 - Contrat d'avocat : l'avocat en service, à côté des deux joueurs, l'écrit et fixe ses honoraires, de 5 000 à 50 000 F, payés par celui qui propose quand les deux ont signé. Prêt jusqu'à 2 000 000 F sur 12 mois, travail jusqu'à un mois. Mêmes règles de paiement que les autres contrats.

@@ -584,6 +584,41 @@ namespace SimsBabi.Server.Tests
             Assert.That(FirmSeen(aya).Till, Is.EqualTo(95000), "les minutes ne comptent qu'une fois");
         }
 
+        [TestCase(0, 0, 5000, TestName = "Firm_Wage_IsFull_WhenNobodyCame")]
+        [TestCase(5, 5, 5000, TestName = "Firm_Wage_IsFull_WhenHalfAreServed")]
+        [TestCase(5, 6, 4250, TestName = "Firm_Wage_IsCut_WhenMostClientsLeave")]
+        [TestCase(0, 9, 4250, TestName = "Firm_Wage_IsCut_WhenNobodyIsServed")]
+        public void Firm_Wage_FollowsTheClients(int served, int missed, int paid)
+        {
+            Phone aya = Founder(), koffi = Backer("Koffi");
+            Hire(aya, koffi);
+            Fill(aya, 100000);
+            CompanyMember member = FirmWith(aya).Company.Find(koffi.Id);
+            (member.Worked, member.Served, member.Missed) = (15, served, missed);
+            ToPayday(aya, koffi);
+            Assert.That(FirmSeen(aya).Till, Is.EqualTo(100000 - paid));
+            member = FirmWith(aya).Company.Find(koffi.Id);
+            Assert.That((member.Worked, member.Served, member.Missed), Is.EqualTo((0, 0, 0)), "le jour suivant repart de zéro");
+        }
+
+        [Test]
+        public void Firm_Client_WhoLeavesTiredOfWaiting_CountsAsLost()
+        {
+            Phone aya = Founder(), koffi = Backer("Koffi");
+            Hire(aya, koffi);
+            Fill(aya, 100000, 100000);
+            ToFirm(aya, koffi);
+            StartWork(koffi);
+            Do(koffi, ActionKind.WorkInCompany, "", 1);
+            for (int second = 0; second < 60 && OrderSeen(koffi).Number == 0; second++) Wait(1);
+            Serve(koffi, OrderSeen(koffi));
+            for (int second = 0; second < 60 && OrderSeen(koffi).Missed == 0; second++) Wait(1);
+            Assert.That((FirmSeen(koffi).Find(koffi.Id).Served, FirmSeen(koffi).Find(koffi.Id).Missed), Is.EqualTo((1, 1)));
+            server.SaveAll();
+            Restart(aya, koffi);
+            Assert.That((FirmSeen(koffi).Find(koffi.Id).Served, FirmSeen(koffi).Find(koffi.Id).Missed), Is.EqualTo((1, 1)), "gardé après un redémarrage");
+        }
+
         [Test]
         public void Firm_Shift_CountsRealMinutes_WithoutDoubling()
         {
