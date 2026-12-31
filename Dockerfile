@@ -4,7 +4,8 @@ WORKDIR /jeu
 COPY Assets/SimsBabi/Scripts/Core Assets/SimsBabi/Scripts/Core
 COPY Assets/SimsBabi/Resources/*.txt Assets/SimsBabi/Resources/
 COPY Serveur Serveur
-RUN dotnet publish Serveur -c Release -o /serveur
+# Compilé d'avance : le démarrage est plus court sur un petit serveur.
+RUN dotnet publish Serveur -c Release -r linux-x64 --self-contained false -p:PublishReadyToRun=true -o /serveur
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0
 WORKDIR /serveur

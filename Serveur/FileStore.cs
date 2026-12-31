@@ -36,13 +36,16 @@ namespace SimsBabi.Server
         readonly HashSet<string> awake = new HashSet<string>();
         readonly Queue<string> resting = new Queue<string>();
         readonly Func<long> clock;
+        readonly Action<string, byte[]> copy;
         bool isLoaded;
 
         public int AwakeCount => awake.Count;
 
         /// <param name="clock">Millisecondes écoulées ; à donner seulement dans les tests.</param>
-        public FileStore(string folder, Func<long> clock = null)
+        /// <param name="copy">Reçoit chaque fichier écrit, chemin depuis le dossier de la ville et contenu (voir Vault).</param>
+        public FileStore(string folder, Func<long> clock = null, Action<string, byte[]> copy = null)
         {
+            this.copy = copy;
             this.folder = Path.Combine(folder, "comptes");
             this.clock = clock ?? (() => Environment.TickCount64);
             Directory.CreateDirectory(this.folder);
@@ -136,6 +139,7 @@ namespace SimsBabi.Server
             string file = FileOf(id);
             File.WriteAllBytes(file + ".tmp", data);
             File.Move(file + ".tmp", file, true);
+            copy?.Invoke("comptes/" + id + ".json", data);
         }
 
         /// <summary>Range quelques comptes dont personne ne se sert plus. Un changement oublié est écrit avant.</summary>
@@ -176,13 +180,18 @@ namespace SimsBabi.Server
 
         static string ReadWhole(string file) => File.Exists(file) ? File.ReadAllText(file) : null;
 
-        static void WriteWhole(string file, string json)
+        void WriteWhole(string file, string json)
         {
             File.WriteAllText(file + ".tmp", json);
             File.Move(file + ".tmp", file, true);
+            copy?.Invoke(Path.GetFileName(file), File.ReadAllBytes(file));
         }
 
-        public void Add(Report report) =>
-            File.AppendAllText(Path.Combine(folder, "..", "signalements.jsonl"), JsonSerializer.Serialize(report) + "\n");
+        public void Add(Report report)
+        {
+            string file = Path.Combine(folder, "..", "signalements.jsonl");
+            File.AppendAllText(file, JsonSerializer.Serialize(report) + "\n");
+            copy?.Invoke("signalements.jsonl", File.ReadAllBytes(file));
+        }
     }
 }

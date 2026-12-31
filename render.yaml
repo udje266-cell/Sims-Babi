@@ -1,9 +1,15 @@
-# Hébergement du serveur sur Render. Payant : ne rien approuver sans l'accord du créateur.
+# Essai entre amis sur Render, tout gratuit : le serveur s'endort après 15 minutes sans joueur et la base expire au bout de 30 jours.
+databases:
+  - name: babisims-parties
+    plan: free
+    region: frankfurt
+    # Aucune connexion de l'extérieur : seul le serveur du jeu la lit.
+    ipAllowList: []
 services:
   - type: web
     name: babisims
     runtime: docker
-    plan: starter
+    plan: free
     region: frankfurt
     branch: claude/pensive-carson-oemocs
     # Une mise à jour coupe les joueurs : on la lance à la main.
@@ -12,8 +18,7 @@ services:
     envVars:
       - key: PORT
         value: "8080"
-    # Sans ce disque, les parties seraient effacées à chaque redémarrage.
-    disk:
-      name: parties
-      mountPath: /var/data
-      sizeGB: 1
+      - key: base
+        fromDatabase:
+          name: babisims-parties
+          property: connectionString

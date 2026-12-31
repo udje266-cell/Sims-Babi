@@ -9,6 +9,7 @@
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Npgsql" Version="8.0.6" />
     <InternalsVisibleTo Include="Serveur.Tests" />
   </ItemGroup>
   <ItemGroup>

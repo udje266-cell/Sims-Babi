@@ -116,7 +116,12 @@ namespace SimsBabi.Server
             // Essais privés seulement : la ville des jeunes écrit et parle aussi, sans âge vérifié.
             bool isTrial = builder.Configuration["essai"] == "oui";
             // La date de naissance déclarée suffit : on écrit et on parle librement dans la ville principale, jamais dans celle des jeunes.
-            GameLoop Open(Town town, string folder) => new GameLoop(new GameServer(new FileStore(folder), filter, () => DateTime.UtcNow)
+            // Hébergeur sans disque : l'adresse d'une base, dans la variable « base », garde les parties.
+            string address = builder.Configuration["base"], root = Path.GetDirectoryName(Path.GetFullPath(data));
+            Vault vault = string.IsNullOrEmpty(address) ? null : new Vault(address, (text, error) => app.Logger.LogError(error, text));
+            if (vault != null) Console.WriteLine($"Parties remises en place : {vault.Restore(root)} fichier(s).");
+            Action<string, byte[]> CopyOf(string folder) => vault == null ? null : (path, bytes) => vault.Keep(Path.GetFileName(folder) + "/" + path, bytes);
+            GameLoop Open(Town town, string folder) => new GameLoop(new GameServer(new FileStore(folder, null, CopyOf(folder)), filter, () => DateTime.UtcNow)
             {
                 Town = town, AsksAgeFirst = true, IsStrict = town == Town.Youth, IsTrial = isTrial, Voice = voice.IsReady ? voice : null
             }, app.Logger);
@@ -136,6 +141,7 @@ namespace SimsBabi.Server
             app.Lifetime.ApplicationStarted.Register(() => Console.WriteLine($"Serveur prêt : {string.Join(", ", app.Urls)}"));
             app.Run();
             foreach (Thread thread in threads) thread.Join();
+            vault?.Dispose();
         }
 
         static async Task Serve(HttpContext context, GameLoop loop, CancellationToken stopping)
