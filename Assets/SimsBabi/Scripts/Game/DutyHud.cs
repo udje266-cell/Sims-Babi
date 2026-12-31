@@ -29,7 +29,7 @@ namespace SimsBabi.Game
         static readonly string[] Talks = { "Tu fais le constat", "Tu calmes tout le monde", "Tu notes l'objet perdu", "Tu demandes ce qu'on a vu" };
 
         /// <summary>Les six ordres possibles de trois soins.</summary>
-        static readonly int[][] Orders = { new[] { 0, 1, 2 }, new[] { 0, 2, 1 }, new[] { 1, 0, 2 }, new[] { 1, 2, 0 }, new[] { 2, 0, 1 }, new[] { 2, 1, 0 } };
+        internal static readonly int[][] Orders = { new[] { 0, 1, 2 }, new[] { 0, 2, 1 }, new[] { 1, 0, 2 }, new[] { 1, 2, 0 }, new[] { 2, 0, 1 }, new[] { 2, 1, 0 } };
 
         readonly OnlineClient client;
         readonly DutyGoal goal;
@@ -47,6 +47,10 @@ namespace SimsBabi.Game
 
         /// <summary>L'appel est affiché en haut de l'écran.</summary>
         public bool IsShown => panel.gameObject.activeSelf;
+
+        /// <summary>Les enquêtes d'un policier : leur bouton n'apparaît que s'il y en a.</summary>
+        internal InquiryHud Inquiries { get; set; }
+        int InquiryCount => Inquiries?.Count ?? 0;
 
         /// <param name="openCard">Ouvre une fiche à droite, à la place de celle qui y était.</param>
         public DutyHud(RectTransform parent, OnlineClient client, DutyGoal goal, Func<Vector2, RectTransform> openCard, Action closeCard)
@@ -331,7 +335,7 @@ namespace SimsBabi.Game
             get
             {
                 DutyState duty = client.MyDuty;
-                return $"{duty.IsOn} {duty.Kind} {duty.HasCar} {duty.SuspendedDays} {duty.Done} {duty.WrongFines} {duty.Earned} {HasLicence}";
+                return $"{duty.IsOn} {duty.Kind} {duty.HasCar} {duty.SuspendedDays} {duty.Done} {duty.WrongFines} {duty.Earned} {HasLicence} {InquiryCount}";
             }
         }
 
@@ -354,7 +358,7 @@ namespace SimsBabi.Game
                 return;
             }
             bool isPolice = duty.Kind == DutyKind.Police, hasServiceCar = HasServiceCar(duty.Kind), canDrive = HasLicence || duty.HasCar;
-            float height = 116f + (isPolice ? 3f : 2f) * line + 90f + (hasServiceCar ? 2f : 1f) * (Ui.Touch + Gap) + 10f;
+            float height = 116f + (isPolice ? 3f : 2f) * line + 90f + ((hasServiceCar ? 2f : 1f) + (InquiryCount > 0 ? 1f : 0f)) * (Ui.Touch + Gap) + 10f;
             card = openCard(new Vector2(CardWidth, height));
             Ui.Label(card, new Rect(26f, 14f, inside - Ui.Touch, 86f), "Mon service", Ui.Heading);
             float y = 116f;
@@ -369,6 +373,11 @@ namespace SimsBabi.Game
             if (isPolice) Fact("Contraventions sans motif", $"{duty.WrongFines} sur {Duty.MaxWrongFines}", duty.WrongFines > 0 ? Ui.Warning : (Color?)null);
             Ui.Label(card, new Rect(26f, y + 6f, inside, 76f), $"Une prime demande {Duty.MinStars} étoiles au moins. {Duty.MaxPaidPerDay} primes par jour au plus.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
             y += 90f;
+            if (InquiryCount > 0)
+            {
+                Ui.Button(card, new Rect(18f, y, half, Ui.Touch), $"Enquêtes, {InquiryCount}", Ui.Card, Inquiries.Open, Ui.Body, "loupe");
+                y += Ui.Touch + Gap;
+            }
             if (hasServiceCar && canDrive) Ui.Button(card, new Rect(18f, y, half, Ui.Touch), duty.HasCar ? $"Rendre {CarName(duty.Kind)}" : $"Sortir {CarName(duty.Kind)}", duty.HasCar ? Ui.Card : Ui.Accent, () =>
             {
                 client.Do(ActionKind.TakeServiceCar, "", client.MyDuty.HasCar ? 0 : 1);

@@ -183,7 +183,7 @@ namespace SimsBabi.Game
         /// <summary>Ce qui fait refaire la page. Une conversation ne refait que ses lignes, pour garder ce que l'on tape.</summary>
         string State => $"{Phone.Version} {client.FriendsVersion} {client.DetailsVersion} {world.Quarter.Unread} {client.CircleVersion} {world.Tontine.IsActive} {world.Tontine.RoundsDone} {world.Money} {world.DirtyMoney} {world.StayUntil} {world.Debt} {world.IsOwner} {world.Commune?.Id} "
             + $"{client.TripVersion} {client.StreetCommuneId} {client.IsDriving} {world.Garage.HasLicence} {world.Garage.HasMotor} {world.Garage.IsRented} {world.Garage.Color} {world.Garage.Car?.Id} {world.Garage.Rides} {world.Garage.Deliveries} {kitchens?.IsCompleted} "
-            + $"{world.SiteCommune?.Id} {world.SiteStage} {world.WorksUntil} {world.Extension} {world.MainParts} {world.Wave.Best} {BusinessState} {NeighbourState} {client.SalesVersion} {RealtyState} {CompanyState}";
+            + $"{world.SiteCommune?.Id} {world.SiteStage} {world.WorksUntil} {world.Extension} {world.MainParts} {world.Wave.Best} {BusinessState} {NeighbourState} {client.SalesVersion} {RealtyState} {CompanyState} {GangState} {FestivalState}";
 
         public void Tick(GameClock now)
         {
@@ -315,11 +315,23 @@ namespace SimsBabi.Game
             // Rien n'annonce UriMotor ni les commerces avant que le serveur les ouvre. Une entreprise ou une embauche ouvre aussi cette icône.
             bool hasBusiness = Trades.IsOpen || HasCompany || client.CompanyOffers.Count > 0, hasFourRows = hasSim;
             float top = hasSim || hasFourRows ? 208f : 236f, step = hasFourRows ? 146f : 164f;
-            int count = 0;
+            // Au-delà de douze applications, l'accueil défile : une rangée dépasse, pour qu'on le voie.
+            bool hasGangs = hasSim && GangWords.IsOpen(client);
+            int all = 11 + (hasGangs ? 1 : 0) + (world.Garage.HasMotor ? 1 : 0) + (hasBusiness ? 1 : 0), count = 0;
+            RectTransform grid = page;
+            if (hasSim && all > 12)
+            {
+                step = 134f;
+                float room = Height - 2f * Edge - StatusHeight - top;
+                grid = Ui.Scroll(page, new Rect(0f, top - 8f, Inside, room), new Vector2(Inside, 8f + (all + 2) / 3 * step + 20f));
+                held = grid;
+                heldKey = "accueil";
+                top = 8f;
+            }
             void App(string label, string icon, Color color, Action open, bool isSmart = false, int badge = 0)
             {
                 const float wide = Inside / 3f, side = 96f;
-                Image area = Ui.Box(page, new Rect(count % 3 * wide, top + count / 3 * step, wide, step), Color.clear);
+                Image area = Ui.Box(grid, new Rect(count % 3 * wide, top + count / 3 * step, wide, step), Color.clear);
                 Image tile = Ui.Box(area.transform, new Rect((wide - side) / 2f, 4f, side, side), hasSim ? color : new Color(0.62f, 0.68f, 0.76f));
                 Ui.Icon(tile.transform, new Rect(23f, 23f, 50f, 50f), hasSim ? icon : "cadenas", Color.white);
                 Ui.Label(area.transform, new Rect(0f, 100f, wide, 36f), label, Ui.Small, null, TextAnchor.MiddleCenter);
@@ -342,8 +354,11 @@ namespace SimsBabi.Game
             App("Quartier", "social", new Color(0.859f, 0.153f, 0.467f), ShowQuarter, false, world.Quarter.Unread);
             if (!hasSim) return;
             App("UriJob", "travail", JobsColor, ShowOffers, true);
+            App("Sorties", "fete", FestivalColor, ShowFestivals, true);
+            if (hasGangs) App("Le Cercle", "groupe", GangColor, ShowGang, true, GangWords.HasGang(client) ? 0 : client.GangInvites.Count);
             if (world.Garage.HasMotor) App("UriMotor", "voiture", MotorColor, ShowMotor, true);
             if (hasBusiness) App("Business", "travail", BusinessColor, ShowBusinesses, true, Troubled() + client.CompanyOffers.Count);
+            if (grid != page && spots.TryGetValue("accueil", out float spot)) grid.anchoredPosition = new Vector2(0f, spot);
         }
 
         /// <summary>Sous l'heure : la puce qui manque, ou l'ami qui attend une réponse.</summary>

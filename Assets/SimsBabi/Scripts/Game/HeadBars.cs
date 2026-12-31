@@ -8,7 +8,7 @@ namespace SimsBabi.Game
     /// <summary>Au-dessus de chaque tête : ce que la personne est en train de faire, et où elle en est.</summary>
     public sealed class HeadBars : MonoBehaviour
     {
-        const float Width = 300f, Height = 74f, Pad = 18f, BarHeight = 12f, Above = 2.05f, AboveBed = 1.25f;
+        const float Width = 300f, Height = 74f, Pad = 18f, BarHeight = 12f, Above = 2.05f, AboveBed = 1.25f, AboveName = 2.4f;
 
         sealed class Head
         {
@@ -42,8 +42,29 @@ namespace SimsBabi.Game
                     Vector3 screen = view.WorldToScreenPoint(place + Vector3.up * (isLying ? AboveBed : Above));
                     if (screen.z <= 0f) continue;
                     if (used == heads.Count) heads.Add(Create());
-                    Show(heads[used++], sim, done, sim.SecondsLeft(now), new Vector2(screen.x, screen.y) * scale);
+                    Show(heads[used++], sim.ActivityLabel, done, sim.SecondsLeft(now), new Vector2(screen.x, screen.y) * scale);
                 }
+            Hide(used);
+        }
+
+        /// <summary>Dans la rue, une seule jauge : le geste que l'on fait, au-dessus de son prénom.</summary>
+        /// <param name="feet">Où l'on se tient.</param>
+        public void TickStreet(string doing, float done, int seconds, Vector3 feet, Camera view)
+        {
+            Vector3 screen = view.WorldToScreenPoint(feet + Vector3.up * AboveName);
+            if (screen.z <= 0f)
+            {
+                Hide(0);
+                return;
+            }
+            if (heads.Count == 0) heads.Add(Create());
+            Show(heads[0], doing, done, seconds, new Vector2(screen.x, screen.y) * (Ui.Height / view.pixelHeight));
+            heads[0].Root.gameObject.SetActive(true);
+            Hide(1);
+        }
+
+        void Hide(int used)
+        {
             for (int i = 0; i < heads.Count; i++)
                 if (heads[i].Root.gameObject.activeSelf != i < used) heads[i].Root.gameObject.SetActive(i < used);
         }
@@ -61,11 +82,10 @@ namespace SimsBabi.Game
             return head;
         }
 
-        void Show(Head head, SimAgent sim, float done, int seconds, Vector2 at)
+        void Show(Head head, string doing, float done, int seconds, Vector2 at)
         {
             head.Root.anchoredPosition = at;
             head.Fill.sizeDelta = new Vector2(Mathf.Max(BarHeight, done * (Width - 2f * Pad)), BarHeight);
-            string doing = sim.ActivityLabel;
             if (doing != head.Shown) head.Doing.text = head.Shown = doing;
             if (seconds == head.Seconds) return;
             head.Seconds = seconds;

@@ -9,17 +9,17 @@ namespace SimsBabi.Game
 {
     /// <summary>
     /// « La vie de la commune », à l'accueil d'une mairie : le maire, l'élection, le budget public et les travaux.
-    /// À gauche, le maire ; à droite, trois rubriques, l'ouverture d'une entreprise (CivicCompany.cs), et le permis de construire pour qui a un terrain nu dans la commune. Le serveur dit ce qui est permis, et pourquoi quand ça ne l'est pas.
+    /// À gauche, le maire ; à droite, trois rubriques, l'ouverture d'une entreprise (CivicCompany.cs), une fête à organiser (CivicFestival.cs), et le permis de construire pour qui a un terrain nu dans la commune. Le serveur dit ce qui est permis, et pourquoi quand ça ne l'est pas.
     /// </summary>
     public sealed partial class CivicPanel
     {
-        enum Tab { Town, Race, Budget, Permit, Company }
+        enum Tab { Town, Race, Budget, Permit, Company, Feast }
 
         const float Height = 808f, Pad = 24f, Gap = 10f, Head = 132f, CompactWidth = 1500f;
         const long RefreshMilliseconds = 20000, MinuteMilliseconds = 60000, DayMilliseconds = 86400000;
         static readonly Color Rail = new Color(0.945f, 0.955f, 0.97f), Chosen = new Color(0.886f, 0.922f, 0.992f);
         static readonly string[] Months = { "janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre" };
-        static readonly ActionKind[] Actions = { ActionKind.RunForMayor, ActionKind.QuitRace, ActionKind.VoteMayor, ActionKind.SetTax, ActionKind.OrderWork, ActionKind.VoteRecall, ActionKind.AskPermit, ActionKind.CreateCompany };
+        static readonly ActionKind[] Actions = { ActionKind.RunForMayor, ActionKind.QuitRace, ActionKind.VoteMayor, ActionKind.SetTax, ActionKind.OrderWork, ActionKind.VoteRecall, ActionKind.AskPermit, ActionKind.CreateCompany, ActionKind.PlanFestival, ActionKind.CancelFestival };
 
         /// <summary>Un choix qui engage : il se confirme avant de partir au serveur.</summary>
         sealed class Choice
@@ -85,6 +85,7 @@ namespace SimsBabi.Game
             client.Do(ActionKind.AskProperties);
             client.Do(ActionKind.AskCompany);
             ForgetFirm();
+            ForgetFeast();
             Tick();
         }
 
@@ -129,7 +130,7 @@ namespace SimsBabi.Game
                 choice = null;
             }
             if (tab == Tab.Permit && view != null && choice == null && Lands(view).Count == 0) tab = Tab.Town;
-            string state = tab == Tab.Company && view != null ? FirmState : $"{client.CompanyVersion} {client.RealtyVersion} {land} {plan} {finish} {client.CivicVersion} {view != null} {tab} {choice?.Title} {IsBusy} {tax} {string.Join(",", promises)} {client.Now / MinuteMilliseconds}";
+            string state = tab == Tab.Company && view != null ? FirmState : tab == Tab.Feast && view != null ? FeastState : $"{client.CompanyVersion} {client.RealtyVersion} {land} {plan} {finish} {client.CivicVersion} {view != null} {tab} {choice?.Title} {IsBusy} {tax} {string.Join(",", promises)} {client.Now / MinuteMilliseconds}";
             if (state != drawn)
             {
                 drawn = state;
@@ -151,6 +152,7 @@ namespace SimsBabi.Game
                 return;
             }
             BuildMayor(rail, view);
+            AddFeastButton(rail, view);
             if (choice != null)
             {
                 BuildChoice();
@@ -162,6 +164,7 @@ namespace SimsBabi.Game
             else if (tab == Tab.Race) BuildRace(view);
             else if (tab == Tab.Permit) BuildPermit(view);
             else if (tab == Tab.Company) BuildFirm();
+            else if (tab == Tab.Feast) BuildFeast(view);
             else BuildBudget(view);
             if (list == null) return;
             float hidden = Mathf.Max(0f, list.sizeDelta.y - ((RectTransform)list.parent).sizeDelta.y);
