@@ -205,9 +205,9 @@ Tous les montants sont proposés. Règles dans `Core/Online/Gangs.cs`, `Core/Onl
 
 **Groupes illégaux**, ville des adultes seulement
 - 3 à 10 membres, sur invitation d'un ami ou d'un joueur à côté. Un groupe par joueur. Sous trois membres pendant trois jours réels, il ferme.
-- Planque : une porte discrète dans la grande rue d'une commune, 60 000 F en liquide pour un mois. Une adresse nouvelle à chaque location.
+- Planque : une porte discrète dans la grande rue d'une commune, 30 000 F en liquide pour un mois. Une adresse nouvelle à chaque location.
 - Caisse de 1 000 000 F au plus, en liquide. Ce qui en sort est de l'argent illégal. 50 000 F par jour réel et par membre, sans limite pour le chef.
-- Six coups, de trois rôles ou plus, un par membre et par jour réel : deux minutes pour réunir l'équipe, huit minutes en tout, 15 secondes à son poste. Chances : 25 %, plus 20 par rôle bien joué, 85 % au plus. Raté : une étoile chacun.
+- Six coups, de trois rôles ou plus, un par membre et par jour réel : deux minutes pour réunir l'équipe, huit minutes en tout, 15 secondes à son poste. Chances : 25 %, plus 20 par rôle bien joué, 85 % au plus. Raté : une étoile chacun. Gain de 14 000 à 22 000 F par personne : quatre coups par mois restent sous le plus petit salaire honnête, comme prévu.
 - Indices contre le groupe : 5 s'effacent par jour réel. À 60 indices et trois relevés de policiers joueurs, le serveur accorde la perquisition : caisse détruite, planque fermée deux jours. Aucune prime de saisie.
 - Un membre en cellule peut parler, une fois par peine : peine divisée par deux, un relevé de plus. Les autres apprennent que quelqu'un a parlé, pas qui.
 - Le dernier membre ne peut pas fermer le groupe tant que la police enquête, ni emporter la caisse ailleurs qu'à la planque.

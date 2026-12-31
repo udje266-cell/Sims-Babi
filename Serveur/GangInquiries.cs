@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography;
 using SimsBabi.Core;
 using SimsBabi.Core.Online;
 
@@ -68,9 +69,9 @@ namespace SimsBabi.Server
             if (gang.Clues == 0) return "La police n'a rien contre ton groupe : ta parole ne vaut rien";
             me.TalkedAtArrest = law.Arrests;
             law.ShortenFor(Gang.TalkCut);
-            gang.Reports++;
-            player.Notify($"Tu as parlé : {Gang.TalkCut} % de peine en moins. Les autres sauront que quelqu'un a parlé, pas que c'est toi.");
-            TellGang(gang, $"Quelqu'un de {gang.Name} a parlé à la police.", me.Id);
+            // Annoncé tout de suite, le seul membre en cellule serait démasqué : la police recoupe d'abord, une à trois heures réelles.
+            gang.Talks.Add(Now + 3600000L + RandomNumberGenerator.GetInt32(7200000));
+            player.Notify($"Tu as parlé : {Gang.TalkCut} % de peine en moins. Les autres apprendront dans quelques heures que quelqu'un a parlé, sans savoir qui.");
             return "";
         }
 
@@ -94,14 +95,14 @@ namespace SimsBabi.Server
             foreach (GangRecord gang in GangsNow.Gangs)
             {
                 bool isMine = gang.Reporters.Contains(player.Account.Id);
-                GangTrace fresh = gang.Traces.Find(trace => !trace.IsTaken && Now < trace.Until && trace.CommuneId == here), last = fresh ?? gang.Traces.LastOrDefault();
+                GangTrace fresh = gang.Traces.Find(trace => !trace.IsTaken && Now < trace.Until && trace.CommuneId == here), elsewhere = isMine && fresh == null ? gang.Traces.Find(trace => !trace.IsTaken && Now < trace.Until) : null, last = fresh ?? elsewhere ?? gang.Traces.LastOrDefault();
                 bool isRaid = gang.HasWarrant && (isMine || gang.CommuneId == here);
                 if (!isRaid && fresh == null && !isMine) continue;
                 if (views.Count == byte.MaxValue) break;
                 views.Add(new InquiryView
                 {
                     Id = gang.CaseId, GangName = gang.Reports >= Gang.ReportsNeeded ? gang.Name : "", CommuneId = isRaid ? gang.CommuneId : last?.CommuneId ?? "", JobId = last?.JobId ?? "",
-                    Reports = gang.Reports, Clues = gang.Clues, Place = isRaid ? gang.Door : fresh?.Place ?? default, HasWarrant = isRaid
+                    Reports = gang.Reports, Clues = gang.Clues, Place = isRaid ? gang.Door : (fresh ?? elsewhere)?.Place ?? default, HasWarrant = isRaid
                 });
             }
             return views;

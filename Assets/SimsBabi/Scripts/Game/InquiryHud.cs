@@ -127,7 +127,7 @@ namespace SimsBabi.Game
                 bool isNear = IsNear(one);
                 var place = new Rect(Inside - Right - 12f, (Row - 8f - Ui.Touch) / 2f, Right, Ui.Touch);
                 if (isNear) Ui.Button(line, place, one.HasWarrant ? "Fouiller" : "Relever", IsWaiting ? Ui.Disabled : Ui.Accent, IsWaiting ? (Action)null : () => Act(one), Ui.Small);
-                else Ui.Button(line, place, "Y aller", Ui.Card, () =>
+                else if (one.Place.X != 0f || one.Place.Y != 0f) Ui.Button(line, place, "Y aller", Ui.Card, () =>
                 {
                     RouteTo.Go(client, "L'enquête", one.CommuneId, one.Place);
                     Shut();

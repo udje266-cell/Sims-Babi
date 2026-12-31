@@ -115,7 +115,7 @@ namespace SimsBabi.Core
             new Job { Id = "urgentiste", Name = "Médecin urgentiste", CommuneId = "treichville", MonthlyPay = 760000, StartHour = 8, EndHour = 19, Required = Education.Doctorat, Field = StudyField.Health },
             new Job { Id = "chirurgien", Name = "Chirurgie", CommuneId = "cocody", MonthlyPay = 850000, StartHour = 8, EndHour = 19, Required = Education.Doctorat, Field = StudyField.Health },
 
-            new Job { Id = "agent_immo", Name = "Agent immobilier", CommuneId = "cocody", MonthlyPay = 170000, StartHour = 9, EndHour = 18 },
+            new Job { Id = "agent_immo", Name = "Agent immobilier", CommuneId = "cocody", MonthlyPay = 115000, StartHour = 9, EndHour = 18 },
             new Job { Id = "notaire", Name = "Notaire", CommuneId = "plateau", MonthlyPay = 520000, StartHour = 9, EndHour = 17, Required = Education.Master, Field = StudyField.Law, NeedsCleanRecord = true },
             new Job { Id = "architecte", Name = "Architecte", CommuneId = "cocody", MonthlyPay = 460000, StartHour = 8, EndHour = 18, Required = Education.Master },
             new Job { Id = "chantier", Name = "Chef de chantier", CommuneId = "bingerville", MonthlyPay = 290000, StartHour = 7, EndHour = 17, Craft = Skill.Repair, CraftLevel = 5 },
@@ -125,7 +125,7 @@ namespace SimsBabi.Core
             new Job { Id = "plombier", Name = "Plombier", CommuneId = "yopougon", MonthlyPay = 165000, StartHour = 8, EndHour = 17, PaidDaily = true, Craft = Skill.Repair, CraftLevel = 2 },
             new Job { Id = "eboueur", Name = "Éboueur", CommuneId = "abobo", MonthlyPay = 95000, StartHour = 5, EndHour = 13 },
 
-            new Job { Id = "chef_gare", Name = "Chef de gare", CommuneId = "adjame", MonthlyPay = 145000, StartHour = 5, EndHour = 15 },
+            new Job { Id = "chef_gare", Name = "Chef de gare", CommuneId = "adjame", MonthlyPay = 120000, StartHour = 5, EndHour = 15 },
             new Job { Id = "docker", Name = "Docker", CommuneId = "treichville", MonthlyPay = 115000, StartHour = 6, EndHour = 15, PaidDaily = true },
             new Job { Id = "cariste", Name = "Cariste", CommuneId = "port-bouet", MonthlyPay = 140000, StartHour = 7, EndHour = 16, NeedsLicence = true },
             new Job { Id = "transitaire", Name = "Transitaire", CommuneId = "port-bouet", MonthlyPay = 230000, StartHour = 8, EndHour = 17, Required = Education.Bts, Field = StudyField.Finance },

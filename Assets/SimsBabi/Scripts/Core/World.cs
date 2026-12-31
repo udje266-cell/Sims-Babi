@@ -792,7 +792,7 @@ namespace SimsBabi.Core
         }
 
         /// <summary>Un diplôme de ce niveau, dans n'importe quelle filière.</summary>
-        bool HasLevel(Education level)
+        public bool HasLevel(Education level)
         {
             foreach (StudyField field in StudyField.All)
                 if (LevelIn(field) >= level) return true;

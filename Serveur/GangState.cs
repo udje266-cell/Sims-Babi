@@ -63,6 +63,9 @@ namespace SimsBabi.Server
         public List<string> Reporters { get; set; } = new List<string>();
         public List<GangTrace> Traces { get; set; } = new List<GangTrace>();
 
+        /// <summary>Quelqu'un a parlé : heures où la police s'en sert et où le groupe l'apprend.</summary>
+        public List<long> Talks { get; set; } = new List<long>();
+
         /// <summary>Dernière demande exécutée, par membre : renvoyée après une panne, elle ne compte pas deux fois.</summary>
         public Dictionary<string, int> LastActions { get; set; } = new Dictionary<string, int>();
 
@@ -77,6 +80,7 @@ namespace SimsBabi.Server
             Reports = 0;
             Reporters.Clear();
             Traces.Clear();
+            Talks.Clear();
             CaseId = Guid.NewGuid().ToString("N");
         }
     }
@@ -291,6 +295,12 @@ namespace SimsBabi.Server
             {
                 CloseHideout(gang);
                 TellGang(gang, $"Le loyer de la planque de {gang.Name} n'est plus payé : elle est fermée. La caisse attend la prochaine.");
+            }
+            for (int told = gang.Talks.RemoveAll(time => now >= time); told > 0; told--)
+            {
+                gang.Reports++;
+                isGangDirty = true;
+                TellGang(gang, $"Quelqu'un de {gang.Name} a parlé à la police.");
             }
             if (gang.Traces.RemoveAll(trace => now >= trace.Until) > 0) isGangDirty = true;
             // Plus rien contre le groupe : l'enquête est classée.

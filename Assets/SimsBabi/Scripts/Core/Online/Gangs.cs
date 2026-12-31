@@ -26,43 +26,43 @@ namespace SimsBabi.Core.Online
         /// <summary>Seulement la nuit, quand les magasins sont fermés.</summary>
         public bool IsNight;
 
-        /// <summary>Gain partagé quand tout réussit, par participant, puis indices que chacun laisse et indices contre le groupe.</summary>
+        /// <summary>Gain quand tout réussit, par participant : quatre coups par mois restent sous le plus petit salaire honnête, puis indices que chacun laisse et indices contre le groupe.</summary>
         public int Gain, Clues, GangClues;
         public GangRole[] Roles;
 
         public static readonly IReadOnlyList<GangJob> All = new[]
         {
-            new GangJob { Id = "concert", Name = "Faux billets de concert", Icon = "fete", Gain = 30000, Clues = 14, GangClues = 12, Roles = new[]
+            new GangJob { Id = "concert", Name = "Faux billets de concert", Icon = "fete", Gain = 14000, Clues = 14, GangClues = 12, Roles = new[]
             {
                 new GangRole("Imprimeur", "Les billets sortent trop pâles", 1, "Les vendre quand même", "Changer l'encre", "Les colorier au feutre"),
                 new GangRole("Vendeur", "Un client regarde le billet de près", 0, "Lui parler du chanteur", "Partir en courant", "Lui dire que c'est un faux"),
                 new GangRole("Guetteur", "Un agent tourne au coin de la rue", 2, "Lui faire signe", "Crier « police ! »", "Siffler deux fois, doucement"),
             } },
-            new GangJob { Id = "contrefacon", Name = "Contrefaçon", Icon = "habits", CommuneId = "adjame", Gain = 34000, Clues = 16, GangClues = 14, Roles = new[]
+            new GangJob { Id = "contrefacon", Name = "Contrefaçon", Icon = "vetement", CommuneId = "adjame", Gain = 16000, Clues = 16, GangClues = 14, Roles = new[]
             {
                 new GangRole("Couturier", "Le logo est à l'envers", 2, "Dire que c'est la mode", "Tout jeter", "Découdre et recommencer"),
                 new GangRole("Livreur", "Un contrôle au carrefour", 0, "Prendre la petite rue", "Klaxonner", "Doubler tout le monde"),
                 new GangRole("Vendeur", "On demande un reçu", 1, "Demander sa carte d'identité", "Dire que la caisse est en panne", "Écrire son vrai nom"),
             } },
-            new GangJob { Id = "essence", Name = "Trafic d'essence", Icon = "essence", CommuneId = "port-bouet", Gain = 38000, Clues = 18, GangClues = 16, Roles = new[]
+            new GangJob { Id = "essence", Name = "Trafic d'essence", Icon = "gaz", CommuneId = "port-bouet", Gain = 17000, Clues = 18, GangClues = 16, Roles = new[]
             {
                 new GangRole("Pompiste", "Un bidon fuit", 1, "Continuer", "Changer de bidon", "Mettre du chewing-gum"),
                 new GangRole("Chauffeur", "La voiture sent l'essence", 0, "Ouvrir toutes les vitres", "Mettre du parfum", "Allumer la clim"),
                 new GangRole("Guetteur", "Une patrouille ralentit", 2, "Courir", "Se cacher sous la voiture", "Faire semblant de réparer un pneu"),
             } },
-            new GangJob { Id = "arnaque", Name = "Arnaque en ligne", Icon = "bureau", Gain = 36000, Clues = 18, GangClues = 16, Roles = new[]
+            new GangJob { Id = "arnaque", Name = "Arnaque en ligne", Icon = "bureau", Gain = 17000, Clues = 18, GangClues = 16, Roles = new[]
             {
                 new GangRole("Rédacteur", "Le message est plein de fautes", 0, "Le relire à voix haute", "En ajouter d'autres", "L'écrire en majuscules"),
                 new GangRole("Technicien", "La connexion saute", 1, "Appeler l'opérateur à son nom", "Passer sur une autre puce", "Souffler sur le téléphone"),
                 new GangRole("Caissier", "Le virement est bloqué", 2, "Appeler la vraie banque", "Se plaindre en ligne", "Attendre sans rien toucher"),
             } },
-            new GangJob { Id = "contrebande", Name = "Contrebande au port", Icon = "colis", CommuneId = "port-bouet", Gain = 45000, Clues = 22, GangClues = 20, Roles = new[]
+            new GangJob { Id = "contrebande", Name = "Contrebande au port", Icon = "colis", CommuneId = "port-bouet", Gain = 20000, Clues = 22, GangClues = 20, Roles = new[]
             {
                 new GangRole("Docker", "La caisse est trop lourde", 1, "La pousser à l'eau", "Prendre le chariot", "L'ouvrir sur le quai"),
                 new GangRole("Pisteur", "Le douanier compte les caisses", 0, "Lui demander l'heure", "Compter avec lui", "Cacher la dernière"),
                 new GangRole("Chauffeur", "Le portail se ferme", 2, "Forcer le passage", "Abandonner le camion", "Sortir derrière un autre camion"),
             } },
-            new GangJob { Id = "magasin", Name = "Magasin vide, la nuit", Icon = "courses", IsNight = true, Gain = 50000, Clues = 26, GangClues = 24, Roles = new[]
+            new GangJob { Id = "magasin", Name = "Magasin vide, la nuit", Icon = "courses", IsNight = true, Gain = 22000, Clues = 26, GangClues = 24, Roles = new[]
             {
                 new GangRole("Serrurier", "La serrure résiste", 0, "Essayer la porte de derrière", "Sonner", "Secouer le rideau de fer"),
                 new GangRole("Électricien", "Une lumière rouge clignote", 1, "Danser devant", "Couper le compteur", "La recouvrir d'un pagne"),
@@ -111,7 +111,7 @@ namespace SimsBabi.Core.Online
         public const int MinCrew = 3, MaxMembers = 10, MinName = 3, MaxName = 20;
 
         /// <summary>Loyer de la planque, en liquide, pour un mois de jeu payé d'avance ; et ce que la caisse peut garder.</summary>
-        public const int HideoutRent = 60000, MaxTill = 1000000;
+        public const int HideoutRent = 30000, MaxTill = 1000000;
 
         /// <summary>Retrait d'un membre par jour réel, sauf le chef.</summary>
         public const int MemberLimit = 50000;

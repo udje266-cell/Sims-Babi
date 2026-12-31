@@ -114,7 +114,7 @@ namespace SimsBabi.Game
         /// <summary>Comment ouvrir une offre fermée.</summary>
         string WayTo(Job job) =>
             job.NeedsLicence && !world.Garage.HasLicence ? " Il se passe dans la rue, avec une voiture."
-            : job.Field != null && world.LevelIn(job.Field) < job.Required ? " Inscris-toi chez toi : Travail, puis Études."
+            : job.Field != null && world.LevelIn(job.Field) < job.Required || job.Field == null && !world.HasLevel(job.Required) ? " Inscris-toi chez toi : Travail, puis Études."
             : job.Craft != null && world.Skills.Level(job.Craft.Value) < job.CraftLevel ? " " + Sheet.AdviceFor(job.Craft.Value) : "";
     }
 }

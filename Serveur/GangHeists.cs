@@ -97,9 +97,19 @@ namespace SimsBabi.Server
         void SendOff(Heist heist)
         {
             foreach (HeistRunner runner in heist.Crew) DayOf(runner.Id).HasTried = true;
-            foreach (HeistRunner runner in heist.Crew) heist.Gang.Find(runner.Id).LastJobDay = RealDay;
+            var before = new Dictionary<string, int>();
+            foreach (GangMember member in heist.Crew.Select(runner => heist.Gang.Find(runner.Id)))
+            {
+                before[member.Id] = member.LastJobDay;
+                member.LastJobDay = RealDay;
+            }
             if (!SaveGangs())
             {
+                foreach (HeistRunner runner in heist.Crew)
+                {
+                    DayOf(runner.Id).HasTried = false;
+                    heist.Gang.Find(runner.Id).LastJobDay = before[runner.Id];
+                }
                 heists.Remove(heist.Gang.Id);
                 TellOnline(heist.Gang, "Le coup est annulé.");
                 return;

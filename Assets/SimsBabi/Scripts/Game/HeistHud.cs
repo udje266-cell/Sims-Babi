@@ -36,7 +36,10 @@ namespace SimsBabi.Game
             panel.gameObject.SetActive(false);
         }
 
+        /// <summary>Il ne veut pas de ce coup : la bande se ferme jusqu'au prochain.</summary>
+        bool isDeclined;
         HeistView Heist => client.MyHeist;
+        bool IsChief => client.MyGang.Members.Exists(member => member.Id == client.PlayerId && member.Rank == GangRank.Chief);
         GangRole Role => Heist.Job != null && Heist.Role < Heist.Job.Roles.Length ? Heist.Job.Roles[Heist.Role] : null;
         bool IsWorking => Heist.WorkUntil > client.Now;
         bool HasPlayed => Role != null && (Heist.Played & 1 << Heist.Role) != 0;
@@ -49,13 +52,9 @@ namespace SimsBabi.Game
             switch (Heist.Step)
             {
                 case HeistStep.Gathering:
-                    communeId = client.MyGang.CommuneId;
-                    place = client.MyGang.Door;
                     return Role == null;
                 case HeistStep.Working: return Role != null && !HasPlayed && !IsWorking;
-                case HeistStep.Leaving:
-                    communeId = client.MyGang.CommuneId;
-                    return true;
+                case HeistStep.Leaving: return true;
                 default: return false;
             }
         }
@@ -67,7 +66,8 @@ namespace SimsBabi.Game
         public void Tick(bool isFree, bool isLower)
         {
             Trace();
-            bool isShown = isFree && Heist.Step != HeistStep.None && Heist.Job != null;
+            if (Heist.Step != HeistStep.Gathering) isDeclined = false;
+            bool isShown = isFree && Heist.Step != HeistStep.None && Heist.Job != null && !isDeclined;
             if (panel.gameObject.activeSelf != isShown) panel.gameObject.SetActive(isShown);
             if (!isShown)
             {
@@ -92,7 +92,8 @@ namespace SimsBabi.Game
         /// <summary>Le GPS mène au poste, puis à la planque. Si le joueur choisit une autre destination, on la lui laisse.</summary>
         void Trace()
         {
-            string key = TryGoal(out string communeId, out MapPoint place) && communeId.Length > 0 ? $"{Heist.Step} {communeId} {place.X:0.0} {place.Y:0.0}" : "";
+            // Avant d'avoir un rôle, rien ne change sa route : il décide lui-même d'y aller.
+            string key = TryGoal(out string communeId, out MapPoint place) && Heist.Step != HeistStep.Gathering && communeId.Length > 0 ? $"{Heist.Step} {communeId} {place.X:0.0} {place.Y:0.0}" : "";
             if (key == traced) return;
             traced = key;
             RouteTo.Forget(way);
@@ -115,7 +116,10 @@ namespace SimsBabi.Game
                 panel.sizeDelta = new Vector2(wide, tall);
                 return;
             }
-            Bar(wide, Title(isThere, isOnFoot), null, Color.clear, null, "Laisser tomber", () => isQuitting = true);
+            // Sans rôle, il ne laisse rien tomber : il choisit d'y aller, ou ferme la bande. Le chef, lui, peut tout annuler.
+            if (Heist.Step == HeistStep.Gathering && Role == null && !IsChief)
+                Bar(wide, Title(isThere, isOnFoot), isThere ? null : "Y aller", Ui.Accent, () => way = RouteTo.Go(client, "La planque", Heist.CommuneId, Heist.Place), "Non", () => isDeclined = true);
+            else Bar(wide, Title(isThere, isOnFoot), null, Color.clear, null, "Laisser tomber", () => isQuitting = true);
             if (isThere && isOnFoot && Heist.Step == HeistStep.Gathering) DrawRoles(wide, ref tall);
             else if (isThere && isOnFoot && Heist.Step == HeistStep.Working) DrawWays(wide, ref tall);
             panel.sizeDelta = new Vector2(wide, tall);

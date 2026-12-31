@@ -504,7 +504,7 @@ namespace SimsBabi.Server.Tests
             Assert.That(Heists, Has.Count.EqualTo(1), "on attend le dernier");
             now = now.AddSeconds(Gang.JobSeconds);
             server.Tick();
-            Assert.That((aya.World.Money - cash, crew[2].World.Money - late), Is.EqualTo((30000, 0)));
+            Assert.That((aya.World.Money - cash, crew[2].World.Money - late), Is.EqualTo((GangJob.Find("concert").Gain, 0)));
             Assert.That(crew[2].World.Law.Clues, Is.GreaterThan(0));
         }
 
@@ -627,6 +627,13 @@ namespace SimsBabi.Server.Tests
         }
 
         [Test]
+        public void Gang_JobsPayLessThanTheLowestHonestWage()
+        {
+            int lowest = Job.All.Where(job => !job.IsIllegal).Min(job => job.MonthlyPay);
+            foreach (GangJob job in GangJob.All) Assert.That(job.Gain * 4 * Gang.MaxChance / 100, Is.LessThan(lowest), job.Name);
+        }
+
+        [Test]
         public void Gang_Talk_ShortensOnce_WithoutSayingWho()
         {
             Phone[] crew = Crew();
@@ -638,6 +645,11 @@ namespace SimsBabi.Server.Tests
             int before = koffi.World.Law.JailSeconds;
             Do(koffi, ActionKind.TalkToPolice);
             Assert.That(koffi.World.Law.JailSeconds, Is.EqualTo(before / 2).Within(2));
+            Assert.That(GangWith(aya).Reports, Is.Zero, "le seul en cellule serait démasqué");
+            Assert.That(Told(aya), Does.Not.Contain("a parlé"));
+            Assert.That(GangWith(aya).Talks.Single() - new DateTimeOffset(now).ToUnixTimeMilliseconds(), Is.InRange(3500000L, 10800000L));
+            GangWith(aya).Talks[0] = 1;
+            Wait(2);
             Assert.That(GangWith(aya).Reports, Is.EqualTo(1));
             Assert.That(Told(aya), Does.Contain("a parlé").And.Not.Contain("Koffi"));
             Refuses(koffi, ActionKind.TalkToPolice, "", 0, "déjà parlé");
