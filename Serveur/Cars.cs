@@ -70,7 +70,7 @@ namespace SimsBabi.Server
     public sealed partial class GameServer
     {
         const float ParkedSpeed = 0.1f;
-        const float BoardMeters = 3f, StationMeters = 9f;
+        const float BoardMeters = 3f;
         const float MaxCredit = 40f, FirstCredit = 20f;
         const int SilentMilliseconds = 1000, HonkMilliseconds = 700, FineMilliseconds = 60000;
         const float SpeedingSpeed = (Garage.SpeedLimit + 5) / 3.6f;
@@ -102,7 +102,8 @@ namespace SimsBabi.Server
                     if (garage.IsRented && player.OwnCar != null) PutAway(player.OwnCar, "La voiture louée est rendue.");
                     garage.ReturnRental();
                     return true;
-                case ActionKind.Refuel: garage.Refuel(IsAtStation(player.OwnCar)); return true;
+                case ActionKind.Refuel: garage.Refuel(); return true;
+                case ActionKind.BuyFuel: BuyFuel(player, action.Value, action.Text == "vague"); return true;
                 case ActionKind.RepairCar: garage.Repair(); return true;
                 case ActionKind.PaintCar:
                     if (garage.Paint(action.Value) && player.OwnCar != null) ShowCar(player.OwnCar);
@@ -139,8 +140,15 @@ namespace SimsBabi.Server
             if (WoroWoro.StaysHome(garage.Car)) garage.AttachTo(PlaceIdOf(player));
         }
 
-        static bool IsAtStation(Car car) => car != null
-            && StreetMap.Of(car.District.Commune.Id).Props.Any(prop => prop.Model == "station" && StreetMap.Distance(car.State.Place, new MapPoint(prop.X, prop.Y)) < StationMeters);
+        /// <summary>À la pompe : c'est le propriétaire au volant qui paie, voiture arrêtée. Un seul geste prend l'argent et remplit.</summary>
+        static void BuyFuel(Player player, int amount, bool withWave)
+        {
+            Car car = player.Car;
+            string problem = car == null || car != player.OwnCar || car.Driver != player ? "Prends d'abord le volant de ta voiture"
+                : Math.Abs(car.State.Speed) > Stations.StoppedSpeed ? "Arrête-toi devant la pompe" : Stations.Near(car.District.Commune.Id, car.State.Place) == null ? "Il n'y a pas de pompe ici" : null;
+            if (problem != null) player.Notify(problem + ".");
+            else player.Account.World.Garage.BuyFuel(amount, withWave);
+        }
 
         // ---------------------------------------------------------------- Sortir et ranger
 

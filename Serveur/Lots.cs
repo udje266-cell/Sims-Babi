@@ -143,8 +143,21 @@ namespace SimsBabi.Server
 
         // ---------------------------------------------------------------- D'un quartier à l'autre
 
+        /// <summary>Tourne vers un quartier sans s'arrêter, devant son panneau.</summary>
+        void TurnInto(Player player, string id, int block)
+        {
+            Car car = player.Car;
+            if (car == null || car.Driver != player) return;
+            Turning turning = Turnings.To(player.Account.World.City, car.District.Commune.Id, id);
+            if (turning == null || StreetMap.Distance(turning.Place, car.State.Place) > Turnings.TurnMeters + TurnSlack || Math.Abs(car.State.Speed) > Turnings.TurnSpeed + 1f) return;
+            GoToArea(player, id, block, true);
+        }
+
+        /// <summary>Marge du serveur : la voiture a pu avancer pendant que la demande arrivait.</summary>
+        const float TurnSlack = 5f;
+
         /// <summary>Change de quartier sans quitter la commune : à pied, ou au volant avec ses passagers. C'est gratuit.</summary>
-        void GoToArea(Player player, string id, int block)
+        void GoToArea(Player player, string id, int block, bool isRolling = false)
         {
             World world = player.Account.World;
             Commune place = world.City.FindPlace(id);
@@ -155,7 +168,7 @@ namespace SimsBabi.Server
             Car car = player.Car;
             string problem = district == player.District ? "Tu y es déjà" : player.IsChased || car != null && car.Riders.Any(rider => rider != null && rider.IsChased) ? "Pas maintenant : la police te suit"
                 : TripOf(player) != null || LineOf(player) != null ? "Termine d'abord ta course, ta ligne ou ta commande en cours"
-                : car != null && car.Driver != player ? "C'est le conducteur qui choisit la route" : car != null && Math.Abs(car.State.Speed) > 0.5f ? "Arrête-toi d'abord" : null;
+                : car != null && car.Driver != player ? "C'est le conducteur qui choisit la route" : car != null && !isRolling && Math.Abs(car.State.Speed) > 0.5f ? "Arrête-toi d'abord" : null;
             if (problem != null)
             {
                 player.Notify(problem + ".");
@@ -163,7 +176,7 @@ namespace SimsBabi.Server
             }
             if (car != null)
             {
-                MoveCar(car, id, Roads.Of(id).ArriveFrom(player.District.Commune.Id, 0f), block);
+                MoveCar(car, id, Roads.Of(id).ArriveFrom(player.District.Commune.Id, isRolling ? Math.Max(0f, car.State.Speed) : 0f), block);
                 return;
             }
             bool isHome = world.StreetLot != null && district == HomeStreetOf(world);

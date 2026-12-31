@@ -44,12 +44,17 @@ namespace SimsBabi.Core.Online
 
         static readonly Dictionary<string, PropSize> Sizes = new Dictionary<string, PropSize>();
 
+        static readonly PropPart[] Forecourt = { new PropPart(0f, 3.05f, 11.4f, 2.9f), new PropPart(-3.4f, -1.8f, 1.4f, 3.7f), new PropPart(3.4f, -1.8f, 1.4f, 3.7f), new PropPart(5.3f, -3.4f, 0.4f, 0.4f) };
+        static readonly PropPart[] Kerb = { new PropPart(0f, -0.9f, 5.2f, 1.1f), new PropPart(1.4f, 1.75f, 4.8f, 1.5f), new PropPart(-2.4f, 1.65f, 2.2f, 0.6f), new PropPart(-2.9f, -0.5f, 0.3f, 0.3f), new PropPart(2.9f, -0.5f, 0.3f, 0.3f) };
+
         /// <summary>Ce qui gêne sous un toit ouvert, relevé sur les modèles entre le genou et l'épaule.</summary>
         static readonly Dictionary<string, PropPart[]> Parts = new Dictionary<string, PropPart[]>
         {
             ["maquis"] = new[] { new PropPart(0f, 2.9f, 10f, 1.2f), new PropPart(-2.5f, 2f, 3.6f, 1f), new PropPart(-4.8f, -3.1f, 0.3f, 0.3f), new PropPart(0f, -3.1f, 0.3f, 0.3f), new PropPart(4.8f, -3.1f, 0.3f, 0.3f) },
             ["quai_gare"] = new[] { new PropPart(-4f, 0.9f, 2.8f, 1.2f), new PropPart(0.1f, 0.9f, 2.8f, 1.2f), new PropPart(3.9f, 0.9f, 2.8f, 1.2f), new PropPart(-6.1f, 1.6f, 0.3f, 0.3f), new PropPart(6.1f, 1.6f, 0.3f, 0.3f) },
             ["peage"] = new[] { new PropPart(-12f, 0.2f, 1.5f, 2f), new PropPart(-7.1f, 0.2f, 1.3f, 2f), new PropPart(-2.4f, 0.2f, 1.3f, 2f), new PropPart(2.4f, 0.2f, 1.3f, 2f), new PropPart(7.1f, 0.2f, 1.5f, 2f), new PropPart(12f, 0.2f, 1.5f, 2f) },
+            // On roule sous l'auvent : seuls les îlots des pompes et la boutique arrêtent.
+            ["station"] = Forecourt, ["station_bleue"] = Forecourt, ["station_verte"] = Forecourt, ["station_borne"] = Kerb, ["station_borne_jaune"] = Kerb,
             // Les plantes et les sacs posés derrière le muret.
             ["muret"] = new[] { new PropPart(0f, 0.45f, 10f, 0.6f) },
             ["parking_24"] = new[] { new PropPart(11.75f, -3.6f, 0.5f, 0.3f) },
@@ -161,7 +166,8 @@ namespace SimsBabi.Core.Online
             Solid("palais", 24f, 11f, 13f);
             Solid("scene", 18f, 12f, 11f);
             Solid("chapelle", 8f, 13f, 12f);
-            Solid("station", 12f, 9f, 5.2f);
+            foreach (string station in new[] { "station", "station_bleue", "station_verte" }) Open(station, 12f, 9f, 5.2f);
+            foreach (string station in new[] { "station_borne", "station_borne_jaune" }) Open(station, 8f, 5f, 4f);
             Solid("gare_lagunaire", 9f, 5f, 4.6f);
             Solid("bateau_bus", 12f, 3.4f, 3.8f);
             Solid("pirogue", 7f, 1.2f, 1f);

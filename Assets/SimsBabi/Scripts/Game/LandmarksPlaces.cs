@@ -105,8 +105,15 @@ namespace SimsBabi.Game
 
         void DrawStation(StreetProp prop)
         {
-            Model("station");
-            s.Sign(prop.Sign, 0f, 4.62f, -4.58f, 4.4f);
+            Model(prop.Model);
+            s.Sign(prop.Sign, 0f, 4.62f, -4.58f, prop.Model == "station" ? 4.4f : 2.7f);
+        }
+
+        /// <summary>La petite station de bord de route : son nom est sur l'auvent.</summary>
+        void DrawKerbStation(StreetProp prop)
+        {
+            Model(prop.Model);
+            s.Sign(prop.Sign, 0f, 3.68f, -2.52f, 2f);
         }
 
         /// <summary>Le pont à haubans : tablier courbe, pylône en A renversé, nappe de câbles.</summary>

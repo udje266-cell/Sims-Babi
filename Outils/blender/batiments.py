@@ -768,31 +768,65 @@ def chapel():
     m.save()
 
 
-def station():
-    m = Model('station', 1024, 35, .7)
+def pump(m, x, z, colour, side):
+    """Une pompe à deux pistolets, son écran et son tuyau ; side dit où l'on se sert."""
+    m.block(colour, x, .32, z, .7, 1.65, .5, .07, 2)
+    m.block('White', x, 1.2, z + side * .24, .5, .5, .05, .02)
+    m.block('Void', x, 1.42, z + side * .27, .38, .2, .03)
+    for way in (-1, 1):
+        m.block('Yellow' if way > 0 else 'Black', x + .37 * way, .75, z + side * .1, .1, .4, .14, .02)
+        m.beam('Black', (x + .39 * way, 1.1, z + side * .1), (x + .45 * way, .5, z + side * .2), .05, .05)
+
+
+def kerb_station(name, colour):
+    """La petite station de bord de route : un îlot, un auvent et une guérite."""
+    m = Model(name, 1024, 35, .7)
+    m.block('Concrete', 0, 0, 0, 8, .08, 5, .03)
+    m.block('Stone', 0, .06, -.9, 5.2, .2, 1.1, .07, 2)
+    for x in (-1.7, 1.7):
+        pump(m, x, -.95, colour, -1)
+    for x in (-2.9, 2.9):
+        m.block('White', x, .08, -.5, .26, 3.4, .26, .05, 2)
+        m.block(colour, x, 1.7, -.5, .3, .25, .3, .03)
+    m.block('White', 0, 3.4, -.7, 7.6, .5, 3.5, .1, 2)
+    m.block(colour, 0, 3.33, -.7, 7.66, .18, 3.56, .05)
+    for x in (-2.2, 0, 2.2):
+        m.block('Lamp', x, 3.3, -.9, .8, .05, .4)
+    m.block('Cream', 1.4, 0, 1.75, 4.6, 2.7, 1.4, .05)
+    m.block(colour, 1.4, 2.6, 1.75, 4.8, .22, 1.6, .04)
+    m.block('Glass', .7, .9, 1.02, 2.4, 1.3, .06)
+    door(m, 2.9, .06, 1.04, .9, 2., colour)
+    for i in range(3):
+        m.block(CLOTHES[i], -1.6 - i * .4, .08, 1.6, .32, .62 + i % 2 * .1, .32, .04)
+    m.block('Yellow', -3.2, .08, 1.7, .5, 1.1, .4, .05)
+    m.save()
+
+
+def station(name='station', colour='Red'):
+    m = Model(name, 1024, 35, .7)
     m.block('Concrete', 0, 0, 0, 12, .12, 9, .03)
     for x in (-3.4, 3.4):
         m.block('Stone', x, .1, -1.8, 1.3, .22, 3.6, .08, 2)
         m.block('White', x, .3, -1.8, .55, 3.9, .55, .08, 2)
-        m.block('Red', x, 1.9, -1.8, .59, .3, .59, .04)
+        m.block(colour, x, 1.9, -1.8, .59, .3, .59, .04)
         for z in (-2.95, -.65):
-            m.block('Red', x, .32, z, .7, 1.65, .5, .07, 2)
+            m.block(colour, x, .32, z, .7, 1.65, .5, .07, 2)
             for side in (-1, 1):
                 m.block('White', x, 1.2, z + side * .24, .5, .5, .05, .02)
                 m.block('Void', x, 1.42, z + side * .27, .38, .2, .03)
                 m.block('Yellow', x + .37 * side, .75, z, .1, .4, .14, .02)
                 m.beam('Black', (x + .39 * side, 1.1, z), (x + .45 * side, .5, z + .1), .05, .05)
     m.block('White', 0, 4.2, -1.6, 12, .7, 5.8, .12, 2)
-    m.block('Red', 0, 4.12, -1.6, 12.06, .22, 5.86, .06)
+    m.block(colour, 0, 4.12, -1.6, 12.06, .22, 5.86, .06)
     for x in (-4.5, -1.5, 1.5, 4.5):
         for z in (-3, -.4):
             m.block('Lamp', x, 4.09, z, .8, .05, .4)
     m.block('Cream', 0, 0, 3.3, 11, 3.4, 2.4, .06)
-    m.block('Red', 0, 3.3, 3.3, 11.3, .35, 2.7, .05)
+    m.block(colour, 0, 3.3, 3.3, 11.3, .35, 2.7, .05)
     m.block('Glass', -1, .35, 2.06, 7.4, 2.3, .08)
     for i in range(6):
         m.block('White', -4.7 + i * 1.48, .3, 2.0, .08, 2.4, .1)
-    door(m, 4, .1, 2.08, 1., 2.2, 'Red')
+    door(m, 4, .1, 2.08, 1., 2.2, colour)
     for i in range(5):
         m.block(CLOTHES[i], -4.4 + i * .34, .12, 1.75, .28, .55 + i % 2 * .1, .28, .04)
     m.block('SkyBlue', 5.3, .1, -3.4, .4, 1.2, .4, .05)
@@ -812,5 +846,6 @@ MODELS.update({
     'tour_cuivre_0': lambda: tower('tour_cuivre_0', 'LightGlass', 'White', 'Stone'),
     'tour_cuivre_1': lambda: tower('tour_cuivre_1', 'Bronze', 'Copper', 'Beige'),
     'hotel': hotel, 'universite': university, 'phare': lighthouse, 'palais': palace,
-    'scene': stage, 'chapelle': chapel, 'station': station,
+    'scene': stage, 'chapelle': chapel, 'station': station, 'station_bleue': lambda: station('station_bleue', 'Blue'), 'station_verte': lambda: station('station_verte', 'Green'),
+    'station_borne': lambda: kerb_station('station_borne', 'Red'), 'station_borne_jaune': lambda: kerb_station('station_borne_jaune', 'Orange'),
 })

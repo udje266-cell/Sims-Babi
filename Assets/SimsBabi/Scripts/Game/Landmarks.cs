@@ -32,7 +32,7 @@ namespace SimsBabi.Game
                 ["halle"] = DrawMarketHall, ["mosquee"] = DrawMosque, ["mosquee_carree"] = DrawSquareMosque,
                 ["cathedrale"] = DrawCathedral, ["tour_cuivre"] = DrawCopperTower, ["hotel"] = DrawHotel,
                 ["universite"] = DrawUniversity, ["rond_point"] = DrawRoundabout, ["monument"] = DrawMonument,
-                ["phare"] = DrawLighthouse, ["palais"] = DrawPalace, ["scene"] = DrawStage, ["chapelle"] = DrawChapel, ["station"] = DrawStation,
+                ["phare"] = DrawLighthouse, ["palais"] = DrawPalace, ["scene"] = DrawStage, ["chapelle"] = DrawChapel, ["station"] = DrawStation, ["station_bleue"] = DrawStation, ["station_verte"] = DrawStation, ["station_borne"] = DrawKerbStation, ["station_borne_jaune"] = DrawKerbStation,
                 ["gare_lagunaire"] = DrawFerryStop, ["bateau_bus"] = DrawFerry, ["pirogue"] = DrawCanoe, ["pont_haubans"] = DrawCableBridge,
                 ["tablier"] = DrawDeck, ["portique"] = DrawGantry, ["peage"] = DrawToll, ["grue"] = DrawCrane,
                 ["bande_rouge"] = DrawStalls, ["pente_maisons"] = DrawStalls, ["pente_haute"] = DrawStalls, ["baraque"] = prop => Model($"baraque_{seed % 3}"),

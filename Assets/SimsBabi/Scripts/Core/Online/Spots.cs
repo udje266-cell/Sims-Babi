@@ -35,6 +35,7 @@ namespace SimsBabi.Core.Online
             {
                 string kitchen = prop.Model == "maquis" || prop.Model == "garbadrome" ? Kitchen.NameOf(prop.Sign) : null;
                 if (kitchen != null) spots.Add(Beside(prop, SpotKind.Food, kitchen));
+                if (Stations.IsStation(prop)) spots.Add(Beside(prop, SpotKind.Station, Stations.NameOf(prop)));
             }
             foreach (Kiosk kiosk in Kiosk.Of(street))
                 spots.Add(Beside(kiosk.Prop, kiosk.IsWaveAgent ? SpotKind.Wave : SpotKind.Agency, kiosk.IsWaveAgent ? "La Vague" : kiosk.Operator.Name));

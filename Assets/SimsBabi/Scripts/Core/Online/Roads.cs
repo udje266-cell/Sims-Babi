@@ -259,6 +259,39 @@ namespace SimsBabi.Core.Online
         bool Fits(int x, int y, float heading) =>
             IsClear(new CarState { X = x + 0.5f, Y = y + 0.5f, Heading = heading }, ParkingHalfWidth, ParkingHalfLength);
 
+        bool IsUnderProp(MapPoint place)
+        {
+            foreach (StreetProp prop in map.Props)
+            {
+                bool isTurned = Math.Abs(Math.Sin(prop.Yaw * Math.PI / 180)) > 0.7;
+                if (Math.Abs(place.X - prop.X) < (isTurned ? prop.Size.Y : prop.Size.X) / 2f + 0.6f && Math.Abs(place.Y - prop.Y) < (isTurned ? prop.Size.X : prop.Size.Y) / 2f + 0.6f) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Les bords de chaussée où un panneau tient debout, avec la place de la voiture qui passe devant.</summary>
+        internal List<Turning> Kerbs()
+        {
+            var kerbs = new List<Turning>();
+            for (int i = 0; i < parkings.Count; i++)
+            {
+                bool isAlongX = parkingHeadings[i] == 90f;
+                foreach (int way in new[] { -1, 1 })
+                {
+                    float edge = 0f;
+                    for (float far = 1.5f; far < 4f && edge == 0f; far += 0.5f)
+                        if (!IsTarmac(parkings[i].X + (isAlongX ? 0f : way * far), parkings[i].Y + (isAlongX ? way * far : 0f))) edge = far + 0.5f;
+                    if (edge == 0f) continue;
+                    var post = new MapPoint(parkings[i].X + (isAlongX ? 0f : way * edge), parkings[i].Y + (isAlongX ? way * edge : 0f));
+                    if (!map.IsFree(post) || IsUnderProp(post)) continue;
+                    // On le lit en arrivant : la route est à sa gauche.
+                    kerbs.Add(new Turning { Place = parkings[i], Post = post, Yaw = isAlongX ? way < 0 ? 90f : 270f : way < 0 ? 180f : 0f });
+                    break;
+                }
+            }
+            return kerbs;
+        }
+
         /// <summary>Longueur de goudron de part et d'autre d'une case, pour se garer dans l'axe de la route.</summary>
         int RoadLength(Cell cell, bool alongX)
         {

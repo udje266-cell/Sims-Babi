@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 51;
+        public const int Version = 52;
         /// <summary>Code public d'un joueur : six signes sans voyelle ni signe qui se confond avec un autre, écrits « BABI-7K3M9Q ».</summary>
         public const string CodePrefix = "BABI-", CodeSigns = "23456789BCDFGHJKMNPQRSTVWXZ";
         public const int CodeLength = 6;
@@ -456,6 +456,10 @@ namespace SimsBabi.Core.Online
         BuyFromCompany,
         /// <summary>Avocat en service, devant les deux joueurs : écrit un contrat entre eux (Text = « celui qui propose|Deal.Encode() », Value = honoraires). Chacun signe avec AnswerDeal.</summary>
         DraftDeal,
+        /// <summary>Arrêté devant une pompe : du carburant pour cette somme, ou le plein si Value = 0. Text = « vague » pour payer avec La Vague.</summary>
+        BuyFuel,
+        /// <summary>Au volant, devant l'entrée d'un quartier (voir Turnings) : tourner sans s'arrêter. Text = quartier, Value = tranche.</summary>
+        TurnInto,
     }
 
     /// <summary>Un geste du corps. Les gestes tendres demandent l'accord de l'autre ; tous les autres sont libres.</summary>

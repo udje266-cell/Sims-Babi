@@ -64,7 +64,13 @@ namespace SimsBabi.Game
                         AddPool(At(0f, 0f, 0f), 4.2f, Stall, 0.42f);
                         AddHalo(At(0f, 2.1f, 0f), 0.45f, 0.13f);
                         break;
+                    case "station_borne":
+                    case "station_borne_jaune":
+                        AddPool(At(0f, 0f, -0.8f), 5.5f, Hall, 0.5f);
+                        break;
                     case "station":
+                    case "station_bleue":
+                    case "station_verte":
                         AddPool(At(0f, 0f, -1f), 8f, Hall, 0.55f);
                         break;
                     case "affiche":

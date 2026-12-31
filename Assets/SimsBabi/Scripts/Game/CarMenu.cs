@@ -380,9 +380,9 @@ namespace SimsBabi.Game
             bool isJailed = client.World.Law.IsJailed, isFar = Garage.LineCommuneId.Length > 0 && client.IsInStreet && Area.ParentId(client.StreetCommuneId) != Garage.LineCommuneId;
             if (IsOutside) Cell(0, "Ranger", true, Ui.Card, () => client.Do(ActionKind.StoreCar), "maison");
             else Cell(0, isFar ? $"À {client.World.City.Find(Garage.LineCommuneId).Name}" : "Faire venir", !isFar && client.IsInStreet && !isJailed, Ui.Accent, () => client.Do(ActionKind.TakeCar), Garage.Car.IsMoto ? "moto" : "voiture");
-            // La pompe est moins chère que le bidon, mais le téléphone ne sait pas s'il y a une station ici.
-            int can = Garage.RefuelPrice(false);
-            Cell(1, can > 0 ? $"Plein, {Ui.Money(can)}" : "Plein fait", can > 0, Ui.Card, () => client.Do(ActionKind.Refuel), "gaz");
+            // Le vrai plein se fait à la pompe, au volant ; ici, un bidon pour y arriver.
+            int can = Garage.CanCost;
+            Cell(1, can > 0 ? $"Bidon, {Ui.Money(can)}" : "Plein fait", can > 0, Ui.Card, () => client.Do(ActionKind.Refuel), "gaz");
             Cell(2, Garage.Wear >= 1f ? $"Réparer, {Ui.Money(Garage.RepairCost)}" : "Rien à réparer", Garage.Wear >= 1f, Ui.Card, () => client.Do(ActionKind.RepairCar), "ok");
             if (isRented)
             {

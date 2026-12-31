@@ -1774,7 +1774,15 @@ namespace SimsBabi.Core.Tests
             world.Garage.Roll(100000f, 0f);
             Assert.AreEqual(0f, world.Garage.Fuel);
             Assert.IsFalse(world.Garage.CanRun, "panne sèche");
-            Assert.IsTrue(world.Garage.Refuel(true));
+            Assert.IsTrue(world.Garage.Refuel());
+            Assert.AreEqual(Duty.CanLitres, world.Garage.Fuel, "un bidon");
+            int before = world.Funds;
+            Assert.IsTrue(world.Garage.BuyFuel(1810, false));
+            Assert.AreEqual(Duty.CanLitres + 2f, world.Garage.Fuel, 0.01f, "deux litres");
+            Assert.AreEqual(before - 1810, world.Funds);
+            Assert.IsFalse(world.Garage.BuyFuel(-1, false));
+            Assert.IsTrue(world.Garage.BuyFuel(0, false));
+            Assert.IsFalse(world.Garage.BuyFuel(0, false), "déjà plein");
             Assert.AreEqual(CarModel.All[0].Tank, world.Garage.Fuel);
             for (int i = 0; i < 20; i++) world.Garage.Roll(1f, 13f);
             Assert.IsTrue(world.Garage.IsBroken, "trop de chocs");

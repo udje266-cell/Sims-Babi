@@ -44,6 +44,9 @@ namespace SimsBabi.Core
         /// <summary>Réservoir en litres, et kilomètres par litre.</summary>
         public float Tank, KilometersPerLitre;
 
+        /// <summary>Roule au gasoil.</summary>
+        public bool IsDiesel;
+
         /// <summary>Carrosserie, en mètres depuis le centre.</summary>
         public float HalfWidth, HalfLength;
 
@@ -80,7 +83,7 @@ namespace SimsBabi.Core
             },
             new CarModel
             {
-                Id = "ligne_gbaka", Name = "Gbaka", File = "gbaka", Price = 22000000, UsedPrice = 8000000, RentPrice = 20000, Seats = 4, Line = Service.Gbaka, Places = 18,
+                Id = "ligne_gbaka", Name = "Gbaka", File = "gbaka", IsDiesel = true, Price = 22000000, UsedPrice = 8000000, RentPrice = 20000, Seats = 4, Line = Service.Gbaka, Places = 18,
                 TopSpeed = 13f, Acceleration = 2.6f, Tank = 70f, KilometersPerLitre = 1.1f, HalfWidth = 1.22f, HalfLength = 2.77f
             },
         };
@@ -216,8 +219,8 @@ namespace SimsBabi.Core
     {
         public const int ExamPrice = 25000, ExamQuestions = 5, MaxMistakes = 1;
         public const int PaintPrice = 25000, ResalePercent = 70, ColorCount = 6;
-        /// <summary>Prix du litre à la pompe, puis en bidon au bord de la route.</summary>
-        public const int FuelPrice = 820, CanPrice = 1000;
+        /// <summary>Prix du litre à la pompe, super puis gasoil (Abidjan, décembre 2026), puis en bidon au bord de la route.</summary>
+        public const int FuelPrice = 905, DieselPrice = 725, CanPrice = 1100;
         public const int RepairPrice = 1200, MotoRepairPrice = 200;
 
         /// <summary>Limite en ville, et l'amende de celui qui la dépasse devant un policier.</summary>
@@ -525,22 +528,48 @@ namespace SimsBabi.Core
             rated++;
         }
 
-        public int RefuelPrice(bool isAtStation) => Car == null ? 0 : (int)Math.Ceiling(Car.Tank - Fuel) * (isAtStation ? FuelPrice : CanPrice);
+        public int LitrePrice => Car != null && Car.IsDiesel ? DieselPrice : FuelPrice;
 
-        /// <summary>Fait le plein, ou ce que l'argent permet.</summary>
-        public bool Refuel(bool isAtStation)
+        /// <summary>Le plein à la pompe, au franc près.</summary>
+        public int FillPrice => Car == null ? 0 : (int)Math.Ceiling((Car.Tank - Fuel) * LitrePrice);
+
+        /// <summary>Un bidon apporté sur place : dix litres au plus. Le vrai plein se fait à la pompe.</summary>
+        public int CanCost => Car == null ? 0 : CanLitres * CanPrice;
+
+        /// <summary>À la pompe : du carburant pour cette somme, ou le plein à 0. Rien n'est pris si l'on ne peut pas tout payer.</summary>
+        public bool BuyFuel(int amount, bool withWave)
+        {
+            if (Car == null || amount < 0) return false;
+            int price = amount == 0 ? FillPrice : Math.Min(amount, FillPrice);
+            if (Car.Tank - Fuel < 0.1f || price <= 0)
+            {
+                world.Notify("Le réservoir est déjà plein.");
+                return false;
+            }
+            if (withWave ? !world.Wave.TryPay(price, "Carburant") : !world.TrySpend(price))
+            {
+                world.Notify(withWave ? "Solde La Vague insuffisant." : "Pas assez de liquide sur toi.");
+                return false;
+            }
+            float litres = price / (float)LitrePrice;
+            Fuel = Math.Min(Car.Tank, Fuel + litres);
+            world.Notify($"{litres:0.0} litres de {(Car.IsDiesel ? "gasoil" : "super")}, {Francs.Of(price)}.");
+            return true;
+        }
+
+        /// <summary>Un bidon de dix litres, ou ce que l'argent permet.</summary>
+        public bool Refuel()
         {
             if (Car == null) return false;
-            int price = isAtStation ? FuelPrice : CanPrice;
-            int litres = Math.Min((int)Math.Ceiling(Car.Tank - Fuel), world.Funds / price);
+            int litres = Math.Min(CanLitres, world.Funds / CanPrice);
             if (litres <= 0)
             {
                 world.Notify(Fuel >= Car.Tank ? "Le réservoir est déjà plein." : "Pas assez d'argent pour un litre.");
                 return false;
             }
-            world.TryPay(litres * price, "Essence");
+            world.TryPay(litres * CanPrice, "Bidon d'essence");
             Fuel = Math.Min(Car.Tank, Fuel + litres);
-            world.Notify($"{litres} litres, {Francs.Of(litres * price)}.");
+            world.Notify($"Un bidon de {litres} litres, {Francs.Of(litres * CanPrice)}.");
             return true;
         }
 

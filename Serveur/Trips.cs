@@ -106,6 +106,7 @@ namespace SimsBabi.Server
                 case ActionKind.TakeTransport: TakeTransport(player, (Service)action.Value, action.Text); return true;
                 case ActionKind.FastTravel: FastTravel(player, action.Text, action.Value == 1); return true;
                 case ActionKind.GoToArea: GoToArea(player, action.Text, action.Value); return true;
+                case ActionKind.TurnInto: TurnInto(player, action.Text, action.Value); return true;
                 case ActionKind.StartLine: StartLine(player, action.Text); return true;
                 case ActionKind.OrderMeal: OrderMeal(player, action.Text, action.Value == 1); return true;
                 default: return false;
