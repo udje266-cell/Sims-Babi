@@ -85,6 +85,9 @@ namespace SimsBabi.Game
 
         public static bool IsOn { get; private set; }
 
+        /// <summary>De combien le plan de la commune est tourné par rapport à la première : le soleil reste à sa place dans le ciel quand on passe de l'une à l'autre.</summary>
+        public static float Turn { get; set; }
+
         /// <summary>0 le jour, 1 la nuit : lampadaires, halos et enseignes.</summary>
         public static float Lamps { get; private set; }
 
@@ -161,8 +164,8 @@ namespace SimsBabi.Game
             bool isDay = hour > Sunrise && hour < Sunset;
             float progress = Mathf.InverseLerp(Sunrise, Sunset, hour);
             sun.transform.rotation = isDay
-                ? Quaternion.Euler(Mathf.Lerp(LowestSun, HighestSun, Mathf.Sin(progress * Mathf.PI)), Mathf.Lerp(-95f, -265f, progress), 0f)
-                : Quaternion.Euler(48f, -145f, 0f);
+                ? Quaternion.Euler(Mathf.Lerp(LowestSun, HighestSun, Mathf.Sin(progress * Mathf.PI)), Mathf.Lerp(-95f, -265f, progress) + Turn, 0f)
+                : Quaternion.Euler(48f, -145f + Turn, 0f);
             float change = Mathf.Min(Mathf.Abs(hour - Sunrise), Mathf.Abs(hour - Sunset));
             sun.intensity = Mathf.Lerp(a.Strength, b.Strength, t) * Mathf.Clamp01(change / 0.4f);
             sun.color = Color.Lerp(a.Sun, b.Sun, t);

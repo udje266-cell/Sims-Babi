@@ -44,6 +44,13 @@ namespace SimsBabi.Game
         float yaw = 12f, pitch = 22f, distance = 8.5f;
         Vector3 target;
 
+        /// <summary>Dans la rue : jusqu'où l'on peut reculer depuis la tête du personnage sans entrer dans un mur (voir StreetView.FreeLength). Null ailleurs.</summary>
+        public System.Func<Vector3, Vector3, float> Room { get; set; }
+
+        /// <summary>Le recul vraiment pris : court d'un coup devant un mur, puis long peu à peu.</summary>
+        float reach = MaxDistance;
+        const float WallGap = 0.3f, ClosestReach = 0.9f, ReachSpeed = 2.5f;
+
         public Vector3 Target => target;
         public Vector3 Forward => Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
 
@@ -180,7 +187,22 @@ namespace SimsBabi.Game
             Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
             Vector3 position = target + Vector3.up * 1.2f - rotation * Vector3.forward * distance;
             position.y = Mathf.Max(position.y, LowestCamera);
+            if (Room != null)
+            {
+                Vector3 head = target + Vector3.up * 1.2f, back = position - head;
+                float wanted = back.magnitude, free = Mathf.Max(Mathf.Min(ClosestReach, wanted), Room(head, position) - WallGap);
+                reach = free < reach ? free : Mathf.Lerp(reach, free, 1f - Mathf.Exp(-ReachSpeed * Time.deltaTime));
+                if (reach < wanted && wanted > 0.01f) position = head + back * (reach / wanted);
+            }
             transform.SetPositionAndRotation(position, rotation);
+        }
+
+        /// <summary>Le monde a tourné et glissé sous la caméra, en passant d'une commune à l'autre : elle garde la même vue.</summary>
+        public void Rebase(Quaternion turn, Vector3 shift, float degrees)
+        {
+            target = turn * target + shift;
+            yaw += degrees;
+            transform.SetPositionAndRotation(turn * transform.position + shift, turn * transform.rotation);
         }
     }
 }

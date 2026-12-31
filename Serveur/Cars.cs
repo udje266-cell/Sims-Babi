@@ -483,7 +483,8 @@ namespace SimsBabi.Server
         {
             PayToll(car, car.District.Commune.Id, exit.To);
             ReachExit(car);
-            MoveCar(car, exit.To, Roads.Of(exit.To).ArriveFrom(car.District.Commune.Id, Math.Min(car.State.Speed, SpeedingSpeed)));
+            car.State.Speed = Math.Min(car.State.Speed, SpeedingSpeed);
+            MoveCar(car, exit.To, Roads.Pass(Roads.Of(car.District.Commune.Id), exit, car.State, car.Model));
         }
 
         /// <param name="into">L'exemplaire de la rue où l'on est attendu ; sinon le plus indiqué.</param>

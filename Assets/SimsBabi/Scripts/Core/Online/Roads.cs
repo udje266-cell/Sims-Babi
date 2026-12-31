@@ -14,11 +14,44 @@ namespace SimsBabi.Core.Online
         /// <summary>Milieu de la chaussée, au bord du plan.</summary>
         public MapPoint Place;
 
+        /// <summary>Largeur de la chaussée, au bord du plan.</summary>
+        public float Width;
+
+        /// <summary>Le cap de celui qui sort.</summary>
+        public float Heading => Side == Side.West ? 270f : Side == Side.East ? 90f : Side == Side.South ? 180f : 0f;
+
         /// <summary>Commune où elle mène.</summary>
         public string To;
 
         /// <summary>Faux si un obstacle coupe la chaussée avant elle.</summary>
         public bool IsOnRoad { get; internal set; }
+    }
+
+    /// <summary>
+    /// La frontière entre deux communes : la route qui sort de l'une est le début de celle qui entre dans l'autre.
+    /// Un point du premier plan se lit dans le second en tournant puis en décalant.
+    /// </summary>
+    public sealed class Passage
+    {
+        public string From;
+        public RoadExit Out, In;
+
+        /// <summary>De combien un cap tourne en passant d'un plan à l'autre.</summary>
+        public float Turn => Drive.Turn(In.Heading + 180f, -Out.Heading);
+
+        /// <summary>Le même endroit, sur le plan où l'on arrive.</summary>
+        public MapPoint Into(MapPoint place) => Move(place, Out, In);
+
+        /// <summary>L'inverse : un point du plan d'arrivée, vu du plan de départ.</summary>
+        public MapPoint Back(MapPoint place) => Move(place, In, Out);
+
+        static MapPoint Move(MapPoint place, RoadExit from, RoadExit to)
+        {
+            MapPoint outward = CarState.Direction(from.Heading), inward = CarState.Direction(to.Heading + 180f);
+            float x = place.X - from.Place.X, y = place.Y - from.Place.Y;
+            float ahead = x * outward.X + y * outward.Y, right = x * outward.Y - y * outward.X;
+            return new MapPoint(to.Place.X + inward.X * ahead + inward.Y * right, to.Place.Y + inward.Y * ahead - inward.X * right);
+        }
     }
 
     /// <summary>Ce qu'une voiture peut faire d'une rue : où elle roule, où elle se gare, et par où elle en sort.</summary>
@@ -160,12 +193,68 @@ namespace SimsBabi.Core.Online
                     float middle = (start + i) / 2f;
                     exits.Add(new RoadExit
                     {
-                        Side = side, To = to[Math.Min(found++, to.Length - 1)],
+                        Side = side, To = to[Math.Min(found++, to.Length - 1)], Width = i - start,
                         Place = isUpright ? new MapPoint(side == Side.West ? 0f : map.Width, middle) : new MapPoint(middle, side == Side.South ? 0f : map.Depth)
                     });
                 }
                 start = -1;
             }
+        }
+
+        /// <summary>La frontière que cette route traverse, ou null si aucune route n'en revient (sortie d'un quartier).</summary>
+        public Passage PassageOf(RoadExit exit)
+        {
+            if (Area.IsArea(map.CommuneId)) return null;
+            int rank = 0;
+            foreach (RoadExit other in exits)
+            {
+                if (other == exit) break;
+                if (other.To == exit.To) rank++;
+            }
+            RoadExit back = null;
+            foreach (RoadExit way in Of(exit.To).Exits)
+            {
+                if (way.To != map.CommuneId) continue;
+                back = way;
+                if (rank-- == 0) break;
+            }
+            return back == null ? null : new Passage { From = map.CommuneId, Out = exit, In = back };
+        }
+
+        /// <summary>À moins de ça du bord, on a voulu sortir.</summary>
+        const float EdgeMeters = 1f;
+
+        /// <summary>La sortie que vise celui qui touche ce point, au bord du plan ou au-delà ; null s'il reste dans la rue.</summary>
+        public RoadExit ExitToward(MapPoint goal)
+        {
+            RoadExit best = null;
+            float nearest = float.MaxValue;
+            foreach (RoadExit exit in exits)
+            {
+                float beyond = Beyond(exit.Side, goal.X, goal.Y), distance = StreetMap.Distance(exit.Place, goal);
+                // Au bord mais encore dedans : seulement sur la chaussée qui sort.
+                if (beyond <= 0f && (beyond < -EdgeMeters || distance > exit.Width / 2f + EdgeMeters)) continue;
+                if (distance >= nearest) continue;
+                nearest = distance;
+                best = exit;
+            }
+            return best;
+        }
+
+        /// <summary>Le chemin à pied jusqu'à cette sortie, en visant le plus droit possible ; null si rien n'y mène.</summary>
+        public MapPoint[] WalkOut(MapPoint from, MapPoint goal, RoadExit exit, IReadOnlyList<ParkedCar> cars)
+        {
+            const float edge = 0.5f;
+            MapPoint outward = CarState.Direction(exit.Heading);
+            float half = exit.Width / 2f - edge, wanted = (goal.X - exit.Place.X) * outward.Y - (goal.Y - exit.Place.Y) * outward.X;
+            wanted = Math.Max(-half, Math.Min(half, wanted));
+            foreach (float side in new[] { wanted, half, -half, 0f, half / 2f, -half / 2f })
+            {
+                var end = new MapPoint(exit.Place.X - outward.X * edge + outward.Y * side, exit.Place.Y - outward.Y * edge - outward.X * side);
+                MapPoint[] path = map.FindPath(from, end, cars);
+                if (path != null) return path;
+            }
+            return null;
         }
 
         /// <summary>La sortie qu'une voiture vient de passer, ou null.</summary>
@@ -181,6 +270,23 @@ namespace SimsBabi.Core.Online
                 nearest = distance;
             }
             return best;
+        }
+
+        /// <summary>De l'autre côté de la frontière, au même endroit de la route et dans le même sens ; sinon là où il y a de la place.</summary>
+        public static CarState Pass(Roads from, RoadExit exit, CarState car, CarModel model)
+        {
+            Roads into = Of(exit.To);
+            Passage passage = from.PassageOf(exit);
+            if (passage != null)
+            {
+                CarState next = car;
+                MapPoint place = passage.Into(car.Place);
+                next.X = place.X;
+                next.Y = place.Y;
+                next.Heading = Drive.Turn(car.Heading, passage.Turn);
+                if (into.IsClear(next, model.HalfWidth, model.HalfLength)) return next;
+            }
+            return into.ArriveFrom(from.map.CommuneId, car.Speed);
         }
 
         /// <summary>Où l'on arrive en venant d'une autre commune : sur la route qui y retourne, sinon sur n'importe quelle route.</summary>

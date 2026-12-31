@@ -175,6 +175,9 @@ namespace SimsBabi.Game
         /// <summary>Le sens de la carrosserie, penchée comme elle : l'avant est devant.</summary>
         public Quaternion Frame => body.rotation * Quaternion.Euler(0f, 180f, 0f);
 
+        /// <summary>Le décor a tourné autour d'elle en changeant de commune : elle ne s'est pas penchée pour autant.</summary>
+        public void Turn(float degrees) => lastHeading = Drive.Turn(lastHeading, degrees);
+
         /// <summary>Le coussin d'une place, ou null si le modèle ne l'a pas.</summary>
         public Transform SeatOf(int seat) => seat < seats.Length ? seats[seat] : null;
 

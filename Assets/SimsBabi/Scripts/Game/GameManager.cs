@@ -32,18 +32,14 @@ namespace SimsBabi.Game
         readonly Dictionary<string, AvatarView> avatars = new Dictionary<string, AvatarView>();
         readonly Dictionary<string, CarView> cars = new Dictionary<string, CarView>();
         RoadDust dust;
-        TurningsView turnings;
         /// <summary>La voiture où le joueur est assis, ou null.</summary>
         CarView seated;
         readonly List<string> gone = new List<string>();
         Shapes shapes;
         CameraRig cameraRig;
         RectTransform screens, handheld, messages;
-        StreetView street;
-        StreetHouses houses;
-        LightsView lights;
-        StreetCrowd crowd;
-        StreetNeighbours strollers;
+        /// <summary>La commune où l'on est, et la voisine que l'on voit au bout de la route, ou null.</summary>
+        StreetStage stage, beside;
         readonly SideSteps steps = new SideSteps();
         StreetHud streetHud;
         HomeScene home, visit, tour;
@@ -117,40 +113,155 @@ namespace SimsBabi.Game
 
         void ShowStreet(string communeId)
         {
-            if (street != null)
+            if (stage != null)
             {
-                if (street.Shows(StreetMap.Of(communeId)))
+                if (stage.CommuneId == communeId)
                 {
                     // La rue a pu être dessinée pour la création, ou avant un changement de ville : les voisins suivent la connexion d'aujourd'hui.
-                    strollers.Initialize(client, communeId, shapes);
+                    stage.Strollers.Initialize(client, communeId, shapes);
                     return;
                 }
-                street.gameObject.SetActive(false);
-                MeshBuilder.Clear(street.gameObject);
+                if (beside != null && beside.CommuneId == communeId)
+                {
+                    PassInto(communeId);
+                    return;
+                }
+                DropBeside();
+                Drop(stage);
             }
-            shapes.IsPremium = shapes.IsLight = PremiumLight.Covers(communeId);
+            PremiumLight.Turn = 0f;
+            stage = CreateChild<StreetStage>("Commune");
+            stage.Initialize(communeId, shapes, client);
+            stage.Build(true);
+            Settle(communeId);
+        }
+
+        /// <summary>Ce qui suit le joueur d'une commune à l'autre.</summary>
+        void Settle(string communeId)
+        {
+            shapes.IsLight = PremiumLight.Covers(communeId);
             shapes.IsChic = PremiumLight.IsChic(communeId);
-            street = CreateChild<StreetView>("Rue");
-            street.Initialize(StreetMap.Of(communeId), shapes);
-            lights = CreateChild<LightsView>("Feux");
             if (dust == null) dust = CreateChild<RoadDust>("Poussière");
             else dust.Clean();
-            lights.transform.SetParent(street.transform, false);
-            lights.Initialize(communeId, shapes);
-            turnings = CreateChild<TurningsView>("Panneaux des quartiers");
-            turnings.transform.SetParent(street.transform, false);
-            turnings.Initialize(communeId, shapes);
-            crowd = CreateChild<StreetCrowd>("Passants");
-            crowd.transform.SetParent(street.transform, false);
-            crowd.Initialize(communeId, shapes);
             steps.Initialize(StreetMap.Of(communeId));
-            strollers = CreateChild<StreetNeighbours>("Voisins");
-            strollers.transform.SetParent(street.transform, false);
-            strollers.Initialize(client, communeId, shapes);
-            houses = CreateChild<StreetHouses>("Maisons");
-            houses.transform.SetParent(street.transform, false);
-            houses.Initialize(street, shapes);
-            shapes.IsPremium = false;
+        }
+
+        void ShowStages(bool isShown)
+        {
+            if (stage != null) stage.gameObject.SetActive(isShown);
+            if (beside != null) beside.gameObject.SetActive(isShown && beside.IsReady);
+            cameraRig.Room = isShown ? RoomFor : (Func<Vector3, Vector3, float>)null;
+        }
+
+        static void Drop(StreetStage old)
+        {
+            if (old == null) return;
+            old.gameObject.SetActive(false);
+            MeshBuilder.Clear(old.gameObject);
+        }
+
+        void DropBeside()
+        {
+            Drop(beside);
+            beside = null;
+            if (stage != null) stage.Street.OpenSide(null);
+        }
+
+        /// <summary>
+        /// La commune voisine, déjà dessinée au bout de la route, devient celle où l'on est. Rien ne bouge à l'écran :
+        /// c'est le monde entier qui tourne et glisse, le joueur, la caméra et le soleil avec lui.
+        /// </summary>
+        void PassInto(string communeId)
+        {
+            // Le joueur arrive dans le même envoi que sa rue, ou juste après.
+            if (client.Me == null) return;
+            StreetStage before = stage;
+            Passage passage = beside.Passage;
+            bool isWalkedInto = beside.IsReady && isInStreet && IsNearEntry(passage);
+            beside.Build(true);
+            stage = beside;
+            beside = null;
+            stage.Enter();
+            Settle(communeId);
+            if (!isWalkedInto)
+            {
+                Drop(before);
+                PremiumLight.Turn = 0f;
+                return;
+            }
+            Quaternion turn = Quaternion.Inverse(StreetStage.TurnOf(passage));
+            Vector3 shift = -(turn * StreetStage.PlaceOf(passage));
+            cameraRig.Rebase(turn, shift, passage.Turn);
+            PremiumLight.Turn += passage.Turn;
+            foreach (AvatarView avatar in avatars.Values) Rebase(avatar.transform, turn, shift);
+            foreach (CarView car in cars.Values)
+            {
+                Rebase(car.transform, turn, shift);
+                car.Turn(passage.Turn);
+            }
+            beside = before;
+            Passage back = new Passage { From = communeId, Out = passage.In, In = passage.Out };
+            beside.PlaceBeside(back);
+            stage.Street.OpenSide(back.Out.Side);
+        }
+
+        static void Rebase(Transform item, Quaternion turn, Vector3 shift)
+        {
+            item.localPosition = turn * item.localPosition + shift;
+            item.localRotation = turn * item.localRotation;
+        }
+
+        /// <summary>Vrai si le serveur nous a posés là où la route entre, et non ailleurs dans la commune.</summary>
+        bool IsNearEntry(Passage passage)
+        {
+            const float reach = 14f;
+            RemotePlayer me = client?.Me;
+            if (me == null) return false;
+            me.Walk.At(client.Now, out MapPoint place, out _);
+            if (me.IsInCar && client.Cars.TryGetValue(me.CarId, out RemoteCar car)) place = car.At(client.Now).Place;
+            return StreetMap.Distance(place, passage.In.Place) < reach;
+        }
+
+        /// <summary>Prépare la commune où mène la route la plus proche, et range celle dont on s'éloigne.</summary>
+        void SyncBeside()
+        {
+            // On prépare de loin, on ne change d'avis que pour une sortie nettement plus proche.
+            const float near = 46f, far = 75f, better = 12f;
+            var here = new MapPoint(cameraRig.Target.x, cameraRig.Target.z);
+            RoadExit best = null;
+            float nearest = near;
+            Roads roads = PremiumLight.Covers(stage.CommuneId) ? Roads.Of(stage.CommuneId) : null;
+            if (roads != null)
+                foreach (RoadExit exit in roads.Exits)
+                {
+                    float distance = StreetMap.Distance(exit.Place, here);
+                    if (distance >= nearest || roads.PassageOf(exit) == null) continue;
+                    nearest = distance;
+                    best = exit;
+                }
+            if (beside != null)
+            {
+                float distance = roads == null ? far : StreetMap.Distance(beside.Passage.Out.Place, here);
+                if (distance >= far || best != null && best != beside.Passage.Out && nearest < distance - better) DropBeside();
+            }
+            if (beside == null && best != null)
+            {
+                beside = CreateChild<StreetStage>("Commune voisine");
+                beside.Initialize(best.To, shapes, client);
+                beside.PlaceBeside(roads.PassageOf(best));
+            }
+            if (beside == null || beside.IsReady) return;
+            beside.Build(false);
+            if (beside.IsReady) stage.Street.OpenSide(beside.Passage.Out.Side);
+        }
+
+        /// <summary>Jusqu'où la caméra peut reculer, dans la commune et dans celle d'à côté.</summary>
+        float RoomFor(Vector3 head, Vector3 camera)
+        {
+            float free = stage.Street.FreeLength(head, camera);
+            if (beside == null || !beside.IsReady) return free;
+            Transform other = beside.transform;
+            return Mathf.Min(free, beside.Street.FreeLength(other.InverseTransformPoint(head), other.InverseTransformPoint(camera)));
         }
 
         // ---------------------------------------------------------------- Écrans
@@ -286,7 +397,7 @@ namespace SimsBabi.Game
             string token = client.Token;
             SaveTown(town);
             CloseLife();
-            if (street != null) street.gameObject.SetActive(true);
+            ShowStages(true);
             Connect(token, "", new PlayerLook(), "", "On t'installe dans ta ville…");
         }
 
@@ -295,7 +406,7 @@ namespace SimsBabi.Game
         {
             CloseLife();
             ShowCreation();
-            street.gameObject.SetActive(true);
+            ShowStages(true);
         }
 
         /// <summary>Coupe la connexion et range tout ce qui en dépendait ; la rue dessinée reste.</summary>
@@ -362,7 +473,7 @@ namespace SimsBabi.Game
             client.World.HomeChanged += CloseMap;
             isInStreet = false;
             home.Show(true);
-            if (street != null) street.gameObject.SetActive(false);
+            ShowStages(false);
         }
 
         void ShowMap()
@@ -407,7 +518,7 @@ namespace SimsBabi.Game
 
         void ShowPlace()
         {
-            if (street != null) street.gameObject.SetActive(isInStreet);
+            ShowStages(isInStreet);
             home.Show(!isInStreet && visit == null);
             if (visit != null) visit.Show(true);
             streetHud.Root.SetActive(isInStreet || visit != null);
@@ -420,7 +531,7 @@ namespace SimsBabi.Game
             tour = CreateChild<HomeScene>("Visite avant achat");
             tour.Initialize(client, plan, shapes, cameraRig, gameCamera);
             tour.IsTour = true;
-            if (street != null) street.gameObject.SetActive(false);
+            ShowStages(false);
             home.Show(false);
             if (visit != null) visit.Show(false);
             streetHud.Root.SetActive(false);
@@ -481,7 +592,7 @@ namespace SimsBabi.Game
         {
             if (client == null)
             {
-                street.Tick(gameCamera.transform.position, cameraRig.Target);
+                stage.Street.Tick(gameCamera.transform.position, cameraRig.Target);
                 preview.Tick(Time.deltaTime);
                 return;
             }
@@ -586,12 +697,18 @@ namespace SimsBabi.Game
         void TickStreet(GameClock clock)
         {
             homeHud.Hide();
-            street.Tick(gameCamera.transform.position, cameraRig.Target);
-            lights.Tick(client.Now);
-            houses.Tick(client);
+            SyncBeside();
+            stage.Street.Tick(gameCamera.transform.position, cameraRig.Target);
+            stage.Lights.Tick(client.Now);
+            if (beside != null && beside.IsReady)
+            {
+                beside.Street.Animate();
+                beside.Lights.Tick(client.Now);
+            }
+            stage.Houses.Tick(client);
             steps.Clean();
-            crowd.Tick(client.Now, clock.HourOfDay, cameraRig.Target, steps);
-            strollers.Tick(streetHud.Strollers.Talking, cameraRig.Target, steps);
+            stage.Crowd.Tick(client.Now, clock.HourOfDay, cameraRig.Target, steps);
+            stage.Strollers.Tick(streetHud.Strollers.Talking, cameraRig.Target, steps);
             streetHud.Tick(clock);
             Roads roads = Roads.Of(client.StreetCommuneId);
             foreach (CarView car in cars.Values) car.HasDriver = false;
@@ -632,7 +749,7 @@ namespace SimsBabi.Game
             streetHud.Maquis.Tick(gameCamera, labelScale);
             streetHud.Shift.Tick(streetHud.IsStrolling, gameCamera, labelScale);
             streetHud.Places.Tick(gameCamera, labelScale);
-            streetHud.Strollers.Tick(strollers, gameCamera, labelScale);
+            streetHud.Strollers.Tick(stage.Strollers, gameCamera, labelScale);
             streetHud.Kiosks.Tick(gameCamera, labelScale);
             streetHud.Doors.Tick(gameCamera, labelScale);
             streetHud.Lots.Tick(gameCamera, labelScale);

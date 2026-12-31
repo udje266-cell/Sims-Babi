@@ -60,6 +60,12 @@ namespace SimsBabi.Game
         /// <param name="castsShadow">Faux pour un décor trop loin pour que son ombre arrive jusqu'au joueur.</param>
         public void Build(Transform parent, bool castsShadow = true)
         {
+            foreach (object _ in Pieces(parent, castsShadow)) { }
+        }
+
+        /// <summary>La même chose un maillage à la fois, pour ne pas figer l'image.</summary>
+        public IEnumerable<object> Pieces(Transform parent, bool castsShadow = true)
+        {
             foreach (KeyValuePair<Material, Part> pair in parts)
             {
                 var mesh = new Mesh { name = "Décor", indexFormat = IndexFormat.UInt32 };
@@ -74,6 +80,7 @@ namespace SimsBabi.Game
                 var part = child.AddComponent<MeshRenderer>();
                 part.sharedMaterial = pair.Key;
                 if (!castsShadow) part.shadowCastingMode = ShadowCastingMode.Off;
+                yield return null;
             }
         }
 

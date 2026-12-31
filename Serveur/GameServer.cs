@@ -412,8 +412,14 @@ namespace SimsBabi.Server
             if (player.Instance == null || player.Car != null) return;
             player.Boarding = null;
             player.Walk.At(Now, out MapPoint position, out _);
+            if (WalkOut(player, position, target)) return;
             MapPoint[] path = StreetMap.Of(player.District.Commune.Id).FindPath(position, target, ParkedIn(player.Instance));
-            if (path == null) return;
+            if (path != null) StartWalk(player, path);
+        }
+
+        void StartWalk(Player player, MapPoint[] path)
+        {
+            player.Leaving = null;
             player.Walk = new Walk(path, Now, SpeedOf(player));
             if (player.Seat != RemotePlayer.NoSeat || player.Doing != 0)
             {
@@ -944,6 +950,7 @@ namespace SimsBabi.Server
             long now = Now;
             double gameTime = SharedTime.At(utcNow());
             TickMoves(now);
+            TickBorders(now);
             TickPolice(now);
             TickCalls(now);
             TickVoice(now);

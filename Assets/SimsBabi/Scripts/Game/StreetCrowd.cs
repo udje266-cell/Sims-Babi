@@ -23,11 +23,12 @@ namespace SimsBabi.Game
         readonly List<Citizen> citizens = new List<Citizen>();
         Commune commune;
 
-        public void Initialize(string communeId, Shapes shapes)
+        /// <summary>Un passant à la fois : les habiller tous d'un coup figerait l'image.</summary>
+        public IEnumerable<object> Steps(string communeId, Shapes shapes)
         {
             commune = Abidjan.City.FindPlace(communeId);
             // La cour de la prison n'est pas une commune.
-            if (commune == null) return;
+            if (commune == null) yield break;
             foreach (Passer passer in Passers.Of(commune))
             {
                 var body = new GameObject("Passant");
@@ -35,6 +36,7 @@ namespace SimsBabi.Game
                 ClipPlayer player = Look.Create(Look.ForPasser(passer.Seed, passer.Seed % 2 == 0), body.transform, shapes, false, Reach);
                 body.SetActive(false);
                 citizens.Add(new Citizen { Passer = passer, Player = player, Body = body });
+                yield return null;
             }
         }
 

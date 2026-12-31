@@ -36,14 +36,31 @@ namespace SimsBabi.Game
         GameObject[] levels;
         MeshBuilder[] grounds;
 
+        /// <summary>
+        /// La rue et ses alentours, en neuf morceaux : le plan au milieu, les quatre côtés et les quatre coins.
+        /// Quand la commune voisine est dessinée, elle remplace le côté où elle commence.
+        /// </summary>
+        const int Regions = 9, Middle = 4;
+        readonly Transform[] regions = new Transform[Regions];
+        readonly MeshBuilder[] builders = new MeshBuilder[Regions];
+        readonly Landmarks[] drawn = new Landmarks[Regions];
+        int RegionAt(float x, float y) => levels.Length > 1 ? Middle : (x < 0f ? 0 : x > map.Width ? 2 : 1) + 3 * (y < 0f ? 0 : y > map.Depth ? 2 : 1);
+        MeshBuilder BuilderAt(float x, float y) => levels.Length > 1 ? grounds[map.LevelOf(y)] : builders[RegionAt(x, y)];
+
         /// <summary>Dans un magasin seulement, sinon null.</summary>
         ShopCeiling ceiling;
-        Transform LevelAt(float y) => levels[map.LevelOf(y)].transform;
+        Transform ParentAt(float x, float y) => levels.Length > 1 ? levels[map.LevelOf(y)].transform : regions[RegionAt(x, y)];
 
         public string CommuneId => map.CommuneId;
         public bool Shows(StreetMap street) => map == street;
 
         public void Initialize(StreetMap street, Shapes sharedShapes)
+        {
+            foreach (object _ in Steps(street, sharedShapes)) { }
+        }
+
+        /// <summary>Dessine la rue peu à peu : chaque étape est courte, pour préparer la commune voisine sans figer l'image.</summary>
+        public IEnumerable<object> Steps(StreetMap street, Shapes sharedShapes)
         {
             map = street;
             shapes = sharedShapes;
@@ -55,24 +72,53 @@ namespace SimsBabi.Game
                 levels[i].transform.SetParent(transform, false);
                 grounds[i] = new MeshBuilder();
             }
+            for (int i = 0; i < Regions; i++)
+            {
+                regions[i] = new GameObject("Partie " + i).transform;
+                regions[i].SetParent(levels[0].transform, false);
+                builders[i] = i == Middle ? grounds[0] : new MeshBuilder();
+                drawn[i] = new Landmarks(new Sculptor(builders[i], shapes));
+            }
             // Ce qui n'existe que dans la rue : ronds-points, lignes et alentours.
-            MeshBuilder builder = grounds[0];
             BuildGround();
-            BuildRounds(builder);
+            BuildRounds(grounds[0]);
+            yield return null;
             BuildEdges();
-            BuildRoadLines(builder);
-            var lowProps = new Landmarks(new Sculptor(builder, shapes));
+            BuildSkirt();
+            yield return null;
+            BuildRoadLines();
             foreach (StreetProp prop in map.Props)
+            {
+                Landmarks low = drawn[RegionAt(prop.X, prop.Y)];
                 if (shapes.IsPremium && prop.Model == Crossing.Zebra) PaintZebra(prop);
-                else if (map.LevelDepth == 0 && lowProps.Knows(prop.Model) && (prop.Size.Height < LowHeight || IsFar(prop))) lowProps.Draw(prop, true);
+                else if (map.LevelDepth == 0 && low.Knows(prop.Model) && (prop.Size.Height < LowHeight || IsFar(prop))) low.Draw(prop, true);
                 else Add(prop);
+                yield return null;
+            }
             // Dans un magasin, pas de ville autour des murs.
-            if (!StoreInteriors.IsStore(map.CommuneId) && !map.IsWorkplace) BuildHorizon(lowProps);
-            lowProps.PlaceRiders(shapes, transform);
+            if (!IsIndoors)
+                foreach (object step in BuildHorizon()) yield return step;
+            for (int i = 0; i < Regions; i++) drawn[i].PlaceRiders(shapes, regions[i]);
             for (int i = 1; i < levels.Length; i++) BuildBelow(i);
-            for (int i = 0; i < levels.Length; i++) grounds[i].Build(levels[i].transform);
+            for (int i = 1; i < levels.Length; i++) grounds[i].Build(levels[i].transform);
+            for (int i = 0; i < Regions; i++)
+                foreach (object step in builders[i].Pieces(regions[i])) yield return step;
             if (shapes.IsPremium) gameObject.AddComponent<NightView>().Initialize(map);
             if (Shop.InPlan(map.CommuneId) != null) ceiling = new ShopCeiling(map, shapes, levels);
+        }
+
+        /// <summary>Dans un magasin ou un lieu de travail.</summary>
+        bool IsIndoors => StoreInteriors.IsStore(map.CommuneId) || map.IsWorkplace;
+
+        /// <summary>Retire les alentours inventés de ce côté, parce qu'une vraie commune y est dessinée ; null les remet tous.</summary>
+        public void OpenSide(Side? side)
+        {
+            for (int i = 0; i < Regions; i++)
+            {
+                int column = i % 3, row = i / 3;
+                bool isOpen = side == Side.West && column == 0 || side == Side.East && column == 2 || side == Side.South && row == 0 || side == Side.North && row == 2;
+                if (regions[i].gameObject.activeSelf == isOpen) regions[i].gameObject.SetActive(!isOpen);
+            }
         }
 
         /// <summary>Hors de portée de la caméra du joueur : ne cachera jamais personne.</summary>
@@ -85,7 +131,7 @@ namespace SimsBabi.Game
         void Add(StreetProp prop)
         {
             if (AddPerson(prop)) return;
-            GameObject item = Landmarks.Create(shapes, LevelAt(prop.Y), prop);
+            GameObject item = Landmarks.Create(shapes, ParentAt(prop.X, prop.Y), prop);
             if (prop.Size.Height >= LowHeight) hideables.Add(new Hideable { Object = item, Prop = prop, Size = prop.Size });
         }
 
@@ -98,13 +144,13 @@ namespace SimsBabi.Game
             for (int row = 0; row + 1 < ys.Count; row++)
             {
                 float middle = (ys[row] + ys[row + 1]) / 2f;
-                MeshBuilder builder = grounds[map.LevelOf(middle)];
                 int start = 0;
                 for (int column = 1; column < xs.Count; column++)
                 {
                     Ground ground = map.GroundAt((xs[start] + xs[start + 1]) / 2f, middle, false);
-                    if (column + 1 < xs.Count && map.GroundAt((xs[column] + xs[column + 1]) / 2f, middle, false) == ground) continue;
-                    if (ground != Ground.Atrium) builder.Floor(MaterialOf(ground), xs[start], ys[row], xs[column], ys[row + 1], HeightOf(ground), ground == Ground.Water ? 0.1f : 0.25f);
+                    if (column + 1 < xs.Count && map.GroundAt((xs[column] + xs[column + 1]) / 2f, middle, false) == ground
+                        && RegionAt((xs[start] + xs[start + 1]) / 2f, middle) == RegionAt((xs[column] + xs[column + 1]) / 2f, middle)) continue;
+                    if (ground != Ground.Atrium) BuilderAt((xs[start] + xs[start + 1]) / 2f, middle).Floor(MaterialOf(ground), xs[start], ys[row], xs[column], ys[row + 1], HeightOf(ground), ground == Ground.Water ? 0.1f : 0.25f);
                     start = column;
                 }
             }
@@ -243,10 +289,33 @@ namespace SimsBabi.Game
                     Edge(map.GroundAt((fineX[i] + fineX[i + 1]) / 2f, y - 0.01f), map.GroundAt((fineX[i] + fineX[i + 1]) / 2f, y + 0.01f), y, fineX[i], fineX[i + 1], false);
         }
 
+        /// <summary>La tranche du terrain, tout autour du plan : à la frontière, l'eau de la voisine peut commencer plus bas.</summary>
+        void BuildSkirt()
+        {
+            if (!shapes.IsPremium) return;
+            const float wide = 0.3f, inside = 0.5f, top = -0.03f, bottom = WaterLevel - 0.1f, y = (top + bottom) / 2f, tall = top - bottom;
+            Material wall = MaterialOf(Ground.Paving);
+            foreach (bool alongX in new[] { true, false })
+            {
+                List<float> cuts = Cuts(alongX);
+                float depth = alongX ? map.Depth : map.Width, length = alongX ? map.Width : map.Depth;
+                foreach (float line in new[] { 0f, depth })
+                    for (int i = 0; i + 1 < cuts.Count; i++)
+                    {
+                        if (cuts[i] < 0f || cuts[i + 1] > length) continue;
+                        float at = (cuts[i] + cuts[i + 1]) / 2f, within = line > 0f ? line - inside : inside, middle = line > 0f ? line - wide / 2f : wide / 2f;
+                        if (HeightOf(alongX ? map.GroundAt(at, within, false) : map.GroundAt(within, at, false)) < 0f) continue;
+                        grounds[0].Box(wall, alongX ? new Vector3(at, y, middle) : new Vector3(middle, y, at), alongX ? new Vector3(cuts[i + 1] - cuts[i], tall, wide) : new Vector3(wide, tall, cuts[i + 1] - cuts[i]));
+                    }
+            }
+        }
+
         void Edge(Ground before, Ground after, float at, float from, float to, bool alongY)
         {
             if (before == after) return;
-            MeshBuilder builder = grounds[map.LevelOf(alongY ? (from + to) / 2f : at)];
+            // Sur la limite du plan, la bordure va avec les alentours : elle disparaît avec eux.
+            float center = (from + to) / 2f, line = at <= 0f ? at - 0.01f : at >= (alongY ? map.Width : map.Depth) ? at + 0.01f : at;
+            MeshBuilder builder = alongY ? BuilderAt(line, center) : BuilderAt(center, line);
             void Strip(Material material, float offset, float width, float bottom, float top)
             {
                 float middle = (from + to) / 2f, length = to - from, y = (bottom + top) / 2f;
@@ -318,7 +387,7 @@ namespace SimsBabi.Game
             Wall(concrete, isPortal ? -lintel : -StreetMap.TrenchDepth, 0.8f, 0.35f);
         }
 
-        void BuildRoadLines(MeshBuilder builder)
+        void BuildRoadLines()
         {
             Material line = shapes.IsPremium ? PaintOf(shapes) : shapes.GetMaterial(new Color(0.95f, 0.93f, 0.85f));
             foreach (StreetZone road in map.Zones)
@@ -334,6 +403,7 @@ namespace SimsBabi.Game
                     if (IsCrossed(road, alongX ? p : middle, alongX ? middle : p) || IsCrossed(road, alongX ? p + 2.2f : middle, alongX ? middle : p + 2.2f)) continue;
                     if (shapes.IsPremium && IsOnZebra(alongX ? p + 1.1f : middle, alongX ? middle : p + 1.1f)) continue;
                     float height = HeightOf(road.Ground) + 0.012f;
+                    MeshBuilder builder = alongX ? BuilderAt(p + 1.1f, middle) : BuilderAt(middle, p + 1.1f);
                     if (alongX) builder.Floor(line, p, middle - 0.08f, p + 2.2f, middle + 0.08f, height, 0.25f);
                     else builder.Floor(line, middle - 0.08f, p, middle + 0.08f, p + 2.2f, height, 0.25f);
                 }
@@ -384,35 +454,38 @@ namespace SimsBabi.Game
         /// Des rangs de bâtiments autour du plan, sauf sur les routes, la plage et l'eau.
         /// Seul le premier est détaillé ; les autres sont fondus dans le maillage commun.
         /// </summary>
-        void BuildHorizon(Landmarks far)
+        IEnumerable<object> BuildHorizon()
         {
             Decor decor = Decor.Of(map.CommuneId);
             const float step = 13.5f;
-            // Style « Stylized Premium » : le fond est coupé en quatre côtés, pour ne dessiner que ceux que l'on regarde, et sans ombre.
+            // Style « Stylized Premium » : le fond lointain est à part, sans ombre.
             const int FirstQuietRing = 2;
-            var quiet = new Landmarks[4];
-            var backdrop = new MeshBuilder[4];
+            var quiet = new Landmarks[Regions];
+            var backdrop = new MeshBuilder[Regions];
+            if (shapes.IsPremium)
+                for (int i = 0; i < Regions; i++) quiet[i] = new Landmarks(new Sculptor(backdrop[i] = new MeshBuilder(), shapes));
             for (int ring = 0; ring < 5; ring++)
             {
                 float distance = 8f + ring * 14f;
-                if (shapes.IsPremium && ring == FirstQuietRing)
-                    for (int side = 0; side < quiet.Length; side++) quiet[side] = new Landmarks(new Sculptor(backdrop[side] = new MeshBuilder(), shapes));
+                Landmarks[] far = shapes.IsPremium && ring >= FirstQuietRing ? quiet : drawn;
                 for (float x = -12f - ring * 13f; x < map.Width + 14f + ring * 13f; x += step)
                 {
-                    AddFar(quiet[0] ?? far, decor, x, map.Depth + distance, 0f, ring);
-                    AddFar(quiet[1] ?? far, decor, x, -distance, 180f, ring);
+                    AddFar(far[RegionAt(x, map.Depth + distance)], decor, x, map.Depth + distance, 0f, ring);
+                    AddFar(far[RegionAt(x, -distance)], decor, x, -distance, 180f, ring);
+                    yield return null;
                 }
                 for (float y = 4f - ring * 13f; y < map.Depth + ring * 13f; y += step)
                 {
-                    AddFar(quiet[2] ?? far, decor, -distance, y, -90f, ring);
-                    AddFar(quiet[3] ?? far, decor, map.Width + distance, y, 90f, ring);
+                    AddFar(far[RegionAt(-distance, y)], decor, -distance, y, -90f, ring);
+                    AddFar(far[RegionAt(map.Width + distance, y)], decor, map.Width + distance, y, 90f, ring);
+                    yield return null;
                 }
             }
-            for (int side = 0; side < quiet.Length; side++)
+            for (int i = 0; i < Regions; i++)
             {
-                if (quiet[side] == null) continue;
-                quiet[side].PlaceRiders(shapes, transform);
-                backdrop[side].Build(levels[0].transform, false);
+                if (quiet[i] == null) continue;
+                quiet[i].PlaceRiders(shapes, regions[i]);
+                foreach (object piece in backdrop[i].Pieces(regions[i], false)) yield return piece;
             }
         }
 
@@ -463,7 +536,7 @@ namespace SimsBabi.Game
 
             int seed = Mathf.RoundToInt(prop.X * 7f + prop.Y * 3f);
             var person = new GameObject(prop.Model);
-            person.transform.SetParent(LevelAt(prop.Y), false);
+            person.transform.SetParent(ParentAt(prop.X, prop.Y), false);
             person.transform.localPosition = new Vector3(prop.X, 0f, prop.Y);
             // Les personnages regardent vers +Z, les objets vers -Z.
             person.transform.localRotation = Quaternion.Euler(0f, prop.Yaw + 180f, 0f);
@@ -499,20 +572,54 @@ namespace SimsBabi.Game
             gameObject.AddComponent<NightView>().Initialize(map, isLit);
         }
 
+        /// <summary>Les habitants du décor bougent, même dans la commune voisine. Ceux des autres étages, non : on ne les voit pas.</summary>
+        public void Animate()
+        {
+            foreach (ClipPlayer person in people)
+                if (person.Body.gameObject.activeInHierarchy) person.Tick(Time.deltaTime);
+        }
+
         public void Tick(Vector3 cameraPosition, Vector3 target)
         {
             for (int i = 0; i < levels.Length && levels.Length > 1; i++)
                 if (levels[i].activeSelf != (i == map.LevelOf(target.z))) levels[i].SetActive(!levels[i].activeSelf);
             ceiling?.Tick(cameraPosition);
-            // Ceux des autres étages ne bougent pas : on ne les voit pas.
-            foreach (ClipPlayer person in people)
-                if (person.Body.gameObject.activeInHierarchy) person.Tick(Time.deltaTime);
+            Animate();
+            // Dehors, c'est la caméra qui se rapproche (voir FreeLength) : seuls les feuillages s'effacent. Entre les murs d'un magasin, elle n'a pas la place.
             foreach (Hideable item in hideables)
             {
-                bool visible = !Hides(item, cameraPosition, target);
+                bool visible = !IsIndoors && !IsLeafy(item) || !Hides(item, cameraPosition, target);
                 GameObject shown = item.House != null ? item.House : item.Object;
                 if (shown.activeSelf != visible) shown.SetActive(visible);
             }
+        }
+
+        /// <summary>Un arbre, une plante : un tronc mince sous une grande couronne. On n'y cogne pas la caméra.</summary>
+        static bool IsLeafy(Hideable item) => item.House == null && item.Prop.Deck == null && item.Size.BlockX > 0f && item.Size.BlockX < 0.45f * item.Size.X && item.Size.BlockY < 0.45f * item.Size.Y;
+
+        /// <summary>Jusqu'où la caméra peut reculer depuis le personnage sans entrer dans un bâtiment ni passer au-dessus d'un toit.</summary>
+        /// <param name="head">Ce que vise la caméra.</param>
+        /// <param name="camera">Là où elle voudrait être.</param>
+        public float FreeLength(Vector3 head, Vector3 camera)
+        {
+            const float skin = 0.25f, roof = 0.7f;
+            float length = (camera - head).magnitude, free = length;
+            if (IsIndoors) return length;
+            foreach (Hideable item in hideables)
+            {
+                if (IsLeafy(item)) continue;
+                PropSize size = item.House != null && item.HouseSize.HasValue ? item.HouseSize.Value : item.Size;
+                bool isOpen = item.House == null && size.BlockX <= 0f;
+                // Un toit sur poteaux : on tourne dessous, sans passer à travers.
+                float floor = item.House == null ? item.Prop.Z : 0f, bottom = item.Prop.Deck != null ? item.Prop.Underside : floor + (isOpen ? size.Height * roof : -1f);
+                MapPoint from = item.Prop.ToLocal(head.x, head.z), to = item.Prop.ToLocal(camera.x, camera.z);
+                float near = 0f, far = 1f;
+                if (!Clip(from.X, to.X, -size.X / 2f - skin, size.X / 2f + skin, ref near, ref far) || !Clip(from.Y, to.Y, -size.Y / 2f - skin, size.Y / 2f + skin, ref near, ref far)
+                    || !Clip(head.y, camera.y, bottom - skin, floor + size.Height + skin, ref near, ref far)) continue;
+                // Déjà dedans, contre un mur ou sous un auvent bas : rien à faire, la caméra garde sa place.
+                if (near > 0f) free = Mathf.Min(free, near * length);
+            }
+            return free;
         }
 
         /// <summary>Vrai si l'objet coupe la ligne entre la caméra et le personnage.</summary>

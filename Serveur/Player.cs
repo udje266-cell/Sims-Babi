@@ -45,6 +45,10 @@ namespace SimsBabi.Server
         public int HostBlock = 1;
         public Walk Walk;
 
+        /// <summary>La sortie vers laquelle il marche, ou null, et le point qu'il a touché au-delà (voir Borders.cs).</summary>
+        public RoadExit Leaving;
+        public MapPoint LeavingTo;
+
         /// <summary>Chaise de maquis (rang dans StreetMap.Seats), ou RemotePlayer.NoSeat.</summary>
         public byte Seat = RemotePlayer.NoSeat;
         /// <summary>Plat posé devant lui : rang dans Dish.All plus un, ou 0.</summary>

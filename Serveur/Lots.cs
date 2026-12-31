@@ -147,6 +147,12 @@ namespace SimsBabi.Server
         void TurnInto(Player player, string id, int block)
         {
             Car car = player.Car;
+            if (car == null && player.Instance != null)
+            {
+                Turning way = Turnings.To(player.Account.World.City, player.District.Commune.Id, id);
+                if (way != null && StreetMap.Distance(way.Post, PlaceOf(player.Walk)) <= Turnings.TurnMeters) GoToArea(player, id, block, true);
+                return;
+            }
             if (car == null || car.Driver != player) return;
             Turning turning = Turnings.To(player.Account.World.City, car.District.Commune.Id, id);
             if (turning == null || StreetMap.Distance(turning.Place, car.State.Place) > Turnings.TurnMeters + TurnSlack || Math.Abs(car.State.Speed) > Turnings.TurnSpeed + 1f) return;
@@ -181,7 +187,7 @@ namespace SimsBabi.Server
             }
             bool isHome = world.StreetLot != null && district == HomeStreetOf(world);
             Leave(player);
-            Enter(player, district, district.Choose(player.Account), isHome ? Doors.HomeOf(world, player.Account.Id) : (MapPoint?)null);
+            Enter(player, district, district.Choose(player.Account), isHome ? Doors.HomeOf(world, player.Account.Id) : isRolling ? EntryOf(id) : null);
             SendPlace(player);
             SendTrip(player);
             player.Notify(isHome ? "Te voilà devant chez toi." : $"Te voilà ici : {district.NameOf(player.Instance)}.");
