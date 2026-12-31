@@ -6,7 +6,7 @@ namespace SimsBabi.Server
 {
     /// <summary>
     /// Un cadeau du créateur à un seul compte, réglé chez l'hébergeur et jamais dans le jeu : variable « cadeau », sous la forme CODE:montant ou « prénom nom:montant ».
-    /// Avec un nom, c'est le plus ancien des comptes déjà enregistrés au démarrage : prendre ce nom ensuite ne donne rien.
+    /// Avec un nom, c'est un compte déjà enregistré au démarrage, lié à Google d'abord, puis le plus ancien : prendre ce nom ensuite ne donne rien.
     /// Il attend que le joueur ait un compte La Vague, et n'est versé qu'une fois.
     /// </summary>
     public sealed partial class GameServer
@@ -32,10 +32,14 @@ namespace SimsBabi.Server
             store.Load(account =>
             {
                 if (string.Compare(account.Name, name, CultureInfo.InvariantCulture, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) == 0
-                    && (oldest == null || account.CreatedAt < oldest.CreatedAt)) oldest = account;
+                    && (oldest == null || IsLinked(account) && !IsLinked(oldest) || IsLinked(account) == IsLinked(oldest) && account.CreatedAt < oldest.CreatedAt)) oldest = account;
             });
+            // De quoi savoir, chez l'hébergeur, pourquoi un cadeau n'arrive pas ; sans nom ni code.
+            Console.WriteLine("Cadeau : " + (oldest == null ? "aucun compte à ce nom" : $"compte trouvé, lié à Google : {IsLinked(oldest)}, La Vague ouverte : {oldest.Life?.wave.isOpen}, déjà reçu : {oldest.Gift.Length > 0}"));
             return oldest?.Code ?? "";
         }
+
+        static bool IsLinked(Account account) => !string.IsNullOrEmpty(account.GoogleId);
 
         void TickGift()
         {

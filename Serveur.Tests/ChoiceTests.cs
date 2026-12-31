@@ -177,6 +177,12 @@ namespace SimsBabi.Server.Tests
             Wait(1);
             Assert.That(mine.World.Wave.Total, Is.EqualTo(5000000000L));
             Assert.That(later.World.Wave.Total, Is.EqualTo(0L));
+            // Le compte lié à Google passe avant un homonyme plus ancien.
+            Phone linked = Join("Awa Kone");
+            linked.Player.Account.GoogleId = "essai";
+            server.SaveAll();
+            server.Gift = "Awa Kone:5000000000";
+            Assert.That(server.Gift, Is.EqualTo($"{linked.Player.Account.Code}:5000000000"));
             server.Gift = "Personne Ici:5000000000";
             Assert.That(server.Gift, Is.Empty);
         }
