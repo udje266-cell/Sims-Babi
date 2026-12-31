@@ -50,11 +50,12 @@ namespace SimsBabi.Server
             return false;
         }
 
-        bool IsAtAgent(Player player)
+        /// <param name="needsDesk">Une machine n'a pas de guichet à acheter ni à tenir.</param>
+        bool IsAtAgent(Player player, bool needsDesk = false)
         {
             Kiosk kiosk = CounterOf(player);
-            if (kiosk != null && kiosk.IsWaveAgent) return true;
-            player.Notify("Va dans une agence La Vague.");
+            if (kiosk != null && kiosk.IsWaveAgent && !IsBroken(kiosk) && (!needsDesk || !kiosk.IsAtm)) return true;
+            player.Notify(kiosk != null && kiosk.IsAtm && !needsDesk ? "Ce distributeur est hors service." : "Va dans une agence La Vague.");
             return false;
         }
 
@@ -88,11 +89,11 @@ namespace SimsBabi.Server
                     if (world.Phone.HasSim && (withWave || IsAtAgency(player, world.Phone.Sim.Operator))) world.Phone.BuyCredit(action.Value, withWave);
                     return true;
                 case ActionKind.Deposit:
-                    if (!IsAtAgent(player) || !world.Wave.Deposit(action.Value)) return true;
+                    if (!IsAtAgent(player) || !world.Wave.Deposit(action.Value, CounterOf(player).IsAtm)) return true;
                     PayAgent(player, action.Value);
                     return true;
                 case ActionKind.Withdraw:
-                    if (IsAtAgent(player) && world.Wave.Withdraw(action.Value)) PayAgent(player, action.Value);
+                    if (IsAtAgent(player) && world.Wave.Withdraw(action.Value, CounterOf(player).IsAtm)) PayAgent(player, action.Value);
                     return true;
                 case ActionKind.SendMoney: SendMoney(player, action.Text, action.Value); return true;
                 case ActionKind.CancelSend: CancelSend(player, action.Value); return true;

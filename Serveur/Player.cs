@@ -142,6 +142,11 @@ namespace SimsBabi.Server
 
         /// <summary>Son service dans son entreprise, ou null ; puis ce que son téléphone sait d'elle, ou null pour tout renvoyer.</summary>
         public FirmShift Shift;
+
+        /// <summary>Le distributeur qu'il force, l'heure où il saura, puis l'état des distributeurs que son téléphone connaît.</summary>
+        public Kiosk Robbing;
+        public long RobbingUntil;
+        public byte[] SentAtms;
         public byte[] SentFirm, SentFirmOffers;
 
         /// <summary>Départ du mini-jeu en cours, ou heure où le poisson mord.</summary>

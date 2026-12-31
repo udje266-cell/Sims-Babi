@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 namespace SimsBabi.Core.Online
 {
-    public enum SpotKind : byte { Home, Place, Food, Agency, Wave, Station, Toll }
+    public enum SpotKind : byte { Home, Place, Food, Agency, Wave, Station, Toll, Cash }
 
     /// <summary>Un lieu utile d'une commune, montré sur la carte et où le GPS sait mener.</summary>
     public sealed class Spot
@@ -38,7 +38,7 @@ namespace SimsBabi.Core.Online
                 if (Stations.IsStation(prop)) spots.Add(Beside(prop, SpotKind.Station, Stations.NameOf(prop)));
             }
             foreach (Kiosk kiosk in Kiosk.Of(street))
-                spots.Add(Beside(kiosk.Prop, kiosk.IsWaveAgent ? SpotKind.Wave : SpotKind.Agency, kiosk.IsWaveAgent ? "La Vague" : kiosk.Operator.Name));
+                spots.Add(Beside(kiosk.Prop, kiosk.IsAtm ? SpotKind.Cash : kiosk.IsWaveAgent ? SpotKind.Wave : SpotKind.Agency, kiosk.IsAtm ? "Distributeur" : kiosk.IsWaveAgent ? "La Vague" : kiosk.Operator.Name));
             int known = 0;
             foreach (StreetPlace place in street.Places)
             {

@@ -168,7 +168,7 @@ namespace SimsBabi.Core.Tests
             foreach (Area area in Abidjan.City.Areas)
             {
                 StreetMap street = StreetMap.Of(area.Id);
-                Assert.IsTrue(street.Props.Count > 30 && street.Props.Count <= 220, $"{area.Id} : {street.Props.Count} objets");
+                Assert.IsTrue(street.Props.Count > 30 && street.Props.Count <= 222, $"{area.Id} : {street.Props.Count} objets");
                 Assert.IsTrue(street.Width * street.Depth <= 17000, $"{area.Id} : {street.Width} x {street.Depth}");
                 Assert.GreaterOrEqual(street.Places.Count, 2, area.Id);
                 Assert.IsTrue(Has(street, prop => prop.Model == "kiosque" && prop.Sign == "vague"), $"{area.Id}, La Vague");

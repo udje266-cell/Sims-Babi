@@ -38,6 +38,25 @@ namespace SimsBabi.Tests
                     Assert.IsNotNull(map.FindPath(map.Spawn, place.Entrance), $"{map.CommuneId} : {place.Use} en {place.Entrance.X}, {place.Entrance.Y}");
         }
 
+        /// <summary>Partout, on trouve un distributeur, on va devant, et il ne bouche ni une porte ni la route.</summary>
+        [Test]
+        public void Atms_AreEverywhere_AndGetInNobodysWay()
+        {
+            foreach (StreetMap map in Streets())
+            {
+                List<Kiosk> atms = Kiosk.Of(map).Where(kiosk => kiosk.IsAtm).ToList();
+                Assert.GreaterOrEqual(atms.Count, Area.IsArea(map.CommuneId) ? 1 : 3, map.CommuneId);
+                foreach (Kiosk atm in atms)
+                {
+                    string where = $"{map.CommuneId} : distributeur en {atm.Prop.X}, {atm.Prop.Y}";
+                    Assert.IsNotNull(map.FindPath(map.Spawn, atm.Counter), where);
+                    Assert.AreNotEqual(Ground.Tarmac, map.GroundAt(atm.Prop.X, atm.Prop.Y), where);
+                    Assert.AreSame(atm, Kiosk.Near(map, atm.Counter, Protocol.CounterMeters), where);
+                }
+                foreach (Plot plot in Plots.Of(map)) Assert.IsNotNull(map.FindPath(map.Spawn, plot.Door), $"{map.CommuneId} : porte en {plot.Door.X}, {plot.Door.Y}");
+            }
+        }
+
         [Test]
         public void Passers_NeverCrossABuildingOrATrunk()
         {

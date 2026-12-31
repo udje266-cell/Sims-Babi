@@ -63,6 +63,9 @@ namespace SimsBabi.Core
         /// <summary>Jour de la réponse à la plainte en cours ; 0 sans plainte.</summary>
         public int ComplaintDay { get; private set; }
 
+        /// <summary>Jour où il pourra de nouveau s'en prendre à un distributeur.</summary>
+        public int NextRobberyDay { get; private set; }
+
         internal Law(World world) => this.world = world;
 
         /// <summary>Faux dans la ville des moins de 18 ans : ni indice, ni recherche, ni prison, ni métier illégal. Ce n'est pas dans la partie enregistrée.</summary>
@@ -83,6 +86,7 @@ namespace SimsBabi.Core
             JailUntil = 0;
             WasDefended = HasSurrendered = HadJob = false;
             BailCut = 0;
+            NextRobberyDay = 0;
         }
 
         public bool IsJailed => world.Clock.TotalMinutes < JailUntil;
@@ -104,6 +108,41 @@ namespace SimsBabi.Core
             Clues = Math.Min(MaxClues, Clues + job.Clues);
             if (world.Random.NextDouble() < WitnessChance + Clues / CluesPerWitnessChance) Raise("Un témoin a prévenu la police.");
             else if (Clues >= KnownClues && Wanted == 0) Raise("À force d'indices, la police a trouvé ton nom.");
+        }
+
+        /// <summary>Null s'il peut s'en prendre à un distributeur, sinon pourquoi pas.</summary>
+        public string WhyCannotRob => !IsOpen || IsJailed ? "Impossible ici" : world.Job != null && world.Job.IsPolice ? "Pas toi : tu es de la police"
+            : world.Clock.Day < NextRobberyDay ? $"Trop tôt : on se souvient de toi. Encore {GameClock.RealTime(NextRobberyDay - world.Clock.Day)}" : null;
+
+        /// <summary>Il s'y met : qu'il réussisse, rate ou abandonne, c'est son essai.</summary>
+        public void StartRobbery()
+        {
+            NextRobberyDay = world.Clock.Day + Online.Atms.RestDays;
+            lastCrimeDay = world.Clock.Day;
+        }
+
+        public void LeaveRobbery()
+        {
+            AddClues(Online.Atms.LeftClues);
+            world.Notify("Tu laisses tomber. La caméra a tout de même vu quelqu'un.");
+        }
+
+        /// <summary>Une chance sur trois. Renvoie le gain, en liquide d'origine illégale, ou 0 : l'alarme donne son nom.</summary>
+        public int FinishRobbery()
+        {
+            if (!IsOpen || IsJailed) return 0;
+            if (world.Random.Next(Online.Atms.WinOdds) != 0)
+            {
+                Raise("L'alarme s'est déclenchée et la machine n'a rien lâché.");
+                return 0;
+            }
+            int gain = world.Random.Next(Online.Atms.MinGain / Online.Atms.GainStep, Online.Atms.MaxGain / Online.Atms.GainStep + 1) * Online.Atms.GainStep;
+            AddClues(Online.Atms.WonClues);
+            world.Notify($"La machine s'est ouverte : {Francs.Of(gain)} en liquide. Ne traîne pas ici.");
+            world.EarnDirty(gain);
+            if (world.Random.NextDouble() < WitnessChance + Clues / CluesPerWitnessChance) Raise("Un témoin a prévenu la police.");
+            else if (Clues >= KnownClues && Wanted == 0) Raise("À force d'indices, la police a trouvé ton nom.");
+            return gain;
         }
 
         /// <summary>Des questions restées sans réponse, une recette trop belle…</summary>
@@ -325,6 +364,7 @@ namespace SimsBabi.Core
             data.complaintDay = ComplaintDay;
             data.complaintAmount = complaintAmount;
             data.lastAccusationDay = lastAccusationDay;
+            data.nextRobberyDay = NextRobberyDay;
         }
 
         internal void LoadFrom(SaveData data)
@@ -341,6 +381,7 @@ namespace SimsBabi.Core
             ComplaintDay = data.complaintDay;
             complaintAmount = data.complaintAmount;
             lastAccusationDay = data.lastAccusationDay;
+            NextRobberyDay = data.nextRobberyDay;
             if (!IsOpen) Forget();
         }
     }

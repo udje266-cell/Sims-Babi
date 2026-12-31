@@ -208,7 +208,7 @@ namespace SimsBabi.Game
             if (Is("cour") || Is("concession") || Is("villa_close") || Is("bande_rouge") || Is("baraque") || Is("pente_") || Is("maison_") || model == "loin_cour" || model == "loin_villa") tint = Homes;
             else if (Is("immeuble_") || Is("residence") || Is("bureaux") || model == "grand_bloc" || model == "entrepot" || Is("tour_") || model == "loin_immeuble" || model == "loin_tour") tint = Blocks;
             else if (model == "maquis" || model == "garbadrome" || model == "gril" || model == "comptoir") tint = Food;
-            else if (Is("etals_") || model == "kiosque" || model == "halle" || model == "centre_commercial" || Is("station") || Is("quai_gare") || model == "gare_lagunaire") tint = Shops;
+            else if (Is("etals_") || model == "kiosque" || model == "distributeur" || model == "halle" || model == "centre_commercial" || Is("station") || Is("quai_gare") || model == "gare_lagunaire") tint = Shops;
             else if (Is("mosquee") || model == "mairie" || model == "cathedrale" || model == "chapelle" || model == "pyramide" || model == "universite" || model == "palais" || model == "hotel"
                 || model == "phare" || model == "scene") tint = Landmark;
             // On roule sous le péage : la route se voit au travers.

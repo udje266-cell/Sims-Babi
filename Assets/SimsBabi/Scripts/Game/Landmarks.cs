@@ -25,7 +25,7 @@ namespace SimsBabi.Game
             {
                 ["gbaka"] = prop => Model(seed % 2 == 0 ? "gbaka" : "gbaka_b"),
                 ["maquis"] = DrawMaquis, ["comptoir"] = DrawCounter, ["tablee"] = DrawTable, ["gril"] = DrawGrill, ["garbadrome"] = DrawGarbadrome,
-                ["kiosque"] = DrawKiosk, ["etals_vivres"] = DrawStalls, ["etals_pagnes"] = DrawStalls, ["etals_telephones"] = DrawStalls,
+                ["kiosque"] = DrawKiosk, ["distributeur"] = DrawCashMachine, ["etals_vivres"] = DrawStalls, ["etals_pagnes"] = DrawStalls, ["etals_telephones"] = DrawStalls,
                 ["immeuble_balcons"] = DrawBalconies, ["cour"] = DrawCourtyard, ["cloture"] = DrawFence, ["muret"] = DrawLowWall, ["banc"] = DrawBench,
                 ["lampadaire"] = DrawLamp, ["poteau_bois"] = DrawPole, ["affiche"] = DrawBillboard, ["panneau"] = DrawPanel, ["passage_pieton"] = DrawCrossing,
                 ["garde_corps"] = DrawRailing, ["bambou"] = DrawBamboo, ["haie"] = DrawGreenery, ["jardiniere"] = DrawGreenery, ["vasque"] = DrawGreenery, ["arbre"] = DrawTree, ["fromager"] = DrawGiantTree, ["quai_gare"] = DrawPlatform, ["car"] = DrawCoach,
@@ -167,6 +167,12 @@ namespace SimsBabi.Game
         {
             Model("kiosque_" + prop.Sign);
             s.Sign(prop.Sign, 0f, 2.5f + Sculptor.SignHeight(prop.Sign, 2.6f) / 2f, -1.28f, 2.6f);
+        }
+
+        void DrawCashMachine(StreetProp prop)
+        {
+            Model(prop.Model);
+            s.Sign(prop.Sign, 0f, 2.31f, -0.57f, 1.1f);
         }
 
         // ---------------------------------------------------------------- Marché

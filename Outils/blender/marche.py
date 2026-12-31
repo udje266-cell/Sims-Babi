@@ -382,7 +382,47 @@ def ferry_stop():
     m.save()
 
 
+
+def cash_machine():
+    """Le distributeur de La Vague : une borne corail sous son auvent, écran et clavier en creux, deux petites joues pour cacher son code."""
+    m = Model('distributeur', 512, 40, .3)
+    m.block('Concrete', 0, 0, 0, 1.5, .1, 1.1, .02)
+    m.block('Salmon', 0, .1, .16, 1.24, 2.04, .72, .07, 3)
+    m.block('Navy', 0, .1, .15, 1.27, .26, .75, .03)
+    m.block('White', 0, .5, -.205, .98, 1.42, .05, .05, 2)
+    # Écran et son cadre, penchés vers le client.
+    m.box('Black', (-.1, 1.53, -.235), (.6, .46, .05), .02, 2, turn=(0, 8, 0))
+    m.box('SkyBlue', (-.1, 1.53, -.263), (.52, .38, .012), turn=(0, 8, 0))
+    m.box('White', (-.1, 1.62, -.274), (.4, .05, .006), turn=(0, 8, 0))
+    for i, paint in enumerate(('Salmon', 'White')):
+        m.box(paint, (-.1, 1.51 - i * .09, -.274 + i * .012), (.34, .055, .006), turn=(0, 8, 0))
+    # Lecteur de carte, qui luit.
+    m.block('DarkGrey', .34, 1.36, -.24, .15, .3, .05, .015)
+    m.block('Green', .34, 1.5, -.268, .1, .03, .012)
+    m.block('Void', .34, 1.44, -.268, .1, .018, .012)
+    # Tablette et clavier.
+    m.box('DarkGrey', (0, 1.13, -.33), (.86, .045, .25), .015, 2, turn=(0, -14, 0))
+    for row in range(4):
+        for k in range(3):
+            m.box('Chrome', (-.17 + k * .075, 1.166 + row * .012, -.41 + row * .046), (.056, .018, .034), .005, turn=(0, -14, 0))
+        m.box(('Red', 'Yellow', 'Green', 'Chrome')[row], (.09, 1.166 + row * .012, -.41 + row * .046), (.09, .018, .034), .005, turn=(0, -14, 0))
+    # Sortie des billets, et un reçu oublié.
+    m.block('DarkGrey', -.02, .82, -.24, .56, .14, .05, .02)
+    m.block('Void', -.02, .87, -.268, .46, .035, .012)
+    m.box('White', (.35, .97, -.26), (.08, .12, .006), turn=(0, 12, 0))
+    m.block('Void', .35, 1.03, -.235, .12, .02, .012)
+    for side in (-1, 1):
+        m.block('Navy', side * .6, .5, -.3, .045, 1.42, .3, .02, 2)
+    # Auvent, lampe et caméra.
+    m.block('White', 0, 2.14, -.05, 1.44, .3, 1., .06, 2)
+    m.block('Salmon', 0, 2.1, -.05, 1.46, .07, 1.02, .025)
+    m.block('Lamp', 0, 2.085, -.32, .8, .02, .16)
+    m.dome('Black', .5, 2.09, -.4, .05, -.05, 12)
+    m.save()
+
+
 MODELS = {
+    'distributeur': cash_machine,
     'comptoir': counter, 'gril': grill, 'cloture': fence, 'banc': small_bench, 'quai_gare': platform, 'bateau_bus': ferry, 'gare_lagunaire': ferry_stop,
     'maquis_0': lambda: maquis('maquis_0', 'Orange', 'Green'), 'maquis_1': lambda: maquis('maquis_1', 'Blue', 'Yellow'), 'maquis_2': lambda: maquis('maquis_2', 'Red', 'Teal'),
 }

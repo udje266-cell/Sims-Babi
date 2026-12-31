@@ -1350,7 +1350,7 @@ namespace SimsBabi.Core
             if (kept == amount) return;
             lostCash += amount - kept;
             if (Clock.TotalMinutes < nextLossNotice) return;
-            Notify($"Tu portes déjà {Francs.Of(CashLimit)} : {Francs.Of(lostCash)} perdus. Dépose tes espèces dans une agence La Vague.");
+            Notify($"Tu portes déjà {Francs.Of(CashLimit)} : {Francs.Of(lostCash)} perdus. Dépose tes espèces dans une agence ou un distributeur La Vague.");
             lostCash = 0;
             nextLossNotice = Clock.TotalMinutes + LossNoticeMinutes;
         }
@@ -1382,7 +1382,7 @@ namespace SimsBabi.Core
         }
 
         /// <summary>De l'argent illégal. Ce qu'on ne peut pas porter est perdu : aucun compte ne le prendrait.</summary>
-        void EarnDirty(int amount)
+        internal void EarnDirty(int amount)
         {
             int kept = Math.Min(amount, CashRoom);
             Money += kept;

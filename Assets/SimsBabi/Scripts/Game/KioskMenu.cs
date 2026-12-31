@@ -24,7 +24,9 @@ namespace SimsBabi.Game
         readonly Image pillIcon;
         Kiosk near, open;
         int tab, planDays = 1;
-        const int DeskTab = 2;
+        const int DeskTab = 2, RobTab = 3;
+        readonly Dictionary<int, long> heard = new Dictionary<int, long>();
+        string heardIn;
         string drawn = "";
 
         public bool IsOpen => panel.gameObject.activeSelf;
@@ -53,7 +55,7 @@ namespace SimsBabi.Game
                 return;
             }
             open = near;
-            tab = 0;
+            tab = IsRobbing ? RobTab : 0;
             panel.gameObject.SetActive(true);
             Draw();
         }
@@ -79,6 +81,7 @@ namespace SimsBabi.Game
 
         public void Tick(Camera view, float labelScale)
         {
+            Ring();
             if (client.Me == null || world.Law.IsJailed || client.IsDeskOpen)
             {
                 Show(pill.gameObject, false);
@@ -93,7 +96,8 @@ namespace SimsBabi.Game
             Show(pill.gameObject, near != null && !IsOpen);
             if (near == null || IsOpen) return;
 
-            pillText.text = isGuide ? $"{near.Name}, {StreetMap.Distance(Position, near.Counter):0} m" : near.Name;
+            bool isBroken = near.IsAtm && !IsRobbing && client.StreetAtms.IsBroken(near.Index, client.Now);
+            pillText.text = isBroken ? "Hors service" : isGuide ? $"{near.Name}, {StreetMap.Distance(Position, near.Counter):0} m" : near.Name;
             pillIcon.sprite = Ui.Sprite(near.IsWaveAgent ? "crabe" : "telephone");
             Vector3 screen = view.WorldToScreenPoint(new Vector3(near.Prop.X, SignHeight, near.Prop.Y));
             // Derrière la caméra, le point est inversé. Hors de l'écran, la pastille reste au bord, du bon côté.
@@ -110,7 +114,28 @@ namespace SimsBabi.Game
 
         // ---------------------------------------------------------------- Comptoir
 
-        string State => $"{world.Phone.Version} {world.Money}";
+        string State => $"{world.Phone.Version} {world.Money}" + (open != null && open.IsAtm
+            ? $" {world.Law.Wanted} {client.StreetAtms.IsBroken(open.Index, client.Now)} {Mathf.CeilToInt((client.StreetAtms.RobbingUntil - client.Now) / 250f)}" : "");
+
+        bool IsRobbing => client.StreetAtms.RobbingUntil > 0;
+
+        /// <summary>L'alarme d'une machine que l'on vient d'attaquer s'entend dans la rue, une fois.</summary>
+        void Ring()
+        {
+            if (heardIn != client.StreetCommuneId)
+            {
+                heardIn = client.StreetCommuneId;
+                heard.Clear();
+            }
+            foreach (KeyValuePair<int, long> one in client.StreetAtms.Broken)
+            {
+                if (heard.TryGetValue(one.Key, out long until) && until == one.Value) continue;
+                heard[one.Key] = one.Value;
+                IReadOnlyList<Kiosk> all = Kiosk.Of(Street);
+                if (one.Key >= all.Count || one.Value - client.Now < (Atms.BrokenSeconds - Atms.RobSeconds) * 1000L) continue;
+                AudioSource.PlayClipAtPoint(CarSound.Clip("alarme"), new Vector3(all[one.Key].Prop.X, 2f, all[one.Key].Prop.Y), 1f);
+            }
+        }
 
         void Draw()
         {
@@ -122,7 +147,9 @@ namespace SimsBabi.Game
             Ui.Label(head, new Rect(92f, 6f, 360f, 50f), open.Name, Ui.Heading);
             Ui.Label(head, new Rect(92f, 50f, 500f, 40f), open.IsWaveAgent ? Wave.Slogan : open.Operator.Slogan, Ui.Small);
             Ui.CloseButton(head, Width, Close);
-            if (open.IsWaveAgent && tab == DeskTab) ShowDesk();
+            if (open.IsAtm && (tab == RobTab || IsRobbing)) ShowRobbery();
+            else if (open.IsAtm && client.StreetAtms.IsBroken(open.Index, client.Now)) ShowBroken();
+            else if (open.IsWaveAgent && !open.IsAtm && tab == DeskTab) ShowDesk();
             else if (open.IsWaveAgent) ShowAgent();
             else ShowAgency(open.Operator);
         }
@@ -130,6 +157,8 @@ namespace SimsBabi.Game
         void ShowAgent()
         {
             Wave wave = world.Wave;
+            if (open.IsAtm && world.Law.IsOpen)
+                Ui.Button(panel, new Rect(Pad, Height - Ui.Touch - 16f, Inside, Ui.Touch), "Forcer la machine", Ui.Card, () => Choose(RobTab), Ui.Body, "alerte");
             if (!wave.IsOpen)
             {
                 Ui.Label(panel, new Rect(60f, 230f, Width - 120f, 200f), "Achète d'abord un téléphone et une puce en agence.\nTon compte La Vague s'ouvre tout seul.", Ui.Body, Ui.Muted, TextAnchor.UpperCenter);
@@ -160,9 +189,41 @@ namespace SimsBabi.Game
             Amount(Amounts.Length, limit, "Tout");
             Ui.Label(panel, new Rect(Pad + 8f, Header + 444f, Inside - 16f, 140f), isDeposit
                 ? $"Gratuit, et sans plafond. Garde de la place : au-delà de {Ui.Money(World.CashLimit)} en espèces, ce que tu reçois est perdu."
-                    + (world.DirtyMoney > 0 ? $"\nTu ne peux pas justifier {Ui.Money(world.DirtyMoney)} : au-delà de {Ui.Money(Wave.SmallDeposit)} par jour, l'agent pose des questions." : "")
+                    + (world.DirtyMoney > 0 ? $"\nTu ne peux pas justifier {Ui.Money(world.DirtyMoney)} : au-delà de {Ui.Money(Wave.SmallDeposit)} par jour, {(open.IsAtm ? "la machine le signale" : "l'agent pose des questions")}." : "")
                 : $"Gratuit. Pas plus de {Ui.Money(World.CashLimit)} en espèces sur toi.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
-            Ui.Button(panel, new Rect(Pad, Height - Ui.Touch - 16f, Inside, Ui.Touch), "Travailler ici", Ui.Card, () => Choose(DeskTab), Ui.Body, "travail");
+            if (!open.IsAtm) Ui.Button(panel, new Rect(Pad, Height - Ui.Touch - 16f, Inside, Ui.Touch), "Travailler ici", Ui.Card, () => Choose(DeskTab), Ui.Body, "travail");
+        }
+
+        void ShowBroken() => Ui.Label(panel, new Rect(60f, 230f, Width - 120f, 200f), "Hors service.\nQuelqu'un a voulu la forcer : elle est réparée en une heure au plus.", Ui.Body, Ui.Muted, TextAnchor.UpperCenter);
+
+        /// <summary>Forcer la machine, chez les adultes : ce que l'on risque d'abord, puis l'attente.</summary>
+        void ShowRobbery()
+        {
+            void Low(string label, Color color, Action act, float row) =>
+                Ui.Button(panel, new Rect(Pad, Height - (row + 1f) * Ui.Touch - 16f - row * 12f, Inside, Ui.Touch), label, color, act, Ui.Body);
+            if (IsRobbing)
+            {
+                float left = Mathf.Max(0f, client.StreetAtms.RobbingUntil - client.Now) / 1000f;
+                Ui.Label(panel, new Rect(Pad, Header + 120f, Inside, 60f), "La machine résiste…", Ui.Heading, null, TextAnchor.MiddleCenter);
+                Ui.Bar(panel, new Rect(Pad + 60f, Header + 210f, Inside - 120f, 28f), 1f - left / Atms.RobSeconds, Ui.Red);
+                Ui.Label(panel, new Rect(Pad, Header + 260f, Inside, 90f), $"Encore {Mathf.CeilToInt(left)} s. L'alarme sonne : reste devant.", Ui.Body, Ui.Muted, TextAnchor.UpperCenter);
+                Low("Laisser tomber", Ui.Card, () => client.Do(ActionKind.RobAtm, "", 0), 0f);
+                return;
+            }
+            string problem = world.Law.WhyCannotRob ?? (client.IsChased ? "La police te suit" : null);
+            Ui.Label(panel, new Rect(Pad + 8f, Header + 8f, Inside, 52f), "Forcer la machine", Ui.Heading);
+            void Fact(int index, string icon, string text)
+            {
+                float y = Header + 76f + index * 92f;
+                Ui.Icon(panel, new Rect(Pad + 12f, y + 18f, 40f, 40f), icon, Ui.GoldEdge);
+                Ui.Label(panel, new Rect(Pad + 72f, y, Inside - 80f, 78f), text, Ui.Small);
+            }
+            Fact(0, "hasard", $"Une chance sur {Atms.WinOdds}. Le reste du temps, elle ne lâche rien et tu es recherché.");
+            Fact(1, "argent", $"De {Ui.Money(Atms.MinGain)} à {Ui.Money(Atms.MaxGain)}, au hasard, en liquide d'origine illégale");
+            Fact(2, "alerte", $"{Atms.RobSeconds} secondes devant la machine, alarme en marche. Même réussi, cela laisse des indices.");
+            Fact(3, "horloge", "Un seul essai par jour réel");
+            Low(problem ?? "Forcer", problem == null ? Ui.Red : Ui.Disabled, problem == null ? () => client.Do(ActionKind.RobAtm, "", 1) : (Action)null, 1f);
+            Low("Retour", Ui.Card, () => Choose(0), 0f);
         }
 
         /// <summary>Devenir agent, puis ouvrir son guichet.</summary>

@@ -4,17 +4,23 @@ using System.Collections.Generic;
 
 namespace SimsBabi.Core.Online
 {
-    /// <summary>Un kiosque où l'on est servi : l'agence d'un opérateur, ou une agence La Vague.</summary>
+    /// <summary>Un comptoir où l'on est servi : l'agence d'un opérateur, une agence La Vague ou un distributeur.</summary>
     public sealed class Kiosk
     {
-        const string Model = "kiosque", WaveSign = "vague";
+        const string Model = "kiosque";
+        internal const string WaveSign = "vague";
 
         public StreetProp Prop { get; private set; }
 
-        /// <summary>Opérateur de l'agence ; null à l'agence La Vague.</summary>
+        /// <summary>Rang dans la rue, le même pour tous.</summary>
+        public int Index { get; private set; }
+
+        /// <summary>Opérateur de l'agence ; null à l'agence La Vague et au distributeur.</summary>
         public Operator Operator { get; private set; }
+        /// <summary>On y dépose et retire. Seule une agence a un guichet à tenir (IsAtm faux).</summary>
         public bool IsWaveAgent => Operator == null;
-        public string Name => IsWaveAgent ? "Agence La Vague" : $"Agence {Operator.Name}";
+        public bool IsAtm => Prop.Model == Atms.Model;
+        public string Name => IsAtm ? "Distributeur" : IsWaveAgent ? "Agence La Vague" : $"Agence {Operator.Name}";
 
         /// <summary>Devant le comptoir.</summary>
         public MapPoint Counter
@@ -35,9 +41,9 @@ namespace SimsBabi.Core.Online
             found = new List<Kiosk>();
             foreach (StreetProp prop in street.Props)
             {
-                if (prop.Model != Model || prop.Sign == null) continue;
+                if (prop.Model != Model && prop.Model != Atms.Model || prop.Sign == null) continue;
                 Operator seller = Operator.Find(prop.Sign);
-                if (seller != null || prop.Sign == WaveSign) found.Add(new Kiosk { Prop = prop, Operator = seller });
+                if (seller != null || prop.Sign == WaveSign) found.Add(new Kiosk { Index = found.Count, Prop = prop, Operator = seller });
             }
             Known[street.CommuneId] = found;
             return found;
@@ -123,6 +129,7 @@ namespace SimsBabi.Core.Online
                     Add(props, WaveSign, 64.4f, 19f, -90f);
                     break;
             }
+            Atms.Complete(communeId, props);
             return props;
         }
     }

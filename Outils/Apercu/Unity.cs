@@ -678,7 +678,7 @@ namespace UnityEngine
         public bool SetData(float[] data, int offset) => true;
     }
     public enum AudioRolloffMode { Logarithmic, Linear }
-    public class AudioSource : Behaviour { public float spatialBlend, minDistance, maxDistance, volume, pitch, dopplerLevel; public bool loop, playOnAwake, isPlaying; public AudioRolloffMode rolloffMode; public AudioClip clip; public void Play() { } public void Stop() { } public void PlayOneShot(AudioClip one, float loud) { } }
+    public class AudioSource : Behaviour { public static void PlayClipAtPoint(AudioClip clip, Vector3 position, float volume) { } public float spatialBlend, minDistance, maxDistance, volume, pitch, dopplerLevel; public bool loop, playOnAwake, isPlaying; public AudioRolloffMode rolloffMode; public AudioClip clip; public void Play() { } public void Stop() { } public void PlayOneShot(AudioClip one, float loud) { } }
     public enum FogMode { Linear }
     public static class RenderSettings
     {

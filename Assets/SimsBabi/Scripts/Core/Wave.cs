@@ -166,7 +166,7 @@ namespace SimsBabi.Core
         /// Dépôt gratuit. L'argent gagné honnêtement passe d'abord ; au-delà, l'agent accepte un petit dépôt par jour,
         /// puis demande d'où vient l'argent.
         /// </summary>
-        public bool Deposit(int amount)
+        public bool Deposit(int amount, bool isMachine = false)
         {
             string problem = WhyCannotDeposit(amount);
             if (problem != null)
@@ -182,7 +182,8 @@ namespace SimsBabi.Core
                 bool isBlocked = world.Random.NextDouble() < BlockChance;
                 if (isBlocked) blockedUntil = world.Clock.TotalMinutes + BlockedDays * GameClock.MinutesPerDay;
                 world.Phone.Version++;
-                world.Notify(isBlocked ? "D'où vient cet argent ? Sans réponse, La Vague bloque ton compte deux jours."
+                world.Notify(isMachine ? isBlocked ? "Billets refusés : trop d'espèces d'un coup. La Vague bloque ton compte deux jours pour vérifier." : "La machine refuse tes billets et signale le dépôt. Tu repars avec."
+                    : isBlocked ? "D'où vient cet argent ? Sans réponse, La Vague bloque ton compte deux jours."
                     : "L'agent demande d'où vient cet argent. Tu repars avec, et il s'en souviendra.");
                 return false;
             }
@@ -190,12 +191,12 @@ namespace SimsBabi.Core
             smallDeposits += dirty;
             world.Law.AddClues(SmallDepositClues * dirty / SmallDeposit);
             world.TakeCash(amount, dirty);
-            Add(WaveKind.Deposit, "Dépôt en agence", amount);
+            Add(WaveKind.Deposit, isMachine ? "Dépôt au distributeur" : "Dépôt en agence", amount);
             world.Notify($"{Francs.Of(amount)} déposés sur La Vague.");
             return true;
         }
 
-        public bool Withdraw(int amount)
+        public bool Withdraw(int amount, bool isMachine = false)
         {
             if (!IsOpen || amount <= 0) return false;
             if (IsBlocked || amount > Balance)
@@ -208,7 +209,7 @@ namespace SimsBabi.Core
                 world.Notify($"Pas plus de {Francs.Of(World.CashLimit)} en espèces sur toi.");
                 return false;
             }
-            Add(WaveKind.Withdrawal, "Retrait en agence", -amount);
+            Add(WaveKind.Withdrawal, isMachine ? "Retrait au distributeur" : "Retrait en agence", -amount);
             world.Earn(amount);
             world.Notify($"{Francs.Of(amount)} retirés en liquide.");
             return true;

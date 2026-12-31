@@ -135,6 +135,7 @@ namespace SimsBabi.Server
             SendFirmFully(player);
             TellDuty(player);
             player.SentShift = null;
+            player.SentAtms = null;
             SendShift(player);
             foreach (string friend in account.Friends) SendFriends(players.GetValueOrDefault(friend));
             return player;
@@ -675,6 +676,7 @@ namespace SimsBabi.Server
                 case ActionKind.LeaveStation: LeaveStation(player); break;
                 case ActionKind.EnterWork: EnterWork(player); break;
                 case ActionKind.LeaveWork: LeaveWork(player); break;
+                case ActionKind.RobAtm: RobAtm(player, action.Value == 1); break;
                 case ActionKind.TakePost: TakePost(player, action.Value == 1); break;
                 case ActionKind.DoTask: DoTask(player); break;
                 case ActionKind.WearUniform: WearUniform(player, action.Value == 1); break;
@@ -958,6 +960,7 @@ namespace SimsBabi.Server
             TickPapers(now);
             TickDuties(now);
             TickWork(now);
+            TickAtms(now);
             TickCivic(now);
             TickProperties(now);
             TickFirms(now);

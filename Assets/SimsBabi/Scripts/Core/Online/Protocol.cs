@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 53;
+        public const int Version = 54;
         /// <summary>Code public d'un joueur : six signes sans voyelle ni signe qui se confond avec un autre, écrits « BABI-7K3M9Q ».</summary>
         public const string CodePrefix = "BABI-", CodeSigns = "23456789BCDFGHJKMNPQRSTVWXZ";
         public const int CodeLength = 6;
@@ -460,6 +460,8 @@ namespace SimsBabi.Core.Online
         BuyFuel,
         /// <summary>Au volant, devant l'entrée d'un quartier (voir Turnings) : tourner sans s'arrêter. Text = quartier, Value = tranche.</summary>
         TurnInto,
+        /// <summary>Devant un distributeur : commence à le forcer (Value = 1), ou laisse tomber (Value = 0). Adultes seulement.</summary>
+        RobAtm,
     }
 
     /// <summary>Un geste du corps. Les gestes tendres demandent l'accord de l'autre ; tous les autres sont libres.</summary>
@@ -528,7 +530,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Mes biens (PropertyBook), puis les annonces d'une commune : son identifiant, leur nombre, puis chaque Listing.</summary>
         Properties, Market,
         /// <summary>Mon entreprise (Company, vide si je n'en ai pas), les propositions reçues (nombre, puis CompanyOffer), puis mon service et le client à servir (CompanyOrder).</summary>
-        Company, CompanyOffers, CompanyOrder }
+        Company, CompanyOffers, CompanyOrder,
+        /// <summary>Les distributeurs de la rue (AtmState).</summary>
+        Atms }
 
     public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 

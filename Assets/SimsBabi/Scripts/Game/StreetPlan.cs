@@ -274,6 +274,7 @@ namespace SimsBabi.Game
                 case SpotKind.Agency: return "telephone";
                 case SpotKind.Station: return "gaz";
                 case SpotKind.Wave:
+                case SpotKind.Cash:
                 case SpotKind.Toll: return "argent";
                 default: return "etoile";
             }
@@ -287,6 +288,7 @@ namespace SimsBabi.Game
                 case SpotKind.Food: return new Color(0.86f, 0.4f, 0.08f);
                 case SpotKind.Agency: return new Color(0.15f, 0.42f, 0.72f);
                 case SpotKind.Wave: return new Color(0.08f, 0.55f, 0.62f);
+                case SpotKind.Cash: return PhoneScreen.ColorOf("vague");
                 case SpotKind.Station: return new Color(0.75f, 0.2f, 0.22f);
                 case SpotKind.Toll: return new Color(0.35f, 0.36f, 0.42f);
                 default: return new Color(0.45f, 0.3f, 0.66f);

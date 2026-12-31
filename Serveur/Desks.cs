@@ -17,7 +17,7 @@ namespace SimsBabi.Server
             switch (action.Kind)
             {
                 case ActionKind.BuyDesk:
-                    if (IsAtAgent(player)) desk.Buy();
+                    if (IsAtAgent(player, true)) desk.Buy();
                     return true;
                 case ActionKind.SetDesk:
                     if (action.Value == 1) OpenDesk(player);
@@ -38,7 +38,7 @@ namespace SimsBabi.Server
         void OpenDesk(Player player)
         {
             WaveDesk desk = player.Account.World.Wave.Desk;
-            if (player.Desk != null || !desk.IsOwned || !IsAtAgent(player)) return;
+            if (player.Desk != null || !desk.IsOwned || !IsAtAgent(player, true)) return;
             Kiosk kiosk = CounterOf(player);
             string problem = desk.WhyCannotOpen;
             if (problem == null && player.IsChased) problem = "Pas maintenant : la police te suit";

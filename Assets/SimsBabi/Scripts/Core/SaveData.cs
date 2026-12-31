@@ -272,6 +272,8 @@ namespace SimsBabi.Core
 
         /// <summary>Vol subi, et plainte en cours (voir Law).</summary>
         public int stolen, complaintDay, complaintAmount, lastAccusationDay = -1;
+        /// <summary>Jour où il pourra de nouveau s'en prendre à un distributeur.</summary>
+        public int nextRobberyDay;
         public double jailUntil;
 
         /// <summary>Un avocat a déjà plaidé pour cette peine, et la baisse obtenue sur la caution, en pour cent.</summary>

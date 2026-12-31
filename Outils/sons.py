@@ -75,4 +75,8 @@ save('portiere', band(dice.normal(size=len(t)), 60, 420) * fall(t, 22) + 0.05 * 
 t = seconds(0.9)
 # Le démarreur hoquette, puis le moteur prend.
 save('demarreur', (band(dice.normal(size=len(t)), 200, 1500) * 3 + np.sign(np.sin(2 * np.pi * 95 * t)) * 0.4) * (0.55 + 0.45 * np.sin(2 * np.pi * 9.5 * t)) * np.minimum(1, (0.9 - t) * 12) * np.minimum(1, t * 40), 0.5)
+t = seconds(8)
+# L'alarme d'un distributeur : deux notes aigres, qui s'éteignent à la fin.
+note = np.where(t * 2.4 % 1 < 0.5, 940, 720)
+save('alarme', band(np.sign(np.sin(2 * np.pi * np.cumsum(note) / RATE)), 500, 3200) * np.minimum(1, (8 - t) * 0.8), 0.6)
 print(sorted(f'{path.name} {path.stat().st_size // 1024} Ko' for path in OUT.glob('*.wav')))

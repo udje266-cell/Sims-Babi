@@ -385,8 +385,11 @@ namespace SimsBabi.Core.Online
                 places.Add(new StreetPlace { Name = name, Entrance = new MapPoint(x, y), Use = PlaceUse.EnterShop });
             }
 
-            public Built Build(int width, int depth, float spawnX, float spawnY) =>
-                new Built { Map = new StreetMap(Area.Id, width, depth, new MapPoint(spawnX, spawnY), Ground, zones, props, places, lots), Lots = lots };
+            public Built Build(int width, int depth, float spawnX, float spawnY)
+            {
+                Atms.Complete(Area.Id, props);
+                return new Built { Map = new StreetMap(Area.Id, width, depth, new MapPoint(spawnX, spawnY), Ground, zones, props, places, lots), Lots = lots };
+            }
         }
     }
 }

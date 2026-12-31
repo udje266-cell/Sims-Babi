@@ -89,6 +89,7 @@ Tout le reste de ce document est proposé.
 - Faillite : salaires impayés deux mois de suite, l'entreprise ferme et se vend ; le patron garde ses biens personnels.
 
 ### 10. Groupes illégaux (adultes seulement)
+- Déjà fait, le 31 décembre 2026 : les distributeurs La Vague, que l'on peut braquer seul (une chance sur trois, de 10 000 à 750 000 F). Règles dans `CLAUDE.md`.
 - De 3 à 10 membres, planque louée, caisse commune en liquide, coups à plusieurs rôles.
 - Enquêteur joueur : indices, recoupements, perquisition de la planque accordée par le serveur.
 - Ni vol ni racket entre joueurs. Le gain par membre reste sous celui d'un métier honnête sur un mois.

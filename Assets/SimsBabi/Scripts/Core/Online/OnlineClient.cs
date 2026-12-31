@@ -374,6 +374,9 @@ namespace SimsBabi.Core.Online
         public CivicView Civic { get; private set; }
         public int CivicVersion { get; private set; }
         public byte StreetWorks { get; private set; }
+
+        /// <summary>Distributeurs hors service dans la rue où l'on est, et son propre braquage.</summary>
+        public AtmState StreetAtms { get; private set; } = new AtmState();
         public HelpStatus MyHelp { get; private set; } = new HelpStatus();
 
         /// <summary>Mon entreprise (Id vide si je n'en ai pas), les propositions reçues, puis mon service ; CompanyVersion change à chaque fois.</summary>
@@ -773,6 +776,9 @@ namespace SimsBabi.Core.Online
                     break;
                 case ServerMessage.Works:
                     StreetWorks = packet.Byte();
+                    break;
+                case ServerMessage.Atms:
+                    StreetAtms = AtmState.Read(packet);
                     break;
                 case ServerMessage.Properties:
                     MyProperties = PropertyBook.Read(packet);

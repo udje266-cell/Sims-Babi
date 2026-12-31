@@ -54,6 +54,10 @@ namespace SimsBabi.Game
                         AddPool(At(0f, 0f, -1.5f), 3.6f, Stall, 0.55f);
                         AddHalo(At(0f, 2.15f, -1.1f), 0.45f, 0.16f);
                         break;
+                    case "distributeur":
+                        AddPool(At(0f, 0f, -0.9f), 2.6f, Stall, 0.5f);
+                        AddHalo(At(0f, 1.95f, -0.45f), 0.4f, 0.16f);
+                        break;
                     case "maquis":
                         AddPool(At(0f, 0f, -1.5f), 6.5f, Stall, 0.5f);
                         foreach (float x in new[] { -2.4f, 0f, 2.4f }) AddHalo(At(x, 2.7f, -2.6f), 0.5f, 0.15f);

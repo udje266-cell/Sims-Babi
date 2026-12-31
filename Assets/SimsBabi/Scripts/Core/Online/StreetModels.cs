@@ -108,6 +108,7 @@ namespace SimsBabi.Core.Online
             Solid("gril", 2f, 1f, 1.5f);
             Solid("garbadrome", 5f, 3.4f, 3.2f);
             Solid("kiosque", 3.4f, 2.4f, 2.7f);
+            Solid("distributeur", 1.5f, 1.1f, 2.5f);
             Solid("etals_vivres", 8f, 2.2f, 2.6f);
             Solid("etals_pagnes", 8f, 2.2f, 2.6f);
             Solid("etals_telephones", 8f, 2.2f, 2.6f);
