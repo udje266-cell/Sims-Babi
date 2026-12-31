@@ -32,7 +32,12 @@ namespace SimsBabi.Game
 
         const float PanelWidth = 820f, Side = 24f, Inside = PanelWidth - 2f * Side;
         const float Top = 124f, Bottom = 748f;
-        const float SwatchStep = 88f;
+        const float SwatchStep = 88f, LeastRoom = 340f;
+
+        static float PanelScale => Mathf.Clamp((Ui.Width - 20f - LeastRoom) / PanelWidth, 0.6f, 1f);
+
+        /// <summary>De combien la place libre est décalée du milieu de l'écran, où vise la caméra, en deux fois l'unité de l'interface.</summary>
+        public static float PanelRoom => PanelWidth * PanelScale + 20f;
         const int Columns = 4;
 
         readonly GameObject root;
@@ -52,7 +57,7 @@ namespace SimsBabi.Game
 
         /// <param name="onFaceShown">Vrai quand la page parle du visage : la caméra s'en approche.</param>
         /// <param name="onDone">Nom, apparence, persona et identifiants des trois traits.</param>
-        public CreationScreen(RectTransform parent, Action<PlayerLook> onLookChanged, Action<bool> onFaceShown,
+        public CreationScreen(RectTransform parent, Action<PlayerLook> onLookChanged, Action<bool> onFaceShown, Action<float> onTurn,
             Action<string, PlayerLook, Persona, string> onDone, Action onRecover)
         {
             traits = new TraitPicker(Rebuild);
@@ -68,6 +73,15 @@ namespace SimsBabi.Game
             RectTransform title = Ui.Anchored(screen, new Vector2(0f, 1f), new Vector2(Ui.Margin, -20f), size, Ui.Panel, "Titre");
             Ui.Label(title, new Rect(28f, 0f, size.x - 44f, size.y), "Ta nouvelle vie à Abidjan", room >= 680f ? 48 : Ui.Title);
             panel = Ui.Anchored(screen, new Vector2(1f, 0.5f), new Vector2(-20f, 0f), new Vector2(PanelWidth, 860f), Ui.Window);
+            // Sur un écran presque carré, le panneau rapetisse pour laisser voir le personnage.
+            panel.localScale = Vector3.one * PanelScale;
+            // Au milieu de la place libre, sous les pieds.
+            float middle = (Ui.Width - 20f - PanelWidth * PanelScale) / 2f;
+            foreach (int way in new[] { -1, 1 })
+            {
+                RectTransform turn = Ui.Anchored(screen, Vector2.zero, new Vector2(middle + way * 60f - Ui.Touch / 2f, 20f), new Vector2(Ui.Touch, Ui.Touch), Ui.Panel, "Tourner");
+                Ui.Button(turn, new Rect(0f, 0f, Ui.Touch, Ui.Touch), null, Color.clear, () => onTurn(way * 45f), Ui.Body, way < 0 ? "precedent" : "suivant");
+            }
             Shuffle(random.Next(2));
             Build();
         }

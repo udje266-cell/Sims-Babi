@@ -2350,7 +2350,8 @@ namespace SimsBabi.Server.Tests
             MapPoint[] path = roads.RouteOut(StreetMap.Of(from).Spawn, roads.ExitTo(to, car.State.Place));
             // Une cité est petite : son entrée est parfois à moins de six mètres de la sortie.
             int start = Math.Max(0, path.Length - Roads.BeyondExit - 7);
-            var pilot = new Pilot(path);
+            // Le pilote vise le premier point de son trajet : on ne lui donne que la fin.
+            var pilot = new Pilot(path[start..]);
             car.State = new CarState { X = path[start].X, Y = path[start].Y, Heading = Pilot.Heading(path[start], path[start + 1], 0f), Speed = 8f };
             driver.Player.Instance.Officers.Clear();
             for (int packets = 0; packets < 12 && car.District.Commune.Id == from; packets++)

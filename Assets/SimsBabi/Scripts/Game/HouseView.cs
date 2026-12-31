@@ -190,13 +190,26 @@ namespace SimsBabi.Game
             string look = LookOf(item);
             GameObject model = item.Definition.IsPool ? MansionParts.CreatePool(transform, shapes, item.SizeX, item.SizeY)
                 : shapes.AddFurniture(transform, item, look, Shapes.CenterOf(item));
+            string screen = ScreenOf(item);
+            if (screen != null) shapes.AddModel(model.transform, screen, Vector3.zero);
             if (item.IsBroken) shapes.AddModel(model.transform, "panne", Vector3.up * SignHeight);
             Place(item, model);
             items.Add(item, model);
-            looks.Add(item, look + item.IsBroken);
+            looks.Add(item, StateOf(item));
         }
 
         const float SignHeight = 1.75f;
+
+        string StateOf(Furniture item) => $"{LookOf(item)}{item.IsBroken}{ScreenOf(item)}";
+
+        /// <summary>Une vitre sombre devant l'image d'un écran éteint, ou null. Sur le petit bureau, gris au départ, c'est l'image que l'on ajoute.</summary>
+        string ScreenOf(Furniture item)
+        {
+            if (!item.HasSwitch) return null;
+            bool isLit = item.IsOn && !item.IsBroken && world.HasPower;
+            string id = item.Definition.Id;
+            return id == "desk" ? isLit ? "allume_desk" : null : isLit ? null : "eteint_" + id;
+        }
 
         /// <summary>Le potager change de modèle en poussant ; la terre nue est celui du catalogue.</summary>
         string LookOf(Furniture item)
@@ -211,7 +224,7 @@ namespace SimsBabi.Game
         {
             foreach (Furniture item in new List<Furniture>(items.Keys))
             {
-                if (looks[item] == LookOf(item) + item.IsBroken) continue;
+                if (looks[item] == StateOf(item)) continue;
                 RemoveFurniture(item);
                 AddFurniture(item);
             }

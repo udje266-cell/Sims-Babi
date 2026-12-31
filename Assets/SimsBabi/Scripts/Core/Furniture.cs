@@ -289,6 +289,10 @@ namespace SimsBabi.Core
         /// <summary>En panne : inutilisable jusqu'à la réparation (voir Repairs).</summary>
         public bool IsBroken { get; internal set; }
 
+        /// <summary>Un écran : il s'allume quand on s'en sert et le reste jusqu'à ce qu'on l'éteigne.</summary>
+        public bool HasSwitch => Definition.Kind == "tv" || Definition.Kind == "desk";
+        public bool IsOn { get; internal set; }
+
         /// <summary>Rang dans Definition.Shades.</summary>
         public int Shade { get; }
 

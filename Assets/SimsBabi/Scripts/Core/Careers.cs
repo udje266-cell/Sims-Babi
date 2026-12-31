@@ -87,6 +87,21 @@ namespace SimsBabi.Core
             new Job { Id = "ingenieur", Name = "Ingénierie logicielle", CommuneId = "cocody", MonthlyPay = 480000, StartHour = 9, EndHour = 18, Required = Education.Master, Field = StudyField.Computing },
             new Job { Id = "chercheur", Name = "Recherche en IA", CommuneId = "cocody", MonthlyPay = 700000, StartHour = 9, EndHour = 17, Required = Education.Doctorat, Field = StudyField.Computing },
 
+            // Informatique, filières ajoutées le 31 décembre 2026 : salaires proposés.
+            new Job { Id = "cybercafe", Name = "Gérant de cybercafé", CommuneId = "yopougon", MonthlyPay = 110000, StartHour = 9, EndHour = 19, PaidDaily = true },
+            new Job { Id = "saisie", Name = "Opérateur de saisie", CommuneId = "plateau", MonthlyPay = 105000, StartHour = 8, EndHour = 16, Required = Education.Bac },
+            new Job { Id = "telephones", Name = "Réparateur de téléphones", CommuneId = "adjame", MonthlyPay = 165000, StartHour = 9, EndHour = 18, PaidDaily = true, Craft = Skill.Repair, CraftLevel = 2 },
+            new Job { Id = "donnees", Name = "Analyste de données", CommuneId = "plateau", MonthlyPay = 310000, StartHour = 8, EndHour = 17, Required = Education.Licence, Field = StudyField.Computing },
+            new Job { Id = "chef_projet", Name = "Chef de projet informatique", CommuneId = "plateau", MonthlyPay = 490000, StartHour = 8, EndHour = 18, Required = Education.Master, Field = StudyField.Computing },
+            new Job { Id = "reseau", Name = "Technicien réseau", CommuneId = "marcory", MonthlyPay = 210000, StartHour = 8, EndHour = 17, Required = Education.Bts, Field = StudyField.Networks },
+            new Job { Id = "systeme", Name = "Administrateur système", CommuneId = "plateau", MonthlyPay = 310000, StartHour = 8, EndHour = 17, Required = Education.Licence, Field = StudyField.Networks },
+            new Job { Id = "cybersecurite", NeedsCleanRecord = true, Name = "Expert en cybersécurité", CommuneId = "plateau", MonthlyPay = 500000, StartHour = 9, EndHour = 18, Required = Education.Master, Field = StudyField.Networks },
+            new Job { Id = "securite_info", NeedsCleanRecord = true, Name = "Direction de la cybersécurité", CommuneId = "plateau", MonthlyPay = 720000, StartHour = 9, EndHour = 18, Required = Education.Doctorat, Field = StudyField.Networks },
+            new Job { Id = "webdesign", Name = "Graphiste web", CommuneId = "marcory", MonthlyPay = 200000, StartHour = 9, EndHour = 17, Required = Education.Bts, Field = StudyField.Digital },
+            new Job { Id = "mobile", Name = "Développement d'applications", CommuneId = "cocody", MonthlyPay = 310000, StartHour = 9, EndHour = 18, Required = Education.Licence, Field = StudyField.Digital },
+            new Job { Id = "jeux_video", Name = "Création de jeux vidéo", CommuneId = "cocody", MonthlyPay = 480000, StartHour = 10, EndHour = 19, Required = Education.Master, Field = StudyField.Digital },
+            new Job { Id = "studio", Name = "Direction de studio", CommuneId = "cocody", MonthlyPay = 700000, StartHour = 10, EndHour = 19, Required = Education.Doctorat, Field = StudyField.Digital },
+
             new Job { Id = "juriste", Name = "Assistance juridique", CommuneId = "plateau", MonthlyPay = 200000, StartHour = 8, EndHour = 17, Required = Education.Bts, Field = StudyField.Law },
             new Job { Id = "clerc", Name = "Étude de notaire", CommuneId = "plateau", MonthlyPay = 290000, StartHour = 8, EndHour = 17, Required = Education.Licence, Field = StudyField.Law },
             new Job { Id = "avocat", Name = "Avocat au barreau", CommuneId = "plateau", MonthlyPay = 480000, StartHour = 9, EndHour = 18, Required = Education.Master, Field = StudyField.Law },
@@ -160,6 +175,24 @@ namespace SimsBabi.Core
             foreach (Job job in All)
                 if (job.Field == field && job.Required == level) return job;
             return null;
+        }
+
+        /// <summary>Combien de métiers ce diplôme ouvre, dans cette filière.</summary>
+        public static int CountFor(StudyField field, Education level)
+        {
+            int count = 0;
+            foreach (Job job in All)
+                if (job.Field == field && job.Required == level) count++;
+            return count;
+        }
+
+        /// <summary>Combien de métiers cette filière ouvre en tout.</summary>
+        public static int CountFor(StudyField field)
+        {
+            int count = 0;
+            foreach (Job job in All)
+                if (job.Field == field) count++;
+            return count;
         }
 
         public static Job Find(string id)

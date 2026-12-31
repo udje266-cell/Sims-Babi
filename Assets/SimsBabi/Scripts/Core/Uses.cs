@@ -114,6 +114,9 @@ namespace SimsBabi.Core
             return new[] { new FurnitureUse { Label = Verbs.TryGetValue(definition.ActionLabel, out string verb) ? verb : definition.ActionLabel, Doing = definition.ActionLabel } };
         }
 
+        /// <summary>Un canapé, un fauteuil ou une chaise : on peut s'y installer devant la télé.</summary>
+        public static bool IsSeat(FurnitureDefinition definition) => definition.Pose == UsePose.Sit && Known.TryGetValue("siege", out FurnitureUse[] seat) && ReferenceEquals(Of(definition), seat);
+
         /// <summary>Le choix de ce rang, ou le premier s'il n'existe pas.</summary>
         public static FurnitureUse At(FurnitureDefinition definition, int rank)
         {

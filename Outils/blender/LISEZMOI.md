@@ -16,6 +16,7 @@ python3 Outils/lointains.py                              # versions allégées, 
 - `meubles.py` refait les meubles les plus vus (`python Outils/blender/meubles.py [nom ...]`, quelques secondes) : une matière unie par couleur, sans texture, pour que `Dye` les recolore ; boîte de l'ancien modèle conservée (`SIZES`).
 - `meubles_suite.py` refait de même les 186 autres meubles du catalogue ; leurs anciennes boîtes sont dans `meubles_tailles.json`. `-v` montre les pièces les plus lourdes.
 - `bebe.py` fait le bébé, réveillé et endormi, et son couffin. Le jeu recolore « peau » et « pastel ».
+- `ecrans.py` refait les écrans éteints des télés et des ordinateurs (`eteint_*`) : à relancer dès que l'un d'eux change. `cuisine.py` contient les ustensiles, fabriqués par `construire.py`.
 - `meubles_luxe.py` et `meubles_boutique.py`, lancés sans nom, écrasent ces modèles : relancer ensuite `meubles.py` et `meubles_suite.py`.
 
 Voitures et deux-roues ont leur propre atelier (voir `Docs/VEHICULES.md`) :

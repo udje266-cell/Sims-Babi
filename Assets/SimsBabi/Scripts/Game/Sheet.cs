@@ -299,7 +299,7 @@ namespace SimsBabi.Game
                 if (isMine) current = entries.Count;
                 Degree next = Degree.After(level);
                 string line = isMine ? $"{world.Study.Name} : cours {world.LessonsDone} sur {world.Study.Lessons}"
-                    : level > Education.Bac ? $"{Degree.Of(level).Name} obtenu" : "4 diplômes, 4 métiers";
+                    : level > Education.Bac ? $"{Degree.Of(level).Name} obtenu" : $"4 diplômes, {Job.CountFor(field)} métiers";
                 entries.Add(new Entry
                 {
                     Picture = field.Picture, Title = field.Name, Line = line, IsMine = isMine,
@@ -338,6 +338,13 @@ namespace SimsBabi.Game
             }
         }
 
+        /// <summary>Le premier métier que ce diplôme ouvre, et combien d'autres.</summary>
+        static string NamesFor(StudyField field, Education level)
+        {
+            int others = Job.CountFor(field, level) - 1;
+            return Job.For(field, level).Name + (others > 0 ? $", +{others}" : "");
+        }
+
         void ShowField(Transform detail, float width, StudyField field, Degree next, bool isStudying)
         {
             Ui.Label(detail, new Rect(28f, 16f, width - 56f, 52f), field.Name, 38);
@@ -350,7 +357,7 @@ namespace SimsBabi.Game
                 Ui.Icon(row.transform, new Rect(18f, 33f, 40f, 40f), isDone ? "ok" : isNext ? "etudes" : "cadenas", isDone ? Ui.Gain : isNext ? Ui.GoldEdge : Ui.Muted);
                 Color tint = isDone || isNext ? Color.white : Ui.Muted;
                 Ui.Label(row.transform, new Rect(76f, 8f, width - 330f, 46f), degree.Name, 30, tint);
-                Ui.Label(row.transform, new Rect(76f, 54f, width - (width < 580f ? 190f : 300f), 42f), Job.For(field, degree.Level).Name, Ui.Small, Ui.Muted);
+                Ui.Label(row.transform, new Rect(76f, 54f, width - (width < 580f ? 190f : 300f), 42f), NamesFor(field, degree.Level), Ui.Small, Ui.Muted);
                 Ui.Label(row.transform, new Rect(width - 260f, 8f, 202f, 46f), isDone ? "Obtenu" : Ui.Money(degree.Price), Ui.Small, isDone ? Ui.Gain : tint, TextAnchor.MiddleRight);
                 Ui.Label(row.transform, new Rect(width - 260f, 54f, 202f, 42f), width < 580f ? $"+{degree.Bonus} %" : degree.Bonus == 100 ? "Salaire doublé" : $"Salaire +{degree.Bonus} %", Ui.Small, Ui.Gain, TextAnchor.MiddleRight);
             }

@@ -122,7 +122,11 @@ namespace SimsBabi.Server
                     garage.Lend(action.Value == 1);
                     if (player.OwnCar != null) ShowCar(player.OwnCar);
                     return true;
-                case ActionKind.TakeCar: TakeCar(player); return true;
+                case ActionKind.TakeCar:
+                    // De chez lui : il sort, et sa voiture l'attend devant la porte.
+                    if (player.Instance == null && player.Host == null && garage.Car != null) GoOut(player);
+                    TakeCar(player);
+                    return true;
                 case ActionKind.StoreCar:
                     if (player.OwnCar != null) PutAway(player.OwnCar, $"{player.Account.Name} a repris sa voiture.");
                     return true;

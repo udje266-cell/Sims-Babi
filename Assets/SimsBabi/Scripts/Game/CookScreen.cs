@@ -11,7 +11,9 @@ namespace SimsBabi.Game
     /// </summary>
     public sealed class CookScreen
     {
-        const float Width = 1120f, Height = 690f, Pad = 20f, CardWidth = (Width - 4f * Pad) / 3f, CardHeight = 196f, Track = Width - 240f;
+        const float Width = 1120f, Height = 690f, Pad = 20f, CardWidth = (Width - 4f * Pad) / 3f, CardHeight = 196f, Track = 740f;
+        /// <summary>Pendant les gestes, une bande basse : on voit son personnage cuisiner au-dessus.</summary>
+        const float StepHeight = 252f;
         /// <summary>Demi-largeur du vert, en part de la barre : elle grandit avec le niveau et rétrécit avec la recette.</summary>
         const float Zone = 0.1f, ZonePerLevel = 0.009f, ZonePerRecipe = 0.007f, Smallest = 0.05f;
         const float Speed = 0.6f, SpeedPerRecipe = 0.05f, SpeedPerStep = 0.07f, Pause = 0.8f;
@@ -27,6 +29,12 @@ namespace SimsBabi.Game
         string drawn = "";
 
         public bool IsOpen => panel.gameObject.activeSelf;
+
+        /// <summary>Le geste à montrer sur le personnage ; None quand on ne joue pas de recette.</summary>
+        public Habit Gesture => IsOpen && recipe != null && step < recipe.Steps.Length ? CookTools.Of(recipe.Steps[step]) : Habit.None;
+
+        /// <summary>Une recette commence : la vue rejoint le personnage.</summary>
+        public System.Action OnBegin;
 
         public CookScreen(Transform parent, OnlineClient client)
         {
@@ -76,7 +84,7 @@ namespace SimsBabi.Game
                 return;
             }
             time += Time.deltaTime * (Speed + SpeedPerRecipe * recipe.Level + SpeedPerStep * step);
-            needle.anchoredPosition = new Vector2(120f + Track * Needle - 7f, needle.anchoredPosition.y);
+            needle.anchoredPosition = new Vector2(TrackLeft + Track * Needle - 7f, needle.anchoredPosition.y);
         }
 
         /// <summary>Le repère, de 0 à 1 et retour.</summary>
@@ -94,8 +102,11 @@ namespace SimsBabi.Game
             Ui.Button(panel, new Rect(Width - 220f, 0f, 200f, 92f), "Fermer", Color.clear, Close, Ui.Body, "fermer");
         }
 
+        const float TrackLeft = 30f, TrackTop = 100f;
+
         void DrawRecipes()
         {
+            panel.sizeDelta = new Vector2(Width, Height);
             drawn = State;
             int level = world.Skills.Level(Skill.Cooking);
             DrawHeader("Je cuisine", $"Niveau {level}, {world.Provisions} provision{(world.Provisions > 1 ? "s" : "")}");
@@ -110,7 +121,7 @@ namespace SimsBabi.Game
                 Ui.Label(card.transform, new Rect(142f, 90f, CardWidth - 152f, 36f), $"Faim +{dish.Hunger:0}", Ui.Small, Ui.Gain);
                 string need = isLocked ? $"Niveau {dish.Level} demandé" : $"{dish.Provisions} provision{(dish.Provisions > 1 ? "s" : "")}";
                 Ui.Label(card.transform, new Rect(20f, 142f, CardWidth - 40f, 40f), need, Ui.Small, isLocked || dish.Provisions > world.Provisions ? Ui.Warning : Ui.Muted);
-                if (!isLocked) Ui.MakeClickable(card, () => client.Do(ActionKind.StartCooking, dish.Id));
+                if (!isLocked) Ui.MakeClickable(card, () => client.Do(ActionKind.StartCooking, dish.Id, stove));
             }
             Ui.Label(panel, new Rect(Pad + 6f, 566f, 620f, 92f), "Plus tes gestes sont justes, plus le plat est bon. Tes invités mangent aussi.", Ui.Small, Ui.Muted);
             Ui.Button(panel, new Rect(Width - Pad - 400f, 566f, 400f, Ui.Touch), "Cuisiner sans jouer", Ui.Card, () =>
@@ -125,6 +136,7 @@ namespace SimsBabi.Game
             recipe = dish;
             step = total = 0;
             wait = 0f;
+            OnBegin?.Invoke();
             DrawStep();
         }
 
@@ -133,15 +145,18 @@ namespace SimsBabi.Game
             time = 0f;
             float half = Half;
             center = Random.Range(0.3f, 1f - half);
-            DrawHeader(recipe.Name, $"Geste {step + 1} sur {recipe.Steps.Length}");
-            Ui.Picture(panel, new Rect(Width / 2f - 90f, 108f, 180f, 180f), $"plat_{(recipe.Id == "poisson" ? "garba" : recipe.Id)}");
-            Ui.Label(panel, new Rect(Pad, 296f, Width - 2f * Pad, 56f), recipe.Steps[step], 38, null, TextAnchor.MiddleCenter);
-            Ui.Box(panel, new Rect(120f, 382f, Track, 56f), Ui.Card);
-            Ui.Box(panel, new Rect(120f + Track * (center - half), 382f, 2f * half * Track, 56f), Ui.Accent);
-            Ui.Box(panel, new Rect(120f + Track * center - 14f, 382f, 28f, 56f), Color.Lerp(Ui.Accent, Color.white, 0.55f));
-            needle = Ui.Box(panel, new Rect(113f, 366f, 14f, 88f), Color.white).rectTransform;
-            verdict = Ui.Label(panel, new Rect(Pad, 468f, Width - 2f * Pad, 48f), "Touche quand le trait passe dans le vert", Ui.Body, Ui.Muted, TextAnchor.MiddleCenter);
-            Ui.Button(panel, new Rect(Width / 2f - 210f, 540f, 420f, 118f), "Maintenant !", Ui.Accent, Stop, Ui.Heading);
+            Ui.Clear(panel);
+            panel.sizeDelta = new Vector2(Width, StepHeight);
+            Ui.Picture(panel, new Rect(18f, 10f, 78f, 78f), $"plat_{(recipe.Id == "poisson" ? "garba" : recipe.Id)}");
+            Ui.Label(panel, new Rect(110f, 8f, 660f, 46f), recipe.Steps[step], Ui.Heading);
+            Ui.Label(panel, new Rect(110f, 52f, 660f, 36f), $"{recipe.Name}, geste {step + 1} sur {recipe.Steps.Length}", Ui.Small, Ui.Muted);
+            Ui.Box(panel, new Rect(TrackLeft, TrackTop, Track, 56f), Ui.Card);
+            Ui.Box(panel, new Rect(TrackLeft + Track * (center - half), TrackTop, 2f * half * Track, 56f), Ui.Accent);
+            Ui.Box(panel, new Rect(TrackLeft + Track * center - 14f, TrackTop, 28f, 56f), Color.Lerp(Ui.Accent, Color.white, 0.55f));
+            needle = Ui.Box(panel, new Rect(TrackLeft - 7f, TrackTop - 10f, 14f, 76f), Color.white).rectTransform;
+            verdict = Ui.Label(panel, new Rect(TrackLeft, 184f, Track, 48f), "Touche quand le trait passe dans le vert", Ui.Body, Ui.Muted, TextAnchor.MiddleCenter);
+            Ui.Button(panel, new Rect(Width - 310f, 96f, 290f, 136f), "Maintenant !", Ui.Accent, Stop, Ui.Heading);
+            Ui.Button(panel, new Rect(Width - 210f, 8f, 190f, 76f), "Fermer", Color.clear, Close, Ui.Body, "fermer");
         }
 
         void Stop()

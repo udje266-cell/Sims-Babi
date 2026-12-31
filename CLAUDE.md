@@ -126,6 +126,13 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - Joystick en bas à gauche, dans la rue : à moitié on marche, à fond on court (`Joystick.cs`, `Serveur/GameServer.cs`). Courir pour le plaisir ne fatigue pas. Toucher le sol marche toujours. Chez soi, on touche seulement (proposé).
   - La carte s'ouvre sur toute la ville, comme dans GTA. Grossir, ou toucher une commune, montre ses rues ; on peut y choisir un lieu même sans y être (`GpsMap.cs`).
   - On parle à tout le monde dans la rue : ceux qui marchent, et ceux qui sont debout ou assis (`Citizens.cs`).
+- Retours du 31 décembre 2026, au soir, tous demandés par le créateur :
+  - Au travail, le bouton d'arrêt propose « Rentrer maintenant ». Proposé : on est payé pour les heures faites ; sous la moitié de la journée, elle ne compte pas pour l'augmentation.
+  - « Sortir » de chez soi propose « À pied » ou « Avec ma voiture ».
+  - Informatique : deux filières de plus, « Réseaux et cybersécurité » et « Création numérique », et treize métiers, du cybercafé à la direction d'un studio. Salaires proposés, dans `Core/Careers.cs`.
+  - Télé : on s'assoit dans le meilleur siège devant elle. Ordinateur : on s'assoit sur sa chaise. Les deux s'allument et s'éteignent (`Outils/blender/ecrans.py` refait les écrans éteints dès qu'une télé ou un ordinateur change).
+  - Cuisine : un geste et ses ustensiles pour chaque étape (`CookTools.cs`, `Outils/blender/cuisine.py`), et le personnage reste visible pendant le mini-jeu. Les mains n'ont pas d'os dans les doigts : elles ne se referment pas.
+  - Création du personnage : il tourne au doigt ou avec deux boutons, et se voit en entier sur tous les formats d'écran.
 - Traverser les objets (signalé par le créateur le 30 décembre 2026) : personne ne passe à travers un mur, un tronc, un banc, une cabine ou une voiture garée, et deux personnes qui se croisent s'écartent. Un objet que l'on traverse sous un toit (`Open` dans `StreetModels.cs`) déclare ses parties pleines dans `Parts`. Tests : `WalkTests.cs`. L'écart entre personnes n'est que d'affichage (`SideSteps.cs`).
 - Mourir (décidé le 27 décembre 2026) : on ne meurt que de faim. Il n'y a pas de besoin « soif » : boire va avec la faim. La vieillesse est mise de côté pour le moment.
   - Le même personnage se réveille à l'hôpital, avec une facture de 250 000 F. Il garde tout le reste.

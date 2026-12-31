@@ -14,6 +14,9 @@ namespace SimsBabi.Core
             public int x, y, level, rotation;
             public bool included, broken;
 
+            /// <summary>Écran allumé.</summary>
+            public bool on;
+
             /// <summary>Couleur choisie (Furniture.Shade).</summary>
             public int shade;
             public Cell At() => new Cell(x, y, level);

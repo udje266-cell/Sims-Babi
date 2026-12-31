@@ -343,7 +343,8 @@ namespace SimsBabi.Game
             ShowFace(false);
             PremiumLight.Use(true);
             PremiumLight.Set(sun, gameCamera, 10f);
-            creation = new CreationScreen(screens, ShowLook, ShowFace, (playerName, look, persona, traits) =>
+            previewZoom = 1f;
+            creation = new CreationScreen(screens, ShowLook, ShowFace, TurnPreview, (playerName, look, persona, traits) =>
             {
                 EndCreation();
                 Connect("", playerName, look, persona.Id);
@@ -389,11 +390,44 @@ namespace SimsBabi.Game
         /// <summary>Cadre le visage ou le corps entier, à gauche du panneau de création.</summary>
         void ShowFace(bool isFace)
         {
+            // Le visage se règle de face.
+            if (isFace != isFaceShown)
+            {
+                previewZoom = 1f;
+                previewStage.transform.localRotation = Quaternion.Euler(0f, 195f, 0f);
+            }
             isFaceShown = isFace;
             Vector3 place = previewStage.transform.localPosition;
             // Le milieu du visage est à 91 % de la taille ; la caméra vise 1,20 m au-dessus du point donné.
-            if (isFace) cameraRig.LookAt(place + new Vector3(0.29f, previewHeight * 0.0091f - 1.2f, 0f), 6f, 3f, 1.1f);
-            else cameraRig.LookAt(place + new Vector3(1.1f, -0.22f, 0f), 6f, 7f, 4.1f);
+            float away = (isFace ? 1.15f : 4.7f) / previewZoom;
+            // Le milieu de la place libre, à gauche du panneau : le même décalage à l'écran quelle que soit sa largeur.
+            float aside = CreationScreen.PanelRoom / Ui.Height * away * Mathf.Tan(gameCamera.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            Vector3 right = Quaternion.Euler(0f, PreviewYaw, 0f) * Vector3.right * aside;
+            previewWidth = Ui.Width;
+            // De près, on remonte vers le visage au lieu de couper la tête.
+            float rise = isFace ? previewHeight * 0.0091f - 1.2f : Mathf.Lerp(-0.12f, previewHeight * 0.008f - 1.2f, previewZoom - 1f);
+            cameraRig.LookAt(place + right + Vector3.up * rise, PreviewYaw, isFace ? 3f : 7f, away);
+        }
+
+        const float PreviewYaw = 6f, PreviewDegrees = 400f, MostPreviewZoom = 2f;
+        float previewZoom = 1f, previewWidth;
+
+        /// <summary>Un doigt qui glisse à côté du panneau fait tourner le personnage ; deux doigts l'approchent.</summary>
+        void TurnPreview()
+        {
+            if (preview == null || previewStage == null) return;
+            gestures.Tick();
+            if (gestures.Dragging) TurnPreview(-gestures.Drag.x / Screen.height * PreviewDegrees);
+            float zoom = Mathf.Clamp(previewZoom * gestures.Pinch, 1f, MostPreviewZoom);
+            // Un téléphone qui se déplie change la place libre.
+            if (zoom == previewZoom && previewWidth == Ui.Width) return;
+            previewZoom = zoom;
+            ShowFace(isFaceShown);
+        }
+
+        void TurnPreview(float degrees)
+        {
+            if (previewStage != null) previewStage.transform.localRotation = Quaternion.Euler(0f, degrees, 0f) * previewStage.transform.localRotation;
         }
 
         /// <param name="waiting">Ce que l'on lit en attendant le serveur ; null pour les mots habituels.</param>
@@ -550,6 +584,7 @@ namespace SimsBabi.Game
                 return true;
             };
             home.SelfTapped = () => homeHud.OpenSelf(home.LastTouch);
+            homeHud.OnCook = () => home.FindMe();
             homeHud.OnGesture = gesture => home.Perform(home.Me, gesture);
             hospital = new HospitalScreen(messages, client);
             birth = new BirthScreen(messages, client);
@@ -692,7 +727,11 @@ namespace SimsBabi.Game
                 stage.Street.Tick(gameCamera.transform.position, cameraRig.Target);
                 sounds.TickMenu();
                 if (menu != null) TickMenu();
-                else preview.Tick(Time.deltaTime);
+                else
+                {
+                    TurnPreview();
+                    preview.Tick(Time.deltaTime);
+                }
                 return;
             }
 
@@ -796,6 +835,7 @@ namespace SimsBabi.Game
                 return;
             }
             homeHud.Tick(clock);
+            home.Cook(homeHud.CookGesture);
             home.Tick(gestures);
             heads.Tick(home.Build.Active || homeHud.IsChoosing ? null : home, gameCamera, client.Now);
         }

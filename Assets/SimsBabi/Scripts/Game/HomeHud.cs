@@ -62,6 +62,10 @@ namespace SimsBabi.Game
         readonly TogetherPanel together;
         readonly VoicePill voicePill;
         readonly CookScreen cooking;
+
+        /// <summary>Une recette commence.</summary>
+        public Action OnCook;
+        public Habit CookGesture => cooking.Gesture;
         readonly RepairScreen repair;
         readonly GardenScreen garden;
         readonly Text visitors;
@@ -102,7 +106,7 @@ namespace SimsBabi.Game
             {
                 CloseAll();
                 Social.Toggle();
-            }, ShowCharacter, () => client.Do(ActionKind.CancelOrders));
+            }, ShowCharacter, Stop);
             // Au-dessus de l'occupation, de la vessie et de l'émotion ; la première sortie de la liste est un garba.
             hunger = new HungerPill(live, Vector2.zero, new Vector2(Ui.Margin, life.FreeRow), sheet.ShowActivities);
             purse = new Purse(live, sheet.ShowBudget);
@@ -117,7 +121,7 @@ namespace SimsBabi.Game
             Ui.DockButton(dock, 3, "Meubler", "meuble", () => builder.SetActive(true));
             Ui.DockButton(dock, 4, "Sac", "courses", () => { closet.Close(); character.Close(); dream.Close(); neighbour.Close(); household.Close(); bag.Toggle(); });
             if (!isNarrow) Ui.DockButton(dock, 5, "Tenue", "garderobe", OpenCloset);
-            Ui.DockButton(dock, isNarrow ? 5 : 6, "Rue", "carte", () => client.Do(ActionKind.GoOut));
+            Ui.DockButton(dock, isNarrow ? 5 : 6, "Rue", "carte", GoOut);
 
             door = new DoorPanel(live, client, new Vector2(Ui.Margin, LifeCard.Height + 30f), () => ShowHousehold(null), openAccount, openSettings);
             Social = new SocialScreen(live, client, shapes, null, door.Open);
@@ -161,7 +165,7 @@ namespace SimsBabi.Game
 
             bag = new BagPanel(live, client, isNarrow ? OpenCloset : (Action)null);
             closet = new ClosetPanel(live, client, shapes);
-            cooking = new CookScreen(live, client);
+            cooking = new CookScreen(live, client) { OnBegin = () => OnCook?.Invoke() };
             repair = new RepairScreen(live, client);
             garden = new GardenScreen(live, client);
             character = new CharacterPanel(live, client);
@@ -209,6 +213,37 @@ namespace SimsBabi.Game
                 builder.SelectFurniture(item);
             }, () => ShowPage(true, null, EditTool.Floor));
             ShowPage(false);
+        }
+
+        /// <summary>Avec une voiture, il choisit : à pied, ou au volant, garée devant la porte.</summary>
+        void GoOut()
+        {
+            Garage garage = world.Garage;
+            if (garage.Car == null)
+            {
+                client.Do(ActionKind.GoOut);
+                return;
+            }
+            choices.Open("Sortir", new List<ChoiceMenu.Choice>
+            {
+                new ChoiceMenu.Choice { Label = "À pied", Icon = "sortie", Do = () => client.Do(ActionKind.GoOut) },
+                new ChoiceMenu.Choice { Label = garage.Car.IsMoto ? "Avec ma moto" : "Avec ma voiture", Icon = garage.Car.IsMoto ? "moto" : "voiture", Do = () => client.Do(ActionKind.TakeCar) }
+            }, new Vector2(Screen.width, 300f * Screen.height / Ui.Height));
+        }
+
+        /// <summary>Arrête ce qu'il fait ; au travail, demande d'abord, car la journée sera payée en partie.</summary>
+        void Stop()
+        {
+            if (!world.IsAtWork)
+            {
+                client.Do(ActionKind.CancelOrders);
+                return;
+            }
+            choices.Open("Payé pour les heures faites", new List<ChoiceMenu.Choice>
+            {
+                new ChoiceMenu.Choice { Label = "Rentrer maintenant", Icon = "maison", Do = () => client.Do(ActionKind.EndWorkDay) },
+                new ChoiceMenu.Choice { Label = "Finir la journée", Icon = "travail", Do = () => { } }
+            }, new Vector2(0f, 300f * Screen.height / Ui.Height));
         }
 
         const float ShadeStep = 78f, ShadeSize = 66f, ShadesWidth = ShadeColumns * ShadeStep + 22f;
@@ -371,6 +406,12 @@ namespace SimsBabi.Game
                     Label = uses[i].Label, Icon = uses[i].Icon, Problem = problem, Do = () => client.Do(ActionKind.UseFurniture, rank, Protocol.Encode(item.Origin))
                 });
             }
+            if (item.HasSwitch)
+                list.Add(new ChoiceMenu.Choice
+                {
+                    Label = item.IsOn ? "Éteindre" : "Allumer", Icon = item.IsOn ? "lune" : "tele", Problem = item.IsOn || house.HasPower ? null : "Pas de courant",
+                    Do = () => client.Do(ActionKind.SwitchScreen, item.IsOn ? "" : "1", Protocol.Encode(item.Origin))
+                });
             return list;
         }
 

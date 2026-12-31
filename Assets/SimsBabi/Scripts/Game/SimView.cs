@@ -161,6 +161,20 @@ namespace SimsBabi.Game
             }
         }
 
+        /// <summary>Où s'asseoir devant un ordinateur, pour avoir le dos contre le dossier de sa chaise et non derrière.</summary>
+        public static float DeskSeat(string id)
+        {
+            switch (id)
+            {
+                case "laptop":
+                case "laptop_pro":
+                case "gamer_laptop": return 0f;
+                case "gamer_set": return -0.16f;
+                case "pro_desk": return -0.27f;
+                default: return -0.08f;
+            }
+        }
+
         /// <summary>Où il en est avec un meuble : il s'en approche, s'assoit, s'allonge, s'en sert, puis se relève.</summary>
         enum Stage { Free, Going, Down, Lay, In, Raise, Up }
 
@@ -306,17 +320,13 @@ namespace SimsBabi.Game
                 case "laptop":
                 case "laptop_pro":
                 case "gamer_laptop":
-                    clip = "Sit";
-                    position = onItem + itemRotation * new Vector3(0f, SitDrop, -0.22f);
-                    rotation = itemRotation;
-                    break;
                 case "desk":
                 case "pro_desk":
                 case "all_in_one":
                 case "creator_set":
                 case "gamer_set":
                     clip = "Sit";
-                    position = onItem + itemRotation * new Vector3(0f, SitDrop, -0.3f);
+                    position = onItem + itemRotation * new Vector3(0f, SitDrop, DeskSeat(item.Definition.Id));
                     rotation = itemRotation;
                     break;
                 case "shower":
@@ -362,7 +372,8 @@ namespace SimsBabi.Game
                 else if (isLying) place += rotation * Vector3.up * (AdultHeight - shape.Height * 0.01f);
             }
             act = HomeAct.Of(way = Sim.Current.Way);
-            if (act.Clip != null) placeClip = act.Clip;
+            // Devant la télé, il est debout ou installé dans un siège.
+            if (act.Clip != null && Sim.Current.Seat == null) placeClip = act.Clip;
             else if (clip == "Sit") placeClip = "SitIdle";
             if (act.Clip == "Swim") place.y = floor - 1.02f;
 
@@ -412,10 +423,11 @@ namespace SimsBabi.Game
             {
                 isKnown = false;
                 stage = Stage.Free;
+                if (tools != null) tools.Show(Habit.None, null);
                 return;
             }
 
-            Furniture wanted = Sim.State == SimState.Using ? Sim.Current?.Furniture : null;
+            Furniture wanted = Sim.State == SimState.Using ? Sim.Current?.On : null;
             // On arrive dans la maison, ou il a changé d'étage : il est déjà en place.
             bool isSudden = !isKnown || (at - transform.localPosition).magnitude > Far;
             isKnown = true;
@@ -498,8 +510,21 @@ namespace SimsBabi.Game
             player.Restart("SitUp", UpRate);
         }
 
+        CookTools tools;
+
+        /// <summary>Le geste de la recette que joue le joueur ; None quand le personnage cuisine tout seul.</summary>
+        public Habit Recipe { private get; set; }
+
+        /// <summary>Les ustensiles du geste en cours.</summary>
+        void Show(Habit habit)
+        {
+            if (tools == null) tools = CookTools.Add(player.Body, transform, shapes);
+            tools.Show(habit, item);
+        }
+
         void Leave()
         {
+            if (tools != null) tools.Show(Habit.None, null);
             player.Do(Habit.None);
             if (act.Last != null) Sounds.Play(act.Last, 0.6f);
             if (hasEdge) Enter(Stage.Raise);
@@ -524,7 +549,9 @@ namespace SimsBabi.Game
             at = Vector3.Lerp(at, there, 1f - Mathf.Exp(-9f * Time.deltaTime));
             Turn(toward, 6f);
             player.Play(placeClip, placeSpeed);
-            player.Do(act.Habit);
+            Habit habit = act.Habit == Habit.Cook ? CookTools.Now(Recipe, Time.time) : act.Habit;
+            player.Do(habit);
+            if (act.Habit == Habit.Cook) Show(habit);
             if (act.Sound != null) Sounds.Hear(act.Sound, act.Volume);
             if (act.IsHumming) Sounds.Murmur(look, 0.8f);
             if (Time.time < nextNow) return;

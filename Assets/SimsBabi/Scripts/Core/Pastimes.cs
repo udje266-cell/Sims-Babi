@@ -45,7 +45,8 @@ namespace SimsBabi.Core
             return world.WhyCannotUse(FurnitureCatalog.Get("stove"))?.TrimEnd('.');
         }
 
-        public bool StartCooking(Recipe recipe)
+        /// <param name="stove">La cuisinière touchée, ou null.</param>
+        public bool StartCooking(Recipe recipe, Furniture stove = null)
         {
             // Un double toucher ne prend pas les provisions deux fois.
             if (Cooking != null) return false;
@@ -57,6 +58,7 @@ namespace SimsBabi.Core
             }
             world.TakeIngredients(recipe.Provisions);
             Cooking = recipe;
+            world.Player.StartRecipe(world.StoveFor(stove));
             return true;
         }
 
@@ -66,6 +68,7 @@ namespace SimsBabi.Core
             Recipe recipe = Cooking;
             Cooking = null;
             if (recipe == null) return;
+            world.Player.EndRecipe();
             float quality = WorstMeal + (1f - WorstMeal) * score / 100f;
             foreach (SimAgent sim in world.Sims)
             {

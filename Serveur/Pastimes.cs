@@ -20,7 +20,7 @@ namespace SimsBabi.Server
             {
                 case ActionKind.StartCooking:
                     Recipe recipe = Recipe.Find(action.Text);
-                    if (recipe == null || !IsAtHome(player) || !pastimes.StartCooking(recipe)) return true;
+                    if (recipe == null || !IsAtHome(player) || !pastimes.StartCooking(recipe, player.Account.World.FurnitureAt(Protocol.DecodeCell(action.Value)))) return true;
                     ShowPastime(player, PastimeKind.Cooking, recipe.Id, Now);
                     return true;
                 case ActionKind.FinishCooking:

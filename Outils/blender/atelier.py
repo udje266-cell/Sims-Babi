@@ -311,7 +311,8 @@ class Model:
         # Les faces posées au sol ne se voient jamais.
         bm = bmesh.new()
         bm.from_mesh(body.data)
-        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.z < -.9 and max(v.co.z for v in f.verts) < .02], context='FACES')
+        if self.dirt:  # Sans salissure, l'objet se tient à la main : tout se voit.
+            bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.z < -.9 and max(v.co.z for v in f.verts) < .02], context='FACES')
         bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
         bm.to_mesh(body.data)
         bm.free()

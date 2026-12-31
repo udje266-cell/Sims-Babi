@@ -124,7 +124,7 @@ namespace SimsBabi.Game
             if (isBusy)
             {
                 activity.text = player.QueuedCount > 0 ? $"{player.ActivityLabel} (+{player.QueuedCount})" : player.ActivityLabel;
-                Show(cancel, player.State != SimState.Away);
+                Show(cancel, player.State != SimState.Away || player.Current?.Kind == OrderKind.Work);
             }
             Show(bladder, player.Needs[NeedType.Bladder] < Urgent);
 

@@ -45,7 +45,8 @@ namespace SimsBabi.Server
         {
             if (!wantsIt)
             {
-                LeavePost(player, "Tu quittes ton poste. Ton salaire tombera quand même.");
+                if (player.HasPost) player.StoppedWorkDay = player.Account.World.Clock.Day;
+                LeavePost(player, "Tu quittes ton poste. Si tu rentres chez toi maintenant, ta journée est payée pour les heures faites.");
                 return;
             }
             if (player.HasPost || !IsAt(player, PlaceUse.Post)) return;
@@ -58,6 +59,7 @@ namespace SimsBabi.Server
             }
             if (player.IsWorking) SetWorking(player, false);
             player.HasPost = true;
+            player.StoppedWorkDay = -1;
             player.Task = NextTask(player);
             ShowToAll(player);
             SendShift(player);

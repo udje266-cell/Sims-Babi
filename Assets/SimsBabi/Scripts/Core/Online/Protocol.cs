@@ -144,6 +144,8 @@ namespace SimsBabi.Core.Online
         StayWithFamily,
         /// <summary>Passer de la maison à la rue de sa commune, et retour.</summary>
         GoOut, GoHome,
+        /// <summary>Rentrer du travail avant l'heure : payé pour les heures faites.</summary>
+        EndWorkDay,
         /// <summary>Text = souhait à remplacer par un autre.</summary>
         DropWish,
         /// <summary>Number = chaise (rang dans StreetMap.Seats).</summary>
@@ -280,6 +282,8 @@ namespace SimsBabi.Core.Online
         BuyDesk, SetDesk, ServeCustomer, RefuseCustomer,
         /// <summary>Cuisiner soi-même : Text = recette, puis Number = la note du mini-jeu, de 0 à 100.</summary>
         StartCooking, FinishCooking,
+        /// <summary>Value = télé ou ordinateur, Text = « 1 » pour l'allumer, sinon l'éteindre.</summary>
+        SwitchScreen,
         /// <summary>Pêcher au bord de l'eau : acheter la canne, lancer, rendre la note, puis Number = 1 pour vendre la prise, 0 pour la garder.</summary>
         BuyRod, CastLine, ReelIn, TakeCatch,
         /// <summary>Panne d'un appareil : l'ouvrir (Number = sa case), rendre la note, ou payer le technicien (Number = sa case).</summary>
@@ -937,7 +941,7 @@ namespace SimsBabi.Core.Online
         {
             Add(data.communeId).Add((byte)data.housing).Add((byte)data.homeParts).Add(data.furniture.Count);
             foreach (SaveData.Item item in data.furniture)
-                Add(item.id).Add(Protocol.Encode(new Cell(item.x, item.y, item.level), Protocol.TurnAndShade(item.rotation, item.shade))).Add((byte)((item.included ? 1 : 0) | (item.broken ? 2 : 0)));
+                Add(item.id).Add(Protocol.Encode(new Cell(item.x, item.y, item.level), Protocol.TurnAndShade(item.rotation, item.shade))).Add((byte)((item.included ? 1 : 0) | (item.broken ? 2 : 0) | (item.on ? 4 : 0)));
             Add(data.walls.Count);
             foreach (SaveData.Wall wall in data.walls)
                 Add(Protocol.Encode(new Cell(wall.x, wall.y, wall.level), wall.vertical ? 1 : 0)).Add((byte)(wall.kind | wall.style << 2)).Add((byte)wall.paintA).Add((byte)wall.paintB);
@@ -1038,7 +1042,7 @@ namespace SimsBabi.Core.Online
         {
             Add(pose.Name).Add((byte)(pose.IsGuest ? 1 : 0)).Add((byte)(Household.CodeOf(pose.Housemate) & 255)).Add(pose.Child).Add(pose.Id);
             if (pose.Id.Length > 0) Add(pose.Look);
-            return Add((byte)pose.State).Add((byte)(pose.Level + 1)).Add((byte)(pose.NextLevel + 1)).Add(pose.Activity).Add(pose.Furniture).Add((byte)pose.Use).Add(pose.Since).Add(pose.Until).Add((byte)(pose.Other + 1))
+            return Add((byte)pose.State).Add((byte)(pose.Level + 1)).Add((byte)(pose.NextLevel + 1)).Add(pose.Activity).Add(pose.Furniture).Add(pose.Seat).Add((byte)pose.Use).Add(pose.Since).Add(pose.Until).Add((byte)(pose.Other + 1))
                 .Add((byte)pose.Queued).Add(Protocol.Encode(pose.Facing)).Add(pose.Walk);
         }
 
@@ -1339,7 +1343,7 @@ namespace SimsBabi.Core.Online
                 Cell cell = Protocol.DecodeCell(place);
                 data.furniture.Add(new SaveData.Item
                 {
-                    id = id, x = cell.X, y = cell.Y, level = cell.Level, rotation = Protocol.DecodeExtra(place) % 4, shade = Protocol.DecodeExtra(place) / 4, included = (state & 1) != 0, broken = (state & 2) != 0
+                    id = id, x = cell.X, y = cell.Y, level = cell.Level, rotation = Protocol.DecodeExtra(place) % 4, shade = Protocol.DecodeExtra(place) / 4, included = (state & 1) != 0, broken = (state & 2) != 0, on = (state & 4) != 0
                 });
             }
             for (int count = Int(); count > 0; count--)
@@ -1484,6 +1488,7 @@ namespace SimsBabi.Core.Online
             pose.NextLevel = Byte() - 1;
             pose.Activity = Text();
             pose.Furniture = Int();
+            pose.Seat = Int();
             pose.Use = Byte();
             pose.Since = Long();
             pose.Until = Long();

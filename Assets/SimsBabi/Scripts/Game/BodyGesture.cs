@@ -10,6 +10,7 @@ namespace SimsBabi.Game
     /// </summary>
     public sealed class BodyGesture : MonoBehaviour
     {
+        static readonly string[] Sides = { "Left", "Right" };
         const float Ease = 0.3f, SlowEase = 0.6f;
 
         /// <summary>Durée de chaque geste, dans l'ordre de Gesture.</summary>
@@ -188,6 +189,88 @@ namespace SimsBabi.Game
                     Turn("RightArm", Vector3.right, (-34f + (1f - taste) * 6f * Mathf.Sin(stir) - 14f * taste) * strength);
                     Turn("RightForeArm", Vector3.right, (-52f - 70f * taste) * strength);
                     Turn("RightForeArm", Vector3.up, (-14f + (1f - taste) * 13f * Mathf.Cos(stir) - 14f * taste) * strength);
+                    break;
+                case Habit.Chop:
+                    // La main gauche tient les légumes, le couteau monte et descend vite.
+                    float cut = Mathf.Abs(Mathf.Sin(at * 9f));
+                    Turn("Spine", Vector3.right, 10f * strength);
+                    Turn("Head", Vector3.right, 22f * strength);
+                    Turn("LeftArm", Vector3.right, -24f * strength);
+                    Turn("LeftForeArm", Vector3.right, -44f * strength);
+                    Turn("LeftForeArm", Vector3.up, 26f * strength);
+                    Turn("RightArm", Vector3.right, (-26f - 5f * cut) * strength);
+                    Turn("RightForeArm", Vector3.right, (-42f - 20f * cut) * strength);
+                    Turn("RightForeArm", Vector3.up, (-16f + 5f * Mathf.Sin(at * 0.9f)) * strength);
+                    break;
+                case Habit.Whisk:
+                    // Un bol calé contre lui, le fouet tourne dedans.
+                    float spin = at * 13f;
+                    Turn("Spine", Vector3.right, 6f * strength);
+                    Turn("Head", Vector3.right, 20f * strength);
+                    Turn("LeftArm", Vector3.right, -20f * strength);
+                    Turn("LeftForeArm", Vector3.right, -62f * strength);
+                    Turn("LeftForeArm", Vector3.up, 24f * strength);
+                    Turn("RightArm", Vector3.right, (-34f + 3f * Mathf.Sin(spin)) * strength);
+                    Turn("RightForeArm", Vector3.right, (-70f + 6f * Mathf.Sin(spin)) * strength);
+                    Turn("RightForeArm", Vector3.up, (-30f + 7f * Mathf.Cos(spin)) * strength);
+                    break;
+                case Habit.Flip:
+                    // Il secoue la poêle, puis un coup sec la fait sauter ; il suit des yeux.
+                    float toss = CookTools.Toss(at);
+                    Turn("Spine", Vector3.right, (7f - 6f * toss) * strength);
+                    Turn("Head", Vector3.right, (18f - 26f * toss) * strength);
+                    Turn("RightArm", Vector3.right, (-24f - 16f * toss + 2f * Mathf.Sin(at * 9f)) * strength);
+                    Turn("RightForeArm", Vector3.right, (-46f - 18f * toss) * strength);
+                    Turn("RightForeArm", Vector3.up, -12f * strength);
+                    Turn("LeftArm", Vector3.forward, -14f * strength);
+                    Turn("LeftForeArm", Vector3.right, -40f * strength);
+                    break;
+                case Habit.Pour:
+                    // Le bol se lève et se penche au-dessus de la poêle, puis revient.
+                    float tilt = CookTools.Tilt(at);
+                    Turn("Spine", Vector3.right, 8f * strength);
+                    Turn("Head", Vector3.right, 20f * strength);
+                    Turn("LeftArm", Vector3.right, -22f * strength);
+                    Turn("LeftForeArm", Vector3.right, -44f * strength);
+                    Turn("RightArm", Vector3.right, (-34f - 16f * tilt) * strength);
+                    Turn("RightForeArm", Vector3.right, (-58f - 6f * tilt) * strength);
+                    Turn("RightForeArm", Vector3.up, -24f * strength);
+                    break;
+                case Habit.Shake:
+                    // Le canari à deux mains, bien fermé : on secoue sans ouvrir.
+                    float jerk = Mathf.Sin(at * 15f), rest = 0.35f + 0.65f * Mathf.Clamp01(3f * Mathf.Sin(at * 1.3f) + 1.5f);
+                    Turn("Spine", Vector3.right, (6f + 2f * jerk * rest) * strength);
+                    Turn("Hips", Vector3.up, 4f * jerk * rest * strength);
+                    foreach (string arm in Sides)
+                    {
+                        Turn(arm + "Arm", Vector3.right, (-34f + 7f * jerk * rest) * strength);
+                        Turn(arm + "ForeArm", Vector3.right, (-58f - 9f * jerk * rest) * strength);
+                        Turn(arm + "ForeArm", Vector3.up, (arm == "Left" ? 20f : -20f) * strength);
+                    }
+                    break;
+                case Habit.Pound:
+                    // Le pilon à deux mains : il monte haut, retombe d'un coup, et le dos accompagne.
+                    float raise = CookTools.Raise(at);
+                    Turn("Spine", Vector3.right, (18f - 14f * raise) * strength);
+                    Turn("Head", Vector3.right, (14f - 6f * raise) * strength);
+                    foreach (string arm in Sides)
+                    {
+                        Turn(arm + "Arm", Vector3.right, (-38f - 34f * raise) * strength);
+                        Turn(arm + "ForeArm", Vector3.right, (-46f - 34f * raise) * strength);
+                        Turn(arm + "ForeArm", Vector3.up, (arm == "Left" ? 34f : -34f) * strength);
+                    }
+                    break;
+                case Habit.Season:
+                    // Une pincée du bout des doigts, saupoudrée de haut.
+                    float pinch = Mathf.Sin(at * 12f);
+                    Turn("Spine", Vector3.right, 7f * strength);
+                    Turn("Head", Vector3.right, 18f * strength);
+                    Turn("LeftArm", Vector3.right, -22f * strength);
+                    Turn("LeftForeArm", Vector3.right, -48f * strength);
+                    Turn("RightArm", Vector3.right, -52f * strength);
+                    Turn("RightForeArm", Vector3.right, (-58f + 4f * pinch) * strength);
+                    Turn("RightForeArm", Vector3.up, (-20f + 8f * Mathf.Sin(at * 1.7f)) * strength);
+                    Turn("RightHand", Vector3.right, (24f + 14f * pinch) * strength);
                     break;
                 case Habit.Type:
                     // Les deux mains sur le clavier, les yeux sur l'écran.

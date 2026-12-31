@@ -96,6 +96,7 @@ namespace SimsBabi.Server
         {
             if (!isOn)
             {
+                if (player.OnDuty != DutyKind.None) player.StoppedWorkDay = player.Account.World.Clock.Day;
                 EndDuty(player, "Service terminé.");
                 return;
             }
@@ -117,6 +118,7 @@ namespace SimsBabi.Server
             }
             if (player.IsWorking) SetWorking(player, false);
             player.OnDuty = kind;
+            player.StoppedWorkDay = -1;
             RestBeforeCall(player);
             ShowToAll(player);
             SendDuty(player);

@@ -50,10 +50,12 @@ namespace SimsBabi.Core
             Health = new StudyField { Name = "Santé", Picture = "sante", Description = "Soigner, du dispensaire à l'hôpital." },
             Computing = new StudyField { Name = "Informatique", Picture = "desk", Description = "Réparer, coder, puis inventer." },
             Law = new StudyField { Name = "Droit", Picture = "droit", Description = "Les contrats, les procès et la justice." },
-            Teaching = new StudyField { Name = "Enseignement", Picture = "cours", Description = "Transmettre, de l'école à l'université." };
+            Teaching = new StudyField { Name = "Enseignement", Picture = "cours", Description = "Transmettre, de l'école à l'université." },
+            Networks = new StudyField { Name = "Réseaux et cybersécurité", Picture = "pro_desk", Description = "Relier les machines, puis les protéger." },
+            Digital = new StudyField { Name = "Création numérique", Picture = "gamer_laptop", Description = "Sites, applications et jeux vidéo." };
 
-        /// <summary>L'ordre sert de numéro dans les sauvegardes et les messages.</summary>
-        public static readonly IReadOnlyList<StudyField> All = new[] { Finance, Health, Computing, Law, Teaching };
+        /// <summary>L'ordre sert de numéro dans les sauvegardes et les messages : une nouvelle filière va à la fin.</summary>
+        public static readonly IReadOnlyList<StudyField> All = new[] { Finance, Health, Computing, Law, Teaching, Networks, Digital };
 
         public int Index
         {

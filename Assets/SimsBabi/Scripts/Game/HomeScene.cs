@@ -134,6 +134,13 @@ namespace SimsBabi.Game
                 if (sim.Sim == person) sim.Perform(gesture);
         }
 
+        /// <summary>Le geste de la recette que joue le joueur, montré par son personnage.</summary>
+        public void Cook(Habit gesture)
+        {
+            foreach (SimView sim in simViews)
+                if (IsMe(sim.Sim)) sim.Recipe = gesture;
+        }
+
         void RefreshSims()
         {
             for (int i = simViews.Count - 1; i >= 0; i--)

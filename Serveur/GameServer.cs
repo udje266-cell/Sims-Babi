@@ -360,7 +360,10 @@ namespace SimsBabi.Server
                 return;
             }
             Leave(player);
-            player.Account.World.SetOutside(false);
+            World world = player.Account.World;
+            // Il a arrêté son service, puis il rentre : sa journée finit là, au lieu de le laisser devant une maison vide.
+            if (player.StoppedWorkDay == world.Clock.Day) world.StopWorkEarly();
+            world.SetOutside(false);
             SendPlace(player);
         }
 
@@ -688,6 +691,11 @@ namespace SimsBabi.Server
                     if (problem != null) player.Notify(problem);
                     else if (used != null) Order(player, SimOrder.Use(used, false, int.TryParse(action.Text, out int use) ? use : 0));
                     break;
+                case ActionKind.SwitchScreen:
+                    // Dans la rue, on n'éteint pas la télé de chez soi.
+                    string stuck = player.Instance != null ? "Tu n'es pas à la maison." : HouseOf(player).Switch(HouseOf(player).FurnitureAt(Protocol.DecodeCell(action.Value)), action.Text == "1");
+                    if (stuck != null) player.Notify(stuck);
+                    break;
                 case ActionKind.WalkHome:
                     Cell target = Protocol.DecodeCell(action.Value);
                     if (HouseOf(player).Grid.IsFree(target)) Order(player, SimOrder.MoveTo(target));
@@ -700,6 +708,7 @@ namespace SimsBabi.Server
                     break;
                 case ActionKind.GoOut: GoOut(player); break;
                 case ActionKind.GoHome: GoHome(player); break;
+                case ActionKind.EndWorkDay: world.StopWorkEarly(); break;
                 case ActionKind.DropWish: world.DropWish(action.Text); break;
                 case ActionKind.ChooseTraits:
                     if (!world.ChooseTraits(action.Text)) player.Notify(world.Traits.AreChosen ? "Ton caractère est déjà choisi." : "Choisis trois traits qui vont ensemble.");

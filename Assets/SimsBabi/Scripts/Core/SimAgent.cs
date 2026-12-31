@@ -14,6 +14,15 @@ namespace SimsBabi.Core
         public Cell Cell { get; private set; }
         public Furniture Furniture { get; private set; }
         public SimAgent Other { get; private set; }
+
+        /// <summary>Le siège où il s'installe pour regarder la télé, ou null.</summary>
+        public Furniture Seat { get; internal set; }
+
+        /// <summary>Le meuble sur lequel ou devant lequel il se tient.</summary>
+        public Furniture On => Seat ?? Furniture;
+
+        /// <summary>Il prépare une recette, le temps du mini-jeu : rien à payer ni à gagner ici (voir Pastimes).</summary>
+        internal bool IsRecipe { get; private set; }
         public Activity Activity { get; private set; }
 
         /// <summary>Voisin que l'on retrouve pendant la sortie, ou null.</summary>
@@ -41,6 +50,8 @@ namespace SimsBabi.Core
 
         public static SimOrder Use(Furniture furniture, bool autonomous = false, int use = 0) =>
             new SimOrder { Kind = OrderKind.Use, Furniture = furniture, Autonomous = autonomous, UseRank = use };
+
+        internal static SimOrder Cook(Furniture stove) => new SimOrder { Kind = OrderKind.Use, Furniture = stove, IsRecipe = true };
 
         public static SimOrder TalkTo(SimAgent other, bool autonomous = false, Topic topic = null) =>
             new SimOrder { Kind = OrderKind.Talk, Other = other, Autonomous = autonomous, Topic = topic };
@@ -84,6 +95,9 @@ namespace SimsBabi.Core
 
         /// <summary>Rang du meuble utilisé, ou -1.</summary>
         public int Furniture = -1;
+
+        /// <summary>Rang du siège où il regarde la télé, ou -1.</summary>
+        public int Seat = -1;
 
         /// <summary>Rang de ce qu'il en fait, puis début et fin prévus à l'heure du serveur ; 0 quand la fin n'est pas connue.</summary>
         public int Use;
@@ -301,6 +315,18 @@ namespace SimsBabi.Core
             awayMinutes = minutes;
         }
 
+        internal float AwayMinutesLeft => awayMinutes;
+
+        /// <summary>Il pousse la porte d'entrée avant la fin de sa journée.</summary>
+        internal void ComeBack()
+        {
+            StopCurrent();
+            awayMinutes = 0f;
+            Cell = HomeTemplate.Entrance;
+            X = Cell.X;
+            Y = Cell.Y;
+        }
+
         internal void OnSimRemoved(SimAgent sim)
         {
             RemoveOrders(order => order.Other == sim);
@@ -310,7 +336,28 @@ namespace SimsBabi.Core
         internal void OnFurnitureRemoved(Furniture furniture)
         {
             RemoveOrders(order => order.Furniture == furniture);
-            if (Current != null && Current.Furniture == furniture) StopCurrent();
+            if (Current != null && (Current.Furniture == furniture || Current.Seat == furniture)) StopCurrent();
+        }
+
+        internal void OnSwitchedOff(Furniture furniture)
+        {
+            if (State == SimState.Using && Current.Furniture == furniture) StopCurrent();
+        }
+
+        /// <summary>Le joueur lance une recette : il va devant ses fourneaux et y reste jusqu'à la fin.</summary>
+        internal void StartRecipe(Furniture stove)
+        {
+            if (stove == null || State == SimState.Away) return;
+            queue.Clear();
+            StopCurrent();
+            queue.Enqueue(SimOrder.Cook(stove));
+            idleMinutes = 0f;
+        }
+
+        internal void EndRecipe()
+        {
+            RemoveOrders(order => order.IsRecipe);
+            if (Current != null && Current.IsRecipe) StopCurrent();
         }
 
         void RemoveOrders(Predicate<SimOrder> match)
@@ -423,11 +470,19 @@ namespace SimsBabi.Core
 
             if (order.Kind == OrderKind.Use)
             {
-                string problem = world.WhyCannotUse(order.Furniture, Visitor);
+                string problem = order.IsRecipe ? null : world.WhyCannotUse(order.Furniture, Visitor);
                 if (problem != null)
                 {
                     Fail(problem);
                     return;
+                }
+                order.Seat = world.SeatFor(order.Furniture);
+                if (order.Seat != null)
+                {
+                    order.Seat.Reserve(this);
+                    if (PlanPath()) return;
+                    order.Seat.Release(this);
+                    order.Seat = null;
                 }
                 if (order.Furniture.IsFull)
                 {
@@ -458,7 +513,7 @@ namespace SimsBabi.Core
         {
             switch (Current.Kind)
             {
-                case OrderKind.Use: return FreeCells(Current.Furniture);
+                case OrderKind.Use: return FreeCells(Current.On);
                 case OrderKind.Talk: return TalkCells(Current.Other);
                 default: return new[] { Current.Cell };
             }
@@ -469,7 +524,7 @@ namespace SimsBabi.Core
         /// <summary>Cases d'où se servir du meuble, sans celles des autres quand il en reste.</summary>
         List<Cell> FreeCells(Furniture furniture)
         {
-            List<Cell> cells = furniture.AccessCells(world.Grid), free = new List<Cell>(cells);
+            List<Cell> cells = world.CellsToUse(furniture), free = new List<Cell>(cells);
             foreach (SimAgent other in world.Sims)
                 if (other != this && furniture.IsUsedBy(other)) free.Remove(other.path.Count > 0 ? other.path[other.path.Count - 1] : other.Cell);
             return free.Count > 0 ? free : cells;
@@ -484,7 +539,7 @@ namespace SimsBabi.Core
                 foreach (SimAgent other in world.Sims)
                 {
                     if (other == this) break;
-                    if (other.State == SimState.Using && other.Current.Furniture == Current?.Furniture) seat++;
+                    if (other.State == SimState.Using && other.Current.On == Current?.On) seat++;
                 }
                 return seat;
             }
@@ -565,16 +620,21 @@ namespace SimsBabi.Core
             switch (Current.Kind)
             {
                 case OrderKind.Use:
-                    string problem = world.WhyCannotUse(Current.Furniture, Visitor);
-                    if (problem != null)
-                    {
-                        Fail(problem);
-                        return;
-                    }
-                    world.Consume(Current.Furniture.Definition, Visitor);
                     needGained = 0f;
-                    useMinutes = MinutesToUse();
-                    Cell front = Current.Furniture.Front;
+                    Cell front = Current.On.Front;
+                    if (Current.IsRecipe) useMinutes = 0f;
+                    else
+                    {
+                        string problem = world.WhyCannotUse(Current.Furniture, Visitor);
+                        if (problem != null)
+                        {
+                            Fail(problem);
+                            return;
+                        }
+                        world.Consume(Current.Furniture.Definition, Visitor);
+                        useMinutes = MinutesToUse();
+                        if (Current.Furniture.HasSwitch) world.Switch(Current.Furniture, true);
+                    }
                     Facing = new Cell(-front.X, -front.Y);
                     State = SimState.Using;
                     break;
@@ -677,6 +737,11 @@ namespace SimsBabi.Core
 
         void UseFurniture(float minutes)
         {
+            if (Current.IsRecipe)
+            {
+                if (world.Pastimes.Cooking == null) StopCurrent();
+                return;
+            }
             FurnitureDefinition definition = Current.Furniture.Definition;
             if (definition.NeedsPower && !world.HasPower)
             {
@@ -821,7 +886,10 @@ namespace SimsBabi.Core
                 pose.Until = pose.Since + (long)(whole / SharedTime.GameMinutesPerSecond * 1000.0);
             }
             for (int i = 0; i < world.Furniture.Count; i++)
+            {
                 if (Current?.Furniture == world.Furniture[i]) pose.Furniture = i;
+                if (Current?.Seat == world.Furniture[i]) pose.Seat = i;
+            }
             for (int i = 0; i < world.Sims.Count; i++)
                 if (Current?.Other == world.Sims[i]) pose.Other = i;
             return pose;
@@ -834,6 +902,7 @@ namespace SimsBabi.Core
             Current = hasFurniture ? SimOrder.Use(world.Furniture[pose.Furniture], false, pose.Use)
                 : pose.State == SimState.Talking ? SimOrder.TalkTo(pose.Other >= 0 && pose.Other < world.Sims.Count ? world.Sims[pose.Other] : null)
                 : activity != null ? SimOrder.Do(activity) : SimOrder.Work();
+            if (hasFurniture && pose.Seat >= 0 && pose.Seat < world.Furniture.Count) Current.Seat = world.Furniture[pose.Seat];
             // Une occupation sans son meuble ou son interlocuteur ne peut pas être montrée.
             bool incomplete = (pose.State == SimState.Using && !hasFurniture) || (pose.State == SimState.Talking && Current.Other == null)
                 || (pose.State == SimState.Busy && activity == null);
@@ -890,6 +959,7 @@ namespace SimsBabi.Core
         {
             liftMinutes = 0f;
             Current?.Furniture?.Release(this);
+            Current?.Seat?.Release(this);
 
             // Le pas entamé est mené à son terme : la case d'arrivée devient la case courante.
             if (State == SimState.Walking && (X != Cell.X || Y != Cell.Y)) Cell = NextCell;

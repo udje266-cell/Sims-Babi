@@ -919,17 +919,31 @@ namespace SimsBabi.Core
             if (place != null) Notify($"C'est l'heure du travail. Va {place.At} pour gagner plus, ou laisse faire : ton salaire tombe quand même.");
         }
 
-        internal void OnWorkDayDone()
+        /// <summary>Il rentre avant l'heure : la journée est payée pour les heures faites. Faux s'il n'est pas au travail.</summary>
+        public bool StopWorkEarly()
+        {
+            if (!IsAtWork) return false;
+            float whole = (Job.EndHour - Job.StartHour) * 60f + 2f * CommuteMinutes;
+            int percent = Math.Max(0, Math.Min(100, (int)Math.Round(100f * (1f - Player.AwayMinutesLeft / whole))));
+            Player.ComeBack();
+            Notify($"Tu rentres avant l'heure : {percent} % de ta journée compte pour ton salaire.");
+            OnWorkDayDone(percent);
+            return true;
+        }
+
+        /// <param name="percent">Part de la journée vraiment faite. Sous la moitié, elle ne compte ni pour l'augmentation ni pour le savoir-faire.</param>
+        internal void OnWorkDayDone(int percent = 100)
         {
             if (Job == null) return;
-            int pay = (int)((long)PayFor(Job, JobLevel) * GameClock.DaysPerWeek / (GameClock.DaysPerMonth * Job.WorkDaysPerWeek)), bonus = pay * workBonus / 100;
+            int pay = (int)((long)PayFor(Job, JobLevel) * GameClock.DaysPerWeek * percent / (GameClock.DaysPerMonth * Job.WorkDaysPerWeek * 100)), bonus = pay * workBonus / 100;
             workBonus = 0;
             pay += bonus;
             if (Job.IsIllegal) EarnDirty(pay);
             else if (Job.PaidDaily) ReceivePay(pay);
             else unpaidPay += pay;
 
-            Report(Wish.Deeds.Earned, pay);
+            if (pay > 0) Report(Wish.Deeds.Earned, pay);
+            if (percent < 50) return;
             Report(Wish.Deeds.DayWorked);
             DaysWorked++;
             if (Job.Craft != null) Skills.Gain(Job.Craft.Value, SkillPerWorkDay);
@@ -1195,7 +1209,9 @@ namespace SimsBabi.Core
                     if (candidate.Covers(c + direction) && Grid.HasWallBetween(c, c + direction))
                         return "Un mur gêne.";
             }
-            return !definition.IsLoose && candidate.AccessCells(Grid).Count == 0 ? "L'avant du meuble est bloqué." : null;
+            // Une chaise se pousse contre un bureau ou une table : on s'y glisse par le côté.
+            bool isReached = definition.IsLoose || (candidate.HasSwitch || FurnitureUse.IsSeat(definition) ? CellsToUse(candidate) : candidate.AccessCells(Grid)).Count > 0;
+            return !isReached ? "L'avant du meuble est bloqué." : null;
         }
 
         /// <summary>Pose un meuble gratuitement.</summary>
@@ -1261,6 +1277,7 @@ namespace SimsBabi.Core
             TakeAway(item);
             Furniture moved = Place(item.Definition, origin, rotation, item.Included, item.Shade);
             moved.IsBroken = item.IsBroken;
+            moved.IsOn = item.IsOn;
             return moved;
         }
 
@@ -1300,6 +1317,95 @@ namespace SimsBabi.Core
             foreach (Furniture item in furniture)
                 if (item.Definition.Kind == kind && !item.IsBroken) return true;
             return false;
+        }
+
+        /// <summary>Allume ou éteint un écran. L'éteindre fait lever ceux qui le regardaient.</summary>
+        /// <returns>Pourquoi c'est impossible, ou null.</returns>
+        public string Switch(Furniture item, bool isOn)
+        {
+            if (item == null || !item.HasSwitch) return "Rien à allumer ici.";
+            if (isOn && item.IsBroken) return $"{item.Definition.Name} : en panne.";
+            if (isOn && !HasPower) return "Pas de courant.";
+            if (item.IsOn == isOn) return null;
+            item.IsOn = isOn;
+            HomeVersion++;
+            if (!isOn)
+                foreach (SimAgent sim in sims) sim.OnSwitchedOff(item);
+            return null;
+        }
+
+        const int FarthestSeat = 8;
+
+        /// <summary>Le meilleur siège libre pour regarder cette télé : devant elle, sans mur entre les deux, et pas tourné de dos. Null s'il n'y en a pas.</summary>
+        internal Furniture SeatFor(Furniture screen)
+        {
+            if (screen.Definition.Kind != "tv") return null;
+            Furniture best = null;
+            float least = float.MaxValue;
+            foreach (Furniture seat in furniture)
+            {
+                if (seat.Origin.Level != screen.Origin.Level || seat.IsFull || !FurnitureUse.IsSeat(seat.Definition)) continue;
+                float x = Middle(seat.Origin.X, seat.SizeX) - Middle(screen.Origin.X, screen.SizeX), y = Middle(seat.Origin.Y, seat.SizeY) - Middle(screen.Origin.Y, screen.SizeY);
+                float ahead = x * screen.Front.X + y * screen.Front.Y, aside = Math.Abs(x * screen.Front.Y) + Math.Abs(y * screen.Front.X);
+                // De côté, il ne verrait que la tranche de l'écran ; de dos, rien.
+                if (ahead < 0.9f || ahead > FarthestSeat || aside > ahead + 1.5f || x * seat.Front.X + y * seat.Front.Y > 0.6f) continue;
+                float turned = x * seat.Front.X + y * seat.Front.Y > -0.6f ? 4f : 0f, score = ahead + 1.5f * aside + turned;
+                if (score >= least || IsWallBetween(screen, x, y)) continue;
+                least = score;
+                best = seat;
+            }
+            return best;
+        }
+
+        static float Middle(int origin, int size) => origin + (size - 1) / 2f;
+
+        bool IsWallBetween(Furniture screen, float x, float y)
+        {
+            int steps = Math.Max(1, (int)Math.Ceiling(2f * (Math.Abs(x) + Math.Abs(y))));
+            float fromX = Middle(screen.Origin.X, screen.SizeX), fromY = Middle(screen.Origin.Y, screen.SizeY);
+            Cell last = At(0f);
+            for (int i = 1; i <= steps; i++)
+            {
+                Cell next = At(i / (float)steps);
+                if (next.X != last.X && Grid.HasWallBetween(last, new Cell(next.X, last.Y, last.Level))) return true;
+                if (next.Y != last.Y && Grid.HasWallBetween(new Cell(next.X, last.Y, last.Level), next)) return true;
+                last = next;
+            }
+            return false;
+
+            Cell At(float share) => new Cell((int)Math.Floor(fromX + x * share + 0.5f), (int)Math.Floor(fromY + y * share + 0.5f), screen.Origin.Level);
+        }
+
+        /// <summary>D'où se servir d'un meuble. Quand l'avant est pris, par une chaise poussée contre le bureau par exemple, on se glisse par le côté.</summary>
+        internal List<Cell> CellsToUse(Furniture item)
+        {
+            List<Cell> cells = item.AccessCells(Grid);
+            if (cells.Count > 0) return cells;
+            Around(item);
+            foreach (Cell cell in item.Cells)
+            {
+                Cell front = cell + item.Front;
+                Furniture chair = item.Covers(front) || Grid.HasWallBetween(cell, front) ? null : FurnitureAt(front);
+                if (chair != null && FurnitureUse.IsSeat(chair.Definition)) Around(chair);
+            }
+            return cells;
+
+            void Around(Furniture one)
+            {
+                foreach (Cell cell in one.Cells)
+                    foreach (Cell direction in HouseGrid.Directions)
+                    {
+                        Cell next = cell + direction;
+                        if (!item.Covers(next) && Grid.CanStep(cell, next) && !cells.Contains(next)) cells.Add(next);
+                    }
+            }
+        }
+
+        /// <summary>La cuisinière où il se tient pour préparer une recette : celle qu'il a touchée, sinon la première libre.</summary>
+        internal Furniture StoveFor(Furniture touched)
+        {
+            if (touched != null && touched.Definition.Kind == "stove" && !touched.IsBroken && !touched.IsFull) return touched;
+            return furniture.Find(item => item.Definition.Kind == "stove" && !item.IsBroken && !item.IsFull);
         }
 
         /// <summary>« stove » vaut pour toutes les cuisinières.</summary>
@@ -1591,7 +1697,7 @@ namespace SimsBabi.Core
                 data.furniture.Add(new SaveData.Item
                 {
                     id = item.Definition.Id, x = item.Origin.X, y = item.Origin.Y, level = item.Origin.Level,
-                    rotation = item.Rotation, included = item.Included, broken = item.IsBroken, shade = item.Shade
+                    rotation = item.Rotation, included = item.Included, broken = item.IsBroken, on = item.IsOn, shade = item.Shade
                 });
             foreach (WallEdge wall in Grid.Walls) data.walls.Add(SavedWall(Grid, wall));
             foreach (Cell cell in Grid.Floors) data.floors.Add(new SaveData.Floor { x = cell.X, y = cell.Y, level = cell.Level, style = Grid.FloorOf(cell) });
@@ -1651,7 +1757,8 @@ namespace SimsBabi.Core
             ExtensionUntil = data.extensionUntil;
             Provisions = data.provisions;
             gas = data.gas;
-            for (int i = 0; i < levels.Length; i++) levels[i] = (Education)data.diplomas[i];
+            // Une partie d'avant peut compter moins de filières.
+            for (int i = 0; i < levels.Length; i++) levels[i] = i < data.diplomas.Length ? (Education)data.diplomas[i] : Education.Bac;
             StudyField = data.studyField >= 0 ? StudyField.All[data.studyField] : null;
             Study = StudyField != null ? Degree.After(LevelIn(StudyField)) : null;
             LessonsDone = data.lessonsDone;
@@ -1751,6 +1858,7 @@ namespace SimsBabi.Core
                 else added.Add(item = new Furniture(FurnitureCatalog.Get(saved.id), origin, saved.rotation, saved.included, saved.shade));
                 Block(item, true);
                 item.IsBroken = saved.broken;
+                item.IsOn = saved.on;
                 furniture.Add(item);
             }
 
@@ -1761,6 +1869,7 @@ namespace SimsBabi.Core
             }
             foreach (Furniture item in before) FurnitureRemoved?.Invoke(item);
             foreach (Furniture item in added) FurnitureAdded?.Invoke(item);
+            ChangeLooks();
             WallsChanged?.Invoke();
         }
     }
