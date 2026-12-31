@@ -55,6 +55,7 @@ namespace SimsBabi.Server
 
         bool ApplyDeals(Player player, ClientAction action)
         {
+            ResumeStuck();
             switch (action.Kind)
             {
                 case ActionKind.ProposeDeal: ProposeDeal(player, Terms.Decode(action.Text)); return true;
@@ -453,6 +454,7 @@ namespace SimsBabi.Server
         {
             long last = lastDeals == 0 ? now : lastDeals;
             lastDeals = now;
+            ResumeStuck();
             double game = SharedTime.At(utcNow());
             foreach (SignedDeal deal in deals.Values.ToList())
             {

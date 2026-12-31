@@ -62,6 +62,7 @@ namespace SimsBabi.Server
 
         bool ApplyPapers(Player player, ClientAction action)
         {
+            ResumeStuck();
             switch (action.Kind)
             {
                 case ActionKind.ShowPaper: ShowPaper(player, action.Text, action.Value); return true;
@@ -289,20 +290,49 @@ namespace SimsBabi.Server
         string Transfer(Account from, Account to, int amount, string spent, string received, Action settle)
         {
             DueMoney due = null;
-            string problem = With(from, world =>
+            string problem;
+            try
             {
-                string why = world.Wave.WhyCannotSend(amount);
-                if (why != null) return why;
-                world.Wave.PayPlayer(amount, to.Id, spent);
-                due = Owe(from, to, amount, received);
-                settle();
-                return null;
-            });
+                problem = With(from, world =>
+                {
+                    string why = world.Wave.WhyCannotSend(amount);
+                    if (why != null) return why;
+                    world.Wave.PayPlayer(amount, to.Id, spent);
+                    due = Owe(from, to, amount, received);
+                    settle();
+                    return null;
+                });
+                if (problem == null) HandOver(from, due);
+            }
+            catch
+            {
+                // Le disque a refusé, mais l'argent est déjà parti en mémoire : on reprend cet envoi, on n'en refait pas un autre.
+                if (due != null) stuck.Add((from, due));
+                throw;
+            }
             if (problem != null) return problem;
-            HandOver(from, due);
             ShowMoney(from.Id);
             ShowMoney(to.Id);
             return null;
+        }
+
+        /// <summary>Les envois qu'un disque en panne a coupés en deux.</summary>
+        readonly List<(Account From, DueMoney Due)> stuck = new List<(Account, DueMoney)>();
+
+        /// <summary>Termine les envois restés au milieu, avant tout autre geste d'argent.</summary>
+        void ResumeStuck()
+        {
+            while (stuck.Count > 0)
+            {
+                (Account from, DueMoney due) = stuck[0];
+                Save(from);
+                if (from.Owed.Contains(due)) HandOver(from, due);
+                else store.Find(due.ToId)?.Collected.Remove(due.Id);
+                stuck.RemoveAt(0);
+                ShowMoney(from.Id);
+                ShowMoney(due.ToId);
+                SendPapers(from.Id, due.ToId);
+            }
         }
 
         /// <summary>Note chez celui qui paie ce que l'autre doit recevoir. À écrire avec le prélèvement.</summary>
@@ -329,6 +359,8 @@ namespace SimsBabi.Server
                     if (due.DealId.Length > 0 && to.Deals.Find(deal => deal.Terms.Id == due.DealId) is { } loan) Start(loan, GameClock.DaysPerMonth);
                     return true;
                 });
+            // Déjà remis en mémoire : il faut encore que ce soit écrit avant de l'oublier ici.
+            else if (to != null) Save(to);
             from.Owed.Remove(due);
             Save(from);
             to?.Collected.Remove(due.Id);
