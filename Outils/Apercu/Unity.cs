@@ -11,6 +11,8 @@ namespace UnityEngine
     public static class Mathf
     {
         public const float Deg2Rad = MathF.PI / 180f;
+        public static bool Approximately(float a, float b) => MathF.Abs(a - b) < 1e-5f;
+        public static float PerlinNoise(float x, float y) => 0.5f;
         public static float Abs(float v) => MathF.Abs(v);
         public static int Abs(int v) => Math.Abs(v);
         public static float Min(float a, float b) => MathF.Min(a, b);
@@ -454,6 +456,7 @@ namespace UnityEngine
                 if ((place = place.Children.Find(child => child.gameObject.name == part)) is null) return null;
             return place;
         }
+        public Vector3 TransformPoint(float x, float y, float z) => TransformPoint(new Vector3(x, y, z));
         public Vector3 TransformPoint(Vector3 local) => localToWorldMatrix.MultiplyPoint3x4(local);
         public Vector3 lossyScale => parent is null ? localScale : Vector3.Scale(parent.lossyScale, localScale);
         public Vector3 right => rotation * Vector3.right;
@@ -550,6 +553,8 @@ namespace UnityEngine
         public readonly List<List<int>> Parts = new();
         public List<int> T => Parts[0];
         public Rendering.IndexFormat indexFormat;
+        public void MarkDynamic() { }
+        public void Clear() { V = N = null; U = null; Parts.Clear(); }
         public BoneWeight[] boneWeights;
         public Matrix4x4[] bindposes;
         public int subMeshCount { get => Parts.Count; set { while (Parts.Count < value) Parts.Add(new List<int>()); } }
@@ -672,7 +677,8 @@ namespace UnityEngine
         public static AudioClip Create(string name, int samples, int channels, int frequency, bool stream) => new() { name = name };
         public bool SetData(float[] data, int offset) => true;
     }
-    public class AudioSource : Behaviour { public float spatialBlend, maxDistance, volume; public bool loop; public AudioClip clip; public void Play() { } public void Stop() { } }
+    public enum AudioRolloffMode { Logarithmic, Linear }
+    public class AudioSource : Behaviour { public float spatialBlend, minDistance, maxDistance, volume, pitch, dopplerLevel; public bool loop, playOnAwake, isPlaying; public AudioRolloffMode rolloffMode; public AudioClip clip; public void Play() { } public void Stop() { } public void PlayOneShot(AudioClip one, float loud) { } }
     public enum FogMode { Linear }
     public static class RenderSettings
     {
@@ -719,7 +725,7 @@ namespace UnityEngine
         public static void SetInt(string key, int value) => Values[key] = value.ToString();
         public static void Save() { }
     }
-    public static class Random { public static float Range(float a, float b) => a + (b - a) * System.Random.Shared.NextSingle(); public static int Range(int a, int b) => System.Random.Shared.Next(a, b); }
+    public static class Random { public static float value => System.Random.Shared.NextSingle(); public static float Range(float a, float b) => a + (b - a) * System.Random.Shared.NextSingle(); public static int Range(int a, int b) => System.Random.Shared.Next(a, b); }
 
     public static class Resources
     {

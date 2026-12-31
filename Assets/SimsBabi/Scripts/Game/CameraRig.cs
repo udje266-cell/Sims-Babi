@@ -1,3 +1,4 @@
+using SimsBabi.Core.Online;
 using UnityEngine;
 
 namespace SimsBabi.Game
@@ -19,11 +20,81 @@ namespace SimsBabi.Game
         // Plus on s'approche, plus on descend à hauteur d'habitant.
         const float HomeMinPitch = 24f, HomeMaxPitch = 52f;
 
+        const float WideAngle = 42f, InsideAngle = 62f, SpeedAngle = 12f, FastSpeed = 17f, NearDistance = 2.2f, NearPitch = 9f, EyeHeight = 0.66f, EyeAhead = 0.12f, InsideClip = 0.08f;
+        const float SideLook = 100f, ShakeSeconds = 0.45f;
+        const string SightKey = "vue_voiture";
+
+        /// <summary>D'où l'on regarde quand on est en voiture.</summary>
+        public enum CarSight { Behind, Near, Inside }
+
+        static CarSight? sight;
+        public static CarSight Sight
+        {
+            get => sight ?? (sight = (CarSight)PlayerPrefs.GetInt(SightKey, 0)).Value;
+            private set => PlayerPrefs.SetInt(SightKey, (int)(sight = value));
+        }
+
+        public static void NextSight() => Sight = (CarSight)(((int)Sight + 1) % 3);
+
+        /// <summary>Vrai quand la caméra est à la place du joueur : son propre corps ne se dessine pas.</summary>
+        public bool IsInside { get; private set; }
+
+        Camera lens;
+        float clip, look, shake, shakeEnd;
         float yaw = 12f, pitch = 22f, distance = 8.5f;
         Vector3 target;
 
         public Vector3 Target => target;
         public Vector3 Forward => Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+
+        void Awake()
+        {
+            lens = GetComponent<Camera>();
+            clip = lens.nearClipPlane;
+        }
+
+        /// <summary>Hors de la voiture, la caméra retrouve son objectif.</summary>
+        public void LeaveCar()
+        {
+            if (!IsInside && Mathf.Approximately(lens.fieldOfView, WideAngle)) return;
+            IsInside = false;
+            look = 0f;
+            lens.fieldOfView = WideAngle;
+            lens.nearClipPlane = clip;
+        }
+
+        /// <summary>Un choc secoue l'image, d'autant plus qu'il est fort.</summary>
+        public void Shake(float shock)
+        {
+            if (shock < 1.2f) return;
+            shake = Mathf.Clamp(shock * 0.03f, 0.04f, 0.28f);
+            shakeEnd = Time.time + ShakeSeconds;
+        }
+
+        /// <summary>Le tremblement du moment : un choc, ou une piste en terre.</summary>
+        Vector3 Trembling(float speed, bool isRough)
+        {
+            float left = Mathf.Max(0f, shakeEnd - Time.time) / ShakeSeconds, amount = shake * left * left + (isRough ? Mathf.Clamp01(Mathf.Abs(speed) / 6f) * 0.018f : 0f);
+            if (amount <= 0f) return Vector3.zero;
+            float beat = Time.time * 17f;
+            return new Vector3(Mathf.PerlinNoise(beat, 0.3f) - 0.5f, Mathf.PerlinNoise(0.7f, beat) - 0.5f, 0f) * 2f * amount;
+        }
+
+        /// <summary>Depuis le siège : on voit le volant, le tableau de bord et la route. Un doigt tourne la tête.</summary>
+        void Sit(Transform seat, CarView car, Gestures gestures, bool isRough)
+        {
+            IsInside = true;
+            look = gestures.Dragging ? Mathf.Clamp(look + gestures.Drag.x / Screen.height * DegreesPerScreen, -SideLook, SideLook)
+                : gestures.Held && gestures.Started ? look : Mathf.Lerp(look, 0f, 1f - Mathf.Exp(-5f * Time.deltaTime));
+            Quaternion facing = car.Frame;
+            // On regarde un peu dans le virage, comme un vrai conducteur.
+            Quaternion head = facing * Quaternion.Euler(4f, look + car.State.Wheel * 0.07f, 0f);
+            Vector3 eye = seat.position + facing * new Vector3(0f, EyeHeight, EyeAhead);
+            transform.SetPositionAndRotation(eye + head * Trembling(car.State.Speed, isRough) * 0.5f, head);
+            target = car.transform.position;
+            yaw = car.State.Heading;
+            pitch = CarPitch;
+        }
 
         public void LookAt(Vector3 newTarget, float newYaw, float newPitch, float newDistance)
         {
@@ -45,11 +116,26 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Derrière la voiture. Un doigt regarde ailleurs ; la caméra revient quand on le lève.</summary>
-        /// <param name="halfLength">Moitié de la voiture : derrière un gbaka, on recule plus.</param>
-        public void FollowCar(Vector3 newTarget, float heading, float speed, float halfLength, Gestures gestures)
+        /// <param name="seat">Le siège du joueur, ou null si le modèle n'en a pas.</param>
+        public void FollowCar(CarView car, Transform seat, Gestures gestures)
         {
+            Vector3 newTarget = car.transform.position;
+            float heading = car.State.Heading, speed = car.State.Speed, halfLength = car.Car.Model.HalfLength;
+            bool isRough = car.Under != Ground.Tarmac && car.Under != Ground.Paving, isSeated = Sight == CarSight.Inside && seat != null;
+            // Le champ s'ouvre avec la vitesse : c'est lui qui donne la sensation d'aller vite.
+            float angle = (isSeated ? InsideAngle : WideAngle) + SpeedAngle * Mathf.Clamp01(Mathf.Abs(speed) / FastSpeed);
+            lens.fieldOfView = isSeated != IsInside ? angle : Mathf.Lerp(lens.fieldOfView, angle, 1f - Mathf.Exp(-3f * Time.deltaTime));
+            lens.nearClipPlane = isSeated ? InsideClip : clip;
+            if (isSeated)
+            {
+                Sit(seat, car, gestures, isRough);
+                return;
+            }
+            IsInside = false;
+            bool isNear = Sight == CarSight.Near;
+            float rest = isNear ? NearPitch : CarPitch;
             // Plus vite, on recule un peu : la route se voit de plus loin.
-            float wanted = CarDistance + halfLength * 1.05f + Mathf.Abs(speed) * 0.16f;
+            float wanted = (isNear ? NearDistance : CarDistance) + halfLength * 1.05f + Mathf.Abs(speed) * 0.16f;
             // Une autre commune : on y est d'un coup, sans traverser le décor.
             target = (newTarget - target).magnitude > JumpMeters ? newTarget : Vector3.Lerp(target, newTarget, 1f - Mathf.Exp(-14f * Time.deltaTime));
             if (gestures.Dragging)
@@ -61,10 +147,11 @@ namespace SimsBabi.Game
             {
                 float ease = 1f - Mathf.Exp(-3.5f * Time.deltaTime);
                 yaw = Mathf.LerpAngle(yaw, heading, ease);
-                pitch = Mathf.Lerp(pitch, CarPitch, ease);
+                pitch = Mathf.Lerp(pitch, rest, ease);
             }
             distance = Mathf.Lerp(distance, wanted, 1f - Mathf.Exp(-3f * Time.deltaTime));
             Apply();
+            transform.position += transform.rotation * Trembling(speed, isRough);
         }
 
         /// <param name="limits">Coin opposé du terrain ; l'autre est à l'origine.</param>
@@ -74,7 +161,7 @@ namespace SimsBabi.Game
             if (canPan)
             {
                 // Le sol suit le doigt : largeur visible à cette distance, rapportée aux pixels.
-                float metersPerPixel = 2f * distance * Mathf.Tan(GetComponent<Camera>().fieldOfView * 0.5f * Mathf.Deg2Rad) / Screen.height;
+                float metersPerPixel = 2f * distance * Mathf.Tan(lens.fieldOfView * 0.5f * Mathf.Deg2Rad) / Screen.height;
                 var move = new Vector3(-gestures.Drag.x, 0f, -gestures.Drag.y / Mathf.Sin(pitch * Mathf.Deg2Rad));
                 target += Quaternion.Euler(0f, yaw, 0f) * move * metersPerPixel;
             }

@@ -31,6 +31,19 @@ namespace SimsBabi.Game
         int shownColor = -1;
         float lean, pitch, lastHeading, lastSpeed, rolled, steer;
         bool isBraking;
+        /// <summary>Le moteur, les roues et les pneus, à l'oreille.</summary>
+        CarSound sound;
+        bool wasOn;
+        /// <summary>Effort demandé au moteur, de 0 à 1, deviné d'après la vitesse.</summary>
+        float effort;
+        public Gearbox Gears { get; } = new Gearbox();
+
+        /// <summary>Ce que l'on demande aux pneus dans ce virage : ils glissent à partir de 1.</summary>
+        public float TyreLoad { get; private set; }
+        public Ground Under { get; private set; }
+
+        /// <summary>Quelqu'un tient le volant.</summary>
+        public bool HasDriver { get; set; }
         bool HasSiren => Car.Model.IsPolice || Car.Model == CarModel.Ambulance;
 
         public RemoteCar Car { get; private set; }
@@ -50,6 +63,7 @@ namespace SimsBabi.Game
             lamp.intensity = 3f;
             lamp.color = new Color(1f, 0.95f, 0.8f);
             lamp.enabled = false;
+            sound = gameObject.AddComponent<CarSound>();
             Refresh(car, communeId);
             State = car.At(0);
             lastHeading = State.Heading;
@@ -158,12 +172,17 @@ namespace SimsBabi.Game
             }
         }
 
+        /// <summary>Le sens de la carrosserie, penchée comme elle : l'avant est devant.</summary>
+        public Quaternion Frame => body.rotation * Quaternion.Euler(0f, 180f, 0f);
+
         /// <summary>Le coussin d'une place, ou null si le modèle ne l'a pas.</summary>
         public Transform SeatOf(int seat) => seat < seats.Length ? seats[seat] : null;
 
         void OnDestroy() => ClearPaint();
 
-        public void Tick(long now, bool isDark)
+        /// <param name="isInside">On la voit depuis le siège : tout s'entend plus étouffé.</param>
+        /// <param name="ear">Là où l'on écoute.</param>
+        public void Tick(long now, bool isDark, Roads roads, bool isInside, Vector3 ear)
         {
             State = Car.At(now);
             transform.localPosition = new Vector3(State.X, 0f, State.Y);
@@ -180,6 +199,14 @@ namespace SimsBabi.Game
             body.localRotation = Quaternion.Euler(pitch * PitchDegrees, 0f, roll) * Quaternion.Euler(0f, 180f, 0f);
 
             TurnWheels(turning, seconds, ease);
+            Under = roads.GroundAt(State.X, State.Y);
+            TyreLoad = Drive.TyreLoad(State, Car.Model, roads);
+            effort = Mathf.Lerp(effort, Mathf.Clamp01(pushing / 2.5f), ease);
+            Gears.Tick(Car.Model, State.Speed, effort);
+            bool isOn = HasDriver || Mathf.Abs(State.Speed) > 0.3f;
+            if (isOn && !wasOn && Car.IsMine) sound.Ignite();
+            wasOn = isOn;
+            sound.Tick(Car.Model, Gears, State, isOn, effort, TyreLoad, Under, isInside, ear);
             if (siren != null) siren.Tick(Car.Color == RemoteCar.SirenOn);
             bool brakes = pushing < BrakingRate || isBraking && pushing < 0f;
             if (brakes != isBraking && tail != null) Tint(tail, brakes ? TailOn : TailOff);
@@ -206,6 +233,11 @@ namespace SimsBabi.Game
             foreach (Transform rim in steering)
                 rim.localRotation = Car.Model.IsMoto ? Quaternion.Euler(0f, steer, 0f) : Quaternion.AngleAxis(steer * WheelTurns, new Vector3(0f, 0.42f, 0.91f));
         }
+
+        public void Hit(float shock) => sound.Hit(shock);
+
+        /// <summary>Une portière qui claque.</summary>
+        public void Slam() => sound.Play("portiere", 0.8f);
 
         /// <summary>Un klaxon à deux notes, fabriqué une fois.</summary>
         public void Honk()

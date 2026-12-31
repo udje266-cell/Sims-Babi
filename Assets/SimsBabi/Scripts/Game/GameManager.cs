@@ -31,6 +31,9 @@ namespace SimsBabi.Game
         readonly Gestures gestures = new Gestures();
         readonly Dictionary<string, AvatarView> avatars = new Dictionary<string, AvatarView>();
         readonly Dictionary<string, CarView> cars = new Dictionary<string, CarView>();
+        RoadDust dust;
+        /// <summary>La voiture où le joueur est assis, ou null.</summary>
+        CarView seated;
         readonly List<string> gone = new List<string>();
         Shapes shapes;
         CameraRig cameraRig;
@@ -129,6 +132,8 @@ namespace SimsBabi.Game
             street = CreateChild<StreetView>("Rue");
             street.Initialize(StreetMap.Of(communeId), shapes);
             lights = CreateChild<LightsView>("Feux");
+            if (dust == null) dust = CreateChild<RoadDust>("Poussière");
+            else dust.Clean();
             lights.transform.SetParent(street.transform, false);
             lights.Initialize(communeId, shapes);
             crowd = CreateChild<StreetCrowd>("Passants");
@@ -582,16 +587,40 @@ namespace SimsBabi.Game
             crowd.Tick(client.Now, clock.HourOfDay, cameraRig.Target, steps);
             strollers.Tick(streetHud.Strollers.Talking, cameraRig.Target, steps);
             streetHud.Tick(clock);
-            foreach (CarView car in cars.Values) car.Tick(client.Now, IsDark(clock.HourOfDay));
+            Roads roads = Roads.Of(client.StreetCommuneId);
+            foreach (CarView car in cars.Values) car.HasDriver = false;
+            foreach (AvatarView avatar in avatars.Values)
+                if (avatar.Player.CarSeat == 0 && CarOf(avatar) is CarView driven && driven != null) driven.HasDriver = true;
+            foreach (CarView car in cars.Values)
+            {
+                car.Tick(client.Now, IsDark(clock.HourOfDay), roads, cameraRig.IsInside, gameCamera.transform.position);
+                dust.Follow(car, car.Under, car.TyreLoad);
+            }
             Vector3 follow = avatars.TryGetValue(client.PlayerId, out AvatarView me) ? me.transform.position : cameraRig.Target;
             CarView mine = me != null ? CarOf(me) : null;
-            if (mine != null) cameraRig.FollowCar(mine.transform.position, mine.State.Heading, mine.State.Speed, mine.Car.Model.HalfLength, gestures);
-            else cameraRig.Follow(follow, gestures);
+            if (mine != seated)
+            {
+                if (mine != null) mine.Slam();
+                else if (seated != null) seated.Slam();
+                seated = mine;
+            }
+            if (mine != null)
+            {
+                float shock = streetHud.TakeShock();
+                mine.Hit(shock);
+                cameraRig.Shake(shock);
+                cameraRig.FollowCar(mine, mine.SeatOf(me.Player.CarSeat), gestures);
+            }
+            else
+            {
+                cameraRig.LeaveCar();
+                cameraRig.Follow(follow, gestures);
+            }
             if (gestures.Tapped) Tap(gameCamera.ScreenPointToRay(gestures.Position));
 
             float labelScale = Ui.Height / Screen.height;
             StreetMap plan = StreetMap.Of(client.StreetCommuneId);
-            foreach (AvatarView avatar in avatars.Values) avatar.Tick(client.Now, plan, gameCamera, labelScale, CarOf(avatar), plan.LevelOf(cameraRig.Target.z), steps);
+            foreach (AvatarView avatar in avatars.Values) avatar.Tick(client.Now, plan, gameCamera, labelScale, CarOf(avatar), plan.LevelOf(cameraRig.Target.z), steps, avatar == me && cameraRig.IsInside);
             streetHud.Maquis.Tick(gameCamera, labelScale);
             streetHud.Shift.Tick(streetHud.IsStrolling, gameCamera, labelScale);
             streetHud.Places.Tick(gameCamera, labelScale);

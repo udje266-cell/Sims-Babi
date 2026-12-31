@@ -11,7 +11,7 @@ namespace SimsBabi.Game
     public sealed class DriveHud
     {
         const float PadWidth = 440f, PadHeight = 172f, PedalWidth = 176f, PedalHeight = 208f, Bottom = 16f, Gap = 14f, ExitWidth = 210f;
-        const float DialWidth = 340f, DialHeight = 128f, BarWidth = 160f, SwitchWidth = 212f;
+        const float DialWidth = 372f, DialHeight = 128f, BarWidth = 160f, SwitchWidth = 212f;
         const float SignMeters = 32f, MovedMeters = 2f;
         static readonly Color Green = new Color(0.14f, 0.65f, 0.35f);
         const string HelpKey = "aide_conduite";
@@ -33,6 +33,19 @@ namespace SimsBabi.Game
         MapPoint[] followed;
         bool isAuto;
         bool isHelped = PlayerPrefs.GetInt(HelpKey, 1) == 1;
+
+        /// <summary>Le compte-tours et le rapport : pour l'œil et l'oreille, la conduite n'en dépend pas.</summary>
+        readonly Gearbox gears = new Gearbox();
+        readonly Text gearText;
+        readonly Image revs;
+        float shock;
+
+        public float TakeShock()
+        {
+            float last = shock;
+            shock = 0f;
+            return last;
+        }
 
         public DriveHud(RectTransform parent, OnlineClient client, AreaMenu areas, DutyGoal goal)
         {
@@ -56,13 +69,19 @@ namespace SimsBabi.Game
             Ui.Button(Ui.Anchored(root, corner, new Vector2(-Ui.Margin, above), new Vector2(PedalWidth, Ui.Touch), Color.clear, "Klaxon"),
                 new Rect(0f, 0f, PedalWidth, Ui.Touch), "Klaxon", Ui.Panel, () => client.Do(ActionKind.Honk), Ui.Small);
             AddExit(root, new Vector2(-Ui.Margin - PedalWidth - Gap, above));
+            AddSight(root, above + Ui.Touch + Gap);
 
             // Au milieu de l'espace entre le volant et les pédales.
             RectTransform dial = Ui.Anchored(root, new Vector2(0.5f, 0f), new Vector2((PadWidth - 2f * PedalWidth - Gap) / 2f, Bottom), new Vector2(DialWidth, DialHeight), Ui.Panel, "Compteur");
             speed = Ui.Label(dial, new Rect(18f, 8f, 130f, 70f), "0", 58, Color.white, TextAnchor.MiddleCenter);
             Ui.Label(dial, new Rect(18f, 74f, 130f, 40f), "km/h", Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
-            Ui.Label(dial, new Rect(DialWidth - BarWidth - 22f, 18f, BarWidth, 40f), "Essence", Ui.Small, Ui.Muted);
-            var bar = new Rect(DialWidth - BarWidth - 22f, 72f, BarWidth, 12f);
+            float right = DialWidth - BarWidth - 22f;
+            var turns = new Rect(right, 26f, BarWidth, 12f);
+            Ui.Box(dial, turns, new Color(1f, 1f, 1f, 0.2f), "_rond");
+            revs = Ui.Box(dial, turns, Color.white, "_rond");
+            gearText = Ui.Label(dial, new Rect(right - 46f, 8f, 40f, 48f), "N", Ui.Body, Color.white, TextAnchor.MiddleCenter);
+            Ui.Icon(dial, new Rect(right - 42f, 70f, 32f, 32f), "gaz", Ui.Muted);
+            var bar = new Rect(right, 80f, BarWidth, 12f);
             Ui.Box(dial, bar, new Color(1f, 1f, 1f, 0.2f), "_rond");
             fuel = Ui.Box(dial, bar, Color.white, "_rond");
 
@@ -97,6 +116,7 @@ namespace SimsBabi.Game
             RectTransform side = Ui.Fill(parent, "Passager");
             passenger = side.gameObject;
             AddExit(side, new Vector2(-Ui.Margin, 144f));
+            AddSight(side, 144f + Ui.Touch + Gap);
             gps = new Gps(parent, client, areas, goal);
             SetAuto(false);
             driver.SetActive(false);
@@ -106,6 +126,11 @@ namespace SimsBabi.Game
         void AddExit(RectTransform parent, Vector2 offset) =>
             Ui.Button(Ui.Anchored(parent, new Vector2(1f, 0f), offset, new Vector2(ExitWidth, Ui.Touch), Color.clear, "Porte"),
                 new Rect(0f, 0f, ExitWidth, Ui.Touch), "Descendre", Ui.Panel, () => client.Do(ActionKind.LeaveCar), Ui.Small);
+
+        /// <summary>Change de vue : derrière, tout près, ou depuis le siège.</summary>
+        static void AddSight(RectTransform parent, float bottom) =>
+            Ui.Button(Ui.Anchored(parent, new Vector2(1f, 0f), new Vector2(-Ui.Margin, bottom), new Vector2(PedalWidth, Ui.Touch), Color.clear, "Vue"),
+                new Rect(0f, 0f, PedalWidth, Ui.Touch), "Vue", Ui.Panel, CameraRig.NextSight, Ui.Small);
 
         void ShowHelp() => help.text = isHelped ? "Aide : oui" : "Aide : non";
 
@@ -175,7 +200,11 @@ namespace SimsBabi.Game
                 Wheel = isHelped && !wheel.IsHeld ? Drive.Help(state, car.Model, roads) : (sbyte)Mathf.RoundToInt(turn * (0.4f + 0.6f * Mathf.Abs(turn)) * 100f)
             };
             if (!isAuto) KeepDistance(ref input, state);
-            client.DriveCar(input, canRun);
+            shock = Mathf.Max(shock, client.DriveCar(input, canRun));
+            gears.Tick(car.Model, state.Speed, Mathf.Max(0f, input.Pedals / 100f));
+            gearText.text = gears.Label;
+            revs.rectTransform.sizeDelta = new Vector2(BarWidth * Mathf.Clamp01(gears.Revs), 12f);
+            revs.color = gears.Revs > 0.92f ? Daylight.Amber : Daylight.Blue;
 
             int kilometers = Mathf.RoundToInt(Mathf.Abs(state.Speed) * 3.6f);
             speed.text = kilometers.ToString();

@@ -219,11 +219,12 @@ namespace SimsBabi.Game
         /// <param name="car">Voiture où il est assis, ou null.</param>
         /// <param name="level">Le niveau du centre commercial que l'on regarde : on ne voit pas les gens des autres.</param>
         /// <param name="steps">Pour s'écarter de ceux que l'on croise.</param>
-        public void Tick(long now, StreetMap street, Camera view, float labelScale, CarView car, int level, SideSteps steps)
+        /// <param name="isEye">La caméra est à sa place : on ne dessine pas son corps.</param>
+        public void Tick(long now, StreetMap street, Camera view, float labelScale, CarView car, int level, SideSteps steps, bool isEye = false)
         {
             Transform cushion = car == null ? null : car.SeatOf(Player.CarSeat);
             // Un modèle sans habitacle cache ses passagers.
-            bool isShown = (car == null || cushion != null) && street.LevelOf(transform.localPosition.z) == level;
+            bool isShown = !isEye && (car == null || cushion != null) && street.LevelOf(transform.localPosition.z) == level;
             if (body.activeSelf != isShown) body.SetActive(isShown);
             // Assis dans une voiture, il n'est ni couché ni sur un brancard.
             BodyState posture = car != null ? BodyState.Standing : Player.Body;

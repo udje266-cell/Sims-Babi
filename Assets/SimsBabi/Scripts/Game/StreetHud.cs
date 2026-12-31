@@ -64,6 +64,9 @@ namespace SimsBabi.Game
         /// <summary>Joueur que l'on contrôle : sa fiche se ferme s'il s'en va.</summary>
         string controlled = "";
         readonly DriveHud driving;
+
+        /// <summary>Le dernier choc de la voiture que l'on conduit, une seule fois.</summary>
+        public float TakeShock() => driving.TakeShock();
         readonly TravelMenu travel;
         readonly AreaMenu areas;
         readonly TravelMap map;
