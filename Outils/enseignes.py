@@ -66,9 +66,6 @@ SIGNS = {
     'bao_bar': (512, 128, '#24262a', '#ee7a22', [('LE BAO-BAR', '#ff9a4a', .7)]),
     'boulangerie': (512, 128, '#f0e3c4', '#a8742f', [('LA BAGUETTE MAGIQUE', '#8e4a1e', .5), ('Boulangerie · Pâtisserie', '#8e4a1e', .28)]),
     'petroleo': (384, 96, '#ffffff', None, [('PÉTROLÉO', R, .8)]),
-    'totalement_vide': (384, 96, '#ffffff', None, [('TOTALEMENT VIDE', '#1f3fa8', .52), ('Plus pour longtemps', '#d9541e', .3)]),
-    'oryxygene': (384, 96, '#ffffff', None, [('ORYXYGÈNE', '#23803f', .56), ('Respire, fais le plein', '#55585d', .3)]),
-    'coquillage': (384, 96, '#ffffff', None, [('COQUILLAGE', '#d9541e', .56), ('Chez nous, ça roule', '#1f3563', .3)]),
     # Koumassi
     'marche_koumassi': (512, 128, '#d9541e', None, [('GRAND MARCHÉ DE KOUMASSI', W, .5)]),
     'djassa': (512, 128, '#1f3563', '#f5c52e', [('LE DJASSA', Y, .6), ('Neuf, presque neuf, réparé', W, .28)]),

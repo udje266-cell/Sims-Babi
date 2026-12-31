@@ -67,6 +67,9 @@ namespace SimsBabi.Game
 
         /// <summary>Le dernier choc de la voiture que l'on conduit, une seule fois.</summary>
         public float TakeShock() => driving.TakeShock();
+
+        /// <summary>Le pompiste fait couler le carburant.</summary>
+        public bool IsPumping => driving.IsPumping;
         readonly TravelMenu travel;
         readonly AreaMenu areas;
         readonly TravelMap map;

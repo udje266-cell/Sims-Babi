@@ -34,6 +34,20 @@ namespace SimsBabi.Game
         bool isAuto;
         bool isHelped = PlayerPrefs.GetInt(HelpKey, 1) == 1;
 
+        const float TurnSignMeters = 24f, LowTank = 0.15f, TurnRetrySeconds = 2f;
+
+        readonly PumpPanel pump;
+        public bool IsPumping => pump.IsPumping;
+
+        /// <summary>L'entrée de quartier annoncée, et celle où le joueur a dit de tourner.</summary>
+        readonly GameObject turn;
+        readonly Text turnText;
+        readonly Graphic turnFace;
+        Turning ahead;
+        string turningTo = "";
+        float nextTurn;
+        bool isWarned;
+
         /// <summary>Le compte-tours et le rapport : pour l'œil et l'oreille, la conduite n'en dépend pas.</summary>
         readonly Gearbox gears = new Gearbox();
         readonly Text gearText;
@@ -85,6 +99,13 @@ namespace SimsBabi.Game
             Ui.Box(dial, bar, new Color(1f, 1f, 1f, 0.2f), "_rond");
             fuel = Ui.Box(dial, bar, Color.white, "_rond");
 
+            // Toucher le compteur mène à la station la plus proche.
+            Ui.MakeClickable(dial.GetComponent<Graphic>(), () =>
+            {
+                if (!gps.GoToPump()) client.World.Notify("Pas de station dans cette rue.");
+            });
+            pump = new PumpPanel(root, client);
+
             RectTransform lamp = Ui.Capsule(root, new Vector2(0.5f, 0f), new Vector2((PadWidth - 2f * PedalWidth - Gap) / 2f, Bottom + DialHeight + Gap), new Vector2(230f, 60f), "Feu");
             light = lamp.gameObject;
             lightLamp = Ui.Box(lamp, new Rect(20f, 15f, 30f, 30f), Color.white, "_rond");
@@ -112,6 +133,14 @@ namespace SimsBabi.Game
             sign = next.gameObject;
             Ui.Icon(next, new Rect(26f, 14f, 40f, 40f), "carte", Ui.GoldEdge);
             signText = Ui.Label(next, new Rect(80f, 0f, 324f, 68f), "", Ui.Body);
+
+            RectTransform way = Ui.Anchored(root, new Vector2(0.5f, 1f), new Vector2(0f, (Ui.Width < 1500f ? -228f : -16f) - 82f), new Vector2(520f, Ui.Touch), Ui.Panel, "Tourner");
+            turn = way.gameObject;
+            turnFace = way.GetComponent<Graphic>();
+            Ui.Icon(way, new Rect(26f, 26f, 40f, 40f), "maison", Ui.GoldEdge);
+            turnText = Ui.Label(way, new Rect(80f, 0f, 424f, Ui.Touch), "", Ui.Small);
+            Ui.MakeClickable(turnFace, () => turningTo = ahead == null || turningTo == ahead.Area.Id ? "" : ahead.Area.Id);
+            turn.SetActive(false);
 
             RectTransform side = Ui.Fill(parent, "Passager");
             passenger = side.gameObject;
@@ -176,6 +205,7 @@ namespace SimsBabi.Game
             if (!isDriver)
             {
                 if (isAuto) SetAuto(false);
+                pump.Close();
                 return;
             }
 
@@ -200,6 +230,8 @@ namespace SimsBabi.Game
                 Wheel = isHelped && !wheel.IsHeld ? Drive.Help(state, car.Model, roads) : (sbyte)Mathf.RoundToInt(turn * (0.4f + 0.6f * Mathf.Abs(turn)) * 100f)
             };
             if (!isAuto) KeepDistance(ref input, state);
+            pump.Tick(garage, state);
+            if (pump.IsPumping) input = Pilot.Brake(state);
             shock = Mathf.Max(shock, client.DriveCar(input, canRun));
             gears.Tick(car.Model, state.Speed, Mathf.Max(0f, input.Pedals / 100f));
             gearText.text = gears.Label;
@@ -209,11 +241,53 @@ namespace SimsBabi.Game
             int kilometers = Mathf.RoundToInt(Mathf.Abs(state.Speed) * 3.6f);
             speed.text = kilometers.ToString();
             speed.color = Daylight.Writing(speed.transform.parent, kilometers > Garage.SpeedLimit ? Ui.Warning : Color.white);
-            float left = garage == null ? 1f : Mathf.Clamp01(garage.Fuel / car.Model.Tank);
+            float left = garage == null ? 1f : Mathf.Clamp01(pump.ShownFuel / car.Model.Tank);
+            if (left > LowTank) isWarned = false;
+            else if (!isWarned)
+            {
+                isWarned = true;
+                client.World.Notify("Tu roules sur la réserve. Touche le compteur : le GPS te mène à la station.");
+            }
             fuel.color = Daylight.Level(left * 100f);
             fuel.rectTransform.sizeDelta = new Vector2(BarWidth * left, 12f);
             ShowSign(roads, state);
             ShowLight(state, car.Model);
+            ShowTurning(state);
+        }
+
+        /// <summary>Le panneau d'un quartier approche : un geste, et la voiture y tourne en passant devant. Avec le GPS, elle tourne seule.</summary>
+        void ShowTurning(CarState state)
+        {
+            World world = client.World;
+            string here = client.StreetCommuneId, goal = gps.ChosenArea;
+            ahead = null;
+            float nearest = TurnSignMeters;
+            MapPoint front = CarState.Direction(state.Heading);
+            if (client.Trip == null)
+                foreach (Turning turning in Turnings.Of(world.City, here))
+                {
+                    float x = turning.Place.X - state.X, y = turning.Place.Y - state.Y, distance = Mathf.Sqrt(x * x + y * y);
+                    // Celui où l'on va passe avant un autre plus proche ; derrière soi, il ne compte plus.
+                    if (turning.Area.Id != goal && (distance >= nearest || x * front.X + y * front.Y < -2f) || turning.Area.Id == goal && distance >= TurnSignMeters) continue;
+                    ahead = turning;
+                    nearest = turning.Area.Id == goal ? 0f : distance;
+                }
+            if (turn.activeSelf != (ahead != null)) turn.SetActive(ahead != null);
+            if (ahead == null)
+            {
+                turningTo = "";
+                return;
+            }
+            string id = ahead.Area.Id;
+            bool isTurning = id == goal || id == turningTo;
+            turnText.text = isTurning ? $"On tourne : {ahead.Area.Name}" : $"Tourner : {ahead.Area.Name}";
+            turnFace.color = Daylight.Surface(turn.transform.parent, isTurning ? Ui.Accent : Ui.Panel);
+            turnText.color = Daylight.Writing(turn.transform, Color.white);
+            if (!isTurning || Time.time < nextTurn || StreetMap.Distance(ahead.Place, state.Place) > Turnings.TurnMeters || Mathf.Abs(state.Speed) > Turnings.TurnSpeed) return;
+            nextTurn = Time.time + TurnRetrySeconds;
+            // Chez soi, on arrive dans sa tranche.
+            Lot home = world.HomeLot;
+            client.Do(ActionKind.TurnInto, id, id == goal ? gps.ChosenBlock : home != null && home.Area == ahead.Area ? home.Block : 1);
         }
 
         /// <summary>Derrière une voiture du jeu, la voiture freine seule : à lui de doubler ou d'attendre.</summary>

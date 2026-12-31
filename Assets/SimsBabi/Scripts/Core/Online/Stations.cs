@@ -7,7 +7,7 @@ namespace SimsBabi.Core.Online
     public static class Stations
     {
         /// <summary>Du bord de la dalle au milieu de la voiture.</summary>
-        public const float ReachMeters = 4.5f;
+        public const float ReachMeters = 5.5f;
 
         /// <summary>Au-dessus, on ne se sert pas : la voiture doit être arrêtée.</summary>
         public const float StoppedSpeed = 0.5f;

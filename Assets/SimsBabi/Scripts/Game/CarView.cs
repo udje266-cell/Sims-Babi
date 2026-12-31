@@ -236,6 +236,8 @@ namespace SimsBabi.Game
 
         public void Hit(float shock) => sound.Hit(shock);
 
+        public void Pump(bool isOn) => sound.Pump(isOn);
+
         /// <summary>Une portière qui claque.</summary>
         public void Slam() => sound.Play("portiere", 0.8f);
 

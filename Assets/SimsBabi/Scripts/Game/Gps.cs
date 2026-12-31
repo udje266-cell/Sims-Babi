@@ -56,6 +56,24 @@ namespace SimsBabi.Game
         /// <summary>Vrai une fois arrivé, jusqu'au prochain choix de destination.</summary>
         public bool IsArrived { get; private set; }
 
+        /// <summary>La tranche de la cité où l'on va.</summary>
+        public int ChosenBlock { get; private set; } = 1;
+
+        /// <summary>Le quartier où l'on va, ou un texte vide.</summary>
+        public string ChosenArea => client.Trip == null && Area.IsArea(chosen) ? chosen : "";
+
+        /// <summary>Mène à la station-service la plus proche de cette commune ; faux s'il n'y en a pas.</summary>
+        public bool GoToPump()
+        {
+            Spot best = null;
+            MapPoint here = client.MyCar.At(client.Now).Place;
+            foreach (Spot spot in Spots.Of(client.StreetCommuneId))
+                if (spot.Kind == SpotKind.Station && (best == null || StreetMap.Distance(here, spot.Front) < StreetMap.Distance(here, best.Front))) best = spot;
+            if (best == null || client.Trip != null) return false;
+            Choose(client.StreetCommuneId, best);
+            return true;
+        }
+
         internal string Chosen => chosen;
         internal Spot ChosenSpot => chosenSpot;
 
@@ -77,6 +95,11 @@ namespace SimsBabi.Game
             caption = Ui.Label(panel, new Rect(20f, Height - Caption, Width - 40f, Caption), "", Ui.Small);
             panel.gameObject.SetActive(false);
             map = new GpsMap(parent, client, this, areas);
+            areas.Drive = (id, block) =>
+            {
+                Choose(id, null);
+                ChosenBlock = block;
+            };
         }
 
         /// <summary>Ouvre la carte entière, pour voir la commune ou choisir où aller.</summary>
@@ -97,6 +120,7 @@ namespace SimsBabi.Game
         {
             chosen = communeId;
             chosenSpot = spot;
+            ChosenBlock = 1;
             arrival = null;
             nextSearch = 0f;
             search = null;
@@ -131,6 +155,11 @@ namespace SimsBabi.Game
             plan.MoveCar(car, state);
             plan.TrimPath(state.Place);
 
+            if (ChosenArea == here)
+            {
+                Choose("", null);
+                IsArrived = true;
+            }
             string to = FindGoal(here, out MapPoint place, out RoadExit exit);
             if (client.Trip == null && !isDuty && to == here && StreetMap.Distance(state.Place, place) < ArriveMeters && Mathf.Abs(state.Speed) < 1.2f)
             {
@@ -192,7 +221,7 @@ namespace SimsBabi.Game
             {
                 // On annonce la prochaine commune, comme un panneau, puis la distance jusque-là.
                 int length = IsLeaving ? Path.Length - Roads.BeyondExit : Path.Length;
-                caption.text = $"{(exit != null ? $"Vers {client.World.City.FindPlace(exit.To).Name}" : chosenSpot != null && client.Trip == null && !isDuty ? chosenSpot.Name : "Arrivée")}, {length} m";
+                caption.text = $"{(exit != null ? $"Vers {client.World.City.FindPlace(exit.To).Name}" : chosenSpot != null && client.Trip == null && !isDuty ? chosenSpot.Name : ChosenArea.Length > 0 && !isDuty ? client.World.City.FindPlace(chosen).Name : "Arrivée")}, {length} m";
             }
             // Au bout de la route, c'est le nom de la commune voisine qui sert d'arrivée.
             map.Tick(state, hasGoal && exit == null, place, line);
@@ -255,7 +284,7 @@ namespace SimsBabi.Game
                 isDuty = true;
                 to = called;
             }
-            if (!isRide && to != here && WoroWoro.StaysHome(client.MyCar.Model)) to = "";
+            if (!isRide && to != here && WoroWoro.StaysHome(client.MyCar.Model) && Area.ParentId(to) != Area.ParentId(here)) to = "";
             if (to == here && !isRide)
             {
                 if (arrival == null)
@@ -268,7 +297,20 @@ namespace SimsBabi.Game
                 place = arrival.Result;
             }
             if (to.Length == 0 || to == here) return to;
-            IReadOnlyList<string> communes = Roads.Between(here, to);
+            string town = to;
+            if (Area.IsArea(to))
+            {
+                // Un quartier : d'abord sa commune, puis le panneau où l'on tourne.
+                town = Area.ParentId(to);
+                Turning turning = town == here ? Turnings.To(client.World.City, here, to) : null;
+                if (town == here && turning == null) return "";
+                if (turning != null)
+                {
+                    place = turning.Place;
+                    return to;
+                }
+            }
+            IReadOnlyList<string> communes = Roads.Between(here, town);
             if (communes.Count == 0) return "";
             way = Roads.Of(here).ExitTo(communes[0], client.MyCar.At(client.Now).Place);
             if (way == null) return "";

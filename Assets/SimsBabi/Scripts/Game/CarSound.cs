@@ -15,7 +15,7 @@ namespace SimsBabi.Game
 
         static readonly Dictionary<string, AudioClip> Clips = new Dictionary<string, AudioClip>();
 
-        AudioSource low, high, ground, tyres, once;
+        AudioSource low, high, ground, tyres, once, pump;
         Ground shownGround = Ground.Tarmac;
 
         public static AudioClip Clip(string name) => Clips.TryGetValue(name, out AudioClip clip) && clip != null ? clip : Clips[name] = Resources.Load<AudioClip>("Sons/" + name);
@@ -84,6 +84,18 @@ namespace SimsBabi.Game
             float cry = isSoft ? 0f : Mathf.InverseLerp(1f, 1.5f, load);
             if (cry <= 0f) Hush(tyres);
             else Run(tyres, cry * 0.35f, 0.9f + 0.15f * rolling);
+        }
+
+        /// <summary>La pompe qui tourne et le carburant qui coule.</summary>
+        public void Pump(bool isOn)
+        {
+            if (pump == null)
+            {
+                if (!isOn) return;
+                pump = Add("pompe");
+            }
+            if (isOn) Run(pump, 0.35f, 1f);
+            else Hush(pump);
         }
 
         public void Hit(float shock)

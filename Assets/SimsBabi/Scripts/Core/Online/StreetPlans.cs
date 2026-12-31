@@ -54,7 +54,7 @@ namespace SimsBabi.Core.Online
             .Seated(12, 22).Seated(31, 22).Put("vendeur", 43.5f, 23, 0).Put("passante", 62, 24, 120)
             .Place("Rue Duchesse", 30, 19).Place("Galaxie Yop", 74, 25, PlaceUse.EnterShop).Place("Friperie Troutrounou", 46.8f, 33.6f, PlaceUse.EnterShop).Place("Garba 50 Degrés", 41, 22).Place("Pont de l'autoroute", 55, 56).Work("Mairie", "mairie", 78, 63)
             // La station-service.
-            .Put("station_borne_jaune", 49, 66, 270, "coquillage").Build();
+            .Put("station_borne_jaune", 49, 68, 270, "coquillage").Build();
 
         /// <summary>Le grand rond-point : gare des gbakas d'un côté, marché de l'autre, la mairie en face.</summary>
         static StreetMap Abobo() => new Plan("abobo", 80, 72, 27, 25, Laterite)

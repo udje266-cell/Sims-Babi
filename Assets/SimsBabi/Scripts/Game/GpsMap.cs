@@ -209,7 +209,7 @@ namespace SimsBabi.Game
                 if (note.Length > 0) Ui.Label(row.transform, new Rect(area.width - 100f, 0f, 84f, Row - 8f), note, Ui.Small, isChosen ? Ui.Ink : Ui.Muted, TextAnchor.MiddleRight);
             }
             if (hasChoice) Add("Sans destination", "", "fermer", Ui.Red, false, () => Choose("", null));
-            // On s'y rend tout de suite, voiture arrêtée : ces rues ne sont pas sur la carte.
+            // Le GPS mène au panneau du quartier, et l'on y tourne sans s'arrêter.
             if (client.IsDriving) Add("Quartiers et cités", "", "maison", Ui.GoldEdge, false, areas.Open);
             foreach (Spot spot in spots)
                 Add(spot.Name, $"{Mathf.RoundToInt(StreetMap.Distance(lastCar, spot.Front))} m", StreetPlan.IconOf(spot.Kind), StreetPlan.ColorOf(spot.Kind), IsChosen(spot), () => Choose(commune, spot));

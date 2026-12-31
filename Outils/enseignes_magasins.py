@@ -49,10 +49,18 @@ def upper(text):
     return text.upper().replace("'", '’')
 
 
+# Les stations-service. Pétroléo est sur la première planche.
+STATIONS = {
+    'totalement_vide': (384, 96, '#ffffff', None, [('TOTALEMENT VIDE', '#1f3fa8', .52), ('Plus pour longtemps', '#d9541e', .3)]),
+    'oryxygene': (384, 96, '#ffffff', None, [('ORYXYGÈNE', '#23803f', .56), ('Respire, fais le plein', '#55585d', .3)]),
+    'coquillage': (384, 96, '#ffffff', None, [('COQUILLAGE', '#d9541e', .56), ('Chez nous, ça roule', '#1f3563', .3)]),
+}
+
+
 def signs():
     names = {part[1]: part[2] for part in rows('commerces.txt') if part[0] in ('comptoir', 'magasin')}
     looks = {part[0]: part[2] for part in rows('grandes_surfaces.txt')}
-    found = {}
+    found = dict(STATIONS)
     for key, (back, letters, slogan, second) in FRONTS.items():
         found['bt_' + key] = (384, 96, back, None, [(upper(names[key]), letters, .55), (slogan, second, .28)])
     for key, (name, back, letters, slogan, second) in SERVICES.items():

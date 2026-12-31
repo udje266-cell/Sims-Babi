@@ -111,9 +111,14 @@ namespace SimsBabi.Game
             }
         }
 
+        /// <summary>Au volant : le GPS mène jusqu'au panneau du quartier.</summary>
+        public Action<string, int> Drive { private get; set; }
+
         void Go(string id, int block)
         {
-            client.Do(ActionKind.GoToArea, id, block);
+            if (client.IsDriving && Drive != null && id != client.StreetCommuneId) Drive(id, block);
+            // À pied, on y est tout de suite ; d'une tranche à l'autre d'une cité aussi.
+            else client.Do(ActionKind.GoToArea, id, block);
             Close();
         }
 

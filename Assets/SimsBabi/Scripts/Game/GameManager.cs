@@ -32,6 +32,7 @@ namespace SimsBabi.Game
         readonly Dictionary<string, AvatarView> avatars = new Dictionary<string, AvatarView>();
         readonly Dictionary<string, CarView> cars = new Dictionary<string, CarView>();
         RoadDust dust;
+        TurningsView turnings;
         /// <summary>La voiture où le joueur est assis, ou null.</summary>
         CarView seated;
         readonly List<string> gone = new List<string>();
@@ -136,6 +137,9 @@ namespace SimsBabi.Game
             else dust.Clean();
             lights.transform.SetParent(street.transform, false);
             lights.Initialize(communeId, shapes);
+            turnings = CreateChild<TurningsView>("Panneaux des quartiers");
+            turnings.transform.SetParent(street.transform, false);
+            turnings.Initialize(communeId, shapes);
             crowd = CreateChild<StreetCrowd>("Passants");
             crowd.transform.SetParent(street.transform, false);
             crowd.Initialize(communeId, shapes);
@@ -608,6 +612,7 @@ namespace SimsBabi.Game
             {
                 float shock = streetHud.TakeShock();
                 mine.Hit(shock);
+                mine.Pump(streetHud.IsPumping);
                 cameraRig.Shake(shock);
                 cameraRig.FollowCar(mine, mine.SeatOf(me.Player.CarSeat), gestures);
             }
