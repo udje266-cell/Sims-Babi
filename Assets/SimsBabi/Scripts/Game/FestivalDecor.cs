@@ -13,7 +13,7 @@ namespace SimsBabi.Game
     /// </summary>
     public sealed class FestivalDecor
     {
-        const float FirstRing = 3f, LastRing = 13f, DoorMeters = 2f, Sample = 0.8f, PostHeight = 3.4f, StringSag = 0.5f, HearMeters = 30f;
+        const float FirstRing = 3f, LastRing = 13f, DoorMeters = 2f, Sample = 0.8f, PostHeight = 5.4f, StringSag = 0.4f, HearMeters = 30f;
         const int Posts = 6, TurnSteps = 16;
         static readonly Paint[] Bulbs = { Paint.Yellow, Paint.Red, Paint.White, Paint.Green, Paint.Orange, Paint.SkyBlue };
         static readonly Paint[] Flowers = { Paint.White, Paint.Pink, Paint.Salmon, Paint.LightLeaf, Paint.Leaf };
@@ -257,7 +257,7 @@ namespace SimsBabi.Game
             builder.Build(built.transform);
         }
 
-        /// <summary>Un fil et ses ampoules, sauf au-dessus de la chaussée : un gbaka passerait dedans.</summary>
+        /// <summary>Un fil et ses ampoules, plus haut que la vue du joueur, sauf au-dessus de la chaussée : un gbaka passerait dedans.</summary>
         void Hang(Sculptor pen, MapPoint from, MapPoint to)
         {
             float length = StreetMap.Distance(from, to);
@@ -272,7 +272,7 @@ namespace SimsBabi.Game
             for (int i = 0; i < steps; i++)
             {
                 pen.Beam(Paint.Black, line[i], line[i + 1], 0.02f, 0.02f);
-                if (i > 0) pen.Box(Bulbs[i % Bulbs.Length], line[i] + Vector3.down * 0.09f, new Vector3(0.13f, 0.16f, 0.13f));
+                if (i > 0) pen.Box(Bulbs[i % Bulbs.Length], line[i] + Vector3.down * 0.06f, new Vector3(0.08f, 0.1f, 0.08f));
             }
         }
     }

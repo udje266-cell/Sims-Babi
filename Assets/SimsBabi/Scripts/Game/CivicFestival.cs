@@ -189,7 +189,7 @@ namespace SimsBabi.Game
             float inside = Mathf.Min(760f, width - 2f * Pad), x = (width - inside) / 2f;
             bool isOn = mine.IsOn(client.Now);
             PaperCard.Shrink(Ui.Label(body, new Rect(x, 200f, inside, 60f), mine.Title, Ui.Title, null, TextAnchor.MiddleCenter));
-            Ui.Label(body, new Rect(x, 270f, inside, 160f), $"{RouteTo.NameOf(client, mine.CommuneId)}, {(isOn ? "en ce moment" : RealTime.When(mine.StartsAt, client.Now))}\n{(mine.Kind != null && mine.Kind.IsPublic ? "Entrée libre" : $"Billets pris : {mine.Sold} sur {Festival.Seats}")}",
+            Ui.Label(body, new Rect(x, 270f, inside, 160f), $"{(isOn ? "En ce moment" : RealTime.When(mine.StartsAt, client.Now))}, {RouteTo.NameOf(client, mine.CommuneId)}\n{(mine.Kind != null && mine.Kind.IsPublic ? "Entrée libre" : $"Billets pris : {mine.Sold} sur {Festival.Seats}")}",
                 Ui.Body, Ui.Muted, TextAnchor.UpperCenter);
             float half = (inside - Gap) / 2f;
             string id = mine.Id;

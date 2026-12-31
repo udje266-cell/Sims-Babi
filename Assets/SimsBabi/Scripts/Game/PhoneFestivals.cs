@@ -74,10 +74,10 @@ namespace SimsBabi.Game
                     Go(ShowFestival);
                 });
                 string mark = one.IsMine ? "À toi" : one.HasTicket ? "Billet pris" : "";
-                Shorten(Ui.Label(row.transform, new Rect(90f, 8f, Inside - 104f, 44f), one.Title, Ui.Body));
-                Shorten(Ui.Label(row.transform, new Rect(90f, 48f, Inside - 104f - (mark.Length > 0 ? 146f : 0f), 38f), isOn ? $"En cours, {RouteTo.NameOf(client, one.CommuneId)}" : $"{RealTime.When(one.StartsAt, client.Now)}, {RouteTo.NameOf(client, one.CommuneId)}",
+                Shorten(Ui.Label(row.transform, new Rect(90f, 8f, Inside - 104f - (mark.Length > 0 ? 146f : 0f), 44f), one.Title, Ui.Body));
+                Shorten(Ui.Label(row.transform, new Rect(90f, 48f, Inside - 104f, 38f), isOn ? $"En cours, {RouteTo.NameOf(client, one.CommuneId)}" : $"{RealTime.When(one.StartsAt, client.Now)}, {RouteTo.NameOf(client, one.CommuneId)}",
                     Ui.Small, isOn ? Ui.Gain : Ui.Muted));
-                if (mark.Length > 0) Ui.Label(row.transform, new Rect(Inside - 160f, 48f, 146f, 38f), mark, Ui.Small, Ui.Gain, TextAnchor.MiddleRight);
+                if (mark.Length > 0) Ui.Label(row.transform, new Rect(Inside - 160f, 10f, 146f, 38f), mark, Ui.Small, Ui.Gain, TextAnchor.MiddleRight);
             }
         }
 
