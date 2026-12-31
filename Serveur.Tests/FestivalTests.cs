@@ -243,6 +243,26 @@ namespace SimsBabi.Server.Tests
         }
 
         [Test]
+        public void Festival_Wedding_IsToldToTheOther_WhoMayRefuse_AndEndsWithTheCouple()
+        {
+            (Phone aya, Phone koffi) = JoinCouple();
+            Equip(aya);
+            aya.World.Wave.ReceivePot(9000000, "Test");
+            ToDesk(aya);
+            Plan(aya, "mariage", price: 0, partner: koffi.Id);
+            Assert.That(LastNotice(koffi), Does.Contain("a prévu votre mariage"));
+            Assert.That(AskList(koffi).Single().IsMine);
+            Do(koffi, ActionKind.CancelFestival, OnlyFestival.Event.Id);
+            Assert.That(AskList(aya), Is.Empty);
+            Assert.That(LastNotice(aya), Does.Contain("a annulé"));
+
+            Plan(aya, "mariage", price: 0, partner: koffi.Id);
+            Do(koffi, ActionKind.LeaveLove, aya.Id);
+            Wait(5);
+            Assert.That(AskList(aya), Is.Empty, "plus de couple, plus de mariage");
+        }
+
+        [Test]
         public void Festival_InTheYouthTown_HasNoWedding_AndAFixedTitle()
         {
             Phone aya = Backer("Aya");

@@ -121,6 +121,9 @@ namespace SimsBabi.Server
                 WritePayer(me);
             }
             player.Notify($"« {title} » est autorisé à {CommuneName(communeId)}, dans {(notice < 120 ? $"{notice} minutes" : $"{notice / 60} heures")}. {(kind.IsPublic ? "Le budget de la commune a payé" : "Tu as payé")} {Francs.Of(cost)}.");
+            // Son accord n'a pas été demandé : il est prévenu tout de suite et peut tout annuler.
+            if (planned.PartnerId.Length > 0 && store.Find(planned.PartnerId) is { } partner)
+                TellSafely(partner, $"{me.Name} a prévu votre mariage, « {title} », à {CommuneName(communeId)}. Tu peux l'annuler dans Sorties en ville.");
             if (guards < Festival.MaxGuards)
                 player.Notify($"Sécurité : {(guards == 0 ? "sans agent" : guards == 1 ? "avec un agent" : $"avec {guards} agents")}, l'événement s'arrête à la moitié du temps si plus de {Festival.MostGuests(guards)} personnes viennent.");
             return "";
@@ -159,11 +162,12 @@ namespace SimsBabi.Server
 
         string CancelFestival(Player player, string id)
         {
-            PlannedFestival one = FestivalsNow.Festivals.Find(found => found.Event.Id == id && found.Event.HostId == player.Account.Id);
+            PlannedFestival one = FestivalsNow.Festivals.Find(found => found.Event.Id == id && (found.Event.HostId == player.Account.Id || found.PartnerId == player.Account.Id));
             if (one == null) return FestivalGone;
             if (Now >= one.Event.StartsAt) return "L'événement a déjà commencé";
             if (!ArePayersWritten(one)) return FestivalDisk;
             Annul(one, "est annulé");
+            if (one.Event.HostId != player.Account.Id && store.Find(one.Event.HostId) is { } host) TellSafely(host, $"{player.Account.Name} a annulé « {one.Event.Title} ».");
             SaveFestivals();
             player.Notify($"« {one.Event.Title} » est annulé. Les billets sont rendus ; la location, les droits et les agents sont perdus.");
             return "";
@@ -246,6 +250,13 @@ namespace SimsBabi.Server
             }
             if (now < plan.StartsAt)
             {
+                if (plan.Kind.IsWedding && one.PartnerId.Length > 0 && store.Find(plan.HostId) is { } host && WhyNoWedding(host, one.PartnerId) != null)
+                {
+                    if (!ArePayersWritten(one)) return;
+                    TellSafely(host, $"« {plan.Title} » est annulé : vous n'êtes plus ensemble.");
+                    Annul(one, "est annulé");
+                    return;
+                }
                 if (one.HasReminded || now < plan.StartsAt - FestivalReminderMilliseconds) return;
                 one.HasReminded = isFestivalDirty = true;
                 TellGuests(one, $"« {plan.Title} » commence dans 5 minutes à {CommuneName(plan.CommuneId)}.");
@@ -340,7 +351,7 @@ namespace SimsBabi.Server
             {
                 Id = plan.Id, KindId = plan.KindId, Title = isApart ? plan.Kind.Name : plan.Title, CommuneId = plan.CommuneId, HostId = isApart ? "" : plan.HostId, HostName = isApart ? "" : plan.HostName,
                 StartsAt = plan.StartsAt, EndsAt = plan.EndsAt, Price = plan.Price, Sold = plan.Sold, Guards = plan.Guards, Place = plan.Place,
-                HasTicket = one.TicketOf(me.Id) != null || one.PartnerId.Length > 0 && one.PartnerId == me.Id, IsMine = plan.HostId == me.Id, IsThere = one.There.Contains(me.Id)
+                HasTicket = one.TicketOf(me.Id) != null || one.PartnerId.Length > 0 && one.PartnerId == me.Id, IsMine = plan.HostId == me.Id || one.PartnerId.Length > 0 && one.PartnerId == me.Id, IsThere = one.There.Contains(me.Id)
             };
         }
     }
