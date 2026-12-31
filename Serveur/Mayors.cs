@@ -256,6 +256,7 @@ namespace SimsBabi.Server
         void ListenCivic(Account account)
         {
             SyncHome(account);
+            ForgetFestivals(account);
             account.World.Businesses.TaxOf = communeId => HallOf(communeId)?.Tax ?? Civic.UsualTax;
             account.World.Businesses.OnTaxed = (communeId, amount) =>
             {

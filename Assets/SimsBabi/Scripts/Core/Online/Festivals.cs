@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 
 namespace SimsBabi.Core.Online
@@ -27,6 +28,9 @@ namespace SimsBabi.Core.Online
             new FestivalKind { Id = "match", Name = "Match de maracana", Icon = "trophee", Hire = 60000, Permit = 10000, Minutes = 12, MaxTicket = 3000, Fun = 6, Effect = "Deux équipes, un petit terrain, beaucoup de bruit." },
             new FestivalKind { Id = "mariage", Name = "Mariage", Icon = "coeur", Hire = 250000, Permit = 25000, Minutes = 15, Fun = 8, IsWedding = true, Effect = "Les invités, le gâteau et la photo de famille." },
         };
+
+        /// <summary>Tout ce que l'organisateur paie d'avance, agents compris.</summary>
+        public int Cost(int guards) => Hire + Permit + guards * Festival.GuardPay;
 
         public static FestivalKind Find(string id)
         {
@@ -64,6 +68,60 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Propre à celui qui lit : il a son billet, il peut l'annuler, il est sur place.</summary>
         public bool HasTicket, IsMine, IsThere;
+
+        /// <summary>Le moral compte par minute (FestivalKind.Fun) ; le social aussi, pour tous les événements.</summary>
+        public const float SocialPerMinute = 2f;
+
+        /// <summary>Agents qu'il faut pour ce monde : aucun sous dix personnes, puis un pour dix commencées, jamais plus que l'on ne peut en prendre.</summary>
+        public static int GuardsNeeded(int guests) => guests < GuestsPerGuard ? 0 : Math.Min(MaxGuards, (guests + GuestsPerGuard - 1) / GuestsPerGuard);
+
+        /// <summary>Monde que tiennent ces agents ; au-delà, l'événement finit à la moitié du temps.</summary>
+        public static int MostGuests(int guards) => guards >= MaxGuards ? int.MaxValue : guards <= 0 ? GuestsPerGuard - 1 : guards * GuestsPerGuard;
+
+        const int WidestSpot = 9, DoorRoom = 3;
+        static readonly ConcurrentDictionary<string, MapPoint> Known = new ConcurrentDictionary<string, MapPoint>();
+
+        /// <summary>Le lieu des événements d'une commune, toujours le même : l'endroit libre le plus large de sa rue, hors chaussée, loin des portes, où l'on vient à pied.</summary>
+        public static MapPoint PlaceIn(string communeId) => Known.GetOrAdd(communeId, id => FindPlace(StreetMap.Of(id)));
+
+        static MapPoint FindPlace(StreetMap street)
+        {
+            var isTaken = new bool[street.Width, street.Depth];
+            for (int x = 0; x < street.Width; x++)
+                for (int y = 0; y < street.Depth; y++)
+                {
+                    var cell = new MapPoint(x + 0.5f, y + 0.5f);
+                    isTaken[x, y] = !street.IsFree(cell) || street.GroundAt(cell.X, cell.Y) == Ground.Tarmac || StreetMap.Distance(cell, street.Spawn) < DoorRoom;
+                }
+            foreach (StreetPlace place in street.Places)
+                for (int x = Math.Max(0, (int)place.Entrance.X - DoorRoom); x < Math.Min(street.Width, place.Entrance.X + DoorRoom); x++)
+                    for (int y = Math.Max(0, (int)place.Entrance.Y - DoorRoom); y < Math.Min(street.Depth, place.Entrance.Y + DoorRoom); y++) isTaken[x, y] = true;
+
+            var spots = new List<(MapPoint Place, float Room)>();
+            for (int x = 0; x < street.Width; x++)
+                for (int y = 0; y < street.Depth; y++)
+                    if (!isTaken[x, y]) spots.Add((new MapPoint(x + 0.5f, y + 0.5f), RoomAt(isTaken, x, y)));
+            // À largeur égale, le plus près du centre ; puis l'ordre du plan, pour ne jamais hésiter.
+            spots.Sort((a, b) => a.Room != b.Room ? b.Room.CompareTo(a.Room) : Order(street, a.Place).CompareTo(Order(street, b.Place)));
+            foreach ((MapPoint place, _) in spots)
+                if (street.FindPath(street.Spawn, place) != null) return place;
+            return street.Spawn;
+        }
+
+        static double Order(StreetMap street, MapPoint place) => Math.Round(StreetMap.Distance(place, street.Spawn), 2) * 1000000 + place.X * 1000 + place.Y;
+
+        /// <summary>Distance jusqu'à la première case prise ou au bord du plan.</summary>
+        static float RoomAt(bool[,] isTaken, int x, int y)
+        {
+            int best = WidestSpot * WidestSpot;
+            for (int dx = -WidestSpot; dx <= WidestSpot; dx++)
+                for (int dy = -WidestSpot; dy <= WidestSpot; dy++)
+                {
+                    int far = dx * dx + dy * dy, atX = x + dx, atY = y + dy;
+                    if (far < best && (atX < 0 || atY < 0 || atX >= isTaken.GetLength(0) || atY >= isTaken.GetLength(1) || isTaken[atX, atY])) best = far;
+                }
+            return (float)Math.Sqrt(best);
+        }
 
         public FestivalKind Kind => FestivalKind.Find(KindId);
         public bool IsOn(long now) => now >= StartsAt && now < EndsAt;
