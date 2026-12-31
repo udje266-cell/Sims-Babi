@@ -112,6 +112,9 @@ namespace SimsBabi.Game
             Apply();
         }
 
+        /// <summary>Glisse vers un point de la maison, sans changer ni l'angle ni le recul.</summary>
+        public void GlideTo(Vector3 place) => target = Vector3.Lerp(target, place, 1f - Mathf.Exp(-6f * Time.deltaTime));
+
         public void Follow(Vector3 newTarget, Gestures gestures)
         {
             // Un autre étage : on y est d'un coup, sans traverser le vide entre les deux.

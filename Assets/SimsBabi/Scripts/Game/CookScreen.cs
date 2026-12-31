@@ -152,7 +152,7 @@ namespace SimsBabi.Game
             int score = gap <= 1f ? Mathf.RoundToInt(100f - 40f * gap) : Mathf.RoundToInt(Mathf.Max(0f, 60f - 40f * gap));
             total += score;
             verdict.text = score >= 88 ? "Parfait !" : score >= 60 ? "Bien" : "Raté";
-            verdict.color = score >= 60 ? Ui.Gain : Ui.Warning;
+            Daylight.Write(verdict, score >= 60 ? Ui.Gain : Ui.Warning);
             wait = Pause;
         }
 

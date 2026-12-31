@@ -60,6 +60,12 @@ namespace SimsBabi.Server
 
         /// <summary>Sa voiture, si elle est dans une rue ; puis celle où il est assis, et celle vers laquelle il marche.</summary>
         public Car OwnCar, Car, Boarding;
+
+        /// <summary>Il marche vers l'arrière de sa voiture pour en ouvrir le coffre.</summary>
+        public bool OpeningTrunk;
+
+        /// <summary>Les sacs que les autres lui voient dans les mains.</summary>
+        public byte ShownCarry;
         public bool WantsToDrive;
 
         /// <summary>Chauffeur UriGo en ligne, la course qu'on lui propose, et l'heure du prochain client du jeu.</summary>

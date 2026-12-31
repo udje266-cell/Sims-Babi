@@ -130,6 +130,7 @@ namespace SimsBabi.Core.Online
                     break;
             }
             Atms.Complete(communeId, props);
+            Borders.Complete(communeId, props);
             return props;
         }
     }

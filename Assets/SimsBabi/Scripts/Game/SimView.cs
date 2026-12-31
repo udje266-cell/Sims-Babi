@@ -19,7 +19,8 @@ namespace SimsBabi.Game
         ClipPlayer player;
         Transform body;
         Shapes shapes;
-        PlayerLook childLook;
+        PlayerLook childLook, look;
+        long now;
         bool isInUniform;
 
         // Le bébé : ses deux modèles, et son couffin tant qu'il n'a pas de lit.
@@ -34,11 +35,14 @@ namespace SimsBabi.Game
 
         public SimAgent Sim { get; private set; }
 
+        public bool IsShown => Sim.IsHome && isShown;
+
         public bool IsBaby => Sim.IsChild && Sim.Child.Stage == ChildStage.Baby;
 
-        public void Initialize(SimAgent sim, PlayerLook look, Shapes newShapes)
+        public void Initialize(SimAgent sim, PlayerLook newLook, Shapes newShapes)
         {
             Sim = sim;
+            look = newLook;
             shapes = newShapes;
             body = new GameObject("Corps").transform;
             body.SetParent(transform, false);
@@ -113,15 +117,20 @@ namespace SimsBabi.Game
 
         public void Hold(bool isHolding) => player?.Hold(isHolding);
 
-        public void Dress(PlayerLook look) => player.Body.GetComponent<Person>().Show(look);
+        public void Dress(PlayerLook newLook)
+        {
+            look = newLook;
+            player.Body.GetComponent<Person>().Show(look);
+        }
 
         public void Perform(Gesture gesture) => player?.Perform(gesture);
 
         void OnDestroy() => player?.Dispose();
 
         /// <param name="now">Heure du serveur, en millisecondes.</param>
-        public void Tick(long now, HouseView house)
+        public void Tick(long time, HouseView house)
         {
+            now = time;
             Sim.Follow(now);
             // Derrière les portes de l'ascenseur, on ne le voit plus.
             isShown = !Sim.IsInLift && house.IsShown(Sim.Cell);
@@ -152,198 +161,407 @@ namespace SimsBabi.Game
             }
         }
 
+        /// <summary>Où il en est avec un meuble : il s'en approche, s'assoit, s'allonge, s'en sert, puis se relève.</summary>
+        enum Stage { Free, Going, Down, Lay, In, Raise, Up }
+
+        const float WalkSpeed = 1.7f, HurrySpeed = 3.4f, LaySeconds = 1f, RaiseSeconds = 0.7f, UpRate = 1.5f, Near = 0.06f, Far = 5f, LowestBed = 0.3f, SeatHeight = 0.45f;
+
+        Stage stage;
+        Furniture item;
+        HomeAct act;
+        FurnitureUse way;
+        float stageTime, nextNow;
+        bool isKnown, hasEdge;
+        long lastTurn;
+
+        /// <summary>Le corps et sa place sur le meuble, dans le repère de la maison ; Edge : assis au bord du lit.</summary>
+        Vector3 at, place, edge;
+        Quaternion facing, placeFacing, edgeFacing;
+        string placeClip;
+        float placeSpeed;
+
+        /// <summary>Sa place sur ce meuble. Les hauteurs sont comptées depuis le sol de l'étage.</summary>
+        void Settle()
+        {
+            Vector3 onItem = Vector3.zero, position = Vector3.zero;
+            Quaternion itemRotation = Shapes.ToRotation(item.Rotation), rotation = itemRotation;
+            string clip = "Idle";
+            float speed = 1f;
+            bool isBeside = false;
+            switch (item.Definition.Id)
+            {
+                case "bed":
+                case "bigbed":
+                case "metal_bed":
+                case "drawer_bed":
+                case "tufted_bed":
+                case "car_bed":
+                case "bunk_bed":
+                case "floor_mattress":
+                case "sleeping_mat":
+                case "pallet_bed":
+                case "platform_bed":
+                    // Allongé sur le dos, la tête côté oreiller.
+                    position = onItem + itemRotation * new Vector3(item.Definition.Width > 1 && item.Definition.Id != "bigbed" ? -0.42f : 0f, BedHeight(item.Definition.Id), -0.82f);
+                    rotation = itemRotation * Quaternion.Euler(-90f, 180f, 0f);
+                    break;
+                case "sofa":
+                case "sofa_bed":
+                case "palette_sofa":
+                case "scandi_sofa":
+                case "garden_bench":
+                    clip = "Sit";
+                    position = onItem + itemRotation * new Vector3(-0.35f + 0.7f * Sim.Seat, SitDrop, -0.1f);
+                    rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
+                    break;
+                case "leather_sofa":
+                case "garden_lounge":
+                case "corner_sofa":
+                case "wax_sofa":
+                case "chesterfield":
+                    clip = "Sit";
+                    position = onItem + itemRotation * new Vector3(-0.9f + 0.9f * Sim.Seat, SitDrop, 0.25f);
+                    rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
+                    break;
+                case "sofa_three":
+                    clip = "Sit";
+                    position = onItem + itemRotation * new Vector3(-0.76f + 0.76f * Sim.Seat, SitDrop, -0.08f);
+                    rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
+                    break;
+                case "round_sofa":
+                    // L'assise est en arc : ceux des bouts sont plus en avant, et tournés vers le milieu.
+                    clip = "Sit";
+                    position = onItem + itemRotation * new Vector3(-0.95f + 0.95f * Sim.Seat, SitDrop, Sim.Seat == 1 ? 0.45f : 0.1f);
+                    rotation = itemRotation * Quaternion.Euler(0f, 180f + 45f * (Sim.Seat - 1), 0f);
+                    break;
+                case "lounge_chair":
+                case "plastic_chair":
+                case "pouf":
+                case "bean_bag":
+                case "rocking_chair":
+                case "rattan_chair":
+                case "armchair":
+                case "wing_chair":
+                case "recliner":
+                case "egg_chair":
+                    clip = "Sit";
+                    position = onItem + itemRotation * new Vector3(0f, SitDrop, -0.1f);
+                    rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
+                    break;
+                case "king_bed":
+                case "canopy_bed":
+                case "carved_bed":
+                    position = onItem + itemRotation * new Vector3(-0.5f, MattressHeight, -0.82f);
+                    rotation = itemRotation * Quaternion.Euler(-90f, 180f, 0f);
+                    break;
+                case "sun_lounger":
+                    position = onItem + itemRotation * new Vector3(0f, 0.42f, -0.82f);
+                    rotation = itemRotation * Quaternion.Euler(-80f, 180f, 0f);
+                    break;
+                case "grand_piano":
+                    clip = "Sit";
+                    position = onItem + itemRotation * new Vector3(0f, SitDrop, -0.82f);
+                    rotation = itemRotation;
+                    break;
+                case "island_bath":
+                case "bathtub":
+                case "clawfoot_bath":
+                    clip = "Sit";
+                    position = onItem + itemRotation * new Vector3(-0.3f, SitDrop, 0f);
+                    rotation = itemRotation * Quaternion.Euler(0f, 90f, 0f);
+                    break;
+                case "jacuzzi":
+                    // Dans l'eau jusqu'à la poitrine.
+                    position = onItem + itemRotation * new Vector3(-0.4f + 0.8f * Sim.Seat, -0.45f, 0.2f);
+                    rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
+                    break;
+                case "treadmill":
+                    clip = "Walk";
+                    speed = 1.8f;
+                    position = onItem + itemRotation * new Vector3(0f, 0.2f, 0f);
+                    rotation = itemRotation;
+                    break;
+                case "small_treadmill":
+                    clip = "Walk";
+                    speed = 1.6f;
+                    position = onItem + itemRotation * new Vector3(0f, 0.15f, -0.1f);
+                    rotation = itemRotation;
+                    break;
+                case "exercise_bike":
+                    clip = "Sit";
+                    position = onItem + itemRotation * new Vector3(0f, 0.35f, -0.2f);
+                    rotation = itemRotation;
+                    break;
+                case "hammock":
+                    position = onItem + itemRotation * new Vector3(-0.82f, 0.5f, 0f);
+                    rotation = itemRotation * Quaternion.Euler(0f, 90f, 0f) * Quaternion.Euler(-90f, 180f, 0f);
+                    break;
+                case "toilet":
+                case "wall_toilet":
+                case "smart_toilet":
+                    clip = "Sit";
+                    position = onItem + itemRotation * new Vector3(0f, SitDrop, -0.1f);
+                    rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
+                    break;
+                case "laptop":
+                case "laptop_pro":
+                case "gamer_laptop":
+                    clip = "Sit";
+                    position = onItem + itemRotation * new Vector3(0f, SitDrop, -0.22f);
+                    rotation = itemRotation;
+                    break;
+                case "desk":
+                case "pro_desk":
+                case "all_in_one":
+                case "creator_set":
+                case "gamer_set":
+                    clip = "Sit";
+                    position = onItem + itemRotation * new Vector3(0f, SitDrop, -0.3f);
+                    rotation = itemRotation;
+                    break;
+                case "shower":
+                case "rain_shower":
+                case "shower_cabin":
+                    position = onItem;
+                    rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
+                    break;
+                case "pool":
+                case "small_pool":
+                    // Dans l'eau jusqu'à la poitrine : le reste passe sous le bassin.
+                    position = onItem + new Vector3(-0.7f + 1.4f * Sim.Seat, -1.05f, 0f);
+                    rotation = Quaternion.Euler(0f, 205f, 0f);
+                    break;
+                case "radio":
+                case "hifi":
+                case "speaker":
+                case "home_cinema":
+                    clip = "Clap";
+                    rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
+                    break;
+                case "djembe":
+                    clip = "Clap";
+                    break;
+            }
+            Vector3 center = Shapes.CenterOf(item);
+            center.y = floor;
+            // Devant une cuisinière ou une télé, il reste où il se tient.
+            if (position == Vector3.zero && clip != "Sit" && item.Definition.Pose == UsePose.Stand && item.Definition.Kind != "shower") isBeside = true;
+            place = isBeside ? transform.localPosition : center + position;
+            // À côté d'un meuble, il se tourne vers lui.
+            Vector3 aim = new Vector3(center.x, floor, center.z) - transform.localPosition;
+            aim.y = 0f;
+            placeFacing = isBeside && clip == "Idle" ? Quaternion.LookRotation(aim.sqrMagnitude > 0.01f ? aim : new Vector3(Sim.Facing.X, 0f, Sim.Facing.Y)) : rotation;
+            placeClip = clip;
+            placeSpeed = speed;
+            bool isLying = item.Definition.Pose == UsePose.Lie;
+            if (Sim.IsChild)
+            {
+                ChildBody shape = ChildBody.Of(Sim.Child);
+                // Sur un siège d'adulte il est plus haut perché ; dans un grand lit, sa tête arrive quand même à l'oreiller.
+                if (clip == "Sit") place += Vector3.up * shape.SeatLift;
+                else if (isLying) place += rotation * Vector3.up * (AdultHeight - shape.Height * 0.01f);
+            }
+            act = HomeAct.Of(way = Sim.Current.Way);
+            if (act.Clip != null) placeClip = act.Clip;
+            else if (clip == "Sit") placeClip = "SitIdle";
+            if (act.Clip == "Swim") place.y = floor - 1.02f;
+
+            // Un lit : on s'assoit d'abord au bord, du côté où l'on se tient. Une natte est trop basse.
+            float height = position.y;
+            hasEdge = isLying && height > LowestBed && item.Definition.Id != "hammock" && item.Definition.Id != "bunk_bed";
+            if (!hasEdge) return;
+            Vector3 from = Quaternion.Inverse(itemRotation) * (transform.localPosition - center);
+            float half = item.Definition.Width * 0.5f;
+            Vector3 way3 = Mathf.Abs(from.x) > half - 0.1f || from.z > 0f ? new Vector3(from.x < 0f ? -1f : 1f, 0f, 0f) : Vector3.back;
+            Vector3 border = way3.x != 0f ? new Vector3(way3.x * (half - 0.02f), 0f, 0.05f) : new Vector3(position == Vector3.zero ? 0f : (Quaternion.Inverse(itemRotation) * position).x, 0f, -item.Definition.Depth * 0.5f + 0.02f);
+            edge = center + itemRotation * (border + way3 * 0.12f) + Vector3.up * Mathf.Max(SitDrop, height - SeatHeight);
+            edgeFacing = itemRotation * Quaternion.LookRotation(way3);
+        }
+
+        /// <summary>Le serveur renvoie parfois la liste des meubles : le même meuble est alors un nouvel objet.</summary>
+        static bool IsSame(Furniture one, Furniture two) => one != null && two != null && one.Definition == two.Definition && one.Origin.Equals(two.Origin);
+
+        void Enter(Stage next)
+        {
+            stage = next;
+            stageTime = 0f;
+        }
+
+        /// <summary>Marche ou glisse vers un point ; vrai une fois arrivé.</summary>
+        bool Approach(Vector3 target, float speed)
+        {
+            Vector3 way = target - at;
+            at = Vector3.MoveTowards(at, target, speed * Time.deltaTime);
+            way.y = 0f;
+            if (way.magnitude < Near) return true;
+            player.Play("Walk", speed);
+            Turn(Quaternion.LookRotation(way), 12f);
+            return (target - at).magnitude < Near;
+        }
+
+        void Turn(Quaternion wanted, float quickness) => facing = Quaternion.Slerp(facing, wanted, 1f - Mathf.Exp(-quickness * Time.deltaTime));
+
+        bool IsSitting => placeClip.StartsWith("Sit");
+
         void Refresh(float blend)
         {
             bool visible = Sim.IsHome && isShown;
             if (body.gameObject.activeSelf != visible) body.gameObject.SetActive(visible);
             transform.localPosition = isOnSpiral ? spiral : new Vector3(Sim.X, floor, Sim.Y);
-            if (!visible) return;
-
-            Vector3 position = Vector3.zero;
-            Quaternion rotation = Quaternion.LookRotation(new Vector3(Sim.Facing.X, 0f, Sim.Facing.Y));
-            string clip = "Idle";
-            float speed = 1f;
-
-            if (Sim.IsMoving)
+            if (!visible)
             {
-                clip = "Walk";
-                speed = 1.25f;
-                if (isOnSpiral) rotation = Quaternion.LookRotation(spiralFacing);
+                isKnown = false;
+                stage = Stage.Free;
+                return;
             }
-            else if (Sim.State == SimState.Talking) clip = "Clap";
-            else if (Sim.State == SimState.Using)
+
+            Furniture wanted = Sim.State == SimState.Using ? Sim.Current?.Furniture : null;
+            // On arrive dans la maison, ou il a changé d'étage : il est déjà en place.
+            bool isSudden = !isKnown || (at - transform.localPosition).magnitude > Far;
+            isKnown = true;
+            if (isSudden)
             {
-                Furniture item = Sim.Current.Furniture;
-                Vector3 onItem = Shapes.CenterOf(item) - transform.localPosition;
-                onItem.y = 0f;
-                Quaternion itemRotation = Shapes.ToRotation(item.Rotation);
-                switch (item.Definition.Id)
+                at = transform.localPosition;
+                facing = Quaternion.LookRotation(new Vector3(Sim.Facing.X, 0f, Sim.Facing.Y));
+                stage = Stage.Free;
+            }
+            bool isStaying = IsSame(wanted, item) && stage != Stage.Free;
+            // Le même lit, mais plus pour la même chose : il garde sa place.
+            if (isStaying && Sim.Current.Way != way) Settle();
+            if (stage == Stage.Free && wanted != null)
+            {
+                item = wanted;
+                Settle();
+                isStaying = true;
+                Enter(Stage.Going);
+                if (isSudden)
                 {
-                    case "bed":
-                    case "bigbed":
-                    case "metal_bed":
-                    case "drawer_bed":
-                    case "tufted_bed":
-                    case "car_bed":
-                    case "bunk_bed":
-                    case "floor_mattress":
-                    case "sleeping_mat":
-                    case "pallet_bed":
-                    case "platform_bed":
-                        // Allongé sur le dos, la tête côté oreiller.
-                        position = onItem + itemRotation * new Vector3(item.Definition.Width > 1 && item.Definition.Id != "bigbed" ? -0.42f : 0f, BedHeight(item.Definition.Id), -0.82f);
-                        rotation = itemRotation * Quaternion.Euler(-90f, 180f, 0f);
-                        break;
-                    case "sofa":
-                    case "sofa_bed":
-                    case "palette_sofa":
-                    case "scandi_sofa":
-                    case "garden_bench":
-                        clip = "Sit";
-                        position = onItem + itemRotation * new Vector3(-0.35f + 0.7f * Sim.Seat, SitDrop, -0.1f);
-                        rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
-                        break;
-                    case "leather_sofa":
-                    case "garden_lounge":
-                    case "corner_sofa":
-                    case "wax_sofa":
-                    case "chesterfield":
-                        clip = "Sit";
-                        position = onItem + itemRotation * new Vector3(-0.9f + 0.9f * Sim.Seat, SitDrop, 0.25f);
-                        rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
-                        break;
-                    case "sofa_three":
-                        clip = "Sit";
-                        position = onItem + itemRotation * new Vector3(-0.76f + 0.76f * Sim.Seat, SitDrop, -0.08f);
-                        rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
-                        break;
-                    case "round_sofa":
-                        // L'assise est en arc : ceux des bouts sont plus en avant, et tournés vers le milieu.
-                        clip = "Sit";
-                        position = onItem + itemRotation * new Vector3(-0.95f + 0.95f * Sim.Seat, SitDrop, Sim.Seat == 1 ? 0.45f : 0.1f);
-                        rotation = itemRotation * Quaternion.Euler(0f, 180f + 45f * (Sim.Seat - 1), 0f);
-                        break;
-                    case "lounge_chair":
-                    case "plastic_chair":
-                    case "pouf":
-                    case "bean_bag":
-                    case "rocking_chair":
-                    case "rattan_chair":
-                    case "armchair":
-                    case "wing_chair":
-                    case "recliner":
-                    case "egg_chair":
-                        clip = "Sit";
-                        position = onItem + itemRotation * new Vector3(0f, SitDrop, -0.1f);
-                        rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
-                        break;
-                    case "king_bed":
-                    case "canopy_bed":
-                    case "carved_bed":
-                        position = onItem + itemRotation * new Vector3(-0.5f, MattressHeight, -0.82f);
-                        rotation = itemRotation * Quaternion.Euler(-90f, 180f, 0f);
-                        break;
-                    case "sun_lounger":
-                        position = onItem + itemRotation * new Vector3(0f, 0.42f, -0.82f);
-                        rotation = itemRotation * Quaternion.Euler(-80f, 180f, 0f);
-                        break;
-                    case "grand_piano":
-                        clip = "Sit";
-                        position = onItem + itemRotation * new Vector3(0f, SitDrop, -0.82f);
-                        rotation = itemRotation;
-                        break;
-                    case "island_bath":
-                    case "bathtub":
-                    case "clawfoot_bath":
-                        clip = "Sit";
-                        position = onItem + itemRotation * new Vector3(-0.3f, SitDrop, 0f);
-                        rotation = itemRotation * Quaternion.Euler(0f, 90f, 0f);
-                        break;
-                    case "jacuzzi":
-                        // Dans l'eau jusqu'à la poitrine.
-                        position = onItem + itemRotation * new Vector3(-0.4f + 0.8f * Sim.Seat, -0.45f, 0.2f);
-                        rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
-                        break;
-                    case "treadmill":
-                        clip = "Walk";
-                        speed = 1.8f;
-                        position = onItem + itemRotation * new Vector3(0f, 0.2f, 0f);
-                        rotation = itemRotation;
-                        break;
-                    case "small_treadmill":
-                        clip = "Walk";
-                        speed = 1.6f;
-                        position = onItem + itemRotation * new Vector3(0f, 0.15f, -0.1f);
-                        rotation = itemRotation;
-                        break;
-                    case "exercise_bike":
-                        clip = "Sit";
-                        position = onItem + itemRotation * new Vector3(0f, 0.35f, -0.2f);
-                        rotation = itemRotation;
-                        break;
-                    case "hammock":
-                        position = onItem + itemRotation * new Vector3(-0.82f, 0.5f, 0f);
-                        rotation = itemRotation * Quaternion.Euler(0f, 90f, 0f) * Quaternion.Euler(-90f, 180f, 0f);
-                        break;
-                    case "toilet":
-                    case "wall_toilet":
-                    case "smart_toilet":
-                        clip = "Sit";
-                        position = onItem + itemRotation * new Vector3(0f, SitDrop, -0.1f);
-                        rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
-                        break;
-                    case "laptop":
-                    case "laptop_pro":
-                    case "gamer_laptop":
-                        clip = "Sit";
-                        position = onItem + itemRotation * new Vector3(0f, SitDrop, -0.22f);
-                        rotation = itemRotation;
-                        break;
-                    case "desk":
-                    case "pro_desk":
-                    case "all_in_one":
-                    case "creator_set":
-                    case "gamer_set":
-                        clip = "Sit";
-                        position = onItem + itemRotation * new Vector3(0f, SitDrop, -0.3f);
-                        rotation = itemRotation;
-                        break;
-                    case "shower":
-                    case "rain_shower":
-                    case "shower_cabin":
-                        position = onItem;
-                        rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
-                        break;
-                    case "pool":
-                    case "small_pool":
-                        // Dans l'eau jusqu'à la poitrine : le reste passe sous le bassin.
-                        position = onItem + new Vector3(-0.7f + 1.4f * Sim.Seat, -1.05f, 0f);
-                        rotation = Quaternion.Euler(0f, 205f, 0f);
-                        break;
-                    case "radio":
-                    case "hifi":
-                    case "speaker":
-                    case "home_cinema":
-                        clip = "Clap";
-                        rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
-                        break;
-                    case "djembe":
-                        clip = "Clap";
-                        break;
+                    at = place;
+                    facing = placeFacing;
+                    Enter(Stage.In);
+                    nextNow = Time.time + act.Every * 0.5f;
                 }
             }
-
-            if (Sim.IsChild && Sim.State == SimState.Using)
+            stageTime += Time.deltaTime;
+            float share;
+            switch (stage)
             {
-                ChildBody shape = ChildBody.Of(Sim.Child);
-                // Sur un siège d'adulte il est plus haut perché ; dans un grand lit, sa tête arrive quand même à l'oreiller.
-                if (clip == "Sit") position += Vector3.up * shape.SeatLift;
-                else if (Sim.Current.Furniture.Definition.Pose == UsePose.Lie) position += rotation * Vector3.up * (AdultHeight - shape.Height * 0.01f);
+                case Stage.Free:
+                    Roam(blend);
+                    break;
+                case Stage.Going:
+                    player.Do(Habit.None);
+                    if (!isStaying) Enter(Stage.Free);
+                    else if (Approach(hasEdge ? edge : place, WalkSpeed)) Enter(hasEdge || IsSitting ? Stage.Down : Stage.In);
+                    if (stage == Stage.Down) player.Restart("SitDown", 1.15f);
+                    nextNow = Time.time + act.Every * 0.5f;
+                    break;
+                case Stage.Down:
+                    at = hasEdge ? edge : place;
+                    Turn(hasEdge ? edgeFacing : placeFacing, 9f);
+                    if (stageTime < player.LengthOf("SitDown") / 1.15f - 0.22f) break;
+                    if (!isStaying) StandUp();
+                    else Enter(hasEdge ? Stage.Lay : Stage.In);
+                    break;
+                case Stage.Lay:
+                    // Les jambes montent pendant que le buste descend.
+                    share = Mathf.SmoothStep(0f, 1f, stageTime / LaySeconds);
+                    at = Vector3.Lerp(edge, place, share) + Vector3.up * (0.12f * Mathf.Sin(share * Mathf.PI));
+                    facing = Quaternion.Slerp(edgeFacing, placeFacing, share);
+                    player.Play(share > 0.45f ? "Idle" : "SitIdle");
+                    player.Do(act.Habit);
+                    if (stageTime >= LaySeconds) Enter(Stage.In);
+                    break;
+                case Stage.In:
+                    if (!isStaying) Leave();
+                    else Live();
+                    break;
+                case Stage.Raise:
+                    share = Mathf.SmoothStep(0f, 1f, stageTime / RaiseSeconds);
+                    at = Vector3.Lerp(place, edge, share) + Vector3.up * (0.12f * Mathf.Sin(share * Mathf.PI));
+                    facing = Quaternion.Slerp(placeFacing, edgeFacing, share);
+                    player.Play(share > 0.4f ? "SitIdle" : "Idle");
+                    if (stageTime >= RaiseSeconds) StandUp();
+                    break;
+                case Stage.Up:
+                    if (stageTime >= player.LengthOf("SitUp") / UpRate - 0.15f) Enter(Stage.Free);
+                    break;
             }
-            player.Play(clip, speed);
             player.Tick(Time.deltaTime);
-            body.localPosition = Vector3.Lerp(body.localPosition, position, blend);
-            body.localRotation = Quaternion.Slerp(body.localRotation, rotation, blend);
+            body.localPosition = at - transform.localPosition;
+            body.localRotation = facing;
+        }
+
+        void StandUp()
+        {
+            Enter(Stage.Up);
+            player.Restart("SitUp", UpRate);
+        }
+
+        void Leave()
+        {
+            player.Do(Habit.None);
+            if (act.Last != null) Sounds.Play(act.Last, 0.6f);
+            if (hasEdge) Enter(Stage.Raise);
+            else if (IsSitting) StandUp();
+            else Enter(Stage.Free);
+        }
+
+        /// <summary>Installé : il s'en sert, on l'entend, et de temps en temps il se passe quelque chose.</summary>
+        void Live()
+        {
+            Vector3 there = place;
+            Quaternion toward = placeFacing;
+            if (act.IsSwimming)
+            {
+                // Des longueurs, d'un bord à l'autre.
+                float reach = Mathf.Max(0.3f, item.Definition.Depth * 0.5f - 1.3f), lap = Mathf.PingPong(Time.time * 0.8f, 2f * reach) - reach;
+                bool isBack = Mathf.Repeat(Time.time * 0.8f, 4f * reach) > 2f * reach;
+                Quaternion along = Shapes.ToRotation(item.Rotation);
+                there += along * new Vector3(0f, 0f, lap);
+                toward = along * Quaternion.Euler(0f, isBack ? 180f : 0f, 0f);
+            }
+            at = Vector3.Lerp(at, there, 1f - Mathf.Exp(-9f * Time.deltaTime));
+            Turn(toward, 6f);
+            player.Play(placeClip, placeSpeed);
+            player.Do(act.Habit);
+            if (act.Sound != null) Sounds.Hear(act.Sound, act.Volume);
+            if (act.IsHumming) Sounds.Murmur(look, 0.8f);
+            if (Time.time < nextNow) return;
+            nextNow = Time.time + act.Every * UnityEngine.Random.Range(0.7f, 1.4f);
+            if (act.Now != null) Sounds.Play(act.Now, 0.5f);
+            if (act.Gesture is Gesture gesture) player.Perform(gesture);
+        }
+
+        /// <summary>Sans meuble : il marche, il discute, il attend.</summary>
+        void Roam(float blend)
+        {
+            // Le temps de se relever, le serveur l'a déjà fait partir : il rattrape son retard en marchant.
+            Vector3 late = transform.localPosition - at;
+            if (late.magnitude > 0.35f && !isOnSpiral)
+            {
+                player.Do(Habit.None);
+                Approach(transform.localPosition, HurrySpeed);
+                return;
+            }
+            at = Sim.IsMoving ? Vector3.MoveTowards(at, transform.localPosition, HurrySpeed * Time.deltaTime) : Vector3.Lerp(at, transform.localPosition, blend);
+            Turn(isOnSpiral ? Quaternion.LookRotation(spiralFacing) : Quaternion.LookRotation(new Vector3(Sim.Facing.X, 0f, Sim.Facing.Y)), 12f);
+            if (Sim.State == SimState.Talking && !Sim.IsMoving)
+            {
+                SimAgent other = Sim.Current?.Other;
+                bool isFirst = other == null || string.CompareOrdinal(Sim.Name, other.Name) < 0, isSpeaking = other == null || other.State != SimState.Talking || Chat.IsMyTurn(now, isFirst);
+                Chat.Tick(player, look, isSpeaking, 0.8f);
+                if (Chat.Laughs(now, ref lastTurn) && isFirst)
+                {
+                    player.Perform(Gesture.Laugh);
+                    Sounds.Play(look.Sex % 2 == 0 ? "vie_rire_f" : "vie_rire_h", 0.45f);
+                }
+                return;
+            }
+            bool isWashing = Sim.State == SimState.Busy && Sim.Current?.Activity?.Id == "vaisselle";
+            player.Do(isWashing ? Habit.Handle : Habit.None);
+            if (isWashing) Sounds.Hear("vie_douche", 0.25f);
+            player.Play(Sim.IsMoving ? "Walk" : "Idle", Sim.IsMoving ? 1.25f : 1f);
         }
 
         public bool IsHit(Ray ray, out float distance)

@@ -396,6 +396,19 @@ namespace SimsBabi.Core.Online
             return x >= 0 && y >= 0 && x < Width && y < Depth && !blocked[x + y * Width];
         }
 
+        /// <summary>L'endroit libre le plus proche, à moins de huit mètres ; le même point si tout est fermé.</summary>
+        public MapPoint FreeNear(MapPoint place)
+        {
+            for (float reach = 0f; reach <= 8f; reach += 0.5f)
+                for (int i = 0; i < 16; i++)
+                {
+                    double angle = Math.PI * i / 8.0;
+                    var point = new MapPoint(place.X + reach * (float)Math.Cos(angle), place.Y + reach * (float)Math.Sin(angle));
+                    if (IsFree(point)) return point;
+                }
+            return place;
+        }
+
         /// <summary>Une place libre près de l'arrivée, pour ne pas empiler les joueurs.</summary>
         public MapPoint FreeSpot(int seed)
         {

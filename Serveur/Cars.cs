@@ -42,6 +42,9 @@ namespace SimsBabi.Server
         /// <summary>Voiture de police : le joueur qu'elle suit, et depuis quand elle le bloque.</summary>
         public Player Suspect;
 
+        /// <summary>Le propriétaire est derrière, le coffre ouvert.</summary>
+        public bool IsTrunkOpen;
+
         /// <summary>Gbaka ou woro-woro en ligne, ou null.</summary>
         public Line Line;
         public long CloseSince, NextPath;
@@ -125,6 +128,8 @@ namespace SimsBabi.Server
                     return true;
                 case ActionKind.Board: StartBoarding(player, action.Text, action.Value == 1); return true;
                 case ActionKind.LeaveCar: LeaveCar(player); return true;
+                case ActionKind.OpenTrunk: OpenTrunk(player, action.Value == 1); return true;
+                case ActionKind.UseTrunk: UseTrunk(player, action.Text, action.Value == 1); return true;
                 case ActionKind.Honk: Honk(player); return true;
                 default: return false;
             }
@@ -245,7 +250,7 @@ namespace SimsBabi.Server
         /// <summary>La voiture telle qu'un joueur la voit ; le nom d'un propriétaire bloqué reste caché.</summary>
         PacketWriter Here(Car car, Player viewer) => new PacketWriter(ServerMessage.CarHere).Add(car.Id)
             .Add(car.IsTraffic ? "" : car.Owner == null ? car.Chauffeur.Name : viewer == car.Owner || CanSee(viewer, car.Owner) ? car.Owner.Account.Name : "").Add(car.Model.Id).Add(car.Color)
-            .Add((byte)(car.Owner != null && LendsWheelTo(car, viewer) ? 1 : 0)).Add(car.LastStep).Add(car.Time).Add(car.State);
+            .Add((byte)((car.Owner != null && LendsWheelTo(car, viewer) ? 1 : 0) + (car.IsTrunkOpen ? 2 : 0))).Add(car.LastStep).Add(car.Time).Add(car.State);
 
         /// <summary>Prêtée à ses amis, ou louée à celui-ci par un contrat. Une voiture de service est à tous ceux du même service.</summary>
         bool LendsWheelTo(Car car, Player driver) => car.IsService ? driver.OnDuty != DutyKind.None && driver.OnDuty == car.Owner.OnDuty : car.Garage.IsLent || IsRentedTo(car.Owner.Account.Id, driver.Account.Id);
@@ -543,6 +548,7 @@ namespace SimsBabi.Server
                     if (player.Instance != null && StreetMap.Distance(PlaceOf(player.Walk), player.Boarding.State.Place) <= BoardMeters * 2f) Board(player);
                     else player.Boarding = null;
                 }
+            TickTrunks(now);
             foreach (Player player in players.Values)
             {
                 Garage garage = player.Account.World.Garage;

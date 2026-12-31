@@ -151,6 +151,18 @@ namespace SimsBabi.Game
 
         Vector3 CenterOf(Furniture item) => Shapes.CenterOf(item) + Vector3.up * HeightOf(item.Origin.Level);
 
+        /// <summary>Le meuble que l'on déplace : l'aperçu prend sa place.</summary>
+        Furniture carried;
+
+        public void Carry(Furniture item)
+        {
+            if (item == carried) return;
+            Furniture before = carried;
+            carried = item;
+            if (before != null && items.TryGetValue(before, out GameObject old)) Place(before, old);
+            if (item != null && items.TryGetValue(item, out GameObject model)) Place(item, model);
+        }
+
         void Place(Furniture item, GameObject model)
         {
             model.SetActive(IsShown(item.Origin) && !IsHidden(item));
@@ -160,6 +172,7 @@ namespace SimsBabi.Game
         /// <summary>Un tableau disparaît avec le mur coupé bas qui le porte ; un lustre, quand on dessine au sol.</summary>
         bool IsHidden(Furniture item)
         {
+            if (item == carried) return true;
             if (!item.Definition.IsHung || item.Origin.Level != Level) return false;
             return item.Definition.OnWall ? IsLow(WallEdge.Between(item.Origin, item.Origin + item.Back)) : wallView != WallView.Cut;
         }
@@ -211,17 +224,17 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Meuble touché par un rayon, le plus proche d'abord.</summary>
-        public Furniture Pick(Ray ray, out float distance)
+        public Furniture Pick(Ray ray, out float distance, bool withRugs = false)
         {
             Furniture best = null;
             distance = float.MaxValue;
             foreach (Furniture item in world.Furniture)
             {
                 if (!IsShown(item.Origin)) continue;
-                if (item.Definition.IsFlat || IsHidden(item)) continue;
+                if (item.Definition.IsFlat && !withRugs || IsHidden(item)) continue;
                 // Ce qui est accroché se touche là-haut.
-                float height = item.Definition.OnCeiling ? 2.2f : item.Definition.OnWall ? 1.7f : 0.5f;
-                var bounds = new Bounds(CenterOf(item) + Vector3.up * height, new Vector3(item.SizeX * 0.9f, item.Definition.IsHung ? 0.7f : 1f, item.SizeY * 0.9f));
+                float height = item.Definition.OnCeiling ? 2.2f : item.Definition.OnWall ? 1.7f : item.Definition.IsFlat ? 0f : 0.5f;
+                var bounds = new Bounds(CenterOf(item) + Vector3.up * height, new Vector3(item.SizeX * 0.9f, item.Definition.IsFlat ? 0.05f : item.Definition.IsHung ? 0.7f : 1f, item.SizeY * 0.9f));
                 if (!bounds.IntersectRay(ray, out float d) || d >= distance) continue;
                 distance = d;
                 best = item;

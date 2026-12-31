@@ -112,6 +112,9 @@ namespace SimsBabi.Server
         public HashSet<string> Squared { get; set; } = new HashSet<string>();
         public SaveData Life { get; set; }
 
+        /// <summary>Le cadeau du créateur déjà reçu (voir Gifts.cs).</summary>
+        public string Gift { get; set; } = "";
+
         /// <summary>Son service dans la rue : bilan du jour, contraventions annulées, suspension.</summary>
         public DutyRecord Duty { get; set; } = new DutyRecord();
 

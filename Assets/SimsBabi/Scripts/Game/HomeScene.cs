@@ -17,8 +17,24 @@ namespace SimsBabi.Game
         Action<SimAgent> onPerson;
         int myLevel;
 
-        /// <summary>Chez soi, toucher un meuble : vrai si un écran s'en charge. Null chez un ami, où l'on se sert sans jouer.</summary>
+        /// <summary>Chez soi, toucher un meuble : vrai si un écran s'en charge. Chez un ami, on choisit aussi, sans pouvoir déplacer ni vendre.</summary>
         public Func<Furniture, bool> FurnitureTapped;
+
+        /// <summary>Le joueur touche son propre personnage.</summary>
+        public Action SelfTapped;
+
+        /// <summary>Où le doigt a touché l'écran pour la dernière fois.</summary>
+        public Vector2 LastTouch { get; private set; }
+
+        /// <summary>Ceux que l'on voit, et où ils sont.</summary>
+        public IEnumerable<(SimAgent Sim, Vector3 Place)> Shown
+        {
+            get
+            {
+                foreach (SimView sim in simViews)
+                    if (!sim.IsBaby && sim.IsShown) yield return (sim.Sim, sim.transform.position);
+            }
+        }
 
         /// <summary>Appelé quand le joueur touche, chez lui, le voisin de passage.</summary>
         public Action<SimAgent> GuestTapped;
@@ -29,6 +45,9 @@ namespace SimsBabi.Game
         HouseView house;
         Neighbourhood neighbourhood;
 
+        public World World => world;
+        public SimAgent Me => world.Player;
+
         public BuildMode Build { get; private set; }
 
         /// <summary>Niveau montré. Une visite change d'étage comme la maison du joueur.</summary>
@@ -38,6 +57,8 @@ namespace SimsBabi.Game
         public void SetLevel(int level) => Build.SelectLevel(level);
 
         /// <param name="shownWorld">La partie du joueur, ou celle de l'ami chez qui il est.</param>
+        const float FoundDistance = 9f;
+
         /// <param name="onPersonTapped">Touche d'un autre joueur ; null pour lui parler tout de suite.</param>
         public void Initialize(OnlineClient newClient, World shownWorld, Shapes newShapes, CameraRig rig, Camera newView, Action<SimAgent> onPersonTapped = null)
         {
@@ -139,13 +160,20 @@ namespace SimsBabi.Game
             Vector3? point = gestures.Held || gestures.Tapped ? GroundPoint(gestures.Position) : null;
             FollowMyLevel();
             if (!world.Grid.HasLevel(Build.Level)) Build.SelectLevel(0);
+            house.Carry(Build.Carried);
             house.Show(Build.Level, Build.Walls);
             // Le niveau montré reste à hauteur zéro : c'est le quartier qui descend.
             neighbourhood.transform.localPosition = Vector3.up * house.HeightOf(0);
             if (neighbourhood.gameObject.activeSelf != Build.Level >= 0) neighbourhood.gameObject.SetActive(Build.Level >= 0);
             if (Build.Active) Build.Tick(gestures, view.ScreenPointToRay(gestures.Position), point, house);
+            if (gestures.Dragging || Build.Active) isFollowing = false;
+            if (isFollowing) cameraRig.GlideTo(MyPlace);
             cameraRig.Pan(gestures, new Vector2(HomeTemplate.LotWidthOf(world.Housing) - 1, HomeTemplate.LotHeight - 1), !Build.IsMovingPreview);
-            if (!Build.Active && !IsTour && gestures.Tapped) Tap(view.ScreenPointToRay(gestures.Position), point);
+            if (!Build.Active && !IsTour && gestures.Tapped)
+            {
+                LastTouch = gestures.Position;
+                Tap(view.ScreenPointToRay(gestures.Position), point);
+            }
 
             house.SetViewDirection(cameraRig.Forward);
             neighbourhood.Reveal(view.transform.position, cameraRig.Target);
@@ -212,6 +240,22 @@ namespace SimsBabi.Game
             }
         }
 
+        bool isFollowing;
+
+        /// <summary>Retrouve mon personnage : son étage, vu de plus près, et la vue l'accompagne jusqu'au prochain glissement du doigt. Faux s'il n'est pas là.</summary>
+        public bool FindMe()
+        {
+            SimAgent me = null;
+            foreach (SimAgent sim in world.Sims)
+                if (IsMe(sim)) me = sim;
+            if (me == null || !me.IsHome) return false;
+            myLevel = me.Cell.Level;
+            Build.SelectLevel(myLevel);
+            cameraRig.LookAt(MyPlace, 28f, 44f, FoundDistance);
+            isFollowing = true;
+            return true;
+        }
+
         /// <summary>Quand on change d'étage, la vue suit.</summary>
         void FollowMyLevel()
         {
@@ -237,8 +281,12 @@ namespace SimsBabi.Game
             if (touched != null)
             {
                 SimAgent person = touched.Sim;
-                // Soi-même : rien à faire. Le voisin de passage n'est pas un joueur.
-                if (IsMe(person)) return;
+                // Le voisin de passage n'est pas un joueur.
+                if (IsMe(person))
+                {
+                    SelfTapped?.Invoke();
+                    return;
+                }
                 // Chez un ami, on regarde ses enfants, sans plus : seul celui qui vit avec eux s'en occupe.
                 if (person.IsChild && world != client.World) return;
                 if ((person.IsGuest || person.IsHousemate || person.IsChild) && world == client.World && GuestTapped != null) GuestTapped(person);

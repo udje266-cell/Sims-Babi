@@ -10,6 +10,20 @@ from PIL import Image
 from enseignes import ROOT, SIZE, TEXTURES, W, K, Y, R, draw
 
 N = '#1f3563'
+# Le panneau d'entrée de chaque commune.
+WELCOMES = [
+    ('yopougon', 'À YOPOUGON', 'La fête a ses horaires'),
+    ('abobo', 'À ABOBO', 'Le grand monde, au complet'),
+    ('adjame', 'À ADJAMÉ', 'Tiens bien ton sac'),
+    ('attecoube', 'À ATTÉCOUBÉ', 'Vue sur la lagune'),
+    ('plateau', 'AU PLATEAU', 'La cravate est facultative'),
+    ('cocody', 'À COCODY', 'Ensemble, mais de loin'),
+    ('treichville', 'À TREICHVILLE', 'On dort plus tard'),
+    ('marcory', 'À MARCORY', 'Un maquis tous les dix pas'),
+    ('koumassi', 'À KOUMASSI', 'Le raccourci est bouché'),
+    ('port-bouet', 'À PORT-BOUËT', 'La mer est au bout'),
+    ('bingerville', 'À BINGERVILLE', 'Ici, il fait frais'),
+]
 # rayon ou service : fond, lettres, slogan, couleur du slogan
 FRONTS = {
     'burger': ('#ee7a22', Y, 'Petit roi, grosse faim', W), 'kebab': ('#23603a', Y, 'Trop bon pour être vrai', W), 'pizza': (R, W, 'Le four est droit, promis', Y),
@@ -69,6 +83,8 @@ def signs():
         if part[0] == 'enseigne':
             back, letters = STORES[part[1]]
             found['int_' + part[1]] = (512, 128, back, letters, [(upper(looks[part[1]]), letters, .7)])
+    for town, name, joke in WELCOMES:
+        found['bienvenue_' + town] = (384, 96, '#1f6b4a', W, [('BIENVENUE ' + name, W, .52), (joke, Y, .3)])
     return found
 
 

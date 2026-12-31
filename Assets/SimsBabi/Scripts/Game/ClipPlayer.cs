@@ -59,6 +59,20 @@ namespace SimsBabi.Game
             mixer.SetSpeed(speed);
         }
 
+        /// <summary>Depuis le début : s'asseoir, se relever.</summary>
+        public void Restart(string clip, float speed = 1f)
+        {
+            Play(clip, speed);
+            if (graph.IsValid() && names[current] == clip) mixer.GetInput(current).SetTime(0d);
+        }
+
+        /// <summary>Durée d'une animation à la vitesse normale, en secondes ; 0 si le modèle ne l'a pas.</summary>
+        public float LengthOf(string clip)
+        {
+            int index = names.IndexOf(clip);
+            return index < 0 || !graph.IsValid() ? 0f : ((AnimationClipPlayable)mixer.GetInput(index)).GetAnimationClip().length;
+        }
+
         /// <summary>Avance à cette allure : il marche, ou il court au-delà d'un pas vif. Les pieds suivent le sol, quelle que soit la taille.</summary>
         /// <param name="speed">En mètres par seconde.</param>
         /// <param name="tallness">Taille, en centimètres.</param>
@@ -80,7 +94,7 @@ namespace SimsBabi.Game
             {
                 float weight = mixer.GetInputWeight(i) / total;
                 mixer.SetInputWeight(i, weight);
-                if (names[i] == "Sit") seat += weight;
+                if (names[i].StartsWith("Sit")) seat += weight;
                 else if (names[i] == "Ride") saddle += weight;
             }
             if (person != null) person.Sit(seat, saddle);
@@ -98,6 +112,14 @@ namespace SimsBabi.Game
         {
             if (gestures == null) gestures = BodyGesture.Add(Body);
             gestures.Play(gesture, duet);
+        }
+
+        /// <summary>Un jeu de scène qui dure : dormir, se laver, taper au clavier. None pour s'arrêter.</summary>
+        public void Do(Habit habit)
+        {
+            if (gestures == null && habit == Habit.None) return;
+            if (gestures == null) gestures = BodyGesture.Add(Body);
+            gestures.Habit = habit;
         }
 
         /// <summary>Porte un bébé dans ses bras, ou le repose.</summary>

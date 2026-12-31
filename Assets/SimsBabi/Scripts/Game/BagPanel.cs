@@ -40,11 +40,22 @@ namespace SimsBabi.Game
             panel = null;
         }
 
+        bool IsHome => client.World.HasHome && !client.World.IsOutside;
+
+        /// <summary>Ce qu'il a sous la main : chez lui, ses étagères aussi.</summary>
+        IEnumerable<BagItem> Reach(Bag bag)
+        {
+            foreach (BagItem item in bag.Items) yield return item;
+            if (!IsHome) yield break;
+            foreach (BagItem item in bag.Shelf) yield return item;
+        }
+
         string State()
         {
             Bag bag = client.World.Bag;
             string state = $"{client.World.IsOutside} {client.IsVisiting} {client.IsWaitingFor(ActionKind.UseGood)} {client.IsWaitingFor(ActionKind.UnpackBag)}";
-            foreach (BagItem item in bag.Items) state += $" {item.id}:{item.uses}";
+            foreach (BagItem item in Reach(bag)) state += $" {item.id}:{item.uses}";
+            state += $" {bag.Used} {bag.TrunkUsed}";
             return state;
         }
 
@@ -59,20 +70,18 @@ namespace SimsBabi.Game
             drawn = State();
             Bag bag = client.World.Bag;
             var goods = new List<Good>();
-            bool hasStores = false;
-            foreach (BagItem item in bag.Items)
+            foreach (BagItem item in Reach(bag))
             {
                 Good good = item.Find();
                 if (!goods.Contains(good)) goods.Add(good);
-                hasStores |= good.Meals > 0 || good.IsGarment;
             }
             bool isBusy = client.IsWaitingFor(ActionKind.UseGood) || client.IsWaitingFor(ActionKind.UnpackBag);
-            bool canUnpack = hasStores && client.World.HasHome && !client.World.IsOutside;
+            bool canUnpack = bag.Items.Count > 0 && IsHome;
             float list = Mathf.Clamp(goods.Count, 1, canUnpack ? Shown - 1 : Shown) * Row;
             panel = Ui.Anchored(root, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 144f), new Vector2(Width, Header + list + (canUnpack ? 112f : 8f)), Ui.Window, "Sac");
             Ui.Icon(panel, new Rect(28f, 30f, 48f, 48f), "courses", Ui.GoldEdge);
             Ui.Label(panel, new Rect(92f, 8f, 180f, 92f), "Mon sac", Ui.Heading);
-            Ui.Label(panel, new Rect(270f, 8f, 360f, 92f), $"{bag.Used} place{(bag.Used > 1 ? "s" : "")} sur {Bag.Capacity}", Ui.Small, bag.Free == 0 ? Ui.Warning : Ui.Muted);
+            Ui.Label(panel, new Rect(270f, 8f, 360f, 92f), $"{bag.Used} sur {Bag.Capacity} en main" + (bag.TrunkUsed > 0 ? $", {bag.TrunkUsed} au coffre" : ""), Ui.Small, bag.Free == 0 ? Ui.Warning : Ui.Muted);
             Ui.CloseButton(panel, Width, Close);
             if (openCloset != null) Ui.Button(panel, new Rect(Width - 2f * Ui.Touch - 28f, 14f, Ui.Touch, Ui.Touch - 4f), null, Ui.Card, openCloset, Ui.Body, "garderobe");
             if (goods.Count == 0)
@@ -90,7 +99,7 @@ namespace SimsBabi.Game
         {
             Bag bag = client.World.Bag;
             int uses = 0;
-            foreach (BagItem item in bag.Items)
+            foreach (BagItem item in Reach(bag))
                 if (item.id == good.Id) uses += item.uses;
             Transform row = Ui.Box(rows, new Rect(0f, index * Row, Width - 36f, Row - 8f), Ui.Card).transform;
             ShopMenu.Photo(row, new Rect(10f, 8f, 88f, 88f), good);

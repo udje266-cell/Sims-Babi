@@ -305,7 +305,8 @@ namespace SimsBabi.Game
             for (int i = 0; i < colors.Count; i++)
             {
                 byte index = (byte)i;
-                if (i == current) Ui.Box(row, new Rect(i * SwatchStep, 0f, SwatchStep, SwatchStep), Color.white, "_rond");
+                // Le cercle gris fait voir le blanc sur le panneau blanc.
+                Ui.Box(row, i == current ? new Rect(i * SwatchStep, 0f, SwatchStep, SwatchStep) : new Rect(i * SwatchStep + 4f, 4f, 80f, 80f), i == current ? Ui.Accent : Daylight.Track, "_rond");
                 // Le teint et les cheveux multiplient une texture : la pastille montre la couleur obtenue.
                 Ui.Box(row, new Rect(i * SwatchStep + 6f, 6f, 76f, 76f), Shown(colors, i), "_rond");
                 Ui.MakeClickable(Ui.Box(row, new Rect(i * SwatchStep, 0f, SwatchStep, SwatchStep), Color.clear), () => Change(() => set(index)));

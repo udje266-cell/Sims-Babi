@@ -17,6 +17,7 @@ namespace SimsBabi.Game
         {
             public Passer Passer;
             public ClipPlayer Player;
+            public PlayerLook Look;
             public GameObject Body;
             public bool IsOut;
             public Neighbour Person;
@@ -35,9 +36,10 @@ namespace SimsBabi.Game
             {
                 var body = new GameObject("Passant");
                 body.transform.SetParent(transform, false);
-                ClipPlayer player = Look.Create(Look.ForPasser(passer.Seed, passer.Seed % 2 == 0), body.transform, shapes, false, Reach);
+                PlayerLook look = Look.ForPasser(passer.Seed, passer.Seed % 2 == 0);
+                ClipPlayer player = Look.Create(look, body.transform, shapes, false, Reach);
                 body.SetActive(false);
-                citizens.Add(new Citizen { Passer = passer, Player = player, Body = body, Person = Citizens.Of(communeId, passer)?.Person });
+                citizens.Add(new Citizen { Passer = passer, Player = player, Look = look, Body = body, Person = Citizens.Of(communeId, passer)?.Person });
                 yield return null;
             }
         }
@@ -53,7 +55,8 @@ namespace SimsBabi.Game
             {
                 if (talking != null && citizen.Person == talking && citizen.Body.activeSelf)
                 {
-                    Listen(citizen, center);
+                    steps.Of(citizen.Body.transform, citizen.Body.transform.localPosition, Vector3.zero, true, Time.deltaTime);
+                    Listen(citizen, center, now);
                     continue;
                 }
                 bool isWalking = citizen.Passer.At(now, out MapPoint position, out MapPoint direction);
@@ -78,17 +81,18 @@ namespace SimsBabi.Game
                 citizen.Body.transform.localPosition = place;
                 Quaternion facing = Quaternion.LookRotation(way);
                 citizen.Body.transform.localRotation = wasShown ? Quaternion.Slerp(citizen.Body.transform.localRotation, facing, 1f - Mathf.Exp(-6f * Time.deltaTime)) : facing;
+                citizen.Player.Do(Habit.None);
                 citizen.Player.Play(isWalking ? "Walk" : "Idle", isWalking ? ModelSpeed : 1f);
                 citizen.Player.Tick(Time.deltaTime);
             }
         }
 
-        static void Listen(Citizen citizen, Vector3 center)
+        static void Listen(Citizen citizen, Vector3 center, long now)
         {
             Vector3 way = center - citizen.Body.transform.localPosition;
             way.y = 0f;
             if (way.sqrMagnitude > 0.001f) citizen.Body.transform.localRotation = Quaternion.Slerp(citizen.Body.transform.localRotation, Quaternion.LookRotation(way), 1f - Mathf.Exp(-6f * Time.deltaTime));
-            citizen.Player.Play("Idle", 1f);
+            Chat.Tick(citizen.Player, citizen.Look, Chat.IsMyTurn(now, false), 0.9f);
             citizen.Player.Tick(Time.deltaTime);
         }
 

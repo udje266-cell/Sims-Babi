@@ -678,7 +678,8 @@ namespace UnityEngine
         public bool SetData(float[] data, int offset) => true;
     }
     public enum AudioRolloffMode { Logarithmic, Linear }
-    public class AudioSource : Behaviour { public static void PlayClipAtPoint(AudioClip clip, Vector3 position, float volume) { } public float spatialBlend, minDistance, maxDistance, volume, pitch, dopplerLevel; public bool loop, playOnAwake, isPlaying; public AudioRolloffMode rolloffMode; public AudioClip clip; public void Play() { } public void Stop() { } public void PlayOneShot(AudioClip one, float loud) { } }
+    public class AudioListener : Behaviour { public static float volume; }
+    public class AudioSource : Behaviour { public static void PlayClipAtPoint(AudioClip clip, Vector3 position, float volume) { } public bool ignoreListenerVolume; public float spatialBlend, minDistance, maxDistance, volume, pitch, dopplerLevel; public bool loop, playOnAwake, isPlaying; public AudioRolloffMode rolloffMode; public AudioClip clip; public void Play() { } public void Stop() { } public void PlayOneShot(AudioClip one, float loud) { } }
     public enum FogMode { Linear }
     public static class RenderSettings
     {
@@ -714,10 +715,10 @@ namespace UnityEngine
         public static ScreenOrientation orientation;
         public static bool autorotateToPortrait, autorotateToPortraitUpsideDown, autorotateToLandscapeLeft, autorotateToLandscapeRight;
     }
-    public static class Application { public static int targetFrameRate; public static bool runInBackground; public static void OpenURL(string url) => Console.WriteLine("page " + url); }
+    public static class Application { public static bool isFocused = true; public static int targetFrameRate; public static bool runInBackground; public static void OpenURL(string url) => Console.WriteLine("page " + url); }
     public static class Time { public static int frameCount; public static float time; public static float deltaTime, unscaledDeltaTime, unscaledTime; }
     public static class PlayerPrefs
-    {
+    { public static float GetFloat(string key, float value) => value; public static void SetFloat(string key, float value) { }
         static readonly Dictionary<string, string> Values = new();
         public static string GetString(string key, string fallback) => Values.GetValueOrDefault(key, fallback);
         public static void SetString(string key, string value) => Values[key] = value;
@@ -729,6 +730,7 @@ namespace UnityEngine
 
     public static class Resources
     {
+        public static void UnloadAsset(Object asset) { }
         public static string Folder;
         static readonly Dictionary<string, Object> Cache = new();
         public static T Load<T>(string path) where T : Object
@@ -787,6 +789,7 @@ namespace UnityEngine
 
     public enum PrimitiveType { Sphere, Cube }
     public class SerializeField : Attribute { }
+    public class DefaultExecutionOrder : Attribute { public DefaultExecutionOrder(int order) { } }
     public class TooltipAttribute : Attribute { public TooltipAttribute(string text) { } }
     public class RequireComponent : Attribute { public RequireComponent(Type type) { } }
     public enum RenderMode { ScreenSpaceOverlay, ScreenSpaceCamera, WorldSpace }
@@ -961,6 +964,9 @@ namespace SimsBabi.Game
         public void Hold(bool isHolding) { }
         public void Cuff(bool isCuffed) { }
         public void Work(bool isWorking) { }
+        public void Do(Habit habit) { }
+        public void Restart(string clip, float newSpeed = 1f) => Play(clip, newSpeed);
+        public float LengthOf(string clip) => 1f;
         public void Dispose() => All.Remove(this);
     }
 }

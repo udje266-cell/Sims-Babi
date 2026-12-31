@@ -232,6 +232,7 @@ namespace SimsBabi.Core.Online
             foreach (RoadExit exit in exits)
             {
                 float beyond = Beyond(exit.Side, goal.X, goal.Y), distance = StreetMap.Distance(exit.Place, goal);
+                if (float.IsNaN(beyond) || float.IsNaN(distance)) return null;
                 // Au bord mais encore dedans : seulement sur la chaussée qui sort.
                 if (beyond <= 0f && (beyond < -EdgeMeters || distance > exit.Width / 2f + EdgeMeters)) continue;
                 if (distance >= nearest) continue;
@@ -255,6 +256,24 @@ namespace SimsBabi.Core.Online
                 if (path != null) return path;
             }
             return null;
+        }
+
+        /// <summary>Le trajet d'un piéton, de mètre en mètre, jusqu'à un lieu ou au-delà d'une sortie. Sans passage à pied, celui des voitures.</summary>
+        public MapPoint[] Footpath(MapPoint from, MapPoint to, RoadExit exit)
+        {
+            MapPoint[] turns = exit != null ? WalkOut(from, exit.Place, exit, null) : map.FindPath(from, to);
+            if (turns == null) return exit != null ? RouteOut(from, exit) : Route(from, to);
+            var path = new List<MapPoint> { turns[0] };
+            for (int i = 1; i < turns.Length; i++)
+            {
+                MapPoint a = turns[i - 1], b = turns[i];
+                int steps = Math.Max(1, (int)Math.Ceiling(StreetMap.Distance(a, b)));
+                for (int k = 1; k <= steps; k++) path.Add(new MapPoint(a.X + (b.X - a.X) * k / steps, a.Y + (b.Y - a.Y) * k / steps));
+            }
+            if (exit == null) return path.ToArray();
+            MapPoint last = path[path.Count - 1], outward = CarState.Direction(exit.Heading);
+            for (int i = 1; i <= BeyondExit; i++) path.Add(new MapPoint(last.X + outward.X * i, last.Y + outward.Y * i));
+            return path.ToArray();
         }
 
         /// <summary>La sortie qu'une voiture vient de passer, ou null.</summary>

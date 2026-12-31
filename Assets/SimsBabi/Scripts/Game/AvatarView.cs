@@ -8,6 +8,8 @@ namespace SimsBabi.Game
     /// <summary>Un joueur visible dans la rue, avec son prénom et sa bulle.</summary>
     public sealed class AvatarView : MonoBehaviour
     {
+        /// <summary>Le joueur se tient à peu près là, devant la caméra.</summary>
+        const float EarMeters = 7f;
         const float LowFit = 0.82f, LowRecline = 16f;
         public const float RideSeconds = 5.5f;
         const float BubbleSeconds = 6f, FacingSeconds = 7f;
@@ -17,6 +19,14 @@ namespace SimsBabi.Game
         /// <summary>Couché : hauteur du dos au sol et sur le matelas du brancard, et des étiquettes au-dessus.</summary>
         const float GroundLift = 0.12f, MattressLift = 0.74f, LyingLabelHeight = 0.9f, StretcherLabelHeight = 1.55f, LaySeconds = 0.35f;
         const string StretcherModel = "brancard";
+
+        /// <summary>Le temps d'ouvrir la portière, puis de s'asseoir.</summary>
+        const float StandSeconds = 0.35f, SlideSeconds = 0.55f, BoardMeters = 7f;
+        CarView lastCar;
+        int lastSeat;
+        float boardedAt = -10f;
+        bool isPlaced;
+        Groceries carried;
 
         ClipPlayer player;
         Shapes shapes;
@@ -29,7 +39,11 @@ namespace SimsBabi.Game
         RectTransform nameTag, bubble;
         Text bubbleText;
         Color bubbleColor;
-        float bubbleUntil, facesUntil;
+        float bubbleUntil, facesUntil, speaksUntil;
+        long lastTurn;
+
+        /// <summary>Il discute avec quelqu'un du jeu : chacun parle à son tour.</summary>
+        public bool IsChatting { get; set; }
 
         /// <summary>Le geste à deux en cours, ou attendu tant que l'un des deux marche encore.</summary>
         const float WaitSeconds = 8f, FarMeters = 2.2f, StepSpeed = 0.9f, NearMeters = 0.02f, LeaveSpeed = 4f, StepRate = 0.8f;
@@ -142,6 +156,7 @@ namespace SimsBabi.Game
             bubble.sizeDelta = new Vector2(lines > 1f ? 380f : 60f + text.Length * 14f, 30f + lines * 32f);
             Ui.Place(bubbleText.rectTransform, new Rect(16f, 0f, bubble.sizeDelta.x - 32f, bubble.sizeDelta.y));
             bubbleUntil = Time.unscaledTime + BubbleSeconds;
+            if (!isAct) speaksUntil = Time.unscaledTime + Mathf.Clamp(0.6f + text.Length * 0.06f, 1f, BubbleSeconds);
             bubble.gameObject.SetActive(true);
             nameTag.SetAsLastSibling();
         }
@@ -223,6 +238,7 @@ namespace SimsBabi.Game
         public void Tick(long now, StreetMap street, Camera view, float labelScale, CarView car, int level, SideSteps steps, bool isEye = false)
         {
             Transform cushion = car == null ? null : car.SeatOf(Player.CarSeat);
+            Board(car, cushion);
             // Un modèle sans habitacle cache ses passagers.
             bool isShown = !isEye && (car == null || cushion != null) && street.LevelOf(transform.localPosition.z) == level;
             if (body.activeSelf != isShown) body.SetActive(isShown);
@@ -248,15 +264,32 @@ namespace SimsBabi.Game
                     // Sur une moto, on penche avec elle ; le modèle, lui, regarde vers l'arrière.
                     transform.rotation = isMoto ? cushion.rotation * Quaternion.Euler(0f, 180f, 0f) : car.transform.rotation * Quaternion.Euler(car.Car.Model.IsLow ? -LowRecline : 0f, 0f, 0f);
                     transform.position = cushion.position - transform.up * (CushionHeight * fit + (Player.CarSeat > 1 ? RearDrop : 0f));
+                    float inside = Mathf.SmoothStep(0f, 1f, (Time.time - boardedAt - StandSeconds) / SlideSeconds);
+                    if (inside < 1f)
+                    {
+                        // Debout devant la portière ouverte, puis il se glisse sur son siège.
+                        transform.position = Vector3.Lerp(car.BesideOf(Player.CarSeat), transform.position, inside);
+                        transform.localScale = Vector3.one * Mathf.Lerp(1f, fit, inside);
+                        player.HasFloor = false;
+                        player.Play(inside > 0f ? "Sit" : "Idle");
+                        player.Tick(Time.deltaTime);
+                        ShowDish(0);
+                        carried?.Show(0);
+                        ShowLabels(view, labelScale, LabelHeight);
+                        return;
+                    }
                     player.HasFloor = false;
                     player.Play(isMoto ? "Ride" : "Sit");
                     player.Tick(Time.deltaTime);
                 }
                 ShowDish(0);
+                carried?.Show(0);
                 ShowLabels(view, labelScale, RoofLabelHeight + Player.CarSeat * RoofLabelStep - (transform.position.y - car.transform.position.y));
                 return;
             }
             transform.localScale = Vector3.one;
+            if (carried == null && Player.Carry > 0) carried = Groceries.Add(player.Body, transform, shapes);
+            carried?.Show(isShown && !isLying && Player.Body == BodyState.Standing ? Player.Carry : 0);
             bool walking = Player.Walk.At(now, out MapPoint position, out MapPoint direction);
             var goal = new Vector3(position.X, 0f, position.Y);
             bool isSeated = !walking && Player.Seat != RemotePlayer.NoSeat;
@@ -296,11 +329,30 @@ namespace SimsBabi.Game
                 transform.localRotation = Quaternion.Slerp(transform.localRotation,
                     Quaternion.LookRotation(new Vector3(direction.X, 0f, direction.Y)), 1f - Mathf.Exp(-10f * Time.deltaTime));
             player.HasFloor = !isLying;
+            bool isTalking = false;
+            Vector3 ear = view.transform.position + view.transform.forward * EarMeters;
             if (isLying) player.Play("Idle", 0.6f);
             else if (walking) player.Move(Player.Walk.Speed, Player.Look.Height);
             // À reculons quand il s'éloigne de celui qu'il regarde.
             else if (isStepping && !isLying && !isSeated) player.Play("Walk", Vector3.Dot(step, transform.localRotation * Vector3.forward) < 0f ? -StepRate : StepRate);
+            else if (IsChatting && !isJoined && activity == null && task == null)
+            {
+                Chat.Tick(player, worn, Chat.IsMyTurn(now, true), 0.9f, isSeated);
+                if (Chat.Laughs(now, ref lastTurn))
+                {
+                    player.Perform(Gesture.Laugh);
+                    Sounds.Play(worn.Sex % 2 == 0 ? "vie_rire_f" : "vie_rire_h", 0.4f);
+                }
+                isTalking = true;
+            }
+            // Un message écrit se murmure ; de vive voix, on n'entend que le joueur.
+            else if ((voice.activeSelf || Time.unscaledTime < speaksUntil) && !isJoined && activity == null && task == null)
+            {
+                Chat.Tick(player, worn, true, voice.activeSelf ? 0f : Chat.Loudness((transform.position - ear).magnitude), isSeated);
+                isTalking = true;
+            }
             else player.Play(isSeated ? "Sit" : activity != null && activity.IsWork ? "Clap" : "Idle");
+            if (!isTalking) player.Do(Habit.None);
             player.Tick(Time.deltaTime);
 
             ShowLabels(view, labelScale, isSeated ? SeatedLabelHeight : LabelOf(posture));
@@ -372,6 +424,23 @@ namespace SimsBabi.Game
             shownActivity = activity;
             dish.gameObject.SetActive(activity != null);
             if (activity != null) dish.sprite = Ui.Sprite("Icones/" + activity.Icon);
+        }
+
+        /// <summary>Il monte ou descend : la portière de sa place s'ouvre, et se referme derrière lui.</summary>
+        void Board(CarView car, Transform cushion)
+        {
+            if (car == lastCar && (car == null || Player.CarSeat == lastSeat)) return;
+            bool wasHere = isPlaced;
+            isPlaced = true;
+            if (car != null && cushion != null && lastCar == null && wasHere && (transform.position - car.transform.position).magnitude < BoardMeters && car.Swing(Player.CarSeat)) boardedAt = Time.time;
+            else if (car == null && lastCar != null)
+            {
+                lastCar.Swing(lastSeat);
+                boardedAt = -10f;
+            }
+            else boardedAt = -10f;
+            lastCar = car;
+            lastSeat = Player.CarSeat;
         }
 
         public bool IsHit(Ray ray, out float distance)

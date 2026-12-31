@@ -38,7 +38,11 @@ namespace SimsBabi.Server
             public string From, To;
             public long At, Until;
             /// <summary>Refusée, elle reste ici sans être montrée : pas de deuxième invitation dans la minute.</summary>
-            public bool IsClosed;
+            public bool IsClosed, IsAccepted;
+
+            /// <summary>Où l'ami se trouvait au dernier envoi : s'il bouge, le chemin suit.</summary>
+            public string ShownCommune = "";
+            public MapPoint Shown;
         }
 
         readonly List<SentInvite> invites = new List<SentInvite>();
@@ -85,7 +89,7 @@ namespace SimsBabi.Server
             switch (action.Kind)
             {
                 case ActionKind.InviteFriend: InviteFriend(player, action.Text); return true;
-                case ActionKind.AnswerInvite: AnswerInvite(player, action.Text, action.Value == 1); return true;
+                case ActionKind.AnswerInvite: AnswerInvite(player, action.Text, (InviteAnswer)action.Value); return true;
                 case ActionKind.PlanMeetup: PlanMeetup(player, action.Text, action.Value); return true;
                 case ActionKind.AnswerMeetup: AnswerMeetup(player, action.Text, action.Value == 1); return true;
                 case ActionKind.CancelMeetup: CancelMeetup(player, action.Text); return true;
@@ -128,18 +132,18 @@ namespace SimsBabi.Server
         static string WhyHomeIsClosed(World home) =>
             !home.HasHome ? "Tu n'as pas de logement en ce moment." : home.IsHomeOpen ? "Il y a déjà trop de monde chez toi." : "Ouvre d'abord ta porte aux amis, dans « Ma porte ».";
 
-        void AnswerInvite(Player player, string id, bool isYes)
+        void AnswerInvite(Player player, string id, InviteAnswer answer)
         {
             Account me = player.Account;
             SentInvite invite = invites.Find(one => one.From == id && one.To == me.Id && !one.IsClosed);
             Player friend = players.GetValueOrDefault(id);
             if (invite == null || friend == null || !friend.IsConnected || !me.Friends.Contains(id))
             {
-                if (isYes) player.Notify("Cette invitation n'est plus valable.");
+                if (answer != InviteAnswer.No) player.Notify("Cette invitation n'est plus valable.");
                 SendOutings(player);
                 return;
             }
-            if (!isYes)
+            if (answer == InviteAnswer.No)
             {
                 invite.IsClosed = true;
                 friend.Notify($"{me.Name} ne peut pas venir.");
@@ -151,12 +155,95 @@ namespace SimsBabi.Server
                 player.Notify("Pas maintenant.");
                 return;
             }
+            if (answer == InviteAnswer.Yes)
+            {
+                if (invite.IsAccepted) return;
+                invite.IsAccepted = true;
+                invite.Until = Now + Invite.TravelMinutes * 60000L;
+                friend.Notify($"{me.Name} a dit oui et se met en route.");
+                SendOutings(player);
+                return;
+            }
+            int price = answer == InviteAnswer.Taxi ? TaxiTo(player, friend) : 0;
+            bool isInCash = me.World.CanPay(price, false);
+            string problem = answer == InviteAnswer.Taxi
+                ? player.Car != null ? "Gare d'abord ta voiture et descends." : TripOf(player) != null ? "Termine d'abord ta course ou ta commande en cours."
+                    : !isInCash && !me.World.CanPay(price, true) ? $"Le taxi coûte {price} F : tu n'as pas assez." : null
+                : answer != InviteAnswer.Enter || !IsNear(player, friend) ? "Rapproche-toi encore un peu." : player.Car != null ? "Descends d'abord de voiture." : null;
+            if (problem != null)
+            {
+                player.Notify(problem);
+                return;
+            }
             JoinFriend(player, id, true);
-            // Rue pleine, porte refermée entre-temps : l'invitation reste, le jeu a déjà dit pourquoi.
-            if (player.Host != friend && (player.Instance == null || player.Instance != friend.Instance)) return;
+            // Rue pleine, porte refermée entre-temps : l'invitation reste, le jeu a déjà dit pourquoi, et rien n'est payé.
+            if (!IsWith(player, friend)) return;
+            if (price > 0) me.World.PayRide(price, !isInCash, "Taxi");
+            Arrive(invite, player, friend);
+            SendLife(player);
+        }
+
+        static bool IsWith(Player player, Player friend) => player.Host == friend || player.Instance != null && player.Instance == friend.Instance;
+
+        void Arrive(SentInvite invite, Player player, Player friend)
+        {
             invites.Remove(invite);
-            if (player.Instance != null) friend.Notify($"{me.Name} te rejoint.");
+            // Chez lui, il l'a déjà appris par sa porte.
+            if (player.Instance != null) friend.Notify($"{player.Account.Name} te rejoint.");
             SendOutings(player);
+        }
+
+        /// <summary>La commune, le quartier ou la cité où se tient ce joueur, et l'endroit précis : sa porte s'il est chez lui, celle du magasin s'il est dedans.</summary>
+        (string CommuneId, MapPoint Spot) WhereToFind(Player friend)
+        {
+            World world = friend.Account.World;
+            if (friend.Instance == null)
+                return friend.Host != null || !world.HasHome ? ("", default) : (world.StreetId, Doors.HomeOf(world, friend.Account.Id));
+            string id = friend.District.Commune.Id;
+            MapPoint spot = friend.Car != null ? friend.Car.State.Place : PlaceOf(friend.Walk);
+            while (Shop.InPlan(id) is { } shop)
+            {
+                id = shop.CommuneId;
+                spot = StreetMap.Of(id).Places.First(place => place.Use == PlaceUse.EnterShop && place.Name == shop.PlaceName).Entrance;
+            }
+            if (Workplace.Inside(id) is { } work)
+            {
+                string street = work.CommuneOf(id);
+                StreetPlace door = StreetMap.Of(street).Places.FirstOrDefault(place => place.Work == work);
+                return door == null ? ("", default) : (street, door.Entrance);
+            }
+            return Abidjan.City.FindPlace(id) == null ? ("", default) : (id, spot);
+        }
+
+        /// <summary>Le taxi de la rue, au prix habituel : tant par commune traversée.</summary>
+        int TaxiTo(Player player, Player friend)
+        {
+            string from = Area.ParentId(player.Instance != null ? WhereToFind(player).CommuneId : player.Account.World.StreetId ?? ""), to = Area.ParentId(WhereToFind(friend).CommuneId);
+            return Fares.Street(Service.Taxi, from.Length == 0 || to.Length == 0 || from == to ? 1 : Roads.Between(from, to).Count);
+        }
+
+        bool IsNear(Player player, Player friend)
+        {
+            if (player.Instance == null) return false;
+            (string there, MapPoint spot) = WhereToFind(friend);
+            return player.District.Commune.Id == there && StreetMap.Distance(PlaceOf(player.Walk), spot) <= Invite.ArriveMeters;
+        }
+
+        /// <summary>L'ami a bougé : le chemin de ceux qui viennent change. Et celui qui arrive près de lui l'a rejoint.</summary>
+        void FollowInvites()
+        {
+            const float moved = 6f;
+            foreach (SentInvite invite in invites.Where(invite => invite.IsAccepted).ToList())
+            {
+                Player guest = players.GetValueOrDefault(invite.To), friend = players.GetValueOrDefault(invite.From);
+                if (guest == null || friend == null) continue;
+                if (IsWith(guest, friend) && (guest.Instance == null || StreetMap.Distance(PlaceOf(guest.Walk), WhereToFind(friend).Spot) <= Invite.ArriveMeters)) Arrive(invite, guest, friend);
+                else
+                {
+                    (string there, MapPoint spot) = WhereToFind(friend);
+                    if (there != invite.ShownCommune || StreetMap.Distance(spot, invite.Shown) > moved) SendOutings(guest);
+                }
+            }
         }
 
         /// <summary>Le joueur quitte le jeu : ses invitations tombent.</summary>
@@ -311,6 +398,7 @@ namespace SimsBabi.Server
                 invites.Remove(invite);
                 SendOutings(players.GetValueOrDefault(invite.To));
             }
+            FollowInvites();
             foreach (PlannedMeetup meetup in meetups.Values.ToArray())
             {
                 long at = meetup.AtMilliseconds;
@@ -379,7 +467,13 @@ namespace SimsBabi.Server
             foreach (SentInvite invite in waiting)
             {
                 Player from = players[invite.From];
-                new Invite { Id = invite.From, Name = from.Account.Name, Look = from.Account.Look, Place = WhereIs(from), Until = invite.Until }.Write(packet);
+                var shown = new Invite { Id = invite.From, Name = from.Account.Name, Look = from.Account.Look, Place = WhereIs(from), Until = invite.Until, IsAccepted = invite.IsAccepted, IsHome = from.Instance == null };
+                if (invite.IsAccepted)
+                {
+                    (shown.CommuneId, shown.Spot) = (invite.ShownCommune, invite.Shown) = WhereToFind(from);
+                    shown.TaxiPrice = TaxiTo(player, from);
+                }
+                shown.Write(packet);
             }
             // Un « non » retire le rendez-vous de l'écran de celui qui refuse.
             var mine = MeetupsOf(me.Id).Where(meetup => meetup.Host == me || meetup.Guests.TryGetValue(me.Id, out MeetupAnswer answer) && answer != MeetupAnswer.No).OrderBy(meetup => meetup.At).Take(MaxShownMeetups).ToList();

@@ -1220,6 +1220,41 @@ namespace SimsBabi.Core
             return true;
         }
 
+        /// <summary>Renvoie null si ce meuble peut aller là, sinon la raison. Sa propre place compte comme libre.</summary>
+        public string WhyCannotShift(Furniture item, Cell origin, int rotation)
+        {
+            int rank = furniture.IndexOf(item);
+            if (rank < 0) return "Ce meuble n'est plus là.";
+            furniture.RemoveAt(rank);
+            Block(item, false);
+            string problem = WhyCannotPlace(item.Definition, origin, rotation);
+            Block(item, true);
+            furniture.Insert(rank, item);
+            return problem;
+        }
+
+        /// <summary>Change un meuble de place, gratuitement. Ceux du propriétaire bougent aussi, mais restent à lui.</summary>
+        public bool Move(Furniture item, Cell origin, int rotation)
+        {
+            string problem = WhyCannotShift(item, origin, rotation);
+            if (problem != null)
+            {
+                Notify(problem);
+                return false;
+            }
+            if (item.Origin == origin && item.Rotation == rotation) return true;
+            Remember(new Edit { From = item, Item = Shift(item, origin, rotation) });
+            return true;
+        }
+
+        Furniture Shift(Furniture item, Cell origin, int rotation)
+        {
+            TakeAway(item);
+            Furniture moved = Place(item.Definition, origin, rotation, item.Included, item.Shade);
+            moved.IsBroken = item.IsBroken;
+            return moved;
+        }
+
         public bool Sell(Furniture item)
         {
             if (item.Included)

@@ -123,7 +123,7 @@ namespace SimsBabi.Server
             Action<string, byte[]> CopyOf(string folder) => vault == null ? null : (path, bytes) => vault.Keep(Path.GetFileName(folder) + "/" + path, bytes);
             GameLoop Open(Town town, string folder) => new GameLoop(new GameServer(new FileStore(folder, null, CopyOf(folder)), filter, () => DateTime.UtcNow)
             {
-                Town = town, AsksAgeFirst = true, IsStrict = town == Town.Youth, IsTrial = isTrial, Voice = voice.IsReady ? voice : null
+                Town = town, Gift = town == Town.Main ? builder.Configuration["cadeau"] ?? "" : "", AsksAgeFirst = true, IsStrict = town == Town.Youth, IsTrial = isTrial, Voice = voice.IsReady ? voice : null
             }, app.Logger);
             GameLoop main = Open(Town.Main, data), youth = Open(Town.Youth, data.TrimEnd('/', '\\') + "-jeunes");
             GameServer.Connect(main.Game, main.Post, youth.Game, youth.Post);

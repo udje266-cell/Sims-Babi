@@ -12,13 +12,14 @@ namespace SimsBabi.Game
     public sealed class SideSteps
     {
         /// <summary>Deux carrures, et la distance où l'on commence à s'écarter.</summary>
-        const float Personal = 0.7f, Ahead = 1.6f, Quickness = 5f;
+        const float Personal = 0.95f, Ahead = 2.1f, Quickness = 5f;
+        const int Arriving = 4;
 
         sealed class Body
         {
             public Vector3 Place, Way, Shift;
             public bool IsFixed;
-            public int Frame, Rank;
+            public int Frame, Rank, Age;
         }
 
         readonly Dictionary<Transform, Body> bodies = new Dictionary<Transform, Body>();
@@ -80,7 +81,8 @@ namespace SimsBabi.Game
             if (!isShared && Vector3.Dot(goal, me.Shift) < 0f && IsOpen(place - goal)) goal = -goal;
             // Jamais dans un mur pour éviter quelqu'un : on passe de l'autre côté, sinon on reste sur son chemin.
             if (goal != Vector3.zero && !IsOpen(place + goal)) goal = !isShared && IsOpen(place - goal) ? -goal : Vector3.zero;
-            me.Shift = Vector3.Lerp(me.Shift, goal, 1f - Mathf.Exp(-Quickness * seconds));
+            // En apparaissant, il est tout de suite à côté des autres : ceux d'une même maison partent de la même porte.
+            me.Shift = me.Age++ < Arriving ? goal : Vector3.Lerp(me.Shift, goal, 1f - Mathf.Exp(-Quickness * seconds));
             return me.Shift;
         }
 

@@ -208,9 +208,9 @@ namespace SimsBabi.Server
 
         void UnpackBag(Player player)
         {
-            (int meals, int clothes) = player.Account.World.Bag.Unpack();
+            (int meals, int clothes, int others) = player.Account.World.Bag.Unpack();
             string wardrobe = clothes > 0 ? $" {clothes} vêtement{(clothes > 1 ? "s" : "")} lavé{(clothes > 1 ? "s" : "")}, dans ta garde-robe." : "";
-            player.Notify(meals > 0 ? $"Courses rangées : {meals} repas de plus en réserve.{wardrobe}" : clothes > 0 ? wardrobe.Trim() : "Rien à ranger ici.");
+            player.Notify(meals > 0 ? $"Courses rangées : {meals} repas de plus en réserve.{wardrobe}" : clothes > 0 ? wardrobe.Trim() : others > 0 ? "Tout est sur tes étagères." : "Rien à ranger ici.");
         }
 
         // ---------------------------------------------------------------- S'habiller

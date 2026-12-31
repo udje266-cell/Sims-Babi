@@ -313,7 +313,7 @@ namespace SimsBabi.Game
             AddNotice(new Rect(Pad, 102f, Column, 88f), hasSim);
 
             // Rien n'annonce UriMotor ni les commerces avant que le serveur les ouvre. Une entreprise ou une embauche ouvre aussi cette icône.
-            bool hasBusiness = Trades.IsOpen || HasCompany || client.CompanyOffers.Count > 0, hasFourRows = hasSim && (world.Garage.HasMotor || hasBusiness);
+            bool hasBusiness = Trades.IsOpen || HasCompany || client.CompanyOffers.Count > 0, hasFourRows = hasSim;
             float top = hasSim || hasFourRows ? 208f : 236f, step = hasFourRows ? 146f : 164f;
             int count = 0;
             void App(string label, string icon, Color color, Action open, bool isSmart = false, int badge = 0)
@@ -341,6 +341,7 @@ namespace SimsBabi.Game
             App("Réseau", "reseau", ColorOf(Phone.Sim?.operatorId), ShowNetwork);
             App("Quartier", "social", new Color(0.859f, 0.153f, 0.467f), ShowQuarter, false, world.Quarter.Unread);
             if (!hasSim) return;
+            App("UriJob", "travail", JobsColor, ShowOffers, true);
             if (world.Garage.HasMotor) App("UriMotor", "voiture", MotorColor, ShowMotor, true);
             if (hasBusiness) App("Business", "travail", BusinessColor, ShowBusinesses, true, Troubled() + client.CompanyOffers.Count);
         }

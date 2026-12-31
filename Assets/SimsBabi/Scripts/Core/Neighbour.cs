@@ -112,6 +112,9 @@ namespace SimsBabi.Core
         /// <summary>Un reproche : mal pris, il fâche le voisin.</summary>
         public bool IsHarsh;
 
+        /// <summary>Une insulte : elle ne se passe jamais bien.</summary>
+        public bool IsInsult;
+
         /// <summary>Se passe hors de la maison : jamais dans la liste des choses à dire.</summary>
         public bool IsOuting;
 
@@ -130,7 +133,7 @@ namespace SimsBabi.Core
         /// <summary>Action annoncée à World.Report quand ça se passe bien.</summary>
         public string Deed = "";
 
-        public const string News = "nouvelles", Sorry = "excuses", Outing = "maquis", Hello = "saluer", Friends = "amis";
+        public const string News = "nouvelles", Sorry = "excuses", Outing = "maquis", Hello = "saluer", Friends = "amis", Insult = "insulte";
 
         /// <summary>Le rang sert dans les paquets et les sauvegardes : on ajoute à la fin, on ne change pas l'ordre.</summary>
         public static readonly IReadOnlyList<Topic> All = new[]
@@ -173,6 +176,8 @@ namespace SimsBabi.Core
             new Topic { Id = Friends, Label = "Devenir amis", Icon = "groupe", Points = 30f, Talent = "sociable", IsMeeting = true,
                 Likes = new[] { "sociable", "optimiste", "aventurier" }, Dislikes = new[] { "solitaire" },
                 Good = "est d'accord : vous êtes amis ! Sa porte t'est ouverte.", Flat = "préfère te connaître encore un peu.", Bad = "préfère garder ses distances pour l'instant." },
+            new Topic { Id = Insult, Label = "Insulter", Icon = "alerte", Points = -12f, IsHarsh = true, IsInsult = true,
+                Good = "", Flat = "", Bad = "t'insulte à son tour et te tourne le dos.", GoodMemory = "", BadMemory = "tu lui as manqué de respect" }
         };
 
         public static int IndexOf(Topic topic)

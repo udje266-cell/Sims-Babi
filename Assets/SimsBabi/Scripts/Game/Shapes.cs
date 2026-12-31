@@ -122,7 +122,7 @@ namespace SimsBabi.Game
             GameObject item = isReady ? Create(model, parent, paint) : new GameObject(model);
             if (!isReady) item.transform.SetParent(parent, false);
             item.transform.localPosition += position;
-            item.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            item.transform.localRotation = Quaternion.Euler(0f, yaw, 0f) * item.transform.localRotation;
             if (isReady) placed?.Invoke(item);
             else ModelStore.Want(model, () =>
             {
@@ -158,7 +158,8 @@ namespace SimsBabi.Game
             }
             instance.name = model;
             instance.transform.localPosition = lift;
-            instance.transform.localRotation = Quaternion.identity;
+            // Les meubles de départ sont retournés à leur racine : sans cela, ils tournent le dos à la pièce.
+            instance.transform.localRotation = source != null ? source.transform.localRotation : Quaternion.identity;
             return instance;
         }
 

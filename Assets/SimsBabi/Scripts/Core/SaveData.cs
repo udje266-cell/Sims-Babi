@@ -254,7 +254,7 @@ namespace SimsBabi.Core
         public List<Business> businesses = new List<Business>();
 
         /// <summary>Courses pas encore rangées et derniers reçus (voir Bag).</summary>
-        public List<BagItem> bag = new List<BagItem>();
+        public List<BagItem> bag = new List<BagItem>(), trunk = new List<BagItem>(), shelf = new List<BagItem>();
 
         /// <summary>Vêtements possédés (voir Garment).</summary>
         public List<string> closet = new List<string>();

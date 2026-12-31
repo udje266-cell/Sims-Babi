@@ -313,6 +313,17 @@ namespace SimsBabi.Core
         /// <summary>Le pot d'une tontine, ou le prix d'une vente.</summary>
         public void ReceivePot(int amount, string label) => Add(WaveKind.Received, label, amount);
 
+        /// <summary>Un cadeau du créateur du jeu, trop grand pour une ligne de l'historique. Il ne compte qu'une fois : le compte retient l'avoir reçu.</summary>
+        internal bool Grant(long amount)
+        {
+            if (!IsOpen || amount <= 0) return false;
+            Total = Math.Min(MostGiven, total + Math.Min(amount, MostGiven));
+            return true;
+        }
+
+        /// <summary>Loin sous ce qu'un nombre peut tenir : salaires et ventes peuvent encore s'y ajouter sans fin.</summary>
+        internal const long MostGiven = 999_000_000_000_000_000L;
+
         internal void PaySalary(int amount) => Add(WaveKind.Salary, "Salaire", amount);
 
         // ---------------------------------------------------------------- Blanchiment

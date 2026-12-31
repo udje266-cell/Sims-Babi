@@ -40,6 +40,9 @@ namespace SimsBabi.Core.Online
         public byte Color;
         public bool IsLent;
 
+        /// <summary>Son propriétaire se sert dans le coffre.</summary>
+        public bool IsTrunkOpen;
+
         /// <summary>La sirène d'une voiture de police voyage dans sa couleur : elle est toujours blanche.</summary>
         public const byte SirenOff = 0, SirenOn = 1;
         public bool IsChasing => Model.IsPolice && Color == SirenOn;

@@ -15,7 +15,7 @@ namespace SimsBabi.Game
         const float FollowWidth = 1160f, FollowHeight = 720f, StepRow = 116f, PerkRow = 104f, Side = 490f;
 
         /// <summary>La couleur du rêve, la même dans la liste des souhaits.</summary>
-        public static readonly Color Tint = new Color(0.12f, 0.3f, 0.44f, 0.97f), Edge = new Color(0.58f, 0.85f, 1f);
+        public static readonly Color Tint = Ui.Card, Edge = Ui.GoldEdge;
 
         readonly OnlineClient client;
         readonly World world;

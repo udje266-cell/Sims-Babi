@@ -124,9 +124,9 @@ namespace SimsBabi.Game
             Transform row = Ui.Box(panel, new Rect(Pad, y, Inside, Switch), Ui.Card).transform;
             Ui.Label(row, new Rect(20f, 10f, 420f, 42f), "Autonomie", Ui.Body);
             Ui.Label(row, new Rect(20f, 50f, 470f, 36f), world.IsFree ? "Sans toi, il suit son caractère." : "Il attend ce que tu lui demandes.", Ui.Small, Ui.Muted);
-            Color back = world.IsFree ? Ui.Accent : new Color(1f, 1f, 1f, 0.22f);
+            Color back = world.IsFree ? Ui.Accent : new Color(0.62f, 0.68f, 0.76f);
             Ui.Pane(row, new Rect(Inside - 104f, 26f, 84f, 48f), back, 24f, Color.clear);
-            Ui.Icon(row, new Rect(world.IsFree ? Inside - 64f : Inside - 100f, 30f, 40f, 40f), "_rond");
+            Ui.Box(row, new Rect(world.IsFree ? Inside - 64f : Inside - 100f, 30f, 40f, 40f), Color.white, "_rond");
             bool next = !world.IsFree;
             Ui.MakeClickable(Ui.Box(row, new Rect(0f, 0f, Inside, Switch), Color.clear), () => client.Do(ActionKind.SetAutonomy, "", next ? 1 : 0));
         }

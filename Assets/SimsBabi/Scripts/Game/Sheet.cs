@@ -117,7 +117,7 @@ namespace SimsBabi.Game
 
             void Select(int index)
             {
-                for (int i = 0; i < rows.Count; i++) rows[i].color = i == index ? new Color(1f, 1f, 1f, 0.18f) : Color.clear;
+                for (int i = 0; i < rows.Count; i++) rows[i].color = i == index ? Daylight.Track : Color.clear;
                 Ui.Clear(detail);
                 entries[index].ShowDetail(detail, detailWidth);
             }
@@ -165,6 +165,11 @@ namespace SimsBabi.Game
                 Image locked = Ui.Button(detail, area, null, Ui.Disabled, null);
                 Ui.Icon(locked.transform, new Rect(24f, 32f, 36f, 36f), "cadenas", Ui.Warning);
                 Ui.Label(locked.transform, new Rect(78f, 0f, area.width - 92f, 100f), problem, Ui.Body, Ui.Warning);
+                return;
+            }
+            if (price.Length == 0)
+            {
+                Ui.Button(detail, area, label, Ui.Accent, onClick, Ui.Heading);
                 return;
             }
             Image button = Ui.Button(detail, area, null, Ui.Accent, onClick);
@@ -229,7 +234,7 @@ namespace SimsBabi.Game
                 int pay = world.PayFor(job, isMine ? world.JobLevel : 1);
                 int fare = 2 * world.City.Fare(world.Commune.Id, job.CommuneId);
                 string commune = world.City.Find(job.CommuneId).Name;
-                string picture = job.Field != null ? job.Field.Picture : JobPictures.TryGetValue(job.Id, out string own) ? own : "travail";
+                string picture = PictureOf(job);
                 entries.Add(new Entry
                 {
                     Picture = picture, Title = job.Name, Line = isMine ? "Ton poste" : NeedOf(job) ?? commune, Price = Ui.Money(pay), IsLocked = problem != null, IsMine = isMine,
@@ -263,6 +268,10 @@ namespace SimsBabi.Game
             sorted.AddRange(entries.FindAll(entry => entry.IsLocked));
             ShowList(1, $"{Pockets}\nNiveau : {Degree.Of(world.Education).Name}", sorted, sorted.IndexOf(chosen));
         }
+
+        /// <summary>Sert aussi à UriJob, dans le téléphone.</summary>
+        internal static string PictureOf(Job job) => job.Field != null ? job.Field.Picture : JobPictures.TryGetValue(job.Id, out string own) ? own : "travail";
+        internal static string AdviceFor(Skill skill) => SkillAdvice[(int)skill];
 
         bool HasCraft(Job job) => job.Craft == null || world.Skills.Level(job.Craft.Value) >= job.CraftLevel;
 

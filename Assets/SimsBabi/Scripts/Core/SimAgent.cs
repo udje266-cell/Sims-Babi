@@ -35,8 +35,12 @@ namespace SimsBabi.Core
         public static SimOrder MoveTo(Cell cell, bool autonomous = false) =>
             new SimOrder { Kind = OrderKind.Move, Cell = cell, Autonomous = autonomous };
 
-        public static SimOrder Use(Furniture furniture, bool autonomous = false) =>
-            new SimOrder { Kind = OrderKind.Use, Furniture = furniture, Autonomous = autonomous };
+        /// <summary>Rang de ce que l'on en fait (voir FurnitureUse).</summary>
+        public int UseRank { get; private set; }
+        public FurnitureUse Way => FurnitureUse.At(Furniture.Definition, UseRank);
+
+        public static SimOrder Use(Furniture furniture, bool autonomous = false, int use = 0) =>
+            new SimOrder { Kind = OrderKind.Use, Furniture = furniture, Autonomous = autonomous, UseRank = use };
 
         public static SimOrder TalkTo(SimAgent other, bool autonomous = false, Topic topic = null) =>
             new SimOrder { Kind = OrderKind.Talk, Other = other, Autonomous = autonomous, Topic = topic };
@@ -81,6 +85,10 @@ namespace SimsBabi.Core
         /// <summary>Rang du meuble utilisé, ou -1.</summary>
         public int Furniture = -1;
 
+        /// <summary>Rang de ce qu'il en fait, puis début et fin prévus à l'heure du serveur ; 0 quand la fin n'est pas connue.</summary>
+        public int Use;
+        public long Since, Until;
+
         /// <summary>Rang de son interlocuteur dans la même liste, ou -1.</summary>
         public int Other = -1;
         public int Queued;
@@ -117,6 +125,10 @@ namespace SimsBabi.Core
         float unpaidIncome;
         float awayMinutes;
         float needGained;
+
+        /// <summary>Durée prévue de ce qu'il fait sur un meuble, en minutes de jeu.</summary>
+        float useMinutes;
+        long shownSince, shownUntil;
         SimState state;
         Walk shownWalk;
         int shownNextLevel;
@@ -216,7 +228,7 @@ namespace SimsBabi.Core
                 switch (State)
                 {
                     case SimState.Walking: return "Se déplace";
-                    case SimState.Using: return Current.Furniture.Definition.ActionLabel;
+                    case SimState.Using: return Current.Way.Doing;
                     case SimState.Talking: return $"Discute avec {Current.Other.Name}";
                     case SimState.Busy: return Current.Activity.Name;
                     case SimState.Away: return Current.Kind == OrderKind.Work ? "Au travail" : Current.Activity.Name;
@@ -561,6 +573,7 @@ namespace SimsBabi.Core
                     }
                     world.Consume(Current.Furniture.Definition, Visitor);
                     needGained = 0f;
+                    useMinutes = MinutesToUse();
                     Cell front = Current.Furniture.Front;
                     Facing = new Cell(-front.X, -front.Y);
                     State = SimState.Using;
@@ -672,7 +685,8 @@ namespace SimsBabi.Core
             }
             activityMinutes += minutes;
 
-            unpaidIncome += definition.IncomePerHour * minutes / 60f;
+            FurnitureUse way = Current.Way;
+            if (!way.Need.HasValue) unpaidIncome += definition.IncomePerHour * minutes / 60f;
             int payable = (int)unpaidIncome;
             if (payable > 0)
             {
@@ -681,15 +695,15 @@ namespace SimsBabi.Core
             }
 
             bool done;
-            if (definition.Need.HasValue)
+            if (way.NeedOf(definition).HasValue)
             {
-                NeedType need = definition.Need.Value;
-                float gain = definition.GainPerHour * minutes / 60f;
+                NeedType need = way.NeedOf(definition).Value;
+                float gain = way.RateOf(definition) * minutes / 60f;
                 if (IsAsleep && world.HasPower && world.HasWorking("fan")) gain *= FanSleepBonus;
                 Needs[need] += gain;
                 needGained += gain;
                 bool emergency = Needs[Needs.Lowest] < 8f && Needs[need] > 50f;
-                done = Needs[need] >= FullEnough || emergency || needGained >= definition.MaxGain;
+                done = emergency || activityMinutes >= way.Least && (Needs[need] >= FullEnough || needGained >= way.MostOf(definition));
             }
             else
             {
@@ -697,8 +711,26 @@ namespace SimsBabi.Core
             }
             if (!done) return;
             StopCurrent();
+            way.Finish(Needs);
             if (needGained >= FeltGain) Feelings?.OnUsed(definition);
         }
+
+        /// <summary>Pour la jauge au-dessus de sa tête : le temps qu'il faudra si rien ne l'interrompt.</summary>
+        float MinutesToUse()
+        {
+            FurnitureDefinition definition = Current.Furniture.Definition;
+            FurnitureUse way = Current.Way;
+            NeedType? need = way.NeedOf(definition);
+            if (!need.HasValue) return DeskShiftMinutes;
+            float rate = way.RateOf(definition) * (need == NeedType.Energy && definition.Pose == UsePose.Lie && world.HasPower && world.HasWorking("fan") ? FanSleepBonus : 1f);
+            return Math.Max(way.Least, Math.Min(FullEnough - Needs[need.Value], way.MostOf(definition)) / rate * 60f);
+        }
+
+        /// <summary>Où il en est de ce qu'il fait, de 0 à 1 ; -1 quand il n'y a rien à montrer.</summary>
+        public float Progress(long now) => shownUntil <= shownSince || State != SimState.Using && State != SimState.Busy ? -1f : Math.Max(0f, Math.Min(1f, (now - shownSince) / (float)(shownUntil - shownSince)));
+
+        /// <summary>Secondes réelles avant la fin prévue.</summary>
+        public int SecondsLeft(long now) => (int)Math.Max(0, (shownUntil - now + 999) / 1000);
 
         void Talk(float minutes)
         {
@@ -780,6 +812,14 @@ namespace SimsBabi.Core
                 Name = Name, IsGuest = IsGuest, Housemate = Housemate, Child = Child, Id = Id, Look = Look, State = State, Level = Cell.Level, NextLevel = nextLevel, Queued = queue.Count, Facing = Facing, Walk = new Walk(points.ToArray(), now)
             };
             if (Current?.Activity != null) pose.Activity = Current.Activity.Id;
+            if (Current?.Furniture != null) pose.Use = Current.UseRank;
+            float past = State == SimState.Using ? activityMinutes : State == SimState.Busy ? Current.Activity.Minutes - awayMinutes : 0f;
+            float whole = State == SimState.Using ? Math.Max(useMinutes, activityMinutes) : State == SimState.Busy ? Current.Activity.Minutes : 0f;
+            if (whole > 0f)
+            {
+                pose.Since = now - (long)(past / SharedTime.GameMinutesPerSecond * 1000.0);
+                pose.Until = pose.Since + (long)(whole / SharedTime.GameMinutesPerSecond * 1000.0);
+            }
             for (int i = 0; i < world.Furniture.Count; i++)
                 if (Current?.Furniture == world.Furniture[i]) pose.Furniture = i;
             for (int i = 0; i < world.Sims.Count; i++)
@@ -791,7 +831,7 @@ namespace SimsBabi.Core
         {
             Activity activity = Activity.Find(pose.Activity);
             bool hasFurniture = pose.Furniture >= 0 && pose.Furniture < world.Furniture.Count;
-            Current = hasFurniture ? SimOrder.Use(world.Furniture[pose.Furniture])
+            Current = hasFurniture ? SimOrder.Use(world.Furniture[pose.Furniture], false, pose.Use)
                 : pose.State == SimState.Talking ? SimOrder.TalkTo(pose.Other >= 0 && pose.Other < world.Sims.Count ? world.Sims[pose.Other] : null)
                 : activity != null ? SimOrder.Do(activity) : SimOrder.Work();
             // Une occupation sans son meuble ou son interlocuteur ne peut pas être montrée.
@@ -803,6 +843,8 @@ namespace SimsBabi.Core
             shownWalk = pose.Walk;
             shownNextLevel = pose.NextLevel;
             shownQueue = pose.Queued;
+            shownSince = pose.Since;
+            shownUntil = pose.Until;
         }
 
         /// <summary>Place l'habitant là où il est à l'heure du serveur.</summary>

@@ -57,9 +57,9 @@ namespace SimsBabi.Game
             photo = picture.gameObject.AddComponent<RawImage>();
             photo.raycastTarget = false;
             ShowFace(face);
-            Ui.Pane(portrait.transform, new Rect(14f, Height - 48f, Face - 28f, 40f), new Color(0.12f, 0.27f, 0.07f, 0.96f), 20f, Color.clear);
+            Ui.Pane(portrait.transform, new Rect(14f, Height - 48f, Face - 28f, 40f), new Color(0.08f, 0.13f, 0.2f, 0.92f), 20f, Color.clear);
             Ui.Label(portrait.transform, new Rect(56f, Height - 48f, Face - 74f, 40f), Shorten(Protocol.FirstName(playerName)), Ui.Small, null, TextAnchor.MiddleCenter);
-            Ui.Icon(portrait.transform, new Rect(2f, Height - 54f, 52f, 52f), "_rond");
+            Ui.Box(portrait.transform, new Rect(2f, Height - 54f, 52f, 52f), Color.white, "_rond");
             smile = Ui.Icon(portrait.transform, new Rect(4f, Height - 52f, 48f, 48f), "humeur");
             Image dot = Ui.Box(portrait.transform, new Rect(Face - 46f, 8f, 38f, 38f), Ui.Red, "_rond");
             Ui.Icon(dot.transform, new Rect(8f, 8f, 22f, 22f), "groupe");
@@ -84,7 +84,7 @@ namespace SimsBabi.Game
 
             // La vessie, en pastille au bord de la carte.
             RectTransform alert = Ui.Capsule(parent, Vector2.zero, new Vector2(Ui.Margin + width - 176f, Height + 26f), new Vector2(176f, 54f), "Vessie");
-            alert.GetComponent<Glass>().color = Ui.Red;
+            alert.GetComponent<Glass>().color = Daylight.Red;
             Ui.Icon(alert, new Rect(20f, 10f, 34f, 34f), Icons[(int)NeedType.Bladder]);
             Ui.Label(alert, new Rect(64f, 0f, 104f, 54f), Needs.Label(NeedType.Bladder), Ui.Small);
             bladder = alert.gameObject;
@@ -98,8 +98,8 @@ namespace SimsBabi.Game
             cancel = stop.gameObject;
 
             RectTransform bubble = Ui.Place(Ui.Rect(card, "Envie"), new Rect(Face - 26f, -66f, 62f, 62f));
-            Ui.Icon(bubble, new Rect(0f, 46f, 16f, 16f), "_rond");
-            Ui.Icon(bubble, new Rect(0f, 0f, 62f, 62f), "_rond");
+            Ui.Box(bubble, new Rect(0f, 46f, 16f, 16f), Color.white, "_rond");
+            Ui.Box(bubble, new Rect(0f, 0f, 62f, 62f), Color.white, "_rond");
             thoughtIcon = Ui.Icon(bubble, new Rect(12f, 12f, 38f, 38f), Icons[0], new Color(0.29f, 0.23f, 0.42f));
             thought = bubble.gameObject;
         }
@@ -114,10 +114,10 @@ namespace SimsBabi.Game
             {
                 float value = player.Needs[Shown[i]];
                 rings[i].fillAmount = value / Needs.Max;
-                rings[i].color = Ui.Level(value);
-                names[i].color = value < Urgent ? Ui.Level(value) : Color.white;
+                Daylight.Paint(rings[i], Ui.Level(value));
+                Daylight.Write(names[i], value < Urgent ? Ui.Level(value) : Color.white);
             }
-            smile.color = portrait.color = Ui.Level(player.Mood);
+            smile.color = portrait.color = Daylight.Level(player.Mood);
 
             bool isBusy = player.State != SimState.Idle;
             Show(doing.gameObject, isBusy);
@@ -147,13 +147,13 @@ namespace SimsBabi.Game
             if (isAsking)
             {
                 feelingText.text = "Choisis ton caractère";
-                feelingText.color = Ui.GoldEdge;
+                Daylight.Write(feelingText, Ui.GoldEdge);
                 feelingIcon.sprite = Ui.Sprite("humeur");
             }
             if (isAsking || now.Count == 0) return;
             Emotion first = now[0].Emotion;
             feelingText.text = first.NameFor(isWoman) + (now.Count > 1 ? $" (+{now.Count - 1})" : "");
-            feelingText.color = first.IsGood ? Color.white : Bad;
+            Daylight.Write(feelingText, first.IsGood ? Color.white : Bad);
             feelingIcon.sprite = Ui.Sprite(first.Icon);
         }
 

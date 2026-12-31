@@ -529,6 +529,9 @@ namespace SimsBabi.Game
         }
         float personDistance;
 
+        /// <summary>Ce que font les gens arrêtés dans la rue ; le premier revient plus souvent.</summary>
+        static readonly string[] Poses = { "Idle", "Talk", "Arms", "Phone", "Idle", "Talk" };
+
         bool AddPerson(StreetProp prop)
         {
             bool isWoman = prop.Model == "passante" || prop.Model == "vendeuse" || prop.Model == "assise" || prop.Model == "danseuse";
@@ -541,7 +544,7 @@ namespace SimsBabi.Game
             // Les personnages regardent vers +Z, les objets vers -Z.
             person.transform.localRotation = Quaternion.Euler(0f, prop.Yaw + 180f, 0f);
             ClipPlayer player = Look.Create(Look.ForPasser(seed, isWoman), person.transform, shapes, false, PersonDistance);
-            player.Play(prop.Model.StartsWith("assis") ? "Sit" : prop.Model.StartsWith("danse") ? "Clap" : "Idle");
+            player.Play(prop.Model.StartsWith("danse") ? "Dance" : prop.Model.StartsWith("assis") ? seed % 3 == 0 ? "SitTalk" : "SitIdle" : Poses[Mathf.Abs(seed) % Poses.Length]);
             people.Add(player);
             return true;
         }

@@ -30,6 +30,7 @@ namespace SimsBabi.Game
         /// <summary>Amis, demandes et messages.</summary>
         public SocialScreen Social { get; }
         readonly BagPanel bag;
+        readonly TrunkPanel trunk;
         readonly PaperPanel papers;
         readonly PaperCard paperCard;
         readonly RectTransform paperButton;
@@ -146,7 +147,7 @@ namespace SimsBabi.Game
                 Cars.Close();
                 travel.Close();
                 areas.Close();
-                map.Open();
+                driving.Gps.Open();
             });
             Ui.DockButton(auto, 1, "Trajet", "voiture", () =>
             {
@@ -194,8 +195,12 @@ namespace SimsBabi.Game
             desk = new DeskScreen(outside, client);
             fishing = new FishScreen(outside, client);
             map = new TravelMap(outside, client);
+            driving.Gps.OnTravel = map.Open;
             Social = new SocialScreen(root, client, shapes, friend => ShowPlayer(friend.Id, friend.Name), null);
             bag = new BagPanel(root, client);
+            trunk = new TrunkPanel(outside, client);
+            // Un ami attend : son chemin se trace sur la carte et au sol.
+            if (Overlay.Current != null) Overlay.Current.Outing.Route = driving.Gps;
             question = new AskedCard(root, client);
             courted = new CourtCard(root, client);
             together = new TogetherPanel(root, client);
@@ -423,8 +428,11 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Un panneau ouvert prend la place des petites cartes du haut. Sur un écran étroit, les menus de droite aussi.</summary>
-        bool IsCovered => Social.IsOpen || papers.IsOpen || paperCard.IsOpen || roleplay.IsOpen || together.IsOpen || Places.IsCivicOpen || map.IsOpen || client.IsDeskOpen || fishing.IsBusy || PhoneScreen.IsOut
+        bool IsCovered => trunk.IsOpen || Social.IsOpen || papers.IsOpen || paperCard.IsOpen || roleplay.IsOpen || together.IsOpen || Places.IsCivicOpen || map.IsOpen || driving.Gps.IsMapOpen || client.IsDeskOpen || fishing.IsBusy || PhoneScreen.IsOut
             || Ui.Width < 1500f && (bag.IsOpen || Cars.IsOpen || travel.IsOpen || areas.IsOpen || Kiosks.IsOpen);
+
+        /// <summary>Le trajet choisi sur la carte.</summary>
+        public Gps Route => driving.Gps;
 
         /// <summary>Le joueur a changé de tête ou de tenue.</summary>
         public void ShowFace(Texture face) => life.ShowFace(face);
@@ -468,6 +476,9 @@ namespace SimsBabi.Game
             IsStrolling = !isServing && isFree && client.IsInStreet && client.MyCar == null && !isBusy && !client.IsVisiting && !IsCovered && client.MyDuty.Call == null;
             canTravel = canTravel && !isServing;
             if (carDock.activeSelf != canTravel) carDock.SetActive(canTravel);
+            driving.Gps.CanWalk = canTravel && client.Trip == null;
+            driving.Gps.IsHidden = trunk.IsOpen || Social.IsOpen || papers.IsOpen || paperCard.IsOpen || roleplay.IsOpen || together.IsOpen || Places.IsCivicOpen || map.IsOpen || PhoneScreen.IsOut || bag.IsOpen || Cars.IsOpen || travel.IsOpen || areas.IsOpen
+                || Kiosks.IsOpen || Strollers.Talking != null || card != null;
             map.Tick(canTravel);
             // La discussion écrite s'ouvre avec son bouton, ou dès que quelqu'un parle.
             bool isChatShown = !isBusy && isWriting;
@@ -511,6 +522,7 @@ namespace SimsBabi.Game
 
             Social.Tick();
             bag.Tick();
+            trunk.Tick();
             roleplay.Tick();
             together.Tick();
             if (isBusy) roleplay.Close();

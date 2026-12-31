@@ -480,6 +480,7 @@ def carve(s, arch):
     lid = lambda x, y, z: np.maximum.reduce([corner(x - .60, F.lid - .15 * x ** 2 - z), z - 2.12, F.heights[2] - .06 - y])
     weave(s, .60, F.lid - .05)
     s.band(lid, V.GAP, 'joint', ['corps'])
+    s.lid = lid
     middle = s.v[s.t].mean(1).T
     s.tag[(s.tag == 'joint') & (np.minimum.reduce([np.abs(f(*middle)) for f in (door, hood, lid)]) > 3 * V.GAP)] = 'corps'
     s.cut(lambda x, y, z: np.maximum(np.hypot(z - 1.12, y - F.heights[2] - .03) - .055, .5 - x), 'trappe', ['corps'])

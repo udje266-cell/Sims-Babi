@@ -168,7 +168,14 @@ namespace SimsBabi.Game
             List<Topic> topics = Neighbours.TopicsOutside(bond);
             // Ce qui ne peut plus se dire aujourd'hui passe à la fin.
             if (Talking.IsCitizen) topics = topics.FindAll(topic => Neighbours.WhyCannotSay(bond, topic) == null);
-            if (topics.Count > MostTopics) topics.RemoveRange(MostTopics, topics.Count - MostTopics);
+            int most = CanEnter(bond) ? MostTopics - 1 : MostTopics;
+            if (Talking.IsCitizen && topics.Count > most)
+            {
+                // On peut toujours lui manquer de respect, sur la dernière ligne.
+                Topic insult = topics.Find(topic => topic.IsInsult);
+                topics.RemoveRange(most, topics.Count - most);
+                if (insult != null) topics[most - 1] = insult;
+            }
             return topics;
         }
 

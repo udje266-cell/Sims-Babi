@@ -15,6 +15,7 @@ namespace SimsBabi.Game
         sealed class Figure
         {
             public ClipPlayer Player;
+            public PlayerLook Look;
             public GameObject Body;
         }
 
@@ -84,7 +85,12 @@ namespace SimsBabi.Game
                     body.localRotation = wasShown ? Quaternion.Slerp(body.localRotation, facing, 1f - Mathf.Exp(-6f * Time.deltaTime)) : facing;
                 }
                 bool walks = isWalking && !isStill;
-                figure.Player.Play(walks ? "Walk" : "Idle", walks ? ModelSpeed : 1f);
+                if (isStill) Chat.Tick(figure.Player, figure.Look, Chat.IsMyTurn(client.Now, false), 0.9f);
+                else
+                {
+                    figure.Player.Do(Habit.None);
+                    figure.Player.Play(walks ? "Walk" : "Idle", walks ? ModelSpeed : 1f);
+                }
                 figure.Player.Tick(Time.deltaTime);
             }
             isFirst = false;
@@ -133,7 +139,8 @@ namespace SimsBabi.Game
         {
             var body = new GameObject(neighbour.Name);
             body.transform.SetParent(transform, false);
-            return new Figure { Body = body, Player = Look.Create(Look.ForNeighbour(neighbour), body.transform, shapes, false, Reach) };
+            PlayerLook look = Look.ForNeighbour(neighbour);
+            return new Figure { Body = body, Look = look, Player = Look.Create(look, body.transform, shapes, false, Reach) };
         }
 
         void OnDestroy()

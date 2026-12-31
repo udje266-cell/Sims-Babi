@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace SimsBabi.Game
 {
-    public enum BuildTool { None, Buy, Sell, Draw }
+    public enum BuildTool { None, Buy, Sell, Draw, Move }
 
     /// <summary>Aménagement au doigt : on pose les meubles, on dessine les pièces, on touche un mur pour l'ouvrir ou le peindre.</summary>
     public sealed class BuildMode : MonoBehaviour
@@ -20,6 +20,7 @@ namespace SimsBabi.Game
         Cell cell;
         int rotation, shade;
         bool moving;
+        Furniture grabbed;
 
         // Le trait en cours, et ce qu'il donnerait.
         Cell strokeStart, strokeEnd;
@@ -44,7 +45,10 @@ namespace SimsBabi.Game
         /// <summary>Vrai pendant qu'un doigt déplace l'aperçu : la caméra ne doit pas bouger.</summary>
         public bool IsMovingPreview => moving;
 
-        public string Problem => world.Funds < Selected.Price ? "Pas assez d'argent." : world.WhyCannotPlace(Selected, cell, rotation);
+        /// <summary>Le meuble que l'on déplace, ou null.</summary>
+        public Furniture Carried { get; private set; }
+
+        public string Problem => Carried != null ? world.WhyCannotShift(Carried, cell, rotation) : world.Funds < Selected.Price ? "Pas assez d'argent." : world.WhyCannotPlace(Selected, cell, rotation);
 
         public string Hint
         {
@@ -53,10 +57,11 @@ namespace SimsBabi.Game
                 if (world.IsStaying) return "Dans une résidence, on ne change rien.";
                 switch (Tool)
                 {
+                    case BuildTool.Move: return Problem ?? $"{Selected.Name} : glisse-le à sa nouvelle place, puis valide.";
                     case BuildTool.Buy: return Problem ?? "Glisse le meuble, puis valide.";
                     case BuildTool.Draw: return DrawHint;
                     case BuildTool.Sell: return "Touche un meuble pour le revendre à 70 %.";
-                    default: return "Choisis un meuble ou un outil.";
+                    default: return "Touche un meuble pour le déplacer ou le tourner, ou choisis-en un neuf.";
                 }
             }
         }
@@ -114,6 +119,7 @@ namespace SimsBabi.Game
         {
             Tool = tool;
             Selected = null;
+            Carried = null;
             refusal = null;
             CancelStroke();
         }
@@ -141,7 +147,7 @@ namespace SimsBabi.Game
         public void SelectLevel(int level)
         {
             Level = level;
-            SelectTool(Tool == BuildTool.Buy ? BuildTool.None : Tool);
+            SelectTool(Tool == BuildTool.Buy || Tool == BuildTool.Move ? BuildTool.None : Tool);
         }
 
         void CancelStroke()
@@ -169,6 +175,19 @@ namespace SimsBabi.Game
             RefreshPreview();
         }
 
+        /// <summary>Prend en main un meuble déjà posé, là où il est.</summary>
+        public void PickUp(Furniture item)
+        {
+            if (world.IsStaying) return;
+            SelectTool(BuildTool.Move);
+            Carried = item;
+            Selected = item.Definition;
+            shade = item.Shade;
+            rotation = item.Rotation;
+            cell = item.Origin;
+            RefreshPreview();
+        }
+
         Cell NearestValidCell(Cell center)
         {
             Cell best = center;
@@ -190,15 +209,17 @@ namespace SimsBabi.Game
         /// <summary>Vrai si le meuble tient là. Un tableau ou un climatiseur se tourne tout seul, dos au mur.</summary>
         bool TurnToFit(Cell place)
         {
-            if (world.WhyCannotPlace(Selected, place, rotation) == null) return true;
+            if (WhyNot(place, rotation) == null) return true;
             for (int turn = 0; Selected.OnWall && turn < 4; turn++)
-                if (world.WhyCannotPlace(Selected, place, turn) == null)
+                if (WhyNot(place, turn) == null)
                 {
                     rotation = turn;
                     return true;
                 }
             return false;
         }
+
+        string WhyNot(Cell place, int turn) => Carried != null ? world.WhyCannotShift(Carried, place, turn) : world.WhyCannotPlace(Selected, place, turn);
 
         public void Rotate()
         {
@@ -209,7 +230,8 @@ namespace SimsBabi.Game
         public void Confirm()
         {
             if (Problem != null) return;
-            client.Do(ActionKind.BuyFurniture, Selected.Id, Protocol.Encode(cell, Protocol.TurnAndShade(rotation, shade)));
+            if (Carried != null) client.Do(ActionKind.MoveFurniture, Protocol.Encode(Carried.Origin).ToString(), Protocol.Encode(cell, Protocol.TurnAndShade(rotation, 0)));
+            else client.Do(ActionKind.BuyFurniture, Selected.Id, Protocol.Encode(cell, Protocol.TurnAndShade(rotation, shade)));
             SelectTool(BuildTool.None);
         }
 
@@ -226,6 +248,17 @@ namespace SimsBabi.Game
             if (point == null) return;
             switch (Tool)
             {
+                // Sans outil en main, on attrape un meuble : d'une touche, ou en le tirant tout de suite.
+                case BuildTool.None:
+                    if (gestures.Started) grabbed = house.Pick(ray, out _, true);
+                    if (grabbed == null || !gestures.Tapped && !gestures.Dragging || gestures.HasTwoFingers) break;
+                    bool isPulled = gestures.Dragging;
+                    PickUp(grabbed);
+                    grabbed = null;
+                    moving = isPulled;
+                    break;
+
+                case BuildTool.Move:
                 case BuildTool.Buy:
                     if (gestures.Started)
                         moving = (point.Value - PreviewCenter).magnitude < 1.6f;

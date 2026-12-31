@@ -15,6 +15,7 @@ namespace SimsBabi.Game
         readonly Queue<string> messages = new Queue<string>();
         readonly GameObject toast, offline, restart;
         readonly Text message, offlineText;
+        internal OutingCard Outing => outing;
         readonly OutingCard outing;
         readonly string waiting;
         float messageUntil;
@@ -57,6 +58,7 @@ namespace SimsBabi.Game
             if (messages.Count > 0 && Time.unscaledTime > messageUntil - MessageSeconds + MessageMinimum)
             {
                 message.text = messages.Dequeue();
+                Sounds.Play("message", 0.45f);
                 messageUntil = Time.unscaledTime + MessageSeconds;
             }
             bool show = Time.unscaledTime < messageUntil;

@@ -324,7 +324,7 @@ namespace SimsBabi.Server
             PersonaId = player.Account.World.Persona.Id, JobId = player.Account.World.Job?.Id ?? "", Seat = player.Seat, Dish = player.Dish,
             Wanted = player.ShownWanted, Doing = player.Doing, HomeId = player.Account.World.StreetId,
             CarId = player.Car?.Id ?? "", CarSeat = (byte)(player.Car != null ? Array.IndexOf(player.Car.Riders, player) : 0),
-            OnDuty = player.OnDuty, Body = player.Body, Uniform = UniformOf(player)
+            OnDuty = player.OnDuty, Body = player.Body, Uniform = UniformOf(player), Carry = player.Account.World.Bag.Carry
         });
 
         /// <summary>Un blocage vaut dans les deux sens.</summary>
@@ -411,6 +411,7 @@ namespace SimsBabi.Server
         {
             if (player.Instance == null || player.Car != null) return;
             player.Boarding = null;
+            player.OpeningTrunk = false;
             player.Walk.At(Now, out MapPoint position, out _);
             if (WalkOut(player, position, target)) return;
             MapPoint[] path = StreetMap.Of(player.District.Commune.Id).FindPath(position, target, ParkedIn(player.Instance));
@@ -541,6 +542,11 @@ namespace SimsBabi.Server
                 SendLife(player);
                 return;
             }
+            if (HasHandsFull(player, action))
+            {
+                SendLife(player);
+                return;
+            }
             // Une facture ou un contrat se refuse toujours.
             bool isRefusal = action.Value == 0 && (action.Kind == ActionKind.AnswerBill || action.Kind == ActionKind.AnswerDeal || action.Kind == ActionKind.AnswerCompany);
             if (world.Law.IsJailed && !isRefusal && !IsAllowedInPrison(action.Kind))
@@ -621,6 +627,10 @@ namespace SimsBabi.Server
                     Furniture sold = world.FurnitureAt(Protocol.DecodeCell(action.Value));
                     if (world.HasHome && sold != null && world.Sell(sold)) player.Notify($"{sold.Definition.Name} : vendu {sold.Definition.ResaleValue} F");
                     break;
+                case ActionKind.MoveFurniture:
+                    Furniture moved = world.HasHome && int.TryParse(action.Text, out int where) ? world.FurnitureAt(Protocol.DecodeCell(where)) : null;
+                    if (moved != null && action.Value >= 0) world.Move(moved, Protocol.DecodeCell(action.Value), Protocol.DecodeExtra(action.Value) % 4);
+                    break;
                 case ActionKind.EditHome:
                     if (Stroke.TryParse(action.Text, out Stroke stroke)) world.Draw(stroke);
                     break;
@@ -630,7 +640,7 @@ namespace SimsBabi.Server
                     Furniture used = HouseOf(player).FurnitureAt(Protocol.DecodeCell(action.Value));
                     string problem = used != null ? HouseOf(player).WhyCannotUse(used, player.Host != null ? BodyOf(player) : null) : null;
                     if (problem != null) player.Notify(problem);
-                    else if (used != null) Order(player, SimOrder.Use(used));
+                    else if (used != null) Order(player, SimOrder.Use(used, false, int.TryParse(action.Text, out int use) ? use : 0));
                     break;
                 case ActionKind.WalkHome:
                     Cell target = Protocol.DecodeCell(action.Value);
@@ -932,6 +942,8 @@ namespace SimsBabi.Server
             {
                 player.SentBag = world.Bag.Version;
                 player.Send(new PacketWriter(ServerMessage.Bag).AddBag(world.Save()).Add(player.Account.Look));
+                if (player.ShownCarry != world.Bag.Carry && player.Instance != null) ShowToAll(player);
+                player.ShownCarry = world.Bag.Carry;
             }
             if (player.SentNeighbours != world.Neighbours.Version)
             {
@@ -962,6 +974,7 @@ namespace SimsBabi.Server
             TickTrips(now);
             TickVisits();
             TickCitizens(gameTime);
+            TickGift();
             TickShops(now);
             TickCircles();
             TickFlats();

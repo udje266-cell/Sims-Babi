@@ -6,7 +6,11 @@ namespace SimsBabi.Core.Online
     /// <summary>Un ami qui propose de le retrouver tout de suite.</summary>
     public sealed class Invite
     {
-        public const int Minutes = 10;
+        /// <summary>Le temps de répondre, puis celui de venir.</summary>
+        public const int Minutes = 10, TravelMinutes = 30;
+
+        /// <summary>Assez près de l'ami, ou de sa porte, pour être arrivé.</summary>
+        public const float ArriveMeters = 5f;
 
         public string Id, Name, Place;
         public PlayerLook Look;
@@ -14,11 +18,36 @@ namespace SimsBabi.Core.Online
         /// <summary>Heure du serveur où l'invitation tombe, en millisecondes.</summary>
         public long Until;
 
-        public void Write(PacketWriter packet) => packet.Add(Id).Add(Name).Add(Look).Add(Place).Add(Until);
+        /// <summary>Acceptée : le chemin est tracé, et l'invité vient comme il veut.</summary>
+        public bool IsAccepted;
 
-        public static Invite Read(PacketReader packet) =>
-            new Invite { Id = packet.Text(), Name = packet.Text(), Look = packet.Look(), Place = packet.Text(), Until = packet.Long() };
+        /// <summary>L'ami attend chez lui : on frappe à sa porte.</summary>
+        public bool IsHome;
+
+        /// <summary>Où aller, une fois l'invitation acceptée : la commune, vide si aucun chemin n'y mène, et l'endroit.</summary>
+        public string CommuneId = "";
+        public MapPoint Spot;
+
+        /// <summary>Le prix du taxi qui y dépose tout de suite.</summary>
+        public int TaxiPrice;
+
+        public void Write(PacketWriter packet) => packet.Add(Id).Add(Name).Add(Look).Add(Place).Add(Until).Add((byte)((IsAccepted ? 1 : 0) + (IsHome ? 2 : 0))).Add(CommuneId).Add(Spot.X).Add(Spot.Y).Add(TaxiPrice);
+
+        public static Invite Read(PacketReader packet)
+        {
+            var invite = new Invite { Id = packet.Text(), Name = packet.Text(), Look = packet.Look(), Place = packet.Text(), Until = packet.Long() };
+            int state = packet.Byte();
+            invite.IsAccepted = (state & 1) != 0;
+            invite.IsHome = (state & 2) != 0;
+            invite.CommuneId = packet.Text();
+            invite.Spot = new MapPoint(packet.Float(), packet.Float());
+            invite.TaxiPrice = packet.Int();
+            return invite;
+        }
     }
+
+    /// <summary>Ce que l'invité répond : non, oui, puis comment il finit d'arriver.</summary>
+    public enum InviteAnswer { No, Yes, Taxi, Enter }
 
     public enum MeetupAnswer : byte { Waiting, Yes, No }
 

@@ -50,7 +50,7 @@ L'agence reprend 85 % de ces travaux avec la maison. Une piscine coûte 40 000 F
 
 ## La gamme de luxe
 
-Demande d'Uriel (26 déc.) : des équipements de luxe, « pas les mêmes que les basiques ». 34 meubles à part dans la boutique ; toute maison de luxe meublée en est équipée, et la salle d'eau aussi quand elle est vide. Le supplément « meublée » est la somme des prix : de 22 M pour la villa basse de Yopougon à 93 M pour le triplex avec piscine de Cocody. Le reste de la boutique, les sols, les escaliers et les ascenseurs : `PRIX_BOUTIQUE.md`.
+Demande du créateur (26 déc.) : des équipements de luxe, « pas les mêmes que les basiques ». 34 meubles à part dans la boutique ; toute maison de luxe meublée en est équipée, et la salle d'eau aussi quand elle est vide. Le supplément « meublée » est la somme des prix : de 22 M pour la villa basse de Yopougon à 93 M pour le triplex avec piscine de Cocody. Le reste de la boutique, les sols, les escaliers et les ascenseurs : `PRIX_BOUTIQUE.md`.
 
 Relevés sur Jumia Côte d'Ivoire le 26 déc. 2026 (canapé : page gardée du 23 oct.) :
 

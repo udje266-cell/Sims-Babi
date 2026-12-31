@@ -58,6 +58,18 @@ namespace SimsBabi.Core
 
         public const int DepartmentCount = 13;
 
+        /// <summary>Les rayons montrés au joueur. Celui des enfants attend leur retour (voir Family.IsShown).</summary>
+        public static List<Department> Shown
+        {
+            get
+            {
+                var list = new List<Department>();
+                for (int i = 0; i < DepartmentCount; i++)
+                    if (Family.IsShown || i != (int)Department.Kids) list.Add((Department)i);
+                return list;
+            }
+        }
+
         public static string NameOf(Department department) => Names[(int)department];
 
         /// <summary>Les articles d'un rayon, famille après famille, du moins cher au plus cher.</summary>

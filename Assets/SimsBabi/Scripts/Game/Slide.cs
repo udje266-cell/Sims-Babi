@@ -26,7 +26,7 @@ namespace SimsBabi.Game
             if (hasMiddle) Ui.Box(touch.transform, new Rect(area.width / 2f - 2f, middle - 14f, 4f, 28f), new Color(1f, 1f, 1f, 0.35f));
             var slide = touch.gameObject.AddComponent<Slide>();
             slide.zone = touch.rectTransform;
-            slide.knob = Ui.Box(touch.transform, new Rect(0f, middle - Knob / 2f, Knob, Knob), Color.white, "_rond").rectTransform;
+            slide.knob = Ui.Box(touch.transform, new Rect(0f, middle - Knob / 2f, Knob, Knob), parent.GetComponentInParent<Daylight>() != null ? Ui.Accent : Color.white, "_rond").rectTransform;
             slide.changed = onChange;
             slide.hasMiddle = hasMiddle;
             slide.Move(value);

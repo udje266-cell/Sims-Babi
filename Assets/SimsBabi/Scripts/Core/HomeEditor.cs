@@ -31,6 +31,9 @@ namespace SimsBabi.Core
         {
             public HouseGrid Before, After;
             public Furniture Item;
+
+            /// <summary>Le même meuble à sa place d'avant, quand il a seulement été déplacé.</summary>
+            public Furniture From;
             public bool IsSale;
             public int LandPrice;
             public Payment Paid;
@@ -417,6 +420,11 @@ namespace SimsBabi.Core
                 if (forward && price > (edit.LandPrice > 0 ? CleanFunds : Funds)) return price > Funds ? $"Il manque {Francs.Of(price - Funds)}." : "Le notaire refuse l'argent sans origine connue.";
                 return WhyUnlivable(WithFurniture(forward ? edit.After : edit.Before));
             }
+            if (edit.From != null)
+            {
+                Furniture there = Standing(forward ? edit.From : edit.Item), wanted = forward ? edit.Item : edit.From;
+                return there == null ? "Ce meuble n'est plus là." : WhyCannotShift(there, wanted.Origin, wanted.Rotation);
+            }
             // Le meuble revient à sa place, ou en repart.
             bool isPlacing = edit.IsSale != forward;
             if (isPlacing) return (edit.IsSale ? edit.Item.Definition.ResaleValue : price) > Funds ? "Pas assez d'argent." : WhyCannotPlace(edit.Item.Definition, edit.Item.Origin, edit.Item.Rotation);
@@ -432,6 +440,8 @@ namespace SimsBabi.Core
             return grid;
         }
 
+        Furniture Standing(Furniture known) => furniture.Find(item => item.Definition == known.Definition && item.Origin == known.Origin);
+
         void Switch(Edit edit, bool forward)
         {
             if (edit.Item == null)
@@ -442,6 +452,12 @@ namespace SimsBabi.Core
                 UseGrid(WithFurniture(forward ? edit.After : edit.Before));
                 return;
             }
+            if (edit.From != null)
+            {
+                Furniture wanted = forward ? edit.Item : edit.From;
+                Shift(Standing(forward ? edit.From : edit.Item), wanted.Origin, wanted.Rotation);
+                return;
+            }
             if (edit.IsSale)
             {
                 // Annuler une vente rend l'argent reçu.
@@ -450,7 +466,7 @@ namespace SimsBabi.Core
             }
             else if (forward) Pay(edit, edit.Paid.Cash + edit.Paid.Wave);
             else Refund(edit.Paid);
-            if (edit.IsSale == forward) TakeAway(furniture.Find(item => item.Definition == edit.Item.Definition && item.Origin == edit.Item.Origin));
+            if (edit.IsSale == forward) TakeAway(Standing(edit.Item));
             else Place(edit.Item.Definition, edit.Item.Origin, edit.Item.Rotation, false, edit.Item.Shade);
         }
     }

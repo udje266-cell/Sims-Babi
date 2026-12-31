@@ -117,9 +117,9 @@ namespace SimsBabi.Game
                     meetupId = null;
                     Select(invite.Id, invite.Name);
                 });
-                Ui.Button(row.transform, new Rect(inside - button - 14f, up, button, Ui.Touch), isCompact ? null : "Rejoindre", Ui.Accent, () =>
+                Ui.Button(row.transform, new Rect(inside - button - 14f, up, button, Ui.Touch), isCompact ? null : invite.IsAccepted ? "Taxi" : "J'y vais", Ui.Accent, () =>
                 {
-                    client.Do(ActionKind.AnswerInvite, invite.Id, 1);
+                    client.Do(ActionKind.AnswerInvite, invite.Id, (int)(invite.IsAccepted ? InviteAnswer.Taxi : InviteAnswer.Yes));
                     Close();
                 }, Ui.Body, isCompact ? "ok" : null);
                 Ui.Button(row.transform, new Rect(inside - button - Ui.Touch - 24f, up, Ui.Touch, Ui.Touch), null, Ui.Card, () => client.Do(ActionKind.AnswerInvite, invite.Id), Ui.Body, "fermer");

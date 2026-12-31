@@ -337,6 +337,51 @@ def shell(car):
     return s
 
 
+def open_lid(car, s):
+    """Le coffre devient une pièce mobile, avec ce qu'il porte ; derrière, un bac."""
+    lid, whole = s.lid, P.family in ('deux', 'cube')
+
+    def field(x, y, z):
+        f = lid(np.abs(x), y, z)
+        # Un hayon emporte sa vitre.
+        return np.minimum(f, np.maximum(inside(REAR_SCREEN, np.abs(x), y) - .004, 1. - z)) if whole else f
+
+    moving = []
+    for i, (paint, q) in enumerate(car.parts['caisse']):
+        middle = q.v[q.t].mean(1)
+        hit = (field(*middle.T) < 0) & (middle[:, 2] > .9)
+        if not hit.any():
+            continue
+        if paint == 'feu':
+            # Un bandeau de feux se partage net au bord du coffre.
+            q.cut(field, 'mobile')
+            hit = q.tag == 'mobile'
+        moving.append((paint, Skin(q.v, q.n, q.t[hit])))
+        car.parts['caisse'][i] = (paint, Skin(q.v, q.n, q.t[~hit]))
+    if not moving:
+        return
+    skin = [q for paint, q in moving if paint == 'peinture']
+    points = np.concatenate([q.v[q.t].reshape(-1, 3) for paint, q in moving if whole or paint == 'peinture'])
+    if P.family == 'benne':
+        name, hinge = 'coffre_bas', points[points[:, 1].argmin()]
+    elif whole:
+        name, hinge = 'coffre', points[points[:, 1].argmax()]
+    else:
+        name, hinge = 'coffre', points[points[:, 2].argmin()]
+    car.parts[name] = moving
+    car.add(name, 'noir', *[q.sunk(.02).turned() for q in skin], both=False)
+    car.pivots[name] = (0, hinge[1], hinge[2])
+    if P.family == 'benne':
+        return
+    low, high, front, back = (.46, .99, 1.30, 2.12) if not whole else (.46, .98, 1.38, 2.14)
+    if P.family in prestige.FAMILIES:
+        low, high, front, back = hinge[1] - .32, hinge[1] - .10, hinge[2] + .04, 2.0
+    mid, deep = (front + back) / 2, back - front
+    walls = [cushion((0, low, mid), (1.14, .02, deep), 0, -1), cushion((0, (low + high) / 2, front), (1.14, high - low, .02), 0, -1), cushion((0, low + .10, back), (1.14, .20, .02), 0, -1)]
+    walls += [cushion((x, (low + high) / 2, mid), (.02, high - low, deep), 0, -1) for x in (-.575, .575)]
+    car.add('caisse', 'moquette' if P.prestige else 'noir', *walls, both=False)
+
+
 def carve(s, arch):
     """Vitres, feux, calandre, portes et joints, tracés sur la peau."""
     for z in SHAPE.axles:
@@ -383,6 +428,7 @@ def carve(s, arch):
         s.cut(lambda x, y, z: np.maximum.reduce([x - .70, 1.13 - z, z - 2.13, .93 - y]), 'benne', ['corps'])
         s.drop('benne')
     s.band(trunk, GAP, 'joint', ['corps'])
+    s.lid = trunk
     s.cut(lambda x, y, z: np.maximum.reduce([np.hypot(z - (1.52 if P.family != 'benne' else 1.12), y - .80) - .068, .5 - x]) * 1, 'trappe', ['corps'])
 
 
@@ -1048,6 +1094,8 @@ def build():
         if P.prestige:
             prestige.kick_panels(car, s)
     details(car, s)
+    if DETAIL > 1:
+        open_lid(car, s)
     wheel_rim = car.parts.pop('volant', None)
     # Une porte de chaque côté : +x est la gauche du véhicule, côté conducteur.
     coupe = prestige.FAMILIES.get(P.family)

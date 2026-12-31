@@ -11,14 +11,15 @@ using Spot = SimsBabi.Core.Online.Spot;
 namespace SimsBabi.Game
 {
     /// <summary>
-    /// Le GPS de la voiture : la rue autour d'elle, tournée comme elle, et le trajet jusqu'à l'arrivée. Le toucher ouvre la carte entière de la commune,
+    /// Le GPS, à pied comme en voiture : la rue autour du joueur, tournée comme lui, et le trajet jusqu'à l'arrivée, peint aussi au sol (GuideLine).
+    /// Le toucher ouvre la carte entière de la commune,
     /// où l'on choisit un lieu ou une autre commune. Pendant une course, il connaît déjà la destination. La conduite automatique suit le même trajet.
     /// </summary>
     public sealed class Gps
     {
         public const float Width = 400f;
         const float Height = 336f, Caption = 52f, Top = -204f, MetersAcross = 58f;
-        const float CarSize = 44f, GoalSize = 40f, SpotSize = 34f, RefreshSeconds = 1f, ArriveMeters = 9f;
+        const float CarSize = 44f, GoalSize = 40f, SpotSize = 34f, RefreshSeconds = 1f, ArriveMeters = 9f, ArriveOnFoot = 2f, StepSeconds = 1.2f, WalkHeight = 88f;
 
         readonly OnlineClient client;
         readonly RectTransform panel, ground, goal;
@@ -66,12 +67,54 @@ namespace SimsBabi.Game
         public bool GoToPump()
         {
             Spot best = null;
-            MapPoint here = client.MyCar.At(client.Now).Place;
+            MapPoint here = Where().Place;
             foreach (Spot spot in Spots.Of(client.StreetCommuneId))
                 if (spot.Kind == SpotKind.Station && (best == null || StreetMap.Distance(here, spot.Front) < StreetMap.Distance(here, best.Front))) best = spot;
             if (best == null || client.Trip != null) return false;
             Choose(client.StreetCommuneId, best);
             return true;
+        }
+
+        /// <summary>Le trajet à peindre au sol, ou null.</summary>
+        public MapPoint[] Line => HasGoal && client.IsInStreet && !client.IsVisiting ? line : null;
+
+        /// <summary>À pied et libre de ses gestes : la carte peut s'ouvrir.</summary>
+        public bool CanWalk;
+
+        /// <summary>Un panneau couvre le coin de la carte.</summary>
+        public bool IsHidden;
+        /// <summary>Ouvre le voyage rapide.</summary>
+        public Action OnTravel;
+        public bool IsMapOpen => map.IsOpen;
+
+        /// <summary>La petite carte est à l'écran, en haut à droite.</summary>
+        public static bool IsShown { get; private set; }
+
+        /// <summary>Le personnage suit le trajet tout seul.</summary>
+        bool isWalking;
+        float nextStep, heading;
+        bool wasDriving;
+        readonly Image walkButton;
+        readonly Text walkText;
+
+        /// <summary>Le joueur choisit lui-même où poser le pied : il reprend la main.</summary>
+        public void StopWalking() => SetWalking(false);
+
+        void SetWalking(bool isOn)
+        {
+            isWalking = isOn;
+            nextStep = 0f;
+            walkText.text = isOn ? "S'arrêter" : "Y aller à pied";
+        }
+
+        /// <summary>Le joueur, ou sa voiture.</summary>
+        internal CarState Where()
+        {
+            if (client.MyCar != null) return client.MyCar.At(client.Now);
+            if (client.Me == null) return default;
+            client.Me.Walk.At(client.Now, out MapPoint place, out MapPoint way);
+            if (way.X != 0f || way.Y != 0f) heading = Mathf.Atan2(way.X, way.Y) * Mathf.Rad2Deg;
+            return new CarState { X = place.X, Y = place.Y, Heading = heading };
         }
 
         internal string Chosen => chosen;
@@ -94,6 +137,12 @@ namespace SimsBabi.Game
             Ui.Icon(goal, new Rect(9f, 9f, GoalSize - 18f, GoalSize - 18f), "drapeau", Ui.Ink);
             caption = Ui.Label(panel, new Rect(20f, Height - Caption, Width - 40f, Caption), "", Ui.Small);
             panel.gameObject.SetActive(false);
+            walkButton = Ui.Button(panel, new Rect(0f, Height + 10f, Width, WalkHeight), "Y aller à pied", Ui.Accent, () =>
+            {
+                SetWalking(!isWalking);
+                if (!isWalking) client.MoveTo(Where().Place);
+            }, Ui.Body);
+            walkText = walkButton.GetComponentInChildren<Text>();
             map = new GpsMap(parent, client, this, areas);
             areas.Drive = (id, block) =>
             {
@@ -103,7 +152,7 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Ouvre la carte entière, pour voir la commune ou choisir où aller.</summary>
-        void Open()
+        public void Open()
         {
             IsArrived = false;
             map.Open(HomeSpot());
@@ -119,6 +168,7 @@ namespace SimsBabi.Game
         internal void Choose(string communeId, Spot spot)
         {
             chosen = communeId;
+            SetWalking(false);
             chosenSpot = spot;
             ChosenBlock = 1;
             arrival = null;
@@ -134,10 +184,27 @@ namespace SimsBabi.Game
         public void Tick()
         {
             RemoteCar mine = client.MyCar;
-            bool isShown = mine != null && client.IsInStreet;
-            if (panel.gameObject.activeSelf != isShown) panel.gameObject.SetActive(isShown);
-            if (!isShown)
+            bool isDriving = mine != null, isOnFoot = !isDriving && CanWalk && client.Me != null;
+            if (isDriving != wasDriving)
             {
+                // À pied ou en voiture, le chemin et l'arrivée ne sont plus les mêmes.
+                wasDriving = isDriving;
+                SetWalking(false);
+                arrival = null;
+                search = null;
+                route = null;
+                nextSearch = 0f;
+                ShowPath(null, null);
+                // Un quartier se rejoint en voiture, au panneau ; à pied, par « Trajet ».
+                if (!isDriving && Area.IsArea(chosen)) Choose("", null);
+            }
+            bool isActive = client.IsInStreet && (isDriving || isOnFoot);
+            bool isShown = IsShown = isActive && (isDriving || !IsHidden && chosen.Length > 0);
+            if (panel.gameObject.activeSelf != isShown) panel.gameObject.SetActive(isShown);
+            if (walkButton.gameObject.activeSelf != isOnFoot) walkButton.gameObject.SetActive(isOnFoot);
+            if (!isActive)
+            {
+                HasGoal = false;
                 map.Close();
                 return;
             }
@@ -150,7 +217,7 @@ namespace SimsBabi.Game
                 plan.AddSpot(HomeSpot(), SpotSize);
                 car.SetAsLastSibling();
             }
-            CarState state = mine.At(client.Now);
+            CarState state = Where();
             plan.Follow(state);
             plan.MoveCar(car, state);
             plan.TrimPath(state.Place);
@@ -161,11 +228,12 @@ namespace SimsBabi.Game
                 IsArrived = true;
             }
             string to = FindGoal(here, out MapPoint place, out RoadExit exit);
-            if (client.Trip == null && !isDuty && to == here && StreetMap.Distance(state.Place, place) < ArriveMeters && Mathf.Abs(state.Speed) < 1.2f)
+            if (client.Trip == null && !isDuty && to == here && StreetMap.Distance(state.Place, place) < (isDriving ? ArriveMeters : ArriveOnFoot) && Mathf.Abs(state.Speed) < 1.2f)
             {
                 Choose("", null);
                 to = "";
                 IsArrived = true;
+                SetWalking(false);
                 client.World.Notify("Tu es à destination.");
             }
             bool hasGoal = HasGoal = to.Length > 0;
@@ -209,10 +277,11 @@ namespace SimsBabi.Game
             {
                 nextSearch = Time.unscaledTime + RefreshSeconds;
                 MapPoint from = state.Place, goalPlace = place;
-                CarModel model = mine.Model;
-                route = Background.Run(() => exit != null ? Roads.Of(here).RouteOut(from, exit) : Roads.Of(here).Route(from, goalPlace));
+                CarModel model = mine?.Model;
+                route = Background.Run(() => !isDriving ? Roads.Of(here).Footpath(from, goalPlace, exit) : exit != null ? Roads.Of(here).RouteOut(from, exit) : Roads.Of(here).Route(from, goalPlace));
                 draw = path =>
                 {
+                    if (!isDriving) return new[] { path, path };
                     Roads roads = Roads.Of(here);
                     return new[] { path, RouteLine.Of(StreetMap.Of(here), roads, path, roads.KeepRight(path, model, exit != null)) };
                 };
@@ -222,6 +291,12 @@ namespace SimsBabi.Game
                 // On annonce la prochaine commune, comme un panneau, puis la distance jusque-là.
                 int length = IsLeaving ? Path.Length - Roads.BeyondExit : Path.Length;
                 caption.text = $"{(exit != null ? $"Vers {client.World.City.FindPlace(exit.To).Name}" : chosenSpot != null && client.Trip == null && !isDuty ? chosenSpot.Name : ChosenArea.Length > 0 && !isDuty ? client.World.City.FindPlace(chosen).Name : "Arrivée")}, {length} m";
+            }
+            if (isWalking && isOnFoot && hasGoal && Path != null && Time.unscaledTime >= nextStep)
+            {
+                nextStep = Time.unscaledTime + StepSeconds;
+                // Arrêté par une voiture ou une nouvelle rue, il repart.
+                if (!client.Me.Walk.At(client.Now, out _, out _)) client.MoveTo(Path[Path.Length - 1]);
             }
             // Au bout de la route, c'est le nom de la commune voisine qui sert d'arrivée.
             map.Tick(state, hasGoal && exit == null, place, line);
@@ -259,14 +334,15 @@ namespace SimsBabi.Game
             string to = isRide ? trip.TargetCommuneId : trip == null ? chosen : "";
             // Un choix du joueur passe avant l'appel ; une course aussi.
             isDuty = false;
-            if (trip == null && chosen.Length == 0 && duty.WayOut is RoadExit hospital)
+            bool isDriving = client.MyCar != null;
+            if (isDriving && trip == null && chosen.Length == 0 && duty.WayOut is RoadExit hospital)
             {
                 isDuty = true;
                 way = hospital;
                 place = hospital.Place;
                 return hospital.To;
             }
-            if (trip == null && chosen.Length == 0 && duty.TryFind(out string called, out MapPoint spot))
+            if (isDriving && trip == null && chosen.Length == 0 && duty.TryFind(out string called, out MapPoint spot))
             {
                 if (called == here)
                 {
@@ -284,14 +360,14 @@ namespace SimsBabi.Game
                 isDuty = true;
                 to = called;
             }
-            if (!isRide && to != here && WoroWoro.StaysHome(client.MyCar.Model) && Area.ParentId(to) != Area.ParentId(here)) to = "";
+            if (!isRide && to != here && isDriving && WoroWoro.StaysHome(client.MyCar.Model) && Area.ParentId(to) != Area.ParentId(here)) to = "";
             if (to == here && !isRide)
             {
                 if (arrival == null)
                 {
                     if (chosenSpot == null && home != null && !home.IsCompleted) return "";
                     MapPoint front = chosenSpot != null ? chosenSpot.Front : home != null ? home.Result : StreetMap.Of(here).Spawn;
-                    arrival = Background.Run(() => Roads.Of(here).ParkNear(front).Place);
+                    arrival = Background.Run(() => isDriving ? Roads.Of(here).ParkNear(front).Place : StreetMap.Of(here).FreeNear(front));
                 }
                 if (!arrival.IsCompleted) return "";
                 place = arrival.Result;
@@ -312,7 +388,7 @@ namespace SimsBabi.Game
             }
             IReadOnlyList<string> communes = Roads.Between(here, town);
             if (communes.Count == 0) return "";
-            way = Roads.Of(here).ExitTo(communes[0], client.MyCar.At(client.Now).Place);
+            way = Roads.Of(here).ExitTo(communes[0], Where().Place);
             if (way == null) return "";
             place = way.Place;
             return to;

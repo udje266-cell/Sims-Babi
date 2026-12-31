@@ -17,7 +17,7 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - Choisi en l'écrivant : le salaire tombe une fois par jour réel, en quatre parts ; une augmentation toutes les 70 journées de travail, environ un mois, au lieu de dix ; un commerce tourne un jour réel sans son patron, ou quatre avec un gérant, et sa réserve couvre un mois.
   - Validé le même jour : l'aller-retour au travail coûte trois fois moins, et la faim baisse deux fois moins vite. Sans cela, un débutant perd son logement au deuxième mois.
   - Plafonds validés, par jour de jeu, avec les clients du jeu : 15 000 F pour UriGo et UriDeliver, 25 000 F en woro-woro, 40 000 F en gbaka. Une seule recette pour tous les véhicules. Les courses des vrais joueurs ne sont pas limitées. Règles dans `Serveur/GuestPay.cs`.
-- APK de nouveau (29 décembre 2026) : BabiSims redevient une application Android, avant tout le reste. La version web est abandonnée ; son code reste, mais on ne la fabrique plus. Remplace la ligne suivante, et « Jeu web » dans la vision et la méthode.
+- APK de nouveau (29 décembre 2026) : BabiSims redevient une application Android, avant tout le reste. La version web ne sert plus qu'aux joueurs sur iPhone (31 décembre 2026). Remplace la ligne suivante, et « Jeu web » dans la vision et la méthode.
 - Direction artistique « Stylized Premium », validée le 29 décembre 2026 : proportions humaines naturelles et visages légèrement stylisés, architecture détaillée et matériaux riches, ambiance élégante et moderne, couleurs maîtrisées, formes organiques et géométriques, éclairage soigné.
   - Scène de référence : le carrefour du Plateau. On ne reconstruit aucun bâtiment, on ne supprime rien.
   - Étendue à toute la ville le 30 décembre 2026, à la demande du créateur : communes, quartiers et cités (`PremiumLight.Covers`), avec terre rouge, sable, planches (`Outils/sols.py`) et eau (`Shaders/Eau.shader`). Le mobilier chic reste au Plateau, à Cocody et à Marcory (`PremiumLight.IsChic`) : ailleurs, chacun garde ses chaises en plastique. Un nouveau bâtiment demande son image dans `matieres.py` ; un gbaka refait, `Outils/bandes.py`.
@@ -28,7 +28,7 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
 - Voix : Vivox. Les appels passent par le téléphone du jeu, même de loin. Entre joueurs côte à côte (rue, voiture, maison), on se parle directement, à quelques mètres, sans écrire. Détails dans `Docs/ARCHITECTURE.md`.
 - Création de personnage : UMA, lu et préparé par `Outils/Uma`. Taille et poids se tapent en vraies valeurs (186 cm, 75 kg).
 - Interface « Clair », choisie le 30 décembre 2026 parmi trois propositions, à la place du style « Verre » et des panneaux gris : panneaux blancs, texte presque noir, bleu pour agir, ambre et rouge pour alerter. Couleurs dans `Daylight.cs`, qui traduit celles de `Ui.cs` pour tout l'écran où il est posé.
-  - Rue faite, avec tout ce qui s'y ouvre (amis, sac, trajets, volant, boutiques, agences) : validée. Écran social : validé. Téléphone fait, validé. Restent la maison et la création.
+  - Rue faite, avec tout ce qui s'y ouvre (amis, sac, trajets, volant, boutiques, agences) : validée. Écran social : validé. Téléphone fait, validé. Maison, boutique de meubles, création de personnage, choix du quartier et messages faits le 31 décembre 2026, à valider : tout le jeu est dans ce style, plus aucun écran gris.
 - Interface « allégée », choisie le 26 décembre 2026 d'après une image du créateur : panneaux gris foncé cerclés, icônes pleines, portrait et besoins en bas à gauche, une seule barre de menus en bas à droite, un seul souhait affiché. Un menu ne s'ajoute que quand il marche.
 - Besoins affichés : faim, sommeil, hygiène, social, moral. La vessie n'apparaît que quand elle presse.
 - Des captures à chaque étape.
@@ -97,6 +97,26 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - Trois formules par commerce : populaire, moyenne ou chic, à accorder au quartier. Un atout (compétence, permis ou diplôme) ajoute 10 % et réduit de moitié le prix des ennuis.
   - Reprise à 70 %. Son bâtiment se voit dans la rue tant que le patron joue. Prix et règles dans `Core/BusinessKind.cs` et `Core/Business.cs`.
   - Reste à faire : embaucher des amis, servir les clients joueurs, faillite.
+- Retours du premier essai sur téléphone (31 décembre 2026), tous demandés par le créateur :
+  - Ville sans coupure : on passe d'une commune à l'autre à pied ou en voiture, par la route. Le voyage rapide reste, derrière un bouton de la carte.
+  - « Carte », dans la rue, ouvre le plan dessiné d'après les rues, jamais la carte où l'on choisit sa commune. On touche n'importe quel point : le trajet se peint au sol en orange (couleur du logo), à pied comme en voiture, en filet fin et transparent : le premier ruban était trop voyant (`Gps.cs`, `GuideLine.cs`). « Y aller à pied » fait marcher le personnage tout seul.
+  - Toucher un meuble ou une personne propose toujours des choix (`Core/Uses.cs`, `ChoiceMenu.cs`) : faire pipi ou caca, dormir ou faire la sieste… Se toucher soi-même : s'habiller, danser… Une jauge au-dessus de la tête montre l'action et le temps qui reste (`HeadBars.cs`) ; le serveur donne la durée.
+  - « Insulter » : habitants du jeu seulement (proposé), jamais un autre joueur. Il se fâche et attend des excuses.
+  - Tous les meubles se déplacent et pivotent gratuitement, même ceux du propriétaire, qui restent à lui. Pas en résidence. Seulement dans « Meubler » (demandé) : ailleurs, ni « Déplacer » ni « Vendre ».
+  - Habitants de la rue : on les salue, on devient amis, on entre chez eux. Des maisons portent une pancarte « À vendre » ou « À louer ».
+  - Réglages : engrenage en haut à gauche, partout. « Lier mon compte Google » est en premier.
+  - « Me voir », à droite de l'écran dans une maison : retrouve son personnage, à son étage, et la vue le suit jusqu'au prochain glissement.
+  - « Meubler » montre toutes les pièces en onglets (cuisine, chambre, salle de bain…), même quand les articles sont trop chers.
+  - Enfants et bébés masqués (demandé), sans rien supprimer : ils viendront plus tard. Interrupteur `Family.IsShown` ; le rayon « Enfants » de la boutique se cache avec eux. L'amour, le mariage et les relations restent.
+  - UriJob (demandé) : application du téléphone pour trouver du travail (`PhoneJobs.cs`). « Pour moi » : ce que l'on peut prendre tout de suite, le mieux payé d'abord ; « Toutes » : ce qui manque pour les autres, et comment l'obtenir. Proposé : les métiers illégaux n'y sont pas ; ils restent dans « Travail », chez soi.
+  - Vrai menu principal, logo du créateur, musiques et sons libres seulement (`Docs/CREDITS.md`) : ne jamais en créer soi-même.
+  - Deux voitures ne se traversent plus de face. Les personnages gardent près d'un mètre entre eux.
+  - Entre les communes : arbres, jardinières, bancs et panneau « Bienvenue à… » à chaque route qui sort (`Borders.cs`, places dans `BorderPlaces.cs`), sans fermer ni porte, ni terrain, ni trajet de voiture. Les ponts restent nus.
+  - Ami qui invite chez lui : accepter trace le chemin. On y va à pied, en voiture ou en taxi, qui dépose devant la porte. Proposé : taxi au prix habituel (300 F + 300 par commune), 30 minutes réelles pour arriver.
+  - Portières qui s'ouvrent quand on monte ou descend, et coffre qui sert (demandé, `Serveur/Trunks.cs`, `TrunkPanel.cs`). Les courses se voient dans les mains ; les deux mains prises, on ne peut ni conduire ni faire ce qui en demande deux : il faut les ranger dans le coffre ou chez soi. Proposé : jusqu'à deux places de sac, une main reste libre ; taille du coffre selon la voiture ; placard de 80 places chez soi.
+  - Berlines, citadines et 4x4 : cinq places, le chauffeur et quatre amis (demandé).
+  - PWA pour les joueurs sur iPhone, en plus de l'APK (demandé), servie par le serveur du jeu.
+  - Cadeau du créateur à un compte : variable « cadeau » chez l'hébergeur (`Serveur/Gifts.cs`), jamais dans le code.
 - Traverser les objets (signalé par le créateur le 30 décembre 2026) : personne ne passe à travers un mur, un tronc, un banc, une cabine ou une voiture garée, et deux personnes qui se croisent s'écartent. Un objet que l'on traverse sous un toit (`Open` dans `StreetModels.cs`) déclare ses parties pleines dans `Parts`. Tests : `WalkTests.cs`. L'écart entre personnes n'est que d'affichage (`SideSteps.cs`).
 - Mourir (décidé le 27 décembre 2026) : on ne meurt que de faim. Il n'y a pas de besoin « soif » : boire va avec la faim. La vieillesse est mise de côté pour le moment.
   - Le même personnage se réveille à l'hôpital, avec une facture de 250 000 F. Il garde tout le reste.

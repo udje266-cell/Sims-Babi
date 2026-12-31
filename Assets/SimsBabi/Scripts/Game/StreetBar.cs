@@ -18,7 +18,8 @@ namespace SimsBabi.Game
 
         public StreetBar(Transform parent)
         {
-            cash = Ui.Capsule(parent, new Vector2(0f, 1f), new Vector2(Ui.Margin, -16f), new Vector2(300f, Height), "Argent");
+            cash = Ui.Capsule(parent, new Vector2(0f, 1f), new Vector2(Ui.Margin + SettingsButton.Space, -16f), new Vector2(300f, Height), "Argent");
+            SettingsButton.Add(parent, Height);
             Ui.Icon(cash, new Rect(Gap, 18f, Side, Side), "argent", Ui.Accent);
             money = Ui.Label(cash, new Rect(Gap + Side + 12f, 0f, 300f, Height), "", Ui.Body);
             split = Line(cash);

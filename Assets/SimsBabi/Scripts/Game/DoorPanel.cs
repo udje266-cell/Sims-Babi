@@ -12,17 +12,18 @@ namespace SimsBabi.Game
         const float Width = 720f, Height = 640f, Header = 116f, RowStep = 112f, Inside = Width - 36f;
 
         readonly OnlineClient client;
-        readonly Action openAccount, openHousehold;
+        readonly Action openAccount, openHousehold, openSettings;
         readonly RectTransform panel;
         string shownHome = "";
 
         public bool IsOpen => panel.gameObject.activeSelf;
 
-        public DoorPanel(Transform parent, OnlineClient client, Vector2 offset, Action onHousehold, Action onAccount)
+        public DoorPanel(Transform parent, OnlineClient client, Vector2 offset, Action onHousehold, Action onAccount, Action onSettings)
         {
             this.client = client;
             openHousehold = onHousehold;
             openAccount = onAccount;
+            openSettings = onSettings;
             panel = Ui.Anchored(parent, Vector2.zero, offset, new Vector2(Width, Height), Ui.Window, "Porte");
             panel.gameObject.SetActive(false);
         }
@@ -43,8 +44,13 @@ namespace SimsBabi.Game
         void Build()
         {
             Ui.Clear(panel);
-            Ui.Label(panel, new Rect(28f, 14f, 260f, 88f), "Ma porte", Ui.Heading);
-            Ui.Button(panel, new Rect(Width - 380f, 14f, 250f, 88f), "Mon compte", Ui.Card, () =>
+            Ui.Label(panel, new Rect(28f, 14f, 170f, 88f), "Ma porte", Ui.Heading);
+            Ui.Button(panel, new Rect(196f, 14f, 164f, 88f), "Réglages", Ui.Card, () =>
+            {
+                Close();
+                openSettings();
+            }, Ui.Small);
+            Ui.Button(panel, new Rect(Width - 350f, 14f, 230f, 88f), "Mon compte", Ui.Card, () =>
             {
                 Close();
                 openAccount();

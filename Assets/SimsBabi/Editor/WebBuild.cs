@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using UnityEditor;
@@ -24,7 +25,8 @@ namespace SimsBabi.EditorTools
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Brotli;
             PlayerSettings.WebGL.decompressionFallback = false;
             PlayerSettings.WebGL.nameFilesAsHashes = true;
-            PlayerSettings.WebGL.dataCaching = true;
+            // C'est service.js qui garde les fichiers : sinon ils seraient deux fois sur le téléphone.
+            PlayerSettings.WebGL.dataCaching = false;
             PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
             PlayerSettings.WebGL.initialMemorySize = 256;
             PlayerSettings.SetManagedStrippingLevel(web, ManagedStrippingLevel.Low);
@@ -38,12 +40,41 @@ namespace SimsBabi.EditorTools
             speed.SetValue(null, Enum.Parse(speed.PropertyType, "RuntimeSpeed"));
 
             BuildReport report;
+            using (new WebSongs())
             using (new WebModels()) report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path).ToArray(),
                 locationPathName = at >= 0 ? args[at + 1] : "Builds/Web", target = BuildTarget.WebGL
             });
             if (report.summary.result != BuildResult.Succeeded) throw new BuildFailedException($"{report.summary.totalErrors} erreur(s)");
+            CopySongs(Path.Combine(at >= 0 ? args[at + 1] : "Builds/Web", "musique"));
+        }
+
+        static void CopySongs(string folder)
+        {
+            Directory.CreateDirectory(folder);
+            foreach (string song in Directory.GetFiles(WebSongs.Home, "*.mp3")) File.Copy(song, Path.Combine(folder, Path.GetFileName(song)), true);
+        }
+
+        /// <summary>Les musiques quittent Resources le temps de la fabrication : la page les télécharge une par une (voir Sounds).</summary>
+        sealed class WebSongs : IDisposable
+        {
+            public const string Home = "Assets/SimsBabi/Resources/Sons/Musique";
+            const string Aside = "Assets/SimsBabi/MusiqueWeb";
+
+            public WebSongs()
+            {
+                if (AssetDatabase.IsValidFolder(Aside)) Dispose();
+                Move(Home, Aside);
+            }
+
+            public void Dispose() => Move(Aside, Home);
+
+            static void Move(string from, string to)
+            {
+                string problem = AssetDatabase.MoveAsset(from, to);
+                if (problem.Length > 0) throw new BuildFailedException(problem);
+            }
         }
     }
 }

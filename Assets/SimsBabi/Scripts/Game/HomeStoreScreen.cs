@@ -85,16 +85,17 @@ namespace SimsBabi.Game
 
         void DrawRail()
         {
+            List<Department> departments = HomeStore.Shown;
             RectTransform before = railList;
             Ui.Clear(rail);
-            RectTransform list = Ui.Scroll(rail, new Rect(Pad, Header, RailWidth - Pad, height - Header - Pad), new Vector2(RailWidth - Pad, (HomeStore.DepartmentCount + 1) * RowHeight));
+            RectTransform list = Ui.Scroll(rail, new Rect(Pad, Header, RailWidth - Pad, height - Header - Pad), new Vector2(RailWidth - Pad, (departments.Count + 1) * RowHeight));
             railList = KeepPlace(before, list);
-            for (int i = 0; i < HomeStore.DepartmentCount; i++)
+            for (int i = 0; i < departments.Count; i++)
             {
-                var department = (Department)i;
-                Ui.Tab(list, new Rect(0f, i * RowHeight, RailWidth - Pad, RowHeight - 8f), HomeStore.NameOf(department), department == Department, () => Draw(department, null), Icons[i]);
+                Department department = departments[i];
+                Ui.Tab(list, new Rect(0f, i * RowHeight, RailWidth - Pad, RowHeight - 8f), HomeStore.NameOf(department), department == Department, () => Draw(department, null), Icons[(int)department]);
             }
-            Ui.Tab(list, new Rect(0f, HomeStore.DepartmentCount * RowHeight, RailWidth - Pad, RowHeight - 8f), "Sols, escaliers", false, () =>
+            Ui.Tab(list, new Rect(0f, departments.Count * RowHeight, RailWidth - Pad, RowHeight - 8f), "Sols, escaliers", false, () =>
             {
                 Show(false);
                 onBuild();
@@ -161,7 +162,7 @@ namespace SimsBabi.Game
         {
             if (!IsOpen) return;
             money.text = Ui.Money(world.Wealth);
-            foreach (KeyValuePair<Text, int> price in prices) price.Key.color = price.Value <= world.Funds ? Ui.Gain : Ui.Warning;
+            foreach (KeyValuePair<Text, int> price in prices) Daylight.Write(price.Key, price.Value <= world.Funds ? Ui.Gain : Ui.Warning);
         }
     }
 }

@@ -28,7 +28,6 @@ namespace SimsBabi.Game
             this.world = world;
             replace = onReplace;
             pill = Ui.Capsule(parent, Vector2.one, new Vector2(-Ui.Margin, -Top), new Vector2(Width, 66f), "Souhait");
-            Tint(pill);
             icon = Ui.Icon(pill, new Rect(24f, 13f, 40f, 40f), "maison");
             text = Ui.Label(pill, new Rect(78f, 0f, 316f, 66f), "", Ui.Small);
             progress = Ui.Label(pill, new Rect(Width - 104f, 0f, 80f, 66f), "", Ui.Small, Ui.GoldEdge, TextAnchor.MiddleRight);
@@ -38,13 +37,6 @@ namespace SimsBabi.Game
 
             panel = Ui.Anchored(parent, Vector2.one, new Vector2(-Ui.Margin, -Top), new Vector2(Width, Header + (1 + Wish.MaxActive) * Row + 12f), Ui.Window, "Souhaits");
             panel.gameObject.SetActive(false);
-        }
-
-        static void Tint(RectTransform rect)
-        {
-            var glass = rect.GetComponent<Glass>();
-            glass.color = Ui.Gold;
-            glass.Shape(33f, 2.5f, Ui.GoldEdge);
         }
 
         public bool IsOpen => isOpen;
@@ -91,8 +83,7 @@ namespace SimsBabi.Game
             {
                 ActiveWish wish = wishes[i];
                 float y = Header + 10f + (i + 1) * Row;
-                Glass row = Ui.Pane(panel, new Rect(12f, y, Width - 24f, Row - 8f), Ui.Gold, 28f, i == 0 ? Ui.GoldEdge : new Color(1f, 1f, 1f, 0.2f));
-                if (i > 0) row.color = new Color(1f, 1f, 1f, 0.07f);
+                Glass row = Ui.Pane(panel, new Rect(12f, y, Width - 24f, Row - 8f), Ui.Card, 28f, Color.clear);
                 Ui.Icon(row.transform, new Rect(20f, 26f, 40f, 40f), wish.Wish.Icon);
                 Ui.Label(row.transform, new Rect(74f, 6f, 304f, 44f), wish.Wish.Text, Ui.Small);
                 // Un souhait né d'un événement dit d'où il vient ; les autres, où ils en sont et ce qu'ils rapportent.
@@ -116,7 +107,7 @@ namespace SimsBabi.Game
         void AddDream(float y)
         {
             Dreams dreams = world.Dreams;
-            Glass row = Ui.Pane(panel, new Rect(12f, y, Width - 24f, Row - 8f), DreamPanel.Tint, 28f, DreamPanel.Edge);
+            Glass row = Ui.Pane(panel, new Rect(12f, y, Width - 24f, Row - 8f), DreamPanel.Tint, 28f, Color.clear);
             Dream dream = dreams.Current;
             Ui.Icon(row.transform, new Rect(20f, 26f, 40f, 40f), dream != null ? dream.Icon : "etoile", DreamPanel.Edge);
             Ui.Fit(Ui.Label(row.transform, new Rect(74f, 6f, 360f, 44f), dream != null ? dream.Name : "Choisir mon rêve de vie", Ui.Small));

@@ -634,7 +634,9 @@ namespace SimsBabi.Core.Online
                     shown.OwnerName = packet.Text();
                     shown.Model = CarModel.Find(packet.Text()) ?? CarModel.All[0];
                     shown.Color = packet.Byte();
-                    shown.IsLent = packet.Byte() == 1;
+                    int doors = packet.Byte();
+                    shown.IsLent = (doors & 1) != 0;
+                    shown.IsTrunkOpen = (doors & 2) != 0;
                     int step = packet.Int();
                     // Une couleur ou un prêt changés en route ne doivent pas arrêter celui qui conduit.
                     shown.Show(step, packet.Long(), packet.Car(), StreetMap.Of(StreetCommuneId), !isKnown || step == 0);

@@ -13,6 +13,14 @@ namespace SimsBabi.Core
     {
         public const int MaxChildren = 3;
 
+        /// <summary>
+        /// Les enfants et les bébés sont masqués (demandé par le créateur le 31 décembre 2026) : ils viendront plus tard.
+        /// Rien n'est supprimé. Une famille déjà enregistrée est gardée telle quelle, sans bouger ni rien coûter ; mettre vrai la fait revenir.
+        /// </summary>
+        public static bool IsShown = false;
+
+        static readonly List<Child> Nobody = new List<Child>();
+
         // Prix par mois de jeu ou par fois, proposés : sources dans Docs/SUITE_VIE.md.
         public const int DiaperCost = 20000, PublicSchoolCost = 3000, PrivateSchoolCost = 25000, CanteenCost = 5000,
             AdoptionCost = 75000, SuppliesCost = 30000, NannyCost = 2000;
@@ -76,17 +84,19 @@ namespace SimsBabi.Core
             dice = new Random(seed * 19 + 7);
         }
 
-        public IReadOnlyList<Child> All => children;
+        public IReadOnlyList<Child> All => IsShown ? children : Nobody;
 
         int Today => world.Clock.Day;
 
-        public Child At(int slot) => children.Find(child => child.Slot == slot);
+        public Child At(int slot) => !IsShown ? null : Saved(slot);
+
+        Child Saved(int slot) => children.Find(child => child.Slot == slot);
 
         /// <summary>« enfant0 » ; null s'il est inconnu.</summary>
-        public Child Find(string id) => children.Find(child => child.Id == id);
+        public Child Find(string id) => !IsShown ? null : children.Find(child => child.Id == id);
 
-        internal bool HasLittleOnes => children.Exists(child => child.Stage != ChildStage.Teen);
-        internal bool HasPupils => children.Exists(child => child.Stage != ChildStage.Baby);
+        internal bool HasLittleOnes => IsShown && children.Exists(child => child.Stage != ChildStage.Teen);
+        internal bool HasPupils => IsShown && children.Exists(child => child.Stage != ChildStage.Baby);
 
         // ---------------------------------------------------------------- L'attente
 
@@ -109,10 +119,10 @@ namespace SimsBabi.Core
         Neighbour PartnerHere => world.Love.IsOpen && world.Household.Has(world.Love.Partner) ? world.Love.Partner : null;
 
         /// <summary>Le joueur a droit à un bébé et à une adoption : son compte est adulte.</summary>
-        public bool CanFound => world.Love.IsOpen;
+        public bool CanFound => IsShown && world.Love.IsOpen;
 
         /// <summary>Lits pris par les enfants. Un bébé a le sien, à barreaux.</summary>
-        public int BedsNeeded => children.FindAll(child => child.Stage != ChildStage.Baby).Count + (IsExpecting && ExpectedStage != ChildStage.Baby ? 1 : 0);
+        public int BedsNeeded => !IsShown ? 0 : children.FindAll(child => child.Stage != ChildStage.Baby).Count + (IsExpecting && ExpectedStage != ChildStage.Baby ? 1 : 0);
 
         int Cribs
         {
@@ -190,7 +200,7 @@ namespace SimsBabi.Core
 
         /// <summary>Null si la famille peut confier un petit cousin au joueur.</summary>
         public string WhyCannotHostCousin() =>
-            children.Exists(child => child.Origin == ChildOrigin.Cousin) ? "Déjà là" : cousin >= 0 ? "La famille va t'appeler" : Today - cousinDay < CousinEvery ? "Pas avant quelques jours" : WhyNoPlace(ChildStage.Child);
+            !IsShown ? "Pas possible" : children.Exists(child => child.Origin == ChildOrigin.Cousin) ? "Déjà là" : cousin >= 0 ? "La famille va t'appeler" : Today - cousinDay < CousinEvery ? "Pas avant quelques jours" : WhyNoPlace(ChildStage.Child);
 
         /// <summary>Le joueur propose son aide à la famille ; elle rappelle avec un prénom.</summary>
         public bool OfferCousin()
@@ -295,6 +305,12 @@ namespace SimsBabi.Core
 
         internal void Tick(float minutes)
         {
+            if (!IsShown)
+            {
+                foreach (Child child in children) world.RemoveBody(child);
+                world.CloseEvent(id => id.StartsWith(Prefix, StringComparison.Ordinal));
+                return;
+            }
             bool areHome = AreHome;
             if (IsExpecting && areHome)
             {
@@ -452,7 +468,7 @@ namespace SimsBabi.Core
         internal void NewDay(bool isPlaying)
         {
             aloneMinutes = 0f;
-            if (!isPlaying || !AreHome) return;
+            if (!IsShown || !isPlaying || !AreHome) return;
             foreach (Child child in children)
             {
                 child.Due += MonthlyCostOf(child) / GameClock.DaysPerMonth;
@@ -566,7 +582,7 @@ namespace SimsBabi.Core
             get
             {
                 int total = 0;
-                foreach (Child child in children) total += child.Due;
+                foreach (Child child in All) total += child.Due;
                 return total;
             }
         }
@@ -574,7 +590,7 @@ namespace SimsBabi.Core
         /// <summary>Fin de mois : couches, école et cantine. Sans argent, la famille paie, sans dette ni reproche. Rien en l'absence du joueur.</summary>
         internal void CloseMonth(bool isPlaying)
         {
-            if (!isPlaying || children.Count == 0) return;
+            if (!IsShown || !isPlaying || children.Count == 0) return;
             int due = DueNow;
             foreach (Child child in children)
             {
@@ -659,7 +675,7 @@ namespace SimsBabi.Core
 
         internal LifeEvent Pending()
         {
-            if (!AreHome || world.IsOutside) return null;
+            if (!IsShown || !AreHome || world.IsOutside) return null;
             float hour = world.Clock.HourOfDay;
             if (stories.Count > 0)
             {
@@ -753,7 +769,7 @@ namespace SimsBabi.Core
             children.Clear();
             foreach (SaveData.ChildState saved in state.children ?? new List<SaveData.ChildState>())
             {
-                if (saved.slot < 0 || saved.slot >= MaxChildren || At(saved.slot) != null) continue;
+                if (saved.slot < 0 || saved.slot >= MaxChildren || Saved(saved.slot) != null) continue;
                 // Le téléphone relit la vie plusieurs fois par seconde : chacun garde son objet.
                 Child child = before.Find(each => each.Slot == saved.slot) ?? new Child { Slot = saved.slot };
                 child.Name = saved.name ?? "";

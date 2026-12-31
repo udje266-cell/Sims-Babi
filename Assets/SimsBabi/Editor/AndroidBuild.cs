@@ -4,6 +4,7 @@ using System.Linq;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
+using UnityEngine;
 
 namespace SimsBabi.EditorTools
 {
@@ -28,6 +29,7 @@ namespace SimsBabi.EditorTools
             // Le jeu ne vit qu'en ligne.
             PlayerSettings.Android.forceInternetPermission = true;
             EditorUserBuildSettings.buildAppBundle = false;
+            Dress(android);
 
             string before = File.ReadAllText(AddressFile);
             try
@@ -49,6 +51,25 @@ namespace SimsBabi.EditorTools
                 File.WriteAllText(AddressFile, before);
                 AssetDatabase.ImportAsset(AddressFile);
             }
+        }
+
+        /// <summary>Le logo du créateur : icône de l'application, ronde ou carrée selon le téléphone, et écran d'ouverture.</summary>
+        static void Dress(NamedBuildTarget android)
+        {
+            const string folder = "Assets/SimsBabi/Icone/";
+            Texture2D whole = AssetDatabase.LoadAssetAtPath<Texture2D>(folder + "icone.png"), back = AssetDatabase.LoadAssetAtPath<Texture2D>(folder + "icone_fond.png"), front = AssetDatabase.LoadAssetAtPath<Texture2D>(folder + "icone_dessin.png");
+            foreach (PlatformIconKind kind in PlayerSettings.GetSupportedIconKinds(android))
+            {
+                PlatformIcon[] icons = PlayerSettings.GetPlatformIcons(android, kind);
+                foreach (PlatformIcon icon in icons)
+                    if (icon.maxLayerCount > 1) icon.SetTextures(back, front);
+                    else icon.SetTexture(whole);
+                PlayerSettings.SetPlatformIcons(android, kind, icons);
+            }
+            PlayerSettings.SplashScreen.backgroundColor = new Color(0.07f, 0.42f, 0.86f);
+            PlayerSettings.SplashScreen.unityLogoStyle = PlayerSettings.SplashScreen.UnityLogoStyle.LightOnDark;
+            PlayerSettings.SplashScreen.showUnityLogo = false;
+            PlayerSettings.SplashScreen.show = false;
         }
 
         static string Argument(string name)

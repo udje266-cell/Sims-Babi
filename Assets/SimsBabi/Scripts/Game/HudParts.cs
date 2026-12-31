@@ -75,7 +75,7 @@ namespace SimsBabi.Game
         public HungerPill(Transform parent, Vector2 anchor, Vector2 offset, Action onClick)
         {
             RectTransform pill = Ui.Capsule(parent, anchor, offset, new Vector2(Width, Height), "Faim");
-            pill.GetComponent<Glass>().color = Ui.Red;
+            pill.GetComponent<Glass>().color = Daylight.Red;
             if (Daylight.Covers(parent)) pill.GetComponent<Glass>().ShapeFlat(Daylight.Corner, Ui.Red, true);
             place = pill;
             root = pill.gameObject;
@@ -111,7 +111,8 @@ namespace SimsBabi.Game
         /// <param name="onClick">Ouvre le budget ; null dans la rue.</param>
         public Purse(Transform parent, Action onClick = null)
         {
-            RectTransform cash = Ui.Capsule(parent, new Vector2(0f, 1f), new Vector2(Ui.Margin, -16f), new Vector2(Width, Height), "Argent");
+            RectTransform cash = Ui.Capsule(parent, new Vector2(0f, 1f), new Vector2(Ui.Margin + (onClick != null ? SettingsButton.Space : 0f), -16f), new Vector2(Width, Height), "Argent");
+            if (onClick != null) SettingsButton.Add(parent, Height);
             Ui.Icon(cash, new Rect(22f, 11f, 42f, 42f), "argent", Ui.Accent);
             money = Ui.Label(cash, new Rect(76f, 0f, Width - 86f, Height), "", Ui.Body + 2);
             // Zone à toucher plus haute que la pastille.
@@ -135,7 +136,7 @@ namespace SimsBabi.Game
             bool isDay = now.HourOfDay >= 6f && now.HourOfDay < 18.5f;
             bool isCut = world != null && world.IsBlackout;
             sky.sprite = Ui.Sprite(isCut ? "coupure" : isDay ? "soleil" : "lune");
-            sky.color = isCut ? Ui.Warning : isDay ? Ui.GoldEdge : Color.white;
+            sky.color = isCut ? Daylight.Red : isDay ? Daylight.Amber : Daylight.Ink;
             if (world == null) return;
             money.text = Ui.Money(world.Money);
             money.fontSize = world.Money >= 10000000 ? Ui.Small : Ui.Body + 2;

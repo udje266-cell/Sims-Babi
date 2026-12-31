@@ -24,6 +24,9 @@ namespace SimsBabi.Game
         readonly Image fuel, lightLamp;
         readonly Graphic autoButton;
         readonly Gps gps;
+
+        /// <summary>La carte et le trajet, qui servent aussi à pied.</summary>
+        public Gps Gps => gps;
         string prepared = "";
         CarModel shown;
         /// <summary>La conduite automatique, ou null sans trajet.</summary>

@@ -10,7 +10,7 @@ namespace SimsBabi.Game
     /// <summary>Choix du logement sur la vraie carte. Le budget décide des communes accessibles.</summary>
     public sealed class MapScreen
     {
-        static readonly Color Water = new Color(0.1f, 0.18f, 0.27f);
+        static readonly Color Water = new Color(0.17f, 0.37f, 0.55f);
         internal static readonly Color Affordable = new Color(0.19f, 0.56f, 0.49f);
         internal static readonly Color TooExpensive = new Color(0.46f, 0.37f, 0.42f);
         internal static readonly Color Chosen = new Color(0.27f, 0.49f, 0.85f);

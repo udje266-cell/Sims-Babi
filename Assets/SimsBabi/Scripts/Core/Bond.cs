@@ -250,7 +250,7 @@ namespace SimsBabi.Core
         /// <summary>Dans la rue : rien qui demande une cuisine, ni une plainte pour le bruit.</summary>
         public List<Topic> TopicsOutside(Bond bond)
         {
-            List<Topic> topics = TopicsFor(bond).FindAll(topic => topic.Meals == 0 && !topic.IsHarsh);
+            List<Topic> topics = TopicsFor(bond).FindAll(topic => topic.Meals == 0 && (!topic.IsHarsh || topic.IsInsult));
             if (!bond.Neighbour.IsCitizen || IsUpset(bond)) return topics;
             if (bond.Level == BondLevel.Stranger) topics.Insert(0, Topic.Find(Topic.Hello));
             else if (bond.Friendship >= FriendsFrom && bond.Level < BondLevel.Friend) topics.Insert(0, Topic.Find(Topic.Friends));
@@ -351,6 +351,7 @@ namespace SimsBabi.Core
 
         double ChanceOf(Bond bond, Topic topic, int fit, int likeness)
         {
+            if (topic.IsInsult) return 0.0;
             double chance = UsualChance + PerFit * fit + PerLikeness * likeness + bond.Warmth;
             if (topic.Talent != null && world.Traits.Has(topic.Talent)) chance += TalentBonus;
             if (world.Feelings.Spirit == Spirit.High) chance += HappyBonus;

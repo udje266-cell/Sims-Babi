@@ -41,6 +41,38 @@ namespace SimsBabi.Core.Tests
             return world;
         }
 
+        [Test]
+        public void HiddenChildrenAreKeptAndCostNothing()
+        {
+            World world = Home(hasPartner: true);
+            SaveData data = world.Save();
+            data.family.children.Add(new SaveData.ChildState { slot = 0, name = "Awa", isGirl = true, stage = (int)ChildStage.Child, isNamed = true, due = 5000 });
+            Family.IsShown = false;
+            try
+            {
+                world = World.Load(Abidjan.City, data, 1);
+                world.Love.Open();
+                int before = world.MonthlyCharges;
+                Pass(world, 3);
+                Assert.IsEmpty(world.Family.All);
+                foreach (SimAgent sim in world.Sims) Assert.IsFalse(sim.IsChild);
+                Assert.IsFalse(world.Family.PlanBaby());
+                Assert.IsFalse(world.Family.Adopt(ChildStage.Baby));
+                Assert.IsFalse(world.Family.OfferCousin());
+                Assert.AreEqual(before, world.MonthlyCharges);
+                Assert.AreEqual(LoveStage.Married, world.Love.Stage);
+                Assert.IsFalse(HomeStore.Shown.Contains(Department.Kids));
+                data = world.Save();
+            }
+            finally
+            {
+                Family.IsShown = true;
+            }
+            Child child = World.Load(Abidjan.City, data, 1).Family.At(0);
+            Assert.AreEqual("Awa", child.Name);
+            Assert.AreEqual(5000, child.Due);
+        }
+
         static void Put(World world, string id, int seed)
         {
             FurnitureDefinition definition = FurnitureCatalog.Get(id);

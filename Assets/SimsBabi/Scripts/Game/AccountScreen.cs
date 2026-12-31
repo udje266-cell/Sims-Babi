@@ -27,6 +27,7 @@ namespace SimsBabi.Game
             RectTransform shade = Ui.Fill(parent, "Compte");
             shade.offsetMin = Vector2.one * -200f;
             shade.offsetMax = Vector2.one * 200f;
+            shade.gameObject.AddComponent<Daylight>();
             shade.gameObject.AddComponent<Image>().color = Ui.Veil;
             root = shade.gameObject;
             panel = Ui.Anchored(shade, Vector2.one * 0.5f, Vector2.zero, new Vector2(920f, 520f), Ui.Window);

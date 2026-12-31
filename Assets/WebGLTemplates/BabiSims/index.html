@@ -3,19 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#231f20">
+<meta name="theme-color" content="#ffffff">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-192.png">
 <title>{{{ PRODUCT_NAME }}}</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #231f20; color: #fff; font-family: system-ui, sans-serif; touch-action: none; -webkit-user-select: none; user-select: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #fff; color: #15202c; font-family: system-ui, sans-serif; touch-action: none; -webkit-user-select: none; user-select: none; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
-  .voile { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; text-align: center; padding: 24px; box-sizing: border-box; background: #231f20; }
+  .voile { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; text-align: center; padding: 24px; box-sizing: border-box; background: #fff; }
   .voile h1 { margin: 0; font-size: 40px; }
-  .voile p { margin: 0; font-size: 19px; color: #c9c6d1; max-width: 34em; }
-  #barre { width: min(420px, 70vw); height: 12px; border-radius: 6px; background: #4a4651; overflow: hidden; }
-  #plein { width: 0; height: 100%; background: #6ddc37; }
-  button { font: 600 22px system-ui, sans-serif; padding: 18px 44px; border: 0; border-radius: 22px; background: #6ddc37; color: #1b1b1b; }
+  .voile p { margin: 0; font-size: 19px; color: #55636f; max-width: 34em; }
+  #barre { width: min(420px, 70vw); height: 12px; border-radius: 6px; background: #e9edf2; overflow: hidden; }
+  #plein { width: 0; height: 100%; background: #1b4fd8; }
+  .voile img { width: min(300px, 40vh); }
+  button { font: 600 22px system-ui, sans-serif; padding: 18px 44px; border: 0; border-radius: 22px; background: #1b4fd8; color: #fff; }
   [hidden] { display: none !important; }
   #debout { display: none; z-index: 2; }
   @media (orientation: portrait) and (pointer: coarse) { #debout { display: flex; } }
@@ -24,7 +28,7 @@
 <body>
 <canvas id="unity-canvas" tabindex="-1"></canvas>
 <div class="voile" id="attente">
-  <h1>{{{ PRODUCT_NAME }}}</h1>
+  <img src="logo.png" alt="{{{ PRODUCT_NAME }}}">
   <div id="barre"><div id="plein"></div></div>
   <p id="texte">Chargement…</p>
   <button id="jouer" hidden>Jouer</button>
@@ -32,6 +36,8 @@
 <div class="voile" id="debout"><h1>Tourne ton téléphone</h1><p>Le jeu se joue à l'horizontale.</p></div>
 <script src="Build/{{{ LOADER_FILENAME }}}"></script>
 <script>
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('service.js').catch(() => { });
+
   const by = id => document.getElementById(id);
   const isPhone = matchMedia('(pointer: coarse)').matches;
   const config = {

@@ -1,9 +1,16 @@
 # Crédits
 
-- Carte d'Abidjan : © les contributeurs d'OpenStreetMap, licence ODbL. **À afficher dans le jeu avec la carte.**
-- Personnages, meubles, parasols et buissons : Kenney et Quaternius, CC0.
-- Rues, bâtiments, véhicules et arbres : faits pour le jeu dans Blender, par les scripts d'`Outils/blender`.
-- Polices, licence OFL : Inter pour l'interface (`Resources/Police/OFL-Inter.txt`), Baloo 2 pour les enseignes (`Resources/Police/OFL.txt`).
-- Icônes : Lucide, licence ISC. **La notice de licence doit être jointe au jeu.**
-- Lieux d'Abidjan : des photos de Wikimedia Commons ont servi de modèle visuel ; aucune n'est incluse dans le jeu.
-- Sons du moteur : « Racing Car Engine Sound Loops », OpenGameArt, CC0 (https://opengameart.org/content/racing-car-engine-sound-loops). Les autres sons de voiture sont fabriqués par `Outils/sons.py`.
+Le jeu les montre aussi : menu principal, « Crédits ». Rien n'a été composé ni généré pour le jeu : tout est sous licence libre.
+
+## Musiques
+Kevin MacLeod, [incompetech.com](https://incompetech.com), licence [Creative Commons Attribution 4.0](http://creativecommons.org/licenses/by/4.0/) : « Beachfront Celebration », « Montauk Point », « Chill Wave », « Funky Chunk », « Carefree », « Smooth Lovin », « Miami Viceroy », « Fretless ».
+
+## Sons (domaine public, CC0)
+- [Freesound](https://freesound.org) : felix.blume (173153), babybus (823522 et 823519), uniuniversal (629374), et les sons n° 802544, 485382, 432996, 433921, 436033, 334210, 675570, 645339, 792460, 575514, 529818, 718673 (gestes de la maison).
+- [OpenGameArt](https://opengameart.org) : Isaiah658, jasinski, boucles de moteur ; voix des habitants : MirceaKitsune, « dialog-vocal-samples ».
+- [Kenney](https://kenney.nl) : interface.
+
+## Carte, images, modèles
+- © les contributeurs d'OpenStreetMap, licence ODbL.
+- Mouvements : Quaternius, Universal Animation Library 1 et 2 (CC0).
+- Kenney et Quaternius (CC0), UMA, icônes Lucide (ISC), polices Inter et Baloo 2 (OFL).

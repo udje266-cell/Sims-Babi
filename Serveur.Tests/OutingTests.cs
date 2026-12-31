@@ -48,9 +48,24 @@ namespace SimsBabi.Server.Tests
             Do(aya, ActionKind.InviteFriend, koffi.Id);
             Assert.That(Outings(koffi).Invites, Has.Count.EqualTo(1), "une seule à la fois");
 
-            Do(koffi, ActionKind.AnswerInvite, aya.Id, 1);
+            Instance before = koffi.Player.Instance;
+            Do(koffi, ActionKind.AnswerInvite, aya.Id, (int)InviteAnswer.Yes);
+            Assert.That(koffi.Player.Instance, Is.SameAs(before), "dire oui ne déplace personne : il y va comme il veut");
+            invite = Outings(koffi).Invites.Single();
+            aya.Player.Walk.At(new DateTimeOffset(now).ToUnixTimeMilliseconds(), out MapPoint there, out _);
+            Assert.That((invite.IsAccepted, invite.IsHome, invite.CommuneId, invite.Spot), Is.EqualTo((true, false, "yopougon", there)), "le chemin mène à elle");
+            Assert.That(LastNotice(aya), Does.Contain("se met en route"));
+
+            koffi.World.TrySpend(koffi.World.Money);
+            Do(koffi, ActionKind.AnswerInvite, aya.Id, (int)InviteAnswer.Taxi);
+            Assert.That((koffi.Player.Instance, LastNotice(koffi).Contains($"{invite.TaxiPrice} F")), Is.EqualTo((before, true)), "sans argent, pas de taxi");
+            koffi.World.Earn(10000);
+            Do(koffi, ActionKind.AnswerInvite, aya.Id, (int)InviteAnswer.Taxi);
             Assert.That(koffi.Player.Instance, Is.SameAs(aya.Player.Instance));
+            Assert.That(koffi.World.Money, Is.EqualTo(10000 - invite.TaxiPrice));
             Assert.That(Outings(koffi).Invites, Is.Empty);
+            Do(koffi, ActionKind.AnswerInvite, aya.Id, (int)InviteAnswer.Taxi);
+            Assert.That(koffi.World.Money, Is.EqualTo(10000 - invite.TaxiPrice), "un second appui ne paie rien");
             Do(aya, ActionKind.InviteFriend, koffi.Id);
             Assert.That(Outings(koffi).Invites, Is.Empty, "déjà ensemble");
         }
@@ -65,8 +80,18 @@ namespace SimsBabi.Server.Tests
             Assert.That(LastNotice(aya), Does.Contain("Ma porte"));
             Do(aya, ActionKind.SetAccess, "", 1);
             Do(aya, ActionKind.InviteFriend, koffi.Id);
-            Do(koffi, ActionKind.AnswerInvite, aya.Id, 1);
-            Assert.That(koffi.Player.Host, Is.SameAs(aya.Player));
+            Do(koffi, ActionKind.AnswerInvite, aya.Id, (int)InviteAnswer.Yes);
+            Invite invite = Outings(koffi).Invites.Single();
+            Assert.That((invite.IsHome, invite.CommuneId), Is.EqualTo((true, aya.World.StreetId)));
+            Do(koffi, ActionKind.AnswerInvite, aya.Id, (int)InviteAnswer.Enter);
+            Assert.That((koffi.Player.Host, LastNotice(koffi).Contains("Rapproche-toi")), Is.EqualTo(((Player)null, true)), "trop loin pour entrer");
+            Do(aya, ActionKind.SetAccess, "", 0);
+            int money = koffi.World.Money;
+            Do(koffi, ActionKind.AnswerInvite, aya.Id, (int)InviteAnswer.Taxi);
+            Assert.That((koffi.Player.Host, koffi.World.Money), Is.EqualTo(((Player)null, money)), "porte refermée : rien n'est payé");
+            Do(aya, ActionKind.SetAccess, "", 1);
+            Do(koffi, ActionKind.AnswerInvite, aya.Id, (int)InviteAnswer.Taxi);
+            Assert.That((koffi.Player.Host, koffi.World.Money), Is.EqualTo((aya.Player, money - invite.TaxiPrice)));
         }
 
         [Test]

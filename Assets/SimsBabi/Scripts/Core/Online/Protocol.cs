@@ -129,7 +129,7 @@ namespace SimsBabi.Core.Online
         BuyGas,
         /// <summary>Text = événement, Number = numéro du choix.</summary>
         AnswerEvent,
-        /// <summary>Number = une case du meuble, pour les deux actions suivantes.</summary>
+        /// <summary>Number = une case du meuble, pour les deux actions suivantes. Text = rang de ce que l'on en fait (FurnitureUse), pour la seconde.</summary>
         SellFurniture, UseFurniture,
         /// <summary>Text = geste de l'éditeur (Stroke), puis annuler et refaire.</summary>
         EditHome, UndoEdit, RedoEdit,
@@ -350,7 +350,7 @@ namespace SimsBabi.Core.Online
         CancelRequest, SeeRequests,
         /// <summary>L'écran social s'ouvre : visage et lieu de chaque ami.</summary>
         SeeFriends,
-        /// <summary>Invite Text à venir tout de suite là où l'on est ; puis répond à l'invitation de Text (Number = 1 pour venir).</summary>
+        /// <summary>Invite Text à venir tout de suite là où l'on est ; puis répond à l'invitation de Text : voir InviteAnswer.</summary>
         InviteFriend, AnswerInvite,
         /// <summary>Text = commune, lieu et amis séparés par « | » ; Number = minutes réelles d'ici là (Meetup.Delays).</summary>
         PlanMeetup,
@@ -468,6 +468,12 @@ namespace SimsBabi.Core.Online
         VisitCitizen,
         /// <summary>Devant un panneau « À vendre » ou « À louer ». Text = commune, Value = parcelle * 2 + 1 si meublé.</summary>
         TakeDwelling,
+        /// <summary>Déplace un meuble déjà posé. Text = une case du meuble, Number = nouvelle case, rotation et couleur, comme pour BuyFurniture.</summary>
+        MoveFurniture,
+        /// <summary>Le coffre de sa voiture garée : va derrière et l'ouvre (Value = 1), ou le ferme.</summary>
+        OpenTrunk,
+        /// <summary>Coffre ouvert : y met (Value = 1) ou en sort (Value = 0) un article, ou tout ce qui tient si Text est vide.</summary>
+        UseTrunk,
     }
 
     /// <summary>Un geste du corps. Les gestes tendres demandent l'accord de l'autre ; tous les autres sont libres.</summary>
@@ -624,6 +630,9 @@ namespace SimsBabi.Core.Online
 
         /// <summary>La tenue de travail qu'il porte, ou None : ses propres habits.</summary>
         public Uniform Uniform;
+
+        /// <summary>Ses courses, voir Bag.Carry : rien, un petit sac, ou un sac dans chaque main.</summary>
+        public byte Carry;
         public bool IsInCar => CarId.Length > 0;
 
         /// <summary>Un policier géré par le serveur, pas un joueur.</summary>
@@ -777,7 +786,7 @@ namespace SimsBabi.Core.Online
         }
 
         public PacketWriter Add(RemotePlayer player) => 
-            Add(player.Id).Add(player.Name).Add(player.Look).Add(player.PersonaId).Add(player.JobId).Add(player.Walk).Add(player.Seat).Add(player.Dish).Add(player.Wanted).Add(player.Doing).Add(player.HomeId).Add(player.CarId).Add(player.CarSeat).Add((byte)player.OnDuty).Add((byte)player.Body).Add((byte)player.Uniform);
+            Add(player.Id).Add(player.Name).Add(player.Look).Add(player.PersonaId).Add(player.JobId).Add(player.Walk).Add(player.Seat).Add(player.Dish).Add(player.Wanted).Add(player.Doing).Add(player.HomeId).Add(player.CarId).Add(player.CarSeat).Add((byte)player.OnDuty).Add((byte)player.Body).Add((byte)player.Uniform).Add(player.Carry);
 
         public PacketWriter Add(RemoteTrip trip)
         {
@@ -931,8 +940,11 @@ namespace SimsBabi.Core.Online
         /// <summary>Sac et reçus, pour World.ShowBag.</summary>
         public PacketWriter AddBag(SaveData data)
         {
-            Add((byte)data.bag.Count);
-            foreach (BagItem item in data.bag) Add(item.id).Add((byte)item.uses).Add(item.ticket);
+            foreach (List<BagItem> list in new[] { data.bag, data.trunk, data.shelf })
+            {
+                Add((byte)list.Count);
+                foreach (BagItem item in list) Add(item.id).Add((byte)item.uses).Add(item.ticket);
+            }
             Add((byte)data.receipts.Count);
             foreach (Receipt receipt in data.receipts)
             {
@@ -990,7 +1002,7 @@ namespace SimsBabi.Core.Online
         {
             Add(pose.Name).Add((byte)(pose.IsGuest ? 1 : 0)).Add((byte)(Household.CodeOf(pose.Housemate) & 255)).Add(pose.Child).Add(pose.Id);
             if (pose.Id.Length > 0) Add(pose.Look);
-            return Add((byte)pose.State).Add((byte)(pose.Level + 1)).Add((byte)(pose.NextLevel + 1)).Add(pose.Activity).Add(pose.Furniture).Add((byte)(pose.Other + 1))
+            return Add((byte)pose.State).Add((byte)(pose.Level + 1)).Add((byte)(pose.NextLevel + 1)).Add(pose.Activity).Add(pose.Furniture).Add((byte)pose.Use).Add(pose.Since).Add(pose.Until).Add((byte)(pose.Other + 1))
                 .Add((byte)pose.Queued).Add(Protocol.Encode(pose.Facing)).Add(pose.Walk);
         }
 
@@ -1087,7 +1099,7 @@ namespace SimsBabi.Core.Online
         public RemotePlayer Player() => new RemotePlayer
         {
             Id = Text(), Name = Text(), Look = Look(), PersonaId = Text(), JobId = Text(), Walk = Walk(), Seat = Byte(), Dish = Byte(), Wanted = Byte(), Doing = Byte(), HomeId = Text(),
-            CarId = Text(), CarSeat = Byte(), OnDuty = (DutyKind)Byte(), Body = (BodyState)Byte(), Uniform = (Uniform)Byte()
+            CarId = Text(), CarSeat = Byte(), OnDuty = (DutyKind)Byte(), Body = (BodyState)Byte(), Uniform = (Uniform)Byte(), Carry = Byte()
         };
 
         /// <summary>La course en cours, ou null.</summary>
@@ -1349,7 +1361,8 @@ namespace SimsBabi.Core.Online
         public SaveData Bag()
         {
             var data = new SaveData();
-            for (int count = Byte(); count > 0; count--) data.bag.Add(new BagItem { id = Text(), uses = Byte(), ticket = Int() });
+            foreach (List<BagItem> list in new[] { data.bag, data.trunk, data.shelf })
+                for (int count = Byte(); count > 0; count--) list.Add(new BagItem { id = Text(), uses = Byte(), ticket = Int() });
             for (int count = Byte(); count > 0; count--)
             {
                 var receipt = new Receipt { ticket = Int(), total = Int(), shopId = Text(), withWave = Byte() == 1, at = reader.ReadDouble() };
@@ -1435,6 +1448,9 @@ namespace SimsBabi.Core.Online
             pose.NextLevel = Byte() - 1;
             pose.Activity = Text();
             pose.Furniture = Int();
+            pose.Use = Byte();
+            pose.Since = Long();
+            pose.Until = Long();
             pose.Other = Byte() - 1;
             pose.Queued = Byte();
             pose.Facing = Protocol.DecodeCell(Int());

@@ -281,7 +281,7 @@ namespace SimsBabi.Game
         /// <summary>Anneau de l'humeur ; renvoie la partie à remplir.</summary>
         public static Image Ring(Transform parent, Rect area, string icon)
         {
-            Box(parent, area, new Color(0.09f, 0.09f, 0.115f), "_anneau");
+            Plain(parent, area, Daylight.Covers(parent) ? Daylight.Track : new Color(0.09f, 0.09f, 0.115f), "_anneau");
             Image ring = Box(parent, area, Color.white, "_anneau");
             ring.type = Image.Type.Filled;
             ring.fillMethod = Image.FillMethod.Radial360;
@@ -305,7 +305,11 @@ namespace SimsBabi.Game
             button.targetGraphic = image;
             button.navigation = new Navigation { mode = Navigation.Mode.None };
             button.interactable = onClick != null;
-            if (onClick != null) button.onClick.AddListener(() => onClick());
+            if (onClick != null) button.onClick.AddListener(() =>
+            {
+                Sounds.Play("toucher", 0.5f);
+                onClick();
+            });
         }
 
         /// <summary>Zone à défilement ; renvoie le conteneur à remplir.</summary>

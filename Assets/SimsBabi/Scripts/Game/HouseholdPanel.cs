@@ -156,9 +156,12 @@ namespace SimsBabi.Game
             foreach (Housemate mate in household.All) Add(Step, (list, y) => DrawMate(list, y, mate));
             if (client.FlatmateId.Length > 0) Add(Step, DrawFlatmate);
 
-            Title("Les enfants");
-            foreach (Child each in world.Family.All) Add(Step, (list, y) => DrawChildLine(list, y, each));
-            foreach (Action<RectTransform, float> line in Arrivals()) Add(Step, line);
+            if (Family.IsShown)
+            {
+                Title("Les enfants");
+                foreach (Child each in world.Family.All) Add(Step, (list, y) => DrawChildLine(list, y, each));
+                foreach (Action<RectTransform, float> line in Arrivals()) Add(Step, line);
+            }
 
             Title("Proposer d'habiter ici");
             foreach (Neighbour neighbour in Candidates()) Add(Step, (list, y) => DrawCandidate(list, y, neighbour));

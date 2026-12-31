@@ -219,7 +219,7 @@ namespace SimsBabi.Game
                 y = 0f;
             }
             // En voiture, il reste à gauche du GPS.
-            float right = client.MyCar != null ? Ui.Width - Gps.Width - 2f * Ui.Margin - PinWidth / 2f : Ui.Width - EdgeX;
+            float right = Gps.IsShown ? Ui.Width - Gps.Width - 2f * Ui.Margin - PinWidth / 2f : Ui.Width - EdgeX;
             pin.anchoredPosition = new Vector2(Mathf.Clamp(x, EdgeX, right), Mathf.Clamp(y, BottomEdge, Ui.Height - TopEdge));
             MapPoint from = goal;
             if (client.MyCar != null) from = client.MyCar.At(client.Now).Place;

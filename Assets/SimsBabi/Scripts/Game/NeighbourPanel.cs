@@ -106,7 +106,7 @@ namespace SimsBabi.Game
             if (Mathf.Abs(change) < FeltPoints) return;
             bool isGood = change > 0f;
             feltText.text = (isGood ? "+ " : "- ") + Mathf.RoundToInt(Mathf.Abs(change));
-            felt.GetComponent<Glass>().color = isGood ? new Color(0.24f, 0.52f, 0.12f, 0.98f) : new Color(0.55f, 0.3f, 0.1f, 0.98f);
+            felt.GetComponent<Glass>().color = isGood ? Daylight.Blue : new Color(0.55f, 0.3f, 0.1f, 0.98f);
             felt.gameObject.SetActive(true);
             feltUntil = Time.unscaledTime + FeltSeconds;
             react(guest, isGood ? Gesture.Laugh : Gesture.Refuse);

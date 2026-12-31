@@ -34,9 +34,10 @@ namespace SimsBabi.Server
                 name = Path.GetFileNameWithoutExtension(name);
             }
             headers.ContentType = name.EndsWith(".wasm") ? "application/wasm" : name.EndsWith(".js") ? "text/javascript"
-                : name.EndsWith(".html") ? "text/html; charset=utf-8" : "application/octet-stream";
+                : name.EndsWith(".html") ? "text/html; charset=utf-8" : name.EndsWith(".webmanifest") ? "application/manifest+json"
+                : name.EndsWith(".png") ? "image/png" : name.EndsWith(".mp3") ? "audio/mpeg" : "application/octet-stream";
             // Le nom de ces fichiers change avec leur contenu ; la page, elle, se redemande à chaque fois.
-            headers.CacheControl = name.EndsWith(".html") || name.EndsWith(".txt") ? "no-cache" : "public, max-age=31536000, immutable";
+            headers.CacheControl = name.EndsWith(".html") || name.EndsWith(".txt") || name.EndsWith(".webmanifest") || name == "service.js" ? "no-cache" : "public, max-age=31536000, immutable";
         }
     }
 }

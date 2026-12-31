@@ -35,7 +35,8 @@ namespace SimsBabi.Game
         readonly OnlineClient client;
         readonly World world;
         readonly BuildMode builder;
-        readonly RectTransform live, build, dock, tabs, strip, pages;
+        readonly RectTransform live, build, dock, tabs, strip, pages, rooms;
+        RectTransform roomList;
         readonly Text hint, buildMoney;
         readonly LifeCard life;
         readonly HungerPill hunger;
@@ -75,13 +76,18 @@ namespace SimsBabi.Game
         readonly List<CatalogCard> cards = new List<CatalogCard>();
         readonly bool isCompact = Ui.Width < CompactWidth, isNarrow = Ui.Width < NarrowWidth;
         readonly ClosetPanel closet;
+        readonly ChoiceMenu choices;
+        public bool IsChoosing => choices.IsOpen;
+
+        /// <summary>Le personnage du joueur fait un geste, tout de suite.</summary>
+        public Action<Gesture> OnGesture;
 
         public GameObject Root { get; }
 
         /// <param name="face">Photo du visage, pour le portrait.</param>
         /// <param name="onPhone">Sort ou range le téléphone.</param>
         /// <param name="onReaction">Montre la réaction d'un voisin.</param>
-        public HomeHud(RectTransform parent, OnlineClient client, Shapes shapes, BuildMode builder, VoiceLine voice, Sheet sheet, Texture face, Action openAccount, Action onPhone, Action<SimAgent, Gesture> onReaction)
+        public HomeHud(RectTransform parent, OnlineClient client, Shapes shapes, BuildMode builder, VoiceLine voice, Sheet sheet, Texture face, Action openAccount, Action openSettings, Action onPhone, Action<SimAgent, Gesture> onReaction)
         {
             this.client = client;
             world = client.World;
@@ -113,7 +119,7 @@ namespace SimsBabi.Game
             if (!isNarrow) Ui.DockButton(dock, 5, "Tenue", "garderobe", OpenCloset);
             Ui.DockButton(dock, isNarrow ? 5 : 6, "Rue", "carte", () => client.Do(ActionKind.GoOut));
 
-            door = new DoorPanel(live, client, new Vector2(Ui.Margin, LifeCard.Height + 30f), () => ShowHousehold(null), openAccount);
+            door = new DoorPanel(live, client, new Vector2(Ui.Margin, LifeCard.Height + 30f), () => ShowHousehold(null), openAccount, openSettings);
             Social = new SocialScreen(live, client, shapes, null, door.Open);
 
             // Des amis sont là : la pastille ouvre la discussion.
@@ -185,7 +191,8 @@ namespace SimsBabi.Game
             RectTransform catalog = Ui.Anchored(build, new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(CatalogWidth, 288f), Ui.Panel);
             tabs = Ui.Fill(catalog, "Rayons");
             strip = Ui.Fill(catalog, "Meubles");
-            RectTransform advice = Ui.Anchored(build, new Vector2(0.5f, 0f), new Vector2(0f, 312f), new Vector2(760f, 64f), Ui.Panel);
+            rooms = Ui.Anchored(build, new Vector2(0.5f, 0f), new Vector2(0f, 308f), new Vector2(CatalogWidth, RoomsHeight), Ui.Panel, "Pièces");
+            RectTransform advice = Ui.Anchored(build, new Vector2(0.5f, 0f), new Vector2(0f, 408f), new Vector2(760f, 64f), Ui.Panel);
             advice.GetComponent<Graphic>().raycastTarget = false;
             hint = Ui.Label(advice, new Rect(16f, 0f, 728f, 64f), "", Ui.Small, null, TextAnchor.MiddleCenter);
             RectTransform actions = Ui.Anchored(build, new Vector2(0f, 1f), new Vector2(Ui.Margin, -156f), new Vector2(160f, 340f), Ui.Panel);
@@ -195,6 +202,7 @@ namespace SimsBabi.Game
             confirm = Ui.Button(actions, new Rect(16f, 14f, 128f, Ui.Touch), null, Ui.Accent, () => builder.Confirm(), Ui.Body, "ok");
             shades = Ui.Anchored(build, new Vector2(0f, 1f), new Vector2(Ui.Margin + 172f, -156f), new Vector2(ShadesWidth, ShadeRows * ShadeStep + 22f), Ui.Panel, "Couleurs");
 
+            choices = new ChoiceMenu(live);
             shop = new HomeStoreScreen(build, world, item =>
             {
                 ShowPage(false, item);
@@ -203,8 +211,8 @@ namespace SimsBabi.Game
             ShowPage(false);
         }
 
-        const float ShadeStep = 78f, ShadeSize = 66f, ShadesWidth = 2f * ShadeStep + 22f;
-        const int ShadeRows = 5;
+        const float ShadeStep = 78f, ShadeSize = 66f, ShadesWidth = ShadeColumns * ShadeStep + 22f;
+        const int ShadeRows = 4, ShadeColumns = 3;
 
         /// <summary>Les couleurs du meuble en main ; toucher une pastille le repeint aussitôt.</summary>
         void DrawShades()
@@ -215,12 +223,12 @@ namespace SimsBabi.Game
             shownShades = item;
             shownShade = builder.Shade;
             Ui.Clear(shades);
-            shades.sizeDelta = new Vector2(ShadesWidth, (item.Shades.Count + 1) / 2 * ShadeStep + 22f);
+            shades.sizeDelta = new Vector2(ShadesWidth, (item.Shades.Count + ShadeColumns - 1) / ShadeColumns * ShadeStep + 22f);
             for (int i = 0; i < item.Shades.Count; i++)
             {
                 int shade = i;
-                var area = new Rect(17f + i % 2 * ShadeStep, 17f + i / 2 * ShadeStep, ShadeSize, ShadeSize);
-                if (i == shownShade) Ui.Box(shades, new Rect(area.x - 5f, area.y - 5f, ShadeSize + 10f, ShadeSize + 10f), Color.white, "_rond");
+                var area = new Rect(17f + i % ShadeColumns * ShadeStep, 17f + i / ShadeColumns * ShadeStep, ShadeSize, ShadeSize);
+                if (i == shownShade) Ui.Box(shades, new Rect(area.x - 5f, area.y - 5f, ShadeSize + 10f, ShadeSize + 10f), Ui.Accent, "_rond");
                 Ui.MakeClickable(Ui.Box(shades, area, Ui.ColorOf(item.Shades[i]), "_rond"), () => builder.SelectShade(shade));
             }
         }
@@ -274,6 +282,7 @@ namespace SimsBabi.Game
             household.Close();
             door.Close();
             together.Close();
+            choices.Close();
             chat.Root.SetActive(false);
         }
 
@@ -315,7 +324,7 @@ namespace SimsBabi.Game
 
         static float CatalogWidth => Ui.Width - 2f * Ui.Margin;
 
-        static readonly Color Faded = new Color(1f, 1f, 1f, 0.28f);
+        static readonly Color Faded = new Color(1f, 1f, 1f, 0.28f), Asleep = new Color(0.62f, 0.68f, 0.76f);
 
         /// <summary>Annuler ou refaire ; renvoie l'icône, pâle quand il n'y a rien à reprendre.</summary>
         Image AddHistory(RectTransform parent, float x, string icon, ActionKind action)
@@ -340,14 +349,93 @@ namespace SimsBabi.Game
             else ShowGroup(shop.Department, shop.Group ?? HomeStore.GroupsOf(shop.Department)[0]);
         }
 
-        /// <summary>Le joueur touche un de ses meubles : vrai si un écran s'ouvre, au lieu de s'en servir tout de suite.</summary>
-        public bool Open(Furniture item)
+        /// <summary>Le joueur touche un meuble : tout ce que l'on peut en faire, à côté du doigt.</summary>
+        /// <param name="house">Sa maison, ou celle de l'ami chez qui il est : là, rien ne se déplace ni ne se vend.</param>
+        internal static List<ChoiceMenu.Choice> ChoicesFor(OnlineClient client, World house, Furniture item)
         {
-            if (item.IsBroken) repair.Open(item);
-            else if (item.Definition.UsesGas) cooking.Open(Protocol.Encode(item.Origin));
-            else if (item.Definition.Id == Garden.FurnitureId) garden.Open();
-            else return false;
-            return true;
+            var list = new List<ChoiceMenu.Choice>();
+            IReadOnlyList<FurnitureUse> uses = FurnitureUse.Of(item.Definition);
+            if (item.IsBroken) return list;
+            SimAgent visitor = null;
+            if (house != client.World)
+                foreach (SimAgent sim in house.Sims)
+                    if (sim.Id == client.PlayerId) visitor = sim;
+            // Chez un ami, le serveur sait ce que j'ai en poche : lui seul dira non.
+            string problem = house == client.World ? house.WhyCannotUse(item) : item.Definition.IsPrivate && visitor != null && !house.LendsBedAndShower ? "Pas prêté" : null;
+            if (problem == null && item.IsFull) problem = "Déjà occupé";
+            for (int i = 0; i < uses.Count; i++)
+            {
+                string rank = i.ToString();
+                list.Add(new ChoiceMenu.Choice
+                {
+                    Label = uses[i].Label, Icon = uses[i].Icon, Problem = problem, Do = () => client.Do(ActionKind.UseFurniture, rank, Protocol.Encode(item.Origin))
+                });
+            }
+            return list;
+        }
+
+        /// <param name="finger">Où il l'a touché, en pixels.</param>
+        public void Open(Furniture item, Vector2 finger)
+        {
+            List<ChoiceMenu.Choice> list = ChoicesFor(client, world, item);
+            if (item.IsBroken) list.Add(new ChoiceMenu.Choice { Label = "Réparer", Icon = "bureau", Do = () => repair.Open(item) });
+            else if (item.Definition.UsesGas)
+            {
+                list.Clear();
+                list.Add(new ChoiceMenu.Choice { Label = "Cuisiner", Icon = "cuisine", Do = () => cooking.Open(Protocol.Encode(item.Origin)) });
+            }
+            else if (item.Definition.Id == Garden.FurnitureId) list.Add(new ChoiceMenu.Choice { Label = "Jardiner", Icon = "plante", Do = garden.Open });
+            // Déplacer, pivoter et vendre : seulement dans « Meubler ».
+            if (list.Count == 0) return;
+            CloseAll();
+            choices.Open(item.Definition.Name, list, finger);
+        }
+
+        /// <summary>Le joueur touche son propre personnage.</summary>
+        public void OpenSelf(Vector2 finger)
+        {
+            void Play(Gesture gesture)
+            {
+                OnGesture?.Invoke(gesture);
+                if (world.VisitorCount > 0) client.Do(ActionKind.MakeGesture, "", (int)gesture);
+            }
+            CloseAll();
+            var list = new List<ChoiceMenu.Choice>
+            {
+                new ChoiceMenu.Choice { Label = "S'habiller", Icon = "vetement", Do = OpenCloset },
+                new ChoiceMenu.Choice { Label = "Danser", Icon = "fete", Do = () => Play(Gesture.Dance) },
+                new ChoiceMenu.Choice { Label = "Rire", Icon = "humeur", Do = () => Play(Gesture.Laugh) },
+                new ChoiceMenu.Choice { Label = "S'énerver", Icon = "alerte", Do = () => Play(Gesture.Anger) },
+                new ChoiceMenu.Choice { Label = "Mon caractère", Icon = "etoile", Do = ShowCharacter }
+            };
+            if (world.Player.State != SimState.Idle) list.Insert(0, new ChoiceMenu.Choice { Label = "Arrêter", Icon = "fermer", Do = () => client.Do(ActionKind.CancelOrders) });
+            choices.Open(Protocol.FirstName(world.Player.Name), list, finger);
+        }
+
+        const float RoomsHeight = 92f, Letter = 13.5f;
+
+        /// <summary>Toutes les pièces au-dessus du bandeau, sans avoir à ouvrir la boutique. Sur un petit écran, la rangée défile.</summary>
+        void DrawRooms(Department current)
+        {
+            List<Department> departments = HomeStore.Shown;
+            Vector2 place = roomList != null ? roomList.anchoredPosition : Vector2.zero;
+            Ui.Clear(rooms);
+            float room = CatalogWidth - 20f, letters = 0f;
+            foreach (Department each in departments) letters += HomeStore.NameOf(each).Length * Letter;
+            float space = Mathf.Max(34f, (room - letters) / departments.Count), x = 0f;
+            roomList = Ui.Scroll(rooms, new Rect(10f, 6f, room, RoomsHeight - 12f), new Vector2(letters + space * departments.Count, RoomsHeight - 12f), true);
+            roomList.anchoredPosition = place;
+            foreach (Department department in departments)
+            {
+                string name = HomeStore.NameOf(department);
+                float width = name.Length * Letter + space;
+                Ui.Tab(roomList, new Rect(x + 2f, 0f, width - 4f, RoomsHeight - 12f), name, department == current, () =>
+                {
+                    builder.SelectTool(BuildTool.None);
+                    ShowGroup(department, HomeStore.GroupsOf(department)[0]);
+                });
+                x += width;
+            }
         }
 
         void DrawTabs(string[] names, int current, Action<int> onTap)
@@ -368,6 +456,7 @@ namespace SimsBabi.Game
 
         void ShowTool(EditTool tool)
         {
+            rooms.gameObject.SetActive(false);
             DrawTabs(Tools, (int)tool, index => ShowTool((EditTool)index));
             Finish[] styles = Finish.Of(tool);
             builder.SelectEdit(tool, 0);
@@ -407,7 +496,7 @@ namespace SimsBabi.Game
             Ui.MakeClickable(card, onTap);
             Ui.Label(card.transform, new Rect(4f, 84f, area.width - 8f, 36f), label, Ui.Small, null, TextAnchor.MiddleCenter);
             Text cost = Ui.Label(card.transform, new Rect(4f, 118f, area.width - 8f, 36f), Ui.Money(price) + unit, Ui.Small, Ui.Gain, TextAnchor.MiddleCenter);
-            cards.Add(new CatalogCard { Cost = price, Price = cost, Outline = Ui.Outline(list, area, Color.white).gameObject });
+            cards.Add(new CatalogCard { Cost = price, Price = cost, Outline = Ui.Outline(list, area, Ui.Accent).gameObject });
             return card.rectTransform;
         }
 
@@ -415,6 +504,8 @@ namespace SimsBabi.Game
         void ShowGroup(Department department, string group)
         {
             shop.Remember(department, group);
+            rooms.gameObject.SetActive(true);
+            DrawRooms(department);
             List<string> names = HomeStore.GroupsOf(department);
             names.Add("Vendre");
             int current = group == null ? names.Count - 1 : names.IndexOf(group);
@@ -451,15 +542,15 @@ namespace SimsBabi.Game
             {
                 hint.text = builder.Hint;
                 buildMoney.text = Ui.Money(world.Wealth);
-                Show(placing, builder.Tool == BuildTool.Buy);
-                if (builder.Tool == BuildTool.Buy) confirm.color = builder.Problem == null ? Ui.Accent : Ui.Disabled;
+                Show(placing, builder.Tool == BuildTool.Buy || builder.Tool == BuildTool.Move);
+                if (builder.Tool == BuildTool.Buy || builder.Tool == BuildTool.Move) confirm.color = builder.Problem == null ? Daylight.Blue : Asleep;
                 DrawShades();
                 shop.Tick();
-                undo.color = world.UndoCount > 0 ? Color.white : Faded;
-                redo.color = world.RedoCount > 0 ? Color.white : Faded;
+                Daylight.Write(undo, world.UndoCount > 0 ? Color.white : Faded);
+                Daylight.Write(redo, world.RedoCount > 0 ? Color.white : Faded);
                 foreach (CatalogCard card in cards)
                 {
-                    card.Price.color = card.Cost <= world.Funds ? Ui.Gain : Ui.Warning;
+                    Daylight.Write(card.Price, card.Cost <= world.Funds ? Ui.Gain : Ui.Warning);
                     Show(card.Outline, card.Item != null ? card.Item == builder.Selected : card.Style == builder.CurrentStyle);
                 }
             }

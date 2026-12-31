@@ -5,7 +5,7 @@ namespace SimsBabi.Game
 {
     /// <summary>
     /// Style « Clair », choisi par le créateur le 30 décembre 2026 : panneaux blancs, texte presque noir, bleu pour agir.
-    /// Posé sur un écran, il traduit les couleurs de tout ce que Ui construit dedans. Un écran sans lui garde l'ancien style.
+    /// Posé sur un écran, il traduit les couleurs de tout ce que Ui construit dedans. Depuis le 31 décembre 2026, tout le jeu est dedans.
     /// </summary>
     public sealed class Daylight : MonoBehaviour
     {
@@ -17,6 +17,8 @@ namespace SimsBabi.Game
         public static readonly Color Blue = new Color(0.114f, 0.306f, 0.847f), Red = new Color(0.827f, 0.184f, 0.184f);
         public static readonly Color Amber = new Color(0.851f, 0.467f, 0.024f), Track = new Color(0.867f, 0.89f, 0.918f);
         public static readonly Color Shadow = new Color(0.04f, 0.08f, 0.14f, 0.2f);
+        /// <summary>Le jaune des avertissements légers, dans les anciens écrans.</summary>
+        static readonly Color Careful = new Color(1f, 0.8f, 0.24f);
         static readonly Color Refusal = new Color(0.72f, 0.12f, 0.12f), DarkGold = new Color(0.36f, 0.27f, 0.08f);
 
         /// <summary>Bleu quand tout va, ambre à surveiller, rouge quand c'est urgent.</summary>
@@ -48,6 +50,12 @@ namespace SimsBabi.Game
             return skin.IsGreenScreen && clear == Card ? GreenCard : Tint(skin, clear);
         }
 
+        /// <summary>Change la couleur d'un fond déjà posé.</summary>
+        public static void Paint(Graphic back, Color color) => back.color = Surface(back.transform.parent, color);
+
+        /// <summary>Change la couleur d'un texte ou d'une icône déjà posés.</summary>
+        public static void Write(Graphic text, Color color) => text.color = Writing(text.transform.parent, color);
+
         static Color SurfaceOf(Transform parent, Color color)
         {
             if (color == Ui.Panel) return Panel;
@@ -57,6 +65,7 @@ namespace SimsBabi.Game
             if (color == Ui.GoldEdge) return Blue;
             if (color == Ui.Gold) return DarkGold;
             if (color == Ui.Warning) return Refusal;
+            if (color == Careful) return Amber;
             if (color == Ui.Level(30f)) return Amber;
             if (color == Ui.Level(0f)) return Red;
             // Les voiles blancs ne se voient pas sur du blanc. Sur un fond sombre, ils restent.

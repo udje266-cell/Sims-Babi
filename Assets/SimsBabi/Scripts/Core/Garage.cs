@@ -13,6 +13,9 @@ namespace SimsBabi.Core
         /// <summary>Prix neuve, puis d'occasion, relevés à Abidjan (voir Docs/PRIX_VEHICULES.md).</summary>
         public int Price, UsedPrice, Seats;
 
+        /// <summary>Places du coffre, dans la même unité que le sac : une citadine en a une trentaine, une sportive presque rien.</summary>
+        public int Trunk => IsPassing ? 0 : IsMoto ? 6 : IsLow ? 8 : (int)(HalfLength * 4f) * 4;
+
         /// <summary>Une moto : une seule place, et un coffre pour livrer avec UriDeliver.</summary>
         public bool IsMoto;
         /// <summary>Une voiture de la circulation, qui ne se vend pas.</summary>
@@ -57,17 +60,17 @@ namespace SimsBabi.Core
         {
             new CarModel
             {
-                Id = "expresso", Name = "Soussouki Expresso", File = "expresso", Price = 8500000, UsedPrice = 4500000, RentPrice = 8000, Seats = 4, TopSpeed = 13f, Acceleration = 3.2f,
+                Id = "expresso", Name = "Soussouki Expresso", File = "expresso", Price = 8500000, UsedPrice = 4500000, RentPrice = 8000, Seats = 5, TopSpeed = 13f, Acceleration = 3.2f,
                 Tank = 35f, KilometersPerLitre = 2f, HalfWidth = 0.77f, HalfLength = 1.78f
             },
             new CarModel
             {
-                Id = "desire", Name = "Soussouki Désiré", File = "desire", Price = 10000000, UsedPrice = 5000000, RentPrice = 10000, Seats = 4, TopSpeed = 15f, Acceleration = 3.8f,
+                Id = "desire", Name = "Soussouki Désiré", File = "desire", Price = 10000000, UsedPrice = 5000000, RentPrice = 10000, Seats = 5, TopSpeed = 15f, Acceleration = 3.8f,
                 Tank = 37f, KilometersPerLitre = 1.9f, HalfWidth = 0.87f, HalfLength = 1.99f
             },
             new CarModel
             {
-                Id = "karite", Name = "Tontonya Karité", File = "karite", Price = 16500000, UsedPrice = 6500000, RentPrice = 16000, Seats = 4, TopSpeed = 17f, Acceleration = 4.6f,
+                Id = "karite", Name = "Tontonya Karité", File = "karite", Price = 16500000, UsedPrice = 6500000, RentPrice = 16000, Seats = 5, TopSpeed = 17f, Acceleration = 4.6f,
                 Tank = 50f, KilometersPerLitre = 1.6f, HalfWidth = 0.89f, HalfLength = 2.28f
             },
             new CarModel
@@ -92,12 +95,12 @@ namespace SimsBabi.Core
         public static readonly CarModel[] Prestige =
         {
             Luxury("neufsansonze", "Porchiche Neuf-Sans-Onze", 85000000, 250000, 2, 20f, 6.4f, 64f, 1.4f, 0.95f, 2.265f, 7),
-            Luxury("classegbe", "Mercidès Classe Gbê", 110000000, 350000, 4, 18f, 5.2f, 90f, 0.9f, 1.075f, 2.41f, 7),
-            Luxury("bientaillee", "Bentlente Bien-Taillée", 135000000, 400000, 4, 19f, 5.6f, 85f, 0.9f, 1.005f, 2.565f, 7),
+            Luxury("classegbe", "Mercidès Classe Gbê", 110000000, 350000, 5, 18f, 5.2f, 90f, 0.9f, 1.075f, 2.41f, 7),
+            Luxury("bientaillee", "Bentlente Bien-Taillée", 135000000, 400000, 5, 19f, 5.6f, 85f, 0.9f, 1.005f, 2.565f, 7),
             Luxury("dbrouille", "Astique-Matin Dé-Brouille", 150000000, 450000, 2, 20f, 6.2f, 78f, 1.1f, 0.98f, 2.37f, 7),
             Luxury("septvains", "McLarmes Sept-Vains", 180000000, 550000, 2, 21f, 7f, 72f, 1.1f, 0.99f, 2.215f, 7),
             Luxury("testarouillee", "Ferraille Testa-Rouillée", 210000000, 650000, 2, 21f, 7f, 78f, 1f, 1.01f, 2.27f, 7),
-            Luxury("fantoche", "Roule-Roi Fantoche", 330000000, 1000000, 4, 18.5f, 5f, 90f, 0.8f, 1.005f, 2.815f, 6),
+            Luxury("fantoche", "Roule-Roi Fantoche", 330000000, 1000000, 5, 18.5f, 5f, 90f, 0.8f, 1.005f, 2.815f, 6),
             Luxury("aventadort", "Lembourbini Aventa-Dort", 340000000, 1000000, 2, 22f, 7.4f, 85f, 0.8f, 1.05f, 2.33f, 8),
         };
 
@@ -399,6 +402,7 @@ namespace SimsBabi.Core
 
         void Lose()
         {
+            world.Bag.EmptyTrunk();
             Car = null;
             LineCommuneId = "";
             IsLent = false;
@@ -413,7 +417,7 @@ namespace SimsBabi.Core
         {
             if (Car == null) return "Tu n'as rien à vendre";
             if (IsRented) return "Elle n'est pas à toi";
-            int missing = LoanLeft - Resale - world.Funds;
+            long missing = (long)LoanLeft - Resale - world.Funds;
             return missing > 0 ? $"Il manque {Francs.Of(missing)} pour solder le crédit" : null;
         }
 

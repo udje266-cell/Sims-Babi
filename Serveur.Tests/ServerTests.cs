@@ -123,15 +123,22 @@ namespace SimsBabi.Server.Tests
             Walk before = aya.Player.Walk;
             StreetMap street = StreetMap.Of("yopougon");
             StreetProp mall = street.Props.Single(prop => prop.Model == "galaxie_yop");
-            foreach ((float x, float y) in new[] { (-5f, 3f), (1000f, 3f), (float.NaN, 3f), (mall.X, mall.Y) }) Go(aya, x, y);
-            Assert.That(aya.Player.Walk, Is.SameAs(before), "hors de la rue ou dans un bâtiment");
+            foreach ((float x, float y) in new[] { (float.NaN, 3f), (mall.X, mall.Y) }) Go(aya, x, y);
+            Assert.That(aya.Player.Walk, Is.SameAs(before), "nulle part, ou dans un bâtiment");
+
+            // Viser au-delà du plan mène à la route qui sort, jamais plus loin.
+            Go(aya, 1000f, 3f);
+            Assert.That(aya.Player.Walk.End.X, Is.InRange(0f, street.Width));
+            Assert.That(aya.Player.Walk.End.Y, Is.InRange(0f, street.Depth));
+            before = aya.Player.Walk;
+            before.At(new DateTimeOffset(now).ToUnixTimeMilliseconds(), out MapPoint start, out _);
 
             Go(aya, street.Places[1].Entrance.X, street.Places[1].Entrance.Y);
             Assert.That(aya.Player.Walk, Is.Not.SameAs(before));
             now = now.AddSeconds(1);
             long time = new DateTimeOffset(now).ToUnixTimeMilliseconds();
             Assert.That(aya.Player.Walk.At(time, out MapPoint position, out _), Is.True);
-            Assert.That(StreetMap.Distance(before.End, position), Is.LessThanOrEqualTo(Walk.MetersPerSecond + 0.01f));
+            Assert.That(StreetMap.Distance(start, position), Is.LessThanOrEqualTo(Walk.MetersPerSecond + 0.01f));
         }
 
         static IEnumerable<string> CommuneIds => Abidjan.City.Communes.Select(commune => commune.Id);
@@ -1560,7 +1567,7 @@ namespace SimsBabi.Server.Tests
             aya.World.Player.Needs[NeedType.Hygiene] = 20f;
             Do(aya, ActionKind.UseGood, "savon");
             Assert.That(aya.World.Player.Needs[NeedType.Hygiene], Is.EqualTo(38f).Within(1f));
-            Assert.That(aya.World.Bag.Used, Is.EqualTo(2));
+            Assert.That((aya.World.Bag.Used, aya.World.Bag.Shelf.Count), Is.EqualTo((0, 2)), "le savon est sur l'étagère, et sert encore");
         }
 
         [Test]

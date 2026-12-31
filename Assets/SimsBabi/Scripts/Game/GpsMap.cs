@@ -28,7 +28,7 @@ namespace SimsBabi.Game
         Vector2 view;
         string commune = "", shownText = "";
         int zoom;
-        bool isElsewhere;
+        bool isElsewhere, wasOnFoot;
 
         public GpsMap(RectTransform parent, OnlineClient client, Gps gps, AreaMenu areas)
         {
@@ -38,28 +38,39 @@ namespace SimsBabi.Game
             this.areas = areas;
         }
 
+        public bool IsOpen => root != null;
+        bool IsOnFoot => client.MyCar == null;
+
         bool CanChoose => client.Trip == null;
 
         /// <summary>Un woro-woro ne sort pas de sa commune.</summary>
-        bool IsLocal => WoroWoro.StaysHome(client.MyCar.Model);
+        bool IsLocal => !IsOnFoot && WoroWoro.StaysHome(client.MyCar.Model);
 
         /// <param name="homeSpot">Ma porte si j'habite ici, sinon null.</param>
         public void Open(Spot homeSpot)
         {
             Close();
             home = homeSpot;
+            wasOnFoot = IsOnFoot;
             commune = client.StreetCommuneId;
-            lastCar = client.MyCar.At(client.Now).Place;
+            lastCar = gps.Where().Place;
             isElsewhere = gps.Chosen.Length > 0 && gps.Chosen != commune;
             zoom = 0;
             root = MapScreen.Cover(parent, "Carte", out RectTransform page);
             root.GetComponent<Image>().color = Back;
-            Ui.Label(page, new Rect(32f, 6f, 700f, Ui.Touch), client.World.City.FindPlace(commune).Name, Ui.Title);
+            Ui.Label(page, new Rect(32f, 6f, 420f, Ui.Touch), client.World.City.FindPlace(commune).Name, Ui.Title);
             view = new Vector2(Ui.Width - Side - 72f, Ui.Height - Header - Footer);
             frame = Ui.Place(Ui.Rect(page, "Cadre"), new Rect(24f, Header, view.x, view.y));
             Legend(page);
             Ui.Button(page, new Rect(24f + view.x - 2f * Ui.Touch - 12f, 6f, Ui.Touch, Ui.Touch), "−", Ui.Card, () => Zoom(-1), Ui.Heading);
             Ui.Button(page, new Rect(24f + view.x - Ui.Touch, 6f, Ui.Touch, Ui.Touch), "+", Ui.Card, () => Zoom(1), Ui.Heading);
+            // Marcher jusqu'à l'autre bout de la ville prend du temps : on peut toujours payer pour y être tout de suite.
+            if (IsOnFoot)
+                Ui.Button(page, new Rect(24f + view.x - 2f * Ui.Touch - 36f - 330f, 6f, 330f, Ui.Touch), "Voyage rapide", Ui.Card, () =>
+                {
+                    Close();
+                    gps.OnTravel?.Invoke();
+                }, Ui.Body, "rapide");
             side = Ui.Place(Ui.Rect(page, "Où aller"), new Rect(Ui.Width - Side - 24f, 0f, Side, Ui.Height));
             DrawMap();
             DrawSide();
@@ -126,7 +137,7 @@ namespace SimsBabi.Game
         public void Tick(CarState state, bool hasGoal, MapPoint place, MapPoint[] path)
         {
             if (root == null) return;
-            if (client.StreetCommuneId != commune)
+            if (client.StreetCommuneId != commune || IsOnFoot != wasOnFoot)
             {
                 Close();
                 return;
@@ -171,7 +182,7 @@ namespace SimsBabi.Game
         }
 
         void AddButton(float y, bool hasGoal) =>
-            Ui.Button(side, new Rect(0f, y, Side, Ui.Touch), !CanChoose ? "Revenir à la route" : hasGoal ? "C'est parti" : "Touche un lieu", hasGoal ? Ui.Accent : Ui.Disabled, hasGoal ? Close : (Action)null, Ui.Body);
+            Ui.Button(side, new Rect(0f, y, Side, Ui.Touch), !CanChoose ? "Revenir à la route" : hasGoal ? "C'est parti" : "Touche la carte", hasGoal ? Ui.Accent : Ui.Disabled, hasGoal ? Close : (Action)null, Ui.Body);
 
         void Turn(bool toElsewhere)
         {
@@ -229,7 +240,9 @@ namespace SimsBabi.Game
             DrawSide();
         }
 
-        /// <summary>Le lieu ou la sortie la plus proche du doigt.</summary>
+        const string PointName = "Point choisi";
+
+        /// <summary>Le lieu ou la sortie la plus proche du doigt, sinon l'endroit même.</summary>
         void Touch(MapPoint point)
         {
             if (!CanChoose) return;
@@ -253,7 +266,13 @@ namespace SimsBabi.Game
                     nearest = distance;
                     way = exit;
                 }
-            if (way != null)
+            // Une sortie choisie, un lieu connu, ou n'importe quel point de la rue.
+            if (way == null && found == null)
+            {
+                isElsewhere = false;
+                Choose(commune, new Spot { Kind = SpotKind.Home, Name = PointName, Mark = point, Front = point });
+            }
+            else if (way != null)
             {
                 isElsewhere = true;
                 Choose(way.To, null);

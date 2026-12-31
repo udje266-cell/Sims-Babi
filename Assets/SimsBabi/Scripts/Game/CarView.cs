@@ -14,12 +14,28 @@ namespace SimsBabi.Game
 
         /// <summary>Places du modèle, dans l'ordre de RemotePlayer.CarSeat.</summary>
         static readonly string[] SeatNames = { "place_conducteur", "place_avant", "place_arriere_gauche", "place_arriere_droite" };
+        const int MiddleSeat = 4;
+
+        /// <summary>La portière de chaque place ; au milieu, on passe par la gauche. Deux portes seulement : l'arrière passe par l'avant.</summary>
+        static readonly string[] DoorNames = { "porte_avant_gauche", "porte_avant_droite", "porte_arriere_gauche", "porte_arriere_droite", "porte_arriere_gauche" };
+        const float DoorDegrees = 62f, DoorSeconds = 0.28f, DoorStays = 0.8f, TrunkDegrees = 76f, TailgateDegrees = 84f, TrunkSeconds = 0.6f, BesideMeters = 0.45f, ElbowRoom = 0.05f;
+
+        sealed class Door
+        {
+            public Transform Hinge;
+            public float Side, Open, Until = -1f;
+        }
+
+        readonly Dictionary<string, Door> doors = new Dictionary<string, Door>();
+        Transform trunk;
+        bool isTailgate;
+        float trunkOpen;
         const string PillionName = "place_arriere", HandlebarName = "guidon";
         static readonly Color TailOff = new Color(0.35f, 0.02f, 0.02f), TailOn = new Color(1f, 0.12f, 0.08f);
 
         readonly List<Material> paints = new List<Material>();
         readonly List<Transform> wheels = new List<Transform>(), steering = new List<Transform>();
-        readonly Transform[] seats = new Transform[SeatNames.Length];
+        readonly Transform[] seats = new Transform[SeatNames.Length + 1];
         Material tail;
         Shapes shapes;
         Transform body;
@@ -82,6 +98,9 @@ namespace SimsBabi.Game
                 shownModel = file;
                 wheels.Clear();
                 steering.Clear();
+                doors.Clear();
+                trunk = null;
+                trunkOpen = 0f;
                 System.Array.Clear(seats, 0, seats.Length);
                 tail = null;
                 siren = null;
@@ -90,6 +109,7 @@ namespace SimsBabi.Game
                     body = model.transform;
                     shownColor = -1;
                     FindParts(body);
+                    AddMiddle();
                     siren = HasSiren ? new GameObject("Sirène").AddComponent<SirenView>() : null;
                     if (siren != null) siren.Initialize(body, shapes, Car.Model == CarModel.Ambulance);
                     ShowColor();
@@ -166,6 +186,12 @@ namespace SimsBabi.Game
                 string partName = part.name;
                 if (partName.StartsWith("roue_")) wheels.Add(part);
                 else if (partName == "volant" || partName == HandlebarName) steering.Add(part);
+                else if (partName.StartsWith("porte_") && !doors.ContainsKey(partName)) doors.Add(partName, new Door { Hinge = part, Side = Mathf.Sign(part.localPosition.x) });
+                else if (partName.StartsWith("coffre") && trunk == null)
+                {
+                    trunk = part;
+                    isTailgate = partName == "coffre_bas";
+                }
                 int seat = partName == PillionName ? 1 : System.Array.IndexOf(SeatNames, partName);
                 if (seat >= 0 && seats[seat] == null) seats[seat] = part;
                 FindParts(part);
@@ -177,6 +203,62 @@ namespace SimsBabi.Game
 
         /// <summary>Le décor a tourné autour d'elle en changeant de commune : elle ne s'est pas penchée pour autant.</summary>
         public void Turn(float degrees) => lastHeading = Drive.Turn(lastHeading, degrees);
+
+        /// <summary>Cinq places : une de plus au milieu de la banquette, et les deux autres se serrent un peu vers les portières.</summary>
+        void AddMiddle()
+        {
+            Transform left = seats[2], right = seats[3];
+            if (Car.Model.Seats <= MiddleSeat || left == null || right == null) return;
+            var middle = new GameObject("place_arriere_milieu").transform;
+            middle.SetParent(left.parent, false);
+            middle.localPosition = (left.localPosition + right.localPosition) / 2f;
+            middle.localRotation = left.localRotation;
+            seats[MiddleSeat] = middle;
+            left.localPosition += Vector3.right * (Mathf.Sign(left.localPosition.x) * ElbowRoom);
+            right.localPosition += Vector3.right * (Mathf.Sign(right.localPosition.x) * ElbowRoom);
+        }
+
+        public bool HasDoors => doors.Count > 0;
+
+        Door DoorOf(int seat) => seat < DoorNames.Length && (doors.TryGetValue(DoorNames[seat], out Door door) || doors.TryGetValue(DoorNames[seat % 2], out door)) ? door : null;
+
+        /// <summary>Ouvre la portière de cette place ; elle se referme toute seule. Faux si le véhicule n'en a pas.</summary>
+        public bool Swing(int seat)
+        {
+            Door door = DoorOf(seat);
+            if (door == null) return false;
+            door.Until = Time.time + DoorStays;
+            return true;
+        }
+
+        /// <summary>Là où l'on se tient, au sol, devant la portière ouverte.</summary>
+        public Vector3 BesideOf(int seat)
+        {
+            Transform cushion = SeatOf(seat);
+            if (cushion == null) return transform.position;
+            Vector3 place = transform.InverseTransformPoint(cushion.position);
+            float side = seat == 1 || seat == 3 ? 1f : -1f;
+            return transform.TransformPoint(new Vector3(side * (Car.Model.HalfWidth + BesideMeters), 0f, place.z));
+        }
+
+        void MoveDoors(float seconds)
+        {
+            foreach (Door door in doors.Values)
+            {
+                bool isWanted = Time.time < door.Until;
+                float before = door.Open;
+                door.Open = Mathf.MoveTowards(before, isWanted ? 1f : 0f, seconds / DoorSeconds);
+                if (door.Open == before) continue;
+                door.Hinge.localRotation = Quaternion.Euler(0f, door.Side * DoorDegrees * Mathf.SmoothStep(0f, 1f, door.Open), 0f);
+                if (door.Open == 0f) Slam();
+            }
+            if (trunk == null) return;
+            float was = trunkOpen;
+            trunkOpen = Mathf.MoveTowards(was, Car.IsTrunkOpen ? 1f : 0f, seconds / TrunkSeconds);
+            if (trunkOpen == was) return;
+            trunk.localRotation = Quaternion.Euler(Mathf.SmoothStep(0f, 1f, trunkOpen) * (isTailgate ? TailgateDegrees : -TrunkDegrees), 0f, 0f);
+            if (trunkOpen == 0f) Slam();
+        }
 
         /// <summary>Le coussin d'une place, ou null si le modèle ne l'a pas.</summary>
         public Transform SeatOf(int seat) => seat < seats.Length ? seats[seat] : null;
@@ -202,6 +284,7 @@ namespace SimsBabi.Game
             body.localRotation = Quaternion.Euler(pitch * PitchDegrees, 0f, roll) * Quaternion.Euler(0f, 180f, 0f);
 
             TurnWheels(turning, seconds, ease);
+            MoveDoors(Time.deltaTime);
             Under = roads.GroundAt(State.X, State.Y);
             TyreLoad = Drive.TyreLoad(State, Car.Model, roads);
             effort = Mathf.Lerp(effort, Mathf.Clamp01(pushing / 2.5f), ease);

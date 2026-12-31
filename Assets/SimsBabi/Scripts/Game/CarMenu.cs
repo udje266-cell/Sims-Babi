@@ -151,7 +151,7 @@ namespace SimsBabi.Game
         {
             get
             {
-                if (page == Page.Door) return $"{door.Id} {door.IsLent} {DriverOf(door)} {Garage.HasLicence} {Controlled?.Id} {PaintClient(door)?.Id} {CanCallMechanic}";
+                if (page == Page.Door) return $"{door.Id} {door.IsLent} {DriverOf(door)} {Garage.HasLicence} {Controlled?.Id} {PaintClient(door)?.Id} {CanCallMechanic} {client.World.Bag.HasHandsFull}";
                 if (page == Page.Offer) return $"{page} {door.Id} {door.Color} {color}";
                 return $"{page} {color} {tab} {deposit} {duration} {client.World.Salary} {Garage.LoanLeft} {Garage.LoanMissed} {Garage.RentLeft / 60.0:0} {Garage.ExamStep} {Garage.Mistakes} {Garage.HasLicence} {Garage.Car?.Id} {Garage.Color} {Garage.Fuel:0} {Garage.Wear:0} "
                     + $"{Garage.IsLent} {IsOutside} {client.World.Funds} {client.World.DirtyMoney} {CanCallMechanic}";
@@ -455,8 +455,8 @@ namespace SimsBabi.Game
             string driver = DriverOf(door);
             bool isMine = IsMine(door), isFriend = isMine || IsFriend(door), canDrive = isMine || door.IsLent;
             RemotePlayer buyer = PaintClient(door);
-            bool canRepair = isMine && !door.Model.IsPassing && CanCallMechanic;
-            float next = isFriend ? 60f + 2f * Row : 100f;
+            bool canRepair = isMine && !door.Model.IsPassing && CanCallMechanic, hasTrunk = isMine && door.Model.Trunk > 0;
+            float next = isFriend ? 60f + (hasTrunk ? 3f : 2f) * Row : 100f;
             Frame(NameOf(door), next + (Controlled != null ? Row : 0f) + (buyer != null ? Row : 0f) + (canRepair ? Row : 0f));
             if (canRepair) AddMechanic(next);
             if (buyer != null) Wide(next, "Proposer une peinture", Ui.Accent, () =>
@@ -465,7 +465,7 @@ namespace SimsBabi.Game
                 Open(Page.Offer);
             }, "etoile");
             if (Controlled is RemotePlayer checkedOne)
-                Wide(isFriend ? 60f + 2f * Row : 100f, "Contrôler le conducteur", Ui.Accent, () =>
+                Wide(next, "Contrôler le conducteur", Ui.Accent, () =>
                 {
                     Close();
                     onControl(checkedOne.Id, checkedOne.Name);
@@ -476,7 +476,7 @@ namespace SimsBabi.Game
                 return;
             }
             Line(0f, driver != null ? $"{driver} est au volant." : isMine ? "Personne au volant." : door.IsLent ? "Tu peux conduire, ton ami te la prête." : "Ton ami garde le volant.", 48f);
-            string problem = driver != null ? "Volant pris" : !canDrive ? "Volant réservé" : !Garage.HasLicence ? "Il faut le permis" : null;
+            string problem = driver != null ? "Volant pris" : client.World.Bag.HasHandsFull ? "Mains prises : le coffre d'abord" : !canDrive ? "Volant réservé" : !Garage.HasLicence ? "Il faut le permis" : null;
             void Board(float y, string label, string why, int drives, string icon) => Wide(y, why ?? label, why == null ? Ui.Accent : Ui.Disabled, () =>
             {
                 if (why != null) return;
@@ -485,6 +485,12 @@ namespace SimsBabi.Game
             }, icon);
             Board(60f, "Conduire", problem, 1, "voiture");
             Board(60f + Row, "Monter en passager", null, 0, "groupe");
+            if (hasTrunk) Wide(60f + 2f * Row, driver != null ? "Coffre : attends l'arrêt" : "Ouvrir le coffre", driver != null ? Ui.Disabled : Ui.Card, () =>
+            {
+                if (driver != null) return;
+                client.Do(ActionKind.OpenTrunk, "", 1);
+                Close();
+            }, "courses");
         }
     }
 }

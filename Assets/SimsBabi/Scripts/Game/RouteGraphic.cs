@@ -4,10 +4,10 @@ using UnityEngine.UI;
 
 namespace SimsBabi.Game
 {
-    /// <summary>Le trajet du GPS : un ruban bleu bordé de blanc, d'un seul trait.</summary>
+    /// <summary>Le trajet du GPS : un ruban orange, comme le logo et le trait au sol, bordé de blanc, d'un seul trait.</summary>
     public sealed class RouteGraphic : FlatGraphic
     {
-        static readonly Color Blue = new Color(0.13f, 0.5f, 1f), White = new Color(1f, 1f, 1f, 0.95f);
+        static readonly Color Orange = GuideLine.Orange, White = new Color(1f, 1f, 1f, 0.95f);
         const float Edge = 2.5f, Shortest = 1f;
 
         readonly List<Vector2> points = new List<Vector2>();
@@ -28,7 +28,7 @@ namespace SimsBabi.Game
             mesh.Clear();
             if (points.Count < 2) return;
             AddRibbon(mesh, width / 2f + Edge, White);
-            AddRibbon(mesh, width / 2f, Blue);
+            AddRibbon(mesh, width / 2f, Orange);
         }
 
         void AddRibbon(VertexHelper mesh, float half, Color tint)
