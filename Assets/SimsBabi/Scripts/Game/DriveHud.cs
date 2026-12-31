@@ -83,7 +83,6 @@ namespace SimsBabi.Game
             Ui.Button(Ui.Anchored(root, corner, new Vector2(-Ui.Margin, above), new Vector2(PedalWidth, Ui.Touch), Color.clear, "Klaxon"),
                 new Rect(0f, 0f, PedalWidth, Ui.Touch), "Klaxon", Ui.Panel, () => client.Do(ActionKind.Honk), Ui.Small);
             AddExit(root, new Vector2(-Ui.Margin - PedalWidth - Gap, above));
-            AddSight(root, above + Ui.Touch + Gap);
 
             // Au milieu de l'espace entre le volant et les pédales.
             RectTransform dial = Ui.Anchored(root, new Vector2(0.5f, 0f), new Vector2((PadWidth - 2f * PedalWidth - Gap) / 2f, Bottom), new Vector2(DialWidth, DialHeight), Ui.Panel, "Compteur");
@@ -121,6 +120,8 @@ namespace SimsBabi.Game
                 return button;
             }
             autoButton = Switch(SwitchWidth + Gap, "Auto", out autoText, () => SetAuto(!isAuto));
+            Switch(2f * (SwitchWidth + Gap), "Vue", out Text sight, CameraRig.NextSight);
+            sight.text = "Vue";
             Switch(0f, "Aide", out help, () =>
             {
                 isHelped = !isHelped;

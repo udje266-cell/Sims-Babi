@@ -614,7 +614,8 @@ namespace SimsBabi.Game
                 mine.Hit(shock);
                 mine.Pump(streetHud.IsPumping);
                 cameraRig.Shake(shock);
-                cameraRig.FollowCar(mine, mine.SeatOf(me.Player.CarSeat), gestures);
+                bool isSheltered = Mathf.Abs(mine.State.Speed) < 3f && Stations.Near(client.StreetCommuneId, mine.State.Place) != null;
+                cameraRig.FollowCar(mine, mine.SeatOf(me.Player.CarSeat), gestures, isSheltered);
             }
             else
             {

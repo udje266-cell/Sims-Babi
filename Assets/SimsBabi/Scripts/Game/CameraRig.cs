@@ -20,7 +20,7 @@ namespace SimsBabi.Game
         // Plus on s'approche, plus on descend à hauteur d'habitant.
         const float HomeMinPitch = 24f, HomeMaxPitch = 52f;
 
-        const float WideAngle = 42f, InsideAngle = 62f, SpeedAngle = 12f, FastSpeed = 17f, NearDistance = 2.2f, NearPitch = 9f, EyeHeight = 0.66f, EyeAhead = 0.12f, InsideClip = 0.08f;
+        const float WideAngle = 42f, InsideAngle = 62f, SpeedAngle = 12f, FastSpeed = 17f, NearDistance = 2.2f, NearPitch = 9f, ShelteredPitch = 5f, EyeHeight = 0.66f, EyeAhead = 0.12f, InsideClip = 0.08f;
         const float SideLook = 100f, ShakeSeconds = 0.45f;
         const string SightKey = "vue_voiture";
 
@@ -117,7 +117,8 @@ namespace SimsBabi.Game
 
         /// <summary>Derrière la voiture. Un doigt regarde ailleurs ; la caméra revient quand on le lève.</summary>
         /// <param name="seat">Le siège du joueur, ou null si le modèle n'en a pas.</param>
-        public void FollowCar(CarView car, Transform seat, Gestures gestures)
+        /// <param name="isSheltered">Vrai sous l'auvent d'une station : on reste bas et près, sinon le toit cache tout.</param>
+        public void FollowCar(CarView car, Transform seat, Gestures gestures, bool isSheltered)
         {
             Vector3 newTarget = car.transform.position;
             float heading = car.State.Heading, speed = car.State.Speed, halfLength = car.Car.Model.HalfLength;
@@ -132,8 +133,8 @@ namespace SimsBabi.Game
                 return;
             }
             IsInside = false;
-            bool isNear = Sight == CarSight.Near;
-            float rest = isNear ? NearPitch : CarPitch;
+            bool isNear = Sight == CarSight.Near || isSheltered;
+            float rest = isSheltered ? ShelteredPitch : isNear ? NearPitch : CarPitch;
             // Plus vite, on recule un peu : la route se voit de plus loin.
             float wanted = (isNear ? NearDistance : CarDistance) + halfLength * 1.05f + Mathf.Abs(speed) * 0.16f;
             // Une autre commune : on y est d'un coup, sans traverser le décor.
