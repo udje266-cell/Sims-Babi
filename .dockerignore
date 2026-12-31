@@ -5,3 +5,4 @@
 Serveur/bin
 Serveur/obj
 **/*.meta
+!Telechargement/page.sha256

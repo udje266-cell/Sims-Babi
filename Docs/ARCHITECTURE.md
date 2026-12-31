@@ -257,8 +257,9 @@ Un message n'est entendu qu'à 15 mètres. Le blocage vaut dans les deux sens, j
 
 ## Jeu web
 
-« Le téléphone », dans ce document, désigne le jeu ouvert dans le navigateur du joueur.
+« Le téléphone », dans ce document, désigne le jeu du joueur : l'application Android ou la page.
 
+- Pour les joueurs sur iPhone, depuis le 31 décembre 2026 (PWA) : même serveur, mêmes parties que l'APK. La page se fabrique avec `WebBuild.Run`, se range dans `Telechargement/page.tar` (Git LFS) avec son empreinte `page.sha256`, et le `Dockerfile` la prend là. `service.js` garde les fichiers sur le téléphone.
 - Une seule adresse : le serveur sert la page (`Serveur/WebPage.cs`) et la partie (`/jeu`). Le jeu déduit l'adresse de la page.
 - Un navigateur n'a ni `ClientWebSocket`, ni `Task.Run`, ni `Task.Delay`. `OnlineClient` y passe par `IWire`, interrogée à chaque image (`WebWire.cs` et `Plugins/Web/Liaison.jslib`) ; les longs calculs passent par `Background.Run`.
 - Les modèles 3D se téléchargent un par un, quand on en a besoin (`ModelStore.cs`). `Editor/WebModels.cs` en fait des paquets compressés, avec des points deux fois plus légers. `Shapes.AddModel` rend tout de suite un objet, et le modèle s'y pose à son arrivée : ce qui doit fouiller le modèle passe par `placed`.
