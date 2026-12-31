@@ -70,6 +70,9 @@ namespace SimsBabi.Server
         public DateTime SpentDay { get; set; }
         public int Budget { get; set; }
 
+        /// <summary>Fêtes de quartier déjà payées sur ce budget, tant que leur registre s'en sert (voir FestivalState).</summary>
+        public HashSet<string> FestivalsPaid { get; set; } = new HashSet<string>();
+
         /// <summary>Fin des travaux, par CivicWork.Id.</summary>
         public Dictionary<string, DateTime> Works { get; set; } = new Dictionary<string, DateTime>();
 
@@ -380,6 +383,7 @@ namespace SimsBabi.Server
         /// <summary>Il part dans l'autre ville : ni mandat ni candidature ne le suivent. L'appelant écrit le compte.</summary>
         void LeaveCivic(Account account, World world)
         {
+            LeaveFestivals(account);
             foreach (KeyValuePair<string, TownHall> hall in CivicNow.Halls)
             {
                 hall.Value.Race.RemoveAll(runner => runner.Id == account.Id);

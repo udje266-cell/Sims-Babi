@@ -142,6 +142,10 @@ namespace SimsBabi.Server
         public long LastFirmPayment { get; set; }
         public long FirmPaidOut { get; set; }
 
+        /// <summary>Événements organisés et billets qu'il a payés, tant que leur registre s'en sert ; puis le dernier versement reçu (voir FestivalState).</summary>
+        public HashSet<string> FestivalsPaid { get; set; } = new HashSet<string>();
+        public long FestivalPaidOut { get; set; }
+
         /// <summary>Contrats dont les honoraires d'avocat sont payés, tant que le contrat ne le sait pas encore.</summary>
         public HashSet<string> FeesPaid { get; set; } = new HashSet<string>();
 
