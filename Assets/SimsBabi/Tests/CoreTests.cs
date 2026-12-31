@@ -2175,6 +2175,7 @@ namespace SimsBabi.Core.Tests
                         var pilot = new Online.Pilot(roads.KeepRight(way, model, true));
                         long now = 100000;
                         int steps = 0;
+                        bool isCreeping = false;
                         // Quatre minutes au plus, à vingt pas par seconde, avec les feux.
                         while (roads.ExitAt(car.X, car.Y) == null && steps++ < 4800)
                         {
@@ -2182,7 +2183,7 @@ namespace SimsBabi.Core.Tests
                             Online.CarState before = car;
                             float room = Online.Crossing.RoomBefore(commune.Id, car, model, now);
                             Online.Drive.Advance(ref car, pilot.Next(car, model, roads, now, false, room), model, roads, false);
-                            Assert.IsFalse(Online.Crossing.IsRunningRed(commune.Id, before, car, model, now), $"{commune.Id}, vers {exit.To}, {model.Name} : feu grillé");
+                            Assert.IsFalse(Online.Crossing.IsRunningRed(commune.Id, before, car, model, now, ref isCreeping), $"{commune.Id}, vers {exit.To}, {model.Name} : feu grillé");
                         }
                         Assert.Less(steps, 4800, $"{commune.Id}, vers {exit.To}, {model.Name}");
                         Assert.AreEqual(exit.To, roads.ExitAt(car.X, car.Y).To, $"{commune.Id}, {model.Name}");

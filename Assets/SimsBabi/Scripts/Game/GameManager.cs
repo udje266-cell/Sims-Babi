@@ -382,6 +382,8 @@ namespace SimsBabi.Game
             if (client.IsInStreet) ShowStreet(client.StreetCommuneId);
             if (client.IsInStreet == isInStreet && client.HostHome == visited) return;
             isInStreet = client.IsInStreet;
+            // Passé d'un coup du volant à l'hôpital ou chez soi : la caméra ne garde pas la vue du conducteur.
+            if (!isInStreet) cameraRig.LeaveCar();
             if (client.HostHome != visited)
             {
                 LeaveVisit();

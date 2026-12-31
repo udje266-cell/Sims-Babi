@@ -18,6 +18,7 @@ namespace SimsBabi.Game
         public bool IsShifting => Time.time < shiftEnd;
 
         /// <summary>Le rapport à afficher : « R », « N », puis 1 à 5.</summary>
+        static readonly string[] Numbers = { "1", "2", "3", "4", "5", "6", "7", "8" };
         public string Label { get; private set; } = "N";
 
         public void Tick(CarModel model, float speed, float push)
@@ -29,7 +30,7 @@ namespace SimsBabi.Game
             float wanted = Mathf.Max(Idle + Mathf.Clamp01(push) * 0.2f, Mathf.Clamp01(part / Tops[gear]));
             if (IsShifting) wanted *= 0.7f;
             Revs = Mathf.Lerp(Revs, Mathf.Max(Idle, wanted), 1f - Mathf.Exp(-9f * Time.deltaTime));
-            Label = speed < -0.1f ? "R" : part < 0.01f ? "N" : (gear + 1).ToString();
+            Label = speed < -0.1f ? "R" : part < 0.01f ? "N" : Numbers[Mathf.Min(gear, Numbers.Length - 1)];
         }
 
         void Shift(int step)

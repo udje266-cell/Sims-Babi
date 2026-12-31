@@ -258,6 +258,10 @@ namespace SimsBabi.Server
                     firm.Log(today, EntryKind.Deposit, payer.Name, payment.Amount);
                     PayOwed(firm);
                     return;
+                case FirmPaymentKind.Deposit:
+                    // Les frais d'un versement qui n'a pas eu lieu.
+                    back += payment.Value;
+                    break;
                 case FirmPaymentKind.Shares when firm != null && WhyNoShares(firm, payer.Id, payment.Value) == null:
                     CompanyMember member = firm.Company.Find(payer.Id) ?? Join(firm, payer, CompanyRole.Partner, 0, 0);
                     // Il vivait de son salaire : ce qu'il a déjà gagné reste dû.

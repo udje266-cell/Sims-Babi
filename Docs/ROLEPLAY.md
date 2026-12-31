@@ -157,7 +157,7 @@ La taxe d'une journée est d'abord écrite dans le compte du patron, puis reçue
 
 Refus testés dans `Serveur.Tests/RepairAndLawTests.cs` et `Serveur.Tests/CivicTests.cs`.
 
-Reste à faire : fêtes de quartier organisées par la mairie, contrats écrits par l'avocat (avec l'étape 9).
+Reste à faire : fêtes de quartier organisées par la mairie.
 
 ## Ce qui peut bloquer
 
@@ -165,6 +165,19 @@ Reste à faire : fêtes de quartier organisées par la mairie, contrats écrits 
 - Deux villes, c'est deux fois moins de monde dans chacune : les habitants et travailleurs du jeu comblent les vides.
 - Hébergement et base de données : à choisir avant l'ouverture. Garder deux dossiers sur le disque : `donnees` et, juste à côté, `donnees-jeunes`. Sans le second, les comptes de la ville des jeunes seraient perdus à chaque mise à jour.
 - Un vrai téléphone n'a pas encore servi à mesurer le jeu.
+
+## Fait : étapes 7 et 8, à valider par le créateur
+
+Règles choisies en les écrivant, que le créateur peut changer :
+
+- Loyers et nuits payés en argent propre seulement. Le loyer tombe en fin de mois, à la même date pour tous ; en entrant, on paie les jours qui restent, plus la caution.
+- Une caution de deux mois couvre deux loyers manqués, puis deux mois impayés arrêtent le bail. Un bail continue quand l'immeuble est vendu.
+- On n'achète pas le logement que l'on loue, ni un immeuble dont un locataire est bloqué. Une maison où l'on habite ne se loue pas et ne se vend pas.
+- Un visiteur tous les deux jours de jeu par tranche de douze logements. À 20 % au-dessus du loyer conseillé, l'immeuble se remplit mal.
+- Après un arrêt du serveur, six mois rattrapés au plus.
+- Les immeubles se voient dans la rue à Bingerville, Yopougon, Cocody et Marcory. Ailleurs, il manque des parcelles assez grandes.
+
+Refus, triche et pannes testés dans `Serveur.Tests/PropertyTests.cs`.
 
 ## Étape 9 : règles des entreprises jouées
 
@@ -180,4 +193,6 @@ Choisies en les écrivant, que le créateur peut changer. Prix de départ valid�
 - Fermeture ou faillite : matériel repris à 70 %, salaires dus d'abord, le reste selon les parts. Les biens personnels ne sont jamais touchés. Après une faillite, un mois de jeu avant d'en créer une autre.
 - Nom et logo : filtrés, uniques dans la ville. Chez les jeunes, le nom se compose à partir de deux listes.
 - Un joueur bloqué ne peut ni être embauché ni acheter à celui qui l'a bloqué. Bloquer un collègue ne met pas fin au contrat, mais plus aucun message ne passe.
+- Verser dans la caisse d'un autre coûte 1 %, comme un envoi La Vague, et les versements répétés sont signalés. Le patron ne paie rien.
+- Changer de ville ferme l'entreprise. Les minutes de service comptent même si l'employé laisse partir ses clients : à trancher avec le créateur.
 - Contrat d'avocat : l'avocat en service, à côté des deux joueurs, l'écrit et fixe ses honoraires, de 5 000 à 50 000 F, payés par celui qui propose quand les deux ont signé. Prêt jusqu'à 2 000 000 F sur 12 mois, travail jusqu'à un mois. Mêmes règles de paiement que les autres contrats.

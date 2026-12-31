@@ -8,6 +8,10 @@ namespace SimsBabi.Game
     /// <summary>La poussière rouge derrière les roues, la fumée des pneus et leurs traces : un seul maillage pour toute la rue, donc un seul dessin.</summary>
     public sealed class RoadDust : MonoBehaviour
     {
+        /// <summary>Gardés ici : refaits à chaque image, ils feraient travailler le ramasse-miettes.</summary>
+        static readonly int[] Corners = { 0, 1, 2, 0, 2, 3 };
+        static readonly float[] Middle = { 0f }, Sides = { -1f, 1f };
+
         const int MaxPuffs = 72, MaxMarks = 90;
         const float PuffSeconds = 1.1f, MarkSeconds = 14f, MarkWidth = 0.17f, MarkHeight = 0.035f, MarkStep = 0.45f, PuffEvery = 0.055f;
         static readonly Color Laterite = new Color(0.66f, 0.36f, 0.22f, 0.34f), Sand = new Color(0.8f, 0.7f, 0.52f, 0.3f), Smoke = new Color(0.82f, 0.82f, 0.84f, 0.26f), Rubber = new Color(0.03f, 0.03f, 0.035f, 0.5f);
@@ -71,7 +75,7 @@ namespace SimsBabi.Game
             else if (!ends.TryGetValue(car, out Vector3 last)) ends[car] = back;
             else if ((back - last).sqrMagnitude > MarkStep * MarkStep)
             {
-                foreach (float way in car.Car.Model.IsMoto ? new[] { 0f } : new[] { -1f, 1f })
+                foreach (float way in car.Car.Model.IsMoto ? Middle : Sides)
                 {
                     marks[mark] = new Mark { From = last + side * way, To = back + side * way, Side = car.transform.right * MarkWidth / 2f, Born = Time.time };
                     mark = (mark + 1) % MaxMarks;
@@ -142,7 +146,7 @@ namespace SimsBabi.Game
                 colors.Add(color);
                 sizes.Add(new Vector2(size, 0f));
             }
-            foreach (int corner in new[] { 0, 1, 2, 0, 2, 3 }) triangles.Add(first + corner);
+            foreach (int corner in Corners) triangles.Add(first + corner);
         }
     }
 }

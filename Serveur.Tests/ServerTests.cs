@@ -2783,6 +2783,34 @@ namespace SimsBabi.Server.Tests
             }
         }
 
+        [Test]
+        public void RedLight_PassedAtAWalk_CountsOnceItGoesOn()
+        {
+            CarModel model = CarModel.Find("desire");
+            CarState car = BeforeALight("yopougon", model, out Crossing crossing, out bool isAlongX);
+            MapPoint ahead = CarState.Direction(car.Heading);
+            long red = 0;
+            while (crossing.LightFor(isAlongX, red) == LightColor.Red) red += 100;
+            while (crossing.LightFor(isAlongX, red) != LightColor.Red) red += 100;
+            red += 1500;
+            bool isCreeping = false;
+            car.Speed = 0.8f;
+            for (int i = 0; i < 400 && !isCreeping; i++)
+            {
+                CarState before = car;
+                car.X += ahead.X * 0.05f;
+                car.Y += ahead.Y * 0.05f;
+                Assert.IsFalse(Crossing.IsRunningRed("yopougon", before, car, model, red, ref isCreeping), "au pas, rien");
+            }
+            Assert.IsTrue(isCreeping, "le nez est passé");
+            CarState faster = car;
+            faster.Speed = 3f;
+            bool again = isCreeping;
+            Assert.IsTrue(Crossing.IsRunningRed("yopougon", car, faster, model, red, ref isCreeping), "il repart au rouge");
+            while (crossing.LightFor(isAlongX, red) == LightColor.Red) red += 100;
+            Assert.IsFalse(Crossing.IsRunningRed("yopougon", car, faster, model, red, ref again), "au vert, il a le droit");
+        }
+
         [TestCase("plateau")]
         [TestCase("yopougon")]
         [TestCase("cocody")]

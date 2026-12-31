@@ -266,6 +266,34 @@ namespace SimsBabi.Server.Tests
         }
 
         [Test]
+        public void Firm_DepositInSomeoneElsesTill_PaysTheFeeOfASend_AndRepeatsAreNoted()
+        {
+            Phone aya = Founder(), koffi = Backer("Koffi");
+            Hire(aya, koffi);
+            Do(aya, ActionKind.SetMember, $"{koffi.Id}|1", 5000);
+            Assert.That(FirmWith(aya).Company.Find(koffi.Id).Role, Is.EqualTo(CompanyRole.Manager), LastNotice(aya));
+            long before = WaveOf(koffi);
+            Do(koffi, ActionKind.PayIntoCompany, "", 100000);
+            Assert.That((before - WaveOf(koffi), FirmWith(aya).Company.Till), Is.EqualTo((101000L, 100000)), LastNotice(koffi));
+            FirmRefuses(koffi, ActionKind.PayIntoCompany, "", (int)WaveOf(koffi), "Il te manque");
+            for (int i = 0; i < 12; i++)
+            {
+                Wait(11);
+                Do(koffi, ActionKind.PayIntoCompany, "", 1000 + i);
+            }
+            Assert.That(Heard(koffi, "Personne ne doit te forcer"), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Firm_DebtToSomeoneFired_IsShownToTheBoss()
+        {
+            Phone aya = Founder();
+            FirmWith(aya).Debts["parti"] = 7000;
+            Do(aya, ActionKind.PayIntoCompany, "", 1000);
+            Assert.That(FirmSeen(aya).OldDues + FirmSeen(aya).Till, Is.EqualTo(FirmWith(aya).Debts.Values.Sum() + FirmWith(aya).Company.Till));
+        }
+
+        [Test]
         public void Firm_Deposit_NeedsAnOldAndFreeAccount()
         {
             Phone aya = Citizen("Aya", 9000000);
@@ -1448,7 +1476,11 @@ namespace SimsBabi.Server.Tests
                     _ => (ActionKind.BuyFromCompany, $"{id}|{random.Next(4)}", 1)
                 };
                 if (kind == ActionKind.BuyFromCompany) actor = yao;
+                CompanyRole role = one.Find(actor.Id)?.Role ?? CompanyRole.Seller;
+                long purse = WaveOf(actor);
                 Do(actor, kind, text, value);
+                // Verser dans la caisse d'un autre coûte un pour cent, perdu pour tous.
+                if (kind == ActionKind.PayIntoCompany && WaveOf(actor) != purse) spent += Company.DepositFee(role, value);
                 if (random.Next(2) == 0) Do(actor, kind, text, value, number: actor.Actions);
                 if (kind == ActionKind.StockCompany) spent += Company.StockCost(Math.Max(0, one.Stock - stock));
                 foreach (Phone seller in all.Where(phone => phone.Player.Shift != null && OrderSeen(phone).Number != 0))

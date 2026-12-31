@@ -112,7 +112,7 @@ namespace SimsBabi.Game
         {
             get
             {
-                int total = 0;
+                int total = Firm.OldDues;
                 foreach (CompanyMember one in Firm.Team) total += one.Owed;
                 return total;
             }
@@ -270,7 +270,7 @@ namespace SimsBabi.Game
         string SumProblem()
         {
             if (companySum <= 0) return "Tape une somme.";
-            if (sum == Sum.PutIn) return Wave.CanPay(companySum) ? "" : "Pas assez sur La Vague.";
+            if (sum == Sum.PutIn) return Wave.CanPay(companySum + Company.DepositFee(MyRole, companySum)) ? "" : "Pas assez sur La Vague.";
             if (sum == Sum.Price) return "";
             if (companySum > Firm.Till) return $"La caisse n'a que {Ui.Money(Firm.Till)}.";
             return sum == Sum.TakeOut && TakeLimit > 0 && companySum > TakeLimit ? $"{Ui.Money(TakeLimit)} au plus par jour de jeu." : "";
@@ -283,7 +283,7 @@ namespace SimsBabi.Game
             switch (sum)
             {
                 case Sum.PutIn:
-                    Confirm("Verser dans la caisse ?", Firm.Name, amount, "Pris sur La Vague. Cet argent devient celui de l'entreprise.", "Verser", () => DoCompany(ActionKind.PayIntoCompany, "", amount), ShowTill);
+                    Confirm("Verser dans la caisse ?", Firm.Name, amount, (MyRole == CompanyRole.Boss ? "" : $"Frais : {Ui.Money(Company.DepositFee(MyRole, amount))}. ") + "Pris sur La Vague. Cet argent devient celui de l'entreprise.", "Verser", () => DoCompany(ActionKind.PayIntoCompany, "", amount), ShowTill);
                     break;
                 case Sum.TakeOut:
                     Confirm("Retirer de la caisse ?", Firm.Name, amount, "Le retrait s'écrit dans le journal, à ton nom.", "Retirer", () => DoCompany(ActionKind.TakeFromCompany, "", amount), ShowTill);
@@ -360,7 +360,7 @@ namespace SimsBabi.Game
             RectTransform list = List(4f, Firm.Journal.Count * Row);
             for (int i = 0; i < Firm.Journal.Count; i++)
             {
-                CompanyEntry entry = Firm.Journal[Firm.Journal.Count - 1 - i];
+                CompanyEntry entry = Firm.Journal[i];
                 bool isGain = entry.Amount > 0;
                 int days = world.Clock.Day - entry.Day;
                 string when = days <= 0 ? "Aujourd'hui" : days == 1 ? "Hier" : $"Il y a {days} jours", who = entry.Who.Length > 0 ? $", {Protocol.FirstName(entry.Who)}" : "";

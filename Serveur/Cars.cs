@@ -23,6 +23,9 @@ namespace SimsBabi.Server
 
         /// <summary>Pas que le conducteur peut encore faire : personne ne roule plus vite que l'horloge.</summary>
         public float Credit;
+
+        /// <summary>Le nez a passé un feu rouge au pas, voir Crossing.IsRunningRed.</summary>
+        public bool IsCreeping;
         public long CreditAt, HeardAt, NextFine, NextHonk;
 
         /// <summary>Chauffeur géré par le jeu : la voiture n'a alors pas de propriétaire. Pilot = son chemin, ou null à l'arrêt.</summary>
@@ -407,7 +410,7 @@ namespace SimsBabi.Server
                 if (!car.CanRun && car.State.Speed <= 0f) input.Pedals = 0;
                 CarState before = car.State;
                 float shock = Drive.Advance(ref car.State, input, model, roads, Drive.IsBlockedBy(car.State, model, people));
-                if (Crossing.IsRunningRed(car.District.Commune.Id, before, car.State, model, car.Time)) RunRed(car, now);
+                if (Crossing.IsRunningRed(car.District.Commune.Id, before, car.State, model, car.Time, ref car.IsCreeping)) RunRed(car, now);
                 if (!car.IsService) car.Garage.Roll(Math.Abs(car.State.Speed) * Drive.StepMilliseconds / 1000f, shock);
                 if (shock > StrongShockSpeed) NoteOffence(car, OffenceKind.Shocks, now);
                 if (shock > HarmlessShockSpeed && car.Trip != null) car.Trip.Shocks++;

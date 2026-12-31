@@ -22,7 +22,7 @@ namespace SimsBabi.Core.Online
         public const string Zebra = "passage_pieton";
         const float ZebraGap = 0.6f, ZebraReach = 6f;
 
-        const float MaxTilt = 35f, LookMeters = 40f, SeenMeters = 28f, ComfortableBrake = 3f, CreepSpeed = 1f, BesideMeters = 2f;
+        const float MaxTilt = 35f, LookMeters = 40f, SeenMeters = 28f, ComfortableBrake = 3f, CreepSpeed = 1f, NoseMeters = 4f, BesideMeters = 2f;
 
         static readonly ConcurrentDictionary<string, List<Crossing>> Known = new ConcurrentDictionary<string, List<Crossing>>();
 
@@ -98,10 +98,32 @@ namespace SimsBabi.Core.Online
         }
 
         /// <summary>Vrai si la voiture vient de franchir la ligne d'un feu rouge.</summary>
-        public static bool IsRunningRed(string communeId, CarState before, CarState after, CarModel model, long now)
+        /// <param name="isCreeping">Le nez a dépassé au pas : ce n'est pas griller un feu tant que l'on ne repart pas au rouge. À garder d'un pas à l'autre.</param>
+        public static bool IsRunningRed(string communeId, CarState before, CarState after, CarModel model, long now, ref bool isCreeping)
         {
-            // Un nez qui dépasse un peu en finissant de freiner, ce n'est pas griller un feu.
-            if (after.Speed <= CreepSpeed) return false;
+            if (isCreeping && after.Speed < 0f) isCreeping = false;
+            if (isCreeping)
+            {
+                bool isRed = TryNose(communeId, after, model, now);
+                if (isRed && after.Speed <= CreepSpeed) return false;
+                isCreeping = false;
+                if (isRed) return true;
+            }
+            if (!IsCrossingRed(communeId, before, after, model, now)) return false;
+            isCreeping = after.Speed <= CreepSpeed;
+            return !isCreeping;
+        }
+
+        /// <summary>Le nez est encore à l'entrée du carrefour, feu rouge.</summary>
+        static bool TryNose(string communeId, CarState car, CarModel model, long now)
+        {
+            foreach (Crossing crossing in Of(communeId))
+                if (crossing.TryMeasure(car, model.HalfLength, out float left, out float line) && left <= 0f && left > -line - NoseMeters && crossing.LightFor(IsAlongX(car.Heading), now) == LightColor.Red) return true;
+            return false;
+        }
+
+        static bool IsCrossingRed(string communeId, CarState before, CarState after, CarModel model, long now)
+        {
             foreach (Crossing crossing in Of(communeId))
                 if (crossing.TryMeasure(before, model.HalfLength, out float was, out float line) && crossing.TryMeasure(after, model.HalfLength, out float left, out _)
                     && was > -line && left <= -line && crossing.LightFor(IsAlongX(after.Heading), now) == LightColor.Red

@@ -28,6 +28,9 @@ namespace SimsBabi.Core.Online
         readonly List<Step> waiting = new List<Step>();
         readonly List<Step> unsent = new List<Step>();
         CarState mine, before;
+
+        /// <summary>Le braquage que le serveur connaît.</summary>
+        float toldWheel;
         int lastStep;
         long nextStepAt;
 
@@ -111,12 +114,14 @@ namespace SimsBabi.Core.Online
             }
             if (unsent.Count < StepsPerPacket) return null;
             // À l'arrêt et sans geste, rien à dire au serveur.
-            bool isIdle = mine.Speed == 0f && unsent.TrueForAll(step => step.Input.Pedals == 0) && waiting.Count == 0;
+            // Le volant qui tourne à l'arrêt compte : le serveur doit partir du même braquage.
+            bool isIdle = mine.Speed == 0f && mine.Wheel == toldWheel && unsent.TrueForAll(step => step.Input.Pedals == 0) && waiting.Count == 0;
             if (isIdle)
             {
                 unsent.Clear();
                 return null;
             }
+            toldWheel = mine.Wheel;
             PacketWriter packet = new PacketWriter(ClientMessage.Drive).Add(unsent[0].Number).Add((byte)unsent.Count);
             foreach (Step step in unsent) packet.Add((byte)step.Input.Pedals).Add((byte)step.Input.Wheel);
             waiting.AddRange(unsent);

@@ -390,12 +390,20 @@ namespace SimsBabi.Server
             if (amount <= 0) return "Choisis un montant";
             string what = $"verse {amount}";
             if (IsSamePress(me.Id, what)) return FirmPaidAgain;
-            if (WhyCannotPayFirm(me.World, amount, true) is { } problem) return problem;
+            int fee = Company.DepositFee(mine.Role, amount);
+            if ((long)amount + fee > int.MaxValue) return "La caisse est pleine";
+            if (WhyCannotPayFirm(me.World, amount + fee, true) is { } problem) return problem;
             if (!firm.HasRoom(amount)) return "La caisse est pleine";
             pressed[me.Id] = (what, Now);
-            me.World.Wave.TryPay(amount, $"Versé : {firm.Company.Name}");
-            PayToFirm(me, new FirmPayment { Kind = FirmPaymentKind.Deposit, FirmId = firm.Id, Amount = amount });
-            player.Notify($"{Francs.Of(amount)} dans la caisse de {firm.Company.Name}.");
+            me.World.Wave.TryPay(amount + fee, $"Versé : {firm.Company.Name}");
+            PayToFirm(me, new FirmPayment { Kind = FirmPaymentKind.Deposit, FirmId = firm.Id, Amount = amount, Value = fee });
+            player.Notify($"{Francs.Of(amount)} dans la caisse de {firm.Company.Name}.{(fee > 0 ? $" Frais : {Francs.Of(fee)}." : "")}");
+            // Verser à répétition dans la caisse d'un autre, c'est lui envoyer de l'argent.
+            if (mine.Role != CompanyRole.Boss && firm.Company.Team.Find(member => member.Role == CompanyRole.Boss) is { } boss && store.Find(boss.Id) is { } owner)
+            {
+                cashPaid[$"{me.Id}>{owner.Id}"] = (Today, CashPaidToday(me.Id, owner.Id) + 1);
+                WarnRepeats(me, owner);
+            }
             return "";
         }
 
@@ -486,7 +494,7 @@ namespace SimsBabi.Server
             var view = new Company
             {
                 Id = one.Id, Name = one.Name, KindId = one.KindId, CommuneId = one.CommuneId, Logo = one.Logo, IsSociety = one.IsSociety, Stock = one.Stock,
-                Till = seesAll ? one.Till : 0, SoldToday = seesAll ? one.SoldToday : 0, MissedPays = seesAll ? one.MissedPays : 0
+                Till = seesAll ? one.Till : 0, SoldToday = seesAll ? one.SoldToday : 0, MissedPays = seesAll ? one.MissedPays : 0, OldDues = seesAll ? (int)Math.Min(int.MaxValue, firm.Debts.Values.Sum(debt => (long)debt)) : 0
             };
             if (seesAll) view.Journal = one.Journal;
             foreach (CompanyMember member in one.Team)

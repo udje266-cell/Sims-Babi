@@ -14,7 +14,7 @@ namespace SimsBabi.Game
 
         readonly OnlineClient client;
         readonly RectTransform panel;
-        string drawn = "";
+        (string Sign, bool IsPumping, int FillPrice, bool WithWave, long Money, long Balance, bool HasWave, bool IsWaiting) drawn;
         bool withWave;
         float shownFuel = -1f, speed;
         string carId = "";
@@ -64,11 +64,11 @@ namespace SimsBabi.Game
             if (!isShown) return;
             World world = client.World;
             if (!world.Wave.IsOpen) withWave = false;
-            string now = $"{station.Sign} {IsPumping} {garage.FillPrice} {withWave} {world.Money} {world.Wave.Balance} {world.Wave.IsOpen} {client.IsWaitingFor(ActionKind.BuyFuel)}";
+            var now = (station.Sign, IsPumping, garage.FillPrice, withWave, world.Money, (long)world.Wave.Balance, world.Wave.IsOpen, client.IsWaitingFor(ActionKind.BuyFuel));
             if (now != drawn) Draw(station, garage, now);
         }
 
-        void Draw(StreetProp station, Garage garage, string now)
+        void Draw(StreetProp station, Garage garage, (string Sign, bool IsPumping, int FillPrice, bool WithWave, long Money, long Balance, bool HasWave, bool IsWaiting) now)
         {
             drawn = now;
             Ui.Clear(panel);

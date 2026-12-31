@@ -257,6 +257,8 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Le panneau d'un quartier approche : un geste, et la voiture y tourne en passant devant. Avec le GPS, elle tourne seule.</summary>
+        (Turning Way, bool IsTurning) shownTurn;
+
         void ShowTurning(CarState state)
         {
             World world = client.World;
@@ -281,9 +283,13 @@ namespace SimsBabi.Game
             }
             string id = ahead.Area.Id;
             bool isTurning = id == goal || id == turningTo;
-            turnText.text = isTurning ? $"On tourne : {ahead.Area.Name}" : $"Tourner : {ahead.Area.Name}";
-            turnFace.color = Daylight.Surface(turn.transform.parent, isTurning ? Ui.Accent : Ui.Panel);
-            turnText.color = Daylight.Writing(turn.transform, Color.white);
+            if (shownTurn != (ahead, isTurning))
+            {
+                shownTurn = (ahead, isTurning);
+                turnText.text = isTurning ? $"On tourne : {ahead.Area.Name}" : $"Tourner : {ahead.Area.Name}";
+                turnFace.color = Daylight.Surface(turn.transform.parent, isTurning ? Ui.Accent : Ui.Panel);
+                turnText.color = Daylight.Writing(turn.transform, Color.white);
+            }
             if (!isTurning || Time.time < nextTurn || StreetMap.Distance(ahead.Place, state.Place) > Turnings.TurnMeters || Mathf.Abs(state.Speed) > Turnings.TurnSpeed) return;
             nextTurn = Time.time + TurnRetrySeconds;
             // Chez soi, on arrive dans sa tranche.

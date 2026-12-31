@@ -106,7 +106,7 @@ namespace SimsBabi.Core.Online
                 PlanBack(car, model, roads, now);
                 if (escape != null) return Brake(car);
             }
-            return input.Pedals > 0 ? Avoid(car, input, model, roads) : input;
+            return input.Pedals >= 0 ? Avoid(car, input, model, roads) : input;
         }
 
         /// <summary>La vitesse qui permet encore de s'arrêter dans cette place.</summary>
@@ -130,7 +130,7 @@ namespace SimsBabi.Core.Online
             if (Math.Abs(gap) > SteerDegrees) wanted = Math.Min(wanted, Math.Abs(gap) < SharpDegrees ? BendSpeed : TightSpeed);
             wanted = Math.Min(wanted, (float)Math.Sqrt(2f * Braking * Math.Max(0f, path.Length - 1.5f - index)) + 0.3f);
             wanted = Math.Min(wanted, SafeSpeed(room));
-            return new CarInput { Pedals = (sbyte)(speed < wanted - 0.3f ? 100 : speed > wanted + 0.7f ? -60 : 0), Wheel = wheel };
+            return new CarInput { Pedals = (sbyte)(speed < wanted - 0.3f ? 100 : speed > wanted + 0.7f ? room < WaitingRoom ? -100 : -60 : 0), Wheel = wheel };
         }
 
         /// <summary>Change le coup de volant si le geste prévu mène dans un mur.</summary>
@@ -151,7 +151,7 @@ namespace SimsBabi.Core.Online
                 nearest = distance;
                 best = other;
             }
-            if (longest < LookSteps && car.Speed >= 1.5f) best.Pedals = -60;
+            if (longest < LookSteps && car.Speed >= 1.5f) best.Pedals = -100;
             return best;
         }
 

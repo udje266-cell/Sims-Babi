@@ -135,12 +135,17 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Marchandises restantes, en francs de vente. Le reste vaut 0 pour un simple vendeur.</summary>
         public int Stock, Till, SoldToday, MissedPays;
+
+        /// <summary>Salaires encore dus à ceux qui sont partis ; 0 pour un simple vendeur.</summary>
+        public int OldDues;
         public List<CompanyMember> Team = new List<CompanyMember>();
         public List<CompanyEntry> Journal = new List<CompanyEntry>();
 
         public CompanyKind Kind => CompanyKind.Find(KindId);
         public int MaxStock => Kind.DayLimit * StockDays;
         public static int StockCost(int stock) => (int)((long)stock * StockPercent / 100);
+        /// <summary>Frais d'un versement, comme un envoi à un ami. Le patron met son propre argent : rien.</summary>
+        public static int DepositFee(CompanyRole role, int amount) => role == CompanyRole.Boss || amount <= 0 ? 0 : Wave.FeeOf(amount);
         public static int CreationCost(CompanyKind kind, bool isSociety) => kind.Stake + (isSociety ? SocietyFee : SoloFee);
 
         public CompanyMember Find(string playerId) => Team.Find(member => member.Id == playerId);
@@ -153,7 +158,7 @@ namespace SimsBabi.Core.Online
         {
             packet.Add(Id);
             if (Id.Length == 0) return;
-            packet.Add(Name).Add(KindId).Add(CommuneId).Add(Logo).Add((byte)(IsSociety ? 1 : 0)).Add(Stock).Add(Till).Add(SoldToday).Add((byte)MissedPays).Add((byte)Team.Count);
+            packet.Add(Name).Add(KindId).Add(CommuneId).Add(Logo).Add((byte)(IsSociety ? 1 : 0)).Add(Stock).Add(Till).Add(SoldToday).Add((byte)MissedPays).Add(OldDues).Add((byte)Team.Count);
             foreach (CompanyMember member in Team) member.Write(packet);
             packet.Add((byte)Journal.Count);
             foreach (CompanyEntry entry in Journal) entry.Write(packet);
@@ -172,6 +177,7 @@ namespace SimsBabi.Core.Online
             one.Till = packet.Int();
             one.SoldToday = packet.Int();
             one.MissedPays = packet.Byte();
+            one.OldDues = packet.Int();
             for (int left = packet.Byte(); left > 0; left--) one.Team.Add(CompanyMember.Read(packet));
             for (int left = packet.Byte(); left > 0; left--) one.Journal.Add(CompanyEntry.Read(packet));
             return one;

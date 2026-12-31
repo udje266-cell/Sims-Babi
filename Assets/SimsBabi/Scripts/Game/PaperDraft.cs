@@ -115,7 +115,7 @@ namespace SimsBabi.Game
             string problem = refusal.Length > 0 ? refusal : deal.Kind == DealKind.Work && deal.Task.Length == 0 ? client.MayWrite ? "Écris la tâche à faire." : "Choisis la tâche à faire."
                 : gone.Length > 0 ? $"{gone} n'est plus à côté de toi." : "";
             const float room = 76f;
-            SideText(refusal.Length > 0 ? "Remplis le contrat : le résumé s'écrit ici." : $"{PlainTerms(deal)}\n\nTes honoraires : {Ui.Money(fee)}, payés par {first} quand les deux ont signé.", 156f, Low - Step - room - 24f);
+            SideText(refusal.Length > 0 ? "Remplis le contrat : le résumé s'écrit ici." : $"{PlainTerms(deal)}\n\nTes honoraires : {Ui.Money(fee)}, payés par {first} quand les deux ont signé.", 156f, problem.Length > 0 ? Low - Step - room - 24f : Low - Step - 16f);
             if (problem.Length > 0) Ui.Label(side, new Rect(Pad, Low - Step - room - 8f, SideInside, room), problem, Ui.Small, Ui.Warning, TextAnchor.MiddleCenter);
             SideButton(1, "Changer de joueurs", Ui.Card, () => isWriting = false);
             SideButton(0, IsBusy ? "Envoi…" : "Faire signer", problem.Length > 0 ? Ui.Disabled : Ui.Accent, problem.Length > 0 ? (Action)null : () => Ask(ActionKind.DraftDeal, $"{fromId}|{deal.Encode()}", fee));
