@@ -225,7 +225,8 @@ namespace SimsBabi.Game
             rect.sizeDelta = new Vector2(width, LabelHeight);
             rect.anchoredPosition = center;
             Ui.Pane(rect, new Rect(0f, 0f, width, LabelHeight), color, LabelHeight / 2f, color);
-            Ui.Label(rect, new Rect(0f, 0f, width, LabelHeight), text, SmallText, ink, TextAnchor.MiddleCenter);
+            // La pastille est à côté du texte, pas derrière : le style Clair croirait le fond blanc.
+            Ui.Label(rect, new Rect(0f, 0f, width, LabelHeight), text, SmallText, ink, TextAnchor.MiddleCenter).color = ink;
             upright.Add(rect);
             KeepUpright(rect);
             return rect;

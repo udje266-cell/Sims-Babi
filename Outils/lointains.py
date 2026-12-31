@@ -72,6 +72,9 @@ def lighten(path):
     # Un nom écrit en ampoules : sans elles, la façade est muette.
     if os.path.basename(path) in LIT:
         keep |= (size[:, 1] > .24) & (size[:, 2] < .6)
+    # Le bras courbe d'un lampadaire est fait de petits tronçons : sans lui, la lampe flotte.
+    if os.path.basename(path) == 'lampadaire_chic.glb':
+        keep |= (low[:, 1] > 4.8) & (size[:, 1] > .06)
     kept = faces[keep[piece[faces[:, 0]]]]
     used, index = np.unique(kept, return_inverse=True)
     index = index.reshape(-1)

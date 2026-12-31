@@ -28,7 +28,7 @@ namespace SimsBabi.Game
         public PumpPanel(RectTransform parent, OnlineClient client)
         {
             this.client = client;
-            panel = Ui.Anchored(parent, new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), new Vector2(Width, Height), Ui.Window, "Pompe");
+            panel = Ui.Anchored(parent, new Vector2(0.5f, 1f), new Vector2(0f, Ui.Width < 1500f ? -310f : -98f), new Vector2(Width, Height), Ui.Window, "Pompe");
             panel.gameObject.SetActive(false);
         }
 
