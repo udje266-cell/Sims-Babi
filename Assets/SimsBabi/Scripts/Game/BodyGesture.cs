@@ -89,7 +89,7 @@ namespace SimsBabi.Game
         /// <summary>Après l'animation, qui remet chaque os à sa place à chaque image.</summary>
         void LateUpdate()
         {
-            habitShare = Mathf.MoveTowards(habitShare, habit == wantedHabit && habit != Habit.None ? 1f : 0f, Time.deltaTime / SlowEase);
+            habitShare = Mathf.MoveTowards(habitShare, habit == wantedHabit && habit != Habit.None ? 1f : 0f, Time.deltaTime / (habit == Habit.Dive ? Ease : SlowEase));
             if (habitShare <= 0f) habit = wantedHabit;
             if (habitShare > 0f) Live(habit, Time.time, Mathf.SmoothStep(0f, 1f, habitShare));
             hold = Mathf.MoveTowards(hold, isHolding ? 1f : 0f, Time.deltaTime / Ease);
@@ -271,6 +271,12 @@ namespace SimsBabi.Game
                     Turn("RightForeArm", Vector3.right, (-58f + 4f * pinch) * strength);
                     Turn("RightForeArm", Vector3.up, (-20f + 8f * Mathf.Sin(at * 1.7f)) * strength);
                     Turn("RightHand", Vector3.right, (24f + 14f * pinch) * strength);
+                    break;
+                case Habit.Dive:
+                    // Les deux bras tendus au-dessus de la tête, qui se rentre entre eux.
+                    Turn("Head", Vector3.right, 16f * strength);
+                    Turn("RightArm", Vector3.forward, 158f * strength);
+                    Turn("LeftArm", Vector3.forward, -158f * strength);
                     break;
                 case Habit.Type:
                     // Les deux mains sur le clavier, les yeux sur l'écran.

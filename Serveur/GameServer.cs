@@ -422,9 +422,19 @@ namespace SimsBabi.Server
             player.OpeningTrunk = false;
             player.Walk.At(Now, out MapPoint position, out _);
             player.IsRunning = false;
+            if (BringBack(player, position)) return;
             if (WalkOut(player, position, target)) return;
             MapPoint[] path = StreetMap.Of(player.District.Commune.Id).FindPath(position, target, ParkedIn(player.Instance));
             if (path != null) StartWalk(player, path);
+        }
+
+        /// <summary>Dans un mur, plus aucun pas n'est permis : on le remet tout de suite là où l'on peut marcher.</summary>
+        bool BringBack(Player player, MapPoint place)
+        {
+            StreetMap street = StreetMap.Of(player.District.Commune.Id);
+            if (street.IsFree(place)) return false;
+            StartWalk(player, new[] { street.WayOut(place) });
+            return true;
         }
 
         /// <summary>Ce que le téléphone peut avancer sur le serveur, en mètres et en mètres par seconde : l'écart du réseau, pas une course gratuite.</summary>
@@ -450,6 +460,7 @@ namespace SimsBabi.Server
                 player.Lead -= gap;
                 place = told;
             }
+            if (BringBack(player, place)) return;
             player.IsRunning = pace == 2;
             float meters = SpeedOf(player) * Walk.StrollSeconds;
             MapPoint way = CarState.Direction(heading);

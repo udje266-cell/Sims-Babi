@@ -81,6 +81,7 @@ namespace SimsBabi.Game
                     way.y = 0f;
                     isWalking = true;
                 }
+                place.y = wasShown ? Footing.Step(citizen.Body.transform.localPosition.y, place.x, place.z) : Footing.At(place.x, place.z);
                 citizen.Body.transform.localPosition = place;
                 Quaternion facing = Quaternion.LookRotation(way);
                 citizen.Body.transform.localRotation = wasShown ? Quaternion.Slerp(citizen.Body.transform.localRotation, facing, 1f - Mathf.Exp(-6f * Time.deltaTime)) : facing;

@@ -44,9 +44,15 @@ namespace SimsBabi.Game
             Twist = 0f;
             ReadPointers();
 
+            bool hasTap = Joystick.TakeTap(out Vector2 tap);
             if (fingers.Count == 0)
             {
                 Tapped = lastCount > 0 && !ignored && !multiTouch && travelled < TapDistance;
+                if (hasTap)
+                {
+                    Tapped = true;
+                    Position = tap;
+                }
                 lastCount = 0;
                 return;
             }

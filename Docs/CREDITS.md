@@ -7,8 +7,11 @@ Kevin MacLeod, [incompetech.com](https://incompetech.com), licence [Creative Com
 
 ## Sons (domaine public, CC0)
 - [Freesound](https://freesound.org) : felix.blume (173153), babybus (823522 et 823519), uniuniversal (629374), et les sons n° 802544, 485382, 432996, 433921, 436033, 334210, 675570, 645339, 792460, 575514, 529818, 718673 (gestes de la maison).
-- [OpenGameArt](https://opengameart.org) : Isaiah658, jasinski, boucles de moteur ; voix des habitants : MirceaKitsune, « dialog-vocal-samples ».
+- [OpenGameArt](https://opengameart.org) : Isaiah658, jasinski, boucles de moteur ; plongeon : rubberduck, « 40 CC0 water / splash / slime SFX ».
 - [Kenney](https://kenney.nl) : interface.
+
+## Voix
+- « African Accented French », [OpenSLR 57](https://www.openslr.org/57/), licence [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0). Phrases coupées et mélangées par `Outils/voix.py`.
 
 ## Carte, images, modèles
 - © les contributeurs d'OpenStreetMap, licence ODbL.

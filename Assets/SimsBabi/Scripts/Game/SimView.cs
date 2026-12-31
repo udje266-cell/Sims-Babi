@@ -176,9 +176,9 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Où il en est avec un meuble : il s'en approche, s'assoit, s'allonge, s'en sert, puis se relève.</summary>
-        enum Stage { Free, Going, Down, Lay, In, Raise, Up }
+        enum Stage { Free, Going, Down, Lay, In, Raise, Up, Plunge, Climb }
 
-        const float WalkSpeed = 1.7f, HurrySpeed = 3.4f, LaySeconds = 1f, RaiseSeconds = 0.7f, UpRate = 1.5f, Near = 0.06f, Far = 5f, LowestBed = 0.3f, SeatHeight = 0.45f;
+        const float WalkSpeed = 1.7f, HurrySpeed = 3.4f, LaySeconds = 1f, RaiseSeconds = 0.7f, UpRate = 1.5f, Near = 0.06f, Far = 5f, PoolFar = 12f, LowestBed = 0.3f, SeatHeight = 0.45f;
 
         Stage stage;
         Furniture item;
@@ -193,6 +193,9 @@ namespace SimsBabi.Game
         Quaternion facing, placeFacing, edgeFacing;
         string placeClip;
         float placeSpeed;
+
+        /// <summary>Dans une piscine ou un jacuzzi : par où l'on entre et l'on sort. Sinon null.</summary>
+        Bathing bath;
 
         /// <summary>Sa place sur ce meuble. Les hauteurs sont comptées depuis le sol de l'étage.</summary>
         void Settle()
@@ -285,8 +288,8 @@ namespace SimsBabi.Game
                     rotation = itemRotation * Quaternion.Euler(0f, 90f, 0f);
                     break;
                 case "jacuzzi":
-                    // Dans l'eau jusqu'à la poitrine.
-                    position = onItem + itemRotation * new Vector3(-0.4f + 0.8f * Sim.Seat, -0.45f, 0.2f);
+                    // Assis sur la banquette, adossé au rebord, l'eau à la poitrine.
+                    position = onItem + itemRotation * new Vector3(-0.4f + 0.8f * Sim.Seat, SitDrop - 0.12f, 0.3f);
                     rotation = itemRotation * Quaternion.Euler(0f, 180f, 0f);
                     break;
                 case "treadmill":
@@ -375,8 +378,14 @@ namespace SimsBabi.Game
             // Devant la télé, il est debout ou installé dans un siège.
             if (act.Clip != null && Sim.Current.Seat == null) placeClip = act.Clip;
             else if (clip == "Sit") placeClip = "SitIdle";
+            if (item.Definition.Id == "jacuzzi")
+            {
+                act = new HomeAct { Habit = Habit.Soak, Sound = "vie_nage", Volume = 0.25f };
+                placeClip = "SitIdle";
+            }
             if (act.Clip == "Swim") place.y = floor - 1.02f;
 
+            bath = Bathing.Is(item) ? new Bathing(item, transform.localPosition, place, floor, act.IsSwimming) : null;
             // Un lit : on s'assoit d'abord au bord, du côté où l'on se tient. Une natte est trop basse.
             float height = position.y;
             hasEdge = isLying && height > LowestBed && item.Definition.Id != "hammock" && item.Definition.Id != "bunk_bed";
@@ -429,7 +438,7 @@ namespace SimsBabi.Game
 
             Furniture wanted = Sim.State == SimState.Using ? Sim.Current?.On : null;
             // On arrive dans la maison, ou il a changé d'étage : il est déjà en place.
-            bool isSudden = !isKnown || (at - transform.localPosition).magnitude > Far;
+            bool isSudden = !isKnown || (at - transform.localPosition).magnitude > (bath != null && stage != Stage.Free ? PoolFar : Far);
             isKnown = true;
             if (isSudden)
             {
@@ -464,6 +473,10 @@ namespace SimsBabi.Game
                 case Stage.Going:
                     player.Do(Habit.None);
                     if (!isStaying) Enter(Stage.Free);
+                    else if (bath != null)
+                    {
+                        if (Approach(bath.Edge, WalkSpeed)) Enter(Stage.Plunge);
+                    }
                     else if (Approach(hasEdge ? edge : place, WalkSpeed)) Enter(hasEdge || IsSitting ? Stage.Down : Stage.In);
                     if (stage == Stage.Down) player.Restart("SitDown", 1.15f);
                     nextNow = Time.time + act.Every * 0.5f;
@@ -495,6 +508,12 @@ namespace SimsBabi.Game
                     player.Play(share > 0.4f ? "SitIdle" : "Idle");
                     if (stageTime >= RaiseSeconds) StandUp();
                     break;
+                case Stage.Plunge:
+                    if (bath.GoIn(stageTime, player, ref at, ref facing, Splatter)) Enter(Stage.In);
+                    break;
+                case Stage.Climb:
+                    if (bath.GetOut(ref stageTime, Time.deltaTime, player, ref at, ref facing, Splatter)) Enter(Stage.Free);
+                    break;
                 case Stage.Up:
                     if (stageTime >= player.LengthOf("SitUp") / UpRate - 0.15f) Enter(Stage.Free);
                     break;
@@ -502,6 +521,12 @@ namespace SimsBabi.Game
             player.Tick(Time.deltaTime);
             body.localPosition = at - transform.localPosition;
             body.localRotation = facing;
+        }
+
+        void Splatter(Vector3 where, float force)
+        {
+            Splash.Add(transform.parent, where, shapes, force);
+            Sounds.Play("vie_plouf", 0.35f + 0.65f * force);
         }
 
         void StandUp()
@@ -527,7 +552,12 @@ namespace SimsBabi.Game
             if (tools != null) tools.Show(Habit.None, null);
             player.Do(Habit.None);
             if (act.Last != null) Sounds.Play(act.Last, 0.6f);
-            if (hasEdge) Enter(Stage.Raise);
+            if (bath != null)
+            {
+                bath.Leave();
+                Enter(Stage.Climb);
+            }
+            else if (hasEdge) Enter(Stage.Raise);
             else if (IsSitting) StandUp();
             else Enter(Stage.Free);
         }

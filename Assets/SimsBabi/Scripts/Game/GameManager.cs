@@ -326,6 +326,7 @@ namespace SimsBabi.Game
             cameraRig.LookAt(middle, MenuYaw + turn, MenuPitch, MenuDistance);
             stage.Lights.Tick(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             steps.Clean();
+            Footing.Current = stage.Street.Footing;
             stage.Crowd.Tick(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), MenuHour, null, middle, steps);
         }
 
@@ -864,6 +865,7 @@ namespace SimsBabi.Game
             }
             stage.Houses.Tick(client);
             steps.Clean();
+            Footing.Current = stage.Street.Footing;
             stage.Crowd.Tick(client.Now, clock.HourOfDay, streetHud.Strollers.Talking, cameraRig.Target, steps);
             stage.Strollers.Tick(streetHud.Strollers.Talking, cameraRig.Target, steps);
             streetHud.Tick(clock);

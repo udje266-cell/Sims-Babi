@@ -52,6 +52,9 @@ namespace SimsBabi.Game
         Transform ParentAt(float x, float y) => levels.Length > 1 ? levels[map.LevelOf(y)].transform : regions[RegionAt(x, y)];
 
         public string CommuneId => map.CommuneId;
+
+        /// <summary>La hauteur du sol sous les pieds.</summary>
+        public Footing Footing { get; private set; }
         public bool Shows(StreetMap street) => map == street;
 
         public void Initialize(StreetMap street, Shapes sharedShapes)
@@ -64,6 +67,8 @@ namespace SimsBabi.Game
         {
             map = street;
             shapes = sharedShapes;
+            Footing = new Footing(map);
+            foreach (StreetProp prop in map.Props) Footing.Add(prop);
             levels = new GameObject[map.Levels];
             grounds = new MeshBuilder[map.Levels];
             for (int i = 0; i < levels.Length; i++)
@@ -184,6 +189,7 @@ namespace SimsBabi.Game
                     if (height <= 0f) continue;
                     height += layer;
                     builder.Floor(MaterialOf(zone.Ground), zone.MinX, zone.MinY, zone.MaxX, zone.MaxY, height, 0.25f);
+                    Footing.Raise(zone.MinX, zone.MinY, zone.MaxX, zone.MaxY, height);
                     continue;
                 }
                 height += layer;
@@ -196,6 +202,8 @@ namespace SimsBabi.Game
                 Vector2 Uv(Vector3 p) => new Vector2(p.x, p.z) * tiles;
                 Material material = MaterialOf(zone.Ground);
                 var center = new Vector3(x, height, y);
+                var middle = new Vector2(x, y);
+                Footing.RaiseRound(middle, 0f, radius, height);
                 for (int i = 0; i < sides; i += 2)
                 {
                     Vector3 a = On(radius, i, height), b = On(radius, i + 1, height), c = On(radius, i + 2, height);
@@ -210,6 +218,12 @@ namespace SimsBabi.Game
                     const float wide = 0.3f, tall = 0.12f;
                     float low = within == Ground.Tarmac ? radius : radius - wide, high = low + wide;
                     Material curb = MaterialOf(Ground.Paving);
+                    float first = i * 360f / sides, last = (i + 1) * 360f / sides;
+                    Footing.RaiseRound(middle, low - 0.1f, high + 0.1f, height + tall, at =>
+                    {
+                        float angle = Mathf.Repeat(Mathf.Atan2(at.x - x, at.y - y) * Mathf.Rad2Deg, 360f);
+                        return angle >= first - 2f && angle <= last + 2f;
+                    });
                     Vector3 a = On(low, i, height + tall), b = On(high, i, height + tall), c = On(high, i + 1, height + tall), d = On(low, i + 1, height + tall);
                     builder.Face(curb, a, b, c, d, Uv(a), Uv(b), Uv(c), Uv(d));
                     Vector3 down = Vector3.down * (tall + layer);
@@ -323,6 +337,13 @@ namespace SimsBabi.Game
                     alongY ? new Vector3(width, top - bottom, length) : new Vector3(length, top - bottom, width));
             }
 
+            void Curb(float offset, float width, float top)
+            {
+                float low = at + offset - width / 2f, high = low + width;
+                if (alongY) Footing.Raise(low, from, high, to, top);
+                else Footing.Raise(from, low, to, high, top);
+            }
+
             if (before == Ground.Atrium || after == Ground.Atrium)
             {
                 // La tranche du plancher, puis une vitre et sa main courante, sauf là où l'escalator arrive.
@@ -353,12 +374,18 @@ namespace SimsBabi.Game
                     Strip(shapes.GetMaterial(new Color(0.97f, 0.99f, 1f), "crepi"), -side * 0.7f, 1.4f, WaterLevel - 0.1f, -0.2f);
                     Strip(shapes.GetMaterial(new Color(0.8f, 0.93f, 0.95f), "crepi"), -side * 3.6f, 0.7f, WaterLevel - 0.1f, WaterLevel + 0.12f);
                 }
-                else Strip(MaterialOf(land == Ground.Wood ? Ground.Wood : Ground.Paving), side * 0.2f, 0.4f, WaterLevel - 0.1f, land == Ground.Wood ? 0.02f : 0.12f);
+                else
+                {
+                    float quay = land == Ground.Wood ? 0.02f : 0.12f;
+                    Strip(MaterialOf(land == Ground.Wood ? Ground.Wood : Ground.Paving), side * 0.2f, 0.4f, WaterLevel - 0.1f, quay);
+                    Curb(side * 0.2f, 0.4f, quay);
+                }
             }
             else if (before == Ground.Tarmac || after == Ground.Tarmac)
             {
                 float side = before == Ground.Tarmac ? 1f : -1f;
                 Strip(shapes.IsPremium ? shapes.GetGround(new Color(0.71f, 0.69f, 0.65f), null, "bitume") : MaterialOf(Ground.Paving), side * 0.15f, 0.3f, 0f, hasRounds ? 0.2f : 0.1f);
+                Curb(side * 0.15f, 0.3f, hasRounds ? 0.2f : 0.1f);
                 // Le caniveau, au pied de la bordure.
                 if (shapes.IsPremium) Strip(shapes.GetGround(new Color(0.4f, 0.4f, 0.41f), null, "bitume"), side * -0.12f, 0.24f, 0f, 0.006f);
             }
@@ -555,7 +582,8 @@ namespace SimsBabi.Game
             int seed = Citizens.SeedAt(map.CommuneId, prop);
             var person = new GameObject(prop.Model);
             person.transform.SetParent(ParentAt(prop.X, prop.Y), false);
-            person.transform.localPosition = new Vector3(prop.X, 0f, prop.Y);
+            // Assis, il suit sa chaise, posée au niveau zéro.
+            person.transform.localPosition = new Vector3(prop.X, prop.Model.StartsWith("assis") ? 0f : Footing.HeightAt(prop.X, prop.Y), prop.Y);
             // Les personnages regardent vers +Z, les objets vers -Z.
             person.transform.localRotation = Quaternion.Euler(0f, prop.Yaw + 180f, 0f);
             PlayerLook look = Look.ForPasser(seed, StreetModels.IsWoman(prop.Model));

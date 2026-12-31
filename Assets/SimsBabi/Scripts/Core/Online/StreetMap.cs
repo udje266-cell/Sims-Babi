@@ -476,18 +476,51 @@ namespace SimsBabi.Core.Online
             // Une voiture arrêtée sur nous ne nous retient pas.
             if (closed != null && closed.Contains(CellOf(from))) closed = null;
             Predicate<MapPoint> isOpen = OpenBut(closed);
+            List<Touch> touches = TouchesAt(from, isOpen);
             foreach (float aside in new[] { 0f, 25f, -25f, 50f, -50f, 72f, -72f })
             {
                 MapPoint way = CarState.Direction(heading + aside);
                 float wanted = meters * (float)Math.Cos(aside * Math.PI / 180.0), reach = 0f;
                 for (float next = step; next <= wanted + 0.001f; next += step)
                 {
-                    if (!HasRoom(isOpen, new MapPoint(from.X + way.X * reach, from.Y + way.Y * reach), new MapPoint(from.X + way.X * next, from.Y + way.Y * next))) break;
+                    if (!HasRoom(isOpen, new MapPoint(from.X + way.X * reach, from.Y + way.Y * reach), new MapPoint(from.X + way.X * next, from.Y + way.Y * next), touches)) break;
                     reach = next;
                 }
                 if (reach >= step * 2f) return new MapPoint(from.X + way.X * reach, from.Y + way.Y * reach);
             }
             return null;
+        }
+
+        /// <summary>Une case fermée que l'épaule touche déjà au départ, et à quelle distance elle est.</summary>
+        struct Touch
+        {
+            public Cell Cell;
+            public float Meters;
+        }
+
+        /// <summary>
+        /// En descendant de voiture ou en quittant une table, on peut avoir une épaule dans un mur : ce mur-là ne doit pas retenir le joueur,
+        /// tant qu'il ne s'en approche pas davantage. Sans cela, il reste coincé sur place.
+        /// </summary>
+        static List<Touch> TouchesAt(MapPoint from, Predicate<MapPoint> isOpen)
+        {
+            var touches = new List<Touch>();
+            for (int x = (int)Math.Floor(from.X - Shoulder); x <= (int)Math.Floor(from.X + Shoulder); x++)
+                for (int y = (int)Math.Floor(from.Y - Shoulder); y <= (int)Math.Floor(from.Y + Shoulder); y++)
+                {
+                    var cell = new Cell(x, y);
+                    if (!isOpen(CenterOf(cell))) touches.Add(new Touch { Cell = cell, Meters = Gap(from, cell) });
+                }
+            return touches;
+        }
+
+        static float Gap(MapPoint p, Cell cell) => Distance(p, new MapPoint(Math.Max(cell.X, Math.Min(cell.X + 1f, p.X)), Math.Max(cell.Y, Math.Min(cell.Y + 1f, p.Y))));
+
+        /// <summary>L'endroit libre le plus proche d'où l'on peut encore aller partout.</summary>
+        public MapPoint WayOut(MapPoint place)
+        {
+            MapPoint near = FreeNear(place);
+            return IsFree(near) && FindPath(near, Spawn) != null ? near : Spawn;
         }
 
         /// <summary>Vrai si aucun mur ne sépare ces deux points. Les épaules ne comptent pas : au ras d'un coin, un centimètre d'écart ne doit pas renvoyer le joueur en arrière.</summary>
@@ -527,7 +560,9 @@ namespace SimsBabi.Core.Online
         }
 
         /// <summary>Vrai si l'on passe tout droit, épaules comprises.</summary>
-        internal static bool HasRoom(Predicate<MapPoint> isOpen, MapPoint a, MapPoint b)
+        internal static bool HasRoom(Predicate<MapPoint> isOpen, MapPoint a, MapPoint b) => HasRoom(isOpen, a, b, null);
+
+        static bool HasRoom(Predicate<MapPoint> isOpen, MapPoint a, MapPoint b, List<Touch> touches)
         {
             float length = Distance(a, b);
             if (length < 0.001f) return isOpen(b);
@@ -536,7 +571,18 @@ namespace SimsBabi.Core.Online
             for (int i = 1; i <= steps; i++)
             {
                 float t = i / (float)steps, x = a.X + (b.X - a.X) * t, y = a.Y + (b.Y - a.Y) * t;
-                if (!isOpen(new MapPoint(x, y)) || !isOpen(new MapPoint(x + sideX, y + sideY)) || !isOpen(new MapPoint(x - sideX, y - sideY))) return false;
+                var middle = new MapPoint(x, y);
+                if (!isOpen(middle) || !HasShoulder(new MapPoint(x + sideX, y + sideY)) || !HasShoulder(new MapPoint(x - sideX, y - sideY))) return false;
+
+                bool HasShoulder(MapPoint shoulder)
+                {
+                    if (isOpen(shoulder)) return true;
+                    if (touches == null) return false;
+                    Cell cell = CellOf(shoulder);
+                    foreach (Touch touch in touches)
+                        if (touch.Cell.Equals(cell)) return Gap(middle, cell) >= touch.Meters - 0.005f;
+                    return false;
+                }
             }
             return true;
         }

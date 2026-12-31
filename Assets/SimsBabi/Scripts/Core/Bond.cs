@@ -298,7 +298,6 @@ namespace SimsBabi.Core
             if (WhyCannotSay(bond, topic) != null) return;
             Pay(topic);
             bond.Note(topic, Today);
-            string name = bond.Neighbour.Name;
             int fit = topic.FitFor(bond.Neighbour), likeness = LikenessOf(bond.Neighbour);
             if (world.Random.NextDouble() < ChanceOf(bond, topic, fit, likeness))
             {
@@ -318,7 +317,7 @@ namespace SimsBabi.Core
                 world.Feelings.Feel(topic.Joy);
                 if (topic.Deed.Length > 0) world.Report(topic.Deed);
                 if (topic.Id == Topic.News) TellNews(bond);
-                else world.Notify($"{name} {topic.Good} {Signed(points)}");
+                else world.Notify($"{Answer(bond, topic, 1)} {Signed(points)}");
             }
             else if (fit < 0 || topic.IsHarsh)
             {
@@ -327,15 +326,25 @@ namespace SimsBabi.Core
                 if (!topic.IsMeeting) bond.Remember(topic, false);
                 if (topic.IsHarsh) bond.Upset(Today + UpsetDays);
                 world.Feelings.Fail(topic.IsHarsh ? "dispute" : "gene");
-                world.Notify($"{name} {topic.Bad} {Signed(points)}");
+                world.Notify($"{Answer(bond, topic, -1)} {Signed(points)}");
                 if (topic.IsHarsh && !bond.Neighbour.IsCitizen) world.Inspire(Wish.ReconcileWith(bond.Neighbour));
             }
             else
             {
                 bond.Grow(FlatPoints);
-                world.Notify($"{name} {topic.Flat} {Signed(FlatPoints)}");
+                world.Notify($"{Answer(bond, topic, 0)} {Signed(FlatPoints)}");
             }
             Version++;
+        }
+
+        /// <summary>Il répond avec ses mots. La phrase dépend de la personne, du jour et de ce qu'ils se sont déjà dit.</summary>
+        string Answer(Bond bond, Topic topic, int mood)
+        {
+            int turn = Today + bond.Neighbour.Id.Length * 3 + bond.Neighbour.Name[0] + (int)Math.Abs(bond.Friendship);
+            string said = Replies.Of(topic, mood, turn), name = bond.Neighbour.Name;
+            if (said.Length == 0) return $"{name} {(mood > 0 ? topic.Good : mood < 0 ? topic.Bad : topic.Flat)}";
+            string end = topic.Id == Topic.Friends && mood > 0 ? " Vous êtes amis : sa porte t'est ouverte." : "";
+            return $"{name} : « {said} »{end}";
         }
 
         static string Signed(float points) => $"Amitié {(points < 0f ? "-" : "+")}{Math.Round(Math.Abs(points)):0}.";

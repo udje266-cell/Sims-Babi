@@ -51,6 +51,7 @@ namespace SimsBabi.Game
                     if (wasShown && ((figure.Body.transform.localPosition - center).magnitude > Sudden && neighbour != talking)) figure.Body.SetActive(false);
                     continue;
                 }
+                place.y = Footing.At(place.x, place.z);
                 float distance = (place - center).magnitude;
                 bool isShown = distance < Reach && (wasShown || isFirst || distance > Sudden);
                 if (!isShown)

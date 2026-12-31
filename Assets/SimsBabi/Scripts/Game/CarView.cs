@@ -270,7 +270,7 @@ namespace SimsBabi.Game
         public void Tick(long now, bool isDark, Roads roads, bool isInside, Vector3 ear)
         {
             State = Car.At(now);
-            transform.localPosition = new Vector3(State.X, 0f, State.Y);
+            transform.localPosition = new Vector3(State.X, Footing.Step(transform.localPosition.y, State.X, State.Y), State.Y);
             transform.localRotation = Quaternion.Euler(0f, State.Heading, 0f);
 
             float seconds = Mathf.Max(Time.deltaTime, 0.001f), ease = 1f - Mathf.Exp(-Softness * seconds);

@@ -292,6 +292,7 @@ namespace SimsBabi.Game
             carried?.Show(isShown && !isLying && Player.Body == BodyState.Standing ? Player.Carry : 0);
             bool walking = Player.Walk.At(now, out MapPoint position, out MapPoint direction);
             var goal = new Vector3(position.X, 0f, position.Y);
+            float ground = Footing.Step(transform.localPosition.y, position.X, position.Y);
             bool isSeated = !walking && Player.Seat != RemotePlayer.NoSeat;
             if (isSeated)
             {
@@ -324,7 +325,10 @@ namespace SimsBabi.Game
             if (isJoined) direction = toward;
             // Une correction du serveur se fait en glissant ; un vrai saut (changement d'instance) est immédiat.
             float gap = (goal - transform.localPosition).magnitude;
-            transform.localPosition = gap > 4f ? goal : Vector3.Lerp(transform.localPosition, goal, 1f - Mathf.Exp(-15f * Time.deltaTime));
+            Vector3 next = gap > 4f ? goal : Vector3.Lerp(transform.localPosition, goal, 1f - Mathf.Exp(-15f * Time.deltaTime));
+            // Il monte sur la bordure ou la dalle qu'il a sous les pieds.
+            if (!isSeated) next.y = gap > 4f ? Footing.At(goal.x, goal.z) : ground;
+            transform.localPosition = next;
             if (direction.X != 0f || direction.Y != 0f)
                 transform.localRotation = Quaternion.Slerp(transform.localRotation,
                     Quaternion.LookRotation(new Vector3(direction.X, 0f, direction.Y)), 1f - Mathf.Exp(-10f * Time.deltaTime));

@@ -676,6 +676,7 @@ namespace UnityEngine
     public class Light : Behaviour { public float intensity, range, spotAngle; public Color color; public LightShadows shadows; public LightType type; }
     public class AudioClip : Object
     {
+        public float length => 1f;
         public static AudioClip Create(string name, int samples, int channels, int frequency, bool stream) => new() { name = name };
         public bool SetData(float[] data, int offset) => true;
     }
@@ -922,7 +923,7 @@ namespace UnityEngine.EventSystems
     public interface IPointerDownHandler { void OnPointerDown(PointerEventData eventData); }
     public interface IPointerUpHandler { void OnPointerUp(PointerEventData eventData); }
     public interface IDragHandler { void OnDrag(PointerEventData eventData); }
-    public class PointerEventData { public Camera pressEventCamera; public Vector2 position, pressPosition; public PointerEventData(EventSystem system) { } }
+    public class PointerEventData { public Camera pressEventCamera; public int pointerId; public Vector2 position, pressPosition; public PointerEventData(EventSystem system) { } }
     public struct RaycastResult { public GameObject gameObject; }
 }
 

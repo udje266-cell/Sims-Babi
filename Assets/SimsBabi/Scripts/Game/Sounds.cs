@@ -51,8 +51,11 @@ namespace SimsBabi.Game
         readonly Dictionary<string, Layer> layers = new Dictionary<string, Layer>();
         readonly Dictionary<string, float> heard = new Dictionary<string, float>();
         AudioSource song, once, voice;
-        float nextSyllable;
-        int syllables;
+        float nextPhrase;
+        int lastPhrase;
+
+        /// <summary>Trois voix par sexe, six phrases chacune.</summary>
+        const int Voices = 3, Phrases = 6;
         string track = "", list = "";
         int rank;
         float loud, nextSong, nextLook, water, walked;
@@ -84,19 +87,25 @@ namespace SimsBabi.Game
             current.heard[clip] = Mathf.Max(before, volume);
         }
 
-        /// <summary>Une voix sans mots, à redemander à chaque image tant qu'il parle : quelques syllabes, puis il reprend son souffle.</summary>
+        /// <summary>Une vraie voix, sans mots que l'on reconnaisse (Outils/voix.py), à redemander à chaque image tant qu'il parle : une phrase, puis il reprend son souffle.</summary>
         public static void Murmur(PlayerLook look, float volume)
         {
-            if (current == null || Effects <= 0f || Time.unscaledTime < current.nextSyllable) return;
+            if (current == null || Effects <= 0f || Time.unscaledTime < current.nextPhrase) return;
             bool isWoman = look.Sex % 2 == 0;
             // Chacun a sa voix, toujours la même : le timbre, puis la hauteur.
             int seed = look.Skin * 7 + look.Hair * 13 + look.Shape[0] + look.Height;
-            string kind = isWoman ? seed % 2 == 0 ? "f" : "fc" : seed % 2 == 0 ? "h" : "hg";
-            current.voice.pitch = 0.92f + seed % 9 * 0.02f + Random.Range(-0.07f, 0.09f);
-            current.voice.PlayOneShot(CarSound.Clip("voix_" + kind + "_" + Random.Range(1, 5)), 0.55f * volume);
-            bool isBreathing = --current.syllables <= 0;
-            if (isBreathing) current.syllables = Random.Range(3, 9);
-            current.nextSyllable = Time.unscaledTime + (isBreathing ? Random.Range(0.35f, 0.7f) : Random.Range(0.12f, 0.2f));
+            string kind = (isWoman ? "f" : "h") + (1 + seed % Voices);
+            // À peine plus grave ou plus aiguë : trop changée, une vraie voix sonne faux.
+            float pitch = 0.96f + seed / Voices % 5 * 0.02f;
+            // Jamais deux fois la même phrase de suite.
+            int phrase = 1 + (current.lastPhrase + Random.Range(0, Phrases - 1)) % Phrases;
+            current.lastPhrase = phrase;
+            AudioClip clip = CarSound.Clip($"parle_{kind}_{phrase}");
+            if (clip == null) return;
+            current.voice.pitch = pitch;
+            current.voice.PlayOneShot(clip, 0.8f * volume);
+            // Il reprend son souffle entre deux phrases, plus ou moins longtemps.
+            current.nextPhrase = Time.unscaledTime + clip.length / pitch + Random.Range(0.25f, 0.9f);
         }
 
         /// <summary>Un bruit court, partout à la même force : bouton, message, argent.</summary>
