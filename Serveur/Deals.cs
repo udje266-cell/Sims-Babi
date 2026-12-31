@@ -30,6 +30,15 @@ namespace SimsBabi.Server
         internal bool IsServed => Available >= EnoughMilliseconds;
         internal long CountedFrom;
 
+        /// <summary>Contrat d'avocat : celui qui l'a écrit, qui a déjà signé, puis honoraires encore à verser.</summary>
+        public string LawyerId { get; set; } = "";
+        public bool FromSigned { get; set; }
+        public bool ToSigned { get; set; }
+        public bool IsFeeDue { get; set; }
+
+        /// <summary>Proposé, et pas encore signé par ce joueur. Sans avocat, celui qui propose a signé d'avance.</summary>
+        internal bool Needs(string id) => Terms.State == DealState.Proposed && (id == Terms.ToId ? !ToSigned : id == Terms.FromId && Terms.IsDrafted && !FromSigned);
+
         internal Account Payer;
         internal double DueAt => (Terms.NextDay - 1) * GameClock.MinutesPerDay + Minute;
         internal bool Has(string id) => Terms.FromId == id || Terms.ToId == id;
@@ -49,6 +58,7 @@ namespace SimsBabi.Server
             switch (action.Kind)
             {
                 case ActionKind.ProposeDeal: ProposeDeal(player, Terms.Decode(action.Text)); return true;
+                case ActionKind.DraftDeal: DraftDeal(player, action.Text, action.Value); return true;
                 case ActionKind.AnswerDeal: AnswerDeal(player, action.Text, action.Value == 1); return true;
                 case ActionKind.EndDeal: EndDeal(player, action.Text); return true;
                 default: return false;
@@ -95,21 +105,8 @@ namespace SimsBabi.Server
             if (terms.Kind == DealKind.Work && !MaySay(player, terms.Task) || !(Facing(player, terms.ToId) is { } other)) return;
             Account me = player.Account, signer = other.Account;
             string typed = terms.Task;
-            // Ce qui ne regarde pas ce genre de contrat est effacé : l'autre ne lit que ce qu'il signe.
-            terms.Task = terms.Kind == DealKind.Work ? Tidy(typed, Terms.MaxTaskLength) : "";
-            if (terms.Kind != DealKind.Loan) terms.Interest = 0;
-            terms.FromId = me.Id;
-            terms.FromName = me.Name;
-            terms.ToName = signer.Name;
-            terms.CarId = terms.Kind == DealKind.CarRent ? me.World.Garage.Car?.Id ?? "" : "";
-
-            problem = terms.Kind == DealKind.Work && !terms.Task.Any(char.IsLetterOrDigit) ? "Écris d'abord la tâche à faire"
-                : DealsOf(me.Id).Count(deal => deal.Terms.State == DealState.Proposed && deal.Has(signer.Id)) > 0 ? $"Une proposition attend déjà entre {signer.Name} et toi"
-                : DealsOf(me.Id).Count >= Terms.MaxDeals ? $"Tu as déjà {Terms.MaxDeals} contrats"
-                : DealsOf(signer.Id).Count >= Terms.MaxDeals ? $"{signer.Name} a déjà trop de contrats"
-                : WhyCannotOffer(terms, me, me.World)
-                ?? (!IsWaveOpen(signer) ? $"{signer.Name} n'a pas de compte La Vague"
-                : terms.Kind == DealKind.CarRent && !signer.World.Garage.HasLicence ? $"{signer.Name} n'a pas le permis" : null);
+            Fill(terms, me, signer);
+            problem = WhyCannotPropose(terms, me, signer);
             // Celui-ci finit déjà par un point.
             string pause = problem == null ? WhyCannotInsist(me, signer) : null;
             if (problem == null && pause == null && !IsUnder(paperAsks, me.Id, PaperAsksPerWindow)) problem = "Beaucoup de papiers d'un coup. Attends une minute";
@@ -119,17 +116,45 @@ namespace SimsBabi.Server
                 return;
             }
 
-            terms.Id = Guid.NewGuid().ToString("N");
-            terms.State = DealState.Proposed;
-            Account payer = terms.PayerId == me.Id ? me : signer;
-            var deal = new SignedDeal { Terms = terms, ProposedAt = utcNow(), CarId = terms.Kind == DealKind.CarRent ? me.World.Garage.Car.Id : "" };
-            payer.Deals.Add(deal);
-            Track(deal, payer);
-            Save(payer);
+            Put(terms, me, signer, "");
             if (terms.Task.Length > 0) RememberText(other, me, "contrat", Cut(typed, Terms.MaxTaskLength));
             player.Notify($"Contrat proposé à {signer.Name}. Il a {Terms.ProposalMinutes} minutes pour signer.");
             other.Notify($"{me.Name} te propose {Describe(terms)}.");
             SendPapers(me.Id, signer.Id);
+        }
+
+        /// <summary>Complète des termes venus d'un téléphone avec ce que le serveur sait.</summary>
+        void Fill(Terms terms, Account from, Account to)
+        {
+            // Ce qui ne regarde pas ce genre de contrat est effacé : l'autre ne lit que ce qu'il signe.
+            terms.Task = terms.Kind == DealKind.Work ? Tidy(terms.Task, Terms.MaxTaskLength) : "";
+            if (terms.Kind != DealKind.Loan) terms.Interest = 0;
+            terms.FromId = from.Id;
+            terms.FromName = from.Name;
+            terms.ToName = to.Name;
+            terms.CarId = terms.Kind == DealKind.CarRent ? from.World.Garage.Car?.Id ?? "" : "";
+        }
+
+        /// <summary>Ce qui empêche ce contrat d'attendre une signature, dit à celui qui propose, ou null.</summary>
+        string WhyCannotPropose(Terms terms, Account me, Account signer) =>
+            terms.Kind == DealKind.Work && !terms.Task.Any(char.IsLetterOrDigit) ? "Écris d'abord la tâche à faire"
+            : DealsOf(me.Id).Count(deal => deal.Terms.State == DealState.Proposed && deal.Has(signer.Id)) > 0 ? $"Une proposition attend déjà entre {signer.Name} et toi"
+            : DealsOf(me.Id).Count >= Terms.MaxDeals ? $"Tu as déjà {Terms.MaxDeals} contrats"
+            : DealsOf(signer.Id).Count >= Terms.MaxDeals ? $"{signer.Name} a déjà trop de contrats"
+            : WhyCannotOffer(terms, me, me.World)
+            ?? (!IsWaveOpen(signer) ? $"{signer.Name} n'a pas de compte La Vague"
+            : terms.Kind == DealKind.CarRent && !signer.World.Garage.HasLicence ? $"{signer.Name} n'a pas le permis" : null);
+
+        /// <summary>Range la proposition chez celui qui paiera les échéances.</summary>
+        void Put(Terms terms, Account from, Account to, string lawyerId)
+        {
+            terms.Id = Guid.NewGuid().ToString("N");
+            terms.State = DealState.Proposed;
+            Account payer = terms.PayerId == from.Id ? from : to;
+            var deal = new SignedDeal { Terms = terms, ProposedAt = utcNow(), CarId = terms.CarId, LawyerId = lawyerId };
+            payer.Deals.Add(deal);
+            Track(deal, payer);
+            Save(payer);
         }
 
         /// <summary>Ce qui empêche celui qui propose de tenir ces termes, dit à lui, ou null.</summary>
@@ -137,6 +162,7 @@ namespace SimsBabi.Server
         {
             if (terms.Kind != DealKind.Work && !from.Friends.Contains(terms.ToId)) return "Seulement entre amis";
             if (!world.Wave.IsOpen) return "Il te faut un compte La Vague";
+            if (terms.IsDrafted && WhyCannotPayFee(terms, world.Wave) is { } problem) return problem;
             if (terms.Kind != DealKind.CarRent) return world.Phone.IsSmart ? world.Wave.WhyCannotSend(terms.Amount) : NeedsSmart;
             Garage garage = world.Garage;
             if (garage.Car == null || garage.IsRented || garage.Car.IsWork) return "Il te faut une voiture personnelle, achetée";
@@ -159,13 +185,18 @@ namespace SimsBabi.Server
         {
             Account me = player.Account;
             SignedDeal deal = deals.GetValueOrDefault(id);
-            if (deal == null || deal.Terms.State != DealState.Proposed || deal.Terms.ToId != me.Id || IsStale(deal))
+            if (deal == null || !deal.Needs(me.Id) || IsStale(deal))
             {
                 player.Notify("Cette proposition n'attend plus.");
                 SendPapers(player);
                 return;
             }
             Terms terms = deal.Terms;
+            if (terms.IsDrafted)
+            {
+                SignDrafted(player, deal, isYes);
+                return;
+            }
             Account from = store.Find(terms.FromId);
             if (from == null) return;
             if (!isYes)
@@ -176,7 +207,7 @@ namespace SimsBabi.Server
                 return;
             }
             string problem = WhyCannotSign(terms, me);
-            if (problem == null && With(from, world => WhyCannotOffer(terms, from, world) ?? (terms.Kind == DealKind.CarRent && world.Garage.Car.Id != deal.CarId ? "Ta voiture a changé" : null)) is { } obstacle)
+            if (problem == null && With(from, world => WhyCannotKeep(deal, from, world)) is { } obstacle)
             {
                 // La raison peut parler de son solde : elle ne se dit qu'à lui.
                 Tell(from, $"{me.Name} voulait signer. {obstacle}.");
@@ -188,6 +219,21 @@ namespace SimsBabi.Server
                 return;
             }
 
+            if (!Conclude(deal, from, me)) return;
+            ShowMoney(from.Id);
+            player.Notify("Contrat signé.");
+            Tell(from, $"{me.Name} a signé ton contrat.");
+            SendPapers(from.Id, me.Id);
+        }
+
+        /// <summary>Comme WhyCannotOffer, mais la voiture louée doit être celle du contrat.</summary>
+        string WhyCannotKeep(SignedDeal deal, Account from, World world) =>
+            WhyCannotOffer(deal.Terms, from, world) ?? (deal.Terms.Kind == DealKind.CarRent && world.Garage.Car.Id != deal.CarId ? "Ta voiture a changé" : null);
+
+        /// <summary>Tout le monde a signé et tout est vérifié : le contrat commence. Faux si l'argent n'a pas pu partir.</summary>
+        bool Conclude(SignedDeal deal, Account from, Account to)
+        {
+            Terms terms = deal.Terms;
             switch (terms.Kind)
             {
                 case DealKind.Work:
@@ -196,21 +242,17 @@ namespace SimsBabi.Server
                     break;
                 case DealKind.Loan:
                     // Le prêteur d'abord ; le contrat commence dans la même écriture que l'arrivée de la somme.
-                    problem = Transfer(from, me, terms.Amount, $"Prêt à {me.Name}", $"Prêt de {from.Name}", () => from.Owed[^1].DealId = terms.Id);
-                    if (problem != null) return;
-                    WarnRepeats(from, me);
+                    if (Transfer(from, to, terms.Amount, $"Prêt à {to.Name}", $"Prêt de {from.Name}", () => from.Owed[^1].DealId = terms.Id) != null) return false;
+                    WarnRepeats(from, to);
                     break;
                 default:
                     Start(deal, 0);
-                    if (HoldDay(deal) != null) return;
-                    WarnRepeats(me, from);
+                    if (HoldDay(deal) != null) return false;
+                    WarnRepeats(to, from);
                     ShowRentedCar(from.Id);
                     break;
             }
-            ShowMoney(from.Id);
-            player.Notify("Contrat signé.");
-            Tell(from, $"{me.Name} a signé ton contrat.");
-            SendPapers(from.Id, me.Id);
+            return true;
         }
 
         bool IsStale(SignedDeal deal) => deal.Terms.State == DealState.Proposed && utcNow() >= deal.ProposedAt.AddMinutes(Terms.ProposalMinutes);
@@ -218,6 +260,8 @@ namespace SimsBabi.Server
         void Start(SignedDeal deal, int days)
         {
             deal.Terms.State = DealState.Running;
+            // Écrits avec le contrat : une panne juste après ne les oublie pas.
+            deal.IsFeeDue = deal.Terms.IsDrafted;
             deal.Terms.NextDay = Today + days;
             deal.Minute = SharedTime.At(utcNow()) % GameClock.MinutesPerDay;
         }
@@ -250,6 +294,12 @@ namespace SimsBabi.Server
             Terms terms = deal.Terms;
             if (terms.State == DealState.Proposed)
             {
+                // Tant que les deux n'ont pas signé, chacun peut encore dire non, même après avoir signé.
+                if (terms.IsDrafted)
+                {
+                    SignDrafted(player, deal, false);
+                    return;
+                }
                 if (terms.ToId == me.Id)
                 {
                     AnswerDeal(player, id, false);
@@ -412,6 +462,7 @@ namespace SimsBabi.Server
                     if (IsStale(deal)) Drop(deal);
                     continue;
                 }
+                if (deal.IsFeeDue) PayFee(deal);
                 if (terms.Kind == DealKind.CarRent && players.GetValueOrDefault(terms.FromId)?.Account is { } owner && (owner.World.Garage.Car?.Id != deal.CarId || owner.World.Garage.IsRented))
                 {
                     LoseRentedCar(owner);

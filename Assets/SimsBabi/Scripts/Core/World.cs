@@ -991,6 +991,14 @@ namespace SimsBabi.Core
             return true;
         }
 
+        /// <summary>Mange un plat acheté dans l'entreprise d'un joueur. Déjà payé.</summary>
+        internal void EatAt(Online.CompanyItem item)
+        {
+            Player.Needs[NeedType.Hunger] += item.Hunger;
+            Report("maquis");
+            Quarter.Cross(Spot.Maquis);
+        }
+
         /// <summary>Le temps passé à la même table que quelqu'un.</summary>
         public void ShareTable(float minutes)
         {

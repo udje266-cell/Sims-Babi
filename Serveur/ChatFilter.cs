@@ -50,7 +50,7 @@ namespace SimsBabi.Server
         static string Simplify(string word)
         {
             var result = new StringBuilder();
-            foreach (char raw in word.ToLowerInvariant().Normalize(NormalizationForm.FormD))
+            foreach (char raw in Accents.Drop(word.ToLowerInvariant()))
             {
                 char c = raw switch { '0' => 'o', '1' => 'i', '3' => 'e', '4' => 'a', '5' => 's', '7' => 't', '@' => 'a', '$' => 's', _ => raw };
                 if (c < 'a' || c > 'z') continue;

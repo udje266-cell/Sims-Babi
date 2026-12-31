@@ -269,7 +269,7 @@ namespace SimsBabi.Server
 
         /// <summary>Menotté, on parle, on montre ses papiers, on bloque et on signale, mais on ne va nulle part.</summary>
         static bool IsAllowedInCuffs(ClientAction action) => action.Kind == ActionKind.ShowPaper || action.Kind == ActionKind.AnswerAsked
-            || action.Value == 0 && (action.Kind == ActionKind.AnswerBill || action.Kind == ActionKind.AnswerDeal)
+            || action.Value == 0 && (action.Kind == ActionKind.AnswerBill || action.Kind == ActionKind.AnswerDeal || action.Kind == ActionKind.AnswerCompany)
             || IsAllowedInPrison(action.Kind) && action.Kind != ActionKind.CallHelp && action.Kind != ActionKind.CancelHelp && action.Kind != ActionKind.Sit && action.Kind != ActionKind.StandUp && action.Kind != ActionKind.AnswerInvite && action.Kind != ActionKind.AnswerMeetup;
 
         void StartEscort(Player player, string id)

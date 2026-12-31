@@ -541,7 +541,12 @@ namespace SimsBabi.Server
                     SendAll(street, EmptyPlot(taken));
                 }
                 foreach (StreetShop shop in shops)
-                    if (shop.Owner.Account.World?.Businesses.Find(shop.KindId) is { } business) PlaceShop(shop.Owner, business, street);
+                    if (shop.Firm != null)
+                    {
+                        shop.Firm.Streets.Remove(street);
+                        PlaceFirm(shop.Firm, street);
+                    }
+                    else if (shop.Owner.Account.World?.Businesses.Find(shop.KindId) is { } business) PlaceShop(shop.Owner, business, street);
                 foreach (Player owner in houses)
                 {
                     TakePlot(owner, street, district.Commune);

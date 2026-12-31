@@ -99,7 +99,7 @@ namespace SimsBabi.Server
         public static string[] WordsOf(string name)
         {
             var text = new StringBuilder();
-            foreach (char c in name.Normalize(NormalizationForm.FormD))
+            foreach (char c in Accents.Drop(name))
             {
                 if (char.IsLetterOrDigit(c)) text.Append(char.ToLowerInvariant(c));
                 else if (c == '-' || char.IsWhiteSpace(c)) text.Append(' ');

@@ -103,13 +103,19 @@ namespace SimsBabi.Server
         /// <summary>L'autre joueur s'il est à portée de main dans la même rue, ou dans la même maison ; sinon null, après avoir dit pourquoi.</summary>
         Player Facing(Player player, string id)
         {
-            bool isHome = player.Instance == null;
-            Player other = (isHome ? Housemates(player) : player.Instance.Players).Find(someone => someone.Account.Id == id);
-            string problem = other == null || other == player || !CanSee(player, other) ? isHome ? "Cette personne n'est pas dans la maison." : "Il faut être côte à côte, dans la même rue ou la même maison."
-                : !isHome && StreetMap.Distance(PlaceOf(player.Walk), PlaceOf(other.Walk)) > Protocol.HandMeters ? "Approche-toi d'abord." : null;
+            string problem = WhyNotFacing(player, id, out Player other);
             if (problem == null) return other;
             player.Notify(problem);
             return null;
+        }
+
+        /// <summary>Même question, sans rien dire à personne : null s'ils sont face à face.</summary>
+        string WhyNotFacing(Player player, string id, out Player other)
+        {
+            bool isHome = player.Instance == null;
+            other = (isHome ? Housemates(player) : player.Instance.Players).Find(someone => someone.Account.Id == id);
+            return other == null || other == player || !CanSee(player, other) ? isHome ? "Cette personne n'est pas dans la maison." : "Il faut être côte à côte, dans la même rue ou la même maison."
+                : !isHome && StreetMap.Distance(PlaceOf(player.Walk), PlaceOf(other.Walk)) > Protocol.HandMeters ? "Approche-toi d'abord." : null;
         }
 
         // ---------------------------------------------------------------- Papiers
@@ -412,7 +418,12 @@ namespace SimsBabi.Server
             }
             IReadOnlyList<SignedDeal> deals = DealsOf(me);
             packet.Add((byte)deals.Count);
-            foreach (SignedDeal deal in deals) deal.Terms.Write(packet);
+            foreach (SignedDeal deal in deals)
+            {
+                deal.Terms.NeedsMe = deal.Needs(me);
+                deal.Terms.Write(packet);
+                deal.Terms.NeedsMe = false;
+            }
             player.Send(packet);
         }
     }

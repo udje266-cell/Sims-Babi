@@ -189,6 +189,7 @@ namespace SimsBabi.Server
 
             foreach (DueMoney due in me.Owed.ToList()) HandOver(me, due);
             foreach (AskedBill bill in BillsOf(me.Id).ToList()) Drop(bill);
+            foreach (SignedDeal deal in DealsOf(me.Id).Where(deal => deal.IsFeeDue).ToList()) PayFee(deal);
             foreach (SignedDeal deal in DealsOf(me.Id).ToList())
                 if (deal.Terms.State == DealState.Proposed) Drop(deal);
                 else if (deal.Terms.Kind == DealKind.Loan) CloseLoan(deal, me);
@@ -202,7 +203,7 @@ namespace SimsBabi.Server
             foreach (string id in me.Friends.Concat(me.AskedTo.Keys).Concat(me.FriendRequests).Distinct().ToList())
                 if (store.Find(id) is { } other) ForgetGone(other, me);
 
-            long refunded = LeaveProperties(me);
+            long refunded = LeaveProperties(me), shares = LeaveFirms(me);
             World world = me.World ?? LoadWorld(me);
             world.AdvanceTo(SharedTime.At(utcNow()), false);
             LeaveCivic(me, world);
@@ -228,10 +229,12 @@ namespace SimsBabi.Server
             me.ClosedTo.Clear();
             me.Collected.Clear();
             me.Squared.Clear();
+            me.FeesPaid.Clear();
             me.PaperNews.Clear();
             me.CircleId = me.CircleInvite = me.FlatId = me.FlatInvite = "";
             me.FlatInviteShare = 0;
             if (back > 0) me.PaperNews.Add($"tes biens immobiliers t'ont été remboursés, {Francs.Of((int)Math.Min(back, int.MaxValue))}.");
+            if (shares > 0) me.PaperNews.Add($"tu as quitté ton entreprise, {Francs.Of(shares)} t'ont été versés.");
             // Là-bas, il est un nouvel habitant.
             me.HomeCommune = world.MainCommune?.Id ?? "";
             me.HomeSince = utcNow();

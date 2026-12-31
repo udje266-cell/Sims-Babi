@@ -134,6 +134,14 @@ namespace SimsBabi.Server
         public long LastOrder { get; set; }
         public long PaidOut { get; set; }
 
+        /// <summary>Même chose pour les entreprises jouées (voir FirmState).</summary>
+        public List<FirmPayment> FirmPayments { get; set; } = new List<FirmPayment>();
+        public long LastFirmPayment { get; set; }
+        public long FirmPaidOut { get; set; }
+
+        /// <summary>Contrats dont les honoraires d'avocat sont payés, tant que le contrat ne le sait pas encore.</summary>
+        public HashSet<string> FeesPaid { get; set; } = new HashSet<string>();
+
         /// <summary>L'hôtel d'un joueur qu'il vient de quitter et peut encore noter, ou vide.</summary>
         public string ToRate { get; set; } = "";
 
@@ -180,5 +188,9 @@ namespace SimsBabi.Server
         /// <summary>Le registre des biens de cette ville, en JSON, ou null la première fois.</summary>
         string LoadProperties() => null;
         void SaveProperties(string json) { }
+
+        /// <summary>Le registre des entreprises jouées de cette ville, en JSON, ou null la première fois.</summary>
+        string LoadFirms() => null;
+        void SaveFirms(string json) { }
     }
 }

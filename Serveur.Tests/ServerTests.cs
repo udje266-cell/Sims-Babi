@@ -86,7 +86,7 @@ namespace SimsBabi.Server.Tests
         }
 
         void Do(Phone phone, ActionKind kind, string text = "", int value = 0, int? number = null, GameServer on = null) =>
-            (on ?? server).Receive(phone.Player, Read(new PacketWriter(ClientMessage.Action).Add(number ?? ++phone.Actions).Add((byte)kind).Add(text).Add(value)));
+            (on ?? server).Receive(phone.Player, Read(new PacketWriter(ClientMessage.Action).Add(number ?? ++phone.Actions).Add((short)kind).Add(text).Add(value)));
 
         void Befriend(Phone a, Phone b)
         {

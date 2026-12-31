@@ -140,6 +140,10 @@ namespace SimsBabi.Server
         public DeskCustomer Customer;
         public long CustomerAt;
 
+        /// <summary>Son service dans son entreprise, ou null ; puis ce que son téléphone sait d'elle, ou null pour tout renvoyer.</summary>
+        public FirmShift Shift;
+        public byte[] SentFirm, SentFirmOffers;
+
         /// <summary>Départ du mini-jeu en cours, ou heure où le poisson mord.</summary>
         public long PastimeAt;
 

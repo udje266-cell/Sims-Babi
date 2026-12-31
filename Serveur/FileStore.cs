@@ -164,11 +164,15 @@ namespace SimsBabi.Server
 
         string CivicFile => Path.Combine(folder, "..", "mairies.json");
         string PropertyFile => Path.Combine(folder, "..", "biens.json");
+        string FirmFile => Path.Combine(folder, "..", "entreprises.json");
 
         public string LoadCivic() => ReadWhole(CivicFile);
         public void SaveCivic(string json) => WriteWhole(CivicFile, json);
         public string LoadProperties() => ReadWhole(PropertyFile);
         public void SaveProperties(string json) => WriteWhole(PropertyFile, json);
+
+        public string LoadFirms() => ReadWhole(FirmFile);
+        public void SaveFirms(string json) => WriteWhole(FirmFile, json);
 
         static string ReadWhole(string file) => File.Exists(file) ? File.ReadAllText(file) : null;
 
