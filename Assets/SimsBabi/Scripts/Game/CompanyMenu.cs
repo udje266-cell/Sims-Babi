@@ -62,7 +62,7 @@ namespace SimsBabi.Game
 
         bool IsMember => client.MyCompany.Id == shop.CompanyId;
         long Purse => withWave ? client.World.Wave.Total : client.World.Money;
-        string State => $"{shop.Name} {shop.Look} {client.CompanyVersion} {Purse} {client.World.Wave.IsOpen} {client.IsWaitingFor(ActionKind.WorkInCompany)} {client.IsWaitingFor(ActionKind.BuyFromCompany)}";
+        string State => $"{shop.Name} {shop.Look} {shop.OnShift} {client.CompanyVersion} {Purse} {client.World.Wave.IsOpen} {client.IsWaitingFor(ActionKind.WorkInCompany)} {client.IsWaitingFor(ActionKind.BuyFromCompany)}";
 
         int Serving => shop.OnShift;
 

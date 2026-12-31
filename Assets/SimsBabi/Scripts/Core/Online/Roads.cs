@@ -60,6 +60,7 @@ namespace SimsBabi.Core.Online
 
         readonly StreetMap map;
         readonly bool[] tarmac, open;
+        readonly Ground[] grounds;
         readonly List<RoadExit> exits = new List<RoadExit>();
 
         /// <summary>Places où l'on peut poser une voiture, reliées entre elles, et l'axe de la route à chacune.</summary>
@@ -78,12 +79,14 @@ namespace SimsBabi.Core.Online
             map = street;
             tarmac = new bool[map.Width * map.Depth];
             open = new bool[map.Width * map.Depth];
+            grounds = new Ground[map.Width * map.Depth];
             for (int x = 0; x < map.Width; x++)
                 for (int y = 0; y < map.Depth; y++)
                 {
                     var middle = new MapPoint(x + 0.5f, y + 0.5f);
                     Ground ground = map.GroundAt(middle.X, middle.Y);
                     int cell = x + y * map.Width;
+                    grounds[cell] = ground;
                     tarmac[cell] = ground == Ground.Tarmac;
                     // Ni carrelage de galerie ni ponton : le reste se roule, au pas.
                     open[cell] = map.IsFree(middle) && ground != Ground.Tiles && ground != Ground.Wood;
@@ -96,6 +99,12 @@ namespace SimsBabi.Core.Online
         }
 
         // ---------------------------------------------------------------- Sol
+
+        public Ground GroundAt(float x, float y) 
+        {
+            TryCell(x, y, out int cell, out _);
+            return grounds[cell];
+        }
 
         public bool IsTarmac(float x, float y) => TryCell(x, y, out int cell, out _) && tarmac[cell];
 

@@ -11,7 +11,7 @@ namespace SimsBabi.Core.Online
     /// </summary>
     public sealed class Crossing
     {
-        const long GreenMilliseconds = 9000, OrangeMilliseconds = 2000, ShiftMilliseconds = 3000;
+        const long GreenMilliseconds = 9000, OrangeMilliseconds = 2000, ShiftMilliseconds = 3000, LateMilliseconds = 1000;
         const long HalfTurn = GreenMilliseconds + OrangeMilliseconds;
         const float TwinMeters = 21f;
         const float MinWidth = 2f, MaxWidth = 12f, MinArm = 8f, Touching = 0.5f;
@@ -22,7 +22,7 @@ namespace SimsBabi.Core.Online
         public const string Zebra = "passage_pieton";
         const float ZebraGap = 0.6f, ZebraReach = 6f;
 
-        const float MaxTilt = 35f, LookMeters = 40f, SeenMeters = 28f, ComfortableBrake = 3f;
+        const float MaxTilt = 35f, LookMeters = 40f, SeenMeters = 28f, ComfortableBrake = 3f, CreepSpeed = 1f, BesideMeters = 2f;
 
         static readonly ConcurrentDictionary<string, List<Crossing>> Known = new ConcurrentDictionary<string, List<Crossing>>();
 
@@ -52,15 +52,16 @@ namespace SimsBabi.Core.Online
 
         static bool IsAlongX(float heading) => (int)Math.Round(heading / 90f) % 2 != 0;
 
+        /// <param name="beside">Mètres acceptés à côté de la chaussée : une voiture qui finit de tourner voit déjà le feu.</param>
         /// <summary>Mètres entre l'avant de la voiture et la ligne, négatifs une fois passée ; faux si elle ne va pas vers ce carrefour.</summary>
-        bool TryMeasure(CarState car, float halfLength, out float meters, out float lineMeters)
+        bool TryMeasure(CarState car, float halfLength, out float meters, out float lineMeters, float beside = 0f)
         {
             meters = lineMeters = 0f;
             float axis = (float)Math.Round(car.Heading / 90f) * 90f;
             if (Math.Abs(Drive.Between(car.Heading, axis)) > MaxTilt) return false;
             MapPoint ahead = CarState.Direction(axis);
             bool isAlongX = IsAlongX(axis);
-            if (isAlongX ? car.Y < MinY || car.Y > MaxY : car.X < MinX || car.X > MaxX) return false;
+            if (isAlongX ? car.Y < MinY - beside || car.Y > MaxY + beside : car.X < MinX - beside || car.X > MaxX + beside) return false;
             float line = isAlongX ? ahead.X > 0f ? MinX - car.X : car.X - MaxX : ahead.Y > 0f ? MinY - car.Y : car.Y - MaxY;
             lineMeters = LineBefore(isAlongX ? ahead.X > 0f ? Side.West : Side.East : ahead.Y > 0f ? Side.South : Side.North);
             meters = line - lineMeters - halfLength;
@@ -73,7 +74,7 @@ namespace SimsBabi.Core.Online
             float room = float.PositiveInfinity;
             foreach (Crossing crossing in Of(communeId))
             {
-                if (!crossing.TryMeasure(car, model.HalfLength, out float meters, out float line) || meters < -line || meters > LookMeters) continue;
+                if (!crossing.TryMeasure(car, model.HalfLength, out float meters, out float line, BesideMeters) || meters < -line || meters > LookMeters) continue;
                 LightColor light = crossing.LightFor(IsAlongX(car.Heading), now);
                 // À l'orange, on passe si l'on est trop près pour s'arrêter en douceur.
                 if (light == LightColor.Green || light == LightColor.Orange && car.Speed * car.Speed / (2f * ComfortableBrake) > meters) continue;
@@ -99,10 +100,13 @@ namespace SimsBabi.Core.Online
         /// <summary>Vrai si la voiture vient de franchir la ligne d'un feu rouge.</summary>
         public static bool IsRunningRed(string communeId, CarState before, CarState after, CarModel model, long now)
         {
-            if (after.Speed <= 0f) return false;
+            // Un nez qui dépasse un peu en finissant de freiner, ce n'est pas griller un feu.
+            if (after.Speed <= CreepSpeed) return false;
             foreach (Crossing crossing in Of(communeId))
                 if (crossing.TryMeasure(before, model.HalfLength, out float was, out float line) && crossing.TryMeasure(after, model.HalfLength, out float left, out _)
-                    && was > -line && left <= -line && crossing.LightFor(IsAlongX(after.Heading), now) == LightColor.Red) return true;
+                    && was > -line && left <= -line && crossing.LightFor(IsAlongX(after.Heading), now) == LightColor.Red
+                    // Engagé à l'orange, on a une seconde pour finir de passer.
+                    && crossing.LightFor(IsAlongX(after.Heading), now - LateMilliseconds) == LightColor.Red) return true;
             return false;
         }
 

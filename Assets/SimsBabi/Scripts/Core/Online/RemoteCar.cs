@@ -147,7 +147,7 @@ namespace SimsBabi.Core.Online
         {
             X = from.X + (to.X - from.X) * part, Y = from.Y + (to.Y - from.Y) * part,
             Heading = Drive.Turn(from.Heading, Drive.Between(from.Heading, to.Heading) * part),
-            Speed = from.Speed + (to.Speed - from.Speed) * part
+            Speed = from.Speed + (to.Speed - from.Speed) * part, Wheel = from.Wheel + (to.Wheel - from.Wheel) * part
         };
     }
 }

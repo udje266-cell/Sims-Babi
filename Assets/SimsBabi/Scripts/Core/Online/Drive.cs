@@ -11,6 +11,9 @@ namespace SimsBabi.Core.Online
         /// <summary>En mètres par seconde ; négative en marche arrière.</summary>
         public float Speed;
 
+        /// <summary>Où en sont les roues de devant, de -100 à 100 : elles suivent le volant avec un petit temps.</summary>
+        public float Wheel;
+
         public MapPoint Place => new MapPoint(X, Y);
 
         public static MapPoint Direction(float heading)
@@ -39,9 +42,15 @@ namespace SimsBabi.Core.Online
         public const int StepMilliseconds = 50;
         const float StepSeconds = StepMilliseconds / 1000f;
 
-        const float Brake = 9f, EmergencyBrake = 14f, Coasting = 1.6f, ReverseSpeed = 3.5f, OffRoadSpeed = 4f;
+        const float Brake = 9f, EmergencyBrake = 14f, Coasting = 1.6f, ReverseSpeed = 3.5f, OffRoadSpeed = 4f, DirtSpeed = 6f;
         const float WheelBase = 2.5f, MaxWheelAngle = 34f, CalmWheelAngle = 9f;
         const float RubbingLoss = 0.8f;
+
+        /// <summary>Course du volant en un pas : tourner à fond prend un cinquième de seconde, revenir au milieu un peu moins.</summary>
+        const float TurnStep = 25f, BackStep = 34f;
+
+        /// <summary>Ce que les pneus tiennent dans un virage, en mètres par seconde carrée. Au-delà, la voiture élargit.</summary>
+        const float TarmacGrip = 7.5f, DirtGrip = 5f, SoftGrip = 4f;
 
         /// <summary>Écart de part et d'autre de la voiture où un piéton la fait freiner.</summary>
         const float PersonSide = 0.7f, PersonAhead = 1.2f, SameWayDegrees = 50f, BumperMeters = 0.8f;
@@ -51,11 +60,17 @@ namespace SimsBabi.Core.Online
         /// <returns>Vitesse du choc contre un obstacle, ou 0.</returns>
         public static float Advance(ref CarState car, CarInput input, CarModel model, Roads roads, bool mustBrake)
         {
-            float pedals = Math.Max(-1f, Math.Min(1f, input.Pedals / 100f)), wheel = Math.Max(-1f, Math.Min(1f, input.Wheel / 100f));
+            float pedals = Math.Max(-1f, Math.Min(1f, input.Pedals / 100f));
+            float asked = Math.Max(-100f, Math.Min(100f, input.Wheel));
+            bool isBack = Math.Abs(asked) < Math.Abs(car.Wheel) || asked * car.Wheel < 0f;
+            float most = isBack ? BackStep : TurnStep;
+            car.Wheel += Math.Max(-most, Math.Min(most, asked - car.Wheel));
+            float wheel = car.Wheel / 100f;
             car.Speed = NextSpeed(car, pedals, model, roads, mustBrake);
             if (Math.Abs(car.Speed) < 0.01f) return 0f;
 
-            float angle = wheel * WheelAngle(car.Speed, model);
+            float angle = wheel * WheelAngle(car.Speed, model), held = HeldAngle(car, roads);
+            angle = Math.Max(-held, Math.Min(held, angle));
             float turn = (float)(car.Speed / WheelBase * Math.Tan(angle * Math.PI / 180.0) * 180.0 / Math.PI) * StepSeconds;
             CarState next = car;
             next.Heading = Turn(car.Heading, turn);
@@ -93,7 +108,8 @@ namespace SimsBabi.Core.Online
             float speed = car.Speed;
             if (mustBrake && speed > 0f) return Math.Max(0f, speed - EmergencyBrake * StepSeconds);
             if (mustBrake && pedals > 0f) pedals = 0f;
-            float top = roads.IsTarmac(car.X, car.Y) ? model.TopSpeed : OffRoadSpeed;
+            Ground ground = roads.GroundAt(car.X, car.Y);
+            float top = ground == Ground.Tarmac ? model.TopSpeed : ground == Ground.Laterite ? DirtSpeed : OffRoadSpeed;
             if (speed > top) return Math.Max(top, speed - Brake * StepSeconds);
             if (pedals > 0f)
                 return speed < 0f ? Math.Min(0f, speed + Brake * StepSeconds)
@@ -103,6 +119,19 @@ namespace SimsBabi.Core.Online
                 return speed > 0f ? Math.Max(0f, speed + Brake * pedals * StepSeconds) : Math.Max(-ReverseSpeed, speed + model.Acceleration * pedals * StepSeconds);
             return speed > 0f ? Math.Max(0f, speed - Coasting * StepSeconds) : Math.Min(0f, speed + Coasting * StepSeconds);
         }
+
+        /// <summary>L'angle des roues que les pneus tiennent à cette vitesse, en degrés.</summary>
+        static float HeldAngle(CarState car, Roads roads)
+        {
+            Ground ground = roads.GroundAt(car.X, car.Y);
+            float grip = ground == Ground.Tarmac || ground == Ground.Paving ? TarmacGrip : ground == Ground.Laterite ? DirtGrip : SoftGrip;
+            float square = car.Speed * car.Speed;
+            return square < 1f ? 90f : (float)(Math.Atan(grip * WheelBase / square) * 180.0 / Math.PI);
+        }
+
+        /// <summary>Ce que l'on demande aux pneus dans le virage : à partir de 1, ils glissent et crient.</summary>
+        public static float TyreLoad(CarState car, CarModel model, Roads roads) =>
+            Math.Abs(car.Speed) < 3f ? 0f : Math.Abs(car.Wheel) / 100f * WheelAngle(car.Speed, model) / HeldAngle(car, roads);
 
         static bool Fits(CarState state, CarModel model, Roads roads) => roads.IsClear(state, model.HalfWidth, model.HalfLength);
 

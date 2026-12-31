@@ -776,7 +776,7 @@ namespace SimsBabi.Core.Online
             return trip.IsDelivery ? Add(trip.Kitchen).Add(trip.Meal).Add(trip.Food).Add(trip.Place.X).Add(trip.Place.Y) : this;
         }
 
-        public PacketWriter Add(CarState car) => Add(car.X).Add(car.Y).Add(car.Heading).Add(car.Speed);
+        public PacketWriter Add(CarState car) => Add(car.X).Add(car.Y).Add(car.Heading).Add(car.Speed).Add(car.Wheel);
 
         /// <summary>Situation du joueur, pour World.ShowLife. Les prochains événements restent secrets.</summary>
         public PacketWriter AddLife(SaveData data)
@@ -1113,7 +1113,7 @@ namespace SimsBabi.Core.Online
             };
         }
 
-        public CarState Car() => new CarState { X = Float(), Y = Float(), Heading = Float(), Speed = Float() };
+        public CarState Car() => new CarState { X = Float(), Y = Float(), Heading = Float(), Speed = Float(), Wheel = Float() };
 
         int[] Diplomas()
         {
