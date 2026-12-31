@@ -131,6 +131,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Celui qui parle : sa peine baisse d'autant, en pour cent, et cela vaut un relevé. Après une perquisition, jours réels sans planque.</summary>
         public const int TalkCut = 50, ClosedDays = 2;
 
+        /// <summary>Chances de réussir, en pour cent, avec tant de rôles bien joués.</summary>
+        public static int ChanceOf(int right) => Math.Min(MaxChance, BaseChance + ChancePerRole * Math.Max(0, right));
+
         public string Id = "", Name = "", CommuneId = "";
         public int Till, Clues, Reports;
 

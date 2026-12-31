@@ -142,6 +142,12 @@ namespace SimsBabi.Server
         public long LastFirmPayment { get; set; }
         public long FirmPaidOut { get; set; }
 
+        /// <summary>Même chose pour la caisse des groupes illégaux (voir GangState), puis l'arrestation pour laquelle il a déjà parlé (Law.Arrests).</summary>
+        public List<GangPayment> GangPayments { get; set; } = new List<GangPayment>();
+        public long LastGangPayment { get; set; }
+        public long GangPaidOut { get; set; }
+        public int TalkedAtArrest { get; set; }
+
         /// <summary>Contrats dont les honoraires d'avocat sont payés, tant que le contrat ne le sait pas encore.</summary>
         public HashSet<string> FeesPaid { get; set; } = new HashSet<string>();
 
