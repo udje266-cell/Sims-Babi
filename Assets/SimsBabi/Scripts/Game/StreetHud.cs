@@ -73,6 +73,14 @@ namespace SimsBabi.Game
         /// <summary>Le service dans une entreprise jouée.</summary>
         readonly CompanyHud company;
         readonly HelpHud help;
+
+        /// <summary>Le groupe illégal : la porte de sa planque, le coup en cours, et ce que la police en cherche.</summary>
+        public HideoutHud Hideout { get; }
+        public HeistHud Heist { get; }
+        public InquiryHud Inquiries { get; }
+        public GangCard Gang { get; }
+        readonly TalkCard talk;
+        readonly FestivalPill festival;
         readonly AskedCard question;
         readonly CourtCard courted;
         readonly TogetherPanel together;
@@ -196,6 +204,14 @@ namespace SimsBabi.Game
             var goal = new DutyGoal(client);
             Duty = new DutyHud(root, client, goal, OpenSide, CloseCard);
             help = new HelpHud(root, client, OpenSide, CloseCard);
+            Hideout = new HideoutHud(root, client, goal, OpenSide, CloseCard);
+            Heist = new HeistHud(root, client, goal);
+            Inquiries = new InquiryHud(root, client, goal, OpenSide, CloseCard);
+            Duty.Inquiries = Inquiries;
+            Gang = new GangCard(root, client, OpenSide, CloseCard);
+            talk = new TalkCard(root, client);
+            festival = new FestivalPill(root, client);
+            if (GangWords.IsOpen(client)) client.Do(ActionKind.AskGang);
 
             law = new LawHud(root, client);
             outside = Ui.Fill(root, "Dehors");
@@ -512,7 +528,9 @@ namespace SimsBabi.Game
             Set(carDock, canTravel && isMenuOpen);
             driving.Gps.CanWalk = canTravel && client.Trip == null;
             driving.Gps.IsHidden = trunk.IsOpen || Social.IsOpen || papers.IsOpen || paperCard.IsOpen || roleplay.IsOpen || together.IsOpen || Places.IsCivicOpen || map.IsOpen || PhoneScreen.IsOut || bag.IsOpen || Cars.IsOpen || travel.IsOpen || areas.IsOpen
-                || Kiosks.IsOpen || Strollers.Talking != null || card != null;
+                || Kiosks.IsOpen || Strollers.Talking != null || card != null
+                // Un coup montre déjà la distance dans sa bande : sur une tablette, la petite carte n'aurait plus de place.
+                || Heist.IsShown && isNarrow;
             map.Tick(canTravel);
             // La discussion écrite s'ouvre avec son bouton, ou dès que quelqu'un parle.
             bool isChatShown = !isBusy && isWriting;
@@ -544,9 +562,16 @@ namespace SimsBabi.Game
             bool isTopTaken = client.Trip != null || client.Offer != null || client.IsChased;
             // Un appel déjà accepté reste à l'écran.
             Duty.Tick(isFree && client.IsInStreet && !client.IsVisiting && !client.IsDeskOpen && !fishing.IsBusy && (!isServing || client.MyDuty.IsOn), canTravel, isTopTaken);
-            help.Tick(canTravel && !Duty.IsShown, card == null && !isTopTaken && !Duty.IsShown && !IsCovered, isMenuOpen);
-            question.Tick(IsCovered, isTopTaken || Duty.IsShown);
-            courted.Tick(IsCovered, isTopTaken || Duty.IsShown || question.IsShown);
+            Heist.Tick(isFree && client.IsInStreet && !client.IsVisiting && !client.IsDeskOpen && !fishing.IsBusy && !isServing && !IsCovered, isTopTaken || Duty.IsShown);
+            bool isBandShown = Duty.IsShown || Heist.IsShown;
+            Hideout.Tick(canTravel && !IsCovered);
+            Inquiries.Tick(canTravel && !IsCovered);
+            Gang.Tick(canTravel && isMenuOpen);
+            talk.Tick();
+            festival.Tick(canTravel && !isMenuOpen && !IsCovered && card == null);
+            help.Tick(canTravel && !Duty.IsShown, card == null && !isTopTaken && !isBandShown && !IsCovered, isMenuOpen);
+            question.Tick(IsCovered, isTopTaken || isBandShown);
+            courted.Tick(IsCovered, isTopTaken || isBandShown || question.IsShown);
             voicePill.Tick(!client.IsDeskOpen && !fishing.IsBusy);
             Set(leaveDock, client.IsVisiting);
             leaveSpot.anchoredPosition = new Vector2(-Ui.Margin - Ui.DockWidth(2) - 12f - (isMenuOpen ? Ui.DockWidth(3) + 12f : 0f), leaveSpot.anchoredPosition.y);

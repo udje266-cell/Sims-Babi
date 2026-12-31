@@ -814,7 +814,6 @@ namespace SimsBabi.Game
         void TickStreet(GameClock clock)
         {
             homeHud.Hide();
-            heads.Tick(null, gameCamera, 0);
             SyncBeside();
             stage.Street.Tick(gameCamera.transform.position, cameraRig.Target);
             stage.Lights.Tick(client.Now);
@@ -880,6 +879,10 @@ namespace SimsBabi.Game
             streetHud.Cars.Tick(gameCamera, labelScale);
             streetHud.Trips.Tick(gameCamera, labelScale);
             streetHud.Duty.TickPin(gameCamera, labelScale);
+            streetHud.Hideout.TickPin(gameCamera, labelScale);
+            streetHud.Inquiries.TickPin(gameCamera, labelScale);
+            if (me != null && streetHud.Heist.TryGauge(out string doing, out float done, out int left)) heads.TickStreet(doing, done, left, me.transform.position, gameCamera);
+            else heads.Tick(null, gameCamera, 0);
         }
 
         /// <summary>Le joystick pousse le personnage dans le sens où l'on regarde.</summary>
