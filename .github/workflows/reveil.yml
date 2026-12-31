@@ -1,0 +1,19 @@
+# Garde le serveur gratuit de Render éveillé : il s'endort après 15 minutes sans visite.
+# GitHub peut lancer ces visites en retard ou en sauter : le serveur dort alors un moment et se réveille à la visite suivante, sans rien perdre.
+# Pour arrêter : onglet Actions > Réveil du serveur > Disable workflow.
+name: Réveil du serveur
+on:
+  schedule:
+    - cron: "3/10 * * * *"
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: reveil
+  cancel-in-progress: true
+jobs:
+  reveil:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Un serveur endormi met environ une minute à répondre.
+      - run: curl --fail --silent --show-error --max-time 100 --retry 2 --retry-delay 10 --retry-all-errors https://babisims-wtny.onrender.com/
