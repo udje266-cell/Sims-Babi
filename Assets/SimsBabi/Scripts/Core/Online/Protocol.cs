@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 56;
+        public const int Version = 57;
         /// <summary>Code public d'un joueur : six signes sans voyelle ni signe qui se confond avec un autre, écrits « BABI-7K3M9Q ».</summary>
         public const string CodePrefix = "BABI-", CodeSigns = "23456789BCDFGHJKMNPQRSTVWXZ";
         public const int CodeLength = 6;
@@ -478,6 +478,32 @@ namespace SimsBabi.Core.Online
         UseTrunk,
         /// <summary>Le GPS mène à ce quartier : il y arrivera par la route, dans cette tranche. Text = quartier, vide pour rien, Value = tranche.</summary>
         HeadTo,
+        /// <summary>Son groupe illégal, adultes seulement (réponse Gang, vide s'il n'en a pas). Puis le fonde : Text = nom.</summary>
+        AskGang, FoundGang,
+        /// <summary>Chef : le propose à un ami ou à quelqu'un à côté (Text = joueur), puis renvoie (Text = joueur).</summary>
+        InviteToGang, KickFromGang,
+        /// <summary>Répond à une invitation (Text = groupe, Value = 1 pour accepter), puis s'en va. Le chef parti, le plus ancien prend la suite ; à moins de trois jours vide, le groupe ferme.</summary>
+        AnswerGang, LeaveGang,
+        /// <summary>Chef : loue une planque dans la rue où il se trouve, ou paie un mois de plus. En liquide.</summary>
+        RentHideout,
+        /// <summary>Devant la planque : verse (Value positive) ou retire (Value négative) du liquide de la caisse.</summary>
+        MoveGangCash,
+        /// <summary>Chef, devant la planque : lance un coup (Text = GangJob.Id). Puis chacun prend un rôle (Value = rang), à la planque.</summary>
+        StartHeist, TakeRole,
+        /// <summary>À son poste : sa façon de faire (Value = rang dans GangRole.Ways). Puis laisse tomber le coup.</summary>
+        PlayRole, QuitHeist,
+        /// <summary>Policier en service : demande les enquêtes de sa commune (réponse Inquiries), relève les traces sur place (Text = enquête), puis perquisitionne la planque.</summary>
+        AskInquiries, TakeTraces, RaidHideout,
+        /// <summary>En cellule : parle contre une peine plus courte, une fois par peine.</summary>
+        TalkToPolice,
+        /// <summary>Les événements de la ville (réponse Festivals).</summary>
+        AskFestivals,
+        /// <summary>À l'accueil d'une mairie : Text = « FestivalKind.Id|agents|minutes avant le début|autre marié (ami, ou vide)|titre », Value = prix du billet.</summary>
+        PlanFestival,
+        /// <summary>Organisateur : annule (Text = événement). Tous les billets sont remboursés.</summary>
+        CancelFestival,
+        /// <summary>Prend un billet avec La Vague (Text = « événement|prix lu »), puis le rend avant le début.</summary>
+        BuyTicket, ReturnTicket,
     }
 
     /// <summary>Un geste du corps. Les gestes tendres demandent l'accord de l'autre ; tous les autres sont libres.</summary>
@@ -548,7 +574,13 @@ namespace SimsBabi.Core.Online
         /// <summary>Mon entreprise (Company, vide si je n'en ai pas), les propositions reçues (nombre, puis CompanyOffer), puis mon service et le client à servir (CompanyOrder).</summary>
         Company, CompanyOffers, CompanyOrder,
         /// <summary>Les distributeurs de la rue (AtmState).</summary>
-        Atms }
+        Atms,
+        /// <summary>Son groupe (Gang, Id vide sans groupe), ses invitations (nombre, puis identifiant, nom du groupe et nom de l'invitant), puis le coup en cours (HeistView).</summary>
+        Gang, GangInvites, Heist,
+        /// <summary>Les enquêtes ouvertes, pour un policier en service (nombre, puis InquiryView).</summary>
+        Inquiries,
+        /// <summary>Les événements prévus et en cours (nombre, puis Festival).</summary>
+        Festivals }
 
     public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 

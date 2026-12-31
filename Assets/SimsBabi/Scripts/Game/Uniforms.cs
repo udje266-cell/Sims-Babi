@@ -40,6 +40,7 @@ namespace SimsBabi.Game
                 case DutyKind.Health: return Uniform.Ambulance;
                 case DutyKind.Repair: return Uniform.Mechanic;
                 case DutyKind.Law: return Uniform.Lawyer;
+                case DutyKind.Fire: return Uniform.Firefighter;
                 default: return Uniform.None;
             }
         }

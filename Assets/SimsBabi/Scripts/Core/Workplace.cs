@@ -6,7 +6,7 @@ namespace SimsBabi.Core
     /// <summary>La tenue d'un métier. L'ordre voyage sur le réseau : on ajoute à la fin.</summary>
     public enum Uniform : byte
     {
-        None, Police, Guard, Nurse, Doctor, Aide, Ambulance, Pharmacist, TownHall, Lawyer, Magistrate, Office, Teacher, Cashier, Cook, Mechanic, Gardener, Rider, Barber
+        None, Police, Guard, Nurse, Doctor, Aide, Ambulance, Pharmacist, TownHall, Lawyer, Magistrate, Office, Teacher, Cashier, Cook, Mechanic, Gardener, Rider, Barber, Firefighter, Worker
     }
 
     /// <summary>Une petite tâche à faire à un endroit précis de son lieu de travail.</summary>
@@ -25,16 +25,16 @@ namespace SimsBabi.Core
         public static readonly IReadOnlyList<WorkTask> All = new[]
         {
             // Hôpital.
-            Of("accueil_malade", "Accueillir un malade", "groupe", "Nom, âge, douleur : tout est noté.", "soignant", "infirmier"),
-            Of("tension", "Prendre la tension", "sante", "12/8. Il avait surtout peur du tensiomètre.", "soignant", "infirmier", "medecin"),
-            Of("pansement", "Refaire un pansement", "sante", "Propre et bien serré.", "infirmier", "soignant"),
-            Of("perfusion", "Vérifier une perfusion", "sante", "Le débit est bon.", "infirmier", "medecin"),
-            Of("consultation", "Recevoir un patient", "sante", "Du repos, de l'eau, et moins de piment.", "medecin"),
-            Of("radio", "Lire une radio", "loupe", "Rien de cassé.", "medecin"),
+            Of("accueil_malade", "Accueillir un malade", "groupe", "Nom, âge, douleur : tout est noté.", "soignant", "infirmier", "sage_femme"),
+            Of("tension", "Prendre la tension", "sante", "12/8. Il avait surtout peur du tensiomètre.", "soignant", "infirmier", "medecin", "sage_femme", "urgentiste"),
+            Of("pansement", "Refaire un pansement", "sante", "Propre et bien serré.", "infirmier", "soignant", "sage_femme", "chirurgien"),
+            Of("perfusion", "Vérifier une perfusion", "sante", "Le débit est bon.", "infirmier", "medecin", "urgentiste", "chirurgien"),
+            Of("consultation", "Recevoir un patient", "sante", "Du repos, de l'eau, et moins de piment.", "medecin", "urgentiste", "chirurgien"),
+            Of("radio", "Lire une radio", "loupe", "Rien de cassé.", "medecin", "urgentiste", "chirurgien"),
             Of("labo", "Analyser une prise de sang", "loupe", "Les résultats partent au médecin.", "medecin", "pharmacien"),
             Of("ordonnance", "Préparer une ordonnance", "papier", "Une boîte, trois fois par jour, après manger.", "pharmacien"),
             Of("reserve", "Ranger les médicaments", "colis", "Les plus anciens devant.", "pharmacien", "soignant"),
-            Of("installer", "Installer un malade", "lit", "Bien calé, avec deux oreillers.", "ambulancier", "soignant"),
+            Of("installer", "Installer un malade", "lit", "Bien calé, avec deux oreillers.", "ambulancier", "soignant", "sage_femme", "urgentiste"),
             Of("materiel", "Vérifier le matériel de secours", "ok", "Tout est là, même les ciseaux.", "ambulancier"),
             Of("transmission", "Passer les consignes", "message", "L'équipe suivante sait tout.", "ambulancier", "infirmier"),
 
@@ -53,12 +53,12 @@ namespace SimsBabi.Core
 
             // Tribunal.
             Of("plaider", "Plaider un dossier", "message", "La salle a écouté jusqu'au bout.", "avocat"),
-            Of("client", "Recevoir un client", "groupe", "On a une chance. Une petite.", "avocat", "juriste"),
+            Of("client", "Recevoir un client", "groupe", "On a une chance. Une petite.", "avocat", "juriste", "notaire"),
             Of("audience", "Tenir l'audience", "bureau", "Affaire suivante !", "magistrat"),
             Of("jugement", "Rédiger un jugement", "crayon", "Motivé, daté, signé.", "magistrat"),
-            Of("dossier", "Étudier un dossier", "papier", "La pièce 14 change tout.", "avocat", "magistrat", "juriste", "clerc"),
-            Of("archives", "Classer les archives", "colis", "Rangé par année, enfin.", "juriste", "clerc"),
-            Of("acte", "Copier un acte", "papier", "Conforme à l'original.", "clerc", "juriste"),
+            Of("dossier", "Étudier un dossier", "papier", "La pièce 14 change tout.", "avocat", "magistrat", "juriste", "clerc", "notaire", "huissier"),
+            Of("archives", "Classer les archives", "colis", "Rangé par année, enfin.", "juriste", "clerc", "notaire", "huissier"),
+            Of("acte", "Copier un acte", "papier", "Conforme à l'original.", "clerc", "juriste", "notaire", "huissier"),
             Of("ronde", "Faire une ronde", "police", "Rien à signaler.", "gardien"),
             Of("entree", "Surveiller l'entrée", "loupe", "Chacun a montré son sac.", "gardien"),
             Of("sieges", "Vérifier la salle", "ok", "Un parapluie oublié, c'est tout.", "gardien"),
@@ -117,6 +117,7 @@ namespace SimsBabi.Core
         static readonly Dictionary<string, string> PlaceOfJob = new Dictionary<string, string>
         {
             { "ambulancier", "hopital" }, { "soignant", "hopital" }, { "infirmier", "hopital" }, { "pharmacien", "hopital" }, { "medecin", "hopital" },
+            { "sage_femme", "hopital" }, { "urgentiste", "hopital" }, { "chirurgien", "hopital" }, { "notaire", "tribunal" }, { "huissier", "tribunal" },
             { Job.PoliceId, Station }, { "etat_civil", "mairie" },
             { "juriste", "tribunal" }, { "clerc", "tribunal" }, { "avocat", "tribunal" }, { "magistrat", "tribunal" }, { "gardien", "tribunal" },
             { "professeur", "universite" }, { "chercheur", "universite" },
@@ -152,22 +153,24 @@ namespace SimsBabi.Core
             {
                 case Job.PoliceId: return Uniform.Police;
                 case "gardien": return Uniform.Guard;
-                case "infirmier": return Uniform.Nurse;
-                case "medecin": return Uniform.Doctor;
+                case "infirmier": case "sage_femme": return Uniform.Nurse;
+                case "medecin": case "urgentiste": case "chirurgien": return Uniform.Doctor;
                 case "soignant": return Uniform.Aide;
                 case "ambulancier": return Uniform.Ambulance;
                 case "pharmacien": return Uniform.Pharmacist;
                 case "etat_civil": return Uniform.TownHall;
                 case "avocat": return Uniform.Lawyer;
                 case "magistrat": return Uniform.Magistrate;
-                case "juriste": case "clerc": case "comptable": case "controleur": case "banque": case "directeur": return Uniform.Office;
-                case "enseignant": case "proviseur": case "professeur": case "animateur": return Uniform.Teacher;
+                case "notaire": case "huissier": case "agent_immo": case "architecte": case "transitaire": case "journaliste": case "juriste": case "clerc": case "comptable": case "controleur": case "banque": case "directeur": return Uniform.Office;
+                case "instituteur": case "college": case "enseignant": case "proviseur": case "professeur": case "animateur": return Uniform.Teacher;
                 case "caisse": return Uniform.Cashier;
                 case "garba": case "cuisinier": case "chef": return Uniform.Cook;
                 case "mecanicien": case "frigoriste": case "atelier": return Uniform.Mechanic;
                 case "jardinier": case "maraicher": return Uniform.Gardener;
                 case "livreur": return Uniform.Rider;
                 case "coiffure": return Uniform.Barber;
+                case Job.FireId: return Uniform.Firefighter;
+                case "chantier": case "electricien": case "telecom": case "plombier": case "eboueur": case "docker": case "cariste": case "chef_gare": case "soudeur": case "vulcanisateur": return Uniform.Worker;
                 default: return Uniform.None;
             }
         }

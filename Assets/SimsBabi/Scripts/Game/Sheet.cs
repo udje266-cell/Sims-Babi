@@ -17,6 +17,9 @@ namespace SimsBabi.Game
             { "billets", "billets" }, { "contrefacon", "contrefacon" }, { "arnaque", "desk" }, { "essence", "essence" },
             { "cuisinier", "plat_kedjenou" }, { "chef", "plat_graine" }, { "pecheur", "poisson_carpe" }, { "mareyeur", "poisson_thon" },
             { "frigoriste", "fridge" }, { "atelier", "outils" }, { "jardinier", "garden" }, { "maraicher", "culture_aubergine" },
+            { "agent_immo", "logement_2_meuble" }, { "architecte", "pro_desk" }, { "chantier", "chantier_2" }, { "electricien", "lamp" }, { "plombier", "basin" }, { "docker", "colis" }, { "cariste", "colis" },
+            { "chef_gare", "gbaka" }, { "journaliste", "laptop" }, { "radio", "radio" }, { "photographe", "art_portrait" }, { "dj", "hifi" }, { "vulcanisateur", "outils" }, { "couturier", "f_haut_4" },
+            { "cireur", "h_chaussures_2" }, { "menuisier", "farm_table" }, { "soudeur", "outils" }, { "vendeur_marche", "marche" }, { "moniteur", "travail" },
         };
         /// <summary>Image de chaque compétence, puis comment la faire monter.</summary>
         static readonly string[] SkillPictures = { "plat_kedjenou", "poisson_capitaine", "outils", "culture_tomate" };
@@ -243,7 +246,7 @@ namespace SimsBabi.Game
                         string level = job.IsIllegal ? "Risque de prison : on y perd tout son liquide."
                             : job.ExamFee > 0 ? $"Concours à {Ui.Money(job.ExamFee)}, {world.ExamChance * 100:0} % de chances."
                             : job.Craft != null ? $"{Skills.NameOf(job.Craft.Value)} niveau {job.CraftLevel} demandé ; ce travail la fait monter."
-                            : job.Field == null ? "Le bac suffit." : $"Diplôme demandé : {Degree.Of(job.Required).Name}, {job.Field.Name}.";
+                            : job.Field == null ? job.Required > Education.Bac ? $"Diplôme demandé : {Degree.Of(job.Required).Name}, toutes filières." : "Le bac suffit." : $"Diplôme demandé : {Degree.Of(job.Required).Name}, {job.Field.Name}.";
                         AddHead(detail, width, picture, job.Name, $"À {commune}. {level}" + (job.PaidDaily ? " Payé chaque soir." : ""));
                         AddTile(detail, width, 0, 2, "argent", Ui.Money(pay), "Par mois", Ui.Gain);
                         AddTile(detail, width, 1, 2, "horloge", $"{job.StartHour}h-{job.EndHour}h", "Horaires", Color.white);
@@ -281,7 +284,7 @@ namespace SimsBabi.Game
             if (job.IsIllegal) return "Illégal, sans diplôme";
             if (job.ExamFee > 0) return "Sur concours";
             if (job.Craft != null) return $"{Skills.NameOf(job.Craft.Value)}, niveau {job.CraftLevel}";
-            return job.Field == null ? null : $"{Degree.Of(job.Required).Name}, {job.Field.Name}";
+            return job.Field == null ? job.Required > Education.Bac ? $"{Degree.Of(job.Required).Name}, toutes filières" : null : $"{Degree.Of(job.Required).Name}, {job.Field.Name}";
         }
 
         /// <summary>L'université : une filière par ligne, et ses quatre diplômes sur la fiche.</summary>

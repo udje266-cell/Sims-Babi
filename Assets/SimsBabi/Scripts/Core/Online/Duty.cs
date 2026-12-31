@@ -4,15 +4,16 @@ using System.Collections.Generic;
 namespace SimsBabi.Core.Online
 {
     /// <summary>Un métier qui se joue dans la rue. Le salaire du métier tombe toujours seul ; le service ajoute des primes.</summary>
-    public enum DutyKind : byte { None, Police, Health, Repair, Law }
+    public enum DutyKind : byte { None, Police, Health, Repair, Law, Fire }
 
-    /// <summary>Pourquoi on appelle. Les quatre premiers vont à la police, les trois suivants aux soignants, puis le mécanicien et l'avocat.</summary>
-    public enum HelpKind : byte { Accident, Dispute, LostItem, Suspect, Faint, Fall, Hunger, Breakdown, Lawyer }
+    /// <summary>Pourquoi on appelle. Les quatre premiers vont à la police, les trois suivants aux soignants, puis le mécanicien et l'avocat, et les trois derniers aux pompiers : début d'incendie, inondation, quelqu'un de coincé.</summary>
+    public enum HelpKind : byte { Accident, Dispute, LostItem, Suspect, Faint, Fall, Hunger, Breakdown, Lawyer, Fire, Flood, Trapped }
 
     /// <summary>
     /// Où en est une intervention. Going : en route. Police : Talking, puis Done. Santé : Examining, Caring, puis Carrying
     /// jusqu'au brancard et Driving jusqu'à la sortie de la commune, si le malade doit être hospitalisé.
     /// Mécanicien : Examining (diagnostic), Caring (réparation), puis Driving avec la dépanneuse si la panne ne se répare pas sur place.
+    /// Pompier : Examining (regarder), Caring (agir), Done.
     /// Avocat : Going jusqu'à l'accueil d'un commissariat, Talking (lire le dossier), Caring (plaider), Done.
     /// </summary>
     public enum HelpStep : byte { Offered, Going, Talking, Examining, Caring, Carrying, Driving, Done }
@@ -56,7 +57,7 @@ namespace SimsBabi.Core.Online
         public const float ReachMeters = 3f;
 
         public static DutyKind Of(Job job) => job == null ? DutyKind.None : job.IsPolice ? DutyKind.Police : IsHealth(job.Id) ? DutyKind.Health
-            : job.Id == "mecanicien" ? DutyKind.Repair : job.Id == "avocat" ? DutyKind.Law : DutyKind.None;
+            : job.Id == "mecanicien" ? DutyKind.Repair : job.Id == "avocat" ? DutyKind.Law : job.Id == Job.FireId ? DutyKind.Fire : DutyKind.None;
 
         /// <summary>Le service que ce métier permet dans cette ville : sans crime, un avocat travaille au tribunal.</summary>
         public static DutyKind In(World world) => world == null || Of(world.Job) == DutyKind.Law && !world.Law.IsOpen ? DutyKind.None : Of(world.Job);
@@ -64,12 +65,12 @@ namespace SimsBabi.Core.Online
         /// <summary>La réponse à une question, avec son genre : dire oui à une peinture ne doit jamais accepter une réparation.</summary>
         public static int Reply(AskKind kind, bool isYes) => ((int)kind + 1) * 2 + (isYes ? 1 : 0);
 
-        public static DutyKind Of(HelpKind help) => help < HelpKind.Faint ? DutyKind.Police : help == HelpKind.Breakdown ? DutyKind.Repair : help == HelpKind.Lawyer ? DutyKind.Law : DutyKind.Health;
+        public static DutyKind Of(HelpKind help) => help >= HelpKind.Fire ? DutyKind.Fire : help < HelpKind.Faint ? DutyKind.Police : help == HelpKind.Breakdown ? DutyKind.Repair : help == HelpKind.Lawyer ? DutyKind.Law : DutyKind.Health;
 
-        static bool IsHealth(string job) => job == "ambulancier" || job == "soignant" || job == "infirmier" || job == "medecin";
+        static bool IsHealth(string job) => job == "ambulancier" || job == "soignant" || job == "infirmier" || job == "medecin" || job == "sage_femme" || job == "urgentiste" || job == "chirurgien";
 
         /// <summary>Peut donner les soins lui-même ; sinon un collègue du jeu les donne, un peu plus lentement.</summary>
-        public static bool CanCare(string job) => job == "infirmier" || job == "medecin";
+        public static bool CanCare(string job) => job == "infirmier" || job == "medecin" || job == "sage_femme" || job == "urgentiste" || job == "chirurgien";
     }
 
     /// <summary>Ce dont souffre un malade, une voiture en panne, ou ce que dit un dossier : trois choix proposés, un seul est le bon.</summary>
@@ -106,6 +107,20 @@ namespace SimsBabi.Core.Online
             Of("moteur", "Un gros bruit, puis le silence", "Courroie cassée : rien à faire ici", true, 2, "Insister au démarreur", "Pousser jusqu'à la maison", "La charger sur la dépanneuse"),
         };
 
+        /// <summary>Les appels des pompiers. Personne n'y est blessé.</summary>
+        public static readonly IReadOnlyList<Case> Blazes = new[]
+        {
+            Of("friteuse", "De l'huile en feu chez une vendeuse d'alloco", "Feu d'huile", false, 1, "Verser de l'eau", "Couvrir avec un linge mouillé", "Souffler dessus"),
+            Of("poubelle", "Un bac à ordures qui fume", "Un mégot mal éteint", false, 0, "Arroser puis remuer les cendres", "Mettre le couvercle et partir", "Ajouter du carton"),
+            Of("compteur", "Des étincelles au compteur", "Court-circuit", false, 2, "Jeter un seau d'eau", "Toucher les fils", "Couper le courant puis éteindre à la poudre"),
+            Of("caniveau", "L'eau monte devant la porte", "Caniveau bouché", false, 0, "Déboucher et pomper", "Construire une pirogue", "Fermer les yeux"),
+            Of("ascenseur", "On frappe dans l'ascenseur arrêté", "Coincé entre deux étages", false, 1, "Sauter sur le toit", "Ramener la cabine à l'étage", "Attendre la fin du délestage"),
+            Of("chat", "Un chat tout en haut du manguier", "Il sait monter, pas descendre", false, 2, "Secouer l'arbre", "Lui crier de sauter", "Monter à l'échelle avec du poisson"),
+        };
+
+        /// <summary>Pourquoi on a appelé les pompiers.</summary>
+        public HelpKind BlazeKind => Id == "caniveau" ? HelpKind.Flood : Id == "ascenseur" || Id == "chat" ? HelpKind.Trapped : HelpKind.Fire;
+
         /// <summary>Les dossiers d'un avocat. Aucun ne rend la peine plus lourde.</summary>
         public static readonly IReadOnlyList<Case> Files = new[]
         {
@@ -116,11 +131,11 @@ namespace SimsBabi.Core.Online
             Of("recidive", "Ce n'est pas la première fois", "Il a commencé à rembourser ses torts", false, 0, "Montrer ce qu'il a déjà réparé", "Dire que c'est un complot", "Crier plus fort que le juge"),
         };
 
-        public static IReadOnlyList<Case> For(DutyKind duty) => duty == DutyKind.Repair ? Faults : duty == DutyKind.Law ? Files : All;
+        public static IReadOnlyList<Case> For(DutyKind duty) => duty == DutyKind.Repair ? Faults : duty == DutyKind.Law ? Files : duty == DutyKind.Fire ? Blazes : All;
 
         public static Case Find(string id)
         {
-            foreach (IReadOnlyList<Case> list in new[] { All, Faults, Files })
+            foreach (IReadOnlyList<Case> list in new[] { All, Faults, Files, Blazes })
                 foreach (Case known in list)
                     if (known.Id == id) return known;
             return null;

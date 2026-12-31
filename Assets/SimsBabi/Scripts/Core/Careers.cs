@@ -24,7 +24,7 @@ namespace SimsBabi.Core
         public int EndHour;
         public Education Required;
 
-        /// <summary>Filière du diplôme demandé ; null si le bac suffit.</summary>
+        /// <summary>Filière du diplôme demandé ; null si le bac suffit, ou si toutes les filières conviennent.</summary>
         public StudyField Field;
 
         /// <summary>Compétence demandée et son niveau ; null si aucune. Chaque journée de travail l'améliore.</summary>
@@ -53,7 +53,7 @@ namespace SimsBabi.Core
         /// <summary>Nom de chaque échelon, ou null.</summary>
         public string[] Grades;
 
-        public const string PoliceId = "police";
+        public const string PoliceId = "police", FireId = "pompier";
         public bool IsPolice => Id == PoliceId;
 
         /// <summary>+10 % par échelon.</summary>
@@ -107,6 +107,45 @@ namespace SimsBabi.Core
             new Job { Id = "atelier", Name = "Mon atelier de réparation", CommuneId = "koumassi", MonthlyPay = 340000, StartHour = 8, EndHour = 18, PaidDaily = true, Investment = 350000, Craft = Skill.Repair, CraftLevel = 6 },
             new Job { Id = "jardinier", Name = "Jardins de villas", CommuneId = "cocody", MonthlyPay = 145000, StartHour = 7, EndHour = 15, Craft = Skill.Gardening, CraftLevel = 2 },
             new Job { Id = "maraicher", Name = "Mes planches de légumes", CommuneId = "bingerville", MonthlyPay = 310000, StartHour = 6, EndHour = 15, PaidDaily = true, Investment = 250000, Craft = Skill.Gardening, CraftLevel = 6 },
+
+            // Vague 5 : salaires proposés. Un diplôme sans filière accepte toutes les filières.
+            new Job { Id = "pompier", Name = "Sapeur-pompier", CommuneId = "adjame", MonthlyPay = 190000, StartHour = 7, EndHour = 18, ExamFee = 10000, NeedsCleanRecord = true,
+                Grades = new[] { "Sapeur", "Caporal", "Sergent", "Adjudant", "Lieutenant" } },
+            new Job { Id = "sage_femme", Name = "Sage-femme", CommuneId = "treichville", MonthlyPay = 270000, StartHour = 7, EndHour = 17, Required = Education.Licence, Field = StudyField.Health },
+            new Job { Id = "urgentiste", Name = "Médecin urgentiste", CommuneId = "treichville", MonthlyPay = 760000, StartHour = 8, EndHour = 19, Required = Education.Doctorat, Field = StudyField.Health },
+            new Job { Id = "chirurgien", Name = "Chirurgie", CommuneId = "cocody", MonthlyPay = 850000, StartHour = 8, EndHour = 19, Required = Education.Doctorat, Field = StudyField.Health },
+
+            new Job { Id = "agent_immo", Name = "Agent immobilier", CommuneId = "cocody", MonthlyPay = 170000, StartHour = 9, EndHour = 18 },
+            new Job { Id = "notaire", Name = "Notaire", CommuneId = "plateau", MonthlyPay = 520000, StartHour = 9, EndHour = 17, Required = Education.Master, Field = StudyField.Law, NeedsCleanRecord = true },
+            new Job { Id = "architecte", Name = "Architecte", CommuneId = "cocody", MonthlyPay = 460000, StartHour = 8, EndHour = 18, Required = Education.Master },
+            new Job { Id = "chantier", Name = "Chef de chantier", CommuneId = "bingerville", MonthlyPay = 290000, StartHour = 7, EndHour = 17, Craft = Skill.Repair, CraftLevel = 5 },
+
+            new Job { Id = "electricien", Name = "Électricien", CommuneId = "koumassi", MonthlyPay = 190000, StartHour = 8, EndHour = 17, PaidDaily = true, Craft = Skill.Repair, CraftLevel = 3 },
+            new Job { Id = "telecom", Name = "Technicien télécom", CommuneId = "marcory", MonthlyPay = 220000, StartHour = 8, EndHour = 17, Required = Education.Bts, Field = StudyField.Computing },
+            new Job { Id = "plombier", Name = "Plombier", CommuneId = "yopougon", MonthlyPay = 165000, StartHour = 8, EndHour = 17, PaidDaily = true, Craft = Skill.Repair, CraftLevel = 2 },
+            new Job { Id = "eboueur", Name = "Éboueur", CommuneId = "abobo", MonthlyPay = 95000, StartHour = 5, EndHour = 13 },
+
+            new Job { Id = "chef_gare", Name = "Chef de gare", CommuneId = "adjame", MonthlyPay = 145000, StartHour = 5, EndHour = 15 },
+            new Job { Id = "docker", Name = "Docker", CommuneId = "treichville", MonthlyPay = 115000, StartHour = 6, EndHour = 15, PaidDaily = true },
+            new Job { Id = "cariste", Name = "Cariste", CommuneId = "port-bouet", MonthlyPay = 140000, StartHour = 7, EndHour = 16, NeedsLicence = true },
+            new Job { Id = "transitaire", Name = "Transitaire", CommuneId = "port-bouet", MonthlyPay = 230000, StartHour = 8, EndHour = 17, Required = Education.Bts, Field = StudyField.Finance },
+
+            new Job { Id = "journaliste", Name = "Journaliste", CommuneId = "plateau", MonthlyPay = 240000, StartHour = 8, EndHour = 18, Required = Education.Licence },
+            new Job { Id = "radio", Name = "Animateur radio", CommuneId = "cocody", MonthlyPay = 190000, StartHour = 6, EndHour = 14, Required = Education.Bts },
+            new Job { Id = "photographe", Name = "Photographe", CommuneId = "treichville", MonthlyPay = 190000, StartHour = 10, EndHour = 19, PaidDaily = true, Investment = 150000 },
+            new Job { Id = "dj", Name = "DJ", CommuneId = "marcory", MonthlyPay = 210000, StartHour = 14, EndHour = 22, PaidDaily = true, Investment = 200000 },
+
+            new Job { Id = "vulcanisateur", Name = "Vulcanisateur", CommuneId = "abobo", MonthlyPay = 115000, StartHour = 7, EndHour = 18, PaidDaily = true, Craft = Skill.Repair, CraftLevel = 1 },
+            new Job { Id = "couturier", Name = "Couturier", CommuneId = "treichville", MonthlyPay = 180000, StartHour = 8, EndHour = 18, PaidDaily = true, Investment = 120000 },
+            new Job { Id = "cireur", Name = "Cireur de chaussures", CommuneId = "plateau", MonthlyPay = 75000, StartHour = 7, EndHour = 16, PaidDaily = true },
+            new Job { Id = "menuisier", Name = "Menuisier", CommuneId = "attecoube", MonthlyPay = 200000, StartHour = 8, EndHour = 17, PaidDaily = true, Craft = Skill.Repair, CraftLevel = 4 },
+            new Job { Id = "soudeur", Name = "Soudeur", CommuneId = "koumassi", MonthlyPay = 210000, StartHour = 8, EndHour = 17, PaidDaily = true, Craft = Skill.Repair, CraftLevel = 4 },
+            new Job { Id = "vendeur_marche", Name = "Vente au marché", CommuneId = "adjame", MonthlyPay = 140000, StartHour = 6, EndHour = 17, PaidDaily = true, Investment = 60000 },
+
+            new Job { Id = "instituteur", Name = "Instituteur", CommuneId = "abobo", MonthlyPay = 175000, StartHour = 7, EndHour = 15, Required = Education.Bts, Field = StudyField.Teaching },
+            new Job { Id = "college", Name = "Professeur de collège", CommuneId = "koumassi", MonthlyPay = 250000, StartHour = 7, EndHour = 16, Required = Education.Licence, Field = StudyField.Teaching },
+            new Job { Id = "moniteur", Name = "Moniteur d'auto-école", CommuneId = "marcory", MonthlyPay = 150000, StartHour = 8, EndHour = 17, NeedsLicence = true },
+            new Job { Id = "huissier", Name = "Huissier de justice", CommuneId = "plateau", MonthlyPay = 300000, StartHour = 8, EndHour = 17, Required = Education.Licence, Field = StudyField.Law, NeedsCleanRecord = true },
 
             // Illégaux : environ deux fois mieux payés qu'un métier sans diplôme, jusqu'au jour où l'on se fait prendre.
             new Job { Id = "billets", Name = "Faux billets de concert", CommuneId = "treichville", MonthlyPay = 260000, StartHour = 15, EndHour = 22, PaidDaily = true, Clues = 16 },

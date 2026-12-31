@@ -377,6 +377,17 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Distributeurs hors service dans la rue où l'on est, et son propre braquage.</summary>
         public AtmState StreetAtms { get; private set; } = new AtmState();
+
+        /// <summary>Mon groupe (Id vide sans groupe), les invitations reçues et le coup en cours ; GangVersion change à chaque fois.</summary>
+        public Gang MyGang { get; private set; } = new Gang();
+        public IReadOnlyList<GangInvite> GangInvites { get; private set; } = new List<GangInvite>();
+        public HeistView MyHeist { get; private set; } = new HeistView();
+        public IReadOnlyList<InquiryView> Inquiries { get; private set; } = new List<InquiryView>();
+        public int GangVersion { get; private set; }
+
+        /// <summary>Les événements de la ville ; FestivalVersion change à chaque envoi.</summary>
+        public IReadOnlyList<Festival> Festivals { get; private set; } = new List<Festival>();
+        public int FestivalVersion { get; private set; }
         public HelpStatus MyHelp { get; private set; } = new HelpStatus();
 
         /// <summary>Mon entreprise (Id vide si je n'en ai pas), les propositions reçues, puis mon service ; CompanyVersion change à chaque fois.</summary>
@@ -520,6 +531,13 @@ namespace SimsBabi.Core.Online
             var action = new ClientAction { Number = ++lastAction, Kind = kind, Text = text, Value = value };
             unconfirmed.Add(action);
             if (IsConnected) Send(action);
+        }
+
+        static List<T> ListOf<T>(PacketReader packet, Func<PacketReader, T> read)
+        {
+            var list = new List<T>();
+            for (int left = packet.Byte(); left > 0; left--) list.Add(read(packet));
+            return list;
         }
 
         void Send(ClientAction action) =>
@@ -837,6 +855,26 @@ namespace SimsBabi.Core.Online
                     break;
                 case ServerMessage.Atms:
                     StreetAtms = AtmState.Read(packet);
+                    break;
+                case ServerMessage.Gang:
+                    MyGang = Gang.Read(packet);
+                    GangVersion++;
+                    break;
+                case ServerMessage.GangInvites:
+                    GangInvites = ListOf(packet, GangInvite.Read);
+                    GangVersion++;
+                    break;
+                case ServerMessage.Heist:
+                    MyHeist = HeistView.Read(packet);
+                    GangVersion++;
+                    break;
+                case ServerMessage.Inquiries:
+                    Inquiries = ListOf(packet, InquiryView.Read);
+                    GangVersion++;
+                    break;
+                case ServerMessage.Festivals:
+                    Festivals = ListOf(packet, Festival.Read);
+                    FestivalVersion++;
                     break;
                 case ServerMessage.Properties:
                     MyProperties = PropertyBook.Read(packet);

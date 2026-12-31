@@ -274,6 +274,8 @@ TENUES = {
     'Gardener': dict(haut=(uni, 'tee', '7fae5a', tablier('4b6b3c', '33492a')), bas=('6b5a40', None, None, '5a4a33'), chaussures='#4a3324'),
     'Rider': dict(haut=(zippe, 'e8792b', '26282d', suite(bandes(), texte('LIVRAISON', 0, 1.43, .24, '26282d', True))), bas=('2b3444',), chaussures='#26282d'),
     'Barber': dict(haut=(uni, 'tee', '26282d', tablier('8a5a3c', '5f3b26')), bas=('26282d',), chaussures='#f4f6f7'),
+    'Firefighter': dict(haut=(zippe, '22283a', '181d2b', suite(bandes(), texte('POMPIER', 0, 1.43, .24, 'd8412f', True), texte('POMPIER', -.085, 1.43, .080, 'd8412f'))), bas=('22283a',), chaussures='#1b1c20'),
+    'Worker': dict(haut=(uni, 'tee', 'e8792b', bandes(manches=())), bas=('2f4a6b',), chaussures='#4a3324'),
 }
 
 

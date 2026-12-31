@@ -248,7 +248,7 @@ namespace SimsBabi.Server
             var rescue = new Rescue
             {
                 Id = $"appel-{++lastRescue}", Guest = guest, District = district, Place = PlaceOf(guest.Walk), Case = found, GuestBody = worker.OnDuty == DutyKind.Health ? BodyState.Lying : BodyState.Standing,
-                Kind = found == null ? (HelpKind)dice.Next((int)HelpKind.Suspect) : worker.OnDuty == DutyKind.Repair ? HelpKind.Breakdown : found.Id == "faim" ? HelpKind.Hunger : found.Id == "chaleur" || found.Id == "malaise" ? HelpKind.Faint : HelpKind.Fall,
+                Kind = found == null ? (HelpKind)dice.Next((int)HelpKind.Suspect) : worker.OnDuty == DutyKind.Repair ? HelpKind.Breakdown : worker.OnDuty == DutyKind.Fire ? found.BlazeKind : found.Id == "faim" ? HelpKind.Hunger : found.Id == "chaleur" || found.Id == "malaise" ? HelpKind.Faint : HelpKind.Fall,
                 Until = Now + Duty.OfferSeconds * 1000
             };
             rescues.Add(rescue);
@@ -382,7 +382,7 @@ namespace SimsBabi.Server
                     player.Notify("Un collègue donne le soin.");
                     Work(rescue, HelpStep.Caring, SlowCareMilliseconds);
                     break;
-                case HelpStep.Caring: player.Notify(rescue.Duty == DutyKind.Law ? "Choisis un argument." : rescue.Duty == DutyKind.Repair ? "Choisis une réparation." : "Choisis un soin."); break;
+                case HelpStep.Caring: player.Notify(rescue.Duty == DutyKind.Law ? "Choisis un argument." : rescue.Duty == DutyKind.Fire ? "Choisis ce que tu fais." : rescue.Duty == DutyKind.Repair ? "Choisis une réparation." : "Choisis un soin."); break;
                 case HelpStep.Carrying: Carry(player, rescue); break;
             }
         }
@@ -432,7 +432,7 @@ namespace SimsBabi.Server
             // Un mauvais soin ne fait jamais de mal : il fait seulement perdre du temps et des étoiles.
             rescue.Errors++;
             rescue.Deadline = Now + Duty.ArriveSeconds * 1000;
-            player.Notify(rescue.Duty == DutyKind.Law ? "Le juge n'est pas convaincu. Relis le dossier." : rescue.Duty == DutyKind.Repair ? "Ce n'est pas ça, mais rien n'est abîmé. Regarde encore les signes." : "Ce n'est pas le bon soin. Regarde encore les signes.");
+            player.Notify(rescue.Duty == DutyKind.Law ? "Le juge n'est pas convaincu. Relis le dossier." : rescue.Duty == DutyKind.Fire ? "Un collègue t'arrête à temps. Regarde encore." : rescue.Duty == DutyKind.Repair ? "Ce n'est pas ça, mais rien n'est abîmé. Regarde encore les signes." : "Ce n'est pas le bon soin. Regarde encore les signes.");
         }
 
         /// <summary>Sur le brancard, puis dans son ambulance si elle est tout près ; sinon celle du jeu vient.</summary>

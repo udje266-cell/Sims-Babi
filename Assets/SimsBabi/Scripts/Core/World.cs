@@ -785,9 +785,18 @@ namespace SimsBabi.Core
             if (job.ExamFee > 0 && lastExamDay == Clock.Day) return "Le concours reprend demain";
             if (Funds < job.ExamFee) return $"Le concours coûte {job.ExamFee} F";
             if (job.Field != null && LevelIn(job.Field) < job.Required) return $"Demande : {Degree.Of(job.Required).Name}, {job.Field.Name}";
+            if (job.Field == null && job.Required > Education.Bac && !HasLevel(job.Required)) return $"Demande : {Degree.Of(job.Required).Name}, toutes filières";
             if (job.Craft != null && Skills.Level(job.Craft.Value) < job.CraftLevel) return $"Demande : {Skills.NameOf(job.Craft.Value)}, niveau {job.CraftLevel}";
             if (Funds < job.Investment) return $"Il faut {job.Investment} F pour se lancer";
             return null;
+        }
+
+        /// <summary>Un diplôme de ce niveau, dans n'importe quelle filière.</summary>
+        bool HasLevel(Education level)
+        {
+            foreach (StudyField field in StudyField.All)
+                if (LevelIn(field) >= level) return true;
+            return false;
         }
 
         public bool TakeJob(Job job)
