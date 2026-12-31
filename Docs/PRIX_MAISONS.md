@@ -89,6 +89,26 @@ Construire une piscine : à partir de 5,5 millions en béton, 8,5 à débordemen
 
 Au-dessus : des villas de 1,3 à 4,5 milliards à la Riviera Golf. Le jeu s'arrête avant : un prix ne peut pas dépasser 2,1 milliards. Le solde de La Vague, lui, n'a pas de plafond.
 
+## Neuf maisons au plan unique
+
+Demandées le 31 décembre 2026 : cinq triplex, deux duplex et deux villas basses, avec plan complet et tout le mobilier, parce que les seize premières partagent le même plan. Les plans sont dans `Core/HomePlans.cs`, une lettre par pièce ; les meubles, dans `Core/HomePlanFurniture.cs`. Prix proposés, entre ceux du jeu et les annonces ci-dessus.
+
+| Maison | Où | Prix vide | Surface, pièces | D'où vient l'idée |
+|---|---|---|---|---|
+| Villa Patio, en U autour de la piscine | Cocody | 320 M | 192 m², 7 | [Villa C.H., Cocody, Plan R Studio](https://www.archdaily.com/979424/villa-ch-plan-r-studio) ; [plan 65623BS](https://www.architecturaldesigns.com/house-plans/modern-florida-home-plan-with-pool-courtyard-65623bs) |
+| Villa des Pavillons, quatre pavillons | Bingerville | 160 M | 136 m², 6 | [Villa Mondoukou, Aznar et Tailly](https://www.stirworld.com/see-features-villa-mondoukou-extols-the-vibrancy-and-versatility-of-low-cost-materials) |
+| Duplex L'Équerre, en L | Marcory | 240 M | 260 m², 8 | [plan 72108DA](https://www.architecturaldesigns.com/house-plans/wrap-around-central-courtyard-with-large-pool-72108da), avec un étage |
+| Duplex Pilotis, l'étage déborde sur la piscine | Cocody | 480 M | 400 m² avec sous-sol, 13 | [The Seasons, Guinée, MOST Studio](https://www.e-architect.com/africa/the-seasons-villa-guinea-west-africa) |
+| Triplex La Vigie, une tour | Marcory | 380 M | 240 m², 9 | [plan 666239RAF](https://www.architecturaldesigns.com/house-plans/3-story-modern-house-plan-with-elevator-and-front-garage-4237-sq-ft-666239raf) ; [plan 81792AB](https://www.architecturaldesigns.com/house-plans/modern-home-plan-with-rooftop-deck-and-elevator-81792ab) |
+| Triplex Les Gradins, une terrasse par étage | Bingerville | 420 M | 322 m², 10 | [plan 680687VR](https://www.architecturaldesigns.com/house-plans/contemporary-three-story-house-plan-with-four-bedrooms-and-rooftop-deck-680687vr) |
+| Triplex La Cour, autour d'une cour | Cocody | 650 M | 356 m², 13 | [Villa C.H.](https://www.archdaily.com/979424/villa-ch-plan-r-studio) pour la cour ; programme des triplex du Vallon |
+| Triplex La Passerelle, deux ailes reliées | Bingerville | 550 M | 398 m², 12 | [plan 871012JEN](https://www.architecturaldesigns.com/house-plans/luxury-modern-home-plan-with-expansive-outdoor-living-spaces-and-pool-concept-871012jen) |
+| Triplex Les Décalés, trois blocs de travers | Cocody | 700 M | 328 m², 9 | [Villa H, Tunis, ARK-architecture](https://www.archdaily.com/1036273/villa-h-ark-architecture) |
+
+On a repris les programmes et les formes, jamais un plan exact : tout est redessiné pour le terrain du jeu (24 m sur 13). Un triplex de sept pièces se vend 550 millions à la [Riviera Abatta](https://www.expat.com/fr/immobilier/afrique/cote-d-ivoire/42-maisons-a-vendre/785756-vente-dune-villa-triplex-t7-a-cocody-riviera-abatta-dans-une-cite.html).
+
+Chaque plan dit les travaux qu'il permet : un ascenseur, un sous-sol, ou rien. Le serveur refuse les autres. Quatre styles sont ajoutés aux cinq premiers : tropical, terre, atelier, béton et bois.
+
 ## Façades
 
 Photos regardées le 27 décembre 2026, pour les traits seulement ; aucune maison réelle n'est copiée.

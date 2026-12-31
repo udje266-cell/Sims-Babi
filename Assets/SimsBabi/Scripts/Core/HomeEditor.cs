@@ -47,7 +47,7 @@ namespace SimsBabi.Core
         public int RedoCount { get; private set; }
 
         /// <summary>Prix d'un mètre carré de plus : celui des logements de la commune.</summary>
-        public int LandCellPrice => Commune == null ? 0 : Estate.Price(Commune, Housing, false) / (Mansions.IsMansion(Housing) ? Mansions.Area(Mansions.PartsOf(Commune, Housing)) : Estate.Area(Housing)) / 1000 * 1000;
+        public int LandCellPrice => Commune == null ? 0 : Estate.Price(Commune, Housing, false) / (Mansions.IsMansion(Housing) ? Mansions.Area(Housing, Mansions.PartsOf(Commune, Housing)) : Estate.Area(Housing)) / 1000 * 1000;
 
         // ---------------------------------------------------------------- Préparer
 

@@ -1276,6 +1276,89 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
+        public void DrawnMansions_AreAllDifferent_Reachable_AndFurnished()
+        {
+            var shapes = new HashSet<string>();
+            int rank = 0, drawn = 0;
+            foreach (Mansion mansion in Mansions.All)
+            {
+                Commune commune = Abidjan.City.Find(mansion.CommuneId);
+                string name = $"{mansion.Type} à {mansion.CommuneId}";
+                if (Mansions.Describe(mansion.Type) == null)
+                {
+                    Assert.AreEqual(rank++ % 5 + 1, Mansions.LookOf(World.Plan(mansion.Type, Fitting.Empty, commune)), "les maisons d'avant gardent leur style : " + name);
+                    continue;
+                }
+                drawn++;
+                World home = World.Plan(mansion.Type, Fitting.Furnished, commune);
+                CheckReachable(home);
+                foreach (string kind in new[] { "tv", "stove", "fridge", "shower", "toilet", "sofa", "bigbed" }) Assert.IsTrue(home.Owns(kind), $"{name} : {kind}");
+                Assert.AreEqual(Mansions.Has(mansion.Parts, HomeParts.Pool), home.Owns("pool"), name);
+                Assert.Greater(home.Furniture.Count, 60, name);
+                Assert.AreEqual(home.Grid.Floors.Count > 0, true);
+                CheckReachable(World.Plan(mansion.Type, Fitting.Empty, commune));
+                CheckReachable(World.Plan(mansion.Type, Fitting.Rental, commune));
+
+                // Avec tous les travaux que son plan permet.
+                HomeParts all = mansion.Parts;
+                foreach (HomeParts part in new[] { HomeParts.Storey, HomeParts.SecondStorey, HomeParts.Basement, HomeParts.Lift })
+                    if (Mansions.Allows(mansion.Type, part)) all |= part;
+                if (all != mansion.Parts) CheckReachable(World.Plan(mansion.Type, Fitting.Furnished, commune, all));
+
+                var shape = new System.Text.StringBuilder();
+                foreach (Cell cell in home.Grid.Floors)
+                    if (cell.Level >= 0) shape.Append(cell.X).Append(',').Append(cell.Y).Append(',').Append(cell.Level).Append(' ');
+                Assert.IsTrue(shapes.Add(shape.ToString()), name + " a la même forme qu'une autre");
+
+                byte[] packet = new Online.PacketWriter(Online.ServerMessage.Facade).Add(new Online.Facade { Plot = 2, Id = "aya", Name = "Aya", House = Online.Facade.Of(home.Grid), Look = Mansions.LookOf(home), Pool = mansion.Parts & HomeParts.Pool }).ToArray();
+                Assert.Less(packet.Length, Online.Protocol.MaxPacketBytes, name);
+                var reader = new Online.PacketReader(packet, packet.Length);
+                reader.Byte();
+                Assert.IsTrue(Mansions.IsPlanLook(reader.Facade().Look), name);
+            }
+            Assert.AreEqual(16, rank);
+            Assert.AreEqual(9, drawn);
+        }
+
+        [Test]
+        public void DrawnMansion_IsBought_Kept_AndRefusesWorksItsPlanHasNoRoomFor()
+        {
+            World world = Rich(900000000);
+            Commune cocody = Abidjan.City.Find("cocody"), bingerville = Abidjan.City.Find("bingerville");
+            Assert.IsFalse(world.BuyHome(bingerville, HousingType.VillaPatio, true), "elle n'existe qu'à Cocody");
+            Assert.IsFalse(Rich(900000000, 79999999).BuyHome(cocody, HousingType.VillaPatio, true), "pas encore ouverte");
+            Assert.IsTrue(world.BuyHome(cocody, HousingType.VillaPatio, true));
+            Assert.AreEqual("Villa Patio", world.MainLabel);
+            foreach (ExtensionOffer offer in Mansions.Extensions) Assert.IsNotNull(world.WhyCannotExtend(offer), offer.Name);
+            World copy = World.Load(Abidjan.City, world.Save(), 2);
+            Assert.AreEqual(HousingType.VillaPatio, copy.Housing);
+            Assert.AreEqual(world.Furniture.Count, copy.Furniture.Count);
+            CheckReachable(copy);
+
+            world = Rich(900000000);
+            Assert.IsTrue(world.BuyHome(bingerville, HousingType.TriplexSteps, true));
+            ExtensionOffer lift = Mansions.OfferOf(HomeParts.Lift);
+            Assert.IsNotNull(world.WhyCannotExtend(Mansions.OfferOf(HomeParts.Basement)));
+            int count = world.Furniture.Count;
+            Assert.IsTrue(world.Extend(lift), world.WhyCannotExtend(lift));
+            copy = World.Load(Abidjan.City, world.Save(), 2);
+            copy.AdvanceTo(world.Clock.TotalMinutes + lift.Days * Day + 1, false);
+            Assert.IsTrue(Mansions.Has(copy.Parts, HomeParts.Lift));
+            Assert.AreEqual(count, copy.Furniture.Count);
+            CheckReachable(copy);
+            Assert.AreEqual(1, copy.Route(HomeTemplate.LiftStop(HousingType.TriplexSteps, 0), new[] { HomeTemplate.LiftStop(HousingType.TriplexSteps, 2) }).Count);
+
+            // Un sous-sol creusé après coup arrive avec son spa.
+            world = Rich(900000000);
+            Assert.IsTrue(world.BuyHome(Abidjan.City.Find("marcory"), HousingType.TriplexTower, false));
+            ExtensionOffer cellar = Mansions.OfferOf(HomeParts.Basement);
+            Assert.IsTrue(world.Extend(cellar), world.WhyCannotExtend(cellar));
+            world.AdvanceTo(world.Clock.TotalMinutes + cellar.Days * Day + 1, false);
+            Assert.AreEqual(-1, world.Grid.LowestLevel);
+            CheckReachable(world);
+        }
+
+        [Test]
         public void Facade_ShowsTheStoreysAndTerraces_ButNotTheBasement()
         {
             HomeParts parts = HomeParts.Storey | HomeParts.SecondStorey | HomeParts.Basement;

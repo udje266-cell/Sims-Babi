@@ -7,7 +7,9 @@ namespace SimsBabi.Core
     {
         Studio, TwoRooms, ThreeRooms, Villa,
         /// <summary>Maisons de luxe : à vendre seulement (voir Mansions).</summary>
-        LowVilla, LowVillaPool, Duplex, DuplexPool, Triplex, TriplexPool
+        LowVilla, LowVillaPool, Duplex, DuplexPool, Triplex, TriplexPool,
+        /// <summary>Un plan à elle, dans le même ordre que HomePlan.All.</summary>
+        VillaPatio, VillaPavilions, DuplexCorner, DuplexStilts, TriplexTower, TriplexSteps, TriplexCourt, TriplexBridge, TriplexShifted
     }
 
     public static class Housing
@@ -16,7 +18,7 @@ namespace SimsBabi.Core
         public const int Count = 4;
 
         /// <summary>Avec les maisons de luxe.</summary>
-        public const int TotalCount = 10;
+        public const int TotalCount = 19;
 
         // Entrée dans le logement : 2 mois de caution et 2 mois d'avance (plafond légal), 1 mois d'agence.
         public const int DepositMonths = 2;
@@ -38,7 +40,7 @@ namespace SimsBabi.Core
                 case HousingType.DuplexPool: return "Duplex, piscine";
                 case HousingType.Triplex: return "Triplex";
                 case HousingType.TriplexPool: return "Triplex, piscine";
-                default: throw new ArgumentOutOfRangeException(nameof(type));
+                default: return HomePlan.Of(type)?.Name ?? throw new ArgumentOutOfRangeException(nameof(type));
             }
         }
     }

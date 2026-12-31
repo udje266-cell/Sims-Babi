@@ -35,7 +35,7 @@ namespace SimsBabi.Core.Online
         public const string Someone = "voisin";
         public HouseGrid House;
 
-        /// <summary>Style d'une maison de luxe (Mansions.LookOf), ou 0. Il dessine le mur, le portail et le jardin.</summary>
+        /// <summary>Style ou plan d'une maison de luxe (Mansions.LookOf), ou 0. Il dessine le mur, le portail et le jardin.</summary>
         public byte Look;
 
         /// <summary>Piscine au jardin : HomeParts.Pool, SmallPool ou None. Le reste de l'équipement ne se dit pas dehors.</summary>

@@ -30,7 +30,7 @@ namespace SimsBabi.Core
         static readonly int[] FurniturePrices = new int[Housing.Count];
 
         /// <summary>Type et détail (meublé, nuits) d'une demande, dans un seul nombre.</summary>
-        const int DetailStep = 16;
+        const int DetailStep = 64;
         public static int Encode(HousingType type, int detail) => (int)type + DetailStep * detail;
         public static HousingType DecodeType(int value) => (HousingType)(value % DetailStep);
         public static int DecodeDetail(int value) => value / DetailStep;

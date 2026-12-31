@@ -29,16 +29,16 @@ namespace SimsBabi.Core
         public static int HighestLevel(HomeParts parts) => Mansions.Has(parts, HomeParts.SecondStorey) ? 2 : Mansions.Has(parts, HomeParts.Storey) ? 1 : 0;
 
         /// <summary>L'escalier et l'ascenseur, qui ne s'enregistrent pas avec les murs.</summary>
-        internal static void AddPassages(HouseGrid grid, HomeParts parts)
+        internal static void AddPassages(HouseGrid grid, HomeParts parts, HousingType type = HousingType.Triplex)
         {
             for (int level = LowestLevel(parts); level < HighestLevel(parts); level++)
             {
-                grid.Link(StairFoot(level), StairHead(level + 1));
-                foreach (Cell step in StairWell(level)) grid.SetWell(step);
-                foreach (Cell step in StairWell(level + 1)) grid.SetWell(step);
+                grid.Link(StairFoot(type, level), StairHead(type, level + 1));
+                foreach (Cell step in StairWell(type, level)) grid.SetWell(step);
+                foreach (Cell step in StairWell(type, level + 1)) grid.SetWell(step);
             }
             if (Mansions.Has(parts, HomeParts.Lift))
-                for (int level = LowestLevel(parts); level <= HighestLevel(parts); level++) grid.AddLift(LiftStop(level));
+                for (int level = LowestLevel(parts); level <= HighestLevel(parts); level++) grid.AddLift(LiftStop(type, level));
         }
 
         /// <summary>Le bassin, à droite de la maison.</summary>
@@ -55,6 +55,11 @@ namespace SimsBabi.Core
             grid.Roof = style.Roof;
             grid.StairStyle = style.Stairs;
             grid.LiftStyle = style.Lift;
+            if (HomePlan.Of(world.Housing) is HomePlan plan)
+            {
+                BuildPlan(world, plan, fitting);
+                return;
+            }
             for (int level = grid.LowestLevel; level <= grid.HighestLevel; level++) BuildLevel(world, level);
             Door(world, Entrance.X, Entrance.Y, Entrance.X, Entrance.Y + 1, 0, 1);
             AddPassages(grid, parts);
@@ -83,7 +88,7 @@ namespace SimsBabi.Core
         }
 
         /// <summary>Blanc dedans, la couleur du style dehors ; de grandes baies sur la rue et le jardin, des fenêtres derrière. Rien au sous-sol.</summary>
-        static void FinishFacade(HouseGrid grid, byte outside)
+        static void FinishFacade(HouseGrid grid, byte outside, int bays = 3)
         {
             const byte white = 1, bay = 2;
             foreach (WallEdge edge in new List<WallEdge>(grid.Walls))
@@ -95,7 +100,7 @@ namespace SimsBabi.Core
                 if (isRoomA == isRoomB || edge.Level < 0 || look.Kind == WallKind.Rail) continue;
                 int rank = edge.Vertical ? edge.Y : edge.X;
                 bool isFront = edge.Vertical ? isRoomA : isRoomB;
-                if (look.Kind == WallKind.Plain && (isFront ? rank % 3 != 0 : rank % 3 == 1)) look = look.With(WallKind.Window, isFront ? bay : (byte)1);
+                if (look.Kind == WallKind.Plain && (isFront ? bays == 1 || rank % bays != 0 : bays == 1 || rank % bays == 1)) look = look.With(WallKind.Window, isFront ? bay : (byte)1);
                 grid.SetWall(edge, new WallLook(look.Kind, look.Style, isRoomA ? white : outside, isRoomA ? outside : white));
             }
         }

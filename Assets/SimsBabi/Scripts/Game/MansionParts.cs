@@ -237,13 +237,14 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Le bassin, sa plage, une échelle, des chaises longues et de l'ombre.</summary>
-        public static GameObject CreatePool(Transform parent, Shapes shapes, int width, int depth)
+        /// <param name="isTight">Dans une cour : une margelle, sans plage ni chaises longues.</param>
+        public static GameObject CreatePool(Transform parent, Shapes shapes, int width, int depth, bool isTight = false)
         {
             var root = new GameObject("Piscine");
             root.transform.SetParent(parent, false);
             float halfX = width / 2f, halfZ = depth / 2f;
             var builder = new MeshBuilder();
-            builder.Floor(shapes.GetMaterial(Color.white, "carrelage"), -halfX - 1.4f, -halfZ - 1.2f, halfX + 2f, halfZ + 1.2f, 0.015f);
+            builder.Floor(shapes.GetMaterial(Color.white, "carrelage"), -halfX - (isTight ? 0.48f : 1.4f), -halfZ - (isTight ? 0.48f : 1.2f), halfX + (isTight ? 0.48f : 2f), halfZ + (isTight ? 0.48f : 1.2f), 0.015f);
             builder.Floor(shapes.GetMaterial(Water, "eau"), -halfX, -halfZ, halfX, halfZ, 0.06f, 0.35f);
             Material pale = shapes.GetMaterial(Pale), metal = shapes.GetMaterial(new Color(0.8f, 0.82f, 0.85f));
             foreach (float side in new[] { -1f, 1f })
@@ -252,9 +253,10 @@ namespace SimsBabi.Game
                 builder.Box(pale, new Vector3(side * (halfX - 0.1f), 0.06f, 0f), new Vector3(0.2f, 0.12f, depth));
                 builder.Box(metal, new Vector3(-halfX + 0.25f, 0.45f, side * 0.22f), new Vector3(0.05f, 0.8f, 0.05f));
                 builder.Box(metal, new Vector3(-halfX + 0.05f, 0.85f, side * 0.22f), new Vector3(0.45f, 0.05f, 0.05f));
-                AddSunbed(builder, shapes, new Vector3(halfX + 1.05f, 0f, side * (halfZ - 1f)));
+                if (!isTight) AddSunbed(builder, shapes, new Vector3(halfX + 1.05f, 0f, side * (halfZ - 1f)));
             }
             builder.Build(root.transform);
+            if (isTight) return root;
             shapes.AddModel(root.transform, "parasol", new Vector3(halfX + 1.05f, 0f, 0f));
             shapes.AddModel(root.transform, "palmier_a", new Vector3(halfX + 1.1f, 0f, halfZ + 0.7f), 60f);
             return root;

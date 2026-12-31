@@ -140,7 +140,7 @@ namespace SimsBabi.Game
             {
                 // En descendant, on part du haut de la même volée.
                 int below = Sim.Climb > 0f ? Sim.Cell.Level : Sim.Cell.Level - 1;
-                spiral = MansionParts.OnSpiral(HomeTemplate.StairFoot(below), HomeTemplate.StairHead(below + 1), Sim.Climb > 0f ? Sim.Climb : 1f + Sim.Climb, out spiralFacing);
+                spiral = MansionParts.OnSpiral(HomeTemplate.StairFoot(house.Housing, below), HomeTemplate.StairHead(house.Housing, below + 1), Sim.Climb > 0f ? Sim.Climb : 1f + Sim.Climb, out spiralFacing);
                 spiral.y += house.HeightOf(below);
                 if (Sim.Climb < 0f) spiralFacing = -spiralFacing;
             }

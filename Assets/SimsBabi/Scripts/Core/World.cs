@@ -1218,7 +1218,7 @@ namespace SimsBabi.Core
                 if (definition.OnCeiling && !Grid.IsRoom(c)) return "Il faut un plafond.";
                 if (c == HomeTemplate.Entrance) return "Ça bloquerait l'entrée.";
                 if (!definition.OnCeiling && Grid.IsPassage(c)) return "Il faut laisser passer ici.";
-                if (Extension != HomeParts.None && Mansions.Footprint(Extension, Parts).Contains(c)) return "C'est réservé aux travaux.";
+                if (Extension != HomeParts.None && Mansions.Footprint(Extension, Parts, Housing).Contains(c)) return "C'est réservé aux travaux.";
                 foreach (SimAgent sim in sims)
                     if (!definition.IsLoose && sim.IsHome && (sim.Cell == c || sim.NextCell == c)) return $"{sim.Name} est là.";
                 foreach (Cell direction in HouseGrid.Directions)
@@ -1864,7 +1864,7 @@ namespace SimsBabi.Core
             Grid.LiftStyle = (byte)data.lift;
             Grid.LowestLevel = data.lowestLevel;
             Grid.HighestLevel = data.highestLevel;
-            HomeTemplate.AddPassages(Grid, parts);
+            HomeTemplate.AddPassages(Grid, parts, type);
             UndoCount = data.undoCount;
             RedoCount = data.redoCount;
             foreach (SaveData.Item saved in data.furniture)

@@ -270,13 +270,16 @@ namespace SimsBabi.Game
                 maxY = Mathf.Max(maxY, cell.Y + 0.5f);
             }
             bool isEstate = plot.IsEstate && facade.Look > 0;
+            // Un plan dessiné occupe tout son terrain, avec son bassin à sa vraie place : c'est le terrain que l'on cale, pas les murs.
+            Cell? pool = Mansions.PoolOfLook(facade.Look);
+            if (isEstate && pool != null) minX = -0.6f;
             // Sur une grande parcelle, la maison est à vraie taille, au fond de son jardin et à gauche de sa piscine.
             float scale = isEstate ? 1f : Mathf.Min(1f, Mathf.Min(plot.Width / (maxX - minX + Overhang), plot.Depth / (maxY - minY + Overhang)));
 
             GameObject house = Child(parent, plot);
             Vector3 corner = isEstate ? new Vector3(EstateGarden.Side - plot.Width / 2f - minX, 0f, EstateGarden.Front - plot.Depth / 2f - minY)
                 : new Vector3(-(minX + maxX) / 2f * scale, 0f, (Overhang / 2f - minY) * scale - plot.Depth / 2f);
-            if (isEstate) new EstateGarden(house.transform, shapes, facade.Look, plot.Width, plot.Depth).Build(corner.x + maxX, corner.z + minY, corner.x + FrontDoorOf(grid), facade.Pool, grid.HighestLevel == 0);
+            if (isEstate) new EstateGarden(house.transform, shapes, facade.Look, plot.Width, plot.Depth).Build(grid, corner, corner.x + maxX, corner.z + minY, corner.x + FrontDoorOf(grid), facade.Pool, pool);
             for (int level = 0; level <= grid.HighestLevel; level++)
             {
                 var builder = new MeshBuilder();
@@ -297,6 +300,7 @@ namespace SimsBabi.Game
                     }
                 // Une terrasse se voit d'en face : son sol ferme la maison du dessous.
                 if (level > 0 && !isBare) shell.AddFloors(level);
+                if (level > 0 && !isBare && pool != null) EstateGarden.AddOverhangs(builder, shapes, facade.Look, grid, level);
                 if (!isBare) shell.AddRoof(level);
                 var floor = new GameObject("Niveau");
                 floor.transform.SetParent(house.transform, false);

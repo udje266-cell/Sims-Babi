@@ -105,7 +105,7 @@ namespace SimsBabi.Game
         void AddCellarSteps(MeshBuilder builder)
         {
             const int perCell = 3;
-            float top = HomeTemplate.StairHead(0).Y - 0.5f, length = top - HomeTemplate.StairFoot(0).Y - 0.5f;
+            float top = HomeTemplate.StairHead(world.Housing, 0).Y - 0.5f, length = top - HomeTemplate.StairFoot(world.Housing, 0).Y - 0.5f;
             foreach (Cell cell in world.Grid.Floors)
             {
                 if (cell.Level != 0 || !world.Grid.IsWell(cell)) continue;
@@ -141,6 +141,7 @@ namespace SimsBabi.Game
             builder.Build(root.transform);
         }
 
+        public HousingType Housing => world.Housing;
         public bool HasSpiral => world.Grid.StairStyle == Finish.Spiral;
 
         /// <summary>Hauteur d'un niveau par rapport à celui que l'on regarde.</summary>
@@ -188,7 +189,7 @@ namespace SimsBabi.Game
         void AddFurniture(Furniture item)
         {
             string look = LookOf(item);
-            GameObject model = item.Definition.IsPool ? MansionParts.CreatePool(transform, shapes, item.SizeX, item.SizeY)
+            GameObject model = item.Definition.IsPool ? MansionParts.CreatePool(transform, shapes, item.SizeX, item.SizeY, HomeTemplate.PoolCorner(world.Housing) != null)
                 : shapes.AddFurniture(transform, item, look, Shapes.CenterOf(item));
             string screen = ScreenOf(item);
             if (screen != null) shapes.AddModel(model.transform, screen, Vector3.zero);

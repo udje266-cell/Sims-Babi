@@ -54,8 +54,10 @@ namespace SimsBabi.EditorTools
             var shapes = new Shapes(AssetDatabase.LoadAssetAtPath<Material>("Assets/SimsBabi/Materials/Base.mat"));
             AddLight();
             Camera camera = AddCamera();
+            string only = Argument("-seulement");
             foreach (Mansion mansion in Mansions.All)
             {
+                if (only == "plans" && Mansions.Describe(mansion.Type) == null) continue;
                 GameObject place = AddPlace(shapes, mansion);
                 Aim(camera, mansion);
                 File.WriteAllBytes(Path.Combine(folder, Mansions.PhotoOf(mansion) + ".png"), Shoot(camera, width, Mathf.RoundToInt(width * Ratio)));

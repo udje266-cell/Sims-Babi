@@ -62,6 +62,30 @@ namespace SimsBabi.Game
             {
                 House = new Color(0.99f, 0.72f, 0.56f), Wall = new Color(0.42f, 0.76f, 0.74f), Cap = new Color(1f, 0.98f, 0.93f), Metal = new Color(1f, 0.98f, 0.93f), Gate = new Color(0.98f, 0.8f, 0.36f),
                 Path = Color.white, PathTexture = "carreaux_bleus", Trees = new[] { "arbre_0", "palmier_b", "palmier_a" }, HasGlobes = true, Railing = Railing.Iron, Joinery = Color.white
+            },
+            // Tropical : enduit crème, lames et portail en bois sombre.
+            new Look
+            {
+                House = new Color(0.97f, 0.92f, 0.8f), Wall = new Color(0.95f, 0.9f, 0.78f), Cap = new Color(0.38f, 0.25f, 0.17f), Metal = new Color(0.38f, 0.25f, 0.17f), Gate = new Color(0.55f, 0.36f, 0.24f), GateTexture = "parquet",
+                Path = new Color(0.9f, 0.85f, 0.74f), PathTexture = "beton_cire", Trees = new[] { "palmier_a", "bambou", "palmier_b", "bambou" }, HasSlats = true, Cladding = Cladding.Wood, Joinery = new Color(0.36f, 0.24f, 0.17f)
+            },
+            // Terre : pisé rouge, tuiles et claustras.
+            new Look
+            {
+                House = new Color(0.78f, 0.46f, 0.32f), Wall = new Color(0.86f, 0.6f, 0.42f), Cap = new Color(0.55f, 0.3f, 0.2f), Metal = new Color(0.55f, 0.3f, 0.2f), Gate = new Color(0.6f, 0.4f, 0.27f), GateTexture = "parquet",
+                Path = new Color(0.93f, 0.8f, 0.66f), PathTexture = "terre_cuite", Trees = new[] { "arbre_0", "bambou", "arbre_1" }, HasFrets = true, Railing = Railing.Iron, Joinery = new Color(0.42f, 0.27f, 0.18f)
+            },
+            // Atelier : brique brune et métal noir.
+            new Look
+            {
+                House = new Color(0.62f, 0.4f, 0.33f), Wall = new Color(0.33f, 0.33f, 0.35f), Cap = new Color(0.14f, 0.14f, 0.16f), Metal = new Color(0.14f, 0.14f, 0.16f), Gate = new Color(0.14f, 0.14f, 0.16f),
+                Path = new Color(0.62f, 0.62f, 0.63f), PathTexture = "beton_cire", Trees = new[] { "arbre_1", "palmier_b", "arbre_0" }, Railing = Railing.Iron, Joinery = new Color(0.1f, 0.1f, 0.12f)
+            },
+            // Béton brut, bois clair et grandes vitres.
+            new Look
+            {
+                House = new Color(0.74f, 0.74f, 0.72f), Wall = new Color(0.66f, 0.66f, 0.65f), WallTexture = "beton_cire", Cap = new Color(0.9f, 0.9f, 0.88f), Metal = new Color(0.72f, 0.55f, 0.38f), Gate = new Color(0.86f, 0.68f, 0.48f), GateTexture = "parquet",
+                Path = new Color(0.8f, 0.8f, 0.79f), Trees = new[] { "bambou", "palmier_a", "arbre_1" }, HasSlats = true, Cladding = Cladding.Wood
             }
         };
 
@@ -72,6 +96,9 @@ namespace SimsBabi.Game
         readonly Look look;
         readonly float halfX, halfZ;
         readonly MeshBuilder builder = new MeshBuilder();
+        HouseGrid grid;
+        Vector3 corner;
+        bool hasPlan;
 
         /// <summary>La couleur des murs que personne n'a repeints.</summary>
         public static Color PaintOf(byte look) => Of(look).House;
@@ -81,7 +108,7 @@ namespace SimsBabi.Game
         /// <summary>Le nez des dalles entre deux étages.</summary>
         public static Color TrimOf(byte look) => Of(look).HasGlobes ? new Color(0.99f, 0.97f, 0.93f) : Of(look).Cap;
 
-        static Look Of(byte look) => Looks[Mathf.Clamp(look - 1, 0, Looks.Length - 1)];
+        static Look Of(byte look) => Looks[Mathf.Clamp(Mansions.StyleOfLook(look) - 1, 0, Looks.Length - 1)];
 
         public EstateGarden(Transform parent, Shapes shapes, byte look, float width, float depth)
         {
@@ -94,15 +121,39 @@ namespace SimsBabi.Game
 
         /// <param name="houseRight">Bord droit de la maison : le jardin et la piscine commencent là.</param>
         /// <param name="doorX">La porte d'entrée, où mène l'allée.</param>
-        public void Build(float houseRight, float houseFront, float doorX, HomeParts pool, bool hasPorch)
+        /// <param name="planPool">Le coin du bassin d'un plan dessiné, ou null.</param>
+        public void Build(HouseGrid grid, Vector3 corner, float houseRight, float houseFront, float doorX, HomeParts pool, Cell? planPool)
         {
+            this.grid = grid;
+            this.corner = corner;
+            hasPlan = planPool != null;
+            bool hasPorch = grid.HighestLevel == 0 || hasPlan;
             AddGround(houseFront, doorX);
             AddWalls();
             AddGate();
             if (hasPorch) AddPorch(doorX, houseFront);
             AddPlants(houseRight, houseFront, doorX);
             builder.Build(parent);
-            AddPool(houseRight, pool);
+            if (hasPlan)
+            {
+                if (pool != HomeParts.None) PlacePool(planPool.Value, pool);
+            }
+            else AddPool(houseRight, pool);
+        }
+
+        void PlacePool(Cell at, HomeParts pool)
+        {
+            int width = pool == HomeParts.Pool ? 5 : 3, depth = pool == HomeParts.Pool ? 7 : 4;
+            GameObject basin = MansionParts.CreatePool(parent, shapes, width, depth, true);
+            basin.transform.localPosition = corner + new Vector3(at.X + (width - 1) / 2f, 0.045f, at.Y + (depth - 1) / 2f);
+        }
+
+        /// <summary>Vrai si ce point du jardin est loin de tous les murs.</summary>
+        bool IsClear(Vector3 spot, float radius)
+        {
+            foreach (Cell cell in grid.Floors)
+                if (cell.Level <= 1 && Mathf.Abs(corner.x + cell.X - spot.x) < radius + 0.5f && Mathf.Abs(corner.z + cell.Y - spot.z) < radius + 0.5f) return false;
+            return true;
         }
 
         void AddGround(float houseFront, float doorX)
@@ -110,6 +161,15 @@ namespace SimsBabi.Game
             Material grass = shapes.GetMaterial(Color.white, "herbe"), path = shapes.GetMaterial(look.Path, look.PathTexture);
             builder.Floor(grass, -halfX, -halfZ, halfX, halfZ, 0.03f, 0.25f);
             const float half = GateWidth / 2f;
+            if (hasPlan)
+            {
+                // Le bassin peut être en face du portail : l'allée le contourne par devant.
+                float turn = -halfZ + 1.95f;
+                builder.Floor(path, -half, -halfZ - 1.6f, half, turn, 0.05f, 0.5f);
+                builder.Floor(path, Mathf.Min(doorX - 0.9f, 0f), turn - 1.1f, Mathf.Max(doorX + 0.9f, 0f), turn, 0.055f, 0.5f);
+                builder.Floor(path, doorX - 0.9f, turn, doorX + 0.9f, houseFront, 0.05f, 0.5f);
+                return;
+            }
             // Du portail jusqu'à la rue, puis jusqu'à la porte.
             builder.Floor(path, -half, -halfZ - 1.6f, half, houseFront, 0.05f, 0.5f);
             if (Mathf.Abs(doorX) > half - 0.8f) builder.Floor(path, Mathf.Min(doorX - 0.9f, 0f), houseFront - 1.7f, Mathf.Max(doorX + 0.9f, 0f), houseFront, 0.055f, 0.5f);
@@ -220,6 +280,7 @@ namespace SimsBabi.Game
         public static void Dress(MeshBuilder builder, Shapes shapes, byte number, HouseGrid grid, int level, float doorX)
         {
             Look look = Of(number);
+            bool hasPlan = Mansions.IsPlanLook(number);
             int front = int.MaxValue;
             foreach (WallEdge edge in grid.Walls)
                 if (edge.Level == 0 && IsFront(grid, edge)) front = Mathf.Min(front, edge.Y);
@@ -227,12 +288,36 @@ namespace SimsBabi.Game
             const float face = 0.5f - 0.06f;
             foreach (WallEdge edge in grid.Walls)
             {
-                if (edge.Level != level || edge.Y != front || !IsFront(grid, edge)) continue;
+                // Un plan dessiné a plusieurs façades sur la rue : chaque aile, chaque retrait.
+                if (edge.Level != level || edge.Y != front && !hasPlan || !IsFront(grid, edge)) continue;
                 from = Mathf.Min(from, edge.X - 0.5f);
                 to = Mathf.Max(to, edge.X + 0.5f);
                 if (grid.LookOf(edge).Kind == WallKind.Plain) AddCladding(builder, shapes, look, new Vector3(edge.X, 0f, edge.Y + face));
             }
-            if (level > 0 && from < to) AddBalcony(builder, shapes, look, from, to, front + face, level, doorX);
+            if (level > 0 && from < to && !hasPlan) AddBalcony(builder, shapes, look, from, to, front + face, level, doorX);
+        }
+
+        /// <summary>Sous un étage qui dépasse : une dalle, et des poteaux aux coins et tous les quatre mètres. Dans le repère du niveau.</summary>
+        public static void AddOverhangs(MeshBuilder builder, Shapes shapes, byte number, HouseGrid grid, int level)
+        {
+            const float thickness = 0.24f, post = 0.3f, height = Shapes.StoreyHeight - thickness;
+            Look look = Of(number);
+            Material slab = shapes.GetMaterial(TrimOf(number)), body = shapes.GetMaterial(look.HasGlobes ? look.House : look.Cap, "crepi");
+            bool IsBuilt(int x, int y, int at) => grid.IsIndoor(new Cell(x, y, at));
+            foreach (Cell cell in grid.Floors)
+            {
+                if (cell.Level != level || IsBuilt(cell.X, cell.Y, level - 1)) continue;
+                builder.Box(slab, new Vector3(cell.X, -thickness / 2f, cell.Y), new Vector3(1f, thickness, 1f));
+                foreach (float side in Sides)
+                    foreach (float face in Sides)
+                    {
+                        bool isEdgeX = !IsBuilt(cell.X + (int)side, cell.Y, level), isEdgeY = !IsBuilt(cell.X, cell.Y + (int)face, level);
+                        if (!isEdgeX || !isEdgeY) continue;
+                        builder.Box(body, new Vector3(cell.X + side * (0.5f - post / 2f), -thickness - height / 2f, cell.Y + face * (0.5f - post / 2f)), new Vector3(post, height, post));
+                    }
+                bool isAlong = !IsBuilt(cell.X, cell.Y - 1, level) && IsBuilt(cell.X - 1, cell.Y, level) && IsBuilt(cell.X + 1, cell.Y, level);
+                if (isAlong && cell.X % 4 == 0) builder.Box(body, new Vector3(cell.X, -thickness - height / 2f, cell.Y - 0.5f + post / 2f), new Vector3(post, height, post));
+            }
         }
 
         static bool IsFront(HouseGrid grid, WallEdge edge) => !edge.Vertical && grid.IsRoom(edge.SideB) && !grid.IsRoom(edge.SideA) && grid.LookOf(edge).Kind != WallKind.Rail;
@@ -339,7 +424,8 @@ namespace SimsBabi.Game
             // Les arbres restent loin du bâtiment et de l'allée.
             string[] trees = look.Trees;
             var spots = new[] { new Vector3(-halfX + 1.5f, 0f, -halfZ + 1.9f), new Vector3(halfX - 1.3f, 0f, -halfZ + 1.9f), new Vector3(halfX - 1.2f, 0f, halfZ - 1.2f), new Vector3(houseRight + 1.3f, 0f, halfZ - 1.1f) };
-            for (int i = 0; i < spots.Length; i++) shapes.AddModel(parent, trees[i % trees.Length], spots[i], i * 77f);
+            for (int i = 0; i < spots.Length; i++)
+                if (!hasPlan || IsClear(spots[i], 1f)) shapes.AddModel(parent, trees[i % trees.Length], spots[i], i * 77f);
         }
 
         void AddPool(float houseRight, HomeParts pool)

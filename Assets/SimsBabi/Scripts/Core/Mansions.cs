@@ -52,8 +52,18 @@ namespace SimsBabi.Core
         const HomeParts One = HomeParts.Storey, Two = HomeParts.Storey | HomeParts.SecondStorey, Pool = HomeParts.Pool, Basement = HomeParts.Basement, Lift = HomeParts.Lift;
 
         /// <summary>De la moins chère à la plus chère. Aucune n'a tous les équipements.</summary>
-        public static readonly IReadOnlyList<Mansion> All = new[]
+        public static readonly IReadOnlyList<Mansion> All = InOrder(new[]
         {
+            // Un plan à elles (HomePlan) : aucune ne ressemble à une autre.
+            Drawn("bingerville", HousingType.VillaPavilions, 160000000),
+            Drawn("marcory", HousingType.DuplexCorner, 240000000),
+            Drawn("cocody", HousingType.VillaPatio, 320000000),
+            Drawn("marcory", HousingType.TriplexTower, 380000000),
+            Drawn("bingerville", HousingType.TriplexSteps, 420000000),
+            Drawn("cocody", HousingType.DuplexStilts, 480000000),
+            Drawn("bingerville", HousingType.TriplexBridge, 550000000),
+            Drawn("cocody", HousingType.TriplexCourt, 650000000),
+            Drawn("cocody", HousingType.TriplexShifted, 700000000),
             New("bingerville", HousingType.LowVilla, 50000000, HomeParts.None),
             New("yopougon", HousingType.LowVilla, 60000000, HomeParts.None),
             New("marcory", HousingType.LowVilla, 70000000, HomeParts.None),
@@ -70,7 +80,7 @@ namespace SimsBabi.Core
             New("cocody", HousingType.TriplexPool, 450000000, Two | Pool | Basement),
             New("marcory", HousingType.DuplexPool, 600000000, One | Pool | Basement | Lift),
             New("cocody", HousingType.LowVillaPool, 750000000, Pool | Basement),
-        };
+        });
 
         public static readonly IReadOnlyList<ExtensionOffer> Extensions = new[]
         {
@@ -80,6 +90,21 @@ namespace SimsBabi.Core
             new ExtensionOffer { Part = HomeParts.SmallPool, Name = "Une piscine", Description = "3 m sur 4, au jardin", Icon = "piscine", Price = 12000000, Days = 2 },
             new ExtensionOffer { Part = HomeParts.Lift, Name = "Un ascenseur", Description = "En panne si délestage", Icon = "ascenseur", Price = 20000000, Days = 2 },
         };
+
+        static Mansion Drawn(string commune, HousingType type, int price) => New(commune, type, price, HomePlan.Of(type).Parts);
+
+        static Mansion[] InOrder(Mansion[] mansions)
+        {
+            // Le rang des maisons de même prix décide de leur style : il ne doit pas bouger.
+            var sorted = new List<Mansion>();
+            foreach (Mansion mansion in mansions)
+            {
+                int at = sorted.Count;
+                while (at > 0 && sorted[at - 1].Price > mansion.Price) at--;
+                sorted.Insert(at, mansion);
+            }
+            return sorted.ToArray();
+        }
 
         static Mansion New(string commune, HousingType type, int price, HomeParts parts) => new Mansion { CommuneId = commune, Type = type, Price = price, Parts = parts };
 
@@ -96,6 +121,22 @@ namespace SimsBabi.Core
 
         /// <summary>Style de la maison (contemporain, chic africain, nature, glamour, coloré), compté à partir de 1 ; 0 pour un logement ordinaire.</summary>
         public static byte LookOf(World world) => IsMansion(world.Housing) ? HomeStyle.NumberOf(world) : (byte)0;
+
+        /// <summary>LookOf d'un plan dessiné : PlanLook et son rang, à partir de 1.</summary>
+        public const byte PlanLook = 20;
+        public static bool IsPlanLook(byte look) => look > PlanLook && look <= PlanLook + HomePlan.All.Count;
+
+        /// <summary>Le style (à partir de 1) que cachent ces numéros, pour les façades et les jardins.</summary>
+        public static int StyleOfLook(byte look) => IsPlanLook(look) ? HomePlan.All[look - PlanLook - 1].Style + 1 : look;
+
+        /// <summary>Le coin du bassin dans le terrain, ou null à la place habituelle, à droite de la maison.</summary>
+        public static Cell? PoolOfLook(byte look) => IsPlanLook(look) ? HomePlan.All[look - PlanLook - 1].Pool : (Cell?)null;
+
+        /// <summary>« En U autour de sa piscine », ou null pour les maisons du plan commun.</summary>
+        public static string Describe(HousingType type) => HomePlan.Of(type)?.Description;
+
+        /// <summary>Vrai si le plan de cette maison a la place de ces travaux.</summary>
+        public static bool Allows(HousingType type, HomeParts part) => !(HomePlan.Of(type) is HomePlan plan) || Has(plan.Options, part);
 
         public static bool IsMansion(HousingType type) => type > HousingType.Villa;
 
@@ -121,6 +162,7 @@ namespace SimsBabi.Core
         {
             Mansion sold = Find(commune, type);
             if (sold != null) return sold.Parts;
+            if (HomePlan.Of(type) is HomePlan plan) return plan.Parts;
             switch (type)
             {
                 case HousingType.LowVillaPool: return Pool;
@@ -137,7 +179,7 @@ namespace SimsBabi.Core
         /// <summary>Une villa basse à qui l'on ajoute un étage devient un duplex.</summary>
         public static string Label(HousingType type, HomeParts parts)
         {
-            if (!IsMansion(type)) return Housing.Label(type);
+            if (!IsMansion(type) || HomePlan.Of(type) != null) return Housing.Label(type);
             return Has(parts, HomeParts.SecondStorey) ? "Triplex" : Has(parts, HomeParts.Storey) ? "Duplex" : "Villa basse";
         }
 
@@ -152,26 +194,29 @@ namespace SimsBabi.Core
             return text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text.Substring(1);
         }
 
-        public static int Area(HomeParts parts) => StoreyArea * (1 + (Has(parts, HomeParts.Storey) ? 1 : 0) + (Has(parts, HomeParts.Basement) ? 1 : 0))
+        public static int Area(HousingType type, HomeParts parts) => HomePlan.Of(type)?.Area(parts) ?? Area(parts);
+        public static int Rooms(HousingType type, HomeParts parts) => HomePlan.Of(type)?.Rooms(parts) ?? Rooms(parts);
+
+        static int Area(HomeParts parts) => StoreyArea * (1 + (Has(parts, HomeParts.Storey) ? 1 : 0) + (Has(parts, HomeParts.Basement) ? 1 : 0))
             + (Has(parts, HomeParts.SecondStorey) ? SecondStoreyArea : 0);
 
         /// <summary>Séjour, salle à manger et deux suites ; l'étage et le sous-sol ajoutent trois pièces chacun, le deuxième étage une.</summary>
-        public static int Rooms(HomeParts parts) => 4 + (Has(parts, HomeParts.Storey) ? 3 : 0) + (Has(parts, HomeParts.SecondStorey) ? 1 : 0) + (Has(parts, HomeParts.Basement) ? 3 : 0);
+        static int Rooms(HomeParts parts) => 4 + (Has(parts, HomeParts.Storey) ? 3 : 0) + (Has(parts, HomeParts.SecondStorey) ? 1 : 0) + (Has(parts, HomeParts.Basement) ? 3 : 0);
 
         /// <summary>Cases à laisser vides pour ces travaux : l'escalier, la gaine de l'ascenseur ou le bassin.</summary>
-        public static ICollection<Cell> Footprint(HomeParts part, HomeParts existing)
+        public static ICollection<Cell> Footprint(HomeParts part, HomeParts existing, HousingType type = HousingType.Triplex)
         {
             var cells = new HashSet<Cell>();
             void Shaft(int level, bool isFoot)
             {
-                foreach (Cell step in HomeTemplate.StairWell(level)) cells.Add(step);
-                cells.Add(isFoot ? HomeTemplate.StairFoot(level) : HomeTemplate.StairHead(level));
+                foreach (Cell step in HomeTemplate.StairWell(type, level)) cells.Add(step);
+                cells.Add(isFoot ? HomeTemplate.StairFoot(type, level) : HomeTemplate.StairHead(type, level));
             }
             if (part == HomeParts.Storey) Shaft(0, true);
             else if (part == HomeParts.SecondStorey) Shaft(1, true);
             else if (part == HomeParts.Basement) Shaft(0, false);
             else if (part == HomeParts.Lift)
-                for (int level = HomeTemplate.LowestLevel(existing); level <= HomeTemplate.HighestLevel(existing); level++) cells.Add(HomeTemplate.LiftStop(level));
+                for (int level = HomeTemplate.LowestLevel(existing); level <= HomeTemplate.HighestLevel(existing); level++) cells.Add(HomeTemplate.LiftStop(type, level));
             else
             {
                 Furniture pool = HomeTemplate.PoolOf(part);
@@ -225,9 +270,10 @@ namespace SimsBabi.Core
             if (Extension != HomeParts.None) return "Travaux déjà en cours";
             HomeParts part = extension.Part;
             if (Mansions.Has(Parts, part) || part == HomeParts.SmallPool && Mansions.Has(Parts, HomeParts.Pool)) return "Tu l'as déjà";
+            if (!Mansions.Allows(MainHousing, part)) return "Le plan de cette maison ne le permet pas";
             if (part == HomeParts.SecondStorey && !Mansions.Has(Parts, HomeParts.Storey)) return "Il faut d'abord un étage";
             if (part == HomeParts.Lift && !Mansions.Has(Parts, HomeParts.Storey | HomeParts.Basement)) return "Il faut d'abord un étage ou un sous-sol";
-            ICollection<Cell> footprint = Mansions.Footprint(part, Parts);
+            ICollection<Cell> footprint = Mansions.Footprint(part, Parts, MainHousing);
             foreach (Cell cell in footprint)
             {
                 if (footprint.Contains(cell + new Cell(0, 1)) && Grid.HasWallBetween(cell, cell + new Cell(0, 1))) return "Un mur gêne, casse-le d'abord";
