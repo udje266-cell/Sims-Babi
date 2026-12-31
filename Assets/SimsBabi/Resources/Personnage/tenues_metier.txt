@@ -34,3 +34,7 @@ tenue|Rider|h|h/male_jacket_hive;h_t_rider_haut;|h/male_sportpants_alt_black;h_t
 tenue|Rider|f|f/jacket_hive.001;f_t_rider_haut;|f/sportwear_pants_granit;f_t_rider_bas;|f/shoe_low_white;f_chaussures_4;#26282d
 tenue|Barber|h|h/male_tshirt_white;h_t_barber_haut;|h/male_sportpants_alt_black;h_t_barber_bas;|h/male_shoe_low_white.001;h_chaussures_2;#f4f6f7
 tenue|Barber|f|f/tshirt_turquoise;f_t_barber_haut;|f/sportwear_pants_granit;f_t_barber_bas;|f/shoe_low_white;f_chaussures_2;#f4f6f7
+tenue|Firefighter|h|h/male_jacket_hive;h_t_firefighter_haut;|h/male_sportpants_alt_black;h_t_firefighter_bas;|h/male_shoe_low_white.001;h_chaussures_4;#1b1c20
+tenue|Firefighter|f|f/jacket_hive.001;f_t_firefighter_haut;|f/sportwear_pants_granit;f_t_firefighter_bas;|f/shoe_low_white;f_chaussures_4;#1b1c20
+tenue|Worker|h|h/male_tshirt_white;h_t_worker_haut;|h/male_sportpants_alt_black;h_t_worker_bas;|h/male_shoe_low_white.001;h_chaussures_4;#4a3324
+tenue|Worker|f|f/tshirt_turquoise;f_t_worker_haut;|f/sportwear_pants_granit;f_t_worker_bas;|f/shoe_low_white;f_chaussures_4;#4a3324
