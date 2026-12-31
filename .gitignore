@@ -32,3 +32,5 @@ Thumbs.db
 **/obj/
 Serveur/donnees/
 __pycache__/
+
+!/Telechargement/*.apk

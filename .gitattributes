@@ -10,3 +10,6 @@
 *.fbx binary
 *.wav binary
 *.mp3 binary
+
+# La version à installer, gardée par Git LFS.
+Telechargement/*.apk filter=lfs diff=lfs merge=lfs -text

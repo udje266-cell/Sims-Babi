@@ -1,0 +1,3 @@
+# Une copie du projet ne télécharge pas l’APK, trop lourd : le lien de la page GitHub suffit.
+[lfs]
+	fetchexclude = Telechargement
