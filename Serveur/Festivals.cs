@@ -175,7 +175,8 @@ namespace SimsBabi.Server
 
         // ---------------------------------------------------------------- Billets
 
-        bool IsApart(Account me, PlannedFestival one) => me.Blocked.Contains(one.Event.HostId) || store.Find(one.Event.HostId)?.Blocked.Contains(me.Id) == true;
+        bool IsApart(Account me, PlannedFestival one) => IsApart(me, one.Event.HostId) || one.PartnerId.Length > 0 && IsApart(me, one.PartnerId);
+        bool IsApart(Account me, string otherId) => me.Blocked.Contains(otherId) || store.Find(otherId)?.Blocked.Contains(me.Id) == true;
 
         /// <summary>Un mariage de joueurs ne se montre qu'à ceux qui ont droit à l'amour.</summary>
         bool MaySeeFestival(Account me, PlannedFestival one) => !one.Event.Kind.IsWedding || MayLove(me);
