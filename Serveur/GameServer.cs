@@ -606,7 +606,7 @@ namespace SimsBabi.Server
                 SendLife(player);
                 return;
             }
-            if (ApplySocial(player, action) || ApplyActing(player, action) || ApplyCompany(player, action)) return;
+            if (ApplySocial(player, action) || ApplyActing(player, action) || ApplyCompany(player, action) || ApplyGang(player, action) || ApplyFestival(player, action)) return;
             if (ApplyPhone(player, action) || ApplyCircle(player, action) || ApplyHousehold(player, action) || ApplyFamily(player, action) || ApplyLove(player, action) || ApplyDesk(player, action) || ApplyPastime(player, action)
                 || ApplyHousing(player, action) || ApplyProperty(player, action) || ApplyBusiness(player, action) || ApplyCar(player, action) || ApplyTrip(player, action) || ApplyPapers(player, action) || ApplyDeals(player, action))
             {
@@ -1034,6 +1034,8 @@ namespace SimsBabi.Server
             TickCivic(now);
             TickProperties(now);
             TickFirms(now);
+            TickGangs(now);
+            TickFestivals(now);
             foreach (Player player in players.Values.ToArray())
             {
                 SyncAway(player);

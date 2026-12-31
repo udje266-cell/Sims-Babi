@@ -178,6 +178,14 @@ namespace SimsBabi.Server
         public string LoadFirms() => ReadWhole(FirmFile);
         public void SaveFirms(string json) => WriteWhole(FirmFile, json);
 
+        string GangFile => Path.Combine(folder, "..", "groupes.json");
+        string FestivalFile => Path.Combine(folder, "..", "evenements.json");
+
+        public string LoadGangs() => ReadWhole(GangFile);
+        public void SaveGangs(string json) => WriteWhole(GangFile, json);
+        public string LoadFestivals() => ReadWhole(FestivalFile);
+        public void SaveFestivals(string json) => WriteWhole(FestivalFile, json);
+
         static string ReadWhole(string file) => File.Exists(file) ? File.ReadAllText(file) : null;
 
         void WriteWhole(string file, string json)

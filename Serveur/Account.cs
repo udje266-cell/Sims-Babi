@@ -195,5 +195,11 @@ namespace SimsBabi.Server
         /// <summary>Le registre des entreprises jouées de cette ville, en JSON, ou null la première fois.</summary>
         string LoadFirms() => null;
         void SaveFirms(string json) { }
+
+        /// <summary>Le registre des groupes illégaux, puis celui des événements.</summary>
+        string LoadGangs() => null;
+        void SaveGangs(string json) { }
+        string LoadFestivals() => null;
+        void SaveFestivals(string json) { }
     }
 }
