@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using SimsBabi.Core;
@@ -54,7 +55,7 @@ namespace SimsBabi.Server
                 return;
             }
             Fill(terms, from, to);
-            if (terms.Kind == DealKind.Work && terms.Task.Length == 0) problem = "Écris d'abord la tâche à faire.";
+            if (terms.Kind == DealKind.Work && !terms.Task.Any(char.IsLetterOrDigit)) problem = "Écris d'abord la tâche à faire.";
             else if (WhyCannotPropose(terms, from, to) is { } obstacle)
             {
                 // La raison peut parler de son solde ou de ses contrats : elle ne se dit qu'à lui.

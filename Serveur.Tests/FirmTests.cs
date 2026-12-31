@@ -1309,7 +1309,6 @@ namespace SimsBabi.Server.Tests
         public void Draft_LoanAndFee_ArePaidOnce_WhenTheServerIsCut() => FailEverywhere("honoraires prêt", true);
 
         [Test]
-        [Ignore("Erreur du serveur (Papers.cs, Transfer) : si l'écriture du prêteur échoue sans redémarrage, l'argent est déjà parti en mémoire et le contrat reste à signer. Un nouvel appui prête la somme une deuxième fois.")]
         public void Draft_LoanAndFee_ArePaidOnce_WhenTheDiskFailsAMoment() => FailEverywhere("honoraires prêt", false);
 
         void FailEverywhere(string scene, bool isRestarted)
@@ -1646,7 +1645,6 @@ namespace SimsBabi.Server.Tests
         }
 
         [Test]
-        [Ignore("Erreur du serveur (Drafts.cs, DraftDeal) : une tâche sans lettre ni chiffre, « ... », est reprochée à celui qui emploie au lieu de l'avocat qui l'a écrite.")]
         public void Draft_WithAnUnreadableTask_IsExplainedToTheLawyer()
         {
             (Phone aya, Phone koffi, Phone yao) = WithLawyer();
