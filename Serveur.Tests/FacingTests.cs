@@ -33,6 +33,8 @@ namespace SimsBabi.Server.Tests
             if (communeId != "yopougon") Do(aya, ActionKind.FastTravel, communeId);
             Instance street = aya.Player.Instance;
             District district = aya.Player.District;
+            // Loin de la chaussée : devant quelqu'un, une voiture attend, et ce n'est pas ce qu'on regarde ici.
+            aya.Player.Walk = Walk.Standing(new MapPoint(1f, 1f), aya.Player.Walk.StartedAt);
             Roads roads = Roads.Of(district.Commune.Id);
             RoadExit[] ways = roads.Exits.Where(exit => exit.IsOnRoad).ToArray();
             RoadExit from = ways[0], to = ways.First(exit => exit.Side != from.Side);
@@ -53,16 +55,15 @@ namespace SimsBabi.Server.Tests
             for (int i = 0; i < 300; i++)
             {
                 Wait(0.2);
-                if (!street.Cars.Contains(one) || !street.Cars.Contains(two)) break;
+                bool isOneHere = street.Cars.Contains(one), isTwoHere = street.Cars.Contains(two);
+                if (!isOneHere && !isTwoHere) break;
                 gave |= one.Pilot?.IsGivingWay == true || two.Pilot?.IsGivingWay == true;
                 touches += Overlaps(street, pairs);
-                far = Math.Min(StreetMap.Distance(one.State.Place, first.Place), StreetMap.Distance(two.State.Place, second.Place));
+                // Sortie de la rue, elle est bien passée ; on attend que l'autre reparte aussi.
+                far = Math.Min(isOneHere ? StreetMap.Distance(one.State.Place, first.Place) : 99f, isTwoHere ? StreetMap.Distance(two.State.Place, second.Place) : 99f);
                 if (i % 10 == 0) TestContext.Out.WriteLine($"{i / 5f} {one.State.X:0.0},{one.State.Y:0.0} {one.Pilot?.IsGivingWay} | {two.State.X:0.0},{two.State.Y:0.0} {two.Pilot?.IsGivingWay}");
                 if (far > 24f) break;
             }
-            // Sortie de la rue : elle est bien passée.
-            if (!street.Cars.Contains(one)) far = StreetMap.Distance(two.State.Place, second.Place);
-            else if (!street.Cars.Contains(two)) far = StreetMap.Distance(one.State.Place, first.Place);
             Assert.That(gave, "l'une s'est rangée");
             Assert.That(touches, Is.Zero, "elles ne se touchent pas");
             Assert.That(far, Is.GreaterThan(9f), "les deux ont continué");
