@@ -80,14 +80,16 @@ namespace SimsBabi.Core.Online
         /// <summary>Un étage : chaque hôtel, chaque boutique a son rythme de fenêtres et de balcons.</summary>
         void Floor(float w, float body, float middle, float x, float y, int floor, int color)
         {
-            int bays = BaysOf(w), rhythm = (int)((glazing - 0.5f) * 20f + 0.5f);
+            int bays = BaysOf(w);
             bool isTower = floor > LastDetailed;
             string Front(int i)
             {
-                bool hasBalcony = balconies == 0 || balconies == 1 && (i + floor) % 2 == 0 || balconies == 2 && (bays < 4 ? i == bays / 2 : i == 0 || i == bays - 1);
+                int column = Math.Min(i, bays - 1 - i);
+                bool hasBalcony = balconies == 0 || balconies == 1 && (i + floor) % 2 == 0 || balconies == 2 && (bays < 4 ? i == bays / 2 : i == 0 || i == bays - 1) || balconies == 3 && (balconyMask >> column & 1) == 1;
                 if (isTower) return (hasBalcony ? "u" : "t") + style;
                 if (hasBalcony) return "c" + style;
-                return (rhythm < 2 || rhythm == 2 && (i + floor) % 2 == 0 ? "a" : "b") + style;
+                bool isPlain = rhythm == 0 || rhythm == 1 && floor % 2 == 0 || rhythm == 2 && (i + floor) % 2 == 0 || rhythm > 2 && (windowMask >> column & 1) == 1;
+                return (isPlain ? "a" : "b") + style;
             }
             Row(Front, x - w / 2f, x + w / 2f, middle - body / 2f, y, Storey3, 0, color, true);
             Around(w, body, middle, x, y, Storey3, color, isTower, floor);
@@ -213,7 +215,7 @@ namespace SimsBabi.Core.Online
         void Hotel()
         {
             const float deep = 1.9f, ground = CompanyStages.GroundHeight, storey = CompanyStages.FloorHeight;
-            float w = stage.Width - 0.3f, d = stage.Depth, front = -d / 2f + deep, body = d - deep - 0.3f, middle = front + body / 2f;
+            float w = stage.Width - 0.3f - Roll(4) * 0.22f, d = stage.Depth, front = -d / 2f + deep, body = d - deep - 0.3f, middle = front + body / 2f;
             int floors = stage.Floors;
             bool isRich = level > 5;
             Block(isRich ? White : Slab, 0f, 0f, 0f, stage.Width, 0.1f, d);

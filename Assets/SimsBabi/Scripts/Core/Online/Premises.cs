@@ -83,8 +83,10 @@ namespace SimsBabi.Core.Online
         uint dice;
 
         /// <summary>Ce qui distingue deux bâtiments de même architecture.</summary>
-        readonly int balconies, roof, awning, door, plants;
-        readonly float glazing;
+        readonly int balconies, roof, awning, door, plants, rhythm;
+
+        /// <summary>Un bit par colonne de fenêtres, en partant du bord : les façades restent symétriques.</summary>
+        readonly int windowMask, balconyMask;
 
         public IReadOnlyList<Piece> Pieces => pieces;
 
@@ -109,12 +111,14 @@ namespace SimsBabi.Core.Online
             wall = Walls[WallOf(paint)];
             accent = Accents[logo % Company.LogoColors % Accents.Length];
             dice = SeedOf(companyId);
-            balconies = Roll(4);
+            balconies = Roll(5);
             roof = Roll(5);
             awning = Roll(4);
             door = Roll(3) - 1;
             plants = Roll(4);
-            glazing = 0.5f + Roll(5) * 0.05f;
+            rhythm = Roll(5);
+            windowMask = 1 + Roll(6);
+            balconyMask = 1 + Roll(6);
             trim = new[] { White, Mix(wall, 0x000000, 0.25f), accent, Mix(wall, 0xFFFFFF, 0.5f) }[Roll(4)];
             if (kind.Id == CompanyKind.HotelId) Hotel();
             else if (this.level == 1) Stall();
