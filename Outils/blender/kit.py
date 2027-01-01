@@ -68,9 +68,9 @@ class Kit(atelier.Model):
             c.reverse()
         self.mesh(paint, [tuple(p) for p in c], [tuple(range(len(c)))], recalc=False)
 
-    def wall(self, paint, w, h, holes=(), thick=THICK, reveal=None, x=0., y=0., z=0.):
-        """Un pan de mur percé. Les découpes serrées autour des trous donnent une ombre nette."""
-        edge = .14
+    def wall(self, paint, w, h, holes=(), thick=THICK, reveal=None, x=0., y=0., z=0., light=False):
+        """Un pan de mur percé. Les découpes serrées autour des trous donnent une ombre nette ; light s'en passe, pour les hauts étages."""
+        edge = 0. if light else .14
         xs, ys = {-w / 2, w / 2}, {0., h}
         for l, r, b, t in holes:
             xs |= {l, r, max(-w / 2, l - edge), min(w / 2, r + edge)}
@@ -116,6 +116,30 @@ class Kit(atelier.Model):
             for side in (-1, 1):
                 for k in range(folds):
                     self.block('Curtain', x + side * (w / 2 - bar - .045 - k * .085), y + bar, z + .035 - (k % 2) * .012, .08, h - 2 * bar, .02)
+
+    def slip(self, paint, x, y, w, h, z):
+        """Une bande plate, vue de face seulement."""
+        self.glass(x, y, w, h, z, paint)
+
+    def light_pane(self, x, y, w, h, z=.07, frame='Trim', cols=2, rows=1, bar=.08):
+        """Une fenêtre de haut étage : la même de loin, six fois plus légère."""
+        self.glass(x, y, w, h, z + .05)
+        for side in (-1, 1):
+            self.slip(frame, x + side * (w - bar) / 2, y, bar, h, z)
+        for at in (y, y + h - bar):
+            self.slip(frame, x, at, w - 2 * bar, bar, z)
+        for i in range(1, cols):
+            self.slip(frame, x - w / 2 + w * i / cols, y + bar, bar * .7, h - 2 * bar, z + .005)
+        for i in range(1, rows):
+            self.slip(frame, x, y + h * i / rows, w - 2 * bar, bar * .6, z + .01)
+
+    def band(self, paint, y, high, out=.1, x=0., w=None):
+        """Un bandeau de façade : sa face, son dessus et son dessous."""
+        w = w or BAY
+        l, r = x - w / 2, x + w / 2
+        self.slip(paint, x, y, w, high, -out)
+        self.quad(paint, [(l, y, 0), (r, y, 0), (r, y, -out), (l, y, -out)], (0, -1, 0))
+        self.quad(paint, [(l, y + high, 0), (r, y + high, 0), (r, y + high, -out), (l, y + high, -out)], (0, 1, 0))
 
     def surround(self, paint, x, y, w, h, wide=.14, out=.06, bevel=.015, bottom=True):
         """Le cadre en relief autour d'une baie."""

@@ -319,6 +319,10 @@ namespace SimsBabi.Game
         public static void HideBeyond(GameObject item, float distance) =>
             SetLevels(item.AddComponent<LODGroup>(), distance, new LOD(0.5f, item.GetComponentsInChildren<Renderer>()));
 
+        /// <summary>Une version détaillée de près, une légère au-delà de cette distance.</summary>
+        public static void SetDistant(GameObject root, GameObject near, GameObject far, float distance) =>
+            SetLevels(root.AddComponent<LODGroup>(), distance, new LOD(0.5f, near.GetComponentsInChildren<Renderer>()), new LOD(0f, far.GetComponentsInChildren<Renderer>()));
+
         /// <summary>Unity raisonne en part de la hauteur d'écran : on la déduit de la taille du modèle et de la distance voulue.</summary>
         static void SetLevels(LODGroup group, float distance, params LOD[] levels)
         {

@@ -20,7 +20,26 @@ namespace SimsBabi.Game
         /// <summary>0xRRVVBB vers une couleur.</summary>
         public static Color ColorOf(int color) => new Color((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f);
 
-        public static void Build(Shapes shapes, Transform parent, Premises premises)
+        /// <summary>Au-delà, la version légère suffit. Plus haut que TowerBase, les pièces sont déjà légères : on ne les voit que de loin.</summary>
+        const float FarDistance = 42f, TowerBase = 19f;
+
+        /// <param name="isPhoto">Pour une photo, le détail seul.</param>
+        public static void Build(Shapes shapes, Transform parent, Premises premises, bool isPhoto = false)
+        {
+            if (isPhoto)
+            {
+                Draw(shapes, parent, premises, 0f, float.MaxValue, false);
+                return;
+            }
+            var root = new GameObject("Bâtiment");
+            root.transform.SetParent(parent, false);
+            GameObject near = Draw(shapes, root.transform, premises, 0f, TowerBase, false), far = Draw(shapes, root.transform, premises, 0f, TowerBase, true);
+            Shapes.SetDistant(root, near, far, FarDistance);
+            if (premises.Top > TowerBase + 4f) Draw(shapes, parent, premises, TowerBase, float.MaxValue, false);
+        }
+
+        /// <summary>Un maillage avec les morceaux posés entre ces deux hauteurs.</summary>
+        static GameObject Draw(Shapes shapes, Transform parent, Premises premises, float bottom, float top, bool isFar)
         {
             places.Clear();
             normals.Clear();
@@ -30,18 +49,39 @@ namespace SimsBabi.Game
             var columns = new float[Kit.Roles.Count];
             int lastColor = -1;
             bool wasLit = false;
+            // Un bâtiment ordinaire tient dans sa base, toit compris.
+            bool isWhole = premises.Top <= TowerBase + 4f;
             foreach (Piece piece in premises.Pieces)
             {
+                float height = piece.Kind == Piece.Shape.Box ? piece.A.Y - piece.B.Y / 2f : piece.A.Y;
+                if (!isWhole && (height < bottom || height >= top)) continue;
                 if (piece.Kind == Piece.Shape.Model)
                 {
-                    if (!Kit.Modules.TryGetValue(piece.Name, out Kit.Module module)) continue;
+                    string name = piece.Name;
+                    float stretch = 1f;
+                    if (isFar)
+                    {
+                        if (name.StartsWith("coin", System.StringComparison.Ordinal))
+                        {
+                            Box(new Vector3(piece.A.X, piece.A.Y + piece.C.Y / 2f, piece.A.Z + (piece.Yaw == 0 ? 0.17f : -0.17f)), new Vector3(0.38f, piece.C.Y, 0.38f), new Vector2(chart.ColumnOf(piece.Color, Color.black), PaintChart.FullLight));
+                            continue;
+                        }
+                        // Une plante, une table : rien à cette distance.
+                        if (piece.C.X * piece.C.Y < 2.6f && !name.StartsWith("store", System.StringComparison.Ordinal)) continue;
+                        if (name.Length == 2)
+                        {
+                            if (name[0] == 'g' || name[0] == 'd') stretch = CompanyStages.GroundHeight / CompanyStages.FloorHeight;
+                            name = "v" + name[1];
+                        }
+                    }
+                    if (!Kit.Modules.TryGetValue(name, out Kit.Module module)) continue;
                     if (piece.Color != lastColor || piece.IsLit != wasLit)
                     {
                         lastColor = piece.Color;
                         wasLit = piece.IsLit;
                         for (int i = 0; i < columns.Length; i++) columns[i] = chart.ColumnOf(PaintOf(premises, piece, i), i == Kit.Glass && piece.IsLit ? new Color(0.5f, 0f, 0.55f) : Kit.Roles[i].Matter);
                     }
-                    Add(module, piece, columns);
+                    Add(module, piece, stretch, columns);
                     continue;
                 }
                 var uv = new Vector2(chart.ColumnOf(piece.Color, Color.black), PaintChart.FullLight);
@@ -62,10 +102,11 @@ namespace SimsBabi.Game
             mesh.SetUVs(0, uvs);
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateBounds();
-            var child = new GameObject("Bâtiment");
+            var child = new GameObject(isFar ? "De loin" : "De près");
             child.transform.SetParent(parent, false);
             child.AddComponent<MeshFilter>().sharedMesh = mesh;
             child.AddComponent<MeshRenderer>().sharedMaterial = shapes.IsPremium ? chart.GetPremium() : chart.Plain;
+            return child;
         }
 
         /// <summary>La couleur d'un rôle dans ce bâtiment.</summary>
@@ -85,10 +126,10 @@ namespace SimsBabi.Game
             }
         }
 
-        static void Add(Kit.Module module, Piece piece, float[] columns)
+        static void Add(Kit.Module module, Piece piece, float taller, float[] columns)
         {
             int first = places.Count;
-            Vector3 place = At(piece.A), stretch = At(piece.B);
+            Vector3 place = At(piece.A), stretch = new Vector3(piece.B.X, piece.B.Y * taller, piece.B.Z);
             float angle = piece.Yaw * Mathf.Deg2Rad, cos = Mathf.Cos(angle), sin = Mathf.Sin(angle);
             for (int i = 0; i < module.Places.Length; i++)
             {

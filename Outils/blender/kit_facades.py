@@ -62,6 +62,47 @@ def chair(m, x, z, yaw=0., paint='LightWood', y=.14):
                 m.block(paint, side * .2, 0, z2, .045, .32, .045)
 
 
+def light_deck(m, w, deep, floor, rail, bars=7, thick=.045):
+    """Un balcon de haut étage."""
+    m.block(floor, 0, 0, -deep / 2, w, .12, deep)
+    m.block(rail, 0, .98, -deep + .04, w, .06, .06)
+    for i in range(bars + 1):
+        for way in SIDES:
+            m.quad(rail, [(-w / 2 + (w - thick) * i / bars, .12, -deep + .04), (-w / 2 + (w - thick) * i / bars + thick, .12, -deep + .04), (-w / 2 + (w - thick) * i / bars + thick, .98, -deep + .04), (-w / 2 + (w - thick) * i / bars, .98, -deep + .04)], (0, 0, way))
+    for side in SIDES:
+        m.block(rail, side * (w / 2 - .03), .98, -deep / 2, .05, .05, deep - .08)
+
+
+def hedge(m, y, z, count):
+    """Des touffes taillées, à huit faces."""
+    for i in range(count):
+        m.lathe(('Leaf', 'LeafLight', 'LeafDeep')[i % 3], (-W / 2 + W * (i + .5) / count, y, z), [(.3, 0), (.34, .12), (.16, .34)], 5)
+
+
+def plain(style, wall, glass, frame, cols, slab, extra=None):
+    """La travée la plus simple, pour l'arrière des tours et pour tout ce qu'on voit de loin."""
+    @module(f'v{style}', W, H)
+    def draw(m):
+        l, r, b, t = glass
+        m.wall(wall, W, H, [(l, r, b, t)], thick=.14, light=True)
+        m.glass((l + r) / 2, b, r - l, t - b, .12)
+        for i in range(1, cols):
+            m.slip(frame, l + (r - l) * i / cols, b, .07, t - b, .1)
+        m.band(slab, H - .2, .2, .12)
+        if extra:
+            m.slip(extra, 0, b - .26, r - l + .2, .18, -.02)
+
+
+plain(0, 'Main', (-1.14, 1.14, .7, 2.62), 'Dark', 3, 'Trim')
+plain(1, 'Main', (-.85, .85, .7, 2.4), 'White', 3, 'Trim', 'Trim')
+plain(2, 'Main', (-.7, .7, .8, 2.3), 'Wood', 2, 'Pale', 'Wood')
+plain(3, 'Spandrel', (-1.28, 1.28, .34, 2.88), 'Trim', 3, 'Trim')
+plain(4, 'Main', (-.85, .85, .7, 2.7), 'Accent', 2, 'Deep')
+plain(5, 'Main', (-1.05, 1.05, .75, 2.55), 'LightWood', 3, 'Wood', 'Leaf')
+plain(6, 'Main', (-.95, .95, .7, 2.5), 'Dark', 4, 'Deep', 'Stone')
+plain(7, 'Main', (-.95, .95, .75, 2.6), 'Gold', 3, 'Trim', 'Accent')
+
+
 # ---------------------------------------------------------------- 0. Moderne
 
 def slab_line(m, paint='Trim', out=.1, high=.16):
@@ -143,16 +184,16 @@ def modern_side(m):
 
 @module('t0', W, H)
 def modern_tower(m):
-    m.wall('Main', W, H, [(-1.14, 1.14, .7, 2.62)], thick=.14)
-    m.pane(0, .7, 2.28, 1.92, z=.07, cols=3, frame='Dark', bar=.06, curtain=False)
-    m.block('Trim', 0, H - .2, -.06, W, .2, .2)
+    m.wall('Main', W, H, [(-1.14, 1.14, .7, 2.62)], thick=.14, light=True)
+    m.light_pane(0, .7, 2.28, 1.92, cols=3, frame='Dark')
+    m.band('Trim', H - .2, .2, .16)
 
 
 @module('u0', W, H)
 def modern_tower_balcony(m):
-    m.wall('Main', W, H, [(-1.14, 1.14, .12, 2.62)], thick=.14)
-    m.pane(0, .12, 2.28, 2.5, z=.07, cols=3, frame='Dark', bar=.06, curtain=False)
-    deck(m, W, .85, 'Trim')
+    m.wall('Main', W, H, [(-1.14, 1.14, .12, 2.62)], thick=.14, light=True)
+    m.light_pane(0, .12, 2.28, 2.5, cols=3, frame='Dark')
+    m.block('Trim', 0, 0, -.42, W, .14, .85)
     m.block('Guard', 0, .14, -.8, W, .86, .03)
     m.block('Steel', 0, 1., -.8, W, .05, .07)
     m.block('Main', -W / 2 + .05, .14, -.4, .1, H - .14, .78)
@@ -284,24 +325,23 @@ def colonial_side(m):
 
 @module('t1', W, H)
 def colonial_tower(m):
-    m.wall('Main', W, H, [(-1., -.15, .7, 2.4), (.15, 1., .7, 2.4)], thick=.14)
+    m.wall('Main', W, H, [(-1., -.15, .7, 2.4), (.15, 1., .7, 2.4)], thick=.14, light=True)
     for side in SIDES:
-        m.pane(side * .575, .7, .85, 1.7, z=.07, cols=2, rows=2, frame='White', bar=.06, curtain=False)
-        m.block('Trim', side * .575, 2.4, -.05, 1.02, .14, .14)
-    m.block('Trim', 0, .6, -.05, 2.3, .1, .16)
-    m.block('Trim', 0, H - .2, -.07, W, .2, .22)
+        m.light_pane(side * .575, .7, .85, 1.7, cols=2, rows=2, frame='White')
+        m.band('Trim', 2.4, .16, .1, side * .575, 1.02)
+    m.band('Trim', .58, .12, .12, 0, 2.3)
+    m.band('Trim', H - .2, .2, .18)
 
 
 @module('u1', W, H)
 def colonial_tower_balcony(m):
-    m.wall('Main', W, H, [(-.6, .6, .12, 2.5)], thick=.14)
-    m.pane(0, .12, 1.2, 2.38, z=.07, cols=2, rows=3, frame='White', bar=.07, curtain=False)
-    m.block('Trim', 0, 2.5, -.06, 1.5, .18, .18)
+    m.wall('Main', W, H, [(-.6, .6, .12, 2.5)], thick=.14, light=True)
+    m.light_pane(0, .12, 1.2, 2.38, cols=2, rows=3, frame='White')
+    m.band('Trim', 2.5, .18, .14, 0, 1.5)
     for side in SIDES:
-        m.block('Accent', side * .9, .12, -.03, .48, 2.36, .05)
-    deck(m, 2.3, .7, 'Trim')
-    iron_rail(m, 2.24, .7, curls=False)
-    m.block('Trim', 0, H - .2, -.07, W, .2, .22)
+        m.slip('Accent', side * .9, .12, .48, 2.36, -.03)
+    light_deck(m, 2.3, .7, 'Trim', 'Dark')
+    m.band('Trim', H - .2, .2, .18)
 
 
 @module('coin1', .36, H)
@@ -448,24 +488,23 @@ def sahel_side(m):
 
 @module('t2', W, H)
 def sahel_tower(m):
-    m.wall('Main', W, H, [(-.95, -.15, .75, 2.3), (.15, .95, .75, 2.3)], thick=.14)
+    m.wall('Main', W, H, [(-.95, -.15, .75, 2.3), (.15, .95, .75, 2.3)], thick=.14, light=True)
     for side in SIDES:
-        m.pane(side * .55, .75, .8, 1.55, z=.07, cols=2, frame='Wood', bar=.06, curtain=False)
-        m.block('Wood', side * .55, 2.3, -.04, 1., .13, .16)
-        m.front('Pale', [(side * .55 - .3, 2.5), (side * .55, 2.8), (side * .55 + .3, 2.5)], -.05, .01)
-    toron(m, 0, 2.66, .4)
-    toron(m, -1.2, 2.66, .4)
+        m.light_pane(side * .55, .75, .8, 1.55, cols=2, frame='Wood')
+        m.band('Wood', 2.3, .13, .12, side * .55, 1.)
+        m.quad('Pale', [(side * .55 - .3, 2.5, -.03), (side * .55, 2.8, -.03), (side * .55 + .3, 2.5, -.03)], (0, 0, -1))
+    for x in (-1.2, 0):
+        m.block('Wood', x, 2.66, -.2, .11, .11, .4)
 
 
 @module('u2', W, H)
 def sahel_tower_balcony(m):
-    m.wall('Main', W, H, [(-.7, .7, .12, 2.4)], thick=.14)
-    m.pane(0, .12, 1.4, 2.28, z=.07, cols=2, frame='Wood', bar=.08, curtain=False)
-    m.block('Wood', 0, 2.4, -.05, 1.8, .15, .2)
-    deck(m, 2., .7, 'Wood', high=.12)
-    wood_rail(m, 2., .7, .12, .85)
+    m.wall('Main', W, H, [(-.7, .7, .12, 2.4)], thick=.14, light=True)
+    m.light_pane(0, .12, 1.4, 2.28, cols=2, frame='Wood')
+    m.band('Wood', 2.4, .15, .14, 0, 1.8)
+    light_deck(m, 2., .7, 'Wood', 'Wood', 5, .09)
     for x in (-1.15, 1.15):
-        toron(m, x, 2.7, .4)
+        m.block('Wood', x, 2.7, -.2, .11, .11, .4)
 
 
 @module('coin2', .36, H)
@@ -716,21 +755,22 @@ def cube_side(m):
 
 @module('t4', W, H)
 def cube_tower(m):
-    frame4(m)
     m.corrugated('Main', -W / 2, -.8, .16, H - .14, .25)
     m.corrugated('Main', .8, W / 2, .16, H - .14, .25)
-    m.quad('Main', [(-.8, .16, 0), (.8, .16, 0), (.8, .7, 0), (-.8, .7, 0)], (0, 0, -1))
-    m.pane(0, .7, 1.6, H - .84, z=-.02, cols=2, frame='Accent', bar=.08, curtain=False)
+    m.slip('Main', 0, .16, 1.6, .54, 0)
+    m.light_pane(0, .7, 1.6, H - .84, z=-.02, cols=2, frame='Accent')
+    m.band('Deep', 0, .16, .05)
+    m.band('Deep', H - .14, .14, .05)
 
 
 @module('u4', W, H)
 def cube_tower_balcony(m):
-    frame4(m)
     m.corrugated('Main', -W / 2, -.9, .16, H - .14, .25)
     m.corrugated('Main', .9, W / 2, .16, H - .14, .25)
-    m.pane(0, .16, 1.8, H - .3, z=-.02, cols=2, frame='Dark', bar=.08, curtain=False)
-    deck(m, 2.4, .8, 'Dark', high=.1)
-    iron_rail(m, 2.36, .8, .1, .95, False, 'Accent')
+    m.light_pane(0, .16, 1.8, H - .3, z=-.02, cols=2, frame='Dark')
+    m.band('Deep', 0, .16, .05)
+    m.band('Deep', H - .14, .14, .05)
+    light_deck(m, 2.4, .8, 'Dark', 'Accent')
 
 
 @module('coin4', .36, H)
@@ -848,25 +888,23 @@ def garden_side(m):
 
 @module('t5', W, H)
 def garden_tower(m):
-    m.wall('Main', W, H, [(-1.1, 1.1, .75, 2.55)], thick=.14)
-    m.pane(0, .75, 2.2, 1.8, z=.07, cols=3, frame='LightWood', bar=.08, curtain=False)
+    m.wall('Main', W, H, [(-1.1, 1.1, .75, 2.55)], thick=.14, light=True)
+    m.light_pane(0, .75, 2.2, 1.8, cols=3, frame='LightWood')
     m.block('Wood', 0, .3, -.25, W, .36, .5)
-    for i in range(4):
-        m.bush(-.98 + i * .65, .76, -.3, .26, 'Leaf' if i % 2 else 'LeafLight', 1)
-    m.block('Wood', 0, H - .16, -.05, W, .16, .2)
+    hedge(m, .66, -.28, 4)
+    m.band('Wood', H - .16, .16, .15)
 
 
 @module('u5', W, H)
 def garden_tower_balcony(m):
-    m.wall('Main', W, H, [(-1.1, 1.1, .12, 2.55)], thick=.14)
-    m.pane(0, .12, 2.2, 2.43, z=.07, cols=3, frame='LightWood', bar=.08, curtain=False)
-    deck(m, W, .95, 'Wood')
-    m.block('Wood', 0, .14, -.78, W, .5, .34, .015)
-    for i in range(5):
-        m.bush(-1.05 + i * .52, .74, -.8, .24, ('Leaf', 'LeafLight', 'LeafDeep')[i % 3], 1)
+    m.wall('Main', W, H, [(-1.1, 1.1, .12, 2.55)], thick=.14, light=True)
+    m.light_pane(0, .12, 2.2, 2.43, cols=3, frame='LightWood')
+    m.block('Wood', 0, 0, -.47, W, .14, .94)
+    m.block('Wood', 0, .14, -.78, W, .5, .34)
+    hedge(m, .64, -.8, 5)
     for x in (-.9, .1, .8):
-        m.vine(x, .5, -.98, .5)
-    m.block('Wood', 0, H - .16, -.05, W, .16, .2)
+        m.slip('LeafLight', x, .1, .16, .5, -.96)
+    m.band('Wood', H - .16, .16, .15)
 
 
 @module('coin5', .36, H)
@@ -997,22 +1035,22 @@ def brick_side(m):
 
 @module('t6', W, H)
 def brick_tower(m):
-    m.wall('Main', W, H, [(-1., 1., .7, 2.5)], thick=.14)
-    m.pane(0, .7, 2., 1.8, z=.07, cols=4, rows=2, frame='Dark', bar=.06, curtain=False)
-    m.block('Stone', 0, 2.5, -.04, 2.3, .18, .12)
-    m.block('Stone', 0, .6, -.05, 2.3, .1, .16)
-    bricks(m, 5, holes=[(-1., 1., .7, 2.5)])
-    m.block('Deep', 0, H - .13, -.05, W, .13, .18)
+    m.wall('Main', W, H, [(-1., 1., .7, 2.5)], thick=.14, light=True)
+    m.light_pane(0, .7, 2., 1.8, cols=4, rows=2, frame='Dark')
+    m.band('Stone', 2.5, .18, .1, 0, 2.3)
+    m.band('Stone', .6, .1, .12, 0, 2.3)
+    for i in range(6):
+        m.slip('Deep' if i % 2 else 'Pale', -1.05 + i * .4, .2 + .11 * (i * 5 % 3), .28, .1, -.006)
+    m.band('Deep', H - .13, .13, .14)
 
 
 @module('u6', W, H)
 def brick_tower_balcony(m):
-    m.wall('Main', W, H, [(-.8, .8, .12, 2.5)], thick=.14)
-    m.pane(0, .12, 1.6, 2.38, z=.07, cols=2, rows=3, frame='Dark', bar=.07, curtain=False)
-    m.block('Stone', 0, 2.5, -.04, 1.9, .18, .12)
-    deck(m, 2.3, .8, 'Dark', high=.08)
-    iron_rail(m, 2.26, .8, .08, .95, False)
-    m.block('Deep', 0, H - .13, -.05, W, .13, .18)
+    m.wall('Main', W, H, [(-.8, .8, .12, 2.5)], thick=.14, light=True)
+    m.light_pane(0, .12, 1.6, 2.38, cols=2, rows=3, frame='Dark')
+    m.band('Stone', 2.5, .18, .1, 0, 1.9)
+    light_deck(m, 2.3, .8, 'Dark', 'Dark')
+    m.band('Deep', H - .13, .13, .14)
 
 
 @module('coin6', .36, H)
@@ -1136,21 +1174,24 @@ def deco_side(m):
 
 @module('t7', W, H)
 def deco_tower(m):
-    m.wall('Main', W, H, [(-.95, .95, .75, 2.6)], thick=.14)
-    m.pane(0, .75, 1.9, 1.85, z=.07, cols=4, frame='Gold', bar=.05, curtain=False)
-    m.block('Accent', 0, .12, -.05, 1.9, .5, .1)
-    chevrons(m, 0, .14, .9, .36, 2, 'Gold', -.12)
+    m.wall('Main', W, H, [(-.95, .95, .75, 2.6)], thick=.14, light=True)
+    m.light_pane(0, .75, 1.9, 1.85, cols=4, frame='Gold')
+    m.band('Accent', .12, .5, .09, 0, 1.9)
+    for i in range(2):
+        b = .16 + i * .2
+        for side in SIDES:
+            m.quad('Gold', [(0, b + .16, -.1), (side * .45, b, -.1), (side * .45, b + .07, -.1), (0, b + .23, -.1)], (0, 0, -1))
     for side in SIDES:
         m.block('Trim', side * 1.15, 0, -.07, .16, H, .18)
 
 
 @module('u7', W, H)
 def deco_tower_balcony(m):
-    m.wall('Main', W, H, [(-.95, .95, .12, 2.6)], thick=.14)
-    m.pane(0, .12, 1.9, 2.48, z=.07, cols=3, frame='Gold', bar=.06, curtain=False)
-    m.prism('Accent', [(.05, 0), (-.5, 0), (-.72, .2), (-.72, .85), (-.66, .85), (-.66, .14), (.05, .14)], -1.05, 1.05, .01)
+    m.wall('Main', W, H, [(-.95, .95, .12, 2.6)], thick=.14, light=True)
+    m.light_pane(0, .12, 1.9, 2.48, cols=3, frame='Gold')
+    m.prism('Accent', [(.0, 0), (-.5, 0), (-.72, .2), (-.72, .85), (-.66, .85), (-.66, .14), (.0, .14)], -1.05, 1.05)
     for y in (.4, .58):
-        m.block('Gold', 0, y, -.73, 2.1, .04, .03)
+        m.slip('Gold', 0, y, 2.1, .04, -.73)
     for side in SIDES:
         m.block('Trim', side * 1.15, 0, -.1, .16, H, .3)
 
@@ -1281,8 +1322,8 @@ def garden_porch(m):
             dip = m.dice.uniform(-.07, .03)
             m.prism('Thatch' if (i + k) % 3 else 'ThatchDeep', [(z0 - dip, y0 + dip), (min(0, z1), y0 + .3), (min(0, z1), y0 + .42), (z0 - dip, y0 + .14 + dip)], x - .215, x + .215)
     for side in SIDES:
-        m.bush(side * 2.5, .35, -DEEP + .3, .45, 'Leaf')
-        m.bush(side * 2.1, .25, -DEEP + .2, .3, 'LeafLight')
+        m.bush(side * 2.5, .35, -DEEP + .3, .45, 'Leaf', 2)
+        m.bush(side * 2.1, .25, -DEEP + .2, .3, 'LeafLight', 2)
         for k in range(4):
             m.box('Flower', (side * 2.4 + m.dice.uniform(-.4, .4), .55, -DEEP + m.dice.uniform(-.1, .2)), (.1, .1, .1), turn=(45, 30, 0))
 

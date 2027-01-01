@@ -62,11 +62,16 @@ namespace SimsBabi.Core.Online
         void Around(float w, float body, float middle, float x, float y, float tall, int color, bool isTower, int floor)
         {
             float front = middle - body / 2f, back = middle + body / 2f;
-            string plain = (isTower ? "t" : "l") + style;
+            string plain = (isTower ? "v" : "l") + style;
             for (int side = -1; side <= 1; side += 2) Row(i => plain, front + Thick, back - Thick, x + side * w / 2f, y, tall, -90 * side, color, floor > 0);
             Row(i => plain, x - w / 2f, x + w / 2f, back, y, tall, 180, color, floor > 0);
             for (int side = -1; side <= 1; side += 2)
             {
+                if (isTower)
+                {
+                    foreach (float z in new[] { front + 0.17f, back - 0.17f }) Block(style == 3 ? trim : color, x + side * (w / 2f - 0.17f), y, z, 0.38f, tall, 0.38f);
+                    continue;
+                }
                 Part("coin" + style, x + side * (w / 2f - 0.18f), y, front, color, 1f, tall / Storey3);
                 Part("coin" + style, x + side * (w / 2f - 0.18f), y, back, color, 1f, tall / Storey3, 1f, 180);
             }

@@ -162,7 +162,7 @@ namespace SimsBabi.Core.Online
         public static readonly IReadOnlyDictionary<string, P3> Sizes = new Dictionary<string, P3>
         {
             ["a"] = new P3(Bay, Storey3, 0.3f), ["b"] = new P3(Bay, Storey3, 0.3f), ["c"] = new P3(Bay, Storey3, 1f), ["g"] = new P3(Bay, Ground4, 0.3f), ["d"] = new P3(Bay, Ground4, 0.6f), ["l"] = new P3(Bay, Storey3, 0.3f),
-            ["t"] = new P3(Bay, Storey3, 0.3f), ["u"] = new P3(Bay, Storey3, 0.9f), ["coin"] = new P3(0.4f, Storey3, 0.4f), ["corniche"] = new P3(Bay, 0.8f, 0.4f), ["marquise"] = new P3(7.6f, 3.44f, 1.9f),
+            ["t"] = new P3(Bay, Storey3, 0.3f), ["u"] = new P3(Bay, Storey3, 0.9f), ["v"] = new P3(Bay, Storey3, 0.3f), ["coin"] = new P3(0.4f, Storey3, 0.4f), ["corniche"] = new P3(Bay, 0.8f, 0.4f), ["marquise"] = new P3(7.6f, 3.44f, 1.9f),
             ["toit_croupe"] = new P3(8f, 2.7f, 6f), ["toit_pans"] = new P3(8f, 2.4f, 6f), ["toit_chaume"] = new P3(8f, 3.2f, 6f), ["toit_scie"] = new P3(Bay, 1.5f, 6f), ["fronton"] = new P3(5.2f, 3.4f, 0.8f),
             ["cime"] = new P3(8f, 6f, 7f), ["store_raye"] = new P3(Bay, 0.1f, 1f), ["store_capote"] = new P3(Bay, 0.1f, 1f), ["store_plat"] = new P3(Bay, 0.5f, 1f), ["store_tuile"] = new P3(Bay, 0.1f, 1f), ["store_chaume"] = new P3(Bay, 0.1f, 1f),
             ["reservoir"] = new P3(1.5f, 2.8f, 1.5f), ["chateau"] = new P3(2f, 3.8f, 2f), ["solaire"] = new P3(1.9f, 1.1f, 1.3f), ["pergola"] = new P3(4.1f, 2.5f, 3.1f), ["terrasse"] = new P3(4.4f, 2.5f, 2.2f), ["jardin_toit"] = new P3(3.9f, 1.5f, 0.8f),

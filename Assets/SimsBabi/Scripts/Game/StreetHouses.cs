@@ -145,8 +145,8 @@ namespace SimsBabi.Game
             body.transform.localPosition = new Vector3(0f, 0f, (ShopDepth * scale - plot.Depth) / 2f);
             shapes.IsPremium = PremiumLight.Covers(street.CommuneId);
             shapes.AddModel(body.transform, "commerce_" + kindId, Vector3.zero, 0f, model => shapes.TintAll(model, PremisesView.ColorOf(decor.Tint)));
-            shapes.IsPremium = false;
             PremisesView.Build(shapes, body.transform, decor);
+            shapes.IsPremium = false;
             CompanySign.Build(shapes, body.transform, decor, $"Chez {Protocol.FirstName(facade.Name)}", decor.Logo);
             if (kindId == "lavage") shapes.AddModel(body.transform, "karite", new Vector3(-3.1f, 0.06f, 0.2f), 180f);
             if (kindId == "gbakas")
@@ -172,7 +172,10 @@ namespace SimsBabi.Game
             body.transform.SetParent(stand.transform, false);
             body.transform.localScale = Vector3.one * scale;
             body.transform.localPosition = new Vector3(0f, 0f, (stage.Depth * scale - plot.Depth) / 2f);
+            // Dans les beaux quartiers, ses vitres reflètent le ciel et s'allument la nuit.
+            shapes.IsPremium = PremiumLight.Covers(street.CommuneId);
             PremisesView.Build(shapes, body.transform, premises);
+            shapes.IsPremium = false;
             CompanySign.Build(shapes, body.transform, premises, facade.Name, facade.Look);
             return stand;
         }

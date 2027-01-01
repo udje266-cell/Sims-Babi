@@ -69,7 +69,7 @@ namespace SimsBabi.Game
                 var building = new GameObject("Entreprise");
                 building.transform.SetParent(parent, false);
                 building.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
-                PremisesView.Build(shapes, building.transform, premises);
+                PremisesView.Build(shapes, building.transform, premises, true);
                 if (name.Length > 0) CompanySign.Build(shapes, building.transform, premises, name, logo);
                 return building;
             }, picture, eye, aim, view, 2f * far);
