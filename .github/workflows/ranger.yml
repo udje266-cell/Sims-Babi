@@ -1,0 +1,30 @@
+# Range sur sa branche l'APK d'une fabrication, sans attendre la version iPhone.
+name: Ranger l'APK
+on:
+  push:
+    branches: ["claude/version-*"]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  ranger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { lfs: false }
+      - uses: actions/download-artifact@v4
+        with:
+          name: android
+          path: Telechargement
+          run-id: 53147040323
+          github-token: ${{ github.token }}
+      - run: |
+          unzip -l Telechargement/BabiSims.apk | tail -1
+          git lfs install --local
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Telechargement/BabiSims.apk
+          git commit -m "APK 0.4.1 fabriquée par GitHub"
+          git push
+          git lfs ls-files -s; cat Telechargement/BabiSims.apk | sha256sum
