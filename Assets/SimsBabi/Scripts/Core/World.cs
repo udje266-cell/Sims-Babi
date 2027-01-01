@@ -986,7 +986,17 @@ namespace SimsBabi.Core
                 Notify(problem);
                 return false;
             }
+            if (activity.IsLesson) return TakeLesson(activity);
             return Player.Command(SimOrder.Do(activity));
+        }
+
+        /// <summary>Un cours se passe en répondant à ses questions : le personnage reste où il est, libre de ses gestes.</summary>
+        bool TakeLesson(Activity lesson)
+        {
+            if (!TrySpend(lesson.Cost)) return false;
+            Quiz.Begin();
+            OnActivityDone(lesson);
+            return true;
         }
 
         /// <param name="company">Voisin retrouvé sur place, ou null.</param>

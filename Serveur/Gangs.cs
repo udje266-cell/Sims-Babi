@@ -83,7 +83,7 @@ namespace SimsBabi.Server
                 ActionKind.InviteToGang => InviteToGang(player, gang, mine, action.Text),
                 ActionKind.KickFromGang => KickFromGang(gang, mine, action.Text),
                 ActionKind.LeaveGang => QuitGang(player, gang, mine),
-                ActionKind.RentHideout => RentHideout(player, gang, mine),
+                ActionKind.RentHideout => RentHideout(player, gang, mine, action.Text),
                 ActionKind.MoveGangCash => MoveGangCash(player, gang, mine, action.Value),
                 ActionKind.StartHeist => StartHeist(player, gang, mine, action.Text),
                 ActionKind.TakeRole => TakeRole(player, gang, action.Value),
@@ -264,12 +264,14 @@ namespace SimsBabi.Server
         /// <summary>La police sur les talons, ou en voiture, on n'approche pas d'une planque.</summary>
         static string WhyNotCalm(Player player) => player.Car != null ? "Descends d'abord de voiture" : player.IsChased || player.Escort != null ? "La police s'occupe de toi" : null;
 
-        string RentHideout(Player player, GangRecord gang, GangMember mine)
+        /// <param name="chosen">La commune choisie depuis le téléphone ; vide pour celle où l'on se trouve.</param>
+        string RentHideout(Player player, GangRecord gang, GangMember mine, string chosen)
         {
             Account me = player.Account;
             if (mine.Rank != GangRank.Chief) return ChiefOnly;
-            string communeId = player.Instance == null ? null : player.District.Commune.Id;
-            if (communeId == null || Abidjan.City.Find(communeId) == null) return "Va dans la grande rue d'une commune";
+            string communeId = chosen.Length > 0 ? chosen : player.Instance == null ? null : player.District.Commune.Id;
+            if (communeId == null || Abidjan.City.Find(communeId) == null) return chosen.Length > 0 ? "Choisis une commune" : "Va dans la grande rue d'une commune";
+            if (me.World.Law.IsJailed || me.World.Hospital.IsWakingUp) return "Pas d'ici";
             if (WhyNotCalm(player) is { } problem) return problem;
             if (Now < gang.ClosedUntil) return $"Trop tôt après la perquisition : encore {HoursUntil(gang.ClosedUntil)} h";
             if (gang.HasHideout && gang.CommuneId != communeId) return $"Votre planque est à {CommuneName(gang.CommuneId)}. Une seule par groupe";

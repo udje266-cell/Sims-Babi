@@ -1,0 +1,40 @@
+# Compile le jeu et le serveur, et lance les tests, à chaque envoi sur une branche de travail.
+# Rien n'est publié : la mise en ligne se fait toujours à la main dans Render.
+name: Vérifier
+on:
+  push:
+    branches: ["claude/joystick-*", "claude/duet-*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: verifier-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  telephone:
+    name: Le jeu compile
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 8.0.x }
+      - run: dotnet build Outils/Apercu/Apercu.csproj -v q -clp:NoSummary
+  regles:
+    name: Règles du jeu
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 8.0.x }
+      - run: dotnet test .claude/verification -v q --logger "console;verbosity=normal"
+  serveur:
+    name: Serveur
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 8.0.x }
+      - run: dotnet test Serveur.Tests -v q --logger "console;verbosity=normal"

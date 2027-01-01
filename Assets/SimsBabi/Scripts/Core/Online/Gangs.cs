@@ -111,6 +111,16 @@ namespace SimsBabi.Core.Online
         public const int MinCrew = 3, MaxMembers = 10, MinName = 3, MaxName = 20;
 
         /// <summary>Loyer de la planque, en liquide, pour un mois de jeu payé d'avance ; et ce que la caisse peut garder.</summary>
+        /// <summary>Destination du voyage rapide (ActionKind.FastTravel) : devant la porte de sa planque, d'où que l'on parte.</summary>
+        public const string HideoutTravel = "planque";
+
+        /// <summary>Le prix pour y être déposé : celui du voyage rapide, même dans sa propre commune.</summary>
+        public static int HideoutFare(string from, string to, float hour)
+        {
+            from = Area.ParentId(from);
+            return Fares.Fast(Fares.UriGo(Roads.Between(from, to).Count, hour, false, Roads.Toll(from, to)));
+        }
+
         public const int HideoutRent = 30000, MaxTill = 1000000;
 
         /// <summary>Retrait d'un membre par jour réel, sauf le chef.</summary>

@@ -17,7 +17,7 @@ namespace SimsBabi.Game
         static readonly Color GangColor = new Color(0.2f, 0.25f, 0.33f), GreyFace = new Color(0.39f, 0.455f, 0.545f);
 
         long gangAskedAt;
-        string gangName = "";
+        string gangName = "", hideoutCommune = "";
         Gang Crew => client.MyGang;
 
         bool IsOnPage(params Action[] pages) => path.Count > 0 && Array.IndexOf(pages, path[path.Count - 1]) >= 0;
@@ -70,17 +70,25 @@ namespace SimsBabi.Game
             {
                 SheetLine("Planque", RouteTo.NameOf(client, gang.CommuneId));
                 SheetLine("Loyer payé, encore", RealTime.Left(gang.RentUntil, client.Now), gang.RentUntil - client.Now < 86400000 ? AmberText : (Color?)null);
-                GangButton("Y aller", Ui.Accent, () =>
+                if (GangWords.IsAtHideout(client)) SheetNote("Tu es devant la porte.", Ui.Gain);
+                else
                 {
-                    RouteTo.Go(client, "La planque", gang.CommuneId, gang.Door);
-                    Close();
-                });
+                    GangButton($"M'y déposer, {Ui.Money(GangWords.HideoutFare(client))}", Ui.Accent, () => Go(ShowHideoutRide));
+                    GangButton("Y aller avec le GPS", Ui.Card, () =>
+                    {
+                        RouteTo.Go(client, "La planque", gang.CommuneId, gang.Door);
+                        Close();
+                    });
+                }
                 if (isChief) GangButton($"Payer un mois de plus, {Ui.Money(Gang.HideoutRent)}", Ui.Card, () => Go(ShowRent));
             }
             else if (gang.ClosedUntil > client.Now) SheetNote($"La police a vidé la planque. Une autre sera possible dans {RealTime.Left(gang.ClosedUntil, client.Now)}.", AmberText);
             else if (!isChief) SheetNote("Pas de planque. Le chef peut en louer une.");
-            else if (!GangWords.CanRentHere(client)) SheetNote($"Pas de planque. Va dans la rue où tu la veux, puis loue-la d'ici : {Ui.Money(Gang.HideoutRent)}.");
-            else GangButton($"Louer une planque ici, {Ui.Money(Gang.HideoutRent)}", Ui.Accent, () => Go(ShowRent));
+            else
+            {
+                SheetNote("Pas encore de planque. Choisis une commune : l'adresse est trouvée pour toi.");
+                GangButton($"Louer une planque, {Ui.Money(Gang.HideoutRent)}", Ui.Accent, () => Go(ShowHideoutCommunes));
+            }
             at += 4f;
             SheetLink("Membres", $"{gang.Members.Count} sur {Gang.MaxMembers}", () => Go(ShowGangTeam));
             if (isChief && gang.Members.Count < Gang.MaxMembers) GangButton("Inviter quelqu'un", Ui.Card, () => Go(ShowRecruits));
@@ -91,8 +99,52 @@ namespace SimsBabi.Game
         void ShowRent()
         {
             bool isMore = GangWords.HasHideout(client);
-            Confirm(isMore ? "Payer un mois de plus ?" : "Louer une planque ici ?", RouteTo.NameOf(client, isMore ? Crew.CommuneId : client.StreetCommuneId), Gang.HideoutRent,
-                $"En liquide. Un mois dure {GangWords.RentLength}. Seuls les membres voient la porte.", isMore ? "Payer" : "Louer", () => GangWords.Do(client, ActionKind.RentHideout), ShowGang);
+            string communeId = isMore ? Crew.CommuneId : hideoutCommune;
+            Confirm(isMore ? "Payer un mois de plus ?" : "Louer une planque ?", RouteTo.NameOf(client, communeId), Gang.HideoutRent,
+                $"En liquide. Un mois dure {GangWords.RentLength}. Seuls les membres voient la porte.", isMore ? "Payer" : "Louer", () => GangWords.Do(client, ActionKind.RentHideout, communeId), ShowGang);
+        }
+
+        /// <summary>Le chef choisit la commune d'ici, sans s'y rendre. La sienne et celle où il est passent en premier.</summary>
+        void ShowHideoutCommunes()
+        {
+            if (GangWords.HasHideout(client))
+            {
+                Back();
+                return;
+            }
+            Head("Où la planque ?");
+            StartSheet("planque");
+            string here = client.IsInStreet ? Area.ParentId(client.StreetCommuneId) : "", home = world.Commune?.Id ?? "";
+            var communes = new List<Commune>(world.City.Communes);
+            int Rank(Commune one) => one.Id == here ? 0 : one.Id == home ? 1 : 2;
+            communes.Sort((a, b) => Rank(a) != Rank(b) ? Rank(a).CompareTo(Rank(b)) : string.Compare(a.Name, b.Name, StringComparison.Ordinal));
+            foreach (Commune commune in communes)
+                SheetLink(commune.Name, commune.Id == here ? "Tu es ici" : commune.Id == home ? "Chez toi" : commune.Description, () =>
+                {
+                    hideoutCommune = commune.Id;
+                    Go(ShowRent);
+                });
+            EndSheet();
+        }
+
+        /// <summary>Déposé devant la porte, au prix du voyage rapide. La Vague d'abord, comme sur la carte.</summary>
+        void ShowHideoutRide()
+        {
+            if (!GangWords.HasHideout(client) || GangWords.IsAtHideout(client))
+            {
+                Back();
+                return;
+            }
+            int fare = GangWords.HideoutFare(client);
+            bool withWave = world.CanPay(fare, true);
+            bool canPay = withWave || world.CanPay(fare, false);
+            Confirm("Aller à la planque ?", RouteTo.NameOf(client, Crew.CommuneId), fare,
+                canPay ? $"Tu arrives tout de suite, devant la porte. Payé {(withWave ? "avec La Vague" : "en liquide")}." : "Pas assez d'argent pour l'instant. Le GPS, lui, est gratuit.",
+                canPay ? "M'y déposer" : "Y aller avec le GPS", () =>
+                {
+                    if (!GangWords.RideToHideout(client)) RouteTo.Go(client, "La planque", Crew.CommuneId, Crew.Door);
+                    Close();
+                }, ShowGang);
         }
 
         void ShowGangLeaving() => Confirm("Quitter le groupe ?", Crew.Name, null,

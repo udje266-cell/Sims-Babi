@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace SimsBabi.Game
 {
     /// <summary>
-    /// Les questions d'un cours, comme à l'examen du permis. S'ouvre seule quand le personnage part à l'université, et se rouvre depuis « Études ».
+    /// Les questions d'un cours, comme à l'examen du permis. S'ouvre seule dès que l'on commence le cours, et se rouvre depuis « Études ».
     /// Après chaque réponse, la bonne s'affiche un instant : on apprend de ses erreurs. Le serveur juge.
     /// </summary>
     public sealed class LessonScreen
@@ -26,10 +26,9 @@ namespace SimsBabi.Game
         /// <summary>Choix touché, ou -1 tant que rien n'est répondu.</summary>
         int chosen = -1;
         float wait;
-        /// <summary>Erreurs, celle qui vient d'être faite comprise ; et le personnage était déjà rentré.</summary>
+        /// <summary>Erreurs, celle qui vient d'être faite comprise.</summary>
         int mistakes;
-        bool isBack;
-        bool wasOpen, wasAttended;
+        bool wasOpen;
         /// <summary>Le bilan du cours est affiché.</summary>
         bool isDone;
 
@@ -57,14 +56,12 @@ namespace SimsBabi.Game
         /// <param name="isFree">Rien d'autre d'ouvert : la fenêtre peut venir seule.</param>
         public void Tick(bool isFree)
         {
-            // Au départ, puis au retour s'il reste des questions.
-            if (quiz.IsOpen && isFree && !IsOpen && (!wasOpen || quiz.IsAttended && !wasAttended))
+            if (quiz.IsOpen && isFree && !IsOpen && !wasOpen)
             {
                 wasOpen = true;
-                wasAttended = quiz.IsAttended;
                 Open();
             }
-            if (!quiz.IsOpen) wasOpen = wasAttended = false;
+            if (!quiz.IsOpen) wasOpen = false;
             if (!IsOpen || isDone) return;
             if (chosen < 0)
             {
@@ -95,7 +92,6 @@ namespace SimsBabi.Game
             asked = quiz.Step;
             shuffle = quiz.Shuffle;
             count = quiz.Count;
-            isBack = quiz.IsAttended;
             LessonQuestion question = quiz.Question;
             string course = quiz.IsFinal ? "Examen final" : $"Cours {world.LessonsDone + 1} sur {world.Study.Lessons}";
             Head($"{course} · {world.Study.Name}, {world.StudyField.Name}", $"Question {asked} sur {count}");
@@ -136,8 +132,8 @@ namespace SimsBabi.Game
             bool isPassed = mistakes <= LessonQuiz.MaxMistakes;
             Head(isPassed ? "Cours réussi" : "Cours raté", world.Study != null ? $"{world.Study.Name}, {world.StudyField.Name}" : "Université");
             Ui.Label(panel, new Rect(30f, Header, Width - 60f, TextHeight + Row),
-                !isPassed ? "Plus d'une erreur : ce cours ne compte pas. Tu pourras y retourner, avec d'autres questions."
-                : isBack ? "Il compte pour ton diplôme. Le prochain sera un peu plus dur." : "Il comptera dès la fin du cours. Le prochain sera un peu plus dur.", Ui.Body, Ui.Muted, TextAnchor.UpperLeft);
+                !isPassed ? "Plus d'une erreur : ce cours ne compte pas. Tu peux le refaire tout de suite, avec d'autres questions."
+                : "Il compte pour ton diplôme. Le prochain sera un peu plus dur.", Ui.Body, Ui.Muted, TextAnchor.UpperLeft);
             Ui.Button(panel, new Rect(Pad, Header + TextHeight + 2f * Row, Width - 2f * Pad, Ui.Touch), "Continuer", Ui.Accent, Close, Ui.Body);
         }
     }

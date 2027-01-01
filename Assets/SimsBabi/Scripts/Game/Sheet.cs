@@ -194,12 +194,12 @@ namespace SimsBabi.Game
                 string cost = activity.Cost > 0 ? Ui.Money(activity.Cost) : "Gratuit";
                 entries.Add(new Entry
                 {
-                    Picture = activity.Id, Title = activity.Name, Line = Duration(activity.Minutes), Price = cost, IsLocked = problem != null,
+                    Picture = activity.Id, Title = activity.Name, Line = LengthOf(activity), Price = cost, IsLocked = problem != null,
                     ShowDetail = (detail, width) =>
                     {
                         AddHead(detail, width, activity.Id, activity.Name, activity.Description);
                         AddEffects(detail, width, activity);
-                        AddAction(detail, width, "Y aller", $"{cost} · {Duration(activity.Minutes)}", problem, () =>
+                        AddAction(detail, width, activity.IsLesson ? "Commencer" : "Y aller", $"{cost} · {LengthOf(activity)}", problem, () =>
                         {
                             Close();
                             client.Do(ActionKind.DoActivity, activity.Id);
@@ -414,7 +414,7 @@ namespace SimsBabi.Game
                     return;
                 }
                 Activity lesson = Activity.Find(Activity.Course);
-                AddAction(detail, width, world.Quiz.IsFinal ? "Aller à l'examen" : "Aller en cours", $"{world.LessonsDone} sur {world.Study.Lessons} · {world.Quiz.Count} questions", world.WhyCannotDo(lesson), () =>
+                AddAction(detail, width, world.Quiz.IsFinal ? "L'examen" : "Le cours", $"{world.LessonsDone} sur {world.Study.Lessons} · {world.Quiz.Count} questions", world.WhyCannotDo(lesson), () =>
                 {
                     Close();
                     client.Do(ActionKind.DoActivity, lesson.Id);
@@ -520,6 +520,8 @@ namespace SimsBabi.Game
                     !affordable ? Ui.Warning : choice.Cost > 0 ? Color.white : Ui.Gain, TextAnchor.MiddleRight);
             }
         }
+
+        string LengthOf(Activity activity) => !activity.IsLesson ? Duration(activity.Minutes) : world.Study != null ? $"{world.Quiz.Count} questions" : "Questions";
 
         static string Duration(float minutes) =>
             minutes < 60f ? $"{minutes:0} min" : minutes % 60f == 0f ? $"{minutes / 60f:0} h" : $"{(int)minutes / 60} h {minutes % 60f:00}";

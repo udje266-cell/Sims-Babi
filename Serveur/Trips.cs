@@ -104,7 +104,10 @@ namespace SimsBabi.Server
                 case ActionKind.AcceptRide: AcceptRide(player, action.Value); return true;
                 case ActionKind.RefuseRide: RefuseRide(player, action.Value); return true;
                 case ActionKind.TakeTransport: TakeTransport(player, (Service)action.Value, action.Text); return true;
-                case ActionKind.FastTravel: FastTravel(player, action.Text, action.Value == 1); return true;
+                case ActionKind.FastTravel:
+                    if (action.Text == Gang.HideoutTravel) TravelToHideout(player, action.Value == 1);
+                    else FastTravel(player, action.Text, action.Value == 1);
+                    return true;
                 case ActionKind.GoToArea: GoToArea(player, action.Text, action.Value); return true;
                 case ActionKind.TurnInto: TurnInto(player, action.Text, action.Value); return true;
                 case ActionKind.HeadTo: HeadTo(player, action.Text, action.Value); return true;
@@ -910,6 +913,40 @@ namespace SimsBabi.Server
             SendPlace(player);
             SendTrip(player);
             player.Notify($"Te voilà {(isHome ? "devant chez toi" : $"à {commune.Name}")}. {price} F payés {(withWave ? "avec La Vague" : "en liquide")}.");
+        }
+
+        /// <summary>Depuis « Le Cercle » : on est déposé devant la porte de la planque, de chez soi comme de la rue, sans la chercher.</summary>
+        void TravelToHideout(Player player, bool withWave)
+        {
+            World world = player.Account.World;
+            GangRecord gang = GangOf(player.Account.Id);
+            if (gang == null || !gang.HasHideout)
+            {
+                player.Notify(gang == null ? NoGangText + "." : NoHideoutText + ".");
+                return;
+            }
+            if (world.Law.IsJailed || world.Hospital.IsWakingUp || player.Instance == null && player.Host == null && !world.HasHome || player.Instance != null && !IsOutside(player)) return;
+            if (IsNear(player, gang.CommuneId, gang.Door))
+            {
+                player.Notify("Tu y es déjà.");
+                return;
+            }
+            string from = player.Instance != null ? player.District.Commune.Id : player.Host != null ? player.HostCommune.Id : world.Commune.Id;
+            int price = Gang.HideoutFare(from, gang.CommuneId, world.Clock.HourOfDay);
+            string problem = WhyNotCalm(player) ?? (TripOf(player) != null ? "Termine d'abord ta course ou ta commande en cours"
+                : !world.CanPay(price, withWave) ? withWave ? "Solde La Vague insuffisant" : "Pas assez de liquide" : null);
+            if (problem != null)
+            {
+                player.Notify(problem + ".");
+                return;
+            }
+            world.PayRide(price, withWave, "Voyage rapide");
+            District district = DistrictOf(gang.CommuneId);
+            Leave(player);
+            Enter(player, district, district.Choose(player.Account), gang.Door);
+            SendPlace(player);
+            SendTrip(player);
+            player.Notify($"Te voilà devant la planque. {price} F payés {(withWave ? "avec La Vague" : "en liquide")}.");
         }
 
         static int StreetPrice(Player player, Service service, string to) =>

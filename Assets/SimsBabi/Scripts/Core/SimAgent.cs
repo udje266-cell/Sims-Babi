@@ -480,7 +480,6 @@ namespace SimsBabi.Core
                 }
                 awayMinutes = order.Activity.Minutes;
                 State = order.Activity.Outside ? SimState.Away : SimState.Busy;
-                if (order.Activity.IsLesson && this == world.Player && world.Study != null) world.Quiz.Begin();
                 return;
             }
 
@@ -1016,7 +1015,8 @@ namespace SimsBabi.Core
             Activity activity = Activity.Find(data.away);
             Current = activity != null ? SimOrder.Do(activity, false, Neighbour.Find(data.awayWith)) : SimOrder.Work();
             State = SimState.Away;
-            awayMinutes = data.awayMinutes;
+            // On ne part plus en cours : celui qui y était rentre tout de suite, et ses réponses comptent.
+            awayMinutes = activity != null && activity.IsLesson ? 0f : data.awayMinutes;
         }
 
         void StopCurrent()

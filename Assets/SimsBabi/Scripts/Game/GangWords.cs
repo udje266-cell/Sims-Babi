@@ -58,7 +58,28 @@ namespace SimsBabi.Game
             return heat == 2 ? Ui.Warning : heat == 1 ? PhoneScreen.AmberText : Ui.Muted;
         }
 
-        /// <summary>Dans une vraie rue : on ne loue pas une planque dans un magasin ni dans un commissariat.</summary>
+        /// <summary>Le prix pour être déposé devant la planque, d'où que l'on soit. Le serveur refait le même calcul.</summary>
+        public static int HideoutFare(OnlineClient client) =>
+            Gang.HideoutFare(client.StreetCommuneId.Length > 0 ? client.StreetCommuneId : client.World.Commune?.Id ?? client.MyGang.CommuneId, client.MyGang.CommuneId, client.World.Clock.HourOfDay);
+
+        public static bool IsAtHideout(OnlineClient client)
+        {
+            if (!HasHideout(client) || !client.IsInStreet || client.StreetCommuneId != client.MyGang.CommuneId || client.Me == null) return false;
+            client.Me.Walk.At(client.Now, out MapPoint here, out _);
+            return StreetMap.Distance(here, client.MyGang.Door) <= NearMeters;
+        }
+
+        /// <summary>Se fait déposer devant la porte, avec La Vague si elle suffit. Faux si rien ne suffit : il reste le GPS.</summary>
+        public static bool RideToHideout(OnlineClient client)
+        {
+            int fare = HideoutFare(client);
+            bool withWave = client.World.CanPay(fare, true);
+            if (!withWave && !client.World.CanPay(fare, false)) return false;
+            client.Do(ActionKind.FastTravel, Gang.HideoutTravel, withWave ? 1 : 0);
+            return true;
+        }
+
+        /// <summary>Dans une vraie rue : on ne loue pas une planque « ici » dans un magasin ni dans un commissariat.</summary>
         public static bool CanRentHere(OnlineClient client) => client.IsInStreet && !client.IsVisiting && Abidjan.City.FindPlace(client.StreetCommuneId) != null;
 
         /// <summary>Deux images nommées par le contrat n'existent pas encore : une voisine les remplace.</summary>

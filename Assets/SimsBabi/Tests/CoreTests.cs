@@ -727,7 +727,7 @@ namespace SimsBabi.Core.Tests
             for (int i = world.Study.Lessons; i > 0; i--)
             {
                 Assert.IsTrue(world.Do(Activity.Find(Activity.Course)));
-                Live(world, 200);
+                Assert.AreNotEqual(SimState.Away, world.Player.State, "le cours se passe chez soi");
                 while (world.Quiz.IsOpen) world.Quiz.Answer(world.Quiz.Step, LessonQuestion.RightChoice(world.Quiz.Shuffle));
             }
             Assert.IsNull(world.Study);

@@ -343,8 +343,8 @@ Un cycle de production finit souvent par une phase où l'on n'ajoute plus rien, 
     }
 
     /// <summary>
-    /// Les questions d'un cours, posées dès que l'on part à l'université, comme à l'examen du permis. Plus le diplôme et le cours avancent, plus elles sont dures.
-    /// Un cours raté ne compte pas : il faut y retourner. Le serveur choisit les questions et juge les réponses.
+    /// Les questions d'un cours, comme à l'examen du permis. Le cours, ce sont elles : personne ne part à l'université, et il compte dès la dernière bonne réponse. Plus le diplôme et le cours avancent, plus elles sont dures.
+    /// Un cours raté ne compte pas : il se refait. Le serveur choisit les questions et juge les réponses.
     /// </summary>
     public sealed class LessonQuiz
     {
@@ -362,7 +362,7 @@ Un cycle de production finit souvent par une phase où l'on n'ajoute plus rien, 
         int state;
         public int Mistakes { get; private set; }
 
-        /// <summary>Le cours est fini, il ne manque que les réponses.</summary>
+        /// <summary>Il ne manque que les réponses. Faux seulement pour une partie d'avant, où l'on partait encore en cours.</summary>
         public bool IsAttended { get; private set; }
 
         internal LessonQuiz(World world) => this.world = world;
@@ -415,17 +415,17 @@ Un cycle de production finit souvent par une phase où l'on n'ajoute plus rien, 
             else state++;
             if (state < Passed) return;
             if (IsAttended) Finish();
-            else world.Notify(state == Passed ? "Bien répondu ! Ce cours comptera dès que tu en sors." : "Trop d'erreurs. Ce cours ne comptera pas, il faudra y retourner.");
+            else world.Notify(state == Passed ? "Bien répondu ! Ce cours va compter." : "Trop d'erreurs. Ce cours ne comptera pas, il faudra le refaire.");
         }
 
-        /// <summary>Il sort du cours.</summary>
+        /// <summary>Le cours est payé : seules ses réponses comptent encore.</summary>
         internal void OnAttended()
         {
-            // Parti en cours avant l'arrivée des questions : elles se posent maintenant.
+            // Une partie d'avant les questions : elles se posent maintenant.
             if (state == 0) Begin();
             IsAttended = true;
             if (state >= Passed) Finish();
-            else world.Notify("Le cours est fini. Réponds à ses questions pour qu'il compte.");
+            else world.Notify("Réponds aux questions : le cours compte dès la dernière.");
         }
 
         void Finish()

@@ -283,6 +283,65 @@ namespace SimsBabi.Server.Tests
             Refuses(aya, ActionKind.RentHideout, "", 0, "en liquide");
         }
 
+        [Test]
+        public void Gang_Hideout_IsRentedFromAfar_InTheChosenCommune()
+        {
+            Phone aya = Chief();
+            Recruit(aya, JoinStreet("Koffi"));
+            Recruit(aya, JoinStreet("Moussa"));
+            foreach (string bad in new[] { "nulle-part", "galaxie_yop" }) Refuses(aya, ActionKind.RentHideout, bad, 0, "Choisis une commune");
+            Do(aya, ActionKind.GoHome);
+            Assert.That(aya.Player.Instance, Is.Null);
+            int cash = aya.World.Money;
+            Do(aya, ActionKind.RentHideout, "cocody");
+            Assert.That((GangSeen(aya).CommuneId, cash - aya.World.Money), Is.EqualTo(("cocody", Gang.HideoutRent)), LastNotice(aya));
+            now = now.AddDays(3.5);
+            server.Tick();
+            FromHospital(aya);
+            Refuses(aya, ActionKind.RentHideout, "", 0, "Une seule par groupe");
+            long until = GangWith(aya).RentUntil;
+            Do(aya, ActionKind.RentHideout, "cocody");
+            Assert.That(GangWith(aya).RentUntil, Is.GreaterThan(until), "un mois de plus, sans y aller");
+        }
+
+        [Test]
+        public void Gang_Hideout_IsReachedAtOnce_FromHomeOrTheStreet_ForAPrice()
+        {
+            Phone aya = Chief(), koffi = JoinStreet("Koffi"), awa = JoinStreet("Awa");
+            void Stays(Phone phone, string told, int withWave = 0)
+            {
+                (int, MapPoint) before = (phone.World.Money, phone.Player.Walk.End);
+                Do(phone, ActionKind.FastTravel, Gang.HideoutTravel, withWave);
+                Assert.That(Told(phone), Does.Contain(told));
+                Assert.That((phone.World.Money, phone.Player.Walk.End), Is.EqualTo(before));
+            }
+            Stays(awa, "pas de groupe");
+            Recruit(aya, koffi);
+            Recruit(aya, JoinStreet("Moussa"));
+            Stays(aya, "pas de planque");
+            Do(aya, ActionKind.RentHideout, "cocody");
+            GangRecord gang = GangWith(aya);
+
+            foreach (Phone phone in new[] { aya, koffi })
+            {
+                if (phone == koffi) Do(phone, ActionKind.GoHome);
+                int cash = phone.World.Money, price = Gang.HideoutFare("yopougon", "cocody", phone.World.Clock.HourOfDay);
+                Do(phone, ActionKind.FastTravel, Gang.HideoutTravel);
+                Assert.That(phone.Player.District.Commune.Id, Is.EqualTo("cocody"), LastNotice(phone));
+                Assert.That(StreetMap.Distance(phone.Player.Walk.End, gang.Door), Is.LessThan(.1f), "devant la porte");
+                Assert.That(cash - phone.World.Money, Is.EqualTo(price));
+                Stays(phone, "déjà");
+            }
+
+            Do(aya, ActionKind.FastTravel, "yopougon");
+            aya.Player.ChasedUntil = long.MaxValue;
+            Stays(aya, "police");
+            aya.Player.ChasedUntil = 0;
+            Stays(aya, "La Vague", 1);
+            aya.World.TrySpend(aya.World.Money - 100);
+            Stays(aya, "liquide");
+        }
+
         /// <summary>Des jours sans manger : il s'est réveillé à l'hôpital, avec une facture. Il ressort avec de quoi payer un loyer.</summary>
         void FromHospital(Phone phone)
         {

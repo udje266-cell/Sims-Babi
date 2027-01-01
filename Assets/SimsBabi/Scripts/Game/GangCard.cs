@@ -144,11 +144,20 @@ namespace SimsBabi.Game
             Fact("Planque", hasHideout ? RouteTo.NameOf(client, gang.CommuneId) : gang.ClosedUntil > client.Now ? $"Fermée, {RealTime.Left(gang.ClosedUntil, client.Now)}" : "Aucune");
             Ui.Label(card, new Rect(26f, y, Width - 52f, Line), GangWords.HeatText(gang), Ui.Small, GangWords.HeatColor(gang));
             y += Line + 12f;
-            if (hasHideout) Button(Pad, y, Inside, "Aller à la planque", Ui.Accent, () =>
+            if (hasHideout)
             {
-                RouteTo.Go(client, "La planque", gang.CommuneId, gang.Door);
-                Shut();
-            });
+                const float side = (Inside - Gap) / 3f;
+                Button(Pad, y, side, "GPS", Ui.Card, () =>
+                {
+                    RouteTo.Go(client, "La planque", gang.CommuneId, gang.Door);
+                    Shut();
+                });
+                Button(Pad + side + Gap, y, Inside - Gap - side, $"Planque, {Ui.Money(GangWords.HideoutFare(client))}", Ui.Accent, () =>
+                {
+                    if (!GangWords.RideToHideout(client)) Overlay.Current?.Say("Pas assez d'argent. Le GPS est gratuit.");
+                    else Shut();
+                });
+            }
             else if (canRent) Button(Pad, y, Inside, $"Louer une planque ici, {Ui.Money(Gang.HideoutRent)}", Ui.Accent, () => GangWords.Do(client, ActionKind.RentHideout));
             if (hasHideout || canRent) y += Step;
             Button(Pad, y, Inside, "Quitter le groupe", Ui.Card, () => isLeaving = true);

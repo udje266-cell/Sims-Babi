@@ -22,7 +22,7 @@ namespace SimsBabi.Core
         public bool IsHabit => Id.StartsWith(HabitPrefix, StringComparison.Ordinal);
         public const string HabitPrefix = "habitude_";
 
-        /// <summary>Un cours : il faut être inscrit à l'université.</summary>
+        /// <summary>Un cours : il faut être inscrit à l'université. Ce sont ses questions, et rien d'autre : personne ne part (voir World.Do).</summary>
         public bool IsLesson;
 
         public void ApplyTo(Needs needs)
@@ -49,8 +49,8 @@ namespace SimsBabi.Core
                 Cost = 0, Minutes = 120, Hunger = -10, Energy = -20, Hygiene = -35, Fun = 45, Social = 30 },
             new Activity { Id = "bassam", Name = "Journée à Grand-Bassam", Description = "La plage, les paillotes et le vieux quartier.",
                 Cost = 10000, Minutes = 420, Hunger = 40, Energy = -15, Hygiene = -15, Fun = 80, Social = 40 },
-            new Activity { Id = Course, Name = "Cours à l'université", Description = "Trois heures à Cocody, avec des questions pour valider le cours.",
-                Cost = 500, Minutes = 180, Energy = -18, Fun = -10, Social = 10, IsLesson = true },
+            new Activity { Id = Course, Name = "Cours à l'université", Description = "Des questions sur ta filière, depuis ton téléphone. Une erreur permise.",
+                Cost = 500, Minutes = 0, Outside = false, Energy = -18, Fun = -10, Social = 10, IsLesson = true },
             new Activity { Id = "appel", Name = "Appeler la famille", Description = "Prendre des nouvelles du village, depuis une cabine.",
                 Cost = 200, Minutes = 25, Outside = false, Social = 30, Fun = 5 },
         };

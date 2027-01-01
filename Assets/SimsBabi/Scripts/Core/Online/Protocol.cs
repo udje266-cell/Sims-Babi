@@ -490,7 +490,7 @@ namespace SimsBabi.Core.Online
         InviteToGang, KickFromGang,
         /// <summary>Répond à une invitation (Text = groupe, Value = 1 pour accepter), puis s'en va. Le chef parti, le plus ancien prend la suite ; à moins de trois jours vide, le groupe ferme.</summary>
         AnswerGang, LeaveGang,
-        /// <summary>Chef : loue une planque dans la rue où il se trouve, ou paie un mois de plus. En liquide.</summary>
+        /// <summary>Chef : loue une planque dans la commune choisie (Text, vide pour celle de la rue où il se trouve), ou paie un mois de plus. En liquide.</summary>
         RentHideout,
         /// <summary>Devant la planque : verse (Value positive) ou retire (Value négative) du liquide de la caisse.</summary>
         MoveGangCash,

@@ -21,11 +21,13 @@ namespace SimsBabi.Server.Tests
             return (aya, aya.World);
         }
 
-        void GoToClass(Phone who, World world)
+        /// <summary>Le cours commence : ses questions arrivent, et le personnage ne part nulle part.</summary>
+        void StartClass(Phone who, World world)
         {
             Do(who, ActionKind.DoActivity, Activity.Course);
-            for (int i = 0; i < 60 && world.Player.State != SimState.Away; i++) Wait(0.25);
-            Assert.That(world.Player.State, Is.EqualTo(SimState.Away), LastNotice(who));
+            Assert.That(world.Quiz.Step, Is.EqualTo(1), LastNotice(who));
+            Wait(1);
+            Assert.That(world.Player.State, Is.Not.EqualTo(SimState.Away), "il reste chez lui");
         }
 
         void AnswerLesson(Phone who, World world, bool isRight)
@@ -34,57 +36,49 @@ namespace SimsBabi.Server.Tests
             Do(who, ActionKind.AnswerLesson, "", world.Quiz.Step * 4 + (isRight ? right : (right + 1) % LessonQuestion.Choices));
         }
 
-        void EndClass(World world)
-        {
-            for (int i = 0; i < 2000 && world.Player.State == SimState.Away; i++) Wait(0.5);
-            Assert.That(world.Player.State, Is.Not.EqualTo(SimState.Away));
-        }
-
         [Test]
-        public void Lesson_CountsOnce_WhenAttendedAndAnswered()
+        public void Lesson_IsItsQuestions_PaidOnce_AndCountsAtTheLastAnswer()
         {
             (Phone aya, World world) = Student(StudyField.Law);
             Assert.That(world.Quiz.IsOpen, Is.False);
             Do(aya, ActionKind.AnswerLesson, "", 4);
             Assert.That(world.LessonsDone, Is.Zero, "pas de question, pas de réponse");
 
-            GoToClass(aya, world);
-            Assert.That(world.Quiz.Step, Is.EqualTo(1));
+            int money = world.Money;
+            StartClass(aya, world);
+            Do(aya, ActionKind.DoActivity, Activity.Course);
+            Assert.That(world.Money, Is.EqualTo(money - Activity.Find(Activity.Course).Cost), "un double appui ne paie qu'une fois");
             AnswerLesson(aya, world, false);
             Assert.That(world.Quiz.Step, Is.EqualTo(2), "une erreur permise");
             // La même question ne se répond pas deux fois.
             Do(aya, ActionKind.AnswerLesson, "", 4 + LessonQuestion.RightChoice(world.Quiz.Shuffle));
             Assert.That(world.Quiz.Step, Is.EqualTo(2));
             while (world.Quiz.IsOpen) AnswerLesson(aya, world, true);
-            Assert.That(world.Quiz.IsPassed);
-            Assert.That(world.LessonsDone, Is.Zero, "le cours n'est pas fini");
-            EndClass(world);
-            Assert.That(world.LessonsDone, Is.EqualTo(1));
+            Assert.That(world.LessonsDone, Is.EqualTo(1), "tout de suite, sans attendre la fin d'un cours");
             Assert.That(world.Quiz.IsPassed, Is.False);
+            StartClass(aya, world);
         }
 
         [Test]
         public void Lesson_WithTooManyMistakes_MustBeTakenAgain()
         {
             (Phone aya, World world) = Student(StudyField.Health);
-            GoToClass(aya, world);
+            StartClass(aya, world);
             AnswerLesson(aya, world, false);
             AnswerLesson(aya, world, false);
-            Assert.That(world.Quiz.IsFailed);
+            Assert.That(world.Quiz.IsOpen, Is.False);
             Do(aya, ActionKind.AnswerLesson, "", 2 * 4 + 1);
-            Assert.That(world.Quiz.IsFailed, "trop tard pour changer d'avis");
-            EndClass(world);
+            Assert.That(world.Quiz.IsOpen, Is.False, "trop tard pour changer d'avis");
             Assert.That(world.LessonsDone, Is.Zero);
-            Assert.That(world.WhyCannotDo(Activity.Find(Activity.Course)), Is.Null, "on peut y retourner");
+            Assert.That(world.WhyCannotDo(Activity.Find(Activity.Course)), Is.Null, "on peut le refaire tout de suite");
         }
 
         [Test]
         public void Lesson_LeftUnanswered_WaitsForItsAnswers_EvenAfterARestart()
         {
             (Phone aya, World world) = Student(StudyField.Networks);
-            GoToClass(aya, world);
+            StartClass(aya, world);
             AnswerLesson(aya, world, true);
-            EndClass(world);
             Assert.That(world.LessonsDone, Is.Zero);
             Assert.That(world.WhyCannotDo(Activity.Find(Activity.Course)), Does.StartWith("Réponds d'abord"));
 
@@ -97,14 +91,31 @@ namespace SimsBabi.Server.Tests
             Assert.That(world.LessonsDone, Is.EqualTo(1));
         }
 
+        /// <summary>Une partie d'avant, où l'on partait trois heures en cours : il rentre, et ses réponses comptent.</summary>
+        [TestCase(2, 0)]
+        [TestCase(100, 1)]
+        [TestCase(0, 0)]
+        public void Lesson_LeftInClassByAnOldSave_ComesHomeAtOnce(int state, int done)
+        {
+            (Phone aya, World world) = Student(StudyField.Law);
+            SaveData data = world.Save();
+            (data.away, data.awayMinutes, data.lessonState, data.lessonSeed, data.lessonAttended) = (Activity.Course, 170f, state, 21, false);
+            World old = World.Load(Abidjan.City, data, 1);
+            Assert.That(old.Player.State, Is.EqualTo(SimState.Away));
+            old.AdvanceTo(old.Clock.TotalMinutes + 1, true);
+            Assert.That(old.Player.State, Is.Not.EqualTo(SimState.Away), "plus bloqué");
+            Assert.That(old.LessonsDone, Is.EqualTo(done));
+            Assert.That(old.Quiz.IsOpen, Is.EqualTo(done == 0));
+        }
+
         [Test]
         public void Lesson_ReachesThePhone_WithTheSameQuestion()
         {
             (Phone aya, World world) = Student(StudyField.Digital);
-            GoToClass(aya, world);
+            StartClass(aya, world);
             for (int i = 0; i < 12; i++) Wait(0.25);
             SaveData sent = aya.All(ServerMessage.Life).Last().Life();
-            Assert.That((sent.lessonState, sent.lessonMistakes, sent.lessonAttended), Is.EqualTo((1, 0, false)));
+            Assert.That((sent.lessonState, sent.lessonMistakes, sent.lessonAttended), Is.EqualTo((1, 0, true)));
             Assert.That(sent.lessonSeed, Is.EqualTo(world.Save().lessonSeed));
         }
 
