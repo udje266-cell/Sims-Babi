@@ -123,7 +123,7 @@ namespace SimsBabi.Server.Tests
             List<OnlineItem> sold = OnlineStore.In(food, 0).SelectMany(group => group.Value).ToList();
             Assert.That(sold.All(item => item.Good != null), "pas de meuble au rayon des ingrédients");
             Assert.That(sold.Count(item => item.Good.Meals > 0), Is.GreaterThan(25));
-            Assert.That(OnlineStore.Sections.Single(section => section.Name == "Équiper sa cuisine").Name, Is.Not.Null, "les appareils restent en vente");
+            Assert.That(OnlineStore.Sections.Single(section => section.Name == "Coin cuisine").Name, Is.Not.Null, "les appareils restent en vente");
 
             (Phone aya, World world) = Shopper();
             int meals = world.Provisions, shelf = world.Bag.ShelfUsed;

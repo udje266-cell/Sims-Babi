@@ -67,7 +67,7 @@ namespace SimsBabi.Core
             new OnlineSection("Vêtements", "vetement", "h_haut_8", None, "k_hauts", "h_hauts", "k_bas", "h_bas", "k_chaussures", "h_chaussures"),
             new OnlineSection("Électroménager", "frigo", "fridge", new[] { "Kitchen/Froid", "Kitchen/Cuisson", "Laundry/Lave-linge", "Climate", "Living/Télés", "Living/Son et jeux", "Office/Ordinateurs" }),
             new OnlineSection("Cuisine", "courses", "article_tomate_fraiche", None, "m_vivres", "m_viande", "m_poisson", "frais", "epicerie", "m_epices", "boulangerie", "boissons"),
-            new OnlineSection("Équiper sa cuisine", "cuisine", "stove", new[] { "Kitchen", "Dining" }, "m_ustensiles"),
+            new OnlineSection("Coin cuisine", "cuisine", "stove", new[] { "Kitchen", "Dining" }, "m_ustensiles"),
             new OnlineSection("Meubles", "meuble", "sofa", new[] { "Living", "Bedroom", "Kids", "Bathroom", "Laundry", "Office" }),
             new OnlineSection("Décoration", "etoile", "art_portrait", new[] { "Decor", "Light", "Garden" }, "maison", "m_masques", "m_pagnes"),
             new OnlineSection("Loisirs", "loisirs", "radio", new[] { "Leisure" }, "livres", "jouets", "sport", "accessoires"),
