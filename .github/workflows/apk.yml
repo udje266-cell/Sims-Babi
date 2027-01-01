@@ -16,7 +16,24 @@ env:
   UNITY_NON_INTERACTIVE: "1"
   UNITY_NO_BANNER: "1"
 jobs:
+  # Dit seulement si chaque case est remplie, jamais ce qu'elle contient : ce journal est public.
+  identifiants:
+    name: Identifiants
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          SECRET_UNITY_EMAIL: ${{ secrets.UNITY_EMAIL != '' }}
+          SECRET_UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD != '' }}
+          SECRET_EMAIL: ${{ secrets.EMAIL != '' }}
+          SECRET_PASSWORD: ${{ secrets.PASSWORD != '' }}
+          VARIABLE_UNITY_EMAIL: ${{ vars.UNITY_EMAIL != '' }}
+          VARIABLE_UNITY_PASSWORD: ${{ vars.UNITY_PASSWORD != '' }}
+        run: |
+          env | grep -E '^(SECRET|VARIABLE)_'
+          [ "$SECRET_UNITY_EMAIL$SECRET_UNITY_PASSWORD" = truetrue ] || { echo "::error::Il manque un des deux secrets"; exit 1; }
   jeu:
+    needs: identifiants
     name: ${{ matrix.nom }}
     runs-on: ubuntu-latest
     timeout-minutes: 330
@@ -32,13 +49,6 @@ jobs:
       # Ni l'ancienne APK ni la page web (Git LFS) ne servent à en fabriquer une neuve.
       - uses: actions/checkout@v4
         with: { lfs: false }
-      - name: Les deux secrets sont là
-        env:
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        run: |
-          [ -n "$UNITY_EMAIL" ] || { echo "::error::Il manque le secret UNITY_EMAIL"; exit 1; }
-          [ -n "$UNITY_PASSWORD" ] || { echo "::error::Il manque le secret UNITY_PASSWORD"; exit 1; }
       - uses: actions/cache@v4
         with:
           path: Library
