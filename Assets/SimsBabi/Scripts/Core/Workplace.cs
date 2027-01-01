@@ -12,13 +12,22 @@ namespace SimsBabi.Core
     /// <summary>Une petite tâche à faire à un endroit précis de son lieu de travail.</summary>
     public sealed class WorkTask
     {
-        /// <summary>Les numéros des tâches suivent ceux des occupations de la prison dans le même champ.</summary>
-        const byte First = 100;
+        /// <summary>Les numéros des tâches suivent ceux des occupations de la prison dans le même champ : 100 à 255, puis la suite à partir de 20.</summary>
+        const int First = 100, Room = 156, More = 20;
 
         public string Id, Name, Icon, Result;
         public string[] Jobs;
 
-        public bool IsFor(Job job) => job != null && Array.IndexOf(Jobs, job.Id) >= 0;
+        public bool IsFor(Job job)
+        {
+            if (job == null) return false;
+            if (Array.IndexOf(Jobs, job.Id) >= 0) return true;
+            foreach (WorkMission mission in WorkMission.All)
+                if (mission.IsFor(job))
+                    foreach (MissionStep step in mission.Steps)
+                        if (step.Task == this) return true;
+            return false;
+        }
 
         static WorkTask Of(string id, string name, string icon, string result, params string[] jobs) => new WorkTask { Id = id, Name = name, Icon = icon, Result = result, Jobs = jobs };
 
@@ -69,6 +78,154 @@ namespace SimsBabi.Core
             Of("tableau", "Expliquer au tableau", "etudes", "Tout le monde a compris au troisième essai.", "professeur"),
             Of("programme", "Tester un programme", "bureau", "Ça marche. Il ne faut plus y toucher.", "chercheur"),
             Of("bibliotheque", "Chercher un livre", "etudes", "Il était rangé à l'envers.", "professeur", "chercheur"),
+
+            // Lieux ajoutés le 1er janvier 2027 : qui fait quoi se lit dans les missions (WorkMission).
+            // École.
+            Of("classe_appel", "Faire l'appel", "etudes", "Trente-deux présents, un en retard."),
+            Of("classe_tableau", "Écrire au tableau", "crayon", "Même le fond de la classe peut lire."),
+            Of("classe_exercice", "Passer entre les tables", "groupe", "Trois mains levées, trois réponses."),
+            Of("classe_cahiers", "Corriger à son bureau", "crayon", "Du vert partout, et un peu de rouge."),
+            Of("ecole_lecture", "Lire une histoire", "lecture", "Ils veulent déjà la suite."),
+            Of("ecole_dessin", "Lancer l'atelier dessin", "crayon", "Beaucoup de soleils, un seul lion."),
+            Of("ecole_recre", "Surveiller la cour", "groupe", "Un genou écorché, vite consolé."),
+            Of("ecole_cantine", "Passer à la cantine", "repas", "Les assiettes reviennent vides."),
+            Of("ecole_parents", "Recevoir un parent", "message", "On s'est bien compris."),
+            Of("ecole_registre", "Ouvrir le classeur", "papier", "Tout est à jour."),
+            // Bureaux.
+            Of("bureau_accueil", "Accueillir à l'entrée", "groupe", "Un café, et on peut parler."),
+            Of("bureau_telephone", "Répondre au téléphone", "telephone", "C'est noté, avec le numéro."),
+            Of("bureau_saisie", "Saisir les données", "bureau", "Deux cents lignes, zéro faute."),
+            Of("bureau_code", "Écrire du code", "bureau", "Ça marche. Il ne faut plus y toucher."),
+            Of("bureau_tests", "Faire un essai", "ok", "Ça tient, même en cliquant partout."),
+            Of("bureau_chiffres", "Vérifier les comptes", "argent", "Tout tombe juste."),
+            Of("bureau_dessin", "Dessiner une maquette", "crayon", "Simple et joli."),
+            Of("bureau_serveur", "Regarder les serveurs", "energie", "Tous les voyants sont verts."),
+            Of("bureau_cables", "Rebrancher un câble", "reglages", "Clic. Le deuxième étage respire."),
+            Of("bureau_alerte", "Surveiller les alertes", "alerte", "Une fausse alerte, et une vraie."),
+            Of("bureau_reunion", "Mener la réunion", "groupe", "Vingt minutes, pas une de plus."),
+            Of("bureau_tableau", "Expliquer au tableau", "etudes", "Trois flèches ont suffi."),
+            Of("bureau_impression", "Imprimer", "papier", "Sans bourrage, un miracle."),
+            Of("bureau_archives", "Ouvrir le classeur", "papier", "Le bon dossier, du premier coup."),
+            Of("bureau_direction", "Voir la direction", "bureau", "La direction a dit oui."),
+            Of("bureau_depannage", "Dépanner un poste", "reglages", "Éteint, rallumé, et un peu plus."),
+            // Restaurant.
+            Of("cuisine_commandes", "Prendre une commande", "message", "Deux braisés, un sans piment."),
+            Of("cuisine_frigo", "Ouvrir le frigo", "frigo", "Tout est frais."),
+            Of("cuisine_decoupe", "Découper", "cuisine", "Des dés bien réguliers."),
+            Of("cuisine_feu", "Surveiller le feu", "cuisine", "Ça mijote doucement."),
+            Of("cuisine_braise", "Braiser", "cuisine", "Doré des deux côtés."),
+            Of("cuisine_epices", "Assaisonner", "cuisine", "Juste ce qu'il faut."),
+            Of("cuisine_dressage", "Dresser les assiettes", "repas", "Presque trop beau pour être mangé."),
+            Of("cuisine_service", "Servir la table", "repas", "Bon appétit !"),
+            Of("cuisine_caisse", "Tenir la caisse", "argent", "Le compte est bon."),
+            Of("cuisine_vaisselle", "Faire la plonge", "menage", "Ça brille."),
+            // Atelier.
+            Of("atelier_accueil", "Écouter le client", "message", "La panne est notée, avec les bruits."),
+            Of("atelier_outils", "Prendre les outils", "colis", "La clé de 13 était là, pour une fois."),
+            Of("atelier_capot", "Ouvrir le capot", "voiture", "Trouvé."),
+            Of("atelier_roue", "S'occuper de la roue", "voiture", "Serrée en croix, comme il faut."),
+            Of("atelier_etabli", "Réparer à l'établi", "reglages", "Comme neuf, ou presque."),
+            Of("atelier_frigo", "Contrôler un frigo", "frigo", "Il refait du froid."),
+            Of("atelier_ecran", "Changer un écran", "telephone", "Plus une rayure."),
+            Of("atelier_mesure", "Mesurer et tracer", "crayon", "Mesuré deux fois."),
+            Of("atelier_decoupe", "Couper", "reglages", "Coupé une seule fois."),
+            Of("atelier_soudure", "Souder", "energie", "Propre et solide."),
+            Of("atelier_essai", "Faire l'essai", "ok", "Ça marche."),
+            Of("atelier_facture", "Faire la facture", "papier", "Le prix juste."),
+            // Salon.
+            Of("salon_accueil", "Accueillir", "groupe", "Installez-vous, c'est à vous."),
+            Of("salon_lavage", "Laver les cheveux", "eau", "Tiède et bien rincé."),
+            Of("salon_coupe", "Couper", "coupure", "Net des deux côtés."),
+            Of("salon_tresses", "Tresser", "humeur", "Fines, droites, sans tirer."),
+            Of("salon_caisse", "Encaisser", "argent", "Merci, à bientôt !"),
+            Of("couture_mesures", "Prendre les mesures", "vetement", "Tour, longueur, épaules : noté."),
+            Of("couture_coupe", "Couper le tissu", "vetement", "Le motif est respecté."),
+            Of("couture_piquer", "Coudre à la machine", "vetement", "Une ligne bien droite."),
+            Of("couture_repassage", "Repasser", "vetement", "Pas un faux pli."),
+            Of("cirage_brosse", "Brosser", "chaussure", "La poussière est partie."),
+            Of("cirage_creme", "Passer la crème", "chaussure", "En petits ronds."),
+            Of("cirage_brillance", "Faire briller", "chaussure", "On s'y voit dedans."),
+            // Supermarché.
+            Of("super_scan", "Tenir la caisse", "argent", "Bip, bip, bip, et un sourire."),
+            Of("super_prix", "Vérifier un prix", "loupe", "850 F, c'est écrit dessous."),
+            Of("super_rayon", "Remplir le rayon", "colis", "Plus un trou."),
+            Of("super_frais", "Vérifier les dates", "frigo", "Les plus anciens devant."),
+            Of("super_chariots", "Ranger les chariots", "courses", "Emboîtés jusqu'au dernier."),
+            Of("super_fond", "Compter sa caisse", "argent", "Au franc près."),
+            // Marché.
+            Of("marche_livraison", "Décharger les sacs", "colis", "Dix sacs, et un dos qui s'en souvient."),
+            Of("marche_etal", "Arranger l'étal", "courses", "Les couleurs appellent les clientes."),
+            Of("marche_negocier", "Négocier", "message", "Elle rit, tu ris, c'est vendu."),
+            Of("marche_peser", "Peser", "courses", "Juste le poids, pas plus."),
+            Of("marche_monnaie", "Rendre la monnaie", "argent", "Avec un petit cadeau en plus."),
+            Of("marche_glace", "Mettre de la glace", "frigo", "Bien au frais."),
+            // Chantier.
+            Of("chantier_casque", "S'équiper au casier", "colis", "Casque, gants, chaussures."),
+            Of("chantier_plan", "Lire le plan", "papier", "Le nord est en haut, cette fois."),
+            Of("chantier_beton", "Surveiller le béton", "travail", "Lisse et sans bulles."),
+            Of("chantier_mur", "Vérifier le mur", "ok", "Droit comme il faut."),
+            Of("chantier_grue", "Guider la grue", "travail", "Posé au centimètre."),
+            Of("chantier_fils", "Tirer les fils", "energie", "Trois fils, trois couleurs."),
+            Of("chantier_tableau", "Monter le tableau", "energie", "Chaque disjoncteur a son nom."),
+            Of("chantier_tuyau", "Poser un tuyau", "eau", "Bien serré."),
+            Of("chantier_fuite", "Chercher la fuite", "eau", "Elle était derrière, évidemment."),
+            Of("chantier_essai", "Faire l'essai", "ok", "Tout marche du premier coup."),
+            // Port.
+            Of("quai_compter", "Lire la liste", "papier", "Tout y est, sauf un sac."),
+            Of("quai_decharger", "Décharger", "colis", "Un de moins sur le bateau."),
+            Of("quai_palette", "Empiler la palette", "colis", "Ça ne bouge plus."),
+            Of("quai_chariot", "Conduire à l'entrepôt", "colis", "Rangé au millimètre."),
+            Of("quai_douane", "Passer à la douane", "papier", "Le dossier est complet."),
+            Of("quai_tampon", "Faire tamponner", "ok", "Tampon posé, un peu de travers."),
+            Of("quai_filet", "Réparer le filet", "travail", "Plus une maille ouverte."),
+            Of("quai_pirogue", "Préparer la pirogue", "travail", "Rames, eau, glacière : prête."),
+            Of("quai_peche", "Lancer le filet", "faim", "Ça remue là-dedans."),
+            Of("quai_vente", "Vendre sur le quai", "argent", "Parti en dix minutes."),
+            // Studio.
+            Of("studio_micro", "Parler au micro", "micro", "La ville écoute."),
+            Of("studio_son", "Régler le son", "radio", "Ni trop, ni trop peu."),
+            Of("studio_disques", "Choisir les morceaux", "radio", "Ceux-là, personne ne résiste."),
+            Of("studio_danse", "Lancer le morceau", "fete", "Toute la salle bouge."),
+            Of("studio_lumiere", "Régler la lumière", "lampe", "Douce sur le visage."),
+            Of("studio_photo", "Prendre la photo", "loupe", "Une seule a suffi."),
+            Of("studio_tirage", "Imprimer", "papier", "Les couleurs sont belles."),
+            Of("studio_article", "Écrire", "crayon", "Clair, court, vérifié."),
+            Of("studio_interview", "S'installer au canapé", "message", "Une belle conversation."),
+            Of("studio_verifier", "Vérifier", "loupe", "Deux sources disent pareil."),
+            // Caserne.
+            Of("caserne_casier", "Ouvrir son casier", "vetement", "Prêt en quarante secondes."),
+            Of("caserne_vehicule", "Vérifier le véhicule", "voiture", "Plein fait, pneus bons."),
+            Of("caserne_materiel", "Sortir le matériel", "eau", "Tuyaux roulés, masques propres."),
+            Of("caserne_radio", "Écouter la radio", "radio", "L'adresse est notée."),
+            Of("caserne_sport", "S'entraîner", "sante", "Vingt de plus que hier."),
+            Of("caserne_visite", "Accueillir les enfants", "groupe", "Douze futurs pompiers."),
+            Of("caserne_rapport", "Écrire le rapport", "papier", "Court et précis."),
+            // Gare et dépôt.
+            Of("gare_appel", "Appeler les passagers", "message", "Encore deux places !"),
+            Of("gare_bagages", "Charger les sacs", "colis", "Attaché, et la chèvre aussi."),
+            Of("gare_encaisser", "Encaisser", "argent", "Chacun a payé sa place."),
+            Of("gare_depart", "Donner le départ", "voiture", "On y va !"),
+            Of("gare_file", "Calmer la file", "groupe", "Chacun derrière l'autre, enfin."),
+            Of("gare_tableau", "Tenir le tableau", "papier", "Les heures sont justes."),
+            Of("livre_colis", "Prendre le colis", "colis", "Bien calé dans le sac."),
+            Of("livre_adresse", "Lire le plan", "carte", "Deuxième à gauche après la pharmacie."),
+            Of("livre_moto", "Vérifier la moto", "moto", "Freins, feux, casque."),
+            Of("livre_client", "Remettre le colis", "ok", "Livré, avec le sourire."),
+            Of("ecole_code", "Revoir le code", "etudes", "Le stop, c'est un arrêt complet."),
+            Of("ecole_voiture", "Régler la voiture", "voiture", "Siège, miroir, ceinture."),
+            Of("ecole_creneau", "Faire un créneau", "voiture", "Sans toucher le trottoir."),
+            Of("dechets_bacs", "Vider les bacs", "menage", "Bac suivant !"),
+            Of("dechets_tri", "Trier", "menage", "Le plastique d'un côté."),
+            Of("dechets_balai", "Balayer", "menage", "On voit enfin le trottoir."),
+            Of("dechets_camion", "S'occuper du camion", "voiture", "Benne fermée."),
+            // Pépinière.
+            Of("jardin_outils", "Prendre les outils", "colis", "Arrosoir, sécateur, gants."),
+            Of("jardin_arroser", "Arroser", "eau", "La terre boit tout."),
+            Of("jardin_planter", "Planter", "plante", "Une rangée de plus."),
+            Of("jardin_tailler", "Tailler", "plante", "Droite, à l'œil."),
+            Of("jardin_recolter", "Récolter", "plante", "Un panier bien plein."),
+            Of("jardin_compost", "Nourrir le compost", "plante", "Ça sent la terre, c'est bon signe."),
+            Of("jardin_vendre", "Vendre sa récolte", "argent", "Cueilli ce matin, vendu ce matin."),
         };
 
         public static WorkTask Find(string id)
@@ -83,12 +240,16 @@ namespace SimsBabi.Core
             get
             {
                 for (int i = 0; i < All.Count; i++)
-                    if (All[i] == this) return (byte)(First + i);
+                    if (All[i] == this) return (byte)(i < Room ? First + i : More + i - Room);
                 return 0;
             }
         }
 
-        public static WorkTask At(byte number) => number >= First && number < First + All.Count ? All[number - First] : null;
+        public static WorkTask At(byte number)
+        {
+            int rank = number >= First ? number - First : number >= More ? number - More + Room : -1;
+            return rank >= 0 && rank < All.Count ? All[rank] : null;
+        }
     }
 
     /// <summary>
