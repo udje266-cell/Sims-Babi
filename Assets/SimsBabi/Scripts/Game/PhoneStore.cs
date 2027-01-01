@@ -113,7 +113,10 @@ namespace SimsBabi.Game
             var items = new List<OnlineItem>();
             foreach (KeyValuePair<string, List<OnlineItem>> group in groups)
                 if (storeGroup == null || group.Key == storeGroup) items.AddRange(group.Value);
-            DrawProducts("rayon", TitleHeight + tall + 10f, items);
+            // Les ingrédients servent à cuisiner : on rappelle où il en est.
+            bool isFood = items.Exists(item => item.Good != null && item.Good.Meals > 0);
+            if (isFood) Ui.Fit(Ui.Label(page, new Rect(Pad + 6f, TitleHeight + tall + 4f, Column - 12f, 40f), $"Chez toi : {world.Provisions} repas à cuisiner. Livré droit dans tes provisions.", Ui.Small, Ui.Muted));
+            DrawProducts("rayon", TitleHeight + tall + (isFood ? 48f : 10f), items);
         }
 
         void ShowSearch()
@@ -142,7 +145,7 @@ namespace SimsBabi.Game
                 Photo(card.transform, new Rect((side - 140f) / 2f, 8f, 140f, 120f), item);
                 // Sur deux lignes : coupés, « Lampe en papier » et « Lampe en pagne » se confondraient.
                 Ui.Fit(Ui.Label(card.transform, new Rect(10f, 130f, side - 20f, 66f), item.Name, Ui.Small, null, TextAnchor.UpperLeft));
-                Ui.Label(card.transform, new Rect(10f, 202f, side - 60f, 42f), Ui.Money(item.Price), Ui.Small, Ui.Gain);
+                Ui.Label(card.transform, new Rect(10f, 202f, side - 60f, 42f), item.Good != null && item.Good.Meals > 0 ? $"{Ui.Money(item.Price)} · {item.Good.Meals} repas" : Ui.Money(item.Price), Ui.Small, Ui.Gain);
                 if (IsInCart(item)) Ui.Icon(card.transform, new Rect(side - 46f, 208f, 32f, 32f), "ok", Ui.Gain);
             }
             at += (items.Count + 1) / 2 * (ProductHeight + 10f);
@@ -165,6 +168,11 @@ namespace SimsBabi.Game
             {
                 SheetNote(good.Description);
                 if (good.IsGarment) DrawColors(good);
+                else if (good.Meals > 0)
+                {
+                    SheetLine("Donne", $"{good.Meals} repas à cuisiner");
+                    SheetLine("Tu as déjà", $"{world.Provisions} repas");
+                }
                 else SheetLine("Effet", ShopMenu.EffectOf(good));
             }
             else

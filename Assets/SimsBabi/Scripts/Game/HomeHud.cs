@@ -412,7 +412,7 @@ namespace SimsBabi.Game
             for (int i = 0; i < uses.Count; i++)
             {
                 string rank = i.ToString();
-                string why = problem ?? (house == client.World ? house.WhyCannotUse(item, null, uses[i]) : null);
+                string why = problem ?? (house == client.World && uses[i].UsesProvision && house.Provisions == 0 ? "Plus de provisions" : house == client.World ? house.WhyCannotUse(item, null, uses[i]) : null);
                 list.Add(new ChoiceMenu.Choice
                 {
                     Label = uses[i].Label, Icon = uses[i].Icon, Problem = why, Do = () => client.Do(ActionKind.UseFurniture, rank, Protocol.Encode(item.Origin))

@@ -40,8 +40,8 @@ namespace SimsBabi.Game
             icon = Ui.Icon(panel, new Rect(26f, 24f, 52f, 52f), "travail", Ui.Accent);
             title = PaperCard.Shrink(Ui.Label(panel, new Rect(98f, 10f, Width - 122f, 38f), "", Ui.Small, Ui.Muted));
             detail = PaperCard.Shrink(Ui.Label(panel, new Rect(98f, 46f, Width - 122f, 56f), "", Ui.Body));
-            for (int i = 0; i < steps.Length; i++) steps[i] = Ui.Box(panel, new Rect(26f + i * 44f, 116f, 36f, 14f), Ui.Card, "_rond");
-            footer = PaperCard.Shrink(Ui.Label(panel, new Rect(216f, 104f, Width - 240f, 38f), "", Ui.Small, Ui.Muted, TextAnchor.MiddleRight));
+            for (int i = 0; i < steps.Length; i++) steps[i] = Ui.Box(panel, new Rect(28f + i * 30f, 114f, 18f, 18f), Ui.Card, "_rond");
+            footer = PaperCard.Shrink(Ui.Label(panel, new Rect(160f, 104f, Width - 184f, 38f), "", Ui.Small, Ui.Muted, TextAnchor.MiddleRight));
             panel.gameObject.SetActive(false);
             pill = DutyHud.Pill(parent, PillBottom, PillWidth, 0f, "vetement", () => client.Do(ActionKind.WearUniform, "", client.MyShift.WearsUniform ? 0 : 1), out pillText, out _);
             workPill = DutyHud.Pill(parent, WorkPillBottom, PillWidth, 0f, "travail", () => client.Do(ActionKind.GoToWork), out workText, out _);
@@ -71,7 +71,7 @@ namespace SimsBabi.Game
             if (canGo) workText.text = Workplace.Inside(client.StreetCommuneId) == place ? "Reprendre ma mission" : "Aller au travail";
 
             bool isShown = isOnFoot && shift.IsOn;
-            Show(panel, isShown);
+            Show(panel, isShown && !shift.IsAsked);
             Ask(isShown && shift.IsAsked ? shift.Mission : null);
             StreetPlace goal = Goal(isShown);
             float meters = 0f;

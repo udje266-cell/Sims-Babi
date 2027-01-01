@@ -56,7 +56,7 @@ namespace SimsBabi.Core
 
     /// <summary>
     /// UriEx, la boutique en ligne : tout ce qui est modélisé, au même endroit, avec une recherche. Rien n'y est inventé : les meubles viennent de la boutique
-    /// (HomeStoreCatalog), les vêtements et les articles des magasins (commerces.txt). Ce qui se mange frais, se sert sur place ou vient des friperies reste en magasin.
+    /// (HomeStoreCatalog), les vêtements et les articles des magasins (commerces.txt). Les ingrédients y sont aussi : livrés, ils vont droit dans les provisions. Ce qui se sert sur place ou vient des friperies reste en magasin.
     /// </summary>
     public static class OnlineStore
     {
@@ -66,17 +66,18 @@ namespace SimsBabi.Core
         {
             new OnlineSection("Vêtements", "vetement", "h_haut_8", None, "k_hauts", "h_hauts", "k_bas", "h_bas", "k_chaussures", "h_chaussures"),
             new OnlineSection("Électroménager", "frigo", "fridge", new[] { "Kitchen/Froid", "Kitchen/Cuisson", "Laundry/Lave-linge", "Climate", "Living/Télés", "Living/Son et jeux", "Office/Ordinateurs" }),
-            new OnlineSection("Cuisine", "cuisine", "stove", new[] { "Kitchen", "Dining" }, "m_ustensiles"),
+            new OnlineSection("Cuisine", "courses", "article_tomate_fraiche", None, "m_vivres", "m_viande", "m_poisson", "frais", "epicerie", "m_epices", "boulangerie", "boissons"),
+            new OnlineSection("Équiper sa cuisine", "cuisine", "stove", new[] { "Kitchen", "Dining" }, "m_ustensiles"),
             new OnlineSection("Meubles", "meuble", "sofa", new[] { "Living", "Bedroom", "Kids", "Bathroom", "Laundry", "Office" }),
             new OnlineSection("Décoration", "etoile", "art_portrait", new[] { "Decor", "Light", "Garden" }, "maison", "m_masques", "m_pagnes"),
             new OnlineSection("Loisirs", "loisirs", "radio", new[] { "Leisure" }, "livres", "jouets", "sport", "accessoires"),
             new OnlineSection("Beauté, hygiène", "hygiene", "article_parfum", None, "parfums", "m_beaute", "bijoux", "m_perles", "lunettes", "hygiene", "menage"),
         };
 
-        /// <summary>Ce qui se commande : rangé dans un rayon d'UriEx, et ni service sur place ni ingrédient frais.</summary>
+        /// <summary>Ce qui se commande : rangé dans un rayon d'UriEx, et ni service sur place ni friperie.</summary>
         public static bool Sells(Good good)
         {
-            if (good.IsOnSpot || good.Meals > 0 || good.Aisle.IsSecondHand) return false;
+            if (good.IsOnSpot || good.Aisle.IsSecondHand) return false;
             foreach (OnlineSection section in Sections)
                 if (Array.IndexOf(section.Aisles, good.Aisle.Id) >= 0) return true;
             return false;
@@ -86,6 +87,8 @@ namespace SimsBabi.Core
         static string GroupOf(Good good) => good.IsGarment ? good.Aisle.Name : good.Aisle.Id == "hygiene" || good.Aisle.Id == "menage" ? "Hygiène, ménage"
             : good.Aisle.Id == "parfums" || good.Aisle.Id == "m_beaute" ? "Parfums, soins" : good.Aisle.Id == "bijoux" || good.Aisle.Id == "m_perles" || good.Aisle.Id == "lunettes" ? "Bijoux, lunettes"
             : good.Aisle.Id == "livres" ? "Livres, son" : good.Aisle.Id == "jouets" ? "Jouets" : good.Aisle.Id == "sport" ? "Sport" : good.Aisle.Id == "accessoires" ? "Téléphone"
+            : good.Aisle.Id == "m_vivres" ? "Légumes, fruits" : good.Aisle.Id == "m_viande" ? "Viandes" : good.Aisle.Id == "m_poisson" ? "Poissons" : good.Aisle.Id == "frais" ? "Produits frais"
+            : good.Aisle.Id == "epicerie" ? "Épicerie" : good.Aisle.Id == "m_epices" ? "Épices, sauces" : good.Aisle.Id == "boulangerie" ? "Pain, gâteaux" : good.Aisle.Id == "boissons" ? "Boissons"
             : good.Aisle.Id == "m_ustensiles" ? "Ustensiles" : "Petits objets";
 
         /// <param name="sex">La coupe du joueur : 0 = femme, 1 = homme.</param>
@@ -294,6 +297,7 @@ namespace SimsBabi.Core
             {
                 Good good = line.Key.Good;
                 if (good == null) furniture += line.Value;
+                else if (good.Meals > 0) continue;
                 else if (!good.IsGarment) room += good.Size * line.Value;
                 else
                 {
@@ -309,7 +313,7 @@ namespace SimsBabi.Core
                     if (item == null) continue;
                     if (item.Furniture != null) furniture++;
                     else if (item.Good.IsGarment) clothes++;
-                    else room += item.Good.Size;
+                    else if (item.Good.Meals == 0) room += item.Good.Size;
                 }
             if (clothes > 0 && world.Closet.Garments.Count + clothes > Closet.Capacity) return "Ta garde-robe est pleine";
             if (room > 0 && world.Bag.ShelfUsed + room > Bag.ShelfCapacity) return "Tes étagères sont pleines";
@@ -340,7 +344,7 @@ namespace SimsBabi.Core
             {
                 OnlineOrder order = waiting[0];
                 waiting.RemoveAt(0);
-                int furniture = 0;
+                int furniture = 0, meals = 0;
                 foreach (string key in order.items)
                 {
                     OnlineItem item = OnlineItem.Find(key);
@@ -349,10 +353,16 @@ namespace SimsBabi.Core
                         boxes.Add(item.Furniture.Id);
                         furniture++;
                     }
+                    else if (item != null && item.Good.Meals > 0)
+                    {
+                        world.Store(item.Good.Meals);
+                        meals += item.Good.Meals;
+                    }
                     else if (item != null) world.Bag.Deliver(item.Good, order.ticket);
                 }
                 Version++;
-                world.Notify(furniture > 0 ? "UriEx : ton colis est chez toi. Pose tes meubles : « Meubler », puis « Mes colis »." : "UriEx : ton colis est chez toi, déjà rangé.");
+                if (meals > 0 && furniture == 0) world.Notify($"UriEx : tes courses sont chez toi, {meals} repas de plus à cuisiner.");
+                else world.Notify(furniture > 0 ? "UriEx : ton colis est chez toi. Pose tes meubles : « Meubler », puis « Mes colis »." : "UriEx : ton colis est chez toi, déjà rangé.");
             }
         }
 

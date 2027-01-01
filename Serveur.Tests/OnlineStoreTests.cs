@@ -55,14 +55,14 @@ namespace SimsBabi.Server.Tests
             // Chaque modèle de vêtement vendu neuf y est, avec toutes ses couleurs.
             foreach (Good good in Shop.All.Where(shop => shop.Id == "kiabien" || shop.Id == "hugo").SelectMany(shop => shop.Aisles).SelectMany(aisle => aisle.Goods))
                 Assert.That(shown.Contains("g" + OnlineStore.ColorsOf(good)[0].Id) && OnlineStore.ColorsOf(good).Contains(good), good.Id);
-            foreach (string service in new[] { "coupe", "igname", "nulle" }) Assert.That(OnlineItem.Find("g" + service), Is.Null, service);
+            foreach (string service in new[] { "coupe", "nulle" }) Assert.That(OnlineItem.Find("g" + service), Is.Null, service);
             foreach (string bad in new[] { "", "f", "g", "x", "fnulle" }) Assert.That(OnlineItem.Find(bad), Is.Null, bad);
         }
 
         [Test]
         public void OnlineStore_Search_IgnoresAccentsAndPlurals()
         {
-            foreach ((string text, string id) in new[] { ("frigos", "ffridge"), ("CUISINIERE", "fstove"), ("lit", "fbed"), ("canapé", "fsofa"), ("parfum", "gparfum"), ("marmite", null) })
+            foreach ((string text, string id) in new[] { ("frigos", "ffridge"), ("CUISINIERE", "fstove"), ("lit", "fbed"), ("canapé", "fsofa"), ("parfum", "gparfum"), ("marmite", null), ("tomates", "gtomate_fraiche"), ("epices", "gpiment_sec"), ("cuisine igname", "gigname") })
             {
                 List<OnlineItem> found = OnlineStore.Search(text, 0);
                 Assert.That(found, Is.Not.Empty, text);
@@ -114,6 +114,24 @@ namespace SimsBabi.Server.Tests
             Assert.That(world.Money, Is.EqualTo(money));
             Assert.That(world.TryBuy(chair, FreeCell(world, chair), 0));
             Assert.That(world.Money + (int)world.Wave.Total, Is.LessThan(money + (int)wave), "plus de carton : elle se paie");
+        }
+
+        [Test]
+        public void OnlineOrder_Ingredients_GoStraightToTheProvisions()
+        {
+            OnlineSection food = OnlineStore.Sections.Single(section => section.Name == "Cuisine");
+            List<OnlineItem> sold = OnlineStore.In(food, 0).SelectMany(group => group.Value).ToList();
+            Assert.That(sold.All(item => item.Good != null), "pas de meuble au rayon des ingrédients");
+            Assert.That(sold.Count(item => item.Good.Meals > 0), Is.GreaterThan(25));
+            Assert.That(OnlineStore.Sections.Single(section => section.Name == "Équiper sa cuisine").Name, Is.Not.Null, "les appareils restent en vente");
+
+            (Phone aya, World world) = Shopper();
+            int meals = world.Provisions, shelf = world.Bag.ShelfUsed;
+            Order(aya, Want(3, "griz", "griz", "gtomate_fraiche", "gcapitaine"));
+            Assert.That(world.Provisions, Is.EqualTo(meals), "pas avant la livraison");
+            UntilDelivered(world);
+            Assert.That(world.Provisions, Is.EqualTo(meals + 6 + 6 + 1 + 5).Or.EqualTo(meals + 6 + 6 + 1 + 5 - 1), "un repas a pu être cuisiné entre-temps");
+            Assert.That(world.Bag.ShelfUsed, Is.EqualTo(shelf));
         }
 
         static Cell FreeCell(World world, FurnitureDefinition item)
