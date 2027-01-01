@@ -30,7 +30,7 @@ namespace SimsBabi.Core.Online
             lock (Maps)
             {
                 if (Maps.TryGetValue(id, out StreetMap map)) return map;
-                Plan plan = place == Workplace.Palace ? Palace(id) : SmallHotel(id);
+                StreetPlans.Plan plan = place == Workplace.Palace ? Palace(id) : SmallHotel(id);
                 plan.Swap(Choices(place == Workplace.Palace, look, out bool hasOtherFloor, out bool isMirrored));
                 if (hasOtherFloor) plan.SwapFloors(Wood, Tiles);
                 if (isMirrored) plan.Mirror();
@@ -65,7 +65,7 @@ namespace SimsBabi.Core.Online
         /// Un petit hôtel : l'accueil et le salon devant, l'ascenseur à l'angle du couloir, quatre chambres et leurs salles d'eau au fond.
         /// D'après l'étage courant du George Mason Hotel, W. L. Stoddart, 1926, domaine public (Docs/BUSINESS.md) : un couloir, des chambres en rang, l'ascenseur au coin.
         /// </summary>
-        static Plan SmallHotel(string id) => Room(id, 34, 24, Wood, "interieur").Zone(Tiles, 3, 3, 31, 11)
+        static StreetPlans.Plan SmallHotel(string id) => Room(id, 34, 24, Wood, "interieur").Zone(Tiles, 3, 3, 31, 11)
             .Put("mur_interieur", 10, 19, 90).Put("mur_interieur", 10, 15, 90).Put("mur_interieur", 17, 19, 90).Put("mur_interieur", 17, 15, 90).Put("mur_interieur", 24, 19, 90).Put("mur_interieur", 24, 15, 90)
             .Put("mur_interieur", 5, 13, 0).Put("mur_interieur", 12, 13, 0).Put("mur_interieur", 19, 13, 0).Put("mur_interieur", 26, 13, 0)
             .Put("metal_bed", 5, 19.4f, 0).Put("metal_bed", 12, 19.4f, 0).Put("metal_bed", 19, 19.4f, 0).Put("metal_bed", 26, 19.4f, 0)
@@ -78,7 +78,7 @@ namespace SimsBabi.Core.Online
         /// Un palace : la fontaine et l'accueil au milieu, la piscine couverte à gauche, le restaurant à droite, quatre suites au fond.
         /// Le couloir en L et l'ascenseur à l'angle suivent le même plan du domaine public que le petit hôtel.
         /// </summary>
-        static Plan Palace(string id) => Room(id, 46, 32, Tiles, "tribunal").Zone(Wood, 3, 20, 43, 29).Zone(Wood, 33, 3, 43, 17).Zone(Pool, 5, 6, 10, 15)
+        static StreetPlans.Plan Palace(string id) => Room(id, 46, 32, Tiles, "tribunal").Zone(Wood, 3, 20, 43, 29).Zone(Wood, 33, 3, 43, 17).Zone(Pool, 5, 6, 10, 15)
             .Put("mur_tribunal", 13, 27, 90).Put("mur_tribunal", 13, 23, 90).Put("mur_tribunal", 23, 27, 90).Put("mur_tribunal", 23, 23, 90).Put("mur_tribunal", 33, 27, 90).Put("mur_tribunal", 33, 23, 90)
             .Put("mur_tribunal", 5, 20, 0).Put("mur_tribunal", 9, 20, 0).Put("mur_tribunal", 18, 20, 0).Put("mur_tribunal", 28, 20, 0).Put("mur_tribunal", 37, 20, 0).Put("mur_tribunal", 41, 20, 0)
             .Put("bigbed", 6, 27, 0).Put("bigbed", 16, 27, 0).Put("bigbed", 26, 27, 0).Put("bigbed", 36, 27, 0).Put("sofa_three", 8.2f, 22, 180).Put("sofa_three", 18.2f, 22, 180).Put("sofa_three", 28.2f, 22, 180).Put("sofa_three", 38.2f, 22, 180)
