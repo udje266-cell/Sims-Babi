@@ -207,6 +207,25 @@ namespace SimsBabi.Game
             }
         }
 
+        /// <summary>Teint tout un bâtiment, quelle que soit sa matière.</summary>
+        public void TintAll(GameObject model, Color color)
+        {
+            foreach (Renderer part in model.GetComponentsInChildren<Renderer>(true))
+            {
+                Material source = part.sharedMaterial;
+                if (source == null) continue;
+                string key = $"{source.GetInstanceID()} {color}";
+                if (!dyes.TryGetValue(key, out Material dyed))
+                {
+                    dyed = new Material(source);
+                    if (dyed.HasProperty("baseColorFactor")) dyed.SetColor("baseColorFactor", color);
+                    else dyed.color = color;
+                    dyes.Add(key, dyed);
+                }
+                part.sharedMaterial = dyed;
+            }
+        }
+
         /// <summary>La même matière dans une autre couleur, partagée par tous les meubles qui la portent.</summary>
         Material Dyed(Material source, Shade shade)
         {

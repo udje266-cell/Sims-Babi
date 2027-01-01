@@ -51,7 +51,7 @@ namespace SimsBabi.Server
                     else if (action.Kind == ActionKind.CollectBusiness) businesses.Collect(business);
                     else if (action.Kind == ActionKind.StockBusiness) businesses.Restock(business, action.Value);
                     else if (action.Kind == ActionKind.FixBusiness) businesses.Fix(business);
-                    else businesses.Upgrade(business);
+                    else if (businesses.Upgrade(business)) ShowGrowth(player, business);
                     break;
             }
             return true;
@@ -101,11 +101,25 @@ namespace SimsBabi.Server
             var shop = new StreetShop
             {
                 Owner = player, KindId = business.kindId,
-                Packet = new PacketWriter(ServerMessage.Facade).Add(new Facade { Plot = taken, Id = player.Account.Id, Name = player.Account.Name, BusinessId = business.kindId }).ToArray()
+                Packet = PacketOf(player, business, taken)
             };
             street.Shops[taken] = shop;
             foreach (Player neighbour in street.Players)
                 if (CanSee(player, neighbour)) neighbour.Connection?.Send(shop.Packet);
+        }
+
+        static byte[] PacketOf(Player player, Business business, int plot) => new PacketWriter(ServerMessage.Facade).Add(new Facade { Plot = plot, Id = player.Account.Id, Name = player.Account.Name, BusinessId = business.kindId, Level = (byte)business.level }).ToArray();
+
+        /// <summary>Après des travaux, la rue voit la nouvelle devanture sans attendre.</summary>
+        void ShowGrowth(Player player, Business business)
+        {
+            foreach (KeyValuePair<int, StreetShop> shop in player.Instance.Shops)
+            {
+                if (shop.Value.Owner != player || shop.Value.KindId != business.kindId) continue;
+                shop.Value.Packet = PacketOf(player, business, shop.Key);
+                foreach (Player neighbour in player.Instance.Players)
+                    if (CanSee(player, neighbour)) neighbour.Connection?.Send(shop.Value.Packet);
+            }
         }
 
         /// <summary>Une parcelle pour un commerce, vidée de son locataire s'il le faut, ou -1 si la rue est pleine.</summary>

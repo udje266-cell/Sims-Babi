@@ -80,6 +80,8 @@ namespace SimsBabi.Core.Online
 
         public Premises(CompanyKind kind, int level, byte paint, byte logo, string companyId)
         {
+            Logo = logo;
+            Tint = 0xFFFFFF;
             this.kind = kind.Id;
             this.level = Math.Max(1, Math.Min(level, kind.Stages.Length));
             stage = kind.At(this.level);

@@ -187,10 +187,10 @@ namespace SimsBabi.Server.Tests
             int plot = aya.Player.Instance.Shops.Single(shop => shop.Value.Firm != null).Key;
             long money = aya.World.Money + aya.World.Wave.Total;
             Do(aya, ActionKind.GoToCompany);
-            Assert.That(aya.Player.Walk.To, Is.EqualTo(Plots.Of(StreetMap.Of("yopougon"))[plot].Door), LastNotice(aya));
+            Assert.That(aya.Player.Walk.End, Is.EqualTo(Plots.Of(StreetMap.Of("yopougon"))[plot].Door), LastNotice(aya));
             Assert.That(aya.World.Money + aya.World.Wave.Total, Is.EqualTo(money), "gratuit dans sa commune");
             Do(aya, ActionKind.VisitPlot, "cocody|3", 1);
-            Assert.That((aya.Player.District.Commune.Id, aya.Player.Walk.To), Is.EqualTo(("cocody", Plots.Of(StreetMap.Of("cocody"))[3].Door)), LastNotice(aya));
+            Assert.That((aya.Player.District.Commune.Id, aya.Player.Walk.End), Is.EqualTo(("cocody", Plots.Of(StreetMap.Of("cocody"))[3].Door)), LastNotice(aya));
             int fare = Fares.ToBusiness("yopougon", "cocody", aya.World.Clock.HourOfDay);
             Assert.That(fare, Is.GreaterThan(0));
             Assert.That(money - aya.World.Money - aya.World.Wave.Total, Is.EqualTo(fare).Within(fare / 2), "le prix du voyage rapide");
@@ -250,6 +250,24 @@ namespace SimsBabi.Server.Tests
                         if (level > 1) Assert.That(one.Top, Is.GreaterThanOrEqualTo(floors), what);
                     }
             Assert.That(new Premises(CompanyKind.Find("hotel"), 10, 0, 0, "haut").Top, Is.GreaterThan(155f));
+        }
+
+        [Test]
+        public void Premises_ReadyMadeShops_AreDecoratedByTheirOwner()
+        {
+            foreach (BusinessKind kind in BusinessKind.All)
+            {
+                var seen = new HashSet<string>();
+                for (int i = 0; i < 40; i++)
+                {
+                    Premises one = new Premises("joueur" + i, kind.Id, 1), grown = new Premises("joueur" + i, kind.Id, 3);
+                    seen.Add($"{PictureOf(one)}{one.Tint:x}{one.Logo}");
+                    Assert.That(grown.Pieces.Count, Is.GreaterThan(one.Pieces.Count), "plus grand, plus soigné");
+                    Assert.That((grown.Logo, grown.Tint, grown.Sign, grown.SignX), Is.EqualTo((one.Logo, one.Tint, one.Sign, one.SignX)), "on reconnaît toujours le même patron");
+                    foreach (Piece piece in grown.Pieces) Assert.That(Math.Abs(piece.A.X), Is.LessThanOrEqualTo(Premises.TradeWidth / 2f + 0.6f));
+                }
+                Assert.That(seen.Count, Is.EqualTo(40), kind.Id);
+            }
         }
 
         [Test]

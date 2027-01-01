@@ -14,6 +14,7 @@ namespace SimsBabi.Game
     public sealed partial class PhoneScreen
     {
         static readonly Color MyBusinessColor = new Color(0.05f, 0.24f, 0.33f);
+        const int LongName = 14;
         const float PhotoShape = 320f / 420f;
 
         /// <summary>L'entreprise en préparation : elle reste là tant qu'on ne l'a pas ouverte, même après une visite de terrain.</summary>
@@ -204,7 +205,7 @@ namespace SimsBabi.Game
                 Image card = Ui.Box(sheet, new Rect(Pad + i % 2 * (side + 10f), at + i / 2 * (tall + 10f), side, tall), Ui.Card);
                 // Un exemple différent par genre, à un niveau déjà parlant.
                 CompanyPhoto(card.transform, new Rect(4f, 4f, side - 8f, photo - 6f), kind, 3, Premises.Encode((i * 3 + 1) % Premises.Styles.Length, (i * 7 + 2) % Premises.Walls.Length), (byte)(i % Company.LogoColors), kind.Id);
-                PaperCard.Shrink(Ui.Label(card.transform, new Rect(12f, photo, side - 20f, 44f), kind.Name, Ui.Body));
+                PaperCard.Shrink(Ui.Label(card.transform, new Rect(12f, photo, side - 20f, 44f), kind.Name, kind.Name.Length > LongName ? Ui.Small : Ui.Body));
                 Ui.Label(card.transform, new Rect(12f, photo + 42f, side - 20f, 38f), $"Dès {Millions(kind.Stake)}", Ui.Small, Wave.CanPay(Company.CreationCost(kind, false)) ? Ui.Gain : Ui.Muted);
                 Ui.MakeClickable(card, () =>
                 {

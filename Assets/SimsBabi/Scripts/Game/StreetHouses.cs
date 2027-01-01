@@ -83,7 +83,7 @@ namespace SimsBabi.Game
                 if (shown == null || houses.ContainsKey(i) || plots[i].Width <= 0f) continue;
                 bool isLand = shown.House == null && !shown.IsBusiness && !shown.IsBuilding;
                 float height = isLand || shown.Stage <= BuildStage.Foundations ? Worksite.FenceHeight : 0f;
-                GameObject house = isLand ? BuildLand(plots[i], shown.Id.Length == 0) : shown.IsBuilding ? BuildBlock(shown, plots[i], out height) : shown.IsCompany ? BuildCompany(shown, plots[i], out height) : shown.IsBusiness ? BuildShop(shown.BusinessId, plots[i]) : Build(shown, plots[i]);
+                GameObject house = isLand ? BuildLand(plots[i], shown.Id.Length == 0) : shown.IsBuilding ? BuildBlock(shown, plots[i], out height) : shown.IsCompany ? BuildCompany(shown, plots[i], out height) : shown.IsBusiness ? BuildShop(shown, plots[i]) : Build(shown, plots[i]);
                 // Dans une cité, rien n'attendait sur la parcelle, et un terrain vide ne cache personne. Ailleurs, il prend la place d'un bâtiment du décor.
                 if (unsold.Count > 0 ? !isLand && shown.Stage > BuildStage.Foundations : true) Show(plots[i], house, height);
                 houses.Add(i, new Built { Facade = shown, Object = house });
@@ -132,8 +132,11 @@ namespace SimsBabi.Game
         /// <summary>La maison du propriétaire, ou ce qui est à vendre ; null s'il n'y a rien à ajouter au décor.</summary>
         Facade ShownAt(OnlineClient client, int plot) => client.Facades.TryGetValue(plot, out Facade facade) ? facade : plot < unsold.Count ? unsold[plot] : null;
 
-        GameObject BuildShop(string kindId, Plot plot)
+        /// <summary>Un commerce tout fait : son bâtiment, teinté et décoré aux couleurs de son patron.</summary>
+        GameObject BuildShop(Facade facade, Plot plot)
         {
+            string kindId = facade.BusinessId;
+            var decor = new Premises(facade.Id, kindId, facade.Level);
             float scale = Mathf.Min(1f, plot.Width / ShopWidth, plot.Depth / ShopDepth);
             GameObject shop = Child(plot);
             var body = new GameObject("Bâtiment");
@@ -141,8 +144,10 @@ namespace SimsBabi.Game
             body.transform.localScale = Vector3.one * scale;
             body.transform.localPosition = new Vector3(0f, 0f, (ShopDepth * scale - plot.Depth) / 2f);
             shapes.IsPremium = PremiumLight.Covers(street.CommuneId);
-            shapes.AddModel(body.transform, "commerce_" + kindId, Vector3.zero);
+            shapes.AddModel(body.transform, "commerce_" + kindId, Vector3.zero, 0f, model => shapes.TintAll(model, PremisesView.ColorOf(decor.Tint)));
             shapes.IsPremium = false;
+            PremisesView.Build(shapes, body.transform, decor);
+            CompanySign.Build(shapes, body.transform, decor, $"Chez {Protocol.FirstName(facade.Name)}", decor.Logo);
             if (kindId == "lavage") shapes.AddModel(body.transform, "karite", new Vector3(-3.1f, 0.06f, 0.2f), 180f);
             if (kindId == "gbakas")
             {

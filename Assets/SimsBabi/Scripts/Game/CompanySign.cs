@@ -40,7 +40,7 @@ namespace SimsBabi.Game
             (float bottom, float z, float width, float height) = premises.Sign;
             float middle = bottom + height / 2f;
             var board = new MeshBuilder();
-            board.Box(shapes.GetMaterial(CompanyLogo.ColorOf(logo)), new Vector3(0f, middle, z + Thickness / 2f), new Vector3(width + 0.1f, height, Thickness));
+            board.Box(shapes.GetMaterial(CompanyLogo.ColorOf(logo)), new Vector3(premises.SignX, middle, z + Thickness / 2f), new Vector3(width + 0.1f, height, Thickness));
             board.Build(parent);
 
             RectTransform sheet = Ui.Rect(parent, "Enseigne");
@@ -48,7 +48,7 @@ namespace SimsBabi.Game
             float wide = width * PixelsPerMeter, tall = height * PixelsPerMeter, side = tall * 0.7f, pad = tall * 0.15f;
             sheet.sizeDelta = new Vector2(wide, tall);
             sheet.localScale = Vector3.one / PixelsPerMeter;
-            sheet.localPosition = new Vector3(0f, middle, z - Lift);
+            sheet.localPosition = new Vector3(premises.SignX, middle, z - Lift);
             sheet.localRotation = Quaternion.identity;
             Ui.Icon(sheet, new Rect(pad, pad, side, side), CompanyLogo.IconOf(logo), Color.white);
             float left = side + 2f * pad;

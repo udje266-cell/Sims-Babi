@@ -31,19 +31,33 @@ static class Ecrans
         }
         // Le même choix chez quatre patrons : les détails changent quand même.
         for (int i = 0; i < 4; i++) Photos.Add($"hotel|4|{Premises.Encode(0, 1)}|0|patron{i}|");
-        string N(float value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-        string P(P3 p) => $"{N(p.X)} {N(p.Y)} {N(p.Z)}";
-        using var file = new StreamWriter(Path.Combine(folder, "batiments.txt"));
-        foreach (string photo in Photos)
-        {
-            string[] parts = photo.Split('|');
-            var one = new Premises(CompanyKind.Find(parts[0]), int.Parse(parts[1]), byte.Parse(parts[2]), byte.Parse(parts[3]), parts[4]);
-            file.WriteLine($"# {photo}");
-            file.WriteLine($"S {N(one.Sign.Bottom)} {N(one.Sign.Z)} {N(one.Sign.Width)} {N(one.Sign.Height)}");
-            foreach (Piece piece in one.Pieces)
-                file.WriteLine(piece.Kind == Piece.Shape.Box ? $"B {piece.Color:x6} {P(piece.A)} {P(piece.B)}" : piece.Kind == Piece.Shape.Tube ? $"T {piece.Color:x6} {P(piece.A)} {P(piece.B)} {N(piece.Radius)} {N(piece.End)} {piece.Sides}"
-                    : $"F {piece.Color:x6} {P(piece.A)} {P(piece.B)} {P(piece.C)} {P(piece.D)}");
-        }
+        using (var file = new StreamWriter(Path.Combine(folder, "batiments.txt")))
+            foreach (string photo in Photos)
+            {
+                string[] parts = photo.Split('|');
+                WritePieces(file, photo, new Premises(CompanyKind.Find(parts[0]), int.Parse(parts[1]), byte.Parse(parts[2]), byte.Parse(parts[3]), parts[4]));
+            }
+        // Les commerces tout faits : trois patrons par métier, de plus en plus grands.
+        using var shops = new StreamWriter(Path.Combine(folder, "commerces.txt"));
+        foreach (BusinessKind kind in BusinessKind.All)
+            for (int i = 1; i <= 3; i++)
+            {
+                var one = new Premises("patron" + i, kind.Id, i);
+                WritePieces(shops, $"{kind.Id}|{i}|{one.Tint:x6}|{one.Logo}|{N(one.SignX)}|Chez {new[] { "Aya", "Koffi", "Awa" }[i - 1]}", one);
+            }
+    }
+
+    static string N(float value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    static string P(P3 p) => $"{N(p.X)} {N(p.Y)} {N(p.Z)}";
+
+    static void WritePieces(StreamWriter file, string name, Premises one)
+    {
+        file.WriteLine($"# {name}");
+        file.WriteLine($"S {N(one.Sign.Bottom)} {N(one.Sign.Z)} {N(one.Sign.Width)} {N(one.Sign.Height)}");
+        foreach (Piece piece in one.Pieces)
+            file.WriteLine(piece.Kind == Piece.Shape.Box ? $"B {piece.Color:x6} {P(piece.A)} {P(piece.B)}" : piece.Kind == Piece.Shape.Tube ? $"T {piece.Color:x6} {P(piece.A)} {P(piece.B)} {N(piece.Radius)} {N(piece.End)} {piece.Sides}"
+                : $"F {piece.Color:x6} {P(piece.A)} {P(piece.B)} {P(piece.C)} {P(piece.D)}");
+    }
     }
 
     static void Set(object target, string name, object value)
