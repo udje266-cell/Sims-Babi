@@ -736,6 +736,7 @@ namespace UnityEngine
         public static void UnloadAsset(Object asset) { }
         public static string Folder;
         static readonly Dictionary<string, Object> Cache = new();
+        static readonly HashSet<string> Missing = new();
         public static T Load<T>(string path) where T : Object
         {
             if (Cache.TryGetValue(path, out Object found)) return (T)found;
@@ -761,7 +762,12 @@ namespace UnityEngine
             else if (File.Exists($"{Folder}/{path}.png")) loaded = new Texture2D { Skin = path.StartsWith("Textures/Personnage/") ? path + ".png" : null };
             else if (File.Exists($"{Folder}/{path}.txt")) loaded = new TextAsset { text = File.ReadAllText($"{Folder}/{path}.txt") };
             else if (File.Exists($"{Folder}/{path}.ttf") || File.Exists($"{Folder}/{path}.otf")) loaded = new Font();
-            if (loaded is null) throw new FileNotFoundException(path);
+            if (loaded is null)
+            {
+                // Comme Unity : un fichier absent donne null. On le dit une fois.
+                if (Missing.Add(path)) Console.WriteLine("absent : " + path);
+                return null;
+            }
             loaded.name = path.StartsWith("Objets/") ? path : Path.GetFileName(path);
             Cache[path] = loaded;
             return (T)loaded;
