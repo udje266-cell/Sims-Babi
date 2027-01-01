@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: apk
+  group: apk${{ contains(github.event.head_commit.message, '[apk]') && '-seule' || '' }}
   cancel-in-progress: false
 env:
   EDITEUR: 6000.3.31f1
@@ -41,9 +41,9 @@ jobs:
       fail-fast: false
       # L'une après l'autre : la licence gratuite ne sert que sur peu de machines à la fois.
       max-parallel: 1
-      # « [iphone] » dans le message de l'envoi : seulement la version iPhone.
+      # « [iphone] » dans le message de l'envoi : seulement la version iPhone. « [apk] » : seulement l'APK.
       matrix:
-        include: ${{ fromJSON(contains(github.event.head_commit.message, '[iphone]') && '[{"nom":"Version iPhone","module":"webgl","cible":"WebGL"}]' || '[{"nom":"APK","module":"android","cible":"Android"},{"nom":"Version iPhone","module":"webgl","cible":"WebGL"}]') }}
+        include: ${{ fromJSON(contains(github.event.head_commit.message, '[iphone]') && '[{"nom":"Version iPhone","module":"webgl","cible":"WebGL"}]' || contains(github.event.head_commit.message, '[apk]') && '[{"nom":"APK","module":"android","cible":"Android"}]' || '[{"nom":"APK","module":"android","cible":"Android"},{"nom":"Version iPhone","module":"webgl","cible":"WebGL"}]') }}
     steps:
       # Ni l'ancienne APK ni la page web (Git LFS) ne servent à en fabriquer une neuve.
       - uses: actions/checkout@v4
@@ -54,6 +54,7 @@ jobs:
           key: library-${{ env.EDITEUR }}-${{ matrix.cible }}-${{ github.sha }}
           restore-keys: library-${{ env.EDITEUR }}-${{ matrix.cible }}-
       # Toujours la même clé d'essai, sinon chaque APK obligerait à désinstaller la précédente.
+      # Cette mémoire est propre à une branche : fabriquer TOUJOURS depuis claude/apk-github, qui garde la clé de la 0.4.1 (d954268b…).
       - uses: actions/cache@v4
         if: matrix.module == 'android'
         with:
@@ -87,7 +88,8 @@ jobs:
         run: |
           mkdir -p sortie
           "$UNITY" -batchmode -nographics -quit -projectPath . -buildTarget Android -executeMethod SimsBabi.EditorTools.AndroidBuild.Run -apk sortie/BabiSims.apk -logFile - > unity.txt 2>&1 || { grep -nE "error CS|rror|Exception|icens|ailed" unity.txt | tail -60; exit 1; }
-          "$(find "$(dirname "$UNITY")" -name apksigner -type f | sort | tail -1)" verify --print-certs sortie/BabiSims.apk
+          "$(find "$(dirname "$UNITY")" -name apksigner -type f | sort | tail -1)" verify --print-certs sortie/BabiSims.apk | tee cle.txt
+          grep -q d954268b1251865c173d29d1958b9d1030cf4302191c6eb2fb5d3818a6a8580b cle.txt || { echo "::error::Une autre clé : la nouvelle APK ne remplacerait pas l'ancienne"; exit 1; }
       - name: Fabriquer la page
         if: matrix.module == 'webgl'
         run: |
@@ -122,7 +124,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { path: Telechargement, merge-multiple: true }
       - run: |
-          echo "$(sha256sum Telechargement/page.tar | cut -d' ' -f1)  /page.tar" > Telechargement/page.sha256
+          # Sans nouvelle page, celle du dépôt reste un renvoi Git LFS de quelques octets : son empreinte ne change pas.
+          [ "$(stat -c %s Telechargement/page.tar)" -lt 1000000 ] || echo "$(sha256sum Telechargement/page.tar | cut -d' ' -f1)  /page.tar" > Telechargement/page.sha256
           git lfs install --local
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
