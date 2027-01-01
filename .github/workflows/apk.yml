@@ -56,6 +56,16 @@ jobs:
         with:
           path: ~/.android/debug.keystore
           key: cle-essai-2
+      # La copie durable, chiffrée avec une phrase que seul le créateur connaît (secret CLE_APK) : elle passe avant la mémoire de GitHub.
+      - name: Clé
+        if: matrix.module == 'android'
+        env: { PHRASE: "${{ secrets.CLE_APK }}" }
+        run: |
+          mkdir -p ~/.android sortie
+          [ -n "$PHRASE" ] || { echo "Pas encore de phrase : la clé ne tient que dans la mémoire de GitHub"; exit 0; }
+          [ "${#PHRASE}" -ge 30 ] || { echo "::error::La phrase de CLE_APK est trop courte : trente caractères au moins"; exit 1; }
+          if [ -f Telechargement/cle.enc ]; then openssl enc -d -aes-256-cbc -pbkdf2 -iter 1000000 -pass env:PHRASE -in Telechargement/cle.enc -out ~/.android/debug.keystore
+          elif [ -f ~/.android/debug.keystore ]; then openssl enc -aes-256-cbc -pbkdf2 -iter 1000000 -salt -pass env:PHRASE -in ~/.android/debug.keystore -out sortie/cle.enc; fi
       # Sous Linux, Unity confie les sons du web à ffmpeg. Sans lui, la page se fabrique sans erreur, mais muette.
       - if: matrix.module == 'webgl'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null && ffmpeg -version | head -1
