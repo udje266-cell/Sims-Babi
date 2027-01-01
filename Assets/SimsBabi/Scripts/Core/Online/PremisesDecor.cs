@@ -15,7 +15,7 @@ namespace SimsBabi.Core.Online
         public byte Logo { get; }
         public int Tint { get; }
 
-        static readonly int[] Tints = { 0xFFFFFF, 0xFFE9CF, 0xD9ECFF, 0xFFDAD6, 0xDDF6DF, 0xEFE0FF, 0xFFF6BF, 0xD5D9DF };
+        static readonly int[] Tints = { 0xFFFFFF, 0xFFCFA3, 0xB4D9FF, 0xFFBDB5, 0xBCEBC0, 0xDCC4FF, 0xFFEC96, 0xB3BAC6 };
 
         /// <param name="ownerId">Le joueur : sa devanture est la même à chaque visite.</param>
         /// <param name="level">1 à 3 : plus il est grand, plus la devanture est soignée.</param>

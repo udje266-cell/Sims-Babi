@@ -137,7 +137,7 @@ namespace SimsBabi.Server
         // ---------------------------------------------------------------- Entrer dans un hôtel
 
         /// <summary>Devant le bâtiment lui-même, s'il est dans cette rue.</summary>
-        static bool IsAtDoor(Player player, Firm firm) => player.Instance != null && firm.Streets.TryGetValue(player.Instance, out int plot)
+        bool IsAtDoor(Player player, Firm firm) => player.Instance != null && firm.Streets.TryGetValue(player.Instance, out int plot)
             && StreetMap.Distance(PlaceOf(player.Walk), Plots.Of(StreetMap.Of(firm.Company.CommuneId))[plot].Door) <= Protocol.CounterMeters;
 
         /// <summary>L'intérieur suit le niveau : un petit hôtel, puis un palace. On ressort devant la même porte.</summary>
