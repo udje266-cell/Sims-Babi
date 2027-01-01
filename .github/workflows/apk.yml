@@ -1,0 +1,23 @@
+# Fabrique l'APK sans la session qui a Unity. Essai : ce que savent faire les outils officiels de Unity.
+name: APK
+on:
+  push:
+    branches: ["claude/apk-*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: apk
+  cancel-in-progress: true
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - run: curl -fsSL https://unity.com/install.sh | bash
+      - run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          unity --version
+          for c in "install" "license" "license activate" "license return" "auth login" "build"; do echo "=== $c"; unity $c --help || true; done
+          echo "=== modules"; unity modules list 6000.3.31f1 || true
+          df -h /
