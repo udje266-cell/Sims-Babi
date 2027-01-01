@@ -718,7 +718,7 @@ namespace UnityEngine
         public static ScreenOrientation orientation;
         public static bool autorotateToPortrait, autorotateToPortraitUpsideDown, autorotateToLandscapeLeft, autorotateToLandscapeRight;
     }
-    public static class Application { public static bool isFocused = true; public static int targetFrameRate; public static bool runInBackground; public static void OpenURL(string url) => Console.WriteLine("page " + url); }
+    public static class Application { public static string absoluteURL = ""; public static event Action<string> deepLinkActivated; public static void ComeBack(string url) => deepLinkActivated?.Invoke(url); public static bool isFocused = true; public static int targetFrameRate; public static bool runInBackground; public static void OpenURL(string url) => Console.WriteLine("page " + url); }
     public static class Time { public static int frameCount; public static float time; public static float deltaTime, unscaledDeltaTime, unscaledTime; }
     public static class PlayerPrefs
     { public static float GetFloat(string key, float value) => value; public static void SetFloat(string key, float value) { }
@@ -727,6 +727,7 @@ namespace UnityEngine
         public static void SetString(string key, string value) => Values[key] = value;
         public static int GetInt(string key, int fallback) => Values.TryGetValue(key, out string value) ? int.Parse(value) : fallback;
         public static void SetInt(string key, int value) => Values[key] = value.ToString();
+        public static void DeleteKey(string key) => Values.Remove(key);
         public static void Save() { }
     }
     public static class Random { public static float value => System.Random.Shared.NextSingle(); public static float Range(float a, float b) => a + (b - a) * System.Random.Shared.NextSingle(); public static int Range(int a, int b) => System.Random.Shared.Next(a, b); }
