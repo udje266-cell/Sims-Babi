@@ -3,12 +3,13 @@
 Usage : python3 objets.py <dossier Resources/Modeles>
 Dimensions en mètres ; l'origine est la main qui tient, l'avant regarde +z (devant le personnage). Sans marque ni logo.
 """
+import math
 import sys
 
 from materiel import COLORS, Model
 
 COLORS.update(porcelaine=(.90, .89, .85), cafe=(.13, .06, .02), riz=(.88, .84, .70), sauce=(.62, .14, .03), vanille=(.90, .76, .48), fraise=(.80, .22, .28), gaufre=(.62, .36, .12),
-              eau=(.25, .62, .78), papier=(.86, .85, .80), encre=(.16, .20, .34), corail=(.90, .24, .04), citron=(.92, .62, .05), azur=(.05, .28, .72), lumiere=(.98, .88, .55))
+              eau=(.25, .62, .78), papier=(.86, .85, .80), encre=(.16, .20, .34), corail=(.90, .24, .04), citron=(.92, .62, .05), azur=(.05, .28, .72), lumiere=(.98, .88, .55), bulle=(.72, .90, .95))
 
 
 def plate(m):
@@ -97,19 +98,43 @@ def bulb(m):
 
 
 def fish(color, belly):
+    """Un petit poisson : corps ovale et aplati, rayures, queue fourchue, nageoires et gros yeux."""
     def draw(m):
-        m.tube(color, [0, 0, .0], [0, 0, .048], .020, .006, 10)
-        m.tube(color, [0, 0, -.045], [0, 0, 0], .006, .020, 10)
-        m.tube(belly, [0, 0, -.006], [0, 0, .006], .0206, sides=10)
-        m.box(color, 0, -.022, -.062, .003, .044, .026, .001)
-        m.box(color, 0, .014, -.008, .003, .018, .028, .001)
-        for x in (-.012, .012):
-            m.box('noir', x, .002, .032, .004, .006, .006, .001)
+        sides = 12
+        # (le long du corps, demi-épaisseur, demi-hauteur, couleur de la tranche qui suit)
+        slices = ((.050, .0015, .002, color), (.044, .007, .011, color), (.030, .0115, .020, belly), (.020, .0130, .0245, color), (.004, .0130, .0265, belly), (-.008, .0115, .0250, color), (-.026, .0075, .0165, color), (-.042, .0030, .0070, color))
+
+        def ring(z, w, h): return [[w * math.cos(2 * math.pi * k / sides), h * math.sin(2 * math.pi * k / sides), z] for k in range(sides)]
+        for (z, w, h, tint), (z2, w2, h2, _) in zip(slices, slices[1:]):
+            a, b = ring(z, w, h), ring(z2, w2, h2)
+            for k in range(sides):
+                n = (k + 1) % sides
+                m.face(tint, a[k], a[n], b[n], b[k])
+        m.face(color, *ring(*slices[0][:3]))
+        m.face(color, *ring(*slices[-1][:3])[::-1])
+
+        def fin(tint, *points):
+            """Une nageoire plate, vue des deux côtés."""
+            m.face(tint, *points)
+            m.face(tint, *points[::-1])
+        fin(color, [0, .005, -.038], [0, .027, -.072], [0, .006, -.060], [0, 0, -.040])
+        fin(color, [0, 0, -.040], [0, -.006, -.060], [0, -.027, -.072], [0, -.005, -.038])
+        fin(color, [0, .021, .018], [0, .038, -.004], [0, .032, -.022], [0, .017, -.022])
+        fin(color, [0, -.022, .004], [0, -.034, -.012], [0, -.019, -.018])
+        for x in (-1, 1):
+            fin(color, [x * .012, -.004, .012], [x * .022, -.014, -.008], [x * .012, -.011, .000])
+            m.tube('blanc', [x * .0085, .006, .034], [x * .0112, .006, .0345], .0052, sides=10)
+            m.tube('noir', [x * .0108, .006, .0345], [x * .0120, .006, .0348], .0032, sides=10)
     return draw
 
 
+def bubble(m):
+    for low, high, r, end in ((-.008, -.004, .0035, .007), (-.004, .004, .007, .007), (.004, .008, .007, .0035)):
+        m.tube('bulle', [0, low, 0], [0, high, 0], r, end, 8)
+
+
 KIT = dict(objet_assiette=plate, objet_tasse=cup, objet_glace=cone, objet_flocons=flakes, objet_miettes=crumbs, objet_arrosoir=can, objet_filet_eau=stream, objet_peigne=comb, objet_chiffon=cloth,
-           objet_fer=iron, objet_feutre=pen, objet_magazine=magazine, objet_ampoule=bulb, objet_poisson_orange=fish('corail', 'blanc'), objet_poisson_jaune=fish('citron', 'noir'), objet_poisson_bleu=fish('azur', 'citron'))
+           objet_fer=iron, objet_feutre=pen, objet_magazine=magazine, objet_ampoule=bulb, objet_bulle=bubble, objet_poisson_orange=fish('corail', 'blanc'), objet_poisson_jaune=fish('citron', 'noir'), objet_poisson_bleu=fish('azur', 'citron'))
 
 if __name__ == '__main__':
     for name, draw in KIT.items():

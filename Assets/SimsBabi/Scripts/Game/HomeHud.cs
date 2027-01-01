@@ -70,7 +70,8 @@ namespace SimsBabi.Game
         readonly RepairScreen repair;
         readonly GardenScreen garden;
         readonly Text visitors;
-        readonly GameObject visitorPill, heard;
+        readonly GameObject visitorPill, heard, parcelPill;
+        readonly Text parcelText;
         readonly GameObject unread, placing;
         readonly Image confirm;
         readonly Image undo, redo;
@@ -154,6 +155,13 @@ namespace SimsBabi.Game
                 chat.AddAct(name, text);
                 heard.SetActive(!chat.Root.activeSelf);
             };
+
+            // Un colis attend devant la porte, ou dans ses bras : le même bouton le ramasse, puis le range.
+            RectTransform arrived = Ui.Capsule(live, new Vector2(0.5f, 1f), new Vector2(0f, -112f), new Vector2(390f, 76f), "Colis");
+            parcelPill = arrived.gameObject;
+            Ui.Icon(arrived, new Rect(24f, 18f, 40f, 40f), "colis", Ui.GoldEdge);
+            parcelText = Ui.Label(arrived, new Rect(80f, 0f, 296f, 76f), "", Ui.Body);
+            Ui.MakeClickable(Ui.Box(arrived, new Rect(0f, -8f, 390f, Ui.Touch), Color.clear), () => client.Do(world.Orders.IsInHands ? ActionKind.StoreParcel : ActionKind.TakeParcel));
 
             paperCard = new PaperCard(live, client, shapes);
             papers = new PaperPanel(live, client, shapes, paperCard);
@@ -641,6 +649,9 @@ namespace SimsBabi.Game
             garden.Tick();
             Show(unread, client.Unread > 0);
 
+            Show(parcelPill, isFree && world.Orders.WhyCannotHandle() == null && !PhoneScreen.IsOut && !Social.IsOpen);
+            if (parcelPill.activeSelf) parcelText.text = IsHandling ? "Il s'en occupe…" : world.Orders.IsInHands ? "Ranger le colis" : "Ramasser le colis";
+
             int company = world.VisitorCount;
             Show(visitorPill, company > 0);
             // Au-dessus de la pastille des amis ; la discussion et les fiches prennent sa place.
@@ -655,6 +666,9 @@ namespace SimsBabi.Game
             roleplay.Tick();
             voicePill.Tick(company > 0 && !builder.Active);
         }
+
+        /// <summary>Il y va, ou il a les mains dedans.</summary>
+        bool IsHandling => world.Player.State == SimState.Busy && (world.Player.Current?.Activity?.Id == Activity.TakeParcel.Id || world.Player.Current?.Activity?.Id == Activity.StoreParcel.Id);
 
         /// <summary>L'écran de la maison disparaît : le micro se coupe avec lui.</summary>
         public void Hide()

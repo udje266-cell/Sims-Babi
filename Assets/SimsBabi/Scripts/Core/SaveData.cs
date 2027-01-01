@@ -268,6 +268,10 @@ namespace SimsBabi.Core
         public List<string> boxes = new List<string>();
         public int lastOrder;
 
+        /// <summary>Colis arrivés, encore devant la porte ; et vrai si le premier est dans ses bras.</summary>
+        public List<OnlineOrder> parcels = new List<OnlineOrder>();
+        public bool holdsParcel;
+
         /// <summary>Niveau (Education) dans chaque filière, puis la filière en cours, ou -1.</summary>
         public int[] diplomas = new int[StudyField.All.Count];
         public int studyField = -1, lessonsDone;

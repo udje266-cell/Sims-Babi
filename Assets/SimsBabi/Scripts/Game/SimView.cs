@@ -118,6 +118,24 @@ namespace SimsBabi.Game
 
         public void Hold(bool isHolding) => player?.Hold(isHolding);
 
+        const float ParcelHeight = 0.94f, ParcelReach = 0.37f, ParcelDown = 0.5f;
+        GameObject parcel;
+
+        /// <summary>Le carton UriEx dans ses bras, puis par terre devant lui pendant qu'il range. Vrai si ses bras le portent.</summary>
+        public bool Carry(bool hasParcel)
+        {
+            bool isVisible = hasParcel && player != null && Sim.IsHome && isShown;
+            if (isVisible && parcel == null) parcel = shapes.AddModel(transform, "colis_uriex", Vector3.zero);
+            if (parcel != null && parcel.activeSelf != isVisible) parcel.SetActive(isVisible);
+            if (!isVisible) return false;
+            bool isStoring = IsDoing(Activity.StoreParcel);
+            Transform arms = player.Body;
+            parcel.transform.SetPositionAndRotation(arms.position + arms.forward * (isStoring ? ParcelDown : ParcelReach) + Vector3.up * (isStoring ? 0f : ParcelHeight), arms.rotation);
+            return !isStoring;
+        }
+
+        bool IsDoing(Activity activity) => Sim.State == SimState.Busy && Sim.Current?.Activity?.Id == activity.Id;
+
         public void Dress(PlayerLook newLook)
         {
             look = newLook;
@@ -659,7 +677,7 @@ namespace SimsBabi.Game
                 return;
             }
             bool isWashing = Sim.State == SimState.Busy && Sim.Current?.Activity?.Id == "vaisselle";
-            player.Do(isWashing ? Habit.Handle : Habit.None);
+            player.Do(isWashing || IsDoing(Activity.TakeParcel) || IsDoing(Activity.StoreParcel) ? Habit.Handle : Habit.None);
             if (isWashing) Sounds.Hear("vie_douche", 0.25f);
             player.Play(Sim.IsMoving ? "Walk" : "Idle", Sim.IsOnStairs ? 0.8f : Sim.IsMoving ? 1.25f : 1f);
         }

@@ -167,6 +167,10 @@ static class Ecrans
             Call(phone, "Back");
             Tap("Cuisine");
             Shot("uriex_7_cuisine");
+            Tap("Ajouter");
+            Tap("+");
+            Tap("+");
+            Shot("uriex_7b_quantite");
             Call(phone, "Back");
             Set(phone, "searched", "lampe");
             Call(phone, "Go", Delegate.CreateDelegate(typeof(Action), phone, typeof(PhoneScreen).GetMethod("ShowSearch", Any)));
@@ -191,6 +195,8 @@ static class Ecrans
             Call(phone, "Go", Delegate.CreateDelegate(typeof(Action), phone, typeof(PhoneScreen).GetMethod("ShowParcels", Any)));
             Shot("colis_1_suivi");
             phone.Close();
+            Shot("colis_1b_maison");
+            while (world.Orders.Door.Count > 0) Call(world.Orders, "PutAway", false);
             home.OpenBoxes();
             Shot("colis_2_a_poser");
             Get<BuildMode>(home, "builder").SetActive(false);
@@ -285,6 +291,9 @@ static class Ecrans
             var sheet = Get<Sheet>(manager, "sheet");
             sheet.ShowStudies();
             Shot("cours_1_etudes");
+            Tap("Se désinscrire");
+            Shot("cours_1b_desinscrire");
+            Tap("Rester inscrit");
             sheet.Close();
             Console.WriteLine("cours : " + world.Do(Activity.Find(Activity.Course)) + ", " + world.Player.State);
             Shot("cours_2_questions");

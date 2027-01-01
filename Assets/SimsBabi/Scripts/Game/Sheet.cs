@@ -386,6 +386,21 @@ namespace SimsBabi.Game
             return Job.For(field, level).Name + (others > 0 ? $", +{others}" : "");
         }
 
+        /// <summary>On quitte sa formation quand on veut, mais l'inscription n'est pas remboursée : on le redit avant.</summary>
+        void ShowQuitStudy(Transform detail, float width, StudyField field)
+        {
+            if (world.Study == null) return;
+            AddHead(detail, width, field.Picture, "Te désinscrire ?", $"{world.Study.Name}, {field.Name}. Tes diplômes déjà obtenus restent à toi, mais ces cours seront perdus.");
+            AddTile(detail, width, 0, 2, "argent", "0 F rendu", $"Payé : {Ui.Money(world.Study.Price)}", Ui.Warning);
+            AddTile(detail, width, 1, 2, "etudes", $"{world.LessonsDone} sur {world.Study.Lessons}", "cours perdus", Ui.Warning);
+            Ui.Button(detail, new Rect(28f, ContentHeight - 232f, width - 56f, 96f), "Rester inscrit", Ui.Accent, ShowStudies, Ui.Heading);
+            Ui.Button(detail, new Rect(28f, ContentHeight - 124f, width - 56f, 96f), "Me désinscrire", Ui.Red, () =>
+            {
+                Close();
+                client.Do(ActionKind.QuitStudy);
+            }, Ui.Heading);
+        }
+
         void ShowField(Transform detail, float width, StudyField field, Degree next, bool isStudying)
         {
             Ui.Label(detail, new Rect(28f, 16f, width - 56f, 52f), field.Name, 38);
@@ -398,7 +413,17 @@ namespace SimsBabi.Game
                 Ui.Icon(row.transform, new Rect(18f, 33f, 40f, 40f), isDone ? "ok" : isNext ? "etudes" : "cadenas", isDone ? Ui.Gain : isNext ? Ui.GoldEdge : Ui.Muted);
                 Color tint = isDone || isNext ? Color.white : Ui.Muted;
                 Ui.Label(row.transform, new Rect(76f, 8f, width - 330f, 46f), degree.Name, 30, tint);
-                Ui.Label(row.transform, new Rect(76f, 54f, width - (width < 580f ? 190f : 300f), 42f), NamesFor(field, degree.Level), Ui.Small, Ui.Muted);
+                bool isCurrent = isStudying && isNext;
+                Ui.Label(row.transform, new Rect(76f, 54f, width - (isCurrent ? 340f : width < 580f ? 190f : 300f), 42f), NamesFor(field, degree.Level), Ui.Small, Ui.Muted);
+                if (isCurrent)
+                {
+                    Ui.Button(row.transform, new Rect(width - 258f, 7f, 210f, Ui.Touch), "Se désinscrire", Ui.Card, () =>
+                    {
+                        Ui.Clear(detail);
+                        ShowQuitStudy(detail, width, field);
+                    }, Ui.Small);
+                    continue;
+                }
                 Ui.Label(row.transform, new Rect(width - 260f, 8f, 202f, 46f), isDone ? "Obtenu" : Ui.Money(degree.Price), Ui.Small, isDone ? Ui.Gain : tint, TextAnchor.MiddleRight);
                 Ui.Label(row.transform, new Rect(width - 260f, 54f, 202f, 42f), width < 580f ? $"+{degree.Bonus} %" : degree.Bonus == 100 ? "Salaire doublé" : $"Salaire +{degree.Bonus} %", Ui.Small, Ui.Gain, TextAnchor.MiddleRight);
             }
