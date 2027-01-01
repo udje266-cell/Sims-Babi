@@ -206,6 +206,18 @@ namespace SimsBabi.Server.Tests
             Until(() => phone.IsConnected && aya.Refusal != null, "nouveau téléphone", phone, aya);
             Assert.That(phone.PlayerId, Is.EqualTo(aya.PlayerId));
             Assert.That(phone.IsLinked);
+
+            // Depuis la page web : Google ramène droit au jeu, le code dans l'adresse. Depuis l'application : un bouton la rouvre.
+            using var still = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
+            var fromPage = new AccountLink($"ws://{Address}/jeu", "");
+            Uri next = new Uri(fromPage.StartAsync(AccountLink.FromPage).Result);
+            for (int i = 0; i < 4 && AccountLink.CodeIn(next.ToString()).Length == 0; i++) next = still.GetAsync(next).Result.Headers.Location;
+            Assert.That(next.ToString(), Does.StartWith($"http://{Address}/#compte="));
+            Assert.That(Try(() => new AccountLink($"ws://{Address}/jeu", "").FinishAsync(AccountLink.CodeIn(next.ToString()))), Does.StartWith("refus"), "le code ne sert à rien sans le secret de la demande");
+            Assert.That(Try(() => AccountLink.Resume($"ws://{Address}/jeu", fromPage.Secret).FinishAsync(AccountLink.CodeIn(next.ToString()))), Is.Not.Empty.And.Not.StartsWith("refus"));
+            string shown = browser.GetStringAsync(new AccountLink($"ws://{Address}/jeu", "").StartAsync(AccountLink.FromApp).Result).Result;
+            Assert.That(AccountLink.CodeIn(Regex.Match(shown, @"href=""(babisims:[^""]+)""").Groups[1].Value), Is.EqualTo(Regex.Match(shown, @"<h1[^>]*>(\d{6})</h1>").Groups[1].Value).And.Not.Empty);
+            foreach (string wrong in new[] { null, "", "https://x/", "https://x/#compte=12345", "https://x/#compte=12345a", "babisims://compte/1234567" }) Assert.That(AccountLink.CodeIn(wrong), Is.Empty);
         }
     }
 }

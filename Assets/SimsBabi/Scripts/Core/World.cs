@@ -1079,34 +1079,37 @@ namespace SimsBabi.Core
 
         /// <summary>Renvoie null si le meuble fonctionne, sinon la raison.</summary>
         /// <param name="visitor">L'ami en visite ou celui qui habite aussi ici ; null pour le joueur chez lui.</param>
-        public string WhyCannotUse(Furniture item, SimAgent visitor = null) =>
-            item.IsBroken ? $"{item.Definition.Name} : en panne." : WhyCannotUse(item.Definition, visitor);
+        /// <param name="way">Ce que l'on veut en faire, quand on le sait.</param>
+        public string WhyCannotUse(Furniture item, SimAgent visitor = null, FurnitureUse way = null) =>
+            item.IsBroken ? $"{item.Definition.Name} : en panne." : WhyCannotUse(item.Definition, visitor, way);
 
-        public string WhyCannotUse(FurnitureDefinition definition, SimAgent visitor = null)
+        public string WhyCannotUse(FurnitureDefinition definition, SimAgent visitor = null, FurnitureUse way = null)
         {
-            if (!definition.IsUsable) return $"{definition.Name} : c'est pour l'ambiance.";
+            bool usesProvision = definition.UsesProvision || way != null && way.UsesProvision;
+            if (FurnitureUse.Of(definition).Count == 0) return $"{definition.Name} : c'est pour l'ambiance.";
             bool isHousemate = visitor != null && (visitor.IsHousemate || visitor.IsChild);
             if (visitor != null && !isHousemate && definition.IsPrivate && !LendsBedAndShower && visitor.Id != Household.FlatmateId) return $"{Player.Name} n'a pas prêté son lit ni sa douche.";
             if (definition.NeedsPower && !HasPower) return IsBlackout ? $"Délestage : le courant revient vers {new GameClock(PowerGrid.EndOfCut(Commune, Clock.TotalMinutes)).TimeLabel}." : "Pas de courant.";
             // Ceux qui habitent ici mangent ce qu'ils achètent eux-mêmes.
-            if (definition.UsesProvision && visitor != null && !isHousemate && visitor.Own.Funds < IngredientPrice) return $"Il faut {Francs.Of(IngredientPrice)} pour les ingrédients.";
-            if (definition.UsesProvision && visitor == null && Provisions == 0) return "Plus de provisions : direction le marché.";
+            if (usesProvision && visitor != null && !isHousemate && visitor.Own.Funds < IngredientPrice) return $"Il faut {Francs.Of(IngredientPrice)} pour les ingrédients.";
+            if (usesProvision && visitor == null && Provisions == 0) return "Plus de provisions : direction le marché.";
             if (definition.UsesGas && GasPercent < GasLowPercent) return "La bouteille de gaz est vide.";
             return null;
         }
 
-        public void Consume(FurnitureDefinition definition, SimAgent visitor)
+        public void Consume(FurnitureDefinition definition, SimAgent visitor, FurnitureUse way = null)
         {
+            bool usesProvision = definition.UsesProvision || way != null && way.UsesProvision;
             // Un goûter d'enfant est compté avec la cantine.
             if (visitor != null && visitor.IsChild) return;
             if (visitor != null && visitor.IsHousemate)
             {
                 if (definition.UsesGas) gas = Math.Max(0f, gas - 1f / MealsPerGasBottle);
-                if (definition.UsesProvision) Household.OnMeal(visitor.Housemate);
+                if (usesProvision) Household.OnMeal(visitor.Housemate);
                 return;
             }
-            if (definition.UsesProvision && visitor != null) visitor.Own.TryPay(IngredientPrice, $"Ingrédients, chez {Player.Name}");
-            else if (definition.UsesProvision) Provisions--;
+            if (usesProvision && visitor != null) visitor.Own.TryPay(IngredientPrice, $"Ingrédients, chez {Player.Name}");
+            else if (usesProvision) Provisions--;
             if (definition.UsesGas) BurnGas(visitor != null ? visitor.Own : this);
         }
 

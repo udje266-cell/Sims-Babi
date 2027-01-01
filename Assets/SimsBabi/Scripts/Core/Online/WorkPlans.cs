@@ -36,7 +36,7 @@ namespace SimsBabi.Core.Online
             .Place("Prise de poste", 19, 8.6f, PlaceUse.Post)
             .Task("bureau_alerte", 6, 19.9f, 0, 1).Task("bureau_dessin", 9.4f, 19.9f, 0, 1).Task("bureau_code", 12.3f, 19.9f, 0, 1).Task("bureau_saisie", 6.5f, 15.5f, 0, 1).Task("bureau_chiffres", 9.5f, 15.5f, 0, 1).Task("bureau_tests", 12.5f, 15.5f, 0, 1)
             .Task("bureau_telephone", 6, 12.6f, 0, 1).Task("bureau_depannage", 9.4f, 12.6f, 0, 1).Task("bureau_impression", 12.3f, 12.7f, 0, 1).Task("bureau_tableau", 19, 21, 0, 1).Task("bureau_reunion", 19, 16.5f, 0, 1).Task("bureau_direction", 26.4f, 18.4f, 0, 1)
-            .Task("bureau_serveur", 28.5f, 10.1f, 1, 0).Task("bureau_cables", 28.5f, 13, 1, 0).Task("bureau_archives", 24.9f, 13.1f, 0, 1).Task("bureau_accueil", 16.9f, 11.2f, 0, -1).Build();
+            .Task("bureau_serveur", 28.5f, 10.1f, 1, 0).Task("bureau_cables", 28.5f, 13, 1, 0).Task("bureau_archives", 24.9f, 12.5f, 0, 1).Task("bureau_accueil", 16.9f, 11.2f, 0, -1).Build();
 
         /// <summary>Un restaurant : la cuisine au fond, le passe et la caisse au milieu, la salle devant.</summary>
         static StreetMap Restaurant() => Room("restaurant", 30, 22, Wood, "tribunal")

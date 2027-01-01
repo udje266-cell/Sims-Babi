@@ -4,13 +4,13 @@ using UnityEngine;
 
 namespace SimsBabi.Game
 {
-    /// <summary>Les gestes de la cuisine et ce que l'on tient en main : couteau et planche, fouet et bol, poêle, cuillère et marmite, canari, pilon et mortier.</summary>
+    /// <summary>Les gestes de la maison et ce que l'on tient en main : couteau et planche, fouet et bol, poêle, marmite, pilon et mortier, puis tasse, arrosoir, fer, chiffon, magazine... (Outils/metiers/objets.py).</summary>
     [DefaultExecutionOrder(200)]
     public sealed class CookTools : MonoBehaviour
     {
         /// <summary>Quand il cuisine tout seul, un geste chasse l'autre.</summary>
         static readonly Habit[] Turns = { Habit.Chop, Habit.Season, Habit.Cook, Habit.Pour, Habit.Flip, Habit.Cook };
-        const float TurnSeconds = 6f, TossSeconds = 2.6f, PourSeconds = 3.4f, PoundSeconds = 1.1f, Palm = 0.07f, Ahead = 0.42f, Worktop = 0.92f;
+        const float TurnSeconds = 6f, TossSeconds = 2.6f, PourSeconds = 3.4f, PoundSeconds = 1.1f, Palm = 0.07f, Ahead = 0.42f, Worktop = 0.92f, TableAhead = 0.4f, TableTop = 0.79f;
 
         readonly Dictionary<string, Transform> tools = new Dictionary<string, Transform>();
         Transform body, left, right;
@@ -92,6 +92,11 @@ namespace SimsBabi.Game
             tool.rotation = turn;
         }
 
+        void Hide(string name)
+        {
+            if (tools.TryGetValue(name, out Transform tool) && tool.gameObject.activeSelf) tool.gameObject.SetActive(false);
+        }
+
         /// <summary>La poêle et le couteau sont dessinés le manche devant : on les retourne.</summary>
         static readonly Quaternion Reversed = Quaternion.Euler(0f, 180f, 0f);
 
@@ -139,6 +144,45 @@ namespace SimsBabi.Game
                 case Habit.Cook:
                     Put("cuisine_marmite", leftHand + facing * new Vector3(0.14f, -0.06f, 0.1f), facing);
                     Put("cuisine_cuillere", rightHand, facing * Quaternion.Euler(12f * Mathf.Sin(at * 5.5f), 0f, 14f * Mathf.Cos(at * 5.5f)));
+                    break;
+                case Habit.Dine:
+                    Put("objet_assiette", body.position + ahead * TableAhead + Vector3.up * TableTop, facing);
+                    Put("cuisine_cuillere", rightHand, facing * Quaternion.Euler(-78f + 40f * HomeTools.Bite(at), 0f, 0f));
+                    break;
+                case Habit.Sip:
+                    Put("objet_tasse", rightHand + Vector3.up * 0.03f, facing * Quaternion.Euler(-38f * HomeTools.Sip(at), 0f, 0f));
+                    break;
+                case Habit.Lick:
+                    Put("objet_glace", rightHand, facing);
+                    break;
+                case Habit.Feed:
+                    Put("objet_flocons", leftHand + Vector3.up * 0.03f, facing);
+                    Put("objet_miettes", rightHand + Vector3.down * (0.04f + 0.16f * Mathf.Repeat(at * 1.6f, 1f)), facing);
+                    break;
+                case Habit.Water:
+                    float poured = HomeTools.Pour(at);
+                    Quaternion can = facing * Quaternion.Euler(44f * poured, 0f, 0f);
+                    Put("objet_arrosoir", rightHand + Vector3.down * 0.02f, can);
+                    if (poured > 0.5f) Put("objet_filet_eau", rightHand + can * new Vector3(0f, -0.06f, 0.34f), facing);
+                    else Hide("objet_filet_eau");
+                    break;
+                case Habit.Groom:
+                    Put("objet_peigne", rightHand, facing * Quaternion.Euler(0f, 0f, 70f));
+                    break;
+                case Habit.Wipe:
+                    Put("objet_chiffon", rightHand + ahead * 0.04f, facing);
+                    break;
+                case Habit.Iron:
+                    Put("objet_fer", rightHand + Vector3.down * 0.03f, facing * Quaternion.Euler(0f, 90f, 0f));
+                    break;
+                case Habit.Write:
+                    Put("objet_feutre", rightHand + ahead * 0.03f, facing * Quaternion.Euler(-20f, 0f, 0f));
+                    break;
+                case Habit.Browse:
+                    Put("objet_magazine", (leftHand + rightHand) * 0.5f + Vector3.up * 0.05f, facing * Quaternion.Euler(-42f, 0f, 0f));
+                    break;
+                case Habit.Screw:
+                    Put("objet_ampoule", rightHand + Vector3.up * 0.1f, facing * Quaternion.Euler(0f, 60f * Mathf.Sin(at * 5f), 0f));
                     break;
             }
         }

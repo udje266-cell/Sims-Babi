@@ -62,6 +62,8 @@
 
   createUnityInstance(by('unity-canvas'), config, part => { by('plein').style.width = 100 * part + '%'; })
     .then(() => {
+      // Le code de retour de Google a été lu : on ne le garde pas dans l'adresse.
+      if (location.hash) setTimeout(() => history.replaceState(null, '', location.pathname), 4000);
       if (!isPhone) { by('attente').remove(); return; }
       by('barre').hidden = true;
       by('texte').hidden = true;

@@ -44,8 +44,9 @@ namespace SimsBabi.Server
 
     /// <summary>
     /// Lie un personnage à un compte Google, ou le retrouve depuis un nouveau téléphone.
-    /// Le joueur s'identifie dans son navigateur, qui affiche un code à recopier dans le jeu. Ce code prouve que
-    /// le téléphone et le navigateur sont à la même personne : un lien envoyé par un arnaqueur ne lui donne rien.
+    /// Le joueur s'identifie dans son navigateur, qui rend un code à 6 chiffres au jeu : il y revient seul (page web) ou d'un appui (application),
+    /// et le code reste affiché pour être recopié. Ce code prouve que le téléphone et le navigateur sont à la même personne :
+    /// un lien envoyé par un arnaqueur ne lui donne rien, car le code ne sert qu'avec le secret resté dans le jeu qui a fait la demande.
     /// </summary>
     public sealed class GoogleAccounts
     {
@@ -61,6 +62,9 @@ namespace SimsBabi.Server
             public DateTime Expires;
             public bool IsVisited;
             public int Tries;
+
+            /// <summary>AccountLink.FromApp, FromPage, ou vide pour un ancien jeu.</summary>
+            public string From = "";
         }
 
         /// <summary>Une boucle par ville : la page et le compte Google sont communs aux deux.</summary>
@@ -91,6 +95,9 @@ namespace SimsBabi.Server
 
         static string NewSecret() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 
+        /// <summary>Le jeu dans le navigateur.</summary>
+        string HomePage => options.PublicAddress.TrimEnd('/') + "/";
+
         static async Task<string[]> ReadLines(HttpContext context)
         {
             var buffer = new byte[MaxBody];
@@ -120,7 +127,8 @@ namespace SimsBabi.Server
                 return;
             }
 
-            string token = (await ReadLines(context))[0];
+            string[] asked = await ReadLines(context);
+            string token = asked[0], from = asked.Length > 1 ? asked[1].Trim() : "";
             string accountId = null;
             if (token.Length > 0)
             {
@@ -134,7 +142,7 @@ namespace SimsBabi.Server
             var request = new Request
             {
                 Secret = NewSecret(), State = NewSecret(), Nonce = NewSecret(), Verifier = NewSecret(),
-                AccountId = accountId, Expires = utcNow() + Lifetime
+                AccountId = accountId, Expires = utcNow() + Lifetime, From = from == AccountLink.FromApp || from == AccountLink.FromPage ? from : ""
             };
             bySecret[request.Secret] = request;
             byState[request.State] = request;
@@ -176,7 +184,7 @@ namespace SimsBabi.Server
             string code = context.Request.Query["code"];
             if (request == null || string.IsNullOrEmpty(code))
             {
-                await Page(context, "Connexion annulée", "Retourne dans le jeu et recommence.");
+                await Page(context, "Connexion annulée", "Retourne dans le jeu et recommence.", request?.From == AccountLink.FromPage ? HomePage : null);
                 return;
             }
             bool isFirst;
@@ -189,7 +197,7 @@ namespace SimsBabi.Server
             string googleId = isFirst ? await Identify(code, request) : null;
             if (googleId == null)
             {
-                await Page(context, "Connexion impossible", "Google n'a pas confirmé ton compte. Retourne dans le jeu et recommence.");
+                await Page(context, "Connexion impossible", "Google n'a pas confirmé ton compte. Retourne dans le jeu et recommence.", request.From == AccountLink.FromPage ? HomePage : null);
                 return;
             }
             lock (request)
@@ -197,7 +205,16 @@ namespace SimsBabi.Server
                 request.GoogleId = googleId;
                 request.Code = RandomNumberGenerator.GetInt32(1000000).ToString("000000");
             }
-            await Page(context, request.Code, "Recopie ce code dans le jeu. Ne le donne à personne : il ouvre ton compte.");
+            if (request.From == AccountLink.FromPage)
+            {
+                // Le morceau après # ne quitte pas le navigateur : il n'apparaît dans aucun journal.
+                context.Response.Headers.CacheControl = "no-store";
+                context.Response.Redirect(HomePage + AccountLink.PageMark + request.Code);
+                return;
+            }
+            bool isApp = request.From == AccountLink.FromApp;
+            await Page(context, request.Code, isApp ? "C'est bon. Reviens dans le jeu, ou recopie ce code. Ne le donne à personne : il ouvre ton compte."
+                : "Recopie ce code dans le jeu. Ne le donne à personne : il ouvre ton compte.", isApp ? AccountLink.AppLink + request.Code : null);
         }
 
         /// <summary>Échange le code de Google contre l'identifiant du joueur. Null si quelque chose ne colle pas.</summary>
@@ -299,14 +316,15 @@ namespace SimsBabi.Server
             return null;
         }
 
-        static Task Page(HttpContext context, string title, string text)
+        /// <param name="back">Adresse du bouton « Revenir dans le jeu », ou null.</param>
+        static Task Page(HttpContext context, string title, string text, string back = null)
         {
             context.Response.ContentType = "text/html; charset=utf-8";
             context.Response.Headers.CacheControl = "no-store";
             context.Response.Headers["Referrer-Policy"] = "no-referrer";
             return context.Response.WriteAsync($@"<!doctype html><html lang=""fr""><meta charset=""utf-8""><meta name=""viewport"" content=""width=device-width"">
 <title>Sims Babi</title><body style=""font:18px sans-serif;background:#12293d;color:#fff;text-align:center;padding:12vh 24px"">
-<h1 style=""font-size:44px;letter-spacing:4px"">{title}</h1><p>{text}</p></body></html>");
+<h1 style=""font-size:44px;letter-spacing:4px"">{title}</h1><p>{text}</p>{(back == null ? "" : $"<p style=\"margin-top:36px\"><a href=\"{back}\" style=\"display:inline-block;padding:20px 44px;border-radius:22px;background:#1f9d57;color:#fff;font-weight:600;font-size:22px;text-decoration:none\">Revenir dans le jeu</a></p>")}</body></html>");
         }
     }
 }

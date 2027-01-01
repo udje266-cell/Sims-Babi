@@ -33,6 +33,64 @@ namespace SimsBabi.Server.Tests
             Assert.That(FurnitureUse.Of(FurnitureCatalog.All.First(one => one.Kind == "toilet")).Select(use => use.Label), Is.EqualTo(new[] { "Faire pipi", "Faire caca" }));
         }
 
+        [Test]
+        public void Choice_EveryObjectOfTheHouseIsUseful_ExceptRugsAndTheGarden()
+        {
+            string[] idle = FurnitureCatalog.All.Where(one => !one.IsFlat && one.Id != Garden.FurnitureId && FurnitureUse.Of(one).Count == 0).Select(one => one.Name).ToArray();
+            Assert.That(idle, Is.Empty);
+            foreach (FurnitureDefinition one in FurnitureCatalog.All.Where(one => !one.IsUsable))
+                foreach (FurnitureUse use in FurnitureUse.Of(one))
+                {
+                    Assert.That(use.NeedOf(one), Is.Not.Null, one.Name);
+                    Assert.That(use.Most, Is.GreaterThan(0f), $"{one.Name}, {use.Label} : un gain sans limite");
+                    Assert.That(use.NeedOf(one) == NeedType.Hunger, Is.EqualTo(use.UsesProvision), "manger coûte une provision");
+                }
+        }
+
+        [Test]
+        public void Choice_TheDiningTableFeeds_AndTheAquariumAmuses()
+        {
+            Phone aya = AtHomeIn("yopougon", HousingType.TwoRooms);
+            World world = aya.World;
+            Furniture table = Put("table");
+            world.Player.Needs[NeedType.Hunger] = 30f;
+            int meals = world.Provisions;
+            Use(table, 0, "Mange à table");
+            Assert.That(world.Provisions, Is.EqualTo(meals - 1));
+            Assert.That(world.Player.Needs[NeedType.Hunger], Is.GreaterThan(70f));
+
+            Furniture plant = Put("plant");
+            world.Player.Needs[NeedType.Fun] = 40f;
+            Use(plant, 0, "Arrose les plantes");
+            Assert.That(world.Player.Needs[NeedType.Fun], Is.GreaterThan(44f).And.LessThan(55f));
+            Assert.That(world.Provisions, Is.EqualTo(meals - 1));
+
+            Do(aya, ActionKind.UseFurniture, "", Protocol.Encode(plant.Origin));
+            Wait(0.5);
+            Assert.That(world.Player.State, Is.Not.EqualTo(SimState.Using), "un ancien jeu n'envoie pas de rang");
+
+            Furniture Put(string id)
+            {
+                FurnitureDefinition definition = FurnitureCatalog.Get(id);
+                foreach (Furniture one in world.Furniture)
+                    if (one.Definition == definition) return one;
+                world.Earn(definition.Price);
+                for (int x = 0; x < 30; x++)
+                    for (int y = 0; y < 30; y++)
+                        if (world.WhyCannotPlace(definition, new Cell(x, y), 0) == null && world.TryBuy(definition, new Cell(x, y), 0)) return world.FurnitureAt(new Cell(x, y));
+                throw new InvalidOperationException("pas de place pour " + id);
+            }
+
+            void Use(Furniture item, int rank, string doing)
+            {
+                Do(aya, ActionKind.UseFurniture, rank.ToString(), Protocol.Encode(item.Origin));
+                for (int i = 0; i < 400 && world.Player.State != SimState.Using; i++) Wait(0.25);
+                Assert.That(world.Player.ActivityLabel, Is.EqualTo(doing));
+                for (int i = 0; i < 2000 && world.Player.State == SimState.Using; i++) Wait(0.25);
+                Assert.That(world.Player.State, Is.Not.EqualTo(SimState.Using));
+            }
+        }
+
         [TestCase(0, "Fait pipi")]
         [TestCase(1, "Fait caca")]
         [TestCase(99, "Fait pipi")]

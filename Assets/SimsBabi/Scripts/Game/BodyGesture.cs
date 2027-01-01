@@ -361,8 +361,186 @@ namespace SimsBabi.Game
                 case Habit.Handle:
                     Handle(strength);
                     break;
+                case Habit.Dine:
+                case Habit.Lick:
+                    // La cuillère va de l'assiette à la bouche ; la glace, elle, reste près des lèvres.
+                    float bite = shown == Habit.Lick ? 0.72f + 0.28f * Mathf.Sin(at * 2.4f) : HomeTools.Bite(at);
+                    Turn("Spine", Vector3.right, (9f - 4f * bite) * strength);
+                    Turn("Head", Vector3.right, (18f - 12f * bite) * strength);
+                    Turn("RightArm", Vector3.right, (-34f - 14f * bite) * strength);
+                    Turn("RightForeArm", Vector3.right, (-52f - 70f * bite) * strength);
+                    Turn("RightForeArm", Vector3.up, (-16f - 12f * bite) * strength);
+                    if (shown == Habit.Lick) break;
+                    Turn("LeftArm", Vector3.right, -26f * strength);
+                    Turn("LeftForeArm", Vector3.right, -52f * strength);
+                    Turn("LeftForeArm", Vector3.up, 26f * strength);
+                    break;
+                case Habit.Sip:
+                    // La tasse attend devant lui, puis monte : la tête part un peu en arrière.
+                    float sip = HomeTools.Sip(at);
+                    Turn("Head", Vector3.right, (8f - 18f * sip) * strength);
+                    Turn("RightArm", Vector3.right, (-26f - 22f * sip) * strength);
+                    Turn("RightForeArm", Vector3.right, (-58f - 62f * sip) * strength);
+                    Turn("RightForeArm", Vector3.up, (-14f - 14f * sip) * strength);
+                    break;
+                case Habit.Feed:
+                    // Le bras au-dessus de l'eau, les doigts qui émiettent.
+                    float crumb = Mathf.Sin(at * 12f);
+                    Turn("Spine", Vector3.right, 9f * strength);
+                    Turn("Head", Vector3.right, 20f * strength);
+                    Turn("RightArm", Vector3.right, (-74f + 3f * crumb) * strength);
+                    Turn("RightForeArm", Vector3.right, (-38f + 5f * crumb) * strength);
+                    Turn("RightForeArm", Vector3.up, (-10f + 12f * Mathf.Sin(at * 0.9f)) * strength);
+                    Turn("LeftArm", Vector3.right, -22f * strength);
+                    Turn("LeftForeArm", Vector3.right, -70f * strength);
+                    Turn("LeftForeArm", Vector3.up, 24f * strength);
+                    break;
+                case Habit.Admire:
+                    // Une main au menton, l'autre sous le coude ; la tête penche d'un côté puis de l'autre.
+                    Turn("RightArm", Vector3.right, -34f * strength);
+                    Turn("RightForeArm", Vector3.right, -116f * strength);
+                    Turn("RightForeArm", Vector3.up, -34f * strength);
+                    Turn("LeftArm", Vector3.right, -24f * strength);
+                    Turn("LeftForeArm", Vector3.right, -66f * strength);
+                    Turn("LeftForeArm", Vector3.up, 62f * strength);
+                    Turn("Head", Vector3.forward, 9f * Mathf.Sin(at * 0.5f) * strength);
+                    Turn("Head", Vector3.right, (-5f + 4f * Mathf.Sin(at * 0.34f)) * strength);
+                    Turn("Spine", Vector3.forward, 2.5f * Mathf.Sin(at * 0.5f) * strength);
+                    break;
+                case Habit.Water:
+                    // L'arrosoir penche, se balance au-dessus du pot, puis se redresse.
+                    float pour = HomeTools.Pour(at);
+                    Turn("Spine", Vector3.right, (6f + 8f * pour) * strength);
+                    Turn("Head", Vector3.right, 20f * strength);
+                    Turn("RightArm", Vector3.right, (-34f - 14f * pour) * strength);
+                    Turn("RightForeArm", Vector3.right, (-46f + 8f * pour) * strength);
+                    Turn("RightForeArm", Vector3.up, (-14f + 11f * Mathf.Sin(at * 1.7f) * pour) * strength);
+                    Turn("LeftArm", Vector3.forward, -12f * strength);
+                    break;
+                case Habit.Groom:
+                    // Le peigne descend le long des cheveux, la tête tourne pour se voir des deux côtés.
+                    float stroke = Mathf.Repeat(at, 1.5f) / 1.5f;
+                    Turn("Head", Vector3.up, 22f * Mathf.Sin(at * 0.55f) * strength);
+                    Turn("Head", Vector3.forward, -7f * strength);
+                    Turn("RightArm", Vector3.right, (-104f + 26f * stroke) * strength);
+                    Turn("RightArm", Vector3.forward, 10f * strength);
+                    Turn("RightForeArm", Vector3.right, (-112f + 18f * stroke) * strength);
+                    Turn("RightForeArm", Vector3.up, -54f * strength);
+                    break;
+                case Habit.Wipe:
+                    // Le chiffon fait de grands ronds.
+                    Turn("Spine", Vector3.right, 5f * strength);
+                    Turn("Spine", Vector3.up, 6f * Mathf.Sin(at * 2.6f) * strength);
+                    Turn("RightArm", Vector3.right, (-62f + 11f * Mathf.Cos(at * 5.2f)) * strength);
+                    Turn("RightForeArm", Vector3.right, (-30f - 9f * Mathf.Cos(at * 5.2f)) * strength);
+                    Turn("RightForeArm", Vector3.up, (-6f + 20f * Mathf.Sin(at * 5.2f)) * strength);
+                    Turn("LeftArm", Vector3.forward, -14f * strength);
+                    break;
+                case Habit.Iron:
+                    // La main gauche tend le tissu, le fer va et vient.
+                    float glide = Mathf.Sin(at * 1.9f);
+                    Turn("Spine", Vector3.right, 11f * strength);
+                    Turn("Head", Vector3.right, 20f * strength);
+                    Turn("Head", Vector3.up, 9f * glide * strength);
+                    Turn("RightArm", Vector3.right, -32f * strength);
+                    Turn("RightForeArm", Vector3.right, -48f * strength);
+                    Turn("RightForeArm", Vector3.up, (-8f + 27f * glide) * strength);
+                    Turn("LeftArm", Vector3.right, -26f * strength);
+                    Turn("LeftForeArm", Vector3.right, -50f * strength);
+                    Turn("LeftForeArm", Vector3.up, 12f * strength);
+                    break;
+                case Habit.Write:
+                    // Debout, la main écrit à hauteur des yeux ; assis, elle dessine devant lui.
+                    bool isStanding = IsStanding;
+                    float scribble = Mathf.Sin(at * 9f), line = Mathf.Repeat(at, 4f) / 4f;
+                    Turn("Head", Vector3.right, (isStanding ? -4f : 22f) * strength);
+                    Turn("RightArm", Vector3.right, (isStanding ? -84f : -30f) * strength);
+                    Turn("RightForeArm", Vector3.right, ((isStanding ? -44f : -52f) + 3f * scribble) * strength);
+                    Turn("RightForeArm", Vector3.up, (-26f + 32f * line + 3f * scribble) * strength);
+                    if (isStanding) break;
+                    Turn("LeftArm", Vector3.right, -24f * strength);
+                    Turn("LeftForeArm", Vector3.right, -54f * strength);
+                    Turn("LeftForeArm", Vector3.up, 34f * strength);
+                    break;
+                case Habit.Breeze:
+                    // Les bras un peu écartés, la tête en arrière, il profite de l'air.
+                    Turn("Spine", Vector3.right, (-6f + 1.5f * breath) * strength);
+                    Turn("Head", Vector3.right, -14f * strength);
+                    Turn("Head", Vector3.up, 12f * Mathf.Sin(at * 0.7f) * strength);
+                    Turn("LeftArm", Vector3.forward, (-26f - 3f * breath) * strength);
+                    Turn("RightArm", Vector3.forward, (26f + 3f * breath) * strength);
+                    break;
+                case Habit.Tidy:
+                    // Il se penche, prend, se relève et range.
+                    float stoop = 0.5f - 0.5f * Mathf.Cos(at * 1.6f);
+                    Turn("Spine", Vector3.right, (4f + 30f * stoop) * strength);
+                    Turn("Head", Vector3.right, 10f * strength);
+                    foreach (string arm in Sides)
+                    {
+                        Turn(arm + "Arm", Vector3.right, (-58f + 24f * stoop) * strength);
+                        Turn(arm + "ForeArm", Vector3.right, (-50f + 30f * stoop) * strength);
+                        Turn(arm + "ForeArm", Vector3.up, (arm == "Left" ? 14f : -14f) * strength);
+                    }
+                    break;
+                case Habit.Meditate:
+                    // Les mains jointes devant la poitrine, le souffle lent.
+                    float calm = Mathf.Sin(at * 0.8f);
+                    Turn("Spine", Vector3.right, 2f * calm * strength);
+                    Turn("Head", Vector3.right, 16f * strength);
+                    foreach (string arm in Sides)
+                    {
+                        Turn(arm + "Arm", Vector3.right, (-24f - 2f * calm) * strength);
+                        Turn(arm + "ForeArm", Vector3.right, -98f * strength);
+                        Turn(arm + "ForeArm", Vector3.up, (arm == "Left" ? 40f : -40f) * strength);
+                    }
+                    break;
+                case Habit.Shadow:
+                    // Les deux mains réunies battent des ailes.
+                    float wing = Mathf.Sin(at * 7f);
+                    Turn("Head", Vector3.up, 16f * Mathf.Sin(at * 0.8f) * strength);
+                    foreach (string arm in Sides)
+                    {
+                        float way = arm == "Left" ? 1f : -1f;
+                        Turn(arm + "Arm", Vector3.right, (-58f + 8f * Mathf.Sin(at * 1.1f)) * strength);
+                        Turn(arm + "ForeArm", Vector3.right, (-48f - 6f * wing) * strength);
+                        Turn(arm + "ForeArm", Vector3.up, way * (34f + 14f * wing) * strength);
+                    }
+                    break;
+                case Habit.Screw:
+                    // Un bras levé, le poignet qui tourne.
+                    Turn("Head", Vector3.right, -16f * strength);
+                    Turn("RightArm", Vector3.right, -112f * strength);
+                    Turn("RightForeArm", Vector3.right, (-28f + 4f * Mathf.Sin(at * 5f)) * strength);
+                    Turn("RightHand", Vector3.up, 34f * Mathf.Sin(at * 5f) * strength);
+                    Turn("LeftArm", Vector3.forward, -10f * strength);
+                    break;
+                case Habit.Browse:
+                    // Le magazine ouvert à hauteur de poitrine, une page qui tourne de temps en temps.
+                    float leaf = Mathf.Clamp01(8f * Mathf.Sin(at * 1.1f) - 7f);
+                    Turn("Head", Vector3.right, 22f * strength);
+                    Turn("Head", Vector3.up, 7f * Mathf.Sin(at * 1.4f) * strength);
+                    Turn("LeftArm", Vector3.right, -24f * strength);
+                    Turn("RightArm", Vector3.right, -24f * strength);
+                    Turn("LeftForeArm", Vector3.right, -58f * strength);
+                    Turn("RightForeArm", Vector3.right, (-58f - 10f * leaf) * strength);
+                    Turn("LeftForeArm", Vector3.up, 22f * strength);
+                    Turn("RightForeArm", Vector3.up, (-22f - 26f * leaf) * strength);
+                    break;
+                case Habit.Spin:
+                    // Devant l'armoire : il se tourne d'un côté, de l'autre, et tire sur ses manches.
+                    float pose = Mathf.Sin(at * 1.2f);
+                    Turn("Hips", Vector3.up, 38f * pose * strength);
+                    Turn("Head", Vector3.up, -30f * pose * strength);
+                    Turn("LeftArm", Vector3.forward, (-18f - 16f * Mathf.Max(0f, pose)) * strength);
+                    Turn("RightArm", Vector3.forward, (18f + 16f * Mathf.Max(0f, -pose)) * strength);
+                    Turn("LeftForeArm", Vector3.right, -62f * Mathf.Max(0f, pose) * strength);
+                    Turn("RightForeArm", Vector3.right, -62f * Mathf.Max(0f, -pose) * strength);
+                    break;
             }
         }
+
+        /// <summary>Debout : les genoux sont sous les hanches, pas devant.</summary>
+        bool IsStanding => !bones.TryGetValue("LeftUpLeg", out Transform thigh) || !bones.TryGetValue("LeftLeg", out Transform knee) || thigh.position.y - knee.position.y > 0.2f;
 
         /// <summary>Un bras qui se savonne.</summary>
         /// <param name="high">1 : la main est dans les cheveux ; 0 : devant l'épaule d'en face.</param>

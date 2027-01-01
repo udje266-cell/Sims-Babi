@@ -485,7 +485,7 @@ namespace SimsBabi.Core
 
             if (order.Kind == OrderKind.Use)
             {
-                string problem = order.IsRecipe ? null : world.WhyCannotUse(order.Furniture, Visitor);
+                string problem = order.IsRecipe ? null : world.WhyCannotUse(order.Furniture, Visitor, order.Way);
                 if (problem != null)
                 {
                     Fail(problem);
@@ -640,13 +640,13 @@ namespace SimsBabi.Core
                     if (Current.IsRecipe) useMinutes = 0f;
                     else
                     {
-                        string problem = world.WhyCannotUse(Current.Furniture, Visitor);
+                        string problem = world.WhyCannotUse(Current.Furniture, Visitor, Current.Way);
                         if (problem != null)
                         {
                             Fail(problem);
                             return;
                         }
-                        world.Consume(Current.Furniture.Definition, Visitor);
+                        world.Consume(Current.Furniture.Definition, Visitor, Current.Way);
                         useMinutes = MinutesToUse();
                         if (Current.Furniture.HasSwitch) world.Switch(Current.Furniture, true);
                     }

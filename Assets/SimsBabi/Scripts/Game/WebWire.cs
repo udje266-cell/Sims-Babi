@@ -17,6 +17,15 @@ namespace SimsBabi.Game
         [DllImport("__Internal")] static extern int BabiWireNext();
         [DllImport("__Internal")] static extern void BabiWireTake(byte[] data);
         [DllImport("__Internal")] static extern void BabiWireClose();
+        [DllImport("__Internal")] static extern void BabiLeave(string address);
+
+        /// <summary>La page du jeu s'en va vers une autre adresse, une fois ce texte bien rangé dans le navigateur.</summary>
+        public static void Leave(string address, string key, string kept)
+        {
+            UnityEngine.PlayerPrefs.SetString(key, kept);
+            UnityEngine.PlayerPrefs.Save();
+            BabiLeave(address);
+        }
 
         WebWire(string address) => BabiWireOpen(address);
 

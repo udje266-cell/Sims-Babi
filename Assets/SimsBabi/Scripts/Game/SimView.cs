@@ -235,6 +235,12 @@ namespace SimsBabi.Game
             string clip = "Idle";
             float speed = 1f;
             bool isBeside = false;
+            if (TableSeats.TryGet(item.Definition.Id, Sim.Seat, out Vector3 chair, out float turned))
+            {
+                clip = "Sit";
+                position = onItem + itemRotation * chair;
+                rotation = itemRotation * Quaternion.Euler(0f, turned, 0f);
+            }
             switch (item.Definition.Id)
             {
                 case "bed":
@@ -405,8 +411,10 @@ namespace SimsBabi.Game
                 else if (isLying) place += rotation * Vector3.up * (AdultHeight - shape.Height * 0.01f);
             }
             act = HomeAct.Of(way = Sim.Current.Way);
+            // Les ustensiles de l'usage d'avant ne restent pas en main.
+            if (tools != null && !act.HasTools) tools.Show(Habit.None, null);
             // Devant la télé, il est debout ou installé dans un siège.
-            if (act.Clip != null && Sim.Current.Seat == null) placeClip = act.Clip;
+            if (act.Clip != null && Sim.Current.Seat == null && !TableSeats.Has(item.Definition.Id)) placeClip = act.Clip;
             else if (clip == "Sit") placeClip = "SitIdle";
             if (item.Definition.Id == "jacuzzi")
             {
@@ -553,6 +561,9 @@ namespace SimsBabi.Game
             body.localRotation = facing;
         }
 
+        /// <summary>L'aquarium qu'il est en train de nourrir, ou null.</summary>
+        public Furniture FedTank => stage == Stage.In && act != null && act.Habit == Habit.Feed ? item : null;
+
         void Splatter(Vector3 where, float force)
         {
             Splash.Add(transform.parent, where, shapes, force);
@@ -611,7 +622,7 @@ namespace SimsBabi.Game
             player.Play(placeClip, placeSpeed);
             Habit habit = act.Habit == Habit.Cook ? CookTools.Now(Recipe, Time.time) : act.Habit;
             player.Do(habit);
-            if (act.Habit == Habit.Cook) Show(habit);
+            if (act.Habit == Habit.Cook || act.HasTools) Show(habit);
             if (act.Sound != null) Sounds.Hear(act.Sound, act.Volume);
             if (act.IsHumming) Sounds.Murmur(look, 0.8f);
             if (Time.time < nextNow) return;

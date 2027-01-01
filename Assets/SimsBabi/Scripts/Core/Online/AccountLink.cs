@@ -6,11 +6,17 @@ namespace SimsBabi.Core.Online
 {
     /// <summary>
     /// Côté téléphone : lier son compte à Google, ou le retrouver sur un nouvel appareil.
-    /// Le joueur s'identifie dans son navigateur, puis recopie dans le jeu le code affiché.
+    /// Le joueur s'identifie dans son navigateur, qui revient tout seul dans le jeu avec un code à 6 chiffres ; à défaut, il le recopie.
     /// </summary>
     public sealed class AccountLink
     {
         public const string StartPath = "/compte/google/demande", FinishPath = "/compte/google/code";
+
+        /// <summary>D'où vient la demande : le jeu installé, où l'on revient par AppLink, ou la page web, qui se rouvre avec PageMark et le code.</summary>
+        public const string FromApp = "appli", FromPage = "page", AppScheme = "babisims", AppLink = AppScheme + "://compte/", PageMark = "#compte=";
+
+        /// <summary>Une demande dure dix minutes sur le serveur.</summary>
+        public const int MinutesToFinish = 10, CodeLength = 6;
 
         static readonly HttpClient Http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
 
@@ -31,10 +37,34 @@ namespace SimsBabi.Core.Online
             this.token = token;
         }
 
-        /// <summary>Renvoie la page à ouvrir dans le navigateur. Une AccountException porte un message pour le joueur.</summary>
-        public async Task<string> StartAsync()
+        /// <summary>Ce qu'il faut garder pour finir après être sorti du jeu ; vide avant StartAsync.</summary>
+        public string Secret => secret ?? "";
+
+        /// <summary>Reprend une demande commencée avant que la page ne se recharge.</summary>
+        public static AccountLink Resume(string gameAddress, string secret) => new AccountLink(gameAddress, "") { secret = secret };
+
+        /// <summary>Le code que porte une adresse de retour, ou un texte vide.</summary>
+        public static string CodeIn(string address)
         {
-            string[] lines = (await PostAsync(StartPath, token)).Split('\n');
+            if (address == null) return "";
+            foreach (string mark in new[] { AppLink, PageMark })
+            {
+                int at = address.IndexOf(mark, StringComparison.Ordinal);
+                if (at < 0) continue;
+                string code = address.Substring(at + mark.Length).TrimEnd('/');
+                if (code.Length != CodeLength) return "";
+                foreach (char digit in code)
+                    if (digit < '0' || digit > '9') return "";
+                return code;
+            }
+            return "";
+        }
+
+        /// <summary>Renvoie la page à ouvrir dans le navigateur. Une AccountException porte un message pour le joueur.</summary>
+        /// <param name="from">FromApp ou FromPage ; vide pour recopier le code à la main.</param>
+        public async Task<string> StartAsync(string from = "")
+        {
+            string[] lines = (await PostAsync(StartPath, from.Length > 0 ? $"{token}\n{from}" : token)).Split('\n');
             secret = lines[0];
             return lines[1];
         }

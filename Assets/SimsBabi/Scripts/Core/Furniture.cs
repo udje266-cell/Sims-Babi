@@ -84,6 +84,7 @@ namespace SimsBabi.Core
 
         public bool IsPool => Upkeep > 0;
 
+        /// <summary>Il comble un besoin ou rapporte à lui seul. Les autres ont aussi leurs usages (voir FurnitureUse), mais personne n'y va de lui-même.</summary>
         public bool IsUsable => Need.HasValue || IncomePerHour > 0;
 
         public int ResaleValue => Price * 7 / 10;
@@ -125,7 +126,7 @@ namespace SimsBabi.Core
                 Department = Department.Office, Group = "Ordinateurs", Brand = "Kpakpato", Dye = "carpet", Palette = Shade.Fabrics },
             new FurnitureDefinition { Id = "fan", Name = "Ventilateur", Price = 25000, NeedsPower = true, Decor = 1,
                 Department = Department.Climate, Group = "Ventilateurs", Brand = "Vent d'Assinie" },
-            new FurnitureDefinition { Id = "table", Name = "Table et chaises", Price = 40000, Width = 2, Decor = 2,
+            new FurnitureDefinition { Id = "table", Seats = 2, Name = "Table et chaises", Price = 40000, Width = 2, Decor = 2,
                 Department = Department.Dining, Group = "Tables", Brand = "Bois de Taï", Dye = "wood", Palette = Shade.Woods },
             new FurnitureDefinition { Id = "plant", Name = "Plante", Price = 8000, Decor = 1,
                 Department = Department.Decor, Group = "Plantes", Brand = "La Grande Cour" },
@@ -201,13 +202,13 @@ namespace SimsBabi.Core
             new FurnitureDefinition { Id = "fitted_kitchen", Name = "Cuisine équipée", Price = 2800000,
                 IsLuxury = true, Width = 3, Decor = 4,
                 Department = Department.Kitchen, Group = "Meubles", Brand = "Or Lagune", Dye = "nuit", Palette = Shade.Metals },
-            new FurnitureDefinition { Id = "kitchen_island", Name = "Îlot en marbre", Price = 2200000,
+            new FurnitureDefinition { Id = "kitchen_island", Seats = 3, Name = "Îlot en marbre", Price = 2200000,
                 IsLuxury = true, Width = 3, Depth = 2, Decor = 4,
                 Department = Department.Kitchen, Group = "Meubles", Brand = "Or Lagune", Dye = "noyer", Palette = Shade.Woods },
-            new FurnitureDefinition { Id = "dining_table", Name = "Table de 8 en marbre", Price = 2500000,
+            new FurnitureDefinition { Id = "dining_table", Seats = 8, Name = "Table de 8 en marbre", Price = 2500000,
                 IsLuxury = true, Width = 3, Depth = 2, Decor = 5,
                 Department = Department.Dining, Group = "Tables", Brand = "Or Lagune", Dye = "marbre", Palette = Shade.Stones },
-            new FurnitureDefinition { Id = "marble_table", Name = "Tables basses", Price = 650000,
+            new FurnitureDefinition { Id = "marble_table", Seats = 3, Name = "Tables basses", Price = 650000,
                 IsLuxury = true, Width = 2, Decor = 3,
                 Department = Department.Living, Group = "Tables basses", Brand = "Or Lagune", Dye = "marbre", Palette = Shade.Stones },
             new FurnitureDefinition { Id = "dressing", Name = "Dressing", Price = 1800000,
@@ -216,7 +217,7 @@ namespace SimsBabi.Core
             new FurnitureDefinition { Id = "vanity", Name = "Coiffeuse", Price = 350000,
                 IsLuxury = true, Decor = 2,
                 Department = Department.Bedroom, Group = "Commodes", Brand = "Or Lagune", Dye = "blanc", Palette = Shade.Woods },
-            new FurnitureDefinition { Id = "aquarium", Name = "Aquarium", Price = 1200000,
+            new FurnitureDefinition { Id = "aquarium", Seats = 3, Name = "Aquarium", Price = 1200000,
                 IsLuxury = true, Width = 2, NeedsPower = true, Decor = 4,
                 Department = Department.Decor, Group = "Vases et objets", Brand = "Or Lagune" },
             new FurnitureDefinition { Id = "tower_ac", Name = "Climatiseur armoire", Price = 1220000,

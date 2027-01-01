@@ -40,5 +40,17 @@ mergeInto(LibraryManager.library, {
     BabiWire.packets = [];
     BabiWire.state = 2;
     if (socket) socket.close();
+  },
+
+  // PlayerPrefs se range dans IndexedDB : on attend que ce soit écrit avant de quitter la page.
+  BabiLeave: function (address) {
+    var target = UTF8ToString(address), isGone = false;
+    function go() {
+      if (isGone) return;
+      isGone = true;
+      window.location.assign(target);
+    }
+    setTimeout(go, 1500);
+    try { FS.syncfs(false, go); } catch (error) { go(); }
   }
 });

@@ -204,6 +204,12 @@ namespace SimsBabi.Game
             model.transform.localPosition = CenterOf(item);
         }
 
+        /// <summary>Quelqu'un nourrit les poissons de cet aquarium.</summary>
+        public void FeedFish(Furniture tank)
+        {
+            if (items.TryGetValue(tank, out GameObject model) && model.TryGetComponent(out FishTank fish)) fish.Feed();
+        }
+
         /// <summary>Un tableau disparaît avec le mur coupé bas qui le porte ; un lustre, quand on dessine au sol.</summary>
         bool IsHidden(Furniture item)
         {
@@ -227,6 +233,7 @@ namespace SimsBabi.Game
                 : shapes.AddFurniture(transform, item, look, Shapes.CenterOf(item));
             string screen = ScreenOf(item);
             if (screen != null) shapes.AddModel(model.transform, screen, Vector3.zero);
+            if (item.Definition.Id == "aquarium") FishTank.Add(model, shapes);
             if (item.IsBroken) shapes.AddModel(model.transform, "panne", Vector3.up * SignHeight);
             Place(item, model);
             items.Add(item, model);

@@ -303,13 +303,25 @@ namespace SimsBabi.Game
                 EndMenu();
                 if (token.Length > 0) Connect(token, "", new PlayerLook());
                 else ShowCreation();
-            }, () => new AccountScreen(screens, serverAddress, "", false, found =>
+            }, () => new AccountScreen(screens, serverAddress, "", false, Recovered));
+            // La page du jeu revient de chez Google.
+            if (!isResumed) AccountScreen.Resume(screens, serverAddress, Recovered, () =>
+            {
+                EndMenu();
+                Connect(token, "", new PlayerLook());
+            });
+            isResumed = true;
+
+            void Recovered(string found)
             {
                 EndMenu();
                 SaveToken(found);
                 Connect(found, "", new PlayerLook());
-            }));
+            }
         }
+
+        /// <summary>On ne regarde qu'une fois, au premier menu, si l'on revient de chez Google.</summary>
+        bool isResumed;
 
         void EndMenu()
         {

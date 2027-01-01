@@ -699,7 +699,9 @@ namespace SimsBabi.Server
                 case ActionKind.RedoEdit: world.RedoEdit(); break;
                 case ActionKind.UseFurniture:
                     Furniture used = HouseOf(player).FurnitureAt(Protocol.DecodeCell(action.Value));
-                    string problem = used != null ? HouseOf(player).WhyCannotUse(used, player.Host != null ? BodyOf(player) : null) : null;
+                    string problem = used != null ? HouseOf(player).WhyCannotUse(used, player.Host != null ? BodyOf(player) : null, FurnitureUse.At(used.Definition, int.TryParse(action.Text, out int wish) ? wish : 0)) : null;
+                    // Un ancien jeu ne sait pas montrer ces usages-là : il n'envoie pas de rang.
+                    if (problem == null && used != null && !used.Definition.IsUsable && action.Text.Length == 0) problem = $"{used.Definition.Name} : mets le jeu à jour pour t'en servir.";
                     if (problem != null) player.Notify(problem);
                     else if (used != null) Order(player, SimOrder.Use(used, false, int.TryParse(action.Text, out int use) ? use : 0));
                     break;
