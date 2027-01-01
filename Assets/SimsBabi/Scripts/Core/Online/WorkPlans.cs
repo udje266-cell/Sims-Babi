@@ -43,7 +43,7 @@ namespace SimsBabi.Core.Online
             .Put("pro_range", 5.6f, 17.8f, 0).Put("five_burner", 7.2f, 18, 0).Put("fitted_kitchen", 10.5f, 18, 0).Put("freezer", 13.5f, 17.9f, 0).Put("side_fridge", 14.6f, 17.9f, 0).Put("kitchen_cart", 17.3f, 17.9f, 0).Put("spice_shelf", 17.3f, 18.5f, 0)
             .Put("gril", 20.4f, 17.6f, 0).Put("gril", 22.4f, 17.6f, 0).Put("charcoal_stove", 24.6f, 17.6f, 0)
             .Put("etabli", 7.3f, 14.1f, 0).Put("comptoir", 13.3f, 13.4f, 0).Put("comptoir", 18.1f, 13.4f, 0).Put("pupitre_prof", 24.4f, 11.1f, 0)
-            .Put("tablee", 7, 10.4f, 0).Put("tablee", 10.9f, 10.4f, 0).Put("tablee", 7, 7.4f, 180).Put("tablee", 10.9f, 7.4f, 0).Put("tablee", 20.4f, 9.8f, 0).Put("tablee", 20.4f, 6.4f, 180).Put("tablee", 24, 7.4f, 0).Seated(7, 10.4f).Seated(10.9f, 7.4f).Seated(20.4f, 9.8f)
+            .Put("tablee", 7, 10.4f, 0).Put("tablee", 11.1f, 10.4f, 0).Put("tablee", 7, 7.4f, 180).Put("tablee", 11.1f, 7.4f, 0).Put("tablee", 20.4f, 9.8f, 0).Put("tablee", 20.4f, 6.4f, 180).Put("tablee", 24, 7.4f, 0).Seated(7, 10.4f).Seated(11.1f, 7.4f).Seated(20.4f, 9.8f)
             .Put("bac_plante", 4.4f, 4.4f, 0).Put("bac_plante", 25.6f, 4.4f, 0).Put("speaker", 4.4f, 12.4f, -90)
             .Place("Prise de poste", 14.9f, 8.5f, PlaceUse.Post)
             .Task("cuisine_feu", 5.6f, 16.2f, 0, 1).Task("cuisine_vaisselle", 10.5f, 16.6f, 0, 1).Task("cuisine_frigo", 14.1f, 16.5f, 0, 1).Task("cuisine_epices", 17.3f, 16.6f, 0, 1).Task("cuisine_braise", 21.2f, 16.2f, 0, 1).Task("cuisine_decoupe", 7.5f, 12.5f, 0, 1)
