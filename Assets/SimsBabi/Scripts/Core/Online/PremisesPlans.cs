@@ -66,7 +66,7 @@ namespace SimsBabi.Core.Online
         {
             const float deep = 1.35f, ground = CompanyStages.GroundHeight - 0.3f, storey = CompanyStages.FloorHeight;
             float w = stage.Width - 0.3f - Roll(3) * 0.25f, d = stage.Depth, front = -d / 2f + deep, body = d - deep - 0.25f, middle = front + body / 2f;
-            int floors = stage.Floors, shell = style == 6 ? Mix(Brick, wall, 0.25f) : style == 3 ? Dark : wall;
+            int floors = stage.Floors, shell = style == 6 ? Mix(Brick, wall, 0.5f) : style == 3 ? Mix(Dark, wall, 0.45f) : wall;
             float top = ground + (floors - 1) * storey;
             Block(style == 5 ? LightWood : Slab, 0f, 0f, 0f, stage.Width, 0.12f, d);
             if (style == 4) Containers(w, body, middle, floors, ground, storey);
@@ -227,7 +227,7 @@ namespace SimsBabi.Core.Online
         {
             const float deep = 1.9f, ground = CompanyStages.GroundHeight, storey = CompanyStages.FloorHeight;
             float w = stage.Width - 0.3f, d = stage.Depth, front = -d / 2f + deep, body = d - deep - 0.3f, middle = front + body / 2f;
-            int floors = stage.Floors, shell = style == 6 ? Mix(Brick, wall, 0.25f) : style == 3 ? Dark : wall;
+            int floors = stage.Floors, shell = style == 6 ? Mix(Brick, wall, 0.5f) : style == 3 ? Mix(Dark, wall, 0.45f) : wall;
             bool isRich = level > 5;
             Block(isRich ? White : Slab, 0f, 0f, 0f, stage.Width, 0.12f, d);
             Block(shell, 0f, 0.12f, middle, w, ground - 0.12f, body);
