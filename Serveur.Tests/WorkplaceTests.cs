@@ -164,7 +164,7 @@ namespace SimsBabi.Server.Tests
             foreach (Workplace place in Workplace.All)
             {
                 StreetMap plan = StreetMap.Of(place.PlanIn("cocody"));
-                Assert.That(plan.Places.Count(spot => spot.Use == PlaceUse.Post), Is.EqualTo(1), place.Id);
+                Assert.That(plan.Places.Count(spot => spot.Use == PlaceUse.Post), Is.EqualTo(place.IsHotel ? 0 : 1), place.Id);
                 Assert.That(plan.Places.Where(spot => plan.FindPath(plan.Spawn, spot.Entrance) == null).Select(spot => spot.Name), Is.Empty, place.Id);
                 foreach (Job job in Job.All.Where(job => Workplace.Of(job) == place))
                     Assert.That(plan.Places.Count(spot => spot.Task != null && spot.Task.IsFor(job)), Is.GreaterThanOrEqualTo(2), job.Id);

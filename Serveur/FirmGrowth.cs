@@ -134,6 +134,28 @@ namespace SimsBabi.Server
             DropAt(player, commune, street => wanted >= 0 ? wanted : FreePlotIn(street, commune), withWave == 1, "devant le terrain", null);
         }
 
+        // ---------------------------------------------------------------- Entrer dans un hôtel
+
+        static bool IsAtFirm(Player player, Firm firm) => player.Instance != null && firm.Streets.TryGetValue(player.Instance, out int door)
+            && StreetMap.Distance(PlaceOf(player.Walk), Plots.Of(StreetMap.Of(firm.Company.CommuneId))[door].Door) <= Protocol.CounterMeters;
+
+        /// <summary>L'intérieur suit le niveau : un petit hôtel, puis un palace. On ressort devant la même porte.</summary>
+        void EnterHotel(Player player, string id)
+        {
+            Firm firm = FindFirm(id);
+            string problem = firm == null || firm.Company.KindId != CompanyKind.HotelId || !SeesFirm(player.Account, firm) || !IsAtFirm(player, firm) ? "Va devant la porte de l'hôtel" : player.IsChased ? "La police te suit : rends-toi, ou sème-la"
+                : player.Car != null ? "Descends d'abord de voiture" : player.Shift != null ? "Finis d'abord ton service" : null;
+            if (problem != null)
+            {
+                player.Notify(problem + ".");
+                return;
+            }
+            MapPoint door = Plots.Of(StreetMap.Of(firm.Company.CommuneId))[firm.Streets[player.Instance]].Door;
+            GoTo(player, $"{Workplace.HotelAt(firm.Company.Level)}-{firm.Company.CommuneId}", null);
+            player.HotelDoor = door;
+            player.Notify($"Bienvenue chez {firm.Company.Name}. La sortie te ramène devant la porte.");
+        }
+
         /// <summary>La première parcelle que personne n'occupe dans cette rue, ou -1.</summary>
         static int FreePlotIn(Instance street, string commune)
         {

@@ -526,6 +526,9 @@ namespace SimsBabi.Core.Online
         RepaintCompany,
         /// <summary>Voyage rapide : devant son entreprise, puis devant un terrain (Text = « commune|parcelle », -1 pour le premier libre). Value = 1 avec La Vague.</summary>
         GoToCompany, VisitPlot,
+
+        /// <summary>Text : l'hôtel (CompanyId), depuis sa porte.</summary>
+        EnterHotel,
     }
 
     /// <summary>Un geste du corps. Les gestes tendres demandent l'accord de l'autre ; tous les autres sont libres.</summary>

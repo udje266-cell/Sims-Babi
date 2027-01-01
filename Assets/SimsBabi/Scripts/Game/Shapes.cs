@@ -207,6 +207,8 @@ namespace SimsBabi.Game
             }
         }
 
+        readonly System.Collections.Generic.Dictionary<(Material, Color), Material> tints = new System.Collections.Generic.Dictionary<(Material, Color), Material>();
+
         /// <summary>Teint tout un bâtiment, quelle que soit sa matière.</summary>
         public void TintAll(GameObject model, Color color)
         {
@@ -214,13 +216,12 @@ namespace SimsBabi.Game
             {
                 Material source = part.sharedMaterial;
                 if (source == null) continue;
-                string key = $"{source.GetInstanceID()} {color}";
-                if (!dyes.TryGetValue(key, out Material dyed))
+                if (!tints.TryGetValue((source, color), out Material dyed))
                 {
                     dyed = new Material(source);
                     if (dyed.HasProperty("baseColorFactor")) dyed.SetColor("baseColorFactor", color);
                     else dyed.color = color;
-                    dyes.Add(key, dyed);
+                    tints.Add((source, color), dyed);
                 }
                 part.sharedMaterial = dyed;
             }

@@ -121,6 +121,9 @@ namespace SimsBabi.Server
         /// <summary>Son service en cours.</summary>
         public DutyKind OnDuty;
 
+        /// <summary>La porte de l'hôtel où il est entré : c'est par là qu'il ressort.</summary>
+        public MapPoint? HotelDoor;
+
         /// <summary>À son poste, dans son lieu de travail (voir Workplaces.cs) ; la tâche demandée, et la fin de celle qu'il fait, ou 0.</summary>
         public bool HasPost, WearsUniform, IsAsked;
         public WorkTask Task;

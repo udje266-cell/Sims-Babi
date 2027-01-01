@@ -39,7 +39,7 @@ namespace SimsBabi.Server
             Workplace inside = InsideOf(player);
             string commune = inside.CommuneOf(player.District.Commune.Id);
             // Tous les lieux n'ont pas leur porte dans la rue : on ressort alors à l'arrivée de la commune.
-            GoTo(player, commune, StreetMap.Of(commune).Places.FirstOrDefault(place => place.Work == inside)?.Entrance);
+            GoTo(player, commune, inside.IsHotel ? player.HotelDoor : StreetMap.Of(commune).Places.FirstOrDefault(place => place.Work == inside)?.Entrance);
         }
 
         /// <summary>« Me voir » pendant ses heures : le joueur rejoint son personnage au travail, d'où qu'il soit, et prend son poste.</summary>

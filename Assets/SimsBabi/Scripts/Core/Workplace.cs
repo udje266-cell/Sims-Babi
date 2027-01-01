@@ -259,7 +259,12 @@ namespace SimsBabi.Core
     public sealed class Workplace
     {
         public const int TasksPerDay = 8, BonusPerTask = 20;
-        public const string Station = "commissariat";
+        public const string Station = "commissariat", Hotel = "hotel", Palace = "palace";
+
+        /// <summary>Dernier niveau d'un hôtel qui garde le petit intérieur.</summary>
+        public const int SmallHotelLevels = 4;
+        public static string HotelAt(int level) => level > SmallHotelLevels ? Palace : Hotel;
+        public bool IsHotel => Id == Hotel || Id == Palace;
 
         public string Id, Name, Icon;
 
@@ -288,6 +293,10 @@ namespace SimsBabi.Core
             new Workplace { Id = "caserne", Name = "Caserne", Icon = "eau", At = "à la caserne" },
             new Workplace { Id = "depot", Name = "Gare et dépôt", Icon = "voiture", At = "au dépôt" },
             new Workplace { Id = "pepiniere", Name = "Pépinière", Icon = "plante", At = "à la pépinière" },
+
+            // L'intérieur des hôtels des joueurs, jusqu'au niveau 4 puis au-dessus : on y entre par la porte de l'hôtel. Personne n'y a son poste.
+            new Workplace { Id = Hotel, Name = "Hôtel", Icon = "lit", At = "à l'hôtel" },
+            new Workplace { Id = Palace, Name = "Palace", Icon = "lit", At = "au palace" },
         };
 
         static readonly Dictionary<string, string> PlaceOfJob = new Dictionary<string, string>

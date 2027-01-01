@@ -18,7 +18,7 @@ namespace SimsBabi.Server
         /// <summary>Traite une demande sur les entreprises. Faux si l'action n'en est pas une.</summary>
         bool ApplyCompany(Player player, ClientAction action)
         {
-            if ((action.Kind < ActionKind.AskCompany || action.Kind > ActionKind.BuyFromCompany) && (action.Kind < ActionKind.FoundCompany || action.Kind > ActionKind.VisitPlot)) return false;
+            if ((action.Kind < ActionKind.AskCompany || action.Kind > ActionKind.BuyFromCompany) && (action.Kind < ActionKind.FoundCompany || action.Kind > ActionKind.EnterHotel)) return false;
             Account me = player.Account;
             switch (action.Kind)
             {
@@ -30,6 +30,7 @@ namespace SimsBabi.Server
                     return true;
                 case ActionKind.ServeOrder: ServeOrder(player, action.Text, action.Value); return true;
                 case ActionKind.GoToCompany: GoToCompany(player, action.Value == 1); return true;
+                case ActionKind.EnterHotel: EnterHotel(player, action.Text); return true;
                 case ActionKind.VisitPlot: VisitPlot(player, action.Text, action.Value); return true;
             }
             // Une somme d'avant une panne du disque passe d'abord ; rien de neuf tant qu'il refuse d'écrire.

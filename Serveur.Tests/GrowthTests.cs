@@ -201,6 +201,28 @@ namespace SimsBabi.Server.Tests
             Assert.That(aya.Player.Instance.Shops.Single(shop => shop.Value.Firm != null).Value.Firm.Id, Is.EqualTo(FirmSeen(aya).Id));
         }
 
+        [Test]
+        public void Hotel_IsEnteredByItsDoor_AndLeftTheSameWay()
+        {
+            Phone aya = Founder("Aya", false, "hotel", Garba, 20000000);
+            ToStreet(aya);
+            Company one = FirmWith(aya).Company;
+            foreach ((int level, string plan) in new[] { (1, "hotel-yopougon"), (5, "palace-yopougon") })
+            {
+                one.Level = level;
+                aya.Player.Walk = Walk.Standing(StreetMap.Of("yopougon").Spawn, new DateTimeOffset(now).ToUnixTimeMilliseconds());
+                StandAtFirm(aya);
+                MapPoint door = aya.Player.Walk.End;
+                Do(aya, ActionKind.EnterHotel, one.Id);
+                Assert.That(aya.Player.District.Commune.Id, Is.EqualTo(plan), LastNotice(aya));
+                StandAt(aya, place => place.Use == PlaceUse.LeaveWork);
+                Do(aya, ActionKind.LeaveWork);
+                Assert.That((aya.Player.District.Commune.Id, aya.Player.Walk.End), Is.EqualTo(("yopougon", door)), LastNotice(aya));
+            }
+            Do(aya, ActionKind.EnterHotel, "inconnu");
+            Assert.That(Told(aya), Does.Contain("devant la porte"));
+        }
+
         // ---------------------------------------------------------------- Les bâtiments
 
         static string PictureOf(Premises premises) => string.Join(";", premises.Pieces.Select(piece => $"{piece.Kind}{piece.Color:x}{piece.A.X:0.00}{piece.A.Y:0.00}{piece.A.Z:0.00}{piece.B.X:0.00}{piece.B.Y:0.00}{piece.Radius:0.00}"));

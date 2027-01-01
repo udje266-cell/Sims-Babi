@@ -79,6 +79,11 @@ namespace SimsBabi.Game
             Ui.Label(panel, new Rect(left, 62f, wide, 38f), kind == null ? "" : $"{kind.At(shop.Level).Name}, niveau {shop.Level}", Ui.Small, Ui.Muted);
             float y = Header;
             if (kind != null && IsMember) DrawService(kind, ref y);
+            if (kind != null && kind.Id == CompanyKind.HotelId)
+            {
+                Ui.Button(panel, new Rect(Pad, y, Inside, Ui.Touch), "Entrer dans l'hôtel", Ui.Card, () => client.Do(ActionKind.EnterHotel, shop.CompanyId), Ui.Small, "porte");
+                y += Ui.Touch + Gap;
+            }
             if (kind != null) DrawCard(kind, ref y);
             panel.sizeDelta = new Vector2(Width, y + 8f);
         }

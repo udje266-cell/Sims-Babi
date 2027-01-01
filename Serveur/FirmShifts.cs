@@ -234,8 +234,7 @@ namespace SimsBabi.Server
             Player seller = firm == null || player.Instance == null || !SeesFirm(me, firm) ? null
                 : firm.OnShift.Find(one => one != player && one.Instance == player.Instance && CanSee(player, one) && StreetMap.Distance(PlaceOf(player.Walk), PlaceOf(one.Walk)) <= Protocol.HandMeters);
             // Ses PNJ tiennent la maison quand aucun joueur ne sert : il suffit d'être devant la porte.
-            bool isHelped = seller == null && firm != null && firm.Company.HelperCount > 0 && SeesFirm(me, firm) && player.Instance != null && firm.Streets.TryGetValue(player.Instance, out int door)
-                && StreetMap.Distance(PlaceOf(player.Walk), Plots.Of(StreetMap.Of(firm.Company.CommuneId))[door].Door) <= Protocol.CounterMeters;
+            bool isHelped = seller == null && firm != null && firm.Company.HelperCount > 0 && SeesFirm(me, firm) && IsAtFirm(player, firm);
             if (seller == null && !isHelped) return "Personne ne sert ici pour le moment";
             Company shop = firm.Company;
             if (rank < 0 || rank >= shop.Kind.Items.Length) return "Cet article n'existe pas";
