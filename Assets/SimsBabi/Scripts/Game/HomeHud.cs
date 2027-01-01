@@ -649,7 +649,7 @@ namespace SimsBabi.Game
             garden.Tick();
             Show(unread, client.Unread > 0);
 
-            Show(parcelPill, isFree && world.Orders.WhyCannotHandle() == null && !PhoneScreen.IsOut && !Social.IsOpen);
+            Show(parcelPill, isFree && !dream.IsOpen && !character.IsOpen && !neighbour.IsOpen && !household.IsOpen && world.Orders.WhyCannotHandle() == null && !PhoneScreen.IsOut && !Social.IsOpen);
             if (parcelPill.activeSelf) parcelText.text = IsHandling ? "Il s'en occupe…" : world.Orders.IsInHands ? "Ranger le colis" : "Ramasser le colis";
 
             int company = world.VisitorCount;

@@ -167,9 +167,8 @@ static class Ecrans
             Call(phone, "Back");
             Tap("Cuisine");
             Shot("uriex_7_cuisine");
-            Tap("Ajouter");
-            Tap("+");
-            Tap("+");
+            for (int i = 0; i < 4; i++) Call(phone, "SetCart", OnlineItem.Find("gigname"), i + 1);
+            Call(phone, "SetCart", OnlineItem.Find("gananas"), 2);
             Shot("uriex_7b_quantite");
             Call(phone, "Back");
             Set(phone, "searched", "lampe");
@@ -195,6 +194,7 @@ static class Ecrans
             Call(phone, "Go", Delegate.CreateDelegate(typeof(Action), phone, typeof(PhoneScreen).GetMethod("ShowParcels", Any)));
             Shot("colis_1_suivi");
             phone.Close();
+            Get<DreamPanel>(home, "dream").Close();
             Shot("colis_1b_maison");
             while (world.Orders.Door.Count > 0) Call(world.Orders, "PutAway", false);
             home.OpenBoxes();
@@ -250,7 +250,7 @@ static class Ecrans
             Shot("compte_1_menu");
             menu.Dispose();
             var account = new AccountScreen(layer, "ws://localhost:1", "", false, _ => { });
-            Call(account, "AskCode");
+            Call(account, "AskCode", "");
             Shot("compte_2_google");
             UnityEngine.Object.Destroy(layer.gameObject);
         });
