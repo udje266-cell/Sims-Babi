@@ -16,8 +16,14 @@ jobs:
     steps:
       - run: curl -fsSL https://unity.com/install.sh | bash
       - run: |
-          export PATH="$HOME/.local/bin:$PATH"
-          unity --version
-          for c in "install" "license" "license activate" "license return" "auth login" "build"; do echo "=== $c"; unity $c --help || true; done
-          echo "=== modules"; unity modules list 6000.3.31f1 || true
-          df -h /
+          export PATH="$HOME/.local/bin:$PATH" UNITY_NON_INTERACTIVE=1 UNITY_NO_BANNER=1
+          unity config --help | tail -30 || true
+          df -h / | tail -1
+          echo "=== à blanc"; unity install 6000.3.31f1 -c 52445af23368 -m android --cm --dry-run || true
+          echo "=== éditeur seul"; time unity install 6000.3.31f1 -c 52445af23368 --no-cm | tail -20
+          unity editors -i; unity install-path
+          df -h / | tail -1
+          E=$(find / -type f -name Unity -path '*Editor*' 2>/dev/null | head -1); echo "$E"
+          C=$(find "$(dirname "$E")" -name 'Unity.Licensing.Client' -type f | head -1); echo "$C"
+          "$C" --help || true
+          "$C" --version || true
