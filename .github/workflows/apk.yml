@@ -1,4 +1,4 @@
-# Fabrique l'APK d'essai sans la session qui a Unity, avec les outils officiels de Unity.
+# Fabrique l'APK d'essai et la version iPhone (PWA) sans la session qui a Unity, avec les outils officiels de Unity.
 # Identifiant et mot de passe du compte Unity : deux secrets du dépôt, tapés par le créateur, lus par une seule étape.
 name: APK
 on:
@@ -16,9 +16,18 @@ env:
   UNITY_NON_INTERACTIVE: "1"
   UNITY_NO_BANNER: "1"
 jobs:
-  apk:
+  jeu:
+    name: ${{ matrix.nom }}
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      # L'une après l'autre : la licence gratuite ne sert que sur peu de machines à la fois.
+      max-parallel: 1
+      matrix:
+        include:
+          - { nom: APK, module: android, cible: Android }
+          - { nom: Version iPhone, module: webgl, cible: WebGL }
     steps:
       # Ni l'ancienne APK ni la page web (Git LFS) ne servent à en fabriquer une neuve.
       - uses: actions/checkout@v4
@@ -33,19 +42,20 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: Library
-          key: library-${{ env.EDITEUR }}-${{ github.sha }}
-          restore-keys: library-${{ env.EDITEUR }}-
+          key: library-${{ env.EDITEUR }}-${{ matrix.cible }}-${{ github.sha }}
+          restore-keys: library-${{ env.EDITEUR }}-${{ matrix.cible }}-
       # Toujours la même clé d'essai, sinon chaque APK obligerait à désinstaller la précédente.
       - uses: actions/cache@v4
+        if: matrix.module == 'android'
         with:
           path: ~/.android/debug.keystore
           key: cle-essai-1
-      - name: Unity et Android
+      - name: Unity
         run: |
           curl -fsSL https://unity.com/install.sh | bash
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.local/bin:$PATH"
-          unity install "$EDITEUR" -c "$REVISION" -m android --cm --accept-eula | tail -20
+          unity install "$EDITEUR" -c "$REVISION" -m ${{ matrix.module }} --cm --accept-eula | tail -20
           U=$(find "$HOME" /opt -type f -name Unity -path "*$EDITEUR*/Editor/Unity" 2>/dev/null | head -1)
           [ -n "$U" ] && echo "UNITY=$U" >> "$GITHUB_ENV"
           echo "LICENCE=$(find "$(dirname "$U")" -type f -name Unity.Licensing.Client | head -1)" >> "$GITHUB_ENV"
@@ -60,14 +70,43 @@ jobs:
           # Deux façons prévues par le client de licence : la seconde vaut pour les comptes sans abonnement.
           "$LICENCE" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" || "$LICENCE" --activate-ulf --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD"
           "$LICENCE" --showEntitlements | grep -ciE "entitlement" || true
-      - name: APK
+      - name: Fabriquer l'APK
+        if: matrix.module == 'android'
         run: |
           mkdir -p sortie
-          "$UNITY" -batchmode -nographics -quit -projectPath . -buildTarget Android -executeMethod SimsBabi.EditorTools.AndroidBuild.Run -apk sortie/BabiSims.apk -logFile - > unity.txt 2>&1 || { grep -nE "error CS|Error|Exception|Licens|failed" unity.txt | tail -40; exit 1; }
-          ls -l sortie
+          "$UNITY" -batchmode -nographics -quit -projectPath . -buildTarget Android -executeMethod SimsBabi.EditorTools.AndroidBuild.Run -apk sortie/BabiSims.apk -logFile - > unity.txt 2>&1 || { grep -nE "error CS|rror|Exception|icens|ailed" unity.txt | tail -60; exit 1; }
           "$(find "$(dirname "$UNITY")" -name apksigner -type f | sort | tail -1)" verify --print-certs sortie/BabiSims.apk
+      - name: Fabriquer la page
+        if: matrix.module == 'webgl'
+        run: |
+          mkdir -p sortie
+          "$UNITY" -batchmode -nographics -quit -projectPath . -buildTarget WebGL -executeMethod SimsBabi.EditorTools.WebBuild.Run -page "$PWD/page" -logFile - > unity.txt 2>&1 || { grep -nE "error CS|rror|Exception|icens|ailed" unity.txt | tail -60; exit 1; }
+          [ -f page/index.html ] && ls page
+          tar -cf sortie/page.tar -C page .
       - name: Rendre la licence
         if: always() && env.LICENCE != ''
         run: '"$LICENCE" --return-ulf || true'
+      - run: ls -l sortie
       - uses: actions/upload-artifact@v4
-        with: { name: BabiSims, path: sortie/BabiSims.apk, compression-level: 0, retention-days: 7 }
+        with: { name: "${{ matrix.module }}", path: sortie, compression-level: 0, retention-days: 3 }
+  # Range les deux fichiers sur cette branche seulement : la mise en ligne reste un geste à part.
+  ranger:
+    name: Ranger
+    needs: jeu
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { lfs: false }
+      - uses: actions/download-artifact@v4
+        with: { path: Telechargement, merge-multiple: true }
+      - run: |
+          echo "$(sha256sum Telechargement/page.tar | cut -d' ' -f1)  /page.tar" > Telechargement/page.sha256
+          git lfs install --local
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Telechargement
+          git commit -m "APK et version iPhone fabriquées par GitHub"
+          git push
