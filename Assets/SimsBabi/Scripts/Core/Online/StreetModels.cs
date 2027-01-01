@@ -329,6 +329,12 @@ namespace SimsBabi.Core.Online
             Solid("dumbbells", 0.9f, 0.7f, 0.8f);
             Solid("home_gym", 2.1f, 1f, 2.2f);
             Solid("metal_bed", 1.8f, 2f, 1.2f);
+            // Chambres et salons d'hôtel (HotelPlans).
+            foreach (string bed in new[] { "platform_bed", "tufted_bed" }) Solid(bed, 2f, 2f, 1.2f);
+            foreach (string bed in new[] { "king_bed", "canopy_bed", "carved_bed" }) Solid(bed, 3f, 2f, 1.4f);
+            foreach (string sofa in new[] { "scandi_sofa", "palette_sofa" }) Solid(sofa, 1.8f, 0.8f, 0.8f);
+            Solid("egg_chair", 0.9f, 0.9f, 1.9f);
+            Solid("rattan_chair", 0.9f, 0.8f, 1.3f);
             Solid("plan_rues", 2.4f, 0.2f, 2.2f);
             Solid("moto_livraison", 0.7f, 1.9f, 1.4f);
             Solid("camion_benne", 2.4f, 6.8f, 2.9f);

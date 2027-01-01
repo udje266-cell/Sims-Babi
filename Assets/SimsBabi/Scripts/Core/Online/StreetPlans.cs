@@ -520,7 +520,7 @@ namespace SimsBabi.Core.Online
         {
             readonly string communeId;
             readonly int width, depth;
-            readonly MapPoint spawn;
+            MapPoint spawn;
             readonly Ground ground;
             readonly List<StreetZone> zones = new List<StreetZone>();
             readonly List<StreetProp> props = new List<StreetProp>();
@@ -757,6 +757,27 @@ namespace SimsBabi.Core.Online
             {
                 for (int i = 0; i < count; i++) Put(model, x + i * stepX, y + i * stepY, yaw);
                 return this;
+            }
+
+            /// <summary>Remplace des modèles par d'autres, à la même place.</summary>
+            public void Swap(Dictionary<string, string> models)
+            {
+                foreach (StreetProp prop in props)
+                    if (models.TryGetValue(prop.Model, out string other)) prop.Model = other;
+            }
+
+            public void SwapFloors(Ground one, Ground other)
+            {
+                foreach (StreetZone zone in zones) zone.Ground = zone.Ground == one ? other : zone.Ground == other ? one : zone.Ground;
+            }
+
+            /// <summary>La gauche à droite. Seulement pour un intérieur sans tâche ni ascenseur à prendre.</summary>
+            public void Mirror()
+            {
+                foreach (StreetProp prop in props) (prop.X, prop.Yaw) = (width - prop.X, -prop.Yaw);
+                foreach (StreetZone zone in zones) (zone.MinX, zone.MaxX) = (width - zone.MaxX, width - zone.MinX);
+                foreach (StreetPlace place in places) place.Entrance = new MapPoint(width - place.Entrance.X, place.Entrance.Y);
+                spawn = new MapPoint(width - spawn.X, spawn.Y);
             }
 
             public StreetMap Build()

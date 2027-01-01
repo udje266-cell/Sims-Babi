@@ -335,7 +335,7 @@ namespace SimsBabi.Core.Online
         public static bool IsSunken(Ground ground) => IsWet(ground) || ground == Ground.Trench || ground == Ground.Atrium;
 
         /// <summary>Le plan d'une commune, d'un quartier ou d'une cité.</summary>
-        public static StreetMap Of(string communeId) => Area.IsArea(communeId) ? AreaPlans.Of(communeId) : StoreInteriors.IsStore(communeId) ? StoreInteriors.Of(communeId) : StreetPlans.Of(Workplace.Inside(communeId)?.Id ?? communeId);
+        public static StreetMap Of(string communeId) => Area.IsArea(communeId) ? AreaPlans.Of(communeId) : StoreInteriors.IsStore(communeId) ? StoreInteriors.Of(communeId) : Workplace.Inside(communeId) is { IsHotel: true } hotel ? HotelPlans.Of(hotel.Id, hotel.OwnerOf(communeId)) : StreetPlans.Of(Workplace.Inside(communeId)?.Id ?? communeId);
 
         void Block(StreetProp prop)
         {

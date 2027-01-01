@@ -152,7 +152,7 @@ namespace SimsBabi.Server
                 return;
             }
             MapPoint door = Plots.Of(StreetMap.Of(firm.Company.CommuneId))[firm.Streets[player.Instance]].Door;
-            GoTo(player, $"{Workplace.HotelAt(firm.Company.Level)}-{firm.Company.CommuneId}", null);
+            GoTo(player, Workplace.HotelPlan(firm.Company.Level, firm.Company.CommuneId, firm.Id), null);
             player.HotelDoor = door;
             player.Notify($"Bienvenue chez {firm.Company.Name}. La sortie te ramène devant la porte.");
         }

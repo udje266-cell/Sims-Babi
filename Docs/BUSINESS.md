@@ -25,7 +25,7 @@ Un PNJ vend chaque jour de jeu, même quand le patron n'est pas là, tant qu'il 
 Gratuit dans sa commune, sinon le prix du voyage rapide (deux fois un VTC). On arrive devant la porte.
 
 ## Les hôtels et leurs plans
-On entre dans un hôtel par sa porte : un petit intérieur jusqu'au niveau 4, un palace ensuite (`WorkPlans.SmallHotel` et `Palace`). Tous les hôtels d'une commune au même rang partagent pour l'instant le même intérieur.
+On entre dans un hôtel par sa porte : un petit intérieur jusqu'au niveau 4, un palace ensuite (`HotelPlans.cs`). Chaque hôtel a le sien : ses murs, lits, canapés, sols et son sens viennent de l'identifiant de l'entreprise, et l'on n'y croise que ses visiteurs.
 
 Source des plans, du domaine public aux États-Unis :
 - George Mason Hotel, Alexandria, étage courant, W. L. Stoddart, « The Hotel Monthly », 1926 : https://commons.wikimedia.org/wiki/File:George_Mason_Hotel_typical_floor_plan.png

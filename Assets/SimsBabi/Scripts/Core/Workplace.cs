@@ -342,7 +342,21 @@ namespace SimsBabi.Core
         }
 
         /// <summary>La commune autour de cet intérieur.</summary>
-        public string CommuneOf(string planId) => planId.Substring(Id.Length + 1);
+        public string CommuneOf(string planId)
+        {
+            int end = planId.IndexOf(OwnerMark);
+            return end < 0 ? planId.Substring(Id.Length + 1) : planId.Substring(Id.Length + 1, end - Id.Length - 1);
+        }
+
+        /// <summary>L'entreprise à qui est cet hôtel, ou vide : chaque hôtel a son intérieur à lui.</summary>
+        public string OwnerOf(string planId)
+        {
+            int end = planId.IndexOf(OwnerMark);
+            return end < 0 ? "" : planId.Substring(end + 1);
+        }
+
+        const char OwnerMark = '~';
+        public static string HotelPlan(int level, string communeId, string companyId) => HotelAt(level) + "-" + communeId + OwnerMark + companyId;
 
         /// <summary>La tenue de ce métier, ou None.</summary>
         public static Uniform UniformOf(Job job)

@@ -103,7 +103,7 @@ namespace SimsBabi.Core.Online
         }
 
         /// <summary>Calcul maison : GetHashCode change d'un appareil à l'autre.</summary>
-        static uint SeedOf(string text)
+        internal static uint SeedOf(string text)
         {
             uint seed = 2166136261;
             foreach (char letter in text) seed = (seed ^ letter) * 16777619;

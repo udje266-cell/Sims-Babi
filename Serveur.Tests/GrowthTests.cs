@@ -221,7 +221,7 @@ namespace SimsBabi.Server.Tests
             Phone aya = Founder("Aya", false, "hotel", Garba, 20000000);
             ToStreet(aya);
             Company one = FirmWith(aya).Company;
-            foreach ((int level, string plan) in new[] { (1, "hotel-yopougon"), (5, "palace-yopougon") })
+            foreach ((int level, string plan) in new[] { (1, "hotel-yopougon~" + one.Id), (5, "palace-yopougon~" + one.Id) })
             {
                 one.Level = level;
                 aya.Player.Walk = Walk.Standing(StreetMap.Of("yopougon").Spawn, new DateTimeOffset(now).ToUnixTimeMilliseconds());
@@ -235,6 +235,27 @@ namespace SimsBabi.Server.Tests
             }
             Do(aya, ActionKind.EnterHotel, "inconnu");
             Assert.That(Told(aya), Does.Contain("devant la porte"));
+        }
+
+        [Test]
+        public void Hotel_EveryInterior_IsReachable_AndTwoOwnersSeeTwoOfThem()
+        {
+            foreach (string place in new[] { Workplace.Hotel, Workplace.Palace })
+            {
+                var seen = new HashSet<string>();
+                for (int i = 0; i < 150; i++)
+                {
+                    StreetMap plan = StreetMap.Of($"{place}-cocody~patron{i}");
+                    StreetPlace exit = plan.Places.Single(spot => spot.Use == PlaceUse.LeaveWork);
+                    Assert.That(plan.FindPath(plan.Spawn, exit.Entrance), Is.Not.Null, $"{place} {i}");
+                    // Devant le lit de chaque chambre.
+                    foreach (StreetProp bed in plan.Props.Where(prop => prop.Model.EndsWith("bed"))) Assert.That(plan.FindPath(plan.Spawn, new MapPoint(bed.X, bed.Y - 2f)), Is.Not.Null, $"{place} {i} {bed.Model} {bed.X}");
+                    seen.Add(string.Join(";", plan.Props.Select(prop => $"{prop.Model} {prop.X}")) + plan.Zones[0].Ground);
+                }
+                Assert.That(seen.Count, Is.GreaterThan(130), place);
+            }
+            Workplace hotel = Workplace.Inside("palace-port_bouet~abc");
+            Assert.That((hotel.Id, hotel.CommuneOf("palace-port_bouet~abc"), hotel.OwnerOf("palace-port_bouet~abc"), hotel.CommuneOf("palace-abobo"), hotel.OwnerOf("palace-abobo")), Is.EqualTo(("palace", "port_bouet", "abc", "abobo", "")));
         }
 
         // ---------------------------------------------------------------- Les bâtiments

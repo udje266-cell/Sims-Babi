@@ -11,7 +11,7 @@ namespace SimsBabi.Core.Online
     {
         public static StreetMap[] All() => new[]
         {
-            School(), Offices(), Restaurant(), Workshop(), Salon(), Supermarket(), Market(), Site(), Harbour(), Studio(), FireStation(), Depot(), Nursery(), SmallHotel(), Palace()
+            School(), Offices(), Restaurant(), Workshop(), Salon(), Supermarket(), Market(), Site(), Harbour(), Studio(), FireStation(), Depot(), Nursery()
         };
 
         /// <summary>L'école : la classe à gauche, le coin des petits au milieu, le bureau et la cantine à droite, la cour devant.</summary>
@@ -135,35 +135,6 @@ namespace SimsBabi.Core.Online
             .Task("gare_appel", 11.6f, 12.2f, 0, -1).Task("gare_encaisser", 9.5f, 16.5f, 1, 0).Task("gare_bagages", 13.7f, 16.5f, 1, 0).Task("gare_depart", 15.8f, 12.2f, 0, 1).Task("gare_file", 11.5f, 20, 0, 1).Task("gare_tableau", 21.4f, 24.9f, 0, 1)
             .Task("livre_colis", 27, 24.1f, 0, 1).Task("livre_adresse", 33, 24.9f, 0, 1).Task("livre_moto", 27.6f, 18.5f, 0, 1).Task("livre_client", 31.6f, 16.4f, 0, 1).Task("ecole_code", 39, 24.4f, 0, 1).Task("ecole_voiture", 35.8f, 15.5f, 1, 0).Task("ecole_creneau", 37.5f, 9.5f, 1, 0)
             .Task("dechets_bacs", 15.2f, 7.5f, 0, -1).Task("dechets_tri", 20.5f, 7, 0, -1).Task("dechets_balai", 20, 9.2f, 0, 1).Task("dechets_camion", 7.6f, 10.2f, 0, -1).Build();
-
-        /// <summary>
-        /// Un petit hôtel : l'accueil et le salon devant, l'ascenseur à l'angle du couloir, quatre chambres et leurs salles d'eau au fond.
-        /// D'après l'étage courant du George Mason Hotel, W. L. Stoddart, 1926, domaine public (Docs/BUSINESS.md) : un couloir, des chambres en rang, l'ascenseur au coin.
-        /// </summary>
-        static StreetMap SmallHotel() => Room("hotel", 34, 24, Wood, "interieur").Zone(Tiles, 3, 3, 31, 11)
-            .Put("mur_interieur", 10, 19, 90).Put("mur_interieur", 10, 15, 90).Put("mur_interieur", 17, 19, 90).Put("mur_interieur", 17, 15, 90).Put("mur_interieur", 24, 19, 90).Put("mur_interieur", 24, 15, 90)
-            .Put("mur_interieur", 5, 13, 0).Put("mur_interieur", 12, 13, 0).Put("mur_interieur", 19, 13, 0).Put("mur_interieur", 26, 13, 0)
-            .Put("metal_bed", 5, 19.4f, 0).Put("metal_bed", 12, 19.4f, 0).Put("metal_bed", 19, 19.4f, 0).Put("metal_bed", 26, 19.4f, 0)
-            .Put("basin_unit", 8.9f, 20.1f, 0).Put("shower", 8.9f, 18.6f, 90).Put("basin_unit", 15.9f, 20.1f, 0).Put("shower", 15.9f, 18.6f, 90).Put("basin_unit", 22.9f, 20.1f, 0).Put("shower", 22.9f, 18.6f, 90).Put("basin_unit", 29.9f, 20.1f, 0).Put("shower", 29.9f, 18.6f, 90)
-            .Put("sideboard", 4.4f, 14.1f, 180).Put("sideboard", 11.4f, 14.1f, 180).Put("sideboard", 18.4f, 14.1f, 180).Put("sideboard", 25.4f, 14.1f, 180).Put("assise", 12.9f, 16.6f, 180)
-            .Put("guichet", 10.4f, 8.4f, 0).Put("vendeuse", 10.4f, 9.6f, 180).Put("ascenseur", 29, 9, 90)
-            .Put("sofa_three", 23, 9, 0).Put("coffee_table", 23, 7.2f, 0).Put("wing_chair", 20.6f, 7.2f, -90).Put("tv_40", 26, 9.3f, 0).Put("tablee", 6.2f, 5.6f, 0).Put("bac_plante", 4.4f, 9.8f, 0).Put("bac_plante", 13.6f, 4.4f, 0).Put("bac_plante", 20.4f, 4.4f, 0).Put("passant", 15.4f, 7.4f, 20).Build();
-
-        /// <summary>
-        /// Un palace : la fontaine et l'accueil au milieu, la piscine couverte à gauche, le restaurant à droite, quatre suites au fond.
-        /// Le couloir en L et l'ascenseur à l'angle suivent le même plan du domaine public que le petit hôtel.
-        /// </summary>
-        static StreetMap Palace() => Room("palace", 46, 32, Tiles, "tribunal").Zone(Wood, 3, 20, 43, 29).Zone(Wood, 33, 3, 43, 17).Zone(Pool, 5, 6, 10, 15)
-            .Put("mur_tribunal", 13, 27, 90).Put("mur_tribunal", 13, 23, 90).Put("mur_tribunal", 23, 27, 90).Put("mur_tribunal", 23, 23, 90).Put("mur_tribunal", 33, 27, 90).Put("mur_tribunal", 33, 23, 90)
-            .Put("mur_tribunal", 5, 20, 0).Put("mur_tribunal", 9, 20, 0).Put("mur_tribunal", 18, 20, 0).Put("mur_tribunal", 28, 20, 0).Put("mur_tribunal", 37, 20, 0).Put("mur_tribunal", 41, 20, 0)
-            .Put("bigbed", 6, 27, 0).Put("bigbed", 16, 27, 0).Put("bigbed", 26, 27, 0).Put("bigbed", 36, 27, 0).Put("sofa_three", 8.2f, 22, 180).Put("sofa_three", 18.2f, 22, 180).Put("sofa_three", 28.2f, 22, 180).Put("sofa_three", 38.2f, 22, 180)
-            .Put("basin_unit", 11.8f, 27.9f, 0).Put("shower", 11.8f, 26.3f, 90).Put("basin_unit", 21.8f, 27.9f, 0).Put("shower", 21.8f, 26.3f, 90).Put("basin_unit", 31.8f, 27.9f, 0).Put("shower", 31.8f, 26.3f, 90).Put("basin_unit", 41.8f, 27.9f, 0).Put("shower", 41.8f, 26.3f, 90)
-            .Put("fauteuil_luxe", 9, 25.4f, 0).Put("fauteuil_luxe", 19, 25.4f, 0).Put("fauteuil_luxe", 29, 25.4f, 0).Put("fauteuil_luxe", 39, 25.4f, 0)
-            .Put("fontaine_galerie", 23, 9.6f, 0).Put("accueil_hopital", 20, 15.4f, 0).Put("accueil_hopital", 26, 15.4f, 0).Put("vendeuse", 20, 16.6f, 180).Put("vendeur", 26, 16.6f, 180).Put("ascenseur", 15, 16, 0).Put("ascenseur", 31.4f, 16, 0)
-            .Put("sofa_three", 16.6f, 5, 180).Put("fauteuil_luxe", 14.2f, 6.6f, -90).Put("coffee_table", 16.6f, 7, 0).Put("sofa_three", 29.4f, 5, 180).Put("coffee_table", 29.4f, 7, 0)
-            .Put("garden_bench", 11.4f, 8, 90).Put("garden_bench", 11.4f, 12, 90).Put("palmier_galerie", 5, 17, 0).Put("palmier_galerie", 10.6f, 4.8f, 0)
-            .Put("tablee", 36.4f, 6.4f, 0).Put("tablee", 40.4f, 6.4f, 0).Put("tablee", 36.4f, 10.4f, 0).Put("tablee", 40.4f, 10.4f, 0).Put("comptoir", 38.6f, 15, 0).Put("bac_plante", 34, 13.6f, 0).Put("bac_plante", 18.6f, 11.4f, 0).Put("bac_plante", 27.4f, 11.4f, 0)
-            .Seated(36.4f, 10.4f).Seated(40.4f, 6.4f).Put("passante", 24.6f, 13.2f, 20).Build();
 
         /// <summary>La pépinière : les planches de légumes à gauche, les tomates et la haie, le compost, et l'étal à l'entrée.</summary>
         static StreetMap Nursery() => Room("pepiniere", 30, 22, Grass, "tole")
