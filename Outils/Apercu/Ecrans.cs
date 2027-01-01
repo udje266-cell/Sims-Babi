@@ -13,6 +13,7 @@ using UnityEngine.UI;
 
 static class Ecrans
 {
+    const string Traits = "sociable drole melomane";
     const BindingFlags Any = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
 
     static void Set(object target, string name, object value)
@@ -43,8 +44,10 @@ static class Ecrans
         Set(client, "PlayerId", "moi");
         var world = new World(Abidjan.City, "Aya", 4, 15 * 60 + 20);
         Set(client, "World", world);
-        world.MoveTo(Abidjan.City.Find("yopougon"), HousingType.TwoRooms);
         world.Earn(600000);
+        Console.WriteLine("logement : " + world.MoveTo(Abidjan.City.Find("yopougon"), HousingType.TwoRooms));
+        world.Earn(400000);
+        Console.WriteLine("traits : " + world.ChooseTraits(Ecrans.Traits));
         world.Phone.BuyHandset(Handset.Find("occasion"));
         world.Phone.BuySim(Operator.Find("mandarine"));
         world.Wave.Deposit(200000);

@@ -116,10 +116,11 @@ namespace SimsBabi.Game
             StartSheet("planque");
             string here = client.IsInStreet ? Area.ParentId(client.StreetCommuneId) : "", home = world.Commune?.Id ?? "";
             var communes = new List<Commune>(world.City.Communes);
+            string from = here.Length > 0 ? here : home.Length > 0 ? home : communes[0].Id;
             int Rank(Commune one) => one.Id == here ? 0 : one.Id == home ? 1 : 2;
             communes.Sort((a, b) => Rank(a) != Rank(b) ? Rank(a).CompareTo(Rank(b)) : string.Compare(a.Name, b.Name, StringComparison.Ordinal));
             foreach (Commune commune in communes)
-                SheetLink(commune.Name, commune.Id == here ? "Tu es ici" : commune.Id == home ? "Chez toi" : commune.Description, () =>
+                SheetLink(commune.Name, commune.Id == here ? "Tu es ici" : commune.Id == home ? "Chez toi" : $"Pour t'y déposer : {Ui.Money(Gang.HideoutFare(from, commune.Id, world.Clock.HourOfDay))}", () =>
                 {
                     hideoutCommune = commune.Id;
                     Go(ShowRent);

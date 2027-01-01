@@ -14,7 +14,7 @@ namespace SimsBabi.Game
     public sealed partial class PhoneScreen
     {
         static readonly Color StoreColor = new Color(0.02f, 0.47f, 0.52f);
-        const float ProductHeight = 226f;
+        const float ProductHeight = 252f;
 
         readonly OnlineBasket cart = new OnlineBasket();
         OnlineSection section;
@@ -84,7 +84,7 @@ namespace SimsBabi.Game
                     Go(ShowSection);
                 });
                 Ui.Picture(card.transform, new Rect((side - 110f) / 2f, 6f, 110f, 92f), one.Picture == "h_haut_8" && client.Look.Sex % 2 == 0 ? "f_haut_4" : one.Picture);
-                Ui.Fit(Ui.Label(card.transform, new Rect(8f, 98f, side - 16f, 38f), one.Name, Ui.Body, null, TextAnchor.MiddleCenter));
+                Ui.Fit(Ui.Label(card.transform, new Rect(8f, 98f, side - 16f, 38f), one.Name, 26, null, TextAnchor.MiddleCenter));
                 Ui.Label(card.transform, new Rect(8f, 134f, side - 16f, 34f), $"{count} articles", Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
                 index++;
             }
@@ -97,7 +97,7 @@ namespace SimsBabi.Game
         {
             StoreHead(section.Name);
             List<KeyValuePair<string, List<OnlineItem>>> groups = OnlineStore.In(section, client.Look.Sex);
-            const float tab = 190f, tall = 72f;
+            const float tab = 214f, tall = 72f;
             RectTransform chips = Ui.Scroll(page, new Rect(Pad, TitleHeight, Column, tall), new Vector2((groups.Count + 1) * tab, tall), true);
             int current = groups.FindIndex(group => group.Key == storeGroup) + 1;
             chips.anchoredPosition = new Vector2(-Mathf.Clamp((current - 0.5f) * tab, 0f, Mathf.Max(0f, (groups.Count + 1) * tab - Column)), 0f);
@@ -140,9 +140,10 @@ namespace SimsBabi.Game
                     Go(ShowProduct);
                 });
                 Photo(card.transform, new Rect((side - 140f) / 2f, 8f, 140f, 120f), item);
-                Shorten(Ui.Label(card.transform, new Rect(10f, 132f, side - 20f, 40f), item.Name, Ui.Small));
-                Ui.Label(card.transform, new Rect(10f, 174f, side - 60f, 42f), Ui.Money(item.Price), Ui.Small, Ui.Gain);
-                if (IsInCart(item)) Ui.Icon(card.transform, new Rect(side - 46f, 180f, 32f, 32f), "ok", Ui.Gain);
+                // Sur deux lignes : coupés, « Lampe en papier » et « Lampe en pagne » se confondraient.
+                Ui.Fit(Ui.Label(card.transform, new Rect(10f, 130f, side - 20f, 66f), item.Name, Ui.Small, null, TextAnchor.UpperLeft));
+                Ui.Label(card.transform, new Rect(10f, 202f, side - 60f, 42f), Ui.Money(item.Price), Ui.Small, Ui.Gain);
+                if (IsInCart(item)) Ui.Icon(card.transform, new Rect(side - 46f, 208f, 32f, 32f), "ok", Ui.Gain);
             }
             at += (items.Count + 1) / 2 * (ProductHeight + 10f);
             EndSheet();
@@ -168,7 +169,7 @@ namespace SimsBabi.Game
             }
             else
             {
-                if (furniture.Need.HasValue && furniture.GainPerHour > 0f && !string.IsNullOrEmpty(furniture.ActionLabel)) SheetLine("Sert à", furniture.ActionLabel);
+                if (furniture.Need.HasValue && furniture.GainPerHour > 0f && !string.IsNullOrEmpty(furniture.ActionLabel)) SheetLine("Action", furniture.ActionLabel);
                 SheetLine("Taille", $"{furniture.Width} m sur {furniture.Depth} m");
                 if (furniture.NeedsPower) SheetLine("Courant", "nécessaire");
                 if (furniture.Shades.Count > 1)
