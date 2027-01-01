@@ -96,7 +96,7 @@ namespace SimsBabi.Core.Online
             .Task("chantier_fuite", 30.4f, 22.9f, 0, 1).Task("chantier_essai", 28, 19.9f, 0, 1).Task("chantier_beton", 35, 11.5f, 0, 1).Task("chantier_grue", 36.5f, 20, 0, 1).Build();
 
         /// <summary>Le port : le cargo à quai, les conteneurs, l'entrepôt, la douane, et le ponton des pêcheurs.</summary>
-        static StreetMap Harbour() => new Plan("quai", 60, 40, 30, 7, Paving)
+        static StreetMap Harbour() => new StreetPlans.Plan("quai", 60, 40, 30, 7, Paving)
             .Zone(Water, 0, 26, 60, 40).Zone(Wood, 5, 26, 8, 35)
             .Put("cargo", 36, 32, 0).Put("entrepot", 47, 14, 0).Put("conteneur", 42, 23, 90).Put("conteneur", 50, 23, 90).Put("conteneur", 23.6f, 21, 0)
             .Put("palette_sacs", 28, 22.6f, 0).Put("palette_sacs", 30.4f, 22.6f, 0).Put("caisses_bois", 33.6f, 22.6f, 0).Put("chariot_elevateur", 35.4f, 8, 90)
