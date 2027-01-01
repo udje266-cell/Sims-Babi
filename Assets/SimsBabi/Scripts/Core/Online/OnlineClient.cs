@@ -973,6 +973,9 @@ namespace SimsBabi.Core.Online
                     Look = packet.Look();
                     LookVersion++;
                     break;
+                case ServerMessage.Orders:
+                    World.ShowOrders(packet.Orders());
+                    break;
                 case ServerMessage.Neighbours:
                     World.ShowNeighbours(packet.Neighbours());
                     break;

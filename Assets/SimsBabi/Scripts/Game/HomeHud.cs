@@ -371,6 +371,14 @@ namespace SimsBabi.Game
             return Ui.Icon(button.transform, new Rect(24f, 22f, 48f, 48f), icon);
         }
 
+        /// <summary>Les meubles livrés par UriEx, à poser.</summary>
+        public void OpenBoxes()
+        {
+            builder.SetActive(true);
+            ShowPage(false);
+            shop.ShowBoxes();
+        }
+
         /// <param name="item">Article dont on montre la famille.</param>
         void ShowPage(bool isBuilding, FurnitureDefinition item = null, EditTool tool = EditTool.Room)
         {
@@ -574,6 +582,11 @@ namespace SimsBabi.Game
                 FurnitureDefinition definition = items[i];
                 RectTransform card = AddCard(list, i, definition.Name, definition.Price, "", () => builder.SelectFurniture(definition));
                 cards[i].Item = definition;
+                if (world.Orders.HasBox(definition))
+                {
+                    cards[i].Cost = 0;
+                    cards[i].Price.text = "Déjà payé";
+                }
                 Ui.Picture(card, new Rect(75f, 6f, 90f, 78f), definition.Id);
             }
         }

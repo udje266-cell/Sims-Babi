@@ -162,6 +162,17 @@ namespace SimsBabi.Server
             player.Notify($"Payé : {Francs.Of(basket.Total)}. Merci et à bientôt !");
         }
 
+        /// <summary>UriEx : le même catalogue et les mêmes prix que les magasins, livré chez soi. Aucun rayon ne se vide.</summary>
+        void OrderOnline(Player player, string text, bool withWave)
+        {
+            OnlineBasket basket = OnlineBasket.Read(text);
+            if (basket == null) return;
+            World world = player.Account.World;
+            string problem = !world.Phone.HasSim || !world.Phone.IsSmart ? "Il te faut un téléphone à écran tactile et une puce" : world.Orders.Order(basket, player.Account.Look.Sex, withWave);
+            if (problem == null) player.Notify($"Commande payée : {Francs.Of(basket.Total)}. Le colis arrive chez toi dans {OnlineOrders.DeliveryMinutes / 60} heures de jeu.");
+            else if (problem.Length > 0) player.Notify($"{problem}.");
+        }
+
         string WhyCannotBuy(Player player, Shop shop, Basket basket)
         {
             if (!shop.ServesAt(GameTime.HourOfDay)) return "Les caisses sont fermées";

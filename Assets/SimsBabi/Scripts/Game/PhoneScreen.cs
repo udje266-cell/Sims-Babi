@@ -183,7 +183,7 @@ namespace SimsBabi.Game
         /// <summary>Ce qui fait refaire la page. Une conversation ne refait que ses lignes, pour garder ce que l'on tape.</summary>
         string State => $"{Phone.Version} {client.FriendsVersion} {client.DetailsVersion} {world.Quarter.Unread} {client.CircleVersion} {world.Tontine.IsActive} {world.Tontine.RoundsDone} {world.Money} {world.DirtyMoney} {world.StayUntil} {world.Debt} {world.IsOwner} {world.Commune?.Id} "
             + $"{client.TripVersion} {client.StreetCommuneId} {client.IsDriving} {world.Garage.HasLicence} {world.Garage.HasMotor} {world.Garage.IsRented} {world.Garage.Color} {world.Garage.Car?.Id} {world.Garage.Rides} {world.Garage.Deliveries} {kitchens?.IsCompleted} "
-            + $"{world.SiteCommune?.Id} {world.SiteStage} {world.WorksUntil} {world.Extension} {world.MainParts} {world.Wave.Best} {BusinessState} {NeighbourState} {client.SalesVersion} {RealtyState} {CompanyState} {GangState} {FestivalState}";
+            + $"{world.SiteCommune?.Id} {world.SiteStage} {world.WorksUntil} {world.Extension} {world.MainParts} {world.Wave.Best} {BusinessState} {NeighbourState} {client.SalesVersion} {RealtyState} {CompanyState} {GangState} {FestivalState} {StoreState}";
 
         public void Tick(GameClock now)
         {
@@ -317,7 +317,7 @@ namespace SimsBabi.Game
             float top = hasSim || hasFourRows ? 208f : 236f, step = hasFourRows ? 146f : 164f;
             // Au-delà de douze applications, l'accueil défile : une rangée dépasse, pour qu'on le voie.
             bool hasGangs = hasSim && GangWords.IsOpen(client);
-            int all = 11 + (hasGangs ? 1 : 0) + (world.Garage.HasMotor ? 1 : 0) + (hasBusiness ? 1 : 0), count = 0;
+            int all = 12 + (hasGangs ? 1 : 0) + (world.Garage.HasMotor ? 1 : 0) + (hasBusiness ? 1 : 0), count = 0;
             RectTransform grid = page;
             if (hasSim && all > 12)
             {
@@ -354,6 +354,7 @@ namespace SimsBabi.Game
             App("Quartier", "social", new Color(0.859f, 0.153f, 0.467f), ShowQuarter, false, world.Quarter.Unread);
             if (!hasSim) return;
             App("UriJob", "travail", JobsColor, ShowOffers, true);
+            App("UriEx", "courses", StoreColor, ShowStore, true, world.Orders.Boxes.Count);
             App("Sorties", "fete", FestivalColor, ShowFestivals, true);
             if (hasGangs) App("Le Cercle", "groupe", GangColor, ShowGang, true, GangWords.HasGang(client) ? 0 : client.GangInvites.Count);
             if (world.Garage.HasMotor) App("UriMotor", "voiture", MotorColor, ShowMotor, true);

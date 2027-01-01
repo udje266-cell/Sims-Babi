@@ -35,6 +35,9 @@ namespace SimsBabi.Core
             /// <summary>Le même meuble à sa place d'avant, quand il a seulement été déplacé.</summary>
             public Furniture From;
             public bool IsSale;
+
+            /// <summary>Sorti d'un carton UriEx : l'annuler le remet en carton, sans rendre d'argent.</summary>
+            public bool IsBox;
             public int LandPrice;
             public Payment Paid;
             public double At;
@@ -427,6 +430,7 @@ namespace SimsBabi.Core
             }
             // Le meuble revient à sa place, ou en repart.
             bool isPlacing = edit.IsSale != forward;
+            if (isPlacing && edit.IsBox && !Orders.HasBox(edit.Item.Definition)) return "Ce meuble n'est plus dans tes cartons.";
             if (isPlacing) return (edit.IsSale ? edit.Item.Definition.ResaleValue : price) > Funds ? "Pas assez d'argent." : WhyCannotPlace(edit.Item.Definition, edit.Item.Origin, edit.Item.Rotation);
             return null;
         }
@@ -463,6 +467,11 @@ namespace SimsBabi.Core
                 // Annuler une vente rend l'argent reçu.
                 if (forward) EarnSale(edit.Item.Definition.ResaleValue, edit.Item.Definition.Name);
                 else TryPay(edit.Item.Definition.ResaleValue, edit.Item.Definition.Name);
+            }
+            else if (edit.IsBox)
+            {
+                if (forward) Orders.TakeBox(edit.Item.Definition);
+                else Orders.PutBox(edit.Item.Definition);
             }
             else if (forward) Pay(edit, edit.Paid.Cash + edit.Paid.Wave);
             else Refund(edit.Paid);

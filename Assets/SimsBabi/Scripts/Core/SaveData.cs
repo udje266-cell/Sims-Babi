@@ -263,6 +263,11 @@ namespace SimsBabi.Core
         public List<string> closet = new List<string>();
         public List<Receipt> receipts = new List<Receipt>();
 
+        /// <summary>Commandes UriEx en route, meubles livrés pas encore posés, et numéro de la dernière commande payée (voir OnlineOrders).</summary>
+        public List<OnlineOrder> orders = new List<OnlineOrder>();
+        public List<string> boxes = new List<string>();
+        public int lastOrder;
+
         /// <summary>Niveau (Education) dans chaque filière, puis la filière en cours, ou -1.</summary>
         public int[] diplomas = new int[StudyField.All.Count];
         public int studyField = -1, lessonsDone;

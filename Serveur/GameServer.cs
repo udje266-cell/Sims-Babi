@@ -116,7 +116,7 @@ namespace SimsBabi.Server
                 };
                 players.Add(account.Id, player);
             }
-            player.SentHome = player.SentPoses = player.SentPhone = player.SentBag = player.SentNeighbours = player.SentLove = player.SentWorks = -1;
+            player.SentHome = player.SentPoses = player.SentPhone = player.SentBag = player.SentOrders = player.SentNeighbours = player.SentLove = player.SentWorks = -1;
             player.ActiveAt = Now;
             player.IsShownAway = false;
 
@@ -769,6 +769,7 @@ namespace SimsBabi.Server
                 case ActionKind.EnterShop: EnterShop(player); break;
                 case ActionKind.LeaveShop: LeaveShop(player); break;
                 case ActionKind.TakeLift: TakeLift(player, action.Value); break;
+                case ActionKind.OrderOnline: OrderOnline(player, action.Text, action.Value == 1); break;
                 case ActionKind.BuyBasket: BuyBasket(player, action.Text, action.Value == 1); break;
                 case ActionKind.ReturnGood: ReturnGood(player, action.Text, action.Value); break;
                 case ActionKind.UseGood: UseGood(player, action.Text); break;
@@ -1011,6 +1012,11 @@ namespace SimsBabi.Server
                 player.Send(new PacketWriter(ServerMessage.Bag).AddBag(world.Save()).Add(player.Account.Look));
                 if (player.ShownCarry != world.Bag.Carry && player.Instance != null) ShowToAll(player);
                 player.ShownCarry = world.Bag.Carry;
+            }
+            if (player.SentOrders != world.Orders.Version && (player.SentOrders >= 0 || !world.Orders.IsEmpty))
+            {
+                player.SentOrders = world.Orders.Version;
+                player.Send(new PacketWriter(ServerMessage.Orders).AddOrders(world.Save()));
             }
             if (player.SentNeighbours != world.Neighbours.Version)
             {

@@ -510,6 +510,8 @@ namespace SimsBabi.Core.Online
         CancelFestival,
         /// <summary>Prend un billet avec La Vague (Text = « événement|prix lu »), puis le rend avant le début.</summary>
         BuyTicket, ReturnTicket,
+        /// <summary>UriEx : paie une commande livrée chez soi (Text = OnlineBasket, Value = 1 avec La Vague).</summary>
+        OrderOnline,
     }
 
     /// <summary>Un geste du corps. Les gestes tendres demandent l'accord de l'autre ; tous les autres sont libres.</summary>
@@ -586,7 +588,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Les enquêtes ouvertes, pour un policier en service (nombre, puis InquiryView).</summary>
         Inquiries,
         /// <summary>Les événements prévus et en cours (nombre, puis Festival).</summary>
-        Festivals }
+        Festivals,
+        /// <summary>Ses colis UriEx en route et ses cartons pas encore ouverts (OnlineOrders). Envoyé seulement à qui a commandé.</summary>
+        Orders }
 
     public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 
@@ -999,6 +1003,22 @@ namespace SimsBabi.Core.Online
             Add((byte)data.closet.Count);
             foreach (string garment in data.closet) Add(garment);
             return this;
+        }
+
+        /// <summary>Commandes UriEx, pour World.ShowOrders.</summary>
+        public PacketWriter AddOrders(SaveData data)
+        {
+            Add((byte)data.orders.Count);
+            foreach (OnlineOrder order in data.orders)
+            {
+                Add(order.ticket).Add(order.total);
+                writer.Write(order.arrivesAt);
+                Add((byte)order.items.Count);
+                foreach (string item in order.items) Add(item);
+            }
+            Add((byte)data.boxes.Count);
+            foreach (string box in data.boxes) Add(box);
+            return Add(data.lastOrder);
         }
 
         /// <summary>Relations avec les voisins, pour World.ShowNeighbours.</summary>
@@ -1415,6 +1435,20 @@ namespace SimsBabi.Core.Online
                 data.receipts.Add(receipt);
             }
             for (int count = Byte(); count > 0; count--) data.closet.Add(Text());
+            return data;
+        }
+
+        public SaveData Orders()
+        {
+            var data = new SaveData();
+            for (int count = Byte(); count > 0; count--)
+            {
+                var order = new OnlineOrder { ticket = Int(), total = Int(), arrivesAt = reader.ReadDouble() };
+                for (int items = Byte(); items > 0; items--) order.items.Add(Text());
+                data.orders.Add(order);
+            }
+            for (int count = Byte(); count > 0; count--) data.boxes.Add(Text());
+            data.lastOrder = Int();
             return data;
         }
 

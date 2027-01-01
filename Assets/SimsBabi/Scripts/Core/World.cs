@@ -71,6 +71,9 @@ namespace SimsBabi.Core
         /// <summary>Ce que le joueur porte sur lui.</summary>
         public Bag Bag { get; }
         public Closet Closet { get; } = new Closet();
+
+        /// <summary>Ce qu'il a commandé sur UriEx.</summary>
+        public OnlineOrders Orders { get; }
         public int GasPercent => (int)Math.Ceiling(gas * 100f);
 
         /// <summary>Le plus haut diplôme, toutes filières confondues.</summary>
@@ -219,6 +222,7 @@ namespace SimsBabi.Core
             Phone = new Phone(this);
             Wave = new Wave(this);
             Bag = new Bag(this);
+            Orders = new OnlineOrders(this);
             Money = start.Money;
             for (int i = 0; i < levels.Length; i++) levels[i] = start.Education;
             Grid = new HouseGrid(HomeTemplate.LotWidth, HomeTemplate.LotHeight);
@@ -272,6 +276,7 @@ namespace SimsBabi.Core
                     Family.Tick(step);
                 }
                 Hospital.Tick(step, isOnline);
+                Orders.Tick();
             }
         }
 
@@ -1257,14 +1262,17 @@ namespace SimsBabi.Core
         public bool TryBuy(FurnitureDefinition definition, Cell origin, int rotation, int shade = 0)
         {
             string problem = WhyCannotPlace(definition, origin, rotation);
-            if (problem == null && Funds < definition.Price) problem = "Pas assez d'argent.";
+            // Livré par UriEx : il est déjà payé.
+            bool isBox = Orders.HasBox(definition);
+            if (problem == null && !isBox && Funds < definition.Price) problem = "Pas assez d'argent.";
             if (problem != null)
             {
                 Notify(problem);
                 return false;
             }
-            var edit = new Edit();
-            Pay(edit, definition.Price, definition.Name);
+            var edit = new Edit { IsBox = isBox };
+            if (isBox) Orders.TakeBox(definition);
+            else Pay(edit, definition.Price, definition.Name);
             edit.Item = Place(definition, origin, rotation, false, shade);
             Remember(edit);
             Report(Wish.Deeds.FurnitureBought);
@@ -1684,6 +1692,7 @@ namespace SimsBabi.Core
             Phone.SaveTo(data);
             Wave.SaveTo(data);
             Bag.SaveTo(data);
+            Orders.SaveTo(data);
             Closet.SaveTo(data);
             Quiz.SaveTo(data);
             Garage.SaveTo(data);
@@ -1754,6 +1763,7 @@ namespace SimsBabi.Core
             world.workBonus = data.workBonus;
             world.TasksDone = data.tasksDone;
             world.ShowBag(data);
+            world.ShowOrders(data);
             world.ShowHome(data);
             world.ForgetEdits();
             world.lastDay = world.Clock.Day;
@@ -1840,6 +1850,9 @@ namespace SimsBabi.Core
 
         /// <summary>Reprend l'histoire d'amour. Elle ne l'ouvre pas : seul Love.Open le fait.</summary>
         public void ShowLove(SaveData data) => Love.LoadFrom(data);
+
+        /// <summary>Reprend les commandes UriEx et les cartons.</summary>
+        public void ShowOrders(SaveData data) => Orders.LoadFrom(data);
 
         /// <summary>Reprend le sac, les reçus et la garde-robe.</summary>
         public void ShowBag(SaveData data)

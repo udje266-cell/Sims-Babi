@@ -48,7 +48,7 @@ namespace SimsBabi.Game
         /// <summary>Le meuble que l'on déplace, ou null.</summary>
         public Furniture Carried { get; private set; }
 
-        public string Problem => Carried != null ? world.WhyCannotShift(Carried, cell, rotation) : world.Funds < Selected.Price ? "Pas assez d'argent." : world.WhyCannotPlace(Selected, cell, rotation);
+        public string Problem => Carried != null ? world.WhyCannotShift(Carried, cell, rotation) : !world.Orders.HasBox(Selected) && world.Funds < Selected.Price ? "Pas assez d'argent." : world.WhyCannotPlace(Selected, cell, rotation);
 
         public string Hint
         {

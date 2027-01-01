@@ -28,6 +28,9 @@ namespace SimsBabi.Game
         /// <summary>Famille montrée, ou null pour tout le rayon.</summary>
         public string Group { get; private set; }
 
+        /// <summary>« Mes colis » : ce que UriEx a livré, à la place d'un rayon.</summary>
+        bool areBoxes;
+
         public bool IsOpen => panel.gameObject.activeSelf;
 
         /// <param name="onPick">L'article à poser.</param>
@@ -56,7 +59,25 @@ namespace SimsBabi.Game
         public void Show(bool isShown)
         {
             panel.gameObject.SetActive(isShown);
-            if (isShown) Draw(Department, Group);
+            if (!isShown) return;
+            if (areBoxes && world.Orders.Boxes.Count > 0) ShowBoxes();
+            else Draw(Department, Group);
+        }
+
+        /// <summary>Les meubles livrés, déjà payés : en toucher un le met en main.</summary>
+        public void ShowBoxes()
+        {
+            if (world.Orders.Boxes.Count == 0)
+            {
+                Show(true);
+                return;
+            }
+            areBoxes = true;
+            panel.gameObject.SetActive(true);
+            title.text = "Mes colis";
+            DrawRail();
+            Ui.Clear(chips);
+            DrawGrid();
         }
 
         /// <summary>Va à la famille d'un article, sans ouvrir la boutique.</summary>
@@ -68,7 +89,8 @@ namespace SimsBabi.Game
 
         void Draw(Department department, string group)
         {
-            bool isSameDepartment = department == Department;
+            bool isSameDepartment = department == Department && !areBoxes;
+            areBoxes = false;
             Remember(department, group);
             title.text = HomeStore.NameOf(department);
             DrawRail();
@@ -86,16 +108,18 @@ namespace SimsBabi.Game
         void DrawRail()
         {
             List<Department> departments = HomeStore.Shown;
+            int boxes = world.Orders.Boxes.Count, first = boxes > 0 ? 1 : 0;
             RectTransform before = railList;
             Ui.Clear(rail);
-            RectTransform list = Ui.Scroll(rail, new Rect(Pad, Header, RailWidth - Pad, height - Header - Pad), new Vector2(RailWidth - Pad, (departments.Count + 1) * RowHeight));
+            RectTransform list = Ui.Scroll(rail, new Rect(Pad, Header, RailWidth - Pad, height - Header - Pad), new Vector2(RailWidth - Pad, (departments.Count + 1 + first) * RowHeight));
             railList = KeepPlace(before, list);
+            if (boxes > 0) Ui.Tab(list, new Rect(0f, 0f, RailWidth - Pad, RowHeight - 8f), $"Mes colis ({boxes})", areBoxes, ShowBoxes, "colis");
             for (int i = 0; i < departments.Count; i++)
             {
                 Department department = departments[i];
-                Ui.Tab(list, new Rect(0f, i * RowHeight, RailWidth - Pad, RowHeight - 8f), HomeStore.NameOf(department), department == Department, () => Draw(department, null), Icons[(int)department]);
+                Ui.Tab(list, new Rect(0f, (i + first) * RowHeight, RailWidth - Pad, RowHeight - 8f), HomeStore.NameOf(department), !areBoxes && department == Department, () => Draw(department, null), Icons[(int)department]);
             }
-            Ui.Tab(list, new Rect(0f, departments.Count * RowHeight, RailWidth - Pad, RowHeight - 8f), "Sols, escaliers", false, () =>
+            Ui.Tab(list, new Rect(0f, (departments.Count + first) * RowHeight, RailWidth - Pad, RowHeight - 8f), "Sols, escaliers", false, () =>
             {
                 Show(false);
                 onBuild();
@@ -125,7 +149,13 @@ namespace SimsBabi.Game
             Ui.Clear(grid);
             prices.Clear();
             List<FurnitureDefinition> items = HomeStore.In(Department);
-            if (Group != null) items.RemoveAll(item => item.Group != Group);
+            if (areBoxes)
+            {
+                items.Clear();
+                foreach (FurnitureDefinition item in FurnitureCatalog.All)
+                    if (world.Orders.HasBox(item)) items.Add(item);
+            }
+            else if (Group != null) items.RemoveAll(item => item.Group != Group);
             float left = RailWidth + Pad, top = Header + Chips, room = width - left - Pad;
             int columns = Mathf.Max(1, Mathf.FloorToInt((room + Gap) / (CardMinWidth + Gap))), rows = (items.Count + columns - 1) / columns;
             float card = (room - 8f - (columns - 1) * Gap) / columns;
@@ -149,8 +179,10 @@ namespace SimsBabi.Game
             Ui.Picture(box.transform, new Rect((area.width - 180f) / 2f, 8f, 180f, 146f), item.Id);
             Ui.Label(box.transform, new Rect(6f, 178f, area.width - 12f, 38f), item.Name, Ui.Body, null, TextAnchor.MiddleCenter);
             Ui.Label(box.transform, new Rect(6f, 214f, area.width - 12f, 30f), item.Brand, 22, Ui.Muted, TextAnchor.MiddleCenter);
-            Text price = Ui.Label(box.transform, new Rect(6f, 244f, area.width - 12f, 42f), Ui.Money(item.Price), Ui.Body, Ui.Gain, TextAnchor.MiddleCenter);
-            prices.Add(new KeyValuePair<Text, int>(price, item.Price));
+            // Livré par UriEx : il ne se paie pas une deuxième fois.
+            bool isPaid = world.Orders.HasBox(item);
+            Text price = Ui.Label(box.transform, new Rect(6f, 244f, area.width - 12f, 42f), isPaid ? "Déjà payé" : Ui.Money(item.Price), Ui.Body, Ui.Gain, TextAnchor.MiddleCenter);
+            prices.Add(new KeyValuePair<Text, int>(price, isPaid ? 0 : item.Price));
 
             // Ses couleurs, en pastilles.
             int count = item.Shades.Count;

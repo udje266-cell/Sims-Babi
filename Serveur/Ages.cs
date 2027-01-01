@@ -29,7 +29,7 @@ namespace SimsBabi.Server
             ActionKind.WalkHome, ActionKind.CancelOrders, ActionKind.EndWorkDay, ActionKind.BuyGas, ActionKind.PayDebt, ActionKind.AnswerEvent, ActionKind.GoHome,
             ActionKind.DropWish, ActionKind.ChooseTraits, ActionKind.SetAutonomy, ActionKind.ChooseDream, ActionKind.TakePerk, ActionKind.ReadNews,
             ActionKind.SayToNeighbour, ActionKind.PayHospital, ActionKind.LeaveHospital, ActionKind.PayBail, ActionKind.DoInPrison,
-            ActionKind.UseGood, ActionKind.UnpackBag, ActionKind.Wear, ActionKind.WashDishes, ActionKind.AskChore, ActionKind.CareForChild,
+            ActionKind.OrderOnline, ActionKind.UseGood, ActionKind.UnpackBag, ActionKind.Wear, ActionKind.WashDishes, ActionKind.AskChore, ActionKind.CareForChild,
             ActionKind.StartCooking, ActionKind.SwitchScreen, ActionKind.FinishCooking, ActionKind.StartRepair, ActionKind.FinishRepair, ActionKind.CallTechnician,
             ActionKind.PlantCrop, ActionKind.WaterGarden, ActionKind.Harvest, ActionKind.EndStay, ActionKind.SetPrivacy, ActionKind.SetFindable
         };

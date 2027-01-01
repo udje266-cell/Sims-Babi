@@ -78,6 +78,7 @@ namespace SimsBabi.Core
         /// <summary>Un coffre vidé d'un coup, voiture rendue ou saisie, peut dépasser la place des mains : rien ne se perd.</summary>
         public int Free => Math.Max(0, Capacity - Used);
         public int TrunkUsed => SizeOf(trunk);
+        public int ShelfUsed => SizeOf(shelf);
         public int TrunkCapacity => world.Garage.Car?.Trunk ?? 0;
         public bool HasHandsFull => Used > OneHand;
 
@@ -215,6 +216,17 @@ namespace SimsBabi.Core
             if (meals > 0) world.Store(meals);
             Version++;
             return (meals, clothes, others);
+        }
+
+        /// <summary>Un article commandé en ligne arrive à la maison : le vêtement dans la garde-robe, le reste sur les étagères.</summary>
+        internal void Deliver(Good good, int ticket)
+        {
+            if (good.IsGarment)
+            {
+                if (world.Closet.Add(good.Garment)) good.ApplyTo(world.Player.Needs);
+            }
+            else shelf.Add(new BagItem { id = good.Id, uses = good.Uses, ticket = ticket });
+            Version++;
         }
 
         // ---------------------------------------------------------------- Le coffre
