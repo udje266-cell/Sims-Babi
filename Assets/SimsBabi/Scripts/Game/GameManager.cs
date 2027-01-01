@@ -304,8 +304,8 @@ namespace SimsBabi.Game
                 if (token.Length > 0) Connect(token, "", new PlayerLook());
                 else ShowCreation();
             }, () => new AccountScreen(screens, serverAddress, "", false, Recovered));
-            // La page du jeu revient de chez Google.
-            if (!isResumed) AccountScreen.Resume(screens, serverAddress, Recovered, () =>
+            // Le jeu se rouvre en revenant de chez Google.
+            if (!isResumed) AccountScreen.Resume(screens, serverAddress, token, Recovered, () =>
             {
                 EndMenu();
                 Connect(token, "", new PlayerLook());

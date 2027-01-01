@@ -10,6 +10,7 @@ namespace SimsBabi.Game
     /// <summary>
     /// Lie le personnage à un compte Google, ou le retrouve sur un nouveau téléphone. « J'ai un compte » part directement chez Google :
     /// dans le navigateur, la page du jeu s'en va puis se rouvre (voir Resume) ; sur Android, un bouton de la page ramène ici, et le code se recopie sinon.
+    /// Un téléphone qui manque de mémoire ferme le jeu pendant que Google est ouvert : la demande est donc gardée, et le jeu la reprend en redémarrant.
     /// </summary>
     public sealed class AccountScreen
     {
@@ -54,27 +55,45 @@ namespace SimsBabi.Game
             panel = Ui.Anchored(shade, Vector2.one * 0.5f, Vector2.zero, new Vector2(920f, 520f), Ui.Window);
         }
 
-        /// <summary>La page du jeu se rouvre au retour de Google : vrai s'il y a une demande à finir, et elle se finit.</summary>
+        /// <summary>Le jeu se rouvre après un passage chez Google : vrai s'il y a une demande à finir. Avec le code dans l'adresse, elle se finit seule ; sinon on le recopie.</summary>
+        /// <param name="token">Secret gardé sur ce téléphone, ou un texte vide.</param>
         /// <param name="onRecovered">Le secret du compte retrouvé.</param>
         /// <param name="onLinked">Le personnage d'ici est lié.</param>
-        public static bool Resume(RectTransform parent, string gameAddress, Action<string> onRecovered, Action onLinked)
+        public static bool Resume(RectTransform parent, string gameAddress, string token, Action<string> onRecovered, Action onLinked)
         {
             string code = AccountLink.CodeIn(Application.absoluteURL);
             string[] pending = PlayerPrefs.GetString(PendingKey, "").Split(' ');
-            if (code.Length == 0 || pending.Length != 3) return false;
-            Forget();
+            if (pending.Length != 3) return false;
             bool isFresh = long.TryParse(pending[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out long since) && Minutes() - since < AccountLink.MinutesToFinish;
-            if (!isFresh) return false;
-            bool isRecovery = pending[1] == "retrouver";
-            var screen = new AccountScreen(parent, token =>
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // La page revient toujours avec son code : sans lui, le joueur a renoncé.
+            Forget();
+            if (code.Length == 0) return false;
+#endif
+            if (!isFresh)
             {
-                if (isRecovery) onRecovered(token);
+                Forget();
+                return false;
+            }
+            bool isRecovery = pending[1] == RecoverMark;
+            var screen = new AccountScreen(parent, found =>
+            {
+                if (isRecovery) onRecovered(found);
                 else onLinked();
-            }, isRecovery) { link = AccountLink.Resume(gameAddress, pending[0]) };
+            }, isRecovery) { link = AccountLink.Resume(gameAddress, pending[0], isRecovery ? "" : token) };
+#if UNITY_WEBGL && !UNITY_EDITOR
             screen.Build(isRecovery ? "On retrouve ton personnage" : "On lie ton compte", "Un instant, le serveur vérifie.");
-            screen.Run(() => screen.Finish(code));
+#else
+            screen.AskCode(code);
+#endif
+            if (code.Length > 0) screen.Run(() => screen.Finish(code));
             return true;
         }
+
+        const string RecoverMark = "retrouver";
+
+        /// <summary>De quoi reprendre la demande si le jeu se ferme : son secret, son but et l'heure.</summary>
+        string Pending => $"{link.Secret} {(isRecovery ? RecoverMark : "lier")} {Minutes()}";
 
         static long Minutes() => DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 60;
 
@@ -88,7 +107,11 @@ namespace SimsBabi.Game
         {
             Ui.Clear(panel);
             Ui.Label(panel, new Rect(36f, 16f, 740f, 88f), title, 40);
-            Ui.CloseButton(panel, 920f, Close);
+            Ui.CloseButton(panel, 920f, () =>
+            {
+                Forget();
+                Close();
+            });
             Ui.Label(panel, new Rect(36f, 122f, 848f, 180f), text, 29, Ui.Muted, TextAnchor.UpperLeft);
             status = Ui.Label(panel, new Rect(36f, 312f, 848f, 60f), "", 26, Ui.Warning);
         }
@@ -99,14 +122,15 @@ namespace SimsBabi.Game
             string away = await link.StartAsync(AccountLink.FromPage);
             if (root == null) return;
             // Un nouvel onglet serait bloqué : c'est la page du jeu qui part chez Google et qui revient.
-            WebWire.Leave(away, PendingKey, $"{link.Secret} {(isRecovery ? "retrouver" : "lier")} {Minutes()}");
+            WebWire.Leave(away, PendingKey, Pending);
 #else
             string page = await link.StartAsync(AccountLink.FromApp);
             if (root == null) return;
-            Application.deepLinkActivated -= ComeBack;
-            Application.deepLinkActivated += ComeBack;
+            // Avant de partir : Android peut fermer le jeu dès que le navigateur s'ouvre.
+            PlayerPrefs.SetString(PendingKey, Pending);
+            PlayerPrefs.Save();
+            AskCode("");
             Application.OpenURL(page);
-            AskCode();
 #endif
         }
 
@@ -118,9 +142,12 @@ namespace SimsBabi.Game
             else if (code.Length > 0) Run(() => Finish(code));
         }
 
-        void AskCode()
+        /// <param name="known">Le code déjà revenu de la page, ou un texte vide.</param>
+        void AskCode(string known)
         {
-            Build("Google est ouvert", "Choisis ton compte, puis touche « Revenir dans le jeu » sur la page. Tu peux aussi recopier ici le code à 6 chiffres.");
+            Application.deepLinkActivated -= ComeBack;
+            Application.deepLinkActivated += ComeBack;
+            Build(known.Length > 0 ? "On finit la connexion" : "Il manque ton code", "Choisis ton compte Google, puis touche « Revenir dans le jeu » sur la page. Tu peux aussi recopier ici le code à 6 chiffres.");
             Image field = Ui.Box(panel, new Rect(36f, 384f, 400f, 100f), Ui.Card);
             field.raycastTarget = true;
             var input = field.gameObject.AddComponent<InputField>();
@@ -128,6 +155,7 @@ namespace SimsBabi.Game
             input.placeholder = Ui.Label(field.transform, new Rect(28f, 0f, 344f, 100f), "Code", 36, Ui.Muted);
             input.characterLimit = AccountLink.CodeLength;
             input.contentType = InputField.ContentType.IntegerNumber;
+            input.text = known;
             Ui.Button(panel, new Rect(452f, 384f, 208f, 100f), "Valider", Ui.Accent, () => Run(() => Finish(input.text)), 32);
             Ui.Button(panel, new Rect(676f, 384f, 208f, 100f), "Rouvrir", Ui.Card, () => Run(OpenBrowser), 32);
         }
@@ -135,6 +163,8 @@ namespace SimsBabi.Game
         async Task Finish(string code)
         {
             string token = await link.FinishAsync(code);
+            // Le code ne sert qu'une fois : la demande est finie, même si l'écran a été fermé entre-temps.
+            Forget();
             if (root == null) return;
             Close();
             done(token);
