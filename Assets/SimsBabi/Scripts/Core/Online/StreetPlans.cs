@@ -20,6 +20,7 @@ namespace SimsBabi.Core.Online
                 Yopougon(), Abobo(), Adjame(), Attecoube(), Cocody(), Plateau(), Treichville(), Marcory(), Koumassi(), PortBouet(), Bingerville(), Prison(), Station(), Hospital(), TownHall(), Court(), University(), GalaxieYop(), Kiabien(), HugoStagiaire(),
                 Thrift("friperie_yopougon", "y", "portique_troutrounou", false), Thrift("friperie_adjame", "a", "portique_yougou", true)
             }) Maps.Add(map.CommuneId, map);
+            foreach (StreetMap map in WorkPlans.All()) Maps.Add(map.CommuneId, map);
         }
 
         public static StreetMap Of(string communeId) => Maps[communeId];
@@ -364,14 +365,16 @@ namespace SimsBabi.Core.Online
             .Task("plainte", 5.5f, 17.9f, 0, -1).Task("rapport", 16.5f, 17.9f, 0, -1).Task("main_courante", 13.6f, 15.8f, 0, -1).Task("cellules", 21.8f, 11, 1, 0).Build();
 
         /// <summary>Quatre murs bas et une porte au milieu. Sans toit, pour que la caméra y voie. La largeur et la profondeur sont des multiples de 4, plus 6.</summary>
-        static Plan Room(string id, int width, int depth, Ground floor = Tiles)
+        /// <param name="walls">Le modèle de mur, « mur_… » ; celui du lieu par défaut.</param>
+        internal static Plan Room(string id, int width, int depth, Ground floor = Tiles, string walls = null)
         {
+            string wall = "mur_" + (walls ?? id);
             int columns = (width - 6) / 4, rows = (depth - 6) / 4, door = columns / 2;
             float exit = 5f + 4f * door;
-            var plan = new Plan(id, width, depth, exit, 6f, Paving).Zone(floor, 3, 3, width - 3, depth - 3).Row("mur_" + id, 5, depth - 3, 4, 0, columns, 0)
-                .Row("mur_" + id, 3, 5, 0, 4, rows, 90).Row("mur_" + id, width - 3, 5, 0, 4, rows, 90);
+            var plan = new Plan(id, width, depth, exit, 6f, Paving).Zone(floor, 3, 3, width - 3, depth - 3).Row(wall, 5, depth - 3, 4, 0, columns, 0)
+                .Row(wall, 3, 5, 0, 4, rows, 90).Row(wall, width - 3, 5, 0, 4, rows, 90);
             for (int i = 0; i < columns; i++)
-                if (i != door) plan.Put("mur_" + id, 5f + 4f * i, 3, 0);
+                if (i != door) plan.Put(wall, 5f + 4f * i, 3, 0);
             return plan.Place("Sortie", exit, 4, PlaceUse.LeaveWork);
         }
 

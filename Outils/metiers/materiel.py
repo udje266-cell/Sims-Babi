@@ -112,10 +112,13 @@ class Model:
         center = [x, y, z]
         self.tube(rim, [center[i] - out[i] for i in range(3)], [center[i] + out[i] for i in range(3)], radius * .55, sides=12)
 
-    def turn_back(self):
+    def turn_back(self, back=0.):
+        """Demi-tour, puis recule de tant vers l'avant pour rester centré."""
         for positions, normals, _ in self.parts.values():
             for point in positions + normals:
                 point[0], point[2] = -point[0], -point[2]
+            for point in positions:
+                point[2] -= back
 
     def save(self, folder):
         data, views, accessors, primitives, materials = b'', [], [], [], []
@@ -304,7 +307,7 @@ def barber(m):
     for i in range(4):
         m.tube(('rouge', 'cyan', 'jaune', 'blanc')[i], [-.45 + i * .13, .87, -1.2], [-.45 + i * .13, 1.05, -1.2], .035, sides=8)
     # Le miroir contre le mur du fond, le client face à lui.
-    m.turn_back()
+    m.turn_back(.45)
 
 
 def net(m):

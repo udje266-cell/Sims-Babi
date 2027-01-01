@@ -926,7 +926,7 @@ namespace SimsBabi.Core
             TasksDone = 0;
             Player.LeaveForWork((Job.EndHour - hour) * 60f + CommuteMinutes);
             Workplace place = Workplace.Of(Job);
-            if (place != null) Notify($"C'est l'heure du travail. Va {place.At} pour gagner plus, ou laisse faire : ton salaire tombe quand même.");
+            if (place != null) Notify($"C'est l'heure du travail. Touche « Me voir » pour aller {place.At} et gagner plus. Sinon, ton salaire tombe quand même.");
         }
 
         /// <summary>Il rentre avant l'heure : la journée est payée pour les heures faites. Faux s'il n'est pas au travail.</summary>

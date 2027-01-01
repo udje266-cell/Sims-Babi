@@ -7,12 +7,12 @@ using SimsBabi.Core.Online;
 namespace SimsBabi.Server
 {
     /// <summary>
-    /// Travailler en personne : entrer dans l'hôpital, la mairie, le tribunal, l'université ou le commissariat, prendre son poste et faire de petites tâches.
+    /// Travailler en personne : entrer sur son lieu de travail, prendre son poste et suivre deux petites missions par jour (WorkMission).
     /// Le salaire n'en dépend pas : il tombe toujours seul. Chaque tâche ajoute une petite prime, huit fois par jour de jeu au plus (voir World.OnTaskDone).
     /// </summary>
     public sealed partial class GameServer
     {
-        const int TaskMilliseconds = 6000;
+        const int TaskMilliseconds = 6000, AnswerMilliseconds = 45000;
 
         static Commune WorkplaceOf(string id) => new Commune { Id = id, Name = Workplace.Inside(id).Name, Rents = new int[Housing.Count] };
 
@@ -38,7 +38,27 @@ namespace SimsBabi.Server
             }
             Workplace inside = InsideOf(player);
             string commune = inside.CommuneOf(player.District.Commune.Id);
-            GoTo(player, commune, StreetMap.Of(commune).Places.First(place => place.Work == inside).Entrance);
+            // Tous les lieux n'ont pas leur porte dans la rue : on ressort alors à l'arrivée de la commune.
+            GoTo(player, commune, StreetMap.Of(commune).Places.FirstOrDefault(place => place.Work == inside)?.Entrance);
+        }
+
+        /// <summary>« Me voir » pendant ses heures : le joueur rejoint son personnage au travail, d'où qu'il soit, et prend son poste.</summary>
+        void GoToWork(Player player)
+        {
+            World world = player.Account.World;
+            Workplace place = Workplace.Of(world.Job);
+            string problem = place == null ? "Ce métier se fait sans toi" : world.Law.IsJailed || world.Hospital.IsWakingUp ? "Pas maintenant" : world.WhyCannotWorkAt(place);
+            problem ??= player.IsChased ? "Pas maintenant : la police te suit" : player.Car != null ? "Descends d'abord de voiture" : TripOf(player) != null ? "Termine d'abord ta course ou ta commande en cours"
+                : player.Shift != null ? "Finis d'abord ton service" : null;
+            if (problem != null)
+            {
+                player.Notify(problem + ".");
+                return;
+            }
+            if (player.HasPost) return;
+            string plan = Workplace.PlanOf(world.Job);
+            if (InsideOf(player) != place) GoTo(player, plan, null);
+            StartPost(player);
         }
 
         void TakePost(Player player, bool wantsIt)
@@ -57,19 +77,24 @@ namespace SimsBabi.Server
                 player.Notify(problem + ".");
                 return;
             }
+            StartPost(player);
+        }
+
+        void StartPost(Player player)
+        {
             if (player.IsWorking) SetWorking(player, false);
             player.HasPost = true;
             player.StoppedWorkDay = -1;
             player.Task = NextTask(player);
             ShowToAll(player);
             SendShift(player);
-            player.Notify(player.Task == null ? "Tu as déjà fait ta part aujourd'hui." : "Tu as pris ton poste. Suis la pastille.");
+            player.Notify(player.Task == null ? "Tu as déjà fait ta part aujourd'hui." : $"Ta mission : {MissionOf(player).Title}. Suis le trait au sol.");
         }
 
         void LeavePost(Player player, string reason)
         {
             if (!player.HasPost) return;
-            player.HasPost = false;
+            player.HasPost = player.IsAsked = false;
             player.Task = null;
             player.TaskEnds = 0;
             if (player.Instance != null) ShowToAll(player);
@@ -77,19 +102,18 @@ namespace SimsBabi.Server
             if (reason.Length > 0) player.Notify(reason);
         }
 
-        /// <summary>Une autre tâche de son métier, jamais deux fois la même de suite ; null quand la part du jour est faite.</summary>
-        WorkTask NextTask(Player player)
+        static WorkMission MissionOf(Player player)
         {
             World world = player.Account.World;
-            if (world.TasksDone >= Workplace.TasksPerDay) return null;
-            List<WorkTask> tasks = StreetMap.Of(player.District.Commune.Id).Places.Where(place => place.Task != null && place.Task.IsFor(world.Job)).Select(place => place.Task).ToList();
-            if (tasks.Count > 1) tasks.Remove(player.Task);
-            return tasks.Count == 0 ? null : tasks[dice.Next(tasks.Count)];
+            return WorkMission.Now(world.Job, world.Clock.Day, world.TasksDone);
         }
+
+        /// <summary>L'étape suivante de sa mission ; null quand la part du jour est faite.</summary>
+        static WorkTask NextTask(Player player) => MissionOf(player)?.Steps[player.Account.World.TasksDone % WorkMission.StepsPerMission].Task;
 
         void DoTask(Player player)
         {
-            if (!player.HasPost || player.Task == null || player.Doing != 0 || PlaceOf(player, place => place.Task == player.Task) == null) return;
+            if (!player.HasPost || player.Task == null || player.Doing != 0 || player.IsAsked || PlaceOf(player, place => place.Task == player.Task) == null) return;
             player.Doing = player.Task.Number;
             player.DoingUntil = player.TaskEnds = Now + TaskMilliseconds;
             player.Walk.At(Now, out MapPoint position, out _);
@@ -117,7 +141,7 @@ namespace SimsBabi.Server
                     player.ShownUniform = UniformOf(player);
                     ShowToAll(player);
                 }
-                if (player.SentShift == null || player.SentShift[1] != FlagsOf(player)) SendShift(player);
+                if (player.SentShift == null || player.SentShift[1] != ShiftOf(player).Flags) SendShift(player);
                 if (!player.HasPost) continue;
                 // Il n'est plus au travail : journée finie, renvoi, prison, ou sorti du bâtiment.
                 if (player.Instance == null || world.WhyCannotWorkAt(InsideOf(player)) != null)
@@ -126,23 +150,64 @@ namespace SimsBabi.Server
                     continue;
                 }
                 if (player.TaskEnds == 0 || now < player.TaskEnds) continue;
-                WorkTask done = player.Task;
                 player.TaskEnds = 0;
+                if (player.IsAsked)
+                {
+                    WorkMission mission = MissionOf(player);
+                    if (mission != null) player.Notify($"Un collègue répond avec toi : {mission.Answers[mission.Right]}.");
+                    FinishTask(player);
+                    continue;
+                }
                 player.Doing = 0;
                 ShowToAll(player);
-                if (world.OnTaskDone()) player.Notify($"{done.Result} +{Workplace.BonusPerTask} % sur ta journée." + (world.TasksDone == Workplace.TasksPerDay ? " Tu as fait ta part pour aujourd'hui." : ""));
-                player.Task = NextTask(player);
-                Save(player.Account);
-                SendShift(player);
+                // La dernière étape finit par une question sur le métier.
+                if (world.TasksDone % WorkMission.StepsPerMission == WorkMission.StepsPerMission - 1 && MissionOf(player) != null)
+                {
+                    player.IsAsked = true;
+                    player.TaskEnds = now + AnswerMilliseconds;
+                    SendShift(player);
+                }
+                else FinishTask(player);
             }
         }
 
-        static byte FlagsOf(Player player) => (byte)((player.HasPost ? 1 : 0) | (player.WearsUniform ? 2 : 0));
+        void AnswerTask(Player player, int answer)
+        {
+            WorkMission mission = player.HasPost && player.IsAsked ? MissionOf(player) : null;
+            if (mission == null) return;
+            if (answer == mission.Right) FinishTask(player);
+            else player.Notify("Pas tout à fait. Réfléchis encore.");
+        }
+
+        /// <summary>L'étape est faite : la prime monte, et la suivante s'affiche.</summary>
+        void FinishTask(Player player)
+        {
+            World world = player.Account.World;
+            WorkMission mission = MissionOf(player);
+            string result = player.Task?.Result ?? "";
+            player.IsAsked = false;
+            player.TaskEnds = 0;
+            if (world.OnTaskDone())
+            {
+                bool isLast = world.TasksDone % WorkMission.StepsPerMission == 0;
+                WorkMission next = MissionOf(player);
+                player.Notify(isLast && mission != null ? $"Mission réussie : {mission.Title}. +{Workplace.BonusPerTask} % sur ta journée." + (next == null ? " Tu as fait ta part pour aujourd'hui." : $" Mission suivante : {next.Title}.")
+                    : $"{result} +{Workplace.BonusPerTask} % sur ta journée.");
+            }
+            player.Task = NextTask(player);
+            Save(player.Account);
+            SendShift(player);
+        }
+
+        static ShiftState ShiftOf(Player player) => new ShiftState
+        {
+            IsOn = player.HasPost, WearsUniform = player.WearsUniform, IsAsked = player.IsAsked, Task = player.Task, Done = (byte)player.Account.World.TasksDone, Mission = player.HasPost ? MissionOf(player) : null
+        };
 
         void SendShift(Player player)
         {
             var packet = new PacketWriter(ServerMessage.Shift);
-            new ShiftState { IsOn = player.HasPost, WearsUniform = player.WearsUniform, Task = player.Task, Done = (byte)player.Account.World.TasksDone }.Write(packet);
+            ShiftOf(player).Write(packet);
             player.SentShift = SendIfNew(player, player.SentShift, packet);
         }
     }

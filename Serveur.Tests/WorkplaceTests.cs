@@ -38,6 +38,124 @@ namespace SimsBabi.Server.Tests
             Do(phone, ActionKind.DoTask);
             Assert.That(phone.Player.Doing, Is.EqualTo(task.Number));
             Pass(7);
+            if (phone.Player.IsAsked) Do(phone, ActionKind.AnswerTask, "", ShiftOf(phone).Mission.Right);
+        }
+
+        /// <summary>Au travail, dans ce métier, sur son propre lieu.</summary>
+        Phone AtWork(string name, string job)
+        {
+            Phone phone = JoinStreet(name);
+            Alter(phone, life => { life.jobId = job; life.jobLevel = 1; });
+            phone.World.Player.LeaveForWork(400f);
+            Do(phone, ActionKind.GoToWork);
+            return phone;
+        }
+
+        [Test]
+        public void Work_EveryHonestJobHasItsPlaceAndTwoMissions()
+        {
+            foreach (Job job in Job.All)
+            {
+                List<WorkMission> mine = WorkMission.ForJob(job);
+                if (job.IsIllegal)
+                {
+                    Assert.That(mine, Is.Empty, job.Id);
+                    continue;
+                }
+                Assert.That(Workplace.Of(job), Is.Not.Null, job.Id);
+                Assert.That(mine.Count, Is.GreaterThanOrEqualTo(Workplace.TasksPerDay / WorkMission.StepsPerMission), job.Id);
+                StreetMap plan = StreetMap.Of(Workplace.PlanOf(job));
+                foreach (WorkMission mission in mine)
+                    for (int i = 0; i < mission.Steps.Length; i++)
+                    {
+                        WorkTask task = mission.Steps[i].Task;
+                        Assert.That(task, Is.Not.Null, mission.Title);
+                        Assert.That(plan.Places.Count(spot => spot.Task == task), Is.EqualTo(1), $"{mission.Title}, {task.Id}");
+                        if (i > 0) Assert.That(task, Is.Not.SameAs(mission.Steps[i - 1].Task), mission.Title);
+                    }
+            }
+            foreach (WorkMission mission in WorkMission.All) Assert.That(WorkMission.At(WorkMission.RankOf(mission)), Is.SameAs(mission));
+            foreach (Commune commune in Abidjan.City.Communes) Assert.That(Workplace.Inside(commune.Id), Is.Null, commune.Id);
+        }
+
+        [TestCase("medecin", "hopital-cocody")]
+        [TestCase("instituteur", "ecole-abobo")]
+        [TestCase("garba", "restaurant-yopougon")]
+        [TestCase("police", "commissariat-plateau")]
+        public void Work_GoToWork_LandsInThePlaceWithAMission(string job, string plan)
+        {
+            Phone awa = AtWork("Awa", job);
+            Assert.That(awa.Player.District.Commune.Id, Is.EqualTo(plan));
+            Assert.That(awa.Player.HasPost, LastNotice(awa));
+            Assert.That(ShiftOf(awa).Mission.Steps[0].Task, Is.SameAs(ShiftOf(awa).Task));
+            Assert.That(ShiftOf(awa).Mission.IsFor(Job.Find(job)));
+        }
+
+        [Test]
+        public void Work_GoToWork_FromHome_AndBackToAStreetWithoutDoor()
+        {
+            Phone awa = JoinStreet("Awa");
+            Alter(awa, life => { life.jobId = "docker"; life.jobLevel = 1; });
+            Do(awa, ActionKind.GoHome);
+            Assert.That(awa.Player.Instance, Is.Null);
+            awa.World.Player.LeaveForWork(400f);
+            Do(awa, ActionKind.GoToWork);
+            Assert.That(awa.Player.District.Commune.Id, Is.EqualTo("quai-treichville"));
+            StandAt(awa, place => place.Use == PlaceUse.LeaveWork);
+            Do(awa, ActionKind.LeaveWork);
+            Assert.That(awa.Player.District.Commune.Id, Is.EqualTo("treichville"));
+            Assert.That(awa.Player.HasPost, Is.False);
+        }
+
+        [Test]
+        public void Work_GoToWork_OnlyDuringHisHours()
+        {
+            Phone awa = JoinStreet("Awa");
+            Alter(awa, life => { life.jobId = "medecin"; life.jobLevel = 1; life.lastWorkDay = awa.World.Clock.Day; });
+            string street = awa.Player.District.Commune.Id;
+            Do(awa, ActionKind.GoToWork);
+            Assert.That(awa.Player.District.Commune.Id, Is.EqualTo(street));
+            Assert.That(awa.Player.HasPost, Is.False);
+        }
+
+        [Test]
+        public void Work_MissionStepsFollowInOrder_ThenAskAQuestion()
+        {
+            Phone awa = AtWork("Awa", "instituteur");
+            WorkMission mission = ShiftOf(awa).Mission;
+            for (int i = 0; i < WorkMission.StepsPerMission; i++)
+            {
+                Assert.That(awa.Player.Task, Is.SameAs(mission.Steps[i].Task));
+                StandAt(awa, place => place.Task == awa.Player.Task);
+                Do(awa, ActionKind.DoTask);
+                Pass(7);
+            }
+            Assert.That(ShiftOf(awa).IsAsked);
+            Assert.That(awa.World.TasksDone, Is.EqualTo(WorkMission.StepsPerMission - 1));
+            Do(awa, ActionKind.AnswerTask, "", (mission.Right + 1) % WorkMission.Choices);
+            Assert.That(ShiftOf(awa).IsAsked, "une mauvaise réponse laisse réessayer");
+            Do(awa, ActionKind.AnswerTask, "", mission.Right);
+            Assert.That(ShiftOf(awa).IsAsked, Is.False);
+            Assert.That(awa.World.TasksDone, Is.EqualTo(WorkMission.StepsPerMission));
+            Assert.That(ShiftOf(awa).Mission, Is.Not.SameAs(mission));
+            Do(awa, ActionKind.AnswerTask, "", mission.Right);
+            Assert.That(awa.World.TasksDone, Is.EqualTo(WorkMission.StepsPerMission), "répondre deux fois ne compte pas deux fois");
+        }
+
+        [Test]
+        public void Work_AnUnansweredQuestionDoesNotBlock()
+        {
+            Phone awa = AtWork("Awa", "instituteur");
+            for (int i = 0; i < WorkMission.StepsPerMission; i++)
+            {
+                StandAt(awa, place => place.Task == awa.Player.Task);
+                Do(awa, ActionKind.DoTask);
+                Pass(7);
+            }
+            Assert.That(ShiftOf(awa).IsAsked);
+            Pass(46);
+            Assert.That(ShiftOf(awa).IsAsked, Is.False);
+            Assert.That(awa.World.TasksDone, Is.EqualTo(WorkMission.StepsPerMission));
         }
 
         [Test]

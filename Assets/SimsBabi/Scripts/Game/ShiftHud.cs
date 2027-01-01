@@ -6,21 +6,30 @@ using UnityEngine.UI;
 namespace SimsBabi.Game
 {
     /// <summary>
-    /// Au travail en personne : en haut, la tâche demandée et la prime du jour ; dans le lieu, un repère là où la faire.
-    /// Dans la rue, un bouton pour mettre ou enlever sa tenue de travail. Le serveur choisit les tâches et compte la prime.
+    /// Au travail en personne : en haut, la mission, l'étape à faire et la prime du jour ; dans le lieu, un repère et un trait au sol jusqu'à l'endroit ;
+    /// à la fin d'une mission, une question sur le métier. Dans la rue, un bouton pour aller au travail et un autre pour sa tenue.
+    /// Le serveur choisit les missions et compte la prime.
     /// </summary>
     public sealed class ShiftHud
     {
-        const float Width = 640f, Height = 96f, TopOffset = -96f, PillBottom = DutyHud.PillBottom, PillWidth = 330f, NearMeters = 3f, MarkHeight = 2.4f;
+        const float Width = 700f, Height = 156f, TopOffset = -96f, PillBottom = DutyHud.PillBottom, PillWidth = 330f, NearMeters = 2f, MarkHeight = 2.4f, PathSeconds = 0.5f;
+        const float WorkPillBottom = PillBottom + 2f * (Ui.Touch + 12f);
 
         readonly OnlineClient client;
-        readonly RectTransform panel, pill, mark;
-        readonly Text title, detail, pillText;
+        readonly RectTransform root, panel, pill, workPill, mark;
+        readonly Text title, detail, footer, pillText, workText;
         readonly Image icon, markIcon;
+        readonly Image[] steps = new Image[WorkMission.StepsPerMission];
+        GameObject question;
+        WorkMission asked;
+        MapPoint[] line;
+        WorkTask lineTask;
+        float nextPath;
 
         public ShiftHud(RectTransform parent, OnlineClient client)
         {
             this.client = client;
+            root = parent;
             mark = Ui.Capsule(parent, Vector2.zero, Vector2.zero, new Vector2(68f, 68f), "Repère de tâche");
             mark.pivot = new Vector2(0.5f, 0f);
             mark.GetComponent<Graphic>().raycastTarget = false;
@@ -28,16 +37,24 @@ namespace SimsBabi.Game
             mark.gameObject.SetActive(false);
             panel = Ui.Anchored(parent, new Vector2(0.5f, 1f), new Vector2(0f, TopOffset), new Vector2(Width, Height), Ui.Panel, "Poste");
             panel.GetComponent<Graphic>().raycastTarget = false;
-            icon = Ui.Icon(panel, new Rect(24f, 24f, 48f, 48f), "travail", Ui.Accent);
-            title = PaperCard.Shrink(Ui.Label(panel, new Rect(92f, 8f, Width - 116f, 44f), "", Ui.Body));
-            detail = PaperCard.Shrink(Ui.Label(panel, new Rect(92f, 50f, Width - 116f, 38f), "", Ui.Small, Ui.Muted));
+            icon = Ui.Icon(panel, new Rect(26f, 24f, 52f, 52f), "travail", Ui.Accent);
+            title = PaperCard.Shrink(Ui.Label(panel, new Rect(98f, 10f, Width - 122f, 38f), "", Ui.Small, Ui.Muted));
+            detail = PaperCard.Shrink(Ui.Label(panel, new Rect(98f, 46f, Width - 122f, 56f), "", Ui.Body));
+            for (int i = 0; i < steps.Length; i++) steps[i] = Ui.Box(panel, new Rect(26f + i * 44f, 116f, 36f, 14f), Ui.Card, "_rond");
+            footer = PaperCard.Shrink(Ui.Label(panel, new Rect(216f, 104f, Width - 240f, 38f), "", Ui.Small, Ui.Muted, TextAnchor.MiddleRight));
             panel.gameObject.SetActive(false);
             pill = DutyHud.Pill(parent, PillBottom, PillWidth, 0f, "vetement", () => client.Do(ActionKind.WearUniform, "", client.MyShift.WearsUniform ? 0 : 1), out pillText, out _);
+            workPill = DutyHud.Pill(parent, WorkPillBottom, PillWidth, 0f, "travail", () => client.Do(ActionKind.GoToWork), out workText, out _);
         }
 
         /// <summary>Ce qui est déjà écrit, pour ne rien refaire à chaque image.</summary>
         ShiftState shown;
         int shownMeters;
+
+        static void Show(Component item, bool isShown)
+        {
+            if (item.gameObject.activeSelf != isShown) item.gameObject.SetActive(isShown);
+        }
 
         /// <param name="isOnFoot">Dans la rue ou dans un bâtiment, à pied, rien d'ouvert.</param>
         public void Tick(bool isOnFoot, Camera view, float labelScale)
@@ -46,20 +63,27 @@ namespace SimsBabi.Game
             Job job = client.World?.Job;
             // Les métiers de service ont déjà leur bouton de service, qui met la tenue. À son poste, on la porte d'office.
             bool hasPill = isOnFoot && !shift.IsOn && Duty.In(client.World) == DutyKind.None && Workplace.UniformOf(job) != Uniform.None;
-            if (pill.gameObject.activeSelf != hasPill) pill.gameObject.SetActive(hasPill);
+            Show(pill, hasPill);
             if (hasPill) pillText.text = shift.WearsUniform ? "Enlever ma tenue" : "Mettre ma tenue";
+            Workplace place = Workplace.Of(job);
+            bool canGo = isOnFoot && !shift.IsOn && place != null && client.World.IsAtWork;
+            Show(workPill, canGo);
+            if (canGo) workText.text = Workplace.Inside(client.StreetCommuneId) == place ? "Reprendre ma mission" : "Aller au travail";
 
             bool isShown = isOnFoot && shift.IsOn;
-            if (panel.gameObject.activeSelf != isShown) panel.gameObject.SetActive(isShown);
-            StreetPlace goal = isShown && shift.Task != null ? StreetMap.Of(client.StreetCommuneId).NearestUse(default, float.MaxValue, place => place.Task == shift.Task) : null;
+            Show(panel, isShown);
+            Ask(isShown && shift.IsAsked ? shift.Mission : null);
+            StreetPlace goal = Goal(isShown);
             float meters = 0f;
             RemotePlayer me = client.Me;
+            MapPoint position = default;
             if (goal != null && me != null)
             {
-                me.Walk.At(client.Now, out MapPoint position, out _);
+                me.Walk.At(client.Now, out position, out _);
                 meters = StreetMap.Distance(position, goal.Entrance);
             }
             bool isBusy = me != null && me.Doing != 0, isMarked = goal != null && !isBusy && meters > NearMeters;
+            FindLine(isMarked, goal, position);
             if (isShown)
             {
                 int now = isBusy ? -2 : isMarked ? Mathf.RoundToInt(meters) : -1;
@@ -67,21 +91,87 @@ namespace SimsBabi.Game
                 {
                     shown = shift;
                     shownMeters = now;
-                    title.text = shift.Task == null ? "Ta part du jour est faite" : shift.Task.Name;
-                    detail.text = isBusy ? "En cours…" : isMarked ? shift.Done == 0 ? $"Suis le repère, à {now} m, puis touche l'endroit" : $"À {now} m, {Progress(shift)}" : Progress(shift);
-                    icon.sprite = Ui.Sprite("Icones/" + (shift.Task?.Icon ?? "ok"));
+                    Write(shift, isBusy, isMarked, now);
                 }
             }
-            if (mark.gameObject.activeSelf != isMarked) mark.gameObject.SetActive(isMarked);
+            Show(mark, isMarked);
             if (!isMarked) return;
             markIcon.sprite = icon.sprite;
             Vector3 screen = view.WorldToScreenPoint(new Vector3(goal.Entrance.X, MarkHeight, goal.Entrance.Y));
             Vector2 size = new Vector2(view.pixelWidth, view.pixelHeight) * labelScale, at = new Vector2(screen.x, screen.y) * labelScale;
             // Hors de l'écran, il reste au bord, du bon côté.
             if (screen.z < 0f) at = size - at;
-            mark.anchoredPosition = new Vector2(Mathf.Clamp(at.x, 60f, size.x - 60f), Mathf.Clamp(at.y, 150f, size.y - 260f));
+            mark.anchoredPosition = new Vector2(Mathf.Clamp(at.x, 60f, size.x - 60f), Mathf.Clamp(at.y, 150f, size.y - 320f));
         }
 
-        static string Progress(ShiftState shift) => $"{shift.Done} sur {Workplace.TasksPerDay}, prime de {shift.Bonus} % sur ta journée";
+        StreetPlace Goal(bool isShown)
+        {
+            ShiftState shift = client.MyShift;
+            return isShown && shift.Task != null && !shift.IsAsked ? StreetMap.Of(client.StreetCommuneId).NearestUse(default, float.MaxValue, place => place.Task == shift.Task) : null;
+        }
+
+        /// <summary>Le trait au sol jusqu'à l'étape, ou null.</summary>
+        public MapPoint[] Line(out MapPoint here)
+        {
+            here = default;
+            if (line != null && client.Me != null) client.Me.Walk.At(client.Now, out here, out _);
+            return line;
+        }
+
+        /// <summary>Cherché quand l'étape change, puis deux fois par seconde si l'on s'en écarte.</summary>
+        void FindLine(bool isMarked, StreetPlace goal, MapPoint position)
+        {
+            if (!isMarked)
+            {
+                line = null;
+                lineTask = null;
+                return;
+            }
+            if (lineTask == goal.Task && (Time.time < nextPath || line != null && IsNearLine(position))) return;
+            nextPath = Time.time + PathSeconds;
+            lineTask = goal.Task;
+            line = StreetMap.Of(client.StreetCommuneId).FindPath(position, goal.Entrance);
+        }
+
+        bool IsNearLine(MapPoint position)
+        {
+            foreach (MapPoint point in line)
+                if (StreetMap.Distance(point, position) < 2.5f) return true;
+            return false;
+        }
+
+        void Write(ShiftState shift, bool isBusy, bool isMarked, int meters)
+        {
+            WorkMission mission = shift.Mission;
+            int missionsPerDay = Workplace.TasksPerDay / WorkMission.StepsPerMission;
+            title.text = mission == null ? "Ta journée au travail" : $"Mission {shift.Done / WorkMission.StepsPerMission + 1} sur {missionsPerDay} : {mission.Title}";
+            detail.text = mission == null ? "Tes missions du jour sont faites. Bravo !" : shift.IsAsked ? "Dernière chose : réponds à la question." : mission.Steps[shift.Step].Text;
+            footer.text = isBusy ? "En cours…" : mission != null && !shift.IsAsked ? (isMarked ? $"Suis le trait orange, {meters} m" : "Tu y es : touche le bouton") + $" · prime {shift.Bonus} %" : $"Prime : {shift.Bonus} % sur ta journée";
+            icon.sprite = Ui.Sprite("Icones/" + (shift.Task?.Icon ?? "ok"));
+            for (int i = 0; i < steps.Length; i++) Daylight.Paint(steps[i], mission == null || i < shift.Step ? Ui.Accent : i == shift.Step ? Ui.GoldEdge : new Color(1f, 1f, 1f, 0.25f));
+        }
+
+        /// <summary>La question de fin de mission, avec ses trois réponses.</summary>
+        void Ask(WorkMission mission)
+        {
+            if (mission == asked) return;
+            asked = mission;
+            if (question != null) Object.Destroy(question);
+            question = null;
+            if (mission == null) return;
+            const float wide = 820f, edge = 28f, top = 168f;
+            float high = top + WorkMission.Choices * (Ui.Touch + 12f) + edge - 12f;
+            RectTransform box = Ui.Anchored(root, new Vector2(0.5f, 0.5f), new Vector2(0f, -30f), new Vector2(wide, high), Ui.Panel, "Question de mission");
+            question = box.gameObject;
+            Ui.Label(box, new Rect(edge, 18f, wide - 2f * edge, 36f), mission.Title, Ui.Small, Ui.Muted);
+            Text asks = Ui.Label(box, new Rect(edge, 54f, wide - 2f * edge, 100f), mission.Question, Ui.Body);
+            Ui.Fit(asks);
+            for (int i = 0; i < WorkMission.Choices; i++)
+            {
+                int answer = i;
+                Image button = Ui.Button(box, new Rect(edge, top + i * (Ui.Touch + 12f), wide - 2f * edge, Ui.Touch), mission.Answers[i], Ui.Card, () => client.Do(ActionKind.AnswerTask, "", answer), Ui.Small);
+                Ui.Fit(button.GetComponentInChildren<Text>());
+            }
+        }
     }
 }

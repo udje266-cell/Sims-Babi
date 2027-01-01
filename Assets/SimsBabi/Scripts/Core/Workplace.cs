@@ -273,6 +273,21 @@ namespace SimsBabi.Core
             new Workplace { Id = "mairie", Name = "Mairie", Icon = "papier", At = "à la mairie" },
             new Workplace { Id = "tribunal", Name = "Tribunal", Icon = "bureau", At = "au tribunal" },
             new Workplace { Id = "universite", Name = "Université", Icon = "etudes", At = "à l'université" },
+
+            // Lieux du 1er janvier 2027 (Online/WorkPlans.cs) : on y va par « Me voir » ou « Aller au travail », sans porte dans la rue.
+            new Workplace { Id = "ecole", Name = "École", Icon = "etudes", At = "à l'école" },
+            new Workplace { Id = "bureaux", Name = "Bureaux", Icon = "bureau", At = "au bureau" },
+            new Workplace { Id = "restaurant", Name = "Restaurant", Icon = "repas", At = "au restaurant" },
+            new Workplace { Id = "atelier", Name = "Atelier", Icon = "reglages", At = "à l'atelier" },
+            new Workplace { Id = "salon", Name = "Salon", Icon = "vetement", At = "au salon" },
+            new Workplace { Id = "supermarche", Name = "Supermarché", Icon = "courses", At = "au supermarché" },
+            new Workplace { Id = "halles", Name = "Marché", Icon = "courses", At = "au marché" },
+            new Workplace { Id = "chantier", Name = "Chantier", Icon = "travail", At = "sur le chantier" },
+            new Workplace { Id = "quai", Name = "Port", Icon = "colis", At = "au port" },
+            new Workplace { Id = "studio", Name = "Studio", Icon = "radio", At = "au studio" },
+            new Workplace { Id = "caserne", Name = "Caserne", Icon = "eau", At = "à la caserne" },
+            new Workplace { Id = "depot", Name = "Gare et dépôt", Icon = "voiture", At = "au dépôt" },
+            new Workplace { Id = "pepiniere", Name = "Pépinière", Icon = "plante", At = "à la pépinière" },
         };
 
         static readonly Dictionary<string, string> PlaceOfJob = new Dictionary<string, string>
@@ -282,6 +297,16 @@ namespace SimsBabi.Core
             { Job.PoliceId, Station }, { "etat_civil", "mairie" },
             { "juriste", "tribunal" }, { "clerc", "tribunal" }, { "avocat", "tribunal" }, { "magistrat", "tribunal" }, { "gardien", "tribunal" },
             { "professeur", "universite" }, { "chercheur", "universite" },
+            { "instituteur", "ecole" }, { "animateur", "ecole" }, { "enseignant", "ecole" }, { "college", "ecole" }, { "proviseur", "ecole" },
+            { "comptable", "bureaux" }, { "controleur", "bureaux" }, { "banque", "bureaux" }, { "directeur", "bureaux" }, { "technicien", "bureaux" }, { "developpeur", "bureaux" }, { "ingenieur", "bureaux" },
+            { "cybercafe", "bureaux" }, { "saisie", "bureaux" }, { "donnees", "bureaux" }, { "chef_projet", "bureaux" }, { "reseau", "bureaux" }, { "systeme", "bureaux" }, { "cybersecurite", "bureaux" }, { "securite_info", "bureaux" },
+            { "webdesign", "bureaux" }, { "mobile", "bureaux" }, { "jeux_video", "bureaux" }, { "studio", "bureaux" }, { "telecom", "bureaux" }, { "architecte", "bureaux" }, { "agent_immo", "bureaux" },
+            { "cuisinier", "restaurant" }, { "chef", "restaurant" }, { "garba", "restaurant" },
+            { "mecanicien", "atelier" }, { "vulcanisateur", "atelier" }, { "frigoriste", "atelier" }, { "atelier", "atelier" }, { "telephones", "atelier" }, { "menuisier", "atelier" }, { "soudeur", "atelier" },
+            { "coiffure", "salon" }, { "couturier", "salon" }, { "cireur", "salon" }, { "caisse", "supermarche" }, { "vendeur_marche", "halles" }, { "mareyeur", "halles" },
+            { "chantier", "chantier" }, { "electricien", "chantier" }, { "plombier", "chantier" }, { "docker", "quai" }, { "cariste", "quai" }, { "transitaire", "quai" }, { "pecheur", "quai" },
+            { "radio", "studio" }, { "dj", "studio" }, { "journaliste", "studio" }, { "photographe", "studio" }, { Job.FireId, "caserne" },
+            { "apprenti", "depot" }, { "chef_gare", "depot" }, { "livreur", "depot" }, { "moniteur", "depot" }, { "eboueur", "depot" }, { "jardinier", "pepiniere" }, { "maraicher", "pepiniere" },
         };
 
         /// <summary>Là où ce métier s'exerce en personne, ou null s'il n'a pas encore son lieu.</summary>
@@ -295,6 +320,9 @@ namespace SimsBabi.Core
         }
 
         public string PlanIn(string communeId) => Id + "-" + communeId;
+
+        /// <summary>L'intérieur où ce métier s'exerce, dans la commune du poste ; null s'il n'a pas de lieu.</summary>
+        public static string PlanOf(Job job) => Of(job)?.PlanIn(job.CommuneId);
 
         /// <summary>Le lieu dont ce plan est l'intérieur, ou null.</summary>
         public static Workplace Inside(string planId)
@@ -340,7 +368,11 @@ namespace SimsBabi.Core
     /// <summary>Son poste, vu par celui qui travaille sur place.</summary>
     public sealed class ShiftState
     {
-        public bool IsOn, WearsUniform;
+        public bool IsOn, WearsUniform, IsAsked;
+
+        /// <summary>La mission en cours, ou null une fois la part du jour faite ; et son étape.</summary>
+        public WorkMission Mission;
+        public int Step => Done % WorkMission.StepsPerMission;
 
         /// <summary>Ce qu'il y a à faire maintenant, ou null une fois la part du jour faite.</summary>
         public WorkTask Task;
@@ -348,12 +380,15 @@ namespace SimsBabi.Core
 
         public int Bonus => Done * Workplace.BonusPerTask;
 
-        public void Write(Online.PacketWriter packet) => packet.Add((byte)((IsOn ? 1 : 0) | (WearsUniform ? 2 : 0))).Add(Task?.Id ?? "").Add(Done);
+        public void Write(Online.PacketWriter packet) => packet.Add(Flags).Add(Task?.Id ?? "").Add(Done).Add((byte)(WorkMission.RankOf(Mission) + 1));
+
+        /// <summary>1 : à son poste ; 2 : en tenue ; 4 : une question attend sa réponse.</summary>
+        public byte Flags => (byte)((IsOn ? 1 : 0) | (WearsUniform ? 2 : 0) | (IsAsked ? 4 : 0));
 
         public static ShiftState Read(Online.PacketReader packet)
         {
             byte flags = packet.Byte();
-            return new ShiftState { IsOn = (flags & 1) != 0, WearsUniform = (flags & 2) != 0, Task = WorkTask.Find(packet.Text()), Done = packet.Byte() };
+            return new ShiftState { IsOn = (flags & 1) != 0, WearsUniform = (flags & 2) != 0, IsAsked = (flags & 4) != 0, Task = WorkTask.Find(packet.Text()), Done = packet.Byte(), Mission = WorkMission.At(packet.Byte() - 1) };
         }
     }
 }

@@ -577,6 +577,12 @@ namespace SimsBabi.Game
             floors = new FloorPicker(screens, () =>
             {
                 if ((visit != null ? visit : home).FindMe()) return;
+                // Au travail : on le rejoint sur place, dans sa mission.
+                if (client.World.IsAtWork && Workplace.Of(client.World.Job) != null)
+                {
+                    client.Do(ActionKind.GoToWork);
+                    return;
+                }
                 overlay.Say(client.World.Player.State == SimState.Away ? $"Tu n'es pas à la maison : {client.World.Player.ActivityLabel}." : "Ton personnage n'est pas ici.");
             });
             if (heads == null) heads = HeadBars.Add(screens);
@@ -904,7 +910,9 @@ namespace SimsBabi.Game
                 cameraRig.Follow(follow, gestures, stick.Pace > 0 ? stick.Value.x : 0f);
                 Stroll(stick);
             }
-            guide.Tick(streetHud.Route.Line, streetHud.Route.Where().Place, client.MyCar != null);
+            MapPoint[] toTask = streetHud.Shift.Line(out MapPoint here);
+            if (toTask != null) guide.Tick(toTask, here, false);
+            else guide.Tick(streetHud.Route.Line, streetHud.Route.Where().Place, client.MyCar != null);
             if (gestures.Tapped) Tap(gameCamera.ScreenPointToRay(gestures.Position));
 
             float labelScale = Ui.Height / Screen.height;

@@ -52,6 +52,16 @@ namespace SimsBabi.Core
             return mine.Count == 0 ? null : mine[(day * (Workplace.TasksPerDay / StepsPerMission) + done / StepsPerMission) % mine.Count];
         }
 
+        /// <summary>La place d'une mission dans la liste, -1 pour aucune. Elle voyage sur le réseau : on ajoute à la fin.</summary>
+        public static int RankOf(WorkMission mission)
+        {
+            for (int i = 0; i < All.Count; i++)
+                if (All[i] == mission) return i;
+            return -1;
+        }
+
+        public static WorkMission At(int rank) => rank >= 0 && rank < All.Count ? All[rank] : null;
+
         public static List<WorkMission> ForJob(Job job)
         {
             var mine = new List<WorkMission>();

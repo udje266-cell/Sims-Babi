@@ -126,7 +126,7 @@ namespace SimsBabi.Core
 
             Workplace place = Workplace.Of(job);
             if (place != null)
-                steps.Add($"Pour gagner plus, va toi-même {place.At} et touche «\u00A0Prendre mon poste\u00A0». Suis le repère : {Tasks(job)}. Chaque tâche ajoute {Workplace.BonusPerTask} % à ta journée, {Workplace.TasksPerDay} au plus.");
+                steps.Add($"Pour gagner plus, touche «\u00A0Me voir\u00A0» pendant ses heures : tu le rejoins {place.At}. Suis le trait au sol : {Tasks(job)}. Deux missions par jour, et chaque étape ajoute {Workplace.BonusPerTask} % à ta journée.");
             if (duty != DutyKind.None)
                 steps.Add($"Dans la rue, touche «\u00A0Prendre mon service\u00A0», puis «\u00A0J'y vais\u00A0» quand un appel arrive. {OnCall(duty)} Bien fait : {Francs.Of(Duty.Bonus)} de prime, {Duty.MaxPaidPerDay} fois par jour.");
             if (job.Id == "livreur") steps.Add("Avec ta propre moto, mets-toi aussi en ligne sur UriDeliver : chaque livraison s'ajoute à ta paie.");
@@ -141,7 +141,7 @@ namespace SimsBabi.Core
 
         static string Tasks(Job job)
         {
-            string[] names = WorkTask.All.Where(task => task.IsFor(job)).Take(3).Select(task => char.ToLowerInvariant(task.Name[0]) + task.Name.Substring(1)).ToArray();
+            string[] names = WorkMission.ForJob(job).SelectMany(mission => mission.Steps).Select(step => step.Task.Name).Distinct().Take(3).Select(name => char.ToLowerInvariant(name[0]) + name.Substring(1)).ToArray();
             return string.Join(", ", names);
         }
 

@@ -762,6 +762,8 @@ namespace SimsBabi.Server
                 case ActionKind.LeaveStation: LeaveStation(player); break;
                 case ActionKind.EnterWork: EnterWork(player); break;
                 case ActionKind.LeaveWork: LeaveWork(player); break;
+                case ActionKind.GoToWork: GoToWork(player); break;
+                case ActionKind.AnswerTask: AnswerTask(player, action.Value); break;
                 case ActionKind.RobAtm: RobAtm(player, action.Value == 1); break;
                 case ActionKind.TakePost: TakePost(player, action.Value == 1); break;
                 case ActionKind.DoTask: DoTask(player); break;

@@ -512,6 +512,10 @@ namespace SimsBabi.Core.Online
         BuyTicket, ReturnTicket,
         /// <summary>UriEx : paie une commande livrée chez soi (Text = OnlineBasket, Value = 1 avec La Vague).</summary>
         OrderOnline,
+        /// <summary>« Me voir » quand il est au travail : va droit sur son lieu de travail et prend son poste.</summary>
+        GoToWork,
+        /// <summary>Répond à la question de fin de mission (Value = rang dans WorkMission.Answers).</summary>
+        AnswerTask,
     }
 
     /// <summary>Un geste du corps. Les gestes tendres demandent l'accord de l'autre ; tous les autres sont libres.</summary>

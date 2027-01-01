@@ -175,7 +175,7 @@ namespace SimsBabi.Server.Tests
                 Assert.That(other.Count, Is.GreaterThanOrEqualTo(mine.Count));
                 Assert.That(string.Join(" ", other), Does.Not.Contain("..").And.Not.Contain(": ."), job.Id);
             }
-            Assert.That(JobGuide.Steps(Job.Find("infirmier"), true, DutyKind.Health).Any(step => step.Contains("Prendre mon poste")));
+            Assert.That(JobGuide.Steps(Job.Find("infirmier"), true, DutyKind.Health).Any(step => step.Contains("Me voir")));
             Assert.That(JobGuide.Steps(Job.Find("avocat"), true, DutyKind.None).Any(step => step.Contains("Prendre mon service")), Is.False, "ville des jeunes");
         }
     }

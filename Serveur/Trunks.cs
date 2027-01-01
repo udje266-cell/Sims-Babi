@@ -17,7 +17,7 @@ namespace SimsBabi.Server
         /// <summary>Dehors, ce qui demande les deux mains.</summary>
         static readonly HashSet<ActionKind> TwoHands = new HashSet<ActionKind>
         {
-            ActionKind.OrderDish, ActionKind.TreatTable, ActionKind.TakePost, ActionKind.DoTask, ActionKind.StartLine, ActionKind.BuyFuel, ActionKind.RobAtm, ActionKind.GiveCare,
+            ActionKind.OrderDish, ActionKind.TreatTable, ActionKind.TakePost, ActionKind.DoTask, ActionKind.GoToWork, ActionKind.StartLine, ActionKind.BuyFuel, ActionKind.RobAtm, ActionKind.GiveCare,
             ActionKind.WorkInCompany, ActionKind.ServeOrder, ActionKind.RepairCar, ActionKind.PaintCar, ActionKind.Court
         };
 
