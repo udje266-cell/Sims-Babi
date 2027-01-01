@@ -13,7 +13,7 @@ using UnityEngine.UI;
 
 static class Ecrans
 {
-    const string Traits = "sociable drole melomane";
+    const string Traits = "sociable,drole,melomane";
     const BindingFlags Any = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
 
     static void Set(object target, string name, object value)
