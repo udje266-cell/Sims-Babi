@@ -202,6 +202,20 @@ namespace SimsBabi.Server.Tests
         }
 
         [Test]
+        public void Growth_ACompanyFromBefore_KeepsEverything_AndGetsItsOwnLook()
+        {
+            Phone aya = Founder();
+            Fill(aya, 12345, 6789);
+            string file = System.IO.Directory.GetFiles(folder, "entreprises.json", System.IO.SearchOption.AllDirectories).Single(), json = System.IO.File.ReadAllText(file);
+            foreach (string field in new[] { "Paint", "Level", "ServedHere", "SoldHere", "HelperCount", "Plot" }) json = System.Text.RegularExpressions.Regex.Replace(json, $",\"{field}\":-?\\d+", "");
+            Assert.That(json, Does.Not.Contain("\"Paint\"").And.Not.Contain("\"Level\""));
+            System.IO.File.WriteAllText(file, json);
+            Restart(aya);
+            Company one = FirmWith(aya).Company;
+            Assert.That((one.Level, one.Plot, one.HelperCount, one.Till, one.Stock, one.Paint), Is.EqualTo((1, -1, 0, 12345, 6789, Premises.PaintOf(one.Id))));
+        }
+
+        [Test]
         public void Hotel_IsEnteredByItsDoor_AndLeftTheSameWay()
         {
             Phone aya = Founder("Aya", false, "hotel", Garba, 20000000);

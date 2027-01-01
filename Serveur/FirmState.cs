@@ -159,8 +159,11 @@ namespace SimsBabi.Server
             string json = store.LoadFirms();
             firmState = json == null ? new FirmState { Day = Today } : JsonSerializer.Deserialize<FirmState>(json, CivicJson);
             lastFirmNumber = Math.Max(lastFirmNumber, firmState.Number);
+            // Un registre d'avant la 0.5.0 ne connaît pas les façades : sans cela, toutes seraient blanches et pareilles.
+            bool isOld = json != null && !json.Contains($"\"{nameof(Company.Paint)}\"", StringComparison.Ordinal);
             foreach (Firm firm in firmState.Firms)
             {
+                if (isOld) firm.Company.Paint = Premises.PaintOf(firm.Id);
                 firms[firm.Id] = firm;
                 foreach (CompanyMember member in firm.Company.Team) firmOf[member.Id] = firm;
             }
