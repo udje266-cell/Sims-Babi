@@ -12,7 +12,7 @@ namespace SimsBabi.Server
     /// </summary>
     public sealed partial class GameServer
     {
-        const int TaskMilliseconds = 6000, AnswerMilliseconds = 45000;
+        const int TaskMilliseconds = 6000, QuestionMilliseconds = 45000;
 
         static Commune WorkplaceOf(string id) => new Commune { Id = id, Name = Workplace.Inside(id).Name, Rents = new int[Housing.Count] };
 
@@ -164,7 +164,7 @@ namespace SimsBabi.Server
                 if (world.TasksDone % WorkMission.StepsPerMission == WorkMission.StepsPerMission - 1 && MissionOf(player) != null)
                 {
                     player.IsAsked = true;
-                    player.TaskEnds = now + AnswerMilliseconds;
+                    player.TaskEnds = now + QuestionMilliseconds;
                     SendShift(player);
                 }
                 else FinishTask(player);
