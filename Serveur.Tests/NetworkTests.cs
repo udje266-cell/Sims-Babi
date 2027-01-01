@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Net.WebSockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -218,6 +220,61 @@ namespace SimsBabi.Server.Tests
             string shown = browser.GetStringAsync(new AccountLink($"ws://{Address}/jeu", "").StartAsync(AccountLink.FromApp).Result).Result;
             Assert.That(AccountLink.CodeIn(Regex.Match(shown, @"href=""(babisims:[^""]+)""").Groups[1].Value), Is.EqualTo(Regex.Match(shown, @"<h1[^>]*>(\d{6})</h1>").Groups[1].Value).And.Not.Empty);
             foreach (string wrong in new[] { null, "", "https://x/", "https://x/#compte=12345", "https://x/#compte=12345a", "babisims://compte/1234567" }) Assert.That(AccountLink.CodeIn(wrong), Is.Empty);
+        }
+
+        /// <summary>L'application 0.4.1 ne peut plus entrer, ni montrer son bouton Google : elle lit un code, et la partie se lie dans le navigateur.</summary>
+        [Test]
+        public void OldGame_LinksItsSaveInTheBrowser()
+        {
+            using var google = new HttpListener();
+            google.Prefixes.Add($"http://{FakeGoogle}/");
+            google.Start();
+            _ = ServeFakeGoogle(google, "jeu");
+            using var browser = new HttpClient();
+            string Type(string code) => browser.PostAsync($"http://{Address}/lier", new FormUrlEncodedContent(new Dictionary<string, string> { { "code", code } })).Result.Content.ReadAsStringAsync().Result;
+
+            using OnlineClient aya = NewClient("Aya <b>");
+            Until(() => aya.IsConnected && aya.Token.Length > 0, "connexion", aya);
+            string WordsFor(int version, string token)
+            {
+                using var phone = new ClientWebSocket();
+                phone.ConnectAsync(new Uri($"ws://{Address}/jeu"), CancellationToken.None).Wait();
+                byte[] hello = new PacketWriter(ClientMessage.Hello).Add(version).Add(token).Add("").Add(new PlayerLook()).Add("").ToArray();
+                phone.SendAsync(hello, WebSocketMessageType.Binary, true, CancellationToken.None).Wait();
+                var buffer = new byte[4096];
+                int length = phone.ReceiveAsync(buffer, CancellationToken.None).Result.Count;
+                var answer = new PacketReader(buffer, length);
+                Assert.That((ServerMessage)answer.Byte(), Is.EqualTo(ServerMessage.Refused));
+                string words = answer.Text();
+                Assert.That(answer.Byte(), Is.Zero, "surtout pas de bouton qui oublierait le compte");
+                return words;
+            }
+
+            Assert.That(WordsFor(54, aya.Token), Does.StartWith("Mets le jeu à jour"));
+            Assert.That(WordsFor(58, "inconnu"), Does.StartWith("Mets le jeu à jour"));
+            Assert.That(WordsFor(58, ""), Does.StartWith("Mets le jeu à jour"));
+            string CodeIn(string words) => Regex.Match(words, @"([A-Z2-9]{4}-[A-Z2-9]{4})$").Groups[1].Value;
+            string first = CodeIn(WordsFor(58, aya.Token)), shown = WordsFor(55, aya.Token), code = CodeIn(shown);
+            Assert.That(shown, Does.Contain($"{Address}/lier"));
+            Assert.That(shown.Split('\n'), Has.Length.EqualTo(3).And.All.Length.LessThanOrEqualTo(45), "trois lignes dans la fenêtre de l'ancien jeu");
+            Assert.That(code, Is.Not.Empty.And.Not.EqualTo(first));
+
+            Assert.That(browser.GetStringAsync($"http://{Address}/lier").Result, Does.Contain("name=\"code\""));
+            Assert.That(Type("AAAA-AAAA"), Does.Contain("ne marche pas"));
+            Assert.That(Type(first), Does.Contain("ne marche pas"), "un code neuf remplace l'ancien");
+            string page = Type(code.ToLowerInvariant().Replace("-", " "));
+            Assert.That(page, Does.Contain("Aya &lt;b&gt;").Or.Contain("Aya"));
+            Assert.That(page, Does.Not.Contain("<b>"));
+            string next = Regex.Match(page, @"href=""(/compte/google/aller/[^""]+)""").Groups[1].Value;
+            Assert.That(browser.GetStringAsync($"http://{Address}{next}").Result, Does.Contain("liée à Google"));
+
+            Assert.That(WordsFor(58, aya.Token), Does.StartWith("Ta partie est gardée"));
+            Assert.That(Type(code), Does.Contain("ne marche pas"), "un code ne sert plus une fois la partie liée");
+            var recovery = new AccountLink($"ws://{Address}/jeu", "");
+            string number = Regex.Match(browser.GetStringAsync(recovery.StartAsync().Result).Result, @"<h1[^>]*>(\d{6})</h1>").Groups[1].Value;
+            using var fresh = new OnlineClient($"ws://{Address}/jeu", Try(() => recovery.FinishAsync(number)), "", new PlayerLook());
+            Until(() => fresh.IsConnected, "nouveau jeu", fresh);
+            Assert.That(fresh.PlayerId, Is.EqualTo(aya.PlayerId), "la même partie");
         }
     }
 }

@@ -40,8 +40,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Ce qu'il faut garder pour finir après être sorti du jeu ; vide avant StartAsync.</summary>
         public string Secret => secret ?? "";
 
-        /// <summary>Reprend une demande commencée avant que la page ne se recharge.</summary>
-        public static AccountLink Resume(string gameAddress, string secret) => new AccountLink(gameAddress, "") { secret = secret };
+        /// <summary>Reprend une demande commencée avant que la page, ou l'application, ne se recharge.</summary>
+        /// <param name="token">Secret du compte à lier, pour pouvoir recommencer ; vide pour retrouver un compte.</param>
+        public static AccountLink Resume(string gameAddress, string secret, string token = "") => new AccountLink(gameAddress, token) { secret = secret };
 
         /// <summary>Le code que porte une adresse de retour, ou un texte vide.</summary>
         public static string CodeIn(string address)

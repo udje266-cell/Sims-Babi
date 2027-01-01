@@ -38,6 +38,9 @@ namespace SimsBabi.Server
         readonly Dictionary<string, District> districts = new Dictionary<string, District>();
         readonly List<Call> calls = new List<Call>();
 
+        /// <summary>Compte et nom : ce que lit un jeu trop ancien pour lier sa partie à Google dans le navigateur. Posé par le serveur web ; null si Google n'est pas réglé.</summary>
+        public Func<string, string, string> LinkWords;
+
         /// <param name="start">Autre point de départ, pour les tests.</param>
         public GameServer(IStore store, ChatFilter filter, Func<DateTime> utcNow, StartPoint start = null)
         {
@@ -71,8 +74,9 @@ namespace SimsBabi.Server
         /// <summary>Traite le premier message d'une connexion. Renvoie le joueur, ou null s'il est refusé.</summary>
         public Player Connect(IConnection connection, PacketReader hello)
         {
-            if ((ClientMessage)hello.Byte() != ClientMessage.Hello || hello.Int() != Protocol.Version)
-                return Refuse(connection, "Mets le jeu à jour pour te connecter.", false);
+            if ((ClientMessage)hello.Byte() != ClientMessage.Hello) return Refuse(connection, UpdateWords, false);
+            int version = hello.Int();
+            if (version != Protocol.Version) return Refuse(connection, WordsForOldGame(version, hello), false);
 
             ResumeMoves();
             string token = hello.Text(), name = hello.Text();
@@ -80,6 +84,7 @@ namespace SimsBabi.Server
             BodyMeasures.Clamp(look);
             Closet.KeepToStart(look);
             string personaId = hello.Text();
+            byte edition = hello.IsAtEnd ? (byte)0 : hello.Byte();
             string newToken = "";
             Account account;
             if (token.Length > 0)
@@ -119,6 +124,7 @@ namespace SimsBabi.Server
             player.SentHome = player.SentPoses = player.SentPhone = player.SentBag = player.SentOrders = player.SentNeighbours = player.SentLove = player.SentWorks = -1;
             player.ActiveAt = Now;
             player.IsShownAway = false;
+            account.World.Orders.GoesInside = edition < 1;
 
             // Hors ligne jusqu'ici : la vie a continué sans lui.
             account.World.AdvanceTo(SharedTime.At(utcNow()), false);
@@ -139,6 +145,25 @@ namespace SimsBabi.Server
             SendShift(player);
             foreach (string friend in account.Friends) SendFriends(players.GetValueOrDefault(friend));
             return player;
+        }
+
+        const string UpdateWords = "Mets le jeu à jour pour te connecter.";
+
+        /// <summary>Premier jeu dont le salut commence comme aujourd'hui, par le secret du compte.</summary>
+        const int OldestReadable = 55;
+
+        /// <summary>
+        /// Un jeu trop ancien n'entre plus, et ne montre donc plus son bouton Google. Le désinstaller effacerait le secret du compte :
+        /// on lui donne une adresse courte et un code, pour lier sa partie dans le navigateur. La fenêtre de ces jeux tient trois lignes.
+        /// </summary>
+        string WordsForOldGame(int version, PacketReader hello)
+        {
+            if (version < OldestReadable || version > Protocol.Version) return UpdateWords;
+            string token = hello.Text();
+            Account account = token.Length > 0 ? FindByToken(token) : null;
+            if (account == null) return UpdateWords;
+            if (IsLinked(account)) return "Ta partie est gardée sur Google.\nInstalle la nouvelle version, puis touche « J'ai un compte ».";
+            return LinkWords?.Invoke(account.Id, account.Name) ?? UpdateWords;
         }
 
         static Player Refuse(IConnection connection, string reason, bool canRestart = true)
@@ -668,6 +693,7 @@ namespace SimsBabi.Server
                     if (activity != null && world.HasHome) world.Do(activity);
                     break;
                 case ActionKind.AnswerLesson: world.Quiz.Answer(action.Value >> 2, action.Value & 3); break;
+                case ActionKind.QuitStudy: world.QuitStudy(); break;
                 case ActionKind.Enroll:
                     if (action.Value >= 0 && action.Value < StudyField.All.Count) world.Enroll(StudyField.All[action.Value]);
                     break;

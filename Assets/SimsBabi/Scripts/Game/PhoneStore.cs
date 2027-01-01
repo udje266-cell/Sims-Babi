@@ -14,7 +14,7 @@ namespace SimsBabi.Game
     public sealed partial class PhoneScreen
     {
         static readonly Color StoreColor = new Color(0.02f, 0.47f, 0.52f);
-        const float ProductHeight = 252f;
+        const float ProductHeight = 330f;
 
         readonly OnlineBasket cart = new OnlineBasket();
         OnlineSection section;
@@ -65,7 +65,7 @@ namespace SimsBabi.Game
             }, Ui.Body, "loupe");
             at += Ui.Touch + 10f;
             if (!Orders.IsEmpty)
-                SheetLink("Mes colis", Orders.Waiting.Count > 0 ? ArrivalOf(Orders.Waiting[0], world.Clock) : Orders.Boxes.Count == 1 ? "Un meuble à poser" : $"{Orders.Boxes.Count} meubles à poser", () => Go(ShowParcels));
+                SheetLink("Mes colis", Orders.Door.Count > 0 ? "Devant ta porte" : Orders.Waiting.Count > 0 ? ArrivalOf(Orders.Waiting[0], world.Clock) : Orders.Boxes.Count == 1 ? "Un meuble à poser" : $"{Orders.Boxes.Count} meubles à poser", () => Go(ShowParcels));
 
             const float side = (Column - 10f) / 2f, tall = 176f;
             int index = 0;
@@ -89,7 +89,7 @@ namespace SimsBabi.Game
                 index++;
             }
             at += (index + 1) / 2 * (tall + 10f);
-            SheetNote($"Mêmes prix qu'en boutique. Livraison : {Ui.Money(OnlineOrders.Fee)}, chez toi en {Mathf.RoundToInt((float)(OnlineOrders.DeliveryMinutes / SharedTime.GameMinutesPerSecond / 60.0))} minutes.");
+            SheetNote($"Mêmes prix qu'en boutique. Livraison : {Ui.Money(OnlineOrders.Fee)}, devant ta porte en {Mathf.RoundToInt((float)(OnlineOrders.DeliveryMinutes / SharedTime.GameMinutesPerSecond / 60.0))} minutes.");
             EndSheet();
         }
 
@@ -132,6 +132,7 @@ namespace SimsBabi.Game
         {
             const float side = (Column - 10f) / 2f;
             StartSheet(key, top);
+            bool isCartFull = cart.Lines.Count >= OnlineBasket.MaxLines;
             for (int i = 0; i < items.Count; i++)
             {
                 OnlineItem item = items[i];
@@ -145,9 +146,18 @@ namespace SimsBabi.Game
                 Photo(card.transform, new Rect((side - 140f) / 2f, 8f, 140f, 120f), item);
                 // Sur deux lignes : coupés, « Lampe en papier » et « Lampe en pagne » se confondraient.
                 Ui.Fit(Ui.Label(card.transform, new Rect(10f, 130f, side - 20f, 66f), item.Name, Ui.Small, null, TextAnchor.UpperLeft));
-                Ui.Label(card.transform, new Rect(10f, 202f, side - 60f, 42f), Ui.Money(item.Price), Ui.Small, Ui.Gain);
+                Ui.Label(card.transform, new Rect(10f, 194f, side - 60f, 38f), Ui.Money(item.Price), Ui.Small, Ui.Gain);
                 if (item.Good != null && item.Good.Meals > 0) Ui.Label(card.transform, new Rect(10f, 4f, side - 20f, 34f), $"{item.Good.Meals} repas", Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
-                if (IsInCart(item)) Ui.Icon(card.transform, new Rect(side - 46f, 208f, 32f, 32f), "ok", Ui.Gain);
+                // Un vêtement se prend une fois, dans sa couleur ; le reste s'ajoute d'ici, autant qu'on veut.
+                if (item.Good != null && item.Good.IsGarment)
+                {
+                    if (IsInCart(item)) Ui.Icon(card.transform, new Rect(side - 46f, 208f, 32f, 32f), "ok", Ui.Gain);
+                    continue;
+                }
+                int count = cart.CountOf(item.Key);
+                float low = ProductHeight - Ui.Touch;
+                if (count > 0) Stepper(card.transform, 0f, low, side, item, count, count.ToString());
+                else if (!isCartFull) Ui.Button(card.transform, new Rect(0f, low, side, Ui.Touch), "Ajouter", Ui.Accent, () => SetCart(item, 1), Ui.Small);
             }
             at += (items.Count + 1) / 2 * (ProductHeight + 10f);
             EndSheet();
@@ -234,12 +244,16 @@ namespace SimsBabi.Game
             Draw();
         }
 
-        void CartStep(Transform parent, float y, OnlineItem item, int count)
+        void CartStep(Transform parent, float y, OnlineItem item, int count) => Stepper(parent, Pad, y, Column, item, count, $"{count} dans le panier");
+
+        /// <summary>Moins, combien, plus. À un seul, « moins » retire l'article.</summary>
+        void Stepper(Transform parent, float x, float y, float width, OnlineItem item, int count, string label)
         {
-            Ui.Button(parent, new Rect(Pad, y, Ui.Touch, Ui.Touch), "−", Ui.Card, () => SetCart(item, count - 1), Ui.Title);
-            Ui.Label(parent, new Rect(Pad + Ui.Touch, y, Column - 2f * Ui.Touch, Ui.Touch), $"{count} dans le panier", Ui.Body, null, TextAnchor.MiddleCenter);
+            float side = Mathf.Min(Ui.Touch, width * 0.38f);
+            Ui.Button(parent, new Rect(x, y, side, Ui.Touch), "−", Ui.Card, () => SetCart(item, count - 1), Ui.Title);
+            Ui.Label(parent, new Rect(x + side, y, width - 2f * side, Ui.Touch), label, Ui.Body, null, TextAnchor.MiddleCenter);
             bool canAdd = count < OnlineBasket.MaxCount;
-            Ui.Button(parent, new Rect(Pad + Column - Ui.Touch, y, Ui.Touch, Ui.Touch), "+", canAdd ? Ui.Accent : Ui.Disabled, canAdd ? () => SetCart(item, count + 1) : (Action)null, Ui.Title);
+            Ui.Button(parent, new Rect(x + width - side, y, side, Ui.Touch), "+", canAdd ? Ui.Accent : Ui.Disabled, canAdd ? () => SetCart(item, count + 1) : (Action)null, Ui.Title);
         }
 
         void ShowCart()
@@ -251,17 +265,21 @@ namespace SimsBabi.Game
                 if (Orders.Waiting.Count > 0) Ui.Button(page, new Rect(Pad, Bottom, Column, Ui.Touch), "Suivre mes colis", Ui.Accent, () => Go(ShowParcels), Ui.Body);
                 return;
             }
-            const float line = 112f, foot = 2f * (Ui.Touch + 10f) + 88f;
+            const float line = 112f, step = 236f, foot = 2f * (Ui.Touch + 10f) + 88f;
             StartSheet("panier", TitleHeight, foot);
             foreach (KeyValuePair<OnlineItem, int> each in new List<KeyValuePair<OnlineItem, int>>(cart.Lines))
             {
                 OnlineItem item = each.Key;
-                Transform card = Ui.Box(sheet, new Rect(Pad, at, Column, line - 8f), Ui.Card).transform;
+                // Un vêtement est unique : on ne peut que le retirer. Le reste s'ajoute ou s'enlève un par un.
+                bool isSingle = item.Good != null && item.Good.IsGarment;
+                float tall = isSingle ? line : line + Ui.Touch;
+                Transform card = Ui.Box(sheet, new Rect(Pad, at, Column, tall - 8f), Ui.Card).transform;
                 Photo(card, new Rect(8f, 8f, 88f, 88f), item);
                 Shorten(Ui.Label(card, new Rect(104f, 8f, Column - 104f - 90f, 42f), item.Name, Ui.Small));
                 Ui.Label(card, new Rect(104f, 50f, Column - 104f - 90f, 42f), each.Value > 1 ? $"{each.Value} × {Ui.Money(item.Price)}" : Ui.Money(item.Price), Ui.Small, Ui.Gain);
                 Ui.Icon(Ui.Button(card, new Rect(Column - 88f, 10f, 80f, 84f), null, Color.clear, () => SetCart(item, 0)).transform, new Rect(24f, 26f, 32f, 32f), "fermer", Ui.Muted);
-                at += line;
+                if (!isSingle) Stepper(card, Column - step - 8f, line - 12f, step, item, each.Value, each.Value.ToString());
+                at += tall;
             }
             EndSheet();
 
@@ -296,6 +314,12 @@ namespace SimsBabi.Game
             }
             bool isHome = !client.IsInStreet && !client.IsVisiting && OnUnbox != null, hasBoxes = Orders.Boxes.Count > 0;
             StartSheet("colis", TitleHeight, hasBoxes && isHome ? Ui.Touch + 10f : 0f);
+            for (int i = 0; i < Orders.Door.Count; i++)
+            {
+                SheetTitle(i == 0 && Orders.IsInHands ? "Dans tes bras" : "Devant ta porte");
+                DrawContents(Orders.Door[i].items);
+            }
+            if (Orders.Door.Count > 0) SheetNote(isHome ? Orders.IsInHands ? "Touche « Ranger le colis » sur l'écran de la maison." : "Touche le carton devant ta porte pour le ramasser." : "Rentre chez toi pour le ramasser.");
             foreach (OnlineOrder order in Orders.Waiting)
             {
                 SheetTitle(ArrivalOf(order, world.Clock));

@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
@@ -65,7 +66,25 @@ namespace SimsBabi.Server
 
             /// <summary>AccountLink.FromApp, FromPage, ou vide pour un ancien jeu.</summary>
             public string From = "";
+
+            /// <summary>Ouverte par un code de l'adresse courte : aucun jeu n'attend, la partie se lie au retour de Google.</summary>
+            public bool IsDirect;
         }
+
+        /// <summary>Le code qu'un jeu trop ancien affiche, avec le compte qu'il ouvre.</summary>
+        sealed class Ticket
+        {
+            public string AccountId, Name;
+            public DateTime Expires;
+        }
+
+        const string ShortPath = "/lier", TicketLetters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        const int TicketLength = 8, MaxMissesPerMinute = 60;
+        static readonly TimeSpan TicketLifetime = TimeSpan.FromMinutes(30);
+        readonly ConcurrentDictionary<string, Ticket> tickets = new ConcurrentDictionary<string, Ticket>();
+        readonly object missesLock = new object();
+        DateTime missesSince;
+        int misses;
 
         /// <summary>Une boucle par ville : la page et le compte Google sont communs aux deux.</summary>
         readonly GameLoop[] towns;
@@ -83,6 +102,7 @@ namespace SimsBabi.Server
             this.towns = towns;
             this.options = options;
             this.utcNow = utcNow;
+            if (options.IsReady) foreach (GameLoop town in towns) town.Game.LinkWords = TicketWords;
         }
 
         public void Map(WebApplication app)
@@ -91,6 +111,8 @@ namespace SimsBabi.Server
             app.MapPost(AccountLink.FinishPath, Finish);
             app.MapGet("/compte/google/aller/{state}", Go);
             app.MapGet("/compte/google/retour", Return);
+            app.MapGet(ShortPath, context => AskTicket(context, ""));
+            app.MapPost(ShortPath, OpenTicket);
         }
 
         static string NewSecret() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
@@ -158,6 +180,75 @@ namespace SimsBabi.Server
         Request FindByState(string state) =>
             state != null && byState.TryGetValue(state, out Request request) && request.Expires >= utcNow() ? request : null;
 
+        /// <summary>Un code neuf pour ce compte, et les trois lignes à lire dans l'ancien jeu. Appelé depuis le fil du jeu.</summary>
+        string TicketWords(string accountId, string name)
+        {
+            foreach (KeyValuePair<string, Ticket> old in tickets.Where(one => one.Value.Expires < utcNow() || one.Value.AccountId == accountId)) tickets.TryRemove(old.Key, out _);
+            if (tickets.Count >= MaxRequests) return null;
+            string code = RandomNumberGenerator.GetString(TicketLetters, TicketLength);
+            tickets[code] = new Ticket { AccountId = accountId, Name = name, Expires = utcNow() + TicketLifetime };
+            return $"Ne désinstalle pas encore : lie ta partie.\nOuvre {new Uri(options.PublicAddress).Authority}{ShortPath}\net tape {code.Insert(TicketLength / 2, "-")}";
+        }
+
+        static Task AskTicket(HttpContext context, string problem) => Page(context, "Garder ta partie",
+            $@"{problem}</p><p>Tape le code affiché dans ton jeu BabiSims. Ne le donne à personne.</p>
+<form method=""post"" action=""{ShortPath}""><input name=""code"" maxlength=""12"" autocomplete=""off"" autocapitalize=""characters"" style=""font:600 30px sans-serif;width:260px;padding:16px;border:0;border-radius:16px;text-align:center"">
+<p><button style=""{ButtonStyle}"">Continuer</button></p></form><p>");
+
+        /// <summary>Le code ouvre une demande pour ce compte. On montre le nom du personnage avant de partir chez Google.</summary>
+        async Task OpenTicket(HttpContext context)
+        {
+            string typed = context.Request.HasFormContentType ? (await context.Request.ReadFormAsync())["code"].ToString() : "";
+            string code = new string(typed.Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
+            Ticket ticket = null;
+            bool isBusy;
+            lock (missesLock)
+            {
+                if (missesSince + TimeSpan.FromMinutes(1) < utcNow())
+                {
+                    missesSince = utcNow();
+                    misses = 0;
+                }
+                isBusy = misses >= MaxMissesPerMinute;
+                if (!isBusy && (!tickets.TryGetValue(code, out ticket) || ticket.Expires < utcNow()))
+                {
+                    ticket = null;
+                    misses++;
+                }
+            }
+            if (ticket == null)
+            {
+                await AskTicket(context, isBusy ? "Trop d'essais en ce moment. Réessaie dans une minute." : "Ce code ne marche pas. Ferme le jeu et rouvre-le pour en avoir un neuf.");
+                return;
+            }
+            foreach (Request old in bySecret.Values.Where(r => r.Expires < utcNow())) Forget(old);
+            var request = new Request
+            {
+                Secret = NewSecret(), State = NewSecret(), Nonce = NewSecret(), Verifier = NewSecret(), AccountId = ticket.AccountId, Expires = utcNow() + Lifetime, IsDirect = true
+            };
+            bySecret[request.Secret] = request;
+            byState[request.State] = request;
+            await Page(context, WebUtility.HtmlEncode(ticket.Name), "C'est bien ton personnage ? Choisis ensuite ton compte Google pour garder sa partie.",
+                $"/compte/google/aller/{request.State}", "Continuer avec Google");
+        }
+
+        /// <summary>Retour de Google après un code de l'adresse courte.</summary>
+        async Task LinkNow(HttpContext context, Request request, string googleId)
+        {
+            Forget(request);
+            string problem;
+            await turn.WaitAsync();
+            try { problem = await Link(request.AccountId, googleId); }
+            finally { turn.Release(); }
+            if (problem != null)
+            {
+                await Page(context, "Pas encore lié", problem);
+                return;
+            }
+            foreach (KeyValuePair<string, Ticket> used in tickets.Where(one => one.Value.AccountId == request.AccountId)) tickets.TryRemove(used.Key, out _);
+            await Page(context, "C'est gardé", "Ta partie est liée à Google. Tu peux désinstaller l'ancien jeu, installer le nouveau, puis toucher « J'ai un compte ».");
+        }
+
         /// <summary>Le navigateur part chez Google. On ne demande que l'identifiant, ni l'adresse ni les contacts.</summary>
         async Task Go(HttpContext context)
         {
@@ -198,6 +289,11 @@ namespace SimsBabi.Server
             if (googleId == null)
             {
                 await Page(context, "Connexion impossible", "Google n'a pas confirmé ton compte. Retourne dans le jeu et recommence.", request.From == AccountLink.FromPage ? HomePage : null);
+                return;
+            }
+            if (request.IsDirect)
+            {
+                await LinkNow(context, request, googleId);
                 return;
             }
             lock (request)
@@ -316,15 +412,17 @@ namespace SimsBabi.Server
             return null;
         }
 
-        /// <param name="back">Adresse du bouton « Revenir dans le jeu », ou null.</param>
-        static Task Page(HttpContext context, string title, string text, string back = null)
+        const string ButtonStyle = "display:inline-block;padding:20px 44px;border:0;border-radius:22px;background:#1f9d57;color:#fff;font:600 22px sans-serif;text-decoration:none";
+
+        /// <param name="next">Adresse du bouton, ou null.</param>
+        static Task Page(HttpContext context, string title, string text, string next = null, string button = "Revenir dans le jeu")
         {
             context.Response.ContentType = "text/html; charset=utf-8";
             context.Response.Headers.CacheControl = "no-store";
             context.Response.Headers["Referrer-Policy"] = "no-referrer";
             return context.Response.WriteAsync($@"<!doctype html><html lang=""fr""><meta charset=""utf-8""><meta name=""viewport"" content=""width=device-width"">
 <title>Sims Babi</title><body style=""font:18px sans-serif;background:#12293d;color:#fff;text-align:center;padding:12vh 24px"">
-<h1 style=""font-size:44px;letter-spacing:4px"">{title}</h1><p>{text}</p>{(back == null ? "" : $"<p style=\"margin-top:36px\"><a href=\"{back}\" style=\"display:inline-block;padding:20px 44px;border-radius:22px;background:#1f9d57;color:#fff;font-weight:600;font-size:22px;text-decoration:none\">Revenir dans le jeu</a></p>")}</body></html>");
+<h1 style=""font-size:44px;letter-spacing:4px"">{title}</h1><p>{text}</p>{(next == null ? "" : $"<p style=\"margin-top:36px\"><a href=\"{next}\" style=\"{ButtonStyle}\">{button}</a></p>")}</body></html>");
         }
     }
 }

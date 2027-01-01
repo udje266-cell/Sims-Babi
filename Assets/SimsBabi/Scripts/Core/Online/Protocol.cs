@@ -9,6 +9,12 @@ namespace SimsBabi.Core.Online
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
         public const int Version = 59;
+
+        /// <summary>
+        /// Ce que ce jeu sait faire en plus, sans gêner ceux d'avant : il le dit à la fin de son salut, et le serveur s'y adapte. Un jeu de la 0.5.0 ne dit rien (0).
+        /// 1 : ramasse et range ses colis.
+        /// </summary>
+        public const byte Edition = 1;
         /// <summary>Code public d'un joueur : six signes sans voyelle ni signe qui se confond avec un autre, écrits « BABI-7K3M9Q ».</summary>
         public const string CodePrefix = "BABI-", CodeSigns = "23456789BCDFGHJKMNPQRSTVWXZ";
         public const int CodeLength = 6;
@@ -529,6 +535,11 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Text : l'hôtel (CompanyId), depuis sa porte.</summary>
         EnterHotel,
+
+        /// <summary>UriEx, chez soi : ramasse le colis devant la porte, puis le range.</summary>
+        TakeParcel, StoreParcel,
+        /// <summary>Quitte la formation en cours, sans remboursement.</summary>
+        QuitStudy,
     }
 
     /// <summary>Un geste du corps. Les gestes tendres demandent l'accord de l'autre ; tous les autres sont libres.</summary>
@@ -1035,7 +1046,15 @@ namespace SimsBabi.Core.Online
             }
             Add((byte)data.boxes.Count);
             foreach (string box in data.boxes) Add(box);
-            return Add(data.lastOrder);
+            Add(data.lastOrder);
+            // Ajouté en 0.5.2, à la fin : un jeu d'avant s'arrête de lire ici.
+            Add((byte)data.parcels.Count);
+            foreach (OnlineOrder order in data.parcels)
+            {
+                Add((byte)order.items.Count);
+                foreach (string item in order.items) Add(item);
+            }
+            return Add((byte)(data.holdsParcel ? 1 : 0));
         }
 
         /// <summary>Relations avec les voisins, pour World.ShowNeighbours.</summary>
@@ -1147,6 +1166,9 @@ namespace SimsBabi.Core.Online
         {
             reader = new BinaryReader(new MemoryStream(data, 0, length, false), Encoding.UTF8);
         }
+
+        /// <summary>Plus rien à lire : le message vient d'un jeu, ou d'un serveur, d'avant.</summary>
+        public bool IsAtEnd => reader.BaseStream.Position >= reader.BaseStream.Length;
 
         public byte Byte() => reader.ReadByte();
         public short Short() => reader.ReadInt16();
@@ -1466,6 +1488,14 @@ namespace SimsBabi.Core.Online
             }
             for (int count = Byte(); count > 0; count--) data.boxes.Add(Text());
             data.lastOrder = Int();
+            if (IsAtEnd) return data;
+            for (int count = Byte(); count > 0; count--)
+            {
+                var order = new OnlineOrder();
+                for (int items = Byte(); items > 0; items--) order.items.Add(Text());
+                data.parcels.Add(order);
+            }
+            data.holdsParcel = Byte() == 1;
             return data;
         }
 

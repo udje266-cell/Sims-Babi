@@ -43,6 +43,7 @@ namespace SimsBabi.Game
         public bool IsTour;
         Camera view;
         HouseView house;
+        Parcels parcels;
         Neighbourhood neighbourhood;
 
         public World World => world;
@@ -92,13 +93,17 @@ namespace SimsBabi.Game
             Build.SetActive(false);
             if (house != null) Remove(house.gameObject);
             if (neighbourhood != null) Remove(neighbourhood.gameObject);
+            if (parcels != null) Destroy(parcels.gameObject);
             house = null;
+            parcels = null;
             neighbourhood = null;
             if (!world.HasHome) return;
             neighbourhood = CreateChild<Neighbourhood>("Quartier");
             neighbourhood.Initialize(world.Commune, shapes, HomeTemplate.LotWidthOf(world.Housing));
             house = CreateChild<HouseView>("Murs et meubles");
             house.Initialize(world, shapes);
+            parcels = CreateChild<Parcels>("Colis");
+            parcels.Initialize(world, shapes, house);
         }
 
         static void Remove(GameObject group)
@@ -187,6 +192,7 @@ namespace SimsBabi.Game
             foreach (SimView sim in simViews)
                 if (!sim.IsBaby) sim.Tick(client.Now, house);
             TickChildren();
+            parcels.Tick();
         }
 
         /// <summary>L'uniforme des grands, puis la place de chaque bébé : dans son lit, dans un couffin ou dans les bras.</summary>
@@ -197,7 +203,9 @@ namespace SimsBabi.Game
             {
                 bool isCarrying = !sim.IsBaby && sim.IsCarrying;
                 SimView near = isCarrying ? BabyNear(sim) : null;
-                sim.Hold(near != null);
+                // Le colis ramassé devant la porte ; chez un ami, on ne sait pas ce qu'il porte.
+                bool hasParcel = world == client.World && sim.Sim == world.Player && world.Orders.IsInHands;
+                sim.Hold(sim.Carry(hasParcel) || near != null);
                 if (near != null) carer = sim;
                 if (sim.Sim.IsChild && !sim.IsBaby) sim.SetUniform(world.Family.WearsUniform(sim.Sim.Child));
             }
@@ -286,6 +294,12 @@ namespace SimsBabi.Game
                 if (!sim.IsHit(ray, out float distance) || distance >= nearest) continue;
                 nearest = distance;
                 touched = sim;
+            }
+
+            if (world == client.World && parcels.IsHit(ray, out float box) && box < nearest)
+            {
+                client.Do(world.Orders.IsInHands ? ActionKind.StoreParcel : ActionKind.TakeParcel);
+                return;
             }
 
             if (touched != null)

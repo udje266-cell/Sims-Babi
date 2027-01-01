@@ -67,6 +67,10 @@ namespace SimsBabi.Core
             Id = "vaisselle", Name = "Fait la vaisselle", Minutes = 20, Outside = false, Energy = -4, Hygiene = -4
         };
 
+        /// <summary>Le colis UriEx posé devant la porte : on le ramasse, puis on range ce qu'il contient (voir OnlineOrders). Deux et cinq secondes réelles.</summary>
+        public static readonly Activity TakeParcel = new Activity { Id = "colis_prendre", Name = "Ramasse son colis", Minutes = 0.8f, Outside = false };
+        public static readonly Activity StoreParcel = new Activity { Id = "colis_ranger", Name = "Range ses courses", Minutes = 2f, Outside = false };
+
         /// <summary>Deux sorties qui ne se font qu'à deux (voir Love). Leur nom ne dit rien de plus à un ami en visite.</summary>
         public static readonly Activity Stroll = new Activity
         {
@@ -82,6 +86,8 @@ namespace SimsBabi.Core
             if (id == Stroll.Id) return Stroll;
             if (id == Cinema.Id) return Cinema;
             if (id == Dishes.Id) return Dishes;
+            if (id == TakeParcel.Id) return TakeParcel;
+            if (id == StoreParcel.Id) return StoreParcel;
             if (id == NeighbourMeal.Id) return NeighbourMeal;
             foreach (Activity activity in All)
                 if (activity.Id == id) return activity;

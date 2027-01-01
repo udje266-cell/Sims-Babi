@@ -19,7 +19,7 @@ Tous les chiffres sont **proposés**, à sa validation. Ils sont dans `Core/Onli
 Un PNJ vend chaque jour de jeu, même quand le patron n'est pas là, tant qu'il y a des marchandises. Il garde 24 % de ses ventes. Son embauche coûte trois jours de ventes. Un vrai joueur en service rapporte bien plus. Un client réel peut acheter aux PNJ quand aucun joueur ne sert.
 
 ## Des bâtiments tous différents
-`Core/Online/Premises*.cs` dessine le bâtiment par calcul : le patron choisit l'architecture, les murs et la couleur de son logo ; les fenêtres, balcons, toit, auvent, porte et plantes viennent de l'identifiant de l'entreprise. Le même calcul sert dans la rue et sur les photos du téléphone. Les commerces déjà prêts gardent leur modèle, avec une teinte, un panneau « Chez … » et une devanture propres à chaque patron (`PremisesDecor.cs`).
+Depuis le soir du 1er janvier 2027, les façades, toits, marquises, étals et objets sont modelés dans Blender : 150 pièces (`Outils/blender/kit*.py`, `Resources/Kit/batiments.bytes`). `Core/Online/Premises*.cs` les assemble : le patron choisit l'architecture, les murs et la couleur de son logo ; les colonnes de fenêtres et de balcons, la largeur, le toit, l'auvent, la porte et les plantes viennent de l'identifiant de l'entreprise. Le même calcul sert dans la rue et sur les photos du téléphone. Les commerces déjà prêts gardent leur modèle, avec une teinte, un panneau « Chez … » et une devanture propres à chaque patron (`PremisesDecor.cs`).
 
 ## S'y rendre
 Gratuit dans sa commune, sinon le prix du voyage rapide (deux fois un VTC). On arrive devant la porte.

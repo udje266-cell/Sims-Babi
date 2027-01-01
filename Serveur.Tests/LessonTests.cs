@@ -21,6 +21,32 @@ namespace SimsBabi.Server.Tests
             return (aya, aya.World);
         }
 
+        [Test]
+        public void Study_CanBeLeft_WithoutARefund_AndStartedAgain()
+        {
+            (Phone aya, World world) = Student(StudyField.Law);
+            StartClass(aya, world);
+            while (world.Quiz.IsOpen) AnswerLesson(aya, world, true);
+            Assert.That(world.LessonsDone, Is.EqualTo(1));
+            StartClass(aya, world);
+            long wealth = world.Money + world.Wave.Total;
+            Do(aya, ActionKind.QuitStudy);
+            Assert.That((world.Study == null, world.LessonsDone, world.Quiz.IsOpen), Is.EqualTo((true, 0, false)));
+            Assert.That(world.Money + world.Wave.Total, Is.EqualTo(wealth), "pas de remboursement");
+            Assert.That(world.LevelIn(StudyField.Law), Is.EqualTo(Education.Bac));
+            Assert.That(Told(aya), Does.Contain("pas remboursée"));
+            Do(aya, ActionKind.QuitStudy);
+            Assert.That(world.WhyCannotDo(Activity.Find(Activity.Course)), Is.Not.Null, "plus de cours à suivre");
+            World copy = World.Load(Abidjan.City, world.Save(), 1);
+            Assert.That(copy.Study, Is.Null);
+
+            world.Earn(900000);
+            int before = world.Money;
+            Do(aya, ActionKind.Enroll, "", StudyField.Law.Index);
+            Assert.That((world.Study?.Level, world.LessonsDone), Is.EqualTo(((Education?)Education.Bts, 0)), LastNotice(aya));
+            Assert.That(world.Money, Is.LessThan(before), "se réinscrire se paie");
+        }
+
         /// <summary>Le cours commence : ses questions arrivent, et le personnage ne part nulle part.</summary>
         void StartClass(Phone who, World world)
         {

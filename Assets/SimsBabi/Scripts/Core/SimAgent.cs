@@ -44,6 +44,14 @@ namespace SimsBabi.Core
         public static SimOrder MoveTo(Cell cell, bool autonomous = false) =>
             new SimOrder { Kind = OrderKind.Move, Cell = cell, Autonomous = autonomous };
 
+        /// <summary>Ce qu'il fait une fois arrivé, les cases d'où il peut le faire, et vers où il se tourne ; null pour un simple pas.</summary>
+        internal Activity Then { get; private set; }
+        internal ICollection<Cell> Places { get; private set; }
+        internal Cell Toward { get; private set; }
+
+        internal static SimOrder GoAndDo(Activity activity, ICollection<Cell> places, Cell toward) =>
+            new SimOrder { Kind = OrderKind.Move, Then = activity, Places = places, Toward = toward };
+
         /// <summary>Rang de ce que l'on en fait (voir FurnitureUse).</summary>
         public int UseRank { get; private set; }
         public FurnitureUse Way => FurnitureUse.At(Furniture.Definition, UseRank);
@@ -458,6 +466,8 @@ namespace SimsBabi.Core
                 return;
             }
 
+            // Un colis dans les bras, il attend qu'on lui dise où aller, sauf besoin pressant.
+            if (IsResident && world.Orders.IsInHands && Needs[Needs.Lowest] > 15f) return;
             idleMinutes -= minutes;
             if (idleMinutes > 0f) return;
             idleMinutes = 3f;
@@ -530,7 +540,7 @@ namespace SimsBabi.Core
             {
                 case OrderKind.Use: return FreeCells(Current.On);
                 case OrderKind.Talk: return TalkCells(Current.Other);
-                default: return new[] { Current.Cell };
+                default: return Current.Places ?? new[] { Current.Cell };
             }
         }
 
@@ -678,7 +688,11 @@ namespace SimsBabi.Core
                     break;
 
                 default:
+                    SimOrder gone = Current;
                     StopCurrent();
+                    if (gone.Then == null) break;
+                    Facing = new Cell(Math.Sign(gone.Toward.X - Cell.X), Math.Sign(gone.Toward.Y - Cell.Y));
+                    Begin(SimOrder.Do(gone.Then));
                     break;
             }
         }

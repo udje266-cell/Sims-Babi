@@ -168,7 +168,7 @@ namespace SimsBabi.Core
     /// <summary>Ce que le client commande. Le total est celui qu'il a vu, livraison comprise : si un prix a changé, rien n'est débité.</summary>
     public sealed class OnlineBasket
     {
-        public const int MaxLines = 10, MaxCount = 5;
+        public const int MaxLines = 10, MaxCount = 20;
 
         /// <summary>Numéro tiré par le téléphone : une même commande ne se paie qu'une fois.</summary>
         public int Ticket;
@@ -237,17 +237,20 @@ namespace SimsBabi.Core
     }
 
     /// <summary>
-    /// Les commandes UriEx du joueur. Un colis arrive chez lui, même s'il est sorti ou a quitté le jeu : un vêtement va dans la garde-robe, un petit article
-    /// sur les étagères, et un meuble attend dans son carton, déjà payé, qu'on lui choisisse une place (voir World.TryBuy).
+    /// Les commandes UriEx du joueur. Un colis arrive devant sa porte, même s'il est sorti ou a quitté le jeu. Il le ramasse, puis le range : un vêtement va dans
+    /// la garde-robe, un petit article sur les étagères, et un meuble attend dans son carton, déjà payé, qu'on lui choisisse une place (voir World.TryBuy).
+    /// Oublié dehors un jour entier, le gardien le rentre : rien ne se perd, et personne ne meurt de faim à côté de ses courses.
     /// </summary>
     public sealed class OnlineOrders
     {
         /// <summary>Livraison : un prix par commande, et deux heures de jeu, soit cinq minutes réelles.</summary>
         public const int Fee = 1500, DeliveryMinutes = 120;
-        public const int MaxOrders = 5, MaxBoxes = 60;
+        /// <summary>MaxItems : tout ce qui est payé et pas rangé tient dans un seul message au téléphone.</summary>
+        public const int MaxOrders = 5, MaxBoxes = 60, MaxItems = 300, DoorMinutes = (int)GameClock.MinutesPerDay;
 
         readonly World world;
         readonly List<OnlineOrder> waiting = new List<OnlineOrder>();
+        readonly List<OnlineOrder> door = new List<OnlineOrder>();
         readonly List<string> boxes = new List<string>();
 
         /// <summary>Le dernier numéro payé : la même demande, renvoyée après une coupure, ne se paie pas deux fois.</summary>
@@ -259,9 +262,18 @@ namespace SimsBabi.Core
         /// <summary>En route, de la plus proche à la plus lointaine.</summary>
         public IReadOnlyList<OnlineOrder> Waiting => waiting;
 
+        /// <summary>Arrivés, devant la porte ; le premier est celui que l'on ramasse.</summary>
+        public IReadOnlyList<OnlineOrder> Door => door;
+
+        /// <summary>Le premier colis est dans les bras du joueur.</summary>
+        public bool IsInHands { get; private set; }
+
+        /// <summary>Un jeu d'avant ne sait pas ramasser un colis : pour lui, tout arrive directement rangé.</summary>
+        public bool GoesInside { get; set; }
+
         /// <summary>Identifiants des meubles livrés, pas encore posés.</summary>
         public IReadOnlyList<string> Boxes => boxes;
-        public bool IsEmpty => waiting.Count + boxes.Count == 0;
+        public bool IsEmpty => waiting.Count + door.Count + boxes.Count == 0;
 
         internal OnlineOrders(World world) => this.world = world;
 
@@ -282,7 +294,7 @@ namespace SimsBabi.Core
         public bool HasPaid(int ticket) => ticket != 0 && ticket == lastTicket;
 
         /// <summary>Ce vêtement est déjà à lui, dans son sac ou en route.</summary>
-        public bool IsOwned(Good good) => good.IsGarment && (world.Closet.Has(good.Garment) || world.Bag.Holds(good.Garment) || waiting.Exists(order => order.items.Exists(key => OnlineItem.Find(key)?.Good is Good other && other.IsGarment && other.Garment.Equals(good.Garment))));
+        public bool IsOwned(Good good) => good.IsGarment && (world.Closet.Has(good.Garment) || world.Bag.Holds(good.Garment) || Pending.Exists(order => order.items.Exists(key => OnlineItem.Find(key)?.Good is Good other && other.IsGarment && other.Garment.Equals(good.Garment))));
 
         /// <param name="sex">La coupe de celui qui commande.</param>
         public string WhyCannotOrder(OnlineBasket basket, int sex)
@@ -292,10 +304,12 @@ namespace SimsBabi.Core
             if (basket.Lines.Count == 0) return "Ton panier est vide";
             if (basket.Cost != basket.Total) return "Un prix a changé. Regarde ton panier avant de payer";
             if (waiting.Count >= MaxOrders) return $"Déjà {MaxOrders} colis en route : attends-en un";
-            int clothes = 0, room = 0, furniture = 0;
+            if (waiting.Count + door.Count >= 2 * MaxOrders) return "Trop de colis devant ta porte : range-les d'abord";
+            int clothes = 0, room = 0, furniture = 0, all = 0;
             foreach (KeyValuePair<OnlineItem, int> line in basket.Lines)
             {
                 Good good = line.Key.Good;
+                all += line.Value;
                 if (good == null) furniture += line.Value;
                 else if (good.Meals > 0) continue;
                 else if (!good.IsGarment) room += good.Size * line.Value;
@@ -306,15 +320,17 @@ namespace SimsBabi.Core
                     clothes++;
                 }
             }
-            foreach (OnlineOrder order in waiting)
+            foreach (OnlineOrder order in Pending)
                 foreach (string key in order.items)
                 {
                     OnlineItem item = OnlineItem.Find(key);
+                    all++;
                     if (item == null) continue;
                     if (item.Furniture != null) furniture++;
                     else if (item.Good.IsGarment) clothes++;
                     else if (item.Good.Meals == 0) room += item.Good.Size;
                 }
+            if (all > MaxItems) return "Trop d'articles en attente : range d'abord tes colis";
             if (clothes > 0 && world.Closet.Garments.Count + clothes > Closet.Capacity) return "Ta garde-robe est pleine";
             if (room > 0 && world.Bag.ShelfUsed + room > Bag.ShelfCapacity) return "Tes étagères sont pleines";
             return boxes.Count + furniture > MaxBoxes ? "Trop de cartons chez toi : pose d'abord tes meubles" : null;
@@ -337,33 +353,114 @@ namespace SimsBabi.Core
             return null;
         }
 
+        /// <summary>Payés et pas encore rangés : en route, ou devant la porte.</summary>
+        List<OnlineOrder> Pending
+        {
+            get
+            {
+                var all = new List<OnlineOrder>(waiting);
+                all.AddRange(door);
+                return all;
+            }
+        }
+
         internal void Tick()
         {
             // Sans logement à soi, le colis attend au dépôt : rien ne se perd.
-            while (waiting.Count > 0 && world.Clock.TotalMinutes >= waiting[0].arrivesAt && world.HasHome && !world.IsStaying)
+            if (!world.HasHome || world.IsStaying) return;
+            while (waiting.Count > 0 && world.Clock.TotalMinutes >= waiting[0].arrivesAt)
             {
-                OnlineOrder order = waiting[0];
+                door.Add(waiting[0]);
                 waiting.RemoveAt(0);
-                int furniture = 0, meals = 0;
-                foreach (string key in order.items)
-                {
-                    OnlineItem item = OnlineItem.Find(key);
-                    if (item?.Furniture != null)
-                    {
-                        boxes.Add(item.Furniture.Id);
-                        furniture++;
-                    }
-                    else if (item != null && item.Good.Meals > 0)
-                    {
-                        world.Store(item.Good.Meals);
-                        meals += item.Good.Meals;
-                    }
-                    else if (item != null) world.Bag.Deliver(item.Good, order.ticket);
-                }
                 Version++;
-                if (meals > 0 && furniture == 0) world.Notify($"UriEx : tes courses sont chez toi, {meals} repas de plus à cuisiner.");
-                else world.Notify(furniture > 0 ? "UriEx : ton colis est chez toi. Pose tes meubles : « Meubler », puis « Mes colis »." : "UriEx : ton colis est chez toi, déjà rangé.");
+                if (!GoesInside) world.Notify("UriEx : ton colis est devant ta porte. Va le ramasser, puis range-le.");
             }
+            // Parti avec son colis dans les bras : il l'a reposé devant la porte.
+            if (IsInHands && IsOut)
+            {
+                IsInHands = false;
+                Version++;
+            }
+            while (door.Count > 0 && (GoesInside || world.Clock.TotalMinutes >= door[0].arrivesAt + DoorMinutes)) PutAway(!GoesInside);
+        }
+
+        bool IsOut => world.IsOutside || world.Player.State == SimState.Away;
+
+        /// <summary>Le contenu du premier colis trouve sa place.</summary>
+        /// <param name="isLate">Personne ne l'a ramassé : c'est le gardien qui le rentre.</param>
+        void PutAway(bool isLate)
+        {
+            OnlineOrder order = door[0];
+            door.RemoveAt(0);
+            IsInHands = false;
+            int furniture = 0, meals = 0;
+            foreach (string key in order.items)
+            {
+                OnlineItem item = OnlineItem.Find(key);
+                if (item?.Furniture != null)
+                {
+                    boxes.Add(item.Furniture.Id);
+                    furniture++;
+                }
+                else if (item != null && item.Good.Meals > 0)
+                {
+                    world.Store(item.Good.Meals);
+                    meals += item.Good.Meals;
+                }
+                else if (item != null) world.Bag.Deliver(item.Good, order.ticket);
+            }
+            Version++;
+            string told = furniture > 0 ? "Pose tes meubles : « Meubler », puis « Mes colis »." : meals > 0 ? $"{meals} repas de plus à cuisiner." : "Tout est rangé.";
+            world.Notify((isLate ? "UriEx : ton colis traînait dehors, le gardien l'a rentré. " : GoesInside ? "UriEx : ton colis est chez toi. " : "") + told);
+        }
+
+        /// <summary>Renvoie null s'il peut ramasser le colis, ou ranger celui qu'il porte ; sinon la raison.</summary>
+        public string WhyCannotHandle() => door.Count == 0 ? "Aucun colis devant ta porte" : IsOut ? "Rentre d'abord chez toi" : null;
+
+        /// <summary>Où un colis est posé, devant la porte : le premier à gauche, le suivant à droite.</summary>
+        public static Cell SpotOf(int rank) => HomeTemplate.Entrance + new Cell(rank % 2 == 0 ? -1 : 1, 0);
+
+        /// <summary>Il va devant la porte et ramasse le premier colis.</summary>
+        public bool Take()
+        {
+            SimAgent player = world.Player;
+            if (WhyCannotHandle() != null || IsInHands || player.Current?.Then == Activity.TakeParcel || player.Current?.Activity == Activity.TakeParcel) return false;
+            return player.Command(SimOrder.GoAndDo(Activity.TakeParcel, new[] { HomeTemplate.Entrance }, SpotOf(0)));
+        }
+
+        /// <summary>Il porte le colis là où va l'essentiel : au frigo, à l'armoire, ou juste derrière la porte.</summary>
+        public bool Store()
+        {
+            SimAgent player = world.Player;
+            if (WhyCannotHandle() != null || !IsInHands || player.Current?.Then == Activity.StoreParcel || player.Current?.Activity == Activity.StoreParcel) return false;
+            Furniture place = PlaceFor(door[0]);
+            Cell inside = HomeTemplate.Entrance + new Cell(0, 1);
+            return player.Command(place != null ? SimOrder.GoAndDo(Activity.StoreParcel, world.CellsToUse(place), place.Origin)
+                : SimOrder.GoAndDo(Activity.StoreParcel, new[] { world.Grid.IsFree(inside) ? inside : HomeTemplate.Entrance }, inside + new Cell(0, 1)));
+        }
+
+        Furniture PlaceFor(OnlineOrder order)
+        {
+            bool isFood = order.items.Exists(key => OnlineItem.Find(key)?.Good?.Meals > 0), isDress = order.items.Exists(key => OnlineItem.Find(key)?.Good?.IsGarment == true);
+            if (!isFood && !isDress) return null;
+            foreach (Furniture item in world.Furniture)
+            {
+                bool fits = isFood ? item.Definition.Kind == "fridge" : item.Definition.Group == "Armoires";
+                if (fits && world.Route(world.Player.Cell, world.CellsToUse(item)) != null) return item;
+            }
+            return null;
+        }
+
+        internal void OnTaken()
+        {
+            if (door.Count == 0 || IsInHands) return;
+            IsInHands = true;
+            Version++;
+        }
+
+        internal void OnStored()
+        {
+            if (door.Count > 0 && IsInHands) PutAway(false);
         }
 
         // ---------------------------------------------------------------- Sauvegarde
@@ -373,12 +470,17 @@ namespace SimsBabi.Core
             data.orders = new List<OnlineOrder>(waiting);
             data.boxes = new List<string>(boxes);
             data.lastOrder = lastTicket;
+            data.parcels = new List<OnlineOrder>(door);
+            data.holdsParcel = IsInHands;
         }
 
         internal void LoadFrom(SaveData data)
         {
             waiting.Clear();
             boxes.Clear();
+            door.Clear();
+            if (data.parcels != null) door.AddRange(data.parcels);
+            IsInHands = data.holdsParcel && door.Count > 0;
             if (data.orders != null) waiting.AddRange(data.orders);
             // Un meuble retiré du catalogue disparaît des cartons sans gêner la partie.
             if (data.boxes != null) boxes.AddRange(data.boxes.FindAll(id => OnlineItem.Find("f" + id) != null));

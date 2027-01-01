@@ -859,6 +859,18 @@ namespace SimsBabi.Core
             return null;
         }
 
+        /// <summary>Quitte la formation en cours. L'inscription n'est pas remboursée, et les cours suivis ne comptent plus ; les diplômes obtenus restent.</summary>
+        public bool QuitStudy()
+        {
+            if (Study == null) return false;
+            string left = $"{Study.Name}, {StudyField.Name}";
+            Study = null;
+            LessonsDone = 0;
+            Quiz.Clear();
+            Notify($"Tu as quitté ta formation : {left}. L'inscription n'est pas remboursée.");
+            return true;
+        }
+
         /// <summary>Paie l'inscription au diplôme suivant et ouvre les cours.</summary>
         public bool Enroll(StudyField field)
         {
@@ -1009,6 +1021,8 @@ namespace SimsBabi.Core
         {
             activity.ApplyTo(Player.Needs);
             if (activity == Activity.Dishes) Household.OnWashed(Player);
+            if (activity == Activity.TakeParcel) Orders.OnTaken();
+            if (activity == Activity.StoreParcel) Orders.OnStored();
             if (company != null && !Love.OnOuting(activity, company)) Neighbours.OnOuting(company);
             if (activity.Id == "marche") Quarter.Cross(Spot.Market);
             if (activity.Id == Topic.Outing) Quarter.Cross(Spot.Maquis, company);
