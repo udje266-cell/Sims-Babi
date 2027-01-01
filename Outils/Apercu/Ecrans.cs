@@ -177,6 +177,58 @@ static class Ecrans
             Shot("cercle_5_trajet");
         });
 
+        // ---------------------------------------------------------------- La maison, le compte
+
+        Try("meubles", () =>
+        {
+            phone.Close();
+            foreach (string id in new[] { "aquarium", "dining_table", "plant" })
+            {
+                var item = new Furniture(FurnitureCatalog.Get(id), new Cell(3, 3), 0);
+                home.Open(item, new Vector2(Screen.width * 0.45f, Screen.height * 0.5f));
+                Shot("meuble_" + id);
+            }
+        });
+
+        Try("compte", () =>
+        {
+            var screens = Get<RectTransform>(manager, "screens");
+            RectTransform layer = Ui.Fill(screens, "Essai");
+            var menu = new MainMenu(layer, false, () => { }, () => { });
+            Shot("compte_1_menu");
+            menu.Dispose();
+            var account = new AccountScreen(layer, "ws://localhost:1", "", false, _ => { });
+            Call(account, "AskCode");
+            Shot("compte_2_google");
+            UnityEngine.Object.Destroy(layer.gameObject);
+        });
+
+        // ---------------------------------------------------------------- Le travail
+
+        Try("travail", () =>
+        {
+            var screens = Get<RectTransform>(manager, "screens");
+            var shown = new List<GameObject>();
+            foreach (Transform child in screens) if (child.gameObject.activeSelf) { shown.Add(child.gameObject); child.gameObject.SetActive(false); }
+            RectTransform layer = Ui.Fill(screens, "Essai");
+            var hud = new ShiftHud(layer, client);
+            Set(client, "StreetCommuneId", "hopital-cocody");
+            WorkMission mission = WorkMission.ForJob(Job.Find("medecin"))[0];
+            for (int step = 0; step < 2; step++)
+            {
+                Set(client, "MyShift", new ShiftState { IsOn = true, WearsUniform = true, Mission = mission, Done = (byte)step, Task = mission.Steps[step].Task });
+                hud.Tick(true, null, 1f);
+                Shot($"travail_{step + 1}_mission");
+            }
+            Set(client, "MyShift", new ShiftState { IsOn = true, WearsUniform = true, Mission = mission, Done = 3, Task = mission.Steps[3].Task, IsAsked = true });
+            hud.Tick(true, null, 1f);
+            Shot("travail_3_question");
+            Set(client, "MyShift", new ShiftState());
+            Set(client, "StreetCommuneId", "");
+            UnityEngine.Object.Destroy(layer.gameObject);
+            foreach (GameObject one in shown) one.SetActive(true);
+        });
+
         // ---------------------------------------------------------------- Le cours
 
         Try("cours", () =>
