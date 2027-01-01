@@ -47,17 +47,18 @@ namespace SimsBabi.Core.Online
                 Flag(-side * (half + 0.1f), front - 0.1f);
                 Flag(-side * (half - 1.9f), front - 0.1f);
             }
-            foreach (Piece piece in pieces) Top = Math.Max(Top, piece.Kind == Piece.Shape.Box ? piece.A.Y + piece.B.Y / 2f : Math.Max(piece.A.Y, piece.B.Y));
+            foreach (Piece piece in pieces) Top = Math.Max(Top, piece.Top);
         }
 
         /// <summary>Le panneau au nom du patron, sur deux poteaux.</summary>
         void Totem(float x, float z)
         {
-            float bottom = 1.5f + Roll(3) * 0.35f;
-            for (int i = -1; i <= 1; i += 2) Pole(Dark, x + i * 0.95f, z, 0f, bottom + 0.75f, 0.05f);
-            Block(Mix(accent, 0x000000, 0.25f), x, bottom + 0.66f, z, 2.2f, 0.1f, 0.14f);
+            float bottom = 1.5f + Roll(3) * 0.35f, lift = bottom - 1.5f;
+            if (lift > 0f)
+                for (int i = -1; i <= 1; i += 2) Block(Slab, x + i, 0f, z, 0.34f, lift, 0.34f);
+            Part("totem", x, lift, z, wall);
             SignX = x;
-            Sign = (bottom, z - 0.06f, 2.1f, 0.62f);
+            Sign = (bottom, z - 0.06f, 1.86f, 0.62f);
         }
 
         /// <summary>Où se trouve le panneau le long de la façade ; 0, au milieu, pour une entreprise jouée.</summary>
@@ -70,23 +71,7 @@ namespace SimsBabi.Core.Online
             {
                 // De petits morceaux de chaque côté : on entre par le milieu.
                 float x = (i < 2 ? -1f : 1f) * (half - 0.35f - i % 2 * 0.95f);
-                if (kind == 0) Block(i % 2 == 0 ? accent : White, x, 0f, z + 0.15f, 0.9f, 0.45f, 0.22f);
-                else if (kind == 1)
-                {
-                    Block(wall, x, 0f, z + 0.15f, 0.92f, 0.5f, 0.2f);
-                    Block(accent, x, 0.5f, z + 0.15f, 0.95f, 0.08f, 0.26f);
-                }
-                else if (kind == 2)
-                {
-                    Block(Wood, x, 0f, z + 0.15f, 0.85f, 0.32f, 0.36f);
-                    for (int j = -1; j <= 1; j++) Pole(Leaf, x + j * 0.26f, z + 0.15f, 0.32f, 0.34f, 0.16f, 0.04f, 7);
-                }
-                else
-                {
-                    Pole(White, x, z + 0.15f, 0f, 0.8f, 0.05f);
-                    Tube(accent, x - 0.45f, 0.7f, z + 0.15f, x + 0.45f, 0.7f, z + 0.15f, 0.035f);
-                    Tube(accent, x - 0.45f, 0.4f, z + 0.15f, x + 0.45f, 0.4f, z + 0.15f, 0.035f);
-                }
+                Part("bordure" + kind, x, 0f, z + 0.15f, wall);
             }
         }
 
@@ -110,9 +95,7 @@ namespace SimsBabi.Core.Online
 
         void Flag(float x, float z)
         {
-            Pole(Steel, x, z, 0f, 4.4f, 0.04f);
-            Block(accent, x + 0.38f, 2.7f, z, 0.68f, 1.6f, 0.03f);
-            Block(White, x + 0.38f, 3.3f, z, 0.7f, 0.25f, 0.035f);
+            Part("drapeau", x, 0f, z, wall);
         }
     }
 }

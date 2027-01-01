@@ -18,6 +18,9 @@ namespace SimsBabi.Game
             public readonly List<int> Triangles = new List<int>();
         }
 
+        /// <summary>Le nom des maillages calculés : Clear les reconnaît à lui.</summary>
+        public const string MeshName = "Décor";
+
         readonly Dictionary<Material, Part> parts = new Dictionary<Material, Part>();
 
         /// <summary>Face rectangulaire ; right et up sont les demi-côtés, vus depuis l'extérieur.</summary>
@@ -68,7 +71,7 @@ namespace SimsBabi.Game
         {
             foreach (KeyValuePair<Material, Part> pair in parts)
             {
-                var mesh = new Mesh { name = "Décor", indexFormat = IndexFormat.UInt32 };
+                var mesh = new Mesh { name = MeshName, indexFormat = IndexFormat.UInt32 };
                 mesh.SetVertices(pair.Value.Vertices);
                 mesh.SetNormals(pair.Value.Normals);
                 mesh.SetUVs(0, pair.Value.Uvs);
@@ -89,7 +92,7 @@ namespace SimsBabi.Game
         {
             if (root == null) return;
             foreach (MeshFilter filter in root.GetComponentsInChildren<MeshFilter>(true))
-                if (filter.sharedMesh != null && filter.sharedMesh.name == "Décor") Object.Destroy(filter.sharedMesh);
+                if (filter.sharedMesh != null && filter.sharedMesh.name == MeshName) Object.Destroy(filter.sharedMesh);
             Object.Destroy(root);
         }
     }

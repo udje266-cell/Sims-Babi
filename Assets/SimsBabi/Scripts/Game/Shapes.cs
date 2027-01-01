@@ -43,6 +43,11 @@ namespace SimsBabi.Game
             return material;
         }
 
+        PaintChart chart;
+
+        /// <summary>Les couleurs des bâtiments d'entreprise, toutes dans une image.</summary>
+        public PaintChart Chart => chart ??= new PaintChart(baseMaterial);
+
         Texture2D allLit, paletteMatter;
 
         /// <summary>Une planche d'enseignes qui s'allume la nuit, dans le style « Stylized Premium » ; une matière simple ailleurs.</summary>

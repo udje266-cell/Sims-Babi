@@ -47,15 +47,16 @@ static class Ecrans
             }
     }
 
-    static string N(float value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    static string N(float value) => value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
     static string P(P3 p) => $"{N(p.X)} {N(p.Y)} {N(p.Z)}";
 
     static void WritePieces(StreamWriter file, string name, Premises one)
     {
         file.WriteLine($"# {name}");
+        file.WriteLine($"C {one.Accent:x6} {one.Trim:x6}");
         file.WriteLine($"S {N(one.Sign.Bottom)} {N(one.Sign.Z)} {N(one.Sign.Width)} {N(one.Sign.Height)}");
         foreach (Piece piece in one.Pieces)
-            file.WriteLine(piece.Kind == Piece.Shape.Box ? $"B {piece.Color:x6} {P(piece.A)} {P(piece.B)}" : piece.Kind == Piece.Shape.Tube ? $"T {piece.Color:x6} {P(piece.A)} {P(piece.B)} {N(piece.Radius)} {N(piece.End)} {piece.Sides}"
+            file.WriteLine(piece.Kind == Piece.Shape.Model ? $"M {piece.Name} {piece.Color:x6} {P(piece.A)} {P(piece.B)} {piece.Yaw} {(piece.IsLit ? 1 : 0)}" : piece.Kind == Piece.Shape.Box ? $"B {piece.Color:x6} {P(piece.A)} {P(piece.B)}" : piece.Kind == Piece.Shape.Tube ? $"T {piece.Color:x6} {P(piece.A)} {P(piece.B)} {N(piece.Radius)} {N(piece.End)} {piece.Sides}"
                 : $"F {piece.Color:x6} {P(piece.A)} {P(piece.B)} {P(piece.C)} {P(piece.D)}");
     }
 

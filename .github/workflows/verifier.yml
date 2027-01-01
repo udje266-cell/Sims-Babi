@@ -3,7 +3,7 @@
 name: Vérifier
 on:
   push:
-    branches: ["claude/joystick-*", "claude/duet-*"]
+    branches: ["claude/joystick-*", "claude/duet-*", "claude/blender-*"]
   workflow_dispatch:
 permissions:
   contents: read

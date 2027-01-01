@@ -260,7 +260,7 @@ namespace SimsBabi.Server.Tests
 
         // ---------------------------------------------------------------- Les bâtiments
 
-        static string PictureOf(Premises premises) => string.Join(";", premises.Pieces.Select(piece => $"{piece.Kind}{piece.Color:x}{piece.A.X:0.00}{piece.A.Y:0.00}{piece.A.Z:0.00}{piece.B.X:0.00}{piece.B.Y:0.00}{piece.Radius:0.00}"));
+        static string PictureOf(Premises premises) => string.Join(";", premises.Pieces.Select(piece => $"{piece.Kind}{piece.Color:x}{piece.A.X:0.00}{piece.A.Y:0.00}{piece.A.Z:0.00}{piece.B.X:0.00}{piece.B.Y:0.00}{piece.Radius:0.00}{piece.Name}"));
 
         [Test]
         public void Premises_TwoCompanies_NeverLookTheSame_AndOneAlwaysDoes()
@@ -294,15 +294,11 @@ namespace SimsBabi.Server.Tests
                         CompanyStage stage = kind.At(level);
                         Assert.That((stage.Width, stage.Depth).Item1, Is.LessThanOrEqualTo(12.6f), what);
                         Assert.That(stage.Depth, Is.LessThanOrEqualTo(11f), what);
-                        Assert.That(one.Pieces.Count, Is.InRange(15, 2500), what);
+                        Assert.That(one.Pieces.Count, Is.InRange(level == 1 && kind.Id != CompanyKind.HotelId ? 2 : 15, 2500), what);
                         Assert.That(one.Sign.Width, Is.InRange(2f, stage.Width + 0.2f), what);
                         Assert.That(one.Sign.Bottom + one.Sign.Height, Is.LessThan(one.Top + 0.9f), what);
                         // Rien ne dépasse beaucoup de la parcelle : les voisins restent visibles.
-                        foreach (Piece piece in one.Pieces)
-                        {
-                            float reach = piece.Kind == Piece.Shape.Box ? Math.Abs(piece.A.X) + piece.B.X / 2f : Math.Max(Math.Abs(piece.A.X), Math.Abs(piece.B.X));
-                            Assert.That(reach, Is.LessThanOrEqualTo(stage.Width / 2f + 1.1f), what);
-                        }
+                        foreach (Piece piece in one.Pieces) Assert.That(piece.Reach, Is.LessThanOrEqualTo(stage.Width / 2f + 1.1f), what + " " + piece.Name);
                         float floors = CompanyStages.GroundHeight - 0.3f + (stage.Floors - 1) * CompanyStages.FloorHeight;
                         if (level > 1) Assert.That(one.Top, Is.GreaterThanOrEqualTo(floors), what);
                     }

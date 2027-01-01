@@ -3,10 +3,13 @@ using System.Collections.Generic;
 
 namespace SimsBabi.Core.Online
 {
-    /// <summary>Un morceau de bâtiment : une boîte (A = centre, B = taille), un tube (A et B = ses bouts, puis ses deux rayons), ou un pan à quatre coins.</summary>
+    /// <summary>
+    /// Un morceau de bâtiment : une pièce modelée dans Blender (A = sa place, B = son étirement, C = son encombrement), une boîte (A = centre, B = taille),
+    /// un tube (A et B = ses bouts, puis ses deux rayons), ou un pan à quatre coins.
+    /// </summary>
     public readonly struct Piece
     {
-        public enum Shape : byte { Box, Tube, Face }
+        public enum Shape : byte { Box, Tube, Face, Model }
         public readonly Shape Kind;
 
         /// <summary>0xRRVVBB.</summary>
@@ -15,7 +18,21 @@ namespace SimsBabi.Core.Online
         public readonly float Radius, End;
         public readonly int Sides;
 
-        Piece(Shape kind, int color, P3 a, P3 b, P3 c, P3 d, float radius, float end, int sides) { Kind = kind; Color = color; A = a; B = b; C = c; D = d; Radius = radius; End = end; Sides = sides; }
+        /// <summary>Le nom de la pièce dans Resources/Kit/batiments.bytes, son tour en degrés, et si ses fenêtres sont allumées.</summary>
+        public readonly string Name;
+        public int Yaw => Sides;
+        public bool IsLit => End > 0f;
+
+        /// <summary>Où s'arrête ce morceau, en hauteur.</summary>
+        public float Top => Kind == Shape.Box ? A.Y + B.Y / 2f : Kind == Shape.Model ? A.Y + C.Y : Math.Max(A.Y, B.Y);
+
+        /// <summary>Le plus loin qu'il va de chaque côté du milieu.</summary>
+        public float Reach => Kind == Shape.Box ? Math.Abs(A.X) + B.X / 2f : Kind == Shape.Model ? Math.Abs(A.X) + C.X / 2f : Math.Max(Math.Abs(A.X), Math.Abs(B.X));
+
+        Piece(Shape kind, int color, P3 a, P3 b, P3 c, P3 d, float radius, float end, int sides, string name = "") { Kind = kind; Color = color; A = a; B = b; C = c; D = d; Radius = radius; End = end; Sides = sides; Name = name; }
+
+        /// <param name="color">La couleur de ses murs ; le cadre et la couleur du patron viennent du bâtiment.</param>
+        public static Piece Model(string name, int color, P3 place, P3 stretch, P3 size, int yaw, bool isLit) => new Piece(Shape.Model, color, place, stretch, size, default, 0f, isLit ? 1f : 0f, yaw, name);
         public static Piece Box(int color, P3 center, P3 size) => new Piece(Shape.Box, color, center, size, default, default, 0f, 0f, 0);
         public static Piece Tube(int color, P3 from, P3 to, float radius, float end, int sides) => new Piece(Shape.Tube, color, from, to, default, default, radius, end, sides);
 
@@ -57,8 +74,7 @@ namespace SimsBabi.Core.Online
             return Encode((int)(seed % (uint)Styles.Length), (int)(seed / 31 % (uint)Walls.Length));
         }
 
-        const int White = 0xF3F1EC, Glass = 0x54788A, Shine = 0x8FB4C2, Lit = 0xF6DE9A, Slab = 0xB4B1AA, Dark = 0x33373D, Wood = 0x7A4B28, LightWood = 0xB98A55, Leaf = 0x3E7B3A, Thatch = 0xC2A05E, Gold = 0xD9B45A, Steel = 0x9CA2A8,
-            Pool = 0x4FB6CE, Brick = 0xA24E33, Tile = 0xA9482C;
+        const int White = 0xF3F1EC, Lit = 0xF6DE9A, Slab = 0xB4B1AA, Dark = 0x33373D, Wood = 0x7A4B28, LightWood = 0xB98A55, Gold = 0xD9B45A, Brick = 0xA24E33;
 
         readonly List<Piece> pieces = new List<Piece>();
         readonly int wall, accent, style, level, trim;
@@ -71,6 +87,10 @@ namespace SimsBabi.Core.Online
         readonly float glazing;
 
         public IReadOnlyList<Piece> Pieces => pieces;
+
+        /// <summary>La couleur du patron et celle des cadres et corniches.</summary>
+        public int Accent => accent;
+        public int Trim => trim;
 
         /// <summary>Où se pose l'enseigne du joueur : bas, avancée, largeur et hauteur.</summary>
         public (float Bottom, float Z, float Width, float Height) Sign { get; private set; }
@@ -99,7 +119,7 @@ namespace SimsBabi.Core.Online
             if (kind.Id == CompanyKind.HotelId) Hotel();
             else if (this.level == 1) Stall();
             else Shop();
-            foreach (Piece piece in pieces) Top = Math.Max(Top, piece.Kind == Piece.Shape.Box ? piece.A.Y + piece.B.Y / 2f : Math.Max(piece.A.Y, piece.B.Y));
+            foreach (Piece piece in pieces) Top = Math.Max(Top, piece.Top);
         }
 
         /// <summary>Calcul maison : GetHashCode change d'un appareil à l'autre.</summary>
@@ -116,7 +136,7 @@ namespace SimsBabi.Core.Online
             return (int)((dice >> 16) % (uint)sides);
         }
 
-        static int Mix(int a, int b, float part)
+        public static int Mix(int a, int b, float part)
         {
             int Blend(int shift) => (int)((a >> shift & 255) * (1f - part) + (b >> shift & 255) * part + 0.5f) << shift;
             return Blend(16) | Blend(8) | Blend(0);
@@ -130,177 +150,29 @@ namespace SimsBabi.Core.Online
         void Pole(int color, float x, float z, float y, float height, float radius, float end = -1f, int sides = 10) => Tube(color, x, y, z, x, y + height, z, radius, end, sides);
         void Face(int color, P3 a, P3 b, P3 c, P3 d) => pieces.Add(Piece.Face(color, a, b, c, d));
 
-        /// <summary>Une fenêtre en façade : cadre, vitre, reflet, parfois la lumière allumée.</summary>
-        void Window(float x, float y, float z, float w, float h, int frame, bool isLit = false)
+        /// <summary>Une pièce modelée dans Blender. Ses mesures de référence sont dans Sizes.</summary>
+        void Part(string name, float x, float y, float z, int color, float sx = 1f, float sy = 1f, float sz = 1f, int yaw = 0, bool isLit = false)
         {
-            Block(frame, x, y - 0.07f, z, w + 0.14f, h + 0.14f, 0.08f);
-            Block(isLit ? Lit : Glass, x, y, z - 0.03f, w, h, 0.08f);
-            if (!isLit && w > 0.7f) Block(Shine, x - w * 0.28f, y + h * 0.12f, z - 0.045f, w * 0.09f, h * 0.76f, 0.08f);
-            if (style == 6 || style == 1) ArchOver(x, y + h, z, w, frame);
+            P3 size = Sizes[name.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7')];
+            bool isSideways = Math.Abs(yaw) == 90;
+            pieces.Add(Piece.Model(name, color, new P3(x, y, z), new P3(sx, sy, sz), new P3(isSideways ? size.Z * sz : size.X * sx, size.Y * sy, isSideways ? size.X * sx : size.Z * sz), yaw, isLit));
         }
 
-        /// <summary>Un linteau cintré au-dessus d'une ouverture.</summary>
-        void ArchOver(float x, float y, float z, float w, int color)
+        /// <summary>Les mesures de référence des pièces (Outils/blender/kit_*.py) : largeur, hauteur, profondeur.</summary>
+        public static readonly IReadOnlyDictionary<string, P3> Sizes = new Dictionary<string, P3>
         {
-            Block(color, x, y + 0.05f, z - 0.01f, w * 0.82f, 0.12f, 0.1f);
-            Block(color, x, y + 0.15f, z - 0.01f, w * 0.5f, 0.1f, 0.1f);
-        }
+            ["a"] = new P3(Bay, Storey3, 0.3f), ["b"] = new P3(Bay, Storey3, 0.3f), ["c"] = new P3(Bay, Storey3, 1f), ["g"] = new P3(Bay, Ground4, 0.3f), ["d"] = new P3(Bay, Ground4, 0.6f), ["l"] = new P3(Bay, Storey3, 0.3f),
+            ["t"] = new P3(Bay, Storey3, 0.3f), ["u"] = new P3(Bay, Storey3, 0.9f), ["coin"] = new P3(0.4f, Storey3, 0.4f), ["corniche"] = new P3(Bay, 0.8f, 0.4f), ["marquise"] = new P3(7.6f, 3.44f, 1.9f),
+            ["toit_croupe"] = new P3(8f, 2.7f, 6f), ["toit_pans"] = new P3(8f, 2.4f, 6f), ["toit_chaume"] = new P3(8f, 3.2f, 6f), ["toit_scie"] = new P3(Bay, 1.5f, 6f), ["fronton"] = new P3(5.2f, 3.4f, 0.8f),
+            ["cime"] = new P3(8f, 6f, 7f), ["store_raye"] = new P3(Bay, 0.1f, 1f), ["store_capote"] = new P3(Bay, 0.1f, 1f), ["store_plat"] = new P3(Bay, 0.5f, 1f), ["store_tuile"] = new P3(Bay, 0.1f, 1f), ["store_chaume"] = new P3(Bay, 0.1f, 1f),
+            ["reservoir"] = new P3(1.5f, 2.8f, 1.5f), ["chateau"] = new P3(2f, 3.8f, 2f), ["solaire"] = new P3(1.9f, 1.1f, 1.3f), ["pergola"] = new P3(4.1f, 2.5f, 3.1f), ["terrasse"] = new P3(4.4f, 2.5f, 2.2f), ["jardin_toit"] = new P3(3.9f, 1.5f, 0.8f),
+            ["climatiseurs"] = new P3(2.3f, 1f, 0.8f), ["antennes"] = new P3(1.2f, 2.4f, 0.9f), ["piscine"] = new P3(6f, 1.1f, 3.8f), ["cheminee"] = new P3(1f, 2f, 0.6f),
+            ["plante"] = new P3(1f, 2.1f, 1f), ["table"] = new P3(1.8f, 0.9f, 0.8f), ["parasol"] = new P3(1.9f, 2.4f, 1.9f), ["fourneau"] = new P3(0.9f, 1f, 0.9f), ["cornet"] = new P3(0.9f, 2.1f, 0.9f), ["barbier"] = new P3(0.4f, 1.6f, 0.4f),
+            ["pains"] = new P3(0.9f, 1.1f, 0.5f), ["portant"] = new P3(1.3f, 1.45f, 0.6f), ["cageots"] = new P3(1.75f, 1f, 0.5f), ["velo"] = new P3(1.75f, 1f, 0.5f), ["chariot"] = new P3(1.1f, 1.7f, 0.6f), ["drapeau"] = new P3(0.4f, 4.4f, 0.3f),
+            ["totem"] = new P3(2.3f, 2.7f, 0.4f), ["bordure"] = new P3(0.95f, 0.8f, 0.4f), ["etal"] = new P3(4.4f, 3.5f, 3.6f)
+        };
 
-        void SideWindow(float x, float y, float z, float w, float h, int frame, int side, bool isLit = false)
-        {
-            Block(frame, x, y - 0.07f, z, 0.08f, h + 0.14f, w + 0.14f);
-            Block(isLit ? Lit : Glass, x + 0.03f * side, y, z, 0.08f, h, w);
-        }
-
-        void Shrub(float x, float y, float z, float size)
-        {
-            switch (plants)
-            {
-                case 0:
-                    Block(Slab, x, y, z, size * 0.7f, size * 0.55f, size * 0.7f);
-                    Pole(Leaf, x, z, y + size * 0.55f, size * 1.3f, size * 0.42f, 0.03f, 8);
-                    break;
-                case 1:
-                    Pole(Tile, x, z, y, size * 0.6f, size * 0.26f, size * 0.38f, 10);
-                    Pole(Leaf, x, z, y + size * 0.6f, size * 0.4f, size * 0.3f, size * 0.5f, 9);
-                    Pole(Leaf, x, z, y + size, size * 0.4f, size * 0.5f, size * 0.15f, 9);
-                    break;
-                case 2:
-                    Pole(Dark, x, z, y, size * 0.5f, size * 0.34f, size * 0.34f, 8);
-                    Pole(Wood, x, z, y + size * 0.5f, size * 1.1f, size * 0.07f, size * 0.05f, 6);
-                    for (int i = 0; i < 6; i++)
-                    {
-                        double angle = i * Math.PI / 3.0;
-                        Tube(Leaf, x, y + size * 1.6f, z, x + (float)Math.Cos(angle) * size * 0.8f, y + size * 1.35f, z + (float)Math.Sin(angle) * size * 0.8f, size * 0.12f, 0.02f, 5);
-                    }
-                    break;
-                default:
-                    Block(accent, x, y, z, size * 1.5f, size * 0.45f, size * 0.5f);
-                    for (int i = -1; i <= 1; i++) Pole(i == 0 ? 0xD65A7A : Leaf, x + i * size * 0.45f, z, y + size * 0.45f, size * 0.5f, size * 0.24f, size * 0.1f, 7);
-                    break;
-            }
-        }
-
-        /// <summary>Un garde-corps devant une fenêtre ou le long d'un étage.</summary>
-        void Balcony(float x, float y, float z, float w, int look)
-        {
-            Block(Slab, x, y, z - 0.33f, w, 0.1f, 0.66f);
-            if (look == 0) Block(Shine, x, y + 0.1f, z - 0.63f, w, 0.85f, 0.04f);
-            else if (look == 1)
-            {
-                Block(Dark, x, y + 0.92f, z - 0.63f, w, 0.05f, 0.05f);
-                int bars = Math.Max(3, (int)(w / 0.45f));
-                for (int i = 0; i <= bars; i++) Block(Dark, x - w / 2f + w * i / bars, y + 0.1f, z - 0.63f, 0.035f, 0.84f, 0.035f);
-            }
-            else if (look == 2) Block(trim, x, y + 0.1f, z - 0.63f, w, 0.8f, 0.09f);
-            else
-            {
-                Block(Wood, x, y + 0.1f, z - 0.63f, w, 0.3f, 0.3f);
-                for (float at = -w / 2f + 0.2f; at < w / 2f; at += 0.5f) Pole(Leaf, x + at, z - 0.63f, y + 0.38f, 0.42f, 0.22f, 0.06f, 6);
-            }
-        }
-
-        /// <summary>L'auvent au-dessus de la vitrine : rayé, plat, en capote ou en tuiles.</summary>
-        void Awning(float x, float y, float z, float w, float reach)
-        {
-            int light = style == 2 ? 0xE9D9B5 : White;
-            if (style == 5 || awning == 3 && style == 1)
-            {
-                int cover = style == 5 ? Thatch : Tile;
-                Face(cover, new P3(x - w / 2f, y - 0.5f, z - reach), new P3(x + w / 2f, y - 0.5f, z - reach), new P3(x + w / 2f, y, z), new P3(x - w / 2f, y, z));
-                Block(Mix(cover, 0, 0.2f), x, y - 0.62f, z - reach, w, 0.13f, 0.08f);
-            }
-            else if (awning == 1 || style == 3)
-            {
-                Block(accent, x, y - 0.14f, z - reach / 2f, w, 0.14f, reach);
-                for (int side = -1; side <= 1; side += 2) Tube(Dark, x + side * w * 0.42f, y + 0.55f, z, x + side * w * 0.42f, y, z - reach + 0.1f, 0.025f, sides: 5);
-            }
-            else
-            {
-                int stripes = Math.Max(5, (int)(w / (awning == 2 ? 1.1f : 0.6f)) | 1);
-                float each = w / stripes, drop = awning == 2 ? 0.6f : 0.4f;
-                for (int i = 0; i < stripes; i++)
-                {
-                    int color = i % 2 == 0 ? accent : light;
-                    float left = x - w / 2f + i * each, right = left + each;
-                    if (awning == 2)
-                    {
-                        float mid = z - reach * 0.72f, middle = y - drop * 0.35f;
-                        Face(color, new P3(left, middle, mid), new P3(right, middle, mid), new P3(right, y, z), new P3(left, y, z));
-                        Face(color, new P3(left, y - drop, z - reach), new P3(right, y - drop, z - reach), new P3(right, middle, mid), new P3(left, middle, mid));
-                    }
-                    else Face(color, new P3(left, y - drop, z - reach), new P3(right, y - drop, z - reach), new P3(right, y, z), new P3(left, y, z));
-                    Block(color, (left + right) / 2f, y - drop - 0.2f, z - reach, each, 0.21f, 0.03f);
-                }
-            }
-        }
-
-        /// <summary>Un toit à deux pans, le faîte le long de la façade.</summary>
-        void Gable(int color, float x, float y, float z, float w, float d, float rise)
-        {
-            float l = x - w / 2f, r = x + w / 2f, f = z - d / 2f, b = z + d / 2f;
-            Face(color, new P3(l, y, f), new P3(r, y, f), new P3(r, y + rise, z), new P3(l, y + rise, z));
-            Face(color, new P3(r, y, b), new P3(l, y, b), new P3(l, y + rise, z), new P3(r, y + rise, z));
-            int end = Mix(wall, 0, 0.08f);
-            Face(end, new P3(l + 0.3f, y, b - 0.3f), new P3(l + 0.3f, y, f + 0.3f), new P3(l + 0.3f, y + rise - 0.1f, z), new P3(l + 0.3f, y + rise - 0.1f, z));
-            Face(end, new P3(r - 0.3f, y, f + 0.3f), new P3(r - 0.3f, y, b - 0.3f), new P3(r - 0.3f, y + rise - 0.1f, z), new P3(r - 0.3f, y + rise - 0.1f, z));
-            Block(Mix(color, 0, 0.2f), x, y + rise - 0.05f, z, w, 0.14f, 0.22f);
-        }
-
-        /// <summary>Un toit à quatre pans.</summary>
-        void Hip(int color, float x, float y, float z, float w, float d, float rise, float flat)
-        {
-            float l = x - w / 2f, r = x + w / 2f, f = z - d / 2f, b = z + d / 2f, tw = w * flat / 2f, td = d * flat * 0.5f;
-            P3 a = new P3(x - tw, y + rise, z - td), c = new P3(x + tw, y + rise, z - td), e = new P3(x + tw, y + rise, z + td), g = new P3(x - tw, y + rise, z + td);
-            Face(color, new P3(l, y, f), new P3(r, y, f), c, a);
-            Face(color, new P3(r, y, f), new P3(r, y, b), e, c);
-            Face(color, new P3(r, y, b), new P3(l, y, b), g, e);
-            Face(color, new P3(l, y, b), new P3(l, y, f), a, g);
-            Face(color, a, c, e, g);
-        }
-
-        void Parapet(float x, float y, float z, float w, float d, float height, int color)
-        {
-            Block(Slab, x, y, z, w, 0.1f, d);
-            Block(color, x, y, z - d / 2f + 0.08f, w, height, 0.16f);
-            Block(color, x, y, z + d / 2f - 0.08f, w, height, 0.16f);
-            Block(color, x - w / 2f + 0.08f, y, z, 0.16f, height, d - 0.3f);
-            Block(color, x + w / 2f - 0.08f, y, z, 0.16f, height, d - 0.3f);
-        }
-
-        /// <summary>Ce que l'on voit sur un toit plat : réservoir, panneaux solaires, pergola, jardin ou parasols.</summary>
-        void RoofTop(float x, float y, float z, float w, float d)
-        {
-            switch (roof)
-            {
-                case 0:
-                    Pole(White, x + w * 0.28f, z + d * 0.15f, y, 1.5f, 0.65f, 0.65f, 14);
-                    Pole(Steel, x + w * 0.28f, z + d * 0.15f, y + 1.5f, 0.2f, 0.65f, 0.1f, 14);
-                    break;
-                case 1:
-                    for (int i = 0; i < 3; i++)
-                    {
-                        float at = x - w * 0.3f + i * w * 0.3f;
-                        Face(0x243A63, new P3(at - w * 0.12f, y + 0.25f, z - d * 0.22f), new P3(at + w * 0.12f, y + 0.25f, z - d * 0.22f), new P3(at + w * 0.12f, y + 1f, z + d * 0.18f), new P3(at - w * 0.12f, y + 1f, z + d * 0.18f));
-                        Block(Steel, at, y, z + d * 0.14f, 0.08f, 0.95f, 0.08f);
-                    }
-                    break;
-                case 2:
-                    for (int side = -1; side <= 1; side += 2)
-                        foreach (float deep in new[] { -0.28f, 0.1f }) Block(Wood, x + side * w * 0.3f, y, z + d * deep, 0.13f, 2.1f, 0.13f);
-                    for (int i = 0; i < 7; i++) Block(LightWood, x - w * 0.33f + i * w * 0.11f, y + 2.1f, z - d * 0.09f, 0.1f, 0.12f, d * 0.5f);
-                    break;
-                case 3:
-                    for (int i = 0; i < 4; i++) Shrub(x - w * 0.34f + i * w * 0.225f, y, z - d * 0.3f, 0.75f);
-                    break;
-                default:
-                    for (int i = -1; i <= 1; i += 2)
-                    {
-                        Pole(White, x + i * w * 0.24f, z - d * 0.12f, y, 2f, 0.04f, sides: 6);
-                        Pole(i < 0 ? accent : White, x + i * w * 0.24f, z - d * 0.12f, y + 1.8f, 0.45f, 1f, 0.03f, 10);
-                    }
-                    break;
-            }
-        }
+        /// <summary>Une travée de façade, un étage et un rez-de-chaussée de référence, puis l'épaisseur d'un mur.</summary>
+        const float Bay = 2.6f, Storey3 = CompanyStages.FloorHeight, Ground4 = CompanyStages.GroundHeight, Thick = 0.22f;
     }
 }
