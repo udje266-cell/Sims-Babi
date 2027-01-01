@@ -146,7 +146,7 @@ namespace SimsBabi.Core.Online
             .Put("metal_bed", 5, 19.4f, 0).Put("metal_bed", 12, 19.4f, 0).Put("metal_bed", 19, 19.4f, 0).Put("metal_bed", 26, 19.4f, 0)
             .Put("basin_unit", 8.9f, 20.1f, 0).Put("shower", 8.9f, 18.6f, 90).Put("basin_unit", 15.9f, 20.1f, 0).Put("shower", 15.9f, 18.6f, 90).Put("basin_unit", 22.9f, 20.1f, 0).Put("shower", 22.9f, 18.6f, 90).Put("basin_unit", 29.9f, 20.1f, 0).Put("shower", 29.9f, 18.6f, 90)
             .Put("sideboard", 4.4f, 14.1f, 180).Put("sideboard", 11.4f, 14.1f, 180).Put("sideboard", 18.4f, 14.1f, 180).Put("sideboard", 25.4f, 14.1f, 180).Put("assise", 12.9f, 16.6f, 180)
-            .Put("guichet_mairie", 10.4f, 8.4f, 0).Put("vendeuse", 10.4f, 9.6f, 180).Put("ascenseur", 29, 9, 90)
+            .Put("guichet", 10.4f, 8.4f, 0).Put("vendeuse", 10.4f, 9.6f, 180).Put("ascenseur", 29, 9, 90)
             .Put("sofa_three", 23, 9, 0).Put("coffee_table", 23, 7.2f, 0).Put("wing_chair", 20.6f, 7.2f, -90).Put("tv_40", 26, 9.3f, 0).Put("tablee", 6.2f, 5.6f, 0).Put("bac_plante", 4.4f, 9.8f, 0).Put("bac_plante", 13.6f, 4.4f, 0).Put("bac_plante", 20.4f, 4.4f, 0).Put("passant", 15.4f, 7.4f, 20).Build();
 
         /// <summary>
@@ -159,7 +159,7 @@ namespace SimsBabi.Core.Online
             .Put("bigbed", 6, 27, 0).Put("bigbed", 16, 27, 0).Put("bigbed", 26, 27, 0).Put("bigbed", 36, 27, 0).Put("sofa_three", 8.2f, 22, 180).Put("sofa_three", 18.2f, 22, 180).Put("sofa_three", 28.2f, 22, 180).Put("sofa_three", 38.2f, 22, 180)
             .Put("basin_unit", 11.8f, 27.9f, 0).Put("shower", 11.8f, 26.3f, 90).Put("basin_unit", 21.8f, 27.9f, 0).Put("shower", 21.8f, 26.3f, 90).Put("basin_unit", 31.8f, 27.9f, 0).Put("shower", 31.8f, 26.3f, 90).Put("basin_unit", 41.8f, 27.9f, 0).Put("shower", 41.8f, 26.3f, 90)
             .Put("fauteuil_luxe", 9, 25.4f, 0).Put("fauteuil_luxe", 19, 25.4f, 0).Put("fauteuil_luxe", 29, 25.4f, 0).Put("fauteuil_luxe", 39, 25.4f, 0)
-            .Put("fontaine_galerie", 23, 9.6f, 0).Put("guichet_mairie", 20, 15.4f, 0).Put("guichet_mairie", 26, 15.4f, 0).Put("vendeuse", 20, 16.6f, 180).Put("vendeur", 26, 16.6f, 180).Put("ascenseur", 15, 16, 0).Put("ascenseur", 31.4f, 16, 0)
+            .Put("fontaine_galerie", 23, 9.6f, 0).Put("accueil_hopital", 20, 15.4f, 0).Put("accueil_hopital", 26, 15.4f, 0).Put("vendeuse", 20, 16.6f, 180).Put("vendeur", 26, 16.6f, 180).Put("ascenseur", 15, 16, 0).Put("ascenseur", 31.4f, 16, 0)
             .Put("sofa_three", 16.6f, 5, 180).Put("fauteuil_luxe", 14.2f, 6.6f, -90).Put("coffee_table", 16.6f, 7, 0).Put("sofa_three", 29.4f, 5, 180).Put("coffee_table", 29.4f, 7, 0)
             .Put("garden_bench", 11.4f, 8, 90).Put("garden_bench", 11.4f, 12, 90).Put("palmier_galerie", 5, 17, 0).Put("palmier_galerie", 10.6f, 4.8f, 0)
             .Put("tablee", 36.4f, 6.4f, 0).Put("tablee", 40.4f, 6.4f, 0).Put("tablee", 36.4f, 10.4f, 0).Put("tablee", 40.4f, 10.4f, 0).Put("comptoir", 38.6f, 15, 0).Put("bac_plante", 34, 13.6f, 0).Put("bac_plante", 18.6f, 11.4f, 0).Put("bac_plante", 27.4f, 11.4f, 0)

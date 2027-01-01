@@ -81,7 +81,7 @@ namespace SimsBabi.Game
             if (kind != null && IsMember) DrawService(kind, ref y);
             if (kind != null && kind.Id == CompanyKind.HotelId)
             {
-                Ui.Button(panel, new Rect(Pad, y, Inside, Ui.Touch), "Entrer dans l'hôtel", Ui.Card, () => client.Do(ActionKind.EnterHotel, shop.CompanyId), Ui.Small, "porte");
+                Ui.Button(panel, new Rect(Pad, y, Inside, Ui.Touch), "Entrer dans l'hôtel", Ui.Card, () => client.Do(ActionKind.EnterHotel, shop.CompanyId), Ui.Small, "sortie");
                 y += Ui.Touch + Gap;
             }
             if (kind != null) DrawCard(kind, ref y);

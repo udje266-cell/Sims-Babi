@@ -136,14 +136,15 @@ namespace SimsBabi.Server
 
         // ---------------------------------------------------------------- Entrer dans un hôtel
 
-        static bool IsAtFirm(Player player, Firm firm) => player.Instance != null && firm.Streets.TryGetValue(player.Instance, out int door)
-            && StreetMap.Distance(PlaceOf(player.Walk), Plots.Of(StreetMap.Of(firm.Company.CommuneId))[door].Door) <= Protocol.CounterMeters;
+        /// <summary>Devant le bâtiment lui-même, s'il est dans cette rue.</summary>
+        static bool IsAtDoor(Player player, Firm firm) => player.Instance != null && firm.Streets.TryGetValue(player.Instance, out int plot)
+            && StreetMap.Distance(PlaceOf(player.Walk), Plots.Of(StreetMap.Of(firm.Company.CommuneId))[plot].Door) <= Protocol.CounterMeters;
 
         /// <summary>L'intérieur suit le niveau : un petit hôtel, puis un palace. On ressort devant la même porte.</summary>
         void EnterHotel(Player player, string id)
         {
             Firm firm = FindFirm(id);
-            string problem = firm == null || firm.Company.KindId != CompanyKind.HotelId || !SeesFirm(player.Account, firm) || !IsAtFirm(player, firm) ? "Va devant la porte de l'hôtel" : player.IsChased ? "La police te suit : rends-toi, ou sème-la"
+            string problem = firm == null || firm.Company.KindId != CompanyKind.HotelId || !SeesFirm(player.Account, firm) || !IsAtDoor(player, firm) ? "Va devant la porte de l'hôtel" : player.IsChased ? "La police te suit : rends-toi, ou sème-la"
                 : player.Car != null ? "Descends d'abord de voiture" : player.Shift != null ? "Finis d'abord ton service" : null;
             if (problem != null)
             {
