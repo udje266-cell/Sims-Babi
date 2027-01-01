@@ -38,6 +38,9 @@ namespace SimsBabi.Server
         readonly Dictionary<string, District> districts = new Dictionary<string, District>();
         readonly List<Call> calls = new List<Call>();
 
+        /// <summary>Compte et nom : ce que lit un jeu trop ancien pour lier sa partie à Google dans le navigateur. Posé par le serveur web ; null si Google n'est pas réglé.</summary>
+        public Func<string, string, string> LinkWords;
+
         /// <param name="start">Autre point de départ, pour les tests.</param>
         public GameServer(IStore store, ChatFilter filter, Func<DateTime> utcNow, StartPoint start = null)
         {
@@ -71,8 +74,9 @@ namespace SimsBabi.Server
         /// <summary>Traite le premier message d'une connexion. Renvoie le joueur, ou null s'il est refusé.</summary>
         public Player Connect(IConnection connection, PacketReader hello)
         {
-            if ((ClientMessage)hello.Byte() != ClientMessage.Hello || hello.Int() != Protocol.Version)
-                return Refuse(connection, "Mets le jeu à jour pour te connecter.", false);
+            if ((ClientMessage)hello.Byte() != ClientMessage.Hello) return Refuse(connection, UpdateWords, false);
+            int version = hello.Int();
+            if (version != Protocol.Version) return Refuse(connection, WordsForOldGame(version, hello), false);
 
             ResumeMoves();
             string token = hello.Text(), name = hello.Text();
@@ -139,6 +143,25 @@ namespace SimsBabi.Server
             SendShift(player);
             foreach (string friend in account.Friends) SendFriends(players.GetValueOrDefault(friend));
             return player;
+        }
+
+        const string UpdateWords = "Mets le jeu à jour pour te connecter.";
+
+        /// <summary>Premier jeu dont le salut commence comme aujourd'hui, par le secret du compte.</summary>
+        const int OldestReadable = 55;
+
+        /// <summary>
+        /// Un jeu trop ancien n'entre plus, et ne montre donc plus son bouton Google. Le désinstaller effacerait le secret du compte :
+        /// on lui donne une adresse courte et un code, pour lier sa partie dans le navigateur. La fenêtre de ces jeux tient trois lignes.
+        /// </summary>
+        string WordsForOldGame(int version, PacketReader hello)
+        {
+            if (version < OldestReadable || version > Protocol.Version) return UpdateWords;
+            string token = hello.Text();
+            Account account = token.Length > 0 ? FindByToken(token) : null;
+            if (account == null) return UpdateWords;
+            if (IsLinked(account)) return "Ta partie est gardée sur Google.\nInstalle la nouvelle version, puis touche « J'ai un compte ».";
+            return LinkWords?.Invoke(account.Id, account.Name) ?? UpdateWords;
         }
 
         static Player Refuse(IConnection connection, string reason, bool canRestart = true)
