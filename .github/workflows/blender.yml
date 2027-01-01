@@ -1,0 +1,29 @@
+# Modélise les pièces des bâtiments avec Blender, et les range sur la même branche.
+name: Blender
+on:
+  push:
+    branches: ["claude/blender-*"]
+    paths: ["Outils/blender/**", ".github/workflows/blender.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: blender-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  kit:
+    name: Modeler
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: Outils/blender/LISEZMOI.md }
+      - run: sudo apt-get install -y -q libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libsm6 libxkbcommon0 > /dev/null
+      - run: pip install -q bpy==5.3.1 numpy
+      - run: cd Outils/blender && python kit.py
+      - name: Ranger
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Assets/SimsBabi/Resources/Kit/batiments.bytes
+          git diff --cached --quiet || { git commit -qm "Pièces des bâtiments, sorties de Blender"; git push -q; }
