@@ -41,6 +41,12 @@ namespace SimsBabi.Core
         public float Size => Growth[level - 1];
         public int UpgradePrice => level < MaxLevel ? (int)(Kind.Price * UpgradeShare[level]) : 0;
 
+        /// <summary>L'objectif avant d'agrandir : ce qu'il doit avoir gagné depuis l'achat. Un demi-mois ordinaire, puis deux (proposé).</summary>
+        public int GrowthGoal => level == 1 ? Kind.Monthly / 2 : level == 2 ? Kind.Monthly * 2 : 0;
+
+        /// <summary>Ce qui manque avant les travaux, ou null.</summary>
+        public string WhyCannotGrow => level >= MaxLevel ? "On ne peut pas faire plus grand" : totalProfit < GrowthGoal ? $"Objectif : gagner encore {Francs.Of(GrowthGoal - totalProfit)}" : trouble > 0 ? "Règle d'abord l'ennui en cours" : null;
+
         /// <summary>Ce qui a été investi, repris à 70 %.</summary>
         public int ResaleValue
         {
@@ -270,6 +276,7 @@ namespace SimsBabi.Core
         public bool Upgrade(Business business)
         {
             if (business.level >= Business.MaxLevel) return false;
+            if (business.WhyCannotGrow is { } goal) return Refuse(goal);
             if (!world.Wave.TryPay(business.UpgradePrice, $"{business.Kind.Name}, travaux")) return Refuse("Solde La Vague insuffisant");
             // Un commerce plus grand vide la même réserve plus vite.
             float before = business.Size;

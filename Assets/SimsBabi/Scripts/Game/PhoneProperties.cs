@@ -167,8 +167,8 @@ namespace SimsBabi.Game
         void SheetLink(string title, string detail, Action onClick)
         {
             Image card = Ui.Button(sheet, new Rect(Pad, at, Column, Ui.Touch), null, Ui.Card, onClick);
-            Ui.Label(card.transform, new Rect(20f, 6f, Column - 90f, 42f), title, Ui.Body);
-            Ui.Label(card.transform, new Rect(20f, 46f, Column - 90f, 38f), detail, Ui.Small, Ui.Muted);
+            PaperCard.Shrink(Ui.Label(card.transform, new Rect(20f, 6f, Column - 90f, 42f), title, Ui.Body));
+            PaperCard.Shrink(Ui.Label(card.transform, new Rect(20f, 46f, Column - 90f, 38f), detail, Ui.Small, Ui.Muted));
             Ui.Icon(card.transform, new Rect(Column - 58f, 28f, 36f, 36f), "suivant");
             at += Ui.Touch + 10f;
         }

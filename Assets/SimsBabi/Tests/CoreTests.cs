@@ -2418,6 +2418,8 @@ namespace SimsBabi.Core.Tests
             Assert.IsTrue(all.Choose(wash, 0));
             Assert.IsFalse(all.Choose(wash, 1), "une fois par jour");
 
+            Assert.IsFalse(all.Upgrade(wash), "un objectif d'abord");
+            wash.totalProfit = Math.Max(wash.totalProfit, wash.GrowthGoal);
             Assert.IsTrue(all.Upgrade(wash));
             Assert.AreEqual(1.5f, wash.Size);
             Assert.AreEqual((int)(4500000 * 1.6 * 0.7), wash.ResaleValue, 1);

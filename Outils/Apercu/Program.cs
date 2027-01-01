@@ -172,7 +172,7 @@ void Save(string file, bool withScene = true)
         ui.Add(new
         {
             x = r.x, y = 900f - r.y - r.height, w = r.width, h = r.height, color = graphic.color.Array, sprite = image?.sprite?.name, photo,
-            fill = image?.type == Image.Type.Filled ? image.fillAmount : 1f, corner = image?.type == Image.Type.Sliced ? 48f / image.pixelsPerUnitMultiplier : 0f, keep = image?.preserveAspect, text = text?.text, font = text?.font?.name, size = text?.fontSize, align = text?.alignment.ToString(),
+            fill = image?.type == Image.Type.Filled ? image.fillAmount : 1f, corner = image?.type == Image.Type.Sliced ? 48f / image.pixelsPerUnitMultiplier : 0f, keep = image?.preserveAspect, text = text?.text, fit = text?.resizeTextForBestFit == true ? text.resizeTextMinSize : 0, font = text?.font?.name, size = text?.fontSize, align = text?.alignment.ToString(),
             clip = clip is { } c ? new[] { c.x, 900f - c.yMax, c.width, c.height } : null,
             points = shape?.Points.SelectMany(p => new[] { origin.x + p.x, 900f - origin.y - p.y }), tints = shape?.Colors.Select(c => c.Array), triangles = shape?.Triangles
         });

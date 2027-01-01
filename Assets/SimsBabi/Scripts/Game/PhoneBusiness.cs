@@ -186,6 +186,7 @@ namespace SimsBabi.Game
             Line("groupe", one.hasManager ? "Renvoyer le gérant" : "Prendre un gérant", one.hasManager ? "Il tient 4 jours réels sans toi" : "20 % du bénéfice",
                 () => client.Do(ActionKind.SetManager, one.kindId, one.hasManager ? 0 : 1));
             if (one.level == Business.MaxLevel) Line("monter", "Niveau 3 sur 3", "On ne peut pas faire plus grand", null);
+            else if (one.WhyCannotGrow is { } goal) Line("trophee", $"Vers le niveau {one.level + 1}", goal, null);
             else if (!world.Wave.CanPay(one.UpgradePrice)) Line("monter", "Agrandir", "Solde insuffisant", null, Millions(one.UpgradePrice), Ui.Warning);
             else Line("monter", "Agrandir", isHere ? $"Vers le niveau {one.level + 1}" : away, isHere ? () => Go(ShowUpgrade) : (Action)null, Millions(one.UpgradePrice));
             Line("lecture", "Les comptes", $"Hier : {Ui.Money(one.lastProfit)}", () => Go(ShowBooks));

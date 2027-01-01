@@ -66,13 +66,13 @@ namespace SimsBabi.Game
                 if (draftKind != null) SheetButton("En choisir un autre", Ui.Card, () => Go(ShowKinds));
             }
             SheetTitle("Aller plus loin");
-            SheetLink("Reprendre un commerce", Trades.IsOpen ? $"{BusinessKind.All.Count - Trades.Owned.Count} à vendre, l'équipe est déjà là" : $"S'ouvre à {Millions(Businesses.OpenBalance)} sur La Vague", () => Go(ShowTrades));
-            SheetLink("Visiter un terrain", "On t'y dépose, tu regardes autour", () =>
+            SheetLink("Reprendre un commerce", Trades.IsOpen ? $"{BusinessKind.All.Count - Trades.Owned.Count} à vendre, l'équipe est déjà là" : $"Dès {Millions(Businesses.OpenBalance)} sur La Vague", () => Go(ShowTrades));
+            SheetLink("Visiter un terrain", "On te dépose juste devant", () =>
             {
                 if (draftCommune < 0) draftCommune = Mathf.Max(0, IndexOf(HereId));
                 Go(ShowLand);
             });
-            SheetLink("Immeubles et hôtels à louer", "Construire pour loger des gens", () => Go(ShowEstate));
+            SheetLink("Immobilier", "Construire et louer", () => Go(ShowEstate));
             EndSheet();
         }
 
@@ -120,16 +120,16 @@ namespace SimsBabi.Game
         {
             CompanyStage stage = Firm.Stage, next = Firm.Next;
             if (MyRole < CompanyRole.Manager) return ("Va servir les clients", $"Mets-toi devant {Firm.Name}", null);
-            if (Dues > 0) return ("Paie les salaires", $"{Ui.Money(Dues)} sont dus : verse dans la caisse", () => Go(ShowTill));
-            if (Firm.Stock < stage.DayLimit / 2) return Company.StockCost(stage.DayLimit) > Firm.Till ? ("Remplis la caisse", "Il faut de quoi acheter les marchandises", () => StartSum(Sum.PutIn)) : ("Achète des marchandises", "Sans elles, rien ne se vend", () => Go(ShowStock));
+            if (Dues > 0) return ("Paie les salaires", $"{Ui.Money(Dues)} à trouver", () => Go(ShowTill));
+            if (Firm.Stock < stage.DayLimit / 2) return Company.StockCost(stage.DayLimit) > Firm.Till ? ("Remplis la caisse", "Pour acheter tes marchandises", () => StartSum(Sum.PutIn)) : ("Achète des marchandises", "Sans elles, rien ne se vend", () => Go(ShowStock));
             if (Firm.Team.Count + Firm.HelperCount < 2) return ("Embauche quelqu'un", "Un joueur, ou un PNJ", () => Go(ShowTeam));
             if (next != null && Firm.GoalsLeft == 0)
             {
                 if (MyRole != CompanyRole.Boss) return ("Objectifs remplis", "Le patron peut lancer les travaux", () => Go(ShowGrowth));
                 return Firm.Till >= next.Works ? ("Lance les travaux", $"Vers {next.Name}", () => Go(ShowGrowth)) : ("Mets de côté pour les travaux", $"Encore {Ui.Money(next.Works - Firm.Till)}", () => Go(ShowGrowth));
             }
-            if (Firm.SoldToday < stage.DayLimit) return ("Va servir tes clients", $"Encore {Ui.Money(stage.DayLimit - Firm.SoldToday)} à gagner aujourd'hui", () => Go(ShowService));
-            return ("Recette du jour faite", "De nouveaux clients viennent à minuit, heure du jeu", () => Go(ShowGrowth));
+            if (Firm.SoldToday < stage.DayLimit) return ("Va servir tes clients", $"Reste {Ui.Money(stage.DayLimit - Firm.SoldToday)} à gagner", () => Go(ShowService));
+            return ("Recette du jour faite", "Les clients reviennent à minuit", () => Go(ShowGrowth));
         }
 
         void ShowService()
@@ -205,7 +205,7 @@ namespace SimsBabi.Game
                 // Un exemple différent par genre, à un niveau déjà parlant.
                 CompanyPhoto(card.transform, new Rect(4f, 4f, side - 8f, photo - 6f), kind, 3, Premises.Encode((i * 3 + 1) % Premises.Styles.Length, (i * 7 + 2) % Premises.Walls.Length), (byte)(i % Company.LogoColors), kind.Id);
                 PaperCard.Shrink(Ui.Label(card.transform, new Rect(12f, photo, side - 20f, 44f), kind.Name, Ui.Body));
-                Ui.Label(card.transform, new Rect(12f, photo + 42f, side - 20f, 38f), $"Dès {Ui.Money(kind.Stake)}", Ui.Small, Wave.CanPay(Company.CreationCost(kind, false)) ? Ui.Gain : Ui.Muted);
+                Ui.Label(card.transform, new Rect(12f, photo + 42f, side - 20f, 38f), $"Dès {Millions(kind.Stake)}", Ui.Small, Wave.CanPay(Company.CreationCost(kind, false)) ? Ui.Gain : Ui.Muted);
                 Ui.MakeClickable(card, () =>
                 {
                     StartDraft(kind);
@@ -240,7 +240,7 @@ namespace SimsBabi.Game
             StartSheet("genre", TitleHeight, Ui.Touch + 14f);
             SheetNote(draftKind.Story);
             SheetLine("Mise de départ", Ui.Money(draftKind.Stake), Ui.GoldEdge, Ui.Body);
-            SheetLine("Par jour de jeu, au plus", Ui.Money(first.DayLimit - Company.StockCost(first.DayLimit)), Ui.Gain);
+            SheetLine("Gain par jour, au plus", Ui.Money(first.DayLimit - Company.StockCost(first.DayLimit)), Ui.Gain);
             SheetLine("Équipe", $"{first.MaxTeam} joueurs, {first.MaxHelpers} PNJ");
             SheetTitle("Il grandit avec toi");
             SheetNote("À chaque niveau : des objectifs à remplir, puis des travaux à payer.");
@@ -259,7 +259,7 @@ namespace SimsBabi.Game
             float left = photo / PhotoShape + 16f, wide = Column - left - 10f;
             PaperCard.Shrink(Ui.Label(card.transform, new Rect(left, 4f, wide, 40f), $"{level}. {stage.Name}", Ui.Body));
             PaperCard.Shrink(Ui.Label(card.transform, new Rect(left, 42f, wide, 36f), (stage.Floors == 1 ? "De plain-pied" : kind.Id == CompanyKind.HotelId ? $"{stage.Floors} étages" : $"{stage.Floors} niveaux") + (level == current ? ", tu es ici" : ""), Ui.Small, Ui.Muted));
-            PaperCard.Shrink(Ui.Label(card.transform, new Rect(left, 78f, wide, 36f), stage.Works == 0 ? "Compris dans la mise" : $"Travaux : {Ui.Money(stage.Works)}", Ui.Small, level <= current ? Ui.Gain : Ui.GoldEdge));
+            PaperCard.Shrink(Ui.Label(card.transform, new Rect(left, 78f, wide, 36f), stage.Works == 0 ? "Dans la mise" : $"Travaux : {Ui.Money(stage.Works)}", Ui.Small, level <= current ? Ui.Gain : Ui.GoldEdge));
             at += photo + 16f;
         }
 
@@ -271,12 +271,16 @@ namespace SimsBabi.Game
             return false;
         }
 
+        /// <summary>Où l'on en est de la création, en haut à droite.</summary>
+        void StepMark(int step) => Ui.Label(page, new Rect(Inside - 84f, 0f, 70f, TitleHeight - 6f), $"{step}/3", Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
+
         // ---------------------------------------------------------------- Créer : le bâtiment
 
         void ShowLook()
         {
             if (!HasDraft()) return;
-            Head("Ton bâtiment");
+            Head("Ton bâtiment", 0f, 70f);
+            StepMark(1);
             AddLookPage(draftKind, 1, DraftId, "Choisir ce bâtiment", () => Go(ShowLand));
         }
 
@@ -360,7 +364,8 @@ namespace SimsBabi.Game
             bool isDrafting = draftKind != null && !HasCompany;
             Commune commune = DraftPlace;
             int count = Plots.CommonCount(StreetMap.Of(commune.Id));
-            Head(isDrafting ? "Ton terrain" : "Visiter un terrain");
+            Head(isDrafting ? "Ton terrain" : "Visiter un terrain", 0f, isDrafting ? 70f : 0f);
+            if (isDrafting) StepMark(2);
             StartSheet("terrain", TitleHeight, isDrafting ? Ui.Touch + 14f : 0f);
             int communes = world.City.Communes.Count;
             void Move(int by)
@@ -374,7 +379,7 @@ namespace SimsBabi.Game
                 int start = draftPlot < 0 && by < 0 ? 0 : draftPlot;
                 draftPlot = (start + by + count) % count;
             }
-            SheetStepArrows(draftPlot < 0 ? "Le premier libre" : $"Terrain n° {draftPlot + 1}", $"{count} terrains dans la grande rue", () => Turn(-1), () => Turn(1));
+            SheetStepArrows(draftPlot < 0 ? "Le premier libre" : $"Terrain n° {draftPlot + 1}", $"{count} dans la rue", () => Turn(-1), () => Turn(1));
             if (draftPlot >= 0)
             {
                 bool isTaken = client.StreetCommuneId == commune.Id && !StreetHouses.IsFree(client, Plots.Of(StreetMap.Of(commune.Id)), draftPlot);
@@ -413,7 +418,8 @@ namespace SimsBabi.Game
         void ShowDraft()
         {
             if (!HasDraft()) return;
-            Head("Ton enseigne");
+            Head("Ton enseigne", 0f, 70f);
+            StepMark(3);
             StartSheet("ouverture", TitleHeight, Ui.Touch + 14f);
             float tall = Column * 0.5f, wide = (tall - 8f) / PhotoShape;
             Image card = Ui.Box(sheet, new Rect(Pad, at, Column, tall), Ui.Card);
@@ -505,8 +511,8 @@ namespace SimsBabi.Game
                 foreach (CompanyGoal goal in stage.Goals) AddGoal(goal);
                 SheetTitle($"Ensuite : {next.Name}");
                 AddStageRow(Firm.Kind, Firm.Level + 1, Firm.Paint, Firm.Logo, Firm.Id, 0);
-                SheetLine("Recette du jour", $"{Ui.Money(stage.DayLimit)} → {Ui.Money(next.DayLimit)}", Ui.Gain);
-                SheetLine("Joueurs dans l'équipe", $"{stage.MaxTeam} → {next.MaxTeam}");
+                SheetLine("Par jour", $"{Ui.Money(stage.DayLimit)} → {Ui.Money(next.DayLimit)}", Ui.Gain);
+                SheetLine("Joueurs", $"{stage.MaxTeam} → {next.MaxTeam}");
                 SheetLine("PNJ", $"{stage.MaxHelpers} → {next.MaxHelpers}");
                 bool isBoss = MyRole == CompanyRole.Boss, isReady = Firm.GoalsLeft == 0, canPay = Firm.Till >= next.Works;
                 if (!isReady) SheetNote($"Encore {Firm.GoalsLeft} objectif{(Firm.GoalsLeft > 1 ? "s" : "")} avant les travaux.");
@@ -578,7 +584,7 @@ namespace SimsBabi.Game
             Ui.Label(page, new Rect(Inside - 124f, 0f, 110f, TitleHeight - 6f), $"{Firm.HelperCount} sur {stage.MaxHelpers}", Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
             StartSheet("pnj", TitleHeight, isHead ? Ui.Touch + 14f : 0f);
             SheetNote("Ils vendent même quand tu n'es pas là, tant qu'il y a des marchandises. Un vrai joueur rapporte bien plus.");
-            SheetLine("Ventes de chacun", $"{Ui.Money(sales)} par jour de jeu");
+            SheetLine("Chacun vend, par jour", Ui.Money(sales));
             SheetLine("Sa paie, prise dessus", Ui.Money(pay));
             SheetLine("Reste en caisse", Ui.Money(sales - pay), Ui.Gain);
             if (Firm.HelperCount > 0 && Firm.Stock < sales * Firm.HelperCount) SheetNote("Plus assez de marchandises pour leur journée.", AmberText);

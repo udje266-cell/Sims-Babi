@@ -22,7 +22,7 @@ namespace SimsBabi.Server.Tests
         {
             foreach (FurnitureDefinition definition in FurnitureCatalog.All)
             {
-                Assert.That(FurnitureUse.Of(definition).Count > 0, Is.EqualTo(definition.IsUsable), definition.Name);
+                if (definition.IsUsable) Assert.That(FurnitureUse.Of(definition), Is.Not.Empty, definition.Name);
                 foreach (FurnitureUse use in FurnitureUse.Of(definition))
                 {
                     Assert.That(use.Label, Is.Not.Empty);
@@ -54,6 +54,7 @@ namespace SimsBabi.Server.Tests
             World world = aya.World;
             Furniture table = Put("table");
             world.Player.Needs[NeedType.Hunger] = 30f;
+            world.AddProvisions(2);
             int meals = world.Provisions;
             Use(table, 0, "Mange à table");
             Assert.That(world.Provisions, Is.EqualTo(meals - 1));

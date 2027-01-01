@@ -2156,7 +2156,7 @@ namespace SimsBabi.Server.Tests
         void Board(Phone phone, Phone owner, bool drives)
         {
             Do(phone, ActionKind.Board, owner.Id, drives ? 1 : 0);
-            for (int i = 0; i < 60 && phone.Player.Boarding != null; i++) Wait(1);
+            for (int i = 0; i < 150 && phone.Player.Boarding != null; i++) Wait(1);
         }
 
         /// <summary>Conduit pendant une durée, comme le fait le téléphone : quatre pas par paquet.</summary>

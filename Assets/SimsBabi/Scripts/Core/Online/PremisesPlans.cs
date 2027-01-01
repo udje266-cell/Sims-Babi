@@ -487,7 +487,7 @@ namespace SimsBabi.Core.Online
                 Block(seat, x + side * 0.58f, 0.1f, z, 0.32f, 0.44f, 0.34f);
                 if (glazing > 0.6f) Block(seat, x + side * 0.72f, 0.54f, z, 0.06f, 0.4f, 0.34f);
             }
-            if (balconies % 2 != 0 || style == 5) return;
+            if (balconies % 2 != 0 || style == 5 || level == 1) return;
             Pole(Steel, x, z, 0.77f, 1.4f, 0.03f, sides: 6);
             Pole(accent, x, z, 2f, 0.38f, 0.85f, 0.03f, 10);
         }

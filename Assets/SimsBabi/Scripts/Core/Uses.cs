@@ -95,7 +95,7 @@ namespace SimsBabi.Core
         {
             [Table] = new[]
             {
-                new FurnitureUse { Label = "Manger à table", Doing = "Mange à table", Icon = "repas", Need = NeedType.Hunger, GainPerHour = 70f, Least = 15f, Fun = 6f, UsesProvision = true },
+                new FurnitureUse { Label = "Manger à table", Doing = "Mange à table", Icon = "repas", Need = NeedType.Hunger, GainPerHour = 70f, Most = 70f, Least = 15f, Fun = 6f, UsesProvision = true },
                 Enjoy("S'asseoir à table", "Est à table", "table", 18f, 12f, 10f),
                 Enjoy("Boire un café", "Boit un café", "table", 20f, 10f, 10f, 4f)
             },

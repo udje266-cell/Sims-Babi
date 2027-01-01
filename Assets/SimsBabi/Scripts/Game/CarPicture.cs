@@ -14,6 +14,7 @@ namespace SimsBabi.Game
         readonly Dictionary<string, RenderTexture> small = new Dictionary<string, RenderTexture>();
         readonly Dictionary<string, RenderTexture> companies = new Dictionary<string, RenderTexture>();
         const int MostCompanies = 40;
+        const float TowerHeight = 40f;
         RenderTexture large;
         string shown = "";
 
@@ -59,6 +60,10 @@ namespace SimsBabi.Game
             CompanyStage stage = kind.At(level);
             float wide = (stage.Width * Mathf.Cos(yaw * Mathf.Deg2Rad) + stage.Depth * Mathf.Sin(yaw * Mathf.Deg2Rad)) / 2f, far = Mathf.Max(distance, premises.Top * 1.6f);
             float half = Mathf.Max(premises.Top / 2f + 0.8f, wide * picture.height / picture.width) * margin;
+            bool isTower = premises.Top > TowerHeight;
+            // Une tour se photographie du trottoir, en levant la tête : de loin, ce n'est qu'un trait.
+            Vector3 eye = isTower ? new Vector3(0f, 4f, -premises.Top * 0.42f - 12f) : new Vector3(0f, premises.Top / 2f + far * 0.14f, -far);
+            float aim = isTower ? premises.Top * 0.4f : premises.Top / 2f, view = isTower ? 84f : 2f * Mathf.Atan(half / far) * Mathf.Rad2Deg;
             Shoot(parent =>
             {
                 var building = new GameObject("Entreprise");
@@ -67,7 +72,7 @@ namespace SimsBabi.Game
                 PremisesView.Build(shapes, building.transform, premises);
                 if (name.Length > 0) CompanySign.Build(shapes, building.transform, premises, name, logo);
                 return building;
-            }, picture, new Vector3(0f, premises.Top / 2f + far * 0.14f, -far), premises.Top / 2f, 2f * Mathf.Atan(half / far) * Mathf.Rad2Deg, 2f * far);
+            }, picture, eye, aim, view, 2f * far);
             return picture;
         }
 
