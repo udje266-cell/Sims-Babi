@@ -48,18 +48,14 @@ jobs:
       # Ni l'ancienne APK ni la page web (Git LFS) ne servent à en fabriquer une neuve.
       - uses: actions/checkout@v4
         with: { lfs: false }
-      - uses: actions/cache@v4
-        with:
-          path: Library
-          key: library-${{ env.EDITEUR }}-${{ matrix.cible }}-${{ github.sha }}
-          restore-keys: library-${{ env.EDITEUR }}-${{ matrix.cible }}-
-      # Toujours la même clé d'essai, sinon chaque APK obligerait à désinstaller la précédente.
-      # Cette mémoire est propre à une branche : fabriquer TOUJOURS depuis claude/apk-github, qui garde la clé de la 0.4.1 (d954268b…).
-      - uses: actions/cache@v4
+      # Toujours la même clé d'essai, sinon chaque APK obligerait à désinstaller la précédente. Elle vient de cle.yml, sur la branche par défaut.
+      # Pas de mémoire du dossier Library ici : trop lourde, elle avait fait effacer la clé de la 0.4.1.
+      - uses: actions/cache/restore@v4
         if: matrix.module == 'android'
         with:
           path: ~/.android/debug.keystore
-          key: cle-essai-1
+          key: cle-essai-2
+          fail-on-cache-miss: true
       # Sous Linux, Unity confie les sons du web à ffmpeg. Sans lui, la page se fabrique sans erreur, mais muette.
       - if: matrix.module == 'webgl'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null && ffmpeg -version | head -1
@@ -72,8 +68,6 @@ jobs:
           U=$(find "$HOME" /opt -type f -name Unity -path "*$EDITEUR*/Editor/Unity" 2>/dev/null | head -1)
           [ -n "$U" ] && echo "UNITY=$U" >> "$GITHUB_ENV"
           echo "LICENCE=$(find "$(dirname "$U")" -type f -name Unity.Licensing.Client | head -1)" >> "$GITHUB_ENV"
-          mkdir -p ~/.android
-          [ -f ~/.android/debug.keystore ] || keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10950
           df -h / | tail -1
       - name: Licence
         env:
@@ -89,7 +83,8 @@ jobs:
           mkdir -p sortie
           "$UNITY" -batchmode -nographics -quit -projectPath . -buildTarget Android -executeMethod SimsBabi.EditorTools.AndroidBuild.Run -apk sortie/BabiSims.apk -logFile - > unity.txt 2>&1 || { grep -nE "error CS|rror|Exception|icens|ailed" unity.txt | tail -60; exit 1; }
           "$(find "$(dirname "$UNITY")" -name apksigner -type f | sort | tail -1)" verify --print-certs sortie/BabiSims.apk | tee cle.txt
-          grep -q d954268b1251865c173d29d1958b9d1030cf4302191c6eb2fb5d3818a6a8580b cle.txt || { echo "::error::Une autre clé : la nouvelle APK ne remplacerait pas l'ancienne"; exit 1; }
+          CLE=$(grep -o "SHA-256 digest: [0-9a-f]*" cle.txt | cut -d' ' -f3)
+          [ ! -f Telechargement/cle.txt ] || [ "$CLE" = "$(cat Telechargement/cle.txt)" ] || { echo "::error::Une autre clé : la nouvelle APK ne remplacerait pas l'ancienne"; exit 1; }
       - name: Fabriquer la page
         if: matrix.module == 'webgl'
         run: |

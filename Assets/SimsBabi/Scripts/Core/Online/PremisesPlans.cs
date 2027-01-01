@@ -159,8 +159,8 @@ namespace SimsBabi.Core.Online
                 case 5:
                     Edge(w, body, middle, y);
                     for (int side = -1; side <= 1; side += 2)
-                        foreach (float z in new[] { -body * 0.36f, body * 0.36f }) Block(Wood, side * w * 0.38f, y, middle + z, 0.16f, 1.3f, 0.16f);
-                    Part("toit_chaume", 0f, y + 1.2f, middle, Shell, wide, 1f, deep);
+                        foreach (float z in new[] { -body * 0.36f, body * 0.36f }) Block(Wood, side * w * 0.38f, y, middle + z, 0.16f, 0.95f, 0.16f);
+                    Part("toit_chaume", 0f, y + 0.82f, middle, Shell, wide, 1f, deep);
                     return;
                 case 6 when roof < 2 && isLow:
                     for (int i = 0; i < 3; i++) Part("toit_scie", -w / 2f + w / 3f * (i + 0.5f), y, middle, Shell, w / 3f / Bay, 1f, body / 6f);

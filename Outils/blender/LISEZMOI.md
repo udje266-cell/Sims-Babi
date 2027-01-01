@@ -26,3 +26,9 @@ Voitures et deux-roues ont leur propre atelier (voir `Docs/VEHICULES.md`) :
 .venv/bin/python -B Outils/blender/gamme.py ravi croise  # quelques-unes
 .venv/bin/python -B Outils/blender/deux_roues.py
 ```
+
+## Le nécessaire des bâtiments d'entreprise
+
+`python kit.py [début de nom ...]` modèle les pièces des hôtels et des commerces des joueurs (façades, balcons, toits, marquises, étals, objets)
+et les range dans `Resources/Kit/batiments.bytes`. Sans Blender sous la main, `.github/workflows/blender.yml` le fait à chaque envoi sur une branche `claude/blender-*`.
+Une pièce : `@module('nom', largeur, hauteur, profondeur)` puis une fonction qui dessine ; ses matières sont les rôles de `kit.ROLES`, dont les premiers prennent les couleurs du patron.
