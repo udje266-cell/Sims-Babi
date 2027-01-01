@@ -20,6 +20,9 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: 8.0.x }
       - run: dotnet build Outils/Apercu/Apercu.csproj -v q -clp:NoSummary
+      # Les écrans demandés par Ecrans.cs, gardés avec le résultat.
+      - run: dotnet run --no-build --project Outils/Apercu -- Assets/SimsBabi/Resources ecrans 1600 ecrans
+      - run: tar cz ecrans | base64 -w 4000 | sed 's/^/ECRANS /'
   regles:
     name: Règles du jeu
     runs-on: ubuntu-latest

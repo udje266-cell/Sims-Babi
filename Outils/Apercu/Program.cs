@@ -1,7 +1,7 @@
 // Exécute un « téléphone » d'après un petit script lu sur l'entrée standard, une commande par ligne :
 //   toucher <texte d'un bouton> | nom <prénom> | code <6 chiffres> | maison <x> <z> [hauteur] | marcher <x> <z> | joueur <prénom> | dire <texte> | attendre <s> | tourner <pixels> | point <x> <y> | image <fichier>
 //   vue <commune> <x> <y> <direction> <hauteur> <distance> : montre une rue sans serveur, vue comme un joueur placé là
-// Usage : dotnet run -- <dossier Resources> <adresse du serveur>
+// Usage : dotnet run -- <dossier Resources> <adresse du serveur>, ou « ecrans » (voir Ecrans.cs)
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -30,6 +30,11 @@ Set("sun", sun);
 Set("serverAddress", args[1]);
 MethodInfo Method(string name) => typeof(GameManager).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Instance);
 Method("Awake").Invoke(manager, null);
+if (args[1] == "ecrans")
+{
+    Ecrans.Draw(manager, host, args[3], Ordered, file => Save(file, false));
+    Environment.Exit(0);
+}
 MethodInfo update = Method("Update");
 
 // Comme dans Unity, la suite d'un « await » revient sur le fil du jeu.
@@ -121,7 +126,8 @@ void AddBody(List<object> objects, SkinnedMeshRenderer body)
         });
 }
 
-void Save(string file)
+/// <param name="withScene">Faux : seulement l'interface.</param>
+void Save(string file, bool withScene = true)
 {
     var objects = new List<object>();
     var hidden = new HashSet<Renderer>();
@@ -130,7 +136,7 @@ void Save(string file)
         Renderer[] visible = group.Visible(camera.transform.position, camera.fieldOfView);
         foreach (LOD level in group.Levels) hidden.UnionWith(level.renderers.Except(visible));
     }
-    foreach (GameObject go in Ordered(host.transform))
+    foreach (GameObject go in withScene ? Ordered(host.transform) : Array.Empty<GameObject>())
     {
         if (go.GetComponent<SkinnedMeshRenderer>() is { } body && !hidden.Contains(body)) AddBody(objects, body);
         if (go.GetComponent<MeshRenderer>() is not { } renderer || hidden.Contains(renderer)) continue;
