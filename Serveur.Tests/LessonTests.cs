@@ -42,8 +42,8 @@ namespace SimsBabi.Server.Tests
 
             world.Earn(900000);
             int before = world.Money;
-            Do(aya, ActionKind.Enroll, "", StudyField.Finance.Index);
-            Assert.That(world.StudyField, Is.EqualTo(StudyField.Finance), LastNotice(aya));
+            Do(aya, ActionKind.Enroll, "", StudyField.Law.Index);
+            Assert.That((world.Study?.Level, world.LessonsDone), Is.EqualTo(((Education?)Education.Bts, 0)), LastNotice(aya));
             Assert.That(world.Money, Is.LessThan(before), "se réinscrire se paie");
         }
 
