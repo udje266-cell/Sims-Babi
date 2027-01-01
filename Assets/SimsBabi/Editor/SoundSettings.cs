@@ -9,7 +9,8 @@ namespace SimsBabi.Editor
     {
         const string Root = "Assets/SimsBabi/Resources/Sons/";
 
-        public override uint GetVersion() => 1;
+        // 2 : refait les sons qu'une fabrication sans ffmpeg avait laissés vides.
+        public override uint GetVersion() => 2;
 
         void OnPreprocessAudio()
         {

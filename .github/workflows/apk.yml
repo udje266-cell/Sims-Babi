@@ -41,10 +41,9 @@ jobs:
       fail-fast: false
       # L'une après l'autre : la licence gratuite ne sert que sur peu de machines à la fois.
       max-parallel: 1
+      # « [iphone] » dans le message de l'envoi : seulement la version iPhone.
       matrix:
-        include:
-          - { nom: APK, module: android, cible: Android }
-          - { nom: Version iPhone, module: webgl, cible: WebGL }
+        include: ${{ fromJSON(contains(github.event.head_commit.message, '[iphone]') && '[{"nom":"Version iPhone","module":"webgl","cible":"WebGL"}]' || '[{"nom":"APK","module":"android","cible":"Android"},{"nom":"Version iPhone","module":"webgl","cible":"WebGL"}]') }}
     steps:
       # Ni l'ancienne APK ni la page web (Git LFS) ne servent à en fabriquer une neuve.
       - uses: actions/checkout@v4
@@ -60,6 +59,9 @@ jobs:
         with:
           path: ~/.android/debug.keystore
           key: cle-essai-1
+      # Sous Linux, Unity confie les sons du web à ffmpeg. Sans lui, la page se fabrique sans erreur, mais muette.
+      - if: matrix.module == 'webgl'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null && ffmpeg -version | head -1
       - name: Unity
         run: |
           curl -fsSL https://unity.com/install.sh | bash
@@ -92,13 +94,20 @@ jobs:
           mkdir -p sortie
           "$UNITY" -batchmode -nographics -quit -projectPath . -buildTarget WebGL -executeMethod SimsBabi.EditorTools.WebBuild.Run -page "$PWD/page" -logFile - > unity.txt 2>&1 || { grep -nE "error CS|rror|Exception|icens|ailed" unity.txt | tail -60; exit 1; }
           [ -f page/index.html ] && ls page
+          cat > sons.js <<'FIN'
+          const fs = require('fs'), f = fs.readdirSync('page/Build').find(x => x.endsWith('.data.br'));
+          const sons = require('zlib').brotliDecompressSync(fs.readFileSync('page/Build/' + f)).toString('latin1').split('ftyp').length - 1;
+          console.log(sons + ' sons dans la page');
+          process.exit(sons < 70 ? 1 : 0);
+          FIN
+          node sons.js || { echo "::error::Il manque des sons"; grep -niE "audio|ffmpeg" unity.txt | head -20; exit 1; }
           tar -cf sortie/page.tar -C page .
       - name: Rendre la licence
         if: always() && env.LICENCE != ''
         run: '"$LICENCE" --return-ulf || true'
       - run: ls -l sortie
       - uses: actions/upload-artifact@v4
-        with: { name: "${{ matrix.module }}", path: sortie, compression-level: 0, retention-days: 3 }
+        with: { name: "${{ matrix.module }}", path: "sortie/*.*", compression-level: 0, retention-days: 3 }
   # Range les deux fichiers sur cette branche seulement : la mise en ligne reste un geste à part.
   ranger:
     name: Ranger
