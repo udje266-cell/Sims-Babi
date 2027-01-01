@@ -58,7 +58,6 @@ static class Ecrans
             file.WriteLine(piece.Kind == Piece.Shape.Box ? $"B {piece.Color:x6} {P(piece.A)} {P(piece.B)}" : piece.Kind == Piece.Shape.Tube ? $"T {piece.Color:x6} {P(piece.A)} {P(piece.B)} {N(piece.Radius)} {N(piece.End)} {piece.Sides}"
                 : $"F {piece.Color:x6} {P(piece.A)} {P(piece.B)} {P(piece.C)} {P(piece.D)}");
     }
-    }
 
     static void Set(object target, string name, object value)
     {
