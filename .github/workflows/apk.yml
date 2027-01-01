@@ -48,14 +48,14 @@ jobs:
       # Ni l'ancienne APK ni la page web (Git LFS) ne servent à en fabriquer une neuve.
       - uses: actions/checkout@v4
         with: { lfs: false }
-      # Toujours la même clé d'essai, sinon chaque APK obligerait à désinstaller la précédente. Elle vient de cle.yml, sur la branche par défaut.
+      # Toujours la même clé d'essai, sinon chaque APK obligerait à désinstaller la précédente.
+      # Cette mémoire est propre à une branche : fabriquer TOUJOURS depuis claude/apk-github. GitHub oublie ce qui n'a pas servi depuis sept jours.
       # Pas de mémoire du dossier Library ici : trop lourde, elle avait fait effacer la clé de la 0.4.1.
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache@v4
         if: matrix.module == 'android'
         with:
           path: ~/.android/debug.keystore
           key: cle-essai-2
-          fail-on-cache-miss: true
       # Sous Linux, Unity confie les sons du web à ffmpeg. Sans lui, la page se fabrique sans erreur, mais muette.
       - if: matrix.module == 'webgl'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null && ffmpeg -version | head -1
@@ -68,6 +68,8 @@ jobs:
           U=$(find "$HOME" /opt -type f -name Unity -path "*$EDITEUR*/Editor/Unity" 2>/dev/null | head -1)
           [ -n "$U" ] && echo "UNITY=$U" >> "$GITHUB_ENV"
           echo "LICENCE=$(find "$(dirname "$U")" -type f -name Unity.Licensing.Client | head -1)" >> "$GITHUB_ENV"
+          mkdir -p ~/.android
+          [ -f ~/.android/debug.keystore ] || keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10950
           df -h / | tail -1
       - name: Licence
         env:

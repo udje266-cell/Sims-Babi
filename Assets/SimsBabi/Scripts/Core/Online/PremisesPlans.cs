@@ -91,6 +91,8 @@ namespace SimsBabi.Core.Online
             }
             Row(Front, x - w / 2f, x + w / 2f, middle - body / 2f, y, Storey3, 0, color, true);
             Around(w, body, middle, x, y, Storey3, color, isTower, floor);
+            // Un conteneur décalé laisse voir le dessus de celui d'en dessous.
+            if (style == 4) Block(color, x, y + Storey3 - 0.05f, middle, w - 0.1f, 0.05f, body - 0.1f);
         }
 
         /// <summary>Le rez-de-chaussée : la porte au milieu ou sur un côté, des vitrines autour. Rend le milieu de la porte.</summary>
@@ -102,6 +104,7 @@ namespace SimsBabi.Core.Online
             if (left > 0.1f) Row(i => "g" + style, -w / 2f, at - wide / 2f, front, 0f, tall, 0, color, false);
             if (right > 0.1f) Row(i => "g" + style, at + wide / 2f, w / 2f, front, 0f, tall, 0, color, false);
             Around(w, body, middle, 0f, 0f, tall, color, false, 0);
+            if (style == 4) Block(color, 0f, tall - 0.05f, middle, w - 0.1f, 0.05f, body - 0.1f);
             return at;
         }
 
