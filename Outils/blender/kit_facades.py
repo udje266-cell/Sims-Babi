@@ -802,7 +802,7 @@ def boards(m, holes=(), high=H, rows=None):
             if b - .02 < y + h * .9 and t + .02 > y:
                 spans = [s for a, c in spans for s in ((a, min(c, l - .1)), (max(a, r + .1), c)) if s[1] - s[0] > .05]
         for a, c in spans:
-            tone = 'Main' if (i * 7 + int(a * 10)) % 3 else 'Pale'
+            tone = 'Main' if (i * 7 + int(a * 10)) % 3 else 'Deep'
             m.prism(tone, [(.02, y + .01), (-.045, y + .01), (-.02, y + h - .015), (.02, y + h - .015)], a + .004, c - .004)
 
 

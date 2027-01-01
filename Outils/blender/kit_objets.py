@@ -483,6 +483,8 @@ def stall_thatch(m):
                         y0, y1 = 1.15 * a + dip, 1.15 * min(1, b)
                         m.mesh('Thatch' if (i * 3 + k) % 4 else 'ThatchDeep', [(-wide + 2 * wide * s, y0, -near), (-wide + 2 * wide * t, y0, -near), (-wide + 2 * wide * t, y0 + .13, -near), (-wide + 2 * wide * s, y0 + .13, -near),
                                (-top + 2 * top * s, y1 + .08, -far), (-top + 2 * top * t, y1 + .08, -far)], [(0, 1, 2, 3), (3, 2, 5, 4)], recalc=False)
+    from kit_toits import cone
+    cone(m, 2.3, 1.95, 1.14, 2.42)
     m.lathe('ThatchDeep', (0, 3.5, 0), [(.3, 0), (.22, .14), (.08, .3), (.02, .4)], 10)
     shelf(m, 1.22)
     counter(m, 'LightWood', 'Wood')

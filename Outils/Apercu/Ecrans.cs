@@ -31,6 +31,8 @@ static class Ecrans
         }
         // Le même choix chez quatre patrons : les détails changent quand même.
         for (int i = 0; i < 4; i++) Photos.Add($"hotel|4|{Premises.Encode(0, 1)}|0|patron{i}|");
+        // Le même hôtel, de l'auberge à la tour palace.
+        for (int level = 1; level <= 10; level++) Photos.Add($"hotel|{level}|{Premises.Encode(1, 1)}|1|aya|");
         using (var file = new StreamWriter(Path.Combine(folder, "batiments.txt")))
             foreach (string photo in Photos)
             {

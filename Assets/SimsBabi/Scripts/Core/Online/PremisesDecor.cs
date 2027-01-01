@@ -45,7 +45,7 @@ namespace SimsBabi.Core.Online
             if (this.level > 2)
             {
                 Flag(-side * (half + 0.1f), front - 0.1f);
-                Flag(-side * (half - 1.9f), front - 0.1f);
+                Flag(side * (half + 0.1f), front - 0.1f);
             }
             foreach (Piece piece in pieces) Top = Math.Max(Top, piece.Top);
         }

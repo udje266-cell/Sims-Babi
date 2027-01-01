@@ -28,8 +28,14 @@ def tiles(m, paint, dark, w0, w1, z0, y0, z1, y1, rows, x=0.):
             faces = [f[::-1] for f in faces]
         for i in range(k):
             m.mesh(paint if (i // 2 * 5 + r * 3) % 7 else dark, [points[j] for j in faces[i]], [(0, 1, 2, 3)], recalc=False)
-        # Le nez du rang.
-        m.quad(dark, [(x - half, ya - .01, za), (x + half, ya - .01, za), (x + half, ya + .1, za), (x - half, ya + .1, za)], (0, 0, -1 if z1 > z0 else 1))
+        # Le nez du rang, qui suit les bourrelets.
+        for i in range(k):
+            (ax, ay, az), (bx, by, bz) = points[2 * i], points[2 * i + 2]
+            m.quad(dark, [(ax, ya - .05, az), (bx, ya - .05, bz), (bx, by, bz), (ax, ay, az)], (0, 0, -1 if z1 > z0 else 1))
+    # Le dessous du pan : rien ne se voit à travers.
+    under = -.03
+    m.quad(dark, [(x - w0 / 2, y0 + under, z0), (x + w0 / 2, y0 + under, z0), (x + w1 / 2, y1 + under, z1), (x - w1 / 2, y1 + under, z1)], (0, abs(z1 - z0) + .01, -abs(y1 - y0) if z1 > z0 else abs(y1 - y0)))
+    m.quad(dark, [(x - w0 / 2, y0 + under - .02, z0), (x + w0 / 2, y0 + under - .02, z0), (x + w1 / 2, y1 + under - .02, z1), (x - w1 / 2, y1 + under - .02, z1)], (0, -1, 0))
 
 
 def hip(m, w, d, rise, flat, paint='Clay', dark='ClayDeep', rows=6):
@@ -77,6 +83,15 @@ def gable_roof(m):
     m.block('ClayDeep', 2.6, 2.35, 1., .74, .12, .74, .01)
 
 
+def cone(m, half, deep, rise, y=.0):
+    """Le fond d'un toit de chaume, sous ses gerbes."""
+    corners = [(-half, y, -deep), (half, y, -deep), (half, y, deep), (-half, y, deep)]
+    for i in range(4):
+        a, b = corners[i], corners[(i + 1) % 4]
+        out = ((a[0] + b[0]), half, (a[2] + b[2]))
+        m.quad('ThatchDeep', [a, b, (0, y + rise, 0)], out)
+
+
 @module('toit_chaume', 8., 2.6, 6.)
 def thatch_roof(m):
     layers, rise = 5, 2.3
@@ -96,6 +111,7 @@ def thatch_roof(m):
                                [(-wide + 2 * wide * s, y0, -near), (-wide + 2 * wide * t, y0, -near), (-wide + 2 * wide * t, y0 + .17, -near - .02), (-wide + 2 * wide * s, y0 + .17, -near - .02),
                                 (-top + 2 * top * s, y1 + .1, -far), (-top + 2 * top * t, y1 + .1, -far)],
                                [(0, 1, 2, 3), (3, 2, 5, 4)], recalc=False)
+    cone(m, 3.9, 2.9, rise - .02)
     m.lathe('ThatchDeep', (0, rise - .05, 0), [(.6, 0), (.5, .2), (.18, .45), (.12, .7), (.2, .78), (.03, 1.)], 12)
     m.block('WoodDeep', 0, -.05, 0, 7.4, .06, 5.4)
     for i in range(9):

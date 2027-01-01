@@ -8,8 +8,8 @@ namespace SimsBabi.Core.Online
     /// </summary>
     public sealed partial class Premises
     {
-        /// <summary>Jusqu'à cet étage, les fenêtres ont tous leurs détails ; au-dessus, on ne les voit plus que de loin.</summary>
-        const int LastDetailed = 4;
+        /// <summary>Jusqu'à cet étage, les fenêtres ont tous leurs détails ; au-dessus, dans une tour, on ne les voit plus que de loin.</summary>
+        int LastDetailed => stage.Floors > 5 ? 3 : 4;
 
         /// <summary>La couleur des murs, selon l'architecture : la brique garde sa teinte, le verre est sombre.</summary>
         int Shell => style == 6 ? Mix(Brick, wall, 0.35f) : style == 3 ? Mix(Dark, wall, 0.45f) : style == 5 ? Mix(LightWood, wall, 0.25f) : wall;
