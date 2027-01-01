@@ -142,7 +142,6 @@ namespace SimsBabi.Game
         GameObject Create(string model, Transform parent, Color? paint)
         {
             GameObject source = ModelStore.Model(model), instance;
-            Vector3 lift = Vector3.zero;
             if (source != null)
             {
                 Material skin = SkinOf(model);
@@ -156,13 +155,13 @@ namespace SimsBabi.Game
             }
             else
             {
-                instance = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                // Mieux vaut un objet absent qu'un gros cube gris au milieu de la pièce.
+                Debug.LogWarning("Modèle introuvable : " + model);
+                instance = new GameObject(model);
                 instance.transform.SetParent(parent, false);
-                instance.GetComponent<Renderer>().sharedMaterial = GetMaterial(Color.gray);
-                lift.y = 0.5f;
             }
             instance.name = model;
-            instance.transform.localPosition = lift;
+            instance.transform.localPosition = Vector3.zero;
             // Les meubles de départ sont retournés à leur racine : sans cela, ils tournent le dos à la pièce.
             instance.transform.localRotation = source != null ? source.transform.localRotation : Quaternion.identity;
             return instance;

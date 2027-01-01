@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -60,7 +61,7 @@ namespace SimsBabi.Game
                     points[first + 1] = new Vector3(a.x, Surface, a.y);
                     points[first + 2] = new Vector3(b.x, Surface, b.y);
                     points[first + 3] = new Vector3(b.x, Bottom, b.y);
-                    places[first + 1] = places[first + 2] = Vector2.up;
+                    places[first + 1] = places[first + 2] = new Vector2(0f, 1f);
                 }
                 else
                     for (int i = 0; i < 4; i++)
@@ -70,7 +71,10 @@ namespace SimsBabi.Game
                     }
                 new[] { first, first + 1, first + 2, first, first + 2, first + 3 }.CopyTo(triangles, side * 6);
             }
-            var mesh = new Mesh { name = "Eau de l'aquarium", vertices = points, uv = places, triangles = triangles };
+            var mesh = new Mesh { name = "Eau de l'aquarium" };
+            mesh.SetVertices(new List<Vector3>(points));
+            mesh.SetUVs(0, new List<Vector2>(places));
+            mesh.SetTriangles(new List<int>(triangles), 0);
             mesh.RecalculateBounds();
             return mesh;
         }
