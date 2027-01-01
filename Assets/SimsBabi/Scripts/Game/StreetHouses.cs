@@ -152,24 +152,23 @@ namespace SimsBabi.Game
             return shop;
         }
 
-        /// <summary>L'entreprise jouée d'un joueur : l'étal, le kiosque ou le maquis de la rue, au bord de sa parcelle, avec son enseigne à lui.</summary>
+        /// <summary>L'entreprise jouée d'un joueur, au bord de sa parcelle : son bâtiment à lui, au niveau où il l'a menée, avec son enseigne.</summary>
         GameObject BuildCompany(Facade facade, Plot plot, out float height)
         {
             height = Worksite.FenceHeight;
             CompanyKind kind = CompanyKind.Find(facade.BusinessId);
             if (kind == null) return BuildLand(plot, false);
-            PropSize size = SizeOf(kind.Model);
-            float scale = Mathf.Min(1f, plot.Width / size.X, plot.Depth / size.Y);
-            height = CompanySign.TopOf(kind) * scale;
+            var premises = new Premises(kind, facade.Level, facade.Paint, facade.Look, facade.CompanyId);
+            CompanyStage stage = kind.At(facade.Level);
+            float scale = Mathf.Min(1f, plot.Width / stage.Width, plot.Depth / stage.Depth);
+            height = premises.Top * scale;
             GameObject stand = Child(plot);
             var body = new GameObject("Entreprise");
             body.transform.SetParent(stand.transform, false);
             body.transform.localScale = Vector3.one * scale;
-            body.transform.localPosition = new Vector3(0f, 0f, (size.Y * scale - plot.Depth) / 2f);
-            shapes.IsPremium = PremiumLight.Covers(street.CommuneId);
-            shapes.AddModel(body.transform, kind.Model, Vector3.zero);
-            shapes.IsPremium = false;
-            CompanySign.Build(shapes, body.transform, kind, facade.Name, facade.Look);
+            body.transform.localPosition = new Vector3(0f, 0f, (stage.Depth * scale - plot.Depth) / 2f);
+            PremisesView.Build(shapes, body.transform, premises);
+            CompanySign.Build(shapes, body.transform, premises, facade.Name, facade.Look);
             return stand;
         }
 

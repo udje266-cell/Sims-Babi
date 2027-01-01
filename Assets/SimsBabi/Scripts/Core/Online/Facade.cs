@@ -19,6 +19,12 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Combien de membres servent en ce moment dans cette entreprise.</summary>
         public byte OnShift;
+
+        /// <summary>Le niveau de cette entreprise (voir CompanyStages), puis combien de PNJ y travaillent.</summary>
+        public byte Level = 1, Helpers;
+
+        /// <summary>L'architecture et les murs de cette entreprise (Premises.Encode).</summary>
+        public byte Paint;
         public bool IsBusiness => BusinessId.Length > 0;
 
         /// <summary>L'immeuble ou l'hôtel d'un joueur (BuildingKind), ou vide. Il n'a pas de plan ; Look est alors sa finition.</summary>

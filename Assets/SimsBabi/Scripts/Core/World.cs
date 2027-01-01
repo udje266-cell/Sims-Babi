@@ -1050,6 +1050,11 @@ namespace SimsBabi.Core
         internal void EatAt(Online.CompanyItem item)
         {
             Player.Needs[NeedType.Hunger] += item.Hunger;
+            Player.Needs[NeedType.Energy] += item.Energy;
+            Player.Needs[NeedType.Hygiene] += item.Hygiene;
+            Player.Needs[NeedType.Fun] += item.Fun;
+            // Une coupe de cheveux ou un pagne n'est pas un repas au maquis.
+            if (item.Hunger <= 0) return;
             Report("maquis");
             Quarter.Cross(Spot.Maquis);
         }

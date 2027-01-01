@@ -516,6 +516,16 @@ namespace SimsBabi.Core.Online
         GoToWork,
         /// <summary>Répond à la question de fin de mission (Value = rang dans WorkMission.Answers).</summary>
         AnswerTask,
+        /// <summary>MyBusiness : ouvre son entreprise depuis le téléphone (Text = « CompanyKind.Id|logo|architecture (Premises.Encode)|commune|parcelle|nom », parcelle -1 pour la première libre, Value = 1 pour une société).</summary>
+        FoundCompany,
+        /// <summary>Patron : paie les travaux et passe au niveau suivant (Value = le niveau voulu).</summary>
+        UpgradeCompany,
+        /// <summary>Gérant ou plus : embauche un PNJ (Value = 1), ou le laisse partir (Value = -1).</summary>
+        SetHelpers,
+        /// <summary>Patron : refait la façade (Value = Premises.Encode), payé par la caisse.</summary>
+        RepaintCompany,
+        /// <summary>Voyage rapide : devant son entreprise, puis devant un terrain (Text = « commune|parcelle », -1 pour le premier libre). Value = 1 avec La Vague.</summary>
+        GoToCompany, VisitPlot,
     }
 
     /// <summary>Un geste du corps. Les gestes tendres demandent l'accord de l'autre ; tous les autres sont libres.</summary>
@@ -1096,7 +1106,7 @@ namespace SimsBabi.Core.Online
             Add((byte)facade.Plot).Add(facade.Id);
             if (facade.Id.Length == 0) return this;
             Add(facade.BusinessId);
-            if (facade.IsBusiness) return Add(facade.Name).Add(facade.CompanyId).Add(facade.OnShift).Add(facade.Look);
+            if (facade.IsBusiness) return Add(facade.Name).Add(facade.CompanyId).Add(facade.OnShift).Add(facade.Look).Add(facade.Level).Add(facade.Helpers).Add(facade.Paint);
             Add(facade.BuildingId);
             if (facade.IsBuilding) return Add(facade.PropertyId).Add((byte)facade.Stage).Add(facade.Look).Add(facade.Name);
             Add((byte)facade.Stage).Add(facade.Look).Add((byte)facade.Pool);
@@ -1586,6 +1596,9 @@ namespace SimsBabi.Core.Online
                 facade.CompanyId = Text();
                 facade.OnShift = Byte();
                 facade.Look = Byte();
+                facade.Level = Byte();
+                facade.Helpers = Byte();
+                facade.Paint = Byte();
                 return facade;
             }
             var house = new HouseGrid(Byte(), Byte()) { HighestLevel = Byte(), Roof = Byte() };

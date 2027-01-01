@@ -413,7 +413,7 @@ namespace SimsBabi.Server
             || kind == ActionKind.Board || kind == ActionKind.LeaveCar || kind == ActionKind.Honk || kind == ActionKind.MakeGesture || kind == ActionKind.TakeLift || kind == ActionKind.ReadNews
             || kind == ActionKind.SearchPlayers || kind == ActionKind.SeePlayer || kind == ActionKind.SeeFriends || kind == ActionKind.SeeCivic
             || kind == ActionKind.AskProperties || kind == ActionKind.AskMarket || kind == ActionKind.AskFestivals || kind == ActionKind.AskGang || kind == ActionKind.AskInquiries
-            || kind == ActionKind.AskCompany || kind == ActionKind.WorkInCompany || kind == ActionKind.ServeOrder;
+            || kind == ActionKind.AskCompany || kind == ActionKind.WorkInCompany || kind == ActionKind.ServeOrder || kind == ActionKind.GoToCompany || kind == ActionKind.VisitPlot;
 
         void Move(Player player, MapPoint target)
         {

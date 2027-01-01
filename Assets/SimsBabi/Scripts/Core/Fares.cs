@@ -35,6 +35,13 @@ namespace SimsBabi.Core
         /// <summary>Le voyage rapide coûte deux fois le même trajet en VTC.</summary>
         public static int Fast(int ride) => ride * 2;
 
+        /// <summary>MyBusiness : s'y rendre ou visiter un terrain. Le prix du voyage rapide entre deux communes, rien dans la sienne.</summary>
+        public static int ToBusiness(string from, string to, float hour)
+        {
+            from = Area.ParentId(from);
+            return from == to ? 0 : Fast(UriGo(Online.Roads.Between(from, to).Count, hour, false, Online.Roads.Toll(from, to)));
+        }
+
         /// <summary>Raison du prix, montrée au client ; vide aux heures normales.</summary>
         public static string Reason(float hour) => IsJam(hour) ? "Bouchons : +30 %" : IsNight(hour) ? "Nuit : +20 %" : "";
 

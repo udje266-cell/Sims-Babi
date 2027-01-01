@@ -313,11 +313,11 @@ namespace SimsBabi.Game
             AddNotice(new Rect(Pad, 102f, Column, 88f), hasSim);
 
             // Rien n'annonce UriMotor ni les commerces avant que le serveur les ouvre. Une entreprise ou une embauche ouvre aussi cette icône.
-            bool hasBusiness = Trades.IsOpen || HasCompany || client.CompanyOffers.Count > 0, hasFourRows = hasSim;
+            bool hasFourRows = hasSim;
             float top = hasSim || hasFourRows ? 208f : 236f, step = hasFourRows ? 146f : 164f;
             // Au-delà de douze applications, l'accueil défile : une rangée dépasse, pour qu'on le voie.
             bool hasGangs = hasSim && GangWords.IsOpen(client);
-            int all = 12 + (hasGangs ? 1 : 0) + (world.Garage.HasMotor ? 1 : 0) + (hasBusiness ? 1 : 0), count = 0;
+            int all = 13 + (hasGangs ? 1 : 0) + (world.Garage.HasMotor ? 1 : 0), count = 0;
             RectTransform grid = page;
             if (hasSim && all > 12)
             {
@@ -328,12 +328,12 @@ namespace SimsBabi.Game
                 heldKey = "accueil";
                 top = 8f;
             }
-            void App(string label, string icon, Color color, Action open, bool isSmart = false, int badge = 0)
+            void App(string label, string icon, Color color, Action open, bool isSmart = false, int badge = 0, bool isPicture = false)
             {
                 const float wide = Inside / 3f, side = 96f;
                 Image area = Ui.Box(grid, new Rect(count % 3 * wide, top + count / 3 * step, wide, step), Color.clear);
                 Image tile = Ui.Box(area.transform, new Rect((wide - side) / 2f, 4f, side, side), hasSim ? color : new Color(0.62f, 0.68f, 0.76f));
-                Ui.Icon(tile.transform, new Rect(23f, 23f, 50f, 50f), hasSim ? icon : "cadenas", Color.white);
+                Ui.Icon(tile.transform, isPicture && hasSim ? new Rect(0f, 0f, side, side) : new Rect(23f, 23f, 50f, 50f), hasSim ? icon : "cadenas", Color.white);
                 Ui.Label(area.transform, new Rect(0f, 100f, wide, 36f), label, Ui.Small, null, TextAnchor.MiddleCenter);
                 if (badge > 0) Ui.Badge(area.transform, new Rect(wide / 2f + 26f, -6f, 40f, 40f), badge.ToString(), Ui.Red);
                 if (hasSim)
@@ -354,11 +354,11 @@ namespace SimsBabi.Game
             App("Quartier", "social", new Color(0.859f, 0.153f, 0.467f), ShowQuarter, false, world.Quarter.Unread);
             if (!hasSim) return;
             App("UriJob", "travail", JobsColor, ShowOffers, true);
+            App("MyBusiness", "mybusiness", MyBusinessColor, ShowBusinesses, true, Troubled() + client.CompanyOffers.Count, true);
             App("UriEx", "courses", StoreColor, ShowStore, true, world.Orders.Boxes.Count);
             App("Sorties", "fete", FestivalColor, ShowFestivals, true);
             if (hasGangs) App("Le Cercle", "groupe", GangColor, ShowGang, true, GangWords.HasGang(client) ? 0 : client.GangInvites.Count);
             if (world.Garage.HasMotor) App("UriMotor", "voiture", MotorColor, ShowMotor, true);
-            if (hasBusiness) App("Business", "travail", BusinessColor, ShowBusinesses, true, Troubled() + client.CompanyOffers.Count);
             if (grid != page && spots.TryGetValue("accueil", out float spot)) grid.anchoredPosition = new Vector2(0f, spot);
         }
 

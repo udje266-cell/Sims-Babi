@@ -52,7 +52,7 @@ namespace SimsBabi.Server
             if (player.Shift != null) return;
             Firm firm = FirmOf(player.Account.Id);
             string problem = firm == null ? NoFirmText : WhyCannotServe(player, firm)
-                ?? (firm.OnShift.Count >= firm.Company.Kind.MaxOnShift ? $"Déjà {firm.OnShift.Count} personnes en service : il n'y a plus de place" : null);
+                ?? (firm.OnShift.Count >= firm.Company.Stage.MaxOnShift ? $"Déjà {firm.OnShift.Count} personnes en service : il n'y a plus de place" : null);
             if (problem != null)
             {
                 player.Notify(problem + ".");
@@ -150,11 +150,11 @@ namespace SimsBabi.Server
             FirmShift shift = player.Shift;
             Company one = shift.Firm.Company;
             CompanyItem[] items = one.Kind.Items;
-            int room = one.Kind.DayLimit - one.SoldToday;
-            List<int> choices = Enumerable.Range(0, items.Length).Where(i => items[i].Price <= room && items[i].Price <= one.Stock).ToList();
-            if (choices.Count == 0 || !shift.Firm.HasRoom(one.Kind.DayLimit))
+            int room = one.Stage.DayLimit - one.SoldToday;
+            List<int> choices = Enumerable.Range(0, items.Length).Where(i => one.PriceOf(i) <= room && one.PriceOf(i) <= one.Stock).ToList();
+            if (choices.Count == 0 || !shift.Firm.HasRoom(one.Stage.DayLimit))
             {
-                string reason = items.All(item => item.Price > room) ? "La recette du jour est faite : plus de clients du jeu avant minuit, heure du jeu. Les joueurs peuvent toujours acheter."
+                string reason = Enumerable.Range(0, items.Length).All(i => one.PriceOf(i) > room) ? "La recette du jour est faite : plus de clients du jeu avant minuit, heure du jeu. Les joueurs peuvent toujours acheter."
                     : choices.Count == 0 ? "Plus de marchandises : personne ne peut être servi." : "La caisse est pleine.";
                 if (shift.Told != reason) player.Notify(reason);
                 shift.Told = reason;
@@ -189,9 +189,9 @@ namespace SimsBabi.Server
             }
             Company one = firm.Company;
             CompanyOrder order = shift.Order;
-            int price = one.Kind.Items[order.Item].Price, right = answer < 0 ? 0 : (answer / 8 == order.Item ? 1 : 0) + (answer % 8 == order.Extra ? 1 : 0);
+            int price = one.PriceOf(order.Item), right = answer < 0 ? 0 : (answer / 8 == order.Item ? 1 : 0) + (answer % 8 == order.Extra ? 1 : 0);
             // Un collègue a pu vendre le reste entre-temps.
-            int earned = one.Stock < price ? 0 : Math.Min(right == 2 ? price : right == 1 ? price / 2 : 0, one.Kind.DayLimit - one.SoldToday);
+            int earned = one.Stock < price ? 0 : Math.Min(right == 2 ? price : right == 1 ? price / 2 : 0, one.Stage.DayLimit - one.SoldToday);
             if (earned <= 0)
             {
                 order.Missed++;
@@ -204,6 +204,7 @@ namespace SimsBabi.Server
                 firm.Sell(Today, earned, price);
                 one.SoldToday += earned;
                 order.Served++;
+                one.ServedHere++;
                 CountClient(player, true);
                 order.Earned += earned;
                 PayOwed(firm);
@@ -232,31 +233,36 @@ namespace SimsBabi.Server
             Firm firm = FindFirm(id);
             Player seller = firm == null || player.Instance == null || !SeesFirm(me, firm) ? null
                 : firm.OnShift.Find(one => one != player && one.Instance == player.Instance && CanSee(player, one) && StreetMap.Distance(PlaceOf(player.Walk), PlaceOf(one.Walk)) <= Protocol.HandMeters);
-            if (seller == null) return "Personne ne sert ici pour le moment";
+            // Ses PNJ tiennent la maison quand aucun joueur ne sert : il suffit d'être devant la porte.
+            bool isHelped = seller == null && firm != null && firm.Company.HelperCount > 0 && SeesFirm(me, firm) && player.Instance != null && firm.Streets.TryGetValue(player.Instance, out int door)
+                && StreetMap.Distance(PlaceOf(player.Walk), Plots.Of(StreetMap.Of(firm.Company.CommuneId))[door].Door) <= Protocol.CounterMeters;
+            if (seller == null && !isHelped) return "Personne ne sert ici pour le moment";
             Company shop = firm.Company;
             if (rank < 0 || rank >= shop.Kind.Items.Length) return "Cet article n'existe pas";
             if (player.Car != null) return "Descends d'abord de voiture";
             if (Now < player.EatsUntil) return "Finis d'abord ce que tu as commandé";
             CompanyItem item = shop.Kind.Items[rank];
-            if (shop.Stock < item.Price) return "Plus assez de marchandises";
-            if (!firm.HasRoom(item.Price)) return "La caisse est pleine";
+            int price = shop.PriceOf(rank);
+            if (shop.Stock < price) return "Plus assez de marchandises";
+            if (!firm.HasRoom(price)) return "La caisse est pleine";
             if (withWave)
             {
-                if (WhyCannotPayFirm(world, item.Price, false) is { } problem) return problem;
-                world.Wave.TryPay(item.Price, $"{item.Name}, {shop.Name}");
+                if (WhyCannotPayFirm(world, price, false) is { } problem) return problem;
+                world.Wave.TryPay(price, $"{item.Name}, {shop.Name}");
             }
             else
             {
-                if (world.Money < item.Price) return "Pas assez de liquide";
-                if (world.CleanMoney < item.Price) return "On refuse l'argent sans origine connue";
-                world.TakeCash(item.Price, 0);
+                if (world.Money < price) return "Pas assez de liquide";
+                if (world.CleanMoney < price) return "On refuse l'argent sans origine connue";
+                world.TakeCash(price, 0);
                 world.ClaimWaiting();
             }
-            PayToFirm(me, new FirmPayment { Kind = FirmPaymentKind.Meal, FirmId = firm.Id, Amount = item.Price });
+            PayToFirm(me, new FirmPayment { Kind = FirmPaymentKind.Meal, FirmId = firm.Id, Amount = price });
             world.EatAt(item);
             player.EatsUntil = Now + MealMilliseconds;
-            player.Notify($"{item.Name} : {Francs.Of(item.Price)}. Bon appétit !");
-            seller.Notify($"{me.Name} achète : {item.Name}, {Francs.Of(item.Price)}.");
+            if (!isHelped) firm.Company.ServedHere++;
+            player.Notify($"{item.Name} : {Francs.Of(price)}. {(item.Hunger > 0 ? "Bon appétit !" : item.Effect + ".")}");
+            seller?.Notify($"{me.Name} achète : {item.Name}, {Francs.Of(price)}.");
             return "";
         }
 
@@ -293,7 +299,7 @@ namespace SimsBabi.Server
 
         void PlaceFirm(Firm firm, Instance street)
         {
-            int plot = TakeShopPlot(street, StreetMap.Of(firm.Company.CommuneId), firm.Id);
+            int plot = TakeShopPlot(street, StreetMap.Of(firm.Company.CommuneId), firm.Id, firm.Company.Plot);
             if (plot < 0) return;
             firm.Streets[street] = plot;
             street.Shops[plot] = new StreetShop { Firm = firm, KindId = firm.Company.KindId };

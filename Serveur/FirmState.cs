@@ -22,7 +22,11 @@ namespace SimsBabi.Server
         /// <summary>Logo, ou parts en pour cent, selon la demande.</summary>
         public int Value { get; set; }
 
-        /// <summary>Création seulement.</summary>
+        /// <summary>Création seulement. Plot : la parcelle choisie, ou -1.</summary>
+        public int Plot { get; set; } = -1;
+
+        /// <summary>Architecture choisie, ou -1 : la sienne par défaut.</summary>
+        public int Paint { get; set; } = -1;
         public string Name { get; set; } = "";
         public string KindId { get; set; } = "";
         public string CommuneId { get; set; } = "";
@@ -66,13 +70,13 @@ namespace SimsBabi.Server
         /// <summary>Ceux qui servent en ce moment, puis les rues où elle est montrée, avec sa parcelle.</summary>
         internal readonly List<Player> OnShift = new List<Player>();
         internal readonly Dictionary<Instance, int> Streets = new Dictionary<Instance, int>();
-        internal byte[] FacadePacket(int plot) => new PacketWriter(ServerMessage.Facade).Add(new Facade { Plot = plot, Id = Id, Name = Company.Name, BusinessId = Company.KindId, CompanyId = Id, Look = Company.Logo, OnShift = (byte)OnShift.Count }).ToArray();
+        internal byte[] FacadePacket(int plot) => new PacketWriter(ServerMessage.Facade).Add(new Facade { Plot = plot, Id = Id, Name = Company.Name, BusinessId = Company.KindId, CompanyId = Id, Look = Company.Logo, OnShift = (byte)OnShift.Count, Level = (byte)Company.Level, Helpers = (byte)Company.HelperCount, Paint = Company.Paint }).ToArray();
 
         internal string Id => Company.Id;
         internal CompanyMember Boss => Company.Team.Find(member => member.Role == CompanyRole.Boss);
 
-        /// <summary>Le matériel repris, et les salaires dus.</summary>
-        internal int Resale => (int)((long)Company.Kind.Stake * Company.ResalePercent / 100);
+        /// <summary>Le matériel et les travaux repris, et les salaires dus.</summary>
+        internal int Resale => (int)(Company.Invested * Company.ResalePercent / 100);
         internal long Owed => Company.Team.Sum(member => (long)member.Owed) + Debts.Values.Sum(debt => (long)debt);
         internal bool HasRoom(int amount) => (long)Company.Till + amount <= MostTill;
         const int MostTill = 2000000000;
@@ -102,6 +106,7 @@ namespace SimsBabi.Server
         {
             Company.Till += earned;
             Company.Stock = Math.Max(0, Company.Stock - stock);
+            Company.SoldHere = Francs.Sum(Company.SoldHere, earned);
             Log(day, EntryKind.Sales, "", earned);
         }
     }
@@ -243,7 +248,7 @@ namespace SimsBabi.Server
             {
                 case FirmPaymentKind.Creation when FirmOf(payer.Id) == null:
                     CompanyKind kind = CompanyKind.Find(payment.KindId);
-                    firm = new Firm { Company = new Company { Id = payment.FirmId, Name = FreeName(payment.Name) ?? payment.Name, KindId = kind.Id, CommuneId = payment.CommuneId, Logo = (byte)payment.Value, IsSociety = payment.IsSociety } };
+                    firm = new Firm { Company = new Company { Id = payment.FirmId, Name = FreeName(payment.Name) ?? payment.Name, KindId = kind.Id, CommuneId = payment.CommuneId, Plot = payment.Plot, Paint = payment.Paint < 0 ? Premises.PaintOf(payment.FirmId) : (byte)payment.Paint, Logo = (byte)payment.Value, IsSociety = payment.IsSociety } };
                     FirmsNow.Firms.Add(firm);
                     firms[firm.Id] = firm;
                     Join(firm, payer, CompanyRole.Boss, 0, 100);
@@ -483,11 +488,13 @@ namespace SimsBabi.Server
             FirmState state = FirmsNow;
             int today = Today;
             if (state.Day >= today) return;
+            int days = Math.Min(today - state.Day, Helpers.MostDays);
             bool isPayday = (today - 1) / GameClock.DaysPerPayday > (state.Day - 1) / GameClock.DaysPerPayday;
             state.Day = today;
             foreach (Firm firm in state.Firms.ToList())
             {
                 firm.Company.SoldToday = 0;
+                RunHelpers(firm, days);
                 ShowFirm(firm);
                 if (!isPayday || !KeepKnown(firm)) continue;
                 PayTeam(firm);

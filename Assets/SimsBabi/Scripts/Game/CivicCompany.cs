@@ -17,7 +17,8 @@ namespace SimsBabi.Game
         CompanyKind firm = CompanyKind.All[0];
         bool isSociety, isNaming;
         string firmName = "", firstWord = "", secondWord = "";
-        int logoIcon, logoColor;
+        int logoIcon, logoColor, firstKind;
+        const int KindsShown = 3;
 
         /// <summary>Le nom sur l'enseigne d'essai et le bouton suivent ce que l'on tape, sans refaire la page : le clavier resterait fermé.</summary>
         Text signName;
@@ -33,12 +34,13 @@ namespace SimsBabi.Game
         bool IsNamed => client.MayWrite ? FullName.Length >= Company.MinName && FullName.IndexOf('|') < 0 : FullName.Length > 0;
 
         /// <summary>Tout ce qui refait la rubrique. Le nom n'y est pas, ni l'heure : on tape tranquille.</summary>
-        string FirmState => $"entreprise {client.CivicVersion == versionBefore} {firm.Id} {isSociety} {isNaming} {logoIcon} {logoColor} {client.MayWrite} {HasCompany} {FirmProblem} {choice?.Title} {IsBusy}";
+        string FirmState => $"entreprise {client.CivicVersion == versionBefore} {firm.Id} {firstKind} {isSociety} {isNaming} {logoIcon} {logoColor} {client.MayWrite} {HasCompany} {FirmProblem} {choice?.Title} {IsBusy}";
 
         void ForgetFirm()
         {
             firm = CompanyKind.All[0];
             isSociety = isNaming = false;
+            firstKind = 0;
             firmName = firstWord = secondWord = "";
             logoIcon = logoColor = 0;
         }
@@ -69,16 +71,24 @@ namespace SimsBabi.Game
         void BuildKinds()
         {
             const float tall = 382f;
-            float inside = width - 2f * Pad, each = (inside - (CompanyKind.All.Count - 1) * Gap) / CompanyKind.All.Count, half = (inside - Gap) / 2f, y = Head;
-            for (int i = 0; i < CompanyKind.All.Count; i++)
+            float inside = width - 2f * Pad, arrow = Ui.Touch * 0.7f, each = (inside - 2f * (arrow + Gap) - (KindsShown - 1) * Gap) / KindsShown, half = (inside - Gap) / 2f, y = Head;
+            void Arrow(float x, string icon, int by)
             {
-                CompanyKind kind = CompanyKind.All[i];
-                float x = Pad + i * (each + Gap), photo = Mathf.Min(176f, (each - 16f) * 0.625f);
+                int next = Mathf.Clamp(firstKind + by, 0, CompanyKind.All.Count - KindsShown);
+                Ui.Button(body, new Rect(x, y + (tall - Ui.Touch) / 2f, arrow, Ui.Touch), null, next == firstKind ? Ui.Disabled : Ui.Card, next == firstKind ? (Action)null : () => firstKind = next, Ui.Body, icon);
+            }
+            Arrow(Pad, "precedent", -KindsShown);
+            Arrow(Pad + inside - arrow, "suivant", KindsShown);
+            for (int i = 0; i < KindsShown; i++)
+            {
+                int rank = firstKind + i;
+                CompanyKind kind = CompanyKind.All[rank];
+                float x = Pad + arrow + Gap + i * (each + Gap), photo = Mathf.Min(176f, (each - 16f) * 0.7619f);
                 if (kind == firm) Ui.Outline(body, new Rect(x - 2f, y - 2f, each + 4f, tall + 4f), Ui.Accent);
                 Image card = Ui.Box(body, new Rect(x, y, each, tall), kind == firm ? Chosen : Ui.Card);
                 Ui.MakeClickable(card, () => firm = kind);
-                var image = Ui.Place(Ui.Rect(card.transform, "Photo"), new Rect((each - photo * 1.6f) / 2f, 8f, photo * 1.6f, photo)).gameObject.AddComponent<RawImage>();
-                image.texture = photos.Building(kind.Model);
+                var image = Ui.Place(Ui.Rect(card.transform, "Photo"), new Rect((each - photo * 1.3125f) / 2f, 8f, photo * 1.3125f, photo)).gameObject.AddComponent<RawImage>();
+                image.texture = photos.Building(kind, 1, Premises.Encode((rank * 3 + 1) % Premises.Styles.Length, (rank * 7 + 2) % Premises.Walls.Length), (byte)(rank % Company.LogoColors), kind.Id);
                 image.raycastTarget = false;
                 float at = 190f;
                 void Line(string words, int size, Color? color = null, float height = 36f)
@@ -226,7 +236,7 @@ namespace SimsBabi.Game
             float x = (width - 140f) / 2f;
             CompanyLogo.Draw(body, new Rect(x, 210f, 140f, 140f), mine.Logo);
             PaperCard.Shrink(Ui.Label(body, new Rect(Pad, 370f, width - 2f * Pad, 60f), mine.Name, Ui.Title, null, TextAnchor.MiddleCenter));
-            Ui.Label(body, new Rect(Pad, 440f, width - 2f * Pad, 120f), "Ton entreprise est ouverte. Elle t'attend dans la rue.\nSur ton téléphone, va dans Business pour embaucher.", Ui.Body, Ui.Muted, TextAnchor.UpperCenter);
+            Ui.Label(body, new Rect(Pad, 440f, width - 2f * Pad, 120f), "Ton entreprise est ouverte. Elle t'attend dans la rue.\nSur ton téléphone, ouvre MyBusiness pour embaucher et grandir.", Ui.Body, Ui.Muted, TextAnchor.UpperCenter);
         }
     }
 }

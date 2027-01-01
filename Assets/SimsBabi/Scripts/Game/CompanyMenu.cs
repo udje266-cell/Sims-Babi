@@ -62,9 +62,10 @@ namespace SimsBabi.Game
 
         bool IsMember => client.MyCompany.Id == shop.CompanyId;
         long Purse => withWave ? client.World.Wave.Total : client.World.Money;
-        string State => $"{shop.Name} {shop.Look} {shop.OnShift} {client.CompanyVersion} {Purse} {client.World.Wave.IsOpen} {client.IsWaitingFor(ActionKind.WorkInCompany)} {client.IsWaitingFor(ActionKind.BuyFromCompany)}";
+        string State => $"{shop.Name} {shop.Look} {shop.OnShift} {shop.Helpers} {shop.Level} {client.CompanyVersion} {Purse} {client.World.Wave.IsOpen} {client.IsWaitingFor(ActionKind.WorkInCompany)} {client.IsWaitingFor(ActionKind.BuyFromCompany)}";
 
-        int Serving => shop.OnShift;
+        /// <summary>Un joueur en service, ou les PNJ qui tiennent la maison.</summary>
+        int Serving => shop.OnShift > 0 ? shop.OnShift : shop.Helpers;
 
         void Draw()
         {
@@ -75,7 +76,7 @@ namespace SimsBabi.Game
             CompanyLogo.Draw(panel, new Rect(Pad, 16f, 84f, 84f), shop.Look);
             float left = Pad + 100f, wide = Width - left - Ui.Touch - 28f;
             PaperCard.Shrink(Ui.Label(panel, new Rect(left, 12f, wide, 52f), shop.Name, Ui.Heading));
-            Ui.Label(panel, new Rect(left, 62f, wide, 38f), kind?.Name ?? "", Ui.Small, Ui.Muted);
+            Ui.Label(panel, new Rect(left, 62f, wide, 38f), kind == null ? "" : $"{kind.At(shop.Level).Name}, niveau {shop.Level}", Ui.Small, Ui.Muted);
             float y = Header;
             if (kind != null && IsMember) DrawService(kind, ref y);
             if (kind != null) DrawCard(kind, ref y);
@@ -84,9 +85,9 @@ namespace SimsBabi.Game
 
         void DrawService(CompanyKind kind, ref float y)
         {
-            bool canManage = client.World.Phone.IsSmart && client.World.Phone.HasSim, isFull = Serving >= kind.MaxOnShift, isWaiting = client.IsWaitingFor(ActionKind.WorkInCompany);
+            bool canManage = client.World.Phone.IsSmart && client.World.Phone.HasSim, isFull = shop.OnShift >= kind.At(shop.Level).MaxOnShift, isWaiting = client.IsWaitingFor(ActionKind.WorkInCompany);
             var place = new Rect(Pad, y, canManage ? Half : Inside, Ui.Touch);
-            if (isFull) Ui.Label(panel, place, $"Déjà {kind.MaxOnShift} en service", Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
+            if (isFull) Ui.Label(panel, place, $"Déjà {shop.OnShift} en service", Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
             else Ui.Button(panel, place, "Prendre mon service", isWaiting ? Ui.Disabled : Ui.Accent, isWaiting ? (Action)null : () => client.Do(ActionKind.WorkInCompany, "", 1), Ui.Small);
             if (canManage) Ui.Button(panel, new Rect(Pad + Half + Gap, y, Half, Ui.Touch), "Gérer", Ui.Card, () =>
             {
@@ -114,12 +115,13 @@ namespace SimsBabi.Game
             {
                 int rank = i;
                 CompanyItem item = kind.Items[i];
-                bool canPay = item.Price <= Purse;
+                int price = kind.PriceAt(i, shop.Level);
+                bool canPay = price <= Purse;
                 Image card = Ui.Box(panel, new Rect(Pad + i % 2 * (Half + Gap), y + i / 2 * (CardHeight + Gap), Half, CardHeight), isOpen && canPay ? Ui.Card : Ui.Disabled);
                 if (isOpen && canPay) Ui.MakeClickable(card, () => client.Do(ActionKind.BuyFromCompany, $"{shop.CompanyId}|{rank}", withWave ? 1 : 0));
                 PaperCard.Shrink(Ui.Label(card.transform, new Rect(22f, 10f, Half - 40f, 44f), item.Name, Ui.Body));
-                Ui.Label(card.transform, new Rect(22f, 52f, Half - 40f, 38f), $"Faim +{item.Hunger}", Ui.Small, Ui.Muted);
-                Ui.Label(card.transform, new Rect(22f, 92f, Half - 40f, 44f), Ui.Money(item.Price), Ui.Body, canPay ? Ui.Gain : Ui.Warning);
+                Ui.Label(card.transform, new Rect(22f, 52f, Half - 40f, 38f), item.Effect, Ui.Small, Ui.Muted);
+                Ui.Label(card.transform, new Rect(22f, 92f, Half - 40f, 44f), Ui.Money(price), Ui.Body, canPay ? Ui.Gain : Ui.Warning);
             }
             y += (kind.Items.Length + 1) / 2 * (CardHeight + Gap);
         }

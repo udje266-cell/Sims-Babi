@@ -13,12 +13,12 @@ namespace SimsBabi.Server
     public sealed partial class GameServer
     {
         const int MaxFirmOffers = 5, StockStep = 100;
-        const string NoFirmText = "Tu n'as pas d'entreprise", OfferGoneText = "Cette proposition n'attend plus", NeedsWaveText = "Il te faut un compte La Vague", FirmPaidAgain = "Cette demande vient de partir";
+        const string NoFirmText = "Tu n'as pas d'entreprise", NoKindText = "Cette entreprise n'existe pas", OfferGoneText = "Cette proposition n'attend plus", NeedsWaveText = "Il te faut un compte La Vague", FirmPaidAgain = "Cette demande vient de partir";
 
         /// <summary>Traite une demande sur les entreprises. Faux si l'action n'en est pas une.</summary>
         bool ApplyCompany(Player player, ClientAction action)
         {
-            if (action.Kind < ActionKind.AskCompany || action.Kind > ActionKind.BuyFromCompany) return false;
+            if ((action.Kind < ActionKind.AskCompany || action.Kind > ActionKind.BuyFromCompany) && (action.Kind < ActionKind.FoundCompany || action.Kind > ActionKind.VisitPlot)) return false;
             Account me = player.Account;
             switch (action.Kind)
             {
@@ -29,6 +29,8 @@ namespace SimsBabi.Server
                     ShowFirms();
                     return true;
                 case ActionKind.ServeOrder: ServeOrder(player, action.Text, action.Value); return true;
+                case ActionKind.GoToCompany: GoToCompany(player, action.Value == 1); return true;
+                case ActionKind.VisitPlot: VisitPlot(player, action.Text, action.Value); return true;
             }
             // Une somme d'avant une panne du disque passe d'abord ; rien de neuf tant qu'il refuse d'écrire.
             if (!ApplyFirmPayments() || me.FirmPayments.Count > 0 || isFirmDiskBroken && !SaveFirms())
@@ -57,7 +59,8 @@ namespace SimsBabi.Server
             Account me = player.Account;
             switch (action.Kind)
             {
-                case ActionKind.CreateCompany: return CreateCompany(player, action.Text, action.Value == 1);
+                case ActionKind.CreateCompany: return CreateAtCityHall(player, action.Text, action.Value == 1);
+                case ActionKind.FoundCompany: return CreateByPhone(player, action.Text, action.Value == 1);
                 case ActionKind.AnswerCompany: return AnswerOffer(player, action.Text, action.Value == 1);
                 case ActionKind.BuyFromCompany: return BuyFromFirm(player, action.Text, action.Value == 1);
             }
@@ -77,35 +80,43 @@ namespace SimsBabi.Server
                 ActionKind.ShareProfit => ShareProfit(me, firm, mine, action.Value),
                 ActionKind.StockCompany => StockCompany(player, firm, mine, action.Value),
                 ActionKind.CloseCompany => CloseCompany(firm, mine),
+                ActionKind.UpgradeCompany => UpgradeCompany(player, firm, mine, action.Value),
+                ActionKind.RepaintCompany => RepaintCompany(player, firm, mine, action.Value),
+                ActionKind.SetHelpers => SetHelpers(player, firm, mine, action.Value),
                 _ => ""
             };
         }
 
         // ---------------------------------------------------------------- Créer
 
-        string CreateCompany(Player player, string text, bool isSociety)
+        string CreateAtCityHall(Player player, string text, bool isSociety)
+        {
+            if (InsideOf(player)?.Id != "mairie" || !IsAt(player, PlaceUse.CivicDesk)) return "Va à l'accueil de la mairie";
+            string[] parts = text.Split('|', 3);
+            return parts.Length != 3 ? NoKindText : CreateCompany(player, parts[0], parts[1], InsideOf(player).CommuneOf(player.District.Commune.Id), -1, parts[2], isSociety);
+        }
+
+        /// <param name="communeId">Une vraie commune ; plot : une parcelle ordinaire de sa rue, ou -1 pour la première libre.</param>
+        string CreateCompany(Player player, string kindId, string logoText, string communeId, int plot, string nameText, bool isSociety, int paint = -1)
         {
             Account me = player.Account;
             World world = me.World;
-            if (InsideOf(player)?.Id != "mairie" || !IsAt(player, PlaceUse.CivicDesk)) return "Va à l'accueil de la mairie";
-            string[] parts = text.Split('|', 3);
-            CompanyKind kind = CompanyKind.Find(parts[0]);
-            if (kind == null || parts.Length != 3 || !byte.TryParse(parts[1], out byte logo) || logo >= Company.LogoIcons * Company.LogoColors) return "Cette entreprise n'existe pas";
+            CompanyKind kind = CompanyKind.Find(kindId);
+            if (kind == null || !byte.TryParse(logoText, out byte logo) || logo >= Company.LogoIcons * Company.LogoColors) return NoKindText;
             if (FirmOf(me.Id) != null) return "Tu as déjà une entreprise : une seule par personne";
             if (world.Law.IsJailed || world.Law.Wanted > 0 || player.IsChased) return "Pas tant que la police te cherche";
             if (world.Law.RecordDaysLeft > 0) return $"Casier judiciaire : encore {world.Law.RecordDaysLeft} jours";
             if (FirmsNow.Failures.TryGetValue(me.Id, out int day) && day > Today) return $"Après une faillite, il faut attendre : encore {GameClock.RealTime(day - Today)}";
-            string problem = ReadName(player, parts[2], out string name);
+            string problem = ReadName(player, nameText, out string name);
             if (problem.Length > 0) return problem;
             int price = Company.CreationCost(kind, isSociety);
             if (WhyCannotPayFirm(world, price, false) is { } refusal) return refusal;
 
-            string communeId = InsideOf(player).CommuneOf(player.District.Commune.Id);
             world.Wave.TryPay(price, $"{kind.Name} : {name}");
             // La commune reçoit la déclaration comme une taxe : une seule fois, même après une panne.
             me.Taxes.Add(new TaxDue { Number = ++me.TaxNumber, CommuneId = communeId, Amount = price - kind.Stake, Text = "Déclaration d'entreprise" });
             taxed.Add(me.Id);
-            PayToFirm(me, new FirmPayment { Kind = FirmPaymentKind.Creation, FirmId = Guid.NewGuid().ToString("N"), Amount = price, Value = logo, Name = name, KindId = kind.Id, CommuneId = communeId, IsSociety = isSociety });
+            PayToFirm(me, new FirmPayment { Kind = FirmPaymentKind.Creation, FirmId = Guid.NewGuid().ToString("N"), Amount = price, Value = logo, Name = name, KindId = kind.Id, CommuneId = communeId, Plot = plot, Paint = paint, IsSociety = isSociety });
             player.Notify($"{name} est à toi, à {CommuneName(communeId)}. Verse de l'argent dans la caisse pour acheter les premières marchandises.");
             return "";
         }
@@ -189,7 +200,7 @@ namespace SimsBabi.Server
         /// <summary>Ce qui empêche ce joueur d'entrer dans l'équipe, dit à celui qui propose, ou null.</summary>
         string WhyCannotJoin(Firm firm, Account other) =>
             FirmOf(other.Id) != null ? $"{other.Name} a déjà une entreprise"
-            : firm.Company.Team.Count >= firm.Company.Kind.MaxTeam ? $"L'équipe est complète : {firm.Company.Kind.MaxTeam} personnes au plus"
+            : firm.Company.Team.Count >= firm.Company.Stage.MaxTeam ? $"L'équipe est complète : {firm.Company.Stage.MaxTeam} personnes au plus"
             : firm.Boss.Id != other.Id && Reachable(other, firm.Boss.Id) == null ? $"{other.Name} ne peut pas rejoindre cette équipe" : null;
 
         string OfferJob(Player player, Firm firm, CompanyMember mine, string text, int pay)
@@ -215,7 +226,7 @@ namespace SimsBabi.Server
             if (member?.Role != CompanyRole.Partner && one.Team.Count(other => other.Role == CompanyRole.Partner) >= Company.MaxPartners) return $"{Company.MaxPartners} associés au plus";
             if (member != null) return null;
             if (FirmOf(id) != null) return "Une seule entreprise par personne";
-            return one.Team.Count >= one.Kind.MaxTeam ? $"L'équipe est complète : {one.Kind.MaxTeam} personnes au plus" : null;
+            return one.Team.Count >= one.Stage.MaxTeam ? $"L'équipe est complète : {one.Stage.MaxTeam} personnes au plus" : null;
         }
 
         string OfferShares(Player player, Firm firm, CompanyMember mine, string text, int price)
@@ -493,7 +504,7 @@ namespace SimsBabi.Server
             bool seesAll = viewer.Role >= CompanyRole.Manager;
             var view = new Company
             {
-                Id = one.Id, Name = one.Name, KindId = one.KindId, CommuneId = one.CommuneId, Logo = one.Logo, IsSociety = one.IsSociety, Stock = one.Stock,
+                Id = one.Id, Name = one.Name, KindId = one.KindId, CommuneId = one.CommuneId, Logo = one.Logo, IsSociety = one.IsSociety, Stock = one.Stock, Level = one.Level, ServedHere = one.ServedHere, SoldHere = one.SoldHere, HelperCount = one.HelperCount, Plot = one.Plot, Paint = one.Paint,
                 Till = seesAll ? one.Till : 0, SoldToday = seesAll ? one.SoldToday : 0, MissedPays = seesAll ? one.MissedPays : 0, OldDues = seesAll ? (int)Math.Min(int.MaxValue, firm.Debts.Values.Sum(debt => (long)debt)) : 0
             };
             if (seesAll) view.Journal = one.Journal;

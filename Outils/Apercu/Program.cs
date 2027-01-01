@@ -156,8 +156,10 @@ void Save(string file, bool withScene = true)
     var ui = new List<object>();
     foreach (GameObject go in Ordered(host.transform))
     {
-        // Le portrait est une photo prise dans le jeu : l'aperçu ne sait pas la prendre.
-        if (go.GetComponent<Graphic>() is not { } graphic || graphic is RawImage) continue;
+        // Le portrait est une photo prise dans le jeu : l'aperçu ne sait pas la prendre. Celle d'une entreprise garde son nom, pour être dessinée à part (Ecrans.Buildings).
+        string photo = (go.GetComponent<Graphic>() as RawImage)?.texture?.name;
+        if (go.GetComponent<Graphic>() is not { } graphic || graphic is RawImage && photo?.Contains('|') != true) continue;
+        if (photo != null) Ecrans.Photos.Add(photo);
         UnityEngine.Rect r = graphic.rectTransform.World;
         var image = graphic as Image;
         var text = graphic as Text;
@@ -169,7 +171,7 @@ void Save(string file, bool withScene = true)
         UnityEngine.Rect? clip = (mask as RectTransform)?.World;
         ui.Add(new
         {
-            x = r.x, y = 900f - r.y - r.height, w = r.width, h = r.height, color = graphic.color.Array, sprite = image?.sprite?.name,
+            x = r.x, y = 900f - r.y - r.height, w = r.width, h = r.height, color = graphic.color.Array, sprite = image?.sprite?.name, photo,
             fill = image?.type == Image.Type.Filled ? image.fillAmount : 1f, corner = image?.type == Image.Type.Sliced ? 48f / image.pixelsPerUnitMultiplier : 0f, keep = image?.preserveAspect, text = text?.text, font = text?.font?.name, size = text?.fontSize, align = text?.alignment.ToString(),
             clip = clip is { } c ? new[] { c.x, 900f - c.yMax, c.width, c.height } : null,
             points = shape?.Points.SelectMany(p => new[] { origin.x + p.x, 900f - origin.y - p.y }), tints = shape?.Colors.Select(c => c.Array), triangles = shape?.Triangles

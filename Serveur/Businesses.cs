@@ -109,9 +109,9 @@ namespace SimsBabi.Server
         }
 
         /// <summary>Une parcelle pour un commerce, vidée de son locataire s'il le faut, ou -1 si la rue est pleine.</summary>
-        int TakeShopPlot(Instance street, StreetMap map, string key)
+        int TakeShopPlot(Instance street, StreetMap map, string key, int wanted = -1)
         {
-            int count = Plots.CommonCount(map), first = Plots.FavoriteOf(map, key), taken = -1;
+            int count = Plots.CommonCount(map), first = wanted >= 0 && wanted < count ? wanted : Plots.FavoriteOf(map, key), taken = -1;
             for (int i = 0; i < count; i++)
             {
                 int plot = (first + i) % count;

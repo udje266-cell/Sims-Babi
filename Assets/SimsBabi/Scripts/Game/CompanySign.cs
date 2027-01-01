@@ -34,27 +34,10 @@ namespace SimsBabi.Game
     {
         const float PixelsPerMeter = 200f, Thickness = 0.08f, Lift = 0.03f;
 
-        /// <summary>Bas, avancée et taille de l'enseigne : là où les autres étals du même modèle portent la leur (Landmarks).</summary>
-        static (float Bottom, float Z, float Width, float Height) PlaceOf(string kindId)
+        /// <summary>L'enseigne se pose là où le bâtiment l'attend (Premises.Sign).</summary>
+        public static void Build(Shapes shapes, Transform parent, Premises premises, string name, byte logo)
         {
-            switch (kindId)
-            {
-                case "garba": return (2.5f, -1.86f, 4.4f, 1.05f);
-                case "kiosque": return (2.5f, -1.28f, 2.6f, 0.66f);
-                default: return (3.25f, -3.6f, 5f, 1.2f);
-            }
-        }
-
-        /// <summary>Jusqu'où monte l'étal, enseigne comprise.</summary>
-        public static float TopOf(CompanyKind kind)
-        {
-            (float bottom, _, _, float height) = PlaceOf(kind.Id);
-            return Mathf.Max(StreetHouses.SizeOf(kind.Model).Height, bottom + height);
-        }
-
-        public static void Build(Shapes shapes, Transform parent, CompanyKind kind, string name, byte logo)
-        {
-            (float bottom, float z, float width, float height) = PlaceOf(kind.Id);
+            (float bottom, float z, float width, float height) = premises.Sign;
             float middle = bottom + height / 2f;
             var board = new MeshBuilder();
             board.Box(shapes.GetMaterial(CompanyLogo.ColorOf(logo)), new Vector3(0f, middle, z + Thickness / 2f), new Vector3(width + 0.1f, height, Thickness));

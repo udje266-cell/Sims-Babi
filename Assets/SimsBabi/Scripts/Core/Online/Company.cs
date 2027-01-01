@@ -3,12 +3,16 @@ using System.Collections.Generic;
 
 namespace SimsBabi.Core.Online
 {
-    /// <summary>Un article de la carte : ce que demande le client, son prix et le bien que cela fait.</summary>
+    /// <summary>Un article de la carte : ce que demande le client, son prix au premier niveau et le bien que cela fait.</summary>
     public sealed class CompanyItem
     {
         public readonly string Name;
         public readonly int Price, Hunger;
-        public CompanyItem(string name, int price, int hunger) { Name = name; Price = price; Hunger = hunger; }
+        public int Energy, Hygiene, Fun;
+        public CompanyItem(string name, int price, int hunger = 0) { Name = name; Price = price; Hunger = hunger; }
+
+        /// <summary>Ce qu'il fait au client, le plus fort d'abord.</summary>
+        public string Effect => Energy > 0 ? $"Énergie +{Energy}" : Hygiene > 0 ? $"Hygiène +{Hygiene}" : Hunger >= Fun ? $"Faim +{Hunger}" : $"Moral +{Fun}";
     }
 
     /// <summary>
@@ -17,7 +21,8 @@ namespace SimsBabi.Core.Online
     /// </summary>
     public sealed class CompanyKind
     {
-        public string Id, Name, Icon, Model, StockName;
+        public const string HotelId = "hotel";
+        public string Id, Name, Icon, StockName, Story;
 
         /// <summary>Mise de départ, emplacement et matériel compris ; personnes au plus, patron et associés compris ; employés en service en même temps.</summary>
         public int Stake, MaxTeam, MaxOnShift;
@@ -26,30 +31,92 @@ namespace SimsBabi.Core.Online
         public int DayLimit;
         public CompanyItem[] Items;
 
+        /// <summary>Ce que vendent tous ses PNJ réunis, en pour cent de la recette du jour.</summary>
+        public int HelperPercent;
+
+        /// <summary>Du plus petit au plus grand ; le premier est celui de la création.</summary>
+        public CompanyStage[] Stages;
+        public CompanyStage At(int level) => Stages[Math.Max(1, Math.Min(level, Stages.Length)) - 1];
+
+        /// <summary>Le prix d'un article à ce niveau, sur un compte rond.</summary>
+        public int PriceAt(int rank, int level)
+        {
+            int price = (int)((long)Items[rank].Price * At(level).PricePercent / 100), step = price < 5000 ? 50 : 500;
+            return level <= 1 ? Items[rank].Price : Math.Max(Items[rank].Price, (price + step / 2) / step * step);
+        }
+
         /// <summary>La façon de le servir. Une commande est un article et une façon : trouver les deux, c'est bien servir.</summary>
         public string[] Extras;
 
         public static readonly IReadOnlyList<CompanyKind> All = new[]
         {
-            new CompanyKind
+            Make(new CompanyKind
             {
-                Id = "garba", Name = "Table de garba", Icon = "repas", Model = "garbadrome_1", StockName = "attiéké, thon et piment", Stake = 500000, MaxTeam = 3, MaxOnShift = 2, DayLimit = 25000,
+                Id = "garba", Name = "Table de garba", Icon = "repas", StockName = "attiéké, thon et piment", Story = "Le plus petit départ : une table, du thon et du piment.", Stake = 500000, MaxTeam = 3, MaxOnShift = 2, DayLimit = 25000, HelperPercent = 10,
                 Items = new[] { new CompanyItem("Garba simple", 500, 35), new CompanyItem("Garba double", 1000, 55), new CompanyItem("Garba et œuf", 800, 45), new CompanyItem("Alloco", 500, 30) },
                 Extras = new[] { "bien pimenté", "sans piment", "à emporter" }
-            },
-            new CompanyKind
+            }, 2, "Table de garba", "Garbadrome", "Grand garbadrome", "Garbadrome à étage", "Maison du garba"),
+            Make(new CompanyKind
             {
-                Id = "kiosque", Name = "Kiosque à café", Icon = "cuisine", Model = "kiosque_cafe", StockName = "café, pain et lait", Stake = 1200000, MaxTeam = 4, MaxOnShift = 2, DayLimit = 40000,
+                Id = "glacier", Name = "Glacier", Icon = "soleil", StockName = "lait, fruits et cornets", Story = "Il fait chaud toute l'année : la clientèle est déjà là.", Stake = 900000, MaxTeam = 3, MaxOnShift = 2, DayLimit = 32000, HelperPercent = 13,
+                Items = new[] { new CompanyItem("Cornet vanille", 500, 8) { Fun = 12 }, new CompanyItem("Pot mangue", 800, 10) { Fun = 16 }, new CompanyItem("Dêguê glacé", 1000, 24) { Fun = 14 }, new CompanyItem("Coupe coco", 1500, 14) { Fun = 24 } },
+                Extras = new[] { "avec chantilly", "nature", "à emporter" }
+            }, 2, "Chariot de glaces", "Petit glacier", "Salon de glaces", "Glacier à étage", "Palais des glaces"),
+            Make(new CompanyKind
+            {
+                Id = "kiosque", Name = "Kiosque à café", Icon = "cuisine", StockName = "café, pain et lait", Story = "On y passe tous les matins, et on y revient.", Stake = 1200000, MaxTeam = 4, MaxOnShift = 2, DayLimit = 40000, HelperPercent = 14,
                 Items = new[] { new CompanyItem("Café au lait", 500, 15), new CompanyItem("Pain omelette", 1000, 45), new CompanyItem("Pain avocat", 800, 35), new CompanyItem("Spaghetti sauté", 1200, 55) },
                 Extras = new[] { "bien sucré", "sans sucre", "à emporter" }
-            },
-            new CompanyKind
+            }, 2, "Kiosque à café", "Café du coin", "Café terrasse", "Grand café", "Maison du café"),
+            Make(new CompanyKind
             {
-                Id = "maquis", Name = "Maquis", Icon = "fete", Model = "maquis_1", StockName = "poisson, poulet et attiéké", Stake = 3000000, MaxTeam = 8, MaxOnShift = 4, DayLimit = 75000,
+                Id = "salon", Name = "Salon de coiffure", Icon = "hygiene", StockName = "mèches, huiles et shampoings", Story = "Tresses, coupes et soins : les clients repartent tête haute.", Stake = 1500000, MaxTeam = 4, MaxOnShift = 2, DayLimit = 46000, HelperPercent = 15,
+                Items = new[] { new CompanyItem("Coupe simple", 1500) { Hygiene = 20, Fun = 6 }, new CompanyItem("Barbe nette", 1000) { Hygiene = 14, Fun = 4 }, new CompanyItem("Tresses", 5000) { Hygiene = 26, Fun = 20 }, new CompanyItem("Soin complet", 4000) { Hygiene = 40, Fun = 12 } },
+                Extras = new[] { "court", "mi-long", "long" }
+            }, 2, "Fauteuil de coin", "Petit salon", "Salon de quartier", "Grand salon", "Institut de beauté"),
+            Make(new CompanyKind
+            {
+                Id = "boulangerie", Name = "Boulangerie", Icon = "repas", StockName = "farine, beurre et levure", Story = "Debout avant le soleil, mais tout le quartier en a besoin.", Stake = 2000000, MaxTeam = 5, MaxOnShift = 3, DayLimit = 56000, HelperPercent = 16,
+                Items = new[] { new CompanyItem("Baguettes", 600, 22), new CompanyItem("Croissants", 1000, 26), new CompanyItem("Pain au lait", 800, 24), new CompanyItem("Gâteau", 4000, 50) { Fun = 14 } },
+                Extras = new[] { "bien cuit", "pas trop cuit", "tranché" }
+            }, 3, "Four de quartier", "Petite boulangerie", "Boulangerie", "Boulangerie pâtisserie", "Maison du pain"),
+            Make(new CompanyKind
+            {
+                Id = "boutique", Name = "Boutique de mode", Icon = "vetement", StockName = "pagnes, tissus et vêtements", Story = "Du pagne au costume : on habille Abidjan.", Stake = 2500000, MaxTeam = 5, MaxOnShift = 3, DayLimit = 66000, HelperPercent = 18,
+                Items = new[] { new CompanyItem("Foulard", 2000) { Fun = 10 }, new CompanyItem("Chemise en pagne", 7000) { Fun = 24 }, new CompanyItem("Robe du dimanche", 9000) { Fun = 30 }, new CompanyItem("Sac à main", 5000) { Fun = 18 } },
+                Extras = new[] { "petite taille", "taille moyenne", "grande taille" }
+            }, 3, "Étal de pagnes", "Petite boutique", "Boutique", "Grande boutique", "Maison de mode"),
+            Make(new CompanyKind
+            {
+                Id = "maquis", Name = "Maquis", Icon = "fete", StockName = "poisson, poulet et attiéké", Story = "Braise, musique et grandes tablées jusqu'au soir.", Stake = 3000000, MaxTeam = 8, MaxOnShift = 4, DayLimit = 75000, HelperPercent = 19,
                 Items = new[] { new CompanyItem("Poulet braisé", 4000, 70), new CompanyItem("Poisson braisé", 5000, 75), new CompanyItem("Kedjenou", 3500, 70), new CompanyItem("Choukouya", 3000, 60) },
                 Extras = new[] { "avec attiéké", "avec alloco", "avec frites d'igname" }
-            },
+            }, 4, "Maquis", "Maquis couvert", "Grand maquis", "Restaurant", "Grand restaurant"),
+            Make(new CompanyKind
+            {
+                Id = "superette", Name = "Supérette", Icon = "courses", StockName = "riz, huile, savon et boissons", Story = "Un peu de tout, à toute heure, près de chez eux.", Stake = 4000000, MaxTeam = 6, MaxOnShift = 3, DayLimit = 95000, HelperPercent = 20,
+                Items = new[] { new CompanyItem("Panier du jour", 4000, 45), new CompanyItem("Goûter", 1500, 25), new CompanyItem("Boisson fraîche", 1000, 8) { Energy = 10 }, new CompanyItem("Lot de savons", 2500) { Hygiene = 25 } },
+                Extras = new[] { "en sachet", "dans un carton", "à livrer" }
+            }, 3, "Boutique de coin", "Alimentation", "Supérette", "Supermarché", "Grand supermarché"),
+            Make(new CompanyKind
+            {
+                Id = "sport", Name = "Salle de sport", Icon = "trophee", StockName = "eau, serviettes et matériel", Story = "Des abonnés réguliers, de la sueur et de la musique.", Stake = 5000000, MaxTeam = 6, MaxOnShift = 3, DayLimit = 115000, HelperPercent = 21,
+                Items = new[] { new CompanyItem("Séance libre", 2500) { Fun = 16 }, new CompanyItem("Cours de danse", 4000) { Fun = 28 }, new CompanyItem("Coaching", 8000) { Fun = 34 }, new CompanyItem("Jus frais", 1500, 15) { Energy = 15 } },
+                Extras = new[] { "débutant", "confirmé", "en groupe" }
+            }, 3, "Coin musculation", "Petite salle", "Salle de sport", "Club de sport", "Grand complexe"),
+            Make(new CompanyKind
+            {
+                Id = HotelId, Name = "Hôtel", Icon = "lit", StockName = "draps, savons et petits déjeuners", Story = "On commence par une auberge. Au bout, une tour de 50 étages.", Stake = 8000000, MaxTeam = 6, MaxOnShift = 3, DayLimit = 160000, HelperPercent = 24,
+                Items = new[] { new CompanyItem("Petit déjeuner", 2500, 45), new CompanyItem("Chambre simple", 9000) { Energy = 60 }, new CompanyItem("Chambre double", 14000) { Energy = 80, Fun = 10 }, new CompanyItem("Buffet du soir", 6000, 80) { Fun = 10 } },
+                Extras = new[] { "côté rue", "côté calme", "au dernier étage" }
+            }, 3),
         };
+
+        static CompanyKind Make(CompanyKind kind, int helpers, params string[] names)
+        {
+            kind.Stages = CompanyStages.Of(kind, names, helpers);
+            return kind;
+        }
 
         public static CompanyKind Find(string id)
         {
@@ -100,7 +167,7 @@ namespace SimsBabi.Core.Online
         };
     }
 
-    public enum EntryKind : byte { Stake, Sales, Stock, Wages, Deposit, Withdrawal, Profit, Shares, Fees, Closing }
+    public enum EntryKind : byte { Stake, Sales, Stock, Wages, Deposit, Withdrawal, Profit, Shares, Fees, Closing, Works, Helpers, Training }
 
     /// <summary>Une ligne du journal de caisse, que toute l'équipe peut lire à partir du gérant.</summary>
     public sealed class CompanyEntry
@@ -145,10 +212,19 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Icône et couleur : icône * LogoColors + couleur.</summary>
         public byte Logo;
+
+        /// <summary>Son architecture et ses murs (Premises.Encode).</summary>
+        public byte Paint;
         public bool IsSociety;
 
         /// <summary>Marchandises restantes, en francs de vente. Le reste vaut 0 pour un simple vendeur.</summary>
         public int Stock, Till, SoldToday, MissedPays;
+
+        /// <summary>Son niveau, à partir de 1 ; puis clients servis à la main et recette depuis qu'elle y est ; puis ses PNJ.</summary>
+        public int Level = 1, ServedHere, SoldHere, HelperCount;
+
+        /// <summary>La parcelle choisie dans sa commune (rang dans Plots.Of), ou -1 : la première libre.</summary>
+        public int Plot = -1;
 
         /// <summary>Salaires encore dus à ceux qui sont partis ; 0 pour un simple vendeur.</summary>
         public int OldDues;
@@ -156,7 +232,60 @@ namespace SimsBabi.Core.Online
         public List<CompanyEntry> Journal = new List<CompanyEntry>();
 
         public CompanyKind Kind => CompanyKind.Find(KindId);
-        public int MaxStock => Kind.DayLimit * StockDays;
+        public CompanyStage Stage => Kind.At(Level);
+
+        /// <summary>Le niveau d'après, ou null tout en haut.</summary>
+        public CompanyStage Next => Level < Kind.Stages.Length ? Kind.At(Level + 1) : null;
+        public int PriceOf(int rank) => Kind.PriceAt(rank, Level);
+
+        /// <summary>Où en est un objectif. Les salaires en retard ne se comptent pas : voir IsReached.</summary>
+        public int Reached(CompanyGoal goal)
+        {
+            switch (goal.Kind)
+            {
+                case GoalKind.Clients: return ServedHere;
+                case GoalKind.Sales: return SoldHere;
+                case GoalKind.Team: return Team.Count + HelperCount;
+                default: return 0;
+            }
+        }
+        public bool IsReached(CompanyGoal goal) => goal.Kind == GoalKind.Wages ? OwedToAll == 0 : Reached(goal) >= goal.Target;
+        public int GoalsLeft
+        {
+            get
+            {
+                int left = 0;
+                foreach (CompanyGoal goal in Stage.Goals)
+                    if (!IsReached(goal)) left++;
+                return left;
+            }
+        }
+
+        public long OwedToAll
+        {
+            get
+            {
+                long total = OldDues;
+                foreach (CompanyMember member in Team) total += member.Owed;
+                return total;
+            }
+        }
+
+        /// <summary>Ce que le matériel et les travaux ont coûté jusqu'ici : la base de la reprise.</summary>
+        public long Invested
+        {
+            get
+            {
+                long total = Kind.Stake;
+                for (int i = 1; i < Level; i++) total += Kind.Stages[i].Works;
+                return total;
+            }
+        }
+
+        /// <summary>Refaire la façade : deux pour cent de ce que l'entreprise a coûté (proposé).</summary>
+        public int RepaintCost => (int)(Invested / 50);
+
+        public int MaxStock => Stage.DayLimit * StockDays;
         public static int StockCost(int stock) => (int)((long)stock * StockPercent / 100);
         /// <summary>Frais d'un versement, comme un envoi à un ami. Le patron met son propre argent : rien.</summary>
         public static int DepositFee(CompanyRole role, int amount) => role == CompanyRole.Boss || amount <= 0 ? 0 : Wave.FeeOf(amount);
@@ -172,7 +301,7 @@ namespace SimsBabi.Core.Online
         {
             packet.Add(Id);
             if (Id.Length == 0) return;
-            packet.Add(Name).Add(KindId).Add(CommuneId).Add(Logo).Add((byte)(IsSociety ? 1 : 0)).Add(Stock).Add(Till).Add(SoldToday).Add((byte)MissedPays).Add(OldDues).Add((byte)Team.Count);
+            packet.Add(Name).Add(KindId).Add((byte)Level).Add(ServedHere).Add(SoldHere).Add((byte)HelperCount).Add(Plot).Add(CommuneId).Add(Logo).Add(Paint).Add((byte)(IsSociety ? 1 : 0)).Add(Stock).Add(Till).Add(SoldToday).Add((byte)MissedPays).Add(OldDues).Add((byte)Team.Count);
             foreach (CompanyMember member in Team) member.Write(packet);
             packet.Add((byte)Journal.Count);
             foreach (CompanyEntry entry in Journal) entry.Write(packet);
@@ -184,8 +313,14 @@ namespace SimsBabi.Core.Online
             if (one.Id.Length == 0) return one;
             one.Name = packet.Text();
             one.KindId = packet.Text();
+            one.Level = packet.Byte();
+            one.ServedHere = packet.Int();
+            one.SoldHere = packet.Int();
+            one.HelperCount = packet.Byte();
+            one.Plot = packet.Int();
             one.CommuneId = packet.Text();
             one.Logo = packet.Byte();
+            one.Paint = packet.Byte();
             one.IsSociety = packet.Byte() == 1;
             one.Stock = packet.Int();
             one.Till = packet.Int();

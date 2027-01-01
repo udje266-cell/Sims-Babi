@@ -19,9 +19,10 @@ namespace SimsBabi.Game
         static readonly ActionKind[] CompanyActions =
         {
             ActionKind.CreateCompany, ActionKind.OfferJob, ActionKind.OfferShares, ActionKind.AnswerCompany, ActionKind.SetMember, ActionKind.FireMember, ActionKind.LeaveCompany,
-            ActionKind.PayIntoCompany, ActionKind.TakeFromCompany, ActionKind.ShareProfit, ActionKind.StockCompany, ActionKind.CloseCompany
+            ActionKind.PayIntoCompany, ActionKind.TakeFromCompany, ActionKind.ShareProfit, ActionKind.StockCompany, ActionKind.CloseCompany,
+            ActionKind.FoundCompany, ActionKind.UpgradeCompany, ActionKind.RepaintCompany, ActionKind.SetHelpers, ActionKind.GoToCompany, ActionKind.VisitPlot
         };
-        static readonly string[] EntryNames = { "Mise de départ", "Ventes", "Marchandises", "Salaires", "Versement", "Retrait", "Partage", "Parts", "Frais", "Fermeture" };
+        static readonly string[] EntryNames = { "Mise de départ", "Ventes", "Marchandises", "Salaires", "Versement", "Retrait", "Partage", "Parts", "Frais", "Fermeture", "Travaux", "Ventes des PNJ", "Formation" };
 
         /// <summary>Le patron garde toujours la majorité.</summary>
         const int BossShares = 51, SmallPayStep = 1000, BigPayStep = 5000, ShareStep = 5;
@@ -118,32 +119,6 @@ namespace SimsBabi.Game
             }
         }
 
-        // ---------------------------------------------------------------- Dans la liste des commerces
-
-        /// <summary>Les propositions à lire, puis son entreprise.</summary>
-        void AddCompanyRows(RectTransform list, ref int row)
-        {
-            foreach (CompanyOffer offer in client.CompanyOffers)
-            {
-                string id = offer.Id;
-                AddCompanyRow(list, ref row, CompanyKind.Find(offer.KindId)?.Icon ?? "travail", Ui.Red, offer.Kind == CompanyOfferKind.Job ? "On t'embauche" : "Des parts pour toi", offer.CompanyName, () =>
-                {
-                    offerId = id;
-                    Go(ShowCompanyOffer);
-                });
-            }
-            if (HasCompany) AddCompanyRow(list, ref row, CompanyLogo.IconOf(Firm.Logo), CompanyLogo.ColorOf(Firm.Logo), Firm.Name,
-                MyRole >= CompanyRole.Manager ? $"En caisse : {Ui.Money(Firm.Till)}" : Firm.Kind.Name, () => Go(ShowCompany));
-        }
-
-        /// <summary>Un nom d'entreprise est plus long que ceux du jeu : il se raccourcit au lieu de passer à la ligne.</summary>
-        void AddCompanyRow(RectTransform list, ref int row, string icon, Color color, string title, string detail, Action onClick)
-        {
-            Image line = AddRow(list, row++ * Row, icon, color, "", "", onClick);
-            PaperCard.Shrink(Ui.Label(line.transform, new Rect(90f, 8f, Inside - 104f, 44f), title, Ui.Body));
-            PaperCard.Shrink(Ui.Label(line.transform, new Rect(90f, 48f, Inside - 104f, 38f), detail, Ui.Small, Ui.Muted));
-        }
-
         // ---------------------------------------------------------------- L'entreprise
 
         void ShowCompany()
@@ -158,9 +133,12 @@ namespace SimsBabi.Game
             Head(Firm.Name);
             StartSheet("entreprise");
             CompanyLogo.Draw(sheet, new Rect(Pad, at, 84f, 84f), Firm.Logo);
-            Ui.Label(sheet, new Rect(Pad + 100f, at + 2f, Column - 106f, 42f), Firm.Kind.Name, Ui.Body);
+            PaperCard.Shrink(Ui.Label(sheet, new Rect(Pad + 100f, at + 2f, Column - 106f, 42f), Firm.Stage.Name, Ui.Body));
             Ui.Label(sheet, new Rect(Pad + 100f, at + 42f, Column - 106f, 38f), $"{CommuneName(Firm.CommuneId)}, {RoleName(MyRole).ToLowerInvariant()}", Ui.Small, Ui.Muted);
-            at += 100f;
+            at += 92f;
+            AddNextStep();
+            AddGoThere();
+            SheetLink($"Niveau {Firm.Level} sur {Firm.Kind.Stages.Length}", Firm.Next == null ? "Tout en haut" : Firm.GoalsLeft == 0 ? "Objectifs remplis : place aux travaux" : $"Objectifs remplis : {Firm.Stage.Goals.Length - Firm.GoalsLeft} sur {Firm.Stage.Goals.Length}", () => Go(ShowGrowth));
             if (IsCompanyBusy) SheetNote("On enregistre…", Ui.GoldEdge);
             if (isHead && Firm.MissedPays > 0) SheetNote($"Paies manquées : {Firm.MissedPays} sur {Company.MissedBeforeFailure}. Après, c'est la faillite.", AmberText);
             if (isHead)
@@ -170,7 +148,8 @@ namespace SimsBabi.Game
                 SheetLink("Caisse", Ui.Money(Firm.Till), () => Go(ShowTill));
                 SheetLink("Marchandises", Firm.Stock == 0 ? "Plus rien à vendre" : $"{Ui.Money(Firm.Stock)} à vendre", () => Go(ShowStock));
             }
-            SheetLink("Équipe", $"{Firm.Team.Count} sur {Firm.Kind.MaxTeam}", () => Go(ShowTeam));
+            SheetLink("Joueurs de l'équipe", $"{Firm.Team.Count} sur {Firm.Stage.MaxTeam}", () => Go(ShowTeam));
+            SheetLink("PNJ", $"{Firm.HelperCount} sur {Firm.Stage.MaxHelpers}, ils vendent sans toi", () => Go(ShowHelpers));
             if (isHead) SheetLink("Journal", "Ce qui entre et ce qui sort", () => Go(ShowJournal));
             if (me != null && me.Pay > 0)
             {
@@ -318,7 +297,7 @@ namespace SimsBabi.Game
             Head("Marchandises");
             StartSheet("marchandises");
             SheetNote(char.ToUpperInvariant(kind.StockName[0]) + kind.StockName.Substring(1) + ".");
-            Ui.Bar(sheet, new Rect(Pad + 6f, at, Column - 12f, 18f), Firm.Stock / (float)Mathf.Max(1, Firm.MaxStock), Firm.Stock >= kind.DayLimit ? Ui.Accent : Amber);
+            Ui.Bar(sheet, new Rect(Pad + 6f, at, Column - 12f, 18f), Firm.Stock / (float)Mathf.Max(1, Firm.MaxStock), Firm.Stock >= Firm.Stage.DayLimit ? Ui.Accent : Amber);
             at += 28f;
             SheetLine("De quoi vendre", Ui.Money(Firm.Stock));
             SheetLine("Au plus", Ui.Money(Firm.MaxStock));
@@ -329,7 +308,7 @@ namespace SimsBabi.Game
             {
                 SheetTitle("Acheter avec la caisse");
                 foreach (int days in new[] { 1, 3, 8 })
-                    if (kind.DayLimit * days < room) AddStockButton(days == 1 ? "1 jour de vente" : $"{days} jours de vente", kind.DayLimit * days);
+                    if (Firm.Stage.DayLimit * days < room) AddStockButton(days == 1 ? "1 jour de vente" : $"{days} jours de vente", Firm.Stage.DayLimit * days);
                 AddStockButton("Remplir", room);
             }
             EndSheet();
@@ -383,11 +362,12 @@ namespace SimsBabi.Game
                 Back();
                 return;
             }
-            bool canHire = MyRole >= CompanyRole.Manager && Firm.Team.Count < Firm.Kind.MaxTeam;
+            bool canHire = MyRole >= CompanyRole.Manager && Firm.Team.Count < Firm.Stage.MaxTeam;
             bool canSell = MyRole == CompanyRole.Boss && Firm.IsSociety && (Myself?.Shares ?? 0) > BossShares;
             Head("Équipe", 0f, 110f);
-            Ui.Label(page, new Rect(Inside - 124f, 0f, 110f, TitleHeight - 6f), $"{Firm.Team.Count} sur {Firm.Kind.MaxTeam}", Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
-            float foot = (canHire ? Ui.Touch + 10f : 0f) + (canSell ? Ui.Touch + 10f : 0f);
+            Ui.Label(page, new Rect(Inside - 124f, 0f, 110f, TitleHeight - 6f), $"{Firm.Team.Count} sur {Firm.Stage.MaxTeam}", Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
+            bool canHelp = MyRole >= CompanyRole.Manager;
+            float foot = (canHelp ? Ui.Touch + 10f : 0f) + (canHire ? Ui.Touch + 10f : 0f) + (canSell ? Ui.Touch + 10f : 0f);
             RectTransform list = Ui.Scroll(page, new Rect(0f, TitleHeight + 4f, Inside, PageHeight - 4f - foot), new Vector2(Inside, Firm.Team.Count * Row));
             for (int i = 0; i < Firm.Team.Count; i++)
             {
@@ -407,7 +387,12 @@ namespace SimsBabi.Game
                 Ui.Button(page, new Rect(Pad, y, Column, Ui.Touch), "Proposer des parts", IsCompanyBusy ? Ui.Disabled : Ui.Card, IsCompanyBusy ? (Action)null : () => Go(ShowBuyers), Ui.Body);
                 y -= Ui.Touch + 10f;
             }
-            if (canHire) Ui.Button(page, new Rect(Pad, y, Column, Ui.Touch), "Embaucher", IsCompanyBusy ? Ui.Disabled : Ui.Accent, IsCompanyBusy ? (Action)null : () => Go(ShowHire), Ui.Body);
+            if (canHelp)
+            {
+                Ui.Button(page, new Rect(Pad, y, Column, Ui.Touch), $"Les PNJ, {Firm.HelperCount} sur {Firm.Stage.MaxHelpers}", Ui.Card, () => Go(ShowHelpers), Ui.Body);
+                y -= Ui.Touch + 10f;
+            }
+            if (canHire) Ui.Button(page, new Rect(Pad, y, Column, Ui.Touch), "Embaucher un joueur", IsCompanyBusy ? Ui.Disabled : Ui.Accent, IsCompanyBusy ? (Action)null : () => Go(ShowHire), Ui.Body);
         }
 
         void OpenMember(CompanyMember one)

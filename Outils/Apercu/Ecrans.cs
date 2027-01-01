@@ -16,6 +16,36 @@ static class Ecrans
     const string Traits = "sociable,drole,melomane";
     const BindingFlags Any = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance;
 
+    /// <summary>Les bâtiments vus sur les écrans : « genre|niveau|peinture|logo|entreprise|nom ».</summary>
+    public static readonly HashSet<string> Photos = new();
+
+    /// <summary>Écrit les morceaux de chaque bâtiment vu, et d'un échantillon de styles, pour les dessiner en dehors de Unity.</summary>
+    static void Buildings(string folder)
+    {
+        for (int style = 0; style < Premises.Styles.Length; style++)
+        {
+            byte paint = Premises.Encode(style, (style * 3 + 1) % Premises.Walls.Length), logo = (byte)(style * 5 % Company.LogoColors);
+            foreach (int level in new[] { 1, 3, 6, 10 }) Photos.Add($"hotel|{level}|{paint}|{logo}|e{style * 7 + level}|");
+            CompanyKind kind = CompanyKind.All[style % 9];
+            foreach (int level in new[] { 1, 3, 5 }) Photos.Add($"{kind.Id}|{level}|{paint}|{logo}|e{style * 11 + level}|");
+        }
+        // Le même choix chez quatre patrons : les détails changent quand même.
+        for (int i = 0; i < 4; i++) Photos.Add($"hotel|4|{Premises.Encode(0, 1)}|0|patron{i}|");
+        string N(float value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        string P(P3 p) => $"{N(p.X)} {N(p.Y)} {N(p.Z)}";
+        using var file = new StreamWriter(Path.Combine(folder, "batiments.txt"));
+        foreach (string photo in Photos)
+        {
+            string[] parts = photo.Split('|');
+            var one = new Premises(CompanyKind.Find(parts[0]), int.Parse(parts[1]), byte.Parse(parts[2]), byte.Parse(parts[3]), parts[4]);
+            file.WriteLine($"# {photo}");
+            file.WriteLine($"S {N(one.Sign.Bottom)} {N(one.Sign.Z)} {N(one.Sign.Width)} {N(one.Sign.Height)}");
+            foreach (Piece piece in one.Pieces)
+                file.WriteLine(piece.Kind == Piece.Shape.Box ? $"B {piece.Color:x6} {P(piece.A)} {P(piece.B)}" : piece.Kind == Piece.Shape.Tube ? $"T {piece.Color:x6} {P(piece.A)} {P(piece.B)} {N(piece.Radius)} {N(piece.End)} {piece.Sides}"
+                    : $"F {piece.Color:x6} {P(piece.A)} {P(piece.B)} {P(piece.C)} {P(piece.D)}");
+        }
+    }
+
     static void Set(object target, string name, object value)
     {
         for (Type type = target.GetType(); type != null; type = type.BaseType)
@@ -254,5 +284,57 @@ static class Ecrans
             Shot("cours_3_reussi");
             Console.WriteLine($"cours réussis : {world.LessonsDone}, {world.Player.State}");
         });
+
+        // ---------------------------------------------------------------- MyBusiness
+
+        Try("biz", () =>
+        {
+            Action Page(string name) => (Action)Delegate.CreateDelegate(typeof(Action), phone, typeof(PhoneScreen).GetMethod(name, Any));
+            void Open(string name, params string[] before)
+            {
+                Restart();
+                Call(phone, "Go", Page("ShowBusinesses"));
+                foreach (string page in before) Call(phone, "Go", Page(page));
+                Call(phone, "Go", Page(name));
+            }
+            world.Wave.Deposit(0);
+            world.Earn(950000);
+            world.Wave.Deposit(900000);
+            Restart();
+            Shot("biz_01_telephone");
+            Call(phone, "Go", Page("ShowBusinesses"));
+            Shot("biz_02_accueil");
+            Tap("Créer mon business");
+            Shot("biz_03_genres");
+            Tap("Hôtel");
+            Shot("biz_04_hotel");
+            Tap("Choisir ce business");
+            Shot("biz_05_batiment");
+            Tap("Voir ce qu'il deviendra");
+            Shot("biz_06_plus_tard");
+            Tap("Choisir ce bâtiment");
+            Shot("biz_07_terrain");
+            Tap("Choisir ce terrain");
+            Shot("biz_08_enseigne");
+            var mine = new Company { Id = "e1", Name = "Glaces Aya", KindId = "glacier", CommuneId = "yopougon", Logo = 9, Paint = Premises.Encode(5, 5), Level = 2, ServedHere = 31, SoldHere = 96000, HelperCount = 2, Till = 212500, Stock = 400000, SoldToday = 18000 };
+            mine.Team.Add(new CompanyMember { Id = "moi", Name = "Aya", Role = CompanyRole.Boss, Shares = 100 });
+            mine.Team.Add(new CompanyMember { Id = "koffi", Name = "Koffi", Role = CompanyRole.Seller, Pay = 8000, Worked = 22, Served = 14, Missed = 1 });
+            Set(client, "MyCompany", mine);
+            Open("ShowBusinesses");
+            Call(phone, "Back");
+            Shot("biz_09_mon_business");
+            Open("ShowCompany");
+            Shot("biz_10_gerer");
+            Open("ShowGrowth");
+            Shot("biz_11_objectifs");
+            Open("ShowHelpers");
+            Shot("biz_12_pnj");
+            Open("ShowTeam");
+            Shot("biz_13_equipe");
+            Open("ShowTrades");
+            Shot("biz_14_reprendre");
+            Set(client, "MyCompany", new Company());
+        });
+        Try("batiments", () => Buildings(folder));
     }
 }

@@ -64,27 +64,6 @@ namespace SimsBabi.Game
 
         // ---------------------------------------------------------------- Liste
 
-        void ShowBusinesses()
-        {
-            Head("Business");
-            bool canQuit = world.Job != null && Trades.Owned.Count > 0;
-            RectTransform list = List(4f, (client.CompanyOffers.Count + (HasCompany ? 1 : 0) + (Trades.IsOpen ? BusinessKind.All.Count + (canQuit ? 1 : 0) : 0)) * Row);
-            int row = 0;
-            AddCompanyRows(list, ref row);
-            // Les commerces à acheter restent cachés tant que le serveur ne les a pas ouverts.
-            if (!Trades.IsOpen) return;
-            foreach (Business one in Trades.Owned)
-            {
-                BusinessKind kind = one.Kind;
-                string problem = one.WhyClosed(world.Clock.Day);
-                AddRow(list, row++ * Row, kind.Icon, problem != null ? Ui.Red : one.Trouble != null ? Ui.Warning : Ui.Accent, kind.Name,
-                    problem != null ? "Fermé" : one.Trouble != null ? "Un ennui à régler" : $"En caisse : {Ui.Money(one.till)}", () => Show(kind, ShowMine));
-            }
-            if (canQuit) AddRow(list, row++ * Row, "travail", Ui.Disabled, "Quitter mon travail", world.Job.Name, () => Go(ShowQuit));
-            foreach (BusinessKind kind in BusinessKind.All)
-                if (Trades.Find(kind.Id) == null) AddRow(list, row++ * Row, kind.Icon, BusinessColor, kind.Name, $"{kind.Trade}, {Millions(kind.Price)}", () => Show(kind, ShowTrade));
-        }
-
         void Show(BusinessKind kind, Action next)
         {
             trade = kind;
