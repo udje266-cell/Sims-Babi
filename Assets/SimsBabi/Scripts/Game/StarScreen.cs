@@ -18,7 +18,8 @@ namespace SimsBabi.Game
         public static readonly Color Rose = new Color(0.78f, 0.07f, 0.35f);
         static readonly Color Bezel = new Color(0.043f, 0.067f, 0.094f), Rail = new Color(0.975f, 0.945f, 0.955f), Pale = new Color(0.992f, 0.902f, 0.933f), Track = new Color(0.86f, 0.8f, 0.83f), Gold = new Color(0.85f, 0.57f, 0.03f);
         static readonly Color Yes = new Color(0.05f, 0.42f, 0.2f), No = new Color(0.66f, 0.29f, 0.02f);
-        static readonly string[] Tabs = { "À la une", "Classement", "Bientôt" };
+        static readonly string[] Tabs = { "À la une", "Classement", "Bientôt", "Scène" };
+        const int StageTab = 3;
 
         readonly OnlineClient client;
         readonly World world;
@@ -32,6 +33,10 @@ namespace SimsBabi.Game
 
         public bool IsOpen => root.gameObject.activeSelf;
 
+        /// <summary>L'instru que l'on écoute : « joueur numéro », ou vide.</summary>
+        string heard = "";
+        GroovePlayer player;
+
         public StarScreen(Transform parent, OnlineClient client, Shapes shapes)
         {
             this.client = client;
@@ -43,6 +48,7 @@ namespace SimsBabi.Game
             veil.color = Ui.Veil;
             Ui.MakeClickable(veil, Close);
             veil.GetComponent<Button>().transition = Selectable.Transition.None;
+            player = root.gameObject.AddComponent<GroovePlayer>();
             root.gameObject.SetActive(false);
         }
 
@@ -65,6 +71,8 @@ namespace SimsBabi.Game
         public void Close()
         {
             if (!IsOpen) return;
+            heard = "";
+            player.Stop();
             root.gameObject.SetActive(false);
             faces.Clear();
         }
@@ -81,7 +89,7 @@ namespace SimsBabi.Game
             }
             // La première du classement s'affiche d'elle-même.
             if (chosen.Length == 0 && View != null && View.Ranking.Count > 0) Choose(View.Ranking[0].Id);
-            string state = $"{client.StarsVersion} {View != null} {tab} {chosen} {world.Arts.Version} {(int)(world.Clock.TotalMinutes / 60.0)}";
+            string state = $"{client.StarsVersion} {View != null} {tab} {chosen} {world.Arts.Version} {heard} {(tab == StageTab ? world.Funds / 1000 : 0)} {(int)(world.Clock.TotalMinutes / 60.0)}";
             if (state != drawn)
             {
                 drawn = state;
@@ -107,7 +115,7 @@ namespace SimsBabi.Game
             if (view == null) Ui.Label(body, new Rect(left, 0f, rest - Ui.Touch, Height), "On ouvre les pages people…", Ui.Body, Ui.Muted, TextAnchor.MiddleCenter);
             else
             {
-                float each = (middle - 20f) / 3f;
+                float each = (middle - 10f * (Tabs.Length - 1)) / Tabs.Length;
                 for (int i = 0; i < Tabs.Length; i++)
                 {
                     int rank = i;
@@ -121,7 +129,8 @@ namespace SimsBabi.Game
                 const float top = 110f;
                 list = Ui.Scroll(body, new Rect(left, top, middle, Height - top - Pad), new Vector2(middle, 100f));
                 float y = 0f;
-                if (tab == 1) foreach (StarRow one in view.Ranking) Ranked(ref y, middle, one, view.Ranking.IndexOf(one) + 1);
+                if (tab == StageTab) BuildStage(ref y, middle, view);
+                else if (tab == 1) foreach (StarRow one in view.Ranking) Ranked(ref y, middle, one, view.Ranking.IndexOf(one) + 1);
                 else
                 {
                     foreach (StarWork work in tab == 0 ? view.News : view.Soon) Released(ref y, middle, work, tab == 2);
@@ -185,7 +194,7 @@ namespace SimsBabi.Game
             float y = 526f;
             if (fame.Notes.Count == 0)
             {
-                Ui.Label(rail, new Rect(20f, y, width - 40f, 200f), "Écris un livre sur ton ordinateur, ou peins une toile sur un chevalet : c'est le début de la gloire.", 23, Ui.Muted, TextAnchor.UpperLeft);
+                Ui.Label(rail, new Rect(20f, y, width - 40f, 200f), "Écris, peins, chante, filme-toi… ou commence tout de suite : touche « Scène » et accepte un premier rôle.", 23, Ui.Muted, TextAnchor.UpperLeft);
                 return;
             }
             for (int i = fame.Notes.Count - 1; i >= Mathf.Max(0, fame.Notes.Count - 3); i--)
@@ -240,12 +249,118 @@ namespace SimsBabi.Game
             y += row;
         }
 
+        // ---------------------------------------------------------------- L'onglet Scène
+
+        void Title(ref float y, float width, string text)
+        {
+            Ui.Label(list, new Rect(8f, y + 4f, width - 16f, 44f), text, Ui.Body, Rose);
+            y += 54f;
+        }
+
+        /// <summary>Une ligne et ses boutons. Ce qui n'est pas encore possible dit pourquoi.</summary>
+        void Line(ref float y, float width, string icon, string name, string detail, string problem, params (string Label, Action Do)[] buttons)
+        {
+            const float row = 110f, button = 168f;
+            Image box = Ui.Box(list, new Rect(0f, y, width, row - 8f), Ui.Card);
+            Ui.Icon(Ui.Box(box.transform, new Rect(14f, 21f, 60f, 60f), problem == null ? Rose : Track, "_rond").transform, new Rect(15f, 15f, 30f, 30f), icon, Color.white);
+            float room = width - 92f - buttons.Length * (button + 8f) - 12f;
+            PaperCard.Shrink(Ui.Label(box.transform, new Rect(90f, 6f, room, 42f), name, Ui.Body));
+            Ui.Fit(Ui.Label(box.transform, new Rect(90f, 48f, room, 48f), problem ?? detail, 21, problem != null ? No : Ui.Muted, TextAnchor.UpperLeft));
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                Action act = buttons[i].Do;
+                Ui.Button(box.transform, new Rect(width - (buttons.Length - i) * (button + 8f) - 4f, 7f, button, 88f), buttons[i].Label, problem == null ? i == buttons.Length - 1 ? Rose : Pale : Ui.Disabled, problem == null ? act : null, Ui.Small);
+            }
+            y += row;
+        }
+
+        void Leave(ActionKind kind, string text, int value = 0)
+        {
+            client.Do(kind, text, value);
+            Close();
+        }
+
+        void BuildStage(ref float y, float width, StarsView view)
+        {
+            if (view.Live.Count > 0)
+            {
+                Title(ref y, width, "En ce moment");
+                foreach (LiveShow live in view.Live)
+                {
+                    string id = live.StarId, words = live.Title.Length > 0 ? $"{live.Show}, « {live.Title} »" : live.Show;
+                    if (live.CanJoin) Line(ref y, width, "tele", live.StarName, words, null, ("Regarder", () => Leave(ActionKind.WatchStar, id)), ("Jouer dedans", () => Leave(ActionKind.JoinShoot, id)));
+                    else Line(ref y, width, "micro", live.StarName, words, null, ("Regarder", () => Leave(ActionKind.WatchStar, id)));
+                }
+            }
+            Title(ref y, width, "À toi de jouer");
+            foreach (ShowKind kind in Offered()) Offer(ref y, width, kind);
+            Title(ref y, width, "Au cinéma");
+            foreach (StarWork film in view.Films)
+            {
+                string text = film.StarId + "\n" + film.Title;
+                Line(ref y, width, "tele", film.Title, $"{film.Style}, de {film.StarName}", world.Funds < ShowKind.CinemaTicket ? $"Le billet coûte {Ui.Money(ShowKind.CinemaTicket)}" : null, (Ui.Money(ShowKind.CinemaTicket), () => Leave(ActionKind.SeeFilm, text)));
+            }
+            Title(ref y, width, "Instrus de joueurs");
+            foreach (BeatOffer beat in view.Beats)
+            {
+                string key = $"{beat.MakerId} {beat.Id}";
+                Line(ref y, width, "radio", beat.Title, $"{beat.Style}, {beat.Words}, de {beat.MakerName}", null, (heard == key ? "Arrêter" : "Écouter", () =>
+                {
+                    bool wasOn = heard == key;
+                    heard = wasOn ? "" : key;
+                    if (wasOn) player.Stop();
+                    else player.Play(beat.Tempo, beat.Groove);
+                }), (Ui.Money(beat.Price), () => client.Do(ActionKind.BuyBeat, beat.MakerId, beat.Id)));
+            }
+            if (view.Beats.Count == 0) Ui.Label(list, new Rect(8f, y, width - 16f, 70f), "Personne n'en vend pour l'instant. Compose la tienne avec un petit studio chez toi.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
+            y += view.Beats.Count == 0 ? 76f : 0f;
+        }
+
+        /// <summary>Par métier et par lieu : le meilleur niveau déjà ouvert, puis le suivant, pour donner envie. Ce qui demande une œuvre ne se montre que si elle existe.</summary>
+        List<ShowKind> Offered()
+        {
+            var offered = new List<ShowKind>();
+            var groups = new List<ShowGenre>();
+            foreach (ShowKind kind in ShowKind.All)
+                if (!groups.Contains(kind.Genre)) groups.Add(kind.Genre);
+            foreach (ShowGenre genre in groups)
+            {
+                ShowKind best = null, next = null;
+                foreach (ShowKind kind in ShowKind.All)
+                {
+                    if (kind.Genre != genre) continue;
+                    bool isOpen = world.Arts.Fame.Stars >= kind.Stars && world.Skills.Level(kind.Skill) >= kind.Level;
+                    if (isOpen) best = kind;
+                    else if (next == null) next = kind;
+                }
+                if (best != null && best.Art != null && world.Arts.RepertoireOf(best).Count == 0) continue;
+                if (best != null) offered.Add(best);
+                if (next != null && best != null) offered.Add(next);
+            }
+            return offered;
+        }
+
+        void Offer(ref float y, float width, ShowKind kind)
+        {
+            List<Work> own = world.Arts.RepertoireOf(kind);
+            // Sa meilleure chanson, le sketch le moins joué.
+            Work work = null;
+            foreach (Work one in own)
+                if (work == null || (kind.Genre == ShowGenre.Comedy ? one.plays < work.plays : one.quality > work.quality)) work = one;
+            string id = kind.Id, problem = world.Arts.WhyCannotPlay(kind, work);
+            int hire = Arts.HireOf(kind, work), number = work?.id ?? 0;
+            string money = kind.Fee > 0 ? $"Payé {Ui.Money(kind.Fee)} environ." : hire > 0 ? $"{(kind.Seats > 0 ? "Location" : "Coût")} : {Ui.Money(hire)}." : "";
+            Line(ref y, width, kind.Icon, kind.Name, (work != null ? $"« {work.title} ». " : kind.Words + ". ") + money, problem, ("Y aller", () => Leave(ActionKind.StartShow, id, number)));
+        }
+
         static string IconOf(string kind)
         {
             switch (kind)
             {
                 case "Livre": return "etudes";
-                case "Single": return "radio";
+                case "Chanson":
+                case "Single": return "micro";
+                case "Instru": return "radio";
                 case "Film": return "tele";
                 case "Spectacle": return "micro";
                 case "Vidéo": return "lecture";

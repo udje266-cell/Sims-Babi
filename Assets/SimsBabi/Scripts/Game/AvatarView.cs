@@ -308,8 +308,10 @@ namespace SimsBabi.Game
                 direction = street.NearestUse(position, float.MaxValue, place => place.Activity == activity)?.Facing ?? direction;
             WorkTask task = walking ? null : WorkTask.At(Player.Doing);
             if (task != null) direction = street.NearestUse(position, float.MaxValue, place => place.Task == task)?.Facing ?? direction;
-            player.Work(task != null);
-            if (task != null || shownTask != null) ShowTask(task);
+            bool isOnStage = task != null && task.Id.StartsWith("act_", System.StringComparison.Ordinal);
+            if (isOnStage && task.Id == "act_fauteuil") goal.y = SitDrop;
+            player.Work(task != null && !isOnStage);
+            if (task != null || shownTask != null) ShowTask(isOnStage ? null : task);
             else if (shownActivity == null && activity == null) ShowDish(isSeated ? Player.Dish : (byte)0);
             else ShowActivity(activity);
             if (!IsRiding) TakeEscalator(street, goal);
@@ -362,11 +364,44 @@ namespace SimsBabi.Game
                 Chat.Tick(player, worn, true, voice.activeSelf ? 0f : Chat.Loudness((transform.position - ear).magnitude), isSeated);
                 isTalking = true;
             }
+            else if (isOnStage)
+            {
+                Perform(task.Id);
+                isTalking = true;
+            }
             else player.Play(isSeated ? "Sit" : activity != null && activity.IsWork ? "Clap" : "Idle");
             if (!isTalking) player.Do(Habit.None);
             player.Tick(Time.deltaTime);
 
             ShowLabels(view, labelScale, isSeated ? SeatedLabelHeight : LabelOf(posture));
+        }
+
+        float nextGesture;
+
+        /// <summary>Ses gestes pendant une prestation : chacun sa façon de tenir la scène.</summary>
+        void Perform(string mark)
+        {
+            Gesture[] gestures = { Gesture.Point, Gesture.Wave };
+            switch (mark)
+            {
+                case "act_chant":
+                    player.Play("Dance");
+                    player.Do(Habit.None);
+                    break;
+                case "act_danse": player.Play("Dance", 1.15f); player.Do(Habit.None); break;
+                case "act_cabine": player.Play("Talk"); player.Do(Habit.Sway); gestures = new[] { Gesture.HandsUp }; break;
+                case "act_rire": player.Play("Talk"); player.Do(Habit.None); gestures = new[] { Gesture.Laugh, Gesture.Point, Gesture.Refuse }; break;
+                case "act_podium": player.Play("Idle"); player.Do(Habit.Spin); break;
+                case "act_realiser": player.Play("Arms"); player.Do(Habit.Listen); gestures = new[] { Gesture.Point, Gesture.Clap }; break;
+                case "act_jouer": player.Play("Talk"); player.Do(Habit.None); gestures = new[] { Gesture.Anger, Gesture.Laugh, Gesture.Refuse, Gesture.Beckon }; break;
+                case "act_manette": player.Play("Idle"); player.Do(Habit.Handle); gestures = new[] { Gesture.Anger, Gesture.HandsUp }; break;
+                case "act_ballon": player.Play("Walk", 1.7f); player.Do(Habit.None); gestures = new[] { Gesture.Point, Gesture.HandsUp }; break;
+                case "act_fauteuil": player.Play("Sit"); player.Do(Habit.None); gestures = new[] { Gesture.Laugh, Gesture.Clap }; break;
+                default: player.Play("Talk"); player.Do(Habit.Listen); break;
+            }
+            if (Time.time < nextGesture) return;
+            nextGesture = Time.time + 5f + (Player.Id.Length > 0 ? Player.Id[0] % 4 : 0);
+            if (Time.time > 1f && mark != "act_danse") player.Perform(gestures[(int)(Time.time / 5f) % gestures.Length]);
         }
 
         /// <summary>Le serveur l'a déjà posé à l'autre niveau : à l'écran, il prend le temps de monter ou de descendre.</summary>

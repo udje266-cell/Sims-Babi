@@ -397,6 +397,34 @@ namespace SimsBabi.Server.Tests
             Assert.That(Owned(aya), Is.EqualTo(Realty.Limit));
         }
 
+        /// <summary>Une maison par habitant, mais autant d'immeubles et d'hôtels que l'on veut, dans la limite des cinq biens.</summary>
+        [Test]
+        public void Owner_HasOneHouse_ButSeveralBuildings()
+        {
+            Phone aya = Wealthy("Aya"), koffi = Wealthy("Koffi");
+            Do(koffi, ActionKind.BuyHome, "abobo", Offer(HousingType.Studio, 0));
+            Property villa = Give(aya, "villa", change: one => one.SalePrice = one.Paid), building = Give(aya, "immeuble2", change: one => one.SalePrice = one.Paid);
+            long before = OnWave(koffi);
+            Do(koffi, ActionKind.BuyProperty, villa.Id, villa.SalePrice);
+            Assert.That(LastNotice(koffi), Does.Contain("Une seule maison"));
+            Assert.That((OnWave(koffi), HoldingNow(villa.Id).OwnerId), Is.EqualTo((before, aya.Id)));
+            Do(koffi, ActionKind.BuyProperty, building.Id, building.SalePrice);
+            Assert.That(HoldingNow(building.Id).OwnerId, Is.EqualTo(koffi.Id), LastNotice(koffi));
+            Do(koffi, ActionKind.BuyHome, "yopougon", Offer(HousingType.Studio, 0));
+            Assert.That(koffi.World.Commune.Id, Is.EqualTo("yopougon"), "changer de maison reste permis");
+
+            // Sa maison est dans ses biens : pas de logement à lui en plus, tant qu'il ne l'a pas vendue.
+            Do(aya, ActionKind.BuyHome, "abobo", Offer(HousingType.Studio, 0));
+            Assert.That((aya.World.IsOwner, LastNotice(aya)), Is.EqualTo((false, "Une seule maison par habitant : vends d'abord la tienne.")));
+            Property land = Give(aya, "", "yopougon", one => one.Size = 200);
+            ToDesk(aya);
+            Do(aya, ActionKind.AskPermit, land.Id + "|villa", 0);
+            Assert.That((land.KindId, LastNotice(aya)), Is.EqualTo(("", "Une seule maison par habitant : vends d'abord la tienne.")));
+            Do(aya, ActionKind.SellProperty, villa.Id);
+            Do(aya, ActionKind.BuyHome, "abobo", Offer(HousingType.Studio, 0));
+            Assert.That(aya.World.IsOwner, LastNotice(aya));
+        }
+
         // ---------------------------------------------------------------- Vendre et acheter
 
         [Test]

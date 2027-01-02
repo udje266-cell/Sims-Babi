@@ -444,6 +444,20 @@ namespace SimsBabi.Game
             return list;
         }
 
+        static string CreateWord(Art art)
+        {
+            switch (art)
+            {
+                case Art.Book: return "Écrire un livre";
+                case Art.Painting: return "Peindre une toile";
+                case Art.Song: return "Faire une chanson";
+                case Art.Beat: return "Composer une instru";
+                case Art.Film: return "Écrire un film";
+                case Art.Skit: return "Écrire un sketch";
+                default: return "Filmer une vidéo";
+            }
+        }
+
         /// <param name="finger">Où il l'a touché, en pixels.</param>
         public void Open(Furniture item, Vector2 finger)
         {
@@ -456,12 +470,17 @@ namespace SimsBabi.Game
             }
             else if (item.Definition.Id == Garden.FurnitureId) list.Add(new ChoiceMenu.Choice { Label = "Jardiner", Icon = "plante", Do = garden.Open });
             if (!item.IsBroken)
+            {
+                // Ce que l'on peut y créer : un seul art se propose tout de suite, plusieurs s'ouvrent à côté.
+                var making = new List<ChoiceMenu.Choice>();
                 foreach (FurnitureUse use in FurnitureUse.Of(item.Definition))
-                    if (use.Craft == Craft.Write || use.Craft == Craft.Paint)
-                    {
-                        Art art = use.Craft == Craft.Write ? Art.Book : Art.Painting;
-                        list.Insert(art == Art.Book ? Mathf.Min(1, list.Count) : 0, new ChoiceMenu.Choice { Label = art == Art.Book ? "Écrire un livre" : "Peindre une toile", Icon = "crayon", Do = () => arts.Open(art, item) });
-                    }
+                    if (use.Craft.HasValue && use.Craft != Craft.Print && Arts.IsMaking(use.Craft.Value)) making.Add(Make(Arts.ArtOf(use.Craft.Value)));
+                // Une chanson s'écrit aussi sur l'ordinateur ; elle s'enregistre au studio.
+                if (making.Count > 1 && making.TrueForAll(one => one.Label != CreateWord(Art.Song))) making.Add(Make(Art.Song));
+                if (making.Count == 1) list.Insert(0, making[0]);
+                else if (making.Count > 1) list.Insert(Mathf.Min(1, list.Count), new ChoiceMenu.Choice { Label = "Créer", Icon = "crayon", Do = () => choices.Open("Créer", making, finger) });
+            }
+            ChoiceMenu.Choice Make(Art art) => new ChoiceMenu.Choice { Label = CreateWord(art), Icon = ArtKind.Of(art).Icon, Do = () => arts.Open(art, item) };
             // Déplacer, pivoter et vendre : seulement dans « Meubler ».
             if (list.Count == 0) return;
             CloseAll();

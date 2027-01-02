@@ -111,6 +111,9 @@ namespace SimsBabi.Server
         public long PatrolAt;
         public string CameFrom = "";
 
+        /// <summary>Sa prestation en cours, ou null (voir Stages.cs).</summary>
+        public StageRun Stage;
+
         /// <summary>Niveau de recherche connu des autres téléphones.</summary>
         public byte ShownWanted;
         public long NextSearch, NextCall, NextVisit;

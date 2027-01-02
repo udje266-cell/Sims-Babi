@@ -554,7 +554,7 @@ namespace SimsBabi.Core.Online
         /// <summary>Répondre à l'agent La Vague qui demande d'où vient l'argent. Value = CashOrigin.</summary>
         AnswerAgent,
 
-        /// <summary>Commence une œuvre. Value = art, genre et format (voir Protocol.EncodeWork), Text = titre, retour à la ligne, description.</summary>
+        /// <summary>Commence une œuvre. Value = art, genre et format (voir Protocol.EncodeWork), Text = titre, puis le rythme d'une instru ou l'instru d'une chanson (un nombre), puis la description ; une ligne chacun.</summary>
         StartWork,
         /// <summary>Jette une œuvre, puis l'envoie : Value = son numéro, Text = où (Outlet.Id) ; PostWork la met dans la boîte aux lettres, devant chez soi.</summary>
         DropWork, SendWork, PostWork,
@@ -563,6 +563,14 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Paie une facture avant la fin du mois, ou en retard (Value = genre + 4 fois son mois).</summary>
         PayBill,
+        /// <summary>Entre en scène (Text = ShowKind.Id, Value = l'œuvre jouée), puis choisit sa réponse (Value = 0 à 2, ou -1 pour partir).</summary>
+        StartShow, PlayShow,
+        /// <summary>Text = un joueur qui joue en ce moment : a un rôle dans le film qu'il tourne, ou va le regarder.</summary>
+        JoinShoot, WatchStar,
+        /// <summary>Achète l'instru d'un autre joueur (Text = lui, Value = l'instru).</summary>
+        BuyBeat,
+        /// <summary>Va voir un film au cinéma (Text = StarWork.StarId, retour à la ligne, titre).</summary>
+        SeeFilm,
     }
 
     /// <summary>Un geste du corps. Les gestes tendres demandent l'accord de l'autre ; tous les autres sont libres.</summary>
@@ -645,7 +653,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Sa mairie vue du téléphone (TownView), puis les annonces reçues (nombre, puis TownNote).</summary>
         TownHall, TownNotes,
         /// <summary>Ses œuvres et sa notoriété, puis UriStar (StarsView) et la fiche d'une star (StarCard).</summary>
-        Arts, Stars, StarCard }
+        Arts, Stars, StarCard,
+        /// <summary>Sa prestation en cours (ShowState).</summary>
+        Show }
 
     public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 
@@ -1071,12 +1081,16 @@ namespace SimsBabi.Core.Online
             foreach (Work work in arts.works)
             {
                 Add(work.id).Add((byte)work.art).Add(work.title).Add(work.about).Add((byte)work.style).Add((byte)work.size).Add((byte)work.stage).Add(work.done).Add(work.quality);
-                Add((byte)((work.isReread ? 1 : 0) | (work.isByPost ? 2 : 0) | (work.isKnown ? 4 : 0))).Add(work.outlet).Add(work.word).Add((byte)work.refusedBy.Count);
+                Add((byte)((work.isReread ? 1 : 0) | (work.isByPost ? 2 : 0) | (work.isKnown ? 4 : 0) | (work.isShot ? 8 : 0) | (work.isBought ? 16 : 0))).Add(work.outlet).Add(work.word).Add((byte)work.refusedBy.Count);
                 foreach (string one in work.refusedBy) Add(one);
                 Add((long)work.due).Add((long)work.outAt).Add((byte)work.Seen).Add(work.sold).Add(work.price).Add(work.earned).Add((byte)work.day);
+                Add((byte)work.plays).Add(work.groove).Add(work.beat).Add(work.maker).Add((byte)work.partners.Count);
+                foreach (Partner one in work.partners) Add(one.name);
             }
             Add((long)arts.opensAt).Add(arts.fame).Add(arts.image).Add(arts.best).Add((byte)arts.notes.Count);
             foreach (FameNote note in arts.notes) Add((long)note.at).Add(note.text).Add(note.change);
+            Add(arts.trade).Add((byte)arts.rests.Count);
+            foreach (ShowRest rest in arts.rests) Add(rest.id).Add((long)rest.until);
             return this;
         }
 
@@ -1547,6 +1561,8 @@ namespace SimsBabi.Core.Online
                 work.isReread = (flags & 1) != 0;
                 work.isByPost = (flags & 2) != 0;
                 work.isKnown = (flags & 4) != 0;
+                work.isShot = (flags & 8) != 0;
+                work.isBought = (flags & 16) != 0;
                 work.outlet = Text();
                 work.word = Text();
                 for (int left = Byte(); left > 0; left--) work.refusedBy.Add(Text());
@@ -1557,6 +1573,11 @@ namespace SimsBabi.Core.Online
                 work.price = Int();
                 work.earned = Int();
                 work.day = Byte();
+                work.plays = Byte();
+                work.groove = Int();
+                work.beat = Text();
+                work.maker = Text();
+                for (int left = Byte(); left > 0; left--) work.partners.Add(new Partner { name = Text() });
                 arts.works.Add(work);
             }
             arts.opensAt = Long();
@@ -1564,6 +1585,8 @@ namespace SimsBabi.Core.Online
             arts.image = Float();
             arts.best = Float();
             for (int count = Byte(); count > 0; count--) arts.notes.Add(new FameNote { at = Long(), text = Text(), change = Float() });
+            arts.trade = Text();
+            for (int count = Byte(); count > 0; count--) arts.rests.Add(new ShowRest { id = Text(), until = Long() });
             return new SaveData { arts = arts };
         }
 

@@ -331,6 +331,7 @@ namespace SimsBabi.Server
 
         void Leave(Player player)
         {
+            EndStage(player);
             LeavePost(player, "");
             StopShift(player, "Tu t'éloignes : service terminé.");
             DropDuties(player);
@@ -411,12 +412,12 @@ namespace SimsBabi.Server
                     break;
                 case ClientMessage.Move:
                     var goal = new MapPoint(packet.Float(), packet.Float());
-                    if (MayMove(player)) Move(player, goal);
+                    if (player.Stage == null && MayMove(player)) Move(player, goal);
                     break;
                 case ClientMessage.Stroll:
                     var told = new MapPoint(packet.Float(), packet.Float());
                     int heading = packet.Short(), pace = packet.Byte();
-                    if (pace == 0 || MayMove(player)) Stroll(player, told, heading, pace);
+                    if (player.Stage == null && (pace == 0 || MayMove(player))) Stroll(player, told, heading, pace);
                     break;
                 case ClientMessage.Drive: DriveCar(player, packet); break;
                 case ClientMessage.Action:
@@ -1100,6 +1101,7 @@ namespace SimsBabi.Server
             TickPapers(now);
             TickDuties(now);
             TickWork(now);
+            TickStages(now);
             TickAtms(now);
             TickCivic(now);
             TickProperties(now);

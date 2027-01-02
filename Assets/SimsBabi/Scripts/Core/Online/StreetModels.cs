@@ -323,6 +323,25 @@ namespace SimsBabi.Core.Online
             Solid("sofa_three", 2.7f, 1.1f, 0.8f);
             Solid("coffee_table", 1f, 0.6f, 0.5f);
             Solid("guitar_stand", 0.5f, 0.6f, 1.4f);
+            // Scène, studio, tournage et cinéma (Outils/blender/celebrite.py).
+            Solid("scene_concert", 9.6f, 1.2f, 4.9f);
+            Open("plancher_scene", 9f, 4.4f, 0.1f);
+            Open("micro_pied", 0.4f, 0.6f, 1.6f);
+            Open("podium_mode", 2.4f, 9f, 0.1f);
+            Solid("table_mixage", 2.5f, 1f, 1.6f);
+            Solid("mur_mousse", 3.2f, 0.4f, 2.4f);
+            Solid("vitre_studio", 4f, 0.2f, 2.4f);
+            Solid("camera_cine", 0.9f, 3f, 1.8f);
+            Solid("projecteur_cine", 0.7f, 0.7f, 2.4f);
+            Solid("chaise_realisateur", 0.6f, 0.6f, 1.1f);
+            Solid("decor_salon", 5f, 1.2f, 2.7f);
+            Solid("plateau_direct", 5.3f, 1.9f, 2.7f);
+            Solid("grand_ecran", 9.4f, 0.5f, 4.8f);
+            Open("fauteuil_cine", 0.8f, 0.7f, 1.1f);
+            Solid("comptoir_popcorn", 2.7f, 0.9f, 2f);
+            Solid("affiche_cine", 0.9f, 0.5f, 2.1f);
+            Solid("tribune", 8f, 2.6f, 2.6f);
+            Solid("gamer_set", 1.9f, 1.1f, 1.4f);
             Solid("camion_pompier", 2.4f, 7f, 2.9f);
             Solid("ambulance", 2.4f, 5.4f, 2.3f);
             Solid("rangement_tuyaux", 2.8f, 0.9f, 1.8f);

@@ -42,7 +42,7 @@ namespace SimsBabi.Server
             HousingType type = Estate.DecodeType(action.Value);
             int detail = Estate.DecodeDetail(action.Value);
             if ((int)type >= Housing.TotalCount) return true;
-            if ((action.Kind == ActionKind.BuyHome && !OwnsHome(world) || action.Kind == ActionKind.BuyLand && !world.HasSite) && WhyTooMany(player.Account) is { } tooMany)
+            if ((action.Kind == ActionKind.BuyHome && !OwnsHome(world) || action.Kind == ActionKind.BuyLand && !world.HasSite) && WhyNoHome(player.Account) is { } tooMany)
             {
                 player.Notify(tooMany + ".");
                 return true;

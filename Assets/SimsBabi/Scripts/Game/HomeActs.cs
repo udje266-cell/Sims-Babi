@@ -57,6 +57,8 @@ namespace SimsBabi.Game
                 case "Danse le coupé-décalé": return new HomeAct { Clip = "Dance" };
                 case "Écoute de la musique": return new HomeAct { Clip = "Idle", Habit = Habit.Sway };
                 case "Travaille en ligne":
+                case "Écrit son scénario":
+                case "Écrit son sketch":
                 case "Écrit son livre": return new HomeAct { Habit = Habit.Type, Sound = "vie_clavier" };
                 case "Joue en ligne": return new HomeAct { Habit = Habit.Type, Sound = "vie_clavier", Gesture = Core.Online.Gesture.Anger, Every = 17f };
                 case "Regarde des vidéos": return new HomeAct { Gesture = Core.Online.Gesture.Laugh, Every = 9f };
@@ -108,6 +110,14 @@ namespace SimsBabi.Game
                 case "Fait des ombres chinoises": return new HomeAct { Habit = Habit.Shadow };
                 case "Peint": return new HomeAct { Habit = Habit.Write, HasTools = true };
                 case "Relit son livre": return new HomeAct { Habit = Habit.Type, Sound = "vie_clavier", Volume = 0.2f };
+                case "Monte son film": return new HomeAct { Habit = Habit.Type, Sound = "vie_clavier", Volume = 0.3f };
+                case "Répète son sketch": return new HomeAct { Gesture = Core.Online.Gesture.Laugh, Every = 6f };
+                case "Chante au micro": return new HomeAct { Clip = "Talk", Habit = Habit.Sway, IsHumming = true };
+                case "Mixe sa chanson": return new HomeAct { Habit = Habit.Handle, Gesture = Core.Online.Gesture.Clap, Every = 13f };
+                case "Compose une instru": return new HomeAct { Habit = Habit.Drum, Gesture = Core.Online.Gesture.Dance, Every = 15f };
+                case "Prend des selfies": return new HomeAct { Habit = Habit.Groom, Gesture = Core.Online.Gesture.Wave, Every = 6f };
+                case "Se filme": return new HomeAct { Clip = "Talk", Gesture = Core.Online.Gesture.Wave, Every = 8f };
+                case "Monte sa vidéo": return new HomeAct { Habit = Habit.Browse };
                 case "Lit un livre": return new HomeAct { Habit = Habit.Read };
                 case "Pédale": return new HomeAct { Habit = Habit.Pedal };
                 case "Fait du sport": return new HomeAct { Habit = Habit.Lift };
