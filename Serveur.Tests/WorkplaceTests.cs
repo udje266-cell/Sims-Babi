@@ -52,6 +52,31 @@ namespace SimsBabi.Server.Tests
         }
 
         [Test]
+        public void Work_ColleaguesAreThere_AndLeaveRoomForThePlayer()
+        {
+            foreach (Workplace place in Workplace.All.Where(place => !place.IsHotel))
+            {
+                Job job = Job.All.First(one => Workplace.Of(one) == place);
+                StreetMap plan = StreetMap.Of(Workplace.PlanOf(job));
+                foreach (StreetPlace spot in plan.Places.Where(one => one.Use == PlaceUse.WorkTask)) Assert.That(plan.FindPath(plan.Spawn, spot.Entrance), Is.Not.Null, $"{place.Id} {spot.Name}");
+            }
+            Phone awa = AtWork("Awa", "comptable");
+            List<RemotePlayer> staff = awa.Player.Instance.Clerks;
+            Assert.That(staff.Count, Is.InRange(3, 7));
+            Assert.That(staff.All(one => one.IsNpc && one.Doing != 0 && one.Name.Length > 0), Is.True);
+            Assert.That(staff.Select(one => one.Id).Distinct().Count(), Is.EqualTo(staff.Count));
+            for (int i = 0; i < 5; i++)
+            {
+                Pass(20);
+                MapPoint goal = StreetMap.Of(awa.Player.District.Commune.Id).Places.First(place => place.Task == awa.Player.Task).Entrance;
+                Assert.That(staff.Any(one => StreetMap.Distance(one.Walk.End, goal) < 1f), Is.False, "la place du joueur reste libre");
+                DoOneTask(awa);
+            }
+            Phone eve = AtWork("Ève", "infirmier");
+            Assert.That(eve.Player.Instance.Clerks.Any(one => one.Uniform != Uniform.None), Is.True, "à l'hôpital, en tenue");
+        }
+
+        [Test]
         public void Work_EveryHonestJobHasItsPlaceAndTwoMissions()
         {
             foreach (Job job in Job.All)

@@ -66,9 +66,9 @@ namespace SimsBabi.Core.Online
                 new PropPart(-1.1f, -1.9f, 1f, 0.8f), new PropPart(1.1f, -1.9f, 0.8f, 0.8f), new PropPart(-3.1f, 1.2f, 0.3f, 0.3f), new PropPart(3.1f, 1.2f, 0.3f, 0.3f), new PropPart(-3.1f, -1.2f, 0.3f, 0.3f), new PropPart(3.1f, -1.2f, 0.3f, 0.3f) }
         };
         /// <summary>Les habitants immobiles du décor.</summary>
-        static readonly string[] People = { "passante", "passant", "vendeuse", "vendeur", "assis", "assise", "danseur", "danseuse" };
+        static readonly string[] People = { "passante", "passant", "vendeuse", "vendeur", "assis", "assise", "assis_poste", "assise_poste", "danseur", "danseuse" };
 
-        public static bool IsWoman(string model) => model == "passante" || model == "vendeuse" || model == "assise" || model == "danseuse";
+        public static bool IsWoman(string model) => model == "passante" || model == "vendeuse" || model == "assise" || model == "assise_poste" || model == "danseuse";
 
         public static bool IsPerson(string model) => System.Array.IndexOf(People, model) >= 0;
 
