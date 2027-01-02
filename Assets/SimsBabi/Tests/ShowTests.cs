@@ -64,6 +64,7 @@ namespace SimsBabi.Core.Tests
             Work song = Made(world, Art.Song, WorkStage.Ready);
             Assert.AreEqual("Sors d'abord une chanson.", world.Arts.WhyCannotPlay(maquis, song));
             song.stage = WorkStage.Out;
+            song.outlet = Outlet.All.First(one => one.Art == Art.Song).Id;
             Assert.IsNotNull(world.Arts.WhyCannotPlay(palace, song), "deux étoiles d'abord");
             int before = world.Funds;
             Assert.IsNull(world.Arts.BeginShow(maquis, song));
