@@ -33,6 +33,7 @@ ROLES = {
     'Clay': ('B4552F', 0, 0, 0), 'ClayDeep': ('8A3E23', 0, 0, 0), 'Stone': ('B4B1AA', 0, 0, 0), 'StoneDeep': ('8D8A84', 0, 0, 0), 'Thatch': ('C2A05E', 0, 0, 0), 'ThatchDeep': ('9A7B42', 0, 0, 0),
     'Water': ('4FB6CE', .5, 0, 0), 'Carpet': ('A3262B', 0, 0, 0), 'Solar': ('243A63', .6, 0, 0), 'Bread': ('D39A45', 0, 0, 0), 'BreadDeep': ('A86F2A', 0, 0, 0), 'Orange': ('E0862B', 0, 0, 0),
     'Green': ('5C9C3A', 0, 0, 0), 'Red': ('C23A2E', 0, 0, 0), 'Yellow': ('E2C13B', 0, 0, 0), 'Pink': ('F0C7C9', 0, 0, 0), 'Berry': ('B8406E', 0, 0, 0), 'Mint': ('A9D6C1', 0, 0, 0), 'Blue': ('1F4FB8', 0, 0, 0), 'Teal': ('2E8C84', 0, 0, 0), 'Rubber': ('1E1F22', 0, 0, 0),
+    'Led': ('7FE3FF', 0, 0, 1), 'LedPink': ('FF7DBB', 0, 0, 1), 'LedGreen': ('84F29A', 0, 0, 1), 'LedRed': ('FF4B3E', 0, 0, 1), 'Screen': ('12304C', .5, 0, .25),
 }
 INDEX = {name: i for i, name in enumerate(ROLES)}
 MODULES = []
@@ -356,7 +357,7 @@ def write(results):
 
 
 def main(wanted):
-    import kit_facades, kit_toits, kit_objets  # noqa : ils remplissent MODULES
+    import kit_facades, kit_toits, kit_objets, kit_numerique  # noqa : ils remplissent MODULES
     results, failed = [], 0
     for name, size, options, draw in MODULES:
         if wanted and not any(name.startswith(w) for w in wanted):
