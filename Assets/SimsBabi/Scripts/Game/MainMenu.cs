@@ -172,7 +172,7 @@ namespace SimsBabi.Game
             "Musiques de Kevin MacLeod (incompetech.com)\n« Beachfront Celebration », « Montauk Point », « Chill Wave », « Funky Chunk », « Carefree », « Smooth Lovin », « Miami Viceroy », « Fretless »\nLicence Creative Commons Attribution 4.0\nhttp://creativecommons.org/licenses/by/4.0/\n\n" +
             "Sons, domaine public (CC0)\nFreesound : felix.blume, babybus, uniuniversal\nOpenGameArt : Isaiah658, jasinski, boucles de moteur, rubberduck\nInterface : Kenney\n\nVoix : African Accented French, OpenSLR 57, licence Apache 2.0\n\n" +
             "Carte\n© les contributeurs d'OpenStreetMap, licence ODbL\n\n" +
-            "Images, modèles et mouvements\nKenney et Quaternius (CC0), UMA, icônes Lucide (ISC)\nPolices Inter et Baloo 2 (OFL)";
+            "Images, modèles et mouvements\nKenney et Quaternius (CC0), UMA, icônes Lucide (ISC)\nPolices Inter et Baloo 2, émojis Noto (OFL)";
 
         public CreditsPanel(RectTransform parent)
         {

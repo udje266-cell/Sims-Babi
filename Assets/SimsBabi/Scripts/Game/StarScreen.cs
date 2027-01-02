@@ -147,10 +147,10 @@ namespace SimsBabi.Game
 
         static string Number(long value) => value >= 1000000 ? $"{value / 100000 / 10f:0.#} M" : value >= 10000 ? $"{value / 1000} 000" : value >= 1000 ? $"{value / 1000} {value % 1000:000}" : value.ToString();
 
-        /// <summary>Une journée de jeu dure une heure réelle : c'est celle-là que l'on dit.</summary>
+        /// <summary>En temps réel : c'est celui que l'on dit.</summary>
         string When(double at)
         {
-            double hours = (world.Clock.TotalMinutes - at) / GameClock.MinutesPerDay;
+            double hours = (world.Clock.TotalMinutes - at) / SharedTime.GameMinutesPerMinute / 60.0;
             double all = Math.Abs(hours);
             string words = all < 1.0 ? $"{Math.Max(1, (int)(all * 60.0))} min" : all < 24.0 ? $"{(int)all} h" : $"{(int)(all / 24.0)} j";
             return hours >= 0.0 ? "Il y a " + words : "Dans " + words;

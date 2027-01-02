@@ -187,7 +187,7 @@ namespace SimsBabi.Game
 
         /// <param name="limits">Coin opposé du terrain ; l'autre est à l'origine.</param>
         /// <param name="canPan">Faux pendant qu'on déplace un meuble au doigt.</param>
-        public void Pan(Gestures gestures, Vector2 limits, bool canPan)
+        public void Pan(Gestures gestures, Vector2 limits, bool canPan, float left = 0f)
         {
             if (canPan)
             {
@@ -199,7 +199,7 @@ namespace SimsBabi.Game
                 Vector2 keys = Desk.Way;
                 target += Quaternion.Euler(0f, yaw, 0f) * new Vector3(keys.x, 0f, keys.y) * (distance * 0.9f * Time.deltaTime);
             }
-            target = new Vector3(Mathf.Clamp(target.x, -1f, limits.x + 1f), 0f, Mathf.Clamp(target.z, -3f, limits.y + 1f));
+            target = new Vector3(Mathf.Clamp(target.x, -1f - left, limits.x + 1f), 0f, Mathf.Clamp(target.z, -3f, limits.y + 1f));
             yaw += gestures.Twist - gestures.Look.x * 0.25f;
             distance = Mathf.Clamp(distance / gestures.Pinch, HomeMinDistance, HomeMaxDistance);
             pitch = Mathf.Lerp(HomeMinPitch, HomeMaxPitch, Mathf.InverseLerp(HomeMinDistance, HomeMaxDistance * 0.8f, distance));

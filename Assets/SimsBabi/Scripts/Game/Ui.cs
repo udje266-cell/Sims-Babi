@@ -197,7 +197,7 @@ namespace SimsBabi.Game
         {
             if (font == null) font = Resources.Load<Font>("Police/Inter-SemiBold");
             if (boldFont == null) boldFont = Resources.Load<Font>("Police/Inter-Bold");
-            var text = Place(Rect(parent, "Texte"), area).gameObject.AddComponent<Text>();
+            var text = Place(Rect(parent, "Texte"), area).gameObject.AddComponent<EmojiText>();
             text.font = size >= Heading ? boldFont : font;
             text.fontSize = size;
             text.text = content;

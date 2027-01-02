@@ -328,9 +328,9 @@ namespace SimsBabi.Server
 
         // ---------------------------------------------------------------- Équipe et salaires
 
-        CompanyMember Join(Firm firm, Account account, CompanyRole role, int pay, int shares)
+        CompanyMember Join(Firm firm, Account account, CompanyRole role, int pay, int shares, int quota = 0)
         {
-            var member = new CompanyMember { Id = account.Id, Name = account.Name, Role = role, Pay = pay, Shares = shares };
+            var member = new CompanyMember { Id = account.Id, Name = account.Name, Role = role, Pay = pay, Shares = shares, Quota = quota };
             firm.Company.Team.Add(member);
             firmOf[account.Id] = firm;
             StaffNote note = firm.NoteOf(account.Id);
@@ -348,16 +348,64 @@ namespace SimsBabi.Server
             foreach (CompanyMember member in firm.Company.Team) firmViewers.Add(member.Id);
         }
 
-        /// <summary>Il part ou change de contrat avant la paie : la part des jours passés lui est due, s'il a assez servi.</summary>
+        /// <summary>Ce qu'il a déjà gagné aujourd'hui sans avoir fini son quota : sa part des clients servis.</summary>
+        static int PartOf(Company one, CompanyMember member) =>
+            member.IsPaid || member.Pay == 0 ? 0 : (int)((long)member.DayPay * Math.Min(member.Served, one.QuotaOf(member)) / one.QuotaOf(member));
+
+        /// <summary>Un contrat d'avant, payé par jour réel : dû s'il a servi un quart d'heure.</summary>
+        static int OldPayOf(CompanyMember member) => member.Worked < Company.OldMinutesForPay ? 0 : member.DayPay;
+
+        /// <summary>Il part ou change de contrat avant la fin de sa journée : les clients déjà servis lui sont dus.</summary>
         void Accrue(Firm firm, CompanyMember member)
         {
-            if (member.PayDue > 0)
-            {
-                int start = Today - (Today - 1) % GameClock.DaysPerPayday, days = Today - Math.Max(start, firm.NoteOf(member.Id).JoinedDay) + 1;
-                member.Owed = Francs.Sum(member.Owed, (long)member.PayDue * days / GameClock.DaysPerPayday);
-            }
+            if (member.Pay > 0) member.Owed = Francs.Sum(member.Owed, member.Quota > 0 ? PartOf(firm.Company, member) : OldPayOf(member));
             member.StartDay();
             isFirmDirty = true;
+        }
+
+        /// <summary>Son quota est rempli : la journée est gagnée tout de suite. À l'appelant de payer (PayOwed).</summary>
+        void WinDay(Firm firm, CompanyMember member)
+        {
+            Company one = firm.Company;
+            if (member.Pay == 0 || member.Quota == 0 || member.IsPaid || member.Served < one.QuotaOf(member)) return;
+            member.IsPaid = true;
+            member.Owed = Francs.Sum(member.Owed, member.DayPay);
+            if (!(store.Find(member.Id) is { } account)) return;
+            TellSafely(account, $"Quota rempli : {member.Served} clients servis. Ta journée chez {one.Name} est gagnée."
+                + (member.Missed > member.Served ? $" Plus de clients perdus que servis : {Company.CutPayPercent} % de la paie." : "") + (member.Owed > one.Till ? " La caisse ne suffit pas encore : ton salaire reste dû." : ""));
+            TellOwners(firm, account, $"{member.Name} a rempli son quota chez {one.Name} : {member.Served} clients servis.", $"Un quota est rempli chez {one.Name}.");
+        }
+
+        /// <summary>
+        /// La fin d'une journée de jeu. Un quota pas fini n'est pas payé, sauf si l'entreprise n'avait plus de clients ou de marchandises : il touche alors sa part.
+        /// Un contrat d'avant passe à la journée : son dernier jour réel est payé s'il a servi, puis son salaire est divisé.
+        /// </summary>
+        void CloseStaffDay(Firm firm)
+        {
+            Company one = firm.Company;
+            foreach (CompanyMember member in one.Team.ToList())
+            {
+                Account account = member.Pay > 0 ? store.Find(member.Id) : null;
+                if (member.Pay > 0 && member.Quota == 0)
+                {
+                    member.Owed = Francs.Sum(member.Owed, OldPayOf(member));
+                    member.Pay = Math.Max(Company.MinPay, (member.Pay / Company.OldPayShare + 250) / 500 * 500);
+                    member.Quota = one.MaxQuota;
+                    if (account != null)
+                    {
+                        string terms = $"{Francs.Of(member.Pay)} par jour de jeu, dès que {member.Quota} clients sont servis";
+                        TellSafely(account, $"Nouveau contrat chez {one.Name} : {terms}.");
+                        TellOwners(firm, account, $"{one.Name} paie maintenant à la journée de jeu. {member.Name} : {terms}.", $"{one.Name} paie maintenant à la journée de jeu.");
+                    }
+                }
+                else if (!one.HasClientsLeft && PartOf(one, member) is > 0 and var part)
+                {
+                    member.Owed = Francs.Sum(member.Owed, part);
+                    if (account != null) TellSafely(account, $"{one.Name} n'avait plus de clients : ta journée est payée pour {member.Served} sur {one.QuotaOf(member)}.");
+                }
+                member.StartDay();
+            }
+            PayOwed(firm);
         }
 
         /// <summary>Règle les salaires dus, chacun en entier, tant que la caisse suit.</summary>
@@ -389,15 +437,10 @@ namespace SimsBabi.Server
             PayFromFirms(id, amount, $"Salaire : {firm.Company.Name}", $"{firm.Company.Name} te verse ton salaire : {Francs.Of(amount)}.");
         }
 
-        /// <summary>Une fois par jour réel. Après un long arrêt du serveur, une seule paie : personne n'a pu servir ni remplir la caisse entre-temps.</summary>
-        void PayTeam(Firm firm)
+        /// <summary>Une fois par jour réel : ce qui reste dû se compte comme une paie manquée. Après un long arrêt du serveur, une seule.</summary>
+        void CheckDues(Firm firm)
         {
             Company one = firm.Company;
-            foreach (CompanyMember member in one.Team)
-            {
-                member.Owed = Francs.Sum(member.Owed, member.PayDue);
-                member.StartDay();
-            }
             PayOwed(firm);
             if (firm.Owed == 0) return;
             one.MissedPays++;
@@ -496,11 +539,12 @@ namespace SimsBabi.Server
             state.Day = today;
             foreach (Firm firm in state.Firms.ToList())
             {
+                CloseStaffDay(firm);
                 firm.Company.SoldToday = 0;
                 RunHelpers(firm, days);
                 ShowFirm(firm);
                 if (!isPayday || !KeepKnown(firm)) continue;
-                PayTeam(firm);
+                CheckDues(firm);
                 foreach (string old in firm.Notes.Keys.Where(id => firm.Company.Find(id) == null).ToList()) firm.Notes.Remove(old);
             }
             foreach (string id in state.PaymentsSeen.Where(seen => seen.Value < Now - PaymentMemoryMilliseconds && !firmPayers.Contains(seen.Key)).Select(seen => seen.Key).ToList()) state.PaymentsSeen.Remove(id);

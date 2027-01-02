@@ -37,7 +37,7 @@ namespace SimsBabi.Server.Tests
             for (int day = 0; day < 30 && !phone.World.Household.Has(Fatou); day++)
             {
                 Do(phone, ActionKind.InviteHousemate, Fatou.Id);
-                Wait(3600);
+                Wait(GameDay);
             }
             Assert.That(phone.World.Household.Has(Fatou));
             for (int minutes = 0; minutes < 200 && !phone.World.Love.IsHere(Fatou); minutes++) Wait(60);

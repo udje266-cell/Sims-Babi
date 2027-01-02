@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using SimsBabi.Core.Online;
 
@@ -20,7 +21,7 @@ namespace SimsBabi.Core.Tests
             new World(Abidjan.City, "Aya", seed, start: new StartPoint { Money = money, Education = education });
 
         [Test]
-        public void Clock_MonthLastsFourRealDays()
+        public void Clock_MonthLastsThreeRealDays()
         {
             var clock = new GameClock();
             Assert.AreEqual("Lun · Janvier 09:00", clock.ToString());
@@ -29,9 +30,9 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual(1, clock.DaysToMonthEnd);
             clock.Advance(GameClock.MinutesPerDay);
             Assert.AreEqual("Sam · Février 09:00", clock.ToString());
-            Assert.AreEqual("23 h", GameClock.RealTime(23));
-            Assert.AreEqual("1 j 2 h", GameClock.RealTime(26));
-            Assert.AreEqual("4 j", GameClock.RealTime(clock.DaysToMonthEnd));
+            Assert.AreEqual("18 h 24", GameClock.RealTime(23));
+            Assert.AreEqual("1 j 2 h", GameClock.RealTime(33));
+            Assert.AreEqual("3 j", GameClock.RealTime(clock.DaysToMonthEnd));
             clock.Advance(4 * GameClock.DaysPerMonth * GameClock.MinutesPerDay);
             Assert.IsTrue(clock.IsRainySeason, "juin");
         }
@@ -777,7 +778,73 @@ namespace SimsBabi.Core.Tests
         public void SharedTime_IsTheSameForEveryone()
         {
             DateTime start = SharedTime.Epoch.AddDays(200);
-            Assert.AreEqual(GameClock.MinutesPerDay, SharedTime.At(start.AddHours(1)) - SharedTime.At(start), 0.001);
+            Assert.AreEqual(GameClock.MinutesPerDay, SharedTime.At(start.AddHours(1)) - SharedTime.At(start), 0.001, "une heure, avant le 2 janvier 2027");
+            start = SharedTime.Faster.AddDays(3);
+            Assert.AreEqual(GameClock.MinutesPerDay, SharedTime.At(start.AddMinutes(48)) - SharedTime.At(start), 0.001, "quarante-huit minutes depuis");
+            Assert.AreEqual(SharedTime.At(SharedTime.Faster), SharedTime.At(SharedTime.Faster.AddTicks(1)), 0.001, "personne ne saute de journée");
+        }
+
+        [TestCase(1, "48 min")]
+        [TestCase(3, "2 h 24")]
+        [TestCase(5, "4 h")]
+        [TestCase(30, "1 j")]
+        [TestCase(60, "2 j")]
+        [TestCase(96, "3 j")]
+        public void RealTime_SpeaksInRealTime(int days, string words)
+        {
+            Assert.AreEqual(words, GameClock.RealTime(days));
+            Assert.AreEqual($"{GameClock.DaysPerMonth / GameClock.DaysPerRealDay} jours réels", GameClock.MonthLength);
+        }
+
+        [Test]
+        public void Promotion_EveryGradeHasItsTitleItsWorkAndItsPay()
+        {
+            foreach (Job job in Job.All)
+            {
+                if (job.IsIllegal)
+                {
+                    Assert.IsFalse(Promotion.IsEarned(job), job.Id);
+                    continue;
+                }
+                Assert.IsTrue(Promotion.IsEarned(job), job.Id);
+                var titles = new HashSet<string>();
+                for (int level = 1; level <= Job.MaxLevel; level++)
+                {
+                    string title = Promotion.TitleOf(job, level);
+                    Assert.IsTrue(titles.Add(title) && !title.StartsWith("Échelon"), $"{job.Id} {title}");
+                    if (level == 1) continue;
+                    Assert.Greater(job.PayAtLevel(level), job.PayAtLevel(level - 1), job.Id);
+                    Assert.AreEqual(1, WorkMission.ForJob(job).FindAll(mission => mission.Grade == level).Count, $"{job.Id} {level}");
+                    for (int day = 1; day < 12; day++)
+                    {
+                        Assert.AreEqual(level, WorkMission.Now(job, day, 0, level).Grade, "la journée commence par le travail de l'échelon");
+                        WorkMission second = WorkMission.Now(job, day, WorkMission.StepsPerMission, level);
+                        Assert.IsTrue(second.Grade < level && second.Grade >= level - 2, $"{job.Id} {level} {second.Title}");
+                    }
+                }
+                Assert.AreEqual(2 * job.PayAtLevel(1), job.PayAtLevel(Job.MaxLevel), job.Id);
+            }
+        }
+
+        [Test]
+        public void Promotion_IsWonByMissions_AndKeptInTheSave()
+        {
+            World world = NewWorld();
+            world.TakeJob(Job.Find("caisse"));
+            int pay = world.Salary;
+            for (int i = 1; i < Promotion.MissionsFor(1); i++) Assert.IsFalse(world.OnMissionDone());
+            Assert.AreEqual((1, Promotion.MissionsFor(1) - 1), (world.JobLevel, world.Merits));
+            World copy = World.Load(Abidjan.City, world.Save(), 5);
+            Assert.AreEqual(world.Merits, copy.Merits);
+            Assert.IsTrue(copy.OnMissionDone());
+            Assert.AreEqual((2, 0), (copy.JobLevel, copy.Merits));
+            Assert.Greater(copy.Salary, pay);
+            for (int i = 0; i < 200; i++) copy.OnMissionDone();
+            Assert.AreEqual(Job.MaxLevel, copy.JobLevel);
+            copy.LoseGrade();
+            Assert.AreEqual((Job.MaxLevel - 1, 0), (copy.JobLevel, copy.Merits));
+            copy.QuitJob();
+            Assert.AreEqual((1, 0), (copy.JobLevel, copy.Merits));
         }
 
         [Test]
@@ -835,13 +902,22 @@ namespace SimsBabi.Core.Tests
             double mood = 0;
             int minutes = 2 * GameClock.DaysPerMonth * 24 * 60, unpaid = 0, events = 0;
 
+            var told = new List<string>();
+            int had = world.Funds;
+            world.Message += text =>
+            {
+                if (Math.Abs(world.Funds - had) > 2500) told.Add($"{world.Clock.Day} {text} [{world.Funds}]");
+                had = world.Funds;
+            };
             for (int minute = 0; minute < minutes; minute++)
             {
                 if (world.PendingEvent != null) events++;
                 Live(world, 1);
-                Assert.IsTrue(world.HasHome, "logement perdu");
+                if (!world.HasHome) Assert.Fail("logement perdu : " + string.Join(" / ", told.Skip(Math.Max(0, told.Count - 90))));
                 Assert.GreaterOrEqual(world.Money, 0);
                 unpaid = Math.Max(unpaid, world.UnpaidMonths);
+                // On ne monte plus en grade tout seul : il fait une mission par jour, sur les deux possibles.
+                if (minute % GameClock.MinutesPerDay == 0 && world.Job != null) world.OnMissionDone();
                 if (minute % 60 == 0 && world.Player.State != SimState.Away)
                 {
                     Job best = null;
@@ -1153,7 +1229,7 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
-        public void IllegalDeposit_OverTheLimit_BlocksAboutOneInThree_ForTwoDays([Values] bool isMachine)
+        public void IllegalDeposit_OverTheLimit_BlocksAboutOneInThree_ForTwoHours([Values] bool isMachine)
         {
             int blocked = 0;
             for (int seed = 0; seed < 300; seed++)
@@ -1163,7 +1239,7 @@ namespace SimsBabi.Core.Tests
                 if (!world.Wave.IsBlocked) continue;
                 blocked++;
                 Assert.AreEqual(!isMachine, world.Wave.IsAsked);
-                Assert.AreEqual(world.Clock.TotalMinutes + 2 * Day, world.Save().wave.blockedUntil, 0.01);
+                Assert.AreEqual(world.Clock.TotalMinutes + 120 * SharedTime.GameMinutesPerMinute, world.Save().wave.blockedUntil, 0.01);
             }
             Assert.That(blocked, Is.InRange(70, 140));
         }
@@ -1208,7 +1284,7 @@ namespace SimsBabi.Core.Tests
                 Assert.IsTrue(world.Wave.IsBlocked);
                 Assert.AreEqual(Million, world.Money);
             }
-            asked.totalMinutes += 2 * Day + 1;
+            asked.totalMinutes += 120 * SharedTime.GameMinutesPerMinute + 1;
             world = World.Load(Abidjan.City, asked, 5);
             Assert.IsFalse(world.Wave.IsAsked, "deux heures plus tard, c'est oublié");
             Assert.IsFalse(world.Wave.IsBlocked);
@@ -1931,7 +2007,6 @@ namespace SimsBabi.Core.Tests
             PassExam(world);
             Assert.IsNotNull(world.Garage.WhyCannotBuy(CarModel.All[0], CarLoan.Encode(4, false, 0, 0)), "trop chère neuve");
             Assert.IsTrue(world.Garage.Buy(CarModel.All[0], Used));
-            Assert.IsFalse(world.Garage.Buy(CarModel.All[1], Used), "une seule voiture");
             world.Garage.Lend(true);
             world.Garage.Roll(4000f, 0f);
             World again = World.Load(Abidjan.City, world.Save(), 1);
@@ -1944,6 +2019,85 @@ namespace SimsBabi.Core.Tests
             Assert.IsTrue(world.Garage.Sell());
             Assert.AreEqual(before + resale, world.Funds);
             Assert.IsNull(world.Garage.Car);
+        }
+
+        /// <summary>Demandé le 2 janvier 2027 : cinq voitures au plus, et la dernière conduite est la sienne.</summary>
+        [Test]
+        public void Garage_HoldsFiveCars_EachKeepsItsOwnState()
+        {
+            World world = Rich(60000000);
+            PassExam(world);
+            CarModel[] models = { CarModel.Find("expresso"), CarModel.Find("desire"), CarModel.Find("karite"), CarModel.Find("cryptonne") };
+            foreach (CarModel model in models) Assert.IsTrue(world.Garage.Buy(model, Used), model.Name);
+            Assert.AreEqual("cryptonne", world.Garage.Car.Id, "la dernière achetée");
+            Assert.AreEqual(4, world.Garage.Count);
+            Assert.IsTrue(world.Garage.Rent(models[0]));
+            Assert.IsTrue(world.Garage.IsRented);
+            Assert.IsFalse(world.Garage.Rent(models[1]), "une seule location");
+            StringAssert.Contains("vends-en un", world.Garage.WhyCannotBuy(models[0], Used));
+
+            int turn = world.Garage.Turn;
+            Assert.IsTrue(world.Garage.Use(3));
+            Assert.AreEqual("expresso", world.Garage.Car.Id);
+            Assert.IsFalse(world.Garage.IsRented, "la sienne, pas la louée");
+            Assert.AreNotEqual(turn, world.Garage.Turn);
+            world.Garage.Roll(4000f, 0f);
+            float fuel = world.Garage.Fuel;
+            Assert.IsTrue(world.Garage.Use(1));
+            Assert.AreEqual("cryptonne", world.Garage.Car.Id);
+            World again = World.Load(Abidjan.City, world.Save(), 1);
+            Assert.AreEqual(5, again.Garage.Count);
+            Assert.IsTrue(again.Garage.Use(0));
+            Assert.AreEqual("expresso", again.Garage.Car.Id);
+            Assert.AreEqual(fuel, again.Garage.Fuel, 0.001f);
+            Assert.IsFalse(again.Garage.Use(9));
+
+            // La location se termine toute seule, et vendre laisse la place à la suivante.
+            NextDay(again, 2);
+            again.Garage.ReturnOverRentals();
+            Assert.AreEqual(4, again.Garage.Count);
+            Assert.IsTrue(again.Garage.Sell());
+            Assert.AreEqual("cryptonne", again.Garage.Car.Id);
+            Assert.AreEqual(3, again.Garage.Count);
+        }
+
+        [Test]
+        public void Garage_EveryCarPaysItsOwnLoan_AndOnlyTheUnpaidOneLeaves()
+        {
+            World world = Rich(20000000);
+            PassExam(world);
+            SaveData data = world.Save();
+            SaveData.CarState Car(string id, int left) => new SaveData.CarState { car = id, fuel = 5f, loanLeft = left, loanPayment = 50000, loanMonths = 10 };
+            data.garage.car = "karite";
+            data.garage.others = new List<SaveData.CarState> { Car("expresso", 450000), Car("desire", 450000) };
+            world = World.Load(Abidjan.City, data, 1);
+            Assert.AreEqual(100000, world.Garage.AllPayments);
+            int before = world.Funds;
+            world.Garage.CloseMonth(true);
+            Assert.AreEqual(before - 100000, world.Funds);
+            Assert.AreEqual("karite", world.Garage.Car.Id);
+            CollectionAssert.AreEqual(new[] { "expresso", "desire" }, world.Garage.Others.Select(car => car.car).ToArray());
+            Assert.AreEqual(9, world.Garage.Others[0].loanMonths);
+
+            data = world.Save();
+            data.money = 0;
+            data.wave.balance = 0;
+            data.garage.others[1].loanMissed = Garage.MaxMissed - 1;
+            world = World.Load(Abidjan.City, data, 1);
+            int turn = world.Garage.Turn;
+            world.Garage.CloseMonth(true);
+            Assert.AreEqual("karite", world.Garage.Car.Id, "celle qui est payée reste");
+            Assert.AreEqual(turn, world.Garage.Turn);
+            CollectionAssert.AreEqual(new[] { "expresso" }, world.Garage.Others.Select(car => car.car).ToArray());
+        }
+
+        [Test]
+        public void Garage_OfABigHouse_HoldsThemAll()
+        {
+            Assert.AreEqual(0, Mansions.GarageOf(HousingType.Villa));
+            Assert.AreEqual(2, Mansions.GarageOf(HousingType.LowVilla));
+            Assert.AreEqual(Garage.MaxCars, Mansions.GarageOf(HousingType.TriplexPool));
+            Assert.AreEqual(Garage.MaxCars, Mansions.GarageOf(HousingType.VillaPatio));
         }
 
         [Test]
@@ -1985,7 +2139,6 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual(funds - next.RentPrice, again.Funds);
             Assert.AreEqual(5, again.Garage.Color);
             Assert.AreEqual(0f, again.Garage.Wear);
-            Assert.IsNotNull(again.Garage.WhyCannotBuy(cheapest, cash), "il faut d'abord la rendre");
         }
 
         [Test]
@@ -2171,7 +2324,6 @@ namespace SimsBabi.Core.Tests
             Assert.IsFalse(world.Garage.Buy(woro, CarLoan.Encode(0, false, 0, 0)), "jamais neuf");
             Assert.IsTrue(world.Garage.Buy(woro, CarLoan.Encode(0, true, 0, 0)));
             Assert.IsFalse(world.Garage.Paint(3), "la couleur du métier");
-            Assert.IsNotNull(world.Garage.WhyCannotRent(gbaka), "un seul véhicule");
             foreach (CarModel model in new[] { woro, gbaka })
             {
                 Assert.GreaterOrEqual(Fares.MaxWaiting(model.Line, 8f), Fares.MaxWaiting(model.Line, 12f));
@@ -2308,7 +2460,7 @@ namespace SimsBabi.Core.Tests
             Assert.IsFalse(world.Garage.Rent(moto), "il faut le permis");
             PassExam(world);
             Assert.IsTrue(world.Garage.Rent(moto));
-            Assert.IsFalse(world.Garage.Rent(CarModel.Find("desire")), "un seul véhicule à la fois");
+            Assert.IsFalse(world.Garage.Rent(CarModel.Find("desire")), "une seule location à la fois");
             world.Garage.AddDelivery();
             world = World.Load(Abidjan.City, world.Save(), 1);
             Assert.AreEqual(1, world.Garage.Deliveries);
@@ -2666,7 +2818,7 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual(Business.StockGiven, business.stock);
             Assert.IsTrue(world.Businesses.Restock(business, Business.StockLimit));
             Assert.IsFalse(world.Businesses.Restock(business, Business.StockLimit), "déjà pleine");
-            NextDay(world, 40);
+            NextDay(world, Business.AloneDays + 16);
             Assert.AreEqual(Business.StockLimit - Business.AloneDays, business.stock, "un jour réel sans patron, puis fermé");
             int till = business.till, before = world.Wave.Balance;
             Assert.Greater(till, 0);
@@ -2675,7 +2827,7 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual(0, business.till);
 
             world.Businesses.SetManager(business, true);
-            NextDay(world, 100);
+            NextDay(world, Business.StockLimit - Business.AloneDays + 4);
             Assert.AreEqual(0, business.stock, "le gérant tient jusqu'au bout de la réserve");
             Assert.IsNotNull(business.WhyClosed(world.Clock.Day));
             Business copy = World.Load(Abidjan.City, world.Save(), 1).Businesses.Find("lavage");

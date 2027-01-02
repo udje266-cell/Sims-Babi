@@ -140,6 +140,9 @@ namespace SimsBabi.Core
 
         public static bool IsMansion(HousingType type) => type > HousingType.Villa;
 
+        /// <summary>Places du garage : aucune dans un logement ordinaire, deux dans les villas basses et les duplex simples, cinq dans toutes les autres maisons de luxe.</summary>
+        public static int GarageOf(HousingType type) => !IsMansion(type) ? 0 : type == HousingType.LowVilla || type == HousingType.Duplex ? 2 : Garage.MaxCars;
+
         public static Mansion Find(Commune commune, HousingType type)
         {
             if (commune == null || !IsMansion(type)) return null;
@@ -245,6 +248,9 @@ namespace SimsBabi.Core
                 return null;
             }
         }
+
+        /// <summary>Son garage contient toutes ses voitures : elles y sont rangées. Sinon, la dernière conduite attend devant la maison (demandé le 2 janvier 2027).</summary>
+        public bool KeepsCarsInside => HasHome && Garage.Count > 0 && Mansions.GarageOf(Housing) >= Garage.Count;
 
         public HomeParts MainParts => IsStaying ? (HomeParts)main.parts : Parts;
 

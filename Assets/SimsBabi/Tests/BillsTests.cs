@@ -62,7 +62,7 @@ namespace SimsBabi.Core.Tests
             Assert.IsNotNull(world.PayBill(BillKind.Water, power.month + 1), "pas encore écrite");
             Assert.IsNull(world.PayBill(BillKind.Rent, power.month));
             Assert.AreEqual(1, world.MonthsPaid);
-            Skip(world, GameClock.DaysPerPayday);
+            Skip(world, GameClock.DaysPerMonth - World.BillDay);
             Assert.IsTrue(world.Bills.All(bill => bill.state == BillState.Paid));
             Assert.AreEqual(1, world.MonthsPaid, "un mois, un loyer");
             Assert.AreEqual(0, world.Debt);

@@ -565,6 +565,11 @@ namespace UnityEngine
         public void SetNormals(List<Vector3> v) => N = v;
         public void SetUVs(int channel, List<Vector2> v) => U = v;
         public void SetColors(List<Color> v) { }
+        public void SetVertices(Vector3[] v) => V = new List<Vector3>(v);
+        public void SetUVs(int channel, Vector2[] v) => U = new List<Vector2>(v);
+        public void SetColors(Color[] v) { }
+        public void SetTriangles(int[] v, int sub) => SetTriangles(new List<int>(v), sub);
+        public Bounds bounds;
         public void SetTriangles(List<int> v, int sub) { if (Parts.Count == 0) subMeshCount = 1; Parts[sub] = v; }
         public void RecalculateBounds() { }
         /// <summary>L'aperçu, lui, relit les points pour dessiner : il les garde.</summary>
@@ -637,7 +642,7 @@ namespace UnityEngine
     public class Texture : Object { public int width = 128, height = 128; public string Skin; public TextureWrapMode wrapMode; public FilterMode filterMode; }
     public class Texture2D : Texture
     {
-        public static readonly Texture2D blackTexture = new() { name = "Noir" };
+        public static readonly Texture2D blackTexture = new() { name = "Noir" }, whiteTexture = new() { name = "Blanc" };
         public Texture2D() { }
         public Texture2D(int width, int height, TextureFormat format, bool hasMips, bool isLinear = false) { this.width = width; this.height = height; }
         public void SetPixel(int x, int y, Color color) { }
@@ -843,6 +848,17 @@ namespace UnityEngine.UI
         public Color color = Color.white; public bool raycastTarget = true; public Vector4 raycastPadding; public RectTransform rectTransform => (RectTransform)transform;
         protected virtual void OnPopulateMesh(VertexHelper mesh) { }
         public virtual void SetVerticesDirty() { }
+        public virtual Texture mainTexture => null;
+    }
+    public struct UICharInfo { public Vector2 cursorPos; public float charWidth; }
+    public struct UILineInfo { public int startCharIdx, height; public float topY; }
+    public struct UIVertex { public Vector3 position; }
+    public struct TextGenerationSettings { }
+    /// <summary>L'aperçu ne mesure pas les lettres une par une : les émojis d'un texte sont dessinés à part, à la place de leur marque.</summary>
+    public sealed class TextGenerator
+    {
+        public IList<UICharInfo> characters = new List<UICharInfo>(); public IList<UILineInfo> lines = new List<UILineInfo>();
+        public bool PopulateWithErrors(string text, TextGenerationSettings settings, GameObject context) => true;
     }
     public class Image : Graphic
     {
@@ -854,7 +870,7 @@ namespace UnityEngine.UI
     }
     public class Text : Graphic
     {
-        public Font font; public int fontSize; public string text; public TextAnchor alignment; public float lineSpacing;
+        public Font font; public int fontSize; public virtual string text { get; set; } public TextGenerator cachedTextGenerator { get; } = new(); public float pixelsPerUnit => 1f; public TextGenerationSettings GetGenerationSettings(Vector2 size) => default; public TextAnchor alignment; public float lineSpacing;
         public VerticalWrapMode verticalOverflow;
         public bool resizeTextForBestFit; public int resizeTextMinSize = 10, resizeTextMaxSize = 40;
 
@@ -942,6 +958,8 @@ namespace UnityEngine.UI
     {
         public readonly List<Vector2> Points = new(); public readonly List<Color> Colors = new(); public readonly List<int> Triangles = new();
         public int currentVertCount => Points.Count;
+        public void PopulateUIVertex(ref UIVertex vertex, int i) => vertex.position = Points[i];
+        public void SetUIVertex(UIVertex vertex, int i) => Points[i] = vertex.position;
         public void Clear() { Points.Clear(); Colors.Clear(); Triangles.Clear(); }
         public void AddVert(Vector2 position, Color color, Vector2 uv) { Points.Add(position); Colors.Add(color); }
         public void AddTriangle(int a, int b, int c) { Triangles.Add(a); Triangles.Add(b); Triangles.Add(c); }

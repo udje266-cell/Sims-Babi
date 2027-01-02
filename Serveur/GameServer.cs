@@ -327,6 +327,7 @@ namespace SimsBabi.Server
             Broadcast(player, Here(player));
             ShowHouse(player);
             ShowShops(player);
+            ParkAtHome(player, instance, district);
             if (FirmOf(player.Account.Id) is { } firm) SyncStreets(firm);
         }
 

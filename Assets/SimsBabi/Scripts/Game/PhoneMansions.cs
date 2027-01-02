@@ -87,6 +87,7 @@ namespace SimsBabi.Game
             Ui.Label(page, new Rect(Pad + 6f, y + 42f, Column, 34f), $"{Mansions.Area(mansion.Type, mansion.Parts)} m², {Mansions.Rooms(mansion.Type, mansion.Parts)} pièces", Ui.Small, Ui.Muted);
             string equipment = Mansions.Describe(mansion.Type) ?? Mansions.Equipment(mansion.Parts);
             Ui.Label(page, new Rect(Pad + 6f, y + 76f, Column, 34f), equipment.Length > 0 ? equipment : "Jardin, à agrandir plus tard", Ui.Small, Ui.GoldEdge);
+            Ui.Label(page, new Rect(Pad + 6f, y + 42f, Column - 12f, 34f), $"Garage, {Mansions.GarageOf(mansion.Type)} places", Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
             y += 116f;
             for (int i = 0; i < 2; i++)
             {

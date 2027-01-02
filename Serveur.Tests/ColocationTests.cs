@@ -9,7 +9,7 @@ namespace SimsBabi.Server.Tests
     /// <summary>Vivre à plusieurs, côté serveur : les gens du jeu, puis deux joueurs amis.</summary>
     public partial class ServerTests
     {
-        const double FlatMonth = GameClock.DaysPerMonth * 3600.0;
+        const double FlatMonth = GameClock.DaysPerMonth * GameDay;
 
         static void GiveWave(Phone phone, int wave = 200000)
         {

@@ -17,8 +17,8 @@ namespace SimsBabi.Game
         const long RealtyRefresh = 20000;
         const int AskStep = 5, NoDraft = -1;
 
-        /// <summary>La recette d'un mois d'hôtel est celle de sept nuits au prix demandé. Le mois, lui, dure quatre jours réels (décidé par le créateur).</summary>
-        internal const string PerMonth = "Par mois (4 jours réels)";
+        /// <summary>La recette d'un mois d'hôtel est celle de sept nuits au prix demandé. Le mois, lui, dure trois jours réels.</summary>
+        internal const string PerMonth = "Par mois (" + GameClock.MonthLength + ")";
         static readonly ActionKind[] RealtyActions =
         {
             ActionKind.BuyParcel, ActionKind.BuildProperty, ActionKind.SellProperty, ActionKind.OfferProperty, ActionKind.BuyProperty, ActionKind.SetAsk, ActionKind.SetDeposit, ActionKind.RentUnit, ActionKind.LeaveUnit,
@@ -213,7 +213,7 @@ namespace SimsBabi.Game
                 return;
             }
             StartSheet("biens", TitleHeight, Ui.Touch + 14f);
-            if (book.Mine.Exists(one => one.Taken > 0 || one.Guests > 0)) SheetNote("Recettes par mois (4 jours réels).");
+            if (book.Mine.Exists(one => one.Taken > 0 || one.Guests > 0)) SheetNote($"Recettes par mois ({GameClock.MonthLength}).");
             foreach (Property one in book.Mine) AddPropertyCard(one);
             if (book.Mine.Count == 0) SheetNote("Achète un terrain, bâtis, puis loue ou vends.");
             if (isFull) SheetNote("Vends un bien pour pouvoir en acheter un autre.", AmberText);
@@ -604,11 +604,11 @@ namespace SimsBabi.Game
             return left.Length == 0 ? "Fin du bail maintenant" : $"Fin dans {left}";
         }
 
-        /// <summary>Un jour de jeu dure une heure réelle : un bail se compte en vrais jours, comme son mois.</summary>
+        /// <summary>Un bail se compte en temps réel, comme son mois.</summary>
         string LeaseLeft(Tenancy lease)
         {
-            int hours = lease.EndDay - world.Clock.Day;
-            return hours <= 0 ? "" : hours < 24 ? $"{hours} h réelle{(hours > 1 ? "s" : "")}" : Plural(hours / 24, "jour réel", "jours réels");
+            int days = lease.EndDay - world.Clock.Day;
+            return days <= 0 ? "" : GameClock.RealTime(days);
         }
 
         void ShowEndLeaseConfirm()
@@ -620,7 +620,7 @@ namespace SimsBabi.Game
                 Back();
                 return;
             }
-            Confirm("Finir ce bail ?", $"{unit.Name}, loyer du mois :", unit.Rent, "Le locataire part dans un mois (4 jours réels). D'ici là, il paie encore son loyer.", "Finir le bail", () => DoRealty(ActionKind.EndLease, propertyId, endRank), ShowTenants);
+            Confirm("Finir ce bail ?", $"{unit.Name}, loyer du mois :", unit.Rent, $"Le locataire part dans un mois ({GameClock.MonthLength}). D'ici là, il paie encore son loyer.", "Finir le bail", () => DoRealty(ActionKind.EndLease, propertyId, endRank), ShowTenants);
         }
 
         // ---------------------------------------------------------------- Vendre

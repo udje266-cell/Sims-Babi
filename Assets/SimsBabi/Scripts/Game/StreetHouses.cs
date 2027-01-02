@@ -296,10 +296,10 @@ namespace SimsBabi.Game
             return child;
         }
 
-        GameObject Build(Facade facade, Plot plot) => Draw(transform, shapes, facade, plot, original);
+        GameObject Build(Facade facade, Plot plot) => Draw(transform, shapes, facade, plot, original, PremiumLight.Covers(street.CommuneId));
 
         /// <summary>Une maison vue de la rue, sur sa parcelle. Sert aussi aux photos d'UrImmobilier (Editor/MansionPhotos).</summary>
-        public static GameObject Draw(Transform parent, Shapes shapes, Facade facade, Plot plot, Color original)
+        public static GameObject Draw(Transform parent, Shapes shapes, Facade facade, Plot plot, Color original, bool isLitAtNight = false)
         {
             HouseGrid grid = facade.House;
             bool isBare = facade.Stage != BuildStage.Finished;
@@ -325,7 +325,7 @@ namespace SimsBabi.Game
             for (int level = 0; level <= grid.HighestLevel; level++)
             {
                 var builder = new MeshBuilder();
-                var shell = new HouseShell(builder, shapes, grid, original) { IsClosed = true, IsBare = isBare };
+                var shell = new HouseShell(builder, shapes, grid, original) { IsClosed = true, IsBare = isBare, IsLitAtNight = isLitAtNight };
                 if (facade.Look > 0)
                 {
                     shell.Outside = EstateGarden.PaintOf(facade.Look);

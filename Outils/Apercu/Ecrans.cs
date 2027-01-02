@@ -277,6 +277,17 @@ static class Ecrans
             Set(client, "MayWrite", true);
             home.Social.Toggle();
             Shot("discussion_1");
+            foreach ((string id, string name, string text, int ago) in new (string, string, string, int)[]
+            {
+                ("k", "Koffi Yao", "Babi c'est doux 😂😂😂🔥", 1), ("a", "Awa Koné", "🇨🇮❤️ On est ensemble 🤝🏾", 1), ("moi", "Aya Kouassi", "J'arrive 🏃🏾‍♀️ gardez-moi un jus 🥤 et du poulet 🍗🍗, j'ai trop faim 😭", 0),
+                ("y", "Yao Bamba", "👍🏾", 0)
+            }) lines.Add(new TownLine { Id = id, Name = name, Text = text, At = 1798916400000L - ago * 60000L });
+            Set(client, "TownTalkVersion", 3);
+            Shot("emojis_1_messages");
+            GameObject smile = GameObject.All.First(one => one != null && one.activeInHierarchy && one.GetComponent<RawImage>()?.texture?.name == "emojis_planche");
+            smile.transform.parent.GetComponent<Button>().onClick.Invoke();
+            Shot("emojis_2_clavier");
+            typeof(EmojiPicker).GetMethod("Close", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null);
             lines.Clear();
             Set(client, "TownTalkVersion", 2);
             Set(client, "MayWrite", false);
@@ -431,10 +442,46 @@ static class Ecrans
             Set(client, "MyShift", new ShiftState { IsOn = true, WearsUniform = true, Mission = mission, Done = 3, Task = mission.Steps[3].Task, IsAsked = true });
             hud.Tick(true, false, null, 1f);
             Shot("travail_3_question");
+            (Job Job, int Level, int Merits) was = (world.Job, world.JobLevel, world.Merits);
+            Set(world, "Job", Job.Find("infirmier"));
+            Set(world, "JobLevel", 4);
+            WorkMission lead = WorkMission.Now(world.Job, 1, 0, 4);
+            Set(client, "MyShift", new ShiftState { IsOn = true, WearsUniform = true, Mission = lead, Done = 0, Task = lead.Steps[0].Task });
+            hud.Tick(true, false, null, 1f);
+            Shot("travail_4_chef");
+            Set(client, "MyShift", new ShiftState());
+            hud.Tick(false, false, null, 1f);
+            Call(hud, "Celebrate", world);
+            Shot("travail_5_promotion");
+            Set(world, "Job", was.Job);
+            Set(world, "JobLevel", was.Level);
             Set(client, "MyShift", new ShiftState());
             Set(client, "StreetCommuneId", "");
             UnityEngine.Object.Destroy(layer.gameObject);
             foreach (GameObject one in shown) one.SetActive(true);
+        });
+
+        // ---------------------------------------------------------------- Ses voitures
+
+        Try("voitures", () =>
+        {
+            SaveData.GarageState garage = world.Save().garage;
+            SaveData.CarState Car(string id, int color, float fuel, int loan = 0) => new SaveData.CarState { car = id, color = color, fuel = fuel, wear = 20f, loanLeft = loan * 90000, loanMonths = loan, loanPayment = loan > 0 ? 90000 : 0 };
+            world.Garage.ShowTo(new List<SaveData.CarState> { Car("karite", 3, 31f), Car("expresso", 0, 12f), Car("desire", 4, 20f, 24), Car("cryptonne", 1, 3f) });
+            Set(world.Garage, "HasLicence", true);
+            RectTransform layer = Ui.Fill(Get<RectTransform>(manager, "screens"), "Essai des voitures");
+            var shown = new List<GameObject>();
+            foreach (Transform other in layer.parent)
+                if (other != layer && other.gameObject.activeSelf) { shown.Add(other.gameObject); other.gameObject.SetActive(false); }
+            var menu = new CarMenu(layer, client, (id, name) => { });
+            menu.Toggle();
+            Shot("voitures_1_la_sienne");
+            Call(menu, "Open", Enum.Parse(typeof(CarMenu).GetNestedType("Page", Any), "Cars"));
+            Shot("voitures_2_toutes");
+            UnityEngine.Object.Destroy(layer.gameObject);
+            foreach (GameObject one in shown) one.SetActive(true);
+            world.Garage.ShowTo(new List<SaveData.CarState>());
+            Set(world.Garage, "HasLicence", garage.hasLicence);
         });
 
         // ---------------------------------------------------------------- Le cours
@@ -464,6 +511,31 @@ static class Ecrans
             }
             Shot("cours_3_reussi");
             Console.WriteLine($"cours réussis : {world.LessonsDone}, {world.Player.State}");
+        });
+
+        // ---------------------------------------------------------------- Les échelons d'un métier
+
+        Try("echelons", () =>
+        {
+            Action Page(string name) => (Action)Delegate.CreateDelegate(typeof(Action), phone, typeof(PhoneScreen).GetMethod(name, Any));
+            (Job Job, int Level, int Merits) was = (world.Job, world.JobLevel, world.Merits);
+            Set(world, "Job", Job.Find("infirmier"));
+            Set(world, "JobLevel", 2);
+            Set(world, "Merits", 5);
+            Set(phone, "posting", world.Job);
+            Restart();
+            Call(phone, "Go", Page("ShowOffers"));
+            Call(phone, "Go", Page("ShowPosting"));
+            Shot("echelons_1_poste");
+            Call(phone, "Go", Page("ShowCareer"));
+            Shot("echelons_2_parcours");
+            Call(phone, "Back");
+            Call(phone, "Go", Page("ShowDuties"));
+            Shot("echelons_3_a_faire");
+            Set(world, "Job", was.Job);
+            Set(world, "JobLevel", was.Level);
+            Set(world, "Merits", was.Merits);
+            Restart();
         });
 
         // ---------------------------------------------------------------- MyBusiness
@@ -508,7 +580,8 @@ static class Ecrans
             Shot("biz_08_enseigne");
             var mine = new Company { Id = "e1", Name = "Glaces Aya", KindId = "glacier", CommuneId = "yopougon", Logo = 9, Paint = Premises.Encode(5, 5), Level = 2, ServedHere = 31, SoldHere = 96000, HelperCount = 2, Till = 212500, Stock = 400000, SoldToday = 18000 };
             mine.Team.Add(new CompanyMember { Id = "moi", Name = "Aya", Role = CompanyRole.Boss, Shares = 100 });
-            mine.Team.Add(new CompanyMember { Id = "koffi", Name = "Koffi", Role = CompanyRole.Seller, Pay = 8000, Worked = 22, Served = 14, Missed = 1 });
+            mine.Team.Add(new CompanyMember { Id = "koffi", Name = "Koffi", Role = CompanyRole.Seller, Pay = 4000, Quota = 10, Served = 6, Missed = 1 });
+            mine.Team.Add(new CompanyMember { Id = "awa", Name = "Awa", Role = CompanyRole.Seller, Pay = 3000, Quota = 8, Served = 9, IsPaid = true });
             Set(client, "MyCompany", mine);
             Open("ShowBusinesses");
             Call(phone, "Back");
@@ -521,6 +594,20 @@ static class Ecrans
             Shot("biz_12_pnj");
             Open("ShowTeam");
             Shot("biz_13_equipe");
+            (string Name, object Value)[] draft = { ("memberId", "yao"), ("memberName", "Yao"), ("memberRole", CompanyRole.Seller), ("memberQuota", mine.DefaultQuota), ("memberPay", mine.PayFor(mine.DefaultQuota)) };
+            foreach ((string name, object value) in draft) Set(phone, name, value);
+            Open("ShowJobTerms");
+            Shot("biz_15_embaucher");
+            Set(phone, "memberId", "koffi");
+            Open("ShowMember");
+            Shot("biz_16_employe");
+            Set(client, "CompanyOffers", new List<CompanyOffer> { new CompanyOffer { Id = "o", Kind = CompanyOfferKind.Job, CompanyName = "Garba Koffi", KindId = "garba", FromName = "Koffi Yao", Role = CompanyRole.Seller, Amount = 3000, Quota = 10 } });
+            Set(phone, "offerId", "o");
+            Set(client, "MyCompany", new Company());
+            Open("ShowCompanyOffer");
+            Shot("biz_17_proposition");
+            Set(client, "CompanyOffers", new List<CompanyOffer>());
+            Set(client, "MyCompany", mine);
             Open("ShowTrades");
             Shot("biz_14_reprendre");
             Set(client, "MyCompany", new Company());

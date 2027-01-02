@@ -176,26 +176,36 @@ namespace SimsBabi.Core.Online
         public string Name { get; set; } = "";
         public CompanyRole Role { get; set; }
 
-        /// <summary>Salaire d'un jour réel (GameClock.DaysPerPayday), 0 pour qui vit de ses parts. Dû seulement s'il a assez travaillé.</summary>
+        /// <summary>Salaire d'une journée de jeu, 0 pour qui vit de ses parts. Gagné quand il a servi lui-même tout son quota de clients.</summary>
         public int Pay { get; set; }
+
+        /// <summary>Clients à servir dans la journée de jeu (voir Company.QuotaOf). 0 : un contrat d'avant le 2 janvier 2027, payé par jour réel, converti au changement de jour.</summary>
+        public int Quota { get; set; }
+
+        /// <summary>Son quota est rempli : la journée est payée, ou due.</summary>
+        public bool IsPaid { get; set; }
 
         /// <summary>Parts en pour cent. Le total fait toujours cent.</summary>
         public int Shares { get; set; }
 
-        /// <summary>Minutes réelles de service depuis la dernière paie, puis salaires qu'on lui doit encore.</summary>
+        /// <summary>Minutes réelles de service dans la journée de jeu, puis salaires qu'on lui doit encore.</summary>
         public int Worked { get; set; }
         public int Owed { get; set; }
 
-        /// <summary>Clients servis, puis partis par sa faute, depuis la dernière paie.</summary>
+        /// <summary>Clients servis, puis partis par sa faute, dans la journée de jeu.</summary>
         public int Served { get; set; }
         public int Missed { get; set; }
 
         /// <summary>Plus de clients perdus que servis. Sans client, ce n'est pas sa faute : paie entière.</summary>
         public bool IsPayCut => Missed > Served;
-        public int PayDue => Worked < Company.MinutesForPay ? 0 : IsPayCut ? (int)((long)Pay * Company.CutPayPercent / 100) : Pay;
+        public int DayPay => IsPayCut ? (int)((long)Pay * Company.CutPayPercent / 100) : Pay;
 
-        /// <summary>La paie est passée : tout repart de zéro.</summary>
-        public void StartDay() => Worked = Served = Missed = 0;
+        /// <summary>Un nouveau jour de jeu : tout repart de zéro.</summary>
+        public void StartDay()
+        {
+            Worked = Served = Missed = 0;
+            IsPaid = false;
+        }
 
         /// <summary>Rempli à l'envoi : il sert en ce moment.</summary>
         public bool IsOnShift;
@@ -233,8 +243,11 @@ namespace SimsBabi.Core.Online
         public const int SoloFee = 25000, SocietyFee = 150000, MaxPartners = 4;
         public const int MinName = 3, MaxName = 24, LogoIcons = 8, LogoColors = 8;
 
-        /// <summary>Salaire d'un jour réel, et minutes de service qui le rendent dû.</summary>
-        public const int MinPay = 2000, MaxPay = 50000, MinutesForPay = 15;
+        /// <summary>Salaire d'une journée de jeu, et le plus petit quota (demandé par le créateur : à la journée, jusqu'à remplir un quota).</summary>
+        public const int MinPay = 2000, MaxPay = 50000, MinQuota = 3;
+
+        /// <summary>Contrats d'avant : les minutes de service qui rendaient dû le salaire d'un jour réel, et par combien il se divise pour une journée de jeu.</summary>
+        public const int OldMinutesForPay = 15, OldPayShare = 3;
 
         /// <summary>Part du salaire versée à qui a perdu plus de clients qu'il n'en a servi (décidé par le créateur).</summary>
         public const int CutPayPercent = 85;
@@ -282,6 +295,37 @@ namespace SimsBabi.Core.Online
         /// <summary>Le niveau d'après, ou null tout en haut.</summary>
         public CompanyStage Next => Level < Kind.Stages.Length ? Kind.At(Level + 1) : null;
         public int PriceOf(int rank) => Kind.PriceAt(rank, Level);
+
+        public int AveragePrice
+        {
+            get
+            {
+                long total = 0;
+                for (int i = 0; i < Kind.Items.Length; i++) total += PriceOf(i);
+                return (int)(total / Kind.Items.Length);
+            }
+        }
+
+        /// <summary>La moitié des clients d'une journée : il en reste pour les autres, et le quota se remplit toujours.</summary>
+        public int MaxQuota => Math.Max(MinQuota + 1, Math.Min(20, Stage.DayLimit / AveragePrice / 2));
+        public int DefaultQuota => (MinQuota + MaxQuota) / 2;
+
+        /// <summary>Ce que ce membre doit servir dans la journée.</summary>
+        public int QuotaOf(CompanyMember member) => member.Quota <= 0 ? MaxQuota : Math.Min(member.Quota, MaxQuota);
+
+        /// <summary>Le salaire proposé pour ce quota : environ un tiers de ce qu'il rapporte.</summary>
+        public int PayFor(int quota) => Math.Max(MinPay, Math.Min(MaxPay, (int)((long)quota * AveragePrice * 30 / 100 + 250) / 500 * 500));
+
+        /// <summary>Encore au moins un article à vendre aux clients du jeu aujourd'hui.</summary>
+        public bool HasClientsLeft
+        {
+            get
+            {
+                for (int i = 0; i < Kind.Items.Length; i++)
+                    if (PriceOf(i) <= Stage.DayLimit - SoldToday && PriceOf(i) <= Stock) return true;
+                return false;
+            }
+        }
 
         /// <summary>Où en est un objectif. Les salaires en retard ne se comptent pas : voir IsReached.</summary>
         public int Reached(CompanyGoal goal)
@@ -350,6 +394,8 @@ namespace SimsBabi.Core.Online
             foreach (CompanyMember member in Team) member.Write(packet);
             packet.Add((byte)Journal.Count);
             foreach (CompanyEntry entry in Journal) entry.Write(packet);
+            // À la fin : les jeux d'avant la 0.7.3 ne lisent pas plus loin.
+            foreach (CompanyMember member in Team) packet.Add((byte)member.Quota).Add((byte)(member.IsPaid ? 1 : 0));
         }
 
         public static Company Read(PacketReader packet)
@@ -374,6 +420,12 @@ namespace SimsBabi.Core.Online
             one.OldDues = packet.Int();
             for (int left = packet.Byte(); left > 0; left--) one.Team.Add(CompanyMember.Read(packet));
             for (int left = packet.Byte(); left > 0; left--) one.Journal.Add(CompanyEntry.Read(packet));
+            foreach (CompanyMember member in one.Team)
+            {
+                if (packet.IsAtEnd) break;
+                member.Quota = packet.Byte();
+                member.IsPaid = packet.Byte() == 1;
+            }
             return one;
         }
     }
@@ -393,6 +445,9 @@ namespace SimsBabi.Core.Online
         public CompanyRole Role { get; set; }
         public int Percent { get; set; }
         public int Amount { get; set; }
+
+        /// <summary>Job : clients à servir par journée de jeu. Envoyé à part, après toutes les propositions.</summary>
+        public int Quota { get; set; }
 
         public void Write(PacketWriter packet) => packet.Add(Id).Add((byte)Kind).Add(CompanyName).Add(KindId).Add(FromName).Add((byte)Role).Add((byte)Percent).Add(Amount);
         public static CompanyOffer Read(PacketReader packet) => new CompanyOffer

@@ -50,14 +50,13 @@ namespace SimsBabi.Core
         /// <summary>Prix du concours d'entrée ; 0 s'il n'y en a pas.</summary>
         public int ExamFee;
 
-        /// <summary>Nom de chaque échelon, ou null.</summary>
+        /// <summary>Les grades d'un corps en uniforme ; les titres des autres métiers sont dans Promotion.</summary>
         public string[] Grades;
 
         public const string PoliceId = "police", FireId = "pompier";
         public bool IsPolice => Id == PoliceId;
 
-        /// <summary>+10 % par échelon.</summary>
-        public int PayAtLevel(int level) => MonthlyPay * (10 + level - 1) / 10;
+        public int PayAtLevel(int level) => MonthlyPay / 100 * Promotion.PercentAt(level);
 
         public static readonly IReadOnlyList<Job> All = new[]
         {

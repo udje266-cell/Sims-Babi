@@ -26,7 +26,7 @@ namespace SimsBabi.Game
         public static Color PaintOf(CarModel model, int color) =>
             model != null && model.IsPrestige ? Fleet.Vehicles[model.Id].Colors[color % model.Colors].Color : Paints[color % Paints.Length];
 
-        enum Page { Garage, Paint, Sell, Door, Deal, Loan, Offer }
+        enum Page { Garage, Paint, Sell, Door, Deal, Loan, Offer, Cars, Shop }
         enum ShopTab { Used, New, Rent }
 
         readonly OnlineClient client;
@@ -130,6 +130,20 @@ namespace SimsBabi.Game
         /// <summary>Sa propre voiture est dans la rue ; celle de son service ne compte pas.</summary>
         bool IsOutside => client.Cars.TryGetValue(client.PlayerId, out RemoteCar mine) && !mine.Model.IsPassing;
 
+        /// <summary>Elle est tout près de lui : plus loin, même dans la même rue, il peut la faire venir.</summary>
+        bool IsNearMine
+        {
+            get
+            {
+                if (!IsOutside) return false;
+                client.Me.Walk.At(client.Now, out MapPoint me, out _);
+                return StreetMap.Distance(client.Cars[client.PlayerId].At(client.Now).Place, me) <= NearMeters;
+            }
+        }
+
+        /// <summary>La même distance que sur le serveur (GameServer.NearMeters).</summary>
+        const float NearMeters = 20f;
+
         /// <summary>Le joueur au volant qu'un policier en service peut contrôler, ou null.</summary>
         RemotePlayer Controlled
         {
@@ -162,7 +176,7 @@ namespace SimsBabi.Game
                 if (page == Page.Door) return $"{door.Id} {door.IsLent} {DriverOf(door)} {Garage.HasLicence} {Controlled?.Id} {PaintClient(door)?.Id} {CanCallMechanic} {client.World.Bag.HasHandsFull}";
                 if (page == Page.Offer) return $"{page} {door.Id} {door.Color} {color}";
                 return $"{page} {color} {tab} {deposit} {duration} {client.World.Salary} {Garage.LoanLeft} {Garage.LoanMissed} {Garage.RentLeft / 60.0:0} {Garage.ExamStep} {Garage.Mistakes} {Garage.HasLicence} {Garage.Car?.Id} {Garage.Color} {Garage.Fuel:0} {Garage.Wear:0} "
-                    + $"{Garage.IsLent} {IsOutside} {client.World.Funds} {client.World.DirtyMoney} {CanCallMechanic}";
+                    + $"{Garage.IsLent} {IsOutside} {client.World.Funds} {client.World.DirtyMoney} {CanCallMechanic} {Garage.Turn} {Garage.Count} {Garage.Car?.Id} {Garage.Color} {IsNearMine} {client.World.Bag.TrunkUsed}";
             }
         }
 
@@ -191,8 +205,9 @@ namespace SimsBabi.Game
             else if (page == Page.Offer) DrawOffer();
             else if (Garage.ExamStep > 0) DrawQuestion();
             else if (!Garage.HasLicence) DrawSchool();
-            else if (Garage.Car == null && page == Page.Deal) DrawDeal();
-            else if (Garage.Car == null) DrawShop();
+            else if (page == Page.Deal) DrawDeal();
+            else if (Garage.Car == null || page == Page.Shop) DrawShop();
+            else if (page == Page.Cars) DrawCars();
             else if (page == Page.Loan && Garage.LoanLeft > 0) DrawLoan();
             else if (page == Page.Paint) DrawPaint();
             else if (page == Page.Sell) DrawSale();
@@ -263,7 +278,9 @@ namespace SimsBabi.Game
                 {
                     if (isRent)
                     {
-                        if (problem == null) client.Do(ActionKind.RentCar, model.Id);
+                        if (problem != null) return;
+                        client.Do(ActionKind.RentCar, model.Id);
+                        Open(Page.Garage);
                         return;
                     }
                     if (problem != null) return;
@@ -279,7 +296,7 @@ namespace SimsBabi.Game
                     TextAnchor.MiddleRight);
                 y += Row;
             }
-            if (isRent) Ui.Label(list, new Rect(8f, y + 4f, Width - 2f * Pad - 16f, note), "Une journée de jeu dure une heure, et l'essence est à ta charge. Avec un gbaka ou un woro-woro, tu gardes tout ce qui dépasse la location. Un woro-woro ne sort pas de sa commune.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
+            if (isRent) Ui.Label(list, new Rect(8f, y + 4f, Width - 2f * Pad - 16f, note), "Une journée de jeu dure 48 minutes, et l'essence est à ta charge. Avec un gbaka ou un woro-woro, tu gardes tout ce qui dépasse la location. Un woro-woro ne sort pas de sa commune.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
         }
 
         /// <summary>La commune où un woro-woro pris maintenant travaillera : la même règle que sur le serveur.</summary>
@@ -328,11 +345,11 @@ namespace SimsBabi.Game
             string problem = Garage.WhyCannotBuy(wanted, deal);
             if (problem != null)
             {
-                Button(0f, y, 150f, "Retour", Ui.Card, () => Open(Page.Garage));
+                Button(0f, y, 150f, "Retour", Ui.Card, () => Open(Page.Shop));
                 Button(162f, y, Width - 2f * Pad - 162f, problem, Ui.Disabled, () => { });
                 return;
             }
-            Button(0f, y, Half, "Retour", Ui.Card, () => Open(Page.Garage));
+            Button(0f, y, Half, "Retour", Ui.Card, () => Open(Page.Shop));
             Button(Half + 12f, y, Half, loan.IsLoan ? "Signer le crédit" : "Acheter", Ui.Accent, () =>
             {
                 client.Do(ActionKind.BuyCar, wanted.Id, deal);
@@ -374,8 +391,9 @@ namespace SimsBabi.Game
         {
             const float gauges = 168f;
             bool hasLoan = Garage.LoanLeft > 0, isRented = Garage.IsRented;
-            Frame(Garage.Car.Name, gauges + (CanCallMechanic ? 4f : 3f) * Row);
-            if (CanCallMechanic) AddMechanic(gauges + 3f * Row);
+            Frame(Garage.Car.Name, gauges + (CanCallMechanic ? 5f : 4f) * Row);
+            Wide(gauges + 3f * Row, Garage.Count > 1 ? $"Mes voitures, {Garage.Count} sur {Garage.MaxCars}" : "En avoir une autre", Ui.Card, () => Open(Garage.Count > 1 ? Page.Cars : Page.Shop), "maison");
+            if (CanCallMechanic) AddMechanic(gauges + 4f * Row);
             int hours = (int)Math.Ceiling(Garage.RentLeft / 60.0);
             Line(-22f, isRented ? $"Louée, à rendre dans {hours} h de jeu" : $"{Garage.Kilometers:0} km avec toi", 40f);
             Gauge(26f, "Essence", Garage.Fuel / Garage.Car.Tank, $"{Garage.Fuel:0} sur {Garage.Car.Tank:0} litres");
@@ -386,7 +404,7 @@ namespace SimsBabi.Game
                 Button(index % 2 * (Half + 12f), gauges + index / 2 * Row, Half, label, isActive ? fill : Ui.Disabled, isActive ? onClick : () => { }, icon);
 
             bool isJailed = client.World.Law.IsJailed, isFar = Garage.LineCommuneId.Length > 0 && client.IsInStreet && Area.ParentId(client.StreetCommuneId) != Garage.LineCommuneId;
-            if (IsOutside) Cell(0, "Ranger", true, Ui.Card, () => client.Do(ActionKind.StoreCar), "maison");
+            if (IsNearMine) Cell(0, "Ranger", true, Ui.Card, () => client.Do(ActionKind.StoreCar), "maison");
             else Cell(0, isFar ? $"À {client.World.City.Find(Garage.LineCommuneId).Name}" : "Faire venir", !isFar && client.IsInStreet && !isJailed, Ui.Accent, () => client.Do(ActionKind.TakeCar), Garage.Car.IsMoto ? "moto" : "voiture");
             // Le vrai plein se fait à la pompe, au volant ; ici, un bidon pour y arriver.
             int can = Garage.CanCost;
@@ -406,6 +424,38 @@ namespace SimsBabi.Game
             Cell(4, Garage.IsLent ? "Prêtée aux amis" : "Prêter aux amis", true, Garage.IsLent ? Ui.Accent : Ui.Card, () => client.Do(ActionKind.LendCar, "", Garage.IsLent ? 0 : 1), "groupe");
             if (hasLoan) Cell(5, "Crédit auto", true, Garage.LoanMissed > 0 ? Ui.Red : Ui.Card, () => Open(Page.Loan), "argent");
             else Cell(5, "Vendre", true, Ui.Card, () => Open(Page.Sell), "vendre");
+        }
+
+        /// <summary>Toutes ses voitures : il en prend une autre, ou en cherche une de plus.</summary>
+        void DrawCars()
+        {
+            bool isFull = Garage.Count >= Garage.MaxCars;
+            Frame($"Mes voitures, {Garage.Count} sur {Garage.MaxCars}", (Garage.Count + 1f) * Row);
+            List<SaveData.CarState> cars = Garage.All();
+            for (int i = 0; i < cars.Count; i++)
+            {
+                SaveData.CarState car = cars[i];
+                CarModel model = CarModel.Find(car.car);
+                int index = i - 1;
+                string problem = i == 0 ? null : Garage.WhyCannotUse(index) != null ? "Vide d'abord ton coffre" : null;
+                Image row = Ui.Box(panel, new Rect(Pad, Header + i * Row, Width - 2f * Pad, Ui.Touch), i == 0 ? Ui.Accent : Ui.Card);
+                Ui.Icon(row.transform, new Rect(20f, 26f, 40f, 40f), model.IsMoto ? "moto" : "voiture");
+                Ui.Label(row.transform, new Rect(78f, 6f, 330f, 44f), model.Name, Ui.Small);
+                string state = car.rentedUntil > 0.0 ? "Louée" : car.loanLeft > 0 ? $"Crédit, encore {car.loanMonths} mois" : "À toi";
+                Ui.Label(row.transform, new Rect(78f, 46f, 400f, 38f), problem ?? $"{state}, {car.fuel:0} litres{(car.wear >= Garage.MaxWear ? ", en panne" : car.wear >= Garage.WornOut ? ", à réparer" : "")}", Ui.Small,
+                    i == 0 ? Color.white : problem != null ? Ui.Warning : Ui.Muted);
+                Ui.Label(row.transform, new Rect(Width - 2f * Pad - 200f, 0f, 180f, Ui.Touch), i == 0 ? "La tienne" : "Prendre", Ui.Small, i == 0 ? Color.white : Ui.GoldEdge, TextAnchor.MiddleRight);
+                if (problem != null) continue;
+                Ui.MakeClickable(row, () =>
+                {
+                    if (index >= 0) client.Do(ActionKind.UseCar, "", index);
+                    Open(Page.Garage);
+                });
+            }
+            Wide(Garage.Count * Row, isFull ? "Vends-en une pour en prendre une autre" : "Acheter ou louer", isFull ? Ui.Disabled : Ui.Card, () =>
+            {
+                if (!isFull) Open(Page.Shop);
+            }, "argent");
         }
 
         void Gauge(float y, string label, float part, string detail)

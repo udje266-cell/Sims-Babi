@@ -205,7 +205,7 @@ namespace SimsBabi.Game
         {
             SheetStars("Étoiles", one.Stars);
             SheetLine("Chambres libres", one.Free.ToString());
-            SheetStep(Plural(hotelNights, "nuit", "nuits"), "1 h réelle / nuit", hotelNights > 1 ? () => hotelNights-- : (Action)null, hotelNights < Realty.MaxNights ? () => hotelNights++ : (Action)null);
+            SheetStep(Plural(hotelNights, "nuit", "nuits"), "48 min réelles / nuit", hotelNights > 1 ? () => hotelNights-- : (Action)null, hotelNights < Realty.MaxNights ? () => hotelNights++ : (Action)null);
             int full = one.Price * hotelNights, total = DueToday(one);
             SheetLine("Prix d'une nuit", Ui.Money(one.Price));
             if (full > total) SheetLine($"Remise {Estate.Discount(hotelNights)} %", "−" + Ui.Money(full - total), Ui.Gain);
@@ -275,7 +275,7 @@ namespace SimsBabi.Game
             SheetLine("Caution", lease.Deposit > 0 ? Ui.Money(lease.Deposit) : "aucune");
             SheetLine("Fin du bail", lease.EndDay == 0 ? "pas prévue" : LeaseLeft(lease) is { Length: > 0 } left ? left : "maintenant", lease.EndDay > 0 ? AmberText : (Color?)null);
             if (lease.UnpaidMonths > 0) SheetNote($"{lease.UnpaidMonths} mois impayé{(lease.UnpaidMonths > 1 ? "s" : "")}. Paie vite, ou le bail s'arrête.", Ui.Warning);
-            SheetNote($"Prochain loyer dans {GameClock.RealTime(client.World.Clock.DaysToMonthEnd)}, puis tous les 4 jours réels. Il part tout seul.");
+            SheetNote($"Prochain loyer dans {GameClock.RealTime(client.World.Clock.DaysToMonthEnd)}, puis tous les {GameClock.MonthLength}. Il part tout seul.");
             if (lease.EndDay > 0) SheetNote("Pense à chercher un autre logement.", AmberText);
             else SheetButton("Donner mon congé", Ui.Card, () => Go(ShowLeaveConfirm));
             EndSheet();

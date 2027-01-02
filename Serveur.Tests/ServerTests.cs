@@ -483,7 +483,7 @@ namespace SimsBabi.Server.Tests
             Wait(60);
             Assert.That(Yopougon.Instances, Is.Empty);
 
-            now = now.AddHours(26);
+            now = now.AddSeconds(26 * GameDay);
             GameServer restarted = NewServer();
             Phone back = JoinStreet("", aya.Token, restarted);
             Assert.That(back.Player.Account.Name, Is.EqualTo("Aya"));
@@ -917,7 +917,7 @@ namespace SimsBabi.Server.Tests
 
             Equip(koffi, "atn");
             server.Disconnect(koffi.Player, koffi);
-            Wait(3600);
+            Wait(GameDay);
             Do(aya, ActionKind.SendText, $"{koffi.Id} On dit quoi ?");
             Do(aya, ActionKind.SendText, $"{koffi.Id} Tu es où ?");
             Do(aya, ActionKind.SendText, $"{koffi.Id} Un de trop");
@@ -936,7 +936,7 @@ namespace SimsBabi.Server.Tests
             aya.World.Phone.BuySim(Operator.All[0]);
             Assert.That(aya.World.Wave.Deposit(50000));
             Befriend(aya, koffi);
-            Wait(3600);
+            Wait(GameDay);
             Do(aya, ActionKind.SendMoney, koffi.Id, 10000);
             Do(aya, ActionKind.AskMoney, koffi.Id, 10000);
             Do(aya, ActionKind.CreateCircle, "", 25000);
@@ -1593,8 +1593,8 @@ namespace SimsBabi.Server.Tests
             Do(aya, ActionKind.Extend, "", (int)HomeParts.Storey);
             Assert.That(aya.World.Extension, Is.EqualTo(HomeParts.Storey));
 
-            // Quatre jours de jeu, soit quatre heures.
-            now = now.AddHours(4.1);
+            // Quatre jours de jeu, soit un peu plus de trois heures.
+            now = now.AddSeconds(4.1 * GameDay);
             Wait(1);
             Assert.That(aya.World.Parts, Is.EqualTo(HomeParts.Storey));
             World shown = Mirror(aya);
@@ -1615,7 +1615,7 @@ namespace SimsBabi.Server.Tests
             Do(koffi, ActionKind.Visit, aya.Id);
             Assert.That(koffi.Player.HostCommune.Id, Is.EqualTo("cocody"));
 
-            // Une nuit dure une heure réelle. Aya quitte le jeu avant la fin.
+            // Une nuit dure quarante-huit minutes réelles. Aya quitte le jeu avant la fin.
             Do(aya, ActionKind.EndStay);
             Wait(1);
             Assert.That(koffi.Player.Host, Is.Null);
@@ -1624,7 +1624,7 @@ namespace SimsBabi.Server.Tests
             Do(aya, ActionKind.BookStay, "cocody", Offer(HousingType.Studio, 1));
             server.Disconnect(aya.Player, aya);
             Wait(600);
-            now = now.AddHours(2);
+            now = now.AddSeconds(2 * GameDay);
             Phone back = Join("", aya.Token);
             Assert.That(back.World.IsStaying, Is.False);
             Assert.That(back.World.Commune.Id, Is.EqualTo("yopougon"));
@@ -1668,7 +1668,7 @@ namespace SimsBabi.Server.Tests
         void GoToHour(double hour)
         {
             double current = new GameClock(SharedTime.At(now)).HourOfDay;
-            now = now.AddMinutes(((hour - current + 24) % 24) * 2.5);
+            now = now.AddMinutes(((hour - current + 24) % 24) * SharedTime.RealMinutesPerDay / 24.0);
             server.Tick();
         }
 
@@ -2280,6 +2280,60 @@ namespace SimsBabi.Server.Tests
             Assert.That(aya.World.Garage.Car, Is.Null);
             Do(aya, ActionKind.TakeCar);
             Assert.That(aya.Player.OwnCar, Is.Null, "plus rien à sortir");
+        }
+
+        /// <summary>Demandé le 2 janvier 2027 : sans garage, la dernière voiture conduite attend devant la maison, et les voisins la voient.</summary>
+        [Test]
+        public void LastCar_WaitsInFrontOfTheHouse_EvenWhenHeIsHome()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
+            GetCar(aya);
+            Do(aya, ActionKind.GoHome);
+            Car parked = aya.Player.OwnCar;
+            Assert.That(parked, Is.Not.Null, "elle reste dehors");
+            Assert.That(parked.IsAtHome);
+            Assert.That(koffi.All(ServerMessage.CarHere).Last().Text(), Is.EqualTo(aya.Id), "le voisin la voit");
+
+            // Une deuxième voiture : elle la prend en sortant, et la première laisse la place.
+            aya.World.EarnSale(6000000, "Test");
+            Do(aya, ActionKind.BuyCar, "desire", CarLoan.Encode(2, true, 0, 0));
+            Assert.That(aya.World.Garage.Count, Is.EqualTo(2), LastNotice(aya));
+            Assert.That(aya.World.Garage.Car.Id, Is.EqualTo("desire"));
+            Do(aya, ActionKind.UseCar, "", 0);
+            Assert.That(aya.Player.Instance, Is.Not.Null, "elle est sortie");
+            Assert.That(aya.Player.OwnCar.Model.Id, Is.EqualTo("expresso"));
+            Wait(2);
+            Assert.That(aya.All(ServerMessage.Life).Last().Life().garage.others.Single().car, Is.EqualTo("desire"), "son téléphone le sait");
+            Assert.That(aya.Player.Instance.Cars.Count(car => car.Owner == aya.Player), Is.EqualTo(1), "une seule dans la rue");
+        }
+
+        [Test]
+        public void LastCar_IsReallyInFrontOfTheDoor()
+        {
+            int all = 0, far = 0;
+            CarModel model = CarModel.Find("karite");
+            foreach (Commune commune in Abidjan.City.Communes)
+            {
+                StreetMap street = StreetMap.Of(commune.Id);
+                foreach (Plot plot in Plots.Of(street))
+                {
+                    all++;
+                    if (StreetMap.Distance(Roads.Of(commune.Id).ParkNear(plot.Door, model).Place, plot.Door) > GameServer.RoadsideMeters && GameServer.BesideDoor(street, plot, model) == null) far++;
+                }
+            }
+            TestContext.Out.WriteLine($"{far} maisons sur {all} sans place devant");
+            Assert.That(far, Is.LessThan(all / 10), $"{far} sur {all}");
+        }
+
+        [Test]
+        public void Chat_KeepsEmojis_ButNoHiddenLetters()
+        {
+            ChatFilter filter = ChatFilter.FromFile(Path.Combine(AppContext.BaseDirectory, "mots_interdits.txt"));
+            foreach (string text in new[] { "On dit quoi 😂😂", "🇨🇮 Babi ❤️‍🔥", "👍🏾", "🤷🏾‍♂️ je sais pas" }) Assert.That(filter.Clean(text), Is.EqualTo(text));
+            Assert.That(filter.Clean("a\u200db\u200bc"), Is.EqualTo("abc"));
+            Phone aya = JoinStreet("Aya");
+            Do(aya, ActionKind.Say, "Bonsoir 👋🏾🇨🇮");
+            Assert.That(aya.Chats.Last(), Is.EqualTo("Bonsoir 👋🏾🇨🇮"));
         }
 
         /// <summary>Un téléphone et une puce : les grosses sommes sont payées sur La Vague.</summary>

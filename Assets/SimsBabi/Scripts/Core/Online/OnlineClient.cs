@@ -831,7 +831,9 @@ namespace SimsBabi.Core.Online
                     World.ShowLife(packet.Life());
                     break;
                 case ServerMessage.Home:
-                    (HostHome ?? World).ShowHome(packet.Home());
+                    SaveData shownHome = packet.Home();
+                    if (HostHome != null) HostHome.Garage.ShowTo(shownHome.garage.others);
+                    (HostHome ?? World).ShowHome(shownHome);
                     break;
                 case ServerMessage.Sims:
                     bool outside = packet.Byte() == 1;
@@ -1003,6 +1005,8 @@ namespace SimsBabi.Core.Online
                 case ServerMessage.CompanyOffers:
                     var offers = new List<CompanyOffer>();
                     for (int left = packet.Byte(); left > 0; left--) offers.Add(CompanyOffer.Read(packet));
+                    foreach (CompanyOffer offer in offers)
+                        if (!packet.IsAtEnd) offer.Quota = packet.Byte();
                     CompanyOffers = offers;
                     CompanyVersion++;
                     break;

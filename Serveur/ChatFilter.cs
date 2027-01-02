@@ -34,7 +34,8 @@ namespace SimsBabi.Server
         {
             var visible = new StringBuilder();
             foreach (char c in text)
-                if (!char.IsControl(c) && char.GetUnicodeCategory(c) != UnicodeCategory.Format) visible.Append(c);
+                // Le liant reste entre deux émojis : sans lui, un cœur en feu devient un cœur puis un feu. Ailleurs, il servirait à couper un mot interdit.
+                if (!char.IsControl(c) && (char.GetUnicodeCategory(c) != UnicodeCategory.Format || c == '\u200d' && visible.Length > 0 && (visible[^1] >= '\u2600' || char.IsSurrogate(visible[^1])))) visible.Append(c);
             string result = Links.Replace(visible.ToString().Trim(), "[lien retiré]");
             result = Phones.Replace(result, "[numéro retiré]");
             return Words.Replace(result, match => IsForbidden(match.Value) ? Mask : match.Value);

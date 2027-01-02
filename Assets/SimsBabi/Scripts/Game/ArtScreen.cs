@@ -212,10 +212,10 @@ namespace SimsBabi.Game
             return y + tall;
         }
 
-        /// <summary>« 1 h », « 25 min » : une journée de jeu dure une heure réelle.</summary>
+        /// <summary>« 1 h », « 25 min », en temps réel.</summary>
         string Left(double at)
         {
-            double minutes = Math.Max(1.0, (at - world.Clock.TotalMinutes) / GameClock.MinutesPerDay * 60.0);
+            double minutes = Math.Max(1.0, (at - world.Clock.TotalMinutes) / SharedTime.GameMinutesPerMinute);
             return minutes >= 90.0 ? $"{Math.Round(minutes / 60.0)} h" : $"{Math.Ceiling(minutes)} min";
         }
 

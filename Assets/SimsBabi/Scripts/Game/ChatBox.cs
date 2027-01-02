@@ -47,6 +47,7 @@ namespace SimsBabi.Game
             Text hint = Ui.Label(field.transform, new Rect(24f, 0f, wide - 40f, Ui.Touch), invitation, Ui.Body, Ui.Muted);
             input.placeholder = hint;
             input.characterLimit = Protocol.MaxChatLength;
+            EmojiPicker.AddTo(input);
             // Au clavier, Entrée envoie.
             if (Desk.IsOn) input.onSubmit.AddListener(_ => Send());
             if (onPlay != null)
@@ -84,7 +85,7 @@ namespace SimsBabi.Game
         public void Add(string author, string text)
         {
             string line = $"{author} : {text}";
-            Push(line.Length > MaxLine ? line.Substring(0, MaxLine - 1) + "…" : line, false);
+            Push(line.Length > MaxLine ? line.Substring(0, char.IsHighSurrogate(line[MaxLine - 2]) ? MaxLine - 2 : MaxLine - 1) + "…" : line, false);
             Refresh();
         }
 
@@ -95,7 +96,7 @@ namespace SimsBabi.Game
             while (left.Length > MaxLine)
             {
                 int cut = left.LastIndexOf(' ', MaxLine);
-                if (cut <= 0) cut = MaxLine;
+                if (cut <= 0) cut = char.IsHighSurrogate(left[MaxLine - 1]) ? MaxLine - 1 : MaxLine;
                 Push(left.Substring(0, cut), true);
                 left = left.Substring(cut).TrimStart();
             }

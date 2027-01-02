@@ -256,7 +256,7 @@ namespace SimsBabi.Game
                         ShowGuide(detail, width, job, picture, $"{(commune == "Plateau" ? "Au" : "À")} {commune}. {level}" + (job.PaidDaily ? " Payé chaque soir." : ""), pay, fare, isMine);
                         if (isMine)
                         {
-                            Ui.Badge(detail, new Rect(28f, ContentHeight - 124f, width - 56f, 100f), job.Grades != null ? $"Ton grade : {job.Grades[world.JobLevel - 1]}" : $"Ton poste, échelon {world.JobLevel} sur {Job.MaxLevel}", Ui.Card);
+                            Ui.Badge(detail, new Rect(28f, ContentHeight - 124f, width - 56f, 100f), Promotion.IsEarned(job) && world.JobLevel < Job.MaxLevel ? $"{Promotion.TitleOf(job, world.JobLevel)} : {world.Merits} sur {Promotion.MissionsFor(world.JobLevel)} missions avant la promotion" : $"{Promotion.TitleOf(job, world.JobLevel)}, échelon {world.JobLevel} sur {Job.MaxLevel}", Ui.Card);
                             return;
                         }
                         AddAction(detail, width, job.ExamFee > 0 ? "Concours" : "Accepter", job.ExamFee > 0 ? Ui.Money(job.ExamFee) : "", problem, () =>
@@ -479,7 +479,8 @@ namespace SimsBabi.Game
             if (world.Household.Contribution > 0) Line("Part de ta maisonnée", "- " + Ui.Money(world.Household.Contribution), Ui.Gain);
             // Payé à part, sur La Vague : hors du total.
             if (client.FlatmateId.Length > 0) Line(client.IsFlatHost ? "Loyer partagé, reçu à part" : "Loyer partagé, payé à part", Ui.Money(client.FlatShare), client.IsFlatHost ? Ui.Gain : (Color?)null);
-            if (world.Garage.LoanPayment > 0) Line($"Crédit auto, encore {world.Garage.LoanMonths} mois", Ui.Money(world.Garage.LoanPayment));
+            foreach (SaveData.CarState car in world.Garage.All())
+                if (car.loanPayment > 0) Line($"Crédit auto, encore {car.loanMonths} mois", Ui.Money(car.loanPayment));
             if (world.Tontine.IsActive) Line($"Tontine, tour {world.Tontine.RoundsDone + 1} sur {Tontine.Members}", Ui.Money(Tontine.Contribution));
             Hospital hospital = world.Hospital;
             if (hospital.Debt > 0) Line("Hôpital, ce mois-ci", Ui.Money(hospital.Instalment));
@@ -504,8 +505,8 @@ namespace SimsBabi.Game
                     canPay ? () => { client.Do(ActionKind.PayHospital); Close(); } : (Action)null, Ui.Body);
             }
             else Ui.Label(bills, new Rect(28f, height - 172f, width - 56f, 160f),
-                world.IsOwner ? "Un mois dure 4 jours réels. Après deux mois impayés, le courant est coupé."
-                    : "Un mois dure 4 jours réels. Après deux mois impayés, le propriétaire reprend le logement.", Ui.Small, Ui.Muted, TextAnchor.LowerLeft);
+                world.IsOwner ? $"Un mois dure {GameClock.MonthLength}. Après deux mois impayés, le courant est coupé."
+                    : $"Un mois dure {GameClock.MonthLength}. Après deux mois impayés, le propriétaire reprend le logement.", Ui.Small, Ui.Muted, TextAnchor.LowerLeft);
 
             Transform home = Ui.Box(panel, new Rect(Pad + width + 16f, ContentTop, width, height), Ui.Card).transform;
             Ui.Label(home, new Rect(28f, 14f, width - 56f, 54f), Mansions.Label(world.Housing, world.Parts), 32);

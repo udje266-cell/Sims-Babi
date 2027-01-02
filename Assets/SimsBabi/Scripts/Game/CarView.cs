@@ -155,6 +155,30 @@ namespace SimsBabi.Game
             }
         }
 
+        /// <summary>Repeint la carrosserie d'une voiture à l'arrêt, hors de la rue. Les matières créées s'ajoutent à « paints », à détruire avec elle.</summary>
+        public static void PaintBody(GameObject model, Color color, List<Material> paints)
+        {
+            var copies = new Dictionary<Material, Material>();
+            foreach (Renderer part in model.GetComponentsInChildren<Renderer>())
+            {
+                Material[] skins = part.sharedMaterials;
+                for (int i = 0; i < skins.Length; i++)
+                {
+                    if (skins[i] == null) continue;
+                    bool isLettering = skins[i].name.StartsWith("Lettrage");
+                    if (!isLettering && skins[i].name != Shapes.OutlineName && !skins[i].name.StartsWith("Peinture")) continue;
+                    if (!copies.TryGetValue(skins[i], out Material copy))
+                    {
+                        copies.Add(skins[i], copy = new Material(skins[i]));
+                        Tint(copy, isLettering ? Shapes.LetteringOn(color) : color);
+                        paints.Add(copy);
+                    }
+                    skins[i] = copy;
+                }
+                part.sharedMaterials = skins;
+            }
+        }
+
         /// <summary>Une copie propre à cette voiture : les autres gardent leur couleur.</summary>
         Material Copy(Material source, Color color)
         {

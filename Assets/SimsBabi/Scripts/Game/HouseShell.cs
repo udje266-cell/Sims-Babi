@@ -40,6 +40,9 @@ namespace SimsBabi.Game
         /// <summary>Couleur des montants de fenêtre.</summary>
         public Color Joinery = Frame;
 
+        /// <summary>Dans une rue : les vitres s'allument la nuit.</summary>
+        public bool IsLitAtNight;
+
         /// <summary>Portes fermées, pour la rue ; chez soi elles restent entrouvertes.</summary>
         public bool IsClosed;
 
@@ -163,7 +166,7 @@ namespace SimsBabi.Game
 
         void AddWindow(Panel panel, byte style, float half, float sill, float top)
         {
-            Material frame = shapes.GetMaterial(Joinery), glass = shapes.GetMaterial(Pane), bars = shapes.GetMaterial(Bars);
+            Material frame = shapes.GetMaterial(Joinery), glass = IsLitAtNight ? shapes.GetPane(Pane) : shapes.GetMaterial(Pane), bars = shapes.GetMaterial(Bars);
             Vector3 middle = Vector3.up * ((sill + top) / 2f);
             float width = half * 2f, height = top - sill;
             Bar(glass, panel, middle, width, height, 0.03f);
@@ -192,7 +195,7 @@ namespace SimsBabi.Game
             Vector3 right = leaf * (half - 0.05f), center = hinge + right + up + Vector3.up * 0.01f;
             Vector3 normal = Vector3.Cross(right, up).normalized;
             Slab(frame, center, right, up, normal * 0.025f);
-            if (style == 2) Slab(shapes.GetMaterial(Pane), center, right * 0.78f, up * 0.88f, normal * 0.03f);
+            if (style == 2) Slab(IsLitAtNight ? shapes.GetPane(Pane) : shapes.GetMaterial(Pane), center, right * 0.78f, up * 0.88f, normal * 0.03f);
             else
                 foreach (float y in new[] { -0.46f, 0.46f }) Slab(shapes.GetMaterial(style == 0 ? new Color(0.62f, 0.41f, 0.26f) : new Color(0.36f, 0.46f, 0.48f)), center + up * y, right * 0.7f, up * 0.36f, normal * 0.032f);
             Slab(shapes.GetMaterial(new Color(0.85f, 0.72f, 0.4f)), center + right * 0.82f, leaf * 0.03f, Vector3.up * 0.06f, normal * 0.055f);
