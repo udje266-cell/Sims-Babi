@@ -13,7 +13,8 @@ namespace SimsBabi.Game
     public static class PremiumLight
     {
         /// <summary>Du plus beau au plus léger ; après le dernier, le réglage du reste de la ville.</summary>
-        static readonly string[] Levels = { "Plateau", "Plateau léger" };
+        static readonly string[] PhoneLevels = { "Plateau", "Plateau léger" }, DeskLevels = { "Plateau ordinateur", "Plateau", "Plateau léger" };
+        static string[] Levels => Desk.IsOn ? DeskLevels : PhoneLevels;
         /// <summary>En dessous, le téléphone garde les ombres simples : ciel et soleil changent quand même.</summary>
         const int MinMemoryMegabytes = 3500;
         const float Sunrise = 5.5f, Sunset = 18.9f, HighestSun = 64f, LowestSun = 9f;
@@ -109,7 +110,10 @@ namespace SimsBabi.Game
                 RenderSettings.skybox = null;
                 return;
             }
-            if (SystemInfo.systemMemorySize < MinMemoryMegabytes) step = Levels.Length;
+            // Un navigateur ne connaissait que sa propre mémoire : la page restait au réglage le plus simple. Sans réponse (iPhone), on commence un cran plus bas que l'application.
+            int memory = Desk.Megabytes;
+            if (memory == 0) step = Mathf.Max(step, 1);
+            else if (memory < MinMemoryMegabytes) step = Levels.Length;
             EnterLevel();
         }
 

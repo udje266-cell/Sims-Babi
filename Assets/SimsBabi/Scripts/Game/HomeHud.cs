@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using SimsBabi.Core;
 using SimsBabi.Core.Online;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace SimsBabi.Game
@@ -118,12 +119,12 @@ namespace SimsBabi.Game
             dock = Ui.Dock(live, 1f, -Ui.Margin, isNarrow ? 6 : 7);
             dock.gameObject.AddComponent<UnderPhone>();
             Ui.DockButton(dock, 0, "Travail", "travail", sheet.ShowJobs);
-            unread = StreetHud.AddUnread(Ui.DockButton(dock, 1, "Mobile", "telephone", onPhone));
+            unread = StreetHud.AddUnread(Ui.DockButton(dock, 1, "Mobile", "telephone", onPhone, "P"));
             Ui.DockButton(dock, 2, "Sorties", "sortie", sheet.ShowActivities);
             Ui.DockButton(dock, 3, "Meubler", "meuble", () => builder.SetActive(true));
-            Ui.DockButton(dock, 4, "Sac", "courses", () => { closet.Close(); character.Close(); dream.Close(); neighbour.Close(); household.Close(); bag.Toggle(); });
+            Ui.DockButton(dock, 4, "Sac", "courses", () => { closet.Close(); character.Close(); dream.Close(); neighbour.Close(); household.Close(); bag.Toggle(); }, "I");
             if (!isNarrow) Ui.DockButton(dock, 5, "Tenue", "garderobe", OpenCloset);
-            Ui.DockButton(dock, isNarrow ? 5 : 6, "Rue", "carte", GoOut);
+            Ui.DockButton(dock, isNarrow ? 5 : 6, "Rue", "carte", GoOut, "F");
 
             door = new DoorPanel(live, client, new Vector2(Ui.Margin, LifeCard.Height + 30f), () => ShowHousehold(null), openAccount, openSettings);
             Social = new SocialScreen(live, client, shapes, null, door.Open);
@@ -665,6 +666,27 @@ namespace SimsBabi.Game
             if (roleplay.IsOpen && company == 0) roleplay.Close();
             roleplay.Tick();
             voicePill.Tick(company > 0 && !builder.Active);
+        }
+
+        /// <summary>Le clavier, sur un ordinateur.</summary>
+        public void TickKeys()
+        {
+            if (builder.Active || !dock.gameObject.activeInHierarchy || sheet.IsOpen || PhoneScreen.IsOut) return;
+            if (Desk.Pressed(Key.I))
+            {
+                closet.Close();
+                character.Close();
+                dream.Close();
+                neighbour.Close();
+                household.Close();
+                bag.Toggle();
+            }
+            if (Desk.Pressed(Key.O))
+            {
+                CloseAll();
+                Social.Toggle();
+            }
+            if (Desk.Pressed(Key.F)) GoOut();
         }
 
         /// <summary>Il y va, ou il a les mains dedans.</summary>

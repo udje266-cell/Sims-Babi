@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using SimsBabi.Core;
 using SimsBabi.Core.Online;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace SimsBabi.Game
@@ -141,10 +142,10 @@ namespace SimsBabi.Game
             RectTransform main = Ui.Dock(root, 1f, -Ui.Margin, 2);
             main.gameObject.AddComponent<UnderPhone>();
             mainDock = main.gameObject;
-            Transform opener = Ui.DockButton(main, 0, "Menu", "etage", () => ShowMenu(!isMenuOpen));
+            Transform opener = Ui.DockButton(main, 0, "Menu", "etage", () => ShowMenu(!isMenuOpen), "Tab");
             menuIcon = opener.GetChild(0).GetComponent<Image>();
             menuBadge = Ui.Box(opener, new Rect(74f, 8f, 28f, 28f), Ui.Red, "_rond").gameObject;
-            unread = AddUnread(Ui.DockButton(main, 1, "Mobile", "telephone", onPhone));
+            unread = AddUnread(Ui.DockButton(main, 1, "Mobile", "telephone", onPhone, "P"));
 
             RectTransform dock = Ui.Dock(root, 1f, -Ui.Margin - Ui.DockWidth(2) - 12f, 3);
             dock.gameObject.AddComponent<UnderPhone>();
@@ -155,14 +156,14 @@ namespace SimsBabi.Game
                 CloseCard();
                 bag.Close();
                 Social.Toggle();
-            });
+            }, "O");
             Ui.DockButton(dock, 2, "Sac", "courses", () =>
             {
                 CloseCard();
                 Social.Close();
                 Places.CloseShop();
                 bag.Toggle();
-            });
+            }, "I");
             requestBadge = Ui.Box(button, new Rect(74f, 4f, 36f, 36f), Ui.Red, "_rond").gameObject;
             requestCount = Ui.Label(requestBadge.transform, new Rect(0f, 0f, 36f, 36f), "", 22, null, TextAnchor.MiddleCenter);
 
@@ -182,7 +183,7 @@ namespace SimsBabi.Game
                 travel.Close();
                 areas.Close();
                 driving.Gps.Open();
-            });
+            }, "G");
             Ui.DockButton(auto, 1, "Trajet", "voiture", () =>
             {
                 CloseCard();
@@ -265,6 +266,58 @@ namespace SimsBabi.Game
                 chat.Add(author, text);
                 isWriting = true;
             };
+        }
+
+        /// <summary>Le clavier, sur un ordinateur. Les mêmes actions que les boutons, aux mêmes moments.</summary>
+        public void TickKeys()
+        {
+            driving.TickKeys();
+            if (Desk.Pressed(Key.V) && voice.IsAvailable) voice.TapMic();
+            if (Desk.Pressed(Key.G) && (client.IsDriving || driving.Gps.CanWalk || driving.Gps.IsMapOpen)) driving.Gps.Toggle();
+            if (!mainDock.activeSelf || PhoneScreen.IsOut) return;
+            if (Desk.Pressed(Key.Tab)) ShowMenu(!isMenuOpen);
+            if (Desk.Pressed(Key.E)) Desk.Act();
+            if (Desk.Pressed(Key.F) && client.MyCar == null) Cars.OpenNearest();
+            if (Desk.Pressed(Key.R)) Play();
+            if (Desk.Pressed(Key.I))
+            {
+                CloseCard();
+                Social.Close();
+                Places.CloseShop();
+                bag.Toggle();
+            }
+            if (Desk.Pressed(Key.O))
+            {
+                CloseCard();
+                bag.Close();
+                Social.Toggle();
+            }
+            if (!Desk.Pressed(Key.T)) return;
+            isWriting = true;
+            chat.Root.SetActive(true);
+            chat.Focus();
+        }
+
+        /// <summary>Échap : referme ce qui est ouvert. Faux s'il n'y avait rien.</summary>
+        public bool Back()
+        {
+            bool isAny = HasPanel || isMenuOpen || isWriting || Cars.IsOpen || Kiosks.IsOpen || map.IsOpen;
+            CloseCard();
+            ShowMenu(false);
+            Social.Close();
+            bag.Close();
+            papers.Close();
+            paperCard.Close();
+            roleplay.Close();
+            together.Close();
+            Cars.Close();
+            travel.Close();
+            areas.Close();
+            Kiosks.Close();
+            map.Close();
+            if (driving.Gps.IsMapOpen) driving.Gps.Toggle();
+            isWriting = false;
+            return isAny;
         }
 
         /// <summary>Point rouge sur le téléphone quand un message attend.</summary>
@@ -546,11 +599,11 @@ namespace SimsBabi.Game
             bool isBeside = isNarrow || side + WriteWidth < Ui.Width - Ui.DockWidth(4) - Ui.DockWidth(2) - Ui.Margin - 24f;
             write.anchoredPosition = isServing && isNarrow ? new Vector2(Ui.Margin, life.Bottom) : isBeside ? new Vector2(side, life.Bottom) : new Vector2(Ui.Margin, above);
             if (!isBeside) above += Ui.Touch + 12f;
-            if (Stick.gameObject.activeSelf) above = Mathf.Max(above, Joystick.Size + 36f);
+            if (!Desk.IsOn && Stick.gameObject.activeSelf) above = Mathf.Max(above, Joystick.Size + 36f);
             if (isServing) above = Mathf.Max(above, company.Top + 12f);
             chat.MoveTo(new Vector2(Ui.Margin, above));
             chat.Tick();
-            voicePill.MoveTo(new Vector2(Ui.Margin, client.IsDriving ? 334f : above + (isChatShown ? ChatBox.Height + 12f : 0f)));
+            voicePill.MoveTo(new Vector2(Ui.Margin, client.IsDriving ? Desk.IsOn ? 128f : 334f : above + (isChatShown ? ChatBox.Height + 12f : 0f)));
             if (isBusy)
             {
                 Social.Close();

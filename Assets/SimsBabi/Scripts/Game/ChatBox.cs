@@ -47,6 +47,8 @@ namespace SimsBabi.Game
             Text hint = Ui.Label(field.transform, new Rect(24f, 0f, wide - 40f, Ui.Touch), invitation, Ui.Body, Ui.Muted);
             input.placeholder = hint;
             input.characterLimit = Protocol.MaxChatLength;
+            // Au clavier, Entrée envoie.
+            if (Desk.IsOn) input.onSubmit.AddListener(_ => Send());
             if (onPlay != null)
             {
                 Ui.Button(free, new Rect(422f, 202f, Ui.Touch, Ui.Touch), null, Ui.Card, onPlay, Ui.Body, "humeur");
@@ -61,6 +63,12 @@ namespace SimsBabi.Game
         {
             if (writing.activeSelf != client.MayWrite) writing.SetActive(client.MayWrite);
             if (choosing.activeSelf == client.MayWrite) choosing.SetActive(!client.MayWrite);
+        }
+
+        /// <summary>Prêt à écrire, sans cliquer.</summary>
+        public void Focus()
+        {
+            if (writing.activeInHierarchy) input.ActivateInputField();
         }
 
         public void MoveTo(Vector2 offset) => panel.anchoredPosition = offset;

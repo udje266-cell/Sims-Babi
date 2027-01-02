@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using SimsBabi.Core;
 using SimsBabi.Core.Online;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace SimsBabi.Game
@@ -14,7 +15,7 @@ namespace SimsBabi.Game
         const float DialWidth = 204f, DialHeight = 128f, BarWidth = 116f, SwitchWidth = 212f, SlideWidth = 132f;
 
         /// <summary>Le milieu de l'espace libre entre le volant et les pédales, compté depuis le milieu de l'écran.</summary>
-        const float Middle = (PadWidth - 2f * PedalWidth - SlideWidth - 2f * Gap) / 2f;
+        static float Middle => Desk.IsOn ? 0f : (PadWidth - 2f * PedalWidth - SlideWidth - 2f * Gap) / 2f;
         const float SignMeters = 32f, MovedMeters = 2f;
         static readonly Color Green = new Color(0.14f, 0.65f, 0.35f);
         const string HelpKey = "aide_conduite";
@@ -24,6 +25,10 @@ namespace SimsBabi.Game
         readonly Image menuIcon;
         bool isMenuOpen;
         readonly SteeringPad wheel;
+
+        /// <summary>Au clavier, le volant tourne vite mais pas d'un coup : de quoi corriger d'une petite touche.</summary>
+        const float KeyTurn = 4.5f, KeyBack = 7f;
+        float keyTurn;
         readonly Hold gas, brake, slide;
         readonly Text speed, signText, help, autoText, lightText;
         readonly Image fuel, lightLamp;
@@ -83,9 +88,11 @@ namespace SimsBabi.Game
             RectTransform lever = Ui.Anchored(root, corner, new Vector2(-Ui.Margin - 2f * (PedalWidth + Gap), Bottom), new Vector2(SlideWidth, PedalHeight * 0.62f), Ui.Panel, "Frein à main");
             Ui.Label(lever, new Rect(0f, 0f, SlideWidth, PedalHeight * 0.62f), "Frein\nà main", Ui.Small, Color.white, TextAnchor.MiddleCenter);
             slide = Hold.Add(lever.GetComponent<Graphic>());
+            // Sur un ordinateur, le clavier les remplace.
+            if (Desk.IsOn) foreach (Component one in new Component[] { wheel, gas, brake, slide }) one.gameObject.SetActive(false);
 
             // Le reste se range derrière « Menu » : on n'y touche presque jamais en roulant.
-            float above = Bottom + PedalHeight + Gap;
+            float above = Desk.IsOn ? Bottom : Bottom + PedalHeight + Gap;
             RectTransform opener = Ui.Anchored(root, corner, new Vector2(-Ui.Margin, above), new Vector2(Ui.Touch, Ui.Touch), Ui.Panel, "Menu");
             menuIcon = Ui.Icon(opener, new Rect(24f, 24f, 44f, 44f), "etage");
             Ui.MakeClickable(opener.GetComponent<Graphic>(), () => ShowMenu(!isMenuOpen));
@@ -130,7 +137,7 @@ namespace SimsBabi.Game
 
             Graphic Switch(float x, string name, out Text label, Action onClick)
             {
-                RectTransform box = Ui.Anchored(more, Vector2.zero, new Vector2(Ui.Margin + x, Bottom + PadHeight + Gap), new Vector2(SwitchWidth, Ui.Touch), Ui.Panel, name);
+                RectTransform box = Ui.Anchored(more, Vector2.zero, new Vector2(Ui.Margin + x, Desk.IsOn ? Bottom : Bottom + PadHeight + Gap), new Vector2(SwitchWidth, Ui.Touch), Ui.Panel, name);
                 label = Ui.Label(box, new Rect(0f, 0f, SwitchWidth, Ui.Touch), "", Ui.Small, Color.white, TextAnchor.MiddleCenter);
                 var button = box.GetComponent<Graphic>();
                 Ui.MakeClickable(button, onClick);
@@ -216,6 +223,14 @@ namespace SimsBabi.Game
             return auto.Next(state, model, roads, client.Now, client.IsHeldUp || !canRun, client.RoomAhead(true));
         }
 
+        /// <summary>Les touches qui ne servent qu'au volant.</summary>
+        public void TickKeys()
+        {
+            if (Desk.Pressed(Key.H) && client.IsDriving) client.Do(ActionKind.Honk);
+            if (Desk.Pressed(Key.C) && client.MyCar != null) CameraRig.NextSight();
+            if (Desk.Pressed(Key.F) && client.MyCar != null) client.Do(ActionKind.LeaveCar);
+        }
+
         /// <summary>Lit les gestes, fait avancer la voiture et met le compteur à jour.</summary>
         public void Tick()
         {
@@ -244,15 +259,19 @@ namespace SimsBabi.Game
             CarState state = car.At(client.Now);
             Roads roads = Roads.Of(client.StreetCommuneId);
             // Un doigt sur le volant ou une pédale, ou l'arrivée, et le joueur reprend la main.
-            if (isAuto && (wheel.IsHeld || gas.IsHeld || brake.IsHeld || slide.IsHeld || gps.IsArrived)) SetAuto(false);
-            float turn = wheel.Value;
+            Vector2 keys = Desk.Way;
+            bool isSliding = slide.IsHeld || Desk.Held(Key.Space), isSteered = wheel.IsHeld || keys.x != 0f;
+            if (isAuto && (isSteered || keys.y != 0f || gas.IsHeld || brake.IsHeld || isSliding || gps.IsArrived)) SetAuto(false);
+            bool isBack = keys.x == 0f || keys.x * keyTurn < 0f;
+            keyTurn = Mathf.MoveTowards(keyTurn, keys.x, (isBack ? KeyBack : KeyTurn) * Time.deltaTime);
+            float turn = Desk.IsOn ? keyTurn : wheel.Value;
             CarInput input = isAuto ? Steer(state, car.Model, roads, canRun) : new CarInput
             {
-                Pedals = (sbyte)(brake.IsHeld ? -100 : gas.IsHeld ? 100 : 0),
+                Pedals = (sbyte)(brake.IsHeld || keys.y < 0f ? -100 : gas.IsHeld || keys.y > 0f ? 100 : 0),
                 // Au milieu du volant, le geste est plus fin qu'aux bouts.
                 IsByHand = true,
-                IsSliding = slide.IsHeld,
-                Wheel = isHelped && !wheel.IsHeld ? Drive.Help(state, car.Model, roads, true) : (sbyte)Mathf.RoundToInt(turn * (0.55f + 0.45f * Mathf.Abs(turn)) * 100f)
+                IsSliding = isSliding,
+                Wheel = isHelped && !isSteered && Mathf.Abs(turn) < 0.05f ? Drive.Help(state, car.Model, roads, true) : (sbyte)Mathf.RoundToInt(turn * (0.55f + 0.45f * Mathf.Abs(turn)) * 100f)
             };
             if (!isAuto) KeepDistance(ref input, state);
             pump.Tick(garage, state);

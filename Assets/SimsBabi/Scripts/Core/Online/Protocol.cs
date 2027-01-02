@@ -77,7 +77,7 @@ namespace SimsBabi.Core.Online
         /// <summary>Au-delà de cette distance, on n'entend plus quelqu'un parler dans la rue.</summary>
         public const float HearingMeters = 15f;
 
-        /// <summary>La voix porte moins loin que le texte : on se parle face à face.</summary>
+        /// <summary>La voix porte moins loin que le texte : on se parle face à face. Elle baisse jusque-là, puis se tait.</summary>
         public const int VoiceMeters = 5;
 
         /// <summary>Longueur du mot que le téléphone envoie quand la voix échoue.</summary>

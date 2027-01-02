@@ -4,6 +4,7 @@ using SimsBabi.Core;
 using SimsBabi.Core.Online;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.Rendering;
 
@@ -19,7 +20,7 @@ namespace SimsBabi.Game
 
         /// <summary>Temps minimum entre deux changements de ville : si deux serveurs se renvoyaient le joueur, le téléphone ne s'emballerait pas.</summary>
         const float MoveSeconds = 10f;
-        const float TableHeight = 0.7f, HeadHeight = 1.6f;
+        const float TableHeight = 0.7f;
 
         [SerializeField] Material baseMaterial;
         [SerializeField] Camera gameCamera;
@@ -88,6 +89,9 @@ namespace SimsBabi.Game
             Application.targetFrameRate = 60;
 #endif
             Application.runInBackground = true;
+            // Un ordinateur peut tout montrer ; PremiumLight allège de lui-même s'il peine.
+            int best = Array.IndexOf(QualitySettings.names, "PC");
+            if (Desk.IsOn && best >= 0) QualitySettings.SetQualityLevel(best, true);
             Screen.orientation = ScreenOrientation.AutoRotation;
             Screen.autorotateToPortrait = Screen.autorotateToPortraitUpsideDown = false;
             Screen.autorotateToLandscapeLeft = Screen.autorotateToLandscapeRight = true;
@@ -806,11 +810,38 @@ namespace SimsBabi.Game
                 streetHud.Social.Close();
             }
             TickVoice();
+            TickKeys();
             if (tour != null) tour.Tick(gestures);
             else if (isInStreet) TickStreet(clock);
             else if (visit != null) TickVisit(clock);
             else TickHome(clock);
             floors.Tick(tour != null ? tour : isInStreet || map != null ? null : visit != null ? visit : home);
+        }
+
+        const string KeysShownKey = "touches_vues";
+
+        /// <summary>Le clavier, sur un ordinateur : d'abord ce qui marche partout.</summary>
+        void TickKeys()
+        {
+            if (!Desk.IsOn) return;
+            Desk.Tick();
+            if (PlayerPrefs.GetInt(KeysShownKey, 0) == 0 && client.IsInStreet && isInStreet)
+            {
+                PlayerPrefs.SetInt(KeysShownKey, 1);
+                KeysPanel.Open(messages);
+            }
+            if (Desk.Pressed(Key.F1)) KeysPanel.Toggle(messages);
+            if (Desk.Pressed(Key.Escape))
+            {
+                if (KeysPanel.IsOpen) KeysPanel.Close();
+                else if (phone.IsOpen || PhoneScreen.IsOut) phone.Close();
+                else if (!SettingsPanel.TryClose() && !(isInStreet && streetHud.Back())) SettingsButton.Open?.Invoke();
+            }
+            if (KeysPanel.IsOpen || tour != null || map != null) return;
+            bool isAtHome = !isInStreet && visit == null;
+            if (Desk.Pressed(Key.P) && (isAtHome ? !home.Build.Active : !client.IsDriving && !client.IsDeskOpen)) phone.Toggle();
+            if (isInStreet) streetHud.TickKeys();
+            else if (isAtHome) homeHud.TickKeys();
         }
 
         /// <summary>Le joueur s'est changé : sa photo et son personnage à la maison suivent.</summary>
@@ -837,9 +868,7 @@ namespace SimsBabi.Game
         /// <summary>On entend depuis la tête de son personnage, tourné comme la caméra.</summary>
         void TickVoice()
         {
-            Vector3 place = visit != null ? visit.MyPlace : home.MyPlace;
-            if (isInStreet) place = avatars.TryGetValue(client.PlayerId, out AvatarView me) ? me.transform.position : cameraRig.Target;
-            voice.Tick(place + Vector3.up * HeadHeight, cameraRig.Forward);
+            voice.Tick();
             foreach (KeyValuePair<string, AvatarView> avatar in avatars) avatar.Value.ShowVoice(voice.IsTalking(avatar.Key));
         }
 

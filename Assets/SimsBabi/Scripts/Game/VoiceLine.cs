@@ -10,7 +10,7 @@ using UnityEngine.Android;
 
 namespace SimsBabi.Game
 {
-    public enum VoiceState { Off, Connecting, On, Failed, NoMicrophone }
+    public enum VoiceState { Off, Connecting, On, Failed, NoMicrophone, Asking }
 
     /// <summary>Les étapes pour se parler. Leur numéro s'affiche quand la voix échoue.</summary>
     public enum VoiceStep { Ready, Start, Login, Room, Microphone }
@@ -22,16 +22,19 @@ namespace SimsBabi.Game
     public sealed class VoiceLine
     {
         const string AroundKey = "voix";
-        const float CompanyMeters = 15f, CompanySeconds = 20f, IdleSeconds = 60f, RetrySeconds = 15f, PlaceSeconds = 0.3f;
+        const float CompanyMeters = 7.5f, CompanySeconds = 20f, IdleSeconds = 60f, RetrySeconds = 15f, PlaceSeconds = 0.3f, CheckSeconds = 8f, AnswerSeconds = 30f;
+
+        /// <summary>Tout près, la voix a toute sa force ; un peu après la portée, elle se tait.</summary>
+        const float FullMeters = 1.2f, SilentMeters = Protocol.VoiceMeters + 1f;
 
         readonly OnlineClient client;
         readonly VivoxVoice service;
         readonly Action<string> say;
         readonly HashSet<string> silenced = new HashSet<string>();
         readonly List<string> people = new List<string>();
-        string wanted = "";
-        bool isBusy, isMicOpen, isConnected;
-        float retryAt, nextPlace, companyUntil, idleSince;
+        string wanted = "", place = "";
+        bool isBusy, isMicOpen, isConnected, wasHeard;
+        float retryAt, nextPlace, companyUntil, idleSince, checkAt;
         string reported = "";
 
         public VoiceState State { get; private set; }
@@ -43,6 +46,12 @@ namespace SimsBabi.Game
         /// <summary>Le joueur a accepté d'entendre les gens autour de lui.</summary>
         public bool HearsAround { get; private set; } = PlayerPrefs.GetInt(AroundKey, 0) == 1;
         public bool IsMicOpen => isMicOpen && State == VoiceState.On;
+
+        /// <summary>Le micro entend le joueur : de quoi savoir d'où vient un silence.</summary>
+        public bool IsHeard => IsMicOpen && service.IsHeard;
+
+        /// <summary>Combien de personnes peuvent l'entendre.</summary>
+        public int Listeners { get; private set; }
 
         /// <summary>Quelqu'un qui parle en ce moment, ou vide.</summary>
         public string Speaker { get; private set; } = "";
@@ -58,32 +67,42 @@ namespace SimsBabi.Game
             service = new VivoxVoice(client);
         }
 
-        /// <param name="head">Où se trouve la tête du joueur.</param>
-        /// <param name="forward">Vers où l'on regarde.</param>
-        public void Tick(Vector3 head, Vector3 forward)
+        public void Tick()
         {
             float now = Time.unscaledTime;
             string room = Choose(now);
             if (room != wanted)
             {
+                // Au téléphone, on parle tout de suite. Dans la rue, il faut le vouloir : un nouveau lieu, la fin d'un appel ou plus personne, et le micro se coupe. Un cercle qui s'agrandit, non.
+                string here = IsCall ? "appel" : client.IsInStreet ? client.InstanceName + client.StreetBlock : "maison" + client.HostId;
+                if (here != place || room.Length == 0) isMicOpen = IsCall;
+                place = here;
                 wanted = room;
                 retryAt = 0f;
-                // Au téléphone, on parle tout de suite. Dans la rue, il faut le vouloir.
-                isMicOpen = IsCall;
             }
             if (service.Room.Length > 0) idleSince = now;
             if (!isBusy && now >= retryAt && (service.Room != wanted || isConnected && wanted.Length == 0 && now - idleSince > IdleSeconds)) _ = Change();
             if (State != VoiceState.On || now < nextPlace) return;
             nextPlace = now + PlaceSeconds;
-            service.Place(head, forward);
             people.Clear();
             people.AddRange(service.People);
             Speaker = "";
+            Listeners = 0;
             foreach (string id in people)
             {
-                service.SetSilent(id, IsSilenced(id));
+                float meters = MetersTo(id);
+                bool isSilent = IsSilenced(id) || meters > SilentMeters;
+                service.SetSilent(id, isSilent);
+                if (isSilent) continue;
+                Listeners++;
+                service.SetVolume(id, 1f - Mathf.InverseLerp(FullMeters, SilentMeters, meters));
                 if (service.IsTalking(id)) Speaker = id;
             }
+            wasHeard |= IsHeard;
+            if (checkAt == 0f || now < checkAt) return;
+            // Connecté ne suffit pas : le journal dit aussi s'il y a quelqu'un, et si le micro entend.
+            checkAt = 0f;
+            Report(VoiceStep.Ready, $"{Kind}, {people.Count} autre(s), micro {(!isMicOpen ? "coupé" : wasHeard ? "entendu" : "muet")}");
         }
 
         /// <summary>Le salon où l'on devrait être. Seul dans la rue, on ne se connecte à rien.</summary>
@@ -99,16 +118,28 @@ namespace SimsBabi.Game
         bool HasCompany()
         {
             if (!client.IsInStreet) return true;
-            RemotePlayer me = client.Me;
-            if (me == null) return false;
-            me.Walk.At(client.Now, out MapPoint here, out _);
             foreach (RemotePlayer other in client.Players.Values)
-            {
-                if (other == me || other.IsNpc) continue;
-                other.Walk.At(client.Now, out MapPoint place, out _);
-                if (StreetMap.Distance(here, place) < CompanyMeters) return true;
-            }
+                if (other != client.Me && !other.IsNpc && MetersTo(other.Id) < CompanyMeters) return true;
             return false;
+        }
+
+        string Kind => IsCall ? "appel" : client.IsInStreet ? "de près" : "maison";
+
+        /// <summary>À quelle distance est cette personne. Au téléphone, dans une maison et dans la même voiture, tout près.</summary>
+        float MetersTo(string id)
+        {
+            if (IsCall || !client.IsInStreet) return 0f;
+            RemotePlayer me = client.Me;
+            if (me == null || !client.Players.TryGetValue(id, out RemotePlayer other)) return float.MaxValue;
+            if (me.IsInCar && me.CarId == other.CarId) return 0f;
+            return StreetMap.Distance(PlaceOf(me), PlaceOf(other));
+        }
+
+        MapPoint PlaceOf(RemotePlayer player)
+        {
+            if (player.IsInCar && client.Cars.TryGetValue(player.CarId, out RemoteCar car)) return car.At(client.Now).Place;
+            player.Walk.At(client.Now, out MapPoint at, out _);
+            return at;
         }
 
         async Task Change()
@@ -130,7 +161,7 @@ namespace SimsBabi.Game
                     await service.Stop();
                     return;
                 }
-                State = VoiceState.Connecting;
+                State = VoiceState.Asking;
                 if (!await AskMicrophone())
                 {
                     State = VoiceState.NoMicrophone;
@@ -138,17 +169,20 @@ namespace SimsBabi.Game
                     Report(VoiceStep.Microphone, "");
                     return;
                 }
+                State = VoiceState.Connecting;
                 isConnected = true;
-                await service.Enter(room, client.VoiceMeters);
+                await service.Enter(room);
                 State = VoiceState.On;
                 service.OpenMic(isMicOpen);
-                Report(VoiceStep.Ready, "");
+                wasHeard = false;
+                checkAt = Time.unscaledTime + CheckSeconds;
+                Report(VoiceStep.Ready, Kind);
             }
             catch (Exception error)
             {
                 Debug.LogWarning($"Voix : {error.Message}");
                 State = VoiceState.Failed;
-                Report(service.Step, $"{error.GetType().Name} {error.Message}");
+                Report(service.Step, $"{Kind} {error.GetType().Name} {error.Message}");
                 retryAt = Time.unscaledTime + RetrySeconds;
             }
             finally { isBusy = false; }
@@ -170,14 +204,16 @@ namespace SimsBabi.Game
             if (!IsCall && !HearsAround)
             {
                 SetAround(true);
-                say($"Tu entends les joueurs à moins de {Protocol.VoiceMeters} mètres. Touche le micro pour leur parler.");
+                // Il vient de demander à parler : si quelqu'un est là, son micro s'ouvre avec la connexion.
+                isMicOpen = HasCompany();
+                say($"On s'entend à moins de {Protocol.VoiceMeters} mètres. L'autre doit aussi toucher « Activer la voix ».");
                 _ = Prepare();
                 return;
             }
             if (State == VoiceState.NoMicrophone)
             {
                 retryAt = 0f;
-                say("Autorise le micro pour le jeu dans les réglages du téléphone.");
+                say(BrowserMic.IsUsed ? "Autorise le micro pour cette page, dans la fenêtre du navigateur ou ses réglages." : "Autorise le micro pour le jeu dans les réglages du téléphone.");
                 return;
             }
             isMicOpen = !isMicOpen;
@@ -244,18 +280,22 @@ namespace SimsBabi.Game
         // ---------------------------------------------------------------- Autorisation du micro
 
 #if UNITY_ANDROID && !UNITY_EDITOR
-        static Task<bool> AskMicrophone()
+        /// <summary>Android ne répond pas toujours : une fenêtre fermée d'un geste, ou un refus déjà donné. On regarde donc l'autorisation elle-même, sans attendre pour toujours.</summary>
+        static async Task<bool> AskMicrophone()
         {
-            if (Permission.HasUserAuthorizedPermission(Permission.Microphone)) return Task.FromResult(true);
-            var answer = new TaskCompletionSource<bool>();
+            if (Permission.HasUserAuthorizedPermission(Permission.Microphone)) return true;
+            bool isDenied = false;
             var callbacks = new PermissionCallbacks();
-            callbacks.PermissionGranted += _ => answer.TrySetResult(true);
-            callbacks.PermissionDenied += _ => answer.TrySetResult(false);
+            callbacks.PermissionDenied += _ => isDenied = true;
             Permission.RequestUserPermission(Permission.Microphone, callbacks);
-            return answer.Task;
+            // Le jeu est en pause tant que la fenêtre est ouverte : ce temps-là ne compte que sans elle.
+            const float step = 0.25f, longest = 6f;
+            for (float waited = 0f; !isDenied && waited < longest && !Permission.HasUserAuthorizedPermission(Permission.Microphone); waited += Application.isFocused ? step : 0f)
+                await UnityEngine.Awaitable.WaitForSecondsAsync(step);
+            return Permission.HasUserAuthorizedPermission(Permission.Microphone);
         }
 #else
-        static Task<bool> AskMicrophone() => Task.FromResult(true);
+        static Task<bool> AskMicrophone() => BrowserMic.Ask(AnswerSeconds);
 #endif
     }
 }

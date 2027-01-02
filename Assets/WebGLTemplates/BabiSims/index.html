@@ -20,6 +20,7 @@
   #plein { width: 0; height: 100%; background: #1b4fd8; }
   .voile img { width: min(300px, 40vh); }
   button { font: 600 22px system-ui, sans-serif; padding: 18px 44px; border: 0; border-radius: 22px; background: #1b4fd8; color: #fff; }
+  .discret { font-size: 18px; padding: 12px 28px; background: #e9edf2; color: #15202c; }
   [hidden] { display: none !important; }
   #debout { display: none; z-index: 2; }
   @media (orientation: portrait) and (pointer: coarse) { #debout { display: flex; } }
@@ -32,6 +33,8 @@
   <div id="barre"><div id="plein"></div></div>
   <p id="texte">Chargement…</p>
   <button id="jouer" hidden>Jouer</button>
+  <button id="installer" class="discret" hidden>Installer BabiSims</button>
+  <p id="touches" hidden>ZQSD ou les flèches pour marcher, Maj pour courir, clic droit pour regarder. F1 montre toutes les touches.</p>
 </div>
 <div class="voile" id="debout"><h1>Tourne ton téléphone</h1><p>Le jeu se joue à l'horizontale.</p></div>
 <script>
@@ -43,12 +46,86 @@
     history.replaceState(null, '', location.pathname);
   }
 </script>
+<script>
+  // Le micro. Le jeu demande l'autorisation avant de se connecter, et le coupe ici, à la source : un micro coupé n'envoie que du silence.
+  (() => {
+    const mic = window.babiMic = { state: 0, isOpen: false, tracks: new Set() }, devices = navigator.mediaDevices;
+    const keep = track => {
+      if (track.kind !== 'audio') return;
+      mic.tracks.add(track);
+      track.enabled = mic.isOpen;
+      track.addEventListener('ended', () => mic.tracks.delete(track));
+    };
+    mic.open = isOpen => { mic.isOpen = isOpen; for (const track of mic.tracks) track.enabled = isOpen; };
+    if (!devices || !devices.getUserMedia) { mic.ask = () => { mic.state = 2; }; return; }
+    const get = devices.getUserMedia.bind(devices), copy = MediaStreamTrack.prototype.clone;
+    devices.getUserMedia = async wanted => {
+      const stream = await get(wanted);
+      stream.getAudioTracks().forEach(keep);
+      return stream;
+    };
+    MediaStreamTrack.prototype.clone = function () {
+      const track = copy.call(this);
+      if (mic.tracks.has(this)) keep(track);
+      return track;
+    };
+    mic.ask = async () => {
+      mic.state = 0;
+      try {
+        const stream = await get({ audio: true });
+        stream.getTracks().forEach(track => track.stop());
+        mic.state = 1;
+      } catch (error) { mic.state = 2; }
+    };
+  })();
+
+  // Un navigateur retient le son tant que l'on n'a rien touché : on le relance à chaque geste.
+  (() => {
+    const waiting = new Set(), contexts = new Set(), play = HTMLMediaElement.prototype.play;
+    for (const name of ['AudioContext', 'webkitAudioContext']) {
+      const Original = window[name];
+      if (Original) window[name] = class extends Original { constructor(...options) { super(...options); contexts.add(this); } };
+    }
+    HTMLMediaElement.prototype.play = function () {
+      const answer = play.call(this);
+      if (answer) answer.then(() => waiting.delete(this), error => { if (error.name === 'NotAllowedError') waiting.add(this); });
+      return answer;
+    };
+    const wake = () => {
+      for (const context of contexts) if (context.state === 'closed') contexts.delete(context); else if (context.state !== 'running') context.resume().catch(() => { });
+      for (const sound of waiting) { waiting.delete(sound); sound.play().catch(() => { }); }
+    };
+    for (const gesture of ['pointerdown', 'pointerup', 'keydown']) addEventListener(gesture, wake, true);
+  })();
+
+  // Sur un ordinateur : une vraie fenêtre de jeu, et rien du navigateur ne s'ouvre à la place du jeu.
+  window.babiIsDesk = matchMedia('(pointer: fine)').matches && matchMedia('(hover: hover)').matches;
+  if (window.babiIsDesk) {
+    addEventListener('contextmenu', event => event.preventDefault());
+    addEventListener('keydown', event => {
+      if (!['F1', 'F11', 'Tab'].includes(event.key)) return;
+      event.preventDefault();
+      if (event.key !== 'F11' || event.repeat) return;
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen().catch(() => { });
+    }, true);
+  }
+  let install = null;
+  addEventListener('beforeinstallprompt', event => {
+    event.preventDefault();
+    install = event;
+    const button = document.getElementById('installer');
+    button.hidden = false;
+    button.onclick = () => { button.hidden = true; install.prompt(); };
+  });
+</script>
 <script src="Build/{{{ LOADER_FILENAME }}}"></script>
 <script>
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('service.js').catch(() => { });
 
   const by = id => document.getElementById(id);
   const isPhone = matchMedia('(pointer: coarse)').matches;
+  by('touches').hidden = !window.babiIsDesk;
   const config = {
     dataUrl: 'Build/{{{ DATA_FILENAME }}}',
     frameworkUrl: 'Build/{{{ FRAMEWORK_FILENAME }}}',
@@ -57,8 +134,8 @@
     companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
     productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
     productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
-    // Un écran de téléphone a trop de points pour son processeur graphique.
-    devicePixelRatio: Math.min(window.devicePixelRatio || 1, isPhone ? 1.5 : 2),
+    // Aussi net que dans l'application, sans demander plus à un processeur graphique de téléphone.
+    devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
   };
 
   // Plein écran à l'horizontale : le navigateur ne l'accepte qu'après un appui. L'iPhone le refuse, le jeu marche quand même.

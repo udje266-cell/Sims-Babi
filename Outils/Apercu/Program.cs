@@ -18,6 +18,8 @@ using UnityEngine.UI;
 
 UnityEngine.Resources.Folder = args[0];
 if (args.Length > 2) Screen.width = int.Parse(args[2]);
+// « pc » : comme sur un ordinateur, en 16:9.
+if (args.Length > 4 && args[4] == "pc") (Desk.IsOn, Screen.height) = (true, Screen.width * 9 / 16);
 var camera = new GameObject("Caméra").AddComponent<Camera>();
 var sun = new GameObject("Soleil").AddComponent<Light>();
 var host = new GameObject("Jeu");
@@ -68,7 +70,7 @@ IEnumerable<GameObject> Ordered(Transform t)
 // Un doigt posé puis levé : le geste passe par le même code que sur téléphone.
 void Tap(Vector2 screen)
 {
-    Vector2 p = screen * (900f / Screen.height);
+    Vector2 p = screen * (Ui.Height / Screen.height);
     GameObject top = Ordered(host.transform).LastOrDefault(go => go.GetComponent<Graphic>() is { raycastTarget: true } g && g.rectTransform.World.Contains(p));
     var touch = Touchscreen.current.touches[0];
     touch.position.Value = screen;
@@ -101,7 +103,7 @@ void TapButton(string label)
 {
     GameObject text = Ordered(host.transform).LastOrDefault(go => go.GetComponent<Text>()?.text == label) ?? throw new Exception($"Bouton introuvable : {label}");
     UnityEngine.Rect r = ((RectTransform)text.transform).World;
-    Tap(new Vector2(r.x + r.width / 2, r.y + r.height / 2) * (Screen.height / 900f));
+    Tap(new Vector2(r.x + r.width / 2, r.y + r.height / 2) * (Screen.height / Ui.Height));
 }
 
 void TapWorld(Vector3 point)
@@ -171,16 +173,16 @@ void Save(string file, bool withScene = true)
         UnityEngine.Rect? clip = (mask as RectTransform)?.World;
         ui.Add(new
         {
-            x = r.x, y = 900f - r.y - r.height, w = r.width, h = r.height, color = graphic.color.Array, sprite = image?.sprite?.name, photo,
+            x = r.x, y = Ui.Height - r.y - r.height, w = r.width, h = r.height, color = graphic.color.Array, sprite = image?.sprite?.name, photo,
             fill = image?.type == Image.Type.Filled ? image.fillAmount : 1f, corner = image?.type == Image.Type.Sliced ? 48f / image.pixelsPerUnitMultiplier : 0f, keep = image?.preserveAspect, text = text?.text, fit = text?.resizeTextForBestFit == true ? text.resizeTextMinSize : 0, font = text?.font?.name, size = text?.fontSize, align = text?.alignment.ToString(),
-            clip = clip is { } c ? new[] { c.x, 900f - c.yMax, c.width, c.height } : null,
-            points = shape?.Points.SelectMany(p => new[] { origin.x + p.x, 900f - origin.y - p.y }), tints = shape?.Colors.Select(c => c.Array), triangles = shape?.Triangles
+            clip = clip is { } c ? new[] { c.x, Ui.Height - c.yMax, c.width, c.height } : null,
+            points = shape?.Points.SelectMany(p => new[] { origin.x + p.x, Ui.Height - origin.y - p.y }), tints = shape?.Colors.Select(c => c.Array), triangles = shape?.Triangles
         });
     }
     Vector3 eye = camera.transform.position, look = camera.transform.forward, light = sun.transform.forward;
     File.WriteAllText(file, JsonSerializer.Serialize(new
     {
-        width = Screen.width, height = Screen.height, fov = camera.fieldOfView, eye = new[] { eye.x, eye.y, eye.z }, look = new[] { look.x, look.y, look.z },
+        width = Screen.width, height = Screen.height, tall = Ui.Height, fov = camera.fieldOfView, eye = new[] { eye.x, eye.y, eye.z }, look = new[] { look.x, look.y, look.z },
         light = new[] { light.x, light.y, light.z }, lightColor = sun.color.Array, lightIntensity = sun.intensity, sky = RenderSettings.fogColor.Array,
         ambientSky = RenderSettings.ambientSkyColor.Array, ambientGround = RenderSettings.ambientGroundColor.Array,
         fog = new[] { RenderSettings.fogStartDistance, RenderSettings.fogEndDistance }, objects, ui
@@ -204,7 +206,7 @@ for (string line = Console.ReadLine(); line != null; line = Console.ReadLine())
             Ordered(host.transform).Select(g => g.GetComponent<InputField>()).First(f => f != null).text = rest;
             GameObject send = Ordered(host.transform).First(g => g.GetComponent<Image>()?.sprite?.name == "suivant");
             UnityEngine.Rect r = ((RectTransform)send.transform).World;
-            Tap(new Vector2(r.x + r.width / 2, r.y + r.height / 2) * (Screen.height / 900f));
+            Tap(new Vector2(r.x + r.width / 2, r.y + r.height / 2) * (Screen.height / Ui.Height));
             break;
         case "point": Tap(new Vector2(Numbers()[0], Numbers()[1])); break;
         case "attendre": Wait(Numbers()[0]); break;
