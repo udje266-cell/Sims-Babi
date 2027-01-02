@@ -193,9 +193,9 @@ namespace SimsBabi.Game
             for (int i = 0; i < Amounts.Length; i++) Amount(i, Amounts[i], Ui.Money(Amounts[i]));
             Amount(Amounts.Length, limit, "Tout");
             Ui.Label(panel, new Rect(Pad + 8f, Header + 444f, Inside - 16f, 140f), isDeposit
-                ? $"Gratuit, et sans plafond. Garde de la place : au-delà de {Ui.Money(World.CashLimit)} en espèces, ce que tu reçois est perdu."
-                    + (world.DirtyMoney > 0 ? $"\nTu ne peux pas justifier {Ui.Money(world.DirtyMoney)} : au-delà de {Ui.Money(Wave.SmallDeposit)} par jour, {(open.IsAtm ? "la machine refuse et le signale" : "l'agent refuse et se méfie")}."
-                        : !open.IsAtm && world.Law.IsOpen ? $"\nAu-delà de {Ui.Money(Wave.SmallDeposit)} par jour, l'agent peut demander d'où vient ton argent." : "")
+                ? $"Gratuit. Au-delà de {Ui.Money(World.CashLimit)} en espèces sur toi, ce que tu reçois est perdu."
+                    + (world.DirtyMoney > 0 ? $"\n{Ui.Money(world.DirtyMoney)} sans origine : {Ui.Money(Wave.SmallDeposit)} par jour au plus, sinon {(open.IsAtm ? "la machine" : "l'agent")} refuse."
+                        : !open.IsAtm && world.Law.IsOpen ? $"\nPlus de {Ui.Money(Wave.SmallDeposit)} par jour : on peut te demander d'où ça vient." : "")
                 : $"Gratuit. Pas plus de {Ui.Money(World.CashLimit)} en espèces sur toi.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
             if (!open.IsAtm) Ui.Button(panel, new Rect(Pad, Height - Ui.Touch - 16f, Inside, Ui.Touch), "Travailler ici", Ui.Card, () => Choose(DeskTab), Ui.Body, "travail");
         }
@@ -203,8 +203,8 @@ namespace SimsBabi.Game
         /// <summary>Dans l'ordre de CashOrigin.</summary>
         static readonly (string Icon, string Label)[] Answers =
         {
-            ("travail", "De mon travail : salaire, courses, services"), ("vendre", "D'une vente ou d'un remboursement"), ("crabe", "D'un retrait sur La Vague"),
-            ("social", "D'un autre joueur, qui m'a payé"), ("alerte", "Je préfère être franc : ce n'est pas légal")
+            ("travail", "De mon travail : salaire, courses, services"), ("argent", "D'une vente ou d'un remboursement"), ("crabe", "D'un retrait sur La Vague"),
+            ("groupe", "D'un autre joueur, qui m'a payé"), ("alerte", "Je préfère être franc : ce n'est pas légal")
         };
 
         /// <summary>L'agent demande d'où vient l'argent : une réponse, pas deux. Le serveur compare avec ce que le joueur a vraiment gagné.</summary>
