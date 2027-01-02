@@ -107,6 +107,7 @@ namespace SimsBabi.Server
         void HideHouse(Player player)
         {
             if (player.Street == null) return;
+            if (player.OwnCar is { IsAtHome: true } car && car.Instance == player.Street && player.Instance != player.Street) PutAway(car, "");
             player.Street.Houses.Remove(player.Plot);
             SendAll(player.Street, EmptyPlot(player.Plot));
             player.Street = null;

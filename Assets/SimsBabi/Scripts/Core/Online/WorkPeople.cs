@@ -51,6 +51,7 @@ namespace SimsBabi.Core.Online
         static readonly Dictionary<string, string[]> Visitors = new Dictionary<string, string[]>
         {
             ["hopital"] = Role("patient", "patiente", "J'attends mes résultats. Ça va déjà mieux."),
+            ["commissariat"] = Role("plaignant", "plaignante", "On m'a pris mon téléphone au marché. Je viens porter plainte."),
             ["mairie"] = Role("usager", "usagère", "Je viens chercher un extrait de naissance. J'ai le numéro 42."),
             ["tribunal"] = Role("plaignant", "plaignante", "Mon voisin et moi, on n'est pas d'accord sur un manguier."),
             ["universite"] = Role("étudiant", "étudiante", "J'ai un examen lundi, et déjà trois excuses."),

@@ -1997,7 +1997,6 @@ namespace SimsBabi.Core.Tests
             PassExam(world);
             Assert.IsNotNull(world.Garage.WhyCannotBuy(CarModel.All[0], CarLoan.Encode(4, false, 0, 0)), "trop chère neuve");
             Assert.IsTrue(world.Garage.Buy(CarModel.All[0], Used));
-            Assert.IsFalse(world.Garage.Buy(CarModel.All[1], Used), "une seule voiture");
             world.Garage.Lend(true);
             world.Garage.Roll(4000f, 0f);
             World again = World.Load(Abidjan.City, world.Save(), 1);

@@ -189,6 +189,20 @@ namespace SimsBabi.Core
 
             /// <summary>Courses et livraisons faites, somme des étoiles et nombre de notes.</summary>
             public int rides, deliveries, stars, rated;
+
+            /// <summary>Ses autres véhicules. Celui du dessus est le dernier conduit.</summary>
+            public List<CarState> others = new List<CarState>();
+        }
+
+        /// <summary>Un véhicule qui n'est pas celui que l'on conduit en ce moment (voir GarageState).</summary>
+        [Serializable]
+        public sealed class CarState
+        {
+            public string car = "", lineCommuneId = "";
+            public int color, loanLeft, loanPayment, loanMonths, loanMissed;
+            public float fuel, wear, kilometers;
+            public bool isUsed, isLent;
+            public double rentedUntil;
         }
 
         /// <summary>À augmenter si le format change de façon incompatible.</summary>

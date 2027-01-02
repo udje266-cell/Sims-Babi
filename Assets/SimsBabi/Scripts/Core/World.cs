@@ -683,7 +683,7 @@ namespace SimsBabi.Core
         // ---------------------------------------------------------------- Fin de mois
 
         /// <summary>Total estimé des charges de fin de mois, hors dettes.</summary>
-        public int MonthlyCharges => Rent + UtilityBill - PaidEarly - Household.Contribution + Family.DueNow + Garage.LoanPayment + Hospital.Instalment + (Tontine.IsActive ? Tontine.Contribution : 0);
+        public int MonthlyCharges => Rent + UtilityBill - PaidEarly - Household.Contribution + Family.DueNow + Garage.AllPayments + Hospital.Instalment + (Tontine.IsActive ? Tontine.Contribution : 0);
 
         /// <summary>Salaire d'un mois plein ; 0 sans travail déclaré.</summary>
         public int Salary => Job == null || Job.IsIllegal ? 0 : PayFor(Job, JobLevel);

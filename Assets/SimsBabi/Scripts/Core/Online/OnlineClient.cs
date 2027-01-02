@@ -831,7 +831,9 @@ namespace SimsBabi.Core.Online
                     World.ShowLife(packet.Life());
                     break;
                 case ServerMessage.Home:
-                    (HostHome ?? World).ShowHome(packet.Home());
+                    SaveData shown = packet.Home();
+                    if (HostHome != null) HostHome.Garage.ShowTo(shown.garage.others);
+                    (HostHome ?? World).ShowHome(shown);
                     break;
                 case ServerMessage.Sims:
                     bool outside = packet.Byte() == 1;

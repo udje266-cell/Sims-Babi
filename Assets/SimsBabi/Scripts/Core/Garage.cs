@@ -207,7 +207,8 @@ namespace SimsBabi.Core
         public int Cost => Payment * Months - Borrowed;
 
         /// <summary>Salaire qu'il faut pour l'obtenir.</summary>
-        public int SalaryNeeded => (int)Math.Ceiling(Payment * 100.0 / SalaryPercent / 1000.0) * 1000;
+        public int SalaryNeeded => SalaryFor(Payment);
+        public static int SalaryFor(int payments) => (int)Math.Ceiling(payments * 100.0 / SalaryPercent / 1000.0) * 1000;
 
         /// <summary>L'achat tient dans un seul nombre : couleur, occasion, apport et durée.</summary>
         public static int Encode(int color, bool isUsed, int deposit, int duration) => color | (isUsed ? 8 : 0) | deposit << 4 | duration << 6;
@@ -220,6 +221,8 @@ namespace SimsBabi.Core
     /// <summary>Le permis et la voiture du joueur : achat, essence, usure, peinture. La conduite elle-même est dans Drive.</summary>
     public sealed class Garage
     {
+        /// <summary>Véhicules d'un même propriétaire, loué compris (demandé par le créateur le 2 janvier 2027).</summary>
+        public const int MaxCars = 5;
         public const int ExamPrice = 25000, ExamQuestions = 5, MaxMistakes = 1;
         public const int PaintPrice = 25000, ResalePercent = 70, ColorCount = 6;
         /// <summary>Prix du litre à la pompe, super puis gasoil (Abidjan, décembre 2026), puis en bidon au bord de la route.</summary>
@@ -264,7 +267,7 @@ namespace SimsBabi.Core
         public int ExamStep { get; private set; }
         public int Mistakes { get; private set; }
 
-        /// <summary>La voiture du joueur, ou null.</summary>
+        /// <summary>La voiture du joueur, la dernière qu'il a conduite, ou null s'il n'en a aucune. Essence, usure, crédit et location sont les siens.</summary>
         public CarModel Car { get; private set; }
         public int Color { get; private set; }
 
@@ -354,9 +357,11 @@ namespace SimsBabi.Core
             if (model.IsPrestige && deal != CarLoan.Encode(CarLoan.ColorOf(deal), false, 0, 0)) return "Elle se paie comptant, et neuve";
             if (model.PriceOf(CarLoan.IsUsed(deal)) == 0) return "Il ne se vend que d'occasion";
             if (!HasLicence) return "Il faut le permis";
-            if (Car != null) return IsRented ? $"Rends d'abord la {Car.Noun} louée" : $"Vends d'abord ta {Car.Noun}";
+            if (Count >= MaxCars) return WhyFull;
             CarLoan loan = CarLoan.Of(model, deal);
-            if (loan.IsLoan && world.Salary < loan.SalaryNeeded) return $"La banque demande un salaire de {Francs.Of(loan.SalaryNeeded)}";
+            // La banque compte aussi les crédits des autres voitures.
+            int needed = CarLoan.SalaryFor(loan.Payment + AllPayments);
+            if (loan.IsLoan && world.Salary < needed) return $"La banque demande un salaire de {Francs.Of(needed)}";
             int days = CarLoan.WorkDaysNeeded - world.DaysWorked;
             if (loan.IsLoan && days > 0) return $"Encore {days} jour{(days > 1 ? "s" : "")} de travail pour la banque";
             int missing = loan.Deposit - (world.Funds - world.DirtyMoney);
@@ -364,7 +369,8 @@ namespace SimsBabi.Core
             return missing <= world.DirtyMoney ? "Le vendeur refuse l'argent sans origine connue" : $"Il manque {Francs.Of(missing)}";
         }
 
-        public bool Buy(CarModel model, int deal)
+        /// <param name="isKeptAside">Sa voiture est dehors avec quelqu'un, ou louée : la nouvelle attend avec les autres.</param>
+        public bool Buy(CarModel model, int deal, bool isKeptAside = false)
         {
             string problem = WhyCannotBuy(model, deal);
             if (problem != null)
@@ -374,6 +380,7 @@ namespace SimsBabi.Core
             }
             CarLoan loan = CarLoan.Of(model, deal);
             world.PayClean(loan.Deposit, model.Name);
+            SaveData.CarState before = Car == null ? null : Current();
             Receive(model, CarLoan.ColorOf(deal));
             IsUsed = CarLoan.IsUsed(deal);
             Wear = IsUsed ? UsedWear : 0f;
@@ -381,14 +388,21 @@ namespace SimsBabi.Core
             LoanPayment = loan.Payment;
             LoanMonths = loan.Months;
             LoanMissed = 0;
-            world.Notify(loan.IsLoan ? $"La {model.Noun} est à toi ! {Francs.Of(loan.Payment)} par mois, {loan.Months} mois." : $"La {model.Noun} est à toi ! Elle t'attend dans la rue.");
+            bool isAside = StandBeside(before, isKeptAside);
+            world.Notify(loan.IsLoan ? $"La {model.Noun} est à toi ! {Francs.Of(loan.Payment)} par mois, {loan.Months} mois."
+                : $"La {model.Noun} est à toi ! {(isAside ? "Elle t'attend avec les autres." : "Elle t'attend dans la rue.")}");
             return true;
         }
 
         /// <summary>La commune d'un woro-woro : il porte sa couleur et n'en sort pas. Vide pour les autres véhicules.</summary>
         public string LineCommuneId { get; private set; } = "";
 
-        internal void AttachTo(string communeId) => LineCommuneId = communeId;
+        /// <param name="isAside">La dernière achetée attend avec les autres : c'est elle, pas la sienne.</param>
+        internal void AttachTo(string communeId, bool isAside = false)
+        {
+            if (isAside) others[0].lineCommuneId = communeId;
+            else LineCommuneId = communeId;
+        }
 
         void Receive(CarModel model, int color)
         {
@@ -398,11 +412,21 @@ namespace SimsBabi.Core
             Fuel = model.Tank / 2f;
             Kilometers = 0f;
             IsLent = false;
+            rentedUntil = 0.0;
+            LoanLeft = LoanPayment = LoanMonths = LoanMissed = 0;
         }
 
+        /// <summary>La voiture s'en va ; la suivante, s'il y en a une, prend sa place.</summary>
         void Lose()
         {
-            world.Bag.EmptyTrunk();
+            if (!isTrunkElsewhere) world.Bag.EmptyTrunk();
+            Turn++;
+            if (others.Count > 0)
+            {
+                Take(others[0]);
+                others.RemoveAt(0);
+                return;
+            }
             Car = null;
             LineCommuneId = "";
             IsLent = false;
@@ -457,6 +481,39 @@ namespace SimsBabi.Core
         /// <param name="canSeize">Faux en l'absence du joueur : la saisie attend son retour.</param>
         public void CloseMonth(bool canSeize)
         {
+            if (others.Count == 0)
+            {
+                CloseLoan(canSeize);
+                return;
+            }
+            // Chaque voiture a son crédit : on les prend une par une, la sienne d'abord.
+            var all = new List<SaveData.CarState>(others);
+            all.Insert(0, Current());
+            others.Clear();
+            bool hasLostMine = false;
+            var kept = new List<SaveData.CarState>();
+            for (int i = 0; i < all.Count; i++)
+            {
+                Take(all[i]);
+                int turn = Turn;
+                isTrunkElsewhere = i > 0;
+                CloseLoan(canSeize);
+                isTrunkElsewhere = false;
+                if (Car != null) kept.Add(Current());
+                else if (i == 0) hasLostMine = true;
+                else Turn = turn;
+            }
+            if (kept.Count == 0) return;
+            Take(kept[0]);
+            kept.RemoveAt(0);
+            others.AddRange(kept);
+            if (hasLostMine) Turn++;
+        }
+
+        bool isTrunkElsewhere;
+
+        void CloseLoan(bool canSeize)
+        {
             if (LoanLeft == 0) return;
             int due = Math.Min(LoanPayment * (LoanMissed + 1), Owed(LoanMissed + 1));
             if (world.TryPay(due, "Crédit auto"))
@@ -484,15 +541,17 @@ namespace SimsBabi.Core
         /// <summary>Renvoie null si la location est possible, sinon la raison. Garder le même véhicule un jour de plus l'est aussi.</summary>
         public string WhyCannotRent(CarModel model)
         {
-            string closed = Car == model ? null : WhyNoPrestige(model);
+            bool isLonger = IsRented && Car == model;
+            string closed = isLonger ? null : WhyNoPrestige(model);
             if (closed != null) return closed;
             if (!HasLicence) return "Il faut le permis";
-            if (Car != null && (!IsRented || Car != model)) return IsRented ? $"Rends d'abord la {Car.Noun} louée" : $"Tu as déjà ta {Car.Noun}";
+            if (!isLonger && HasRental) return "Rends d'abord celle que tu loues";
+            if (!isLonger && Count >= MaxCars) return WhyFull;
             return world.Funds < model.RentPrice ? $"Il faut {Francs.Of(model.RentPrice)}" : null;
         }
 
         /// <summary>Loue un véhicule pour une journée de jeu, ou garde celui que l'on a un jour de plus.</summary>
-        public bool Rent(CarModel model, int color = 0)
+        public bool Rent(CarModel model, int color = 0, bool isKeptAside = false)
         {
             if (model.RentPrice == 0) return false;
             string problem = WhyCannotRent(model);
@@ -502,7 +561,9 @@ namespace SimsBabi.Core
                 return false;
             }
             world.TryPay(model.RentPrice, $"Location de {model.Noun}");
-            if (!IsRented)
+            bool isNew = !(IsRented && Car == model);
+            SaveData.CarState before = isNew && Car != null ? Current() : null;
+            if (isNew)
             {
                 Receive(model, color);
                 IsUsed = !model.IsPrestige;
@@ -510,6 +571,7 @@ namespace SimsBabi.Core
                 rentedUntil = world.Clock.TotalMinutes;
             }
             rentedUntil += GameClock.MinutesPerDay;
+            if (isNew) StandBeside(before, isKeptAside);
             world.Notify($"La {model.Noun} est louée pour une journée de jeu. L'essence est à ta charge.");
             return true;
         }
@@ -519,6 +581,123 @@ namespace SimsBabi.Core
             if (!IsRented) return;
             world.Notify($"La {Car.Noun} louée est rendue.");
             Lose();
+        }
+
+        // ---------------------------------------------------------------- Plusieurs voitures
+
+        readonly List<SaveData.CarState> others = new List<SaveData.CarState>();
+
+        /// <summary>Ses autres véhicules, du plus récemment conduit au plus ancien.</summary>
+        public IReadOnlyList<SaveData.CarState> Others => others;
+        public int Count => Car == null ? 0 : 1 + others.Count;
+
+        /// <summary>Change chaque fois qu'une autre voiture devient la sienne : celle qui est dans la rue n'est alors plus la bonne.</summary>
+        public int Turn { get; private set; }
+
+        static string WhyFull => $"Tu as déjà {MaxCars} véhicules : vends-en un";
+        bool HasRental => IsRented || others.Exists(car => car.rentedUntil > 0.0);
+
+        /// <summary>Toutes les mensualités de ses crédits auto.</summary>
+        public int AllPayments
+        {
+            get
+            {
+                int sum = LoanPayment;
+                foreach (SaveData.CarState car in others) sum += car.loanPayment;
+                return sum;
+            }
+        }
+
+        /// <summary>Au moins un véhicule à soi, entièrement payé.</summary>
+        public bool OwnsOneOutright => Car != null && !IsRented && LoanLeft == 0 || others.Exists(car => car.rentedUntil == 0.0 && car.loanLeft == 0);
+
+        /// <summary>Tous ses véhicules, celui qu'il conduit d'abord.</summary>
+        public List<SaveData.CarState> All()
+        {
+            var all = new List<SaveData.CarState>(others);
+            if (Car != null) all.Insert(0, Current());
+            return all;
+        }
+
+        SaveData.CarState Current() => new SaveData.CarState
+        {
+            car = Car.Id, lineCommuneId = LineCommuneId, color = Color, fuel = Fuel, wear = Wear, kilometers = Kilometers, isUsed = IsUsed, isLent = IsLent,
+            loanLeft = LoanLeft, loanPayment = LoanPayment, loanMonths = LoanMonths, loanMissed = LoanMissed, rentedUntil = rentedUntil
+        };
+
+        void Take(SaveData.CarState car)
+        {
+            Car = CarModel.Find(car.car);
+            LineCommuneId = car.lineCommuneId ?? "";
+            Color = Clamp(Car, car.color);
+            Fuel = car.fuel;
+            Wear = car.wear;
+            Kilometers = car.kilometers;
+            IsUsed = car.isUsed;
+            IsLent = car.isLent;
+            LoanLeft = car.loanLeft;
+            LoanPayment = car.loanPayment;
+            LoanMonths = car.loanMonths;
+            LoanMissed = car.loanMissed;
+            rentedUntil = car.rentedUntil;
+        }
+
+        /// <summary>La voiture d'avant rejoint les autres, ou garde sa place si ses courses ne tiennent pas dans la nouvelle. Vrai si c'est la nouvelle qui attend.</summary>
+        bool StandBeside(SaveData.CarState before, bool isKeptAside)
+        {
+            if (before == null)
+            {
+                Turn++;
+                return false;
+            }
+            bool isAside = isKeptAside || world.Bag.TrunkUsed > Car.Trunk;
+            others.Insert(0, isAside ? Current() : before);
+            if (isAside) Take(before);
+            else Turn++;
+            return isAside;
+        }
+
+        /// <summary>Renvoie null s'il peut prendre cette autre voiture, sinon la raison.</summary>
+        /// <param name="index">Rang dans Others.</param>
+        public string WhyCannotUse(int index)
+        {
+            if (index < 0 || index >= others.Count) return "Cette voiture n'est plus là";
+            CarModel model = CarModel.Find(others[index].car);
+            return world.Bag.TrunkUsed > model.Trunk ? "Vide d'abord ton coffre : tes courses n'y tiendraient pas" : null;
+        }
+
+        /// <summary>Il prend une autre de ses voitures ; les courses du coffre le suivent.</summary>
+        public bool Use(int index)
+        {
+            string problem = WhyCannotUse(index);
+            if (problem != null)
+            {
+                world.Notify(problem + ".");
+                return false;
+            }
+            SaveData.CarState next = others[index];
+            others.RemoveAt(index);
+            others.Insert(0, Current());
+            Take(next);
+            Turn++;
+            return true;
+        }
+
+        /// <summary>Une voiture louée que l'on ne conduit pas repart toute seule à la fin de la location.</summary>
+        public void ReturnOverRentals()
+        {
+            int gone = others.RemoveAll(car => car.rentedUntil > 0.0 && world.Clock.TotalMinutes >= car.rentedUntil);
+            if (gone > 0) world.Notify("La location est finie : le véhicule est rendu.");
+        }
+
+        /// <summary>Ses voitures telles qu'un visiteur les voit (voir PacketWriter.AddHome).</summary>
+        public void ShowTo(List<SaveData.CarState> cars)
+        {
+            others.Clear();
+            Car = null;
+            if (cars.Count == 0) return;
+            Take(cars[0]);
+            others.AddRange(cars.GetRange(1, cars.Count - 1));
         }
 
         public void AddDelivery() => Deliveries++;
@@ -660,7 +839,8 @@ namespace SimsBabi.Core
         {
             hasLicence = HasLicence, hasMotor = HasMotor, examStep = ExamStep, mistakes = Mistakes, examSeed = examSeed, car = Car?.Id ?? "", color = Color, fuel = Fuel, wear = Wear,
             kilometers = Kilometers, isLent = IsLent, isUsed = IsUsed, loanLeft = LoanLeft, loanPayment = LoanPayment, loanMonths = LoanMonths, loanMissed = LoanMissed,
-            rentedUntil = rentedUntil, rides = Rides, deliveries = Deliveries, stars = stars, rated = rated, lineCommuneId = LineCommuneId
+            rentedUntil = rentedUntil, rides = Rides, deliveries = Deliveries, stars = stars, rated = rated, lineCommuneId = LineCommuneId,
+            others = new List<SaveData.CarState>(others)
         };
 
         internal void LoadFrom(SaveData data)
@@ -688,6 +868,10 @@ namespace SimsBabi.Core
             stars = saved.stars;
             rated = saved.rated;
             LineCommuneId = saved.lineCommuneId ?? "";
+            others.Clear();
+            if (Car == null || saved.others == null) return;
+            foreach (SaveData.CarState car in saved.others)
+                if (CarModel.Find(car.car) != null) others.Add(car);
         }
     }
 }
