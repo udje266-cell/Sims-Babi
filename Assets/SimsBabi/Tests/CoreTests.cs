@@ -916,6 +916,8 @@ namespace SimsBabi.Core.Tests
                 if (!world.HasHome) Assert.Fail("logement perdu : " + string.Join(" / ", told.Skip(Math.Max(0, told.Count - 90))));
                 Assert.GreaterOrEqual(world.Money, 0);
                 unpaid = Math.Max(unpaid, world.UnpaidMonths);
+                // On ne monte plus en grade tout seul : il fait une mission par jour, sur les deux possibles.
+                if (minute % GameClock.MinutesPerDay == 0 && world.Job != null) world.OnMissionDone();
                 if (minute % 60 == 0 && world.Player.State != SimState.Away)
                 {
                     Job best = null;
