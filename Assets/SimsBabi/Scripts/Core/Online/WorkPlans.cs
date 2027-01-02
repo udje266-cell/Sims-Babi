@@ -205,7 +205,8 @@ namespace SimsBabi.Core.Online
                     if ((i * 3 + row * 5) % 7 == 2) plan.Put(i % 2 == 0 ? "assis" : "assise", x, y + 0.1f, 180);
                 }
             plan.Put("comptoir_popcorn", 23.4f, 7.4f, 0).Put("vendeuse", 23.4f, 8.7f, 0).Put("affiche_cine", 6, 9.6f, 0).Put("affiche_cine", 8.6f, 9.6f, 0).Put("bac_plante", 4.4f, 4.4f, 0).Put("bac_plante", 25.6f, 4.4f, 0).Put("passante", 20.4f, 5.6f, 200);
-            foreach (int i in new[] { 4, 5, 3, 6 }) plan.Task("act_fauteuil", 8.2f + i * 1.7f, 17.6f + (i == 4 || i == 6 ? 0f : 2.4f), 0, 1);
+            // Quatre fauteuils libres, entre les spectateurs.
+            foreach ((int i, float y) in new[] { (4, 17.6f), (5, 20f), (3, 17.6f), (4, 20f) }) plan.Task("act_fauteuil", 8.2f + i * 1.7f, y, 0, 1);
             return plan.Build();
         }
     }

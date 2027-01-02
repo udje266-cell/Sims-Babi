@@ -15,6 +15,7 @@ namespace SimsBabi.Server.Tests
             Work work = phone.World.Arts.Making(art);
             work.stage = stage;
             work.quality = 0.6f;
+            if (stage == WorkStage.Out) work.outlet = Outlet.All.First(one => one.Art == art).Id;
             return work;
         }
 
@@ -131,15 +132,15 @@ namespace SimsBabi.Server.Tests
             Do(aya, ActionKind.CancelOrders);
             Do(aya, ActionKind.UseFurniture, "0", Protocol.Encode(First(world, "shower").Origin));
             Do(aya, ActionKind.UseFurniture, "0", Protocol.Encode(First(world, "toilet").Origin));
-            Do(aya, ActionKind.UseFurniture, "0", Protocol.Encode(First(world, "fridge").Origin));
+            Do(aya, ActionKind.UseFurniture, "0", Protocol.Encode(world.Furniture.First(one => one.Definition.Need == NeedType.Energy).Origin));
             Wait(0.5);
             SimPose me = Seen().Poses[0];
-            Assert.That(me.Queue.Last().Title, Is.EqualTo("Grignoter"));
+            Assert.That(me.Queue.Last().Title, Is.EqualTo("Dormir"));
             int count = me.Queue.Count;
             Do(aya, ActionKind.CancelOrder, "", me.Queue.Last().Ticket);
             Wait(0.5);
             Assert.That(Seen().Poses[0].Queue, Has.Count.EqualTo(count - 1));
-            Assert.That(Seen().Poses[0].Queue.Any(one => one.Title == "Grignoter"), Is.False);
+            Assert.That(Seen().Poses[0].Queue.Any(one => one.Title == "Dormir"), Is.False);
         }
     }
 }
