@@ -652,7 +652,7 @@ static class Ecrans
             double clock = world.Clock.TotalMinutes;
             SaveData life = world.Save();
             life.arts = new ArtsState { lastId = 6, fame = 31f, image = 22f, best = 31f, trade = "Musique" };
-            life.arts.works.Add(new Work { id = 1, art = Art.Song, style = 0, size = 0, title = "Babi ne dort pas", about = "Deux heures du matin, et la ville chante encore.", stage = WorkStage.Out, quality = 0.66f, isReread = true, outlet = "lagune", outAt = clock - 8000, sold = 46, paidFor = 46, earned = 61000, isKnown = true, reception = Reception.Good, target = 60, groove = Groove.Of(0), beat = "Maquis 23 h" });
+            life.arts.works.Add(new Work { id = 1, art = Art.Song, style = 0, size = 0, title = "Babi ne dort pas", about = "Deux heures du matin, et la ville chante encore.", stage = WorkStage.Out, quality = 0.66f, isReread = true, outlet = "lagune", outAt = clock - 8000, sold = 46300, paidFor = 46300, earned = 61000, isKnown = true, reception = Reception.Good, target = 60000, groove = Groove.Of(0), beat = "Maquis 23 h" });
             life.arts.works.Add(new Work { id = 2, art = Art.Beat, style = 3, size = 0, title = "Maquis 23 h", stage = WorkStage.Ready, quality = 0.58f, isReread = true, groove = Groove.Of(3) });
             life.arts.works.Add(new Work { id = 3, art = Art.Film, style = 1, size = 0, title = "Le dernier gbaka", about = "Un apprenti trouve un sac sous la banquette.", stage = WorkStage.Ready, quality = 0.52f });
             life.arts.works.Add(new Work { id = 4, art = Art.Skit, style = 1, size = 0, title = "Ma tante et le wifi", stage = WorkStage.Ready, quality = 0.5f, isReread = true, plays = 1 });
@@ -668,6 +668,7 @@ static class Ecrans
             Call(art, "Go", fresh);
             Shot("scene_2_nouvelle_chanson");
             Call(art, "Show", Art.Beat);
+            Set(art, "groove", Groove.Of(0));
             Call(art, "Go", fresh);
             Shot("scene_3_instru");
             Call(art, "Show", Art.Film);
