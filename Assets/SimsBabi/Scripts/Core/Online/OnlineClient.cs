@@ -373,6 +373,23 @@ namespace SimsBabi.Core.Online
         /// <summary>Dernier état reçu d'une mairie, ou null ; il change à chaque numéro. Puis les travaux visibles dans cette rue (CivicWork.Bit).</summary>
         public CivicView Civic { get; private set; }
         public int CivicVersion { get; private set; }
+
+        /// <summary>Sa commune dans UriMairie, ou null avant la première réponse ; puis les annonces de sa mairie, la plus récente à la fin. TownHallVersion change à chaque envoi.</summary>
+        public TownView TownHall { get; private set; }
+        public IReadOnlyList<TownNote> TownNotes { get; private set; } = new List<TownNote>();
+        public int TownHallVersion { get; private set; }
+
+        /// <summary>Annonces pas encore lues.</summary>
+        public int UnreadTownNotes
+        {
+            get
+            {
+                int count = 0;
+                foreach (TownNote note in TownNotes)
+                    if (!note.IsRead) count++;
+                return count;
+            }
+        }
         public byte StreetWorks { get; private set; }
 
         /// <summary>Distributeurs hors service dans la rue où l'on est, et son propre braquage.</summary>
@@ -849,6 +866,14 @@ namespace SimsBabi.Core.Online
                 case ServerMessage.Civic:
                     Civic = CivicView.Read(packet);
                     CivicVersion++;
+                    break;
+                case ServerMessage.TownHall:
+                    TownHall = TownView.Read(packet);
+                    TownHallVersion++;
+                    break;
+                case ServerMessage.TownNotes:
+                    TownNotes = ListOf(packet, TownNote.Read);
+                    TownHallVersion++;
                     break;
                 case ServerMessage.Works:
                     StreetWorks = packet.Byte();

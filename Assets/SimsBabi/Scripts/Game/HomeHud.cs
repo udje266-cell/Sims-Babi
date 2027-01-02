@@ -647,7 +647,7 @@ namespace SimsBabi.Game
             lesson.Tick(isFree && !cooking.IsOpen && !Social.IsOpen && !PhoneScreen.IsOut);
             repair.Tick();
             garden.Tick();
-            Show(unread, client.Unread > 0);
+            Show(unread, client.Unread + client.UnreadTownNotes > 0);
 
             Show(parcelPill, isFree && !dream.IsOpen && !character.IsOpen && !neighbour.IsOpen && !household.IsOpen && world.Orders.WhyCannotHandle() == null && !PhoneScreen.IsOut && !Social.IsOpen);
             if (parcelPill.activeSelf) parcelText.text = IsHandling ? "Il s'en occupe…" : world.Orders.IsInHands ? "Ranger le colis" : "Ramasser le colis";
