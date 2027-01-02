@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 59;
+        public const int Version = 60;
 
         /// <summary>
         /// Ce que ce jeu sait faire en plus, sans gêner ceux d'avant : il le dit à la fin de son salut, et le serveur s'y adapte. Un jeu de la 0.5.0 ne dit rien (0).
@@ -545,6 +545,8 @@ namespace SimsBabi.Core.Online
         QuitStudy,
         /// <summary>La voix marche, ou pourquoi elle ne marche pas : pour le journal du serveur. Value = étape (VoiceStep), Text = l'erreur.</summary>
         ReportVoice,
+        /// <summary>UriMairie, en lecture seule : sa commune et son élection (TownView), puis « j'ai lu les annonces ». Rien ne s'y décide : cela reste à l'accueil (SeeCivic et la suite).</summary>
+        AskTownHall, ReadTownNotes,
     }
 
     /// <summary>Un geste du corps. Les gestes tendres demandent l'accord de l'autre ; tous les autres sont libres.</summary>
@@ -623,7 +625,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Les événements prévus et en cours (nombre, puis Festival).</summary>
         Festivals,
         /// <summary>Ses colis UriEx en route et ses cartons pas encore ouverts (OnlineOrders). Envoyé seulement à qui a commandé.</summary>
-        Orders }
+        Orders,
+        /// <summary>Sa mairie vue du téléphone (TownView), puis les annonces reçues (nombre, puis TownNote).</summary>
+        TownHall, TownNotes }
 
     public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 

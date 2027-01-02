@@ -410,6 +410,74 @@ static class Ecrans
             Shot("biz_14_reprendre");
             Set(client, "MyCompany", new Company());
         });
+        // ---------------------------------------------------------------- UriMairie
+
+        Try("mairie", () =>
+        {
+            static long At(int month, int day, int hour) => new DateTimeOffset(2027, month, day, hour, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+            void Date(int month, int day, int hour) => Set(client, "clockOffset", Get<long>(client, "clockOffset") + At(month, day, hour) - client.Now);
+            PlayerLook Face(byte sex, byte hair, byte top) => new PlayerLook { Sex = sex, Skin = 2, Hair = hair, Top = top, TopColor = top };
+            Candidate Runner(string id, string name, byte sex, int votes, params string[] promises) => new Candidate { Id = id, Name = name, Look = Face(sex, (byte)(sex + 2), (byte)(sex + 1)), Promises = promises, Votes = votes };
+            var results = new List<Candidate> { Runner("awa", "Awa Koné", 0, 14, "lampes", "arbres", "budget"), Runner("seri", "Séri Gbagbi", 1, 8, "fetes", "proprete", "ecoute") };
+            TownView View(RacePhase phase, long ends, bool mayRun, string run, bool mayVote, string vote) => new TownView
+            {
+                CommuneId = "yopougon", MayorId = "awa", MayorName = "Awa Koné", MayorLook = Face(0, 2, 1), Phase = phase, PhaseEnds = ends, TermEnds = At(2, 1, 0), Tax = 5, Budget = 2450000,
+                WorksEnd = new[] { ends + 86400000L, 0L, 0L, ends + 3 * 86400000L }, MayRun = mayRun, RunAnswer = run, MayVote = mayVote, VoteAnswer = vote,
+                Festivals = new List<Festival> { new Festival { Id = "f1", KindId = "quartier", Title = "Fête de quartier", CommuneId = "yopougon", StartsAt = ends + 3600000L * 18, EndsAt = ends + 3600000L * 19 }, new Festival { Id = "f2", KindId = "concert", Title = "Soirée coupé-décalé", CommuneId = "yopougon", StartsAt = ends + 3600000L * 44, EndsAt = ends + 3600000L * 45 } }
+            };
+            void Show(TownView view, string name, params TownNote[] notes)
+            {
+                Set(client, "TownHall", view);
+                Set(client, "TownNotes", new List<TownNote>(notes));
+                Set(client, "TownHallVersion", client.TownHallVersion + 1);
+                phone.Close();
+                phone.Toggle();
+                Call(phone, "OpenTownHall");
+                Shot(name);
+            }
+            var open = new TownNote { Kind = TownNoteKind.Entries, CommuneId = "yopougon", At = At(1, 23, 0), Text = "Mairie de Yopougon. Les candidatures sont ouvertes, jusqu'au 27 janvier." };
+            var voting = new TownNote { Kind = TownNoteKind.Vote, CommuneId = "yopougon", At = At(1, 31, 0), Text = "Mairie de Yopougon. On vote aujourd'hui, à l'accueil de la mairie, jusqu'à minuit." };
+            var elected = new TownNote { Kind = TownNoteKind.Mayor, CommuneId = "yopougon", At = At(1, 1, 0), Text = "Mairie de Yopougon. Voici votre nouveau maire : Awa Koné." };
+            Date(1, 23, 10);
+            Set(client, "TownNotes", new List<TownNote> { open });
+            Set(client, "TownHallVersion", client.TownHallVersion + 1);
+            Restart();
+            Shot("mairie_1_telephone");
+            TownView view = View(RacePhase.Entries, At(1, 28, 0), false, "Encore 3 jours à habiter ici", true, "Oui, le 31 janvier");
+            view.Candidates.Add(Runner("koffi", "Koffi Brou", 1, -1, "proprete", "marche", "fetes"));
+            view.Candidates.Add(Runner("mariam", "Mariam Diabaté", 0, -1, "lampes", "taxe_basse", "budget"));
+            view.Results = results;
+            Show(view, "mairie_2_candidatures", open);
+            Date(1, 31, 9);
+            view = View(RacePhase.Voting, At(2, 1, 0), false, "Trop tard ce mois-ci. Prochain dépôt le 20 février", true, "Oui, aujourd'hui, à l'accueil de la mairie");
+            view.Candidates.Add(Runner("koffi", "Koffi Brou", 1, -1, "proprete", "marche", "fetes"));
+            view.Candidates.Add(Runner("mariam", "Mariam Diabaté", 0, -1, "lampes", "taxe_basse", "budget"));
+            Show(view, "mairie_3_vote", open, voting);
+            Date(1, 2, 12);
+            view = View(RacePhase.Closed, At(1, 23, 0), false, "Il te manque 1 800 000 F de caution sur La Vague", true, "Oui, le 31 janvier");
+            view.WorksEnd = new long[4];
+            view.Festivals.Clear();
+            view.MayorId = "";
+            view.MayorName = "Adjoua Gnamien-Bosson";
+            Show(view, "mairie_4_aujourdhui");
+            view = View(RacePhase.Closed, At(1, 23, 0), true, "Oui, dès le 23 janvier", true, "Oui, le 31 janvier");
+            view.Results = results;
+            view.WorksEnd = new[] { At(1, 6, 15), 0L, 0L, At(1, 8, 15) };
+            Show(view, "mairie_5_resultats", elected);
+            Call(Get<object>(phone, "townHall"), "Close");
+            // La Brique : pas d'application, des SMS.
+            world.Earn(50000);
+            world.Phone.BuyHandset(Handset.Find("brique"));
+            Date(1, 31, 9);
+            Set(client, "TownNotes", new List<TownNote> { new TownNote { Kind = open.Kind, At = open.At, Text = open.Text, IsRead = true }, voting });
+            Set(client, "TownHallVersion", client.TownHallVersion + 1);
+            Restart();
+            Shot("mairie_6_brique");
+            Call(phone, "Go", Delegate.CreateDelegate(typeof(Action), phone, typeof(PhoneScreen).GetMethod("ShowTalks", Any)));
+            Shot("mairie_7_brique_messages");
+            Call(phone, "Go", Delegate.CreateDelegate(typeof(Action), phone, typeof(PhoneScreen).GetMethod("ShowTownNotes", Any)));
+            Shot("mairie_8_brique_sms");
+        });
         Try("batiments", () => Buildings(folder));
     }
 }

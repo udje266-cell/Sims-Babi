@@ -377,7 +377,7 @@ namespace SimsBabi.Game
         {
             float inside = width - 2f * Pad, half = (inside - Gap) / 2f;
             int count = view.Candidates.Count;
-            Title("Se présenter", $"Jusqu'au {DateOf(view.PhaseEnds)}, encore {Left(view.PhaseEnds)}. {(count == 0 ? "Aucun candidat pour l'instant." : count == 1 ? "Un candidat inscrit." : $"{count} candidats inscrits.")}");
+            Title("Se présenter", $"Jusqu'au {DateOf(view.PhaseEnds - 1)}, encore {Left(view.PhaseEnds)}. {(count == 0 ? "Aucun candidat pour l'instant." : count == 1 ? "Un candidat inscrit." : $"{count} candidats inscrits.")}");
             const float foot = Height - 20f - Ui.Touch;
             if (view.IsCandidate)
             {

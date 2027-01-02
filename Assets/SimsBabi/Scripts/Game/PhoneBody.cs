@@ -141,7 +141,8 @@ namespace SimsBabi.Game
                 return;
             }
             // Un téléphone à touches ne fait que ça : ni La Vague, ni applications.
-            string[] names = { "Appels", client.Unread > 0 ? $"Messages ({client.Unread})" : "Messages" };
+            int unread = client.Unread + client.UnreadTownNotes;
+            string[] names = { "Appels", unread > 0 ? $"Messages ({unread})" : "Messages" };
             shortcuts = new Action[] { ShowCallers, ShowTalks };
             const float step = 70f;
             for (int i = 0; i < names.Length; i++)

@@ -86,6 +86,10 @@ namespace SimsBabi.Server
         /// <summary>La dernière élection : ses résultats, et combien de personnes ont voté.</summary>
         public List<Runner> Results { get; set; } = new List<Runner>();
         public int LastVoters { get; set; }
+
+        /// <summary>Le mois dont le maire sort de cette élection, pour l'annoncer ; 0 avant la première annonce. Puis : le même maire qu'avant a été réélu.</summary>
+        public int ElectedMonth { get; set; }
+        public bool IsReelected { get; set; }
         public HashSet<string> Recallers { get; set; } = new HashSet<string>();
     }
 
@@ -216,6 +220,7 @@ namespace SimsBabi.Server
             hall.Tax = Civic.UsualTax;
             hall.TaxDay = default;
             hall.Recallers.Clear();
+            hall.IsReelected = false;
         }
 
         /// <summary>Pourquoi ce maire ne peut pas rester, ou null.</summary>
@@ -286,7 +291,10 @@ namespace SimsBabi.Server
             CheckRunners();
             foreach (KeyValuePair<string, TownHall> hall in state.Halls)
             {
+                string before = hall.Value.MayorId;
                 CountVotes(hall.Key, hall.Value);
+                hall.Value.ElectedMonth = month;
+                hall.Value.IsReelected = before.Length > 0 && before == hall.Value.MayorId;
                 // Serveur arrêté plus d'un mois : ce mandat-là est fini aussi, et personne n'a pu voter pour le suivant.
                 if (state.Month < month - 1) SeatStandIn(hall.Key, hall.Value);
             }

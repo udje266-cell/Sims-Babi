@@ -240,6 +240,7 @@ namespace SimsBabi.Server
             SendRomances(player);
             SendAskBirth(player);
             SendDesk(player);
+            if (player.Account.TownNotes.Count > 0) SendTownNotes(player);
             DropPastime(player);
             player.VoiceRoom = null;
             SyncVoice(player);
@@ -440,7 +441,7 @@ namespace SimsBabi.Server
             || kind == ActionKind.TalkTo || kind == ActionKind.CancelOrders || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.SayInCall || kind == ActionKind.AskVoice || kind == ActionKind.ReportVoice
             || kind == ActionKind.Board || kind == ActionKind.LeaveCar || kind == ActionKind.Honk || kind == ActionKind.MakeGesture || kind == ActionKind.TakeLift || kind == ActionKind.ReadNews
             || kind == ActionKind.SearchPlayers || kind == ActionKind.SeePlayer || kind == ActionKind.SeeFriends || kind == ActionKind.SeeCivic
-            || kind == ActionKind.AskProperties || kind == ActionKind.AskMarket || kind == ActionKind.AskFestivals || kind == ActionKind.AskGang || kind == ActionKind.AskInquiries
+            || kind == ActionKind.AskProperties || kind == ActionKind.AskMarket || kind == ActionKind.AskFestivals || kind == ActionKind.AskGang || kind == ActionKind.AskInquiries || kind == ActionKind.AskTownHall
             || kind == ActionKind.AskCompany || kind == ActionKind.WorkInCompany || kind == ActionKind.ServeOrder || kind == ActionKind.GoToCompany || kind == ActionKind.VisitPlot || kind == ActionKind.EnterHotel;
 
         void Move(Player player, MapPoint target)
@@ -643,7 +644,7 @@ namespace SimsBabi.Server
                 SendLife(player);
                 return;
             }
-            if (ApplyDuty(player, action) || ApplyCivic(player, action))
+            if (ApplyDuty(player, action) || ApplyCivic(player, action) || ApplyTownHall(player, action))
             {
                 SendLife(player);
                 return;

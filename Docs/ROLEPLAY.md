@@ -156,6 +156,16 @@ Chiffres que le créateur peut changer. Ils sont dans `Core/Online/Duty.cs` et `
 
 La taxe d'une journée est d'abord écrite dans le compte du patron, puis reçue par la mairie sous un numéro : une panne ne la perd pas et ne la double pas.
 
+**UriMairie** (2 janvier 2027 ; `Serveur/TownNotes.cs`, `Core/Online/TownHallApp.cs`, `Game/TownHallScreen.cs`). Une demande à part, `AskTownHall`, montre la mairie de sa commune en lecture seule, avec un téléphone à applications et une puce. `ApplyCivic` n'a pas changé : hors de l'accueil, tout est refusé.
+
+- Trois annonces aux habitants connectés : candidatures ouvertes (pendant le dépôt), « On vote aujourd'hui » (le jour du vote, s'il y a un candidat), nouveau maire (pendant son mandat, à qui habitait déjà là le 1er). Un absent les reçoit à son retour tant qu'elles servent.
+- Une seule fois par commune et par mois : l'annonce est écrite dans le compte (`Account.TownNotes`) avant d'être envoyée. Qui déménage reçoit celles de sa nouvelle mairie, jamais celles de l'ancienne.
+- Sans puce, l'annonce attend la puce. Sur La Brique, elle arrive en SMS, sous « Mairie » dans les messages.
+- Personne n'est élu : l'annonce donne le nom du maire par intérim. Maire réélu : « reste votre maire ».
+- Le jour du vote, le paquet ne contient aucun nombre de voix, pas même ceux de l'élection d'avant.
+
+Tests : `Serveur.Tests/TownHallTests.cs`.
+
 Refus testés dans `Serveur.Tests/RepairAndLawTests.cs` et `Serveur.Tests/CivicTests.cs`.
 
 Reste à faire : fêtes de quartier organisées par la mairie.

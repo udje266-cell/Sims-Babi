@@ -125,6 +125,9 @@ namespace SimsBabi.Server
         public string HomeCommune { get; set; }
         public DateTime HomeSince { get; set; }
 
+        /// <summary>Annonces de mairie déjà dites, de la plus ancienne à la plus récente (voir TownNotes.cs).</summary>
+        public List<TownNote> TownNotes { get; set; } = new List<TownNote>();
+
         /// <summary>Caution payée pour l'élection en cours, ou null. Rangée avec son argent : les deux s'écrivent d'un seul coup.</summary>
         public Stake Stake { get; set; }
 
