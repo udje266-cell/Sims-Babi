@@ -187,8 +187,8 @@ namespace SimsBabi.Game
                     break;
                 case Habit.Serve:
                     float served = Mathf.Clamp01((Time.time - since) / 3.6f);
-                    PutPlate(leftHand + facing * new Vector3(0.07f, 0.05f, 0.07f), facing * Quaternion.Euler(-4f, 0f, 0f), Mathf.Sqrt(served));
-                    Put("cuisine_cuillere", rightHand, facing * Quaternion.Euler(-64f + 30f * HomeTools.Scoop(at), -30f * HomeTools.Scoop(at), 0f));
+                    PutPlate(leftHand + facing * new Vector3(0.05f, 0.05f, 0.07f), facing * Quaternion.Euler(-4f, 0f, 0f), Mathf.Sqrt(served));
+                    Put("cuisine_cuillere", rightHand, facing * Quaternion.Euler(-64f - 14f * HomeTools.Scoop(at), -65f * HomeTools.Scoop(at), 0f));
                     break;
                 case Habit.Carry:
                     PutPlate((leftHand + rightHand) * 0.5f + ahead * 0.05f + Vector3.up * 0.06f, facing, IsDirty ? 1f : Left);
@@ -196,10 +196,10 @@ namespace SimsBabi.Game
                 case Habit.Scrub:
                     // Propre, l'assiette file au placard.
                     float away = Mathf.Clamp01((Done - 0.93f) / 0.07f);
-                    if (away < 1f) PutPlate(leftHand + facing * new Vector3(0.09f, 0.04f + 0.25f * away, 0.05f), facing * Quaternion.Euler(-34f, 12f, -8f), 1f - Mathf.Clamp01(Done / 0.7f), 1f - away);
+                    if (away < 1f) PutPlate(leftHand + facing * new Vector3(0.07f, 0.03f + 0.25f * away - 0.06f * HomeTools.Rinse(at), 0.07f), facing * Quaternion.Euler(-34f, 12f, -8f), 1f - Mathf.Clamp01(Done / 0.7f), 1f - away);
                     Put("eponge", rightHand + ahead * 0.03f, facing * Quaternion.Euler(-34f, 20f * Mathf.Sin(at * 7.5f), 0f));
                     if (IsAtSink) Hide("bassine_vaisselle");
-                    else Put("bassine_vaisselle", body.position + ahead * 0.52f, facing);
+                    else Put("bassine_vaisselle", body.position + ahead * 0.44f, facing);
                     if (HomeTools.Rinse(at) < 0.02f && HomeTools.Rinse(at - 0.5f) > 0.02f) Put("objet_filet_eau", leftHand + facing * new Vector3(0.09f, -0.08f, 0.06f), facing, 0.6f);
                     else Hide("objet_filet_eau");
                     break;
