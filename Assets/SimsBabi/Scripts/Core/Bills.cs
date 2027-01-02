@@ -59,7 +59,7 @@ namespace SimsBabi.Core
     public sealed partial class World
     {
         /// <summary>Journée du mois où elles arrivent, et factures gardées.</summary>
-        public const int BillDay = GameClock.DaysPerMonth - GameClock.DaysPerPayday;
+        public const int BillDay = GameClock.DaysPerMonth - GameClock.DaysPerRealDay;
         const int BillsKept = 12;
 
         readonly List<HomeBill> bills = new List<HomeBill>();

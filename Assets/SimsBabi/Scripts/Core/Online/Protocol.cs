@@ -587,6 +587,9 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Supprime son compte pour toujours. Text = Protocol.EraseWord, tapé par le joueur.</summary>
         EraseAccount,
+
+        /// <summary>Prend une autre de ses voitures (Value = son rang dans Garage.Others). Depuis chez lui, elle sort avec lui.</summary>
+        UseCar,
     }
 
     /// <summary>Un geste du corps. Les gestes tendres demandent l'accord de l'autre ; tous les autres sont libres.</summary>
@@ -989,7 +992,7 @@ namespace SimsBabi.Core.Online
                 Add(business.visitDay).Add(business.optionDay).Add((byte)business.trouble).Add(business.troubleDay).Add((byte)(business.hasManager ? 1 : 0)).Add(business.lastProfit).Add(business.totalProfit);
             }
             Add(data.hungryMinutes).Add(data.hospitalDebt).Add(data.hospitalPaid).Add((byte)(data.isWakingUp ? 1 : 0));
-            return AddFeelings(data).AddDreams(data).AddHousehold(data.household).AddFamily(data.family);
+            return AddFeelings(data).AddDreams(data).AddHousehold(data.household).AddFamily(data.family).Add((byte)Math.Min(byte.MaxValue, data.merits)).AddCars(data.garage.others);
         }
 
         PacketWriter AddFamily(SaveData.FamilyState family)
@@ -1016,6 +1019,18 @@ namespace SimsBabi.Core.Online
                 foreach (float need in mate.needs) Add((byte)Math.Round(need));
             }
             return Add((byte)household.dishes).Add((byte)(household.asker & 255)).Add((byte)(household.refused & 255)).Add(household.refusedDay).Add(household.flatmateId).Add(household.flatmateName);
+        }
+
+        PacketWriter AddCars(List<SaveData.CarState> cars)
+        {
+            Add((byte)cars.Count);
+            foreach (SaveData.CarState car in cars)
+            {
+                Add(car.car).Add(car.lineCommuneId ?? "").Add((byte)((car.isUsed ? 1 : 0) | (car.isLent ? 2 : 0))).Add((byte)car.color).Add(car.fuel).Add(car.wear).Add(car.kilometers);
+                Add(car.loanLeft).Add(car.loanPayment).Add((byte)car.loanMonths).Add((byte)car.loanMissed);
+                writer.Write(car.rentedUntil);
+            }
+            return this;
         }
 
         PacketWriter AddDreams(SaveData data)
@@ -1053,6 +1068,12 @@ namespace SimsBabi.Core.Online
             Add(data.floors.Count);
             foreach (SaveData.Floor floor in data.floors) Add(Protocol.Encode(new Cell(floor.x, floor.y, floor.level), floor.style));
             Add((byte)data.roof).Add((byte)data.stairs).Add((byte)data.lift).Add((byte)-data.lowestLevel).Add((byte)data.highestLevel).Add((byte)data.undoCount).Add((byte)data.redoCount);
+            // Ses voitures, pour un visiteur ; seulement leur modèle et leur couleur. En dernier : un jeu d'avant ne les lit pas.
+            SaveData.GarageState garage = data.garage;
+            Add((byte)(garage.car.Length == 0 ? 0 : 1 + garage.others.Count));
+            if (garage.car.Length == 0) return this;
+            Add(garage.car).Add((byte)garage.color).Add(garage.lineCommuneId ?? "");
+            foreach (SaveData.CarState car in garage.others) Add(car.car).Add((byte)car.color).Add(car.lineCommuneId ?? "");
             return this;
         }
 
@@ -1366,6 +1387,22 @@ namespace SimsBabi.Core.Online
             };
         }
 
+        List<SaveData.CarState> Cars()
+        {
+            var cars = new List<SaveData.CarState>();
+            for (int left = Byte(); left > 0; left--)
+            {
+                string model = Text(), line = Text();
+                int flags = Byte();
+                cars.Add(new SaveData.CarState
+                {
+                    car = model, lineCommuneId = line, isUsed = (flags & 1) != 0, isLent = (flags & 2) != 0, color = Byte(), fuel = Float(), wear = Float(), kilometers = Float(),
+                    loanLeft = Int(), loanPayment = Int(), loanMonths = Byte(), loanMissed = Byte(), rentedUntil = reader.ReadDouble()
+                });
+            }
+            return cars;
+        }
+
         List<HomeBill> Bills()
         {
             var bills = new List<HomeBill>();
@@ -1424,6 +1461,9 @@ namespace SimsBabi.Core.Online
             ReadDreams(data);
             ReadHousehold(data.household);
             ReadFamily(data.family);
+            // Ajouté avec la 0.7.3, à la fin : un jeu plus ancien ne le lit pas.
+            if (!IsAtEnd) data.merits = Byte();
+            if (!IsAtEnd) data.garage.others = Cars();
             return data;
         }
 
@@ -1549,6 +1589,7 @@ namespace SimsBabi.Core.Online
             data.highestLevel = Byte();
             data.undoCount = Byte();
             data.redoCount = Byte();
+            for (int left = IsAtEnd ? 0 : Byte(); left > 0; left--) data.garage.others.Add(new SaveData.CarState { car = Text(), color = Byte(), lineCommuneId = Text() });
             return data;
         }
 

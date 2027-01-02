@@ -24,10 +24,10 @@ namespace SimsBabi.Core
         /// <summary>Bénéfice du dernier jour ouvert, puis depuis l'achat.</summary>
         public int lastProfit, totalProfit;
 
-        public const int MaxLevel = 3, StockLimit = GameClock.DaysPerMonth, StockGiven = AloneDays;
+        public const int MaxLevel = 3, StockLimit = 4 * GameClock.DaysPerRealDay, StockGiven = AloneDays;
 
         /// <summary>Journées pendant lesquelles le commerce tourne sans voir son patron : un jour réel, ou quatre avec un gérant.</summary>
-        public const int AloneDays = 24, ManagedDays = GameClock.DaysPerMonth;
+        public const int AloneDays = GameClock.DaysPerRealDay, ManagedDays = 4 * GameClock.DaysPerRealDay;
         public const int ManagerShare = 20, ResaleShare = 70;
         static readonly float[] Growth = { 1f, 1.5f, 2.1f }, UpgradeShare = { 0f, 0.6f, 0.8f }, Fits = { 1f, 0.9f, 0.75f };
         const float BestCommuneBonus = 1.05f, AssetBonus = 1.1f;

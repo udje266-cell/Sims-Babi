@@ -249,11 +249,22 @@ namespace SimsBabi.Game
                 client.Do(ActionKind.GoOut);
                 return;
             }
-            choices.Open("Sortir", new List<ChoiceMenu.Choice>
+            var ways = new List<ChoiceMenu.Choice>
             {
                 new ChoiceMenu.Choice { Label = "À pied", Icon = "sortie", Do = () => client.Do(ActionKind.GoOut) },
-                new ChoiceMenu.Choice { Label = garage.Car.IsMoto ? "Avec ma moto" : "Avec ma voiture", Icon = garage.Car.IsMoto ? "moto" : "voiture", Do = () => client.Do(ActionKind.TakeCar) }
-            }, new Vector2(Screen.width, 300f * Screen.height / Ui.Height));
+                new ChoiceMenu.Choice
+                {
+                    Label = garage.Others.Count > 0 ? garage.Car.Name : garage.Car.IsMoto ? "Avec ma moto" : "Avec ma voiture", Icon = garage.Car.IsMoto ? "moto" : "voiture", Do = () => client.Do(ActionKind.TakeCar)
+                }
+            };
+            // Ses autres voitures, l'une sous l'autre : il prend celle qu'il veut.
+            for (int i = 0; i < garage.Others.Count; i++)
+            {
+                int pick = i;
+                CarModel model = CarModel.Find(garage.Others[i].car);
+                ways.Add(new ChoiceMenu.Choice { Label = model.Name, Icon = model.IsMoto ? "moto" : "voiture", Problem = garage.WhyCannotUse(i) == null ? null : "Vide d'abord ton coffre", Do = () => client.Do(ActionKind.UseCar, "", pick) });
+            }
+            choices.Open("Sortir", ways, new Vector2(Screen.width, 300f * Screen.height / Ui.Height));
         }
 
         /// <summary>Arrête ce qu'il fait ; au travail, demande d'abord, car la journée sera payée en partie.</summary>

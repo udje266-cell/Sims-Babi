@@ -45,7 +45,7 @@ namespace SimsBabi.Game
             Appear(Section.Draft);
         }
 
-        const int RealDay = 24;
+        const int RealDay = GameClock.DaysPerRealDay;
 
         /// <summary>Durées proposées : un à quatorze jours de jeu, puis un, deux, trois jours réels, jusqu'au mois.</summary>
         static int DaysAt(int rank) => rank <= Deal.MaxDays ? rank : (rank - Deal.MaxDays) * RealDay;

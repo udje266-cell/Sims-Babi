@@ -47,7 +47,7 @@ namespace SimsBabi.Core
                 Pitch = "Ton toit, ton véhicule, et pas une dette.", Steps = new[]
                 {
                     Reach("Avoir 1 000 000 F de côté", 1000000, w => w.Funds),
-                    Be("Avoir un véhicule sans crédit", w => w.Garage.Car != null && !w.Garage.IsRented && w.Garage.LoanLeft == 0),
+                    Be("Avoir un véhicule sans crédit", w => w.Garage.OwnsOneOutright),
                     Be("Devenir propriétaire", w => w.IsOwner)
                 } },
 

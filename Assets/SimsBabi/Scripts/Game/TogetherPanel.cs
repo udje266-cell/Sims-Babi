@@ -94,8 +94,7 @@ namespace SimsBabi.Game
         {
             if (romance.DateEndsAt > 0) return $"Tête-à-tête en cours, encore {Mathf.Max(0, Mathf.CeilToInt((romance.DateEndsAt - client.Now) / 1000f))} s. Restez ensemble.";
             if (romance.Stage != LoveStage.Engaged) return romance.LabelAt(day);
-            // Une minute réelle vaut vingt-quatre minutes de jeu.
-            int minutes = Mathf.CeilToInt((float)(romance.MinutesToWedding(now) / 24.0));
+            int minutes = Mathf.CeilToInt((float)(romance.MinutesToWedding(now) / SharedTime.GameMinutesPerMinute));
             string wait = minutes >= 60 ? $"{minutes / 60} h {minutes % 60:00}" : $"{minutes} min";
             return minutes == 0 ? "C'est samedi : vous pouvez vous marier" : $"Fiançailles. Mariage possible dans {wait}, en temps réel";
         }

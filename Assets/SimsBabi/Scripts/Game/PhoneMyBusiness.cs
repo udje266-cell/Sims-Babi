@@ -119,7 +119,8 @@ namespace SimsBabi.Game
         (string Title, string Detail, Action Open) NextStep()
         {
             CompanyStage stage = Firm.Stage, next = Firm.Next;
-            if (MyRole < CompanyRole.Manager) return ("Va servir les clients", $"Mets-toi devant {Firm.Name}", null);
+            if (MyRole < CompanyRole.Manager) return Myself is { IsPaid: true } ? ("Ta journée est gagnée", "Nouveau quota au prochain jour de jeu", null)
+                : ("Va servir les clients", $"Encore {Mathf.Max(0, Firm.QuotaOf(Myself) - Myself.Served)} pour ta paie, devant {Firm.Name}", null);
             if (Dues > 0) return ("Paie les salaires", $"{Ui.Money(Dues)} à trouver", () => Go(ShowTill));
             if (Firm.Stock < stage.DayLimit / 2) return Company.StockCost(stage.DayLimit) > Firm.Till ? ("Remplis la caisse", "Pour acheter tes marchandises", () => StartSum(Sum.PutIn)) : ("Achète des marchandises", "Sans elles, rien ne se vend", () => Go(ShowStock));
             if (Firm.Team.Count + Firm.HelperCount < 2) return ("Embauche quelqu'un", "Un joueur, ou un PNJ", () => Go(ShowTeam));
@@ -556,6 +557,7 @@ namespace SimsBabi.Game
             Image card = Ui.Box(sheet, new Rect(Pad, at, Column, 92f), Ui.Card);
             Ui.Icon(Ui.Box(card.transform, new Rect(14f, 16f, 60f, 60f), isDone ? Ui.Accent : Ui.Disabled, "_rond").transform, new Rect(14f, 14f, 32f, 32f), isDone ? "ok" : goal.Kind == GoalKind.Clients ? "social" : goal.Kind == GoalKind.Sales ? "argent" : goal.Kind == GoalKind.Team ? "groupe" : "papier", Color.white);
             Ui.Label(card.transform, new Rect(88f, 4f, Column - 100f, 38f), title, Ui.Small);
+            if (goal.Kind == GoalKind.Clients) PaperCard.Shrink(Ui.Label(card.transform, new Rect(Column - 240f, 36f, 228f, 32f), "toi et tes joueurs", 22, Ui.Muted, TextAnchor.MiddleRight));
             PaperCard.Shrink(Ui.Label(card.transform, new Rect(88f, 36f, Column - 100f, 32f), value, Ui.Small, isDone ? Ui.Gain : Ui.Muted));
             Ui.Bar(card.transform, new Rect(88f, 72f, Column - 104f, 10f), goal.Kind == GoalKind.Wages ? isDone ? 1f : 0f : Mathf.Clamp01(reached / (float)Mathf.Max(1, goal.Target)), Ui.Accent);
             at += 100f;

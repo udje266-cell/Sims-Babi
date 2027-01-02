@@ -117,8 +117,14 @@ namespace SimsBabi.Core
 
         public Job Job { get; private set; }
         public int JobLevel { get; private set; } = 1;
-        /// <summary>Sanction d'un policier : un échelon de moins, salaire compris.</summary>
-        public void LoseGrade() => JobLevel = Math.Max(1, JobLevel - 1);
+        /// <summary>Missions réussies à cet échelon, vers le suivant (voir Promotion).</summary>
+        public int Merits { get; private set; }
+        /// <summary>Sanction d'un policier : un échelon de moins, salaire compris, et tout à refaire pour remonter.</summary>
+        public void LoseGrade()
+        {
+            JobLevel = Math.Max(1, JobLevel - 1);
+            Merits = 0;
+        }
         public int DaysWorked { get; private set; }
         /// <summary>Recherche, prison et casier.</summary>
         public Law Law { get; }
@@ -677,7 +683,7 @@ namespace SimsBabi.Core
         // ---------------------------------------------------------------- Fin de mois
 
         /// <summary>Total estimé des charges de fin de mois, hors dettes.</summary>
-        public int MonthlyCharges => Rent + UtilityBill - PaidEarly - Household.Contribution + Family.DueNow + Garage.LoanPayment + Hospital.Instalment + (Tontine.IsActive ? Tontine.Contribution : 0);
+        public int MonthlyCharges => Rent + UtilityBill - PaidEarly - Household.Contribution + Family.DueNow + Garage.AllPayments + Hospital.Instalment + (Tontine.IsActive ? Tontine.Contribution : 0);
 
         /// <summary>Salaire d'un mois plein ; 0 sans travail déclaré.</summary>
         public int Salary => Job == null || Job.IsIllegal ? 0 : PayFor(Job, JobLevel);
@@ -863,7 +869,7 @@ namespace SimsBabi.Core
             // Les jours déjà faits restent dus et seront versés en fin de mois.
             Job = null;
             JobLevel = 1;
-            DaysWorked = 0;
+            DaysWorked = Merits = 0;
             // La prime du jour est celle de l'ancien métier. TasksDone reste : on ne refait pas sa part.
             workBonus = 0;
         }
@@ -947,6 +953,22 @@ namespace SimsBabi.Core
             return true;
         }
 
+        /// <summary>Une mission finie par le joueur lui-même, question comprise : elle compte pour sa promotion. Vrai s'il vient de monter.</summary>
+        public bool OnMissionDone()
+        {
+            if (Job == null || !Promotion.IsEarned(Job) || JobLevel >= Job.MaxLevel || ++Merits < Promotion.MissionsFor(JobLevel)) return false;
+            Promote();
+            return true;
+        }
+
+        void Promote()
+        {
+            JobLevel++;
+            Merits = 0;
+            Report(Wish.Deeds.GotRaise);
+            Notify($"Promotion ! {Promotion.TitleOf(Job, JobLevel)} : {Francs.Of(PayFor(Job, JobLevel))} par mois. {Promotion.DutyAt(JobLevel)}");
+        }
+
         void UpdateWork()
         {
             if (Job == null || !HasHome || Law.IsJailed || !Clock.IsWorkDay || Player.LastWorkDay == Clock.Day) return;
@@ -1008,12 +1030,7 @@ namespace SimsBabi.Core
             Report(Wish.Deeds.DayWorked);
             DaysWorked++;
             if (Job.Craft != null) Skills.Gain(Job.Craft.Value, SkillPerWorkDay);
-            if (DaysWorked % WorkDaysPerRaise == 0 && JobLevel < Job.MaxLevel)
-            {
-                JobLevel++;
-                Report(Wish.Deeds.GotRaise);
-                Notify($"Augmentation ! {PayFor(Job, JobLevel)} F par mois");
-            }
+            if (!Promotion.IsEarned(Job) && DaysWorked % WorkDaysPerRaise == 0 && JobLevel < Job.MaxLevel) Promote();
             else if (bonus > 0 && !isPaidNow) Notify($"Tu as bien travaillé : +{bonus} F sur ton salaire.");
 
             if (Job.IsIllegal) Law.Commit(Job);
@@ -1819,6 +1836,7 @@ namespace SimsBabi.Core
             data.isPassive = !IsFree;
             data.workBonus = workBonus;
             data.tasksDone = TasksDone;
+            data.merits = Merits;
             data.dirtyMoney = DirtyMoney;
             TrimOrigins();
             data.cashOrigins = (int[])cashOrigins.Clone();
@@ -1921,7 +1939,8 @@ namespace SimsBabi.Core
             bills.Clear();
             if (data.bills != null) bills.AddRange(data.bills);
             Job = Job.Find(data.jobId);
-            JobLevel = data.jobLevel;
+            JobLevel = Math.Max(1, Math.Min(Job.MaxLevel, data.jobLevel));
+            Merits = data.merits;
             Tontine = data.tontine ?? new Tontine();
             Persona = Persona.Find(data.persona);
             Traits.Set(Traits.Parse(data.traits));

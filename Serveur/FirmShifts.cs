@@ -130,7 +130,11 @@ namespace SimsBabi.Server
         {
             Firm firm = player.Shift.Firm;
             if (!(firm.Company.Find(player.Account.Id) is { } member)) return;
-            if (isServed) member.Served++;
+            if (isServed)
+            {
+                member.Served++;
+                WinDay(firm, member);
+            }
             else member.Missed++;
             ShowFirm(firm);
             isFirmDirty = true;
@@ -260,6 +264,8 @@ namespace SimsBabi.Server
             world.EatAt(item);
             player.EatsUntil = Now + MealMilliseconds;
             if (!isHelped) firm.Company.ServedHere++;
+            // Un vrai client compte aussi dans le quota de celui qui le sert.
+            if (seller?.Shift?.Firm == firm) CountClient(seller, true);
             player.Notify($"{item.Name} : {Francs.Of(price)}. {(item.Hunger > 0 ? "Bon appétit !" : item.Effect + ".")}");
             seller?.Notify($"{me.Name} achète : {item.Name}, {Francs.Of(price)}.");
             return "";

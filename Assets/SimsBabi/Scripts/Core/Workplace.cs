@@ -420,7 +420,7 @@ namespace SimsBabi.Core
 
         public int Bonus => Done * Workplace.BonusPerTask;
 
-        public void Write(Online.PacketWriter packet) => packet.Add(Flags).Add(Task?.Id ?? "").Add(Done).Add((byte)(WorkMission.RankOf(Mission) + 1));
+        public void Write(Online.PacketWriter packet) => packet.Add(Flags).Add(Task?.Id ?? "").Add(Done).Add((byte)Math.Min(byte.MaxValue, WorkMission.RankOf(Mission) + 1)).Add((short)(WorkMission.RankOf(Mission) + 1));
 
         /// <summary>1 : à son poste ; 2 : en tenue ; 4 : une question attend sa réponse.</summary>
         public byte Flags => (byte)((IsOn ? 1 : 0) | (WearsUniform ? 2 : 0) | (IsAsked ? 4 : 0));
@@ -428,7 +428,10 @@ namespace SimsBabi.Core
         public static ShiftState Read(Online.PacketReader packet)
         {
             byte flags = packet.Byte();
-            return new ShiftState { IsOn = (flags & 1) != 0, WearsUniform = (flags & 2) != 0, IsAsked = (flags & 4) != 0, Task = WorkTask.Find(packet.Text()), Done = packet.Byte(), Mission = WorkMission.At(packet.Byte() - 1) };
+            var state = new ShiftState { IsOn = (flags & 1) != 0, WearsUniform = (flags & 2) != 0, IsAsked = (flags & 4) != 0, Task = WorkTask.Find(packet.Text()), Done = packet.Byte() };
+            int rank = packet.Byte();
+            state.Mission = WorkMission.At((packet.IsAtEnd ? rank : packet.Short()) - 1);
+            return state;
         }
     }
 }

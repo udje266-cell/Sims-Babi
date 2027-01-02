@@ -117,17 +117,18 @@ namespace SimsBabi.Core.Online
         public static Neighbour Person(string id)
         {
             int seed = SeedOf(id);
-            return seed < 0 ? null : People.GetOrAdd(Prefix + seed, _ => Draw(seed));
+            return seed < 0 ? null : People.GetOrAdd(Prefix + seed, _ => Draw(seed, WorkPeople.RoleOf(seed)));
         }
 
         public static bool IsWoman(int seed) => seed % 2 == 0;
 
-        static Neighbour Draw(int seed)
+        /// <param name="role">Ce qu'il fait là s'il est posé dans un lieu de travail (WorkPeople), ou null.</param>
+        static Neighbour Draw(int seed, string[] role)
         {
             // Un autre tirage que celui du visage, pour que nom et métier n'en dépendent pas.
             var dice = new Random(seed ^ 0x5A17);
             bool isWoman = IsWoman(seed);
-            string[] trade = Trades[dice.Next(Trades.Length)], names = isWoman ? Women : Men;
+            string[] drawn = Trades[dice.Next(Trades.Length)], trade = role ?? drawn, names = isWoman ? Women : Men;
             var traits = new List<Trait>();
             while (traits.Count < Trait.PerPerson)
             {
@@ -217,6 +218,8 @@ namespace SimsBabi.Core.Online
             {
                 if (!StreetModels.IsPerson(prop.Model)) continue;
                 int seed = SeedAt(streetId, prop);
+                // L'hôtel d'un joueur n'est connu qu'ici.
+                if (Workplace.Inside(streetId) is { IsHotel: true } && WorkPeople.RoleOf(streetId, prop) is { } role) People[Prefix + seed] = Draw(seed, role);
                 found.Add(new Citizen { Person = Person(Prefix + seed), Seed = seed, Post = new MapPoint(prop.X, prop.Y), Home = homes.Count > 0 ? homes[seed / 2 % homes.Count] : null });
             }
             return found;

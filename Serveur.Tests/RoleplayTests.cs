@@ -12,7 +12,7 @@ namespace SimsBabi.Server.Tests
     /// <summary>Gestes, action écrite, histoire, papiers, factures et contrats entre joueurs, et les refus.</summary>
     public partial class ServerTests
     {
-        const double GameDay = 3600;
+        const double GameDay = 60.0 * SharedTime.RealMinutesPerDay;
 
         static (List<Bill> Bills, List<Terms> Deals) PapersOf(Phone phone)
         {

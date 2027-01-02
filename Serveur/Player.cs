@@ -98,6 +98,9 @@ namespace SimsBabi.Server
 
         /// <summary>Son jeu montre la discussion générale (les versions d'avant la 0.7.3 ne la connaissent pas) ; puis sa dernière phrase là-bas, et son heure.</summary>
         public bool FollowsTown;
+
+        /// <summary>Son jeu connaît les missions de chaque échelon (0.7.3).</summary>
+        public bool KnowsGrades;
         public string TownText = "";
         public long TownAt;
         public readonly Queue<string> HeardMessages = new Queue<string>();

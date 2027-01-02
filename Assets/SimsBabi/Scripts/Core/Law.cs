@@ -21,7 +21,7 @@ namespace SimsBabi.Core
         /// <summary>Liquide qu'une fouille laisse au joueur.</summary>
         public const int SeizureLimit = 100000;
 
-        const double GameMinutesPerMinute = GameClock.MinutesPerDay / 60;
+        const double GameMinutesPerMinute = SharedTime.GameMinutesPerMinute;
         // En minutes réelles, par étoile. Doublé à chaque nouvelle arrestation.
         const int SentencePerStar = 10, MaxSentence = 60;
         const int FirstFine = 25000, MaxFine = 200000, MaxDoublings = 4;

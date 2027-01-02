@@ -647,6 +647,7 @@ namespace SimsBabi.Game
             input.textComponent = Ui.Label(field.transform, new Rect(20f, 0f, Inside - 152f, Ui.Touch), "", Ui.Body);
             input.placeholder = Ui.Label(field.transform, new Rect(20f, 0f, Inside - 152f, Ui.Touch), hint, Ui.Body, Ui.Muted);
             input.characterLimit = Protocol.MaxChatLength;
+            EmojiPicker.AddTo(input);
             Ui.Button(page, new Rect(Inside - 110f, bottom, Ui.Touch, Ui.Touch), null, Ui.Accent, SendLine, Ui.Body, "suivant");
             drawnLines = -1;
             TickLines();

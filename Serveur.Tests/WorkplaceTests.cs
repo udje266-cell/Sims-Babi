@@ -167,6 +167,84 @@ namespace SimsBabi.Server.Tests
             Assert.That(awa.World.TasksDone, Is.EqualTo(WorkMission.StepsPerMission), "répondre deux fois ne compte pas deux fois");
         }
 
+        /// <summary>Une mission entière, question comprise ou laissée au collègue.</summary>
+        void DoMission(Phone phone, bool answers = true)
+        {
+            for (int i = 0; i < WorkMission.StepsPerMission; i++)
+            {
+                StandAt(phone, place => place.Task == phone.Player.Task);
+                Do(phone, ActionKind.DoTask);
+                Pass(7);
+            }
+            Assert.That(ShiftOf(phone).IsAsked);
+            if (answers) Do(phone, ActionKind.AnswerTask, "", ShiftOf(phone).Mission.Right);
+            else Pass(46);
+        }
+
+        [Test]
+        public void Work_MissionsLeadToAPromotion_WithNewWorkAndBetterPay()
+        {
+            Phone awa = AtWork("Awa", "caisse");
+            Do(awa, ActionKind.AskTownTalk);
+            int pay = awa.World.Salary;
+            DoMission(awa, false);
+            Assert.That(awa.World.Merits, Is.Zero, "un collègue a répondu à sa place");
+            DoMission(awa);
+            Pass(1);
+            Assert.That(awa.World.Merits, Is.EqualTo(1));
+            Assert.That(awa.All(ServerMessage.Life).Last().Life().merits, Is.EqualTo(1), "son téléphone le sait");
+
+            // À une mission de sa promotion.
+            Phone koffi = AtWork("Koffi", "caisse");
+            Alter(koffi, life => life.merits = Promotion.MissionsFor(1) - 1);
+            DoMission(koffi);
+            Assert.That((koffi.World.JobLevel, koffi.World.Merits), Is.EqualTo((2, 0)));
+            Assert.That(koffi.World.Salary, Is.GreaterThan(pay));
+            Assert.That(Heard(koffi, Promotion.TitleOf(koffi.World.Job, 2)), Is.GreaterThan(0), "on le lui annonce");
+
+            Phone eve = JoinStreet("Ève");
+            Do(eve, ActionKind.AskTownTalk);
+            Alter(eve, life => { life.jobId = "caisse"; life.jobLevel = 4; });
+            eve.World.Player.LeaveForWork(400f);
+            Do(eve, ActionKind.GoToWork);
+            Assert.That(ShiftOf(eve).Mission.Grade, Is.EqualTo(4), "son travail n'est plus celui d'une débutante");
+            DoMission(eve);
+            Assert.That(ShiftOf(eve).Mission.Grade, Is.InRange(2, 3));
+        }
+
+        [Test]
+        public void Work_AnOlderGameKeepsTheMissionsItKnows()
+        {
+            Phone awa = JoinStreet("Awa");
+            Alter(awa, life => { life.jobId = "comptable"; life.jobLevel = 4; });
+            awa.World.Player.LeaveForWork(400f);
+            Do(awa, ActionKind.GoToWork);
+            Assert.That(ShiftOf(awa).Mission.Grade, Is.EqualTo(1));
+            Do(awa, ActionKind.AskTownTalk);
+            Pass(1);
+            Assert.That(awa.Player.KnowsGrades);
+        }
+
+        [Test]
+        public void Work_EveryoneInTheDecorBelongsThere()
+        {
+            foreach (Workplace place in Workplace.All.Where(place => !place.IsHotel))
+                foreach (Commune commune in Abidjan.City.Communes)
+                {
+                    string plan = place.PlanIn(commune.Id);
+                    foreach (StreetProp prop in StreetMap.Of(plan).Props.Where(prop => StreetModels.IsPerson(prop.Model)))
+                    {
+                        string[] role = WorkPeople.RoleOf(plan, prop);
+                        Assert.That(role, Is.Not.Null, $"{plan} {prop.Model} {prop.X} {prop.Y}");
+                        Neighbour person = SimsBabi.Core.Online.Citizens.Of(plan, prop);
+                        Assert.That((person.Trade, person.News[0]), Is.EqualTo((person.IsWoman ? role[1] : role[0], role[2])), plan);
+                        Assert.That(SimsBabi.Core.Online.Citizens.Find(plan, person.Id).Person, Is.SameAs(SimsBabi.Core.Online.Citizens.Person(person.Id)), "le même partout");
+                    }
+                }
+            StreetProp boss = StreetMap.Of("bureaux-plateau").Props.Single(prop => StreetModels.IsPerson(prop.Model) && prop.X > 25f);
+            Assert.That(SimsBabi.Core.Online.Citizens.Of("bureaux-plateau", boss).Trade, Is.EqualTo("directrice"));
+        }
+
         [Test]
         public void Work_AnUnansweredQuestionDoesNotBlock()
         {
