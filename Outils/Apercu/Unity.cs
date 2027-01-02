@@ -565,6 +565,11 @@ namespace UnityEngine
         public void SetNormals(List<Vector3> v) => N = v;
         public void SetUVs(int channel, List<Vector2> v) => U = v;
         public void SetColors(List<Color> v) { }
+        public void SetVertices(Vector3[] v) => V = new List<Vector3>(v);
+        public void SetUVs(int channel, Vector2[] v) => U = new List<Vector2>(v);
+        public void SetColors(Color[] v) { }
+        public void SetTriangles(int[] v, int sub) => SetTriangles(new List<int>(v), sub);
+        public Bounds bounds;
         public void SetTriangles(List<int> v, int sub) { if (Parts.Count == 0) subMeshCount = 1; Parts[sub] = v; }
         public void RecalculateBounds() { }
         /// <summary>L'aperçu, lui, relit les points pour dessiner : il les garde.</summary>
@@ -637,7 +642,7 @@ namespace UnityEngine
     public class Texture : Object { public int width = 128, height = 128; public string Skin; public TextureWrapMode wrapMode; public FilterMode filterMode; }
     public class Texture2D : Texture
     {
-        public static readonly Texture2D blackTexture = new() { name = "Noir" };
+        public static readonly Texture2D blackTexture = new() { name = "Noir" }, whiteTexture = new() { name = "Blanc" };
         public Texture2D() { }
         public Texture2D(int width, int height, TextureFormat format, bool hasMips, bool isLinear = false) { this.width = width; this.height = height; }
         public void SetPixel(int x, int y, Color color) { }

@@ -18,7 +18,7 @@ namespace SimsBabi.Core.Online
         public const int RobSeconds = 15, BrokenSeconds = 3600;
 
         /// <summary>Jours de jeu avant qu'un même joueur recommence : un jour réel.</summary>
-        public const int RestDays = GameClock.DaysPerPayday;
+        public const int RestDays = GameClock.DaysPerRealDay;
 
         /// <summary>Indices laissés par un braquage réussi, puis abandonné. Raté, c'est une étoile.</summary>
         public const float WonClues = 35f, LeftClues = 15f;

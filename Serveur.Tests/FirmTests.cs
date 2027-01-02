@@ -31,7 +31,9 @@ namespace SimsBabi.Server.Tests
         static List<CompanyOffer> OffersSeen(Phone phone)
         {
             PacketReader packet = phone.All(ServerMessage.CompanyOffers).Last();
-            return Enumerable.Range(0, packet.Byte()).Select(_ => CompanyOffer.Read(packet)).ToList();
+            List<CompanyOffer> offers = Enumerable.Range(0, packet.Byte()).Select(_ => CompanyOffer.Read(packet)).ToList();
+            foreach (CompanyOffer offer in offers) offer.Quota = packet.Byte();
+            return offers;
         }
 
         /// <summary>La façade de cette entreprise telle que ce téléphone la montre en ce moment, ou null.</summary>
@@ -875,7 +877,7 @@ namespace SimsBabi.Server.Tests
             Assert.That((OrderSeen(koffi).Number, OrderSeen(aya).Number), Is.EqualTo((0, 0)));
             Assert.That(Heard(koffi, "La recette du jour est faite"), Is.EqualTo(1));
             Do(awa, ActionKind.BuyFromCompany, FirmSeen(aya).Id + "|1", 1);
-            Assert.That((FirmWith(aya).Company.Till, FirmWith(aya).Company.SoldToday), Is.EqualTo((sold + 1000, sold)), LastNotice(awa));
+            Assert.That((FirmWith(aya).Company.Till, FirmWith(aya).Company.SoldToday), Is.EqualTo((sold + 1000 - 5000 * PaidTo(koffi, "Salaire : "), sold)), LastNotice(awa));
 
             Feed(aya, koffi, awa);
             Wait(GameDay);

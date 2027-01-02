@@ -48,7 +48,7 @@ namespace SimsBabi.Game
         /// <summary>Les couleurs des bâtiments d'entreprise, toutes dans une image.</summary>
         public PaintChart Chart => chart ??= new PaintChart(baseMaterial);
 
-        Texture2D allLit, paletteMatter;
+        Texture2D allLit, allGlass, paletteMatter;
 
         /// <summary>Une planche d'enseignes qui s'allume la nuit, dans le style « Stylized Premium » ; une matière simple ailleurs.</summary>
         public Material GetSign(string board)
@@ -65,6 +65,25 @@ namespace SimsBabi.Game
                 }
                 material = new Material(Resources.Load<Material>("Materiaux/Facade")) { color = Color.white, mainTexture = Resources.Load<Texture2D>("Textures/" + board) };
                 material.SetTexture("_Matter", allLit);
+                materials.Add(key, material);
+            }
+            return material;
+        }
+
+        /// <summary>Une vitre de maison vue de la rue : elle reflète le ciel le jour, et s'allume la nuit comme celles des immeubles (Shaders/Facade.shader).</summary>
+        public Material GetPane(Color color)
+        {
+            string key = $"vitre{color}";
+            if (!materials.TryGetValue(key, out Material material))
+            {
+                if (allGlass == null)
+                {
+                    allGlass = new Texture2D(1, 1, TextureFormat.RGBA32, false, true);
+                    allGlass.SetPixel(0, 0, Color.red);
+                    allGlass.Apply(false, true);
+                }
+                material = new Material(Resources.Load<Material>("Materiaux/Facade")) { color = color, mainTexture = Texture2D.whiteTexture };
+                material.SetTexture("_Matter", allGlass);
                 materials.Add(key, material);
             }
             return material;

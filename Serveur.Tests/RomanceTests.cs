@@ -88,7 +88,7 @@ namespace SimsBabi.Server.Tests
             while (SharedTime.At(now) < target)
             {
                 foreach (Phone phone in phones) Feed(phone);
-                Wait(Math.Max(0.1, Math.Min(600, (target - SharedTime.At(now)) * 60 / 24)));
+                Wait(Math.Max(0.1, Math.Min(600, (target - SharedTime.At(now)) / SharedTime.GameMinutesPerSecond)));
             }
         }
 

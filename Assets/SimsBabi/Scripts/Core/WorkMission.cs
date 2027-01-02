@@ -14,7 +14,7 @@ namespace SimsBabi.Core
     /// Une petite mission de travail : quatre étapes à suivre dans l'ordre, chacune à un endroit du lieu, puis une question sur le métier.
     /// Deux missions font la part du jour (Workplace.TasksPerDay) : la prime reste celle d'une tâche, rien de plus.
     /// </summary>
-    public sealed class WorkMission
+    public sealed partial class WorkMission
     {
         public const int StepsPerMission = 4, Choices = 3;
 
@@ -22,6 +22,16 @@ namespace SimsBabi.Core
         public string[] Jobs, Answers;
         public int Right;
         public MissionStep[] Steps;
+
+        /// <summary>L'échelon où on la reçoit : 1 pour celles de ce fichier, 2 à 5 pour celles de WorkPromotions.cs.</summary>
+        public int Grade = 1;
+
+        static WorkMission Up(int grade, string jobs, string title, params string[] lines)
+        {
+            WorkMission mission = Of(jobs, title, lines);
+            mission.Grade = grade;
+            return mission;
+        }
 
         /// <param name="jobs">Métiers, séparés par des virgules.</param>
         /// <param name="lines">Quatre étapes « tâche|consigne », la question, puis trois réponses, la bonne précédée d'une étoile.</param>
@@ -44,12 +54,19 @@ namespace SimsBabi.Core
 
         public bool IsFor(Job job) => job != null && Array.IndexOf(Jobs, job.Id) >= 0;
 
-        /// <summary>La mission en cours : elle ne dépend que du jour et de la part déjà faite, donc une coupure ne la perd pas. Null une fois la part du jour faite.</summary>
-        public static WorkMission Now(Job job, int day, int done)
+        /// <summary>
+        /// La mission en cours : elle ne dépend que du jour, de l'échelon et de la part déjà faite, donc une coupure ne la perd pas. Null une fois la part du jour faite.
+        /// Au-dessus du premier échelon, la journée commence par le travail de cet échelon ; la suite vient de l'un des deux d'avant.
+        /// </summary>
+        public static WorkMission Now(Job job, int day, int done, int level = 1)
         {
             if (job == null || done >= Workplace.TasksPerDay) return null;
+            const int perDay = Workplace.TasksPerDay / StepsPerMission;
+            int rank = done / StepsPerMission;
             List<WorkMission> mine = ForJob(job);
-            return mine.Count == 0 ? null : mine[(day * (Workplace.TasksPerDay / StepsPerMission) + done / StepsPerMission) % mine.Count];
+            List<WorkMission> own = level > 1 ? mine.FindAll(mission => mission.Grade == level) : null, known = mine.FindAll(mission => mission.Grade < Math.Max(2, level) && mission.Grade >= level - 2);
+            if (own != null && own.Count > 0 && rank == 0) return own[day % own.Count];
+            return known.Count == 0 ? null : known[(level > 1 ? day * (perDay - 1) + rank - 1 : day * perDay + rank) % known.Count];
         }
 
         /// <summary>La place d'une mission dans la liste, -1 pour aucune. Elle voyage sur le réseau : on ajoute à la fin.</summary>
@@ -70,7 +87,17 @@ namespace SimsBabi.Core
             return mine;
         }
 
-        public static readonly IReadOnlyList<WorkMission> All = new[]
+        /// <summary>D'abord celles de tous, puis celles que l'on gagne en montant : la place voyage sur le réseau.</summary>
+        public static readonly IReadOnlyList<WorkMission> All = Everything();
+
+        static WorkMission[] Everything()
+        {
+            var all = new List<WorkMission>(Firsts());
+            all.AddRange(Promoted());
+            return all.ToArray();
+        }
+
+        static WorkMission[] Firsts() => new[]
         {
             // ---------------------------------------------------------------- Hôpital
             Of("medecin,urgentiste", "Kouamé a de la fièvre",

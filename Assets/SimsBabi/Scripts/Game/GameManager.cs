@@ -819,6 +819,8 @@ namespace SimsBabi.Game
                 PremiumLight.Set(sun, gameCamera, clock.HourOfDay);
                 PremiumLight.Watch(Time.unscaledDeltaTime);
             }
+            else if (isStreetShown && Workplace.Inside(client.StreetCommuneId) != null) LightRoom(clock.HourOfDay, true);
+            else if (!isStreetShown && client.World != null) LightRoom(clock.HourOfDay, client.World.HasPower && !client.World.Player.IsAsleep);
             else SetDaylight(clock.HourOfDay);
             if (client.World == null)
             {
@@ -1182,10 +1184,36 @@ namespace SimsBabi.Game
             gameCamera.backgroundColor = pale;
         }
 
+        static readonly int NightLamps = Shader.PropertyToID("_NightLamps");
+
+        /// <summary>0 lampes éteintes, 1 allumées ; entre les deux, le temps que la pièce s'éclaire.</summary>
+        float lampsOn = 1f;
+
+        /// <summary>0 la nuit, 1 en pleine journée, avec une transition à l'aube et au crépuscule.</summary>
+        static float DaylightAt(float hour) => Mathf.Clamp01(Mathf.Min((hour - 5f) / 1.5f, (19.5f - hour) / 1.5f));
+
+        /// <summary>
+        /// Chez soi et au travail, la nuit : les lampes sont allumées, chaudes, et dehors reste dans le noir (demandé par le créateur le 2 janvier 2027).
+        /// Elles s'éteignent quand on dort, et pendant une coupure de courant.
+        /// </summary>
+        void LightRoom(float hour, bool isLit)
+        {
+            SetDaylight(hour);
+            lampsOn = Mathf.MoveTowards(lampsOn, isLit ? 1f : 0f, Time.deltaTime / 0.8f);
+            float glow = Mathf.SmoothStep(0f, 1f, lampsOn) * (1f - DaylightAt(hour));
+            Shader.SetGlobalFloat(NightLamps, glow);
+            if (glow <= 0f) return;
+            sun.transform.rotation = Quaternion.Slerp(sun.transform.rotation, Quaternion.Euler(68f, 20f, 0f), glow);
+            sun.intensity = Mathf.Lerp(sun.intensity, 0.95f, glow);
+            sun.color = Color.Lerp(sun.color, new Color(1f, 0.88f, 0.7f), glow);
+            RenderSettings.ambientSkyColor = Color.Lerp(RenderSettings.ambientSkyColor, new Color(0.9f, 0.8f, 0.67f), glow);
+            RenderSettings.ambientEquatorColor = Color.Lerp(RenderSettings.ambientEquatorColor, new Color(0.8f, 0.7f, 0.58f), glow);
+            RenderSettings.ambientGroundColor = Color.Lerp(RenderSettings.ambientGroundColor, new Color(0.68f, 0.58f, 0.48f), glow);
+        }
+
         void SetDaylight(float hour)
         {
-            // 0 la nuit, 1 en pleine journée, avec une transition à l'aube et au crépuscule.
-            float daylight = Mathf.Clamp01(Mathf.Min((hour - 5f) / 1.5f, (19.5f - hour) / 1.5f));
+            float daylight = DaylightAt(hour);
             float progress = Mathf.InverseLerp(5f, 19.5f, hour);
             sun.transform.rotation = Quaternion.Euler(Mathf.Lerp(32f, 52f, daylight), Mathf.Lerp(-75f, 65f, progress), 0f);
             sun.intensity = Mathf.Lerp(0.6f, 1.45f, daylight);

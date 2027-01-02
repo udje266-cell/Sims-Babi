@@ -135,13 +135,13 @@ namespace SimsBabi.Core
                 steps.Add("Rien à faire sur place : il travaille seul. S'il part heureux, sa journée rapporte 10 % de plus. Soigne ses besoins avant le départ.");
 
             if (job.IsIllegal) steps.Add("Tu es payé en liquide, et chaque journée laisse des indices. Repéré, tu risques la prison, et tout ton liquide avec. La Vague refuse les gros dépôts de cet argent.");
-            else steps.Add($"Ton salaire monte de 10 % toutes les {World.WorkDaysPerRaise} journées de travail, jusqu'à l'échelon {Job.MaxLevel}." + (job.Craft != null ? $" Tu progresses aussi en {Skills.NameOf(job.Craft.Value).ToLowerInvariant()}." : ""));
+            else steps.Add($"Pour monter, réussis tes missions toi-même : {Promotion.MissionsFor(1)} pour passer «\u00A0{Promotion.TitleOf(job, 2)}\u00A0», et jusqu'à «\u00A0{Promotion.TitleOf(job, Job.MaxLevel)}\u00A0». À chaque échelon, ton travail change et ton salaire monte, jusqu'au double." + (job.Craft != null ? $" Tu progresses aussi en {Skills.NameOf(job.Craft.Value).ToLowerInvariant()}." : ""));
             return steps;
         }
 
         static string Tasks(Job job)
         {
-            string[] names = WorkMission.ForJob(job).SelectMany(mission => mission.Steps).Select(step => step.Task.Name).Distinct().Take(3).Select(name => char.ToLowerInvariant(name[0]) + name.Substring(1)).ToArray();
+            string[] names = WorkMission.ForJob(job).Where(mission => mission.Grade == 1).SelectMany(mission => mission.Steps).Select(step => step.Task.Name).Distinct().Take(3).Select(name => char.ToLowerInvariant(name[0]) + name.Substring(1)).ToArray();
             return string.Join(", ", names);
         }
 

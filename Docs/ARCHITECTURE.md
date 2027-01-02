@@ -223,7 +223,7 @@ Retrouver son compte crée un nouveau secret : l'ancien téléphone est déconne
 
 ## Temps commun
 
-Une journée de jeu dure une heure réelle, un mois de jeu sept heures. L'heure vient du serveur, sans pause ni accéléré.
+Une journée de jeu dure trente minutes réelles (une heure avant le 2 janvier 2027), un mois de jeu deux jours. L'heure vient du serveur, sans pause ni accéléré.
 Hors ligne, le sommeil, le travail et le loyer continuent : la période manquée est calculée au retour.
 Un joueur absent peut s'endetter jusqu'à un plafond, mais n'est jamais expulsé pendant son absence.
 

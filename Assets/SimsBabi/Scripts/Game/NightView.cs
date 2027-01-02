@@ -139,6 +139,27 @@ namespace SimsBabi.Game
             triangles.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
         }
 
+        /// <summary>Le halo d'une seule lampe, pour un intérieur : il ne se voit que la nuit, lumières allumées (_NightLamps).</summary>
+        public static void AddLamp(Transform parent, Vector3 place, float radius, float strength)
+        {
+            var mesh = new Mesh { name = "Décor" };
+            mesh.SetVertices(new[] { place, place, place, place });
+            var color = new Color(Halo.r, Halo.g, Halo.b, strength);
+            mesh.SetColors(new[] { color, color, color, color });
+            mesh.SetUVs(0, new[] { new Vector2(-1f, -1f), new Vector2(-1f, 1f), new Vector2(1f, 1f), new Vector2(1f, -1f) });
+            var wide = new Vector2(radius, 0f);
+            mesh.SetUVs(1, new[] { wide, wide, wide, wide });
+            mesh.SetTriangles(new[] { 0, 1, 2, 0, 2, 3 }, 0);
+            mesh.bounds = new Bounds(place, 2f * radius * Vector3.one);
+            var child = new GameObject("Halo");
+            child.transform.SetParent(parent, false);
+            child.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var drawn = child.AddComponent<MeshRenderer>();
+            drawn.sharedMaterial = Resources.Load<Material>("Materiaux/Halo");
+            drawn.shadowCastingMode = ShadowCastingMode.Off;
+            drawn.receiveShadows = false;
+        }
+
         void BuildHalos()
         {
             if (places.Count == 0) return;

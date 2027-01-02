@@ -84,8 +84,8 @@ namespace SimsBabi.Game
             y += 56f;
             int pay = PayOf(job), fare = 2 * world.City.Fare(world.Commune.Id, job.CommuneId);
             PriceLine(ref y, "Par mois", Ui.Money(pay), Ui.Gain, Ui.Body);
-            PriceLine(ref y, "Soit, par jour réel", Ui.Money(pay / 4));
-            PriceLine(ref y, "Payé", job.PaidDaily ? "Chaque soir" : "Chaque jour réel");
+            PriceLine(ref y, "Soit, par jour réel", Ui.Money(pay / 2));
+            PriceLine(ref y, "Payé", job.PaidDaily ? "Chaque soir" : $"Toutes les {GameClock.PaydayLength}");
             PriceLine(ref y, "Lieu", world.City.Find(job.CommuneId).Name);
             PriceLine(ref y, "Horaires", $"{job.StartHour}h-{job.EndHour}h");
             PriceLine(ref y, "Trajet, par journée", fare > 0 ? Ui.Money(fare) : "Gratuit", fare > 0 ? Ui.Warning : Ui.Gain);
@@ -95,9 +95,12 @@ namespace SimsBabi.Game
             bool isMine = world.Job == job;
             string lack = isMine ? null : LackFor(job);
             float bottom = Height - 2f * Edge - StatusHeight - Ui.Touch - 14f;
-            Ui.Button(page, new Rect(Pad, y + 6f, Column, 72f), "Ce qu'il faut faire", Ui.Card, () => Go(ShowDuties), Ui.Small, "travail");
+            bool isEarned = Promotion.IsEarned(job);
+            float half = (Column - 10f) / 2f;
+            Ui.Button(page, new Rect(Pad, y + 6f, isEarned ? half : Column, 72f), isEarned ? "À faire" : "Ce qu'il faut faire", Ui.Card, () => Go(ShowDuties), Ui.Small, "travail");
+            if (isEarned) Ui.Button(page, new Rect(Pad + half + 10f, y + 6f, half, 72f), "Échelons", Ui.Card, () => Go(ShowCareer), Ui.Small, "trophee");
             y += 84f;
-            string note = isMine ? job.Grades != null ? $"Ton grade : {job.Grades[world.JobLevel - 1]}" : $"Ton poste, échelon {world.JobLevel} sur {Job.MaxLevel}"
+            string note = isMine ? CareerLine(job)
                 : lack != null ? $"{lack}.{WayTo(job)}" : world.Job != null ? $"Tu quitteras ton poste : {world.Job.Name}." : "Tu remplis toutes les conditions.";
             Ui.Fit(Ui.Label(page, new Rect(Pad + 6f, y + 4f, Column - 12f, bottom - y - 10f), note, Ui.Small, lack != null ? Ui.Warning : isMine || world.Job == null ? Ui.Gain : Ui.Muted, TextAnchor.UpperLeft));
             if (isMine)
@@ -111,6 +114,61 @@ namespace SimsBabi.Game
                 client.Do(ActionKind.TakeJob, job.Id);
                 BackTo(ShowOffers);
             }, Ui.Body);
+        }
+
+        /// <summary>« Brigadier. Encore 4 missions avant « Sergent ». »</summary>
+        string CareerLine(Job job)
+        {
+            string title = Promotion.TitleOf(job, world.JobLevel);
+            if (!Promotion.IsEarned(job)) return $"Ton poste, échelon {world.JobLevel} sur {Job.MaxLevel}.";
+            if (world.JobLevel >= Job.MaxLevel) return $"{title}, tout en haut de l'échelle.";
+            int left = Math.Max(1, Promotion.MissionsFor(world.JobLevel) - world.Merits);
+            return $"{title}. Encore {Plural(left, "mission", "missions")} avant « {Promotion.TitleOf(job, world.JobLevel + 1)} ».";
+        }
+
+        /// <summary>Les cinq échelons du métier : le titre, ce que l'on y fait, ce que l'on y gagne, et où l'on en est.</summary>
+        void ShowCareer()
+        {
+            Job job = posting;
+            bool isMine = world.Job == job;
+            Head("Échelons");
+            RectTransform list = List(0f, 100f);
+            float y = 0f;
+            Text lead = Ui.Label(list, new Rect(Pad + 6f, y, Column - 12f, 40f), "On monte en réussissant ses missions soi-même, jusqu'à la question.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
+            y += Tall(lead) + 12f;
+            for (int level = 1; level <= Job.MaxLevel; level++)
+            {
+                bool isHere = isMine && world.JobLevel == level, isNext = level < Job.MaxLevel;
+                Image card = Ui.Box(list, new Rect(Pad, y, Column, 100f), isHere ? Ui.GoldEdge : Ui.Card);
+                Ui.Badge(card.transform, new Rect(12f, 12f, 40f, 40f), level.ToString(), isHere || isMine && level < world.JobLevel ? Ui.Accent : Ui.Muted);
+                Ui.Fit(Ui.Label(card.transform, new Rect(62f, 10f, Column - 74f, 44f), Promotion.TitleOf(job, level), Ui.Body));
+                Text duty = Ui.Label(card.transform, new Rect(14f, 58f, Column - 28f, 40f), Promotion.DutyAt(level), Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
+                float tall = 58f + Tall(duty) + 6f;
+                Ui.Label(card.transform, new Rect(14f, tall, Column - 28f, 34f), $"{Ui.Money(world.PayFor(job, level))} par mois", Ui.Small, Ui.Gain);
+                tall += 38f;
+                int all = Promotion.MissionsFor(level);
+                if (isHere && isNext)
+                {
+                    Ui.Label(card.transform, new Rect(14f, tall, Column - 28f, 34f), $"{world.Merits} sur {Plural(all, "mission", "missions")}", Ui.Small);
+                    Ui.Bar(card.transform, new Rect(14f, tall + 38f, Column - 28f, 10f), Mathf.Clamp01(world.Merits / (float)all), Ui.Accent);
+                    tall += 54f;
+                }
+                else if (isNext && !(isMine && level < world.JobLevel))
+                {
+                    Ui.Label(card.transform, new Rect(14f, tall, Column - 28f, 34f), $"{Plural(all, "mission", "missions")} pour monter", Ui.Small, Ui.Muted);
+                    tall += 38f;
+                }
+                card.rectTransform.sizeDelta = new Vector2(Column, tall + 6f);
+                y += tall + 16f;
+            }
+            list.sizeDelta = new Vector2(list.sizeDelta.x, y + 10f);
+
+            static float Tall(Text label)
+            {
+                float tall = Mathf.Max(34f, label.preferredHeight);
+                label.rectTransform.sizeDelta = new Vector2(label.rectTransform.sizeDelta.x, tall);
+                return tall;
+            }
         }
 
         /// <summary>Le métier en une phrase, puis ce qu'il faut faire, pas à pas.</summary>

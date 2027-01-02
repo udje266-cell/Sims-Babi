@@ -235,12 +235,19 @@ namespace SimsBabi.Game
             if (screen != null) shapes.AddModel(model.transform, screen, Vector3.zero);
             if (item.Definition.Id == "aquarium") FishTank.Add(model, shapes);
             if (item.IsBroken) shapes.AddModel(model.transform, "panne", Vector3.up * SignHeight);
+            else if (LampHeights.TryGetValue(item.Definition.Id, out float bulb)) NightView.AddLamp(model.transform, Vector3.up * bulb, 0.75f, 0.13f);
             Place(item, model);
             items.Add(item, model);
             looks.Add(item, StateOf(item));
         }
 
         const float SignHeight = 1.75f;
+
+        /// <summary>La hauteur de l'ampoule de chaque lampe : la nuit, elle brille.</summary>
+        static readonly Dictionary<string, float> LampHeights = new Dictionary<string, float>
+        {
+            ["lamp"] = 1.45f, ["arc_lamp"] = 1.75f, ["paper_lamp"] = 0.8f, ["tripod_lamp"] = 1.38f, ["ceiling_light"] = 2.36f, ["wicker_pendant"] = 1.93f, ["chandelier"] = 2.15f
+        };
 
         string StateOf(Furniture item) => $"{LookOf(item)}{item.IsBroken}{ScreenOf(item)}";
 

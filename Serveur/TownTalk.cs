@@ -19,6 +19,8 @@ namespace SimsBabi.Server
         void FollowTown(Player player)
         {
             player.FollowsTown = Town == Town.Main;
+            // Un jeu d'avant la 0.7.3 ne pose jamais cette question, et n'a pas les missions des échelons.
+            player.KnowsGrades = true;
             SendTownTalk(player);
         }
 

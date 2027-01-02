@@ -989,7 +989,7 @@ namespace SimsBabi.Core.Online
                 Add(business.visitDay).Add(business.optionDay).Add((byte)business.trouble).Add(business.troubleDay).Add((byte)(business.hasManager ? 1 : 0)).Add(business.lastProfit).Add(business.totalProfit);
             }
             Add(data.hungryMinutes).Add(data.hospitalDebt).Add(data.hospitalPaid).Add((byte)(data.isWakingUp ? 1 : 0));
-            return AddFeelings(data).AddDreams(data).AddHousehold(data.household).AddFamily(data.family);
+            return AddFeelings(data).AddDreams(data).AddHousehold(data.household).AddFamily(data.family).Add((byte)Math.Min(byte.MaxValue, data.merits));
         }
 
         PacketWriter AddFamily(SaveData.FamilyState family)
@@ -1424,6 +1424,8 @@ namespace SimsBabi.Core.Online
             ReadDreams(data);
             ReadHousehold(data.household);
             ReadFamily(data.family);
+            // Ajouté avec la 0.7.3, à la fin : un jeu plus ancien ne le lit pas.
+            if (!IsAtEnd) data.merits = Byte();
             return data;
         }
 

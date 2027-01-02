@@ -256,7 +256,7 @@ namespace SimsBabi.Game
                         ShowGuide(detail, width, job, picture, $"{(commune == "Plateau" ? "Au" : "À")} {commune}. {level}" + (job.PaidDaily ? " Payé chaque soir." : ""), pay, fare, isMine);
                         if (isMine)
                         {
-                            Ui.Badge(detail, new Rect(28f, ContentHeight - 124f, width - 56f, 100f), job.Grades != null ? $"Ton grade : {job.Grades[world.JobLevel - 1]}" : $"Ton poste, échelon {world.JobLevel} sur {Job.MaxLevel}", Ui.Card);
+                            Ui.Badge(detail, new Rect(28f, ContentHeight - 124f, width - 56f, 100f), Promotion.IsEarned(job) && world.JobLevel < Job.MaxLevel ? $"{Promotion.TitleOf(job, world.JobLevel)} : {world.Merits} sur {Promotion.MissionsFor(world.JobLevel)} missions avant la promotion" : $"{Promotion.TitleOf(job, world.JobLevel)}, échelon {world.JobLevel} sur {Job.MaxLevel}", Ui.Card);
                             return;
                         }
                         AddAction(detail, width, job.ExamFee > 0 ? "Concours" : "Accepter", job.ExamFee > 0 ? Ui.Money(job.ExamFee) : "", problem, () =>
@@ -504,8 +504,8 @@ namespace SimsBabi.Game
                     canPay ? () => { client.Do(ActionKind.PayHospital); Close(); } : (Action)null, Ui.Body);
             }
             else Ui.Label(bills, new Rect(28f, height - 172f, width - 56f, 160f),
-                world.IsOwner ? "Un mois dure 4 jours réels. Après deux mois impayés, le courant est coupé."
-                    : "Un mois dure 4 jours réels. Après deux mois impayés, le propriétaire reprend le logement.", Ui.Small, Ui.Muted, TextAnchor.LowerLeft);
+                world.IsOwner ? $"Un mois dure {GameClock.MonthLength}. Après deux mois impayés, le courant est coupé."
+                    : $"Un mois dure {GameClock.MonthLength}. Après deux mois impayés, le propriétaire reprend le logement.", Ui.Small, Ui.Muted, TextAnchor.LowerLeft);
 
             Transform home = Ui.Box(panel, new Rect(Pad + width + 16f, ContentTop, width, height), Ui.Card).transform;
             Ui.Label(home, new Rect(28f, 14f, width - 56f, 54f), Mansions.Label(world.Housing, world.Parts), 32);

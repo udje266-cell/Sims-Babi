@@ -6,5 +6,10 @@ using SimsBabi.Core;
 public class ShowChildrenOnServer
 {
     [OneTimeSetUp]
-    public void Show() => Family.IsShown = true;
+    public void Show()
+    {
+        Family.IsShown = true;
+        // Les parties des tests commencent ce jour-là : elles vivent toutes dans des journées de trente minutes.
+        SharedTime.Faster = SharedTime.Epoch.AddDays(100);
+    }
 }

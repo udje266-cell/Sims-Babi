@@ -109,7 +109,7 @@ namespace SimsBabi.Server
         static WorkMission MissionOf(Player player)
         {
             World world = player.Account.World;
-            return WorkMission.Now(world.Job, world.Clock.Day, world.TasksDone);
+            return WorkMission.Now(world.Job, world.Clock.Day, world.TasksDone, player.KnowsGrades ? world.JobLevel : 1);
         }
 
         /// <summary>L'étape suivante de sa mission ; null quand la part du jour est faite.</summary>
@@ -158,8 +158,8 @@ namespace SimsBabi.Server
                 if (player.IsAsked)
                 {
                     WorkMission mission = MissionOf(player);
-                    if (mission != null) player.Notify($"Un collègue répond avec toi : {mission.Answers[mission.Right]}.");
-                    FinishTask(player);
+                    if (mission != null) player.Notify($"Un collègue répond à ta place : {mission.Answers[mission.Right]}. Cette mission ne compte pas pour ta promotion.");
+                    FinishTask(player, false);
                     continue;
                 }
                 player.Doing = 0;
@@ -179,12 +179,13 @@ namespace SimsBabi.Server
         {
             WorkMission mission = player.HasPost && player.IsAsked ? MissionOf(player) : null;
             if (mission == null) return;
-            if (answer == mission.Right) FinishTask(player);
+            if (answer == mission.Right) FinishTask(player, true);
             else player.Notify("Pas tout à fait. Réfléchis encore.");
         }
 
         /// <summary>L'étape est faite : la prime monte, et la suivante s'affiche.</summary>
-        void FinishTask(Player player)
+        /// <param name="isAnswered">Il a répondu lui-même à la question de fin : la mission compte pour sa promotion.</param>
+        void FinishTask(Player player, bool isAnswered = false)
         {
             World world = player.Account.World;
             WorkMission mission = MissionOf(player);
@@ -193,9 +194,10 @@ namespace SimsBabi.Server
             player.TaskEnds = 0;
             if (world.OnTaskDone())
             {
-                bool isLast = world.TasksDone % WorkMission.StepsPerMission == 0;
+                bool isLast = world.TasksDone % WorkMission.StepsPerMission == 0, isPromoted = isLast && isAnswered && world.OnMissionDone();
+                string merit = isLast && isAnswered && !isPromoted && Promotion.MissionsFor(world.JobLevel) is > 0 and var all ? $" Promotion : {world.Merits} sur {all}." : "";
                 WorkMission next = MissionOf(player);
-                player.Notify(isLast && mission != null ? $"Mission réussie : {mission.Title}. +{Workplace.BonusPerTask} % sur ta journée." + (next == null ? " Tu as fait ta part pour aujourd'hui." : $" Mission suivante : {next.Title}.")
+                player.Notify(isLast && mission != null ? $"Mission réussie : {mission.Title}. +{Workplace.BonusPerTask} % sur ta journée.{merit}" + (next == null ? " Tu as fait ta part pour aujourd'hui." : $" Mission suivante : {next.Title}.")
                     : $"{result} +{Workplace.BonusPerTask} % sur ta journée.");
             }
             player.Task = NextTask(player);

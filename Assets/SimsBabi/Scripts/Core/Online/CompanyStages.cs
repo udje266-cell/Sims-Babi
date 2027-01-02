@@ -125,7 +125,7 @@ namespace SimsBabi.Core.Online
         public const int TrainingDays = 3;
 
         /// <summary>Après un arrêt du serveur, ils n'ont travaillé qu'un jour réel au plus.</summary>
-        public const int MostDays = GameClock.DaysPerPayday;
+        public const int MostDays = GameClock.DaysPerRealDay;
 
         static readonly string[] Names =
         {

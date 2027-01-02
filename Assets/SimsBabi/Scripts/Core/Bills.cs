@@ -53,13 +53,13 @@ namespace SimsBabi.Core
     }
 
     /// <summary>
-    /// Les factures du mois. Elles arrivent un jour réel avant la fin du mois ; le joueur les paie quand il veut, sinon elles se paient seules le dernier jour.
+    /// Les factures du mois. Elles arrivent un jour réel, soit un demi-mois, avant la fin du mois ; le joueur les paie quand il veut, sinon elles se paient seules le dernier jour.
     /// Sans assez d'argent, on paie ce qui peut l'être : le loyer d'abord, puis l'électricité, puis l'eau. Le reste est en retard.
     /// </summary>
     public sealed partial class World
     {
         /// <summary>Journée du mois où elles arrivent, et factures gardées.</summary>
-        public const int BillDay = GameClock.DaysPerMonth - GameClock.DaysPerPayday;
+        public const int BillDay = GameClock.DaysPerMonth - GameClock.DaysPerRealDay;
         const int BillsKept = 12;
 
         readonly List<HomeBill> bills = new List<HomeBill>();

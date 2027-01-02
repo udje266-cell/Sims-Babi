@@ -777,7 +777,73 @@ namespace SimsBabi.Core.Tests
         public void SharedTime_IsTheSameForEveryone()
         {
             DateTime start = SharedTime.Epoch.AddDays(200);
-            Assert.AreEqual(GameClock.MinutesPerDay, SharedTime.At(start.AddHours(1)) - SharedTime.At(start), 0.001);
+            Assert.AreEqual(GameClock.MinutesPerDay, SharedTime.At(start.AddHours(1)) - SharedTime.At(start), 0.001, "une heure, avant le 2 janvier 2027");
+            start = SharedTime.Faster.AddDays(3);
+            Assert.AreEqual(GameClock.MinutesPerDay, SharedTime.At(start.AddMinutes(30)) - SharedTime.At(start), 0.001, "trente minutes depuis");
+            Assert.AreEqual(SharedTime.At(SharedTime.Faster), SharedTime.At(SharedTime.Faster.AddTicks(1)), 0.001, "personne ne saute de journée");
+        }
+
+        [TestCase(1, "30 min")]
+        [TestCase(3, "1 h 30")]
+        [TestCase(24, "12 h")]
+        [TestCase(48, "1 j")]
+        [TestCase(96, "2 j")]
+        public void RealTime_SpeaksInRealTime(int days, string words)
+        {
+            Assert.AreEqual(words, GameClock.RealTime(days));
+            Assert.AreEqual("2 jours réels", GameClock.MonthLength);
+            Assert.AreEqual(GameClock.DaysPerMonth, 2 * GameClock.DaysPerRealDay);
+        }
+
+        [Test]
+        public void Promotion_EveryGradeHasItsTitleItsWorkAndItsPay()
+        {
+            foreach (Job job in Job.All)
+            {
+                if (job.IsIllegal)
+                {
+                    Assert.IsFalse(Promotion.IsEarned(job), job.Id);
+                    continue;
+                }
+                Assert.IsTrue(Promotion.IsEarned(job), job.Id);
+                var titles = new HashSet<string>();
+                for (int level = 1; level <= Job.MaxLevel; level++)
+                {
+                    string title = Promotion.TitleOf(job, level);
+                    Assert.IsTrue(titles.Add(title) && !title.StartsWith("Échelon"), $"{job.Id} {title}");
+                    if (level == 1) continue;
+                    Assert.Greater(job.PayAtLevel(level), job.PayAtLevel(level - 1), job.Id);
+                    Assert.AreEqual(1, WorkMission.ForJob(job).FindAll(mission => mission.Grade == level).Count, $"{job.Id} {level}");
+                    for (int day = 1; day < 12; day++)
+                    {
+                        Assert.AreEqual(level, WorkMission.Now(job, day, 0, level).Grade, "la journée commence par le travail de l'échelon");
+                        WorkMission second = WorkMission.Now(job, day, WorkMission.StepsPerMission, level);
+                        Assert.IsTrue(second.Grade < level && second.Grade >= level - 2, $"{job.Id} {level} {second.Title}");
+                    }
+                }
+                Assert.AreEqual(2 * job.PayAtLevel(1), job.PayAtLevel(Job.MaxLevel), job.Id);
+            }
+        }
+
+        [Test]
+        public void Promotion_IsWonByMissions_AndKeptInTheSave()
+        {
+            World world = NewWorld();
+            world.TakeJob(Job.Find("caisse"));
+            int pay = world.Salary;
+            for (int i = 1; i < Promotion.MissionsFor(1); i++) Assert.IsFalse(world.OnMissionDone());
+            Assert.AreEqual((1, Promotion.MissionsFor(1) - 1), (world.JobLevel, world.Merits));
+            World copy = World.Load(Abidjan.City, world.Save(), 5);
+            Assert.AreEqual(world.Merits, copy.Merits);
+            Assert.IsTrue(copy.OnMissionDone());
+            Assert.AreEqual((2, 0), (copy.JobLevel, copy.Merits));
+            Assert.Greater(copy.Salary, pay);
+            for (int i = 0; i < 200; i++) copy.OnMissionDone();
+            Assert.AreEqual(Job.MaxLevel, copy.JobLevel);
+            copy.LoseGrade();
+            Assert.AreEqual((Job.MaxLevel - 1, 0), (copy.JobLevel, copy.Merits));
+            copy.QuitJob();
+            Assert.AreEqual((1, 0), (copy.JobLevel, copy.Merits));
         }
 
         [Test]

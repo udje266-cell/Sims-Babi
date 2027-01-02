@@ -431,6 +431,19 @@ static class Ecrans
             Set(client, "MyShift", new ShiftState { IsOn = true, WearsUniform = true, Mission = mission, Done = 3, Task = mission.Steps[3].Task, IsAsked = true });
             hud.Tick(true, false, null, 1f);
             Shot("travail_3_question");
+            (Job Job, int Level, int Merits) was = (world.Job, world.JobLevel, world.Merits);
+            Set(world, "Job", Job.Find("infirmier"));
+            Set(world, "JobLevel", 4);
+            WorkMission lead = WorkMission.Now(world.Job, 1, 0, 4);
+            Set(client, "MyShift", new ShiftState { IsOn = true, WearsUniform = true, Mission = lead, Done = 0, Task = lead.Steps[0].Task });
+            hud.Tick(true, false, null, 1f);
+            Shot("travail_4_chef");
+            Set(client, "MyShift", new ShiftState());
+            hud.Tick(false, false, null, 1f);
+            Call(hud, "Celebrate", world);
+            Shot("travail_5_promotion");
+            Set(world, "Job", was.Job);
+            Set(world, "JobLevel", was.Level);
             Set(client, "MyShift", new ShiftState());
             Set(client, "StreetCommuneId", "");
             UnityEngine.Object.Destroy(layer.gameObject);
@@ -464,6 +477,31 @@ static class Ecrans
             }
             Shot("cours_3_reussi");
             Console.WriteLine($"cours réussis : {world.LessonsDone}, {world.Player.State}");
+        });
+
+        // ---------------------------------------------------------------- Les échelons d'un métier
+
+        Try("echelons", () =>
+        {
+            Action Page(string name) => (Action)Delegate.CreateDelegate(typeof(Action), phone, typeof(PhoneScreen).GetMethod(name, Any));
+            (Job Job, int Level, int Merits) was = (world.Job, world.JobLevel, world.Merits);
+            Set(world, "Job", Job.Find("infirmier"));
+            Set(world, "JobLevel", 2);
+            Set(world, "Merits", 5);
+            Set(phone, "posting", world.Job);
+            Restart();
+            Call(phone, "Go", Page("ShowOffers"));
+            Call(phone, "Go", Page("ShowPosting"));
+            Shot("echelons_1_poste");
+            Call(phone, "Go", Page("ShowCareer"));
+            Shot("echelons_2_parcours");
+            Call(phone, "Back");
+            Call(phone, "Go", Page("ShowDuties"));
+            Shot("echelons_3_a_faire");
+            Set(world, "Job", was.Job);
+            Set(world, "JobLevel", was.Level);
+            Set(world, "Merits", was.Merits);
+            Restart();
         });
 
         // ---------------------------------------------------------------- MyBusiness

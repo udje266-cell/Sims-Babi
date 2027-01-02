@@ -436,7 +436,7 @@ namespace SimsBabi.Game
                 at += Ui.Touch + 8f;
             }
             if (memberRole == CompanyRole.Manager) SheetNote($"Il sert, embauche, achète et retire jusqu'à {Ui.Money(Company.ManagerLimit)} par jour de jeu.");
-            SheetStep($"{memberQuota} clients", "à servir par jour de jeu", memberQuota > Company.MinQuota ? () => memberQuota-- : (Action)null, memberQuota < highest ? () => memberQuota++ : (Action)null);
+            SheetStep($"{memberQuota} clients", "à servir par jour", memberQuota > Company.MinQuota ? () => memberQuota-- : (Action)null, memberQuota < highest ? () => memberQuota++ : (Action)null);
             SheetStep(Ui.Money(memberPay), "par jour de jeu", memberPay > lowest ? () => memberPay = Mathf.Max(lowest, NextPay(memberPay, -1)) : (Action)null, memberPay < Company.MaxPay ? () => memberPay = NextPay(memberPay, 1) : (Action)null);
             SheetNote($"Il vient servir lui-même. Ses {memberQuota} clients rapportent environ {Ui.Money(memberQuota * Firm.AveragePrice)}. Quota pas rempli : rien à payer.");
         }

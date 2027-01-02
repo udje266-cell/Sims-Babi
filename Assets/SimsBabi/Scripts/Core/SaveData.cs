@@ -221,6 +221,9 @@ namespace SimsBabi.Core
         /// <summary>Tâches faites en personne au travail, dans la journée en cours.</summary>
         public int tasksDone;
 
+        /// <summary>Missions réussies à cet échelon, vers la prochaine promotion (voir Promotion).</summary>
+        public int merits;
+
         /// <summary>Le rêve en cours ou vide, où en sont ses trois pas, ceux déjà vécus, puis le bonheur et ses avantages (voir Dreams).</summary>
         public string dream = "";
         public int[] dreamSteps = new int[Dream.StepCount];

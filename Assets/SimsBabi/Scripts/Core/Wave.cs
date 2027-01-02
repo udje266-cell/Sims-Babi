@@ -38,7 +38,7 @@ namespace SimsBabi.Core
     {
         public const string Slogan = "Ton argent va et vient.";
         public const int FeePercent = 1;
-        const double GameMinutesPerMinute = GameClock.MinutesPerDay / 60;
+        const double GameMinutesPerMinute = SharedTime.GameMinutesPerMinute;
         /// <summary>Cinq minutes réelles pour annuler un envoi.</summary>
         const double CancelMinutes = 5 * GameMinutesPerMinute;
         /// <summary>Un compte neuf attend une journée de jeu avant d'envoyer.</summary>
@@ -50,7 +50,7 @@ namespace SimsBabi.Core
         // Blanchiment.
         public const int SmallDeposit = 500000, FrontPrice = 250000, FrontNormalDay = 60000, MiddlemanLimit = 200000;
         public const int FrontLoss = 30, MiddlemanLoss = 40;
-        const int BlockedDays = 2;
+        const int BlockedDays = 2 * 60 / SharedTime.RealMinutesPerDay;
         const float QuestionClues = 12f, FrontClues = 25f;
         /// <summary>Même un petit dépôt laisse une trace. Sans elle, le crime rapporterait plus qu'un travail honnête.</summary>
         const float SmallDepositClues = 8f;

@@ -90,7 +90,7 @@ namespace SimsBabi.Server.Tests
             Assert.That(NamesFor(aya, "awa traore"), Is.Empty, "tous les mots comptent");
 
             server.Disconnect(awa.Player, awa);
-            Wait(3600);
+            Wait(GameDay);
             Assert.That(NamesFor(aya, "awa"), Has.Length.EqualTo(1), "hors ligne aussi");
         }
 
