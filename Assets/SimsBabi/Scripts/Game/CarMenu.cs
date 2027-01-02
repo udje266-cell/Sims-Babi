@@ -54,6 +54,7 @@ namespace SimsBabi.Game
             pillText = Ui.Label(pill, new Rect(74f, 0f, PillWidth - 86f, PillHeight), "", Ui.Small);
             Ui.MakeClickable(Ui.Box(pill, new Rect(0f, -10f, PillWidth, Ui.Touch), Color.clear), () => OpenDoor(near));
             pill.gameObject.SetActive(false);
+            Desk.Pin(pill);
             panel = Ui.Anchored(parent, new Vector2(1f, 0f), new Vector2(-Ui.Margin, 144f), new Vector2(Width, Header + Row), Ui.Window, "Voiture");
             panel.gameObject.SetActive(false);
         }
@@ -74,6 +75,13 @@ namespace SimsBabi.Game
             panel.gameObject.SetActive(true);
             panel.SetAsLastSibling();
             Draw();
+        }
+
+        /// <summary>La touche F : la portière la plus proche.</summary>
+        public void OpenNearest()
+        {
+            if (IsOpen) Close();
+            else if (near != null) OpenDoor(near);
         }
 
         public void OpenDoor(RemoteCar car)

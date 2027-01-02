@@ -59,6 +59,15 @@ mergeInto(LibraryManager.library, {
     return buffer;
   },
 
+  // Le micro et l'appareil : voir index.html.
+  BabiMicAsk: function () { window.babiMic.ask(); },
+  BabiMicState: function () { return window.babiMic.state; },
+  BabiMicOpen: function (isOpen) { window.babiMic.open(isOpen !== 0); },
+  BabiIsDesk: function () { return window.babiIsDesk ? 1 : 0; },
+
+  // La mémoire de l'appareil en Go, ou 0 quand le navigateur ne la dit pas (iPhone, Firefox).
+  BabiMemory: function () { return Math.round(navigator.deviceMemory || 0); },
+
   // PlayerPrefs se range dans IndexedDB : on attend que ce soit écrit avant de quitter la page.
   BabiLeave: function (address) {
     var target = UTF8ToString(address), isGone = false;

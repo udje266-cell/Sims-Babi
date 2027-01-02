@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -36,12 +37,12 @@ namespace SimsBabi.Server
         public bool IsPlayer(string address, string playerId) =>
             Regex.IsMatch(address, $@"^sip:\.{Regex.Escape(Issuer)}\.{Regex.Escape(playerId)}\.([0-9A-Za-z-]+\.)?@{Regex.Escape(Domain)}\z");
 
-        /// <summary>L'adresse de ce salon. La portée de la voix en fait partie : un téléphone modifié ne peut pas écouter de plus loin.</summary>
-        public bool IsRoom(string address, string room, int meters)
-        {
-            string kind = meters > 0 ? "d" : "g", range = meters > 0 ? $@"!p-{meters}-[0-9]+-[0-9.]+-[0-9]" : "";
-            return Regex.IsMatch(address, $@"^sip:confctl-{kind}-{Regex.Escape(Issuer)}\.{Regex.Escape(room)}(\.[0-9A-Za-z-]+)?{range}(\.[0-9A-Za-z-]+)?@{Regex.Escape(Domain)}\z");
-        }
+        /// <summary>L'adresse de ce salon. Les jeux d'avant la 0.6.2 demandent encore un salon à distance, que les navigateurs ne connaissent pas : il leur reste ouvert, avec sa portée.</summary>
+        public bool IsRoom(string address, string room, int meters) =>
+            IsRoom(address, "g", room, "") || meters > 0 && IsRoom(address, "d", room, $@"!p-{meters}-[0-9]+-[0-9.]+-[0-9]");
+
+        bool IsRoom(string address, string kind, string room, string range) =>
+            Regex.IsMatch(address, $@"^sip:confctl-{kind}-{Regex.Escape(Issuer)}\.{Regex.Escape(room)}(\.[0-9A-Za-z-]+)?{range}(\.[0-9A-Za-z-]+)?@{Regex.Escape(Domain)}\z");
 
         /// <param name="action">« login » pour se connecter, « join » pour entrer dans un salon.</param>
         public string Sign(string action, string player, string room, DateTime utcNow)
@@ -66,6 +67,9 @@ namespace SimsBabi.Server
     {
         const int VoiceMilliseconds = 500;
 
+        /// <summary>On entre dans le cercle de quelqu'un un peu avant de l'entendre, et l'on en sort un peu après : la connexion a le temps de se faire.</summary>
+        public const float CircleEnter = 8f, CircleLeave = 12f;
+
         long nextVoice;
 
         /// <summary>Null : pas de voix.</summary>
@@ -87,9 +91,7 @@ namespace SimsBabi.Server
             {
                 // Chez les jeunes, on ne se parle qu'entre amis : pas dans une rue ouverte à tous.
                 if (Town == Town.Youth) return "";
-                // Pas de barre dans un nom de salon.
-                string street = player.District.Area != null ? $"{player.District.Commune.Id.Replace('/', '.')}.{player.District.Block}" : player.District.Commune.Id;
-                return $"rue-{street}-{player.Instance.Number}";
+                return "cercle-" + CircleOf(player);
             }
             Player host = player.Host ?? player;
             if (player.Host == null && player.Account.World.VisitorCount == 0) return "";
@@ -97,6 +99,56 @@ namespace SimsBabi.Server
             foreach (Player other in Housemates(player))
                 if (other.Account.Blocked.Contains(player.Account.Id) || Town == Town.Youth && !other.Account.Friends.Contains(player.Account.Id)) return "";
             return $"{town}maison-" + host.Account.Id;
+        }
+
+        static string NewCircle() => Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
+
+        /// <summary>Le cercle de voix où il se tient. Une autre rue : un autre cercle.</summary>
+        static string CircleOf(Player player)
+        {
+            if (player.CircleStreet != player.Instance) (player.CircleStreet, player.Circle) = (player.Instance, null);
+            return player.Circle ??= NewCircle();
+        }
+
+        MapPoint EarOf(Player player)
+        {
+            if (player.Car != null) return player.Car.State.Place;
+            player.Walk.At(Now, out MapPoint place, out _);
+            return place;
+        }
+
+        /// <summary>
+        /// Ceux qui sont proches partagent un salon, et eux seuls : on ne peut pas écouter toute la rue. Le jeu baisse ensuite chaque voix avec la distance.
+        /// Quand un cercle se coupe ou se rejoint, le plus grand garde son nom, pour que la conversation ne saute pas.
+        /// </summary>
+        void GatherCircles(List<Player> people)
+        {
+            var left = people.Where(player => player.IsConnected).ToList();
+            if (left.Count == 0) return;
+            var ears = left.ToDictionary(player => player, EarOf);
+            var circles = new List<List<Player>>();
+            while (left.Count > 0)
+            {
+                var circle = new List<Player> { left[0] };
+                left.RemoveAt(0);
+                for (int i = 0; i < circle.Count; i++)
+                {
+                    Player here = circle[i];
+                    foreach (Player other in left.Where(other => StreetMap.Distance(ears[here], ears[other]) < (CircleOf(here) == CircleOf(other) ? CircleLeave : CircleEnter)).ToList())
+                    {
+                        circle.Add(other);
+                        left.Remove(other);
+                    }
+                }
+                circles.Add(circle);
+            }
+            var taken = new HashSet<string>();
+            foreach (List<Player> circle in circles.OrderByDescending(one => one.Count))
+            {
+                string name = circle.GroupBy(CircleOf).Where(same => !taken.Contains(same.Key)).OrderByDescending(same => same.Count()).ThenBy(same => same.Key, StringComparer.Ordinal).FirstOrDefault()?.Key ?? NewCircle();
+                taken.Add(name);
+                foreach (Player player in circle) player.Circle = name;
+            }
         }
 
         /// <summary>Dit au téléphone dans quel salon il peut entrer, quand ça change.</summary>
@@ -113,6 +165,7 @@ namespace SimsBabi.Server
         {
             if (Voice == null || now < nextVoice) return;
             nextVoice = now + VoiceMilliseconds;
+            foreach (Instance street in players.Values.Where(player => player.Instance != null).Select(player => player.Instance).Distinct().ToList()) GatherCircles(street.Players);
             foreach (Player player in players.Values) SyncVoice(player);
         }
 

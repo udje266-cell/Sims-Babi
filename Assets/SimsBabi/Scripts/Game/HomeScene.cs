@@ -178,7 +178,7 @@ namespace SimsBabi.Game
             neighbourhood.transform.localPosition = Vector3.up * house.HeightOf(0);
             if (neighbourhood.gameObject.activeSelf != Build.Level >= 0) neighbourhood.gameObject.SetActive(Build.Level >= 0);
             if (Build.Active) Build.Tick(gestures, view.ScreenPointToRay(gestures.Position), point, house);
-            if (gestures.Dragging || Build.Active) isFollowing = false;
+            if (gestures.Dragging || Build.Active || Desk.Way != Vector2.zero) isFollowing = false;
             if (isFollowing) cameraRig.GlideTo(MyPlace);
             cameraRig.Pan(gestures, new Vector2(HomeTemplate.LotWidthOf(world.Housing) - 1, HomeTemplate.LotHeight - 1), !Build.IsMovingPreview);
             if (!Build.Active && !IsTour && gestures.Tapped)

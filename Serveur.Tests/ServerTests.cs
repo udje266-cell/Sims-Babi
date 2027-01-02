@@ -966,8 +966,9 @@ namespace SimsBabi.Server.Tests
             AddVoice();
             Phone aya = Equip(JoinStreet("Aya")), koffi = Equip(JoinStreet("Koffi"));
             Befriend(aya, koffi);
+            StandAt(koffi, PlaceOf(aya));
             Wait(1);
-            Assert.That(RoomOf(aya), Is.EqualTo(RoomOf(koffi)), "la même rue");
+            Assert.That(RoomOf(aya), Is.EqualTo(RoomOf(koffi)), "côte à côte");
             Assert.That(RoomOf(aya).Meters, Is.EqualTo(Protocol.VoiceMeters));
             string street = RoomOf(aya).Room;
 
@@ -985,6 +986,56 @@ namespace SimsBabi.Server.Tests
             Assert.That(RoomOf(aya).Room, Is.Empty, "seule chez elle");
         }
 
+        MapPoint PlaceOf(Phone phone)
+        {
+            phone.Player.Walk.At(new DateTimeOffset(now).ToUnixTimeMilliseconds(), out MapPoint place, out _);
+            return place;
+        }
+
+        [Test]
+        public void Voice_GathersOnlyThoseWhoAreClose()
+        {
+            AddVoice();
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi"), awa = JoinStreet("Awa");
+            MapPoint here = PlaceOf(aya);
+            void Stand(Phone phone, float meters) => StandAt(phone, new MapPoint(here.X + meters, here.Y));
+            string Circle(Phone phone) => RoomOf(phone).Room;
+            Stand(koffi, 30f);
+            Stand(awa, 60f);
+            Wait(1);
+            Assert.That(new[] { Circle(aya), Circle(koffi), Circle(awa) }.Distinct().Count(), Is.EqualTo(3), "chacun dans son coin");
+
+            Stand(koffi, 3f);
+            Wait(1);
+            string both = Circle(aya);
+            Assert.That(Circle(koffi), Is.EqualTo(both));
+            Assert.That(Circle(awa), Is.Not.EqualTo(both));
+            Assert.That(both, Does.Not.Contain("_"), "un navigateur refuse ce signe");
+            Stand(koffi, 10f);
+            Wait(1);
+            Assert.That(Circle(koffi), Is.EqualTo(both), "deux pas de plus ne coupent pas la conversation");
+
+            // Awa s'approche : le cercle le plus grand garde son nom.
+            Stand(koffi, 3f);
+            Stand(awa, 5f);
+            Wait(1);
+            Assert.That(new[] { Circle(aya), Circle(koffi), Circle(awa) }, Is.All.EqualTo(both));
+            Stand(awa, 40f);
+            Wait(1);
+            Assert.That(Circle(awa), Is.Not.EqualTo(both));
+            Assert.That((Circle(aya), Circle(koffi)), Is.EqualTo((both, both)));
+            string left = $"sip:confctl-g-{VoiceIssuer}.{both}@{VoiceDomain}";
+            Assert.That(PassOf(koffi, $"join {AddressOf(koffi)} {left}"), Is.Not.Empty);
+            Assert.That(PassOf(awa, $"join {AddressOf(awa)} {left}"), Is.Empty, "partie, elle n'écoute plus");
+
+            Do(koffi, ActionKind.GoHome);
+            Do(koffi, ActionKind.GoOut);
+            Wait(1);
+            Stand(koffi, 30f);
+            Wait(1);
+            Assert.That(Circle(koffi), Is.Not.EqualTo(both));
+        }
+
         [Test]
         public void Voice_PassOpensOnlyItsOwnRoom()
         {
@@ -1000,6 +1051,9 @@ namespace SimsBabi.Server.Tests
             Assert.That(PassOf(aya, $"join {AddressOf(aya)} {around.Replace(room, room + "2")}"), Is.Empty, "pas dans une autre rue");
             Assert.That(PassOf(aya, $"join {AddressOf(aya)} {around.Replace(room, "appel-1234")}"), Is.Empty, "pas dans l'appel d'un autre");
             Assert.That(PassOf(aya, $"kick {AddressOf(aya)} {around}"), Is.Empty);
+            string group = $"sip:confctl-g-{VoiceIssuer}.{room}@{VoiceDomain}";
+            Assert.That(PassOf(aya, $"join {AddressOf(aya)} {group}"), Is.Not.Empty, "le salon que les navigateurs connaissent");
+            Assert.That(PassOf(aya, $"join {AddressOf(aya)} {group.Replace(room, room + "2")}"), Is.Empty);
 
             // La signature se vérifie avec la clé, que le téléphone n'a pas.
             string[] parts = pass.Split('.');

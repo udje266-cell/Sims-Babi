@@ -503,7 +503,7 @@ namespace UnityEngine
         {
             get
             {
-                if (gameObject.GetComponent<Canvas>() is not null) return new Rect(0, 0, Screen.width * 900f / Screen.height, 900f);
+                if (gameObject.GetComponent<Canvas>() is not null) return new Rect(0, 0, Screen.width * SimsBabi.Game.Ui.Height / Screen.height, SimsBabi.Game.Ui.Height);
                 Rect p = ((RectTransform)parent).World;
                 float ax = p.x + anchorMin.x * p.width, ay = p.y + anchorMin.y * p.height;
                 float bx = p.x + anchorMax.x * p.width, by = p.y + anchorMax.y * p.height;
@@ -810,7 +810,7 @@ namespace UnityEngine
         public static bool ScreenPointToLocalPointInRectangle(RectTransform rect, Vector2 screen, Camera camera, out Vector2 local)
         {
             Rect w = rect.World;
-            local = screen * (900f / Screen.height) - new Vector2(w.x + w.width * rect.pivot.x, w.y + w.height * rect.pivot.y);
+            local = screen * (SimsBabi.Game.Ui.Height / Screen.height) - new Vector2(w.x + w.width * rect.pivot.x, w.y + w.height * rect.pivot.y);
             return true;
         }
     }
@@ -867,7 +867,7 @@ namespace UnityEngine.UI
         }
     }
     public struct Navigation { public enum Mode { None } public Mode mode; }
-    public class ButtonClickedEvent { public Action Handlers; public void AddListener(Action a) => Handlers += a; }
+    public class ButtonClickedEvent { public Action Handlers; public void AddListener(Action a) => Handlers += a; public void Invoke() => Handlers?.Invoke(); }
     public class Selectable : Behaviour { public enum Transition { None, ColorTint, SpriteSwap, Animation } public Transition transition = Transition.ColorTint; }
     public class Button : Selectable { public Graphic targetGraphic; public Navigation navigation; public bool interactable; public ButtonClickedEvent onClick = new(); }
     public class ChangeEvent { public Action<string> Handlers; public void AddListener(Action<string> a) => Handlers += a; }
@@ -878,7 +878,7 @@ namespace UnityEngine.UI
         public enum ContentType { Standard, IntegerNumber }
         public ContentType contentType;
         string value = "";
-        public Text textComponent; public Graphic placeholder; public int characterLimit; public ChangeEvent onValueChanged = new(), onEndEdit = new(), onSubmit = new(); public bool isFocused;
+        public Text textComponent; public Graphic placeholder; public int characterLimit; public ChangeEvent onValueChanged = new(), onEndEdit = new(), onSubmit = new(); public bool isFocused; public void ActivateInputField() => isFocused = true;
         public string text
         {
             get => value;
@@ -917,10 +917,11 @@ namespace UnityEngine.EventSystems
     {
         public static EventSystem current;
         public GameObject currentSelectedGameObject;
+        public void SetSelectedGameObject(GameObject chosen) => currentSelectedGameObject = chosen;
         void Awake() => current = this;
         public void RaycastAll(PointerEventData data, List<RaycastResult> results)
         {
-            Vector2 p = data.position * (900f / Screen.height);
+            Vector2 p = data.position * (SimsBabi.Game.Ui.Height / Screen.height);
             foreach (GameObject go in GameObject.All)
                 if (go.GetComponent<UI.Graphic>() is { raycastTarget: true } g && go.activeInHierarchy && g.rectTransform.World.Contains(p))
                     results.Add(new RaycastResult { gameObject = go });
@@ -945,6 +946,9 @@ namespace UnityEngine.InputSystem
 {
     using Controls;
     public class Touchscreen { public static Touchscreen current = new(); public TouchControl[] touches = { new(), new() }; }
+    public enum Key { None, Space, Enter, Tab, Escape, LeftShift, RightShift, LeftArrow, RightArrow, UpArrow, DownArrow, F1, A, C, D, E, F, G, H, I, O, P, R, S, T, V, W }
+    public class KeyControl { public bool isPressed, wasPressedThisFrame; }
+    public class Keyboard { public static Keyboard current; readonly KeyControl key = new(); public KeyControl this[Key wanted] => key; }
     public class Mouse { public static Mouse current; public Press leftButton, rightButton; public Value2 position, scroll, delta; }
 }
 

@@ -40,6 +40,7 @@ namespace SimsBabi.Game
             pinText = PaperCard.Shrink(Ui.Label(pin, new Rect(72f, 0f, PinWidth - 88f, PinHeight), "", Ui.Small));
             Ui.MakeClickable(Ui.Box(pin, new Rect(0f, -10f, PinWidth, Ui.Touch), Color.clear), () => Act(near));
             pin.gameObject.SetActive(false);
+            Desk.Pin(pin);
         }
 
         bool IsPolicing => GangWords.IsOpen(client) && client.MyDuty.IsOn && client.MyDuty.Kind == DutyKind.Police;

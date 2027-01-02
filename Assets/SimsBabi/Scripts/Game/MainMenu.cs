@@ -42,13 +42,30 @@ namespace SimsBabi.Game
     {
         const float Width = 860f;
 
+        static GameObject shown;
+
+        /// <summary>Échap : ouvre les réglages, ou les referme.</summary>
+        public static bool TryClose()
+        {
+            if (shown == null) return false;
+            UnityEngine.Object.Destroy(shown);
+            shown = null;
+            return true;
+        }
+
         /// <param name="onLeave">Revenir au menu principal ; null si l'on y est déjà.</param>
         /// <param name="onAccount">Lier son personnage à Google ; null dans le menu principal.</param>
         /// <param name="isLinked">C'est déjà fait.</param>
         public SettingsPanel(RectTransform parent, Action onLeave = null, Action onAccount = null, bool isLinked = false)
         {
-            float top = onAccount != null ? 236f : 124f;
-            RectTransform shade = MenuWindow.Open(parent, "Réglages", new Vector2(Width, top + (onLeave != null ? 376f : 256f)), out RectTransform panel);
+            float top = onAccount != null ? 236f : 124f, keys = Desk.IsOn ? 112f : 0f;
+            RectTransform shade = MenuWindow.Open(parent, "Réglages", new Vector2(Width, top + keys + (onLeave != null ? 376f : 256f)), out RectTransform panel);
+            shown = shade.gameObject;
+            if (Desk.IsOn) Ui.Button(panel, new Rect(36f, top + 232f, Width - 72f, 96f), "Touches du clavier", Ui.Card, () =>
+            {
+                TryClose();
+                KeysPanel.Open(parent);
+            });
             if (onAccount != null)
                 Ui.Button(panel, new Rect(36f, 124f, Width - 72f, 96f), isLinked ? "Compte lié à Google" : "Lier mon compte Google", isLinked ? Ui.Card : Ui.Accent, () =>
                 {
@@ -58,7 +75,7 @@ namespace SimsBabi.Game
             Line(panel, top, "Musique", Sounds.Music, value => Sounds.Music = value);
             Line(panel, top + 112f, "Sons", Sounds.Effects, value => Sounds.Effects = value);
             if (onLeave == null) return;
-            Ui.Button(panel, new Rect(36f, top + 248f, Width - 72f, 96f), "Retour au menu principal", Ui.Card, () =>
+            Ui.Button(panel, new Rect(36f, top + keys + 248f, Width - 72f, 96f), "Retour au menu principal", Ui.Card, () =>
             {
                 UnityEngine.Object.Destroy(shade.gameObject);
                 onLeave();

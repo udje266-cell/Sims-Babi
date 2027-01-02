@@ -160,6 +160,13 @@ namespace SimsBabi.Game
             map.Open(HomeSpot());
         }
 
+        /// <summary>La touche G : ouvre ou referme la carte.</summary>
+        public void Toggle()
+        {
+            if (IsMapOpen) map.Close();
+            else Open();
+        }
+
         /// <summary>Demande où aller ; pendant une course, c'est le client qui a choisi.</summary>
         public void AskGoal()
         {
