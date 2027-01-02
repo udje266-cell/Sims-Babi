@@ -170,7 +170,7 @@ static class Ecrans
                 Set(client, "StreetCommuneId", "yopougon");
                 var street = Get<StreetHud>(manager, "streetHud");
                 street.Root.SetActive(true);
-                var now = new GameClock(world.Minutes);
+                var now = world.Clock;
                 street.Tick(now);
                 Shot("pc_5_rue");
                 street.ShowMenu(true);
