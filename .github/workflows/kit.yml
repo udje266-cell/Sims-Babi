@@ -12,7 +12,8 @@ jobs:
     steps:
       - run: |
           curl -fsSL -o k.tgz https://download.packages.unity.com/com.unity.services.vivox/-/com.unity.services.vivox-16.12.1.tgz && tar xzf k.tgz && cd package
-          grep -rlE "vx_terminateChannelSession|vx_initiateLoginSession|vx_createChannelSession" . | xargs wc -l
-          S=$(find . -name "VivoxServiceInternal.cs" | head -1)
-          grep -nE "async Task|Task (LoginAsync|LogoutAsync|Leave|Join)|IsLoggedIn|TaskCompletionSource" $S
-          for f in $(grep -rlE "vx_terminateChannelSession|vx_initiateLoginSession" --include=*.cs .); do echo "=== $f"; grep -nE "vx_|async|Task|TaskCompletion|ConnectionState|LoginState|throw|AudioState|ChannelState" $f; done
+          W=Runtime/VivoxUnity/Private/WebGL; S=$(find . -name "VivoxServiceInternal.cs" | head -1)
+          echo "=== LOGIN"; sed -n '130,160p;265,362p;363,465p;640,695p;735,823p' $W/LoginSessionWeb.cs
+          echo "=== CHANNEL"; sed -n '95,160p;255,365p;386,442p;519,600p;645,685p' $W/ChannelSessionWeb.cs
+          echo "=== SERVICE"; sed -n '445,527p;846,935p' $S; grep -n "ParticipantAddedToChannel\|ChannelJoined\|ChannelLeft\|m_ActiveChannels\|LoggedIn?\|LoggedOut?" $S
+          find . -name "AsyncNoResult.cs" -o -name "AsyncResult.cs" | xargs cat
