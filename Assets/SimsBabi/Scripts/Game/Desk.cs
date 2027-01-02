@@ -92,7 +92,7 @@ namespace SimsBabi.Game
         public static void Act()
         {
             if (nearest == null || !nearest.gameObject.activeInHierarchy) return;
-            foreach (Button button in nearest.GetComponentsInChildren<Button>())
+            foreach (Button button in nearest.GetComponentsInChildren<Button>(false))
             {
                 if (!button.interactable) continue;
                 button.onClick.Invoke();
@@ -112,7 +112,7 @@ namespace SimsBabi.Game
             RectTransform cap = Ui.Anchored(parent, new Vector2(0f, 1f), offset, new Vector2(width, 32f), Daylight.Ink, "Touche");
             Text text = Ui.Label(cap, new Rect(0f, 0f, width, 32f), key, 20, Color.white, TextAnchor.MiddleCenter);
             text.color = Color.white;
-            foreach (Graphic graphic in cap.GetComponentsInChildren<Graphic>()) graphic.raycastTarget = false;
+            foreach (Graphic graphic in cap.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
             return cap;
         }
     }

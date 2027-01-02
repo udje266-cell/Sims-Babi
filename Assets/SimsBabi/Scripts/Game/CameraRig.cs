@@ -98,7 +98,7 @@ namespace SimsBabi.Game
         void Sit(Transform seat, CarView car, Gestures gestures, bool isRough)
         {
             IsInside = true;
-            look = gestures.Dragging || gestures.Look != Vector2.zero ? Mathf.Clamp(look + (gestures.Drag.x + gestures.Look.x) / Screen.height * DegreesPerScreen, -SideLook, SideLook)
+            look = gestures.Dragging || gestures.Look.sqrMagnitude > 0f ? Mathf.Clamp(look + (gestures.Drag.x + gestures.Look.x) / Screen.height * DegreesPerScreen, -SideLook, SideLook)
                 : gestures.Held && gestures.Started ? look : Mathf.Lerp(look, 0f, 1f - Mathf.Exp(-5f * Time.deltaTime));
             Quaternion facing = car.Frame;
             // On regarde un peu dans le virage, comme un vrai conducteur.
@@ -165,8 +165,8 @@ namespace SimsBabi.Game
             if (boardedAt == 0f) boardedAt = Time.time;
             bool isCaught = Time.time > boardedAt + CatchSeconds || (newTarget - target).magnitude > JumpMeters;
             target = isCaught ? newTarget : Vector3.Lerp(target, newTarget, 1f - Mathf.Exp(-14f * Time.deltaTime));
-            if (gestures.Look != Vector2.zero) lookedAt = Time.time;
-            if (gestures.Dragging || gestures.Look != Vector2.zero)
+            if (gestures.Look.sqrMagnitude > 0f) lookedAt = Time.time;
+            if (gestures.Dragging || gestures.Look.sqrMagnitude > 0f)
             {
                 Vector2 drag = gestures.Drag + gestures.Look;
                 yaw += drag.x / Screen.height * DegreesPerScreen;
