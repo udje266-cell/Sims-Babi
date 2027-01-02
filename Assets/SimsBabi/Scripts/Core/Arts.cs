@@ -199,7 +199,10 @@ namespace SimsBabi.Core
         public double OpensAt => opensAt;
 
         /// <summary>Change dès qu'il y a quelque chose de nouveau à montrer.</summary>
-        public int Version { get; private set; }
+        int version;
+
+        /// <summary>Change avec les œuvres comme avec la notoriété : il reste à l'envoyer au téléphone.</summary>
+        public int Version => version + Fame.Changes;
         public bool IsEmpty => works.Count == 0 && Fame.Points <= 0f && Fame.Notes.Count == 0;
 
         internal Arts(World world)
@@ -243,7 +246,7 @@ namespace SimsBabi.Core
             if (cost > 0 && !world.TryPay(cost, "Toile et couleurs")) return "Tu n'as pas assez d'argent.";
             works.Add(new Work { id = ++lastId, art = art, style = style, size = size, title = title, about = about });
             Forget();
-            Version++;
+            version++;
             return null;
         }
 
@@ -262,7 +265,7 @@ namespace SimsBabi.Core
             if (work == null) return null;
             if (work.stage != WorkStage.Making && !work.IsMine) return "Elle est déjà partie.";
             works.Remove(work);
-            Version++;
+            version++;
             return null;
         }
 
@@ -314,7 +317,7 @@ namespace SimsBabi.Core
                 {
                     world.Skills.Gain(work.Kind.Skill, (int)(practised * PointsPerMinute));
                     practised = 0f;
-                    Version++;
+                    version++;
                 }
                 if (work.done < all) return false;
                 Finish(work, tool);
@@ -323,7 +326,7 @@ namespace SimsBabi.Core
             sideMinutes += minutes;
             if (sideMinutes < all) return false;
             sideMinutes = 0f;
-            Version++;
+            version++;
             if (craft == Craft.Print)
             {
                 if (!world.TryPay(PaperPrice, "Papier et encre")) return true;
@@ -344,7 +347,7 @@ namespace SimsBabi.Core
             float mood = world.Player.Needs[world.Player.Needs.Lowest] >= 30f ? 1f : 0.3f;
             work.quality = Math.Max(0.03f, Math.Min(0.97f, 0.5f * level + 0.3f * gear + 0.1f * mood + 0.1f * (float)world.Random.NextDouble()));
             work.stage = WorkStage.Ready;
-            Version++;
+            version++;
             world.Notify(work.art == Art.Book ? $"Tu as fini d'écrire « {work.title} » ! Relis-le, puis envoie-le à un éditeur." : $"« {work.title} » est finie ! Retouche-la, ou vends-la.");
         }
 
@@ -387,7 +390,7 @@ namespace SimsBabi.Core
             work.outlet = outlet.Id;
             work.isByPost = isByPost;
             work.word = "";
-            Version++;
+            version++;
             if (outlet.IsAlone)
             {
                 Release(work, now);
@@ -410,7 +413,7 @@ namespace SimsBabi.Core
             {
                 Work work = works[i];
                 if (work.stage < WorkStage.Sent || work.stage == WorkStage.Done || work.due < 0 || now < work.due) continue;
-                Version++;
+                version++;
                 if (work.stage == WorkStage.Sent) Judge(work);
                 else if (work.stage == WorkStage.Accepted) Release(work, work.due);
                 else if (work.art == Art.Book) SellBooks(work);
@@ -420,12 +423,12 @@ namespace SimsBabi.Core
 
         internal void NewDay()
         {
-            if (Fame.NewDay()) Version++;
+            if (Fame.NewDay()) version++;
         }
 
         internal void OnArrest()
         {
-            if (Fame.OnArrest()) Version++;
+            if (Fame.OnArrest()) version++;
         }
 
         /// <summary>Le comité de lecture, ou la galerie, répond.</summary>
@@ -584,7 +587,7 @@ namespace SimsBabi.Core
         {
             double at = opensAt;
             opensAt = -1;
-            Version++;
+            version++;
             List<Work> shown = works.FindAll(work => work.art == Art.Painting && work.stage == WorkStage.Accepted);
             if (shown.Count == 0) return;
             float quality = 0f;
@@ -630,7 +633,7 @@ namespace SimsBabi.Core
             lastId = arts.lastId;
             opensAt = arts.opensAt;
             Fame.LoadFrom(arts);
-            Version++;
+            version++;
         }
     }
 }

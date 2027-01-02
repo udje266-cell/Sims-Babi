@@ -68,8 +68,11 @@ namespace SimsBabi.Core
         /// <summary>Il a sorti quelque chose : le silence repart de zéro.</summary>
         internal void OnRelease() => lastOut = world.Clock.TotalMinutes;
 
+        internal int Changes { get; private set; }
+
         internal void Change(float gain, float liking, string why)
         {
+            Changes++;
             int before = Stars;
             float old = points;
             points = Math.Max(Floor, Math.Min(Most, points + gain));
