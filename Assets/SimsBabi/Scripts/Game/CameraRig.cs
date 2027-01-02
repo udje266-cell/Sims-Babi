@@ -14,7 +14,7 @@ namespace SimsBabi.Game
         // En dessous de zéro, on lève les yeux vers les tours : la caméra reste au ras du sol.
         const float MinPitch = -25f, MaxPitch = 60f;
         const float LowestCamera = 0.5f;
-        const float CarDistance = 5f, CarPitch = 17f, JumpMeters = 15f;
+        const float CarDistance = 4.6f, CarPitch = 13f, CatchSeconds = 0.6f, JumpMeters = 15f;
         const float DegreesPerScreen = 180f;
         const float HomeMinDistance = 4.5f, HomeMaxDistance = 27f;
         // Plus on s'approche, plus on descend à hauteur d'habitant.
@@ -40,6 +40,9 @@ namespace SimsBabi.Game
         public bool IsInside { get; private set; }
 
         Camera lens;
+
+        /// <summary>Le moment où l'on est monté en voiture, ou 0 à pied.</summary>
+        float boardedAt;
         float clip, look, shake, shakeEnd;
         const float AsideDegrees = 48f;
         float yaw = 12f, pitch = 22f, distance = 8.5f;
@@ -64,6 +67,7 @@ namespace SimsBabi.Game
         /// <summary>Hors de la voiture, la caméra retrouve son objectif.</summary>
         public void LeaveCar()
         {
+            boardedAt = 0f;
             if (!IsInside && Mathf.Approximately(lens.fieldOfView, WideAngle)) return;
             IsInside = false;
             look = 0f;
@@ -134,7 +138,8 @@ namespace SimsBabi.Game
         public void FollowCar(CarView car, Transform seat, Gestures gestures, StreetProp station)
         {
             Vector3 newTarget = car.transform.position;
-            float heading = car.State.Heading, speed = car.State.Speed, halfLength = car.Car.Model.HalfLength;
+            // En dérapage, on regarde vers où l'on va, pas vers où pointe le capot.
+            float heading = car.State.Heading + car.State.Slide * 0.6f, speed = car.State.Speed, halfLength = car.Car.Model.HalfLength;
             bool isRough = car.Under != Ground.Tarmac && car.Under != Ground.Paving, isSeated = Sight == CarSight.Inside && seat != null;
             // Le champ s'ouvre avec la vitesse : c'est lui qui donne la sensation d'aller vite.
             float angle = (isSeated ? InsideAngle : WideAngle) + SpeedAngle * Mathf.Clamp01(Mathf.Abs(speed) / FastSpeed);
@@ -153,7 +158,10 @@ namespace SimsBabi.Game
             // Plus vite, on recule un peu : la route se voit de plus loin.
             float wanted = (isNear ? NearDistance : CarDistance) + halfLength * 1.05f + Mathf.Abs(speed) * 0.16f;
             // Une autre commune : on y est d'un coup, sans traverser le décor.
-            target = (newTarget - target).magnitude > JumpMeters ? newTarget : Vector3.Lerp(target, newTarget, 1f - Mathf.Exp(-14f * Time.deltaTime));
+            // Ensuite elle est tenue à la voiture : un suivi élastique la faisait trembler à l'écran.
+            if (boardedAt == 0f) boardedAt = Time.time;
+            bool isCaught = Time.time > boardedAt + CatchSeconds || (newTarget - target).magnitude > JumpMeters;
+            target = isCaught ? newTarget : Vector3.Lerp(target, newTarget, 1f - Mathf.Exp(-14f * Time.deltaTime));
             if (gestures.Dragging)
             {
                 yaw += gestures.Drag.x / Screen.height * DegreesPerScreen;

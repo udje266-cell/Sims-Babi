@@ -442,7 +442,23 @@ namespace SimsBabi.Core.Online
         }
 
         /// <summary>Heure du serveur, en millisecondes.</summary>
-        public long Now => watch.ElapsedMilliseconds + clockOffset;
+        public long Now => (long)Exact;
+
+        /// <summary>La même, sans l'arrondi : à 60 km/h, une milliseconde vaut deux centimètres.</summary>
+        public double Exact => frameAt >= 0.0 ? frameAt : Real;
+        double Real => watch.Elapsed.TotalMilliseconds + clockOffset;
+        double frameAt = -1.0;
+
+        /// <summary>
+        /// À appeler au début de chaque image. L'heure ne bouge plus jusqu'à la suivante : une voiture avancée puis dessinée quelques millisecondes
+        /// plus tard tremblait à chaque image. Elle suit le rythme de l'écran et rattrape en douceur la mesure du serveur.
+        /// </summary>
+        /// <param name="seconds">Durée de l'image précédente.</param>
+        public void BeginFrame(float seconds)
+        {
+            double real = Real, next = frameAt + seconds * 1000.0;
+            frameAt = frameAt < 0.0 || Math.Abs(real - next) > 150.0 ? real : next + (real - next) * 0.08;
+        }
 
         const long StrollMilliseconds = 250, TurnMilliseconds = 100;
         const float StrollTurn = 6f;

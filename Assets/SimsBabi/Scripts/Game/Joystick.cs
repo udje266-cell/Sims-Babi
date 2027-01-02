@@ -5,27 +5,24 @@ using UnityEngine.UI;
 namespace SimsBabi.Game
 {
     /// <summary>
-    /// Le joystick, à pied : à moitié poussé on marche, à fond on court. Il se pose sous le pouce, n'importe où à gauche de l'écran, et le suit s'il s'éloigne.
-    /// Un toucher bref au même endroit reste un toucher : une personne, une porte ou le sol.
+    /// Le joystick, à pied : à moitié poussé on marche, à fond on court. Il reste dans son coin, assez grand pour le trouver sans regarder ;
+    /// le pouce peut en sortir sans le lâcher. Le reste de l'écran tourne la vue.
     /// </summary>
     public sealed class Joystick : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
     {
         /// <summary>Hauteur et largeur qu'il occupe dans le coin, avec un peu d'air.</summary>
-        public const float Reach = 290f;
+        public const float Reach = Size + 54f;
 
-        public const float Size = 236f;
-        const float Knob = 104f, DeadZone = 0.18f, RunFrom = 0.88f, RunUntil = 0.78f;
+        public const float Size = 292f;
+        const float Knob = 126f, DeadZone = 0.18f, RunFrom = 0.88f, RunUntil = 0.78f;
 
-        /// <summary>Part de la largeur et hauteur où le pouce peut se poser ; les boutons passent toujours devant.</summary>
-        const float Wide = 0.46f, Tall = 690f, TapSeconds = 0.35f, TapInches = 0.1f;
+        /// <summary>De quoi l'attraper un peu à côté ; les boutons passent toujours devant.</summary>
+        const float Around = 44f;
 
         RectTransform zone, disc, knob;
         Image back, face, ring;
         Vector2 center;
         int finger;
-        float heldAt;
-        bool isMoving;
-        static Vector2? tapped;
 
         static Vector2 Corner => new Vector2(Ui.Margin + 8f + Size / 2f, 24f + Size / 2f);
 
@@ -40,7 +37,7 @@ namespace SimsBabi.Game
 
         public static Joystick Add(RectTransform parent)
         {
-            RectTransform zone = Ui.Anchored(parent, Vector2.zero, Vector2.zero, new Vector2(Ui.Width * Wide, Tall), Color.clear, "Joystick");
+            RectTransform zone = Ui.Anchored(parent, Vector2.zero, Vector2.zero, Corner + Vector2.one * (Size / 2f + Around), Color.clear, "Joystick");
             // Derrière tout le reste : un bouton posé sur la zone garde son doigt.
             zone.SetAsFirstSibling();
             // Invisible, mais il attrape le doigt.
@@ -60,15 +57,6 @@ namespace SimsBabi.Game
             return stick;
         }
 
-        /// <summary>Un toucher bref sur la zone, que la rue n'a pas vu passer.</summary>
-        public static bool TakeTap(out Vector2 position)
-        {
-            position = tapped ?? Vector2.zero;
-            bool hasTap = tapped != null;
-            tapped = null;
-            return hasTap;
-        }
-
         public void OnPointerDown(PointerEventData touch)
         {
             // Un deuxième doigt ne prend pas la place du premier.
@@ -76,30 +64,20 @@ namespace SimsBabi.Game
             if (!Find(touch, touch.pressPosition, out Vector2 at)) return;
             HeldFrom = touch.pressPosition;
             finger = touch.pointerId;
-            heldAt = Time.unscaledTime;
-            isMoving = false;
-            // Il naît sous le pouce, sans sortir de l'écran.
-            center = new Vector2(Mathf.Max(at.x, Size * 0.4f), Mathf.Max(at.y, Size * 0.4f));
-            Set(Vector2.zero);
+            Push(at);
         }
 
         public void OnDrag(PointerEventData touch)
         {
             if (HeldFrom == null || touch.pointerId != finger) return;
-            if (!isMoving && (touch.position - touch.pressPosition).magnitude < TapDistance) return;
-            isMoving = true;
-            if (!Find(touch, touch.position, out Vector2 at)) return;
-            const float reach = (Size - Knob) / 2f + 12f;
-            Vector2 way = at - center;
-            // Le pouce va plus loin que le bord : le rond le suit, et un demi-tour répond tout de suite.
-            if (way.magnitude > reach) center += way - way.normalized * reach;
-            Set((at - center) / reach);
+            if (Find(touch, touch.position, out Vector2 at)) Push(at);
         }
+
+        void Push(Vector2 at) => Set((at - center) / ((Size - Knob) / 2f + 12f));
 
         public void OnPointerUp(PointerEventData touch)
         {
             if (HeldFrom == null || touch.pointerId != finger) return;
-            if (!isMoving && Time.unscaledTime - heldAt < TapSeconds) tapped = touch.position;
             Rest();
         }
 
@@ -115,8 +93,6 @@ namespace SimsBabi.Game
             center = Corner;
             Set(Vector2.zero);
         }
-
-        static float TapDistance => TapInches * (Screen.dpi > 0f ? Screen.dpi : 160f);
 
         /// <summary>Le doigt, compté depuis le coin en bas à gauche.</summary>
         bool Find(PointerEventData touch, Vector2 screen, out Vector2 at)

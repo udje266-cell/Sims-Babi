@@ -514,6 +514,26 @@ static class Ecrans
             UnityEngine.Object.Destroy(layer.gameObject);
             foreach (GameObject one in shown) one.SetActive(true);
         });
+        // ---------------------------------------------------------------- Au volant, puis à pied
+
+        Try("conduite", () =>
+        {
+            phone.Close();
+            var screens = Get<RectTransform>(manager, "screens");
+            var shown = new List<GameObject>();
+            foreach (Transform child in screens) if (child.gameObject.activeSelf) { shown.Add(child.gameObject); child.gameObject.SetActive(false); }
+            RectTransform layer = Ui.Fill(screens, "Essai");
+            var hud = new DriveHud(layer, client, new AreaMenu(layer, client), new DutyGoal(client));
+            Get<GameObject>(hud, "driver").SetActive(true);
+            Get<GameObject>(hud, "door").SetActive(false);
+            Get<Text>(hud, "speed").text = "46";
+            Shot("conduite_1_volant");
+            Get<GameObject>(hud, "driver").SetActive(false);
+            Joystick.Add(layer);
+            Shot("conduite_2_joystick");
+            UnityEngine.Object.Destroy(layer.gameObject);
+            foreach (GameObject one in shown) one.SetActive(true);
+        });
         Try("batiments", () => Buildings(folder));
     }
 }
