@@ -110,7 +110,48 @@ namespace SimsBabi.Core.Online
                 Items = new[] { new CompanyItem("Petit déjeuner", 2500, 45), new CompanyItem("Chambre simple", 9000) { Energy = 60 }, new CompanyItem("Chambre double", 14000) { Energy = 80, Fun = 10 }, new CompanyItem("Buffet du soir", 6000, 80) { Fun = 10 } },
                 Extras = new[] { "côté rue", "côté calme", "au dernier étage" }
             }, 3),
+
+            // L'informatique (demandée par le créateur le 2 janvier 2027). Prix et recettes proposés.
+            Make(new CompanyKind
+            {
+                Id = "cyber", IsTech = true, Name = "Cybercafé", Icon = "bureau", StockName = "connexion, papier et encre", Story = "Deux ordinateurs et du réseau : tout le quartier vient imprimer, jouer et chercher du travail.", Stake = 1000000, MaxTeam = 4, MaxOnShift = 2, DayLimit = 34000, HelperPercent = 13,
+                Items = new[] { new CompanyItem("Heure de connexion", 500) { Fun = 12 }, new CompanyItem("Impression", 300) { Fun = 5 }, new CompanyItem("Partie en réseau", 1000) { Fun = 20 }, new CompanyItem("CV mis en page", 2000) { Fun = 14 } },
+                Extras = new[] { "au fond, au calme", "sous le ventilateur", "près de la porte" }
+            }, 2, "Deux ordinateurs", "Petit cyber", "Cybercafé", "Grand cyber", "Centre numérique"),
+            Make(new CompanyKind
+            {
+                Id = "depannage", IsTech = true, Name = "Réparation de téléphones", Icon = "reglages", StockName = "écrans, batteries et pièces", Story = "Écran cassé, batterie fatiguée : tes mains remettent tout en marche.", Stake = 1800000, MaxTeam = 4, MaxOnShift = 2, DayLimit = 52000, HelperPercent = 15,
+                Items = new[] { new CompanyItem("Écran changé", 6000) { Fun = 24 }, new CompanyItem("Batterie neuve", 4000) { Fun = 18 }, new CompanyItem("Nettoyage", 1500) { Fun = 8 }, new CompanyItem("Photos retrouvées", 5000) { Fun = 26 } },
+                Extras = new[] { "en urgence", "pour demain", "avec garantie" }
+            }, 2, "Table de dépannage", "Petit atelier", "Atelier", "Grand atelier", "Clinique des téléphones"),
+            Make(new CompanyKind
+            {
+                Id = "informatique", IsTech = true, Name = "Boutique informatique", Icon = "tele", StockName = "claviers, casques et câbles", Story = "Claviers, casques, manettes : tout ce qui se branche, et le conseil en plus.", Stake = 3500000, MaxTeam = 6, MaxOnShift = 3, DayLimit = 85000, HelperPercent = 19,
+                Items = new[] { new CompanyItem("Chargeur et câble", 2500) { Fun = 8 }, new CompanyItem("Souris et clavier", 6000) { Fun = 18 }, new CompanyItem("Casque audio", 9000) { Fun = 28 }, new CompanyItem("Manette de jeu", 11000) { Fun = 32 } },
+                Extras = new[] { "en noir", "en blanc", "en couleur" }
+            }, 3, "Étal de câbles", "Petite boutique", "Boutique informatique", "Grande boutique", "Palais du numérique"),
+            Make(new CompanyKind
+            {
+                Id = "web", IsTech = true, Name = "Agence web", Icon = "reseau", StockName = "licences et matériel", Story = "Logos, affiches et sites : tu donnes un visage aux commerces d'Abidjan.", Stake = 4500000, MaxTeam = 6, MaxOnShift = 3, DayLimit = 105000, HelperPercent = 20,
+                Items = new[] { new CompanyItem("Affiche", 3000) { Fun = 10 }, new CompanyItem("Logo", 5000) { Fun = 16 }, new CompanyItem("Page web", 10000) { Fun = 28 }, new CompanyItem("Site de boutique", 15000) { Fun = 36 } },
+                Extras = new[] { "sobre", "coloré", "animé" }
+            }, 3, "Bureau partagé", "Petite agence", "Agence web", "Grande agence", "Maison du web"),
+            Make(new CompanyKind
+            {
+                Id = "jeux", IsTech = true, Name = "Studio de jeux vidéo", Icon = "loisirs", StockName = "licences et ordinateurs", Story = "Une idée, une équipe, et un jour tout Babi joue à ton jeu.", Stake = 6000000, MaxTeam = 7, MaxOnShift = 3, DayLimit = 130000, HelperPercent = 22,
+                Items = new[] { new CompanyItem("Jeu de mots", 3000) { Fun = 14 }, new CompanyItem("Jeu de ludo", 5000) { Fun = 20 }, new CompanyItem("Jeu de course", 9000) { Fun = 30 }, new CompanyItem("Jeu d'aventure", 14000) { Fun = 40 } },
+                Extras = new[] { "pour téléphone", "pour ordinateur", "à deux" }
+            }, 3, "Deux développeurs", "Petit studio", "Studio de jeux", "Grand studio", "Géant du jeu vidéo"),
+            Make(new CompanyKind
+            {
+                Id = "donnees", IsTech = true, Name = "Centre de données", Icon = "energie", StockName = "serveurs, disques et courant", Story = "Des machines qui ne dorment jamais, et un groupe pour les jours de délestage.", Stake = 10000000, MaxTeam = 7, MaxOnShift = 3, DayLimit = 190000, HelperPercent = 24,
+                Items = new[] { new CompanyItem("Photos en sécurité", 3000) { Fun = 10 }, new CompanyItem("Site hébergé", 9000) { Fun = 20 }, new CompanyItem("Serveur de jeu", 15000) { Fun = 34 }, new CompanyItem("Secours d'entreprise", 20000) { Fun = 38 } },
+                Extras = new[] { "en double", "côté froid", "sous alarme" }
+            }, 3, "Armoire de serveurs", "Salle des machines", "Centre de données", "Grand centre", "Tour des données"),
         };
+
+        /// <summary>Un business d'informatique : rangé à part dans MyBusiness, avec son matériel et l'architecture Techno par défaut.</summary>
+        public bool IsTech;
 
         static CompanyKind Make(CompanyKind kind, int helpers, params string[] names)
         {

@@ -198,12 +198,18 @@ namespace SimsBabi.Game
             Head("Quel business ?");
             StartSheet("genres");
             const float side = (Column - 10f) / 2f, photo = side * PhotoShape, tall = photo + 92f;
-            for (int i = 0; i < CompanyKind.All.Count; i++)
+            for (int i = 0, place = 0; i < CompanyKind.All.Count; i++, place++)
             {
                 CompanyKind kind = CompanyKind.All[i];
-                Image card = Ui.Box(sheet, new Rect(Pad + i % 2 * (side + 10f), at + i / 2 * (tall + 10f), side, tall), Ui.Card);
+                if (kind.IsTech && !CompanyKind.All[i - 1].IsTech)
+                {
+                    at += (place + 1) / 2 * (tall + 10f);
+                    place = 0;
+                    SheetTitle("L'informatique");
+                }
+                Image card = Ui.Box(sheet, new Rect(Pad + place % 2 * (side + 10f), at + place / 2 * (tall + 10f), side, tall), Ui.Card);
                 // Un exemple différent par genre, à un niveau déjà parlant.
-                CompanyPhoto(card.transform, new Rect(4f, 4f, side - 8f, photo - 6f), kind, 3, Premises.Encode((i * 3 + 1) % Premises.Styles.Length, (i * 7 + 2) % Premises.Walls.Length), (byte)(i % Company.LogoColors), kind.Id);
+                CompanyPhoto(card.transform, new Rect(4f, 4f, side - 8f, photo - 6f), kind, 3, Premises.Encode(kind.IsTech ? Premises.Techno : (i * 3 + 1) % Premises.Techno, (i * 7 + 2) % Premises.Walls.Length), (byte)(i % Company.LogoColors), kind.Id);
                 PaperCard.Shrink(Ui.Label(card.transform, new Rect(12f, photo, side - 20f, 44f), ShortName(kind), Ui.Body));
                 Ui.Label(card.transform, new Rect(12f, photo + 42f, side - 20f, 38f), $"Dès {Millions(kind.Stake)}", Ui.Small, Wave.CanPay(Company.CreationCost(kind, false)) ? Ui.Gain : Ui.Muted);
                 Ui.MakeClickable(card, () =>
@@ -211,8 +217,8 @@ namespace SimsBabi.Game
                     StartDraft(kind);
                     Go(ShowKind);
                 });
+                if (i == CompanyKind.All.Count - 1) at += (place + 2) / 2 * (tall + 10f);
             }
-            at += (CompanyKind.All.Count + 1) / 2 * (tall + 10f);
             EndSheet();
         }
 
@@ -228,6 +234,8 @@ namespace SimsBabi.Game
                 draftIcon = draftLook / 11 % Company.LogoIcons;
             }
             if (draftCommune < 0) draftCommune = Mathf.Max(0, IndexOf(HereId));
+            // Un business d'informatique propose d'abord l'architecture Techno ; le patron en change s'il veut.
+            if (kind != draftKind && kind.IsTech) draftStyle = Premises.Techno;
             draftKind = kind;
         }
 
@@ -272,7 +280,7 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Pour une carte étroite.</summary>
-        static string ShortName(CompanyKind kind) => kind.Id switch { "salon" => "Coiffure", "boutique" => "Mode", "sport" => "Salle de sport", _ => kind.Name };
+        static string ShortName(CompanyKind kind) => kind.Id switch { "salon" => "Coiffure", "boutique" => "Mode", "sport" => "Salle de sport", "depannage" => "Réparation", "informatique" => "Informatique", "jeux" => "Jeux vidéo", "donnees" => "Données", _ => kind.Name };
 
         /// <summary>Où l'on en est de la création, en haut à droite.</summary>
         void StepMark(int step) => Ui.Label(page, new Rect(Inside - 84f, 0f, 70f, TitleHeight - 6f), $"{step}/3", Ui.Small, Ui.Muted, TextAnchor.MiddleRight);

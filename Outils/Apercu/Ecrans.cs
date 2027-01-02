@@ -29,6 +29,15 @@ static class Ecrans
             CompanyKind kind = CompanyKind.All[style % 9];
             foreach (int level in new[] { 1, 3, 5 }) Photos.Add($"{kind.Id}|{level}|{paint}|{logo}|e{style * 11 + level}|");
         }
+        // L'informatique : chaque genre du premier au dernier niveau, en Techno, puis dans une autre architecture.
+        int tech = 0;
+        foreach (CompanyKind one in CompanyKind.All)
+            if (one.IsTech)
+            {
+                for (int level = 1; level <= 5; level++) Photos.Add($"{one.Id}|{level}|{Premises.Encode(Premises.Techno, (tech * 3 + 8) % Premises.Walls.Length)}|{tech * 3 % Company.LogoColors}|t{tech * 5 + level}|");
+                Photos.Add($"{one.Id}|4|{Premises.Encode(tech, tech)}|{tech}|u{tech}|");
+                tech++;
+            }
         // Le même choix chez quatre patrons : les détails changent quand même.
         for (int i = 0; i < 4; i++) Photos.Add($"hotel|4|{Premises.Encode(0, 1)}|0|patron{i}|");
         // Le même hôtel, de l'auberge à la tour palace.

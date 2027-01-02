@@ -88,7 +88,7 @@ namespace SimsBabi.Game
                 Image card = Ui.Box(body, new Rect(x, y, each, tall), kind == firm ? Chosen : Ui.Card);
                 Ui.MakeClickable(card, () => firm = kind);
                 var image = Ui.Place(Ui.Rect(card.transform, "Photo"), new Rect((each - photo * 1.3125f) / 2f, 8f, photo * 1.3125f, photo)).gameObject.AddComponent<RawImage>();
-                image.texture = photos.Building(kind, 1, Premises.Encode((rank * 3 + 1) % Premises.Styles.Length, (rank * 7 + 2) % Premises.Walls.Length), (byte)(rank % Company.LogoColors), kind.Id);
+                image.texture = photos.Building(kind, 1, Premises.Encode(kind.IsTech ? Premises.Techno : (rank * 3 + 1) % Premises.Techno, (rank * 7 + 2) % Premises.Walls.Length), (byte)(rank % Company.LogoColors), kind.Id);
                 image.raycastTarget = false;
                 float at = 190f;
                 void Line(string words, int size, Color? color = null, float height = 36f)
