@@ -54,6 +54,28 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
+        public void Song_IsMixedAtTheComputer_WithoutAStudioAtHome()
+        {
+            World world = NewWorld();
+            Work song = Finished(world, Art.Song, 0.4f, "Babi la nuit");
+            Furniture computer = world.FurnitureAt(Seat);
+            Assert.AreSame(computer, world.ToolFor(Craft.Mix, computer));
+            Assert.IsNull(world.ToolFor(Craft.Sing, computer), "on n'enregistre pas sans micro");
+            Practice(world, Craft.Mix, () => song.isReread);
+            Assert.Greater(song.quality, 0.4f);
+        }
+
+        [Test]
+        public void Tool_IsFoundElsewhereAtHome_WhenTheTouchedOneCannot()
+        {
+            World world = NewWorld("easel");
+            Furniture easel = world.FurnitureAt(Seat);
+            Assert.AreSame(easel, world.ToolFor(Craft.Paint, null));
+            Furniture other = world.ToolFor(Craft.Mix, easel);
+            Assert.IsTrue(other == null || FurnitureUse.RankOf(other.Definition, Craft.Mix) >= 0);
+        }
+
+        [Test]
         public void Book_IsWrittenAtTheComputer_ThenSold()
         {
             World world = NewWorld();

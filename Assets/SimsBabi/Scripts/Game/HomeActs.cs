@@ -115,6 +115,7 @@ namespace SimsBabi.Game
                 case "Répète son sketch": return new HomeAct { Gesture = Core.Online.Gesture.Laugh, Every = 6f };
                 case "Chante au micro": return new HomeAct { Clip = "Talk", Habit = Habit.Sway, IsHumming = true };
                 case "Mixe sa chanson": return new HomeAct { Habit = Habit.Handle, Gesture = Core.Online.Gesture.Clap, Every = 13f };
+                case "Mixe à l'ordinateur": return new HomeAct { Habit = Habit.Type, Sound = "vie_clavier", Volume = 0.2f, Gesture = Core.Online.Gesture.Clap, Every = 13f };
                 case "Compose une instru": return new HomeAct { Habit = Habit.Drum, Gesture = Core.Online.Gesture.Dance, Every = 15f };
                 case "Prend des selfies": return new HomeAct { Habit = Habit.Groom, Gesture = Core.Online.Gesture.Wave, Every = 6f };
                 case "Se filme": return new HomeAct { Clip = "Talk", Gesture = Core.Online.Gesture.Wave, Every = 8f };

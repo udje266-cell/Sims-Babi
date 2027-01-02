@@ -331,12 +331,12 @@ namespace SimsBabi.Game
         /// <summary>Le personnage va s'asseoir, ou se met devant son chevalet ; la fenêtre se range pour qu'on le voie faire.</summary>
         (string, bool, Action) Act(string label, Craft craft, bool isMain = true) => (label, isMain, () =>
         {
-            Furniture item = world.FurnitureAt(Protocol.DecodeCell(seat));
-            int rank = item == null ? -1 : RankOf(item.Definition, craft);
-            string problem = rank < 0 ? craft == Craft.Sing ? "Il te faut un petit studio chez toi, ou une séance au studio : UriStar, onglet Scène." : "Il n'est plus là." : world.WhyCannotUse(item, null, FurnitureUse.At(item.Definition, rank));
+            Furniture item = world.ToolFor(craft, world.FurnitureAt(Protocol.DecodeCell(seat)));
+            int rank = item == null ? -1 : FurnitureUse.RankOf(item.Definition, craft);
+            string problem = rank < 0 ? Missing(craft) : world.WhyCannotUse(item, null, FurnitureUse.At(item.Definition, rank));
             if (problem == null)
             {
-                client.Do(ActionKind.UseFurniture, rank.ToString(), seat);
+                client.Do(ActionKind.UseFurniture, rank.ToString(), Protocol.Encode(item.Origin));
                 Close();
                 return;
             }
@@ -344,19 +344,28 @@ namespace SimsBabi.Game
             Draw();
         });
 
-        static int RankOf(FurnitureDefinition definition, Craft craft)
+        /// <summary>Le meuble qui manque chez lui, et où le trouver.</summary>
+        static string Missing(Craft craft)
         {
-            IReadOnlyList<FurnitureUse> uses = FurnitureUse.Of(definition);
-            for (int i = 0; i < uses.Count; i++)
-                if (uses[i].Craft == craft) return i;
-            return -1;
+            switch (craft)
+            {
+                case Craft.Sing: return "Il te faut un petit studio chez toi, ou une séance au studio : UriStar, onglet Scène.";
+                case Craft.Mix: return "Il te faut un ordinateur ou un petit studio chez toi.";
+                case Craft.Compose:
+                case Craft.Tune: return "Il te faut un petit studio chez toi.";
+                case Craft.Paint:
+                case Craft.Retouch: return "Il te faut un chevalet chez toi.";
+                case Craft.Shoot:
+                case Craft.Cut: return "Il te faut un anneau lumineux chez toi.";
+                default: return "Il te faut un ordinateur chez toi.";
+            }
         }
 
         void Print()
         {
             foreach (Furniture item in world.Furniture)
             {
-                int rank = RankOf(item.Definition, Craft.Print);
+                int rank = FurnitureUse.RankOf(item.Definition, Craft.Print);
                 if (rank < 0) continue;
                 said = world.WhyCannotUse(item, null, FurnitureUse.At(item.Definition, rank)) ?? "";
                 if (said.Length > 0) break;
