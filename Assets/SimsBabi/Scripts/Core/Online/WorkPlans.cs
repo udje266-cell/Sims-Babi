@@ -29,6 +29,10 @@ namespace SimsBabi.Core.Online
         static StreetMap Offices() => Room("bureaux", 34, 26, Tiles, "mairie")
             .Put("pro_desk", 6, 21.4f, 0).Put("creator_set", 9.4f, 21.4f, 0).Put("all_in_one", 12.3f, 21.4f, 0).Put("all_in_one", 6, 17.2f, 0).Put("laptop_pro", 9.4f, 17.2f, 0).Put("all_in_one", 12.3f, 17.2f, 0)
             .Put("desk", 6, 13.7f, 0).Put("all_in_one", 9.4f, 13.7f, 0).Put("printer_stand", 12.3f, 13.8f, 0)
+            // Les collègues : trois à leur poste devant, deux parmi les autres, trois en réunion et la direction à son bureau.
+            .Put("all_in_one", 6.6f, 9.9f, 0).Put("laptop_pro", 9.7f, 9.9f, 0).Put("all_in_one", 12.8f, 9.9f, 0).Put("assise_poste", 6.6f, 9.82f, 180).Put("assis_poste", 9.7f, 9.9f, 180).Put("assise_poste", 12.8f, 9.82f, 180)
+            .Put("assis_poste", 12.3f, 17.12f, 180).Put("assise_poste", 9.4f, 13.62f, 180).Put("assise", 18.23f, 18.74f, 0).Put("assis", 19.77f, 18.74f, 0).Put("assis", 17.72f, 18, -90)
+            .Put("wing_chair", 26.4f, 20.75f, 0).Put("assise_poste", 26.4f, 20.65f, 0)
             .Put("mur_mairie", 15, 21, 90).Put("mur_mairie", 15, 17, 90).Put("whiteboard", 19, 22.5f, 0).Put("dining_table", 19, 18, 0).Put("bac_plante", 16.1f, 22, 0)
             .Put("mur_mairie", 23, 21, 90).Put("mur_mairie", 23, 17, 90).Put("bureau_travail", 26.4f, 19.8f, 0).Put("library", 26.4f, 22.6f, 0).Put("bac_plante", 30, 22, 0)
             .Put("baie_serveurs", 30, 9.4f, 90).Put("baie_serveurs", 30, 10.1f, 90).Put("baie_serveurs", 30, 10.8f, 90).Put("baie_serveurs", 30, 12.6f, 90).Put("baie_serveurs", 30, 13.4f, 90).Put("armoire_registres", 23.9f, 14.1f, 0).Put("armoire_registres", 26, 14.1f, 0)
