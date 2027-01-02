@@ -110,7 +110,7 @@ namespace SimsBabi.Core
                 new FurnitureUse { Label = "Manger à table", Doing = "Mange à table", Icon = "repas", Need = NeedType.Hunger, GainPerHour = 70f, Most = 70f, Least = 15f, Fun = 6f, UsesProvision = true },
                 Enjoy("S'asseoir à table", "Est à table", "table", 18f, 12f, 10f),
                 Enjoy("Boire un café", "Boit un café", "table", 20f, 10f, 10f, 4f),
-                new FurnitureUse { Label = "Manger mon plat", Doing = "Mange son plat", Icon = "repas", IsPlate = true, Need = NeedType.Hunger }
+                new FurnitureUse { Label = "Manger mon plat", Doing = "Mange son plat", Icon = "repas", IsPlate = true, Need = NeedType.Hunger, GainPerHour = 200f }
             },
             ["kids_table"] = new[] { Enjoy("Dessiner", "Dessine", "crayon", 24f, 16f, 15f), Enjoy("S'asseoir", "Est à table", "table", 16f, 10f, 10f) },
             ["home_bar"] = new[] { Enjoy("Boire un jus frais", "Boit un verre", "eau", 24f, 14f, 10f), Enjoy("S'accouder au bar", "Est à table", "humeur", 18f, 12f, 10f) },

@@ -182,7 +182,8 @@ namespace SimsBabi.Core.Online
             .Put("mur_mousse", 7.4f, 17.9f, 0).Put("mur_mousse", 15, 17.9f, 0).Put("mur_magasin", 11.2f, 17, 90).Put("vitre_studio", 6.4f, 13.2f, 0).Put("vitre_studio", 15.8f, 13.2f, 0)
             .Put("table_mixage", 7, 10.4f, 180).Put("assise_poste", 7, 9.2f, 180).Put("speaker", 4.6f, 9, -90).Put("hifi", 15.4f, 10.6f, 0).Put("mur_magasin", 20, 17, 90)
             .Put("home_studio", 23.6f, 17.6f, 0).Put("guitar_stand", 26, 17.6f, 0).Put("sofa_three", 23.4f, 12.4f, 0).Put("coffee_table", 23.4f, 11.2f, 0).Put("assis", 24, 12.3f, 0).Put("bac_plante", 4.4f, 4.4f, 0).Put("bac_plante", 25.6f, 4.4f, 0).Put("passante", 19, 8, 60)
-            .Task("act_cabine", 7.4f, 17.2f, 0, -1).Task("act_cabine", 15, 17.2f, 0, -1).Build();
+            .Put("micro_pied", 7.4f, 15.2f, 0).Put("micro_pied", 15, 15.2f, 0)
+            .Task("act_cabine", 7.4f, 15.9f, 0, -1).Task("act_cabine", 15, 15.9f, 0, -1).Build();
 
         /// <summary>Le plateau : le faux salon et sa caméra à gauche, l'émission à droite, la finale de jeux vidéo devant.</summary>
         static StreetMap FilmSet() => Room("plateau_tv", 42, 30, Tarmac, "interieur")
