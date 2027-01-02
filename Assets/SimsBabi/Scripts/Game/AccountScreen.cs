@@ -14,7 +14,19 @@ namespace SimsBabi.Game
     /// </summary>
     public sealed class AccountScreen
     {
-        const string PendingKey = "compte_demande";
+        const string PendingKey = "compte_demande", CodeKey = "compte_code";
+
+        /// <summary>Où la demande attend pendant que le joueur est chez Google : les réglages du jeu, ou la mémoire de la page (voir WebWire). Un texte vide efface.</summary>
+        public static Action<string, string> Keep = (key, text) =>
+        {
+            if (text.Length > 0) PlayerPrefs.SetString(key, text);
+            else PlayerPrefs.DeleteKey(key);
+            PlayerPrefs.Save();
+        };
+        public static Func<string, string> Kept = key => PlayerPrefs.GetString(key, "");
+
+        /// <summary>Dans un navigateur : la page du jeu s'en va vers cette adresse. Null partout ailleurs.</summary>
+        public static Action<string> Leave;
 
         AccountLink link;
         Action<string> done;
@@ -71,32 +83,37 @@ namespace SimsBabi.Game
         /// <param name="onLinked">Le personnage d'ici est lié.</param>
         public static bool Resume(RectTransform parent, string gameAddress, string token, Action<string> onRecovered, Action onLinked)
         {
-            string code = AccountLink.CodeIn(Application.absoluteURL);
-            string[] pending = PlayerPrefs.GetString(PendingKey, "").Split(' ');
-            if (pending.Length != 3) return false;
-            bool isFresh = long.TryParse(pending[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out long since) && Minutes() - since < AccountLink.MinutesToFinish;
-#if UNITY_WEBGL && !UNITY_EDITOR
-            // La page revient toujours avec son code : sans lui, le joueur a renoncé.
-            Forget();
-            if (code.Length == 0) return false;
-#endif
-            if (!isFresh)
+            string code = Leave != null ? Kept(CodeKey) : "";
+            if (code.Length == 0) code = AccountLink.CodeIn(Application.absoluteURL);
+            string[] pending = Kept(PendingKey).Split(' ');
+            bool isKnown = pending.Length == 3;
+            // Rien en cours ; un code sans sa demande, lui, se dit au joueur au lieu de le laisser devant le menu.
+            if (!isKnown && (Leave == null || code.Length == 0)) return false;
+            bool isFresh = isKnown && long.TryParse(pending[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out long since) && Minutes() - since < AccountLink.MinutesToFinish;
+            if (isKnown && !isFresh)
             {
                 Forget();
                 return false;
             }
-            bool isRecovery = pending[1] == RecoverMark;
+            bool isRecovery = isKnown ? pending[1] == RecoverMark : token.Length == 0;
             var screen = new AccountScreen(parent, found =>
             {
                 if (isRecovery) onRecovered(found);
                 else onLinked();
-            }, isRecovery) { link = AccountLink.Resume(gameAddress, pending[0], isRecovery ? "" : token), gameAddress = gameAddress, changed = onRecovered };
-#if UNITY_WEBGL && !UNITY_EDITOR
-            screen.Build(isRecovery ? "On retrouve ton personnage" : "On lie ton compte", "Un instant, le serveur vérifie.");
-            screen.OfferGoogle("Recommencer avec Google");
-#else
-            screen.AskCode(code);
-#endif
+            }, isRecovery) { link = AccountLink.Resume(gameAddress, isKnown ? pending[0] : "", isRecovery ? "" : token), gameAddress = gameAddress, changed = onRecovered };
+            if (Leave == null) screen.AskCode(code);
+            else
+            {
+                bool canFinish = isKnown && code.Length > 0;
+                screen.Build(!canFinish ? "La connexion n'est pas finie" : isRecovery ? "On retrouve ton personnage" : "On lie ton compte",
+                    canFinish ? "Un instant, le serveur vérifie." : "Le jeu est revenu de Google sans tout ce qu'il lui faut. Recommence : choisis ton compte Google et attends que le jeu se rouvre.");
+                screen.OfferGoogle("Recommencer avec Google");
+                if (!canFinish)
+                {
+                    Forget();
+                    return true;
+                }
+            }
             if (code.Length > 0) screen.Run(() => screen.Finish(code));
             return true;
         }
@@ -110,8 +127,8 @@ namespace SimsBabi.Game
 
         static void Forget()
         {
-            PlayerPrefs.DeleteKey(PendingKey);
-            PlayerPrefs.Save();
+            Keep(PendingKey, "");
+            Keep(CodeKey, "");
         }
 
         void Build(string title, string text)
@@ -147,20 +164,19 @@ namespace SimsBabi.Game
 
         async Task OpenBrowser()
         {
-#if UNITY_WEBGL && !UNITY_EDITOR
-            string away = await link.StartAsync(AccountLink.FromPage);
+            string page = await link.StartAsync(Leave != null ? AccountLink.FromPage : AccountLink.FromApp);
             if (root == null) return;
-            // Un nouvel onglet serait bloqué : c'est la page du jeu qui part chez Google et qui revient.
-            WebWire.Leave(away, PendingKey, Pending);
-#else
-            string page = await link.StartAsync(AccountLink.FromApp);
-            if (root == null) return;
-            // Avant de partir : Android peut fermer le jeu dès que le navigateur s'ouvre.
-            PlayerPrefs.SetString(PendingKey, Pending);
-            PlayerPrefs.Save();
+            // Avant de partir : Android peut fermer le jeu dès que le navigateur s'ouvre, et la page web, elle, se recharge toujours.
+            Keep(CodeKey, "");
+            Keep(PendingKey, Pending);
+            if (Leave != null)
+            {
+                // Un nouvel onglet serait bloqué : c'est la page du jeu qui part chez Google et qui revient.
+                Leave(page);
+                return;
+            }
             AskCode("");
             Application.OpenURL(page);
-#endif
         }
 
         /// <summary>Le bouton « Revenir dans le jeu » de la page a rouvert l'application avec le code.</summary>
@@ -191,7 +207,14 @@ namespace SimsBabi.Game
 
         async Task Finish(string code)
         {
-            string token = await link.FinishAsync(code);
+            string token;
+            try { token = await link.FinishAsync(code); }
+            catch (AccountException error) when (Leave != null && error.Message != AccountLink.NoNetworkWords)
+            {
+                // Le serveur a dit non : recharger la page ne doit pas redemander la même chose.
+                Forget();
+                throw;
+            }
             // Le code ne sert qu'une fois : la demande est finie, même si l'écran a été fermé entre-temps.
             Forget();
             if (root == null) return;

@@ -21,6 +21,9 @@ namespace SimsBabi.Core.Online
         /// <summary>La réponse du serveur quand ce compte Google garde déjà un autre personnage : le jeu propose alors de l'ouvrir.</summary>
         public const string TakenWords = "Ce compte Google est déjà lié à un autre personnage.";
 
+        /// <summary>Rien n'est perdu : la même demande peut se finir un peu plus tard.</summary>
+        public const string NoNetworkWords = "Pas de réseau. Réessaie.";
+
         static readonly HttpClient Http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
 
         /// <summary>Dans un navigateur : envoie un texte et rend la réponse, réussie ou non. Null partout ailleurs.</summary>
@@ -97,7 +100,7 @@ namespace SimsBabi.Core.Online
             }
             catch (Exception error) when (error is HttpRequestException || error is TaskCanceledException)
             {
-                throw new AccountException("Pas de réseau. Réessaie.");
+                throw new AccountException(NoNetworkWords);
             }
         }
     }

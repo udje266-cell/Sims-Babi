@@ -42,6 +42,23 @@ mergeInto(LibraryManager.library, {
     if (socket) socket.close();
   },
 
+  // Ce qui doit survivre au passage chez Google. index.html y range aussi le code de retour, et dans babiKept si le navigateur refuse.
+  BabiKeep: function (key, text) {
+    var name = UTF8ToString(key), kept = UTF8ToString(text);
+    if (!window.babiKept) window.babiKept = {};
+    window.babiKept[name] = kept;
+    try { if (kept) localStorage.setItem(name, kept); else localStorage.removeItem(name); } catch (error) { }
+  },
+
+  BabiKept: function (key) {
+    var name = UTF8ToString(key), kept = window.babiKept && window.babiKept[name];
+    if (kept === undefined) { try { kept = localStorage.getItem(name); } catch (error) { } }
+    kept = kept || '';
+    var size = lengthBytesUTF8(kept) + 1, buffer = _malloc(size);
+    stringToUTF8(kept, buffer, size);
+    return buffer;
+  },
+
   // PlayerPrefs se range dans IndexedDB : on attend que ce soit écrit avant de quitter la page.
   BabiLeave: function (address) {
     var target = UTF8ToString(address), isGone = false;
