@@ -280,10 +280,12 @@ namespace SimsBabi.Server
             player.Walk.At(Now, out MapPoint position, out _);
             player.Boarding = car;
             player.WantsToDrive = wantsToDrive;
-            if (StreetMap.Distance(position, car.State.Place) <= BoardMeters) Board(player);
+            // Garée là où aucun trottoir ne mène, il y monte d'où il est : marcher ailleurs ne servirait à rien.
+            MapPoint door = Roads.Of(player.District.Commune.Id).StepOut(car.State, wantsToDrive ? 0 : 1);
+            if (StreetMap.Distance(position, car.State.Place) <= BoardMeters || StreetMap.Distance(door, car.State.Place) > BoardMeters * 2f) Board(player);
             else
             {
-                Move(player, Roads.Of(player.District.Commune.Id).StepOut(car.State, wantsToDrive ? 0 : 1));
+                Move(player, door);
                 // Move annule une montée en cours : celle-ci commence avec ce trajet.
                 player.Boarding = car;
             }
