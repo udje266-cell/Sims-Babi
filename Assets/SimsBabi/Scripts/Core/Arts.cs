@@ -226,7 +226,7 @@ namespace SimsBabi.Core
         {
             ArtKind kind = ArtKind.Of(art);
             if (size < 0 || size >= kind.Sizes.Length) return "Choisis un format.";
-            if (Making(art) is Work now) return $"Finis d'abord « {now.title} ».";
+            if (Making(art) is Work now) return $"Finis d'abord « {now.title} ».";
             int cost = kind.Sizes[size].Cost;
             if (!CanPay(cost)) return $"Il faut {Francs.Of(cost)} pour la toile et les couleurs.";
             return null;
@@ -328,13 +328,13 @@ namespace SimsBabi.Core
             {
                 if (!world.TryPay(PaperPrice, "Papier et encre")) return true;
                 work.stage = WorkStage.Printed;
-                world.Notify($"« {work.title} » est imprimé. Mets-le dans ta boîte aux lettres, devant ta maison, pour l'envoyer à un éditeur.");
+                world.Notify($"« {work.title} » est imprimé. Mets-le dans ta boîte aux lettres, devant ta maison, pour l'envoyer à un éditeur.");
                 return true;
             }
             work.isReread = true;
             work.quality = Math.Min(1f, work.quality + RereadGain);
             world.Skills.Gain(work.Kind.Skill, (int)(all * PointsPerMinute));
-            world.Notify($"« {work.title} » est meilleur : {QualityOf(work)}.");
+            world.Notify($"« {work.title} » est meilleur : {QualityOf(work)}.");
             return true;
         }
 
@@ -345,7 +345,7 @@ namespace SimsBabi.Core
             work.quality = Math.Max(0.03f, Math.Min(0.97f, 0.5f * level + 0.3f * gear + 0.1f * mood + 0.1f * (float)world.Random.NextDouble()));
             work.stage = WorkStage.Ready;
             Version++;
-            world.Notify(work.art == Art.Book ? $"Tu as fini d'écrire « {work.title} » ! Relis-le, puis envoie-le à un éditeur." : $"« {work.title} » est finie ! Retouche-la, ou vends-la.");
+            world.Notify(work.art == Art.Book ? $"Tu as fini d'écrire « {work.title} » ! Relis-le, puis envoie-le à un éditeur." : $"« {work.title} » est finie ! Retouche-la, ou vends-la.");
         }
 
         /// <summary>Ce que l'auteur en pense, lui qui est trop près pour juger juste.</summary>
@@ -368,7 +368,7 @@ namespace SimsBabi.Core
             if (work.art == Art.Book)
             {
                 Work busy = works.Find(other => other.art == Art.Book && other.stage >= WorkStage.Sent && other.stage < WorkStage.Done);
-                if (busy != null) return busy.stage == WorkStage.Out ? $"« {busy.title} » est encore en librairie." : $"« {busy.title} » attend déjà une réponse.";
+                if (busy != null) return busy.stage == WorkStage.Out ? $"« {busy.title} » est encore en librairie." : $"« {busy.title} » attend déjà une réponse.";
             }
             else if (outlet.IsAlone && works.FindAll(other => other.art == Art.Painting && other.outlet == outlet.Id && other.stage == WorkStage.Out).Count >= MaxOnRoad)
                 return $"Pas plus de {MaxOnRoad} toiles à la fois au bord de la route.";
@@ -395,7 +395,7 @@ namespace SimsBabi.Core
             }
             work.stage = WorkStage.Sent;
             work.due = now + Day * (isByPost ? 2 : 1) + Day * world.Random.NextDouble();
-            world.Notify(work.art == Art.Painting ? $"{outlet.Name} regarde « {work.title} »." : isByPost ? $"« {work.title} » est parti par la poste pour {outlet.Name}." : $"« {work.title} » est parti par mail chez {outlet.Name}.");
+            world.Notify(work.art == Art.Painting ? $"{outlet.Name} regarde « {work.title} »." : isByPost ? $"« {work.title} » est parti par la poste pour {outlet.Name}." : $"« {work.title} » est parti par mail chez {outlet.Name}.");
             return null;
         }
 
@@ -440,7 +440,7 @@ namespace SimsBabi.Core
                 work.refusedBy.Add(outlet.Id);
                 work.word = work.quality < outlet.Demands - 0.15f ? "Pas encore au niveau. Continuez à travailler." : work.isReread ? "Belle plume, mais ce n'est pas pour nous." : "Il manque une relecture soignée.";
                 if (!isBook) work.word = work.quality < outlet.Demands ? "La main est encore hésitante. Revenez nous voir." : "Notre mur est plein en ce moment.";
-                world.Notify($"{outlet.Name} refuse « {work.title} » : {char.ToLowerInvariant(work.word[0])}{work.word.Substring(1)}");
+                world.Notify($"{outlet.Name} refuse « {work.title} » : {char.ToLowerInvariant(work.word[0])}{work.word.Substring(1)}");
                 return;
             }
             work.stage = WorkStage.Accepted;
@@ -448,7 +448,7 @@ namespace SimsBabi.Core
             {
                 work.word = "Nous avons aimé votre texte. Il part à l'imprimerie.";
                 work.due += Day;
-                world.Notify($"{outlet.Name} publie « {work.title} » ! Il sort demain.");
+                world.Notify($"{outlet.Name} publie « {work.title} » ! Il sort demain.");
                 return;
             }
             work.word = "Nous l'accrochons au prochain vernissage.";
@@ -460,7 +460,7 @@ namespace SimsBabi.Core
                 opensAt = Math.Floor(now / Day + 1.0) * Day + OpeningHour * 60.0;
                 world.Notify($"{outlet.Name} accroche tes {waiting} toiles : vernissage demain soir à {OpeningHour:0} h.");
             }
-            else world.Notify($"{outlet.Name} prend « {work.title} »." + (opensAt < 0 ? $" Encore {CanvasesToOpen - waiting} pour un vernissage." : ""));
+            else world.Notify($"{outlet.Name} prend « {work.title} »." + (opensAt < 0 ? $" Encore {CanvasesToOpen - waiting} pour un vernissage." : ""));
         }
 
         /// <summary>Une œuvre ratée n'est presque jamais un phénomène, une œuvre réussie presque jamais un bide ; entre les deux, tout peut arriver.</summary>
@@ -484,7 +484,7 @@ namespace SimsBabi.Core
             if (work.art == Art.Painting)
             {
                 work.price = RoadPrice(work);
-                world.Notify($"« {work.title} » est exposée au bord de la route, à {Francs.Of(work.price)}.");
+                world.Notify($"« {work.title} » est exposée au bord de la route, à {Francs.Of(work.price)}.");
                 return;
             }
             WorkSize size = work.Kind.SizeOf(work);
@@ -495,7 +495,7 @@ namespace SimsBabi.Core
             double factor = low[kind] + (high[kind] - low[kind]) * world.Random.NextDouble();
             work.target = Math.Max(3, Math.Min(MostBooks, (int)(work.Outlet.Reach * size.Reach * factor * (1f + 0.5f * Fame.Stars))));
             Fame.OnRelease();
-            world.Notify($"« {work.title} » est sorti : {work.Outlet.Name}. Premiers chiffres demain.");
+            world.Notify($"« {work.title} » est sorti : {work.Outlet.Name}. Premiers chiffres demain.");
         }
 
         /// <summary>Un best-seller, ici, c'est 5 000 à 10 000 exemplaires.</summary>
@@ -523,7 +523,7 @@ namespace SimsBabi.Core
             work.sold = work.target;
             work.stage = WorkStage.Done;
             int paid = PayAuthor(work);
-            world.Notify($"« {work.title} » : {work.sold} exemplaires vendus en tout" + (paid > 0 ? $", derniers droits {Francs.Of(paid)}." : "."));
+            world.Notify($"« {work.title} » : {work.sold} exemplaires vendus en tout" + (paid > 0 ? $", derniers droits {Francs.Of(paid)}." : "."));
         }
 
         /// <summary>Ses droits d'auteur, deux fois : au verdict, puis à la fin.</summary>
@@ -547,8 +547,8 @@ namespace SimsBabi.Core
             float gain = gains[kind] * (gains[kind] > 0f ? work.Outlet.Weight : 1f);
             if (work.reception == Reception.Phenomenon) gain = Math.Max(gain, Fame.ToNextStar);
             string count = work.art == Art.Book ? $", déjà {work.sold} exemplaires" : "";
-            world.Notify(work.reception == Reception.Phenomenon ? $"Tout Abidjan parle de « {work.title} »{count} !" : $"« {work.title} » : {NameOf(work.reception)}{count}.");
-            Fame.Change(gain, likings[kind], $"« {work.title} », {NameOf(work.reception)}");
+            world.Notify(work.reception == Reception.Phenomenon ? $"Tout Abidjan parle de « {work.title} »{count} !" : $"« {work.title} » : {NameOf(work.reception)}{count}.");
+            Fame.Change(gain, likings[kind], $"« {work.title} », {NameOf(work.reception)}");
         }
 
         // ---------------------------------------------------------------- Vendre une toile
@@ -566,8 +566,8 @@ namespace SimsBabi.Core
             if (isBargain) work.price = work.price * 6 / 1000 * 100;
             Sell(work, work.price);
             Fame.OnRelease();
-            Fame.Change(0.4f + work.quality, 0.5f, $"« {work.title} », vendue dans la rue");
-            world.Notify($"Un passant achète « {work.title} » {Francs.Of(work.price)}" + (isBargain ? ", après avoir marchandé." : "."));
+            Fame.Change(0.4f + work.quality, 0.5f, $"« {work.title} », vendue dans la rue");
+            world.Notify($"Un passant achète « {work.title} » {Francs.Of(work.price)}" + (isBargain ? ", après avoir marchandé." : "."));
         }
 
         void Sell(Work work, int amount)

@@ -244,11 +244,11 @@ namespace SimsBabi.Game
         {
             switch (kind)
             {
-                case "Livre": return "lecture";
+                case "Livre": return "etudes";
                 case "Single": return "radio";
                 case "Film": return "tele";
                 case "Spectacle": return "micro";
-                case "Vidéo": return "telephone";
+                case "Vidéo": return "lecture";
                 default: return "crayon";
             }
         }

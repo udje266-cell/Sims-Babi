@@ -64,7 +64,7 @@ namespace SimsBabi.Game
                 for (int i = client.World.Arts.Works.Count - 1; i >= 0; i--)
                 {
                     Work work = client.World.Arts.Works[i];
-                    if (work.Seen >= Reception.Good) return $"J'ai adoré « {work.title} » !";
+                    if (work.Seen >= Reception.Good) return $"J'ai adoré « {work.title} » !";
                 }
             return string.Format(Pick(Loved), name);
         }

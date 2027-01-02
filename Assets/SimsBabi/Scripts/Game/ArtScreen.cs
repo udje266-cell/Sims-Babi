@@ -110,12 +110,11 @@ namespace SimsBabi.Game
             float at = list != null ? list.anchoredPosition.y : 0f;
             list = null;
             Ui.Clear(panel);
-            Ui.Pane(panel, new Rect(0f, 0f, Width, Head), Ui.Accent, 40f, Color.clear);
-            Ui.Icon(panel, new Rect(26f, 20f, 50f, 50f), isMail ? "message" : art == Art.Book ? "crayon" : "etoile");
+            Ui.Icon(panel, new Rect(26f, 20f, 50f, 50f), isMail ? "message" : art == Art.Book ? "crayon" : "etoile", Ui.Accent);
             int stars = world.Arts.Fame.Stars, level = world.Skills.Level(Kind.Skill);
             string head = isMail ? "Ma boîte aux lettres" : page == Page.New ? art == Art.Book ? "Un nouveau livre" : "Une nouvelle toile" : page == Page.Send ? "Où l'envoyer ?" : art == Art.Book ? "Mes livres" : "Mes toiles";
             Ui.Label(panel, new Rect(92f, 0f, 560f, Head), head, Ui.Heading);
-            PaperCard.Shrink(Ui.Label(panel, new Rect(560f, 0f, Width - 560f - Ui.Touch - 30f, Head), $"{Kind.Trade} niveau {level}  ·  {Fame.TitleOf(stars)}", Ui.Small, null, TextAnchor.MiddleRight));
+            PaperCard.Shrink(Ui.Label(panel, new Rect(560f, 0f, Width - 560f - Ui.Touch - 30f, Head), $"{Kind.Trade} niveau {level}  ·  {Fame.TitleOf(stars)}", Ui.Small, Ui.Muted, TextAnchor.MiddleRight));
             Ui.CloseButton(panel, Width, Close);
             if (page == Page.New) DrawNew();
             else
@@ -215,7 +214,7 @@ namespace SimsBabi.Game
             y = Words(y, $"{kind.SizeOf(work).Name}, {kind.StyleOf(work).ToLowerInvariant()}", Ui.Small, Ui.Muted) + 14f;
             if (work.about.Length > 0) y = Words(y, work.about, Ui.Small) + 16f;
             if (work.stage > WorkStage.Making) y = Words(y, $"Ton avis : {Arts.QualityOf(work)}{(work.isReread ? work.art == Art.Book ? ", relu" : ", retouchée" : "")}.", Ui.Small, Ui.Muted) + 14f;
-            if (work.word.Length > 0 && work.Outlet != null) y = Words(y, $"{work.Outlet.Name} : « {work.word} »", Ui.Small, Ui.GoldEdge) + 14f;
+            if (work.word.Length > 0 && work.Outlet != null) y = Words(y, $"{work.Outlet.Name} : « {work.word} »", Ui.Small, Ui.GoldEdge) + 14f;
 
             switch (work.stage)
             {
@@ -354,7 +353,7 @@ namespace SimsBabi.Game
         void DrawOutlets(Work work)
         {
             float y = Head + 20f;
-            y = Words(y, $"« {work.title} »", Ui.Heading) + 12f;
+            y = Words(y, $"« {work.title} »", Ui.Heading) + 12f;
             foreach (Outlet outlet in Outlet.All)
             {
                 if (outlet.Art != art || isMail && outlet.IsAlone) continue;
@@ -395,7 +394,7 @@ namespace SimsBabi.Game
             InputField words = Field(new Rect(2f * Pad + half, y, half, 2f * Ui.Touch + 50f), about, isFree ? "De quoi ça parle ?" : "", Arts.MaxAbout, true, text => about = text);
             words.interactable = isFree;
             y += Ui.Touch + 12f;
-            if (!isFree) Ui.Label(panel, new Rect(Pad, y, half, 40f), "Touche « Une idée » pour changer de titre.", Ui.Small, Ui.Muted);
+            if (!isFree) Ui.Label(panel, new Rect(Pad, y, half, 40f), "Touche « Une idée » pour changer de titre.", Ui.Small, Ui.Muted);
 
             y = Head + 18f + 42f + 2f * Ui.Touch + 64f;
             float each = (Width - 2f * Pad - 3f * 10f) / 4f;

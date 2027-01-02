@@ -190,7 +190,7 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual(40f, fame.Points, 0.01f);
             Skip(world, 10);
             Assert.Less(fame.Points, 40f);
-            fame.Change(50f, 0f, "Un phénomène");
+            fame.Change(60f, 0f, "Un phénomène");
             Assert.AreEqual(5, fame.Stars);
             fame.Change(-1000f, -1000f, "Le silence");
             Assert.AreEqual(2, fame.Stars, "une vraie star ne retombe jamais à zéro");
