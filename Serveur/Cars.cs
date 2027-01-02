@@ -688,7 +688,13 @@ namespace SimsBabi.Server
                     {
                         // Sorti d'un mur, ou gêné en chemin : il repart une fois vers la voiture, d'où il est.
                         Car car = player.Boarding;
-                        bool goesOn = !player.HasTriedAgain && player.Instance != null && car.Instance == player.Instance;
+                        bool isHere = player.Instance != null && car.Instance == player.Instance, goesOn = !player.HasTriedAgain && isHere;
+                        // Deux fois gêné alors qu'elle est tout près : il y monte quand même, sinon il resterait coincé devant.
+                        if (isHere && !goesOn && StreetMap.Distance(PlaceOf(player.Walk), car.State.Place) <= NearMeters)
+                        {
+                            Board(player);
+                            continue;
+                        }
                         player.Boarding = null;
                         if (goesOn) StartBoarding(player, car.Id, player.WantsToDrive);
                         player.HasTriedAgain = goesOn;
