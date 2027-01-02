@@ -78,14 +78,14 @@ namespace SimsBabi.Core
 
         public static readonly IReadOnlyList<ShowKind> All = new[]
         {
-            new ShowKind { Id = "studio", Name = "Séance au studio", Words = "Enregistre ta chanson avec un ingénieur du son", Icon = "micro", Genre = ShowGenre.Studio, Place = "disques", Trade = "Musique", Skill = Skill.Singing, Art = Art.Song, Hire = 15000, Rest = 0, Weight = 0f },
-            new ShowKind { Id = "maquis", Name = "Concert au maquis", Words = "Quatre-vingts places, et tout le monde te voit transpirer", Icon = "micro", Genre = ShowGenre.Concert, Place = "scene", Trade = "Musique", Skill = Skill.Singing, Art = Art.Song, Hire = 5000, Seats = 80, Ticket = 1000, Percent = 50, Rest = 4, Weight = 1.2f },
-            new ShowKind { Id = "palais", Name = "Concert au Palais", Words = "Mille deux cents fauteuils rouges", Icon = "micro", Genre = ShowGenre.Concert, Place = "scene", Trade = "Musique", Skill = Skill.Singing, Level = 3, Stars = 2, Art = Art.Song, Hire = 200000, Seats = 1200, Ticket = 3000, Percent = 30, Rest = 10, Weight = 3f },
-            new ShowKind { Id = "grandstade", Name = "Concert au stade", Words = "Vingt mille personnes connaissent tes paroles", Icon = "micro", Genre = ShowGenre.Concert, Place = "stade", Trade = "Musique", Skill = Skill.Singing, Level = 6, Stars = 5, Art = Art.Song, Hire = 4000000, Seats = 20000, Ticket = 5000, Percent = 9, Rest = 24, Weight = 5f },
-            new ShowKind { Id = "rire1", Name = "Soirée rire au maquis", Words = "Le public mange pendant que tu parles", Icon = "humeur", Genre = ShowGenre.Comedy, Place = "scene", Trade = "Humour", Skill = Skill.Comedy, Art = Art.Skit, Hire = 5000, Seats = 80, Ticket = 1000, Percent = 50, Rest = 4, Weight = 1.2f },
-            new ShowKind { Id = "rire2", Name = "Seul en scène au Palais", Words = "Une heure, un micro, et toi", Icon = "humeur", Genre = ShowGenre.Comedy, Place = "scene", Trade = "Humour", Skill = Skill.Comedy, Level = 3, Stars = 2, Art = Art.Skit, Hire = 200000, Seats = 1200, Ticket = 3000, Percent = 30, Rest = 10, Weight = 3f },
-            new ShowKind { Id = "rire3", Name = "Gala du rire au stade", Words = "Un stade entier qui rit en même temps", Icon = "humeur", Genre = ShowGenre.Comedy, Place = "stade", Trade = "Humour", Skill = Skill.Comedy, Level = 6, Stars = 5, Art = Art.Skit, Hire = 4000000, Seats = 20000, Ticket = 5000, Percent = 9, Rest = 24, Weight = 5f },
-            new ShowKind { Id = "tournage", Name = "Tourner mon film", Words = "Ton scénario, ta caméra, ton équipe", Icon = "tele", Genre = ShowGenre.Shoot, Place = "plateau_tv", Trade = "Cinéma", Skill = Skill.Directing, Art = Art.Film, Rest = 0, Weight = 0f },
+            new ShowKind { Id = "studio", Name = "Séance au studio", Words = "Enregistre ta chanson avec un ingénieur du son", Icon = "micro", Genre = ShowGenre.Studio, Place = "disques", Trade = "Musique", Skill = Skill.Singing, Art = Core.Art.Song, Hire = 15000, Rest = 0, Weight = 0f },
+            new ShowKind { Id = "maquis", Name = "Concert au maquis", Words = "Quatre-vingts places, et tout le monde te voit transpirer", Icon = "micro", Genre = ShowGenre.Concert, Place = "scene", Trade = "Musique", Skill = Skill.Singing, Art = Core.Art.Song, Hire = 5000, Seats = 80, Ticket = 1000, Percent = 50, Rest = 4, Weight = 1.2f },
+            new ShowKind { Id = "palais", Name = "Concert au Palais", Words = "Mille deux cents fauteuils rouges", Icon = "micro", Genre = ShowGenre.Concert, Place = "scene", Trade = "Musique", Skill = Skill.Singing, Level = 3, Stars = 2, Art = Core.Art.Song, Hire = 200000, Seats = 1200, Ticket = 3000, Percent = 30, Rest = 10, Weight = 3f },
+            new ShowKind { Id = "grandstade", Name = "Concert au stade", Words = "Vingt mille personnes connaissent tes paroles", Icon = "micro", Genre = ShowGenre.Concert, Place = "stade", Trade = "Musique", Skill = Skill.Singing, Level = 6, Stars = 5, Art = Core.Art.Song, Hire = 4000000, Seats = 20000, Ticket = 5000, Percent = 9, Rest = 24, Weight = 5f },
+            new ShowKind { Id = "rire1", Name = "Soirée rire au maquis", Words = "Le public mange pendant que tu parles", Icon = "humeur", Genre = ShowGenre.Comedy, Place = "scene", Trade = "Humour", Skill = Skill.Comedy, Art = Core.Art.Skit, Hire = 5000, Seats = 80, Ticket = 1000, Percent = 50, Rest = 4, Weight = 1.2f },
+            new ShowKind { Id = "rire2", Name = "Seul en scène au Palais", Words = "Une heure, un micro, et toi", Icon = "humeur", Genre = ShowGenre.Comedy, Place = "scene", Trade = "Humour", Skill = Skill.Comedy, Level = 3, Stars = 2, Art = Core.Art.Skit, Hire = 200000, Seats = 1200, Ticket = 3000, Percent = 30, Rest = 10, Weight = 3f },
+            new ShowKind { Id = "rire3", Name = "Gala du rire au stade", Words = "Un stade entier qui rit en même temps", Icon = "humeur", Genre = ShowGenre.Comedy, Place = "stade", Trade = "Humour", Skill = Skill.Comedy, Level = 6, Stars = 5, Art = Core.Art.Skit, Hire = 4000000, Seats = 20000, Ticket = 5000, Percent = 9, Rest = 24, Weight = 5f },
+            new ShowKind { Id = "tournage", Name = "Tourner mon film", Words = "Ton scénario, ta caméra, ton équipe", Icon = "tele", Genre = ShowGenre.Shoot, Place = "plateau_tv", Trade = "Cinéma", Skill = Skill.Directing, Art = Core.Art.Film, Rest = 0, Weight = 0f },
             new ShowKind { Id = "figurant", Name = "Figurant", Words = "Tu passes au fond de l'image, mais tu y es", Icon = "tele", Genre = ShowGenre.Acting, Place = "plateau_tv", Trade = "Cinéma", Skill = Skill.Acting, Fee = 8000, Rest = 3, Weight = 0.5f },
             new ShowKind { Id = "second", Name = "Second rôle", Words = "Le meilleur ami, celui qui fait rire", Icon = "tele", Genre = ShowGenre.Acting, Place = "plateau_tv", Trade = "Cinéma", Skill = Skill.Acting, Level = 2, Fee = 25000, Rest = 5, Weight = 1.2f },
             new ShowKind { Id = "premier", Name = "Premier rôle", Words = "C'est toi sur l'affiche", Icon = "tele", Genre = ShowGenre.Acting, Place = "plateau_tv", Trade = "Cinéma", Skill = Skill.Acting, Level = 4, Stars = 2, Fee = 90000, Rest = 8, Weight = 2.5f },
@@ -266,8 +266,8 @@ namespace SimsBabi.Core
             var result = new ShowResult { Score = score };
             version++;
             world.Skills.Gain(kind.Skill, (int)(ShowGain * (0.6f + 0.8f * played)));
-            world.Player.Needs.Add(NeedType.Energy, -12f);
-            world.Player.Needs.Add(NeedType.Fun, 10f);
+            world.Player.Needs[NeedType.Energy] -= 12f;
+            world.Player.Needs[NeedType.Fun] += 10f;
             if (work != null && works.Contains(work) && kind.IsMaking)
             {
                 if (kind.Genre == ShowGenre.Studio)

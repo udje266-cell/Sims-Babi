@@ -57,7 +57,7 @@ namespace SimsBabi.Game
                     int beat = at % Groove.Steps;
                     if (!Groove.IsOn(groove, track, beat)) continue;
                     float seconds = track == Groove.Kick ? 0.24f : track == Groove.Clap ? 0.16f : track == Groove.Hat ? 0.05f : 0.38f;
-                    float hertz = 330f * Mathf.Pow(2f, tune[(beat + at / Groove.Steps * 3) % tune.Length] / 12f);
+                    float hertz = 330f * Mathf.Exp(tune[(beat + at / Groove.Steps * 3) % tune.Length] * 0.05776227f);
                     int count = (int)(seconds * Rate);
                     float before = 0f;
                     for (int i = 0; i < count; i++)
