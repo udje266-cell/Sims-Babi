@@ -253,6 +253,24 @@ static class Ecrans
             Call(account, "AskCode", "");
             Shot("compte_2_google");
             UnityEngine.Object.Destroy(layer.gameObject);
+
+            // Un autre personnage vit déjà sur cet appareil.
+            layer = Ui.Fill(screens, "Essai");
+            menu = new MainMenu(layer, true, () => { }, () => { });
+            Shot("compte_3_menu_deja");
+            menu.Dispose();
+            account = new AccountScreen(layer, "ws://localhost:1", "", false, _ => { }, null, true);
+            Shot("compte_4_changer");
+            UnityEngine.Object.Destroy(layer.gameObject);
+
+            // Le serveur répond que ce compte Google garde un autre personnage.
+            layer = Ui.Fill(screens, "Essai");
+            AccountLink.Post = (_, _) => System.Threading.Tasks.Task.FromResult((false, AccountLink.TakenWords));
+            account = new AccountScreen(layer, "ws://localhost:1", "secret", false, _ => { }, _ => { });
+            Call(account, "Run", (Func<System.Threading.Tasks.Task>)(() => (System.Threading.Tasks.Task)Call(account, "Finish", "123456")));
+            Shot("compte_5_autre");
+            AccountLink.Post = null;
+            UnityEngine.Object.Destroy(layer.gameObject);
         });
 
         // ---------------------------------------------------------------- Le travail

@@ -303,7 +303,7 @@ namespace SimsBabi.Game
                 EndMenu();
                 if (token.Length > 0) Connect(token, "", new PlayerLook());
                 else ShowCreation();
-            }, () => new AccountScreen(screens, serverAddress, "", false, Recovered));
+            }, () => new AccountScreen(screens, serverAddress, "", false, Recovered, null, token.Length > 0));
             // Le jeu se rouvre en revenant de chez Google.
             if (!isResumed) AccountScreen.Resume(screens, serverAddress, token, Recovered, () =>
             {
@@ -315,6 +315,8 @@ namespace SimsBabi.Game
             void Recovered(string found)
             {
                 EndMenu();
+                // L'ancien personnage d'ici vivait peut-être dans l'autre ville, qui ne connaît pas celui-ci ; la principale sait où il habite.
+                SaveTown(Town.Main);
                 SaveToken(found);
                 Connect(found, "", new PlayerLook());
             }
@@ -580,6 +582,13 @@ namespace SimsBabi.Game
             {
                 client.IsLinked = true;
                 overlay.Say("Ton compte est lié à Google.");
+            }, other =>
+            {
+                CloseLife();
+                ShowStages(true);
+                SaveTown(Town.Main);
+                SaveToken(other);
+                Connect(other, "", new PlayerLook());
             });
             SettingsButton.Open = () => new SettingsPanel(messages, LeaveToMenu, LinkAccount, client.IsLinked);
             homeHud = new HomeHud(screens, client, shapes, home.Build, voice, sheet, face, LinkAccount, SettingsButton.Open, phone.Toggle, home.Perform);

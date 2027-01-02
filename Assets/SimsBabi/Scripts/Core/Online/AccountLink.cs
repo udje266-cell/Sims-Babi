@@ -18,6 +18,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Une demande dure dix minutes sur le serveur.</summary>
         public const int MinutesToFinish = 10, CodeLength = 6;
 
+        /// <summary>La réponse du serveur quand ce compte Google garde déjà un autre personnage : le jeu propose alors de l'ouvrir.</summary>
+        public const string TakenWords = "Ce compte Google est déjà lié à un autre personnage.";
+
         static readonly HttpClient Http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
 
         /// <summary>Dans un navigateur : envoie un texte et rend la réponse, réussie ou non. Null partout ailleurs.</summary>

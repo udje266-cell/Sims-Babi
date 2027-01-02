@@ -171,6 +171,10 @@ namespace SimsBabi.Server
             await Answer(context, 200, $"{request.Secret}\n{options.PublicAddress.TrimEnd('/')}/compte/google/aller/{request.State}");
         }
 
+        /// <summary>Une ligne au journal par tentative : ce que l'on voulait, d'où, et ce qu'il en est. Jamais un nom, un compte ni un code.</summary>
+        static void Note(Request request, string outcome) =>
+            Console.WriteLine($"Google : {(request.AccountId != null ? "liaison" : "récupération")}, {(request.From.Length > 0 ? request.From : "ancien jeu")} : {outcome}");
+
         void Forget(Request request)
         {
             bySecret.TryRemove(request.Secret, out _);
@@ -288,6 +292,7 @@ namespace SimsBabi.Server
             string googleId = isFirst ? await Identify(code, request) : null;
             if (googleId == null)
             {
+                Note(request, isFirst ? "Google n'a pas confirmé" : "page rouverte");
                 await Page(context, "Connexion impossible", "Google n'a pas confirmé ton compte. Retourne dans le jeu et recommence.", request.From == AccountLink.FromPage ? HomePage : null);
                 return;
             }
@@ -349,6 +354,7 @@ namespace SimsBabi.Server
             string[] lines = await ReadLines(context);
             if (lines.Length < 2 || !bySecret.TryGetValue(lines[0], out Request request) || request.Expires < utcNow())
             {
+                Console.WriteLine("Google : demande inconnue ou expirée");
                 await Answer(context, 410, "Demande expirée. Recommence.");
                 return;
             }
@@ -365,6 +371,7 @@ namespace SimsBabi.Server
             }
             if (string.IsNullOrEmpty(googleId))
             {
+                Note(request, googleId == null ? "pas encore passé chez Google" : "mauvais code");
                 await Answer(context, 400, googleId == null ? "Connecte-toi d'abord dans le navigateur." : "Ce n'est pas le bon code.");
                 return;
             }
@@ -375,10 +382,12 @@ namespace SimsBabi.Server
                 if (request.AccountId != null)
                 {
                     string problem = await Link(request.AccountId, googleId);
+                    Note(request, problem ?? "fait");
                     await Answer(context, problem == null ? 200 : 409, problem ?? "");
                     return;
                 }
                 string token = await Recover(googleId);
+                Note(request, token != null ? "fait" : "aucun personnage");
                 await Answer(context, token != null ? 200 : 404, token ?? "Aucun personnage n'est lié à ce compte Google.");
             }
             finally { turn.Release(); }
@@ -390,7 +399,7 @@ namespace SimsBabi.Server
             foreach (GameLoop town in towns)
             {
                 string owner = await town.Ask(() => town.Game.OwnerOfGoogle(googleId));
-                if (owner != null && owner != accountId) return "Ce compte Google est déjà lié à un autre personnage.";
+                if (owner != null && owner != accountId) return AccountLink.TakenWords;
                 if (await town.Ask(() => town.Game.Owns(accountId))) home = town;
             }
             // Parti entre-temps : LinkGoogle le dit.
