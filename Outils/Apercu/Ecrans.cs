@@ -458,7 +458,7 @@ static class Ecrans
             SaveData.CarState Car(string id, int color, float fuel, int loan = 0) => new SaveData.CarState { car = id, color = color, fuel = fuel, wear = 20f, loanLeft = loan * 90000, loanMonths = loan, loanPayment = loan > 0 ? 90000 : 0 };
             world.Garage.ShowTo(new List<SaveData.CarState> { Car("karite", 3, 31f), Car("expresso", 0, 12f), Car("desire", 4, 20f, 24), Car("cryptonne", 1, 3f) });
             Set(world.Garage, "HasLicence", true);
-            RectTransform layer = Ui.Fill(Get<StreetHud>(manager, "streetHud").Root.parent, "Essai des voitures");
+            RectTransform layer = Ui.Fill(Get<RectTransform>(manager, "screens"), "Essai des voitures");
             var shown = new List<GameObject>();
             foreach (Transform other in layer.parent)
                 if (other != layer && other.gameObject.activeSelf) { shown.Add(other.gameObject); other.gameObject.SetActive(false); }
