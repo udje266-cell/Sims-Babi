@@ -31,6 +31,8 @@ namespace SimsBabi.Game
         readonly Image menuIcon;
         bool isMenuOpen;
 
+        public bool IsMenuOpen => isMenuOpen;
+
         /// <summary>Montre ou range tout ce qui ne sert pas en marchant.</summary>
         public void ShowMenu(bool isOpen)
         {

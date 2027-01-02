@@ -243,7 +243,7 @@ namespace SimsBabi.Game
             {
                 Pedals = (sbyte)(brake.IsHeld ? -100 : gas.IsHeld ? 100 : 0),
                 // Au milieu du volant, le geste est plus fin qu'aux bouts.
-                Wheel = isHelped && !wheel.IsHeld ? Drive.Help(state, car.Model, roads) : (sbyte)Mathf.RoundToInt(turn * (0.4f + 0.6f * Mathf.Abs(turn)) * 100f)
+                Wheel = isHelped && !wheel.IsHeld ? Drive.Help(state, car.Model, roads) : (sbyte)Mathf.RoundToInt(turn * (0.55f + 0.45f * Mathf.Abs(turn)) * 100f)
             };
             if (!isAuto) KeepDistance(ref input, state);
             pump.Tick(garage, state);
@@ -276,7 +276,8 @@ namespace SimsBabi.Game
         void KeepDistance(ref CarInput input, CarState state)
         {
             float safe = Pilot.SafeSpeed(client.RoomAhead(false));
-            if (state.Speed > safe + 0.3f) input.Pedals = -100;
+            // Un petit excès se rattrape en douceur ; un grand, à fond.
+            if (state.Speed > safe + 0.3f) input.Pedals = (sbyte)Mathf.Min(input.Pedals, -Mathf.RoundToInt(Mathf.Clamp(30f + 30f * (state.Speed - safe), 30f, 100f)));
             else if (safe < 0.5f && input.Pedals > 0) input.Pedals = 0;
         }
 

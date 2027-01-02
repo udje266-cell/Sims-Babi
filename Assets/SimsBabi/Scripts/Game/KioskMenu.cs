@@ -194,7 +194,7 @@ namespace SimsBabi.Game
             Amount(Amounts.Length, limit, "Tout");
             Ui.Label(panel, new Rect(Pad + 8f, Header + 444f, Inside - 16f, 140f), isDeposit
                 ? $"Gratuit. Au-delà de {Ui.Money(World.CashLimit)} en espèces sur toi, ce que tu reçois est perdu."
-                    + (world.DirtyMoney > 0 ? $"\n{Ui.Money(world.DirtyMoney)} sans origine : {Ui.Money(Wave.SmallDeposit)} par jour au plus, sinon {(open.IsAtm ? "la machine" : "l'agent")} refuse."
+                    + (world.DirtyMoney > 0 ? $"\nSans origine : {Ui.Money(world.DirtyMoney)}. Au plus {Ui.Money(Wave.SmallDeposit)} par jour."
                         : !open.IsAtm && world.Law.IsOpen ? $"\nPlus de {Ui.Money(Wave.SmallDeposit)} par jour : on peut te demander d'où ça vient." : "")
                 : $"Gratuit. Pas plus de {Ui.Money(World.CashLimit)} en espèces sur toi.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
             if (!open.IsAtm) Ui.Button(panel, new Rect(Pad, Height - Ui.Touch - 16f, Inside, Ui.Touch), "Travailler ici", Ui.Card, () => Choose(DeskTab), Ui.Body, "travail");

@@ -23,7 +23,17 @@ namespace SimsBabi.Core.Online
         {
             public int Number;
             public CarInput Input;
+
+            /// <summary>Quelqu'un était devant : sans cela, refaire le geste relancerait la voiture, et elle sauterait à chaque piéton.</summary>
+            public bool IsHeld;
         }
+
+        /// <summary>L'écart avec le serveur se fond en un clin d'œil au lieu de sauter.</summary>
+        const float MeltMilliseconds = 160f;
+        float asideX, asideY, asideHeading;
+        long asideAt;
+
+        float Aside(long now) => (float)Math.Exp(-Math.Max(0L, now - asideAt) / MeltMilliseconds);
 
         readonly List<Snapshot> snapshots = new List<Snapshot>();
         readonly List<Step> waiting = new List<Step>();
@@ -52,7 +62,7 @@ namespace SimsBabi.Core.Online
         public bool IsMine { get; private set; }
 
         /// <summary>Le serveur montre ou corrige la voiture.</summary>
-        internal void Show(int step, long time, CarState state, StreetMap street, bool isReset)
+        internal void Show(int step, long time, CarState state, StreetMap street, bool isReset, long now)
         {
             if (isReset) snapshots.Clear();
             if (snapshots.Count > 0 && time <= snapshots[snapshots.Count - 1].Time) time = snapshots[snapshots.Count - 1].Time + 1;
@@ -64,6 +74,7 @@ namespace SimsBabi.Core.Online
                 unsent.Clear();
                 lastStep = step;
                 mine = before = state;
+                asideX = asideY = asideHeading = 0f;
                 return;
             }
             if (!IsMine) return;
@@ -72,12 +83,25 @@ namespace SimsBabi.Core.Online
             waiting.RemoveAll(old => old.Number <= step);
             CarState replayed = state;
             Roads roads = Roads.Of(street.CommuneId);
-            foreach (Step old in waiting) Drive.Advance(ref replayed, old.Input, Model, roads, false);
-            foreach (Step old in unsent) Drive.Advance(ref replayed, old.Input, Model, roads, false);
+            foreach (Step old in waiting) Drive.Advance(ref replayed, old.Input, Model, roads, old.IsHeld);
+            foreach (Step old in unsent) Drive.Advance(ref replayed, old.Input, Model, roads, old.IsHeld);
             // Un petit écart se rattrape sans à-coup ; un grand se corrige d'un coup.
             float gap = StreetMap.Distance(replayed.Place, mine.Place);
             if (gap < 0.05f) return;
-            if (gap > 3f) before = replayed;
+            if (gap > 3f)
+            {
+                before = mine = replayed;
+                asideX = asideY = asideHeading = 0f;
+                return;
+            }
+            float left = Aside(now), moveX = replayed.X - mine.X, moveY = replayed.Y - mine.Y, turn = Drive.Between(mine.Heading, replayed.Heading);
+            asideX = asideX * left - moveX;
+            asideY = asideY * left - moveY;
+            asideHeading = asideHeading * left - turn;
+            asideAt = now;
+            before.X += moveX;
+            before.Y += moveY;
+            before.Heading = Drive.Turn(before.Heading, turn);
             mine = replayed;
         }
 
@@ -98,7 +122,7 @@ namespace SimsBabi.Core.Online
         void Replay(Step later, Roads roads)
         {
             before = mine;
-            Drive.Advance(ref mine, later.Input, Model, roads, false);
+            Drive.Advance(ref mine, later.Input, Model, roads, later.IsHeld);
         }
 
         internal void SetDriver(bool isMe)
@@ -106,6 +130,7 @@ namespace SimsBabi.Core.Online
             if (IsMine == isMe) return;
             IsMine = isMe;
             nextStepAt = 0;
+            asideX = asideY = asideHeading = 0f;
             if (snapshots.Count > 0) mine = before = snapshots[snapshots.Count - 1].State;
             waiting.Clear();
             unsent.Clear();
@@ -131,10 +156,11 @@ namespace SimsBabi.Core.Online
                 // Réseau coupé : la voiture s'arrête là où le serveur l'arrêtera aussi.
                 if (waiting.Count >= MaxWaitingSteps) return null;
                 before = mine;
-                shock = Math.Max(shock, Drive.Advance(ref mine, input, Model, roads, Drive.IsBlockedBy(mine, Model, people)));
+                bool isHeld = Drive.IsBlockedBy(mine, Model, people);
+                shock = Math.Max(shock, Drive.Advance(ref mine, input, Model, roads, isHeld));
                 // Passé le bord du plan, on roule encore un peu sur la route d'en face, le temps que le serveur ouvre la rue suivante (voir Follow).
                 if (!WoroWoro.Hold(ref mine, before, Model, roads) && roads.ExitAt(mine.X, mine.Y) is RoadExit exit && StreetMap.Distance(exit.Place, mine.Place) > MaxBeyond) mine.Speed = 0f;
-                unsent.Add(new Step { Number = ++lastStep, Input = input });
+                unsent.Add(new Step { Number = ++lastStep, Input = input, IsHeld = isHeld });
             }
             if (unsent.Count < StepsPerPacket) return null;
             // À l'arrêt et sans geste, rien à dire au serveur.
@@ -156,7 +182,15 @@ namespace SimsBabi.Core.Online
         /// <summary>Où dessiner la voiture en ce moment.</summary>
         public CarState At(long now)
         {
-            if (IsMine) return Mix(before, mine, 1f - Math.Max(0f, Math.Min(1f, (nextStepAt - now) / (float)Drive.StepMilliseconds)));
+            if (IsMine)
+            {
+                CarState here = Mix(before, mine, 1f - Math.Max(0f, Math.Min(1f, (nextStepAt - now) / (float)Drive.StepMilliseconds)));
+                float left = Aside(now);
+                here.X += asideX * left;
+                here.Y += asideY * left;
+                here.Heading = Drive.Turn(here.Heading, asideHeading * left);
+                return here;
+            }
             if (snapshots.Count == 0) return mine;
             long time = now - DelayMilliseconds;
             Snapshot last = snapshots[snapshots.Count - 1];

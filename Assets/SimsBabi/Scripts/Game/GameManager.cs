@@ -941,7 +941,7 @@ namespace SimsBabi.Game
             if (me != null) me.IsChatting = streetHud.Strollers.Talking != null;
             foreach (AvatarView avatar in avatars.Values) avatar.Tick(client.Now, plan, gameCamera, labelScale, CarOf(avatar), plan.LevelOf(cameraRig.Target.z), steps, avatar == me && cameraRig.IsInside);
             streetHud.Maquis.Tick(gameCamera, labelScale);
-            streetHud.Shift.Tick(streetHud.IsStrolling, gameCamera, labelScale);
+            streetHud.Shift.Tick(streetHud.IsStrolling, streetHud.IsMenuOpen, gameCamera, labelScale);
             streetHud.Places.Tick(gameCamera, labelScale);
             streetHud.Strollers.Tick(stage.Strollers, stage.Crowd, streetHud.IsStrolling, gameCamera, labelScale);
             streetHud.Kiosks.Tick(gameCamera, labelScale);
