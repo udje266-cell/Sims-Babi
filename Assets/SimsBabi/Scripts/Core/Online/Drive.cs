@@ -42,7 +42,7 @@ namespace SimsBabi.Core.Online
         public const int StepMilliseconds = 50;
         const float StepSeconds = StepMilliseconds / 1000f;
 
-        const float Brake = 9f, EmergencyBrake = 14f, Coasting = 1.6f, ReverseSpeed = 5f, OffRoadSpeed = 6f, DirtSpeed = 8f;
+        const float Brake = 9f, EmergencyBrake = 14f, Coasting = 1.6f, ReverseSpeed = 3.5f, OffRoadSpeed = 6f, DirtSpeed = 8f;
 
         /// <summary>Une roue hors de la route ralentit la voiture ; elle ne la plante plus sur place.</summary>
         const float SoftBrake = 5f;

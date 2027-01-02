@@ -2342,7 +2342,19 @@ namespace SimsBabi.Core.Tests
         {
             CarModel model = CarModel.Find("karite");
             Online.Roads roads = Online.Roads.Of("cocody");
-            Online.CarState parked = roads.ParkNear(new MapPoint(40f, 9f));
+            // Une place où l'on tourne sans rien toucher.
+            Online.StreetMap map = Online.StreetMap.Of("cocody");
+            MapPoint? Open(System.Func<Online.Ground, bool> isWanted)
+            {
+                for (float x = 3f; x < map.Width - 3f; x += 0.5f)
+                    for (float y = 3f; y < map.Depth - 3f; y += 0.5f)
+                        if (isWanted(roads.GroundAt(x, y)) && roads.IsClear(new Online.CarState { X = x, Y = y }, 3f, 3f) && roads.IsClear(new Online.CarState { X = x, Y = y, Heading = 45f }, 3f, 3f)) return new MapPoint(x, y);
+                return null;
+            }
+            MapPoint? road = Open(ground => ground == Online.Ground.Tarmac), grass = Open(ground => ground != Online.Ground.Tarmac && ground != Online.Ground.Laterite);
+            Assert.IsNotNull(road);
+            Assert.IsNotNull(grass);
+            var parked = new Online.CarState { X = road.Value.X, Y = road.Value.Y };
 
             // À 30 km/h, volant à fond : un quart de tour en moins d'une seconde et demie.
             Online.CarState car = parked;
@@ -2360,12 +2372,6 @@ namespace SimsBabi.Core.Tests
             Assert.Greater(turned, 80f);
 
             // Une roue hors de la route ne plante plus la voiture : elle ralentit peu à peu, et roule encore à 20 km/h.
-            MapPoint? grass = null;
-            Online.StreetMap map = Online.StreetMap.Of("cocody");
-            for (float x = 2f; x < map.Width - 2f && grass == null; x += 1f)
-                for (float y = 2f; y < map.Depth - 2f && grass == null; y += 1f)
-                    if (roads.GroundAt(x, y) != Online.Ground.Tarmac && roads.GroundAt(x, y) != Online.Ground.Laterite && roads.IsClear(new Online.CarState { X = x, Y = y }, 2f, 3.5f)) grass = new MapPoint(x, y);
-            Assert.IsNotNull(grass);
             car = new Online.CarState { X = grass.Value.X, Y = grass.Value.Y, Speed = 12f };
             Online.Drive.Advance(ref car, new Online.CarInput { Pedals = 100 }, model, roads, false);
             Assert.Greater(car.Speed, 11.5f);
