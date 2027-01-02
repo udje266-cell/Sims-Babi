@@ -202,7 +202,7 @@ def stall_tech(m):
         m.block('Bulb', side * .9, 2.48, -.3, 1.2, .02, .1)
     for i in range(3):
         code(m, -1.2 + i * 1.2, 1.45, 1.4, 1.1, .8, 8)
-    counter(m, 'Main', 'White')
+    counter(m, 'Main', 'White', fruits=False)
     m.block('Led', 0, .9, -1.13, 3.2, .035, .02)
     code(m, -.25, 1.02, -.75, .62, .42, 6)
     m.block('Dark', -.25, 1.0, -.7, .3, .03, .2)
