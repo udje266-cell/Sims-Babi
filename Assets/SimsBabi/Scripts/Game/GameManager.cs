@@ -132,8 +132,7 @@ namespace SimsBabi.Game
             {
                 if (stage.CommuneId == communeId)
                 {
-                    // La rue a pu être dessinée pour la création, ou avant un changement de ville : les voisins suivent la connexion d'aujourd'hui.
-                    stage.Strollers.Initialize(client, communeId, shapes);
+                    stage.Join(client);
                     return;
                 }
                 if (beside != null && beside.CommuneId == communeId)
@@ -147,9 +146,15 @@ namespace SimsBabi.Game
             PremiumLight.Turn = 0f;
             stage = CreateChild<StreetStage>("Commune");
             stage.Initialize(communeId, shapes, client);
-            stage.Build(true);
+            stage.Build(!Desk.IsWeb, DrawMilliseconds);
             Settle(communeId);
         }
+
+        /// <summary>
+        /// Temps donné par image à la rue où l'on arrive, dans un navigateur : sa mémoire ne se vide qu'entre deux images.
+        /// Tout dessiner d'un coup y garderait tous les brouillons, et un téléphone s'arrêterait.
+        /// </summary>
+        const double DrawMilliseconds = 24;
 
         /// <summary>Ce qui suit le joueur d'une commune à l'autre.</summary>
         void Settle(string communeId)
@@ -286,6 +291,7 @@ namespace SimsBabi.Game
         /// <summary>Jusqu'où la caméra peut reculer, dans la commune et dans celle d'à côté.</summary>
         float RoomFor(Vector3 head, Vector3 camera)
         {
+            if (stage == null) return (camera - head).magnitude;
             float free = stage.Street.FreeLength(head, camera);
             if (beside == null || !beside.IsReady) return free;
             Transform other = beside.transform;
@@ -344,10 +350,10 @@ namespace SimsBabi.Game
             // Un lent aller-retour sur le carrefour.
             float turn = -Mathf.Cos((Time.time - menuSince) / MenuSeconds * 2f * Mathf.PI) * MenuSwing;
             cameraRig.LookAt(middle, MenuYaw + turn, MenuPitch, MenuDistance);
-            stage.Lights.Tick(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            if (stage.Lights != null) stage.Lights.Tick(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             steps.Clean();
             Footing.Current = stage.Street.Footing;
-            stage.Crowd.Tick(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), MenuHour, null, middle, steps);
+            if (stage.Crowd != null) stage.Crowd.Tick(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), MenuHour, null, middle, steps);
         }
 
         void ShowCreation()
@@ -646,6 +652,13 @@ namespace SimsBabi.Game
         void SyncPlace()
         {
             if (client.IsInStreet) ShowStreet(client.StreetCommuneId);
+            else if (Desk.IsSpare && stage != null)
+            {
+                // Chez soi, un petit navigateur ne garde pas la rue en plus de la maison.
+                DropBeside();
+                Drop(stage);
+                stage = null;
+            }
             if (client.IsInStreet == isInStreet && client.HostHome == visited) return;
             isInStreet = client.IsInStreet;
             // Passé d'un coup du volant à l'hôpital ou chez soi : la caméra ne garde pas la vue du conducteur.
@@ -760,6 +773,7 @@ namespace SimsBabi.Game
         {
             if (client == null)
             {
+                stage.Build(false, DrawMilliseconds);
                 stage.Street.Tick(gameCamera.transform.position, cameraRig.Target);
                 sounds.TickMenu();
                 if (menu != null) TickMenu();
@@ -773,6 +787,7 @@ namespace SimsBabi.Game
 
             client.Poll();
             client.BeginFrame(Time.unscaledDeltaTime);
+            overlay.IsArriving = isInStreet && stage != null && !stage.IsReady;
             overlay.Tick();
             if (client.MovedTo is Town town && Time.unscaledTime >= nextMove)
             {
@@ -815,6 +830,11 @@ namespace SimsBabi.Game
             TickVoice();
             TickKeys();
             if (tour != null) tour.Tick(gestures);
+            else if (isInStreet && !stage.IsReady)
+            {
+                homeHud.Hide();
+                stage.Build(false, DrawMilliseconds);
+            }
             else if (isInStreet) TickStreet(clock);
             else if (visit != null) TickVisit(clock);
             else TickHome(clock);

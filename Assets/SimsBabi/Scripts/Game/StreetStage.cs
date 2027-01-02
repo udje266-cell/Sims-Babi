@@ -17,6 +17,7 @@ namespace SimsBabi.Game
 
         Shapes shapes;
         IEnumerator<object> building;
+        OnlineClient client;
 
         public string CommuneId { get; private set; }
         public StreetView Street { get; private set; }
@@ -29,11 +30,19 @@ namespace SimsBabi.Game
         public Passage Passage { get; private set; }
         public bool IsReady => building == null;
 
-        public void Initialize(string communeId, Shapes newShapes, OnlineClient client)
+        public void Initialize(string communeId, Shapes newShapes, OnlineClient newClient)
         {
             CommuneId = communeId;
             shapes = newShapes;
-            building = Steps(client).GetEnumerator();
+            client = newClient;
+            building = Steps().GetEnumerator();
+        }
+
+        /// <summary>La rue a pu être dessinée pour la création, ou avant un changement de ville : les voisins suivent la connexion d'aujourd'hui.</summary>
+        public void Join(OnlineClient newClient)
+        {
+            client = newClient;
+            if (Strollers != null) Strollers.Initialize(client, CommuneId, shapes);
         }
 
         T CreateChild<T>(string childName) where T : Component
@@ -43,7 +52,7 @@ namespace SimsBabi.Game
             return child.AddComponent<T>();
         }
 
-        IEnumerable<object> Steps(OnlineClient client)
+        IEnumerable<object> Steps()
         {
             StreetMap map = StreetMap.Of(CommuneId);
             Street = CreateChild<StreetView>("Rue");
@@ -62,7 +71,8 @@ namespace SimsBabi.Game
         }
 
         /// <summary>Un petit bout de plus, ou tout ce qui reste.</summary>
-        public void Build(bool isAll)
+        /// <param name="milliseconds">Temps donné par image, quand on ne veut qu'un petit bout.</param>
+        public void Build(bool isAll, double milliseconds = SliceMilliseconds)
         {
             if (building == null) return;
             // Le style de la commune où l'on est ne doit pas changer pendant qu'on dessine l'autre.
@@ -72,7 +82,7 @@ namespace SimsBabi.Game
             Stopwatch watch = Stopwatch.StartNew();
             bool hasMore;
             do hasMore = building.MoveNext();
-            while (hasMore && (isAll || watch.Elapsed.TotalMilliseconds < SliceMilliseconds));
+            while (hasMore && (isAll || watch.Elapsed.TotalMilliseconds < milliseconds));
             shapes.IsPremium = wasPremium;
             shapes.IsLight = wasLight;
             shapes.IsChic = wasChic;

@@ -48,8 +48,10 @@ namespace SimsBabi.Game
             if (!Loaded.TryGetValue(name, out BodyPart part))
             {
                 part = new BodyPart { Name = name.Substring(name.LastIndexOf('/') + 1) };
-                using (var reader = new BinaryReader(new MemoryStream(Resources.Load<TextAsset>("Personnage/" + name).bytes), Encoding.UTF8))
-                    part.Read(reader);
+                TextAsset file = Resources.Load<TextAsset>("Personnage/" + name);
+                using (var reader = new BinaryReader(new MemoryStream(file.bytes), Encoding.UTF8)) part.Read(reader);
+                // Lu une fois pour toutes.
+                Resources.UnloadAsset(file);
                 Loaded.Add(name, part);
             }
             return part;

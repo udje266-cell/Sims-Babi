@@ -102,6 +102,8 @@ namespace SimsBabi.Game
             mesh.SetUVs(0, uvs);
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateBounds();
+            // Le téléphone garde le maillage dans sa carte graphique : le double en mémoire ne sert plus.
+            mesh.UploadMeshData(true);
             var child = new GameObject(isFar ? "De loin" : "De près");
             child.transform.SetParent(parent, false);
             child.AddComponent<MeshFilter>().sharedMesh = mesh;
