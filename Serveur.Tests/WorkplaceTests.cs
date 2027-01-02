@@ -230,6 +230,49 @@ namespace SimsBabi.Server.Tests
             Assert.That(awa.World.Save().workBonus, Is.EqualTo(Workplace.TasksPerDay * Workplace.BonusPerTask));
         }
 
+        [TestCase(0)]
+        [TestCase(Workplace.TasksPerDay)]
+        public void Work_LeavingThePost_PaysTheWholeDayAtOnce_WithTheBonus(int tasks)
+        {
+            Phone awa = InTownHall("Awa", "etat_civil");
+            World world = awa.World;
+            StandAt(awa, place => place.Use == PlaceUse.Post);
+            Do(awa, ActionKind.TakePost, "", 1);
+            for (int i = 0; i < tasks; i++) DoOneTask(awa);
+            SaveData life = world.Save();
+            int day = (int)((long)world.PayFor(world.Job, world.JobLevel) * GameClock.DaysPerWeek / (GameClock.DaysPerMonth * Job.WorkDaysPerWeek)), before = world.Funds;
+            Assert.That(day, Is.Positive);
+            Assert.That(life.workBonus, Is.GreaterThanOrEqualTo(tasks * Workplace.BonusPerTask));
+
+            Do(awa, ActionKind.TakePost, "", 0);
+            Assert.That(world.Funds - before, Is.EqualTo(day + day * life.workBonus / 100), "la journée entière et ses primes, tout de suite");
+            Assert.That(world.Save().unpaidPay, Is.EqualTo(life.unpaidPay), "rien n'attend la fin du mois");
+            Assert.That(world.IsAtWork, Is.False);
+            Assert.That(awa.Player.HasPost, Is.False);
+
+            int paid = world.Funds;
+            Do(awa, ActionKind.TakePost, "", 0);
+            Do(awa, ActionKind.TakePost, "", 1);
+            Assert.That(awa.Player.HasPost, Is.False, "une seule journée par jour");
+            Assert.That(world.Funds, Is.EqualTo(paid));
+        }
+
+        [Test]
+        public void Work_TheDayEndingAtThePost_IsPaidAtOnce()
+        {
+            Phone awa = InTownHall("Awa", "etat_civil", false);
+            World world = awa.World;
+            world.Player.LeaveForWork(3f);
+            StandAt(awa, place => place.Use == PlaceUse.Post);
+            Do(awa, ActionKind.TakePost, "", 1);
+            Assert.That(awa.Player.HasPost, LastNotice(awa));
+            int before = world.Funds, due = world.Save().unpaidPay;
+            for (int i = 0; i < 60 && world.IsAtWork; i++) Wait(1);
+            Assert.That(world.IsAtWork, Is.False);
+            Assert.That(world.Funds, Is.GreaterThan(before));
+            Assert.That(world.Save().unpaidPay, Is.EqualTo(due));
+        }
+
         [Test]
         public void Work_TheBonusDoesNotFollowToANewJob()
         {
