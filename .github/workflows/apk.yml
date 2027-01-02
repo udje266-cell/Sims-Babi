@@ -94,10 +94,16 @@ jobs:
         if: matrix.module == 'android'
         run: |
           mkdir -p sortie
+          # L'empreinte de la clé gardée : c'est elle, et aucune autre, qui doit signer. On le vérifie avant d'attendre un quart d'heure.
+          export CLE_FICHIER="$HOME/.android/debug.keystore"
+          ATTENDUE=$(keytool -list -v -keystore "$CLE_FICHIER" -storepass android -alias androiddebugkey | grep "SHA256:" | sed 's/.*SHA256: *//; s/://g' | tr 'A-F' 'a-f')
+          echo "Clé gardée : $ATTENDUE"
+          [ ! -f Telechargement/cle.txt ] || [ "$ATTENDUE" = "$(cat Telechargement/cle.txt)" ] || { echo "::error::La clé gardée n'est pas celle de la dernière APK : la nouvelle ne remplacerait pas l'ancienne"; exit 1; }
           "$UNITY" -batchmode -nographics -quit -projectPath . -buildTarget Android -executeMethod SimsBabi.EditorTools.AndroidBuild.Run -apk sortie/BabiSims.apk -logFile - > unity.txt 2>&1 || { grep -nE "error CS|rror|Exception|icens|ailed" unity.txt | tail -60; exit 1; }
           "$(find "$(dirname "$UNITY")" -name apksigner -type f | sort | tail -1)" verify --print-certs sortie/BabiSims.apk | tee cle.txt
           CLE=$(grep -o "SHA-256 digest: [0-9a-f]*" cle.txt | cut -d' ' -f3)
-          [ ! -f Telechargement/cle.txt ] || [ "$CLE" = "$(cat Telechargement/cle.txt)" ] || { echo "::error::Une autre clé : la nouvelle APK ne remplacerait pas l'ancienne"; exit 1; }
+          [ "$CLE" = "$ATTENDUE" ] || { echo "::error::L'APK n'est pas signée avec la clé gardée"; exit 1; }
+          echo -n "$CLE" > sortie/cle.txt
       - name: Fabriquer la page
         if: matrix.module == 'webgl'
         run: |
