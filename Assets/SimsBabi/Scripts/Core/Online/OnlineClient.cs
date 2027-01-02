@@ -100,6 +100,16 @@ namespace SimsBabi.Core.Online
         /// <summary>Vrai si créer ou retrouver un compte permet de sortir de ce refus.</summary>
         public bool CanRestart { get; private set; }
 
+        /// <summary>Le joueur a demandé à supprimer son compte ; puis c'est fait, et le secret gardé ici n'ouvre plus rien.</summary>
+        public bool IsErasing { get; private set; }
+        public bool IsErased => IsErasing && CanRestart;
+
+        public void Erase()
+        {
+            IsErasing = true;
+            Do(ActionKind.EraseAccount, Protocol.EraseWord);
+        }
+
         /// <summary>Vrai tant que le serveur n'a pas répondu à toutes les actions.</summary>
         public bool IsWaiting => unconfirmed.Count > 0;
 

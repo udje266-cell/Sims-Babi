@@ -68,6 +68,10 @@ namespace SimsBabi.Core.Online
         }
         public const int MaxChatLength = 120;
 
+        /// <summary>À taper pour supprimer son compte : rien d'aussi définitif ne se fait d'un seul appui.</summary>
+        public const string EraseWord = "SUPPRIMER";
+        public static bool IsEraseWord(string typed) => typed != null && typed.Trim().ToUpperInvariant() == EraseWord;
+
         /// <summary>« cherche ses clés » : le nom du personnage s'écrit devant.</summary>
         public const int MaxActLength = 80;
 
@@ -580,6 +584,9 @@ namespace SimsBabi.Core.Online
 
         /// <summary>La discussion générale (voir TownLine) : la suivre et en relire la fin, puis y écrire. Text = le message, ou Value = le numéro d'une phrase toute faite, plus un.</summary>
         AskTownTalk, SayToTown,
+
+        /// <summary>Supprime son compte pour toujours. Text = Protocol.EraseWord, tapé par le joueur.</summary>
+        EraseAccount,
     }
 
     /// <summary>Un geste du corps. Les gestes tendres demandent l'accord de l'autre ; tous les autres sont libres.</summary>

@@ -284,6 +284,16 @@ static class Ecrans
             Set(client, "MayWrite", true);
             home.Social.Close();
         });
+        Try("supprimer", () =>
+        {
+            var messages = Get<RectTransform>(manager, "messages");
+            new SettingsPanel(messages, () => { }, () => { }, true, () => { });
+            Shot("supprimer_1_reglages");
+            SettingsPanel.TryClose();
+            new ErasePanel(messages, () => { });
+            Shot("supprimer_2_confirmer");
+            Ui.Clear(messages);
+        });
         Try("prenoms", () =>
         {
             RectTransform layer = Ui.Fill(Get<RectTransform>(manager, "screens"), "Essai");

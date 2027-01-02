@@ -33,7 +33,7 @@ namespace SimsBabi.Server
         readonly string folder;
         readonly Dictionary<string, Entry> byId = new Dictionary<string, Entry>();
         readonly Dictionary<string, string> byToken = new Dictionary<string, string>(), byGoogle = new Dictionary<string, string>();
-        readonly HashSet<string> awake = new HashSet<string>();
+        readonly HashSet<string> awake = new HashSet<string>(), erased = new HashSet<string>();
         readonly Queue<string> resting = new Queue<string>();
         readonly Func<long> clock;
         readonly Action<string, byte[]> copy;
@@ -42,7 +42,7 @@ namespace SimsBabi.Server
         public int AwakeCount => awake.Count;
 
         /// <param name="clock">Millisecondes écoulées ; à donner seulement dans les tests.</param>
-        /// <param name="copy">Reçoit chaque fichier écrit, chemin depuis le dossier de la ville et contenu (voir Vault).</param>
+        /// <param name="copy">Reçoit chaque fichier écrit, chemin depuis le dossier de la ville et contenu, null pour un fichier effacé (voir Vault).</param>
         public FileStore(string folder, Func<long> clock = null, Action<string, byte[]> copy = null)
         {
             this.copy = copy;
@@ -126,12 +126,27 @@ namespace SimsBabi.Server
         public void Save(Account account)
         {
             Prepare();
+            if (erased.Contains(account.Id)) return;
             // Celui qui tiendrait encore l'ancien objet ne ramène pas le compte.
             if (account.Step == MoveStep.Gone) account = new Account { Id = account.Id, TokenHash = account.TokenHash, Heading = account.Heading, Step = MoveStep.Gone, Moves = account.Moves };
             Entry entry = Index(account);
             if (entry.Account != account) Wake(account.Id, entry, account);
             entry.UsedAt = clock();
             Write(account.Id, Pack(account));
+        }
+
+        public void Erase(string id)
+        {
+            Prepare();
+            if (!byId.TryGetValue(id, out Entry entry)) return;
+            // Le fichier d'abord : s'il résiste, le compte existe encore, et l'on recommencera.
+            File.Delete(FileOf(id));
+            copy?.Invoke("comptes/" + id + ".json", null);
+            erased.Add(id);
+            byId.Remove(id);
+            awake.Remove(id);
+            if (entry.TokenHash != null && byToken.GetValueOrDefault(entry.TokenHash) == id) byToken.Remove(entry.TokenHash);
+            if (entry.GoogleId != null && byGoogle.GetValueOrDefault(entry.GoogleId) == id) byGoogle.Remove(entry.GoogleId);
         }
 
         void Write(string id, byte[] data)
@@ -150,7 +165,7 @@ namespace SimsBabi.Server
             for (int left = Math.Min(resting.Count, RestAtOnce * 20), rested = 0; left > 0 && rested < RestAtOnce; left--)
             {
                 string id = resting.Dequeue();
-                Entry entry = byId[id];
+                if (!byId.TryGetValue(id, out Entry entry)) continue;
                 if (entry.Account.World != null || now - entry.UsedAt < RestMilliseconds)
                 {
                     resting.Enqueue(id);

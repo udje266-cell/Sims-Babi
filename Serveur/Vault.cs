@@ -72,6 +72,7 @@ namespace SimsBabi.Server
         }
 
         /// <param name="path">Depuis le dossier commun, avec des « / ».</param>
+        /// <param name="data">Null : le fichier est effacé, sa copie aussi.</param>
         public void Keep(string path, byte[] data)
         {
             lock (waiting) waiting[path] = data;
@@ -106,7 +107,7 @@ namespace SimsBabi.Server
                 using (var write = new NpgsqlBatch(link, all))
                 {
                     foreach (KeyValuePair<string, byte[]> one in batch)
-                        write.BatchCommands.Add(new NpgsqlBatchCommand("insert into fichiers values ($1, $2, now()) on conflict (chemin) do update set contenu = excluded.contenu, ecrit = now()")
+                        write.BatchCommands.Add(one.Value == null ? new NpgsqlBatchCommand("delete from fichiers where chemin = $1") { Parameters = { new NpgsqlParameter { Value = one.Key } } } : new NpgsqlBatchCommand("insert into fichiers values ($1, $2, now()) on conflict (chemin) do update set contenu = excluded.contenu, ecrit = now()")
                         {
                             Parameters = { new NpgsqlParameter { Value = one.Key }, new NpgsqlParameter { Value = one.Value } }
                         });
