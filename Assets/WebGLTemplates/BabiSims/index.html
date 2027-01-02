@@ -33,10 +33,19 @@
   <div id="barre"><div id="plein"></div></div>
   <p id="texte">Chargement…</p>
   <button id="jouer" hidden>Jouer</button>
-  <button id="installer" class="discret" hidden>Installer BabiSims</button>
+  <button class="discret installer" hidden>Installer BabiSims</button>
   <p id="touches" hidden>ZQSD ou les flèches pour marcher, Maj pour courir, clic droit pour regarder. F1 montre toutes les touches.</p>
 </div>
-<div class="voile" id="debout"><h1>Tourne ton téléphone</h1><p>Le jeu se joue à l'horizontale.</p></div>
+<div class="voile" id="debout">
+  <h1>Tourne ton téléphone</h1><p>Le jeu se joue à l'horizontale.</p>
+  <button class="discret installer" hidden>Installer BabiSims</button>
+  <p id="iphone" hidden>Pour l'installer : touche Partager, puis « Sur l'écran d'accueil ».</p>
+</div>
+<div class="voile" id="arret" style="z-index: 3" hidden>
+  <img src="logo.png" alt="">
+  <p id="raison"></p>
+  <button id="relancer">Relancer le jeu</button>
+</div>
 <script>
   // Retour de Google : on range le code avant que le jeu ne démarre, et on l'enlève de l'adresse. Une page rechargée en route le retrouve.
   const back = /^#compte=([0-9]{6})$/.exec(location.hash);
@@ -110,13 +119,23 @@
       else document.documentElement.requestFullscreen().catch(() => { });
     }, true);
   }
+  // La mémoire : un navigateur de téléphone en donne bien moins qu'à une application. Après un arrêt, cette version repart au plus léger.
+  const VERSION = {{{ JSON.stringify(PRODUCT_VERSION) }}}, LIGHT = 'leger';
+  const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+  let isLight = false;
+  try { isLight = localStorage.getItem(LIGHT) === VERSION; } catch (error) { }
+  window.babiIsSpare = !window.babiIsDesk && (isLight || !(navigator.deviceMemory >= 8));
+  document.getElementById('iphone').hidden = !isApple || navigator.standalone === true;
   let install = null;
   addEventListener('beforeinstallprompt', event => {
     event.preventDefault();
     install = event;
-    const button = document.getElementById('installer');
-    button.hidden = false;
-    button.onclick = () => { button.hidden = true; install.prompt(); };
+    // Un bouton au chargement, un autre quand le téléphone est debout.
+    const buttons = document.querySelectorAll('.installer');
+    for (const button of buttons) {
+      button.hidden = false;
+      button.onclick = () => { for (const one of buttons) one.hidden = true; install.prompt(); };
+    }
   });
 </script>
 <script src="Build/{{{ LOADER_FILENAME }}}"></script>
@@ -134,8 +153,8 @@
     companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
     productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
     productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
-    // Aussi net que dans l'application, sans demander plus à un processeur graphique de téléphone.
-    devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+    // Un écran de téléphone a trop de points pour la mémoire de son navigateur.
+    devicePixelRatio: Math.min(window.devicePixelRatio || 1, isLight ? 1 : isPhone ? 1.5 : 2),
   };
 
   // Plein écran à l'horizontale : le navigateur ne l'accepte qu'après un appui. L'iPhone le refuse, le jeu marche quand même.
@@ -146,8 +165,39 @@
     } catch (error) { }
   }
 
+  // Une ligne dans les journaux du serveur, sans rien du joueur : la version, le genre d'appareil et la mémoire prise.
+  let game = null;
+  function tell(what, detail) {
+    const heap = game && game.Module && game.Module.HEAPU8 ? Math.round(game.Module.HEAPU8.length / 1048576) : 0;
+    const device = window.babiIsDesk ? 'ordinateur' : isApple ? 'iPhone' : 'Android';
+    try { navigator.sendBeacon('page/etat', `${what}, ${VERSION}, ${device}, ${navigator.deviceMemory || '?'} Go, jeu ${heap} Mo${isLight ? ', léger' : ''}${detail ? ', ' + String(detail).slice(0, 160) : ''}`); } catch (error) { }
+  }
+
+  let isStopped = false;
+  function halt(reason, isMemory) {
+    if (isStopped) return;
+    isStopped = true;
+    tell('arrêt', reason);
+    if (isMemory) try { localStorage.setItem(LIGHT, VERSION); } catch (error) { }
+    by('raison').textContent = !isMemory ? "Le jeu s'est arrêté. Ta partie est gardée."
+      : isLight ? "Il manque de la mémoire à ce navigateur. Ferme tes autres onglets et applications, puis relance. Ta partie est gardée."
+      : "Il manque de la mémoire à ce navigateur. Relance : le jeu sera plus léger. Ta partie est gardée.";
+    by('relancer').onclick = () => location.reload();
+    by('arret').hidden = false;
+  }
+  const isShort = text => /OOM|out of memory|allocate|memory access/i.test(text);
+  by('unity-canvas').addEventListener('webglcontextlost', () => halt('image perdue', document.visibilityState === 'visible'));
+
   createUnityInstance(by('unity-canvas'), config, part => { by('plein').style.width = 100 * part + '%'; })
-    .then(() => {
+    .then(instance => {
+      game = instance;
+      setTimeout(() => { if (!isStopped) tell('deux minutes de jeu'); }, 120000);
+      instance.Module.errorHandler = message => {
+        console.error(message);
+        // Une erreur sans gravité ne coupe pas la partie : avant, une fenêtre en anglais la cachait.
+        if (isShort(message) || /abort|unreachable|RuntimeError/.test(message)) halt(message, isShort(message));
+        return true;
+      };
       if (!isPhone) { by('attente').remove(); return; }
       by('barre').hidden = true;
       by('texte').hidden = true;
@@ -156,6 +206,9 @@
     })
     .catch(error => {
       console.error(error);
+      const text = String(error && error.message || error);
+      if (isShort(text) || isPhone && !isLight && !/WebGL|WebAssembly/.test(text)) { halt('démarrage : ' + text, true); return; }
+      tell('démarrage impossible', text);
       by('barre').hidden = true;
       by('texte').textContent = "Le jeu n'a pas pu démarrer. Recharge la page, ou essaie avec une version récente de Chrome ou de Safari.";
     });

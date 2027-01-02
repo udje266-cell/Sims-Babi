@@ -567,6 +567,9 @@ namespace UnityEngine
         public void SetColors(List<Color> v) { }
         public void SetTriangles(List<int> v, int sub) { if (Parts.Count == 0) subMeshCount = 1; Parts[sub] = v; }
         public void RecalculateBounds() { }
+        /// <summary>L'aperçu, lui, relit les points pour dessiner : il les garde.</summary>
+        public bool isReadable => true;
+        public void UploadMeshData(bool isLast) { }
     }
     public struct BoneWeight { public int boneIndex0, boneIndex1, boneIndex2, boneIndex3; public float weight0, weight1, weight2, weight3; }
 
@@ -719,7 +722,7 @@ namespace UnityEngine
         public static ScreenOrientation orientation;
         public static bool autorotateToPortrait, autorotateToPortraitUpsideDown, autorotateToLandscapeLeft, autorotateToLandscapeRight;
     }
-    public static class Application { public static string platform = "Apercu", version = "0"; public static string absoluteURL = ""; public static event Action<string> deepLinkActivated; public static void ComeBack(string url) => deepLinkActivated?.Invoke(url); public static bool isFocused = true; public static int targetFrameRate; public static bool runInBackground; public static void OpenURL(string url) => Console.WriteLine("page " + url); }
+    public static class Application { public static string platform = "Apercu", version = "0"; public static string absoluteURL = "", streamingAssetsPath = ""; public static event Action<string> deepLinkActivated; public static void ComeBack(string url) => deepLinkActivated?.Invoke(url); public static bool isFocused = true; public static int targetFrameRate; public static bool runInBackground; public static void OpenURL(string url) => Console.WriteLine("page " + url); }
     public static class Time { public static int frameCount; public static float time; public static float deltaTime, unscaledDeltaTime, unscaledTime; }
     public static class PlayerPrefs
     { public static float GetFloat(string key, float value) => value; public static void SetFloat(string key, float value) { }

@@ -40,10 +40,21 @@ namespace SimsBabi.Game
             // Un côté peut être réduit à un point (triangle) : la diagonale donne toujours une normale correcte.
             Vector3 normal = Vector3.Cross(c - a, d - b).normalized;
             int first = part.Vertices.Count;
-            part.Vertices.AddRange(new[] { a, b, c, d });
-            part.Uvs.AddRange(new[] { uvA, uvB, uvC, uvD });
+            part.Vertices.Add(a);
+            part.Vertices.Add(b);
+            part.Vertices.Add(c);
+            part.Vertices.Add(d);
+            part.Uvs.Add(uvA);
+            part.Uvs.Add(uvB);
+            part.Uvs.Add(uvC);
+            part.Uvs.Add(uvD);
             for (int i = 0; i < 4; i++) part.Normals.Add(normal);
-            part.Triangles.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
+            part.Triangles.Add(first);
+            part.Triangles.Add(first + 1);
+            part.Triangles.Add(first + 2);
+            part.Triangles.Add(first);
+            part.Triangles.Add(first + 2);
+            part.Triangles.Add(first + 3);
         }
 
         public void Floor(Material material, float minX, float minZ, float maxX, float maxZ, float y, float tilesPerMeter = 0.5f) =>
@@ -69,14 +80,21 @@ namespace SimsBabi.Game
         /// <summary>La même chose un maillage à la fois, pour ne pas figer l'image.</summary>
         public IEnumerable<object> Pieces(Transform parent, bool castsShadow = true)
         {
-            foreach (KeyValuePair<Material, Part> pair in parts)
+            // Ce qui est dessiné quitte aussitôt la mémoire : un navigateur de téléphone en a très peu.
+            var ready = new List<KeyValuePair<Material, Part>>(parts);
+            parts.Clear();
+            for (int i = 0; i < ready.Count; i++)
             {
+                KeyValuePair<Material, Part> pair = ready[i];
+                ready[i] = default;
                 var mesh = new Mesh { name = MeshName, indexFormat = IndexFormat.UInt32 };
                 mesh.SetVertices(pair.Value.Vertices);
                 mesh.SetNormals(pair.Value.Normals);
                 mesh.SetUVs(0, pair.Value.Uvs);
                 mesh.SetTriangles(pair.Value.Triangles, 0);
                 mesh.RecalculateBounds();
+                // Personne ne le relit : la carte graphique garde la seule copie.
+                mesh.UploadMeshData(true);
                 var child = new GameObject("Maillage");
                 child.transform.SetParent(parent, false);
                 child.AddComponent<MeshFilter>().sharedMesh = mesh;

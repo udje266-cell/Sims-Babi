@@ -69,6 +69,8 @@ namespace SimsBabi.Server
 
         /// <summary>Sa voiture, si elle est dans une rue ; puis celle où il est assis, et celle vers laquelle il marche.</summary>
         public Car OwnCar, Car, Boarding;
+        /// <summary>Il est déjà reparti une fois vers la voiture où il monte.</summary>
+        public bool HasTriedAgain;
 
         /// <summary>Il marche vers l'arrière de sa voiture pour en ouvrir le coffre.</summary>
         public bool OpeningTrunk;

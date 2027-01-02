@@ -29,7 +29,13 @@ namespace SimsBabi.Game
 
         /// <summary>Paquet et version : la version change l'adresse, le navigateur peut donc garder le fichier pour toujours.</summary>
         static Dictionary<string, string> versions;
-        static readonly Dictionary<string, AssetBundle> bundles = new Dictionary<string, AssetBundle>();
+        /// <summary>Les paquets déjà ouverts. Le paquet lui-même est rendu aussitôt : gardé, il occuperait la mémoire une seconde fois.</summary>
+        static readonly HashSet<string> opened = new HashSet<string>();
+        static readonly Dictionary<string, UnityEngine.Object> assets = new Dictionary<string, UnityEngine.Object>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Peu de téléchargements à la fois : toute une ville d'un coup remplissait la mémoire du téléphone.</summary>
+        const int MostAtOnce = 6;
+        static readonly Queue<Action> line = new Queue<Action>();
+        static int running;
         static readonly Dictionary<string, Action> waiting = new Dictionary<string, Action>();
 
         static string Folder => Application.streamingAssetsPath + "/Modeles/";
@@ -50,7 +56,7 @@ namespace SimsBabi.Game
         public static bool IsReady(string model)
         {
             string family = FamilyOf(model);
-            return bundles.ContainsKey(family) || bundles.ContainsKey(Shared) && !versions.ContainsKey(family);
+            return opened.Contains(family) || opened.Contains(Shared) && !versions.ContainsKey(family);
         }
 
         public static void Want(string model, Action ready)
@@ -62,7 +68,7 @@ namespace SimsBabi.Game
                 return;
             }
             waiting.Add(family, ready);
-            if (bundles.ContainsKey(Shared)) Download(family, () => Finish(family));
+            if (opened.Contains(Shared)) Download(family, () => Finish(family));
         }
 
         static void Finish(string family)
@@ -80,12 +86,47 @@ namespace SimsBabi.Game
         static void Download(string family, Action done)
         {
             versions.TryGetValue(family, out string version);
-            if (version == null) { bundles[family] = null; done(); return; }
-            Fetch(() => UnityWebRequestAssetBundle.GetAssetBundle($"{Folder}{family}.{version}.br"), 0, request =>
+            if (version == null) { opened.Add(family); done(); return; }
+            line.Enqueue(() => Fetch(() => UnityWebRequestAssetBundle.GetAssetBundle($"{Folder}{family}.{version}.br"), 0, request =>
             {
-                bundles[family] = request == null ? null : DownloadHandlerAssetBundle.GetContent(request);
+                running--;
+                try { if (request != null) Unpack(DownloadHandlerAssetBundle.GetContent(request), family); }
+                catch (Exception error) { Debug.LogException(error); }
+                opened.Add(family);
                 done();
-            });
+                Next();
+            }));
+            Next();
+        }
+
+        static void Next()
+        {
+            while (running < MostAtOnce && line.Count > 0)
+            {
+                running++;
+                line.Dequeue()();
+            }
+        }
+
+        /// <summary>Sort du paquet ses modèles et sa texture, puis rend sa place.</summary>
+        static void Unpack(AssetBundle bundle, string family)
+        {
+            // Les effets communs servent à tous les paquets suivants : celui-là reste ouvert.
+            if (bundle == null || family == Shared) return;
+            foreach (string name in bundle.GetAllAssetNames())
+            {
+                GameObject model = bundle.LoadAsset<GameObject>(name);
+                if (model == null)
+                {
+                    assets[name] = bundle.LoadAsset<Texture2D>(name);
+                    continue;
+                }
+                assets[name] = model;
+                // Les points sont chez la carte graphique : personne ne les relit ici.
+                foreach (MeshFilter part in model.GetComponentsInChildren<MeshFilter>(true))
+                    if (part.sharedMesh != null && part.sharedMesh.isReadable) part.sharedMesh.UploadMeshData(true);
+            }
+            bundle.Unload(false);
         }
 
         /// <summary>Réessaie tant que le réseau coupe ou que le serveur redémarre : l'objet apparaît quand il arrive enfin. Rend null si le fichier n'existe pas.</summary>
@@ -108,15 +149,11 @@ namespace SimsBabi.Game
             };
         }
 
-        static T Load<T>(string model, string name) where T : UnityEngine.Object
-        {
-            bundles.TryGetValue(FamilyOf(model), out AssetBundle bundle);
-            return bundle == null ? null : bundle.LoadAsset<T>(name);
-        }
+        static T Load<T>(string name) where T : UnityEngine.Object => assets.TryGetValue(name, out UnityEngine.Object asset) ? asset as T : null;
 
-        public static GameObject Model(string model) => Load<GameObject>(model, model);
+        public static GameObject Model(string model) => Load<GameObject>(model);
 
-        public static Texture2D Skin(string model) => Load<Texture2D>(model, model + "_image");
+        public static Texture2D Skin(string model) => Load<Texture2D>(model + "_image");
 #else
         public static bool IsReady(string model) => true;
 

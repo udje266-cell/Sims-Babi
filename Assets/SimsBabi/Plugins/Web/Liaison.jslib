@@ -64,6 +64,7 @@ mergeInto(LibraryManager.library, {
   BabiMicState: function () { return window.babiMic.state; },
   BabiMicOpen: function (isOpen) { window.babiMic.open(isOpen !== 0); },
   BabiIsDesk: function () { return window.babiIsDesk ? 1 : 0; },
+  BabiIsSpare: function () { return window.babiIsSpare ? 1 : 0; },
 
   // La mémoire de l'appareil en Go, ou 0 quand le navigateur ne la dit pas (iPhone, Firefox).
   BabiMemory: function () { return Math.round(navigator.deviceMemory || 0); },

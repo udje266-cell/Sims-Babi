@@ -29,6 +29,8 @@ namespace SimsBabi.EditorTools
             PlayerSettings.WebGL.dataCaching = false;
             PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
             PlayerSettings.WebGL.initialMemorySize = 256;
+            // Le navigateur réserve d'avance la place du maximum : à 2 Go, beaucoup de téléphones refusaient, puis manquaient de mémoire en route.
+            PlayerSettings.WebGL.maximumMemorySize = 1024;
             PlayerSettings.SetManagedStrippingLevel(web, ManagedStrippingLevel.Low);
             PlayerSettings.SetIl2CppCodeGeneration(web, Il2CppCodeGeneration.OptimizeSize);
             // Les textures des téléphones ; un ordinateur les décompresse.
@@ -37,7 +39,8 @@ namespace SimsBabi.EditorTools
             // Ce réglage vit dans le module web : l'éditeur qui ne l'a pas doit quand même compiler ce fichier.
             PropertyInfo speed = Type.GetType("UnityEditor.WebGL.UserBuildSettings, UnityEditor.WebGL.Extensions")?.GetProperty("codeOptimization");
             if (speed == null) throw new BuildFailedException("Il manque le module Web Build Support.");
-            speed.SetValue(null, Enum.Parse(speed.PropertyType, "RuntimeSpeed"));
+            // Un programme plus petit : le téléphone en garde une copie traduite, plusieurs fois plus grosse que le fichier.
+            speed.SetValue(null, Enum.Parse(speed.PropertyType, "DiskSize"));
 
             BuildReport report;
             using (new WebSongs())

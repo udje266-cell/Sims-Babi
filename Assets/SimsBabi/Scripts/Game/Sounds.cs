@@ -173,6 +173,8 @@ namespace SimsBabi.Game
         {
             isLoading = true;
             UnityWebRequest request = UnityWebRequestMultimedia.GetAudioClip(Application.streamingAssetsPath + "/../musique/" + name + ".mp3", AudioType.MPEG);
+            // Lu au fil de l'eau : un morceau défait d'un coup prendrait soixante mégaoctets au téléphone.
+            ((DownloadHandlerAudioClip)request.downloadHandler).compressed = true;
             request.SendWebRequest().completed += _ =>
             {
                 isLoading = false;

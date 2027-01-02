@@ -1,5 +1,11 @@
+using System;
 using System.IO;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.FileProviders;
 
@@ -19,7 +25,39 @@ namespace SimsBabi.Server
             {
                 FileProvider = files, ServeUnknownFileTypes = true, OnPrepareResponse = Describe
             });
+            app.MapPost(StatePath, Note);
             return true;
+        }
+
+        const string StatePath = "/page/etat";
+        const int LongestNote = 320, NotesPerMinute = 30;
+        static long minute;
+        static int notes;
+
+        /// <summary>Une page qui s'arrête le dit ici, en une ligne pour les journaux : version, genre d'appareil et mémoire prise, rien du joueur.</summary>
+        static async Task Note(HttpContext context)
+        {
+            context.Response.StatusCode = StatusCodes.Status204NoContent;
+            long now = Environment.TickCount64 / 60000;
+            if (Interlocked.Exchange(ref minute, now) != now) Interlocked.Exchange(ref notes, 0);
+            if (Interlocked.Increment(ref notes) > NotesPerMinute) return;
+            var bytes = new byte[LongestNote * 2];
+            int length = await context.Request.Body.ReadAtLeastAsync(bytes, bytes.Length, false);
+            string text = Clean(Encoding.UTF8.GetString(bytes, 0, length));
+            if (text.Length > 0) Console.WriteLine("Page : " + text);
+        }
+
+        /// <summary>Une seule ligne, courte, sans adresse ni caractère caché : n'importe qui peut écrire ici.</summary>
+        public static string Clean(string text)
+        {
+            text = Regex.Replace(text, @"https?://\S+", "").Trim();
+            var line = new StringBuilder();
+            foreach (char letter in text)
+            {
+                if (line.Length == LongestNote) break;
+                line.Append(char.IsControl(letter) || char.IsSurrogate(letter) ? ' ' : letter);
+            }
+            return line.ToString().Trim();
         }
 
         /// <summary>Unity compresse ses fichiers une fois pour toutes : le navigateur doit le savoir.</summary>
