@@ -198,7 +198,6 @@ namespace SimsBabi.Core
         /// <summary>Le vernissage prévu, en heure commune du jeu, ou -1.</summary>
         public double OpensAt => opensAt;
 
-        /// <summary>Change dès qu'il y a quelque chose de nouveau à montrer.</summary>
         int version;
 
         /// <summary>Change avec les œuvres comme avec la notoriété : il reste à l'envoyer au téléphone.</summary>
