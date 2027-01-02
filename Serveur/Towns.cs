@@ -231,6 +231,7 @@ namespace SimsBabi.Server
             me.Squared.Clear();
             me.FeesPaid.Clear();
             me.PaperNews.Clear();
+            me.TownNotes.Clear();
             me.CircleId = me.CircleInvite = me.FlatId = me.FlatInvite = "";
             me.FlatInviteShare = 0;
             if (back > 0) me.PaperNews.Add($"tes biens immobiliers t'ont été remboursés, {Francs.Of((int)Math.Min(back, int.MaxValue))}.");

@@ -57,6 +57,12 @@ namespace SimsBabi.Core.Online
                 default: return end;
             }
         }
+
+        static readonly string[] MonthNames = { "janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre" };
+
+        /// <summary>« 1er février ».</summary>
+        public static string DateOf(DateTime utc) => $"{(utc.Day == 1 ? "1er" : utc.Day.ToString())} {MonthNames[utc.Month - 1]}";
+        public static string DateOf(long at) => DateOf(DateTimeOffset.FromUnixTimeMilliseconds(at).UtcDateTime);
     }
 
     /// <summary>Une promesse de campagne, choisie dans la liste : ni vrai parti, ni texte libre.</summary>
@@ -121,6 +127,21 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Voix de la dernière élection ; -1 tant que l'on vote, pour n'influencer personne.</summary>
         public int Votes = -1;
+
+        public void Write(PacketWriter packet)
+        {
+            packet.Add(Id).Add(Name).Add(Look).Add((byte)Promises.Length);
+            foreach (string promise in Promises) packet.Add(promise);
+            packet.Add(Votes);
+        }
+
+        public static Candidate Read(PacketReader packet)
+        {
+            var one = new Candidate { Id = packet.Text(), Name = packet.Text(), Look = packet.Look(), Promises = new string[packet.Byte()] };
+            for (int i = 0; i < one.Promises.Length; i++) one.Promises[i] = packet.Text();
+            one.Votes = packet.Int();
+            return one;
+        }
     }
 
     /// <summary>Un mouvement du budget, lisible par tous. Amount est négatif pour une dépense.</summary>
@@ -160,12 +181,7 @@ namespace SimsBabi.Core.Online
             packet.Add(CommuneId).Add(MayorId).Add(MayorName).Add(MayorLook).Add((byte)Phase).Add(PhaseEnds).Add(TermEnds).Add(Tax).Add(Budget).Add(Works).Add((byte)WorksEnd.Length);
             foreach (long end in WorksEnd) packet.Add(end);
             packet.Add((byte)Candidates.Count);
-            foreach (Candidate one in Candidates)
-            {
-                packet.Add(one.Id).Add(one.Name).Add(one.Look).Add((byte)one.Promises.Length);
-                foreach (string promise in one.Promises) packet.Add(promise);
-                packet.Add(one.Votes);
-            }
+            foreach (Candidate one in Candidates) one.Write(packet);
             packet.Add((byte)Ledger.Count);
             foreach (LedgerLine line in Ledger) packet.Add(line.At).Add(line.Text).Add(line.Amount);
             packet.Add((byte)((IsMayor ? 1 : 0) | (IsCandidate ? 2 : 0) | (HasVoted ? 4 : 0) | (HasAskedRecall ? 8 : 0))).Add(RecallVotes).Add(RecallNeeded).Add(RunProblem).Add(VoteProblem).Add(RecallProblem).Add(TaxProblem);
@@ -179,13 +195,7 @@ namespace SimsBabi.Core.Online
                 PhaseEnds = packet.Long(), TermEnds = packet.Long(), Tax = packet.Byte(), Budget = packet.Int(), Works = packet.Byte(), WorksEnd = new long[packet.Byte()]
             };
             for (int i = 0; i < view.WorksEnd.Length; i++) view.WorksEnd[i] = packet.Long();
-            for (int left = packet.Byte(); left > 0; left--)
-            {
-                var one = new Candidate { Id = packet.Text(), Name = packet.Text(), Look = packet.Look(), Promises = new string[packet.Byte()] };
-                for (int i = 0; i < one.Promises.Length; i++) one.Promises[i] = packet.Text();
-                one.Votes = packet.Int();
-                view.Candidates.Add(one);
-            }
+            for (int left = packet.Byte(); left > 0; left--) view.Candidates.Add(Candidate.Read(packet));
             for (int left = packet.Byte(); left > 0; left--) view.Ledger.Add(new LedgerLine { At = packet.Long(), Text = packet.Text(), Amount = packet.Int() });
             byte flags = packet.Byte();
             view.IsMayor = (flags & 1) != 0;

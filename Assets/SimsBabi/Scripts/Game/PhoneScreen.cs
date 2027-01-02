@@ -30,6 +30,8 @@ namespace SimsBabi.Game
         readonly CallAlert alert;
         readonly Action<World, string> onTour;
         readonly GameObject shop;
+        /// <summary>UriMairie, sur le téléphone tourné : à sa place, le temps qu'elle est ouverte.</summary>
+        readonly TownHallScreen townHall;
         /// <summary>Pages traversées pour arriver ici ; la dernière est affichée.</summary>
         readonly List<Action> path = new List<Action>();
         RectTransform lines;
@@ -57,6 +59,7 @@ namespace SimsBabi.Game
             world = client.World;
             frame = Ui.Anchored(parent, new Vector2(1f, 0.5f), new Vector2(-Ui.Margin, 0f), new Vector2(Width, Height), new Color(0.05f, 0.05f, 0.07f), "Téléphone");
             frame.gameObject.SetActive(false);
+            townHall = new TownHallScreen(parent, client, shapes);
             alert = new CallAlert(parent, client, ShowCall);
             shop = AddShop(parent);
             shop.SetActive(false);
@@ -88,7 +91,7 @@ namespace SimsBabi.Game
         /// <summary>Ouvre ou range le téléphone.</summary>
         public void Toggle()
         {
-            if (IsOpen) Close();
+            if (IsOpen || townHall.IsOpen) Close();
             else if (Phone.Handset == null) shop.SetActive(!shop.activeSelf);
             else Open(ShowHome);
         }
@@ -108,8 +111,16 @@ namespace SimsBabi.Game
             Go(friend.HasPhone ? ShowTalk : (Action)ShowContact);
         }
 
+        /// <summary>L'application s'ouvre en grand, et l'appareil droit se range.</summary>
+        void OpenTownHall()
+        {
+            Close();
+            townHall.Open();
+        }
+
         void Open(Action first)
         {
+            townHall.Close();
             path.Clear();
             spots.Clear();
             held = null;
@@ -128,6 +139,7 @@ namespace SimsBabi.Game
             if (page != null) Ui.Clear(page);
             frame.gameObject.SetActive(false);
             shop.SetActive(false);
+            townHall.Close();
         }
 
         /// <summary>Rend la mémoire des photos.</summary>
@@ -136,6 +148,7 @@ namespace SimsBabi.Game
             IsOut = false;
             cars.Release();
             faces.Clear();
+            townHall.Close();
         }
 
         void Go(Action next)
@@ -183,7 +196,7 @@ namespace SimsBabi.Game
         /// <summary>Ce qui fait refaire la page. Une conversation ne refait que ses lignes, pour garder ce que l'on tape.</summary>
         string State => $"{Phone.Version} {client.FriendsVersion} {client.DetailsVersion} {world.Quarter.Unread} {client.CircleVersion} {world.Tontine.IsActive} {world.Tontine.RoundsDone} {world.Money} {world.DirtyMoney} {world.StayUntil} {world.Debt} {world.IsOwner} {world.Commune?.Id} "
             + $"{client.TripVersion} {client.StreetCommuneId} {client.IsDriving} {world.Garage.HasLicence} {world.Garage.HasMotor} {world.Garage.IsRented} {world.Garage.Color} {world.Garage.Car?.Id} {world.Garage.Rides} {world.Garage.Deliveries} {kitchens?.IsCompleted} "
-            + $"{world.SiteCommune?.Id} {world.SiteStage} {world.WorksUntil} {world.Extension} {world.MainParts} {world.Wave.Best} {BusinessState} {NeighbourState} {client.SalesVersion} {RealtyState} {CompanyState} {GangState} {FestivalState} {StoreState}";
+            + $"{world.SiteCommune?.Id} {world.SiteStage} {world.WorksUntil} {world.Extension} {world.MainParts} {world.Wave.Best} {BusinessState} {NeighbourState} {client.SalesVersion} {RealtyState} {CompanyState} {GangState} {FestivalState} {StoreState} {client.TownHallVersion}";
 
         public void Tick(GameClock now)
         {
@@ -193,8 +206,9 @@ namespace SimsBabi.Game
                 if (lastCall == CallState.Calling || lastCall == CallState.Talking) ShowCall();
                 else if (IsOpen && path[path.Count - 1] == ShowCallPage) Open(ShowHome);
             }
-            IsOut = IsOpen;
+            IsOut = IsOpen || townHall.IsOpen;
             alert.Tick();
+            townHall.Tick();
             if (!IsOpen) return;
             time.text = now.TimeLabel;
             SimCard sim = Phone.Sim;
@@ -317,7 +331,7 @@ namespace SimsBabi.Game
             float top = hasSim || hasFourRows ? 208f : 236f, step = hasFourRows ? 146f : 164f;
             // Au-delà de douze applications, l'accueil défile : une rangée dépasse, pour qu'on le voie.
             bool hasGangs = hasSim && GangWords.IsOpen(client);
-            int all = 13 + (hasGangs ? 1 : 0) + (world.Garage.HasMotor ? 1 : 0), count = 0;
+            int all = 14 + (hasGangs ? 1 : 0) + (world.Garage.HasMotor ? 1 : 0), count = 0;
             RectTransform grid = page;
             if (hasSim && all > 12)
             {
@@ -328,7 +342,7 @@ namespace SimsBabi.Game
                 heldKey = "accueil";
                 top = 8f;
             }
-            void App(string label, string icon, Color color, Action open, bool isSmart = false, int badge = 0, bool isPicture = false)
+            void App(string label, string icon, Color color, Action open, bool isSmart = false, int badge = 0, bool isPicture = false, bool isWide = false)
             {
                 const float wide = Inside / 3f, side = 96f;
                 Image area = Ui.Box(grid, new Rect(count % 3 * wide, top + count / 3 * step, wide, step), Color.clear);
@@ -338,7 +352,7 @@ namespace SimsBabi.Game
                 if (badge > 0) Ui.Badge(area.transform, new Rect(wide / 2f + 26f, -6f, 40f, 40f), badge.ToString(), Ui.Red);
                 if (hasSim)
                 {
-                    Ui.MakeClickable(area, () => Go(open));
+                    Ui.MakeClickable(area, isWide ? open : () => Go(open));
                     area.GetComponent<Button>().targetGraphic = tile;
                 }
                 count++;
@@ -357,6 +371,7 @@ namespace SimsBabi.Game
             App("MyBusiness", "mybusiness", MyBusinessColor, ShowBusinesses, true, Troubled() + client.CompanyOffers.Count, true);
             App("UriEx", "courses", StoreColor, ShowStore, true, world.Orders.Boxes.Count);
             App("Sorties", "fete", FestivalColor, ShowFestivals, true);
+            App("UriMairie", "urimairie", TownHallScreen.Violet, OpenTownHall, true, client.UnreadTownNotes, true, true);
             if (hasGangs) App("Le Cercle", "groupe", GangColor, ShowGang, true, GangWords.HasGang(client) ? 0 : client.GangInvites.Count);
             if (world.Garage.HasMotor) App("UriMotor", "voiture", MotorColor, ShowMotor, true);
             if (grid != page && spots.TryGetValue("accueil", out float spot)) grid.anchoredPosition = new Vector2(0f, spot);
@@ -404,7 +419,7 @@ namespace SimsBabi.Game
             return contacts;
         }
 
-        void AddContacts(string title, string emptyText, Func<Friend, string> detail, Func<Friend, string> value, Action<Friend> onClick, bool isByDate = false)
+        void AddContacts(string title, string emptyText, Func<Friend, string> detail, Func<Friend, string> value, Action<Friend> onClick, bool isByDate = false, bool hasTownNotes = false)
         {
             Head(title);
             List<Friend> contacts = Contacts();
@@ -414,12 +429,20 @@ namespace SimsBabi.Game
                 int order = (LastOf(b)?.At ?? 0).CompareTo(LastOf(a)?.At ?? 0);
                 return order != 0 ? order : string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase);
             });
-            if (contacts.Count == 0) Empty(emptyText);
-            RectTransform list = List(4f, contacts.Count * Row);
+            int first = hasTownNotes ? 1 : 0;
+            if (contacts.Count + first == 0) Empty(emptyText);
+            RectTransform list = List(4f, (contacts.Count + first) * Row);
+            if (hasTownNotes)
+            {
+                Image row = AddRow(list, 0f, "message", Ui.Accent, "", "", () => Go(ShowTownNotes));
+                Ui.Label(row.transform, new Rect(90f, 8f, Inside - 160f, 44f), "Mairie", Ui.Body);
+                Shorten(Ui.Label(row.transform, new Rect(90f, 48f, Inside - 160f, 38f), AfterTown(client.TownNotes[client.TownNotes.Count - 1].Text), Ui.Small, Ui.Muted));
+                if (client.UnreadTownNotes > 0) Ui.Badge(row.transform, new Rect(Inside - 58f, 30f, 40f, 40f), client.UnreadTownNotes.ToString(), Ui.Red);
+            }
             for (int i = 0; i < contacts.Count; i++)
             {
                 Friend friend = contacts[i];
-                AddFriendRow(list, i * Row, friend, detail(friend), value(friend), () => onClick(friend));
+                AddFriendRow(list, (i + first) * Row, friend, detail(friend), value(friend), () => onClick(friend));
             }
         }
 
@@ -522,7 +545,32 @@ namespace SimsBabi.Game
                 {
                     chosenId = friend.Id;
                     Go(ShowTalk);
-                }, isByDate: true);
+                }, isByDate: true, hasTownNotes: IsBrick && client.TownNotes.Count > 0);
+        }
+
+        /// <summary>« Mairie de Cocody. On vote… » : la ligne dit déjà « Mairie », il reste la nouvelle.</summary>
+        static string AfterTown(string text) => text.Substring(text.IndexOf(". ", StringComparison.Ordinal) is var cut && cut >= 0 ? cut + 2 : 0);
+
+        /// <summary>La Brique n'a pas d'UriMairie : les annonces de la mairie y sont des SMS, que l'on lit sans pouvoir répondre.</summary>
+        void ShowTownNotes()
+        {
+            Head("Mairie");
+            if (client.UnreadTownNotes > 0 && !client.IsWaitingFor(ActionKind.ReadTownNotes)) client.Do(ActionKind.ReadTownNotes);
+            RectTransform list = List(4f, 100f);
+            float y = 0f;
+            // Le plus récent en haut.
+            for (int i = client.TownNotes.Count - 1; i >= 0; i--)
+            {
+                TownNote note = client.TownNotes[i];
+                Ui.Label(list, new Rect(Pad + 6f, y, Column, 34f), Civic.DateOf(note.At), Ui.Small, Ui.Muted);
+                Image bubble = Ui.Box(list, new Rect(Pad, y + 36f, Column, 100f), Ui.Card);
+                Text said = Ui.Label(bubble.transform, new Rect(18f, 12f, Column - 36f, 76f), note.Text, Ui.Small, null, TextAnchor.UpperLeft);
+                float tall = said.preferredHeight;
+                said.rectTransform.sizeDelta = new Vector2(Column - 36f, tall);
+                bubble.rectTransform.sizeDelta = new Vector2(Column, tall + 24f);
+                y += tall + 74f;
+            }
+            list.sizeDelta = new Vector2(list.sizeDelta.x, y);
         }
 
         void ShowTalk()

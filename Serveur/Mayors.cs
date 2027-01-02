@@ -60,14 +60,20 @@ namespace SimsBabi.Server
         string WhyCannotRun(Player player, string communeId, TownHall hall)
         {
             Account me = player.Account;
-            World world = me.World;
             DateTime now = utcNow();
             if (hall.Race.Exists(runner => runner.Id == me.Id)) return "Tu es déjà candidat";
             RacePhase phase = Civic.PhaseAt(now);
             if (phase == RacePhase.Closed) return $"Les candidatures ouvrent le {Civic.PhaseEnd(now):dd'/'MM}";
             if (phase != RacePhase.Entries) return "Les candidatures sont closes";
             string home = WhyNotResident(me, communeId);
-            if (home.Length > 0) return home;
+            return home.Length > 0 ? home : WhyUnfit(player, communeId, hall);
+        }
+
+        /// <summary>Ce qui empêche de se présenter, en dehors des dates et du temps passé dans la commune.</summary>
+        string WhyUnfit(Player player, string communeId, TownHall hall)
+        {
+            Account me = player.Account;
+            World world = me.World;
             if (me.Stake != null || CivicNow.Halls.Any(other => other.Key != communeId && other.Value.MayorId == me.Id)) return "Un seul mandat à la fois";
             if (world.Law.IsJailed || world.Law.Wanted > 0 || player.IsChased) return "Pas tant que la police te cherche";
             if (world.Law.RecordDaysLeft > 0) return $"Casier judiciaire : encore {world.Law.RecordDaysLeft} jours";
@@ -247,6 +253,7 @@ namespace SimsBabi.Server
                 }
                 SpendWisely(hall.Value);
             }
+            TellTownNotes();
             if ((now - CivicNow.AliveAt).TotalHours < 1) return;
             CivicNow.AliveAt = now;
             isCivicDirty = true;

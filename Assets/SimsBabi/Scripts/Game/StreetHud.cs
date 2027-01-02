@@ -592,7 +592,8 @@ namespace SimsBabi.Game
             if (requestBadge.activeSelf != asked) requestBadge.SetActive(asked);
             Set(menuBadge, !isMenuOpen && (asked || papers.IsWaiting));
             if (asked) requestCount.text = Social.RequestCount > 0 ? Social.RequestCount.ToString() : "!";
-            if (unread.activeSelf != client.Unread > 0) unread.SetActive(client.Unread > 0);
+            bool hasNews = client.Unread + client.UnreadTownNotes > 0;
+            if (unread.activeSelf != hasNews) unread.SetActive(hasNews);
         }
     }
 }
