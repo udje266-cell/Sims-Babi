@@ -717,6 +717,8 @@ static class Ecrans
             {
                 for (int i = 0; i < 800 && !isDone(); i++) world.Tick(0.25f);
             }
+            world.Earn(200000);
+            for (int i = 0; i < 400 && !world.Furniture.Any(one => Meals.RankOf(one.Definition) >= 0); i++) world.TryBuy(FurnitureCatalog.Get("table"), new Cell(i % 20, i / 20), 0);
             world.Player.CancelAll();
             world.Player.Command(SimOrder.Use(Of("shower")));
             Wait(() => world.Player.State == SimState.Using);
