@@ -903,12 +903,17 @@ namespace SimsBabi.Core.Tests
             int minutes = 2 * GameClock.DaysPerMonth * 24 * 60, unpaid = 0, events = 0;
 
             var told = new List<string>();
-            world.Message += text => told.Add($"{world.Clock.Day} {text} [{world.Funds}]");
+            int had = world.Funds;
+            world.Message += text =>
+            {
+                if (Math.Abs(world.Funds - had) > 2500) told.Add($"{world.Clock.Day} {text} [{world.Funds}]");
+                had = world.Funds;
+            };
             for (int minute = 0; minute < minutes; minute++)
             {
                 if (world.PendingEvent != null) events++;
                 Live(world, 1);
-                if (!world.HasHome) Assert.Fail("logement perdu : " + string.Join(" / ", told.Skip(Math.Max(0, told.Count - 60))));
+                if (!world.HasHome) Assert.Fail("logement perdu : " + string.Join(" / ", told.Skip(Math.Max(0, told.Count - 90))));
                 Assert.GreaterOrEqual(world.Money, 0);
                 unpaid = Math.Max(unpaid, world.UnpaidMonths);
                 if (minute % 60 == 0 && world.Player.State != SimState.Away)

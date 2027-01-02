@@ -198,6 +198,7 @@ namespace SimsBabi.Game
             input.customCaretColor = true;
             input.caretColor = Daylight.Ink;
             input.characterLimit = Protocol.MaxActLength;
+            EmojiPicker.AddTo(input);
             input.text = typed;
             Text count = Ui.Label(body, new Rect(Pad + inside - 160f, Head + Ui.Touch + 8f, 156f, 40f), "", Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
             void Count() => count.text = $"{typed.Length} / {Protocol.MaxActLength}";

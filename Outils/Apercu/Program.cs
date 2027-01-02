@@ -160,8 +160,10 @@ void Save(string file, bool withScene = true)
     {
         // Le portrait est une photo prise dans le jeu : l'aperçu ne sait pas la prendre. Celle d'une entreprise garde son nom, pour être dessinée à part (Ecrans.Buildings).
         string photo = (go.GetComponent<Graphic>() as RawImage)?.texture?.name;
+        bool isEmoji = photo == "emojis_planche";
+        if (isEmoji) photo = $"emoji|{Mathf.RoundToInt(((RawImage)go.GetComponent<Graphic>()).uvRect.x * 2048f / 40f) + 51 * (Mathf.RoundToInt((1f - ((RawImage)go.GetComponent<Graphic>()).uvRect.y) * 2048f / 40f) - 1)}";
         if (go.GetComponent<Graphic>() is not { } graphic || graphic is RawImage && photo?.Contains('|') != true) continue;
-        if (photo != null) Ecrans.Photos.Add(photo);
+        if (photo != null && !isEmoji) Ecrans.Photos.Add(photo);
         UnityEngine.Rect r = graphic.rectTransform.World;
         var image = graphic as Image;
         var text = graphic as Text;
@@ -174,7 +176,7 @@ void Save(string file, bool withScene = true)
         ui.Add(new
         {
             x = r.x, y = Ui.Height - r.y - r.height, w = r.width, h = r.height, color = graphic.color.Array, sprite = image?.sprite?.name, photo,
-            fill = image?.type == Image.Type.Filled ? image.fillAmount : 1f, corner = image?.type == Image.Type.Sliced ? 48f / image.pixelsPerUnitMultiplier : 0f, keep = image?.preserveAspect, text = text?.text, fit = text?.resizeTextForBestFit == true ? text.resizeTextMinSize : 0, font = text?.font?.name, size = text?.fontSize, align = text?.alignment.ToString(),
+            fill = image?.type == Image.Type.Filled ? image.fillAmount : 1f, corner = image?.type == Image.Type.Sliced ? 48f / image.pixelsPerUnitMultiplier : 0f, keep = image?.preserveAspect, text = text?.text, emojis = (text as EmojiText)?.Shown, fit = text?.resizeTextForBestFit == true ? text.resizeTextMinSize : 0, font = text?.font?.name, size = text?.fontSize, align = text?.alignment.ToString(),
             clip = clip is { } c ? new[] { c.x, Ui.Height - c.yMax, c.width, c.height } : null,
             points = shape?.Points.SelectMany(p => new[] { origin.x + p.x, Ui.Height - origin.y - p.y }), tints = shape?.Colors.Select(c => c.Array), triangles = shape?.Triangles
         });

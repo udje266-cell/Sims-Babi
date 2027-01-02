@@ -17,3 +17,4 @@ Kevin MacLeod, [incompetech.com](https://incompetech.com), licence [Creative Com
 - © les contributeurs d'OpenStreetMap, licence ODbL.
 - Mouvements : Quaternius, Universal Animation Library 1 et 2 (CC0).
 - Kenney et Quaternius (CC0), UMA, icônes Lucide (ISC), polices Inter et Baloo 2 (OFL).
+- Émojis : [Noto Emoji](https://github.com/googlefonts/noto-emoji), Google, licence [OFL 1.1](https://openfontlicense.org). Planche faite par `Outils/emojis.py`.

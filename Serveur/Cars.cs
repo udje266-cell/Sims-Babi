@@ -291,21 +291,33 @@ namespace SimsBabi.Server
         /// <summary>Une vraie place au bord de la route, si elle est à moins de tant de mètres de la porte.</summary>
         internal const float RoadsideMeters = 12f;
 
-        /// <summary>Le long de la façade, à côté de la porte, là où l'on marche ; null si rien n'est libre.</summary>
+        /// <summary>Le long de la façade, à côté de la porte, sans toucher un objet du décor ni l'eau ; null si rien n'est libre.</summary>
         internal static CarState? BesideDoor(StreetMap street, Plot plot, CarModel model)
         {
-            MapPoint along = CarState.Direction(plot.Yaw + 90f), ahead = CarState.Direction(plot.Yaw);
-            foreach (float shift in new[] { 3.6f, -3.6f, 4.6f, -4.6f, 6f, -6f, 8f, -8f })
+            const float low = 0.3f, margin = 0.1f;
+            MapPoint along = CarState.Direction(plot.Yaw + 90f), home = CarState.Direction(plot.Yaw);
+            StreetProp[] solid = street.Props.Where(prop => prop.Size.Height > low && StreetMap.Distance(new MapPoint(prop.X, prop.Y), plot.Door) < 40f).ToArray();
+            bool IsFree(MapPoint at)
             {
-                bool isFree = true;
-                for (float l = -1f; l <= 1f && isFree; l += 0.5f)
-                    foreach (float w in new[] { -0.6f, 0.6f })
-                    {
-                        float a = shift + l * model.HalfLength;
-                        isFree &= street.IsFree(new MapPoint(plot.Door.X + along.X * a + ahead.X * w, plot.Door.Y + along.Y * a + ahead.Y * w));
-                    }
-                if (isFree) return new CarState { X = plot.Door.X + along.X * shift, Y = plot.Door.Y + along.Y * shift, Heading = plot.Yaw + 90f };
+                Ground ground = street.GroundAt(at.X, at.Y);
+                if (ground == Ground.Tarmac || StreetMap.IsSunken(ground)) return false;
+                foreach (StreetProp prop in solid)
+                {
+                    MapPoint local = prop.ToLocal(at.X, at.Y);
+                    if (Math.Abs(local.X) < prop.Size.X / 2f + margin && Math.Abs(local.Y) < prop.Size.Y / 2f + margin) return false;
+                }
+                return true;
             }
+            foreach (float closer in new[] { 0f, 1f, -1f })
+                foreach (float shift in new[] { 3.6f, -3.6f, 4.6f, -4.6f, 6f, -6f, 8f, -8f, 10f, -10f })
+                {
+                    var middle = new MapPoint(plot.Door.X + along.X * shift + home.X * closer, plot.Door.Y + along.Y * shift + home.Y * closer);
+                    bool isFree = true;
+                    for (float l = -1f; l <= 1f && isFree; l += 0.25f)
+                        foreach (float w in new[] { -model.HalfWidth, model.HalfWidth })
+                            isFree &= IsFree(new MapPoint(middle.X + along.X * l * model.HalfLength + home.X * w, middle.Y + along.Y * l * model.HalfLength + home.Y * w));
+                    if (isFree) return new CarState { X = middle.X, Y = middle.Y, Heading = plot.Yaw + 90f };
+                }
             return null;
         }
 

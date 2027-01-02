@@ -104,6 +104,7 @@ namespace SimsBabi.Game
             input.customCaretColor = true;
             input.caretColor = Daylight.Ink;
             input.characterLimit = Protocol.MaxChatLength;
+            EmojiPicker.AddTo(input);
             input.text = drafted;
             input.onValueChanged.AddListener(text => drafted = text);
             void Send()

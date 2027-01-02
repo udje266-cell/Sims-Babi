@@ -2325,6 +2325,17 @@ namespace SimsBabi.Server.Tests
             Assert.That(far, Is.LessThan(all / 10), $"{far} sur {all}");
         }
 
+        [Test]
+        public void Chat_KeepsEmojis_ButNoHiddenLetters()
+        {
+            ChatFilter filter = ChatFilter.FromFile(Path.Combine(AppContext.BaseDirectory, "mots_interdits.txt"));
+            foreach (string text in new[] { "On dit quoi 😂😂", "🇨🇮 Babi ❤️‍🔥", "👍🏾", "🤷🏾‍♂️ je sais pas" }) Assert.That(filter.Clean(text), Is.EqualTo(text));
+            Assert.That(filter.Clean("a\u200db\u200bc"), Is.EqualTo("abc"));
+            Phone aya = JoinStreet("Aya");
+            Do(aya, ActionKind.Say, "Bonsoir 👋🏾🇨🇮");
+            Assert.That(aya.Chats.Last(), Is.EqualTo("Bonsoir 👋🏾🇨🇮"));
+        }
+
         /// <summary>Un téléphone et une puce : les grosses sommes sont payées sur La Vague.</summary>
         static void BuyPhone(Phone phone)
         {

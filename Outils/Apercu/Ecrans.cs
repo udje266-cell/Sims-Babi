@@ -277,6 +277,17 @@ static class Ecrans
             Set(client, "MayWrite", true);
             home.Social.Toggle();
             Shot("discussion_1");
+            foreach ((string id, string name, string text, int ago) in new (string, string, string, int)[]
+            {
+                ("k", "Koffi Yao", "Babi c'est doux 😂😂😂🔥", 1), ("a", "Awa Koné", "🇨🇮❤️ On est ensemble 🤝🏾", 1), ("moi", "Aya Kouassi", "J'arrive 🏃🏾‍♀️ gardez-moi un jus 🥤 et du poulet 🍗🍗, j'ai trop faim 😭", 0),
+                ("y", "Yao Bamba", "👍🏾", 0)
+            }) lines.Add(new TownLine { Id = id, Name = name, Text = text, At = 1798916400000L - ago * 60000L });
+            Set(client, "TownTalkVersion", 3);
+            Shot("emojis_1_messages");
+            GameObject smile = GameObject.All.First(one => one != null && one.activeInHierarchy && one.GetComponent<RawImage>()?.texture?.name == "emojis_planche");
+            smile.transform.parent.GetComponent<Button>().onClick.Invoke();
+            Shot("emojis_2_clavier");
+            typeof(EmojiPicker).GetMethod("Close", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null);
             lines.Clear();
             Set(client, "TownTalkVersion", 2);
             Set(client, "MayWrite", false);
