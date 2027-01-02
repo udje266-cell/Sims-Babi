@@ -26,6 +26,9 @@ namespace SimsBabi.Game
         readonly Dictionary<int, Built> houses = new Dictionary<int, Built>();
         readonly List<int> gone = new List<int>();
         readonly Dictionary<int, GameObject> signs = new Dictionary<int, GameObject>();
+
+        /// <summary>Une boîte aux lettres devant chaque maison (demandé le 2 janvier 2027).</summary>
+        readonly Dictionary<int, GameObject> mailboxes = new Dictionary<int, GameObject>();
         StreetView street;
         Shapes shapes;
         IReadOnlyList<Plot> plots;
@@ -76,6 +79,7 @@ namespace SimsBabi.Game
                 houses.Remove(plot);
             }
             ShowSigns(client);
+            ShowMailboxes(client);
             for (int i = 0; i < plots.Count; i++)
             {
                 Facade shown = ShownAt(client, i);
@@ -88,6 +92,37 @@ namespace SimsBabi.Game
                 if (unsold.Count > 0 ? !isLand && shown.Stage > BuildStage.Foundations : true) Show(plots[i], house, height);
                 houses.Add(i, new Built { Facade = shown, Object = house });
             }
+        }
+
+        /// <summary>Devant chaque maison habitée ou à prendre ; rien devant un commerce, un terrain ou un chantier.</summary>
+        void ShowMailboxes(OnlineClient client)
+        {
+            for (int i = 0; i < plots.Count; i++)
+            {
+                Facade shown = ShownAt(client, i);
+                bool isMine = shown != null && shown.Id == client.PlayerId && !shown.IsBusiness && !shown.IsCompany && !shown.IsBuilding;
+                // Une maison du décor, tant qu'une grande maison ne la couvre pas ; sinon celle d'un joueur, ou d'une cité.
+                bool isHome = isMine || plots[i].Width > 0f && (shown == null ? !plots[i].IsEstate && IsFree(client, plots, i) : shown.House != null && !shown.IsBusiness && !shown.IsCompany && !shown.IsBuilding);
+                if (!mailboxes.TryGetValue(i, out GameObject box))
+                {
+                    if (!isHome) continue;
+                    box = Child(plots[i]);
+                    box.name = "Boîte aux lettres";
+                    Vector3 place = box.transform.InverseTransformPoint(MailboxAt(plots[i]));
+                    shapes.AddModel(box.transform, "boite_lettres", place, 0f);
+                    mailboxes.Add(i, box);
+                }
+                if (box.activeSelf != isHome) box.SetActive(isHome);
+            }
+        }
+
+        /// <summary>À gauche de la porte, contre la façade : là où est la boîte de cette maison.</summary>
+        public static Vector3 MailboxAt(Plot plot)
+        {
+            Quaternion turn = Quaternion.Euler(0f, plot.Yaw, 0f);
+            Vector3 middle = new Vector3(plot.X, 0f, plot.Y), door = Quaternion.Inverse(turn) * (new Vector3(plot.Door.X, 0f, plot.Door.Y) - middle);
+            float side = plot.Width / 2f - 0.5f;
+            return middle + turn * (plot.Width > 0f ? new Vector3(Mathf.Clamp(door.x - 1.4f, -side, side), 0f, -plot.Depth / 2f - 0.35f) : new Vector3(door.x - 1.3f, 0f, door.z + 0.6f));
         }
 
         /// <summary>« À vendre » ou « À louer » devant les maisons vides de la commune, tant que personne ne s'y installe.</summary>

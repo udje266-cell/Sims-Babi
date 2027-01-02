@@ -390,6 +390,11 @@ namespace SimsBabi.Core.Online
                 return count;
             }
         }
+
+        /// <summary>UriStar : la une et le classement, puis la dernière fiche demandée ; null avant la première réponse. StarsVersion change à chaque envoi.</summary>
+        public StarsView Stars { get; private set; }
+        public StarCard Star { get; private set; }
+        public int StarsVersion { get; private set; }
         public byte StreetWorks { get; private set; }
 
         /// <summary>Distributeurs hors service dans la rue où l'on est, et son propre braquage.</summary>
@@ -890,6 +895,17 @@ namespace SimsBabi.Core.Online
                 case ServerMessage.TownNotes:
                     TownNotes = ListOf(packet, TownNote.Read);
                     TownHallVersion++;
+                    break;
+                case ServerMessage.Arts:
+                    World.ShowArts(packet.Arts());
+                    break;
+                case ServerMessage.Stars:
+                    Stars = StarsView.Read(packet);
+                    StarsVersion++;
+                    break;
+                case ServerMessage.StarCard:
+                    Star = StarCard.Read(packet);
+                    StarsVersion++;
                     break;
                 case ServerMessage.Works:
                     StreetWorks = packet.Byte();

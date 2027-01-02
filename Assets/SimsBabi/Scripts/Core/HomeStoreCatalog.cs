@@ -223,6 +223,8 @@ namespace SimsBabi.Core
                 Dye = "gris", Palette = Shade.Metals },
             new FurnitureDefinition { Id = "printer_stand", Name = "Imprimante", Price = 95000, Department = Department.Office, Group = "Rangements", Brand = "Kpakpato",
                 NeedsPower = true, Dye = "chene", Palette = Shade.Woods },
+            new FurnitureDefinition { Id = "easel", Name = "Chevalet", Price = 45000, Department = Department.Office, Group = "Rangements", Brand = "Kpakpato",
+                Decor = 1, Dye = "chene", Palette = Shade.Woods },
 
             // Décoration
             new FurnitureDefinition { Id = "art_wax", Name = "Cadres en pagne", Price = 30000, Department = Department.Decor, Group = "Tableaux", Brand = "Galerie Bassam",

@@ -21,9 +21,10 @@ jobs:
       - run: sudo apt-get install -y -q libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libsm6 libxkbcommon0 > /dev/null
       - run: pip install -q bpy==5.3.1 numpy
       - run: cd Outils/blender && python kit.py
+      - run: python Outils/blender/celebrite.py
       - name: Ranger
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Assets/SimsBabi/Resources/Kit/batiments.bytes
-          git diff --cached --quiet || { git commit -qm "Pièces des bâtiments, sorties de Blender"; git push -q; }
+          git add Assets/SimsBabi/Resources/Kit/batiments.bytes Assets/SimsBabi/Resources/Modeles
+          git diff --cached --quiet || { git commit -qm "Modèles sortis de Blender"; git push -q; }

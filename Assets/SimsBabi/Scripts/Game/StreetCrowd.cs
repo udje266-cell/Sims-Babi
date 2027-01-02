@@ -122,6 +122,22 @@ namespace SimsBabi.Game
             citizen.Player.Tick(Time.deltaTime);
         }
 
+        /// <summary>Le corps du passant visible le plus proche, à cette distance au plus, ou null.</summary>
+        public Transform NearestBody(MapPoint point, float reach)
+        {
+            Transform nearest = null;
+            foreach (Citizen citizen in citizens)
+            {
+                if (!citizen.Body.activeSelf) continue;
+                Vector3 there = citizen.Body.transform.localPosition;
+                float distance = StreetMap.Distance(point, new MapPoint(there.x, there.z));
+                if (distance >= reach) continue;
+                reach = distance;
+                nearest = citizen.Body.transform;
+            }
+            return nearest;
+        }
+
         /// <summary>Le passant visible le plus proche de ce point, ou null.</summary>
         public Neighbour Nearest(MapPoint point, ref float reach, ref Vector3 place)
         {

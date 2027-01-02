@@ -312,6 +312,8 @@ namespace SimsBabi.Server.Tests
                 aya.World.EarnSale(60000000, "Test");
                 Do(aya, ActionKind.BuyHome, "abobo", Offer(HousingType.TwoRooms, 1));
                 Assert.That(aya.World.IsOwner, LastNotice(aya));
+                // Les poches pleines : le logement est remboursé sur La Vague.
+                aya.World.Earn(World.CashLimit);
                 server.SaveAll();
                 string id = aya.Id;
 

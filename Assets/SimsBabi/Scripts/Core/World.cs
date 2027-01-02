@@ -74,6 +74,9 @@ namespace SimsBabi.Core
 
         /// <summary>Ce qu'il a commandé sur UriEx.</summary>
         public OnlineOrders Orders { get; }
+
+        /// <summary>Ses livres, ses toiles et sa notoriété.</summary>
+        public Arts Arts { get; }
         public int GasPercent => (int)Math.Ceiling(gas * 100f);
 
         /// <summary>Le plus haut diplôme, toutes filières confondues.</summary>
@@ -223,6 +226,7 @@ namespace SimsBabi.Core
             Wave = new Wave(this);
             Bag = new Bag(this);
             Orders = new OnlineOrders(this);
+            Arts = new Arts(this);
             Money = start.Money;
             for (int i = 0; i < levels.Length; i++) levels[i] = start.Education;
             Grid = new HouseGrid(HomeTemplate.LotWidth, HomeTemplate.LotHeight);
@@ -277,6 +281,7 @@ namespace SimsBabi.Core
                 }
                 Hospital.Tick(step, isOnline);
                 Orders.Tick();
+                Arts.Tick();
             }
         }
 
@@ -302,6 +307,7 @@ namespace SimsBabi.Core
                 Household.NewDay(isOnline);
                 Love.NewDay(isOnline);
                 Family.NewDay(isOnline);
+                Arts.NewDay();
                 if (Garden.Crop != null && !Owns(Garden.FurnitureId)) Garden.Clear();
                 // Le salaire d'abord : il aide à payer le loyer du même jour.
                 if (Clock.IsPayday) ReceiveSalary();
@@ -1111,6 +1117,7 @@ namespace SimsBabi.Core
             if (definition.NeedsPower && !HasPower) return IsBlackout ? $"Délestage : le courant revient vers {new GameClock(PowerGrid.EndOfCut(Commune, Clock.TotalMinutes)).TimeLabel}." : "Pas de courant.";
             // Ceux qui habitent ici mangent ce qu'ils achètent eux-mêmes.
             if (usesProvision && visitor != null && !isHousemate && visitor.Own.Funds < IngredientPrice) return $"Il faut {Francs.Of(IngredientPrice)} pour les ingrédients.";
+            if (way != null && way.Craft.HasValue) return visitor != null && visitor.Own == null ? "Ce n'est pas son métier." : (visitor?.Own ?? this).Arts.WhyCannotPractice(way.Craft.Value);
             if (usesProvision && visitor == null && Provisions == 0) return "Plus de provisions : direction le marché.";
             if (definition.UsesGas && GasPercent < GasLowPercent) return "La bouteille de gaz est vide.";
             return null;
@@ -1745,6 +1752,7 @@ namespace SimsBabi.Core
             Wave.SaveTo(data);
             Bag.SaveTo(data);
             Orders.SaveTo(data);
+            Arts.SaveTo(data);
             Closet.SaveTo(data);
             Quiz.SaveTo(data);
             Garage.SaveTo(data);
@@ -1818,6 +1826,7 @@ namespace SimsBabi.Core
             world.TasksDone = data.tasksDone;
             world.ShowBag(data);
             world.ShowOrders(data);
+            world.ShowArts(data);
             world.ShowHome(data);
             world.ForgetEdits();
             world.lastDay = world.Clock.Day;
@@ -1909,6 +1918,9 @@ namespace SimsBabi.Core
 
         /// <summary>Reprend les commandes UriEx et les cartons.</summary>
         public void ShowOrders(SaveData data) => Orders.LoadFrom(data);
+
+        /// <summary>Reprend ses œuvres et sa notoriété envoyées par le serveur.</summary>
+        public void ShowArts(SaveData data) => Arts.LoadFrom(data);
 
         /// <summary>Reprend le sac, les reçus et la garde-robe.</summary>
         public void ShowBag(SaveData data)

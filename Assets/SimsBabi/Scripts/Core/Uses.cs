@@ -25,6 +25,9 @@ namespace SimsBabi.Core
         /// <summary>Durée la plus courte, en minutes de jeu : on ne se douche pas en un clin d'œil.</summary>
         public float Least;
 
+        /// <summary>Il avance son livre ou sa toile (voir Arts) : ni besoin comblé, ni salaire.</summary>
+        public Craft? Craft;
+
         /// <summary>Ce que l'on y gagne ou perd en plus, une fois fini.</summary>
         public float Fun, Hygiene, Energy;
 
@@ -71,7 +74,9 @@ namespace SimsBabi.Core
             {
                 new FurnitureUse { Label = "Travailler en ligne", Doing = "Travaille en ligne", Icon = "travail" },
                 new FurnitureUse { Label = "Jouer", Doing = "Joue en ligne", Icon = "loisirs", Need = NeedType.Fun, GainPerHour = 38f, Least = 15f },
-                new FurnitureUse { Label = "Regarder des vidéos", Doing = "Regarde des vidéos", Icon = "tele", Need = NeedType.Fun, GainPerHour = 28f, Most = 40f, Least = 10f }
+                new FurnitureUse { Label = "Regarder des vidéos", Doing = "Regarde des vidéos", Icon = "tele", Need = NeedType.Fun, GainPerHour = 28f, Most = 40f, Least = 10f },
+                new FurnitureUse { Label = "Écrire mon livre", Doing = "Écrit son livre", Icon = "crayon", Craft = Core.Craft.Write, Fun = 8f },
+                new FurnitureUse { Label = "Relire mon livre", Doing = "Relit son livre", Icon = "lecture", Craft = Core.Craft.Reread }
             },
             ["fridge"] = new[]
             {
@@ -126,7 +131,17 @@ namespace SimsBabi.Core
             ["sideboard"] = new[] { Enjoy("Ranger la vaisselle", "Range", "menage", 14f, 5f, 8f, -1f), Enjoy("Faire briller", "Fait la poussière", "etoile", 12f, 4f, 8f, -1f) },
             ["whiteboard"] = new[] { Enjoy("Noter ses idées", "Écrit au tableau", "crayon", 22f, 12f, 10f), Enjoy("Dessiner une caricature", "Écrit au tableau", "humeur", 26f, 12f, 8f) },
             ["filing_cabinet"] = new[] { Enjoy("Classer ses papiers", "Range", "papier", 12f, 5f, 10f, -1f) },
-            ["printer_stand"] = new[] { Enjoy("Imprimer des photos", "Imprime", "papier", 20f, 8f, 6f) },
+            ["printer_stand"] = new[]
+            {
+                Enjoy("Imprimer des photos", "Imprime", "papier", 20f, 8f, 6f),
+                new FurnitureUse { Label = "Imprimer mon livre", Doing = "Imprime", Icon = "lecture", Craft = Core.Craft.Print }
+            },
+            ["easel"] = new[]
+            {
+                new FurnitureUse { Label = "Peindre ma toile", Doing = "Peint", Icon = "crayon", Craft = Core.Craft.Paint, Fun = 10f },
+                new FurnitureUse { Label = "Retoucher ma toile", Doing = "Peint", Icon = "etoile", Craft = Core.Craft.Retouch, Fun = 4f },
+                Enjoy("Gribouiller", "Peint", "humeur", 24f, 14f, 12f)
+            },
 
             ["water_cooler"] = new[] { Enjoy("Boire un verre d'eau", "Boit un verre", "eau", 20f, 5f, 4f, 4f) },
             ["freezer"] = new[] { Enjoy("Prendre une glace", "Mange une glace", "frigo", 34f, 14f, 8f) },

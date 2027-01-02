@@ -31,7 +31,8 @@ namespace SimsBabi.Server
             ActionKind.SayToNeighbour, ActionKind.PayHospital, ActionKind.LeaveHospital, ActionKind.PayBail, ActionKind.DoInPrison,
             ActionKind.OrderOnline, ActionKind.TakeParcel, ActionKind.StoreParcel, ActionKind.UseGood, ActionKind.UnpackBag, ActionKind.Wear, ActionKind.WashDishes, ActionKind.AskChore, ActionKind.CareForChild,
             ActionKind.StartCooking, ActionKind.SwitchScreen, ActionKind.FinishCooking, ActionKind.StartRepair, ActionKind.FinishRepair, ActionKind.CallTechnician,
-            ActionKind.PlantCrop, ActionKind.WaterGarden, ActionKind.Harvest, ActionKind.EndStay, ActionKind.SetPrivacy, ActionKind.SetFindable
+            ActionKind.PlantCrop, ActionKind.WaterGarden, ActionKind.Harvest, ActionKind.EndStay, ActionKind.SetPrivacy, ActionKind.SetFindable,
+            ActionKind.StartWork, ActionKind.DropWork
         };
 
         /// <summary>Pas encore de réponse, ou sur le point de changer de ville : personne ne le rencontre.</summary>

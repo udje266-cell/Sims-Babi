@@ -868,8 +868,8 @@ namespace UnityEngine.UI
     }
     public struct Navigation { public enum Mode { None } public Mode mode; }
     public class ButtonClickedEvent { public Action Handlers; public void AddListener(Action a) => Handlers += a; public void Invoke() => Handlers?.Invoke(); }
-    public class Selectable : Behaviour { public enum Transition { None, ColorTint, SpriteSwap, Animation } public Transition transition = Transition.ColorTint; }
-    public class Button : Selectable { public Graphic targetGraphic; public Navigation navigation; public bool interactable; public ButtonClickedEvent onClick = new(); }
+    public class Selectable : Behaviour { public enum Transition { None, ColorTint, SpriteSwap, Animation } public Transition transition = Transition.ColorTint; public bool interactable = true; }
+    public class Button : Selectable { public Graphic targetGraphic; public Navigation navigation; public ButtonClickedEvent onClick = new(); }
     public class ChangeEvent { public Action<string> Handlers; public void AddListener(Action<string> a) => Handlers += a; }
     public class InputField : Selectable
     {

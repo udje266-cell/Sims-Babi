@@ -528,6 +528,64 @@ static class Ecrans
             Call(phone, "Go", Delegate.CreateDelegate(typeof(Action), phone, typeof(PhoneScreen).GetMethod("ShowTownNotes", Any)));
             Shot("mairie_8_brique_sms");
         });
+        // ---------------------------------------------------------------- Écrivain, peintre et UriStar
+
+        Try("art", () =>
+        {
+            phone.Close();
+            double clock = world.Clock.TotalMinutes;
+            SaveData life = world.Save();
+            life.arts = new ArtsState { lastId = 5, fame = 31f, image = 22f, best = 31f };
+            life.arts.works.Add(new Work { id = 1, art = Art.Book, style = 1, size = 1, title = "Le rond-point", about = "Un chauffeur d'Adjamé transporte un client qui n'existe pas.", stage = WorkStage.Done, quality = 0.5f, isReread = true, outlet = "cahiers", outAt = clock - 30000, sold = 412, price = 3500, earned = 173040, isKnown = true, reception = Reception.Good, day = 10 });
+            life.arts.works.Add(new Work { id = 2, art = Art.Book, style = 6, size = 1, title = "Une cour à Yopougon", about = "Sept familles, un seul robinet, et un secret que tout le monde connaît.", stage = WorkStage.Out, quality = 0.66f, isReread = true, outlet = "ebrie", outAt = clock - 8000, sold = 1284, price = 3500, earned = 449400, isKnown = true, reception = Reception.Hit, day = 6, word = "Nous avons aimé votre texte. Il part à l'imprimerie." });
+            life.arts.works.Add(new Work { id = 3, art = Art.Book, style = 3, size = 0, title = "Le lièvre et le maire", about = "Un conte pour les petits et les grands.", stage = WorkStage.Printed, quality = 0.45f, word = "Belle plume, mais ce n'est pas pour nous.", outlet = "fromager", refusedBy = new List<string> { "fromager" } });
+            life.arts.works.Add(new Work { id = 4, art = Art.Book, style = 2, size = 1, title = "Deux bancs à Bassam", about = "Ils se croisent tous les dimanches sans jamais se parler.", stage = WorkStage.Making, done = 74f });
+            life.arts.works.Add(new Work { id = 5, art = Art.Painting, style = 2, size = 1, title = "Soir de lagune", about = "La dernière pirogue rentre.", stage = WorkStage.Ready, quality = 0.5f });
+            life.arts.notes.Add(new FameNote { at = clock - 9000, text = "« Le taxi de minuit », un bon accueil", change = 3.2f });
+            life.arts.notes.Add(new FameNote { at = clock - 800, text = "« Une cour à Yopougon », un succès", change = 11f });
+            world.ShowArts(life);
+            var screens = Get<RectTransform>(manager, "screens");
+            var shown = new List<GameObject>();
+            foreach (Transform child in screens) if (child.gameObject.activeSelf) { shown.Add(child.gameObject); child.gameObject.SetActive(false); }
+            RectTransform layer = Ui.Fill(screens, "Essai");
+            var art = new ArtScreen(layer, client);
+            Call(art, "Show", Art.Book);
+            Shot("art_1_livres");
+            Set(art, "chosen", 2);
+            Call(art, "Draw");
+            Shot("art_2_ventes");
+            Call(art, "Go", Enum.ToObject(typeof(ArtScreen).GetNestedType("Page", Any), 1));
+            Shot("art_3_nouveau");
+            art.OpenMailbox();
+            Shot("art_4_boite");
+            Set(art, "chosen", 3);
+            Call(art, "Go", Enum.ToObject(typeof(ArtScreen).GetNestedType("Page", Any), 2));
+            Shot("art_5_editeurs");
+            UnityEngine.Object.Destroy(layer.gameObject);
+            foreach (GameObject one in shown) one.SetActive(true);
+
+            var view = new StarsView { News = new List<StarWork>(StarCast.Since(clock, 72)), Soon = new List<StarWork>(StarCast.Soon(clock, 30)), Ranking = new List<StarRow>(StarCast.Rows(clock)), MyRank = 11 };
+            view.News.Sort((a, b) => b.At.CompareTo(a.At));
+            view.News.Insert(1, new StarWork { StarId = client.PlayerId, StarName = client.PlayerName, Kind = "Livre", Style = "Vie de quartier", Title = "Une cour à Yopougon", Count = "1284 exemplaires", At = clock - 8000, Reception = Reception.Hit });
+            view.Soon.Sort((a, b) => a.At.CompareTo(b.At));
+            view.Ranking.Add(new StarRow { Id = client.PlayerId, Name = client.PlayerName, Trade = "Écriture", Look = client.Look, Fame = 31f, Image = 22f, IsPlayer = true });
+            view.Ranking.Sort((a, b) => b.Fame.CompareTo(a.Fame));
+            Set(client, "Stars", view);
+            Set(client, "Star", StarCast.CardOf(view.Ranking[0].Id, clock));
+            Set(client, "StarsVersion", client.StarsVersion + 1);
+            phone.Toggle();
+            Shot("art_6_telephone");
+            Call(phone, "OpenStars");
+            var stars = Get<StarScreen>(phone, "starApp");
+            Shot("art_7_une");
+            Set(stars, "tab", 1);
+            stars.Tick();
+            Shot("art_8_classement");
+            Set(stars, "tab", 2);
+            stars.Tick();
+            Shot("art_9_bientot");
+            stars.Close();
+        });
         // ---------------------------------------------------------------- La question de l'agent La Vague
 
         Try("agent", () =>
