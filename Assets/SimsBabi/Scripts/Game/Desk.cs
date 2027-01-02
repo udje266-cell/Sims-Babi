@@ -23,9 +23,17 @@ namespace SimsBabi.Game
 
         /// <summary>La mémoire de l'appareil, ou 0 si le navigateur ne la dit pas.</summary>
         public static int Megabytes => IsOn ? 8192 : BabiMemory() * 1024;
+
+        [DllImport("__Internal")] static extern int BabiIsSpare();
+
+        /// <summary>Un navigateur de téléphone qui a peu de mémoire, ne dit pas combien (iPhone), ou s'est déjà arrêté : le jeu y prend l'essentiel.</summary>
+        public static bool IsSpare { get; } = BabiIsSpare() == 1;
+        public const bool IsWeb = true;
 #else
         public static bool IsOn { get; set; }
         public static int Megabytes => SystemInfo.systemMemorySize;
+        public static bool IsSpare => false;
+        public const bool IsWeb = false;
 #endif
 
         /// <summary>Hauteur de l'écran en unités d'interface : plus il y en a, plus tout est petit.</summary>

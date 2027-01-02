@@ -542,22 +542,26 @@ namespace SimsBabi.Core
             Notify("Un parent t'héberge le temps de te relancer.");
         }
 
-        void LeaveHome()
+        /// <param name="isMovingIn">Vrai si un logement à lui l'attend : ce qu'on lui rend va alors sur La Vague, comme pour un achat ou une location.</param>
+        void LeaveHome(bool isMovingIn = false)
         {
             if (!HasHome) return;
             bool wasInDeal = isInDeal;
             isInDeal = true;
             ForgetProperty();
-            if (IsStaying) LoseMainHome();
+            int back = Math.Max(0, Deposit - Debt) + HomeResale;
+            if (IsStaying) back += LoseMainHome();
             else
             {
                 EmptyRooms();
                 foreach (Furniture item in furniture)
-                    if (!item.Included) Earn(item.Definition.ResaleValue);
+                    if (!item.Included) back += item.Definition.ResaleValue;
                 Commune = null;
                 HomeVersion++;
             }
-            Earn(Math.Max(0, Deposit - Debt) + HomeResale);
+            // Sur La Vague si elle marche : acheter avec elle ne doit pas remplir les poches de liquide.
+            if ((wasInDeal || isMovingIn) && Wave.CanPay(0) && back > 0) Wave.ReceivePot(back, "Ancien logement");
+            else Earn(back);
             Debt = Deposit = UnpaidMonths = Rent = HomePrice = 0;
             ForgetBills();
             IsOwner = false;
@@ -963,30 +967,43 @@ namespace SimsBabi.Core
             if (place != null) Notify($"C'est l'heure du travail. Touche « Me voir » pour aller {place.At} et gagner plus. Sinon, ton salaire tombe quand même.");
         }
 
-        /// <summary>Il rentre avant l'heure : la journée est payée pour les heures faites. Faux s'il n'est pas au travail.</summary>
-        public bool StopWorkEarly()
+        /// <summary>Le joueur tient lui-même son poste : sa journée se paie entière, et dès qu'elle finit.</summary>
+        public bool IsAtPost { get; set; }
+
+        /// <summary>
+        /// Il finit sa journée, même avant l'heure. S'il quitte son poste, elle est payée entière, avec la prime de ses missions ;
+        /// sinon, pour les heures faites. Faux s'il n'est pas au travail.
+        /// </summary>
+        public bool StopWorkEarly(bool isAtPost = false)
         {
-            if (!IsAtWork) return false;
+            IsAtPost = isAtPost;
+            if (!IsAtWork) return IsAtPost = false;
             float whole = (Job.EndHour - Job.StartHour) * 60f + 2f * CommuteMinutes;
             int percent = Math.Max(0, Math.Min(100, (int)Math.Round(100f * (1f - Player.AwayMinutesLeft / whole))));
             Player.ComeBack();
-            Notify($"Tu rentres avant l'heure : {percent} % de ta journée compte pour ton salaire.");
-            OnWorkDayDone(percent);
+            if (!isAtPost) Notify($"Tu rentres avant l'heure : {percent} % de ta journée est payée.");
+            OnWorkDayDone(percent, true);
             return true;
         }
 
         /// <param name="percent">Part de la journée vraiment faite. Sous la moitié, elle ne compte ni pour l'augmentation ni pour le savoir-faire.</param>
-        internal void OnWorkDayDone(int percent = 100)
+        /// <param name="isPaidNow">Vrai si le joueur a fini lui-même sa journée : la paie n'attend pas celle du mois.</param>
+        internal void OnWorkDayDone(int percent = 100, bool isPaidNow = false)
         {
+            bool isWhole = IsAtPost;
+            IsAtPost = false;
             if (Job == null) return;
-            int pay = (int)((long)PayFor(Job, JobLevel) * GameClock.DaysPerWeek * percent / (GameClock.DaysPerMonth * Job.WorkDaysPerWeek * 100)), bonus = pay * workBonus / 100;
+            isPaidNow |= isWhole || Job.PaidDaily;
+            int paid = isWhole ? 100 : percent;
+            int pay = (int)((long)PayFor(Job, JobLevel) * GameClock.DaysPerWeek * paid / (GameClock.DaysPerMonth * Job.WorkDaysPerWeek * 100)), bonus = pay * workBonus / 100;
             workBonus = 0;
             pay += bonus;
             if (Job.IsIllegal) EarnDirty(pay);
-            else if (Job.PaidDaily) ReceivePay(pay);
+            else if (isPaidNow) ReceivePay(pay);
             else unpaidPay += pay;
 
             if (pay > 0) Report(Wish.Deeds.Earned, pay);
+            if (isPaidNow && pay > 0) Notify($"Journée finie : +{Francs.Of(pay)}" + (bonus > 0 ? $", dont {Francs.Of(bonus)} parce que tu as bien travaillé." : "."));
             if (percent < 50) return;
             Report(Wish.Deeds.DayWorked);
             DaysWorked++;
@@ -997,8 +1014,7 @@ namespace SimsBabi.Core
                 Report(Wish.Deeds.GotRaise);
                 Notify($"Augmentation ! {PayFor(Job, JobLevel)} F par mois");
             }
-            else if (Job.PaidDaily) Notify($"Journée finie : +{pay} F" + (bonus > 0 ? $", dont {bonus} F parce que tu as bien travaillé." : ""));
-            else if (bonus > 0) Notify($"Tu as bien travaillé : +{bonus} F sur ton salaire.");
+            else if (bonus > 0 && !isPaidNow) Notify($"Tu as bien travaillé : +{bonus} F sur ton salaire.");
 
             if (Job.IsIllegal) Law.Commit(Job);
             Law.CheckAtWork(isOnline);

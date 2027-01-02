@@ -546,6 +546,32 @@ static class Ecrans
             Call(phone, "Go", Delegate.CreateDelegate(typeof(Action), phone, typeof(PhoneScreen).GetMethod("ShowTownNotes", Any)));
             Shot("mairie_8_brique_sms");
         });
+        // ---------------------------------------------------------------- Messages
+
+        Try("messages", () =>
+        {
+            phone.Close();
+            world.Phone.BuyHandset(Handset.Find("occasion"));
+            Set(client, "Friends", new List<Friend> { new Friend { Id = "maria", Name = "Maria José", State = FriendState.Online, OperatorId = "mandarine", Number = "0700000000" } });
+            client.OpenTalk("maria");
+            Set(phone, "chosenId", "maria");
+            var talk = Get<List<PrivateMessage>>(client, "talk");
+            void Write(string text, bool isMine, int amount = 0) => talk.Add(new PrivateMessage { Text = text, IsMine = isMine, Amount = amount });
+            Write("Coucou", true);
+            Call(phone, "Open", (Action)Delegate.CreateDelegate(typeof(Action), phone, typeof(PhoneScreen).GetMethod("ShowTalk", Any)));
+            Shot("messages_0_coucou");
+            talk.Clear();
+            Write("Coucou", true);
+            Write("MMMMMM", false);
+            Write("Ok", true);
+            Write("On se retrouve au maquis de Yopougon ce soir à 20 h ?", false);
+            Write("COMMENT TU VAS MON AMI", true);
+            Write("Mouaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaah", false);
+            Write("Tu peux m'envoyer ma part du repas ?", false, 2500);
+            Call(phone, "Draw");
+            Shot("messages_1_longs");
+            phone.Close();
+        });
         // ---------------------------------------------------------------- Factures
 
         Try("bills", () =>

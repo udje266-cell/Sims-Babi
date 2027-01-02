@@ -69,6 +69,8 @@ namespace SimsBabi.Server
 
         /// <summary>Sa voiture, si elle est dans une rue ; puis celle où il est assis, et celle vers laquelle il marche.</summary>
         public Car OwnCar, Car, Boarding;
+        /// <summary>Il est déjà reparti une fois vers la voiture où il monte.</summary>
+        public bool HasTriedAgain;
 
         /// <summary>Il marche vers l'arrière de sa voiture pour en ouvrir le coffre.</summary>
         public bool OpeningTrunk;
@@ -80,8 +82,6 @@ namespace SimsBabi.Server
         /// <summary>Chauffeur UriGo en ligne, la course qu'on lui propose, et l'heure du prochain client du jeu.</summary>
         public bool IsWorking;
 
-        /// <summary>Jour de jeu où il a arrêté lui-même son service ou quitté son poste avant l'heure, ou -1.</summary>
-        public int StoppedWorkDay = -1;
         public Trip Offered;
         public long NextGuest;
 

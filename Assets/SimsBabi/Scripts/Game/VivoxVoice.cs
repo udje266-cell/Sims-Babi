@@ -20,6 +20,9 @@ namespace SimsBabi.Game
         /// <summary>Au-delà, l'étape a échoué : sans limite, une réponse perdue laissait « Connexion de la voix… » à l'écran pour toujours.</summary>
         const float StartSeconds = 15f, LoginSeconds = 20f, JoinSeconds = 15f, LeaveSeconds = 6f, SoundSeconds = 8f;
 
+        /// <summary>Un navigateur de téléphone est bien plus lent : il finissait souvent par entrer, mais après la limite, et le jeu l'en faisait ressortir.</summary>
+        static float Patience => BrowserMic.IsUsed ? 2.5f : 1f;
+
         static bool isStarted;
 
         readonly OnlineClient client;
@@ -60,7 +63,11 @@ namespace SimsBabi.Game
             // Le micro s'ouvre ensuite, si le joueur le veut.
             OpenMic(false);
             // Un salon simple, le seul que connaissent les navigateurs : au téléphone et dans la rue, l'application et la page s'entendent.
-            await Within(VivoxService.Instance.JoinGroupChannelAsync(room, ChatCapability.AudioOnly), JoinSeconds);
+            Task entry = VivoxService.Instance.JoinGroupChannelAsync(room, ChatCapability.AudioOnly);
+            // La réponse peut se perdre alors qu'on y est : se voir soi-même dans le salon suffit.
+            for (float waited = 0f; !entry.IsCompleted && joined != room && waited < JoinSeconds * Patience; waited += 0.1f) await Wait(0.1f);
+            if (entry.IsCompleted) await entry;
+            else if (joined != room) throw new TimeoutException("Le salon ne répond pas.");
             // La demande est partie ; le son arrive un peu après. Sans nouvelle, on entre quand même : un navigateur peut ne rien en dire.
             for (float waited = 0f; joined != room && waited < SoundSeconds; waited += 0.1f) await Wait(0.1f);
             Room = room;
@@ -69,7 +76,10 @@ namespace SimsBabi.Game
         public async Task Leave()
         {
             Forget();
-            if (isStarted && VivoxService.Instance.IsLoggedIn) await Within(VivoxService.Instance.LeaveAllChannelsAsync(), LeaveSeconds);
+            if (!isStarted || !VivoxService.Instance.IsLoggedIn) return;
+            try { await Within(VivoxService.Instance.LeaveAllChannelsAsync(), LeaveSeconds); }
+            // Une page qui tarde à quitter l'ancien salon entre quand même dans le nouveau.
+            catch (TimeoutException) when (BrowserMic.IsUsed) { }
         }
 
         /// <summary>Se déconnecte de Vivox, qui se paie au nombre de joueurs connectés en même temps.</summary>
@@ -105,7 +115,7 @@ namespace SimsBabi.Game
             if (VivoxService.Instance.IsLoggedIn && VivoxService.Instance.SignedInPlayerId != client.PlayerId) await Within(VivoxService.Instance.LogoutAsync(), LeaveSeconds);
             if (VivoxService.Instance.IsLoggedIn) return;
             // Vivox ne reçoit que l'identifiant du joueur, jamais son prénom.
-            try { await Within(VivoxService.Instance.LoginAsync(new LoginOptions { PlayerId = client.PlayerId, DisplayName = client.PlayerId }), LoginSeconds); }
+            try { await Within(VivoxService.Instance.LoginAsync(new LoginOptions { PlayerId = client.PlayerId, DisplayName = client.PlayerId }), LoginSeconds * Patience); }
             // Dans un navigateur, la connexion se fait, puis un réglage que Vivox n'y a pas encore écrit échoue. L'état, juste après, dit la vérité.
             catch (NotImplementedException) { }
             // Le paquet écrit certaines erreurs dans son journal au lieu de les lever. Son état, lui, peut suivre de peu.
@@ -191,7 +201,11 @@ namespace SimsBabi.Game
 
         void Meet(VivoxParticipant person)
         {
-            if (person.IsSelf) self = person;
+            if (person.IsSelf)
+            {
+                self = person;
+                joined = person.ChannelName;
+            }
             else people[person.PlayerId] = person;
         }
 

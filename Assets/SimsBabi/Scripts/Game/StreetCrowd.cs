@@ -36,12 +36,15 @@ namespace SimsBabi.Game
             if (commune == null) yield break;
             foreach (Passer passer in Passers.Of(commune))
             {
+                Neighbour person = Citizens.Of(communeId, passer)?.Person;
+                // Chaque passant pèse plusieurs mégaoctets : un petit navigateur garde ceux à qui l'on peut parler, et la moitié des autres.
+                if (Desk.IsSpare && person == null && passer.Rank >= 0.5f) continue;
                 var body = new GameObject("Passant");
                 body.transform.SetParent(transform, false);
                 PlayerLook look = Look.ForPasser(passer.Seed, passer.Seed % 2 == 0);
                 ClipPlayer player = Look.Create(look, body.transform, shapes, false, Reach);
                 body.SetActive(false);
-                citizens.Add(new Citizen { Passer = passer, Player = player, Look = look, Body = body, Person = Citizens.Of(communeId, passer)?.Person });
+                citizens.Add(new Citizen { Passer = passer, Player = player, Look = look, Body = body, Person = person });
                 yield return null;
             }
         }

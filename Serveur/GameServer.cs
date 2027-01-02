@@ -392,8 +392,6 @@ namespace SimsBabi.Server
             }
             Leave(player);
             World world = player.Account.World;
-            // Il a arrêté son service, puis il rentre : sa journée finit là, au lieu de le laisser devant une maison vide.
-            if (player.StoppedWorkDay == world.Clock.Day) world.StopWorkEarly();
             world.SetOutside(false);
             SendPlace(player);
         }

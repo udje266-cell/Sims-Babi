@@ -96,8 +96,10 @@ namespace SimsBabi.Server
         {
             if (!isOn)
             {
-                if (player.OnDuty != DutyKind.None) player.StoppedWorkDay = player.Account.World.Clock.Day;
+                if (player.OnDuty == DutyKind.None) return;
                 EndDuty(player, "Service terminé.");
+                player.Account.World.StopWorkEarly(true);
+                Save(player.Account);
                 return;
             }
             if (player.OnDuty != DutyKind.None) return;
@@ -118,7 +120,7 @@ namespace SimsBabi.Server
             }
             if (player.IsWorking) SetWorking(player, false);
             player.OnDuty = kind;
-            player.StoppedWorkDay = -1;
+            world.IsAtPost = true;
             RestBeforeCall(player);
             ShowToAll(player);
             SendDuty(player);
@@ -133,6 +135,7 @@ namespace SimsBabi.Server
             if (player.Held != null) HandToPatrol(player);
             LeaveRescue(player);
             player.OnDuty = DutyKind.None;
+            player.Account.World.IsAtPost = false;
             if (player.ServiceCar != null) PutAway(player.ServiceCar, "La voiture de service est rentrée.");
             if (player.Instance != null) ShowToAll(player);
             SendDuty(player);

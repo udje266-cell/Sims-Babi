@@ -154,12 +154,12 @@ namespace SimsBabi.Game
             back.color = isAct ? RoleplayPanel.ActColor : bubbleColor;
             back.ShapeFlat(Daylight.Corner, back.color, true);
             bubbleText.text = text;
-            float lines = Mathf.Ceil(text.Length / 24f);
-            bubble.sizeDelta = new Vector2(lines > 1f ? 380f : 60f + text.Length * 14f, 30f + lines * 32f);
-            Ui.Place(bubbleText.rectTransform, new Rect(16f, 0f, bubble.sizeDelta.x - 32f, bubble.sizeDelta.y));
+            bubble.gameObject.SetActive(true);
+            Vector2 size = Ui.Fit(bubbleText, 344f);
+            bubble.sizeDelta = new Vector2(Mathf.Max(90f, size.x + 36f), size.y + 28f);
+            Ui.Place(bubbleText.rectTransform, new Rect((bubble.sizeDelta.x - size.x) / 2f, 14f, size.x, size.y));
             bubbleUntil = Time.unscaledTime + BubbleSeconds;
             if (!isAct) speaksUntil = Time.unscaledTime + Mathf.Clamp(0.6f + text.Length * 0.06f, 1f, BubbleSeconds);
-            bubble.gameObject.SetActive(true);
             nameTag.SetAsLastSibling();
         }
 

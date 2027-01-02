@@ -258,7 +258,7 @@ namespace SimsBabi.Core
     }
 
     /// <summary>
-    /// Un lieu où l'on va travailler en personne. Le salaire tombe toujours seul : y aller ajoute une prime par tâche.
+    /// Un lieu où l'on va travailler en personne. Le salaire tombe toujours seul : y aller ajoute une prime par tâche, et la journée se paie dès qu'on quitte son poste.
     /// Chaque commune a le sien, avec le même intérieur : « hopital-treichville ». Le commissariat existait déjà et garde ses propres portes.
     /// </summary>
     public sealed class Workplace
