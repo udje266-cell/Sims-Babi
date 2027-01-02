@@ -71,7 +71,6 @@ namespace SimsBabi.Game
         readonly RepairScreen repair;
         readonly GardenScreen garden;
         readonly ArtScreen arts;
-        readonly BillsScreen bills;
         readonly Text visitors;
         readonly GameObject visitorPill, heard, parcelPill;
         readonly Text parcelText;
@@ -92,6 +91,9 @@ namespace SimsBabi.Game
         public Action<Gesture> OnGesture;
 
         public GameObject Root { get; }
+
+        /// <summary>Ouvre l'appli Factures, d'un appui sur la pastille rouge.</summary>
+        public Action OnBills;
 
         /// <param name="face">Photo du visage, pour le portrait.</param>
         /// <param name="onPhone">Sort ou range le téléphone.</param>
@@ -114,7 +116,7 @@ namespace SimsBabi.Game
             }, ShowCharacter, Stop);
             // Au-dessus de l'occupation, de la vessie et de l'émotion ; la première sortie de la liste est un garba.
             hunger = new HungerPill(live, Vector2.zero, new Vector2(Ui.Margin, life.FreeRow), sheet.ShowActivities);
-            purse = new Purse(live, sheet.ShowBudget, () => bills.Open());
+            purse = new Purse(live, sheet.ShowBudget, () => OnBills?.Invoke());
             stars = new WantedStars(live, new Vector2(0.5f, 1f), new Vector2(0f, -16f));
             wishes = new WishList(live, world, id => client.Do(ActionKind.DropWish, id), ShowDream);
 
@@ -183,7 +185,6 @@ namespace SimsBabi.Game
             repair = new RepairScreen(live, client);
             garden = new GardenScreen(live, client);
             arts = new ArtScreen(live, client);
-            bills = new BillsScreen(live, client, arts.OpenMailbox);
             character = new CharacterPanel(live, client);
             dream = new DreamPanel(live, client);
             neighbour = new NeighbourPanel(live, client, shapes, onReaction);
@@ -335,7 +336,6 @@ namespace SimsBabi.Game
             together.Close();
             choices.Close();
             arts.Close();
-            bills.Close();
             chat.Root.SetActive(false);
         }
 
@@ -664,7 +664,6 @@ namespace SimsBabi.Game
             repair.Tick();
             garden.Tick();
             arts.Tick();
-            bills.Tick();
             Show(unread, client.Unread + client.UnreadTownNotes > 0);
 
             Show(parcelPill, isFree && !dream.IsOpen && !character.IsOpen && !neighbour.IsOpen && !household.IsOpen && world.Orders.WhyCannotHandle() == null && !PhoneScreen.IsOut && !Social.IsOpen);

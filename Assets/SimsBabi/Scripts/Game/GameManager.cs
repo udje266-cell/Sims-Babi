@@ -597,6 +597,7 @@ namespace SimsBabi.Game
             SettingsButton.Open = () => new SettingsPanel(messages, LeaveToMenu, LinkAccount, client.IsLinked);
             homeHud = new HomeHud(screens, client, shapes, home.Build, voice, sheet, face, LinkAccount, SettingsButton.Open, phone.Toggle, home.Perform);
             phone.OnUnbox = homeHud.OpenBoxes;
+            homeHud.OnBills = streetHud.OnBills = phone.OpenBills;
             homeHud.Social.OnOpen = streetHud.Social.OnOpen = phone.Close;
             homeHud.Social.OnWrite = streetHud.Social.OnWrite = phone.Write;
             floors = new FloorPicker(screens, () =>

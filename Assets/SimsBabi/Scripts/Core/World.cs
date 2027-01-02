@@ -704,9 +704,9 @@ namespace SimsBabi.Core
             IssueBills(month);
             // En l'absence du joueur, la dette s'arrête à la limite : la suite attend son retour.
             if (!isOnline && UnpaidMonths >= MaxUnpaidMonths) bills.RemoveAll(bill => bill.state == BillState.Open);
-            List<Bill> open = bills.FindAll(bill => bill.state == BillState.Open);
+            List<HomeBill> open = bills.FindAll(bill => bill.state == BillState.Open);
             // Un bail a pu changer de prix depuis le courrier.
-            foreach (Bill bill in open)
+            foreach (HomeBill bill in open)
                 if (bill.kind == BillKind.Rent) bill.amount = Rent;
             int help = open.Count > 0 ? Household.Collect(isOnline) : 0;
             if (!IsTenant) PayMonth(open, help);
@@ -731,7 +731,7 @@ namespace SimsBabi.Core
         }
 
         /// <summary>Le mois d'un locataire chez un joueur : le propriétaire touche un loyer entier, ou rien.</summary>
-        void CloseLease(List<Bill> open, int due)
+        void CloseLease(List<HomeBill> open, int due)
         {
             // Ce que reçoit le joueur qui loue ce logement, retards compris.
             int owed = OwedRent + Rent;
@@ -741,7 +741,7 @@ namespace SimsBabi.Core
                 OnRentPaid?.Invoke(HomeProperty, owed);
                 if (Rent > 0) OnOwnRentPaid();
                 Debt = UnpaidMonths = 0;
-                foreach (Bill bill in open) bill.state = BillState.Paid;
+                foreach (HomeBill bill in open) bill.state = BillState.Paid;
                 SettleLate();
                 if (due > 0) Notify($"Loyer et factures payés : {Francs.Of(due)}");
                 return;
@@ -754,7 +754,7 @@ namespace SimsBabi.Core
             int received = covered == due ? owed : covered;
             Deposit -= covered;
             Debt = due - covered;
-            foreach (Bill bill in open) bill.state = Debt == 0 || bill.kind == BillKind.Rent && covered > 0 ? BillState.Paid : BillState.Late;
+            foreach (HomeBill bill in open) bill.state = Debt == 0 || bill.kind == BillKind.Rent && covered > 0 ? BillState.Paid : BillState.Late;
             if (covered > 0) OnRentPaid?.Invoke(HomeProperty, received);
             if (Debt == 0) UnpaidMonths = 0;
             else if (covered == 0 || received < Rent) UnpaidMonths = Math.Min(UnpaidMonths + 1, MaxUnpaidMonths);
@@ -1749,7 +1749,7 @@ namespace SimsBabi.Core
                 cityId = City.Id, playerName = Player.Name, totalMinutes = Clock.TotalMinutes,
                 money = Money, provisions = Provisions, gas = gas, studyField = Study != null ? StudyField.Index : -1, lessonsDone = LessonsDone,
                 communeId = HasHome ? Commune.Id : "", housing = (int)Housing, homeParts = (int)Parts, rent = Rent, deposit = Deposit,
-                debt = Debt, unpaidMonths = UnpaidMonths, monthsPaid = MonthsPaid, bills = new List<Bill>(bills),
+                debt = Debt, unpaidMonths = UnpaidMonths, monthsPaid = MonthsPaid, bills = new List<HomeBill>(bills),
                 jobId = Job != null ? Job.Id : "", jobLevel = JobLevel, daysWorked = DaysWorked, unpaidPay = unpaidPay,
                 tontine = Tontine, persona = Persona.Id,
                 lastEventId = lastEventId ?? "", nextEventAt = nextEventAt, blackoutDay = blackoutDay,

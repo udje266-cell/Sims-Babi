@@ -18,7 +18,7 @@ namespace SimsBabi.Core.Tests
 
         static void Skip(World world, int days) => world.AdvanceTo(world.Clock.TotalMinutes + days * Day, false);
         static void Empty(World world) => world.TrySpend(world.Money);
-        static Bill Of(World world, BillKind kind) => world.Bills.Last(bill => bill.kind == kind);
+        static HomeBill Of(World world, BillKind kind) => world.Bills.Last(bill => bill.kind == kind);
 
         [Test]
         public void Bills_ArriveOneRealDayBefore_EachOnItsOwn()
@@ -41,7 +41,7 @@ namespace SimsBabi.Core.Tests
         {
             World world = Tenant();
             Skip(world, World.BillDay);
-            Bill power = Of(world, BillKind.Power);
+            HomeBill power = Of(world, BillKind.Power);
             int before = world.Funds, charges = world.MonthlyCharges;
             Assert.IsNull(world.PayBill(BillKind.Power, power.month));
             Assert.AreEqual(before - power.amount, world.Funds);
@@ -97,6 +97,29 @@ namespace SimsBabi.Core.Tests
             world.PayDebt();
             Assert.IsFalse(world.IsWaterCut);
             Assert.IsFalse(world.IsPowerCutForDebt);
+        }
+
+        [Test]
+        public void LateBill_GrowsByOnePercent_EveryTwoDays_WhileThePlayerIsThere()
+        {
+            World world = Tenant();
+            Skip(world, GameClock.DaysPerMonth - 1);
+            Empty(world);
+            Skip(world, 1);
+            HomeBill power = Of(world, BillKind.Power);
+            int debt = world.Debt;
+            Assert.AreEqual(world.Rent + world.UtilityBill, debt);
+            Skip(world, 4);
+            Assert.AreEqual(debt, world.Debt, "en son absence, rien ne grossit");
+            for (int i = 0; i < 4; i++) world.AdvanceTo(world.Clock.TotalMinutes + Day, true);
+            Assert.AreEqual(2 * (power.amount / 100), power.interest);
+            Assert.AreEqual(world.Bills.Sum(bill => bill.Total), world.Debt);
+            Empty(world);
+            world.Earn(1000000);
+            int before = world.Funds;
+            Assert.IsNull(world.PayBill(BillKind.Power, power.month));
+            Assert.AreEqual(before - power.Total, world.Funds);
+            Assert.AreEqual(world.Bills.Where(bill => bill.state == BillState.Late).Sum(bill => bill.Total), world.Debt);
         }
 
         [Test]

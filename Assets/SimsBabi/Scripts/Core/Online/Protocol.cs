@@ -919,7 +919,7 @@ namespace SimsBabi.Core.Online
             writer.Write(data.extensionUntil);
             Add(data.main.communeId).Add((byte)data.main.housing).Add(data.main.bill).Add((byte)data.main.parts);
             Add((byte)data.bills.Count);
-            foreach (Bill bill in data.bills) Add((byte)((int)bill.kind * 4 + (int)bill.state)).Add(bill.amount).Add(bill.month);
+            foreach (HomeBill bill in data.bills) Add((byte)((int)bill.kind * 4 + (int)bill.state)).Add(bill.amount).Add(bill.month).Add(bill.interest);
             Add(data.jobId).Add(data.jobLevel).Add(data.daysWorked);
             Add((byte)data.wanted).Add((byte)data.arrests).Add(data.recordUntilDay).Add(data.clues).Add(data.stolen).Add(data.complaintDay);
             writer.Write(data.jailUntil);
@@ -1307,13 +1307,13 @@ namespace SimsBabi.Core.Online
             };
         }
 
-        List<Bill> Bills()
+        List<HomeBill> Bills()
         {
-            var bills = new List<Bill>();
+            var bills = new List<HomeBill>();
             for (int left = Byte(); left > 0; left--)
             {
                 int mark = Byte();
-                bills.Add(new Bill { kind = (BillKind)(mark / 4), state = (BillState)(mark % 4), amount = Int(), month = Int() });
+                bills.Add(new HomeBill { kind = (BillKind)(mark / 4), state = (BillState)(mark % 4), amount = Int(), month = Int(), interest = Int() });
             }
             return bills;
         }
