@@ -71,6 +71,12 @@ namespace SimsBabi.Core
         public static readonly Activity TakeParcel = new Activity { Id = "colis_prendre", Name = "Ramasse son colis", Minutes = 0.8f, Outside = false };
         public static readonly Activity StoreParcel = new Activity { Id = "colis_ranger", Name = "Range ses courses", Minutes = 2f, Outside = false };
 
+        /// <summary>Du fourneau à l'évier (voir Meals) : se servir, poser ou prendre une assiette, puis la laver. De deux à treize secondes réelles.</summary>
+        public static readonly Activity ServePlate = new Activity { Id = "plat_servir", Name = "Sert son plat", Minutes = 1.8f, Outside = false };
+        public static readonly Activity PutPlate = new Activity { Id = "plat_poser", Name = "Pose son assiette", Minutes = 0.6f, Outside = false };
+        public static readonly Activity TakePlate = new Activity { Id = "plat_prendre", Name = "Débarrasse la table", Minutes = 0.8f, Outside = false };
+        public static readonly Activity WashPlate = new Activity { Id = "plat_laver", Name = "Lave son assiette", Minutes = 5f, Outside = false, Energy = -1, Hygiene = -1 };
+
         /// <summary>Deux sorties qui ne se font qu'à deux (voir Love). Leur nom ne dit rien de plus à un ami en visite.</summary>
         public static readonly Activity Stroll = new Activity
         {
@@ -89,6 +95,10 @@ namespace SimsBabi.Core
             if (id == TakeParcel.Id) return TakeParcel;
             if (id == StoreParcel.Id) return StoreParcel;
             if (id == NeighbourMeal.Id) return NeighbourMeal;
+            if (id == ServePlate.Id) return ServePlate;
+            if (id == PutPlate.Id) return PutPlate;
+            if (id == TakePlate.Id) return TakePlate;
+            if (id == WashPlate.Id) return WashPlate;
             foreach (Activity activity in All)
                 if (activity.Id == id) return activity;
             if (CareAct.FindActivity(id) is Activity care) return care;

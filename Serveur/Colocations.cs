@@ -58,6 +58,14 @@ namespace SimsBabi.Server
                     else if (action.Kind == ActionKind.TakeParcel) world.Orders.Take();
                     else world.Orders.Store();
                     return true;
+                case ActionKind.EatPlate:
+                case ActionKind.ClearTable:
+                case ActionKind.WashPlate:
+                    if (!isAtHome) player.Notify("Rentre d'abord chez toi.");
+                    else if (action.Kind == ActionKind.EatPlate) world.Meals.GoAndEat();
+                    else if (action.Kind == ActionKind.ClearTable) world.Meals.Clear(action.Value != 0 ? world.FurnitureAt(Protocol.DecodeCell(action.Value)) : null);
+                    else world.Meals.Wash();
+                    return true;
                 case ActionKind.InviteFlatmate: InviteFlatmate(player, action.Text); return true;
                 case ActionKind.AnswerFlatmate: AnswerFlatmate(player, action.Text, action.Value); return true;
                 case ActionKind.EndFlat:

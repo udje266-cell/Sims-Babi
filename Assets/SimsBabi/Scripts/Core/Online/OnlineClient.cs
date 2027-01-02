@@ -801,6 +801,7 @@ namespace SimsBabi.Core.Online
                 case ServerMessage.Sims:
                     bool outside = packet.Byte() == 1;
                     (HostHome ?? World).ShowPoses(outside, packet.Poses());
+                    (HostHome ?? World).Meals.Show(packet.Plates());
                     break;
                 case ServerMessage.Place:
                     InstanceName = packet.Text();

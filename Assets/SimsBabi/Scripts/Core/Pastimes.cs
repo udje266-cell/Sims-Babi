@@ -70,9 +70,16 @@ namespace SimsBabi.Core
             if (recipe == null) return;
             world.Player.EndRecipe();
             float quality = WorstMeal + (1f - WorstMeal) * score / 100f;
+            bool isServed = world.Meals.Serve(recipe, quality);
             foreach (SimAgent sim in world.Sims)
             {
                 if (sim.IsAsleep || sim.State == SimState.Away) continue;
+                // Son assiette l'attend : il la mangera à table. Les autres se servent tout de suite.
+                if (sim == world.Player && isServed)
+                {
+                    if (world.Sims.Count > 1) sim.Needs[NeedType.Social] += GuestSocial * quality;
+                    continue;
+                }
                 float share = quality * (sim == world.Player ? 1f : GuestShare);
                 sim.Needs[NeedType.Hunger] += recipe.Hunger * share;
                 sim.Needs[NeedType.Fun] += recipe.Fun * share;

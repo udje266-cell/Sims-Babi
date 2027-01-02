@@ -41,8 +41,8 @@ namespace SimsBabi.Server.Tests
             foreach (FurnitureDefinition one in FurnitureCatalog.All.Where(one => !one.IsUsable))
                 foreach (FurnitureUse use in FurnitureUse.Of(one))
                 {
-                    // Imprimer ou peindre sert à l'œuvre, pas à un besoin.
-                    if (use.Craft != null) continue;
+                    // Imprimer ou peindre sert à l'œuvre, pas à un besoin ; son propre plat est déjà payé en cuisinant.
+                    if (use.Craft != null || use.IsPlate) continue;
                     Assert.That(use.NeedOf(one), Is.Not.Null, one.Name);
                     Assert.That(use.Most, Is.GreaterThan(0f), $"{one.Name}, {use.Label} : un gain sans limite");
                     Assert.That(use.NeedOf(one) == NeedType.Hunger, Is.EqualTo(use.UsesProvision), "manger coûte une provision");

@@ -473,7 +473,7 @@ def affiche_cine(m):
 
 
 @item
-def tribune(m):
+def tribune_pleine(m):
     """Quatre rangs de tribune, avec des supporters de toutes les couleurs."""
     for k in range(4):
         m.soft('gris', 0, 0, -.9 + k * .62, 8, .34 + k * .36, .6, .015, seg=1)

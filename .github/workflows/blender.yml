@@ -22,6 +22,7 @@ jobs:
       - run: pip install -q bpy==5.3.1 numpy
       - run: cd Outils/blender && python kit.py
       - run: python Outils/blender/celebrite.py
+      - run: python Outils/blender/repas.py
       - name: Ranger
         run: |
           git config user.name "github-actions[bot]"

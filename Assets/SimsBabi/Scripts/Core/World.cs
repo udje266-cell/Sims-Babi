@@ -128,6 +128,9 @@ namespace SimsBabi.Core
         public Businesses Businesses { get; }
         public Skills Skills { get; }
         public Pastimes Pastimes { get; }
+
+        /// <summary>Le plat cuisiné, les assiettes sur la table et la vaisselle.</summary>
+        public Meals Meals { get; }
         public Repairs Repairs { get; }
         public Garden Garden { get; }
         public Phone Phone { get; }
@@ -238,6 +241,7 @@ namespace SimsBabi.Core
             Businesses = new Businesses(this);
             Skills = new Skills(this);
             Pastimes = new Pastimes(this);
+            Meals = new Meals(this);
             Repairs = new Repairs(this);
             Garden = new Garden(this);
             sims.Add(Player);
@@ -281,6 +285,7 @@ namespace SimsBabi.Core
                 }
                 Hospital.Tick(step, isOnline);
                 Orders.Tick();
+                Meals.Tick();
                 Arts.Tick();
             }
         }
@@ -1040,6 +1045,7 @@ namespace SimsBabi.Core
             if (activity == Activity.Dishes) Household.OnWashed(Player);
             if (activity == Activity.TakeParcel) Orders.OnTaken();
             if (activity == Activity.StoreParcel) Orders.OnStored();
+            Meals.OnDone(activity);
             if (company != null && !Love.OnOuting(activity, company)) Neighbours.OnOuting(company);
             if (activity.Id == "marche") Quarter.Cross(Spot.Market);
             if (activity.Id == Topic.Outing) Quarter.Cross(Spot.Maquis, company);
@@ -1117,7 +1123,7 @@ namespace SimsBabi.Core
         /// <param name="visitor">L'ami en visite ou celui qui habite aussi ici ; null pour le joueur chez lui.</param>
         /// <param name="way">Ce que l'on veut en faire, quand on le sait.</param>
         public string WhyCannotUse(Furniture item, SimAgent visitor = null, FurnitureUse way = null) =>
-            item.IsBroken ? $"{item.Definition.Name} : en panne." : WhyCannotUse(item.Definition, visitor, way);
+            item.IsBroken ? $"{item.Definition.Name} : en panne." : way != null && way.IsPlate ? Meals.WhyCannotEat(item, visitor) : WhyCannotUse(item.Definition, visitor, way);
 
         public string WhyCannotUse(FurnitureDefinition definition, SimAgent visitor = null, FurnitureUse way = null)
         {
@@ -1764,6 +1770,7 @@ namespace SimsBabi.Core
             Wave.SaveTo(data);
             Bag.SaveTo(data);
             Orders.SaveTo(data);
+            Meals.SaveTo(data);
             Arts.SaveTo(data);
             Closet.SaveTo(data);
             Quiz.SaveTo(data);
@@ -1840,6 +1847,7 @@ namespace SimsBabi.Core
             world.ShowOrders(data);
             world.ShowArts(data);
             world.ShowHome(data);
+            world.Meals.LoadFrom(data);
             world.ForgetEdits();
             world.lastDay = world.Clock.Day;
             world.Player.LastWorkDay = data.lastWorkDay;

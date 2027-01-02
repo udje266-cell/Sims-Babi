@@ -571,6 +571,12 @@ namespace SimsBabi.Core.Online
         BuyBeat,
         /// <summary>Va voir un film au cinéma (Text = StarWork.StarId, retour à la ligne, titre).</summary>
         SeeFilm,
+
+        /// <summary>Value = numéro dans la file d'attente ; 0 : seulement ce qu'il fait.</summary>
+        CancelOrder,
+
+        /// <summary>Son repas (voir Meals) : va manger à table ; prend les assiettes sales, Value = case de la table ou 0 ; lave ce qu'il porte.</summary>
+        EatPlate, ClearTable, WashPlate,
     }
 
     /// <summary>Un geste du corps. Les gestes tendres demandent l'accord de l'autre ; tous les autres sont libres.</summary>
@@ -1162,7 +1168,21 @@ namespace SimsBabi.Core.Online
             Add(pose.Name).Add((byte)(pose.IsGuest ? 1 : 0)).Add((byte)(Household.CodeOf(pose.Housemate) & 255)).Add(pose.Child).Add(pose.Id);
             if (pose.Id.Length > 0) Add(pose.Look);
             return Add((byte)pose.State).Add((byte)(pose.Level + 1)).Add((byte)(pose.NextLevel + 1)).Add(pose.Activity).Add(pose.Furniture).Add(pose.Seat).Add((byte)pose.Use).Add(pose.Since).Add(pose.Until).Add((byte)(pose.Other + 1))
-                .Add((byte)pose.Queued).Add(Protocol.Encode(pose.Facing)).Add(pose.Walk);
+                .Add((byte)pose.Queue.Count).Add(Protocol.Encode(pose.Facing)).Add(pose.Walk).AddQueue(pose.Queue);
+        }
+
+        PacketWriter AddQueue(List<QueuedOrder> queue)
+        {
+            foreach (QueuedOrder order in queue) Add(order.Ticket).Add(order.Title).Add(order.Icon);
+            return this;
+        }
+
+        /// <summary>Les assiettes de la maison, à la suite des habitants.</summary>
+        public PacketWriter AddPlates(IReadOnlyList<Plate> plates)
+        {
+            Add((byte)plates.Count);
+            foreach (Plate plate in plates) Add(plate.recipe).Add((byte)(100f * plate.eaten)).Add((byte)((plate.isDirty ? 1 : 0) | (plate.isHeld ? 2 : 0))).Add(plate.table).Add((byte)plate.spot);
+            return this;
         }
 
         /// <summary>Une tontine, ou null.</summary>
@@ -1692,9 +1712,10 @@ namespace SimsBabi.Core.Online
             pose.Since = Long();
             pose.Until = Long();
             pose.Other = Byte() - 1;
-            pose.Queued = Byte();
+            int queued = Byte();
             pose.Facing = Protocol.DecodeCell(Int());
             pose.Walk = Walk();
+            for (; queued > 0; queued--) pose.Queue.Add(new QueuedOrder { Ticket = Int(), Title = Text(), Icon = Text() });
             return pose;
         }
 
@@ -1781,6 +1802,22 @@ namespace SimsBabi.Core.Online
             var poses = new List<SimPose>();
             for (int count = Byte(); count > 0; count--) poses.Add(Pose());
             return poses;
+        }
+
+        public List<Plate> Plates()
+        {
+            var plates = new List<Plate>();
+            for (int count = Byte(); count > 0; count--)
+            {
+                var plate = new Plate { recipe = Text(), eaten = Byte() / 100f };
+                int state = Byte();
+                plate.isDirty = (state & 1) != 0;
+                plate.isHeld = (state & 2) != 0;
+                plate.table = Int();
+                plate.spot = Byte();
+                plates.Add(plate);
+            }
+            return plates;
         }
     }
 }

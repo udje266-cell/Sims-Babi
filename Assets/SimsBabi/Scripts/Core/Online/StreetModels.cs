@@ -423,7 +423,7 @@ namespace SimsBabi.Core.Online
             Open("marche_quartier", 20f, 12f, 6.6f);
             Solid("eglise_quartier", 12f, 18f, 17f);
             foreach (string mosque in new[] { "mosquee_quartier", "mosquee_coupoles", "mosquee_minarets" }) Solid(mosque, 13f, 12f, 15.6f);
-            Solid("tribune", 19.6f, 5.8f, 7f);
+            Solid("tribune_pleine", 19.6f, 5.8f, 7f);
             Open("passerelle", 28f, 2.4f, 6.6f);
             Open("terrain_nu", 13.4f, 11.4f, 0.4f);
             Open("terrain_herbe", 17.4f, 15.4f, 0.4f);

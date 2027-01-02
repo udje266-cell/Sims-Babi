@@ -169,7 +169,7 @@ namespace SimsBabi.Core.Online
         static StreetMap Stadium()
         {
             StreetPlans.Plan plan = new StreetPlans.Plan("stade", 60, 44, 30, 7, Paving).Zone(Grass, 8, 9, 52, 30)
-                .Put("but", 10, 19, -90).Put("but", 50, 19, 90).Put("tribune", 10, 39, 0).Put("tribune", 50, 39, 0).Put("scene_concert", 30, 39.6f, 0).Put("plancher_scene", 30, 36.6f, 0).Put("micro_pied", 28.6f, 35, 0).Put("micro_pied", 31.4f, 35, 0)
+                .Put("but", 10, 19, -90).Put("but", 50, 19, 90).Put("tribune_pleine", 10, 39, 0).Put("tribune_pleine", 50, 39, 0).Put("scene_concert", 30, 39.6f, 0).Put("plancher_scene", 30, 36.6f, 0).Put("micro_pied", 28.6f, 35, 0).Put("micro_pied", 31.4f, 35, 0)
                 .Put("banc", 16, 7, 180).Put("banc", 44, 7, 180).Put("parasol", 52, 6, 0).Put("vendeuse", 51, 7.4f, 0)
                 .Put("passant", 20, 22, 120).Put("passant", 41, 15, 250).Put("passant", 37, 25, 200).Put("passant", 17, 14, 80);
             for (int i = 0; i < 8; i++) plan.Put(i % 2 == 0 ? "passant" : "passante", 24.6f + i * 1.55f, 32f + i % 2 * 1f, 180 + (i * 5 % 3 - 1) * 10);

@@ -73,6 +73,47 @@ namespace SimsBabi.Core
         internal SimOrder Started() => new SimOrder { Kind = OrderKind.Activity, Activity = Care.Activity, Care = Care, Child = Child };
 
         internal static SimOrder Work() => new SimOrder { Kind = OrderKind.Work };
+
+        /// <summary>Numéro dans la file, pour pouvoir retirer celui-là et pas un autre.</summary>
+        internal int Ticket { get; set; }
+
+        /// <summary>Ce qu'on lit dans la file d'attente.</summary>
+        public string Title
+        {
+            get
+            {
+                switch (Kind)
+                {
+                    case OrderKind.Use: return IsRecipe ? "Cuisiner" : Way.Label;
+                    case OrderKind.Talk: return Care != null ? Care.Activity.Name : $"Parler à {Protocol.FirstName(Other.Name)}";
+                    case OrderKind.Activity: return Activity.Name;
+                    case OrderKind.Work: return "Travailler";
+                    default: return Then != null ? Then.Name : "Aller là-bas";
+                }
+            }
+        }
+
+        public string Icon
+        {
+            get
+            {
+                if (Kind == OrderKind.Use) return IsRecipe ? "cuisine" : Way.Icon;
+                if (Kind == OrderKind.Talk) return Care != null ? "coeur" : "message";
+                if (Kind == OrderKind.Work) return "travail";
+                Activity act = Activity ?? Then;
+                if (act == null) return "carte";
+                if (act == Activity.TakeParcel || act == Activity.StoreParcel) return "colis";
+                if (act == Activity.Dishes || act == Activity.WashPlate || act == Activity.TakePlate) return "menage";
+                return act == Activity.ServePlate || act == Activity.PutPlate ? "repas" : act.Outside ? "sortie" : "humeur";
+            }
+        }
+    }
+
+    /// <summary>Une action qui attend son tour, telle que le téléphone la montre.</summary>
+    public sealed class QueuedOrder
+    {
+        public int Ticket;
+        public string Title, Icon;
     }
 
     /// <summary>Ce qu'un habitant est en train de faire, tel que le serveur l'envoie au téléphone.</summary>
@@ -113,7 +154,9 @@ namespace SimsBabi.Core
 
         /// <summary>Rang de son interlocuteur dans la même liste, ou -1.</summary>
         public int Other = -1;
-        public int Queued;
+
+        /// <summary>Ce qu'il fera ensuite, dans l'ordre.</summary>
+        public List<QueuedOrder> Queue = new List<QueuedOrder>();
         public Cell Facing;
         public Walk Walk;
     }
@@ -154,7 +197,8 @@ namespace SimsBabi.Core
         SimState state;
         Walk shownWalk;
         int shownNextLevel;
-        int shownQueue;
+        List<QueuedOrder> shownQueue = new List<QueuedOrder>();
+        int tickets;
 
         readonly string name;
         public string Name => Child != null ? Child.Name : name;
@@ -217,7 +261,19 @@ namespace SimsBabi.Core
         // Dans la cabine, en secondes : les portes se ferment, elle bouge, elles se rouvrent.
         const float DoorsClose = 0.35f, LiftStarts = 1.1f, LiftStops = LiftSeconds - 0.7f;
 
-        public int QueuedCount => shownWalk != null ? shownQueue : queue.Count;
+        public int QueuedCount => shownWalk != null ? shownQueue.Count : queue.Count;
+
+        /// <summary>La file d'attente : ce que le joueur a demandé et qui n'a pas commencé.</summary>
+        public IReadOnlyList<QueuedOrder> Waiting
+        {
+            get
+            {
+                if (shownWalk != null) return shownQueue;
+                var waiting = new List<QueuedOrder>();
+                foreach (SimOrder order in queue) waiting.Add(new QueuedOrder { Ticket = order.Ticket, Title = order.Title, Icon = order.Icon });
+                return waiting;
+            }
+        }
 
         /// <summary>Sur le téléphone seulement : vrai pendant qu'il marche à l'écran.</summary>
         public bool IsMoving { get; private set; }
@@ -278,10 +334,41 @@ namespace SimsBabi.Core
         public bool Command(SimOrder order)
         {
             if (queue.Count >= MaxQueue || State == SimState.Away) return false;
+            order.Ticket = ++tickets;
             queue.Enqueue(order);
             world.PoseVersion++;
             if (Current != null && Current.Autonomous) StopCurrent();
             return true;
+        }
+
+        /// <summary>Retire une action de la file ; 0 : arrête seulement ce qu'il fait, et il passe à la suivante.</summary>
+        public void Cancel(int ticket)
+        {
+            if (ticket != 0) RemoveOrders(order => order.Ticket == ticket);
+            else if (State != SimState.Away) StopCurrent();
+            world.PoseVersion++;
+        }
+
+        /// <summary>Il le fait, ou c'est déjà dans la file.</summary>
+        internal bool IsBusyWith(Predicate<SimOrder> match)
+        {
+            if (Current != null && match(Current)) return true;
+            foreach (SimOrder order in queue)
+                if (match(order)) return true;
+            return false;
+        }
+
+        /// <summary>Passe devant la file, qui reprendra après.</summary>
+        internal void StartAtOnce(SimOrder order)
+        {
+            SimOrder[] after = queue.ToArray();
+            queue.Clear();
+            StopCurrent();
+            order.Ticket = ++tickets;
+            queue.Enqueue(order);
+            foreach (SimOrder next in after) queue.Enqueue(next);
+            idleMinutes = 0f;
+            world.PoseVersion++;
         }
 
         /// <summary>Dit quelque chose à un voisin : tout de suite s'ils discutent déjà, sinon en arrivant devant lui.</summary>
@@ -371,10 +458,7 @@ namespace SimsBabi.Core
         internal void StartRecipe(Furniture stove)
         {
             if (stove == null || State == SimState.Away) return;
-            queue.Clear();
-            StopCurrent();
-            queue.Enqueue(SimOrder.Cook(stove));
-            idleMinutes = 0f;
+            StartAtOnce(SimOrder.Cook(stove));
         }
 
         internal void EndRecipe()
@@ -462,12 +546,20 @@ namespace SimsBabi.Core
 
             if (queue.Count > 0)
             {
-                Begin(queue.Dequeue());
+                // Les mains prises par une assiette : il la pose d'abord.
+                SimOrder first = IsResident ? world.Meals.Before(queue.Peek()) : null;
+                Begin(first ?? queue.Dequeue());
                 return;
             }
 
             // Un colis dans les bras, il attend qu'on lui dise où aller, sauf besoin pressant.
             if (IsResident && world.Orders.IsInHands && Needs[Needs.Lowest] > 15f) return;
+            if (IsResident && world.Meals.Held != null)
+            {
+                SimOrder step = world.Meals.NextStep(minutes);
+                if (step != null) Begin(step);
+                return;
+            }
             idleMinutes -= minutes;
             if (idleMinutes > 0f) return;
             idleMinutes = 3f;
@@ -657,6 +749,7 @@ namespace SimsBabi.Core
                             return;
                         }
                         world.Consume(Current.Furniture.Definition, Visitor, Current.Way);
+                        if (Current.Way.IsPlate) world.Meals.SitDown(Current.Furniture, Seat);
                         if (Current.Way.Craft.HasValue) (Own ?? world).Arts.Begin();
                         useMinutes = MinutesToUse();
                         if (Current.Furniture.HasSwitch) world.Switch(Current.Furniture, true);
@@ -790,6 +883,13 @@ namespace SimsBabi.Core
                 if (isFinished) way.Finish(Needs);
                 return;
             }
+            if (way.IsPlate)
+            {
+                if (!world.Meals.Eat(minutes)) return;
+                StopCurrent();
+                Feelings?.OnUsed(definition);
+                return;
+            }
             if (!way.Need.HasValue) unpaidIncome += definition.IncomePerHour * minutes / 60f;
             int payable = (int)unpaidIncome;
             if (payable > 0)
@@ -825,6 +925,7 @@ namespace SimsBabi.Core
             FurnitureDefinition definition = Current.Furniture.Definition;
             FurnitureUse way = Current.Way;
             if (way.Craft.HasValue) return (Own ?? world).Arts.MinutesLeft(way.Craft.Value);
+            if (way.IsPlate) return world.Meals.MinutesLeft;
             NeedType? need = way.NeedOf(definition);
             if (!need.HasValue) return DeskShiftMinutes;
             float rate = way.RateOf(definition) * (need == NeedType.Energy && definition.Pose == UsePose.Lie && world.HasPower && world.HasWorking("fan") ? FanSleepBonus : 1f);
@@ -914,7 +1015,7 @@ namespace SimsBabi.Core
 
             var pose = new SimPose
             {
-                Name = Name, IsGuest = IsGuest, Housemate = Housemate, Child = Child, Id = Id, Look = Look, State = State, Level = Cell.Level, NextLevel = nextLevel, Queued = queue.Count, Facing = Facing, Walk = new Walk(points.ToArray(), now)
+                Name = Name, IsGuest = IsGuest, Housemate = Housemate, Child = Child, Id = Id, Look = Look, State = State, Level = Cell.Level, NextLevel = nextLevel, Queue = new List<QueuedOrder>(Waiting), Facing = Facing, Walk = new Walk(points.ToArray(), now)
             };
             if (Current?.Activity != null) pose.Activity = Current.Activity.Id;
             if (Current?.Furniture != null) pose.Use = Current.UseRank;
@@ -953,7 +1054,7 @@ namespace SimsBabi.Core
             Cell = Cell.At(pose.Level);
             shownWalk = pose.Walk;
             shownNextLevel = pose.NextLevel;
-            shownQueue = pose.Queued;
+            shownQueue = pose.Queue;
             shownSince = pose.Since;
             shownUntil = pose.Until;
             shownLevel = pose.Level;
