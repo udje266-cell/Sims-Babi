@@ -58,13 +58,15 @@ namespace SimsBabi.Game
             bool isShown = near != null && open == null;
             if (pill.gameObject.activeSelf != isShown) pill.gameObject.SetActive(isShown);
             if (!isShown) return;
-            pillText.text = $"{PhoneScreen.ShortLabel(near.Type)} à {(near.IsForSale ? "vendre" : "louer")}";
+            pillText.text = isShared ? near.IsForSale ? "Acheter la même" : "Louer la même" : $"{PhoneScreen.ShortLabel(near.Type)} à {(near.IsForSale ? "vendre" : "louer")}";
             Ui.Fit(pillText);
             Vector3 screen = view.WorldToScreenPoint(new Vector3(near.Door.X, SignHeight, near.Door.Y));
             float x = Mathf.Clamp(screen.x * labelScale, PillWidth / 2f + Ui.Margin, Ui.Width - PillWidth / 2f - Ui.Margin);
-            float y = Mathf.Clamp(screen.y * labelScale, 340f, Ui.Height - 350f);
+            float y = Mathf.Clamp(screen.y * labelScale, 340f, Ui.Height - 350f) + (isShared ? 92f : 0f);
             pill.anchoredPosition = new Vector2(x, y);
         }
+
+        bool isShared;
 
         Dwelling FindVacant()
         {
@@ -77,7 +79,10 @@ namespace SimsBabi.Game
                 float distance = StreetMap.Distance(position, dwelling.Door);
                 if (distance >= reach) continue;
                 reach = distance;
-                found = dwelling.IsVacant && StreetHouses.IsFree(client, plots, dwelling.Plot) ? dwelling : null;
+                bool isFree = StreetHouses.IsFree(client, plots, dwelling.Plot);
+                // Un autre joueur y habite : on peut prendre la même, rien n'est réservé au premier.
+                isShared = !isFree && client.Facades.TryGetValue(dwelling.Plot, out Facade there) && there.Id != client.PlayerId && string.IsNullOrEmpty(there.BusinessId);
+                found = dwelling.IsVacant && (isFree || isShared) ? dwelling : null;
             }
             return found;
         }

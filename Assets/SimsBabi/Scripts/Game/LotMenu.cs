@@ -63,17 +63,22 @@ namespace SimsBabi.Game
             if (pill.gameObject.activeSelf != isShown) pill.gameObject.SetActive(isShown);
             if (!isShown) return;
 
-            pillText.text = near.IsLand ? "Terrain à vendre" : $"{PhoneScreen.ShortLabel(near.Type.Value)} à vendre";
+            pillText.text = isShared ? near.IsLand ? "Acheter le même" : "Acheter la même" : near.IsLand ? "Terrain à vendre" : $"{PhoneScreen.ShortLabel(near.Type.Value)} à vendre";
             MapPoint door = DoorOf(near);
             Vector3 screen = view.WorldToScreenPoint(new Vector3(door.X, SignHeight, door.Y));
             float x = Mathf.Clamp(screen.x * labelScale, PillWidth / 2f + Ui.Margin, Ui.Width - PillWidth / 2f - Ui.Margin);
-            float y = Mathf.Clamp(screen.y * labelScale, 340f, Ui.Height - 350f);
+            float y = Mathf.Clamp(screen.y * labelScale, 340f, Ui.Height - 350f) + (isShared ? 92f : 0f);
             pill.anchoredPosition = new Vector2(x, y);
         }
 
         static MapPoint DoorOf(Lot lot) => Plots.Of(StreetMap.Of(lot.Area.Id))[lot.Number - 1].Door;
 
-        /// <summary>Une adresse sans propriétaire, à portée ; null ailleurs que dans un quartier ou une cité.</summary>
+        /// <summary>Quelqu'un y habite déjà : on peut acheter la même, chacun verra la sienne.</summary>
+        bool isShared;
+
+        bool IsMine(int plot) => client.Facades.TryGetValue(plot, out Facade there) && there.Id == client.PlayerId;
+
+        /// <summary>Une adresse qui n'est pas à lui, à portée ; null ailleurs que dans un quartier ou une cité.</summary>
         Lot FindLot()
         {
             if (!(World.City.FindPlace(client.StreetCommuneId) is Area area)) return null;
@@ -84,9 +89,10 @@ namespace SimsBabi.Game
             for (int i = 0; i < plots.Count; i++)
             {
                 float distance = StreetMap.Distance(position, plots[i].Door);
-                if (distance >= reach || client.Facades.ContainsKey(i)) continue;
+                if (distance >= reach || IsMine(i)) continue;
                 reach = distance;
                 found = new Lot(area, client.StreetBlock, i + 1);
+                isShared = client.Facades.ContainsKey(i);
             }
             return found;
         }
