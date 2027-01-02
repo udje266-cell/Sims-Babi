@@ -14,7 +14,7 @@ namespace SimsBabi.Game
     /// </summary>
     public sealed partial class SocialScreen
     {
-        enum Section { Friends, Requests, Find, Privacy, Outings }
+        enum Section { Friends, Requests, Find, Privacy, Outings, Talk }
 
         const float Height = 808f, Pad = 28f, RowStep = 132f, RowHeight = 124f, Face = 96f, CompactWidth = 1500f;
         const long RefreshMilliseconds = 15000;
@@ -82,10 +82,12 @@ namespace SimsBabi.Game
         // ---------------------------------------------------------------- Ouvrir, fermer
 
         /// <summary>Vrai si quelqu'un attend une réponse, ou a accepté pendant l'absence.</summary>
-        public bool HasRequest => client.Received.Count > 0 || HasNews || HasOuting || client.FlatAsker.Length > 0;
+        public bool HasRequest => IsAwaited || HasTalk && client.UnreadTownLines > 0;
 
-        /// <summary>Ce qui attend une réponse, en chiffres.</summary>
-        public int RequestCount => client.Received.Count + WaitingOutings;
+        bool IsAwaited => client.Received.Count > 0 || HasNews || HasOuting || client.FlatAsker.Length > 0;
+
+        /// <summary>Ce qui attend une réponse, en chiffres ; sinon, les messages à tous pas encore lus.</summary>
+        public int RequestCount => IsAwaited ? client.Received.Count + WaitingOutings : Math.Min(99, client.UnreadTownLines);
 
         /// <summary>L'écran social est devant : rien ne s'affiche par-dessus.</summary>
         public static bool IsShown { get; private set; }
@@ -115,7 +117,7 @@ namespace SimsBabi.Game
             selectedId = null;
             refreshAt = 0;
             // Quelqu'un attend une réponse : on tombe directement dessus.
-            Show(HasOuting ? Section.Outings : client.Received.Count > 0 || HasNews ? Section.Requests : Section.Friends);
+            Show(HasOuting ? Section.Outings : client.Received.Count > 0 || HasNews ? Section.Requests : HasTalk && client.UnreadTownLines > 0 ? Section.Talk : Section.Friends);
         }
 
         public void Close()
@@ -130,14 +132,19 @@ namespace SimsBabi.Game
         {
             if (section != chosen) selectedId = null;
             section = chosen;
+            // Le nombre de joueurs en ligne se remet à jour.
+            if (section == Section.Talk) client.Do(ActionKind.AskTownTalk);
             cancelId = null;
             pending = Pending.None;
             isPlanning = isCancelling = isWritingStory = false;
             meetupId = null;
             bool hasField = section == Section.Friends || section == Section.Find;
             float head = hasField || section == Section.Outings ? 136f : 108f;
-            Ui.Place(top, new Rect(menuWidth, 0f, listWidth, head));
-            Ui.Place(body, new Rect(menuWidth, head, listWidth, Height - head));
+            // Une discussion s'écrit en bas, sous les messages.
+            if (section == Section.Talk) head = 0f;
+            float foot = section == Section.Talk ? TalkFoot : 0f;
+            Ui.Place(top, section == Section.Talk ? new Rect(menuWidth, Height - foot, listWidth, foot) : new Rect(menuWidth, 0f, listWidth, head));
+            Ui.Place(body, new Rect(menuWidth, head, listWidth, Height - head - foot));
             Ui.Place(side, new Rect(menuWidth + listWidth, 0f, sideWidth, Height));
             list = null;
             menuKey = bodyKey = sideKey = "";
@@ -159,10 +166,18 @@ namespace SimsBabi.Game
             if (!ReferenceEquals(foundBefore, client.Found)) isWaiting = false;
             if (section == Section.Friends && selectedId == null && Sorted().Count > 0) Select(Sorted()[0].Id, Sorted()[0].Name);
 
-            Refresh(ref menuKey, $"{section} {client.Received.Count} {HasNews} {client.FlatAsker} {client.OutingsVersion}", menu, BuildMenu);
-            Refresh(ref bodyKey, $"{section} {client.FriendsVersion} {client.DetailsVersion} {client.FoundVersion} {asked} {isWaiting} {selectedId} {cancelId} {client.FlatAsker} {OutingsKey}", body, BuildBody);
+            TickTalk();
+            Refresh(ref menuKey, $"{section} {client.Received.Count} {HasNews} {client.FlatAsker} {client.OutingsVersion} {client.Town} {client.UnreadTownLines}", menu, BuildMenu);
+            Refresh(ref bodyKey, section == Section.Talk ? TalkKey : $"{section} {client.FriendsVersion} {client.DetailsVersion} {client.FoundVersion} {asked} {isWaiting} {selectedId} {cancelId} {client.FlatAsker} {OutingsKey}", body, BuildBody);
             TickSide();
             faces.Tick();
+        }
+
+        /// <summary>Ouvre droit sur la discussion générale.</summary>
+        public void OpenTalk()
+        {
+            if (!IsOpen) Toggle();
+            if (HasTalk) Show(Section.Talk);
         }
 
         static void Refresh(ref string drawn, string wanted, Transform place, Action build)
@@ -181,6 +196,8 @@ namespace SimsBabi.Game
             if (!isCompact) Ui.Label(rail.transform, new Rect(34f, 24f, menuWidth - 50f, 68f), "Social", Ui.Title);
             float step = openDoor != null ? 112f : 116f, y = isCompact ? 20f : 108f;
             if (!isCompact) step = 102f;
+            int rows = (HasTalk ? 6 : 5) + (openDoor != null ? 1 : 0);
+            step = Mathf.Min(step, (Height - y) / rows);
             void Item(string label, string icon, bool isCurrent, string badge, Action onClick)
             {
                 Image item = Ui.Box(rail.transform, new Rect(16f, y, menuWidth - 32f, step - 8f), isCurrent ? Ui.Accent : Color.clear);
@@ -204,6 +221,7 @@ namespace SimsBabi.Game
                 y += step;
             }
             string Count(int count) => count == 0 ? null : count > 99 ? "99" : count.ToString();
+            if (HasTalk) Item("Discussion", "message", section == Section.Talk, Count(client.UnreadTownLines), () => Show(Section.Talk));
             Item("Amis", "groupe", section == Section.Friends, null, () => Show(Section.Friends));
             int waiting = WaitingOutings;
             Item("Sorties", "fete", section == Section.Outings, Count(waiting), () => Show(Section.Outings));
@@ -226,6 +244,11 @@ namespace SimsBabi.Game
             Ui.Clear(top);
             search = null;
             float inside = listWidth - 2f * Pad;
+            if (section == Section.Talk)
+            {
+                BuildTalkFoot(inside);
+                return;
+            }
             if (section == Section.Outings)
             {
                 BuildOutingsTop(inside);
@@ -295,6 +318,7 @@ namespace SimsBabi.Game
                 case Section.Requests: BuildRequests(); break;
                 case Section.Find: BuildFound(); break;
                 case Section.Outings: BuildOutings(); break;
+                case Section.Talk: BuildTalk(); break;
                 default: BuildPrivacy(); break;
             }
         }

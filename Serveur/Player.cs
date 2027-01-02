@@ -95,6 +95,11 @@ namespace SimsBabi.Server
         /// <summary>Dernières versions envoyées au téléphone ; -1 pour tout renvoyer.</summary>
         public int SentHome = -1, SentPoses = -1, SentPhone = -1, SentBag = -1, SentOrders = -1, SentNeighbours = -1, SentLove = -1, SentArts = -1;
         public readonly Queue<long> RecentMessages = new Queue<long>();
+
+        /// <summary>Son jeu montre la discussion générale (les versions d'avant la 0.7.3 ne la connaissent pas) ; puis sa dernière phrase là-bas, et son heure.</summary>
+        public bool FollowsTown;
+        public string TownText = "";
+        public long TownAt;
         public readonly Queue<string> HeardMessages = new Queue<string>();
 
         /// <summary>Prix discutés en friperie, valables pour la journée.</summary>

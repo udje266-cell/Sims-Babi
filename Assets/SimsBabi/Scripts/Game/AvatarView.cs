@@ -87,10 +87,7 @@ namespace SimsBabi.Game
             nameTag = Ui.Rect(labels, remote.Name);
             nameTag.anchorMin = nameTag.anchorMax = Vector2.zero;
             nameTag.sizeDelta = Vector2.zero;
-            RectTransform plate = Ui.Anchored(nameTag, Vector2.one * 0.5f, Vector2.zero, new Vector2(40f + remote.Name.Length * 15f, 38f),
-                isMe ? Ui.Accent : Ui.Panel);
-            plate.GetComponent<Graphic>().raycastTarget = false;
-            Ui.Label(plate, new Rect(0f, 0f, plate.sizeDelta.x, 38f), Protocol.FirstName(remote.Name), Ui.Small, isMe ? Ui.Ink : Color.white, TextAnchor.MiddleCenter);
+            RectTransform plate = AddPlate(nameTag, Protocol.FirstName(remote.Name), isMe, remote.IsNpc);
 
             // Une pastille à côté du prénom quand il parle de vive voix.
             Image wave = Ui.Box(nameTag, new Rect(plate.sizeDelta.x / 2f + 6f, -19f, 38f, 38f), Ui.Accent, "_rond");
@@ -108,6 +105,38 @@ namespace SimsBabi.Game
             bubbleText = Ui.Label(bubble, new Rect(18f, 0f, 344f, 90f), "", Ui.Small, Ui.Ink, TextAnchor.MiddleCenter);
             bubble.gameObject.SetActive(false);
             Refresh(remote);
+        }
+
+        static readonly Color PlayerPlate = new Color(0.05f, 0.2f, 0.42f, 0.94f), NpcPlate = new Color(0.1f, 0.11f, 0.13f, 0.5f), NpcInk = new Color(1f, 1f, 1f, 0.72f);
+
+        /// <summary>
+        /// Le prénom au-dessus de la tête. Un vrai joueur : plaque bleue et point vert, comme « En ligne » dans l'écran social.
+        /// Un personnage du jeu : plaque pâle, plus petite, avec « PNJ ».
+        /// </summary>
+        static RectTransform AddPlate(Transform parent, string name, bool isMe, bool isNpc)
+        {
+            const float height = 38f, pad = 16f, dot = 16f, gap = 10f;
+            RectTransform plate = Ui.Anchored(parent, Vector2.one * 0.5f, Vector2.zero, new Vector2(100f, height), isMe ? Ui.Accent : isNpc ? NpcPlate : PlayerPlate);
+            plate.GetComponent<Graphic>().raycastTarget = false;
+            float left = pad;
+            if (!isMe && !isNpc)
+            {
+                Ui.Box(plate, new Rect(left, (height - dot) / 2f, dot, dot), SocialScreen.DotOf(FriendState.Online), "_rond");
+                left += dot + gap;
+            }
+            Text label = Ui.Label(plate, new Rect(left, 0f, 300f, height), name, isNpc ? 22 : Ui.Small, isMe ? Ui.Ink : isNpc ? NpcInk : Color.white);
+            left += Ui.Fit(label, 300f).x;
+            Ui.Place(label.rectTransform, new Rect(left - label.rectTransform.sizeDelta.x, 0f, label.rectTransform.sizeDelta.x, height));
+            if (isNpc)
+            {
+                left += gap;
+                Text mark = Ui.Label(plate, new Rect(left, 0f, 80f, height), "PNJ", 18, NpcInk);
+                float wide = Ui.Fit(mark, 80f).x;
+                Ui.Place(mark.rectTransform, new Rect(left, 0f, wide, height));
+                left += wide;
+            }
+            plate.sizeDelta = new Vector2(left + pad, height);
+            return plate;
         }
 
         /// <summary>Le serveur renvoie un nouvel objet à chaque reconnexion : l'avatar, lui, reste.</summary>

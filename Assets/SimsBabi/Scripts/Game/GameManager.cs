@@ -433,7 +433,7 @@ namespace SimsBabi.Game
             previewWidth = Ui.Width;
             // De près, on remonte vers le visage au lieu de couper la tête.
             float rise = isFace ? previewHeight * 0.0091f - 1.2f : Mathf.Lerp(-0.12f, previewHeight * 0.008f - 1.2f, previewZoom - 1f);
-            cameraRig.LookAt(place + right + Vector3.up * rise, PreviewYaw, isFace ? 3f : 7f, away);
+            cameraRig.LookAt(place + right + Vector3.up * rise, PreviewYaw, isFace ? 3f : 7f, away, true);
         }
 
         const float PreviewYaw = 6f, PreviewDegrees = 400f, MostPreviewZoom = 2f;

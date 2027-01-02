@@ -560,6 +560,77 @@ namespace SimsBabi.Server.Tests
             Assert.That(report, Does.Contain("C0nnaaard").And.Contain(koffi.Id));
         }
 
+        static List<TownLine> TownLines(Phone phone)
+        {
+            var lines = new List<TownLine>();
+            foreach (PacketReader packet in phone.All(ServerMessage.TownTalk))
+            {
+                if (packet.Byte() == 1) lines.Clear();
+                packet.Int();
+                for (int left = packet.Int(); left > 0; left--) lines.Add(TownLine.Read(packet));
+            }
+            return lines;
+        }
+
+        [Test]
+        public void TownTalk_ReachesEveryoneOnline_ButNotOlderGames()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = Join("Koffi"), old = JoinStreet("Ancien");
+            Do(aya, ActionKind.AskTownTalk);
+            Do(koffi, ActionKind.AskTownTalk);
+            Do(aya, ActionKind.SayToTown, "Bonsoir Babi, C0nnaaard, appelle le 07 08 09 10 11");
+            Assert.That(TownLines(koffi).Single().Text, Is.EqualTo("Bonsoir Babi, •••, appelle le [numéro retiré]"), "chez lui, pas dans la rue");
+            Assert.That(TownLines(koffi).Single().Id, Is.EqualTo(aya.Id));
+            Assert.That(TownLines(aya), Has.Count.EqualTo(1), "il se relit");
+            Assert.That(old.All(ServerMessage.TownTalk), Is.Empty, "une version plus ancienne ne connaît pas ce message");
+            Assert.That(koffi.Chats, Is.Empty);
+
+            // Qui arrive après lit la fin de la discussion.
+            Phone late = Join("Awa");
+            Do(late, ActionKind.AskTownTalk);
+            Assert.That(TownLines(late), Has.Count.EqualTo(1));
+            Wait(4);
+            Do(late, ActionKind.SayToTown, "", 1);
+            Assert.That(TownLines(aya).Last().Text, Is.EqualTo(Phrase.At(0).Text), "une phrase toute faite");
+
+            Do(koffi, ActionKind.Report, aya.Id, 1);
+            Assert.That(File.ReadAllText(Path.Combine(folder, "signalements.jsonl")), Does.Contain("C0nnaaard"));
+        }
+
+        [Test]
+        public void TownTalk_IsLimited_AndHidesBlockedPlayers()
+        {
+            Phone aya = Join("Aya"), koffi = Join("Koffi");
+            Do(aya, ActionKind.AskTownTalk);
+            Do(koffi, ActionKind.AskTownTalk);
+            Do(koffi, ActionKind.SayToTown, "Salut");
+            Do(koffi, ActionKind.SayToTown, "Trop vite");
+            Assert.That(TownLines(aya), Has.Count.EqualTo(1));
+            Wait(5);
+            Do(koffi, ActionKind.SayToTown, "Salut");
+            Assert.That(TownLines(aya), Has.Count.EqualTo(1), "deux fois la même phrase");
+            Do(koffi, ActionKind.SayToTown, "   ");
+            Assert.That(TownLines(aya), Has.Count.EqualTo(1));
+            Do(koffi, ActionKind.SayToTown, "Ça va ?");
+            Assert.That(TownLines(aya), Has.Count.EqualTo(2));
+
+            Do(aya, ActionKind.Block, koffi.Id);
+            Wait(5);
+            Do(koffi, ActionKind.SayToTown, "Et maintenant ?");
+            Assert.That(TownLines(aya).Any(line => line.Text == "Et maintenant ?"), Is.False);
+            Do(aya, ActionKind.AskTownTalk);
+            Assert.That(TownLines(aya), Is.Empty, "ses phrases d'avant disparaissent aussi");
+            Assert.That(TownLines(koffi), Has.Count.EqualTo(3));
+
+            for (int i = 0; i < TownLine.Kept + 5; i++)
+            {
+                Wait(6);
+                Do(aya, ActionKind.SayToTown, "phrase " + i);
+            }
+            Do(aya, ActionKind.AskTownTalk);
+            Assert.That(TownLines(aya), Has.Count.EqualTo(TownLine.Kept));
+        }
+
         [Test]
         public void Chat_IsHeardOnlyNearby()
         {
