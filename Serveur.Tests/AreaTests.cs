@@ -15,7 +15,7 @@ namespace SimsBabi.Server.Tests
         {
             Phone phone = Join(name);
             Equip(phone);
-            // On ne porte qu'un million : le reste est sur La Vague.
+            // On ne porte que dix millions : le reste est sur La Vague.
             phone.World.Wave.ReceivePot(200000000, "Test");
             phone.World.Earn(200000);
             Do(phone, ActionKind.MoveHome, "cocody", (int)HousingType.TwoRooms);
