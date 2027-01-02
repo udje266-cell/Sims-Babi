@@ -132,7 +132,7 @@ namespace SimsBabi.Game
                 Social.Close();
                 bag.Toggle();
             });
-            bar = new StreetBar(root);
+            bar = new StreetBar(root, () => Mailbox.OpenBills());
             life = new NeedCard(root, face, isNarrow);
             write = Ui.Anchored(root, Vector2.zero, Vector2.zero, new Vector2(WriteWidth, Ui.Touch), Ui.Panel, "Écrire");
             Ui.Button(write, new Rect(0f, 0f, Ui.Touch, Ui.Touch), null, Color.clear, () => isWriting = !isWriting, Ui.Body, "message");

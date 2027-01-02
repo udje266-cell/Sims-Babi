@@ -472,7 +472,8 @@ namespace SimsBabi.Game
                 y += 52f;
             }
             Line("Loyer", world.Rent > 0 ? Ui.Money(world.Rent) : "Hébergé");
-            Line("Eau et électricité", Ui.Money(world.UtilityBill));
+            Line("Électricité", Ui.Money(world.PowerCharge));
+            Line("Eau", Ui.Money(world.WaterCharge));
             if (world.Household.Contribution > 0) Line("Part de ta maisonnée", "- " + Ui.Money(world.Household.Contribution), Ui.Gain);
             // Payé à part, sur La Vague : hors du total.
             if (client.FlatmateId.Length > 0) Line(client.IsFlatHost ? "Loyer partagé, reçu à part" : "Loyer partagé, payé à part", Ui.Money(client.FlatShare), client.IsFlatHost ? Ui.Gain : (Color?)null);

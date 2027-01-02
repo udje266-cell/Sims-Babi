@@ -570,6 +570,37 @@ static class Ecrans
             Set(art, "chosen", 3);
             Call(art, "Go", Enum.ToObject(typeof(ArtScreen).GetNestedType("Page", Any), 2));
             Shot("art_5_editeurs");
+            art.Close();
+            // Les factures : arrivées, puis en retard, puis pas encore là.
+            SaveData rented = world.Save();
+            int month = (world.Clock.Day - 1) / GameClock.DaysPerMonth;
+            (int rent, int debt) = (rented.rent, rented.debt);
+            rented.rent = 45000;
+            void Write(int when, BillState state) => rented.bills.AddRange(new[] { (BillKind.Rent, 45000), (BillKind.Power, 24000), (BillKind.Water, 5000) }.Select(one => new Bill { kind = one.Item1, amount = one.Item2, month = when, state = state }));
+            rented.bills = new List<Bill>();
+            Write(month - 1, BillState.Paid);
+            Write(month, BillState.Open);
+            rented.bills.Last().state = BillState.Paid;
+            world.ShowLife(rented);
+            var bills = new BillsScreen(layer, client, art.OpenMailbox);
+            bills.Open();
+            Shot("bills_1_arrivees");
+            rented.bills = new List<Bill>();
+            Write(month - 2, BillState.Paid);
+            Write(month - 1, BillState.Late);
+            rented.bills[3].state = BillState.Paid;
+            rented.debt = 29000;
+            world.ShowLife(rented);
+            bills.Tick();
+            Shot("bills_2_retard");
+            rented.bills = new List<Bill>();
+            rented.debt = 0;
+            world.ShowLife(rented);
+            bills.Tick();
+            Shot("bills_3_prevues");
+            bills.Close();
+            (rented.rent, rented.debt) = (rent, debt);
+            world.ShowLife(rented);
             UnityEngine.Object.Destroy(layer.gameObject);
             foreach (GameObject one in shown) one.SetActive(true);
 

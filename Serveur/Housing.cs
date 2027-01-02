@@ -13,6 +13,10 @@ namespace SimsBabi.Server
             switch (action.Kind)
             {
                 case ActionKind.PayDebt: world.PayDebt(); return true;
+                case ActionKind.PayBill:
+                    string unpaid = action.Value < 0 ? "Cette facture n'existe pas." : world.PayBill((BillKind)(action.Value % 4), action.Value / 4);
+                    if (unpaid != null) player.Notify(unpaid);
+                    return true;
                 case ActionKind.BuyLand:
                 case ActionKind.Build:
                 case ActionKind.SellLand:

@@ -20,6 +20,7 @@ namespace SimsBabi.Game
         readonly OnlineClient client;
         readonly World world;
         readonly RectTransform panel;
+        readonly Action openBills;
         Art art;
         Page page;
 
@@ -35,8 +36,10 @@ namespace SimsBabi.Game
 
         public bool IsOpen => panel.gameObject.activeSelf;
 
-        public ArtScreen(Transform parent, OnlineClient client)
+        /// <param name="openBills">Les factures sont dans la même boîte aux lettres.</param>
+        public ArtScreen(Transform parent, OnlineClient client, Action openBills = null)
         {
+            this.openBills = openBills;
             this.client = client;
             world = client.World;
             panel = Ui.Anchored(parent, new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(Width, Height), Ui.Window, "Atelier");
@@ -131,7 +134,7 @@ namespace SimsBabi.Game
 
         void DrawList(float at)
         {
-            float foot = isMail ? Pad : Foot;
+            float foot = isMail && openBills == null ? Pad : Foot;
             list = Ui.Scroll(panel, new Rect(Pad, Head + 16f, Side, Height - Head - 16f - foot), new Vector2(Side, 100f));
             float y = 0f;
             foreach (Work work in Mine())
@@ -152,6 +155,12 @@ namespace SimsBabi.Game
             if (y == 0f) Ui.Label(list, new Rect(10f, 10f, Side - 20f, 120f), isMail ? "Rien pour l'instant." : art == Art.Book ? "Aucun livre encore." : "Aucune toile encore.", Ui.Body, Ui.Muted, TextAnchor.UpperLeft);
             list.sizeDelta = new Vector2(Side, Mathf.Max(y, 100f));
             list.anchoredPosition = new Vector2(0f, Mathf.Clamp(at, 0f, Mathf.Max(0f, y - (Height - Head - 16f - foot))));
+            if (isMail && openBills != null)
+                Ui.Button(panel, new Rect(Pad, Height - Ui.Touch - Pad, Side, Ui.Touch), "Mes factures", Ui.Card, () =>
+                {
+                    Close();
+                    openBills();
+                }, Ui.Body, "papier");
             if (isMail) return;
             Work making = world.Arts.Making(art);
             Ui.Button(panel, new Rect(Pad, Height - Ui.Touch - Pad, Side, Ui.Touch), art == Art.Book ? "Nouveau livre" : "Nouvelle toile", making == null ? Ui.Accent : Ui.Disabled, () =>
