@@ -205,6 +205,9 @@ namespace SimsBabi.Core
 
         static readonly string[] Sinks = { "fitted_kitchen", "kitchen_cabinet" };
 
+        /// <summary>Un évier, ou la cuisinière près de laquelle la bassine se pose.</summary>
+        public static bool IsWashPlace(FurnitureDefinition definition) => definition.Kind == "stove" || Array.IndexOf(Sinks, definition.Id) >= 0;
+
         /// <summary>À l'évier s'il y en a un ; sinon devant une bassine posée près de la cuisinière, ou là où il se tient.</summary>
         SimOrder WashOrder()
         {
