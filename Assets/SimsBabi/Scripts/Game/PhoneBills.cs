@@ -106,7 +106,7 @@ namespace SimsBabi.Game
             Ui.Icon(Ui.Box(card, new Rect(16f, 22f, 72f, 72f), TintOf(bill.kind), "_rond").transform, new Rect(17f, 17f, 38f, 38f), bill.Icon, Color.white);
             const float money = 170f;
             PaperCard.Shrink(Ui.Label(card, new Rect(104f, 14f, Column - 104f - money - 18f, 46f), bill.Name, Ui.Body));
-            PaperCard.Shrink(Ui.Label(card, new Rect(104f, 60f, Column - 122f, 38f), isLate ? $"{bill.Sender}, {bill.MonthName.ToLowerInvariant()}{(bill.interest > 0 ? $", dont {Ui.Money(bill.interest)} d'intérêts" : ", en retard")}" : $"{bill.Sender}, {bill.Use}", Ui.Small, isLate ? Ui.Warning : Ui.Muted));
+            PaperCard.Shrink(Ui.Label(card, new Rect(104f, 60f, Column - 122f, 38f), isLate ? bill.MonthName + (bill.interest > 0 ? $", {Ui.Money(bill.interest)} d'intérêts" : ", en retard") : bill.kind == BillKind.Rent ? bill.Sender : $"{bill.Sender}, {bill.Use}", Ui.Small, isLate ? Ui.Warning : Ui.Muted));
             PaperCard.Shrink(Ui.Label(card, new Rect(Column - money - 16f, 14f, money, 46f), Ui.Money(bill.Total), Ui.Body, isPaid ? Ui.Gain : isLate ? Ui.Warning : (Color?)null, TextAnchor.MiddleRight));
             if (isPaid) Ui.Icon(card, new Rect(Column - 52f, 64f, 32f, 32f), "ok", Ui.Gain);
             int value = (int)bill.kind + 4 * bill.month;

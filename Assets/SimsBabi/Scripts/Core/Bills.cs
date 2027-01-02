@@ -48,7 +48,7 @@ namespace SimsBabi.Core
         /// <summary>Qui l'envoie : des fournisseurs inventés.</summary>
         public string Sender => Senders[(int)kind];
         public string Icon => Icons[(int)kind];
-        public string Use => kind == BillKind.Power ? $"{amount / PowerUnit} kWh" : kind == BillKind.Water ? $"{amount / WaterUnit} m³" : "Le mois entier";
+        public string Use => kind == BillKind.Power ? $"{amount / PowerUnit} kWh" : kind == BillKind.Water ? $"{amount / WaterUnit} m³" : "le mois entier";
         public string MonthName => GameClock.NameOfMonth(month);
     }
 

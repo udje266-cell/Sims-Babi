@@ -440,6 +440,15 @@ static class Ecrans
             Shot("biz_02_accueil");
             Tap("Créer mon business");
             Shot("biz_03_genres");
+            // L'informatique est plus bas : on fait défiler.
+            var list = (RectTransform)typeof(PhoneScreen).GetField("sheet", Any).GetValue(phone);
+            list.anchoredPosition += new Vector2(0f, 1310f);
+            Shot("biz_03b_informatique");
+            Tap("Jeux vidéo");
+            Shot("biz_03c_jeux");
+            Tap("Choisir ce business");
+            Shot("biz_03d_batiment");
+            Open("ShowKinds");
             Tap("Hôtel");
             Shot("biz_04_hotel");
             Tap("Choisir ce business");
@@ -542,6 +551,7 @@ static class Ecrans
         Try("bills", () =>
         {
             phone.Close();
+            world.Phone.BuyHandset(Handset.Find("occasion"));
             SaveData rented = world.Save();
             int month = (world.Clock.Day - 1) / GameClock.DaysPerMonth;
             (int rent, int debt) = (rented.rent, rented.debt);

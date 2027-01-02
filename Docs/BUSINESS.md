@@ -5,9 +5,13 @@ Demandé par le créateur le 1er janvier 2027 : voir tous les business possibles
 Tous les chiffres sont **proposés**, à sa validation. Ils sont dans `Core/Online/CompanyStages.cs` et `Company.cs`.
 
 ## Le parcours
-1. Téléphone, MyBusiness, « Créer mon business » : dix genres (table de garba, glacier, kiosque à café, salon de coiffure, boulangerie, boutique, maquis, supérette, salle de sport, hôtel).
-2. Le bâtiment (huit architectures, dix couleurs de murs), le terrain (commune, première parcelle libre ou une au choix, que l'on peut visiter), puis le nom et le logo.
+1. Téléphone, MyBusiness, « Créer mon business » : seize genres (table de garba, glacier, kiosque à café, salon de coiffure, boulangerie, boutique, maquis, supérette, salle de sport, hôtel, puis l'informatique : voir plus bas).
+2. Le bâtiment (neuf architectures, dix couleurs de murs), le terrain (commune, première parcelle libre ou une au choix, que l'on peut visiter), puis le nom et le logo.
 3. « Que faire maintenant ? » donne toujours la prochaine étape : mettre des marchandises, servir, embaucher, remplir un objectif, lancer les travaux.
+
+## L'informatique
+Demandée par le créateur le 2 janvier 2027 : six genres, cinq niveaux chacun. Mises proposées : cybercafé 1 million, réparation de téléphones 1,8, boutique informatique 3,5, agence web 4,5, studio de jeux vidéo 6, centre de données 10 millions.
+Une neuvième architecture, « Techno », leur est proposée d'abord (le patron peut en changer, et les autres business peuvent la prendre) : panneaux sombres, liserés lumineux, écrans, antennes, panneaux solaires, baies de serveurs. Modelée dans Blender (`Outils/blender/kit_numerique.py`).
 
 ## Les niveaux
 - Cinq niveaux pour un commerce, dix pour un hôtel : auberge (rez-de-chaussée) jusqu'à la tour palace (50 étages).
