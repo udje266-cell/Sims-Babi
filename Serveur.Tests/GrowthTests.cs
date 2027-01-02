@@ -126,7 +126,15 @@ namespace SimsBabi.Server.Tests
             Do(aya, ActionKind.SetHelpers, "", 1);
             Assert.That((one.HelperCount, one.Till), Is.EqualTo((2, 0)), LastNotice(aya));
             Assert.That(FirmFacade(aya, one.Id).Helpers, Is.EqualTo(2));
-            FirmRefuses(aya, ActionKind.SetHelpers, "", 1, "2 PNJ au plus");
+            // Aucun quota : des PNJ dans toutes les places, sauf celle du patron.
+            one.HelperCount = one.Stage.Seats - 2;
+            Fill(aya, cost, 100000);
+            Do(aya, ActionKind.SetHelpers, "", 1);
+            Assert.That((one.HelperCount, one.Crew), Is.EqualTo((one.Stage.Seats - 1, one.Stage.Seats)), LastNotice(aya));
+            Fill(aya, cost, 100000);
+            FirmRefuses(aya, ActionKind.SetHelpers, "", 1, "L'équipe est complète");
+            one.HelperCount = 2;
+            Fill(aya, 0, 100000);
             Feed(aya);
             Wait(GameDay);
             Wait(1.1);
@@ -332,12 +340,11 @@ namespace SimsBabi.Server.Tests
                     CompanyStage before = kind.At(level - 1), now = kind.At(level);
                     string what = $"{kind.Id} {level}";
                     Assert.That(now.DayLimit, Is.GreaterThan(before.DayLimit), what);
-                    Assert.That(now.MaxTeam, Is.GreaterThan(before.MaxTeam), what);
-                    Assert.That(now.MaxHelpers, Is.GreaterThan(before.MaxHelpers), what);
+                    Assert.That(now.Seats, Is.GreaterThan(before.Seats), what);
                     Assert.That(now.Works, Is.GreaterThan(0), what);
                     Assert.That(before.Goals, Has.Length.EqualTo(4), what);
                     // L'équipe demandée tient dans le niveau d'avant.
-                    Assert.That(before.Goals.Single(goal => goal.Kind == GoalKind.Team).Target, Is.LessThanOrEqualTo(1 + before.MaxHelpers), what);
+                    Assert.That(before.Goals.Single(goal => goal.Kind == GoalKind.Team).Target, Is.LessThanOrEqualTo(before.Seats), what);
                     // Travaux remboursés entre vingt et cent journées de recette pleine.
                     double days = now.Works / ((now.DayLimit - before.DayLimit) * 0.6);
                     Assert.That(days, Is.InRange(20, 110), what);

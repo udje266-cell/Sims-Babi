@@ -148,8 +148,8 @@ namespace SimsBabi.Game
                 SheetLink("Caisse", Ui.Money(Firm.Till), () => Go(ShowTill));
                 SheetLink("Marchandises", Firm.Stock == 0 ? "Plus rien à vendre" : $"{Ui.Money(Firm.Stock)} à vendre", () => Go(ShowStock));
             }
-            SheetLink("Joueurs de l'équipe", $"{Firm.Team.Count} sur {Firm.Stage.MaxTeam}", () => Go(ShowTeam));
-            SheetLink("PNJ", $"{Firm.HelperCount} sur {Firm.Stage.MaxHelpers}, ils vendent sans toi", () => Go(ShowHelpers));
+            SheetLink("Équipe", $"{Firm.Crew} sur {Firm.Stage.Seats}, joueurs ou PNJ", () => Go(ShowTeam));
+            SheetLink("PNJ", Firm.HelperCount == 0 ? "Ils vendent sans toi" : $"{Firm.HelperCount}, ils vendent sans toi", () => Go(ShowHelpers));
             if (isHead) SheetLink("Journal", "Ce qui entre et ce qui sort", () => Go(ShowJournal));
             if (me != null && me.Pay > 0)
             {
@@ -362,10 +362,10 @@ namespace SimsBabi.Game
                 Back();
                 return;
             }
-            bool canHire = MyRole >= CompanyRole.Manager && Firm.Team.Count < Firm.Stage.MaxTeam;
+            bool canHire = MyRole >= CompanyRole.Manager && !Firm.IsFull;
             bool canSell = MyRole == CompanyRole.Boss && Firm.IsSociety && (Myself?.Shares ?? 0) > BossShares;
             Head("Équipe", 0f, 110f);
-            Ui.Label(page, new Rect(Inside - 124f, 0f, 110f, TitleHeight - 6f), $"{Firm.Team.Count} sur {Firm.Stage.MaxTeam}", Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
+            Ui.Label(page, new Rect(Inside - 124f, 0f, 110f, TitleHeight - 6f), $"{Firm.Crew} sur {Firm.Stage.Seats}", Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
             bool canHelp = MyRole >= CompanyRole.Manager;
             float foot = (canHelp ? Ui.Touch + 10f : 0f) + (canHire ? Ui.Touch + 10f : 0f) + (canSell ? Ui.Touch + 10f : 0f);
             RectTransform list = Ui.Scroll(page, new Rect(0f, TitleHeight + 4f, Inside, PageHeight - 4f - foot), new Vector2(Inside, Firm.Team.Count * Row));
@@ -389,7 +389,7 @@ namespace SimsBabi.Game
             }
             if (canHelp)
             {
-                Ui.Button(page, new Rect(Pad, y, Column, Ui.Touch), $"Les PNJ, {Firm.HelperCount} sur {Firm.Stage.MaxHelpers}", Ui.Card, () => Go(ShowHelpers), Ui.Body);
+                Ui.Button(page, new Rect(Pad, y, Column, Ui.Touch), Firm.HelperCount == 0 ? "Embaucher des PNJ" : $"Les PNJ : {Firm.HelperCount}", Ui.Card, () => Go(ShowHelpers), Ui.Body);
                 y -= Ui.Touch + 10f;
             }
             if (canHire) Ui.Button(page, new Rect(Pad, y, Column, Ui.Touch), "Embaucher un joueur", IsCompanyBusy ? Ui.Disabled : Ui.Accent, IsCompanyBusy ? (Action)null : () => Go(ShowHire), Ui.Body);
