@@ -17,6 +17,7 @@ namespace SimsBabi.Game
         Shapes shapes;
         Furniture stove;
         Habit shown;
+        float since;
         Vector3 top;
 
         public static CookTools Add(Transform body, Transform owner, Shapes shapes)
@@ -76,21 +77,54 @@ namespace SimsBabi.Game
             stove = at ?? stove;
             if (habit == shown) return;
             shown = habit;
+            since = Time.time;
             foreach (Transform tool in tools.Values) tool.gameObject.SetActive(false);
         }
 
+        /// <summary>Son assiette, quand il en a une (voir Meals) : le plat, ce qu'il en reste, combien il en porte, où en est le geste, et s'il lave à un évier.</summary>
+        public string Dish;
+        public float Left = 1f, Done;
+        public int Count = 1;
+        public bool IsDirty, IsAtSink, HasOwnPlate;
+
         /// <summary>L'ustensile, posé ou tenu ; chargé la première fois qu'il sert.</summary>
-        void Put(string name, Vector3 place, Quaternion turn)
+        void Put(string name, Vector3 place, Quaternion turn, float scale = 1f, int copy = 0)
         {
-            if (!tools.TryGetValue(name, out Transform tool))
+            string key = copy == 0 ? name : name + copy;
+            if (!tools.TryGetValue(key, out Transform tool))
             {
-                if (!ModelStore.IsReady(name)) return;
-                tools.Add(name, tool = shapes.AddModel(transform, name, Vector3.zero, 0f).transform);
+                if (!ModelStore.IsReady(name))
+                {
+                    if (wanted.Add(name)) ModelStore.Want(name, () => { });
+                    return;
+                }
+                tools.Add(key, tool = shapes.AddModel(transform, name, Vector3.zero, 0f).transform);
             }
             if (!tool.gameObject.activeSelf) tool.gameObject.SetActive(true);
             tool.position = place;
             tool.rotation = turn;
+            if (scale != 1f || scaled.Contains(key))
+            {
+                scaled.Add(key);
+                tool.localScale = Vector3.one * Mathf.Max(0.001f, scale);
+            }
         }
+
+        readonly HashSet<string> scaled = new HashSet<string>(), wanted = new HashSet<string>();
+
+        /// <summary>L'assiette et ce qu'il y a dedans ; une pile quand il en porte plusieurs.</summary>
+        void PutPlate(Vector3 place, Quaternion turn, float food, float scale = 1f)
+        {
+            int count = Mathf.Clamp(Count, 1, Meals.MaxPlates);
+            for (int i = 0; i < count; i++) Put("assiette", place + turn * Vector3.up * (PlateStep * i), turn, scale, i);
+            string shownFood = IsDirty ? "repas_restes" : Dish;
+            if (string.IsNullOrEmpty(shownFood)) return;
+            if (food > 0.01f) Put(shownFood, place + turn * Vector3.up * (PlateStep * (count - 1)), turn, food * scale);
+            else Hide(shownFood);
+        }
+
+        /// <summary>Entre deux assiettes empilées.</summary>
+        public const float PlateStep = 0.011f;
 
         void Hide(string name)
         {
@@ -146,8 +180,28 @@ namespace SimsBabi.Game
                     Put("cuisine_cuillere", rightHand, facing * Quaternion.Euler(12f * Mathf.Sin(at * 5.5f), 0f, 14f * Mathf.Cos(at * 5.5f)));
                     break;
                 case Habit.Dine:
-                    Put("objet_assiette", body.position + ahead * TableAhead + Vector3.up * TableTop, facing);
+                    // Son propre plat est déjà sur la table (voir PlateView).
+                    if (!HasOwnPlate) Put("objet_assiette", body.position + ahead * TableAhead + Vector3.up * TableTop, facing);
+                    else Hide("objet_assiette");
                     Put("cuisine_cuillere", rightHand, facing * Quaternion.Euler(-78f + 40f * HomeTools.Bite(at), 0f, 0f));
+                    break;
+                case Habit.Serve:
+                    float served = Mathf.Clamp01((Time.time - since) / 3.6f);
+                    PutPlate(leftHand + facing * new Vector3(0.07f, 0.05f, 0.07f), facing * Quaternion.Euler(-4f, 0f, 0f), Mathf.Sqrt(served));
+                    Put("cuisine_cuillere", rightHand, facing * Quaternion.Euler(-64f + 30f * HomeTools.Scoop(at), -30f * HomeTools.Scoop(at), 0f));
+                    break;
+                case Habit.Carry:
+                    PutPlate((leftHand + rightHand) * 0.5f + ahead * 0.05f + Vector3.up * 0.06f, facing, IsDirty ? 1f : Left);
+                    break;
+                case Habit.Scrub:
+                    // Propre, l'assiette file au placard.
+                    float away = Mathf.Clamp01((Done - 0.93f) / 0.07f);
+                    if (away < 1f) PutPlate(leftHand + facing * new Vector3(0.09f, 0.04f + 0.25f * away, 0.05f), facing * Quaternion.Euler(-34f, 12f, -8f), 1f - Mathf.Clamp01(Done / 0.7f), 1f - away);
+                    Put("eponge", rightHand + ahead * 0.03f, facing * Quaternion.Euler(-34f, 20f * Mathf.Sin(at * 7.5f), 0f));
+                    if (IsAtSink) Hide("bassine_vaisselle");
+                    else Put("bassine_vaisselle", body.position + ahead * 0.52f, facing);
+                    if (HomeTools.Rinse(at) < 0.02f && HomeTools.Rinse(at - 0.5f) > 0.02f) Put("objet_filet_eau", leftHand + facing * new Vector3(0.09f, -0.08f, 0.06f), facing, 0.6f);
+                    else Hide("objet_filet_eau");
                     break;
                 case Habit.Sip:
                     Put("objet_tasse", rightHand + Vector3.up * 0.03f, facing * Quaternion.Euler(-38f * HomeTools.Sip(at), 0f, 0f));

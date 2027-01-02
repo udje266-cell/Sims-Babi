@@ -340,7 +340,9 @@ namespace SimsBabi.Core.Online
             Open("fauteuil_cine", 0.8f, 0.7f, 1.1f);
             Solid("comptoir_popcorn", 2.7f, 0.9f, 2f);
             Solid("affiche_cine", 0.9f, 0.5f, 2.1f);
-            Solid("tribune", 8f, 2.6f, 2.6f);
+            Solid("tribune_pleine", 8f, 2.6f, 2.6f);
+            Solid("home_studio", 1.6f, 0.8f, 1.4f);
+            Solid("ring_light", 0.6f, 0.6f, 1.8f);
             Solid("gamer_set", 1.9f, 1.1f, 1.4f);
             Solid("camion_pompier", 2.4f, 7f, 2.9f);
             Solid("ambulance", 2.4f, 5.4f, 2.3f);
@@ -423,7 +425,7 @@ namespace SimsBabi.Core.Online
             Open("marche_quartier", 20f, 12f, 6.6f);
             Solid("eglise_quartier", 12f, 18f, 17f);
             foreach (string mosque in new[] { "mosquee_quartier", "mosquee_coupoles", "mosquee_minarets" }) Solid(mosque, 13f, 12f, 15.6f);
-            Solid("tribune_pleine", 19.6f, 5.8f, 7f);
+            Solid("tribune", 19.6f, 5.8f, 7f);
             Open("passerelle", 28f, 2.4f, 6.6f);
             Open("terrain_nu", 13.4f, 11.4f, 0.4f);
             Open("terrain_herbe", 17.4f, 15.4f, 0.4f);

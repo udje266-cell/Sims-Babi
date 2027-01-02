@@ -3,7 +3,7 @@ using SimsBabi.Core;
 namespace SimsBabi.Game
 {
     /// <summary>Un petit jeu de scène ajouté par-dessus l'animation, tant que dure ce que l'on fait (voir BodyGesture).</summary>
-    public enum Habit { None, Sleep, Doze, Relief, Strain, Wash, Soak, Cook, Type, Read, Pedal, Lift, Drum, Strum, Sway, Listen, Handle, Chop, Whisk, Flip, Pour, Shake, Pound, Season, Dive, Dine, Sip, Feed, Admire, Water, Groom, Wipe, Iron, Write, Breeze, Tidy, Meditate, Shadow, Screw, Lick, Browse, Spin }
+    public enum Habit { None, Sleep, Doze, Relief, Strain, Wash, Soak, Cook, Type, Read, Pedal, Lift, Drum, Strum, Sway, Listen, Handle, Chop, Whisk, Flip, Pour, Shake, Pound, Season, Dive, Dine, Sip, Feed, Admire, Water, Groom, Wipe, Iron, Write, Breeze, Tidy, Meditate, Shadow, Screw, Lick, Browse, Spin, Serve, Carry, Scrub }
 
     /// <summary>Comment un personnage se sert d'un meuble : son animation, son jeu de scène et le bruit que l'on entend.</summary>
     public sealed class HomeAct
@@ -69,6 +69,7 @@ namespace SimsBabi.Game
                 case "Réchauffe un plat": return new HomeAct { Clip = "Interact" };
                 case "Se lave les mains": return new HomeAct { Habit = Habit.Handle, Sound = "vie_douche", Volume = 0.25f };
                 case "Mange à table": return new HomeAct { Habit = Habit.Dine, HasTools = true, Now = "vie_mange", Every = 5f };
+                case "Mange son plat": return new HomeAct { Habit = Habit.Dine, HasTools = true, Now = "vie_mange", Every = 4f };
                 case "Est à table": return new HomeAct { Habit = Habit.Listen, Gesture = Core.Online.Gesture.Laugh, Every = 13f };
                 case "Boit un café":
                 case "Boit un verre": return new HomeAct { Habit = Habit.Sip, HasTools = true };
@@ -99,7 +100,7 @@ namespace SimsBabi.Game
                 case "Remplit la machine":
                 case "Imprime": return new HomeAct { Habit = Habit.Tidy };
                 case "Prépare un jus": return new HomeAct { Habit = Habit.Chop, HasTools = true };
-                case "Fait la vaisselle": return new HomeAct { Habit = Habit.Handle, Sound = "vie_douche", Volume = 0.25f };
+                case "Fait la vaisselle": return new HomeAct { Habit = Habit.Scrub, HasTools = true, Sound = "vie_douche", Volume = 0.25f };
                 case "Repasse": return new HomeAct { Habit = Habit.Iron, HasTools = true };
                 case "Se sèche": return new HomeAct { Habit = Habit.Wash };
                 case "Se rafraîchit": return new HomeAct { Habit = Habit.Breeze };

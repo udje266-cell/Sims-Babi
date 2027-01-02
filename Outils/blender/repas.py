@@ -13,10 +13,9 @@ import meubles
 from meubles import smooth, turn
 from meubles_luxe import COLORS
 
-COLORS.update(aubergine=(.11, .02, .13), faience=(.88, .87, .82), filet=(.05, .22, .42), oeuf=(.93, .66, .12), dore=(.72, .33, .05), mie=(.90, .74, .48), croute=(.50, .22, .06), semoule=(.90, .80, .50),
-              rizblanc=(.90, .87, .76), arachide=(.44, .19, .05), graine=(.62, .12, .02), tomatec=(.72, .08, .04), oignon=(.86, .80, .74), persil=(.10, .34, .05), braise=(.20, .11, .06),
-              viande=(.27, .10, .05), foutou=(.88, .70, .28), poivron=(.10, .38, .07), bassinebleue=(.06, .30, .66), mousseblanche=(.90, .95, .98), eauclaire=(.30, .60, .74), epongejaune=(.93, .72, .10),
-              epongeverte=(.07, .36, .13))
+COLORS.update(aubergine='#5d2b65', faience='#f1efe9', filet='#2f6ea3', oeuf='#f2c443', dore='#d38d2c', mie='#f3deb7', croute='#a8692f', semoule='#f3e6ba',
+              rizblanc='#f3efe1', arachide='#8c5828', graine='#b9451a', tomatec='#c9351f', oignon='#eee6de', persil='#42802c', braise='#5c3f2b', viande='#6e4128',
+              foutou='#ecc968', poivron='#4a9434', bassinebleue='#2f80c9', mousseblanche='#f3f9fd', eauclaire='#94cade', epongejaune='#f2c744', epongeverte='#4ca065')
 TOP = .014
 ALL = {}
 
