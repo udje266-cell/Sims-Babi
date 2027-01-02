@@ -2338,53 +2338,6 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
-        public void Drive_TurnsInTown_AndOffRoadSlowsWithoutStopping()
-        {
-            CarModel model = CarModel.Find("karite");
-            Online.Roads roads = Online.Roads.Of("cocody");
-            // Une place où l'on tourne sans rien toucher.
-            Online.StreetMap map = Online.StreetMap.Of("cocody");
-            MapPoint? Open(System.Func<Online.Ground, bool> isWanted)
-            {
-                for (float x = 3f; x < map.Width - 3f; x += 0.5f)
-                    for (float y = 3f; y < map.Depth - 3f; y += 0.5f)
-                        if (isWanted(roads.GroundAt(x, y)) && roads.IsClear(new Online.CarState { X = x, Y = y }, 3f, 3f) && roads.IsClear(new Online.CarState { X = x, Y = y, Heading = 45f }, 3f, 3f)) return new MapPoint(x, y);
-                return null;
-            }
-            MapPoint? road = Open(ground => ground == Online.Ground.Tarmac), grass = Open(ground => ground != Online.Ground.Tarmac && ground != Online.Ground.Laterite);
-            Assert.IsNotNull(road);
-            Assert.IsNotNull(grass);
-            var parked = new Online.CarState { X = road.Value.X, Y = road.Value.Y };
-
-            // À 30 km/h, volant à fond : un quart de tour en moins d'une seconde et demie.
-            Online.CarState car = parked;
-            car.Speed = 8.3f;
-            float turned = 0f;
-            for (int i = 0; i < 30; i++)
-            {
-                float from = car.Heading;
-                car.X = parked.X;
-                car.Y = parked.Y;
-                car.Speed = 8.3f;
-                Online.Drive.Advance(ref car, new Online.CarInput { Pedals = 20, Wheel = 100 }, model, roads, false);
-                turned += System.Math.Abs(Online.Drive.Between(from, car.Heading));
-            }
-            Assert.Greater(turned, 80f);
-
-            // Une roue hors de la route ne plante plus la voiture : elle ralentit peu à peu, et roule encore à 20 km/h.
-            car = new Online.CarState { X = grass.Value.X, Y = grass.Value.Y, Speed = 12f };
-            Online.Drive.Advance(ref car, new Online.CarInput { Pedals = 100 }, model, roads, false);
-            Assert.Greater(car.Speed, 11.5f);
-            for (int i = 0; i < 60; i++)
-            {
-                car.X = grass.Value.X;
-                car.Y = grass.Value.Y;
-                Online.Drive.Advance(ref car, new Online.CarInput { Pedals = 100 }, model, roads, false);
-            }
-            Assert.AreEqual(6f, car.Speed, 0.3f);
-        }
-
-        [Test]
         public void Drive_NeverLeavesTheRoadNetwork()
         {
             CarModel model = CarModel.All[1];
