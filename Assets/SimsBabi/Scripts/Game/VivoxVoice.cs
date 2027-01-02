@@ -100,7 +100,8 @@ namespace SimsBabi.Game
             if (VivoxService.Instance.IsLoggedIn) return;
             // Vivox ne reçoit que l'identifiant du joueur, jamais son prénom.
             await VivoxService.Instance.LoginAsync(new LoginOptions { PlayerId = client.PlayerId, DisplayName = client.PlayerId });
-            // Le paquet écrit certaines erreurs dans son journal au lieu de les lever.
+            // Le paquet écrit certaines erreurs dans son journal au lieu de les lever. Son état, lui, peut suivre de peu.
+            for (int i = 0; i < 30 && !VivoxService.Instance.IsLoggedIn; i++) await UnityEngine.Awaitable.WaitForSecondsAsync(0.1f);
             if (!VivoxService.Instance.IsLoggedIn) throw new InvalidOperationException("La connexion n'a pas abouti.");
         }
 
