@@ -211,7 +211,8 @@ namespace SimsBabi.Game
                 else
                 {
                     Ui.Icon(item.transform, new Rect(18f, (step - 8f - 38f) / 2f, 38f, 38f), icon);
-                    Ui.Fit(Ui.Label(item.transform, new Rect(68f, 0f, right - (badge != null ? 122f : 82f), step - 8f), label, Ui.Body));
+                    // Une seule ligne de haut : un mot trop long rétrécit au lieu de se couper.
+                    Ui.Fit(Ui.Label(item.transform, new Rect(68f, (step - 8f - 44f) / 2f, right - (badge != null ? 122f : 82f), 44f), label, Ui.Body));
                 }
                 if (badge != null)
                 {

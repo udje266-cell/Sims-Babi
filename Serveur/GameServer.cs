@@ -24,7 +24,7 @@ namespace SimsBabi.Server
         /// <summary>Un tour sur 1200 dans la minute ; on en compte deux fois moins pour rattraper un retard.</summary>
         const int SaveMilliseconds = 60000, SavesPerTurn = 600;
         const int ChatWindowMilliseconds = 10000, ChatPerWindow = 5;
-        const int MaxFriends = 200, HeardMessagesKept = 20;
+        const int MaxFriends = 200, HeardMessagesKept = 40;
 
         /// <summary>Un plat se mange avant d'en commander un autre ; évite aussi de payer deux fois en touchant vite.</summary>
         public const int MealMilliseconds = 6000;

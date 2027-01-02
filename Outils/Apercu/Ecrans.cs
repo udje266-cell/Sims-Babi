@@ -271,7 +271,7 @@ static class Ecrans
                 ("y", "Yao Bamba", "Mon salon de coiffure embauche à Yopougon, 15 000 F la journée, passez me voir.", 4), ("k", "Koffi Yao", "Je passe demain.", 1),
             };
             var lines = Get<List<TownLine>>(client, "townLines");
-            foreach ((string id, string name, string text, int ago) in said) lines.Add(new TownLine { Id = id, Name = name, Text = text, At = client.Now - ago * 60000L });
+            foreach ((string id, string name, string text, int ago) in said) lines.Add(new TownLine { Id = id, Name = name, Text = text, At = 1798916400000L - ago * 60000L });
             Set(client, "OnlineCount", 12);
             Set(client, "TownTalkVersion", 1);
             Set(client, "MayWrite", true);
