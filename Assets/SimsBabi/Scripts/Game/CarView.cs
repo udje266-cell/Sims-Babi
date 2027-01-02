@@ -267,7 +267,7 @@ namespace SimsBabi.Game
 
         /// <param name="isInside">On la voit depuis le siège : tout s'entend plus étouffé.</param>
         /// <param name="ear">Là où l'on écoute.</param>
-        public void Tick(long now, bool isDark, Roads roads, bool isInside, Vector3 ear)
+        public void Tick(double now, bool isDark, Roads roads, bool isInside, Vector3 ear)
         {
             State = Car.At(now);
             transform.localPosition = new Vector3(State.X, Footing.Step(transform.localPosition.y, State.X, State.Y), State.Y);
@@ -286,7 +286,7 @@ namespace SimsBabi.Game
             TurnWheels(turning, seconds, ease);
             MoveDoors(Time.deltaTime);
             Under = roads.GroundAt(State.X, State.Y);
-            TyreLoad = Drive.TyreLoad(State, Car.Model, roads);
+            TyreLoad = Drive.TyreLoad(State, Car.Model, roads, Car.IsMine);
             effort = Mathf.Lerp(effort, Mathf.Clamp01(pushing / 2.5f), ease);
             Gears.Tick(Car.Model, State.Speed, effort);
             bool isOn = HasDriver || Mathf.Abs(State.Speed) > 0.3f;

@@ -243,7 +243,8 @@ namespace SimsBabi.Game
             {
                 Pedals = (sbyte)(brake.IsHeld ? -100 : gas.IsHeld ? 100 : 0),
                 // Au milieu du volant, le geste est plus fin qu'aux bouts.
-                Wheel = isHelped && !wheel.IsHeld ? Drive.Help(state, car.Model, roads) : (sbyte)Mathf.RoundToInt(turn * (0.55f + 0.45f * Mathf.Abs(turn)) * 100f)
+                IsByHand = true,
+                Wheel = isHelped && !wheel.IsHeld ? Drive.Help(state, car.Model, roads, true) : (sbyte)Mathf.RoundToInt(turn * (0.55f + 0.45f * Mathf.Abs(turn)) * 100f)
             };
             if (!isAuto) KeepDistance(ref input, state);
             pump.Tick(garage, state);

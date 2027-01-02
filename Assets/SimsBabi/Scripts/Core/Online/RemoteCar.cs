@@ -33,7 +33,7 @@ namespace SimsBabi.Core.Online
         float asideX, asideY, asideHeading;
         long asideAt;
 
-        float Aside(long now) => (float)Math.Exp(-Math.Max(0L, now - asideAt) / MeltMilliseconds);
+        float Aside(double now) => (float)Math.Exp(-Math.Max(0.0, now - asideAt) / MeltMilliseconds);
 
         readonly List<Snapshot> snapshots = new List<Snapshot>();
         readonly List<Step> waiting = new List<Step>();
@@ -156,7 +156,7 @@ namespace SimsBabi.Core.Online
                 // Réseau coupé : la voiture s'arrête là où le serveur l'arrêtera aussi.
                 if (waiting.Count >= MaxWaitingSteps) return null;
                 before = mine;
-                bool isHeld = Drive.IsBlockedBy(mine, Model, people);
+                bool isHeld = Drive.IsBlockedBy(mine, Model, people, input.IsByHand);
                 shock = Math.Max(shock, Drive.Advance(ref mine, input, Model, roads, isHeld));
                 // Passé le bord du plan, on roule encore un peu sur la route d'en face, le temps que le serveur ouvre la rue suivante (voir Follow).
                 if (!WoroWoro.Hold(ref mine, before, Model, roads) && roads.ExitAt(mine.X, mine.Y) is RoadExit exit && StreetMap.Distance(exit.Place, mine.Place) > MaxBeyond) mine.Speed = 0f;
@@ -173,18 +173,24 @@ namespace SimsBabi.Core.Online
             }
             toldWheel = mine.Wheel;
             PacketWriter packet = new PacketWriter(ClientMessage.Drive).Add(unsent[0].Number).Add((byte)unsent.Count);
-            foreach (Step step in unsent) packet.Add((byte)step.Input.Pedals).Add((byte)step.Input.Wheel);
+            int hands = 0;
+            for (int i = 0; i < unsent.Count; i++)
+            {
+                packet.Add((byte)unsent[i].Input.Pedals).Add((byte)unsent[i].Input.Wheel);
+                if (unsent[i].Input.IsByHand && i < 32) hands |= 1 << i;
+            }
+            packet.Add(hands);
             waiting.AddRange(unsent);
             unsent.Clear();
             return packet;
         }
 
         /// <summary>Où dessiner la voiture en ce moment.</summary>
-        public CarState At(long now)
+        public CarState At(double now)
         {
             if (IsMine)
             {
-                CarState here = Mix(before, mine, 1f - Math.Max(0f, Math.Min(1f, (nextStepAt - now) / (float)Drive.StepMilliseconds)));
+                CarState here = Mix(before, mine, 1f - Math.Max(0f, Math.Min(1f, (float)((nextStepAt - now) / Drive.StepMilliseconds))));
                 float left = Aside(now);
                 here.X += asideX * left;
                 here.Y += asideY * left;
@@ -192,7 +198,7 @@ namespace SimsBabi.Core.Online
                 return here;
             }
             if (snapshots.Count == 0) return mine;
-            long time = now - DelayMilliseconds;
+            double time = now - DelayMilliseconds;
             Snapshot last = snapshots[snapshots.Count - 1];
             if (time >= last.Time) return last.State;
             for (int i = snapshots.Count - 2; i >= 0; i--)
@@ -201,7 +207,7 @@ namespace SimsBabi.Core.Online
                 if (time < from.Time) continue;
                 // Après un long arrêt, la voiture ne repart qu'au dernier moment.
                 long start = Math.Max(from.Time, to.Time - 600);
-                return time <= start ? from.State : Mix(from.State, to.State, (time - start) / (float)(to.Time - start));
+                return time <= start ? from.State : Mix(from.State, to.State, (float)((time - start) / (to.Time - start)));
             }
             return snapshots[0].State;
         }

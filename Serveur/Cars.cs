@@ -398,6 +398,8 @@ namespace SimsBabi.Server
             int first = packet.Int(), count = packet.Byte();
             var inputs = new CarInput[count];
             for (int i = 0; i < count; i++) inputs[i] = new CarInput { Pedals = (sbyte)packet.Byte(), Wheel = (sbyte)packet.Byte() };
+            int hands = packet.IsAtEnd ? 0 : packet.Int();
+            for (int i = 0; i < count && i < 32; i++) inputs[i].IsByHand = (hands >> i & 1) != 0;
             Car car = player.Car;
             // Des gestes partis avant une descente ou un changement de rue peuvent arriver après.
             if (car == null || car.Driver != player) return;
@@ -422,7 +424,7 @@ namespace SimsBabi.Server
                 if (!car.CanRun) input.Pedals = Math.Min(input.Pedals, (sbyte)0);
                 if (!car.CanRun && car.State.Speed <= 0f) input.Pedals = 0;
                 CarState before = car.State;
-                float shock = Drive.Advance(ref car.State, input, model, roads, Drive.IsBlockedBy(car.State, model, people));
+                float shock = Drive.Advance(ref car.State, input, model, roads, Drive.IsBlockedBy(car.State, model, people, input.IsByHand));
                 if (Crossing.IsRunningRed(car.District.Commune.Id, before, car.State, model, car.Time, ref car.IsCreeping)) RunRed(car, now);
                 if (!car.IsService) car.Garage.Roll(Math.Abs(car.State.Speed) * Drive.StepMilliseconds / 1000f, shock);
                 if (shock > StrongShockSpeed) NoteOffence(car, OffenceKind.Shocks, now);
