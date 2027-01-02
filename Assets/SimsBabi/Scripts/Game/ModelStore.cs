@@ -25,7 +25,7 @@ namespace SimsBabi.Game
 #if UNITY_WEBGL && !UNITY_EDITOR
         /// <summary>Les effets communs à tous les modèles.</summary>
         const string Shared = "communs";
-        const int Tries = 4;
+        const int LongestWait = 20, NotFound = 404;
 
         /// <summary>Paquet et version : la version change l'adresse, le navigateur peut donc garder le fichier pour toujours.</summary>
         static Dictionary<string, string> versions;
@@ -46,7 +46,7 @@ namespace SimsBabi.Game
             });
         });
 
-        /// <summary>Un modèle inconnu est « prêt » : l'affichage met alors un cube à sa place.</summary>
+        /// <summary>Un modèle inconnu est « prêt » : l'affichage ne met alors rien à sa place.</summary>
         public static bool IsReady(string model)
         {
             string family = FamilyOf(model);
@@ -88,17 +88,17 @@ namespace SimsBabi.Game
             });
         }
 
-        /// <summary>Réessaie quand le réseau coupe. Rend null si rien n'y fait.</summary>
+        /// <summary>Réessaie tant que le réseau coupe ou que le serveur redémarre : l'objet apparaît quand il arrive enfin. Rend null si le fichier n'existe pas.</summary>
         static void Fetch(Func<UnityWebRequest> open, int tried, Action<UnityWebRequest> done)
         {
             UnityWebRequest request = open();
             request.SendWebRequest().completed += async _ =>
             {
                 bool isFine = request.result == UnityWebRequest.Result.Success;
-                if (!isFine && tried + 1 < Tries)
+                if (!isFine && request.responseCode != NotFound)
                 {
                     request.Dispose();
-                    await Awaitable.WaitForSecondsAsync(1 << tried);
+                    await Awaitable.WaitForSecondsAsync(Mathf.Min(LongestWait, 1 << Mathf.Min(tried, 8)));
                     Fetch(open, tried + 1, done);
                     return;
                 }

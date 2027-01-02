@@ -84,6 +84,7 @@ namespace SimsBabi.Server
             BodyMeasures.Clamp(look);
             Closet.KeepToStart(look);
             string personaId = hello.Text();
+            byte edition = hello.IsAtEnd ? (byte)0 : hello.Byte();
             string newToken = "";
             Account account;
             if (token.Length > 0)
@@ -123,6 +124,7 @@ namespace SimsBabi.Server
             player.SentHome = player.SentPoses = player.SentPhone = player.SentBag = player.SentOrders = player.SentNeighbours = player.SentLove = player.SentWorks = -1;
             player.ActiveAt = Now;
             player.IsShownAway = false;
+            account.World.Orders.GoesInside = edition < 1;
 
             // Hors ligne jusqu'ici : la vie a continué sans lui.
             account.World.AdvanceTo(SharedTime.At(utcNow()), false);
@@ -691,6 +693,7 @@ namespace SimsBabi.Server
                     if (activity != null && world.HasHome) world.Do(activity);
                     break;
                 case ActionKind.AnswerLesson: world.Quiz.Answer(action.Value >> 2, action.Value & 3); break;
+                case ActionKind.QuitStudy: world.QuitStudy(); break;
                 case ActionKind.Enroll:
                     if (action.Value >= 0 && action.Value < StudyField.All.Count) world.Enroll(StudyField.All[action.Value]);
                     break;

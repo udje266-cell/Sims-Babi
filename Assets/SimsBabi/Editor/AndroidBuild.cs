@@ -29,6 +29,16 @@ namespace SimsBabi.EditorTools
             // Le jeu ne vit qu'en ligne.
             PlayerSettings.Android.forceInternetPermission = true;
             EditorUserBuildSettings.buildAppBundle = false;
+            // Sans cela, l'outil d'Android crée sa propre clé d'essai à chaque machine neuve : c'est ce qui avait changé la signature à chaque version.
+            string key = Environment.GetEnvironmentVariable("CLE_FICHIER");
+            if (!string.IsNullOrEmpty(key))
+            {
+                if (!File.Exists(key)) throw new BuildFailedException("La clé de signature manque : " + key);
+                PlayerSettings.Android.useCustomKeystore = true;
+                PlayerSettings.Android.keystoreName = key;
+                PlayerSettings.Android.keystorePass = PlayerSettings.Android.keyaliasPass = "android";
+                PlayerSettings.Android.keyaliasName = "androiddebugkey";
+            }
             Dress(android);
 
             string before = File.ReadAllText(AddressFile);

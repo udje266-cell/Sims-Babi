@@ -160,7 +160,7 @@ namespace SimsBabi.Server.Tests
             string other = OnlineStore.In(OnlineStore.Sections[0], 1 - aya.Player.Account.Look.Sex % 2).First().Value[0].Key;
             Refuse(Want(2, other), "pas ta coupe");
             Refuse(Want(3, "farmchair"), "La Vague", true);
-            foreach (string bad in new[] { "", "4", "4 100", "0 100 fsofa:1", "4 100 fsofa:0", "4 100 fsofa:9", $"4 100 {dress}:2", "4 100 fsofa:1 fsofa:1", "4 100 gcoupe:1", "4 100 :1" })
+            foreach (string bad in new[] { "", "4", "4 100", "0 100 fsofa:1", "4 100 fsofa:0", "4 100 fsofa:21", $"4 100 {dress}:2", "4 100 fsofa:1 fsofa:1", "4 100 gcoupe:1", "4 100 :1" })
             {
                 int money = world.Money;
                 Do(aya, ActionKind.OrderOnline, bad);
@@ -188,9 +188,85 @@ namespace SimsBabi.Server.Tests
             Assert.That(copy.Orders.HasPaid(3));
             Assert.That(copy.Orders.Waiting.Single().items, Is.EqualTo(new[] { "ftv", "gparfum" }));
             copy.AdvanceTo(copy.Clock.TotalMinutes + OnlineOrders.DeliveryMinutes + 1, false);
+            Assert.That(copy.Orders.Door.Single().items, Is.EqualTo(new[] { "ftv", "gparfum" }), "devant la porte, absent ou pas");
+            copy = World.Load(Abidjan.City, copy.Save(), 1);
+            Assert.That(copy.Orders.Door.Count, Is.EqualTo(1));
+            copy.AdvanceTo(copy.Clock.TotalMinutes + OnlineOrders.DoorMinutes + 1, false);
+            Assert.That(copy.Orders.Door, Is.Empty, "oublié un jour entier, le gardien le rentre");
             Assert.That(copy.Orders.Boxes, Is.EqualTo(new[] { "tv" }));
             World again = World.Load(Abidjan.City, copy.Save(), 1);
             Assert.That(again.Orders.Boxes, Is.EqualTo(new[] { "tv" }));
+        }
+
+        /// <summary>Un seul passage en caisse pour vingt fois le même article, posé devant la porte, ramassé, puis rangé.</summary>
+        [Test]
+        public void OnlineOrder_WaitsAtTheDoor_UntilItIsPickedUp_ThenPutAway()
+        {
+            (Phone aya, World world) = Shopper();
+            world.Orders.GoesInside = false;
+            world.Earn(900000);
+            int meals = world.Provisions;
+            var basket = new OnlineBasket { Ticket = 8 };
+            basket.Set(OnlineItem.Find("griz"), 40);
+            Assert.That(basket.CountOf("griz"), Is.EqualTo(OnlineBasket.MaxCount).And.GreaterThanOrEqualTo(20));
+            basket.Set(OnlineItem.Find("gparfum"), 1);
+            basket.Set(OnlineItem.Find("farmchair"), 1);
+            basket.Total = (int)basket.Cost;
+            Do(aya, ActionKind.TakeParcel);
+            Assert.That(Told(aya), Does.Contain("Aucun colis"));
+            Order(aya, basket);
+            UntilDelivered(world);
+            Assert.That((world.Orders.Door.Count, world.Orders.Boxes.Count, world.Orders.IsInHands), Is.EqualTo((1, 0, false)));
+            Assert.That(world.Provisions, Is.LessThanOrEqualTo(meals), "rien n'est rangé tant que le colis est dehors");
+            Assert.That(world.Bag.Shelf.Any(item => item.id == "parfum"), Is.False);
+            Wait(1.1);
+            SaveData seen = aya.All(ServerMessage.Orders).Last().Orders();
+            Assert.That((seen.orders.Count, seen.parcels.Single().items.Count, seen.holdsParcel), Is.EqualTo((0, OnlineBasket.MaxCount + 2, false)));
+
+            Do(aya, ActionKind.StoreParcel);
+            Wait(1);
+            Assert.That(world.Orders.Door.Count, Is.EqualTo(1), "pas avant de l'avoir ramassé");
+            foreach (NeedType need in Enum.GetValues(typeof(NeedType))) world.Player.Needs[need] = 90f;
+            Do(aya, ActionKind.CancelOrders);
+            Do(aya, ActionKind.TakeParcel);
+            Do(aya, ActionKind.TakeParcel);
+            for (int i = 0; i < 120 && !world.Orders.IsInHands; i++) Wait(1);
+            Assert.That(world.Orders.IsInHands, LastNotice(aya));
+            Assert.That(world.Player.Cell, Is.EqualTo(HomeTemplate.Entrance), "il l'a ramassé devant la porte");
+            World copy = World.Load(Abidjan.City, world.Save(), 1);
+            Assert.That(copy.Orders.IsInHands, "il le garde dans les bras");
+
+            Do(aya, ActionKind.StoreParcel);
+            for (int i = 0; i < 120 && world.Orders.Door.Count > 0; i++) Wait(1);
+            Assert.That((world.Orders.Door.Count, world.Orders.IsInHands), Is.EqualTo((0, false)), LastNotice(aya));
+            Assert.That(world.Provisions, Is.GreaterThanOrEqualTo(meals + 20 * 6 - 3));
+            Assert.That(world.Bag.Shelf.Any(item => item.id == "parfum"));
+            Assert.That(world.Orders.Boxes, Is.EqualTo(new[] { "armchair" }));
+            Assert.That(world.Player.Cell, Is.Not.EqualTo(HomeTemplate.Entrance), "il est rentré le ranger");
+        }
+
+        /// <summary>Un jeu d'avant la 0.5.2 ne sait pas ramasser : il ne dit rien à la fin de son salut, et tout se range comme avant.</summary>
+        [Test]
+        public void OnlineOrder_GoesInside_ForAnOlderGame()
+        {
+            (Phone aya, World world) = Shopper();
+            Assert.That(world.Orders.GoesInside);
+            server.Disconnect(aya.Player, aya);
+            var phone = new Phone();
+            Player back = server.Connect(phone, Read(new PacketWriter(ClientMessage.Hello).Add(Protocol.Version).Add(aya.Token).Add("Aya").Add(new PlayerLook()).Add("gourmand").Add(Protocol.Edition)));
+            Assert.That(back, Is.Not.Null);
+            Assert.That(back.Account.World.Orders.GoesInside, Is.False);
+        }
+
+        /// <summary>Le plus gros tas de colis tient dans un seul message.</summary>
+        [Test]
+        public void OnlineOrders_FitInOnePacket()
+        {
+            var data = new SaveData();
+            string longest = OnlineStore.Sections.SelectMany(section => OnlineStore.In(section, 0)).SelectMany(group => group.Value).Select(item => item.Key).OrderByDescending(key => key.Length).First();
+            for (int i = 0; i < 2 * OnlineOrders.MaxOrders; i++) data.parcels.Add(new OnlineOrder { items = Enumerable.Repeat(longest, OnlineOrders.MaxItems / (2 * OnlineOrders.MaxOrders)).ToList() });
+            data.boxes.AddRange(Enumerable.Repeat(longest, OnlineOrders.MaxBoxes));
+            Assert.That(new PacketWriter(ServerMessage.Orders).AddOrders(data).ToArray().Length, Is.LessThan(Protocol.MaxPacketBytes));
         }
 
         /// <summary>Un téléphone d'avant ne reçoit rien de nouveau.</summary>

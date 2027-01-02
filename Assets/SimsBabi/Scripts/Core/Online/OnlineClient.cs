@@ -549,7 +549,7 @@ namespace SimsBabi.Core.Online
             else if (isGreeted) wire.Send(packet.ToArray());
         }
 
-        byte[] Greeting => new PacketWriter(ClientMessage.Hello).Add(Protocol.Version).Add(Token).Add(PlayerName).Add(Look).Add(personaId).ToArray();
+        byte[] Greeting => new PacketWriter(ClientMessage.Hello).Add(Protocol.Version).Add(Token).Add(PlayerName).Add(Look).Add(personaId).Add(Protocol.Edition).ToArray();
 
         /// <summary>La même suite que RunAsync, une étape par image : ouvrir, saluer, écouter, réessayer.</summary>
         void PollWire()

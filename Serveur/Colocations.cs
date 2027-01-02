@@ -51,6 +51,13 @@ namespace SimsBabi.Server
                 case ActionKind.WashDishes:
                     if (isAtHome) world.Household.Wash();
                     return true;
+                case ActionKind.TakeParcel:
+                case ActionKind.StoreParcel:
+                    string problem = isAtHome ? world.Orders.WhyCannotHandle() : "Rentre d'abord chez toi";
+                    if (problem != null) player.Notify(problem + ".");
+                    else if (action.Kind == ActionKind.TakeParcel) world.Orders.Take();
+                    else world.Orders.Store();
+                    return true;
                 case ActionKind.InviteFlatmate: InviteFlatmate(player, action.Text); return true;
                 case ActionKind.AnswerFlatmate: AnswerFlatmate(player, action.Text, action.Value); return true;
                 case ActionKind.EndFlat:

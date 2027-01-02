@@ -3432,31 +3432,7 @@ def wood_panel(m):
         m.slab('lumiere', x, .3, .418, .014, 1.95, .02, chamfer=0)
 
 
-@item
-def aquarium(m):
-    """Grand aquarium sur meuble noir : algues, rochers, poissons."""
-    m.soft('noir', 0, .02, .05, 1.8, .59, .52, .014)
-    for x in (-.45, .45):
-        m.soft('noir', x, .04, -.215, .875, .53, .02, .008, bottom=False)
-        door_handle(m, 'laiton', (x - .1, .5, -.224), (x + .1, .5, -.224), (0, 0, -.004), .004, 5)
-    m.soft('laiton', 0, .6, .05, 1.82, .024, .54, .006, seg=1)
-    m.slab('lin', 0, .62, .05, 1.76, .05, .47, chamfer=.004)
-    m.slab('eau', 0, .665, .06, 1.75, .54, .45, chamfer=0)
-    m.soft('noir', 0, 1.2, .05, 1.82, .06, .54, .016)
-    front = -.172
-    rng = np.random.default_rng(6)
-    for x, h, color in ((-.72, .34, 'feuille'), (-.58, .24, 'plante'), (.6, .38, 'plante'), (.74, .26, 'feuille'), (.12, .2, 'feuille'), (-.05, .15, 'plante')):
-        for k in range(4):
-            bend, tall, a = (k - 1.5) * .035, h * rng.uniform(.7, 1.), x + (k - 1.5) * .026
-            m.plate(color, [(a - .009, .66), (a + .009, .66), (a + bend * .5 + .012 + .01, .66 + tall * .5), (a + bend * 1.2, .66 + tall), (a + bend * .5 - .012 + .008, .66 + tall * .5)], front - .0015 * k)
-    for x, color, q in ((-.36, 'rubis', .06), (-.25, 'gris', .085), (.36, 'gris', .055), (.45, 'orange', .05)):
-        m.ball(color, x, .675, front + .02, q, .8, detail=2, sz=.55)
-    for x, y, color, s, way in ((-.42, .96, 'orange', 1.1, 1), (-.12, 1.08, 'jaune', .9, -1), (.25, .87, 'orange', 1., -1), (.47, 1.05, 'blanc', 1.1, 1), (0, .84, 'rouge', .8, 1), (.72, 1.1, 'jaune', .8, -1)):
-        m.ball(color, x, y, front, .05 * s, .62, detail=2, sz=.22)
-        m.keep(color, [(x - way * .04 * s, y, front - .004), (x - way * .09 * s, y + .036 * s, front - .004), (x - way * .075 * s, y, front - .004), (x - way * .09 * s, y - .036 * s, front - .004)], [(0, 1, 2), (0, 2, 3)] if way < 0 else [(0, 2, 1), (0, 3, 2)])
-        m.keep('noir', [(x + way * .028 * s + .006 * math.cos(a), y + .009 + .006 * math.sin(a), front - .0115) for a in np.linspace(0, 2 * math.pi, 7)[:-1]], [tuple(range(6))[::-1]])
-    for k in range(7):
-        m.ball('blanc', -.27 + .012 * (k % 2), .78 + k * .055, front - .002, .007 + .001 * k, detail=1, sz=.4)
+# L'aquarium : Outils/metiers/aquarium.py, depuis qu'il a une vraie eau et de vrais poissons.
 
 
 @item
