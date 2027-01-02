@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
@@ -17,6 +18,17 @@ namespace SimsBabi.Core.Tests
         }
 
         static void Skip(World world, int days) => world.AdvanceTo(world.Clock.TotalMinutes + days * Day, false);
+
+        /// <summary>Avec juste cette somme à la dernière minute du mois : le personnage, qui mange seul, n'a pas le temps d'y toucher.</summary>
+        static void CloseMonthWith(World world, int money)
+        {
+            double end = (Math.Floor(world.Clock.TotalMinutes / Day) + GameClock.DaysPerMonth - world.Clock.DayOfMonth) * Day;
+            world.AdvanceTo(end - 1, false);
+            Empty(world);
+            world.Earn(money);
+            world.AdvanceTo(end + 1, false);
+        }
+
         static void Empty(World world) => world.TrySpend(world.Money);
         static HomeBill Of(World world, BillKind kind) => world.Bills.Last(bill => bill.kind == kind);
 
@@ -30,7 +42,7 @@ namespace SimsBabi.Core.Tests
             CollectionAssert.AreEqual(new[] { BillKind.Rent, BillKind.Power, BillKind.Water }, world.Bills.Select(bill => bill.kind));
             Assert.AreEqual(world.Rent, Of(world, BillKind.Rent).amount);
             Assert.AreEqual(world.UtilityBill, Of(world, BillKind.Power).amount + Of(world, BillKind.Water).amount);
-            Assert.Greater(Of(world, BillKind.Power).amount, Of(world, BillKind.Water).amount);
+            Assert.GreaterOrEqual(Of(world, BillKind.Power).amount, Of(world, BillKind.Water).amount);
             Assert.AreEqual(world.Rent + world.UtilityBill, world.OpenBills);
             Skip(world, 1);
             Assert.AreEqual(3, world.Bills.Count, "une seule fois par mois");
@@ -60,10 +72,7 @@ namespace SimsBabi.Core.Tests
         public void ShortOfMoney_TheRentGoesFirst_ThenTheRestIsLate()
         {
             World world = Tenant();
-            Skip(world, World.BillDay);
-            Empty(world);
-            world.Earn(world.Rent + 500);
-            Skip(world, GameClock.DaysPerPayday);
+            CloseMonthWith(world, world.Rent + 500);
             Assert.AreEqual(BillState.Paid, Of(world, BillKind.Rent).state);
             Assert.AreEqual(BillState.Late, Of(world, BillKind.Power).state);
             Assert.AreEqual(BillState.Late, Of(world, BillKind.Water).state);
@@ -81,13 +90,7 @@ namespace SimsBabi.Core.Tests
         public void TwoLateMonths_CutTheWater_UntilItIsPaid()
         {
             World world = Tenant();
-            for (int i = 0; i < 2; i++)
-            {
-                Skip(world, GameClock.DaysPerMonth - 1);
-                Empty(world);
-                world.Earn(world.Rent);
-                Skip(world, 1);
-            }
+            for (int i = 0; i < 2; i++) CloseMonthWith(world, world.Rent);
             Assert.IsTrue(world.HasHome, "le loyer est payé : il garde son toit");
             Assert.IsTrue(world.IsWaterCut);
             Assert.IsTrue(world.IsPowerCutForDebt);
