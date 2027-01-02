@@ -117,10 +117,10 @@ namespace SimsBabi.Game
             {
                 Rect from = Emojis.PlaceOf(rank);
                 int first = mesh.currentVertCount;
-                mesh.AddVert(new Vector3(place.xMin, place.yMin), tint, new Vector2(from.xMin, from.yMin));
-                mesh.AddVert(new Vector3(place.xMin, place.yMax), tint, new Vector2(from.xMin, from.yMax));
-                mesh.AddVert(new Vector3(place.xMax, place.yMax), tint, new Vector2(from.xMax, from.yMax));
-                mesh.AddVert(new Vector3(place.xMax, place.yMin), tint, new Vector2(from.xMax, from.yMin));
+                mesh.AddVert(new Vector3(place.xMin, place.yMin, 0f), tint, new Vector2(from.xMin, from.yMin));
+                mesh.AddVert(new Vector3(place.xMin, place.yMax, 0f), tint, new Vector2(from.xMin, from.yMax));
+                mesh.AddVert(new Vector3(place.xMax, place.yMax, 0f), tint, new Vector2(from.xMax, from.yMax));
+                mesh.AddVert(new Vector3(place.xMax, place.yMin, 0f), tint, new Vector2(from.xMax, from.yMin));
                 mesh.AddTriangle(first, first + 1, first + 2);
                 mesh.AddTriangle(first + 2, first + 3, first);
             }
