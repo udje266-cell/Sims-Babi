@@ -13,7 +13,7 @@ namespace SimsBabi.Server
     public sealed partial class GameServer
     {
         const float MailboxMeters = 6f;
-        const int NewsDays = 72, SoonDays = 30, SoonShown = 8;
+        const int StarNewsDays = 72, StarSoonDays = 30, StarSoonShown = 8;
 
         sealed class PlayerStar
         {
@@ -66,7 +66,7 @@ namespace SimsBabi.Server
             switch (action.Kind)
             {
                 case ActionKind.StartWork:
-                    problem = StartWork(player, action);
+                    problem = StartArt(player, action);
                     break;
                 case ActionKind.DropWork:
                     problem = arts.Drop(action.Value);
@@ -90,7 +90,7 @@ namespace SimsBabi.Server
             return true;
         }
 
-        string StartWork(Player player, ClientAction action)
+        string StartArt(Player player, ClientAction action)
         {
             (Art art, int style, int size) = Protocol.DecodeWork(action.Value);
             string[] words = action.Text.Split('\n', 2);
@@ -133,8 +133,8 @@ namespace SimsBabi.Server
             List<StarRow> rows = known.Where(star => star.Row.Stars > 0).Select(star => star.Row).Concat(StarCast.Rows(now)).OrderByDescending(row => row.Fame).ToList();
             var view = new StarsView
             {
-                News = known.SelectMany(star => star.Works).Where(work => now - work.At <= NewsDays * GameClock.MinutesPerDay).Concat(StarCast.Since(now, NewsDays)).OrderByDescending(work => work.At).Take(StarsView.Shown).ToList(),
-                Soon = known.SelectMany(star => star.Soon).Where(work => work.At > now).Concat(StarCast.Soon(now, SoonDays)).OrderBy(work => work.At).Take(SoonShown).ToList(),
+                News = known.SelectMany(star => star.Works).Where(work => now - work.At <= StarNewsDays * GameClock.MinutesPerDay).Concat(StarCast.Since(now, StarNewsDays)).OrderByDescending(work => work.At).Take(StarsView.Shown).ToList(),
+                Soon = known.SelectMany(star => star.Soon).Where(work => work.At > now).Concat(StarCast.Soon(now, StarSoonDays)).OrderBy(work => work.At).Take(StarSoonShown).ToList(),
                 Ranking = rows.Take(StarsView.Ranked).ToList(), MyRank = rows.FindIndex(row => row.Id == me.Id) + 1
             };
             var packet = new PacketWriter(ServerMessage.Stars);
