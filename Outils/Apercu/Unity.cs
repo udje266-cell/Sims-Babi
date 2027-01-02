@@ -567,6 +567,9 @@ namespace UnityEngine
         public void SetColors(List<Color> v) { }
         public void SetTriangles(List<int> v, int sub) { if (Parts.Count == 0) subMeshCount = 1; Parts[sub] = v; }
         public void RecalculateBounds() { }
+        /// <summary>L'aperçu, lui, relit les points pour dessiner : il les garde.</summary>
+        public bool isReadable => true;
+        public void UploadMeshData(bool isLast) { }
     }
     public struct BoneWeight { public int boneIndex0, boneIndex1, boneIndex2, boneIndex3; public float weight0, weight1, weight2, weight3; }
 

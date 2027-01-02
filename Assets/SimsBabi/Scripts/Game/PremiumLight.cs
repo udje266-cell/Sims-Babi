@@ -111,9 +111,12 @@ namespace SimsBabi.Game
                 return;
             }
             // Un navigateur ne connaissait que sa propre mémoire : la page restait au réglage le plus simple. Sans réponse (iPhone), on commence un cran plus bas que l'application.
+            // Une page a bien moins de mémoire que l'application sur le même téléphone : le plus beau réglage l'arrêtait.
             int memory = Desk.Megabytes;
-            if (memory == 0) step = Mathf.Max(step, 1);
-            else if (memory < MinMemoryMegabytes) step = Levels.Length;
+            if (Desk.IsSpare || memory > 0 && memory < MinMemoryMegabytes) step = Levels.Length;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            else if (!Desk.IsOn) step = Mathf.Max(step, 1);
+#endif
             EnterLevel();
         }
 

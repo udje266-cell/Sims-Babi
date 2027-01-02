@@ -242,6 +242,8 @@ namespace SimsBabi.Game
         /// <summary>Prépare la commune où mène la route la plus proche, et range celle dont on s'éloigne.</summary>
         void SyncBeside()
         {
+            // Deux communes à la fois, c'est trop pour ce navigateur : on passe de l'une à l'autre par un court chargement.
+            if (Desk.IsSpare) return;
             // On prépare de loin, on ne change d'avis que pour une sortie nettement plus proche.
             const float better = 12f, aheadSeconds = 2f;
             var here = new MapPoint(cameraRig.Target.x, cameraRig.Target.z);
