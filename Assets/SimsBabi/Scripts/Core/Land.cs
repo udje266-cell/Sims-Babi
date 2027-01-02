@@ -183,7 +183,7 @@ namespace SimsBabi.Core
             Lot lot = SiteLot;
             bool isBigger = HasHome && type > Housing;
             ForgetSite();
-            LeaveHome();
+            LeaveHome(true);
             IsOwner = true;
             HomePrice = Estate.Price(commune, type, false);
             HomeLot = lot;

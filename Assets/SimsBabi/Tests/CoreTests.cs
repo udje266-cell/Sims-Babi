@@ -1675,6 +1675,20 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
+        public void BuyingWithLaVague_NeverFillsThePocketsWithCash()
+        {
+            World world = Rich(900000000);
+            int cash = world.Money;
+            Assert.IsTrue(world.BuyHome(Abidjan.City.Find("yopougon"), HousingType.TwoRooms, true));
+            Assert.AreEqual(cash, world.Money, "la caution revient sur La Vague");
+            long wave = world.Wave.Total;
+            int resale = world.HomeResale, price = Estate.Price(Abidjan.City.Find("cocody"), HousingType.Triplex, false);
+            Assert.IsTrue(world.BuyHome(Abidjan.City.Find("cocody"), HousingType.Triplex, false));
+            Assert.AreEqual(cash, world.Money, "l'ancienne maison aussi");
+            Assert.GreaterOrEqual(world.Wave.Total, wave + resale - price);
+        }
+
+        [Test]
         public void EmptyHome_IsCheaper_AndHasNoBed()
         {
             Commune yop = Abidjan.City.Find("yopougon");

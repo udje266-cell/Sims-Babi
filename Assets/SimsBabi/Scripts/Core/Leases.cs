@@ -62,7 +62,7 @@ namespace SimsBabi.Core
         public void LiveIn(string propertyId, Commune commune, HousingType type)
         {
             bool isBigger = HasHome && type > Housing;
-            LeaveHome();
+            LeaveHome(true);
             IsOwner = true;
             HomeProperty = propertyId;
             Enter(commune, type, 0, 0, Fitting.Empty);

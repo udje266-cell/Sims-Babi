@@ -82,8 +82,6 @@ namespace SimsBabi.Server
         /// <summary>Chauffeur UriGo en ligne, la course qu'on lui propose, et l'heure du prochain client du jeu.</summary>
         public bool IsWorking;
 
-        /// <summary>Jour de jeu où il a arrêté lui-même son service ou quitté son poste avant l'heure, ou -1.</summary>
-        public int StoppedWorkDay = -1;
         public Trip Offered;
         public long NextGuest;
 

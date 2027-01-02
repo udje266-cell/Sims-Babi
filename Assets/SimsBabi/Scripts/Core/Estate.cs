@@ -318,12 +318,14 @@ namespace SimsBabi.Core
             HomeVersion++;
         }
 
-        /// <summary>Le vrai logement est repris pendant un séjour : le joueur garde sa résidence jusqu'au bout.</summary>
-        void LoseMainHome()
+        /// <summary>Le vrai logement est repris pendant un séjour : le joueur garde sa résidence jusqu'au bout. Renvoie le prix de ses meubles.</summary>
+        int LoseMainHome()
         {
+            int back = 0;
             foreach (SaveData.Item item in main.furniture)
-                if (!item.included) Earn(FurnitureCatalog.Get(item.id).ResaleValue);
+                if (!item.included) back += FurnitureCatalog.Get(item.id).ResaleValue;
             main = new SaveData.Place();
+            return back;
         }
     }
 }

@@ -8,7 +8,7 @@ namespace SimsBabi.Server
 {
     /// <summary>
     /// Travailler en personne : entrer sur son lieu de travail, prendre son poste et suivre deux petites missions par jour (WorkMission).
-    /// Le salaire n'en dépend pas : il tombe toujours seul. Chaque tâche ajoute une petite prime, huit fois par jour de jeu au plus (voir World.OnTaskDone).
+    /// Le salaire n'en dépend pas : il tombe toujours seul. Quitter son poste finit la journée et la paie aussitôt. Chaque tâche ajoute une petite prime, huit fois par jour de jeu au plus (voir World.OnTaskDone).
     /// </summary>
     public sealed partial class GameServer
     {
@@ -65,8 +65,11 @@ namespace SimsBabi.Server
         {
             if (!wantsIt)
             {
-                if (player.HasPost) player.StoppedWorkDay = player.Account.World.Clock.Day;
-                LeavePost(player, "Tu quittes ton poste. Si tu rentres chez toi maintenant, ta journée est payée pour les heures faites.");
+                if (!player.HasPost) return;
+                // Sa journée finit là, et sa paie tombe aussitôt : la journée entière, plus la prime de ses missions.
+                LeavePost(player, "Tu quittes ton poste.");
+                player.Account.World.StopWorkEarly(true);
+                Save(player.Account);
                 return;
             }
             if (player.HasPost || !IsAt(player, PlaceUse.Post)) return;
@@ -82,9 +85,10 @@ namespace SimsBabi.Server
 
         void StartPost(Player player)
         {
+            World world = player.Account.World;
             if (player.IsWorking) SetWorking(player, false);
             player.HasPost = true;
-            player.StoppedWorkDay = -1;
+            world.IsAtPost = true;
             player.Task = NextTask(player);
             ShowToAll(player);
             SendShift(player);
@@ -94,7 +98,7 @@ namespace SimsBabi.Server
         void LeavePost(Player player, string reason)
         {
             if (!player.HasPost) return;
-            player.HasPost = player.IsAsked = false;
+            player.HasPost = player.IsAsked = player.Account.World.IsAtPost = false;
             player.Task = null;
             player.TaskEnds = 0;
             if (player.Instance != null) ShowToAll(player);
