@@ -19,13 +19,8 @@ namespace SimsBabi.Game
         [DllImport("__Internal")] static extern void BabiWireClose();
         [DllImport("__Internal")] static extern void BabiLeave(string address);
 
-        /// <summary>La page du jeu s'en va vers une autre adresse, une fois ce texte bien rangé dans le navigateur.</summary>
-        public static void Leave(string address, string key, string kept)
-        {
-            UnityEngine.PlayerPrefs.SetString(key, kept);
-            UnityEngine.PlayerPrefs.Save();
-            BabiLeave(address);
-        }
+        [DllImport("__Internal")] static extern void BabiKeep(string key, string text);
+        [DllImport("__Internal")] static extern string BabiKept(string key);
 
         WebWire(string address) => BabiWireOpen(address);
 
@@ -59,6 +54,10 @@ namespace SimsBabi.Game
         {
             OnlineClient.NewWire = address => new WebWire(address);
             AccountLink.Post = Post;
+            // Les réglages du jeu s'écrivent en arrière-plan et pouvaient se perdre quand la page s'en va ; cette mémoire-là s'écrit tout de suite.
+            AccountScreen.Keep = (key, text) => BabiKeep(key, text);
+            AccountScreen.Kept = key => BabiKept(key) ?? "";
+            AccountScreen.Leave = address => BabiLeave(address);
         }
 
         static Task<(bool, string)> Post(Uri address, string body)

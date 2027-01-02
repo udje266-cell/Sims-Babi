@@ -34,6 +34,15 @@
   <button id="jouer" hidden>Jouer</button>
 </div>
 <div class="voile" id="debout"><h1>Tourne ton téléphone</h1><p>Le jeu se joue à l'horizontale.</p></div>
+<script>
+  // Retour de Google : on range le code avant que le jeu ne démarre, et on l'enlève de l'adresse. Une page rechargée en route le retrouve.
+  const back = /^#compte=([0-9]{6})$/.exec(location.hash);
+  if (back) {
+    window.babiKept = { compte_code: back[1] };
+    try { localStorage.setItem('compte_code', back[1]); } catch (error) { }
+    history.replaceState(null, '', location.pathname);
+  }
+</script>
 <script src="Build/{{{ LOADER_FILENAME }}}"></script>
 <script>
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('service.js').catch(() => { });
@@ -62,8 +71,6 @@
 
   createUnityInstance(by('unity-canvas'), config, part => { by('plein').style.width = 100 * part + '%'; })
     .then(() => {
-      // Le code de retour de Google a été lu : on ne le garde pas dans l'adresse.
-      if (location.hash) setTimeout(() => history.replaceState(null, '', location.pathname), 4000);
       if (!isPhone) { by('attente').remove(); return; }
       by('barre').hidden = true;
       by('texte').hidden = true;

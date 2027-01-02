@@ -269,6 +269,38 @@ static class Ecrans
             account = new AccountScreen(layer, "ws://localhost:1", "secret", false, _ => { }, _ => { });
             Call(account, "Run", (Func<System.Threading.Tasks.Task>)(() => (System.Threading.Tasks.Task)Call(account, "Finish", "123456")));
             Shot("compte_5_autre");
+            UnityEngine.Object.Destroy(layer.gameObject);
+
+            // Dans un navigateur, la page se recharge : la demande et le code attendent hors du jeu.
+            var kept = new Dictionary<string, string>();
+            (Action<string, string> keep, Func<string, string> read) = (AccountScreen.Keep, AccountScreen.Kept);
+            AccountScreen.Keep = (key, text) => kept[key] = text;
+            AccountScreen.Kept = key => kept.GetValueOrDefault(key, "");
+            string gone = "", sent = "", found = "";
+            AccountScreen.Leave = address => gone = address;
+            void Expect(bool isTrue, string what) { if (!isTrue) throw new InvalidOperationException("Compte web : " + what); }
+            AccountLink.Post = (address, body) =>
+            {
+                sent = body;
+                return System.Threading.Tasks.Task.FromResult((true, address.AbsolutePath == AccountLink.StartPath ? "demande\nhttps://essai/aller" : "secret retrouvé"));
+            };
+            layer = Ui.Fill(screens, "Essai");
+            account = new AccountScreen(layer, "ws://localhost:1", "", false, _ => { });
+            Expect(gone == "https://essai/aller" && sent == "\n" + AccountLink.FromPage, "la page part chez Google");
+            Expect(kept["compte_demande"].StartsWith("demande retrouver "), "la demande attend");
+            kept["compte_code"] = "123456";
+            AccountLink.Post = (_, _) => System.Threading.Tasks.Task.FromResult((false, AccountLink.NoNetworkWords));
+            Expect(AccountScreen.Resume(layer, "ws://localhost:1", "", token => found = token, () => { }) && found == "" && kept["compte_code"] == "123456", "sans réseau, rien n'est perdu");
+            AccountLink.Post = (_, body) => System.Threading.Tasks.Task.FromResult((body == "demande\n123456", "secret retrouvé"));
+            Expect(AccountScreen.Resume(layer, "ws://localhost:1", "", token => found = token, () => { }) && found == "secret retrouvé", "le personnage revient seul");
+            Expect(kept["compte_demande"] == "" && kept["compte_code"] == "", "rien ne traîne");
+            Expect(!AccountScreen.Resume(layer, "ws://localhost:1", "", _ => { }, () => { }), "rien en cours");
+            UnityEngine.Object.Destroy(layer.gameObject);
+            layer = Ui.Fill(screens, "Essai");
+            kept["compte_code"] = "123456";
+            Expect(AccountScreen.Resume(layer, "ws://localhost:1", "", _ => { }, () => { }), "un code seul se dit");
+            Shot("compte_6_pas_finie");
+            (AccountScreen.Keep, AccountScreen.Kept, AccountScreen.Leave) = (keep, read, null);
             AccountLink.Post = null;
             UnityEngine.Object.Destroy(layer.gameObject);
         });
