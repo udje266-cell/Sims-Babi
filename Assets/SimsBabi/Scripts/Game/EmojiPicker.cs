@@ -68,7 +68,7 @@ namespace SimsBabi.Game
             root.SetAsLastSibling();
             root.gameObject.AddComponent<Daylight>();
             open = root.gameObject;
-            Ui.MakeClickable(Ui.Box(root, new Rect(-200f, -200f, Ui.Width + 800f, Ui.Height + 400f), Color.clear), Close);
+            Ui.MakeClickable(Ui.Box(root, new Rect(-200f, -200f, Ui.Width + 800f, Ui.Height + 400f), new Color(0.04f, 0.08f, 0.14f, 0.35f)), Close);
             RectTransform panel = Ui.Anchored(root, new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(Width, 2f * Pad + Step + 8f + Visible), Ui.Window, "Émojis");
             Draw(panel, input);
         }
