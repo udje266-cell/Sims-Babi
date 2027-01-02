@@ -264,6 +264,10 @@ namespace SimsBabi.Core.Online
         /// <summary>Son niveau, à partir de 1 ; puis clients servis à la main et recette depuis qu'elle y est ; puis ses PNJ.</summary>
         public int Level = 1, ServedHere, SoldHere, HelperCount;
 
+        /// <summary>Toute l'équipe, patron et PNJ compris.</summary>
+        public int Crew => Team.Count + HelperCount;
+        public bool IsFull => Crew >= Stage.Seats;
+
         /// <summary>La parcelle choisie dans sa commune (rang dans Plots.Of), ou -1 : la première libre.</summary>
         public int Plot = -1;
 
@@ -286,7 +290,7 @@ namespace SimsBabi.Core.Online
             {
                 case GoalKind.Clients: return ServedHere;
                 case GoalKind.Sales: return SoldHere;
-                case GoalKind.Team: return Team.Count + HelperCount;
+                case GoalKind.Team: return Crew;
                 default: return 0;
             }
         }

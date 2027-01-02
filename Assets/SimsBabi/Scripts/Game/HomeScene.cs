@@ -44,6 +44,7 @@ namespace SimsBabi.Game
         Camera view;
         HouseView house;
         Parcels parcels;
+        PlateView plates;
         Neighbourhood neighbourhood;
 
         public World World => world;
@@ -94,6 +95,8 @@ namespace SimsBabi.Game
             if (house != null) Remove(house.gameObject);
             if (neighbourhood != null) Remove(neighbourhood.gameObject);
             if (parcels != null) Destroy(parcels.gameObject);
+            if (plates != null) Destroy(plates.gameObject);
+            plates = null;
             house = null;
             parcels = null;
             neighbourhood = null;
@@ -104,6 +107,8 @@ namespace SimsBabi.Game
             house.Initialize(world, shapes);
             parcels = CreateChild<Parcels>("Colis");
             parcels.Initialize(world, shapes, house);
+            plates = CreateChild<PlateView>("Assiettes");
+            plates.Initialize(world, shapes, house);
         }
 
         static void Remove(GameObject group)
@@ -193,6 +198,7 @@ namespace SimsBabi.Game
                 if (!sim.IsBaby) sim.Tick(client.Now, house);
             TickChildren();
             parcels.Tick();
+            plates.Tick(client.Now);
         }
 
         /// <summary>L'uniforme des grands, puis la place de chaque bébé : dans son lit, dans un couffin ou dans les bras.</summary>
@@ -206,6 +212,9 @@ namespace SimsBabi.Game
                 // Le colis ramassé devant la porte ; chez un ami, on ne sait pas ce qu'il porte.
                 bool hasParcel = world == client.World && sim.Sim == world.Player && world.Orders.IsInHands;
                 sim.Hold(sim.Carry(hasParcel) || near != null);
+                bool isCook = sim.Sim == world.Player;
+                sim.Meals = isCook ? world.Meals : null;
+                if (isCook) sim.IsAtSink = world.FurnitureAt(sim.Sim.Cell + sim.Sim.Facing) != null;
                 if (near != null) carer = sim;
                 if (sim.Sim.IsChild && !sim.IsBaby) sim.SetUniform(world.Family.WearsUniform(sim.Sim.Child));
             }

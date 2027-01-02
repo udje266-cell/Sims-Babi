@@ -644,6 +644,104 @@ static class Ecrans
             Shot("art_9_bientot");
             stars.Close();
         });
+        // ---------------------------------------------------------------- Musique, cinéma, humour : les écrans de la scène
+
+        Try("scene", () =>
+        {
+            phone.Close();
+            double clock = world.Clock.TotalMinutes;
+            SaveData life = world.Save();
+            life.arts = new ArtsState { lastId = 6, fame = 31f, image = 22f, best = 31f, trade = "Musique" };
+            life.arts.works.Add(new Work { id = 1, art = Art.Song, style = 0, size = 0, title = "Babi ne dort pas", about = "Deux heures du matin, et la ville chante encore.", stage = WorkStage.Out, quality = 0.66f, isReread = true, outlet = "lagune", outAt = clock - 8000, sold = 46300, paidFor = 46300, earned = 61000, isKnown = true, reception = Reception.Good, target = 60000, groove = Groove.Of(0), beat = "Maquis 23 h" });
+            life.arts.works.Add(new Work { id = 2, art = Art.Beat, style = 3, size = 0, title = "Maquis 23 h", stage = WorkStage.Ready, quality = 0.58f, isReread = true, groove = Groove.Of(3) });
+            life.arts.works.Add(new Work { id = 3, art = Art.Film, style = 1, size = 0, title = "Le dernier gbaka", about = "Un apprenti trouve un sac sous la banquette.", stage = WorkStage.Ready, quality = 0.52f });
+            life.arts.works.Add(new Work { id = 4, art = Art.Skit, style = 1, size = 0, title = "Ma tante et le wifi", stage = WorkStage.Ready, quality = 0.5f, isReread = true, plays = 1 });
+            world.ShowArts(life);
+            var screens = Get<RectTransform>(manager, "screens");
+            var shown = new List<GameObject>();
+            foreach (Transform child in screens) if (child.gameObject.activeSelf) { shown.Add(child.gameObject); child.gameObject.SetActive(false); }
+            RectTransform layer = Ui.Fill(screens, "Essai");
+            var art = new ArtScreen(layer, client);
+            object fresh = Enum.ToObject(typeof(ArtScreen).GetNestedType("Page", Any), 1);
+            Call(art, "Show", Art.Song);
+            Shot("scene_1_chansons");
+            Call(art, "Go", fresh);
+            Shot("scene_2_nouvelle_chanson");
+            Call(art, "Show", Art.Beat);
+            Set(art, "groove", Groove.Of(0));
+            Call(art, "Go", fresh);
+            Shot("scene_3_instru");
+            Call(art, "Show", Art.Film);
+            Shot("scene_4_film");
+            UnityEngine.Object.Destroy(layer.gameObject);
+
+            layer = Ui.Fill(screens, "Essai");
+            var show = new ShowHud(layer, client);
+            ShowKind maquis = ShowKind.Find("maquis");
+            var run = new ShowRun(maquis, new System.Random(3));
+            run.Play(0);
+            Set(client, "Show", new ShowState { KindId = "maquis", Title = "Babi ne dort pas", Text = run.Text, Answers = new[] { run.AnswerAt(0), run.AnswerAt(1), run.AnswerAt(2) }, Step = 1, Count = ShowRun.Moments, Seconds = ShowRun.Seconds, Mood = 72, Last = 2 });
+            Set(client, "ShowVersion", client.ShowVersion + 1);
+            show.Tick();
+            Shot("scene_5_concert");
+            Set(client, "Show", new ShowState { KindId = "maquis", Title = "Babi ne dort pas", Result = "Un triomphe devant 74 personnes : 37 000 F pour toi.", Step = 5, Count = 5, Mood = 90, Last = 2 });
+            Set(client, "ShowVersion", client.ShowVersion + 1);
+            show.Tick();
+            Shot("scene_6_resultat");
+            Set(client, "Show", null);
+            UnityEngine.Object.Destroy(layer.gameObject);
+            foreach (GameObject one in shown) one.SetActive(true);
+
+            var view = client.Stars;
+            view.Live.Add(new LiveShow { StarId = "x", StarName = "Koffi", Show = "Concert au maquis", Title = "Zouglou du lundi" });
+            view.Live.Add(new LiveShow { StarId = "z", StarName = "Binta", Show = "Tourner mon film", Title = "La cour commune", CanJoin = true });
+            view.Beats.Add(new BeatOffer { MakerId = "y", MakerName = "DJ Lago", Id = 4, Title = "Pont numéro trois", Style = "Afro", Words = "très bon", Price = 25000, Groove = Groove.Of(3), Tempo = 3 });
+            view.Films.Add(new StarWork { StarId = "z", StarName = "Binta", Kind = "Film", Style = "Comédie", Title = "Mariage à Bingerville", At = clock - 900 });
+            Set(client, "StarsVersion", client.StarsVersion + 1);
+            phone.Toggle();
+            Call(phone, "OpenStars");
+            var stars = Get<StarScreen>(phone, "starApp");
+            Set(stars, "tab", 3);
+            stars.Tick();
+            Shot("scene_7_uristar");
+            stars.Close();
+            phone.Close();
+        });
+
+        // ---------------------------------------------------------------- La file d'attente et le repas
+
+        Try("repas", () =>
+        {
+            phone.Close();
+            Get<LessonScreen>(home, "lesson").Close();
+            Furniture Of(string kind) => world.Furniture.FirstOrDefault(one => one.Definition.Kind == kind) ?? throw new Exception($"{kind} absent : {string.Join(", ", world.Furniture.Select(one => one.Definition.Id))}");
+            void Wait(Func<bool> isDone)
+            {
+                for (int i = 0; i < 800 && !isDone(); i++) world.Tick(0.25f);
+            }
+            world.Earn(200000);
+            for (int i = 0; i < 400 && !world.Furniture.Any(one => Meals.RankOf(one.Definition) >= 0); i++) world.TryBuy(FurnitureCatalog.Get("table"), new Cell(i % 20, i / 20), 0);
+            world.Player.CancelAll();
+            world.Player.Command(SimOrder.Use(Of("shower")));
+            Wait(() => world.Player.State == SimState.Using);
+            world.Player.Command(SimOrder.Use(Of("toilet")));
+            world.Player.Command(SimOrder.Use(world.Furniture.First(one => Meals.RankOf(one.Definition) >= 0), false, 2));
+            Shot("repas_1_file");
+            world.Player.Command(SimOrder.Use(world.Furniture.First(one => one.Definition.Need == NeedType.Energy)));
+            world.Player.Command(SimOrder.Do(Activity.Find("garba")));
+            Shot("repas_2_file_longue");
+            world.Player.CancelAll();
+            world.AddProvisions(4);
+            Wait(() => world.Player.State == SimState.Idle);
+            Console.WriteLine("cuisine : " + world.Pastimes.StartCooking(Recipe.Find("omelette")));
+            world.Pastimes.FinishCooking(90);
+            Wait(() => world.Player.State == SimState.Idle);
+            Shot("repas_3_plat_en_main");
+            Furniture table = world.Furniture.First(one => Meals.RankOf(one.Definition) >= 0);
+            home.Open(table, new Vector2(900f, 500f));
+            Shot("repas_4_menu_table");
+            Call(home, "CloseAll");
+        });
         // ---------------------------------------------------------------- La question de l'agent La Vague
 
         Try("agent", () =>

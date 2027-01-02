@@ -512,6 +512,7 @@ namespace SimsBabi.Server
         {
             World world = account.World;
             world.OnRentPaid = (propertyId, amount) => AddOrder(account, new PropertyOrder { Kind = OrderKind.Rent, PropertyId = propertyId, Amount = amount });
+            ListenArts(account);
             world.OnLeaseChanged = () => moved.Add(account.Id);
             world.OnHotelLeft = propertyId =>
             {

@@ -28,6 +28,9 @@ namespace SimsBabi.Core
         /// <summary>Il avance son livre ou sa toile (voir Arts) : ni besoin comblé, ni salaire.</summary>
         public Craft? Craft;
 
+        /// <summary>Il mange ce qu'il vient de cuisiner (voir Meals) : proposé seulement quand un plat attend.</summary>
+        public bool IsPlate;
+
         /// <summary>Ce que l'on y gagne ou perd en plus, une fois fini.</summary>
         public float Fun, Hygiene, Energy;
 
@@ -76,7 +79,11 @@ namespace SimsBabi.Core
                 new FurnitureUse { Label = "Jouer", Doing = "Joue en ligne", Icon = "loisirs", Need = NeedType.Fun, GainPerHour = 38f, Least = 15f },
                 new FurnitureUse { Label = "Regarder des vidéos", Doing = "Regarde des vidéos", Icon = "tele", Need = NeedType.Fun, GainPerHour = 28f, Most = 40f, Least = 10f },
                 new FurnitureUse { Label = "Écrire mon livre", Doing = "Écrit son livre", Icon = "crayon", Craft = Core.Craft.Write, Fun = 8f },
-                new FurnitureUse { Label = "Relire mon livre", Doing = "Relit son livre", Icon = "lecture", Craft = Core.Craft.Reread }
+                new FurnitureUse { Label = "Relire mon livre", Doing = "Relit son livre", Icon = "lecture", Craft = Core.Craft.Reread },
+                new FurnitureUse { Label = "Écrire mon scénario", Doing = "Écrit son scénario", Icon = "tele", Craft = Core.Craft.Script, Fun = 8f },
+                new FurnitureUse { Label = "Monter mon film", Doing = "Monte son film", Icon = "tele", Craft = Core.Craft.Montage },
+                new FurnitureUse { Label = "Écrire mon sketch", Doing = "Écrit son sketch", Icon = "humeur", Craft = Core.Craft.Joke, Fun = 10f },
+                new FurnitureUse { Label = "Répéter mon sketch", Doing = "Répète son sketch", Icon = "humeur", Craft = Core.Craft.Rehearse, Fun = 6f }
             },
             ["fridge"] = new[]
             {
@@ -102,7 +109,8 @@ namespace SimsBabi.Core
             {
                 new FurnitureUse { Label = "Manger à table", Doing = "Mange à table", Icon = "repas", Need = NeedType.Hunger, GainPerHour = 70f, Most = 70f, Least = 15f, Fun = 6f, UsesProvision = true },
                 Enjoy("S'asseoir à table", "Est à table", "table", 18f, 12f, 10f),
-                Enjoy("Boire un café", "Boit un café", "table", 20f, 10f, 10f, 4f)
+                Enjoy("Boire un café", "Boit un café", "table", 20f, 10f, 10f, 4f),
+                new FurnitureUse { Label = "Manger mon plat", Doing = "Mange son plat", Icon = "repas", IsPlate = true, Need = NeedType.Hunger, GainPerHour = 200f }
             },
             ["kids_table"] = new[] { Enjoy("Dessiner", "Dessine", "crayon", 24f, 16f, 15f), Enjoy("S'asseoir", "Est à table", "table", 16f, 10f, 10f) },
             ["home_bar"] = new[] { Enjoy("Boire un jus frais", "Boit un verre", "eau", 24f, 14f, 10f), Enjoy("S'accouder au bar", "Est à table", "humeur", 18f, 12f, 10f) },
@@ -141,6 +149,20 @@ namespace SimsBabi.Core
                 new FurnitureUse { Label = "Peindre ma toile", Doing = "Peint", Icon = "crayon", Craft = Core.Craft.Paint, Fun = 10f },
                 new FurnitureUse { Label = "Retoucher ma toile", Doing = "Peint", Icon = "etoile", Craft = Core.Craft.Retouch, Fun = 4f },
                 Enjoy("Gribouiller", "Peint", "humeur", 24f, 14f, 12f)
+            },
+            ["home_studio"] = new[]
+            {
+                Enjoy("Chanter pour le plaisir", "Chante au micro", "micro", 34f, 20f, 12f),
+                new FurnitureUse { Label = "Enregistrer ma chanson", Doing = "Chante au micro", Icon = "micro", Craft = Core.Craft.Sing, Fun = 10f },
+                new FurnitureUse { Label = "Mixer ma chanson", Doing = "Mixe sa chanson", Icon = "reglages", Craft = Core.Craft.Mix },
+                new FurnitureUse { Label = "Composer mon instru", Doing = "Compose une instru", Icon = "radio", Craft = Core.Craft.Compose, Fun = 10f },
+                new FurnitureUse { Label = "Peaufiner mon instru", Doing = "Mixe sa chanson", Icon = "reglages", Craft = Core.Craft.Tune }
+            },
+            ["ring_light"] = new[]
+            {
+                Enjoy("Prendre des selfies", "Prend des selfies", "humeur", 30f, 16f, 8f),
+                new FurnitureUse { Label = "Filmer ma vidéo", Doing = "Se filme", Icon = "lecture", Craft = Core.Craft.Shoot, Fun = 8f },
+                new FurnitureUse { Label = "Monter ma vidéo", Doing = "Monte sa vidéo", Icon = "reglages", Craft = Core.Craft.Cut }
             },
 
             ["water_cooler"] = new[] { Enjoy("Boire un verre d'eau", "Boit un verre", "eau", 20f, 5f, 4f, 4f) },

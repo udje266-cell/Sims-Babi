@@ -482,6 +482,43 @@ namespace SimsBabi.Game
                         Turn(arm + "ForeArm", Vector3.up, (arm == "Left" ? 14f : -14f) * strength);
                     }
                     break;
+                case Habit.Serve:
+                    // L'assiette dans la main gauche ; la droite puise devant et verse dedans.
+                    float scoop = HomeTools.Scoop(at);
+                    Turn("Spine", Vector3.right, (14f - 8f * scoop) * strength);
+                    Turn("Spine", Vector3.up, (-6f + 10f * scoop) * strength);
+                    Turn("Head", Vector3.right, 20f * strength);
+                    Turn("LeftArm", Vector3.right, -20f * strength);
+                    Turn("LeftForeArm", Vector3.right, -60f * strength);
+                    Turn("LeftForeArm", Vector3.up, 34f * strength);
+                    Turn("RightArm", Vector3.right, (-50f + 20f * scoop) * strength);
+                    Turn("RightForeArm", Vector3.right, (-30f - 42f * scoop) * strength);
+                    Turn("RightForeArm", Vector3.up, (-10f - 46f * scoop) * strength);
+                    break;
+                case Habit.Carry:
+                    // L'assiette à deux mains devant la poitrine, les yeux dessus de temps en temps.
+                    Turn("Spine", Vector3.right, -2f * strength);
+                    Turn("Head", Vector3.right, (5f + 9f * Mathf.Clamp01(2f * Mathf.Sin(at * 1.2f) - 0.6f)) * strength);
+                    foreach (string arm in Sides)
+                    {
+                        Turn(arm + "Arm", Vector3.right, -16f * strength);
+                        Turn(arm + "ForeArm", Vector3.right, -62f * strength);
+                        Turn(arm + "ForeArm", Vector3.up, (arm == "Left" ? 30f : -30f) * strength);
+                    }
+                    break;
+                case Habit.Scrub:
+                    // La gauche tient l'assiette, l'éponge tourne dessus ; puis les deux mains plongent pour rincer.
+                    float rinse = HomeTools.Rinse(at), round = at * 7.5f, rubs = 1f - rinse;
+                    Turn("Spine", Vector3.right, (17f + 19f * rinse) * strength);
+                    Turn("Spine", Vector3.forward, 1.6f * Mathf.Sin(round) * rubs * strength);
+                    Turn("Head", Vector3.right, (18f - 6f * rinse) * strength);
+                    Turn("LeftArm", Vector3.right, (-24f - 14f * rinse) * strength);
+                    Turn("LeftForeArm", Vector3.right, (-46f + 42f * rinse + 5f * rinse * Mathf.Sin(at * 9f)) * strength);
+                    Turn("LeftForeArm", Vector3.up, (38f - 10f * rinse) * strength);
+                    Turn("RightArm", Vector3.right, (-26f + 4f * Mathf.Sin(round) * rubs - 12f * rinse) * strength);
+                    Turn("RightForeArm", Vector3.right, (-50f + 6f * Mathf.Sin(round) * rubs + 46f * rinse) * strength);
+                    Turn("RightForeArm", Vector3.up, (-62f + 7f * Mathf.Cos(round) * rubs + 14f * rinse) * strength);
+                    break;
                 case Habit.Meditate:
                     // Les mains jointes devant la poitrine, le souffle lent.
                     float calm = Mathf.Sin(at * 0.8f);

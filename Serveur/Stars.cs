@@ -19,6 +19,7 @@ namespace SimsBabi.Server
         {
             public StarRow Row;
             public List<StarWork> Works, Soon;
+            public List<BeatOffer> Beats;
         }
 
         readonly Dictionary<string, PlayerStar> playerStars = new Dictionary<string, PlayerStar>();
@@ -38,11 +39,14 @@ namespace SimsBabi.Server
                 playerStars.Remove(account.Id);
                 return;
             }
-            bool isPainter = shown.Count(work => work.art == Art.Painting) * 2 > shown.Count;
             var star = new PlayerStar
             {
-                Row = new StarRow { Id = account.Id, Name = account.Name, Trade = isPainter ? "Peinture" : "Écriture", Look = account.Look, Fame = arts.fame, Image = arts.image, IsPlayer = true },
-                Works = shown.OrderByDescending(work => work.outAt).Select(work => Show(account, work)).ToList(), Soon = new List<StarWork>()
+                Row = new StarRow { Id = account.Id, Name = account.Name, Trade = arts.trade is { Length: > 0 } trade ? trade : shown.Count(work => work.art == Art.Painting) * 2 > shown.Count ? "Peinture" : "Écriture", Look = account.Look, Fame = arts.fame, Image = arts.image, IsPlayer = true },
+                Works = shown.OrderByDescending(work => work.outAt).Select(work => Show(account, work)).ToList(), Soon = new List<StarWork>(),
+                Beats = shown.Where(work => work.art == Art.Beat && work.stage == WorkStage.Out && work.outlet == Outlet.PlayersMarket).Select(work => new BeatOffer
+                {
+                    MakerId = account.Id, MakerName = account.Name, Title = work.title, Style = work.Kind.StyleOf(work), Words = Arts.QualityOf(work), Id = work.id, Price = work.price, Groove = work.groove, Tempo = work.style
+                }).ToList()
             };
             if (arts.opensAt >= 0)
                 star.Soon.Add(new StarWork { StarId = account.Id, StarName = account.Name, Kind = "Vernissage", Title = Outlet.Find("galerie").Name, At = arts.opensAt });
@@ -52,7 +56,7 @@ namespace SimsBabi.Server
         static StarWork Show(Account account, Work work) => new StarWork
         {
             StarId = account.Id, StarName = account.Name, Kind = work.Kind.Name, Style = work.Kind.StyleOf(work), Title = work.title, About = work.about, At = work.outAt, Reception = work.Seen,
-            Count = work.art == Art.Painting ? work.stage == WorkStage.Done ? "Vendue" : $"En vente, {Francs.Of(work.price)}" : work.sold > 0 ? $"{work.sold} exemplaires" : ""
+            Count = !work.Kind.IsReleased ? work.Kind.IsStaged ? "" : work.stage == WorkStage.Done ? "Vendue" : $"En vente, {Francs.Of(work.price)}" : work.sold > 0 ? $"{Arts.Count(work.sold)} {work.Kind.Unit}" : ""
         };
 
         // ---------------------------------------------------------------- Demandes
@@ -84,6 +88,12 @@ namespace SimsBabi.Server
                     if (action.Kind == ActionKind.AskStars) SendStars(player);
                     else SendStarCard(player, action.Text);
                     break;
+                case ActionKind.StartShow: problem = StartShow(player, action.Text, action.Value); break;
+                case ActionKind.PlayShow: problem = PlayShow(player, action.Value); break;
+                case ActionKind.JoinShoot: problem = JoinShoot(player, action.Text); break;
+                case ActionKind.WatchStar: problem = WatchStar(player, action.Text); break;
+                case ActionKind.BuyBeat: problem = BuyBeat(player, action.Text, action.Value); break;
+                case ActionKind.SeeFilm: problem = SeeFilm(player, action.Text); break;
                 default: return false;
             }
             if (problem != null) player.Notify(problem);
@@ -93,8 +103,9 @@ namespace SimsBabi.Server
         string StartArt(Player player, ClientAction action)
         {
             (Art art, int style, int size) = Protocol.DecodeWork(action.Value);
-            string[] words = action.Text.Split('\n', 2);
-            string title = words[0].Trim(), about = words.Length > 1 ? words[1].Replace('\n', ' ').Replace('\r', ' ').Trim() : "";
+            string[] words = action.Text.Split('\n', 3);
+            int extra = words.Length > 1 && int.TryParse(words[1], out int told) ? told : 0;
+            string title = words[0].Trim(), about = words.Length > 2 ? words[2].Replace('\n', ' ').Replace('\r', ' ').Trim() : "";
             // Celui qui n'écrit pas librement choisit un titre de la liste.
             if (!MayWrite(player.Account))
             {
@@ -106,7 +117,7 @@ namespace SimsBabi.Server
             if (IsRude(title)) return "Ce titre n'est pas permis.";
             if (about.Length > Arts.MaxAbout) about = about[..Arts.MaxAbout];
             if (about.Any(char.IsControl) || IsRude(about)) return "Cette description n'est pas permise.";
-            return player.Account.World.Arts.Start(art, style, size, title, about);
+            return player.Account.World.Arts.Start(art, style, size, title, about, art == Art.Beat ? extra : 0, art == Art.Song ? extra : 0);
         }
 
         bool IsRude(string text) => filter.Clean(text) != text || filter.IsForbidden(text) || text.Split(' ', '\'', '’', '-', '&', '.', '!', ',', '?', ':').Any(filter.IsForbidden);
@@ -135,7 +146,8 @@ namespace SimsBabi.Server
             {
                 News = known.SelectMany(star => star.Works).Where(work => now - work.At <= StarNewsDays * GameClock.MinutesPerDay).Concat(StarCast.Since(now, StarNewsDays)).OrderByDescending(work => work.At).Take(StarsView.Shown).ToList(),
                 Soon = known.SelectMany(star => star.Soon).Where(work => work.At > now).Concat(StarCast.Soon(now, StarSoonDays)).OrderBy(work => work.At).Take(StarSoonShown).ToList(),
-                Ranking = rows.Take(StarsView.Ranked).ToList(), MyRank = rows.FindIndex(row => row.Id == me.Id) + 1
+                Ranking = rows.Take(StarsView.Ranked).ToList(), MyRank = rows.FindIndex(row => row.Id == me.Id) + 1,
+                Live = LiveFor(me), Beats = known.Where(star => star.Row.Id != me.Id).SelectMany(star => star.Beats).OrderBy(beat => beat.Price).Take(StarsView.Shown).ToList(), Films = FilmsFor(me, now)
             };
             var packet = new PacketWriter(ServerMessage.Stars);
             view.Write(packet);

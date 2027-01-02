@@ -20,6 +20,8 @@ Une neuvième architecture, « Techno », leur est proposée d'abord (le patron 
 - Les dix commerces déjà prêts (`Business`) ont aussi un objectif avant d'agrandir : avoir gagné un demi-mois ordinaire, puis deux mois (`Business.GrowthGoal`).
 
 ## Les PNJ
+Aucun quota (demandé le 2 janvier 2027) : une équipe a un nombre de places (`CompanyStage.Seats`), que le patron remplit de joueurs, de PNJ, ou de PNJ seulement.
+
 Un PNJ vend chaque jour de jeu, même quand le patron n'est pas là, tant qu'il y a des marchandises. Il garde 24 % de ses ventes. Son embauche coûte trois jours de ventes. Un vrai joueur en service rapporte bien plus. Un client réel peut acheter aux PNJ quand aucun joueur ne sert.
 
 ## Des bâtiments tous différents

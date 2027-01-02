@@ -249,7 +249,7 @@ namespace SimsBabi.Game
             SheetNote(draftKind.Story);
             SheetLine("Mise de départ", Ui.Money(draftKind.Stake), Ui.GoldEdge, Ui.Body);
             SheetLine("Gain par jour, au plus", Ui.Money(first.DayLimit - Company.StockCost(first.DayLimit)), Ui.Gain);
-            SheetLine("Équipe", $"{first.MaxTeam} joueurs, {first.MaxHelpers} PNJ");
+            SheetLine("Équipe", $"{first.Seats}, joueurs ou PNJ");
             SheetTitle("Il grandit avec toi");
             SheetNote("À chaque niveau : des objectifs à remplir, puis des travaux à payer.");
             for (int i = 1; i <= draftKind.Stages.Length; i++) AddStageRow(draftKind, i, DraftPaint, DraftLogo, DraftId, 0);
@@ -523,8 +523,7 @@ namespace SimsBabi.Game
                 SheetTitle($"Ensuite : {next.Name}");
                 AddStageRow(Firm.Kind, Firm.Level + 1, Firm.Paint, Firm.Logo, Firm.Id, 0);
                 SheetLine("Par jour", $"{Ui.Money(stage.DayLimit)} → {Ui.Money(next.DayLimit)}", Ui.Gain);
-                SheetLine("Joueurs", $"{stage.MaxTeam} → {next.MaxTeam}");
-                SheetLine("PNJ", $"{stage.MaxHelpers} → {next.MaxHelpers}");
+                SheetLine("Équipe", $"{stage.Seats} → {next.Seats}");
                 bool isBoss = MyRole == CompanyRole.Boss, isReady = Firm.GoalsLeft == 0, canPay = Firm.Till >= next.Works;
                 if (!isReady) SheetNote($"Encore {Firm.GoalsLeft} objectif{(Firm.GoalsLeft > 1 ? "s" : "")} avant les travaux.");
                 else if (!canPay) SheetNote($"Il manque {Ui.Money(next.Works - Firm.Till)} dans la caisse.", AmberText);
@@ -590,11 +589,11 @@ namespace SimsBabi.Game
             }
             CompanyStage stage = Firm.Stage;
             int sales = Helpers.SalesOfOne(Firm.Kind, stage), pay = Helpers.PayOf(sales), cost = Helpers.HireCost(Firm.Kind, stage);
-            bool isHead = MyRole >= CompanyRole.Manager, hasRoom = Firm.HelperCount < stage.MaxHelpers;
+            bool isHead = MyRole >= CompanyRole.Manager, hasRoom = !Firm.IsFull;
             Head("PNJ", 0f, 110f);
-            Ui.Label(page, new Rect(Inside - 124f, 0f, 110f, TitleHeight - 6f), $"{Firm.HelperCount} sur {stage.MaxHelpers}", Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
+            Ui.Label(page, new Rect(Inside - 124f, 0f, 110f, TitleHeight - 6f), $"Équipe {Firm.Crew} sur {stage.Seats}", Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
             StartSheet("pnj", TitleHeight, isHead ? Ui.Touch + 14f : 0f);
-            SheetNote("Ils vendent même quand tu n'es pas là, tant qu'il y a des marchandises. Un vrai joueur rapporte bien plus.");
+            SheetNote("Autant que tu veux, dans les places de ton équipe. Ils vendent même quand tu n'es pas là, tant qu'il y a des marchandises. Un vrai joueur rapporte bien plus.");
             SheetLine("Chacun vend, par jour", Ui.Money(sales));
             SheetLine("Sa paie, prise dessus", Ui.Money(pay));
             SheetLine("Reste en caisse", Ui.Money(sales - pay), Ui.Gain);
@@ -615,7 +614,7 @@ namespace SimsBabi.Game
             EndSheet();
             if (!isHead) return;
             bool canPay = Firm.Till >= cost;
-            string label = !hasRoom ? "Complet à ce niveau" : canPay ? $"Embaucher, {Ui.Money(cost)}" : $"Il faut {Ui.Money(cost)} en caisse";
+            string label = !hasRoom ? "Équipe complète à ce niveau" : canPay ? $"Embaucher, {Ui.Money(cost)}" : $"Il faut {Ui.Money(cost)} en caisse";
             bool isOn = hasRoom && canPay && !IsCompanyBusy;
             Ui.Button(page, new Rect(Pad, FootY, Column, Ui.Touch), label, isOn ? Ui.Accent : Ui.Disabled, isOn ? () => DoCompany(ActionKind.SetHelpers, "", 1) : (Action)null, Ui.Body);
         }

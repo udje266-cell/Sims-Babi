@@ -3,7 +3,7 @@ using SimsBabi.Core;
 namespace SimsBabi.Game
 {
     /// <summary>Un petit jeu de scène ajouté par-dessus l'animation, tant que dure ce que l'on fait (voir BodyGesture).</summary>
-    public enum Habit { None, Sleep, Doze, Relief, Strain, Wash, Soak, Cook, Type, Read, Pedal, Lift, Drum, Strum, Sway, Listen, Handle, Chop, Whisk, Flip, Pour, Shake, Pound, Season, Dive, Dine, Sip, Feed, Admire, Water, Groom, Wipe, Iron, Write, Breeze, Tidy, Meditate, Shadow, Screw, Lick, Browse, Spin }
+    public enum Habit { None, Sleep, Doze, Relief, Strain, Wash, Soak, Cook, Type, Read, Pedal, Lift, Drum, Strum, Sway, Listen, Handle, Chop, Whisk, Flip, Pour, Shake, Pound, Season, Dive, Dine, Sip, Feed, Admire, Water, Groom, Wipe, Iron, Write, Breeze, Tidy, Meditate, Shadow, Screw, Lick, Browse, Spin, Serve, Carry, Scrub }
 
     /// <summary>Comment un personnage se sert d'un meuble : son animation, son jeu de scène et le bruit que l'on entend.</summary>
     public sealed class HomeAct
@@ -57,6 +57,8 @@ namespace SimsBabi.Game
                 case "Danse le coupé-décalé": return new HomeAct { Clip = "Dance" };
                 case "Écoute de la musique": return new HomeAct { Clip = "Idle", Habit = Habit.Sway };
                 case "Travaille en ligne":
+                case "Écrit son scénario":
+                case "Écrit son sketch":
                 case "Écrit son livre": return new HomeAct { Habit = Habit.Type, Sound = "vie_clavier" };
                 case "Joue en ligne": return new HomeAct { Habit = Habit.Type, Sound = "vie_clavier", Gesture = Core.Online.Gesture.Anger, Every = 17f };
                 case "Regarde des vidéos": return new HomeAct { Gesture = Core.Online.Gesture.Laugh, Every = 9f };
@@ -67,6 +69,7 @@ namespace SimsBabi.Game
                 case "Réchauffe un plat": return new HomeAct { Clip = "Interact" };
                 case "Se lave les mains": return new HomeAct { Habit = Habit.Handle, Sound = "vie_douche", Volume = 0.25f };
                 case "Mange à table": return new HomeAct { Habit = Habit.Dine, HasTools = true, Now = "vie_mange", Every = 5f };
+                case "Mange son plat": return new HomeAct { Habit = Habit.Dine, HasTools = true, Now = "vie_mange", Every = 4f };
                 case "Est à table": return new HomeAct { Habit = Habit.Listen, Gesture = Core.Online.Gesture.Laugh, Every = 13f };
                 case "Boit un café":
                 case "Boit un verre": return new HomeAct { Habit = Habit.Sip, HasTools = true };
@@ -97,7 +100,7 @@ namespace SimsBabi.Game
                 case "Remplit la machine":
                 case "Imprime": return new HomeAct { Habit = Habit.Tidy };
                 case "Prépare un jus": return new HomeAct { Habit = Habit.Chop, HasTools = true };
-                case "Fait la vaisselle": return new HomeAct { Habit = Habit.Handle, Sound = "vie_douche", Volume = 0.25f };
+                case "Fait la vaisselle": return new HomeAct { Habit = Habit.Scrub, HasTools = true, Sound = "vie_douche", Volume = 0.25f };
                 case "Repasse": return new HomeAct { Habit = Habit.Iron, HasTools = true };
                 case "Se sèche": return new HomeAct { Habit = Habit.Wash };
                 case "Se rafraîchit": return new HomeAct { Habit = Habit.Breeze };
@@ -108,6 +111,14 @@ namespace SimsBabi.Game
                 case "Fait des ombres chinoises": return new HomeAct { Habit = Habit.Shadow };
                 case "Peint": return new HomeAct { Habit = Habit.Write, HasTools = true };
                 case "Relit son livre": return new HomeAct { Habit = Habit.Type, Sound = "vie_clavier", Volume = 0.2f };
+                case "Monte son film": return new HomeAct { Habit = Habit.Type, Sound = "vie_clavier", Volume = 0.3f };
+                case "Répète son sketch": return new HomeAct { Gesture = Core.Online.Gesture.Laugh, Every = 6f };
+                case "Chante au micro": return new HomeAct { Clip = "Talk", Habit = Habit.Sway, IsHumming = true };
+                case "Mixe sa chanson": return new HomeAct { Habit = Habit.Handle, Gesture = Core.Online.Gesture.Clap, Every = 13f };
+                case "Compose une instru": return new HomeAct { Habit = Habit.Drum, Gesture = Core.Online.Gesture.Dance, Every = 15f };
+                case "Prend des selfies": return new HomeAct { Habit = Habit.Groom, Gesture = Core.Online.Gesture.Wave, Every = 6f };
+                case "Se filme": return new HomeAct { Clip = "Talk", Gesture = Core.Online.Gesture.Wave, Every = 8f };
+                case "Monte sa vidéo": return new HomeAct { Habit = Habit.Browse };
                 case "Lit un livre": return new HomeAct { Habit = Habit.Read };
                 case "Pédale": return new HomeAct { Habit = Habit.Pedal };
                 case "Fait du sport": return new HomeAct { Habit = Habit.Lift };

@@ -16,6 +16,14 @@ namespace SimsBabi.Game
         public const float Height = 172f;
         const float Face = 170f, Urgent = 40f;
         const float LowRow = Height + 26f, HighRow = LowRow + 88f, FeelingWidth = 372f;
+
+        /// <summary>File d'attente : trois actions visibles, la prochaine en bas, juste au-dessus de celle en cours.</summary>
+        const int Lines = 3;
+        const float QueueRow = 64f, QueueTall = 58f, QueueWidth = 360f;
+        readonly RectTransform line;
+        readonly Action<int> onDrop;
+        string shownLine = "";
+        int rows;
         static readonly Color Bad = new Color(1f, 0.8f, 0.24f);
 
         static readonly NeedType[] Shown = { NeedType.Hunger, NeedType.Energy, NeedType.Hygiene, NeedType.Social, NeedType.Fun };
@@ -35,7 +43,7 @@ namespace SimsBabi.Game
         readonly RawImage photo;
 
         /// <summary>Première hauteur libre au-dessus de la carte : l'occupation, la vessie et l'émotion restent visibles.</summary>
-        public float FreeRow => feeling.gameObject.activeSelf ? feeling.anchoredPosition.y + 94f : HighRow + 8f;
+        public float FreeRow => feeling.gameObject.activeSelf ? feeling.anchoredPosition.y + 94f : HighRow + 8f + rows * QueueRow;
 
         public void ShowFace(Texture face)
         {
@@ -45,8 +53,10 @@ namespace SimsBabi.Game
 
         /// <param name="onFace">Touche du portrait : amis, joueurs bloqués et compte.</param>
         /// <param name="onCharacter">Touche des besoins ou de l'émotion : les traits et ce qu'il ressent.</param>
-        public LifeCard(Transform parent, string playerName, Texture face, bool isCompact, Action onFace, Action onCharacter, Action onCancel)
+        /// <param name="drop">Retire de la file l'action de ce numéro.</param>
+        public LifeCard(Transform parent, string playerName, Texture face, bool isCompact, Action onFace, Action onCharacter, Action onCancel, Action<int> drop = null)
         {
+            onDrop = drop;
             // Sur tablette, les menus prennent la place des noms : les icônes suffisent.
             float step = isCompact ? 68f : 108f, ring = isCompact ? 62f : 76f, width = Face + Shown.Length * step + 26f;
             RectTransform card = Ui.Anchored(parent, Vector2.zero, new Vector2(Ui.Margin, 16f), new Vector2(width, Height), Ui.Panel, "Joueur");
@@ -97,6 +107,7 @@ namespace SimsBabi.Game
             Ui.Icon(stop.transform, new Rect(26f, 26f, 40f, 40f), "fermer");
             Ui.MakeClickable(stop, onCancel);
             cancel = stop.gameObject;
+            line = Ui.Anchored(parent, Vector2.zero, new Vector2(Ui.Margin, HighRow), new Vector2(QueueWidth, 0f), Color.clear, "File");
 
             RectTransform bubble = Ui.Place(Ui.Rect(card, "Envie"), new Rect(Face - 26f, -66f, 62f, 62f));
             Ui.Box(bubble, new Rect(0f, 46f, 16f, 16f), Color.white, "_rond");
@@ -124,16 +135,40 @@ namespace SimsBabi.Game
             Show(doing.gameObject, isBusy);
             if (isBusy)
             {
-                activity.text = player.QueuedCount > 0 ? $"{player.ActivityLabel} (+{player.QueuedCount})" : player.ActivityLabel;
+                activity.text = player.ActivityLabel;
                 Show(cancel, player.State != SimState.Away || player.Current?.Kind == OrderKind.Work);
             }
+            ShowLine(player.Waiting);
             Show(bladder, player.Needs[NeedType.Bladder] < Urgent);
 
             NeedType lowest = player.Needs.Lowest;
             bool isLacking = !isBusy && player.Needs[lowest] < Urgent;
             Show(thought, isLacking);
             if (isLacking) thoughtIcon.sprite = Ui.Sprite(Icons[(int)lowest]);
-            feeling.anchoredPosition = new Vector2(Ui.Margin, isBusy || isLacking ? HighRow : LowRow);
+            feeling.anchoredPosition = new Vector2(Ui.Margin, (isBusy || isLacking ? HighRow : LowRow) + rows * QueueRow);
+        }
+
+        /// <summary>Ce qu'il fera ensuite ; la croix retire une action sans toucher aux autres.</summary>
+        void ShowLine(IReadOnlyList<QueuedOrder> waiting)
+        {
+            string now = "";
+            foreach (QueuedOrder order in waiting) now += order.Ticket + " ";
+            if (now == shownLine) return;
+            shownLine = now;
+            Ui.Clear(line);
+            rows = Mathf.Min(waiting.Count, Lines);
+            for (int i = 0; i < rows; i++)
+            {
+                QueuedOrder order = waiting[i];
+                bool isLast = i == Lines - 1 && waiting.Count > Lines;
+                RectTransform pill = Ui.Capsule(line, Vector2.zero, new Vector2(0f, i * QueueRow), new Vector2(QueueWidth, QueueTall), "Attend");
+                Ui.Icon(pill, new Rect(18f, 12f, 34f, 34f), isLast ? "horloge" : order.Icon, Ui.GoldEdge);
+                Ui.Fit(Ui.Label(pill, new Rect(64f, 0f, 216f, QueueTall), isLast ? $"Et {waiting.Count - i} autres" : order.Title, Ui.Small));
+                if (isLast || onDrop == null) continue;
+                Image drop = Ui.Box(pill, new Rect(QueueWidth - 84f, -3f, 84f, QueueRow), Color.clear);
+                Ui.Icon(drop.transform, new Rect(28f, 18f, 28f, 28f), "fermer");
+                Ui.MakeClickable(drop, () => onDrop(order.Ticket));
+            }
         }
 
         /// <summary>L'émotion la plus forte, et combien d'autres avec elle.</summary>

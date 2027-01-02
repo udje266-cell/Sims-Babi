@@ -19,12 +19,12 @@ namespace SimsBabi.Server.Tests
         public void Work_TitleIsChosenFreely_ButStaysPolite()
         {
             Phone aya = JoinStreet("Aya");
-            Do(aya, ActionKind.StartWork, "connard\nUne histoire.", Novel);
-            Do(aya, ActionKind.StartWork, "Le connard\nUne histoire.", Novel);
-            Do(aya, ActionKind.StartWork, "A\n", Novel);
-            Do(aya, ActionKind.StartWork, "Le taxi\nQuel connard", Novel);
+            Do(aya, ActionKind.StartWork, "connard\n0\nUne histoire.", Novel);
+            Do(aya, ActionKind.StartWork, "Le connard\n0\nUne histoire.", Novel);
+            Do(aya, ActionKind.StartWork, "A\n0\n", Novel);
+            Do(aya, ActionKind.StartWork, "Le taxi\n0\nQuel connard", Novel);
             Assert.That(aya.World.Arts.Works, Is.Empty);
-            Do(aya, ActionKind.StartWork, "Le taxi d'Adjamé, tome 1\nUn chauffeur cherche son frère.", Novel);
+            Do(aya, ActionKind.StartWork, "Le taxi d'Adjamé, tome 1\n0\nUn chauffeur cherche son frère.", Novel);
             Work work = aya.World.Arts.Works.Single();
             Assert.That((work.title, work.about), Is.EqualTo(("Le taxi d'Adjamé, tome 1", "Un chauffeur cherche son frère.")));
             Assert.That(aya.All(ServerMessage.Arts).Last().Arts().arts.works.Single().title, Is.EqualTo(work.title));
@@ -37,10 +37,10 @@ namespace SimsBabi.Server.Tests
         {
             server.IsStrict = true;
             Phone aya = JoinStreet("Aya");
-            Do(aya, ActionKind.StartWork, "Mon numéro\nAppelle-moi", Novel);
+            Do(aya, ActionKind.StartWork, "Mon numéro\n0\nAppelle-moi", Novel);
             Assert.That(aya.World.Arts.Works, Is.Empty);
             string title = ArtKind.Of(Art.Book).Titles[2];
-            Do(aya, ActionKind.StartWork, title + "\nAppelle-moi", Novel);
+            Do(aya, ActionKind.StartWork, title + "\n0\nAppelle-moi", Novel);
             Assert.That((aya.World.Arts.Works.Single().title, aya.World.Arts.Works.Single().about), Is.EqualTo((title, "")));
         }
 
@@ -48,7 +48,7 @@ namespace SimsBabi.Server.Tests
         public void Book_IsPostedOnlyAtHisOwnMailbox()
         {
             Phone aya = JoinStreet("Aya");
-            Do(aya, ActionKind.StartWork, "Le taxi\n", Novel);
+            Do(aya, ActionKind.StartWork, "Le taxi\n0\n", Novel);
             Work work = aya.World.Arts.Works.Single();
             work.stage = WorkStage.Printed;
             MapPoint door = aya.Player.Plot >= 0 ? Plots.Of(StreetMap.Of("yopougon"))[aya.Player.Plot].Door : Doors.HomeOf(aya.World, aya.Id);
@@ -67,7 +67,7 @@ namespace SimsBabi.Server.Tests
             Equip(aya);
             Equip(koffi);
             Assert.That(StarsOf(koffi).Ranking, Has.Count.EqualTo(StarCast.Count));
-            Do(aya, ActionKind.StartWork, "Le taxi\nUn chauffeur.", Novel);
+            Do(aya, ActionKind.StartWork, "Le taxi\n0\nUn chauffeur.", Novel);
             Work work = aya.World.Arts.Works.Single();
             work.stage = WorkStage.Ready;
             work.quality = 0.9f;

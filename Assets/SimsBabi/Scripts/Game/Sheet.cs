@@ -22,12 +22,14 @@ namespace SimsBabi.Game
             { "cireur", "h_chaussures_2" }, { "menuisier", "farm_table" }, { "soudeur", "outils" }, { "vendeur_marche", "marche" }, { "moniteur", "travail" },
         };
         /// <summary>Image de chaque compétence, puis comment la faire monter.</summary>
-        static readonly string[] SkillPictures = { "plat_kedjenou", "poisson_capitaine", "outils", "culture_tomate", "printer_stand", "easel" };
+        static readonly string[] SkillPictures = { "plat_kedjenou", "poisson_capitaine", "outils", "culture_tomate", "printer_stand", "easel", "home_studio", "djembe", "whiteboard", "tv", "neon_sign", "ring_light", "framed_jersey", "gamer_set", "hifi", "art_portrait" };
         static readonly string[] SkillAdvice =
         {
             "Touche ta cuisinière et cuisine toi-même.", "Va au bord de l'eau et lance ta ligne.",
             "Répare toi-même tes appareils en panne.", "Pose un bac potager chez toi et arrose-le chaque jour.",
-            "Écris un livre sur ton ordinateur, chez toi.", "Pose un chevalet chez toi et peins une toile."
+            "Écris un livre sur ton ordinateur, chez toi.", "Pose un chevalet chez toi et peins une toile.",
+            "Chante avec un petit studio chez toi, ou en concert.", "Compose des instrus avec un petit studio chez toi.", "Écris un scénario sur ton ordinateur, puis tourne-le.", "Accepte des rôles : UriStar, onglet Scène.",
+            "Écris un sketch sur ton ordinateur, puis joue-le.", "Filme des vidéos avec un anneau lumineux, ou passe à la télé.", "Joue des matchs : UriStar, onglet Scène.", "Joue des tournois : UriStar, onglet Scène.", "Danse devant un public : UriStar, onglet Scène.", "Prends des photos pour les autres : UriStar, onglet Scène."
         };
         static readonly Dictionary<string, string> EventIcons = new Dictionary<string, string>
         {

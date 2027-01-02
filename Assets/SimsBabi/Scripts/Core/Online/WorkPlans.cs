@@ -11,7 +11,8 @@ namespace SimsBabi.Core.Online
     {
         public static StreetMap[] All() => new[]
         {
-            School(), Offices(), Restaurant(), Workshop(), Salon(), Supermarket(), Market(), Site(), Harbour(), Studio(), FireStation(), Depot(), Nursery()
+            School(), Offices(), Restaurant(), Workshop(), Salon(), Supermarket(), Market(), Site(), Harbour(), Studio(), FireStation(), Depot(), Nursery(),
+            Stage(), Stadium(), Records(), FilmSet(), Cinema()
         };
 
         /// <summary>L'école : la classe à gauche, le coin des petits au milieu, le bureau et la cantine à droite, la cour devant.</summary>
@@ -147,5 +148,66 @@ namespace SimsBabi.Core.Online
             .Put("etal_frais", 21.2f, 7.6f, 0).Put("palmier_a", 4.6f, 4.8f, 0).Put("garden_bench", 12.6f, 4.6f, 180).Put("passante", 23, 5.4f, 180)
             .Place("Prise de poste", 14.9f, 8.5f, PlaceUse.Post)
             .Task("jardin_arroser", 7.5f, 14.5f, 0, 1).Task("jardin_planter", 7.5f, 10.5f, 0, 1).Task("jardin_recolter", 14.1f, 13.7f, 0, 1).Task("jardin_tailler", 22, 15.5f, 0, 1).Task("jardin_compost", 23.9f, 10.8f, 1, 0).Task("jardin_outils", 19.5f, 10.5f, 0, 1).Task("jardin_vendre", 21.5f, 9.5f, 0, -1).Build();
+
+        // ---------------------------------------------------------------- Lieux de spectacle du 2 janvier 2027 (Workplace.IsVenue)
+
+        /// <summary>La salle de spectacle : la scène au fond et son public, la piste de danse à gauche, le podium de défilé à droite.</summary>
+        static StreetMap Stage()
+        {
+            StreetPlans.Plan plan = Room("scene", 42, 30, Wood, "magasin")
+                .Put("scene_concert", 20, 25.9f, 0).Put("plancher_scene", 20, 22.9f, 0).Put("micro_pied", 18.6f, 21.4f, 0).Put("micro_pied", 21.4f, 21.4f, 0)
+                .Put("speaker", 5, 18, -90).Put("speaker", 5, 10, -90).Put("danseuse", 7, 16, 60).Put("danseur", 10.6f, 15.4f, 300).Put("danseur", 7.4f, 11, 120)
+                .Put("podium_mode", 34, 17, 0).Put("chaises_salle", 30.2f, 19.4f, -90).Put("chaises_salle", 30.2f, 14.6f, -90).Put("chaises_salle", 37.8f, 19.4f, 90).Put("chaises_salle", 37.8f, 14.6f, 90)
+                .Put("bac_plante", 4.6f, 4.6f, 0).Put("bac_plante", 37.4f, 4.6f, 0).Put("comptoir", 9, 5.4f, 180);
+            // Le public, debout, tourné vers la scène.
+            for (int i = 0; i < 9; i++) plan.Put(i % 2 == 0 ? "passante" : "passant", 15.2f + i % 5 * 2.4f + i / 5 * 1.1f, 17.6f - i / 5 * 2.2f, 180 + (i * 7 % 5 - 2) * 8);
+            return plan.Task("act_chant", 18.6f, 22.2f, 0, -1).Task("act_chant", 16.2f, 23, 0, -1).Task("act_rire", 21.4f, 22.2f, 0, -1).Task("act_rire", 23.8f, 23, 0, -1)
+                .Task("act_podium", 34, 14, 0, -1).Task("act_podium", 34, 18, 0, -1).Task("act_danse", 9, 13, 0, -1).Task("act_danse", 11.6f, 11.4f, 0, -1).Build();
+        }
+
+        /// <summary>Le grand stade : la pelouse et ses deux buts, les tribunes, et la scène des très grands soirs.</summary>
+        static StreetMap Stadium()
+        {
+            StreetPlans.Plan plan = new StreetPlans.Plan("stade", 60, 44, 30, 7, Paving).Zone(Grass, 8, 9, 52, 30)
+                .Put("but", 10, 19, -90).Put("but", 50, 19, 90).Put("tribune_pleine", 10, 39, 0).Put("tribune_pleine", 50, 39, 0).Put("scene_concert", 30, 39.6f, 0).Put("plancher_scene", 30, 36.6f, 0).Put("micro_pied", 28.6f, 35, 0).Put("micro_pied", 31.4f, 35, 0)
+                .Put("banc", 16, 7, 180).Put("banc", 44, 7, 180).Put("parasol", 52, 6, 0).Put("vendeuse", 51, 7.4f, 0)
+                .Put("passant", 20, 22, 120).Put("passant", 41, 15, 250).Put("passant", 37, 25, 200).Put("passant", 17, 14, 80);
+            for (int i = 0; i < 8; i++) plan.Put(i % 2 == 0 ? "passant" : "passante", 24.6f + i * 1.55f, 32f + i % 2 * 1f, 180 + (i * 5 % 3 - 1) * 10);
+            return plan.Place("Sortie", 30, 3.6f, PlaceUse.LeaveWork)
+                .Task("act_ballon", 30, 17, 0, -1).Task("act_ballon", 25, 20, 1, 0).Task("act_ballon", 35, 20, -1, 0).Task("act_ballon", 30, 24, 0, -1).Task("act_chant", 28.6f, 35.8f, 0, -1).Task("act_rire", 31.4f, 35.8f, 0, -1).Build();
+        }
+
+        /// <summary>Le studio d'enregistrement : deux cabines au fond, la régie derrière la vitre, et le coin où l'on attend son tour.</summary>
+        static StreetMap Records() => Room("disques", 30, 22, Wood, "magasin")
+            .Put("mur_mousse", 7.4f, 17.9f, 0).Put("mur_mousse", 15, 17.9f, 0).Put("mur_magasin", 11.2f, 17, 90).Put("vitre_studio", 6.4f, 13.2f, 0).Put("vitre_studio", 15.8f, 13.2f, 0)
+            .Put("table_mixage", 7, 10.4f, 180).Put("assise_poste", 7, 9.2f, 180).Put("speaker", 4.6f, 9, -90).Put("hifi", 15.4f, 10.6f, 0).Put("mur_magasin", 20, 17, 90)
+            .Put("home_studio", 23.6f, 17.6f, 0).Put("guitar_stand", 26, 17.6f, 0).Put("sofa_three", 23.4f, 12.4f, 0).Put("coffee_table", 23.4f, 11.2f, 0).Put("assis", 24, 12.3f, 0).Put("bac_plante", 4.4f, 4.4f, 0).Put("bac_plante", 25.6f, 4.4f, 0).Put("passante", 19, 8, 60)
+            .Put("micro_pied", 7.4f, 15.2f, 0).Put("micro_pied", 15, 15.2f, 0)
+            .Task("act_cabine", 7.4f, 15.9f, 0, -1).Task("act_cabine", 15, 15.9f, 0, -1).Build();
+
+        /// <summary>Le plateau : le faux salon et sa caméra à gauche, l'émission à droite, la finale de jeux vidéo devant.</summary>
+        static StreetMap FilmSet() => Room("plateau_tv", 42, 30, Tarmac, "interieur")
+            .Put("decor_salon", 11, 25, 0).Put("sofa_three", 11.4f, 23.2f, 0).Put("projecteur_cine", 6, 19.6f, 150).Put("projecteur_cine", 16.6f, 19.6f, 210).Put("camera_cine", 11, 15, 180).Put("chaise_realisateur", 14, 14.6f, 180).Put("passante", 7.6f, 14.6f, 190)
+            .Put("plateau_direct", 31, 24, 0).Put("camera_cine", 31, 16.4f, 180).Put("projecteur_cine", 26.4f, 19, 150).Put("projecteur_cine", 35.8f, 19, 210).Put("passant", 34, 16, 170)
+            .Put("gamer_set", 25, 9.4f, 0).Put("gamer_set", 32, 9.4f, 0).Put("room_screen", 4.8f, 9, -90).Put("clothes_rack", 7.4f, 9.4f, 0).Put("bac_plante", 37.6f, 4.6f, 0)
+            .Task("act_jouer", 9.4f, 20.6f, 0, -1).Task("act_jouer", 12.6f, 20.6f, 0, -1).Task("act_jouer", 11, 19.4f, 0, -1).Task("act_jouer", 8.4f, 18.8f, 0, -1).Task("act_jouer", 13.6f, 18.8f, 0, -1)
+            .Task("act_realiser", 12.8f, 12.4f, 0, 1).Task("act_realiser", 9.2f, 12.4f, 0, 1).Task("act_direct", 30.2f, 21.4f, 0, -1).Task("act_direct", 32.6f, 21.4f, 0, -1).Task("act_manette", 25, 7.8f, 0, 1).Task("act_manette", 32, 7.8f, 0, 1).Build();
+
+        /// <summary>Le cinéma : le grand écran au fond, les fauteuils rouges, et le pop-corn à l'entrée.</summary>
+        static StreetMap Cinema()
+        {
+            StreetPlans.Plan plan = Room("cinema", 30, 30, Wood, "magasin").Put("grand_ecran", 15, 25.9f, 0);
+            for (int row = 0; row < 3; row++)
+                for (int i = 0; i < 9; i++)
+                {
+                    float x = 8.2f + i * 1.7f, y = 20 - row * 2.4f;
+                    plan.Put("fauteuil_cine", x, y, 180);
+                    if ((i * 3 + row * 5) % 7 == 2) plan.Put(i % 2 == 0 ? "assis" : "assise", x, y + 0.1f, 180);
+                }
+            plan.Put("comptoir_popcorn", 23.4f, 7.4f, 0).Put("vendeuse", 23.4f, 8.7f, 0).Put("affiche_cine", 6, 9.6f, 0).Put("affiche_cine", 8.6f, 9.6f, 0).Put("bac_plante", 4.4f, 4.4f, 0).Put("bac_plante", 25.6f, 4.4f, 0).Put("passante", 20.4f, 5.6f, 200);
+            // Quatre fauteuils libres, entre les spectateurs.
+            foreach ((int i, float y) in new[] { (4, 17.6f), (5, 20f), (3, 17.6f), (4, 20f) }) plan.Task("act_fauteuil", 8.2f + i * 1.7f, y, 0, 1);
+            return plan.Build();
+        }
     }
 }
