@@ -83,7 +83,9 @@ namespace SimsBabi.Core
                 new FurnitureUse { Label = "Écrire mon scénario", Doing = "Écrit son scénario", Icon = "tele", Craft = Core.Craft.Script, Fun = 8f },
                 new FurnitureUse { Label = "Monter mon film", Doing = "Monte son film", Icon = "tele", Craft = Core.Craft.Montage },
                 new FurnitureUse { Label = "Écrire mon sketch", Doing = "Écrit son sketch", Icon = "humeur", Craft = Core.Craft.Joke, Fun = 10f },
-                new FurnitureUse { Label = "Répéter mon sketch", Doing = "Répète son sketch", Icon = "humeur", Craft = Core.Craft.Rehearse, Fun = 6f }
+                new FurnitureUse { Label = "Répéter mon sketch", Doing = "Répète son sketch", Icon = "humeur", Craft = Core.Craft.Rehearse, Fun = 6f },
+                // Un son enregistré en ville se mixe ici, sans petit studio chez soi. Toujours ajouter à la fin : le jeu et le serveur se parlent par rang.
+                new FurnitureUse { Label = "Mixer ma chanson", Doing = "Mixe à l'ordinateur", Icon = "reglages", Craft = Core.Craft.Mix }
             },
             ["fridge"] = new[]
             {
@@ -242,6 +244,15 @@ namespace SimsBabi.Core
 
         /// <summary>Un canapé, un fauteuil ou une chaise : on peut s'y installer devant la télé.</summary>
         public static bool IsSeat(FurnitureDefinition definition) => definition.Pose == UsePose.Sit && Known.TryGetValue("siege", out FurnitureUse[] seat) && ReferenceEquals(Of(definition), seat);
+
+        /// <summary>Le rang du choix qui sert à ce geste, ou -1.</summary>
+        public static int RankOf(FurnitureDefinition definition, Craft craft)
+        {
+            IReadOnlyList<FurnitureUse> uses = Of(definition);
+            for (int i = 0; i < uses.Count; i++)
+                if (uses[i].Craft == craft) return i;
+            return -1;
+        }
 
         /// <summary>Le choix de ce rang, ou le premier s'il n'existe pas.</summary>
         public static FurnitureUse At(FurnitureDefinition definition, int rank)

@@ -14,6 +14,21 @@ namespace SimsBabi.Game
         [DllImport("__Internal")] static extern int BabiMicState();
         [DllImport("__Internal")] static extern void BabiMicOpen(int isOpen);
 
+#if VOIX_VIVOX
+        [DllImport("__Internal")] static extern void BabiVoiceMend();
+        [DllImport("__Internal")] static extern int BabiVoiceHasMic();
+        [DllImport("__Internal")] static extern void BabiVoiceDrop(int isLogin);
+
+        /// <summary>Répare le kit de la voix, avant la première connexion (voir Liaison.jslib).</summary>
+        public static void Mend() => BabiVoiceMend();
+
+        /// <summary>Le kit tient un micro qui marche ; sinon, il le redemande.</summary>
+        public static bool IsHeld => BabiVoiceHasMic() == 1;
+
+        /// <summary>Le kit ne répond plus : on le sort du salon, ou on le déconnecte, sans l'attendre.</summary>
+        public static void Drop(bool isLogin) => BabiVoiceDrop(isLogin ? 1 : 0);
+#endif
+
         public static bool IsUsed => true;
 
         public static void Open(bool isOpen) => BabiMicOpen(isOpen ? 1 : 0);
@@ -27,6 +42,9 @@ namespace SimsBabi.Game
         }
 #else
         public static bool IsUsed => false;
+        public static bool IsHeld => true;
+        public static void Mend() { }
+        public static void Drop(bool isLogin) { }
         public static void Open(bool isOpen) { }
         public static Task<bool> Ask(float seconds) => Task.FromResult(true);
 #endif

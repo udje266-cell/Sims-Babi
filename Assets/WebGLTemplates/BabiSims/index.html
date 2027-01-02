@@ -79,6 +79,8 @@
       return track;
     };
     mic.ask = async () => {
+      // Le jeu le tient déjà. Sur iPhone, le redemander couperait celui qui sert.
+      for (const track of mic.tracks) if (track.readyState === 'live') { mic.state = 1; return; }
       mic.state = 0;
       try {
         const stream = await get({ audio: true });
