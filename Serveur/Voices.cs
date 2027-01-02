@@ -26,8 +26,11 @@ namespace SimsBabi.Server
         public static VoiceKeys From(IConfiguration configuration)
         {
             IConfigurationSection vivox = configuration.GetSection("Vivox");
-            return new VoiceKeys { Server = vivox["Server"], Domain = vivox["Domain"], Issuer = vivox["Issuer"], Key = vivox["Key"] };
+            return new VoiceKeys { Server = Clean(vivox["Server"]), Domain = Clean(vivox["Domain"]), Issuer = Clean(vivox["Issuer"]), Key = Clean(vivox["Key"]) };
         }
+
+        /// <summary>Une valeur collée depuis un téléphone garde souvent une espace ou un retour à la ligne : la signature serait fausse.</summary>
+        static string Clean(string value) => value?.Trim() ?? "";
 
         /// <summary>L'adresse Vivox de ce joueur, et de lui seul.</summary>
         public bool IsPlayer(string address, string playerId) =>
@@ -67,6 +70,9 @@ namespace SimsBabi.Server
 
         /// <summary>Null : pas de voix.</summary>
         public VoiceKeys Voice;
+
+        /// <summary>Où s'écrivent les pannes de la voix. Jamais un nom, une adresse ni un laissez-passer.</summary>
+        public Action<string> VoiceLog = Console.WriteLine;
 
         /// <summary>Le salon où ce joueur a sa place, ou vide. L'appel passe avant les gens autour.</summary>
         string RoomOf(Player player, out int meters)
@@ -121,7 +127,18 @@ namespace SimsBabi.Server
                 if (parts[0] == "login") pass = Voice.Sign("login", parts[1], "", utcNow());
                 else if (parts[0] == "join" && parts.Length > 2 && Voice.IsRoom(parts[2], room, meters)) pass = Voice.Sign("join", parts[1], parts[2], utcNow());
             }
+            if (pass.Length == 0) VoiceLog($"Voix : laissez-passer refusé ({(room.Length == 0 ? "aucun salon pour ce joueur" : parts[0] == "login" ? "adresse du joueur" : parts[0] == "join" ? "adresse du salon" : "action inconnue")}).");
             player.Send(new PacketWriter(ServerMessage.VoicePass).Add(ticket).Add(pass));
+        }
+
+        /// <summary>Un téléphone dit si la voix marche. Le texte vient de lui : il est raccourci et nettoyé avant d'aller au journal, dix fois par joueur au plus.</summary>
+        void HearReport(Player player, string text, int step)
+        {
+            if (Voice == null || ++player.VoiceReports > 10) return;
+            text = Regex.Replace(text, "sip:[^ ]*|[0-9A-Za-z_.@+/=-]{40,}", "…");
+            text = Regex.Replace(text, @"[^\p{L}\p{N} .,:;()'’…_/-]+", " ");
+            if (text.Length > Protocol.MaxVoiceReport) text = text.Substring(0, Protocol.MaxVoiceReport);
+            VoiceLog(step == 0 ? $"Voix : connectée, {text}" : $"Voix : échec à l'étape {step}, {text}");
         }
     }
 }

@@ -250,6 +250,24 @@ namespace SimsBabi.Server.Tests
                 return words;
             }
 
+            // La 0.5.0 entre toujours, et on lui rappelle de lier sa partie avant de désinstaller.
+            using (var phone = new ClientWebSocket())
+            {
+                phone.ConnectAsync(new Uri($"ws://{Address}/jeu"), CancellationToken.None).Wait();
+                phone.SendAsync(new PacketWriter(ClientMessage.Hello).Add(Protocol.Version).Add(aya.Token).Add("").Add(new PlayerLook()).Add("").ToArray(), WebSocketMessageType.Binary, true, CancellationToken.None).Wait();
+                var buffer = new byte[Protocol.MaxPacketBytes];
+                string told = "";
+                for (int i = 0; i < 200 && told != GameServer.LinkFirst; i++)
+                {
+                    int length = phone.ReceiveAsync(buffer, CancellationToken.None).Result.Count;
+                    var packet = new PacketReader(buffer, length);
+                    var kind = (ServerMessage)packet.Byte();
+                    Assert.That(kind, Is.Not.EqualTo(ServerMessage.Refused));
+                    if (kind == ServerMessage.Notice) told = packet.Text();
+                }
+                Assert.That(told, Is.EqualTo(GameServer.LinkFirst));
+            }
+
             Assert.That(WordsFor(54, aya.Token), Does.StartWith("Mets le jeu à jour"));
             Assert.That(WordsFor(58, "inconnu"), Does.StartWith("Mets le jeu à jour"));
             Assert.That(WordsFor(58, ""), Does.StartWith("Mets le jeu à jour"));

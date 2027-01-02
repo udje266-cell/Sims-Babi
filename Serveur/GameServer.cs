@@ -144,9 +144,12 @@ namespace SimsBabi.Server
             player.SentAtms = null;
             SendShift(player);
             foreach (string friend in account.Friends) SendFriends(players.GetValueOrDefault(friend));
+            // La 0.5.0 s'est signée avec une clé perdue : pour passer à la suivante, il faut la désinstaller, et donc avoir lié sa partie avant.
+            if (edition < 1 && newToken.Length == 0 && LinkWords != null && !IsLinked(account)) player.Notify(LinkFirst);
             return player;
         }
 
+        internal const string LinkFirst = "Avant d'installer la nouvelle version, lie ta partie à Google dans les réglages.";
         const string UpdateWords = "Mets le jeu à jour pour te connecter.";
 
         /// <summary>Premier jeu dont le salut commence comme aujourd'hui, par le secret du compte.</summary>
@@ -434,7 +437,7 @@ namespace SimsBabi.Server
         }
 
         static bool IsLight(ActionKind kind) => kind == ActionKind.Say || kind == ActionKind.DoAct || kind == ActionKind.SayPhrase || kind == ActionKind.WalkHome || kind == ActionKind.UseFurniture
-            || kind == ActionKind.TalkTo || kind == ActionKind.CancelOrders || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.SayInCall || kind == ActionKind.AskVoice
+            || kind == ActionKind.TalkTo || kind == ActionKind.CancelOrders || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.SayInCall || kind == ActionKind.AskVoice || kind == ActionKind.ReportVoice
             || kind == ActionKind.Board || kind == ActionKind.LeaveCar || kind == ActionKind.Honk || kind == ActionKind.MakeGesture || kind == ActionKind.TakeLift || kind == ActionKind.ReadNews
             || kind == ActionKind.SearchPlayers || kind == ActionKind.SeePlayer || kind == ActionKind.SeeFriends || kind == ActionKind.SeeCivic
             || kind == ActionKind.AskProperties || kind == ActionKind.AskMarket || kind == ActionKind.AskFestivals || kind == ActionKind.AskGang || kind == ActionKind.AskInquiries
@@ -812,6 +815,7 @@ namespace SimsBabi.Server
                 case ActionKind.Accuse: Accuse(player, action.Text); break;
                 case ActionKind.VisitPrisoner: VisitPrisoner(player, action.Text); break;
                 case ActionKind.AskVoice: AskVoice(player, action.Text, action.Value); break;
+                case ActionKind.ReportVoice: HearReport(player, action.Text, action.Value); break;
             }
             SendLife(player);
         }
