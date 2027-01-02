@@ -30,7 +30,7 @@ namespace SimsBabi.Game
         /// <summary>Celui que l'on embauche, que l'on règle ou à qui l'on propose des parts.</summary>
         string memberId = "", memberName = "", offerId = "";
         CompanyRole memberRole;
-        int memberPay, memberShares, companySum;
+        int memberPay, memberQuota, memberShares, companySum;
         Sum sum;
         Text sumNote;
 
@@ -165,9 +165,13 @@ namespace SimsBabi.Game
 
         void AddPayLines(CompanyMember one)
         {
-            SheetLine("Par jour réel", Ui.Money(one.Pay));
-            SheetLine("Service", $"{one.Worked} min sur {Company.MinutesForPay}", one.Worked >= Company.MinutesForPay ? Ui.Gain : (Color?)null);
-            if (one.Served + one.Missed > 0) SheetLine("Clients", $"{one.Served} servis, {one.Missed} perdus", one.IsPayCut ? AmberText : (Color?)null);
+            int quota = Firm.QuotaOf(one);
+            SheetLine("Par jour de jeu", Ui.Money(one.Pay));
+            SheetLine("Quota du jour", $"{one.Served} sur {quota} clients", one.IsPaid ? Ui.Gain : (Color?)null);
+            Ui.Bar(sheet, new Rect(Pad + 6f, at, Column - 12f, 10f), Mathf.Clamp01(one.Served / (float)quota), Ui.Accent);
+            at += 24f;
+            if (one.IsPaid) SheetNote("Journée gagnée. Le quota repart à zéro au prochain jour de jeu.", Ui.Gain);
+            if (one.Missed > 0) SheetLine("Clients perdus", one.Missed.ToString(), one.IsPayCut ? AmberText : (Color?)null);
             if (one.IsPayCut) SheetNote($"Plus de clients perdus que servis : {Company.CutPayPercent} % de la paie.");
             if (one.Owed > 0) SheetLine("Encore dû", Ui.Money(one.Owed), AmberText);
         }
@@ -207,8 +211,8 @@ namespace SimsBabi.Game
             int wages = 0;
             foreach (CompanyMember one in Firm.Team) wages += one.Pay;
             SheetTitle("Paie de l'équipe");
-            SheetLine("Par jour réel, au plus", Ui.Money(wages));
-            SheetNote($"Payé à qui a servi {Company.MinutesForPay} minutes. {Company.CutPayPercent} % s'il perd plus de clients qu'il n'en sert.");
+            SheetLine("Par jour de jeu, au plus", Ui.Money(wages));
+            SheetNote($"Payé à qui a rempli son quota de clients. {Company.CutPayPercent} % s'il en perd plus qu'il n'en sert. Sans travail, rien n'est dû.");
             EndSheet();
         }
 
@@ -375,7 +379,7 @@ namespace SimsBabi.Game
                 bool isMe = one.Id == client.PlayerId;
                 var words = new List<string> { RoleName(one.Role) };
                 if (one.Shares > 0) words.Add($"{one.Shares} %");
-                if (one.Pay > 0) words.Add(Ui.Money(one.Pay));
+                if (one.Pay > 0) words.Add(one.IsPaid ? "quota rempli" : $"{one.Served} sur {Firm.QuotaOf(one)} clients");
                 Image row = AddRow(list, i * Row, one.Name.Length > 0 ? one.Name.Substring(0, 1) : "?", new Color(0.39f, 0.455f, 0.545f), "", "", MayManage(one) ? () => OpenMember(one) : (Action)null);
                 Shorten(Ui.Label(row.transform, new Rect(90f, 8f, Inside - 100f - (one.IsOnShift ? 80f : 10f), 44f), isMe ? "Toi" : one.IsOnShift ? Protocol.FirstName(one.Name) : one.Name, one.IsOnShift ? Ui.Small : Ui.Body));
                 Shorten(Ui.Label(row.transform, new Rect(90f, 48f, Inside - 104f, 38f), string.Join(", ", words), Ui.Small, one.Owed > 0 ? AmberText : Ui.Muted));
@@ -401,6 +405,7 @@ namespace SimsBabi.Game
             memberName = one.Name;
             memberRole = one.Role;
             memberPay = Mathf.Max(one.Pay, Company.MinPay);
+            memberQuota = Firm.QuotaOf(one);
             Go(ShowMember);
         }
 
@@ -415,7 +420,8 @@ namespace SimsBabi.Game
 
         /// <summary>Rôle et salaire, pour une embauche comme pour un membre.</summary>
         /// <param name="lowest">Un salaire ne baisse pas.</param>
-        void AddTerms(int lowest)
+        /// <param name="highest">Un quota ne monte pas.</param>
+        void AddTerms(int lowest, int highest)
         {
             if (MyRole >= CompanyRole.Partner)
             {
@@ -429,9 +435,10 @@ namespace SimsBabi.Game
                 Choice(Pad + half + 10f, CompanyRole.Manager);
                 at += Ui.Touch + 8f;
             }
-            SheetNote(memberRole == CompanyRole.Manager ? $"Il sert, embauche, achète et retire jusqu'à {Ui.Money(Company.ManagerLimit)} par jour de jeu." : "Il sert les clients.");
-            SheetStep(Ui.Money(memberPay), "par jour réel", memberPay > lowest ? () => memberPay = Mathf.Max(lowest, NextPay(memberPay, -1)) : (Action)null, memberPay < Company.MaxPay ? () => memberPay = NextPay(memberPay, 1) : (Action)null);
-            SheetNote($"Payé s'il a servi {Company.MinutesForPay} minutes ce jour-là. {Company.CutPayPercent} % s'il perd plus de clients qu'il n'en sert.");
+            if (memberRole == CompanyRole.Manager) SheetNote($"Il sert, embauche, achète et retire jusqu'à {Ui.Money(Company.ManagerLimit)} par jour de jeu.");
+            SheetStep($"{memberQuota} clients", "à servir par jour de jeu", memberQuota > Company.MinQuota ? () => memberQuota-- : (Action)null, memberQuota < highest ? () => memberQuota++ : (Action)null);
+            SheetStep(Ui.Money(memberPay), "par jour de jeu", memberPay > lowest ? () => memberPay = Mathf.Max(lowest, NextPay(memberPay, -1)) : (Action)null, memberPay < Company.MaxPay ? () => memberPay = NextPay(memberPay, 1) : (Action)null);
+            SheetNote($"Il vient servir lui-même. Ses {memberQuota} clients rapportent environ {Ui.Money(memberQuota * Firm.AveragePrice)}. Quota pas rempli : rien à payer.");
         }
 
         void ShowMember()
@@ -448,12 +455,13 @@ namespace SimsBabi.Game
             if (one.Pay > 0) AddPayLines(one);
             SheetTitle("Son contrat");
             memberPay = Mathf.Max(memberPay, one.Pay);
-            AddTerms(Mathf.Max(one.Pay, Company.MinPay));
+            memberQuota = Mathf.Clamp(memberQuota, Company.MinQuota, Firm.QuotaOf(one));
+            AddTerms(Mathf.Max(one.Pay, Company.MinPay), Firm.QuotaOf(one));
             string id = one.Id, first = Protocol.FirstName(one.Name);
-            int pay = memberPay;
+            int pay = memberPay, quota = memberQuota;
             CompanyRole role = memberRole;
-            if (role != one.Role || pay != one.Pay) SheetButton("Changer son contrat", Ui.Accent, () => Go(() => Confirm($"Changer le contrat {OfName(one.Name)} ?", $"{RoleName(role)}, par jour réel", pay, "Son salaire ne pourra plus baisser.", "Changer",
-                () => DoCompany(ActionKind.SetMember, $"{id}|{(int)role}", pay), ShowTeam)));
+            if (role != one.Role || pay != one.Pay || quota != Firm.QuotaOf(one)) SheetButton("Changer son contrat", Ui.Accent, () => Go(() => Confirm($"Changer le contrat {OfName(one.Name)} ?", $"{RoleName(role)}, {quota} clients par jour de jeu", pay, "Son salaire ne pourra plus baisser, ni son quota monter.", "Changer",
+                () => DoCompany(ActionKind.SetMember, $"{id}|{(int)role}|{quota}", pay), ShowTeam)));
             at += 6f;
             SheetButton("Renvoyer", Ui.Card, () => Go(() => Confirm($"Renvoyer {first} ?", Firm.Name, null, one.Owed > 0 ? $"On lui doit encore {Ui.Money(one.Owed)}." : "Il ne pourra plus servir ici.", "Renvoyer",
                 () => DoCompany(ActionKind.FireMember, id), ShowTeam, true)));
@@ -504,7 +512,8 @@ namespace SimsBabi.Game
                 memberId = id;
                 memberName = name;
                 memberRole = CompanyRole.Seller;
-                memberPay = BigPayStep;
+                memberQuota = Firm.DefaultQuota;
+                memberPay = Firm.PayFor(memberQuota);
                 Go(ShowJobTerms);
             }, false);
         }
@@ -517,14 +526,15 @@ namespace SimsBabi.Game
                 return;
             }
             string id = memberId, first = Protocol.FirstName(memberName);
-            int pay = memberPay;
+            memberQuota = Mathf.Clamp(memberQuota, Company.MinQuota, Firm.MaxQuota);
+            int pay = memberPay, quota = memberQuota;
             CompanyRole role = memberRole;
             Head(memberName);
             StartSheet("embauche", TitleHeight, Ui.Touch + 14f);
-            AddTerms(Company.MinPay);
+            AddTerms(Company.MinPay, Firm.MaxQuota);
             EndSheet();
-            Ui.Button(page, new Rect(Pad, FootY, Column, Ui.Touch), "Proposer", IsCompanyBusy ? Ui.Disabled : Ui.Accent, IsCompanyBusy ? (Action)null : () => Go(() => Confirm($"Embaucher {first} ?", $"{RoleName(role)}, par jour réel", pay,
-                $"{first} a {Company.OfferMinutes} minutes pour accepter ou refuser. Son salaire ne pourra pas baisser.", "Proposer", () => DoCompany(ActionKind.OfferJob, $"{id}|{(int)role}", pay), ShowTeam)), Ui.Body);
+            Ui.Button(page, new Rect(Pad, FootY, Column, Ui.Touch), "Proposer", IsCompanyBusy ? Ui.Disabled : Ui.Accent, IsCompanyBusy ? (Action)null : () => Go(() => Confirm($"Embaucher {first} ?", $"{RoleName(role)}, {quota} clients par jour de jeu", pay,
+                $"{first} a {Company.OfferMinutes} minutes pour accepter ou refuser. Payé seulement les jours où son quota est rempli.", "Proposer", () => DoCompany(ActionKind.OfferJob, $"{id}|{(int)role}|{quota}", pay), ShowTeam)), Ui.Body);
         }
 
         void ShowBuyers()
@@ -588,8 +598,9 @@ namespace SimsBabi.Game
             if (isJob)
             {
                 SheetLine("Rôle", RoleName(offer.Role));
-                SheetLine("Par jour réel", Ui.Money(offer.Amount), Ui.Gain, Ui.Body);
-                SheetNote($"Payé les jours où tu sers {Company.MinutesForPay} minutes, à {Company.CutPayPercent} % si tu perds plus de clients que tu n'en sers. Tu gardes ton métier et son salaire.");
+                SheetLine("Par jour de jeu", Ui.Money(offer.Amount), Ui.Gain, Ui.Body);
+                if (offer.Quota > 0) SheetLine("Quota", $"{offer.Quota} clients", null, Ui.Body);
+                SheetNote($"Tu viens servir toi-même. Dès que ton quota est rempli, ta journée est payée, à {Company.CutPayPercent} % si tu perds plus de clients que tu n'en sers. Tu gardes ton métier et son salaire.");
             }
             else
             {

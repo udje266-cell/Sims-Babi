@@ -178,7 +178,17 @@ namespace SimsBabi.Server
         // ---------------------------------------------------------------- Embaucher et céder des parts
 
         static bool IsPayAllowed(int pay) => pay >= Company.MinPay && pay <= Company.MaxPay;
-        static readonly string PayText = $"Un salaire va de {Francs.Of(Company.MinPay)} à {Francs.Of(Company.MaxPay)} par jour réel";
+        static readonly string PayText = $"Un salaire va de {Francs.Of(Company.MinPay)} à {Francs.Of(Company.MaxPay)} par jour de jeu";
+        static string WhyNoQuota(Company one, int quota) => quota >= Company.MinQuota && quota <= one.MaxQuota ? null : $"Un quota va de {Company.MinQuota} à {one.MaxQuota} clients par jour de jeu";
+
+        /// <summary>« joueur|rôle|quota » ; sans quota, un jeu d'avant la 0.7.3 : quota vaut -1.</summary>
+        static bool ReadTerms(string text, out string id, out int role, out int quota)
+        {
+            string[] parts = text.Split('|');
+            id = parts[0];
+            (role, quota) = (0, -1);
+            return (parts.Length == 2 || parts.Length == 3 && int.TryParse(parts[2], out quota) && quota >= 0) && int.TryParse(parts[1], out role);
+        }
         static string RoleName(CompanyRole role) => role switch { CompanyRole.Seller => "employé", CompanyRole.Manager => "gérant", CompanyRole.Partner => "associé", _ => "patron" };
 
         /// <summary>« joueur|nombre », ou faux.</summary>
@@ -207,13 +217,15 @@ namespace SimsBabi.Server
         string OfferJob(Player player, Firm firm, CompanyMember mine, string text, int pay)
         {
             if (mine.Role < CompanyRole.Manager) return "Seuls le patron, les associés et le gérant embauchent";
-            if (!ReadPair(text, out string id, out int number) || number < 0 || number > (int)CompanyRole.Manager) return "On embauche un employé ou un gérant";
+            if (!ReadTerms(text, out string id, out int number, out int quota) || number < 0 || number > (int)CompanyRole.Manager) return "On embauche un employé ou un gérant";
             var role = (CompanyRole)number;
             if (role >= mine.Role) return "Seuls le patron et les associés nomment un gérant";
             if (!IsPayAllowed(pay)) return PayText;
+            if (quota < 0) quota = firm.Company.DefaultQuota;
+            if (WhyNoQuota(firm.Company, quota) is { } refusal) return refusal;
             Account other = Candidate(player, id, out string problem);
             if (other == null) return problem;
-            return WhyCannotJoin(firm, other) ?? Send(player, firm, other, new CompanyOffer { Kind = CompanyOfferKind.Job, Role = role, Amount = pay }, $"{(role == CompanyRole.Manager ? "un poste de gérant" : "un travail")}, {Francs.Of(pay)} par jour réel");
+            return WhyCannotJoin(firm, other) ?? Send(player, firm, other, new CompanyOffer { Kind = CompanyOfferKind.Job, Role = role, Amount = pay, Quota = quota }, $"{(role == CompanyRole.Manager ? "un poste de gérant" : "un travail")}, {Francs.Of(pay)} par jour de jeu pour {quota} clients servis");
         }
 
         /// <summary>Ce qui empêche ce joueur de prendre ces parts, ou null.</summary>
@@ -307,9 +319,10 @@ namespace SimsBabi.Server
                 if (FirmOf(me.Id) != null) return "Tu as déjà une entreprise : une seule par personne";
                 if (WhyCannotJoin(firm, me) != null) return "L'équipe est complète";
                 DropOffer(sent);
-                Join(firm, me, offer.Role, offer.Amount, 0);
+                int quota = offer.Quota > 0 ? Math.Min(offer.Quota, firm.Company.MaxQuota) : firm.Company.DefaultQuota;
+                Join(firm, me, offer.Role, offer.Amount, 0, quota);
                 SyncStreets(firm);
-                player.Notify($"Te voilà {RoleName(offer.Role)} chez {name}. Sers au moins {Company.MinutesForPay} minutes par jour réel pour toucher ta paie. Si tu perds plus de clients que tu n'en sers, tu en touches {Company.CutPayPercent} %.");
+                player.Notify($"Te voilà {RoleName(offer.Role)} chez {name}. Va devant la porte, prends ton service et sers {quota} clients dans la journée de jeu : ta paie tombe aussitôt.");
                 TellOwners(firm, me, $"{me.Name} rejoint {name} comme {RoleName(offer.Role)}.", $"Une personne de plus dans l'équipe de {name}.");
                 return "";
             }
@@ -328,22 +341,27 @@ namespace SimsBabi.Server
 
         string SetMember(Player player, Firm firm, CompanyMember mine, string text, int pay)
         {
-            if (!ReadPair(text, out string id, out int number) || number < 0 || number > (int)CompanyRole.Manager) return "Choisis employé ou gérant";
+            if (!ReadTerms(text, out string id, out int number, out int quota) || number < 0 || number > (int)CompanyRole.Manager) return "Choisis employé ou gérant";
             var role = (CompanyRole)number;
             CompanyMember member = firm.Company.Find(id);
             if (member == null) return "Cette personne n'est pas dans l'équipe";
             if (mine.Role < CompanyRole.Manager || member.Role >= mine.Role || role >= mine.Role) return "Ce n'est pas à toi d'en décider";
             if (!IsPayAllowed(pay)) return PayText;
             if (pay < member.Pay) return "Un salaire ne baisse pas";
-            if (role == member.Role && pay == member.Pay) return "Rien n'a changé";
+            int before = firm.Company.QuotaOf(member);
+            if (quota < 0) quota = before;
+            if (WhyNoQuota(firm.Company, quota) is { } refusal) return refusal;
+            if (quota > before) return "Un quota ne monte pas : il faut une nouvelle embauche";
+            if (role == member.Role && pay == member.Pay && quota == before) return "Rien n'a changé";
             member.Role = role;
             member.Pay = pay;
+            if (member.Quota > 0) member.Quota = quota;
             // Ce qu'il proposait à d'autres dépendait de son poste.
             if (role == CompanyRole.Seller)
                 foreach (SentOffer offer in FirmsNow.Offers.Where(offer => offer.FirmId == firm.Id && offer.FromId == id).ToList()) DropOffer(offer);
             ShowFirm(firm);
-            player.Notify($"C'est noté : {member.Name}, {RoleName(role)}, {Francs.Of(pay)} par jour réel.");
-            TellMember(player.Account, id, $"{firm.Company.Name} : te voilà {RoleName(role)}, {Francs.Of(pay)} par jour réel.");
+            player.Notify($"C'est noté : {member.Name}, {RoleName(role)}, {Francs.Of(pay)} par jour de jeu pour {quota} clients servis.");
+            TellMember(player.Account, id, $"{firm.Company.Name} : te voilà {RoleName(role)}, {Francs.Of(pay)} par jour de jeu pour {quota} clients servis.");
             return "";
         }
 
@@ -515,6 +533,7 @@ namespace SimsBabi.Server
                 view.Team.Add(new CompanyMember
                 {
                     Id = member.Id, Name = member.Name, Role = member.Role, Shares = member.Shares, Pay = seesPay ? member.Pay : 0, Worked = seesPay ? member.Worked : 0, Served = seesPay ? member.Served : 0, Missed = seesPay ? member.Missed : 0, Owed = seesPay ? member.Owed : 0,
+                    Quota = seesPay && member.Pay > 0 ? one.QuotaOf(member) : 0, IsPaid = seesPay && member.IsPaid,
                     IsOnShift = firm.OnShift.Exists(player => player.Account.Id == member.Id)
                 });
             }
@@ -531,6 +550,7 @@ namespace SimsBabi.Server
             List<SentOffer> offers = FirmsNow.Offers.Where(offer => offer.ToId == player.Account.Id && Reachable(player.Account, offer.FromId) != null).ToList();
             packet = new PacketWriter(ServerMessage.CompanyOffers).Add((byte)offers.Count);
             foreach (SentOffer offer in offers) offer.Offer.Write(packet);
+            foreach (SentOffer offer in offers) packet.Add((byte)offer.Offer.Quota);
             player.SentFirmOffers = SendIfNew(player, player.SentFirmOffers, packet);
         }
 

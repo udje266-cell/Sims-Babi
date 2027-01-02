@@ -78,7 +78,14 @@ namespace SimsBabi.Game
             detail.text = $"{Mathf.CeilToInt(left / 1000f)} s  ·  {Score(order)}";
         }
 
-        static string Score(CompanyOrder order) => $"{order.Served} servi{(order.Served > 1 ? "s" : "")}, {order.Missed} raté{(order.Missed > 1 ? "s" : "")}, {Ui.Money(order.Earned)}";
+        /// <summary>Un employé suit son quota du jour ; le patron, son service.</summary>
+        string Score(CompanyOrder order)
+        {
+            CompanyMember me = client.MyCompany.Find(client.PlayerId);
+            return me == null || me.Pay == 0 ? Total(order) : (me.IsPaid ? "Journée gagnée" : $"Quota : {me.Served} sur {client.MyCompany.QuotaOf(me)}") + $", {order.Missed} raté{(order.Missed > 1 ? "s" : "")}, {Ui.Money(order.Earned)}";
+        }
+
+        static string Total(CompanyOrder order) => $"{order.Served} servi{(order.Served > 1 ? "s" : "")}, {order.Missed} raté{(order.Missed > 1 ? "s" : "")}, {Ui.Money(order.Earned)}";
 
         void Draw(CompanyOrder order, bool isAsked)
         {

@@ -418,7 +418,8 @@ namespace SimsBabi.Server.Tests
         public void Firm_Offer_ForgedOrFar_IsRefused()
         {
             Phone aya = Founder(), koffi = Backer("Koffi"), awa = Backer("Awa");
-            foreach (string forged in new[] { "", koffi.Id, koffi.Id + "|2", koffi.Id + "|3", koffi.Id + "|-1", koffi.Id + "|x", koffi.Id + "|0|1" }) FirmRefuses(aya, ActionKind.OfferJob, forged, 5000, "On embauche");
+            foreach (string forged in new[] { "", koffi.Id, koffi.Id + "|2", koffi.Id + "|3", koffi.Id + "|-1", koffi.Id + "|x", koffi.Id + "|0|x", koffi.Id + "|0|-1", koffi.Id + "|0|5|5" }) FirmRefuses(aya, ActionKind.OfferJob, forged, 5000, "On embauche");
+            foreach (int quota in new[] { 0, 2, 18, int.MaxValue }) FirmRefuses(aya, ActionKind.OfferJob, $"{koffi.Id}|0|{quota}", 5000, "Un quota va de 3 à 17 clients");
             foreach (int pay in new[] { 1999, 50001, 0, -5000, int.MaxValue }) FirmRefuses(aya, ActionKind.OfferJob, koffi.Id + "|0", pay, "Un salaire va de");
             ToStreet(koffi);
             FirmRefuses(aya, ActionKind.OfferJob, koffi.Id + "|0", 5000, "côte à côte");
@@ -569,39 +570,113 @@ namespace SimsBabi.Server.Tests
 
         // ---------------------------------------------------------------- Salaires
 
-        [Test]
-        public void Firm_Wage_IsPaidOncePerRealDay_OnlyAfterFifteenMinutes()
+        /// <summary>Juste après minuit, heure du jeu : une journée entière devant soi.</summary>
+        void ToMorning(params Phone[] fed)
         {
-            Phone aya = Founder(), koffi = Backer("Koffi"), awa = Backer("Awa");
-            Hire(aya, koffi);
-            Hire(aya, awa);
-            Fill(aya, 100000);
-            FirmWith(aya).Company.Find(koffi.Id).Worked = 15;
-            FirmWith(aya).Company.Find(awa.Id).Worked = 14;
-            Quit(koffi);
-            ToPayday(aya, awa);
-            Assert.That((FirmSeen(aya).Till, FirmSeen(aya).Journal.Count(line => line.Kind == EntryKind.Wages)), Is.EqualTo((95000, 1)));
-            koffi = Join("", koffi.Token);
-            Assert.That((PaidTo(koffi, "Salaire : " + Garba), PaidTo(awa, "Salaire : " + Garba)), Is.EqualTo((1, 0)), "même absent ; pas à 14 minutes");
-            ToPayday(aya, awa, koffi);
-            Assert.That(FirmSeen(aya).Till, Is.EqualTo(95000), "les minutes ne comptent qu'une fois");
+            for (int day = DayNow; day == DayNow;)
+            {
+                Feed(fed);
+                Wait(30);
+            }
+            Wait(2);
         }
 
-        [TestCase(0, 0, 5000, TestName = "Firm_Wage_IsFull_WhenNobodyCame")]
-        [TestCase(5, 5, 5000, TestName = "Firm_Wage_IsFull_WhenHalfAreServed")]
-        [TestCase(5, 6, 4250, TestName = "Firm_Wage_IsCut_WhenMostClientsLeave")]
-        [TestCase(0, 9, 4250, TestName = "Firm_Wage_IsCut_WhenNobodyIsServed")]
-        public void Firm_Wage_FollowsTheClients(int served, int missed, int paid)
+        CompanyMember StaffOf(Phone member) => FirmWith(member).Company.Find(member.Id);
+
+        [Test]
+        public void Firm_Wage_IsWonByServingAQuota_OncePerGameDay()
+        {
+            Phone aya = Founder(), koffi = Backer("Koffi"), awa = Backer("Awa");
+            Befriend(aya, koffi);
+            Do(aya, ActionKind.OfferJob, koffi.Id + "|0|4", 5000);
+            Assert.That(OffersSeen(koffi).Single().Quota, Is.EqualTo(4), "on lit le quota avant de dire oui");
+            Do(koffi, ActionKind.AnswerCompany, OffersSeen(koffi).Single().Id, 1);
+            Hire(aya, awa);
+            Assert.That(FirmSeen(awa).Find(awa.Id).Quota, Is.EqualTo(10), "un jeu plus ancien ne dit pas de quota : celui du milieu");
+            Fill(aya, 100000, 100000);
+            ToFirm(aya, koffi, awa);
+            ToMorning(aya, koffi, awa);
+            StandAtFirm(koffi);
+            StartWork(koffi);
+            for (int served = 1; served <= 6; served++)
+            {
+                Assert.That(PaidTo(koffi, "Salaire : " + Garba), Is.EqualTo(served <= 4 ? 0 : 1), $"client {served}");
+                Serve(koffi, NextOrder(koffi));
+                Wait(1.1);
+            }
+            Assert.That((FirmSeen(koffi).Find(koffi.Id).Served, FirmSeen(koffi).Find(koffi.Id).IsPaid), Is.EqualTo((6, true)));
+            Assert.That(FirmSeen(aya).ServedHere, Is.EqualTo(6), "ses clients comptent pour faire grandir l'entreprise");
+            Assert.That(Heard(aya, "Koffi a rempli son quota"), Is.EqualTo(1));
+            Do(koffi, ActionKind.WorkInCompany, "", 0);
+
+            // Un jour sans travail n'est pas payé ; le suivant, tout recommence.
+            ToMorning(aya, koffi, awa);
+            Assert.That((FirmSeen(koffi).Find(koffi.Id).Served, FirmSeen(koffi).Find(koffi.Id).IsPaid), Is.EqualTo((0, false)));
+            ToMorning(aya, koffi, awa);
+            Assert.That((PaidTo(koffi, "Salaire : " + Garba), PaidTo(awa, "Salaire : " + Garba)), Is.EqualTo((1, 0)));
+        }
+
+        [TestCase(2, 5000, TestName = "Firm_Wage_IsFull_WhenMostAreServed")]
+        [TestCase(6, 4250, TestName = "Firm_Wage_IsCut_WhenMostClientsLeave")]
+        public void Firm_Wage_FollowsTheClients(int missed, int paid)
         {
             Phone aya = Founder(), koffi = Backer("Koffi");
             Hire(aya, koffi);
+            Fill(aya, 100000, 100000);
+            ToFirm(aya, koffi);
+            ToMorning(aya, koffi);
+            StandAtFirm(koffi);
+            CompanyMember member = StaffOf(koffi);
+            (member.Quota, member.Served, member.Missed) = (5, 4, missed);
+            StartWork(koffi);
+            long before = WaveOf(koffi);
+            Serve(koffi, NextOrder(koffi));
+            Wait(1.1);
+            Assert.That(WaveOf(koffi) - before, Is.EqualTo(paid));
+        }
+
+        [TestCase(true, 2500)]
+        [TestCase(false, 0)]
+        public void Firm_Wage_IsShared_OnlyWhenThereAreNoClientsLeft(bool isSoldOut, int paid)
+        {
+            Phone aya = Founder(), koffi = Backer("Koffi");
+            Hire(aya, koffi);
+            Fill(aya, 100000, 100000);
+            ToMorning(aya, koffi);
+            (StaffOf(koffi).Served, FirmWith(aya).Company.SoldToday) = (5, isSoldOut ? 25000 : 3000);
+            long before = WaveOf(koffi);
+            ToMorning(aya, koffi);
+            Assert.That(WaveOf(koffi) - before, Is.EqualTo(paid), "cinq clients sur dix");
+        }
+
+        [Test]
+        public void Firm_OldContract_BecomesAGameDayContract_WithoutLosingItsPay()
+        {
+            Phone aya = Founder(), koffi = Backer("Koffi"), awa = Backer("Awa");
+            Hire(aya, koffi, 30000);
+            Hire(aya, awa, 5000);
             Fill(aya, 100000);
-            CompanyMember member = FirmWith(aya).Company.Find(koffi.Id);
-            (member.Worked, member.Served, member.Missed) = (15, served, missed);
-            ToPayday(aya, koffi);
-            Assert.That(FirmSeen(aya).Till, Is.EqualTo(100000 - paid));
-            member = FirmWith(aya).Company.Find(koffi.Id);
-            Assert.That((member.Worked, member.Served, member.Missed), Is.EqualTo((0, 0, 0)), "le jour suivant repart de zéro");
+            (StaffOf(koffi).Quota, StaffOf(koffi).Worked) = (0, 20);
+            (StaffOf(awa).Quota, StaffOf(awa).Worked) = (0, 3);
+            long koffiHad = WaveOf(koffi), awaHad = WaveOf(awa);
+            ToMorning(aya, koffi, awa);
+            Assert.That((WaveOf(koffi) - koffiHad, WaveOf(awa) - awaHad), Is.EqualTo((30000L, 0L)), "sa dernière journée réelle est payée");
+            Assert.That((StaffOf(koffi).Pay, StaffOf(koffi).Quota, StaffOf(awa).Pay), Is.EqualTo((10000, 17, 2000)));
+            Assert.That(Heard(koffi, "Nouveau contrat chez"), Is.EqualTo(1));
+            ToMorning(aya, koffi, awa);
+            Assert.That(WaveOf(koffi) - koffiHad, Is.EqualTo(30000), "une seule fois");
+        }
+
+        [Test]
+        public void Firm_Contract_NeverHardens()
+        {
+            Phone aya = Founder(), koffi = Backer("Koffi");
+            Hire(aya, koffi);
+            FirmRefuses(aya, ActionKind.SetMember, koffi.Id + "|0|11", 5000, "Un quota ne monte pas");
+            FirmRefuses(aya, ActionKind.SetMember, koffi.Id + "|0|10", 4000, "Un salaire ne baisse pas");
+            FirmRefuses(aya, ActionKind.SetMember, koffi.Id + "|0|10", 5000, "Rien n'a changé");
+            Do(aya, ActionKind.SetMember, koffi.Id + "|0|6", 5000);
+            Assert.That(FirmSeen(koffi).Find(koffi.Id).Quota, Is.EqualTo(6));
         }
 
         [Test]
@@ -647,7 +722,7 @@ namespace SimsBabi.Server.Tests
         {
             Phone aya = Founder(), koffi = Backer("Koffi");
             Hire(aya, koffi, 24000);
-            FirmWith(aya).Company.Find(koffi.Id).Worked = 20;
+            StaffOf(koffi).Owed = 24000;
             ToPayday(aya, koffi);
             Assert.That((FirmSeen(koffi).Find(koffi.Id).Owed, FirmSeen(aya).MissedPays), Is.EqualTo((24000, 1)));
             if (isFired) Do(aya, ActionKind.FireMember, koffi.Id);
@@ -669,7 +744,7 @@ namespace SimsBabi.Server.Tests
             for (int missed = 1; missed <= 8; missed++)
             {
                 Assert.That(FirmSeen(aya).MissedPays, Is.EqualTo(missed - 1));
-                FirmWith(aya).Company.Find(koffi.Id).Worked = 15;
+                StaffOf(koffi).Owed += 50000;
                 ToPayday(aya, koffi);
             }
             Assert.That((FirmSeen(aya).Id, FirmSeen(koffi).Id), Is.EqualTo(("", "")));
@@ -1285,7 +1360,7 @@ namespace SimsBabi.Server.Tests
                 case "stock": (kind, value) = (ActionKind.StockCompany, 50000); break;
                 case "départ": (actor, kind) = (koffi, ActionKind.LeaveCompany); break;
                 case "renvoi":
-                    FirmWith(aya).Company.Find(third.Id).Worked = 15;
+                    FirmWith(aya).Company.Find(third.Id).Served = 5;
                     WriteFirms();
                     (kind, text) = (ActionKind.FireMember, third.Id);
                     break;
@@ -1297,7 +1372,6 @@ namespace SimsBabi.Server.Tests
                 case "paie":
                 case "faillite":
                     Company one = FirmWith(aya).Company;
-                    one.Find(third.Id).Worked = 15;
                     if (scene == "faillite") (one.Till, one.MissedPays, one.Find(third.Id).Owed) = (0, 7, 100000);
                     WriteFirms();
                     break;
@@ -1319,6 +1393,13 @@ namespace SimsBabi.Server.Tests
                     Feed(all);
                     Wait(GameDay / 24);
                 }
+            if (isPayday)
+            {
+                // Plus un client ce jour-là : la moitié du quota servie donne la moitié de la paie.
+                Company one = FirmWith(aya).Company;
+                (one.SoldToday, one.Find(third.Id).Served) = (one.Stage.DayLimit, 5);
+                WriteFirms();
+            }
             server.SaveAll();
             long[] start = all.Select(phone => WaveOf(phone)).ToArray();
             int number = actor.Actions + 1;

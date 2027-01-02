@@ -1003,6 +1003,8 @@ namespace SimsBabi.Core.Online
                 case ServerMessage.CompanyOffers:
                     var offers = new List<CompanyOffer>();
                     for (int left = packet.Byte(); left > 0; left--) offers.Add(CompanyOffer.Read(packet));
+                    foreach (CompanyOffer offer in offers)
+                        if (!packet.IsAtEnd) offer.Quota = packet.Byte();
                     CompanyOffers = offers;
                     CompanyVersion++;
                     break;
