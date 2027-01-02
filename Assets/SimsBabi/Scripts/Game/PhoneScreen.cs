@@ -505,7 +505,7 @@ namespace SimsBabi.Game
         {
             if (client.Call != CallState.Talking) return "Vous parlerez dès qu'il y a une réponse";
             if (voice.State == VoiceState.NoMicrophone) return "Micro non autorisé, écris";
-            if (voice.State == VoiceState.Failed) return "Pas de voix ici, écris";
+            if (voice.State == VoiceState.Failed) return $"Pas de voix {voice.FailedStep}, écris";
             if (voice.State != VoiceState.On) return "Connexion de la voix…";
             if (voice.Speaker.Length > 0) return $"{client.CallName} parle";
             return isOpen ? "Micro ouvert, parle" : "Micro coupé";

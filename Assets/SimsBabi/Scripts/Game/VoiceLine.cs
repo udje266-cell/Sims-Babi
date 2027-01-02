@@ -12,6 +12,9 @@ namespace SimsBabi.Game
 {
     public enum VoiceState { Off, Connecting, On, Failed, NoMicrophone }
 
+    /// <summary>Les étapes pour se parler. Leur numéro s'affiche quand la voix échoue.</summary>
+    public enum VoiceStep { Ready, Start, Login, Room, Microphone }
+
     /// <summary>
     /// Se parler de vive voix : au téléphone, de n'importe où, ou face à face, à quelques mètres.
     /// Autour de soi, rien ne démarre sans l'accord du joueur, et le micro se coupe à chaque nouvelle rue.
@@ -29,6 +32,7 @@ namespace SimsBabi.Game
         string wanted = "";
         bool isBusy, isMicOpen, isConnected;
         float retryAt, nextPlace, companyUntil, idleSince;
+        string reported = "";
 
         public VoiceState State { get; private set; }
 
@@ -42,6 +46,9 @@ namespace SimsBabi.Game
 
         /// <summary>Quelqu'un qui parle en ce moment, ou vide.</summary>
         public string Speaker { get; private set; } = "";
+
+        /// <summary>« (étape 2) » : ce qui a échoué, pour qu'une capture d'écran suffise à le savoir.</summary>
+        public string FailedStep => $"(étape {(int)service.Step})";
 
         /// <param name="say">Affiche un mot en haut de l'écran.</param>
         public VoiceLine(OnlineClient client, Action<string> say)
@@ -128,20 +135,33 @@ namespace SimsBabi.Game
                 {
                     State = VoiceState.NoMicrophone;
                     retryAt = float.PositiveInfinity;
+                    Report(VoiceStep.Microphone, "");
                     return;
                 }
                 isConnected = true;
                 await service.Enter(room, client.VoiceMeters);
                 State = VoiceState.On;
                 service.OpenMic(isMicOpen);
+                Report(VoiceStep.Ready, "");
             }
             catch (Exception error)
             {
                 Debug.LogWarning($"Voix : {error.Message}");
                 State = VoiceState.Failed;
+                Report(service.Step, $"{error.GetType().Name} {error.Message}");
                 retryAt = Time.unscaledTime + RetrySeconds;
             }
             finally { isBusy = false; }
+        }
+
+        /// <summary>Dit au serveur si la voix marche, une fois par changement : sans cela, une panne ne se voit que sur le téléphone du joueur.</summary>
+        void Report(VoiceStep step, string error)
+        {
+            string text = $"{Application.platform} {Application.version} {error}";
+            if (text.Length > Protocol.MaxVoiceReport) text = text.Substring(0, Protocol.MaxVoiceReport);
+            if (reported == step + text) return;
+            reported = step + text;
+            client.Do(ActionKind.ReportVoice, text, (int)step);
         }
 
         /// <summary>Le bouton du micro : accepte la voix la première fois, puis ouvre ou coupe le micro.</summary>

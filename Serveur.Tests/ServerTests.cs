@@ -1009,6 +1009,42 @@ namespace SimsBabi.Server.Tests
         }
 
         [Test]
+        public void Voice_SaysWhyItFails_WithoutSecrets()
+        {
+            AddVoice();
+            var log = new List<string>();
+            server.VoiceLog = log.Add;
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
+            Wait(1);
+            string pass = PassOf(aya, $"login {AddressOf(aya)} ");
+            Assert.That(log, Is.Empty, "tout va bien");
+            PassOf(aya, $"login {AddressOf(koffi)} ");
+            Assert.That(log.Single(), Does.Contain("adresse du joueur"));
+
+            Do(aya, ActionKind.ReportVoice, $"Android 0.5.3 Panne : {AddressOf(aya)}\nligne {pass}", 1);
+            Assert.That(log.Last(), Does.StartWith("Voix : échec à l'étape 1, Android 0.5.3 Panne"));
+            Assert.That(log.Last(), Does.Not.Contain(aya.Id).And.Not.Contain(pass).And.Not.Contain("\n"));
+            for (int i = 0; i < 30; i++) Do(aya, ActionKind.ReportVoice, "Android", 2);
+            Assert.That(log.Count, Is.EqualTo(11), "un téléphone ne remplit pas le journal");
+        }
+
+        static Microsoft.Extensions.Configuration.IConfiguration Settings(Dictionary<string, string> values)
+        {
+            var settings = new Microsoft.Extensions.Configuration.ConfigurationManager();
+            foreach (KeyValuePair<string, string> value in values) settings[value.Key] = value.Value;
+            return settings;
+        }
+
+        [Test]
+        public void Voice_KeysLoseTheSpacesOfACopy()
+        {
+            var values = new Dictionary<string, string> { ["Vivox:Server"] = " https://essai\n", ["Vivox:Domain"] = "essai.vivox.com ", ["Vivox:Issuer"] = "babi", ["Vivox:Key"] = "\tsecret \n" };
+            VoiceKeys keys = VoiceKeys.From(Settings(values));
+            Assert.That(keys.IsReady);
+            Assert.That(keys.Server + keys.Domain + keys.Key, Is.EqualTo("https://essaiessai.vivox.comsecret"));
+        }
+
+        [Test]
         public void Voice_StaysOffWithoutKeys()
         {
             Phone aya = JoinStreet("Aya");

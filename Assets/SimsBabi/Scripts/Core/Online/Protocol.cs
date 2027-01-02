@@ -80,6 +80,9 @@ namespace SimsBabi.Core.Online
         /// <summary>La voix porte moins loin que le texte : on se parle face à face.</summary>
         public const int VoiceMeters = 5;
 
+        /// <summary>Longueur du mot que le téléphone envoie quand la voix échoue.</summary>
+        public const int MaxVoiceReport = 200;
+
         /// <summary>On sert un client qui se tient à cette distance de l'agence ou du kiosque.</summary>
         public const float CounterMeters = 4.5f;
 
@@ -540,6 +543,8 @@ namespace SimsBabi.Core.Online
         TakeParcel, StoreParcel,
         /// <summary>Quitte la formation en cours, sans remboursement.</summary>
         QuitStudy,
+        /// <summary>La voix marche, ou pourquoi elle ne marche pas : pour le journal du serveur. Value = étape (VoiceStep), Text = l'erreur.</summary>
+        ReportVoice,
     }
 
     /// <summary>Un geste du corps. Les gestes tendres demandent l'accord de l'autre ; tous les autres sont libres.</summary>
