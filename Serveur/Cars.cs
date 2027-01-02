@@ -130,7 +130,10 @@ namespace SimsBabi.Server
                 case ActionKind.StoreCar:
                     if (player.OwnCar != null) PutAway(player.OwnCar, $"{player.Account.Name} a repris sa voiture.");
                     return true;
-                case ActionKind.Board: StartBoarding(player, action.Text, action.Value == 1); return true;
+                case ActionKind.Board:
+                    player.HasTriedAgain = false;
+                    StartBoarding(player, action.Text, action.Value == 1);
+                    return true;
                 case ActionKind.LeaveCar: LeaveCar(player); return true;
                 case ActionKind.OpenTrunk: OpenTrunk(player, action.Value == 1); return true;
                 case ActionKind.UseTrunk: UseTrunk(player, action.Text, action.Value == 1); return true;
@@ -564,7 +567,15 @@ namespace SimsBabi.Server
                 if (player.Boarding != null && (player.Instance == null || !player.Walk.At(now, out _, out _)))
                 {
                     if (player.Instance != null && StreetMap.Distance(PlaceOf(player.Walk), player.Boarding.State.Place) <= BoardMeters * 2f) Board(player);
-                    else player.Boarding = null;
+                    else
+                    {
+                        // Sorti d'un mur, ou gêné en chemin : il repart une fois vers la voiture, d'où il est.
+                        Car car = player.Boarding;
+                        bool goesOn = !player.HasTriedAgain && player.Instance != null && car.Instance == player.Instance;
+                        player.Boarding = null;
+                        if (goesOn) StartBoarding(player, car.Id, player.WantsToDrive);
+                        player.HasTriedAgain = goesOn;
+                    }
                 }
             TickTrunks(now);
             foreach (Player player in players.Values)
