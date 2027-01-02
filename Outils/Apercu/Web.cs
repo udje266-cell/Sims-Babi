@@ -33,6 +33,7 @@ namespace UnityEngine.Networking
     {
         public enum Result { InProgress, Success, ConnectionError, ProtocolError, DataProcessingError }
         public UnityWebRequest(string address, string method, DownloadHandler down, UploadHandlerRaw up) { }
+        public UnityWebRequest(Uri address, string method, DownloadHandler down, UploadHandlerRaw up) { }
         public static UnityWebRequest Get(string address) => null;
         public int timeout { get; set; }
         public Result result => Result.Success;
