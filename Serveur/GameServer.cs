@@ -24,7 +24,7 @@ namespace SimsBabi.Server
         /// <summary>Un tour sur 1200 dans la minute ; on en compte deux fois moins pour rattraper un retard.</summary>
         const int SaveMilliseconds = 60000, SavesPerTurn = 600;
         const int ChatWindowMilliseconds = 10000, ChatPerWindow = 5;
-        const int MaxFriends = 200, HeardMessagesKept = 20;
+        const int MaxFriends = 200, HeardMessagesKept = 40;
 
         /// <summary>Un plat se mange avant d'en commander un autre ; évite aussi de payer deux fois en touchant vite.</summary>
         public const int MealMilliseconds = 6000;
@@ -231,6 +231,7 @@ namespace SimsBabi.Server
                 .Add((byte)(player.Account.GoogleId != null ? 1 : 0)));
             SendCard(player);
             SendPlace(player);
+            if (player.FollowsTown) SendTownTalk(player);
             if (Town == Town.Main) SendTown(player);
             SendLife(player);
             // Le téléphone n'a pas encore de partie avant « Life », et la ville des jeunes y ferme le crime.
@@ -437,7 +438,7 @@ namespace SimsBabi.Server
             }
         }
 
-        static bool IsLight(ActionKind kind) => kind == ActionKind.Say || kind == ActionKind.DoAct || kind == ActionKind.SayPhrase || kind == ActionKind.WalkHome || kind == ActionKind.UseFurniture
+        static bool IsLight(ActionKind kind) => kind == ActionKind.Say || kind == ActionKind.DoAct || kind == ActionKind.SayPhrase || kind == ActionKind.SayToTown || kind == ActionKind.AskTownTalk || kind == ActionKind.WalkHome || kind == ActionKind.UseFurniture
             || kind == ActionKind.TalkTo || kind == ActionKind.CancelOrders || kind == ActionKind.CancelOrder || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.SayInCall || kind == ActionKind.AskVoice || kind == ActionKind.ReportVoice
             || kind == ActionKind.Board || kind == ActionKind.LeaveCar || kind == ActionKind.Honk || kind == ActionKind.MakeGesture || kind == ActionKind.TakeLift || kind == ActionKind.ReadNews
             || kind == ActionKind.SearchPlayers || kind == ActionKind.SeePlayer || kind == ActionKind.SeeFriends || kind == ActionKind.SeeCivic
@@ -659,6 +660,8 @@ namespace SimsBabi.Server
             switch (action.Kind)
             {
                 case ActionKind.Say: Say(player, action.Text); break;
+                case ActionKind.AskTownTalk: FollowTown(player); break;
+                case ActionKind.SayToTown: SayToTown(player, action.Value > 0 ? Phrase.At(action.Value - 1)?.Text ?? "" : action.Text); break;
                 case ActionKind.AskFriend: AskFriend(player, action.Text); break;
                 case ActionKind.AcceptFriend: AcceptFriend(player, action.Text); break;
                 case ActionKind.RemoveFriend: RemoveFriend(player, action.Text); break;

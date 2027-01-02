@@ -259,6 +259,43 @@ static class Ecrans
             Get<HomeStoreScreen>(home, "shop").Show(false);
         });
 
+        // ---------------------------------------------------------------- Discussion générale, prénoms dans la rue
+
+        Try("discussion", () =>
+        {
+            phone.Close();
+            var said = new (string Id, string Name, string Text, int Ago)[]
+            {
+                ("k", "Koffi Yao", "Bonsoir Babi ! Qui est à Cocody ?", 14), ("a", "Awa Koné", "Moi, devant le maquis.", 13), ("a", "Awa Koné", "On dit quoi ?", 13),
+                ("moi", "Aya Kouassi", "Je rentre du travail, j'arrive dans cinq minutes si personne ne prend ma place.", 9),
+                ("y", "Yao Bamba", "Mon salon de coiffure embauche à Yopougon, 15 000 F la journée, passez me voir.", 4), ("k", "Koffi Yao", "Je passe demain.", 1),
+            };
+            var lines = Get<List<TownLine>>(client, "townLines");
+            foreach ((string id, string name, string text, int ago) in said) lines.Add(new TownLine { Id = id, Name = name, Text = text, At = 1798916400000L - ago * 60000L });
+            Set(client, "OnlineCount", 12);
+            Set(client, "TownTalkVersion", 1);
+            Set(client, "MayWrite", true);
+            home.Social.Toggle();
+            Shot("discussion_1");
+            lines.Clear();
+            Set(client, "TownTalkVersion", 2);
+            Set(client, "MayWrite", false);
+            Shot("discussion_2_vide_phrases");
+            Set(client, "MayWrite", true);
+            home.Social.Close();
+        });
+        Try("prenoms", () =>
+        {
+            RectTransform layer = Ui.Fill(Get<RectTransform>(manager, "screens"), "Essai");
+            void Plate(float y, string name, bool isMe, bool isNpc) =>
+                ((RectTransform)typeof(AvatarView).GetMethod("AddPlate", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { layer, name, isMe, isNpc })).anchoredPosition = new Vector2(0f, y);
+            Plate(150f, "Aya", true, false);
+            Plate(50f, "Koffi", false, false);
+            Plate(-50f, "Ibrahim", false, true);
+            Shot("prenoms");
+            UnityEngine.Object.Destroy(layer.gameObject);
+        });
+
         // ---------------------------------------------------------------- Le Cercle
 
         Try("cercle", () =>

@@ -577,6 +577,9 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Son repas (voir Meals) : va manger à table ; prend les assiettes sales, Value = case de la table ou 0 ; lave ce qu'il porte.</summary>
         EatPlate, ClearTable, WashPlate,
+
+        /// <summary>La discussion générale (voir TownLine) : la suivre et en relire la fin, puis y écrire. Text = le message, ou Value = le numéro d'une phrase toute faite, plus un.</summary>
+        AskTownTalk, SayToTown,
     }
 
     /// <summary>Un geste du corps. Les gestes tendres demandent l'accord de l'autre ; tous les autres sont libres.</summary>
@@ -661,7 +664,22 @@ namespace SimsBabi.Core.Online
         /// <summary>Ses œuvres et sa notoriété, puis UriStar (StarsView) et la fiche d'une star (StarCard).</summary>
         Arts, Stars, StarCard,
         /// <summary>Sa prestation en cours (ShowState).</summary>
-        Show }
+        Show,
+        /// <summary>La discussion générale : 1 pour tout reprendre depuis le début, sinon 0 ; les joueurs en ligne ; puis chaque TownLine, de la plus ancienne à la plus récente.</summary>
+        TownTalk }
+
+    /// <summary>Une phrase de la discussion générale, que lisent tous ceux qui sont en ligne.</summary>
+    public sealed class TownLine
+    {
+        public const int Kept = 60;
+        public string Id = "", Name = "", Text = "";
+
+        /// <summary>L'heure du serveur, en millisecondes.</summary>
+        public long At;
+
+        public void Write(PacketWriter packet) => packet.Add(Id).Add(Name).Add(Text).Add(At);
+        public static TownLine Read(PacketReader packet) => new TownLine { Id = packet.Text(), Name = packet.Text(), Text = packet.Text(), At = packet.Long() };
+    }
 
     public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 
