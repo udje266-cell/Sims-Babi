@@ -718,7 +718,7 @@ namespace UnityEngine
         public static ScreenOrientation orientation;
         public static bool autorotateToPortrait, autorotateToPortraitUpsideDown, autorotateToLandscapeLeft, autorotateToLandscapeRight;
     }
-    public static class Application { public static string absoluteURL = ""; public static event Action<string> deepLinkActivated; public static void ComeBack(string url) => deepLinkActivated?.Invoke(url); public static bool isFocused = true; public static int targetFrameRate; public static bool runInBackground; public static void OpenURL(string url) => Console.WriteLine("page " + url); }
+    public static class Application { public static string platform = "Apercu", version = "0"; public static string absoluteURL = ""; public static event Action<string> deepLinkActivated; public static void ComeBack(string url) => deepLinkActivated?.Invoke(url); public static bool isFocused = true; public static int targetFrameRate; public static bool runInBackground; public static void OpenURL(string url) => Console.WriteLine("page " + url); }
     public static class Time { public static int frameCount; public static float time; public static float deltaTime, unscaledDeltaTime, unscaledTime; }
     public static class PlayerPrefs
     { public static float GetFloat(string key, float value) => value; public static void SetFloat(string key, float value) { }

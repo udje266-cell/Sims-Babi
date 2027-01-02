@@ -345,7 +345,7 @@ Vivox transporte le son ; notre serveur décide qui parle à qui (`Serveur/Voice
 - La voix n'est ni enregistrée ni filtrée : un signalement ne contient que des messages écrits. À revoir avant l'ouverture au public, des mineurs peuvent jouer (Vivox propose une modération vocale payante).
 - Seul dans la rue, le téléphone n'est pas connecté : Vivox se paie au nombre de joueurs connectés en même temps.
 
-Réglages : créer un projet dans Unity Cloud, y activer Vivox, lier le projet Unity, puis lancer le serveur avec `Vivox__Server`, `Vivox__Domain`, `Vivox__Issuer` et `Vivox__Key`. Sans ces clés, ou sans le paquet `com.unity.services.vivox`, on ne fait qu'écrire.
+Réglages : créer un projet dans Unity Cloud, y activer Vivox, lier le projet Unity (`cloudProjectId` dans `ProjectSettings.asset` : vide, le paquet refuse de démarrer, même avec les clés données par le serveur), puis lancer le serveur avec `Vivox__Server`, `Vivox__Domain`, `Vivox__Issuer` et `Vivox__Key`. Une panne s'affiche avec son étape (1 démarrage, 2 connexion, 3 salon) et part au journal du serveur (`ReportVoice`), sans nom ni laissez-passer. Sans ces clés, ou sans le paquet `com.unity.services.vivox`, on ne fait qu'écrire.
 
 ### Services comparés
 Vivox est choisi. Prix lus sur les sites des services le 26 décembre 2026, en dollars, hors taxes.

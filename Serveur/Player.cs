@@ -193,6 +193,9 @@ namespace SimsBabi.Server
         /// <summary>Salon annoncé à son téléphone, ou null juste après la connexion.</summary>
         public string VoiceRoom;
 
+        /// <summary>Combien de fois ce téléphone a dit si la voix marche, depuis son arrivée.</summary>
+        public int VoiceReports;
+
         /// <summary>Dernier geste fait vers un joueur (ou vide), son heure, et celle où un geste partagé compte de nouveau.</summary>
         public Gesture Gesture;
         public string GestureTo = "";

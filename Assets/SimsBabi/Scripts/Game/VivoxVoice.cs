@@ -35,6 +35,9 @@ namespace SimsBabi.Game
         /// <summary>Vrai si le jeu a été construit avec la voix.</summary>
         public static bool IsBuilt => true;
 
+        /// <summary>Ce qui est en cours, ou ce qui vient d'échouer.</summary>
+        public VoiceStep Step { get; private set; }
+
         public IEnumerable<string> People => people.Keys;
 
         public VivoxVoice(OnlineClient client)
@@ -50,6 +53,7 @@ namespace SimsBabi.Game
             // Le micro s'ouvre ensuite, si le joueur le veut.
             VivoxService.Instance.MuteInputDevice();
             isAround = meters > 0;
+            Step = VoiceStep.Room;
             if (isAround) await VivoxService.Instance.JoinPositionalChannelAsync(room, ChatCapability.AudioOnly, new Channel3DProperties(meters, FullMeters, 1f, AudioFadeModel.LinearByDistance));
             else await VivoxService.Instance.JoinGroupChannelAsync(room, ChatCapability.AudioOnly);
             Room = room;
@@ -72,6 +76,7 @@ namespace SimsBabi.Game
 
         async Task Start()
         {
+            Step = VoiceStep.Start;
             if (!isStarted)
             {
                 var options = new InitializationOptions();
@@ -89,11 +94,14 @@ namespace SimsBabi.Game
                 VivoxService.Instance.ParticipantRemovedFromChannel += Lose;
                 VivoxService.Instance.ConnectionFailedToRecover += Forget;
             }
+            Step = VoiceStep.Login;
             // Le compte a changé sur ce téléphone.
             if (VivoxService.Instance.IsLoggedIn && VivoxService.Instance.SignedInPlayerId != client.PlayerId) await VivoxService.Instance.LogoutAsync();
             if (VivoxService.Instance.IsLoggedIn) return;
             // Vivox ne reçoit que l'identifiant du joueur, jamais son prénom.
             await VivoxService.Instance.LoginAsync(new LoginOptions { PlayerId = client.PlayerId, DisplayName = client.PlayerId });
+            // Le paquet écrit certaines erreurs dans son journal au lieu de les lever.
+            if (!VivoxService.Instance.IsLoggedIn) throw new InvalidOperationException("La connexion n'a pas abouti.");
         }
 
         public void OpenMic(bool isOpen)
@@ -201,6 +209,7 @@ namespace SimsBabi.Game
     {
         public string Room => "";
         public static bool IsBuilt => false;
+        public VoiceStep Step => VoiceStep.Start;
         public IEnumerable<string> People => Array.Empty<string>();
 
         public VivoxVoice(OnlineClient client) { }
