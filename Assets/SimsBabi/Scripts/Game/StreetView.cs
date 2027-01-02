@@ -589,10 +589,12 @@ namespace SimsBabi.Game
             person.transform.localRotation = Quaternion.Euler(0f, prop.Yaw + 180f, 0f);
             PlayerLook look = Look.ForPasser(seed, StreetModels.IsWoman(prop.Model));
             ClipPlayer player = Look.Create(look, person.transform, shapes, false, PersonDistance);
-            bool isSeated = prop.Model.StartsWith("assis");
+            bool isSeated = prop.Model.StartsWith("assis"), isAtDesk = prop.Model.EndsWith("_poste");
             // La parité donne le sexe : la pose se tire à côté.
-            string pose = prop.Model.StartsWith("danse") ? "Dance" : isSeated ? seed / 2 % 3 == 0 ? "SitTalk" : "SitIdle" : Poses[seed / 2 % Poses.Length];
+            string pose = prop.Model.StartsWith("danse") ? "Dance" : isAtDesk ? "Sit" : isSeated ? seed / 2 % 3 == 0 ? "SitTalk" : "SitIdle" : Poses[seed / 2 % Poses.Length];
             player.Play(pose);
+            // À son bureau, il tape au clavier.
+            if (isAtDesk) player.Do(Habit.Type);
             people.Add(player);
             Standers.Add(new Stander { Person = Citizens.Of(map.CommuneId, prop), Body = person, Player = player, Look = look, Facing = person.transform.localRotation, Pose = pose, IsSeated = isSeated });
             return true;

@@ -322,6 +322,7 @@ namespace SimsBabi.Server
                 if (CanSee(player, other)) Meet(player.Account, other.Account);
             instance.Players.Add(player);
             if (instance.Clerks.Count == 0 && ShopOf(player) != null) HireClerks(instance, StreetMap.Of(district.Commune.Id));
+            if (instance.Clerks.Count == 0 && InsideOf(player) is { } work) HireColleagues(instance, StreetMap.Of(district.Commune.Id), work);
             Broadcast(player, Here(player));
             ShowHouse(player);
             ShowShops(player);
@@ -1084,6 +1085,7 @@ namespace SimsBabi.Server
             TickCitizens(gameTime);
             TickGift();
             TickShops(now);
+            TickColleagues(now);
             TickCircles();
             TickFlats();
             TickRomances(now);
