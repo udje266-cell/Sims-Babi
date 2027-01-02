@@ -433,7 +433,7 @@ namespace SimsBabi.Game
             previewWidth = Ui.Width;
             // De près, on remonte vers le visage au lieu de couper la tête.
             float rise = isFace ? previewHeight * 0.0091f - 1.2f : Mathf.Lerp(-0.12f, previewHeight * 0.008f - 1.2f, previewZoom - 1f);
-            cameraRig.LookAt(place + right + Vector3.up * rise, PreviewYaw, isFace ? 3f : 7f, away);
+            cameraRig.LookAt(place + right + Vector3.up * rise, PreviewYaw, isFace ? 3f : 7f, away, true);
         }
 
         const float PreviewYaw = 6f, PreviewDegrees = 400f, MostPreviewZoom = 2f;
@@ -532,6 +532,15 @@ namespace SimsBabi.Game
             ShowMenu(false);
         }
 
+        /// <summary>Le compte est supprimé : ce téléphone oublie son secret, et l'on peut recommencer de zéro.</summary>
+        void ForgetAccount()
+        {
+            PlayerPrefs.DeleteKey(TokenKey);
+            SaveTown(Town.Main);
+            CloseLife();
+            ShowMenu();
+        }
+
         /// <summary>Le joueur quitte la partie ; sa vie continue sur le serveur, et « Continuer » l'y ramène.</summary>
         void LeaveToMenu()
         {
@@ -602,7 +611,7 @@ namespace SimsBabi.Game
                 SaveToken(other);
                 Connect(other, "", new PlayerLook());
             });
-            SettingsButton.Open = () => new SettingsPanel(messages, LeaveToMenu, LinkAccount, client.IsLinked);
+            SettingsButton.Open = () => new SettingsPanel(messages, LeaveToMenu, LinkAccount, client.IsLinked, () => new ErasePanel(messages, client.Erase));
             homeHud = new HomeHud(screens, client, shapes, home.Build, voice, sheet, face, LinkAccount, SettingsButton.Open, phone.Toggle, home.Perform);
             phone.OnUnbox = homeHud.OpenBoxes;
             homeHud.OnBills = streetHud.OnBills = phone.OpenBills;
@@ -786,6 +795,11 @@ namespace SimsBabi.Game
             }
 
             client.Poll();
+            if (client.IsErased)
+            {
+                ForgetAccount();
+                return;
+            }
             client.BeginFrame(Time.unscaledDeltaTime);
             overlay.IsArriving = isInStreet && stage != null && !stage.IsReady;
             overlay.Tick();

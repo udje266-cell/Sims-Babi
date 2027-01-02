@@ -100,6 +100,16 @@ namespace SimsBabi.Core.Online
         /// <summary>Vrai si créer ou retrouver un compte permet de sortir de ce refus.</summary>
         public bool CanRestart { get; private set; }
 
+        /// <summary>Le joueur a demandé à supprimer son compte ; puis c'est fait, et le secret gardé ici n'ouvre plus rien.</summary>
+        public bool IsErasing { get; private set; }
+        public bool IsErased => IsErasing && CanRestart;
+
+        public void Erase()
+        {
+            IsErasing = true;
+            Do(ActionKind.EraseAccount, Protocol.EraseWord);
+        }
+
         /// <summary>Vrai tant que le serveur n'a pas répondu à toutes les actions.</summary>
         public bool IsWaiting => unconfirmed.Count > 0;
 
@@ -441,6 +451,29 @@ namespace SimsBabi.Core.Online
         /// <summary>Paroles entendues dans une maison : le prénom, puis le texte.</summary>
         public event Action<string, string> HomeChatReceived;
 
+        readonly List<TownLine> townLines = new List<TownLine>();
+
+        /// <summary>La discussion générale, de la plus ancienne phrase à la plus récente ; change TownTalkVersion.</summary>
+        public IReadOnlyList<TownLine> TownLines => townLines;
+        public int TownTalkVersion { get; private set; }
+
+        /// <summary>Joueurs en ligne, d'après le dernier envoi de la discussion générale.</summary>
+        public int OnlineCount { get; private set; }
+
+        /// <summary>L'heure de la dernière phrase déjà lue : la pastille ne compte que les suivantes.</summary>
+        public long TownReadAt { get; set; }
+
+        public int UnreadTownLines
+        {
+            get
+            {
+                int count = 0;
+                foreach (TownLine line in townLines)
+                    if (line.At > TownReadAt && line.Id != PlayerId) count++;
+                return count;
+            }
+        }
+
         public OnlineClient(string address, string token, string playerName, PlayerLook look, string personaId = "")
         {
             this.address = new Uri(address);
@@ -680,6 +713,8 @@ namespace SimsBabi.Core.Online
                     }
                     unconfirmed.RemoveAll(action => action.Number <= confirmed);
                     foreach (ClientAction action in unconfirmed) Send(action);
+                    // À chaque connexion : le serveur a pu redémarrer entre-temps.
+                    Do(ActionKind.AskTownTalk);
                     break;
                 case ServerMessage.Refused:
                     Refusal = packet.Text();
@@ -908,6 +943,13 @@ namespace SimsBabi.Core.Online
                 case ServerMessage.Stars:
                     Stars = StarsView.Read(packet);
                     StarsVersion++;
+                    break;
+                case ServerMessage.TownTalk:
+                    if (packet.Byte() == 1) townLines.Clear();
+                    OnlineCount = packet.Int();
+                    for (int left = packet.Int(); left > 0; left--) townLines.Add(TownLine.Read(packet));
+                    if (townLines.Count > TownLine.Kept) townLines.RemoveRange(0, townLines.Count - TownLine.Kept);
+                    TownTalkVersion++;
                     break;
                 case ServerMessage.Show:
                     Show = ShowState.Read(packet);

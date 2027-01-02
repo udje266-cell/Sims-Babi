@@ -110,8 +110,10 @@ namespace SimsBabi.Game
             pitch = CarPitch;
         }
 
-        public void LookAt(Vector3 newTarget, float newYaw, float newPitch, float newDistance)
+        /// <param name="isCut">On change de plan : le recul est pris tout de suite. Sinon, devant un mur, il se reprend peu à peu, d'image en image.</param>
+        public void LookAt(Vector3 newTarget, float newYaw, float newPitch, float newDistance, bool isCut = false)
         {
+            if (isCut) reach = float.MaxValue;
             target = newTarget;
             yaw = newYaw;
             pitch = newPitch;

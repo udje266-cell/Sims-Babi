@@ -23,6 +23,9 @@ namespace SimsBabi.Server
         /// <summary>Porte un compte à l'autre ville, qui répond par Confirm. Null : pas d'autre ville, donc aucun passage.</summary>
         Action<byte[]> cross;
 
+        /// <summary>Demande à l'autre ville d'oublier la trace d'un compte supprimé ici.</summary>
+        Action<string> forgetThere;
+
         /// <summary>Comptes en passage ; puis ceux trouvés en passage au démarrage, par empreinte de leur secret.</summary>
         readonly Dictionary<string, Account> moving = new Dictionary<string, Account>();
         readonly List<string> asleep = new List<string>();
@@ -41,6 +44,8 @@ namespace SimsBabi.Server
         {
             one.cross = data => postTwo(() => { if (two.Arrive(data) is { } id) postOne(() => one.Confirm(id)); });
             two.cross = data => postOne(() => { if (one.Arrive(data) is { } id) postTwo(() => two.Confirm(id)); });
+            one.forgetThere = id => postTwo(() => two.ForgetTrace(id));
+            two.forgetThere = id => postOne(() => one.ForgetTrace(id));
         }
 
         /// <summary>Un âge vérifié décide ; sinon la réponse du joueur ; sans réponse, il ne bouge pas.</summary>

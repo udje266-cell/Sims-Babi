@@ -197,6 +197,9 @@ namespace SimsBabi.Server
         void Save(Account account);
         void Add(Report report);
 
+        /// <summary>Efface un compte, et sa copie. Qui tiendrait encore l'ancien objet ne le ramène pas.</summary>
+        void Erase(string id) { }
+
         /// <summary>L'état des mairies de cette ville, en JSON, ou null la première fois.</summary>
         string LoadCivic() => null;
         void SaveCivic(string json) { }

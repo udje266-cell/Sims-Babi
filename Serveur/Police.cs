@@ -64,7 +64,7 @@ namespace SimsBabi.Server
             Save(player.Account);
         }
 
-        static bool IsAllowedInPrison(ActionKind kind) => kind == ActionKind.Say || kind == ActionKind.DoAct || kind == ActionKind.SayPhrase || kind == ActionKind.SetStory || kind == ActionKind.AskFriend || kind == ActionKind.AcceptFriend
+        static bool IsAllowedInPrison(ActionKind kind) => kind == ActionKind.Say || kind == ActionKind.DoAct || kind == ActionKind.SayPhrase || kind == ActionKind.SayToTown || kind == ActionKind.AskTownTalk || kind == ActionKind.SetStory || kind == ActionKind.AskFriend || kind == ActionKind.AcceptFriend
             || kind == ActionKind.RemoveFriend || kind == ActionKind.Block || kind == ActionKind.Unblock || kind == ActionKind.Report
             || kind == ActionKind.DropWish || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.DoInPrison
             || kind == ActionKind.PayBail || kind == ActionKind.LeaveHospital || kind == ActionKind.OpenTalk || kind == ActionKind.AskVoice
