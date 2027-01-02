@@ -90,7 +90,7 @@ namespace SimsBabi.Core
             else if (score >= Caught) world.Feelings.Feel("regale");
             else world.Feelings.Fail("rate");
             if (score >= Caught) world.Report(Wish.CookedWell);
-            world.Notify(score >= Delicious ? $"{recipe.Name} : un délice !" : score >= Caught ? $"{recipe.Name} : c'est bon." : $"{recipe.Name} : un peu brûlé, mais ça se mange.");
+            world.Notify((score >= Delicious ? $"{recipe.Name} : un délice !" : score >= Caught ? $"{recipe.Name} : c'est bon." : $"{recipe.Name} : un peu brûlé, mais ça se mange.") + (isServed ? " Va t'asseoir à table." : ""));
         }
 
         // ---------------------------------------------------------------- Pêche
