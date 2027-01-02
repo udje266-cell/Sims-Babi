@@ -115,8 +115,8 @@ namespace SimsBabi.Server
         /// Une maison par habitant (demandé le 2 janvier 2027), contrairement aux business : ni immeuble, ni hôtel, ni terrain nu ne comptent. Ceux qui en avaient déjà plusieurs les gardent.
         /// Changer de maison reste permis : l'ancienne est revendue au passage.
         /// </summary>
-        bool HasHouseToLet(Account account) => HoldingsOf(account.Id).Exists(holding => holding.Property.Kind is { IsHouse: true })
-            || account.Orders.Exists(order => order.Kind is OrderKind.Permit or OrderKind.Purchase && IsWaiting(account, order.Kind, order.PropertyId) && (order.Kind == OrderKind.Permit ? BuildingKind.Find(order.Text) : HoldingOf(order.PropertyId)?.Property.Kind) is { IsHouse: true });
+        bool HasHouseToLet(Account account) => HoldingsOf(account.Id).Any(holding => holding.Property.Kind is { IsHouse: true })
+            || account.Orders.Any(order => order.Kind is OrderKind.Permit or OrderKind.Purchase && IsWaiting(account, order.Kind, order.PropertyId) && (order.Kind == OrderKind.Permit ? BuildingKind.Find(order.Text) : HoldingOf(order.PropertyId)?.Property.Kind) is { IsHouse: true });
 
         const string OneHouseText = "Une seule maison par habitant : vends d'abord la tienne";
 
