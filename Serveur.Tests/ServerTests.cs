@@ -2292,7 +2292,7 @@ namespace SimsBabi.Server.Tests
             Car parked = aya.Player.OwnCar;
             Assert.That(parked, Is.Not.Null, "elle reste dehors");
             Assert.That(parked.IsAtHome);
-            Assert.That(koffi.Client.Cars.ContainsKey(aya.Id), "le voisin la voit");
+            Assert.That(koffi.All(ServerMessage.CarHere).Last().Text(), Is.EqualTo(aya.Id), "le voisin la voit");
             MapPoint door = Plots.Of(StreetMap.Of(aya.Player.StreetCommune.Id))[aya.Player.Plot].Door;
             Assert.That(StreetMap.Distance(parked.State.Place, door), Is.LessThan(25f), "devant chez elle");
 
@@ -2304,7 +2304,8 @@ namespace SimsBabi.Server.Tests
             Do(aya, ActionKind.UseCar, "", 0);
             Assert.That(aya.Player.Instance, Is.Not.Null, "elle est sortie");
             Assert.That(aya.Player.OwnCar.Model.Id, Is.EqualTo("expresso"));
-            Assert.That(aya.Client.World.Garage.Others.Single().car, Is.EqualTo("desire"), "son téléphone le sait");
+            Wait(2);
+            Assert.That(aya.All(ServerMessage.Life).Last().Life().garage.others.Single().car, Is.EqualTo("desire"), "son téléphone le sait");
             Assert.That(aya.Player.Instance.Cars.Count(car => car.Owner == aya.Player), Is.EqualTo(1), "une seule dans la rue");
         }
 
