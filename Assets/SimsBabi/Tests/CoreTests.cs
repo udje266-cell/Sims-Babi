@@ -2071,7 +2071,8 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual(9, world.Garage.Others[0].loanMonths);
 
             data = world.Save();
-            data.money = data.wave.balance = 0;
+            data.money = 0;
+            data.wave.balance = 0;
             data.garage.others[1].loanMissed = Garage.MaxMissed - 1;
             world = World.Load(Abidjan.City, data, 1);
             int turn = world.Garage.Turn;
