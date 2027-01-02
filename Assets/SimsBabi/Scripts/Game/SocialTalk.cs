@@ -86,7 +86,7 @@ namespace SimsBabi.Game
             const float y = (TalkFoot - Ui.Touch) / 2f;
             if (!client.MayWrite)
             {
-                const float wide = 300f;
+                const float wide = 350f;
                 RectTransform row = Ui.Scroll(top, new Rect(Pad, y, inside, Ui.Touch), new Vector2(Phrase.All.Count * (wide + 10f), Ui.Touch), true);
                 for (int i = 0; i < Phrase.All.Count; i++)
                 {
