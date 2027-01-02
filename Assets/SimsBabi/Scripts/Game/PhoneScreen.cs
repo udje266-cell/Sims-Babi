@@ -616,8 +616,8 @@ namespace SimsBabi.Game
 
         // ---------------------------------------------------------------- Bulles, pour les messages comme pour les appels
 
-        const float LetterWidth = 13.6f, LineHeight = 32f;
-        const int LettersPerLine = 22;
+        /// <summary>La plus longue ligne d'une bulle, et le vide autour du texte.</summary>
+        const float LongestLine = 324f, BubbleSide = 18f, BubbleTop = 12f;
         Action<string> say;
         float linesHeight;
         int drawnLines;
@@ -714,13 +714,18 @@ namespace SimsBabi.Game
 
         void DrawBubbles(IReadOnlyList<PrivateMessage> messages)
         {
-            var heights = new float[messages.Count];
+            // La taille de chaque bulle vient du texte mesuré, avant de les ranger de bas en haut.
+            var sizes = new Vector2[messages.Count];
             float total = 0f;
+            Text ruler = Ui.Label(lines, new Rect(0f, 0f, LongestLine, 0f), "", Ui.Small, null, TextAnchor.UpperLeft);
             for (int i = 0; i < messages.Count; i++)
             {
-                heights[i] = CountLines(messages[i].Text) * LineHeight + 24f + (CanPay(messages[i]) ? Ui.Touch + 10f : 0f);
-                total += heights[i] + 8f;
+                ruler.text = messages[i].Text;
+                sizes[i] = Ui.Fit(ruler, LongestLine);
+                total += HeightOf(i) + 8f;
             }
+            UnityEngine.Object.Destroy(ruler.gameObject);
+            float HeightOf(int i) => sizes[i].y + 2f * BubbleTop + (CanPay(messages[i]) ? Ui.Touch + 10f : 0f);
             RectTransform content = Ui.Scroll(lines, new Rect(0f, 0f, Inside, linesHeight), new Vector2(Inside, Mathf.Max(total, linesHeight)));
             // Le dernier message se lit en bas, sans faire défiler.
             if (total > linesHeight) content.anchoredPosition = new Vector2(0f, total - linesHeight);
@@ -729,56 +734,24 @@ namespace SimsBabi.Game
             {
                 PrivateMessage message = messages[i];
                 bool canPay = CanPay(message);
-                int longest = Mathf.Min(LettersPerLine, message.Text.Length);
-                float width = canPay ? 360f : Mathf.Max(80f, longest * LetterWidth + 36f);
-                Image bubble = Ui.Box(content, new Rect(message.IsMine ? Inside - width - 8f : 8f, y, width, heights[i]), message.IsMine ? Ui.Accent : Ui.Card);
-                Text said = Ui.Label(bubble.transform, new Rect(18f, 12f, width - 30f, heights[i] - 24f), Wrap(message.Text), Ui.Small, null, TextAnchor.UpperLeft);
-                if (!canPay)
-                {
-                    width = Mathf.Max(80f, said.preferredWidth + 36f);
-                    Ui.Place(bubble.rectTransform, new Rect(message.IsMine ? Inside - width - 16f : 16f, y, width, heights[i]));
-                }
-                else
+                float height = HeightOf(i), width = canPay ? LongestLine + 2f * BubbleSide : Mathf.Max(80f, sizes[i].x + 2f * BubbleSide);
+                Image bubble = Ui.Box(content, new Rect(message.IsMine ? Inside - width - 16f : 16f, y, width, height), message.IsMine ? Ui.Accent : Ui.Card);
+                Ui.Label(bubble.transform, new Rect(BubbleSide, BubbleTop, sizes[i].x, sizes[i].y), message.Text, Ui.Small, null, TextAnchor.UpperLeft);
+                if (canPay)
                 {
                     int amount = message.Amount;
-                    Ui.Button(bubble.transform, new Rect(12f, heights[i] - Ui.Touch - 10f, width - 24f, Ui.Touch), $"Envoyer {Ui.Money(amount)}", ColorOf("vague"), () =>
+                    Ui.Button(bubble.transform, new Rect(12f, height - Ui.Touch - 10f, width - 24f, Ui.Touch), $"Envoyer {Ui.Money(amount)}", ColorOf("vague"), () =>
                     {
                         sendAmount = amount;
                         isAsking = false;
                         Go(ShowConfirm);
                     }, Ui.Small, "crabe");
                 }
-                y += heights[i] + 8f;
+                y += height + 8f;
             }
         }
 
         bool CanPay(PrivateMessage message) => !IsBrick && message.Amount > 0 && !message.IsMine;
-        static int CountLines(string text) => Wrap(text).Split('\n').Length;
-
-        /// <summary>Coupe entre les mots : la hauteur d'une bulle se calcule avant de la dessiner.</summary>
-        static string Wrap(string text)
-        {
-            string wrapped = "", line = "";
-            foreach (string part in text.Split(' '))
-            {
-                string word = part;
-                while (word.Length > LettersPerLine)
-                {
-                    if (line.Length > 0) wrapped += line + "\n";
-                    line = "";
-                    wrapped += word.Substring(0, LettersPerLine) + "\n";
-                    word = word.Substring(LettersPerLine);
-                }
-                if (line.Length == 0) line = word;
-                else if (line.Length + 1 + word.Length <= LettersPerLine) line += " " + word;
-                else
-                {
-                    wrapped += line + "\n";
-                    line = word;
-                }
-            }
-            return wrapped + line;
-        }
     }
 
     /// <summary>« Koffi t'appelle », par-dessus le jeu, même téléphone rangé.</summary>

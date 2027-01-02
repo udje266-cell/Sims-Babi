@@ -858,15 +858,52 @@ namespace UnityEngine.UI
         public VerticalWrapMode verticalOverflow;
         public bool resizeTextForBestFit; public int resizeTextMinSize = 10, resizeTextMaxSize = 40;
 
-        /// <summary>Estimation : l'aperçu ne lit pas la police. Une lettre d'Inter fait à peu près 0,58 fois la taille.</summary>
-        const float Letter = 0.58f, Line = 1.21f;
-        public float preferredWidth => (text ?? "").Split('\n').Max(line => line.Length) * fontSize * Letter;
+        /// <summary>Largeur des lettres d'Inter SemiBold, en millièmes de la taille, de l'espace au tilde. Une lettre accentuée fait la largeur de la sienne.</summary>
+        static readonly int[] Widths = { 252, 321, 523, 644, 650, 1004, 663, 326, 373, 373, 540, 673, 319, 465, 319, 379, 660, 423, 623, 636, 666, 629, 640, 576, 640, 640, 319, 329, 673, 673, 673, 543, 999, 728, 659, 737, 722, 605, 588, 749, 746, 277, 580, 703, 565, 922, 759, 769, 645, 773, 652, 650, 660, 736, 728, 1020, 720, 713, 652, 373, 379, 373, 481, 469, 351, 574, 624, 583, 624, 591, 389, 625, 612, 262, 262, 569, 262, 900, 612, 609, 624, 624, 397, 549, 353, 612, 587, 839, 569, 588, 566, 455, 359, 455, 673 };
+        const float Line = 1.21f;
+
+        float WidthOf(string line)
+        {
+            int total = 0;
+            foreach (char one in line)
+            {
+                char plain = char.IsSurrogate(one) ? one : one.ToString().Normalize(System.Text.NormalizationForm.FormD)[0];
+                total += plain == '\u00a0' ? 252 : plain == '…' ? 956 : plain == '’' ? 294 : plain >= ' ' && plain <= '~' ? Widths[plain - ' '] : 634;
+            }
+            return total * fontSize / 1000f;
+        }
+
+        public float preferredWidth => (text ?? "").Split('\n').Max(WidthOf);
         public float preferredHeight
         {
             get
             {
                 float width = MathF.Max(1f, rectTransform.rect.width);
-                return (text ?? "").Split('\n').Sum(line => MathF.Max(1f, MathF.Ceiling(line.Length * fontSize * Letter / width))) * fontSize * Line;
+                int lines = 0;
+                foreach (string paragraph in (text ?? "").Split('\n'))
+                {
+                    string line = "";
+                    lines++;
+                    foreach (string word in paragraph.Split(' '))
+                    {
+                        string longer = line.Length == 0 ? word : line + " " + word;
+                        if (WidthOf(longer) > width && line.Length > 0)
+                        {
+                            lines++;
+                            longer = word;
+                        }
+                        // Un mot plus long que la ligne se coupe entre deux lettres.
+                        while (WidthOf(longer) > width && longer.Length > 1)
+                        {
+                            int kept = longer.Length;
+                            while (kept > 1 && WidthOf(longer.Substring(0, kept)) > width) kept--;
+                            longer = longer.Substring(kept);
+                            lines++;
+                        }
+                        line = longer;
+                    }
+                }
+                return lines * fontSize * Line;
             }
         }
     }

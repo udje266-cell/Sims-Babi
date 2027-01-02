@@ -208,6 +208,18 @@ namespace SimsBabi.Game
             return text;
         }
 
+        /// <summary>
+        /// Donne au texte sa vraie taille, mesurée avec la police : des lignes plus étroites que longest, et toutes dedans.
+        /// Compter une largeur moyenne par lettre coupait « Coucou », dont les lettres sont larges.
+        /// </summary>
+        public static Vector2 Fit(Text text, float longest)
+        {
+            // Deux unités de marge : au ras du mot, un arrondi suffirait à le couper.
+            float width = Mathf.Min(longest, Mathf.Ceil(text.preferredWidth) + 2f);
+            text.rectTransform.sizeDelta = new Vector2(width, 0f);
+            return text.rectTransform.sizeDelta = new Vector2(width, Mathf.Ceil(text.preferredHeight));
+        }
+
         /// <summary>Bouton arrondi. onClick nul = désactivé.</summary>
         public static Image Button(Transform parent, Rect area, string label, Color color, Action onClick, int size = Body, string icon = null)
         {
