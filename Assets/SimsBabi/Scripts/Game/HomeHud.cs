@@ -438,6 +438,8 @@ namespace SimsBabi.Game
                 // Chez soi, son livre et sa toile ont leur propre fenêtre (voir ArtScreen).
                 if (uses[i].Craft.HasValue && house == client.World) continue;
                 if (uses[i].IsPlate && (house != client.World || !house.Meals.CanEatAt(item))) continue;
+                // Un plat l'attend : il le mange, sans toucher aux provisions.
+                if (uses[i].UsesProvision && house == client.World && house.Meals.CanEatAt(item)) continue;
                 string rank = i.ToString();
                 string why = problem ?? (house == client.World && uses[i].UsesProvision && house.Provisions == 0 ? "Plus de provisions" : house == client.World ? house.WhyCannotUse(item, null, uses[i]) : null);
                 list.Add(new ChoiceMenu.Choice

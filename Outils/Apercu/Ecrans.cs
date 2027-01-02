@@ -713,6 +713,7 @@ static class Ecrans
         Try("repas", () =>
         {
             phone.Close();
+            Get<LessonScreen>(home, "lesson").Close();
             Furniture Of(string kind) => world.Furniture.FirstOrDefault(one => one.Definition.Kind == kind) ?? throw new Exception($"{kind} absent : {string.Join(", ", world.Furniture.Select(one => one.Definition.Id))}");
             void Wait(Func<bool> isDone)
             {
