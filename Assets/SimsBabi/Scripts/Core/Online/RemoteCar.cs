@@ -173,13 +173,14 @@ namespace SimsBabi.Core.Online
             }
             toldWheel = mine.Wheel;
             PacketWriter packet = new PacketWriter(ClientMessage.Drive).Add(unsent[0].Number).Add((byte)unsent.Count);
-            int hands = 0;
+            int hands = 0, slides = 0;
             for (int i = 0; i < unsent.Count; i++)
             {
                 packet.Add((byte)unsent[i].Input.Pedals).Add((byte)unsent[i].Input.Wheel);
                 if (unsent[i].Input.IsByHand && i < 32) hands |= 1 << i;
+                if (unsent[i].Input.IsSliding && i < 32) slides |= 1 << i;
             }
-            packet.Add(hands);
+            packet.Add(hands).Add(slides);
             waiting.AddRange(unsent);
             unsent.Clear();
             return packet;
@@ -216,7 +217,7 @@ namespace SimsBabi.Core.Online
         {
             X = from.X + (to.X - from.X) * part, Y = from.Y + (to.Y - from.Y) * part,
             Heading = Drive.Turn(from.Heading, Drive.Between(from.Heading, to.Heading) * part),
-            Speed = from.Speed + (to.Speed - from.Speed) * part, Wheel = from.Wheel + (to.Wheel - from.Wheel) * part
+            Speed = from.Speed + (to.Speed - from.Speed) * part, Wheel = from.Wheel + (to.Wheel - from.Wheel) * part, Slide = from.Slide + (to.Slide - from.Slide) * part
         };
     }
 }

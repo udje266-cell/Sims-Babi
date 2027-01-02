@@ -138,7 +138,8 @@ namespace SimsBabi.Game
         public void FollowCar(CarView car, Transform seat, Gestures gestures, StreetProp station)
         {
             Vector3 newTarget = car.transform.position;
-            float heading = car.State.Heading, speed = car.State.Speed, halfLength = car.Car.Model.HalfLength;
+            // En dérapage, on regarde vers où l'on va, pas vers où pointe le capot.
+            float heading = car.State.Heading + car.State.Slide * 0.6f, speed = car.State.Speed, halfLength = car.Car.Model.HalfLength;
             bool isRough = car.Under != Ground.Tarmac && car.Under != Ground.Paving, isSeated = Sight == CarSight.Inside && seat != null;
             // Le champ s'ouvre avec la vitesse : c'est lui qui donne la sensation d'aller vite.
             float angle = (isSeated ? InsideAngle : WideAngle) + SpeedAngle * Mathf.Clamp01(Mathf.Abs(speed) / FastSpeed);

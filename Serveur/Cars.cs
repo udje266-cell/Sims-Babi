@@ -398,8 +398,12 @@ namespace SimsBabi.Server
             int first = packet.Int(), count = packet.Byte();
             var inputs = new CarInput[count];
             for (int i = 0; i < count; i++) inputs[i] = new CarInput { Pedals = (sbyte)packet.Byte(), Wheel = (sbyte)packet.Byte() };
-            int hands = packet.IsAtEnd ? 0 : packet.Int();
-            for (int i = 0; i < count && i < 32; i++) inputs[i].IsByHand = (hands >> i & 1) != 0;
+            int hands = packet.IsAtEnd ? 0 : packet.Int(), slides = packet.IsAtEnd ? 0 : packet.Int();
+            for (int i = 0; i < count && i < 32; i++)
+            {
+                inputs[i].IsByHand = (hands >> i & 1) != 0;
+                inputs[i].IsSliding = (slides >> i & 1) != 0;
+            }
             Car car = player.Car;
             // Des gestes partis avant une descente ou un changement de rue peuvent arriver après.
             if (car == null || car.Driver != player) return;

@@ -2372,7 +2372,7 @@ namespace SimsBabi.Core.Tests
             }
             float calm = Run(road, 100, 0, false, 40, out _).Speed, lively = Run(road, 100, 0, true, 40, out _).Speed;
             Assert.Greater(lively, calm * 1.25f, "deux secondes d'accélération");
-            Assert.LessOrEqual(Run(road, 100, 0, true, 400, out _).Speed, model.TopSpeed * 1.15f + 0.01f);
+            Assert.LessOrEqual(Run(road, 100, 0, true, 400, out _).Speed, model.TopSpeed * 1.3f + 0.01f);
 
             road.Speed = 8.3f;
             Run(road, 30, 100, false, 30, out float before);
@@ -2388,10 +2388,43 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
+        public void Handbrake_SwingsTheTail_ThenTheTyresGripAgain()
+        {
+            CarModel model = CarModel.Find("karite");
+            Online.Roads roads = Online.Roads.Of("cocody");
+            Online.CarState car = Open(roads, Online.StreetMap.Of("cocody"), ground => ground == Online.Ground.Tarmac);
+            float x = car.X, y = car.Y, turned = 0f, most = 0f;
+            car.Speed = 12f;
+            for (int i = 0; i < 20; i++)
+            {
+                float from = car.Heading;
+                Online.Drive.Advance(ref car, new Online.CarInput { Wheel = 100, IsByHand = true, IsSliding = true }, model, roads, false);
+                turned += Online.Drive.Between(from, car.Heading);
+                most = System.Math.Min(most, car.Slide);
+                car.X = x;
+                car.Y = y;
+            }
+            Assert.Greater(turned, 60f, "en une seconde, le nez a tourné");
+            Assert.Less(most, -20f, "et la voiture glisse encore tout droit");
+            Assert.Less(car.Speed, 8.5f);
+            car.Speed = 10f;
+            for (int i = 0; i < 20; i++)
+            {
+                Online.Drive.Advance(ref car, new Online.CarInput { Pedals = 100, IsByHand = true }, model, roads, false);
+                car.X = x;
+                car.Y = y;
+            }
+            Assert.AreEqual(0f, car.Slide, 0.01f, "lâché, elle se remet en ligne");
+            Online.Drive.Advance(ref car, new Online.CarInput { Pedals = 100, Wheel = 100, IsSliding = true }, model, roads, false);
+            Assert.AreEqual(0f, car.Slide, "un pilote du jeu ne dérape jamais");
+        }
+
+        [Test]
         public void ByHand_TheCarFollowsAWall_InsteadOfStopping()
         {
             CarModel model = CarModel.All[0];
-            int runs = 0, kept = 0;
+            int runs = 0;
+            float held = 0f, lost = 0f;
             foreach (string id in new[] { "yopougon", "cocody", "marcory" })
             {
                 Online.Roads roads = Online.Roads.Of(id);
@@ -2413,11 +2446,12 @@ namespace SimsBabi.Core.Tests
                             }
                             if (!hasTouched) continue;
                             runs++;
-                            if (car.Speed > calm.Speed + 0.5f) kept++;
+                            held += System.Math.Abs(car.Speed);
+                            lost += System.Math.Abs(calm.Speed);
                         }
             }
             Assert.Greater(runs, 50);
-            Assert.Greater(kept, runs / 2, $"{kept} sur {runs} gardent plus d'élan");
+            Assert.Greater(held / runs, 1.2f * lost / runs, $"{runs} murs : {held / runs:0.0} m/s à la main, {lost / runs:0.0} avant");
         }
 
         [Test]
@@ -2432,7 +2466,7 @@ namespace SimsBabi.Core.Tests
                 var input = new Online.CarInput();
                 for (int i = 0; i < 600; i++)
                 {
-                    if (i % 15 == 0) input = new Online.CarInput { Pedals = (sbyte)(dice.Next(4) == 0 ? -100 : 100), Wheel = (sbyte)dice.Next(-100, 101), IsByHand = isByHand };
+                    if (i % 15 == 0) input = new Online.CarInput { Pedals = (sbyte)(dice.Next(4) == 0 ? -100 : 100), Wheel = (sbyte)dice.Next(-100, 101), IsByHand = isByHand, IsSliding = isByHand && dice.Next(5) == 0 };
                     Online.Drive.Advance(ref car, input, model, roads, false);
                     Assert.IsTrue(roads.IsClear(car, model.HalfWidth, model.HalfLength), $"{id}, pas {i}");
                     if (roads.ExitAt(car.X, car.Y) != null) car = roads.ParkNear(Online.StreetMap.Of(id).Spawn);

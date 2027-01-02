@@ -14,6 +14,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Où en sont les roues de devant, de -100 à 100 : elles suivent le volant avec un petit temps.</summary>
         public float Wheel;
 
+        /// <summary>En dérapage, l'écart en degrés entre la route suivie et le nez de la voiture. Toujours 0 sans frein à main.</summary>
+        public float Slide;
+
         public MapPoint Place => new MapPoint(X, Y);
 
         public static MapPoint Direction(float heading)
@@ -34,6 +37,9 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Un joueur tient le volant : une voiture plus vive, qui pardonne. Les pilotes du jeu et la conduite automatique gardent le modèle calme, celui de leurs manœuvres.</summary>
         public bool IsByHand;
+
+        /// <summary>Le frein à main : l'arrière décroche, et la voiture tourne sur place en glissant.</summary>
+        public bool IsSliding;
     }
 
     /// <summary>
@@ -56,8 +62,11 @@ namespace SimsBabi.Core.Online
         const float TarmacGrip = 7.5f, DirtGrip = 5f, SoftGrip = 4f;
 
         // Au volant, à la main.
-        const float HandTop = 1.15f, HandPush = 1.5f, HandBrake = 13f, HandBack = 5.5f, HandSoftBrake = 4f, HandWheelAngle = 36f, HandCalmAngle = 11f, HandTurnStep = 32f, HandBackStep = 45f;
+        const float HandTop = 1.3f, HandPush = 1.7f, HandBrake = 13f, HandBack = 5.5f, HandSoftBrake = 4f, HandWheelAngle = 36f, HandCalmAngle = 11f, HandTurnStep = 32f, HandBackStep = 45f;
         const float HandPaving = 9f, HandDirt = 11f, HandSoil = 7f, HandPersonSide = 0.35f, HandRubbing = 0.93f;
+
+        /// <summary>Le dérapage, en degrés et en degrés par seconde.</summary>
+        const float SlideFrom = 3f, MostSlide = 50f, SlideTurn = 160f, SlideShare = 0.8f, SlideBack = 20f, GripBack = 100f, SlideBrake = 4.5f, SlideLoss = 6f;
 
         /// <summary>Contre un mur, le nez de la voiture s'écarte tout seul de ces angles : on longe au lieu de s'arrêter.</summary>
         static readonly float[] Nudges = { 3f, -3f, 6f, -6f, 10f, -10f, 15f, -15f };
@@ -77,15 +86,32 @@ namespace SimsBabi.Core.Online
             float most = isByHand ? isBack ? HandBackStep : HandTurnStep : isBack ? BackStep : TurnStep;
             car.Wheel += Math.Max(-most, Math.Min(most, asked - car.Wheel));
             float wheel = car.Wheel / 100f;
-            car.Speed = isByHand ? HandSpeed(car, pedals, model, roads, mustBrake) : NextSpeed(car, pedals, model, roads, mustBrake);
-            if (Math.Abs(car.Speed) < 0.01f) return 0f;
+            bool isSliding = isByHand && input.IsSliding && Math.Abs(car.Speed) > SlideFrom;
+            car.Speed = isByHand ? HandSpeed(car, input.IsSliding ? Math.Min(0f, pedals) : pedals, model, roads, mustBrake) : NextSpeed(car, pedals, model, roads, mustBrake);
+            if (isByHand && input.IsSliding) car.Speed -= Math.Sign(car.Speed) * Math.Min(Math.Abs(car.Speed), SlideBrake * StepSeconds);
+            if (Math.Abs(car.Speed) < 0.01f)
+            {
+                car.Slide = 0f;
+                return 0f;
+            }
 
             float angle = wheel * WheelAngle(car.Speed, model, isByHand), held = HeldAngle(car, roads, isByHand);
-            angle = Math.Max(-held, Math.Min(held, angle));
+            // À la main, demander plus que les pneus ne tiennent fait glisser un peu, comme dans un jeu de course.
+            float beyond = isByHand ? Math.Min(0.4f, Math.Max(0f, Math.Abs(angle) / held - 1f)) : 0f;
+            angle = isSliding ? angle * 1.3f : Math.Max(-held, Math.Min(held, angle));
             float turn = (float)(car.Speed / WheelBase * Math.Tan(angle * Math.PI / 180.0) * 180.0 / Math.PI) * StepSeconds;
+            if (isSliding) turn = Math.Max(-SlideTurn * StepSeconds, Math.Min(SlideTurn * StepSeconds, turn));
             CarState next = car;
             next.Heading = Turn(car.Heading, turn);
-            MapPoint ahead = CarState.Direction(next.Heading);
+            if (isByHand)
+            {
+                float slide = car.Slide - turn * (isSliding ? SlideShare : beyond), back = (isSliding ? SlideBack : GripBack) * StepSeconds;
+                slide = Math.Max(-MostSlide, Math.Min(MostSlide, slide));
+                next.Slide = Math.Abs(car.Speed) < 1f ? 0f : Math.Sign(slide) * Math.Max(0f, Math.Abs(slide) - back);
+                next.Speed -= Math.Sign(next.Speed) * Math.Min(Math.Abs(next.Speed), (float)Math.Abs(Math.Sin(next.Slide * Math.PI / 180.0)) * SlideLoss * StepSeconds);
+            }
+            else next.Slide = 0f;
+            MapPoint ahead = CarState.Direction(next.Heading + next.Slide);
             float moveX = ahead.X * car.Speed * StepSeconds, moveY = ahead.Y * car.Speed * StepSeconds;
             next.X += moveX;
             next.Y += moveY;
@@ -101,6 +127,7 @@ namespace SimsBabi.Core.Online
                 {
                     CarState aside = car;
                     aside.Heading = Turn(next.Heading, nudge);
+                    aside.Slide = 0f;
                     MapPoint way = CarState.Direction(aside.Heading);
                     aside.X += way.X * car.Speed * StepSeconds;
                     aside.Y += way.Y * car.Speed * StepSeconds;
@@ -115,6 +142,7 @@ namespace SimsBabi.Core.Online
                 foreach (float heading in new[] { next.Heading, car.Heading })
                 {
                     CarState slide = car;
+                    slide.Slide = 0f;
                     slide.Heading = heading;
                     if (alongX) slide.X += moveX;
                     else slide.Y += moveY;
@@ -125,6 +153,7 @@ namespace SimsBabi.Core.Online
                     return shock * (1f - kept);
                 }
             // De face, à la main, elle rebondit un peu : le nez ne reste pas dans le mur.
+            car.Slide = 0f;
             car.Speed = isByHand && shock > 2f ? -Math.Sign(car.Speed) * Math.Min(1.5f, shock * 0.2f) : 0f;
             return shock;
         }
@@ -176,7 +205,7 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Ce que l'on demande aux pneus dans le virage : à partir de 1, ils glissent et crient.</summary>
         public static float TyreLoad(CarState car, CarModel model, Roads roads, bool isByHand = false) =>
-            Math.Abs(car.Speed) < 3f ? 0f : Math.Abs(car.Wheel) / 100f * WheelAngle(car.Speed, model, isByHand) / HeldAngle(car, roads, isByHand);
+            Math.Abs(car.Speed) < 3f ? 0f : Math.Abs(car.Slide) / 10f + Math.Abs(car.Wheel) / 100f * WheelAngle(car.Speed, model, isByHand) / HeldAngle(car, roads, isByHand);
 
         static bool Fits(CarState state, CarModel model, Roads roads) => roads.IsClear(state, model.HalfWidth, model.HalfLength);
 
