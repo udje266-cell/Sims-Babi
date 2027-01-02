@@ -149,7 +149,8 @@ namespace SimsBabi.Game
         void BuildRail(Transform rail, float width, TownView view)
         {
             const float face = 150f, tall = Height - 2f * Pad;
-            Ui.Picture(rail, new Rect(20f, 18f, 60f, 60f), "urimairie");
+            // Le logo garde ses couleurs sur un fond sombre (voir Daylight.Writing).
+            Ui.Icon(Ui.Box(rail, new Rect(20f, 18f, 60f, 60f), Violet).transform, new Rect(0f, 0f, 60f, 60f), "urimairie", Color.white);
             Ui.Fit(Ui.Label(rail, new Rect(94f, 18f, width - 104f, 60f), "UriMairie", 32));
             if (view == null || view.CommuneId.Length == 0) return;
             faces.Show(rail, new Rect((width - face) / 2f, 100f, face, face), $"maire {view.CommuneId} {view.MayorId} {view.MayorName}", view.MayorLook, 256, true);
@@ -244,7 +245,7 @@ namespace SimsBabi.Game
             string[] dates = { $"{entries.Day} au {campaign.Day - 1} {month}", $"{campaign.Day} au {vote.Day - 1} {month}", $"{vote.Day} {month}", $"1er {ShortMonth(end)}" };
             int current = view.Phase == RacePhase.Entries ? 0 : view.Phase == RacePhase.Campaign ? 1 : view.Phase == RacePhase.Voting ? 2 : -1;
             float each = (width - 12f) / 4f;
-            Ui.Box(card, new Rect(6f + each / 2f, 119f, each * 3f, 6f), Track, "_filet");
+            Ui.Box(card, new Rect(6f + each / 2f, 119f, each * 3f, 6f), Track).pixelsPerUnitMultiplier = 12f;
             for (int i = 0; i < names.Length; i++)
             {
                 float middle = 6f + each * i + each / 2f;
@@ -266,9 +267,9 @@ namespace SimsBabi.Game
         void Ask(float x, float width, string question, string answer, bool isYes)
         {
             Transform card = Ui.Box(body, new Rect(x, 304f, width, 100f), Ui.Card).transform;
-            Ui.Icon(Ui.Box(card, new Rect(14f, 28f, 44f, 44f), isYes ? Yes : Amber, "_rond").transform, new Rect(10f, 10f, 24f, 24f), isYes ? "ok" : "horloge", Color.white);
-            Ui.Fit(Ui.Label(card, new Rect(72f, 4f, width - 82f, 36f), question, Ui.Body));
-            Text text = Ui.Label(card, new Rect(72f, 40f, width - 82f, 56f), answer, 23, isYes ? Yes : No);
+            Ui.Icon(Ui.Box(card, new Rect(12f, 28f, 44f, 44f), isYes ? Yes : Amber, "_rond").transform, new Rect(10f, 10f, 24f, 24f), isYes ? "ok" : "horloge", Color.white);
+            Ui.Fit(Ui.Label(card, new Rect(66f, 4f, width - 74f, 36f), question, Ui.Body));
+            Text text = Ui.Label(card, new Rect(66f, 40f, width - 74f, 56f), answer, 21, isYes ? Yes : No);
             Ui.Fit(text);
         }
 

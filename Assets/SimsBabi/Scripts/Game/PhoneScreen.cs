@@ -436,7 +436,7 @@ namespace SimsBabi.Game
             {
                 Image row = AddRow(list, 0f, "message", Ui.Accent, "", "", () => Go(ShowTownNotes));
                 Ui.Label(row.transform, new Rect(90f, 8f, Inside - 160f, 44f), "Mairie", Ui.Body);
-                Shorten(Ui.Label(row.transform, new Rect(90f, 48f, Inside - 160f, 38f), client.TownNotes[client.TownNotes.Count - 1].Text, Ui.Small, Ui.Muted));
+                Shorten(Ui.Label(row.transform, new Rect(90f, 48f, Inside - 160f, 38f), AfterTown(client.TownNotes[client.TownNotes.Count - 1].Text), Ui.Small, Ui.Muted));
                 if (client.UnreadTownNotes > 0) Ui.Badge(row.transform, new Rect(Inside - 58f, 30f, 40f, 40f), client.UnreadTownNotes.ToString(), Ui.Red);
             }
             for (int i = 0; i < contacts.Count; i++)
@@ -547,6 +547,9 @@ namespace SimsBabi.Game
                     Go(ShowTalk);
                 }, isByDate: true, hasTownNotes: IsBrick && client.TownNotes.Count > 0);
         }
+
+        /// <summary>« Mairie de Cocody. On vote… » : la ligne dit déjà « Mairie », il reste la nouvelle.</summary>
+        static string AfterTown(string text) => text.Substring(text.IndexOf(". ", StringComparison.Ordinal) is var cut && cut >= 0 ? cut + 2 : 0);
 
         /// <summary>La Brique n'a pas d'UriMairie : les annonces de la mairie y sont des SMS, que l'on lit sans pouvoir répondre.</summary>
         void ShowTownNotes()

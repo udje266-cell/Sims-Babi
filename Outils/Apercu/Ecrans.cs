@@ -437,7 +437,7 @@ static class Ecrans
             }
             var open = new TownNote { Kind = TownNoteKind.Entries, CommuneId = "yopougon", At = At(1, 23, 0), Text = "Mairie de Yopougon. Les candidatures sont ouvertes, jusqu'au 27 janvier." };
             var voting = new TownNote { Kind = TownNoteKind.Vote, CommuneId = "yopougon", At = At(1, 31, 0), Text = "Mairie de Yopougon. On vote aujourd'hui, à l'accueil de la mairie, jusqu'à minuit." };
-            var elected = new TownNote { Kind = TownNoteKind.Mayor, CommuneId = "yopougon", At = At(2, 1, 0), Text = "Mairie de Yopougon. Voici votre nouveau maire : Koffi Brou." };
+            var elected = new TownNote { Kind = TownNoteKind.Mayor, CommuneId = "yopougon", At = At(1, 1, 0), Text = "Mairie de Yopougon. Voici votre nouveau maire : Awa Koné." };
             Date(1, 23, 10);
             Set(client, "TownNotes", new List<TownNote> { open });
             Set(client, "TownHallVersion", client.TownHallVersion + 1);
@@ -454,7 +454,7 @@ static class Ecrans
             view.Candidates.Add(Runner("mariam", "Mariam Diabaté", 0, -1, "lampes", "taxe_basse", "budget"));
             Show(view, "mairie_3_vote", open, voting);
             Date(1, 2, 12);
-            view = View(RacePhase.Closed, At(1, 23, 0), false, "La caution est de 2 000 000 F, il te manque 1 800 000 F sur La Vague", true, "Oui, le 31 janvier");
+            view = View(RacePhase.Closed, At(1, 23, 0), false, "Il te manque 1 800 000 F de caution sur La Vague", true, "Oui, le 31 janvier");
             view.WorksEnd = new long[4];
             view.Festivals.Clear();
             view.MayorId = "";
@@ -462,6 +462,7 @@ static class Ecrans
             Show(view, "mairie_4_aujourdhui");
             view = View(RacePhase.Closed, At(1, 23, 0), true, "Oui, dès le 23 janvier", true, "Oui, le 31 janvier");
             view.Results = results;
+            view.WorksEnd = new[] { At(1, 6, 15), 0L, 0L, At(1, 8, 15) };
             Show(view, "mairie_5_resultats", elected);
             Call(Get<object>(phone, "townHall"), "Close");
             // La Brique : pas d'application, des SMS.

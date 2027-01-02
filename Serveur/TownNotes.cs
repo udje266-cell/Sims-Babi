@@ -145,6 +145,8 @@ namespace SimsBabi.Server
             DateTime open = isOpen ? now : Civic.PhaseEnd(now), close = isOpen ? Civic.PhaseEnd(now) : open.AddDays(Civic.EntryDays), ready = me.HomeSince.AddDays(Civic.ResidentDays);
             if (ready > open) return (false, MoreDays(DaysLeft(me.HomeSince, now)) + (ready >= close ? ", trop tard pour ce mois-ci" : ""));
             string problem = WhyUnfit(player, communeId, hall);
+            // À l'accueil, la phrase est plus longue ; ici elle tient sur une petite carte.
+            if (problem.StartsWith("La caution", StringComparison.Ordinal)) problem = $"Il te manque {Francs.Of(Civic.Deposit - me.World.Wave.Balance)} de caution sur La Vague";
             return problem.Length > 0 ? (false, problem) : (true, isOpen ? "Oui, à l'accueil de la mairie" : $"Oui, dès le {Civic.DateOf(open)}");
         }
 

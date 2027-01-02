@@ -269,7 +269,7 @@ namespace SimsBabi.Server.Tests
         {
             Phone koffi = Resident("Koffi"), aya = Citizen("Aya", 5000000);
             TownView view = AskTown(koffi);
-            Assert.That((view.MayRun, view.RunAnswer.Contains("La caution est de")), Is.EqualTo((false, true)), view.RunAnswer);
+            Assert.That((view.MayRun, view.RunAnswer.EndsWith("de caution sur La Vague")), Is.EqualTo((false, true)), view.RunAnswer);
             Assert.That((view.Tax, view.MayorName), Is.EqualTo(((byte)Civic.UsualTax, LastView(aya).MayorName)));
             SkipTo(EntryDay, koffi, aya);
             Run(aya);
