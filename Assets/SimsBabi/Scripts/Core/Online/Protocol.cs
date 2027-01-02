@@ -8,7 +8,7 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 60;
+        public const int Version = 61;
 
         /// <summary>
         /// Ce que ce jeu sait faire en plus, sans gêner ceux d'avant : il le dit à la fin de son salut, et le serveur s'y adapte. Un jeu de la 0.5.0 ne dit rien (0).
@@ -547,6 +547,9 @@ namespace SimsBabi.Core.Online
         ReportVoice,
         /// <summary>UriMairie, en lecture seule : sa commune et son élection (TownView), puis « j'ai lu les annonces ». Rien ne s'y décide : cela reste à l'accueil (SeeCivic et la suite).</summary>
         AskTownHall, ReadTownNotes,
+
+        /// <summary>Répondre à l'agent La Vague qui demande d'où vient l'argent. Value = CashOrigin.</summary>
+        AnswerAgent,
     }
 
     /// <summary>Un geste du corps. Les gestes tendres demandent l'accord de l'autre ; tous les autres sont libres.</summary>
@@ -1009,7 +1012,7 @@ namespace SimsBabi.Core.Online
             SaveData.WaveState wave = data.wave;
             Add((byte)((wave.isOpen ? 1 : 0) | (wave.getsSalary ? 2 : 0) | (wave.hasFront ? 4 : 0) | (wave.hasDesk ? 8 : 0)));
             Add(wave.deskServed).Add((byte)wave.deskTrust).Add(wave.deskEarned);
-            Add(wave.balance).Add(wave.best).Add(wave.frontDay).Add(wave.frontAmount).Add(wave.middlemanDay);
+            Add(wave.balance).Add(wave.best).Add(wave.frontDay).Add(wave.frontAmount).Add(wave.middlemanDay).Add(wave.askedAmount);
             writer.Write(wave.openedAt);
             writer.Write(wave.blockedUntil);
             Add((byte)wave.history.Count);
@@ -1461,7 +1464,7 @@ namespace SimsBabi.Core.Online
             {
                 isOpen = (flags & 1) != 0, getsSalary = (flags & 2) != 0, hasFront = (flags & 4) != 0, hasDesk = (flags & 8) != 0,
                 deskServed = Int(), deskTrust = Byte(), deskEarned = Int(),
-                balance = Long(), best = Int(), frontDay = Int(), frontAmount = Int(), middlemanDay = Int(), openedAt = reader.ReadDouble(), blockedUntil = reader.ReadDouble()
+                balance = Long(), best = Int(), frontDay = Int(), frontAmount = Int(), middlemanDay = Int(), askedAmount = Int(), openedAt = reader.ReadDouble(), blockedUntil = reader.ReadDouble()
             };
             for (int count = Byte(); count > 0; count--)
                 data.wave.history.Add(new WaveEntry

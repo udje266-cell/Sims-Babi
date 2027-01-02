@@ -89,7 +89,7 @@ namespace SimsBabi.Core
         public bool Harvest(bool sell)
         {
             if (!IsRipe || !world.Owns(FurnitureId)) return false;
-            if (sell) world.Earn(SalePrice);
+            if (sell) world.Earn(SalePrice, CashOrigin.Sale);
             else world.AddProvisions(Meals);
             world.Notify(sell ? $"{Crop.Name} : vendu {Francs.Of(SalePrice)}." : $"{Crop.Name} : {Meals} repas de provisions.");
             world.Skills.Gain(Skill.Gardening, HarvestPoints);

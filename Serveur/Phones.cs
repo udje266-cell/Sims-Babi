@@ -92,6 +92,16 @@ namespace SimsBabi.Server
                     if (!IsAtAgent(player) || !world.Wave.Deposit(action.Value, CounterOf(player).IsAtm)) return true;
                     PayAgent(player, action.Value);
                     return true;
+                case ActionKind.AnswerAgent:
+                    if (action.Value < 0 || action.Value > (int)CashOrigin.Illegal || !world.Wave.IsAsked || !IsAtAgent(player)) return true;
+                    if (CounterOf(player).IsAtm)
+                    {
+                        player.Notify("Réponds à un agent, pas à une machine.");
+                        return true;
+                    }
+                    int accepted = world.Wave.Answer((CashOrigin)action.Value);
+                    if (accepted > 0) PayAgent(player, accepted);
+                    return true;
                 case ActionKind.Withdraw:
                     if (IsAtAgent(player) && world.Wave.Withdraw(action.Value, CounterOf(player).IsAtm)) PayAgent(player, action.Value);
                     return true;

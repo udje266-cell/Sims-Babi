@@ -784,7 +784,7 @@ namespace SimsBabi.Core
             int payable = (int)unpaidIncome;
             if (payable > 0)
             {
-                if (!IsOfTheHouse) (Own ?? world).Earn(payable);
+                if (!IsOfTheHouse) (Own ?? world).Earn(payable, CashOrigin.Work);
                 unpaidIncome -= payable;
             }
 

@@ -160,6 +160,10 @@ namespace SimsBabi.Core
             public int deskServed, deskTrust = 50, deskEarned;
             public long balance;
             public int best, nextId = 1, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
+
+            /// <summary>Dépôts honnêtes du jour, et la somme dont l'agent attend l'explication ; 0 sans question.</summary>
+            public int cleanDay, cleanDeposits, askedAmount;
+            public bool isAskedOfIllegal;
             public double openedAt, blockedUntil;
             public List<WaveEntry> history = new List<WaveEntry>();
         }
@@ -203,6 +207,9 @@ namespace SimsBabi.Core
 
         /// <summary>Part du liquide gagnée illégalement.</summary>
         public int dirtyMoney;
+
+        /// <summary>D'où vient le liquide honnête, dans l'ordre de CashOrigin. Le téléphone ne le reçoit pas.</summary>
+        public int[] cashOrigins = new int[4];
 
         /// <summary>Les trois traits, séparés par des virgules, ou vide tant qu'ils ne sont pas choisis (voir Traits).</summary>
         public string traits = "";

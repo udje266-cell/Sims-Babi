@@ -5,6 +5,9 @@ namespace SimsBabi.Core
 {
     public enum WaveKind : byte { Deposit, Withdrawal, Sent, Received, Payment, Salary, Refund, Laundered }
 
+    /// <summary>D'où vient le liquide, et ce que l'on répond à l'agent qui le demande. Illegal ferme la liste : c'est un aveu, jamais une provenance notée.</summary>
+    public enum CashOrigin : byte { Work, Sale, Withdrawal, Person, Illegal }
+
     /// <summary>Une ligne de l'historique, qui sert aussi de reçu.</summary>
     [Serializable]
     public sealed class WaveEntry
@@ -45,12 +48,14 @@ namespace SimsBabi.Core
         public const int HistoryKept = 30;
 
         // Blanchiment.
-        public const int SmallDeposit = 50000, FrontPrice = 250000, FrontNormalDay = 60000, MiddlemanLimit = 200000;
+        public const int SmallDeposit = 500000, FrontPrice = 250000, FrontNormalDay = 60000, MiddlemanLimit = 200000;
         public const int FrontLoss = 30, MiddlemanLoss = 40;
         const int BlockedDays = 2;
         const float QuestionClues = 12f, FrontClues = 25f;
         /// <summary>Même un petit dépôt laisse une trace. Sans elle, le crime rapporterait plus qu'un travail honnête.</summary>
         const float SmallDepositClues = 8f;
+        /// <summary>Le joueur dit vrai si au moins le cinquième de son liquide vient de là. Plus de la moitié d'origine inconnue, comme dans une partie d'avant la question : on le croit.</summary>
+        const int TrueShare = 5, UnknownShare = 2;
         const double BlockChance = 0.35, VanishChance = 0.12, DenounceChance = 0.1;
 
         readonly World world;
@@ -58,6 +63,8 @@ namespace SimsBabi.Core
         double openedAt, blockedUntil;
         long total;
         int nextId = 1, questionDay, smallDeposits, frontDay, frontAmount, middlemanDay;
+        int cleanDay, cleanDeposits, askedAmount;
+        bool isAskedOfIllegal;
 
         public bool IsOpen { get; private set; }
 
@@ -115,6 +122,12 @@ namespace SimsBabi.Core
         }
 
         public bool IsBlocked => world.Clock.TotalMinutes < blockedUntil;
+
+        /// <summary>L'agent attend une réponse. Le compte est bloqué dès la question : partir, se taire ou couper le jeu revient à ne pas répondre.</summary>
+        public bool IsAsked => askedAmount > 0 && IsBlocked;
+
+        /// <summary>La somme que le joueur voulait déposer.</summary>
+        public int AskedAmount => askedAmount;
         public bool IsNew => world.Clock.TotalMinutes < openedAt + NewAccountMinutes;
 
         /// <summary>1 %, arrondi au franc supérieur.</summary>
@@ -163,8 +176,8 @@ namespace SimsBabi.Core
         }
 
         /// <summary>
-        /// Dépôt gratuit. L'argent gagné honnêtement passe d'abord ; au-delà, l'agent accepte un petit dépôt par jour,
-        /// puis demande d'où vient l'argent.
+        /// Dépôt gratuit. L'argent gagné honnêtement passe d'abord ; l'illégal aussi, jusqu'à SmallDeposit par jour. Au-delà, il est refusé.
+        /// Passé la même somme dans la journée, honnête ou non, l'agent demande une fois sur trois d'où vient l'argent. Une machine ne demande rien.
         /// </summary>
         public bool Deposit(int amount, bool isMachine = false)
         {
@@ -180,20 +193,78 @@ namespace SimsBabi.Core
             {
                 world.Law.AddClues(QuestionClues);
                 bool isBlocked = world.Random.NextDouble() < BlockChance;
-                if (isBlocked) blockedUntil = world.Clock.TotalMinutes + BlockedDays * GameClock.MinutesPerDay;
+                if (isBlocked && !isMachine)
+                {
+                    Ask(amount, true);
+                    return false;
+                }
+                if (isBlocked) Block();
                 world.Phone.Version++;
-                world.Notify(isMachine ? isBlocked ? "Billets refusés : trop d'espèces d'un coup. La Vague bloque ton compte deux jours pour vérifier." : "La machine refuse tes billets et signale le dépôt. Tu repars avec."
-                    : isBlocked ? "D'où vient cet argent ? Sans réponse, La Vague bloque ton compte deux jours."
+                world.Notify(isMachine ? isBlocked ? "Billets refusés : trop d'espèces d'un coup. La Vague bloque ton compte deux heures pour vérifier." : "La machine refuse tes billets et signale le dépôt. Tu repars avec."
                     : "L'agent demande d'où vient cet argent. Tu repars avec, et il s'en souviendra.");
                 return false;
             }
-            questionDay = world.Clock.Day;
+            if (cleanDay != world.Clock.Day) cleanDeposits = 0;
+            bool isLarge = dirty == 0 && world.Law.IsOpen && cleanDeposits <= SmallDeposit && cleanDeposits + amount > SmallDeposit;
+            if (isLarge && !isMachine && world.Random.NextDouble() < BlockChance)
+            {
+                Ask(amount, false);
+                return false;
+            }
+            Accept(amount, dirty, isMachine);
+            return true;
+        }
+
+        void Accept(int amount, int dirty, bool isMachine)
+        {
+            questionDay = cleanDay = world.Clock.Day;
             smallDeposits += dirty;
+            cleanDeposits += amount - dirty;
             world.Law.AddClues(SmallDepositClues * dirty / SmallDeposit);
             world.TakeCash(amount, dirty);
             Add(WaveKind.Deposit, isMachine ? "Dépôt au distributeur" : "Dépôt en agence", amount);
             world.Notify($"{Francs.Of(amount)} déposés sur La Vague.");
-            return true;
+        }
+
+        void Block() => blockedUntil = world.Clock.TotalMinutes + BlockedDays * GameClock.MinutesPerDay;
+
+        void Ask(int amount, bool isIllegal)
+        {
+            askedAmount = amount;
+            isAskedOfIllegal = isIllegal;
+            Block();
+            world.Phone.Version++;
+            world.Notify($"D'où viennent ces {Francs.Of(amount)} ? Réponds à l'agent : sans réponse, ton compte reste bloqué deux heures.");
+        }
+
+        /// <summary>
+        /// Une seule réponse. Vraie, pour de l'argent honnête : le compte est débloqué et le dépôt passe. Sinon, il reste bloqué.
+        /// Renvoie la somme déposée, ou 0.
+        /// </summary>
+        public int Answer(CashOrigin origin)
+        {
+            if (!IsAsked) return 0;
+            int asked = askedAmount;
+            askedAmount = 0;
+            world.Phone.Version++;
+            if (isAskedOfIllegal || origin == CashOrigin.Illegal || !world.ComesFrom(origin, TrueShare, UnknownShare))
+            {
+                Block();
+                world.Notify(origin != CashOrigin.Illegal ? "L'agent vérifie : ta réponse ne colle pas. La Vague bloque ton compte deux heures."
+                    : isAskedOfIllegal ? "Au moins, c'est franc. La Vague bloque quand même ton compte deux heures." : "L'agent te prend au mot. La Vague bloque ton compte deux heures.");
+                return 0;
+            }
+            blockedUntil = 0;
+            int amount = Math.Min(asked, world.CleanMoney);
+            if (amount <= 0)
+            {
+                world.Notify("L'agent vérifie : c'est juste. Ton compte est débloqué.");
+                return 0;
+            }
+            if (cleanDay != world.Clock.Day) cleanDeposits = 0;
+            if (questionDay != world.Clock.Day) smallDeposits = 0;
+            Accept(amount, 0, false);
+            return amount;
         }
 
         public bool Withdraw(int amount, bool isMachine = false)
@@ -210,7 +281,7 @@ namespace SimsBabi.Core
                 return false;
             }
             Add(WaveKind.Withdrawal, isMachine ? "Retrait au distributeur" : "Retrait en agence", -amount);
-            world.Earn(amount);
+            world.Earn(amount, CashOrigin.Withdrawal);
             world.Notify($"{Francs.Of(amount)} retirés en liquide.");
             return true;
         }
@@ -425,6 +496,7 @@ namespace SimsBabi.Core
         {
             int back = frontAmount + (HasFront ? FrontPrice : 0);
             blockedUntil = 0;
+            askedAmount = 0;
             HasFront = false;
             frontAmount = 0;
             if (back > 0) Add(WaveKind.Refund, "Commerce repris", back);
@@ -445,7 +517,8 @@ namespace SimsBabi.Core
             {
                 isOpen = IsOpen, balance = Total, best = Best, getsSalary = GetsSalary, hasFront = HasFront, openedAt = openedAt,
                 blockedUntil = blockedUntil, nextId = nextId, questionDay = questionDay, smallDeposits = smallDeposits,
-                frontDay = frontDay, frontAmount = frontAmount, middlemanDay = middlemanDay, history = new List<WaveEntry>(history)
+                frontDay = frontDay, frontAmount = frontAmount, middlemanDay = middlemanDay, cleanDay = cleanDay, cleanDeposits = cleanDeposits,
+                askedAmount = askedAmount, isAskedOfIllegal = isAskedOfIllegal, history = new List<WaveEntry>(history)
             };
             Desk.SaveTo(data.wave);
         }
@@ -466,6 +539,10 @@ namespace SimsBabi.Core
             frontDay = state.frontDay;
             frontAmount = state.frontAmount;
             middlemanDay = state.middlemanDay;
+            cleanDay = state.cleanDay;
+            cleanDeposits = state.cleanDeposits;
+            askedAmount = state.askedAmount;
+            isAskedOfIllegal = state.isAskedOfIllegal;
             history.Clear();
             history.AddRange(state.history);
             Settle();

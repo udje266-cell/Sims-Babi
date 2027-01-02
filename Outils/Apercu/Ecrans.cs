@@ -478,6 +478,39 @@ static class Ecrans
             Call(phone, "Go", Delegate.CreateDelegate(typeof(Action), phone, typeof(PhoneScreen).GetMethod("ShowTownNotes", Any)));
             Shot("mairie_8_brique_sms");
         });
+        // ---------------------------------------------------------------- La question de l'agent La Vague
+
+        Try("agent", () =>
+        {
+            phone.Close();
+            var screens = Get<RectTransform>(manager, "screens");
+            var shown = new List<GameObject>();
+            foreach (Transform child in screens) if (child.gameObject.activeSelf) { shown.Add(child.gameObject); child.gameObject.SetActive(false); }
+            RectTransform layer = Ui.Fill(screens, "Essai");
+            var menu = new KioskMenu(layer, client);
+            Kiosk agent = null;
+            foreach (Kiosk kiosk in Kiosk.Of(StreetMap.Of("yopougon")))
+                if (kiosk.IsWaveAgent && !kiosk.IsAtm) agent = agent ?? kiosk;
+            Set(menu, "open", agent);
+            Get<RectTransform>(menu, "panel").gameObject.SetActive(true);
+            SaveData life = world.Save();
+            life.money = 900000;
+            life.dirtyMoney = 0;
+            world.ShowLife(life);
+            Call(menu, "Draw");
+            Shot("agent_1_depot");
+            life.dirtyMoney = 650000;
+            world.ShowLife(life);
+            Call(menu, "Draw");
+            Shot("agent_1b_illegal");
+            life.wave.askedAmount = 700000;
+            life.wave.blockedUntil = life.totalMinutes + 2880;
+            world.ShowPhone(life);
+            Call(menu, "Draw");
+            Shot("agent_2_question");
+            UnityEngine.Object.Destroy(layer.gameObject);
+            foreach (GameObject one in shown) one.SetActive(true);
+        });
         Try("batiments", () => Buildings(folder));
     }
 }
