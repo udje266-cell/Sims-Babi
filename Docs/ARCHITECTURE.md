@@ -128,7 +128,7 @@ D'après une simulation de six mois, un métier illégal rapporte presque rien u
 
 `Serveur/Phones.cs` relie deux joueurs : messages privés gardés pour un ami hors ligne (40 par conversation), appels en texte facturés à la minute, envois d'argent. Un envoi écrit les deux comptes dans la foulée, refuse la même somme au même ami pendant dix secondes et s'annule pendant cinq minutes si l'ami n'a pas dépensé l'argent. La voix viendra remplacer le texte des appels quand un service sera choisi.
 
-Le liquide porté sur soi s'arrête à 1 000 000 F (`World.CashLimit`). Des espèces reçues passent par `World.Earn` : ce qui dépasse est perdu, et le joueur en est averti une fois par heure de jeu au plus. Une vente ou un remboursement passe par `World.EarnSale` : en espèces si la somme tient sur soi, sinon payée en entier sur La Vague, ou gardée dans `waitingCash` tant que le joueur n'a pas de compte. Pendant un déménagement, la limite est levée le temps de payer l'entrée avec la caution rendue.
+Le liquide porté sur soi s'arrête à 10 000 000 F (`World.CashLimit`). Des espèces reçues passent par `World.Earn` : ce qui dépasse est perdu, et le joueur en est averti une fois par heure de jeu au plus. Une vente ou un remboursement passe par `World.EarnSale` : en espèces si la somme tient sur soi, sinon payée en entier sur La Vague, ou gardée dans `waitingCash` tant que le joueur n'a pas de compte. Pendant un déménagement, la limite est levée le temps de payer l'entrée avec la caution rendue.
 
 ## Magasins
 

@@ -1535,7 +1535,7 @@ namespace SimsBabi.Core
         }
 
         /// <summary>Le plus que l'on porte en espèces sur soi ; le surplus est perdu. La Vague, elle, n'a pas de limite.</summary>
-        public const int CashLimit = 1000000;
+        public const int CashLimit = 10000000;
         public int CashRoom => Math.Max(0, (isInDeal ? int.MaxValue : CashLimit) - Money);
 
         /// <summary>Le temps d'un déménagement : la caution rendue sert à payer l'entrée, même au-delà de la limite.</summary>

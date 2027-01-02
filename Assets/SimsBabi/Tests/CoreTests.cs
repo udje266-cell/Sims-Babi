@@ -960,7 +960,7 @@ namespace SimsBabi.Core.Tests
             return world;
         }
 
-        /// <summary>Un joueur aisé : l'essentiel est sur La Vague, puisqu'on ne porte qu'un million.</summary>
+        /// <summary>Un joueur aisé : l'essentiel est sur La Vague, puisqu'on ne porte que dix millions.</summary>
         static World Rich(int onWave, Education education = Education.Master)
         {
             SaveData data = WithPhone(700000, education).Save();
@@ -1113,12 +1113,15 @@ namespace SimsBabi.Core.Tests
             return World.Load(Abidjan.City, data, seed);
         }
 
+        /// <summary>Un million en poche, le double de ce qui passe en un jour.</summary>
+        const int Million = 1000000;
+
         /// <summary>La première graine où l'agent pose sa question pour ce dépôt.</summary>
         static World Asked(int amount, int dirty, params int[] origins)
         {
             for (int seed = 0; seed < 100; seed++)
             {
-                World world = WithCash(World.CashLimit, dirty, seed, origins);
+                World world = WithCash(Million, dirty, seed, origins);
                 if (!world.Wave.Deposit(amount) && world.Wave.IsAsked) return world;
             }
             Assert.Fail("jamais de question");
@@ -1131,7 +1134,7 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual(500000, Wave.SmallDeposit);
             for (int seed = 0; seed < 20; seed++)
             {
-                World world = WithCash(World.CashLimit, World.CashLimit, seed);
+                World world = WithCash(Million, Million, seed);
                 float clues = world.Law.Clues;
                 int before = world.Wave.Balance;
                 for (int i = 0; i < times; i++) Assert.IsTrue(world.Wave.Deposit(500000 / times, isMachine));
@@ -1154,7 +1157,7 @@ namespace SimsBabi.Core.Tests
             int blocked = 0;
             for (int seed = 0; seed < 300; seed++)
             {
-                World world = WithCash(World.CashLimit, World.CashLimit, seed);
+                World world = WithCash(Million, Million, seed);
                 Assert.IsFalse(world.Wave.Deposit(500001, isMachine));
                 if (!world.Wave.IsBlocked) continue;
                 blocked++;
@@ -1167,7 +1170,7 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void IllegalDeposit_StartsAgainTheNextDay([Values] bool isMachine)
         {
-            World world = WithCash(World.CashLimit, World.CashLimit, 3);
+            World world = WithCash(Million, Million, 3);
             Assert.IsTrue(world.Wave.Deposit(500000, isMachine));
             SaveData data = world.Save();
             data.totalMinutes += Day;
@@ -1182,13 +1185,13 @@ namespace SimsBabi.Core.Tests
             World world = Asked(700000, 0, 0, 900000, 0, 0);
             int before = (int)world.Wave.Total;
             Assert.AreEqual(700000, world.Wave.AskedAmount);
-            Assert.AreEqual(World.CashLimit, world.Money, "rien n'est pris avant la réponse");
+            Assert.AreEqual(Million, world.Money, "rien n'est pris avant la réponse");
             Assert.AreEqual(0f, world.Law.Clues, "l'honnête homme n'y gagne aucun indice");
             SaveData asked = world.Save();
             Assert.AreEqual(700000, world.Wave.Answer(CashOrigin.Sale));
             Assert.IsFalse(world.Wave.IsBlocked);
             Assert.AreEqual(before + 700000, world.Wave.Total);
-            Assert.AreEqual(World.CashLimit - 700000, world.Money);
+            Assert.AreEqual(Million - 700000, world.Money);
             Assert.IsTrue(world.Wave.Deposit(300000), "une seule question par jour");
 
             foreach (CashOrigin lie in new[] { CashOrigin.Work, CashOrigin.Withdrawal, CashOrigin.Person, CashOrigin.Illegal })
@@ -1202,7 +1205,7 @@ namespace SimsBabi.Core.Tests
                 Assert.IsFalse(world.Wave.IsAsked);
                 Assert.AreEqual(0, world.Wave.Answer(CashOrigin.Sale), "une seule réponse");
                 Assert.IsTrue(world.Wave.IsBlocked);
-                Assert.AreEqual(World.CashLimit, world.Money);
+                Assert.AreEqual(Million, world.Money);
             }
             asked.totalMinutes += 2 * Day + 1;
             world = World.Load(Abidjan.City, asked, 5);
@@ -1213,10 +1216,10 @@ namespace SimsBabi.Core.Tests
         [Test]
         public void Agent_BlocksIllegalMoney_WhateverTheAnswer([Values] CashOrigin origin)
         {
-            World world = Asked(World.CashLimit, 900000, 25000, 25000, 25000, 25000);
+            World world = Asked(Million, 900000, 25000, 25000, 25000, 25000);
             Assert.AreEqual(0, world.Wave.Answer(origin));
             Assert.IsTrue(world.Wave.IsBlocked);
-            Assert.AreEqual(World.CashLimit, world.Money);
+            Assert.AreEqual(Million, world.Money);
         }
 
         [Test]
@@ -1242,9 +1245,9 @@ namespace SimsBabi.Core.Tests
         {
             for (int seed = 0; seed < 60; seed++)
             {
-                World world = WithCash(World.CashLimit, 0, seed);
+                World world = WithCash(Million, 0, seed);
                 Assert.IsTrue(world.Wave.Deposit(500000));
-                Assert.IsTrue(WithCash(World.CashLimit, 0, seed).Wave.Deposit(World.CashLimit, true));
+                Assert.IsTrue(WithCash(Million, 0, seed).Wave.Deposit(Million, true));
             }
         }
 

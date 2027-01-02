@@ -22,12 +22,14 @@ namespace SimsBabi.Server.Tests
             phone.World.ShowPhone(life);
         }
 
+        const int Million = 1000000;
+
         /// <summary>Dépose jusqu'à ce que l'agent pose sa question.</summary>
         void GetAsked(Phone phone, int amount, int dirty, params int[] origins)
         {
             for (int i = 0; i < 60 && !phone.World.Wave.IsAsked; i++)
             {
-                SetCash(phone, World.CashLimit, dirty, origins);
+                SetCash(phone, Million, dirty, origins);
                 Do(phone, ActionKind.Deposit, "", amount);
             }
             Assert.That(phone.World.Wave.IsAsked, "jamais de question");
@@ -38,7 +40,7 @@ namespace SimsBabi.Server.Tests
         {
             Phone aya = JoinCocody("Aya");
             StandAt(aya, isAtm ? AtmOf("cocody").Counter : AgentIn("cocody"));
-            SetCash(aya, World.CashLimit, World.CashLimit);
+            SetCash(aya, Million, Million);
             long before = aya.World.Wave.Total;
             Do(aya, ActionKind.Deposit, "", 300000);
             Do(aya, ActionKind.Deposit, "", 200000);
@@ -75,9 +77,9 @@ namespace SimsBabi.Server.Tests
             before = aya.World.Wave.Total;
             Do(aya, ActionKind.AnswerAgent, "", (int)CashOrigin.Person);
             Do(aya, ActionKind.AnswerAgent, "", (int)CashOrigin.Work);
-            Assert.That((aya.World.Wave.IsBlocked, aya.World.Wave.IsAsked, aya.World.Wave.Total - before, aya.World.Money), Is.EqualTo((true, false, 0L, World.CashLimit)), "un mensonge, et pas de seconde chance");
+            Assert.That((aya.World.Wave.IsBlocked, aya.World.Wave.IsAsked, aya.World.Wave.Total - before, aya.World.Money), Is.EqualTo((true, false, 0L, Million)), "un mensonge, et pas de seconde chance");
             Do(aya, ActionKind.Withdraw, "", 1000);
-            Assert.That(aya.World.Money, Is.EqualTo(World.CashLimit), "compte bloqué");
+            Assert.That(aya.World.Money, Is.EqualTo(Million), "compte bloqué");
         }
 
         [Test]
@@ -85,13 +87,13 @@ namespace SimsBabi.Server.Tests
         {
             Phone aya = JoinCocody("Aya");
             StandAt(aya, AgentIn("cocody"));
-            GetAsked(aya, World.CashLimit, 900000, 25000, 25000, 25000, 25000);
+            GetAsked(aya, Million, 900000, 25000, 25000, 25000, 25000);
             SaveData life = aya.World.Save();
             byte[] packet = new PacketWriter(ServerMessage.Phone).AddPhone(life).ToArray();
             var reader = new PacketReader(packet, packet.Length);
             reader.Byte();
             SaveData seen = reader.Phone();
-            Assert.That((seen.wave.askedAmount, seen.wave.blockedUntil, seen.wave.isAskedOfIllegal), Is.EqualTo((World.CashLimit, life.wave.blockedUntil, false)));
+            Assert.That((seen.wave.askedAmount, seen.wave.blockedUntil, seen.wave.isAskedOfIllegal), Is.EqualTo((Million, life.wave.blockedUntil, false)));
             Do(aya, ActionKind.AnswerAgent, "", (int)CashOrigin.Illegal);
             Assert.That((aya.World.Wave.IsBlocked, aya.World.DirtyMoney), Is.EqualTo((true, 900000)), "franc, mais illégal");
         }

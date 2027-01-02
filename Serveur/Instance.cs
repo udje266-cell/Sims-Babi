@@ -67,7 +67,16 @@ namespace SimsBabi.Server
                 best = instance;
                 bestFriends = friends;
             }
-            return best ?? Instances.Where(i => i.Players.Count < Capacity).MaxBy(i => i.Players.Count) ?? Open();
+            if (best != null) return best;
+            List<Instance> open = Instances.Where(i => i.Players.Count < Capacity).ToList();
+            // Deux joueurs peuvent avoir choisi la même maison : chacun va plutôt là où sa place est libre.
+            return open.Where(i => !HasNeighbourAt(i, account)).MaxBy(i => i.Players.Count) ?? open.MaxBy(i => i.Players.Count) ?? Open();
+        }
+
+        bool HasNeighbourAt(Instance instance, Account account)
+        {
+            int plot = account.World?.HomePlot ?? -1;
+            return plot >= 0 && account.World.Commune == Commune && instance.Houses.TryGetValue(plot, out Player there) && there.Account != account && there.Account.World.HomePlot == plot;
         }
 
         Instance Open()

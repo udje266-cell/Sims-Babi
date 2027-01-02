@@ -7,7 +7,8 @@ using SimsBabi.Core.Online;
 namespace SimsBabi.Server
 {
     /// <summary>
-    /// Les adresses des quartiers et des cités : une seule maison par adresse, et un seul propriétaire pour tout le serveur.
+    /// Les adresses des quartiers et des cités : une même adresse peut avoir plusieurs propriétaires (demandé le 2 janvier 2027) : personne ne prive un autre de la maison qu'il veut.
+    /// Chacun y voit la sienne ; sinon celle d'un ami, sinon celle du premier arrivé.
     /// Le registre se déduit des comptes, il n'est donc écrit nulle part ailleurs. Les maisons restent visibles quand leur propriétaire n'est pas là.
     /// </summary>
     public sealed partial class GameServer
@@ -29,8 +30,16 @@ namespace SimsBabi.Server
             public Facade Facade;
         }
 
-        /// <summary>Par Lot.Id.</summary>
-        readonly Dictionary<string, Owned> lots = new Dictionary<string, Owned>();
+        /// <summary>Par Lot.Id, du premier propriétaire au dernier.</summary>
+        readonly Dictionary<string, List<Owned>> lots = new Dictionary<string, List<Owned>>();
+
+        Owned OwnedBy(string lotId, string ownerId) => lots.TryGetValue(lotId, out List<Owned> owners) ? owners.Find(owned => owned.OwnerId == ownerId) : null;
+
+        void AddOwned(Owned owned)
+        {
+            if (!lots.TryGetValue(owned.Lot.Id, out List<Owned> owners)) lots.Add(owned.Lot.Id, owners = new List<Owned>());
+            owners.Add(owned);
+        }
 
         void LoadLots(Account account)
         {
@@ -41,22 +50,36 @@ namespace SimsBabi.Server
 
         void Claim(string ownerId, Lot lot, bool isSite, int version)
         {
-            if (lot != null) lots.TryAdd(lot.Id, new Owned { Lot = lot, OwnerId = ownerId, IsSite = isSite, Version = version });
+            if (lot != null && OwnedBy(lot.Id, ownerId) == null) AddOwned(new Owned { Lot = lot, OwnerId = ownerId, IsSite = isSite, Version = version });
         }
 
         AreaSales SalesOf(Area area)
         {
             int last = 0;
-            foreach (Owned owned in lots.Values)
-                if (owned.Lot.Area == area) last = Math.Max(last, owned.Lot.Block);
+            foreach (List<Owned> owners in lots.Values)
+                if (owners[0].Lot.Area == area) last = Math.Max(last, owners[0].Lot.Block);
             return AreaSales.Of(area, lot => lots.ContainsKey(lot.Id), last);
+        }
+
+        /// <summary>Ce que ce joueur peut acheter : toutes les adresses des tranches ouvertes, sauf la sienne. Un voisin qui habite là n'empêche rien.</summary>
+        AreaSales SalesFor(Area area, string playerId)
+        {
+            AreaSales open = SalesOf(area);
+            var sales = new AreaSales { AreaId = area.Id, Blocks = open.Blocks };
+            for (int block = 1; block <= open.Blocks; block++)
+                for (int number = 1; number <= area.Lots.Count; number++)
+                {
+                    var lot = new Lot(area, block, number);
+                    if (OwnedBy(lot.Id, playerId) == null) sales.Free.Add(lot);
+                }
+            return sales;
         }
 
         /// <summary>Tout ce qui se vend dans les quartiers et les cités d'une commune.</summary>
         void SendLots(Player player, string placeId)
         {
             string communeId = Area.ParentId(placeId);
-            var sales = Abidjan.City.Areas.Where(area => area.Parent.Id == communeId && !area.IsCenter).Select(SalesOf).ToList();
+            var sales = Abidjan.City.Areas.Where(area => area.Parent.Id == communeId && !area.IsCenter).Select(area => SalesFor(area, player.Account.Id)).ToList();
             if (sales.Count == 0) return;
             foreach (AreaSales sale in sales)
                 if (sale.Free.Count > ShownLots) sale.Free.RemoveRange(ShownLots, sale.Free.Count - ShownLots);
@@ -72,7 +95,8 @@ namespace SimsBabi.Server
             bool isThere = player.Instance != null && player.District.Area == lot.Area && player.District.Block == lot.Block
                 && StreetMap.Distance(PlaceOf(player.Walk), Plots.Of(StreetMap.Of(lot.Area.Id))[lot.Number - 1].Door) <= SignMeters;
             if (!isThere && (!world.Phone.HasSim || !world.Phone.UseApp())) return;
-            if (lots.ContainsKey(lot.Id) || lot.Block > SalesOf(lot.Area).Blocks) player.Notify("Trop tard : cette adresse n'est plus à vendre.");
+            if (OwnedBy(lot.Id, player.Account.Id) != null) player.Notify("Cette adresse est déjà à toi.");
+            else if (lot.Block > SalesOf(lot.Area).Blocks) player.Notify("Cette tranche n'est pas encore ouverte.");
             else if ((lot.IsLand ? !world.HasSite : !OwnsHome(world)) && WhyTooMany(player.Account) is { } tooMany) player.Notify(tooMany + ".");
             else
             {
@@ -90,11 +114,12 @@ namespace SimsBabi.Server
         {
             World world = account.World;
             Lot home = world.HomeLot, site = world.SiteLot;
-            if (home == null && site == null && !lots.Values.Any(owned => owned.OwnerId == account.Id)) return;
-            foreach (Owned gone in lots.Values.Where(owned => owned.OwnerId == account.Id && !owned.Lot.Equals(owned.IsSite ? site : home)).ToArray())
+            if (home == null && site == null && !lots.Values.Any(owners => owners.Exists(owned => owned.OwnerId == account.Id))) return;
+            foreach (Owned gone in lots.Values.SelectMany(owners => owners).Where(owned => owned.OwnerId == account.Id && !owned.Lot.Equals(owned.IsSite ? site : home)).ToArray())
             {
-                lots.Remove(gone.Lot.Id);
-                foreach (Player neighbour in PeopleOf(gone.Lot)) neighbour.Send(EmptyPlot(gone.Lot.Number - 1));
+                lots[gone.Lot.Id].Remove(gone);
+                if (lots[gone.Lot.Id].Count == 0) lots.Remove(gone.Lot.Id);
+                foreach (Player neighbour in PeopleOf(gone.Lot)) SendLotHouse(neighbour, gone.Lot);
             }
             Show(account, home, false, world.HomeVersion);
             Show(account, site, true, (int)world.SiteStage);
@@ -103,12 +128,13 @@ namespace SimsBabi.Server
         void Show(Account account, Lot lot, bool isSite, int version)
         {
             if (lot == null) return;
-            if (!lots.TryGetValue(lot.Id, out Owned owned)) lots.Add(lot.Id, owned = new Owned { Lot = lot, OwnerId = account.Id, IsSite = isSite, Version = version });
-            else if (owned.OwnerId != account.Id || owned.IsSite == isSite && owned.Version == version && owned.Facade != null) return;
+            Owned owned = OwnedBy(lot.Id, account.Id);
+            if (owned == null) AddOwned(owned = new Owned { Lot = lot, OwnerId = account.Id, IsSite = isSite, Version = version });
+            else if (owned.IsSite == isSite && owned.Version == version && owned.Facade != null) return;
             owned.IsSite = isSite;
             owned.Version = version;
             owned.Facade = null;
-            foreach (Player neighbour in PeopleOf(lot)) SendLotHouse(neighbour, owned);
+            foreach (Player neighbour in PeopleOf(lot)) SendLotHouse(neighbour, lot);
         }
 
         /// <summary>Les joueurs dans la rue de cette adresse, tous exemplaires compris.</summary>
@@ -117,12 +143,26 @@ namespace SimsBabi.Server
         void SendLotHouses(Player player)
         {
             District district = player.District;
-            foreach (Owned owned in lots.Values)
-                if (owned.Lot.Area == district.Area && owned.Lot.Block == district.Block) SendLotHouse(player, owned);
+            foreach (Lot lot in lots.Values.Select(owners => owners[0].Lot).ToArray())
+                if (lot.Area == district.Area && lot.Block == district.Block) SendLotHouse(player, lot);
         }
 
-        void SendLotHouse(Player viewer, Owned owned)
+        /// <summary>La maison que ce joueur voit à cette adresse : la sienne, puis celle d'un ami, puis celle du premier arrivé avec qui rien ne va mal.</summary>
+        Owned SeenAt(Player viewer, Lot lot)
         {
+            if (!lots.TryGetValue(lot.Id, out List<Owned> owners)) return null;
+            Account me = viewer.Account;
+            return owners.Find(owned => owned.OwnerId == me.Id) ?? owners.Find(owned => me.Friends.Contains(owned.OwnerId)) ?? owners.Find(owned => !me.Blocked.Contains(owned.OwnerId) && !store.Find(owned.OwnerId).Blocked.Contains(me.Id)) ?? owners[0];
+        }
+
+        void SendLotHouse(Player viewer, Lot lot)
+        {
+            Owned owned = SeenAt(viewer, lot);
+            if (owned == null)
+            {
+                viewer.Send(EmptyPlot(lot.Number - 1));
+                return;
+            }
             Account owner = store.Find(owned.OwnerId);
             Facade facade = owned.Facade ??= Build(owner, owned);
             // Entre deux joueurs dont l'un a bloqué l'autre, l'adresse est prise, mais on ne dit pas par qui.
