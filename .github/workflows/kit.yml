@@ -12,6 +12,7 @@ jobs:
     steps:
       - run: |
           curl -fsSL -o k.tgz https://download.packages.unity.com/com.unity.services.vivox/-/com.unity.services.vivox-16.12.1.tgz && tar xzf k.tgz && cd package
-          for f in Channel3DProperties.cs InitializationOptionsExtensions.cs VivoxConfigurationProvider.cs; do find . -name $f -not -path "*Samples*" | head -1 | xargs cat; done
-          grep -rn "cloudProjectId\|projectId\|ProjectBound\|IPreprocessBuild\|BuildFailed\|throw " --include=*.cs Editor | head -40
-          S=$(find . -name "VivoxServiceInternal.cs" | head -1); sed -n 120,235p $S; sed -n 445,530p $S; sed -n 865,930p $S; sed -n 1480,1660p $S
+          grep -rlE "vx_terminateChannelSession|vx_initiateLoginSession|vx_createChannelSession" . | xargs wc -l
+          S=$(find . -name "VivoxServiceInternal.cs" | head -1)
+          grep -nE "async Task|Task (LoginAsync|LogoutAsync|Leave|Join)|IsLoggedIn|TaskCompletionSource" $S
+          for f in $(grep -rlE "vx_terminateChannelSession|vx_initiateLoginSession" --include=*.cs .); do echo "=== $f"; grep -nE "vx_|async|Task|TaskCompletion|ConnectionState|LoginState|throw|AudioState|ChannelState" $f; done
