@@ -162,6 +162,16 @@ namespace SimsBabi.Server.Tests
             Assert.That(World.Load(Abidjan.City, world.Save(), 1).HomePlot, Is.EqualTo(sale.Plot));
             Do(aya, ActionKind.TakeDwelling, "yopougon", 99999);
             Assert.That(world.HomePlot, Is.EqualTo(sale.Plot));
+
+            // Un autre veut la même : il l'a aussi.
+            Phone koffi = JoinStreet("Koffi");
+            koffi.World.Wave.ReceivePot(500000000, "Test");
+            AtDoor(koffi, sale.Door);
+            Do(koffi, ActionKind.TakeDwelling, "yopougon", sale.Plot * 2 + 1);
+            Assert.That(koffi.World.IsOwner);
+            Assert.That(koffi.World.HomePlot, Is.EqualTo(sale.Plot));
+            Assert.That(world.HomePlot, Is.EqualTo(sale.Plot), "et celle d'Aya ne bouge pas");
+            if (koffi.Player.Instance == aya.Player.Instance) Assert.That(koffi.Player.Plot, Is.Not.EqualTo(aya.Player.Plot), "dans la même rue, l'une à côté de l'autre");
         }
     }
 }

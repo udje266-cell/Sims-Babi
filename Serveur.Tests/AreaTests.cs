@@ -15,7 +15,7 @@ namespace SimsBabi.Server.Tests
         {
             Phone phone = Join(name);
             Equip(phone);
-            // On ne porte qu'un million : le reste est sur La Vague.
+            // On ne porte que dix millions : le reste est sur La Vague.
             phone.World.Wave.ReceivePot(200000000, "Test");
             phone.World.Earn(200000);
             Do(phone, ActionKind.MoveHome, "cocody", (int)HousingType.TwoRooms);
@@ -35,10 +35,11 @@ namespace SimsBabi.Server.Tests
         static Facade LastFacade(Phone phone, int plot) => phone.All(ServerMessage.Facade).Select(packet => packet.Facade()).LastOrDefault(house => house.Plot == plot);
 
         [Test]
-        public void Lot_IsSoldOnce_AndSeenByNeighbours()
+        public void Lot_MayHaveSeveralOwners_AndEachSeesTheirOwn()
         {
-            Phone aya = JoinCocody("Aya"), koffi = JoinCocody("Koffi");
+            Phone aya = JoinCocody("Aya"), koffi = JoinCocody("Koffi"), awa = JoinCocody("Awa");
             Do(koffi, ActionKind.GoToArea, Papayes, 1);
+            Do(awa, ActionKind.GoToArea, Papayes, 1);
             Assert.That(koffi.Player.District.Commune.Id, Is.EqualTo(Papayes));
             Assert.That(SalesFor(aya, Papayes).Free, Has.Count.EqualTo(10));
 
@@ -46,20 +47,26 @@ namespace SimsBabi.Server.Tests
             Assert.That(aya.World.HomeLot?.Id, Is.EqualTo(Papayes + "/1/1"));
             Assert.That(aya.World.Housing, Is.EqualTo(HousingType.Villa), "la maison de l'adresse, pas celle demandée");
             Assert.That(LastFacade(koffi, 0).Name, Is.EqualTo("Aya"));
-            Assert.That(SalesFor(koffi, Papayes).Free, Has.Count.EqualTo(9));
+            Assert.That(SalesFor(aya, Papayes).Free, Has.Count.EqualTo(9), "pas la sienne");
+            Assert.That(SalesFor(koffi, Papayes).Free, Has.Count.EqualTo(10), "pour les autres, tout reste à vendre");
 
-            Do(koffi, ActionKind.BuyLot, Papayes + "/1/1");
-            Assert.That(koffi.World.HomeLot, Is.Null, "déjà vendue");
             Do(koffi, ActionKind.BuyLot, Papayes + "/2/1");
             Assert.That(koffi.World.HomeLot, Is.Null, "tranche pas encore ouverte");
+            Do(koffi, ActionKind.BuyLot, Papayes + "/1/1");
+            Assert.That(koffi.World.HomeLot?.Id, Is.EqualTo(Papayes + "/1/1"), "la même maison");
+            Assert.That(aya.World.HomeLot?.Id, Is.EqualTo(Papayes + "/1/1"), "et celle d'Aya ne bouge pas");
+            Assert.That(LastFacade(koffi, 0).Name, Is.EqualTo("Koffi"), "chacun voit la sienne");
+            Assert.That(LastFacade(awa, 0).Name, Is.EqualTo("Aya"), "les autres voient le premier arrivé");
 
             Do(aya, ActionKind.SellHome);
-            Assert.That(LastFacade(koffi, 0).Id, Is.Empty, "de nouveau à vendre");
+            Assert.That(LastFacade(awa, 0).Name, Is.EqualTo("Koffi"));
+            Do(koffi, ActionKind.SellHome);
+            Assert.That(LastFacade(awa, 0).Id, Is.Empty, "de nouveau vide");
             Assert.That(SalesFor(koffi, Papayes).Free, Has.Count.EqualTo(10));
         }
 
         [Test]
-        public void Lot_StaysTaken_WhenItsOwnerIsAway()
+        public void Lot_StaysInSight_WhenItsOwnerIsAway()
         {
             Phone aya = JoinCocody("Aya");
             Do(aya, ActionKind.BuyLot, Papayes + "/1/2", (int)HousingType.Villa);
@@ -71,7 +78,7 @@ namespace SimsBabi.Server.Tests
             Phone koffi = JoinCocody("Koffi");
             Do(koffi, ActionKind.GoToArea, Papayes, 1);
             Assert.That(LastFacade(koffi, 1).Name, Is.EqualTo("Aya"));
-            Assert.That(SalesFor(koffi, Papayes).Free.Exists(lot => lot.Number == 2 && lot.Block == 1), Is.False);
+            Assert.That(SalesFor(koffi, Papayes).Free.Exists(lot => lot.Number == 2 && lot.Block == 1), Is.True);
         }
 
         [Test]

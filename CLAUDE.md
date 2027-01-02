@@ -44,6 +44,7 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
 - Des captures à chaque étape.
 - Noms parodiques des commerces (`Docs/COMMERCES.md`) et « Maison d'Arrêt et de Réflexion » : validés le 26 décembre 2026.
 - Véhicules : modelés dans le projet, sans achat. La Karité est validée comme référence. Chaque modèle existe en plusieurs couleurs. Détails dans `Docs/VEHICULES.md`.
+- Rien n'est réservé au premier (demandé le 2 janvier 2027) : une maison, une adresse de cité ou un terrain déjà pris reste à vendre pour les autres joueurs. Chacun voit la sienne à cette adresse (`Serveur/Lots.cs`) ; dans la même rue au même moment, la deuxième maison ou le deuxième business se pose juste à côté.
 - Quartiers et cités, validés le 27 décembre 2026 : 44 quartiers sous leur vrai nom, 22 cités au nom parodié. Une cité s'agrandit par tranches de sept maisons et trois terrains vierges, tous à vendre ; il y a aussi des terrains dans les quartiers. Liste, règles et reste à faire dans `Docs/QUARTIERS.md`.
 - Même départ pour tous : 300 000 F et le bac. Rien à choisir.
 - Université : on s'inscrit dans une filière (finance, santé, informatique, droit, enseignement) et on suit des cours. BTS 300 000 F, licence 750 000 F, master 1 500 000 F, doctorat 2 500 000 F. Salaires : +20 %, +35 %, +60 %, doublé. Chaque diplôme ouvre un métier de sa filière. Changer de filière oblige à repartir du BTS et à repayer.
@@ -83,8 +84,8 @@ En cas d'écart, les « Décisions prises depuis » passent avant le reste.
   - L'ascenseur s'arrête pendant les délestages : il reste l'escalier.
   - Résidences à la nuit, une nuit = une journée de jeu. Remise de 10 % dès 3 nuits, 20 % dès 7, 14 nuits au plus. Partir plus tôt n'est pas remboursé.
   - Terrain et construction par étapes (terrain, fondations, murs, toit, finitions) : 90 % du prix du logement vide, payés étape par étape, avec un délai à chaque fois. Règles et écrans écrits, l'éditeur complet sur grille aussi (murs, portes, fenêtres, sols, peinture, toit, annuler et refaire). Les maisons des joueurs se voient dans la rue, sur des parcelles, avec leur façade seulement. Compilé et testé.
-- Argent (26 décembre 2026) : La Vague n'a pas de plafond, même au-delà de deux milliards ; la vérification d'identité en agence n'a donc plus de raison d'être et disparaît. En espèces, on porte 1 000 000 F au plus. La Vague est le compte bancaire du jeu : elle reste.
-  - Décidé le 26 décembre 2026 : au-delà de 1 000 000 F, les espèces reçues sont perdues, et le jeu le dit. Rien ne part tout seul sur La Vague : on va déposer dans une « agence La Vague ». Un retrait qui dépasse est refusé.
+- Argent (26 décembre 2026) : La Vague n'a pas de plafond, même au-delà de deux milliards ; la vérification d'identité en agence n'a donc plus de raison d'être et disparaît. En espèces, on porte 10 000 000 F au plus (1 000 000 F jusqu'au 2 janvier 2027). La Vague est le compte bancaire du jeu : elle reste.
+  - Décidé le 26 décembre 2026 : au-delà de ce plafond, les espèces reçues sont perdues, et le jeu le dit. Rien ne part tout seul sur La Vague : on va déposer dans une « agence La Vague ». Un retrait qui dépasse est refusé.
   - Proposé : une vente ou un remboursement trop gros pour être porté (logement, terrain, voiture, meuble) est payé en entier sur La Vague, ou attend l'ouverture d'un compte.
 - Vie des personnages (demandé le 26 décembre 2026) : le jeu revient à l'esprit des Sims 3, en huit étapes. On garde tout ce qui existe déjà.
   - Étape 1, acceptée : trois traits par personnage, des émotions avec leur cause et leur durée, et un personnage qui suit son caractère quand on ne lui demande rien. Compilée et testée.

@@ -109,7 +109,7 @@ namespace SimsBabi.Server
 
         // ---------------------------------------------------------------- À vendre, à louer
 
-        /// <summary>Devant le panneau : le logement devient celui du joueur, à cette place précise.</summary>
+        /// <summary>Devant le panneau : le logement devient celui du joueur, à cette place. Un autre qui a pris le même n'empêche rien : dans la même rue au même moment, la deuxième maison se pose juste à côté.</summary>
         void TakeDwelling(Player player, string communeId, int value)
         {
             if (player.Instance == null || player.Car != null || player.District.Commune.Id != communeId || value < 0) return;
@@ -120,7 +120,7 @@ namespace SimsBabi.Server
             player.Walk.At(Now, out MapPoint mine, out _);
             string problem = StreetMap.Distance(mine, dwelling.Door) > Citizens.DoorMeters ? "Approche-toi de la maison"
                 : player.IsChased ? "Pas maintenant : la police te suit"
-                : IsPlotTaken(player, plot) ? "Quelqu'un vient de prendre cette maison" : null;
+                : null;
             if (problem != null)
             {
                 player.Notify($"{problem}.");
@@ -133,10 +133,5 @@ namespace SimsBabi.Server
             TellFriends(player);
         }
 
-        static bool IsPlotTaken(Player player, int plot)
-        {
-            Instance street = player.Instance;
-            return street.Houses.TryGetValue(plot, out Player tenant) && tenant != player || street.Shops.ContainsKey(plot) || IsCovered(street, StreetMap.Of(player.District.Commune.Id), plot);
-        }
     }
 }
