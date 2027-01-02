@@ -401,6 +401,8 @@ namespace SimsBabi.Server
 
         public void Receive(Player player, PacketReader packet)
         {
+            // Parti ou supprimé : ce que son téléphone envoie encore ne compte plus.
+            if (player.Account.Step >= MoveStep.Ready) return;
             var message = (ClientMessage)packet.Byte();
             // Le téléphone envoie « Ping » tout seul : ce n'est pas un signe de vie du joueur.
             if (message != ClientMessage.Ping) player.ActiveAt = Now;
@@ -424,6 +426,11 @@ namespace SimsBabi.Server
                     // Déjà appliquée avant une coupure : on confirme sans la refaire.
                     if (action.Number > player.Account.LastAction)
                     {
+                        if (action.Kind == ActionKind.EraseAccount && Protocol.IsEraseWord(action.Text))
+                        {
+                            Erase(player.Account);
+                            return;
+                        }
                         player.Account.LastAction = action.Number;
                         player.Account.World.AdvanceTo(SharedTime.At(utcNow()), true);
                         SyncHospital(player);

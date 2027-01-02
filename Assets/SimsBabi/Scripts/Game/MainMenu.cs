@@ -1,4 +1,5 @@
 using System;
+using SimsBabi.Core.Online;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -56,10 +57,11 @@ namespace SimsBabi.Game
         /// <param name="onLeave">Revenir au menu principal ; null si l'on y est déjà.</param>
         /// <param name="onAccount">Lier son personnage à Google ; null dans le menu principal.</param>
         /// <param name="isLinked">C'est déjà fait.</param>
-        public SettingsPanel(RectTransform parent, Action onLeave = null, Action onAccount = null, bool isLinked = false)
+        /// <param name="onErase">Supprimer son compte ; null dans le menu principal.</param>
+        public SettingsPanel(RectTransform parent, Action onLeave = null, Action onAccount = null, bool isLinked = false, Action onErase = null)
         {
             float top = onAccount != null ? 236f : 124f, keys = Desk.IsOn ? 112f : 0f;
-            RectTransform shade = MenuWindow.Open(parent, "Réglages", new Vector2(Width, top + keys + (onLeave != null ? 376f : 256f)), out RectTransform panel);
+            RectTransform shade = MenuWindow.Open(parent, "Réglages", new Vector2(Width, top + keys + (onLeave != null ? 376f : 256f) + (onErase != null ? 84f : 0f)), out RectTransform panel);
             shown = shade.gameObject;
             if (Desk.IsOn) Ui.Button(panel, new Rect(36f, top + 232f, Width - 72f, 96f), "Touches du clavier", Ui.Card, () =>
             {
@@ -80,6 +82,15 @@ namespace SimsBabi.Game
                 UnityEngine.Object.Destroy(shade.gameObject);
                 onLeave();
             }, Ui.Body, "sortie");
+            if (onErase == null) return;
+            // Discret, tout en bas : on ne le touche pas par erreur, et il reste une confirmation.
+            Image erase = Ui.Box(panel, new Rect(Width / 2f - 220f, top + keys + 352f, 440f, 88f), Color.clear);
+            Ui.Label(erase.transform, new Rect(0f, 0f, 440f, 88f), "Supprimer mon compte", Ui.Body, Ui.Warning, TextAnchor.MiddleCenter);
+            Ui.MakeClickable(erase, () =>
+            {
+                UnityEngine.Object.Destroy(shade.gameObject);
+                onErase();
+            });
         }
 
         static void Line(RectTransform panel, float y, string label, float value, Action<float> onChange)
@@ -93,6 +104,47 @@ namespace SimsBabi.Game
                 onChange(now);
                 Show(now);
             });
+        }
+    }
+
+    /// <summary>Supprimer son compte : ce que l'on perd, un mot à taper, puis le bouton s'ouvre.</summary>
+    public sealed class ErasePanel
+    {
+        const float Width = 980f, Height = 640f, Inside = Width - 72f;
+
+        public ErasePanel(RectTransform parent, Action onErase)
+        {
+            RectTransform shade = MenuWindow.Open(parent, "Supprimer mon compte", new Vector2(Width, Height), out RectTransform panel);
+            Ui.Label(panel, new Rect(36f, 112f, Inside, 210f),
+                "Ton personnage, ton argent, ta maison, tes business, tes amis et tes messages seront effacés pour toujours, même si ton compte est lié à Google.\n\nEnsuite, tu pourras recommencer de zéro.",
+                Ui.Body, null, TextAnchor.UpperLeft);
+            Ui.Label(panel, new Rect(36f, 330f, Inside, 44f), $"Pour confirmer, écris {Protocol.EraseWord}", Ui.Body, Ui.Muted);
+            Image field = Ui.Box(panel, new Rect(36f, 384f, Inside, 96f), Ui.Card);
+            field.raycastTarget = true;
+            var input = field.gameObject.AddComponent<InputField>();
+            var place = new Rect(26f, 0f, Inside - 52f, 96f);
+            input.textComponent = Ui.Label(field.transform, place, "", Ui.Body);
+            input.placeholder = Ui.Label(field.transform, place, Protocol.EraseWord, Ui.Body, Ui.Muted);
+            input.customCaretColor = true;
+            input.caretColor = Daylight.Ink;
+            input.characterLimit = 20;
+            void Close() => UnityEngine.Object.Destroy(shade.gameObject);
+            const float half = (Inside - 16f) / 2f, low = Height - 36f - 96f;
+            Ui.Button(panel, new Rect(36f, low, half, 96f), "Garder mon compte", Ui.Card, Close);
+            var spot = new Rect(36f + half + 16f, low, half, 96f);
+            GameObject closed = Ui.Button(panel, spot, "Supprimer", Ui.Card, null).gameObject, open = Ui.Button(panel, spot, "Supprimer", Ui.Red, () =>
+            {
+                Close();
+                onErase();
+            }).gameObject;
+            void Check(string typed)
+            {
+                bool isReady = Protocol.IsEraseWord(typed);
+                open.SetActive(isReady);
+                closed.SetActive(!isReady);
+            }
+            Check("");
+            input.onValueChanged.AddListener(Check);
         }
     }
 
