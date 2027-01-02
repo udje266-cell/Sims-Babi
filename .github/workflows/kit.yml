@@ -12,10 +12,6 @@ jobs:
     steps:
       - run: |
           curl -fsSL -o k.tgz https://download.packages.unity.com/com.unity.services.vivox/-/com.unity.services.vivox-16.12.1.tgz && tar xzf k.tgz && cd package
-          find . -name "*.cs" | grep -v Samples | head -150
-          for f in AccountId.cs ChannelId.cs VivoxPackageInitializer.cs; do find . -name $f -not -path "*Samples*" | head -1 | xargs cat; done
-          grep -rn "EnvironmentId\|cloudProjectId\|ICloudProjectId\|IsEnvironmentCustom\|EnvironmentCustom\|TestMode" --include=*.cs . | grep -v Samples | head -60
-          S=$(find . -name "VivoxServiceInternal.cs" | head -1); grep -n "InitializeAsync\|LoginAsync\|GetTokenAsync\|new AccountId\|new ChannelId" $S
-          grep -n "Task InitializeAsync" -A70 $S | head -110
-          grep -n "Task LoginAsync" -A70 $S | head -110
-          grep -rn "GetTokenAsync" --include=*.cs . | head -20
+          for f in Channel3DProperties.cs InitializationOptionsExtensions.cs VivoxConfigurationProvider.cs; do find . -name $f -not -path "*Samples*" | head -1 | xargs cat; done
+          grep -rn "cloudProjectId\|projectId\|ProjectBound\|IPreprocessBuild\|BuildFailed\|throw " --include=*.cs Editor | head -40
+          S=$(find . -name "VivoxServiceInternal.cs" | head -1); sed -n 120,235p $S; sed -n 445,530p $S; sed -n 865,930p $S; sed -n 1480,1660p $S
