@@ -150,7 +150,7 @@ namespace SimsBabi.Game
                 if (isHere && isNext)
                 {
                     Ui.Label(card.transform, new Rect(14f, tall, Column - 28f, 34f), $"{world.Merits} sur {Plural(all, "mission", "missions")}", Ui.Small);
-                    Ui.Bar(card.transform, new Rect(14f, tall + 38f, Column - 28f, 10f), Mathf.Clamp01(world.Merits / (float)all), Ui.Accent);
+                    Ui.Bar(card.transform, new Rect(14f, tall + 38f, Column - 28f, 10f), Mathf.Clamp01(world.Merits / (float)all), Color.white);
                     tall += 54f;
                 }
                 else if (isNext && !(isMine && level < world.JobLevel))
