@@ -36,7 +36,9 @@ namespace SimsBabi.Game
         static void Read()
         {
             if (roles != null) return;
-            byte[] data = Resources.Load<TextAsset>("Kit/batiments").bytes;
+            TextAsset file = Resources.Load<TextAsset>("Kit/batiments");
+            byte[] data = file.bytes;
+            Resources.UnloadAsset(file);
             int at = 4;
             int Short() { int value = data[at] | data[at + 1] << 8; at += 2; return value; }
             float Signed() => (short)Short() * 0.001f;

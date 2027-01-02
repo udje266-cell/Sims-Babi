@@ -20,6 +20,9 @@ namespace SimsBabi.Game
         readonly string waiting;
         float messageUntil;
 
+        /// <summary>Dans un navigateur, la rue où l'on arrive se dessine peu à peu.</summary>
+        public bool IsArriving { get; set; }
+
         /// <summary>Celui qui est à l'écran : un panneau peut y dire un mot sans qu'on le lui passe.</summary>
         public static Overlay Current { get; private set; }
 
@@ -50,8 +53,10 @@ namespace SimsBabi.Game
 
         public void Tick()
         {
-            if (offline.activeSelf == client.IsConnected) offline.SetActive(!client.IsConnected);
+            bool isWaiting = !client.IsConnected || IsArriving;
+            if (offline.activeSelf != isWaiting) offline.SetActive(isWaiting);
             if (!client.IsConnected) offlineText.text = client.Refusal ?? (client.World == null && waiting != null ? waiting : "Connexion à Abidjan…");
+            else if (IsArriving) offlineText.text = "On arrive…";
             if (restart.activeSelf != client.CanRestart) restart.SetActive(client.CanRestart);
 
             outing.Tick();
