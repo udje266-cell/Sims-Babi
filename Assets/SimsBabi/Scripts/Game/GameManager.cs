@@ -978,6 +978,7 @@ namespace SimsBabi.Game
             streetHud.Doors.Tick(gameCamera, labelScale);
             streetHud.Lots.Tick(gameCamera, labelScale);
             streetHud.Vacant.Tick(gameCamera, labelScale);
+            streetHud.Mailbox.Tick(gameCamera, labelScale);
             streetHud.Cars.Tick(gameCamera, labelScale);
             streetHud.Trips.Tick(gameCamera, labelScale);
             streetHud.Duty.TickPin(gameCamera, labelScale);

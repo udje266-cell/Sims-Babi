@@ -67,6 +67,9 @@ namespace SimsBabi.Game
         public KioskMenu Kiosks { get; }
         public DoorMenu Doors { get; }
         public LotMenu Lots { get; }
+
+        /// <summary>Devant chez soi : poster un manuscrit, lire les réponses.</summary>
+        public MailboxMenu Mailbox { get; }
         public CarMenu Cars { get; }
         public TripHud Trips { get; }
 
@@ -230,6 +233,7 @@ namespace SimsBabi.Game
             Doors.OnKnock = Strollers.Knock;
             Vacant = new VacantMenu(outside, client);
             Lots = new LotMenu(outside, client);
+            Mailbox = new MailboxMenu(outside, client);
             Cars = new CarMenu(outside, client, ShowControl);
             areas = new AreaMenu(outside, client);
             driving = new DriveHud(outside, client, areas, goal);

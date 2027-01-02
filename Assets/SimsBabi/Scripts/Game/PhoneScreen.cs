@@ -32,6 +32,9 @@ namespace SimsBabi.Game
         readonly GameObject shop;
         /// <summary>UriMairie, sur le téléphone tourné : à sa place, le temps qu'elle est ouverte.</summary>
         readonly TownHallScreen townHall;
+
+        /// <summary>UriStar, sur le téléphone tourné lui aussi.</summary>
+        readonly StarScreen stars;
         /// <summary>Pages traversées pour arriver ici ; la dernière est affichée.</summary>
         readonly List<Action> path = new List<Action>();
         RectTransform lines;
@@ -60,6 +63,7 @@ namespace SimsBabi.Game
             frame = Ui.Anchored(parent, new Vector2(1f, 0.5f), new Vector2(-Ui.Margin, 0f), new Vector2(Width, Height), new Color(0.05f, 0.05f, 0.07f), "Téléphone");
             frame.gameObject.SetActive(false);
             townHall = new TownHallScreen(parent, client, shapes);
+            stars = new StarScreen(parent, client, shapes);
             alert = new CallAlert(parent, client, ShowCall);
             shop = AddShop(parent);
             shop.SetActive(false);
@@ -91,7 +95,7 @@ namespace SimsBabi.Game
         /// <summary>Ouvre ou range le téléphone.</summary>
         public void Toggle()
         {
-            if (IsOpen || townHall.IsOpen) Close();
+            if (IsOpen || townHall.IsOpen || stars.IsOpen) Close();
             else if (Phone.Handset == null) shop.SetActive(!shop.activeSelf);
             else Open(ShowHome);
         }
@@ -118,9 +122,16 @@ namespace SimsBabi.Game
             townHall.Open();
         }
 
+        void OpenStars()
+        {
+            Close();
+            stars.Open();
+        }
+
         void Open(Action first)
         {
             townHall.Close();
+            stars.Close();
             path.Clear();
             spots.Clear();
             held = null;
@@ -140,6 +151,7 @@ namespace SimsBabi.Game
             frame.gameObject.SetActive(false);
             shop.SetActive(false);
             townHall.Close();
+            stars.Close();
         }
 
         /// <summary>Rend la mémoire des photos.</summary>
@@ -149,6 +161,7 @@ namespace SimsBabi.Game
             cars.Release();
             faces.Clear();
             townHall.Close();
+            stars.Close();
         }
 
         void Go(Action next)
@@ -206,9 +219,10 @@ namespace SimsBabi.Game
                 if (lastCall == CallState.Calling || lastCall == CallState.Talking) ShowCall();
                 else if (IsOpen && path[path.Count - 1] == ShowCallPage) Open(ShowHome);
             }
-            IsOut = IsOpen || townHall.IsOpen;
+            IsOut = IsOpen || townHall.IsOpen || stars.IsOpen;
             alert.Tick();
             townHall.Tick();
+            stars.Tick();
             if (!IsOpen) return;
             time.text = now.TimeLabel;
             SimCard sim = Phone.Sim;
@@ -371,6 +385,7 @@ namespace SimsBabi.Game
             App("MyBusiness", "mybusiness", MyBusinessColor, ShowBusinesses, true, Troubled() + client.CompanyOffers.Count, true);
             App("UriEx", "courses", StoreColor, ShowStore, true, world.Orders.Boxes.Count);
             App("Sorties", "fete", FestivalColor, ShowFestivals, true);
+            App("UriStar", "etoile", StarScreen.Rose, OpenStars, true);
             App("UriMairie", "urimairie", TownHallScreen.Violet, OpenTownHall, true, client.UnreadTownNotes, true, true);
             if (hasGangs) App("Le Cercle", "groupe", GangColor, ShowGang, true, GangWords.HasGang(client) ? 0 : client.GangInvites.Count);
             if (world.Garage.HasMotor) App("UriMotor", "voiture", MotorColor, ShowMotor, true);

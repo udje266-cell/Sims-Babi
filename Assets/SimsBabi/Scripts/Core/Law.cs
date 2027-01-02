@@ -263,6 +263,7 @@ namespace SimsBabi.Core
             int minutes = Math.Min(MaxSentence, SentencePerStar * Math.Max(1, Wanted) * doubled);
             if (isSurrender) minutes /= 2;
             int fine = Math.Min(MaxFine, FirstFine * doubled);
+            world.Arts.OnArrest();
             WasDefended = false;
             BailCut = 0;
             HasSurrendered = isSurrender;

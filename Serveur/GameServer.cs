@@ -121,7 +121,7 @@ namespace SimsBabi.Server
                 };
                 players.Add(account.Id, player);
             }
-            player.SentHome = player.SentPoses = player.SentPhone = player.SentBag = player.SentOrders = player.SentNeighbours = player.SentLove = player.SentWorks = -1;
+            player.SentHome = player.SentPoses = player.SentPhone = player.SentBag = player.SentOrders = player.SentNeighbours = player.SentLove = player.SentWorks = player.SentArts = -1;
             player.ActiveAt = Now;
             player.IsShownAway = false;
             account.World.Orders.GoesInside = edition < 1;
@@ -442,7 +442,7 @@ namespace SimsBabi.Server
             || kind == ActionKind.TalkTo || kind == ActionKind.CancelOrders || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.SayInCall || kind == ActionKind.AskVoice || kind == ActionKind.ReportVoice
             || kind == ActionKind.Board || kind == ActionKind.LeaveCar || kind == ActionKind.Honk || kind == ActionKind.MakeGesture || kind == ActionKind.TakeLift || kind == ActionKind.ReadNews
             || kind == ActionKind.SearchPlayers || kind == ActionKind.SeePlayer || kind == ActionKind.SeeFriends || kind == ActionKind.SeeCivic
-            || kind == ActionKind.AskProperties || kind == ActionKind.AskMarket || kind == ActionKind.AskFestivals || kind == ActionKind.AskGang || kind == ActionKind.AskInquiries || kind == ActionKind.AskTownHall
+            || kind == ActionKind.AskProperties || kind == ActionKind.AskMarket || kind == ActionKind.AskFestivals || kind == ActionKind.AskGang || kind == ActionKind.AskInquiries || kind == ActionKind.AskTownHall || kind == ActionKind.AskStars || kind == ActionKind.SeeStar
             || kind == ActionKind.AskCompany || kind == ActionKind.WorkInCompany || kind == ActionKind.ServeOrder || kind == ActionKind.GoToCompany || kind == ActionKind.VisitPlot || kind == ActionKind.EnterHotel;
 
         void Move(Player player, MapPoint target)
@@ -645,7 +645,7 @@ namespace SimsBabi.Server
                 SendLife(player);
                 return;
             }
-            if (ApplyDuty(player, action) || ApplyCivic(player, action) || ApplyTownHall(player, action))
+            if (ApplyDuty(player, action) || ApplyCivic(player, action) || ApplyTownHall(player, action) || ApplyArts(player, action))
             {
                 SendLife(player);
                 return;
@@ -1053,6 +1053,12 @@ namespace SimsBabi.Server
             {
                 player.SentOrders = world.Orders.Version;
                 player.Send(new PacketWriter(ServerMessage.Orders).AddOrders(world.Save()));
+            }
+            if (player.SentArts != world.Arts.Version && (player.SentArts >= 0 || !world.Arts.IsEmpty))
+            {
+                player.SentArts = world.Arts.Version;
+                player.Send(new PacketWriter(ServerMessage.Arts).AddArts(world.Save()));
+                NoteStar(player.Account);
             }
             if (player.SentNeighbours != world.Neighbours.Version)
             {

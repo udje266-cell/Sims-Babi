@@ -22,11 +22,12 @@ namespace SimsBabi.Game
             { "cireur", "h_chaussures_2" }, { "menuisier", "farm_table" }, { "soudeur", "outils" }, { "vendeur_marche", "marche" }, { "moniteur", "travail" },
         };
         /// <summary>Image de chaque compétence, puis comment la faire monter.</summary>
-        static readonly string[] SkillPictures = { "plat_kedjenou", "poisson_capitaine", "outils", "culture_tomate" };
+        static readonly string[] SkillPictures = { "plat_kedjenou", "poisson_capitaine", "outils", "culture_tomate", "printer_stand", "easel" };
         static readonly string[] SkillAdvice =
         {
             "Touche ta cuisinière et cuisine toi-même.", "Va au bord de l'eau et lance ta ligne.",
-            "Répare toi-même tes appareils en panne.", "Pose un bac potager chez toi et arrose-le chaque jour."
+            "Répare toi-même tes appareils en panne.", "Pose un bac potager chez toi et arrose-le chaque jour.",
+            "Écris un livre sur ton ordinateur, chez toi.", "Pose un chevalet chez toi et peins une toile."
         };
         static readonly Dictionary<string, string> EventIcons = new Dictionary<string, string>
         {

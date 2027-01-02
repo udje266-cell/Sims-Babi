@@ -56,7 +56,8 @@ namespace SimsBabi.Game
                 case "Suit les nouvelles": return new HomeAct { Clip = "Arms", Habit = Habit.Listen };
                 case "Danse le coupé-décalé": return new HomeAct { Clip = "Dance" };
                 case "Écoute de la musique": return new HomeAct { Clip = "Idle", Habit = Habit.Sway };
-                case "Travaille en ligne": return new HomeAct { Habit = Habit.Type, Sound = "vie_clavier" };
+                case "Travaille en ligne":
+                case "Écrit son livre": return new HomeAct { Habit = Habit.Type, Sound = "vie_clavier" };
                 case "Joue en ligne": return new HomeAct { Habit = Habit.Type, Sound = "vie_clavier", Gesture = Core.Online.Gesture.Anger, Every = 17f };
                 case "Regarde des vidéos": return new HomeAct { Gesture = Core.Online.Gesture.Laugh, Every = 9f };
                 case "Grignote":
@@ -105,6 +106,8 @@ namespace SimsBabi.Game
                 case "Règle l'horloge": return new HomeAct { Habit = Habit.Screw };
                 case "Change l'ampoule": return new HomeAct { Habit = Habit.Screw, HasTools = true };
                 case "Fait des ombres chinoises": return new HomeAct { Habit = Habit.Shadow };
+                case "Peint": return new HomeAct { Habit = Habit.Write, HasTools = true };
+                case "Relit son livre": return new HomeAct { Habit = Habit.Type, Sound = "vie_clavier", Volume = 0.2f };
                 case "Lit un livre": return new HomeAct { Habit = Habit.Read };
                 case "Pédale": return new HomeAct { Habit = Habit.Pedal };
                 case "Fait du sport": return new HomeAct { Habit = Habit.Lift };
