@@ -1132,7 +1132,7 @@ namespace SimsBabi.Server
             Account owner = store.FindByGoogle(googleId), account = store.Find(accountId);
             if (account == null) return NotHere;
             if (owner == account) return null;
-            if (owner != null) return "Ce compte Google est déjà lié à un autre personnage.";
+            if (owner != null) return AccountLink.TakenWords;
             if (account.GoogleId != null) return "Ton personnage est déjà lié à un autre compte Google.";
             account.GoogleId = googleId;
             Save(account);

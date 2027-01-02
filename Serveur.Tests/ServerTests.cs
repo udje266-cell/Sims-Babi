@@ -462,7 +462,7 @@ namespace SimsBabi.Server.Tests
         {
             Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
             Assert.That(server.LinkGoogle(aya.Id, "g1"), Is.Null);
-            Assert.That(server.LinkGoogle(koffi.Id, "g1"), Is.Not.Null);
+            Assert.That(server.LinkGoogle(koffi.Id, "g1"), Is.EqualTo(AccountLink.TakenWords), "le jeu propose alors d'ouvrir l'autre");
             Assert.That(server.Recover("inconnu"), Is.Null);
 
             string token = server.Recover("g1");

@@ -12,6 +12,7 @@ namespace SimsBabi.Game
         readonly RectTransform root;
 
         /// <param name="hasAccount">Un personnage vit déjà sur ce téléphone.</param>
+        /// <param name="onRecover">Ouvrir un personnage gardé par Google : toujours possible, même quand un autre vit déjà ici.</param>
         public MainMenu(RectTransform parent, bool hasAccount, Action onPlay, Action onRecover)
         {
             root = Ui.Fill(parent, "Menu");
@@ -27,15 +28,10 @@ namespace SimsBabi.Game
             float x = (LogoWidth - Column) / 2f, y = logo + 18f, half = (Column - Gap) / 2f;
             Ui.Button(column, new Rect(x, y, Column, 122f), hasAccount ? "Continuer" : "Jouer", Ui.Accent, onPlay, 44);
             y += 122f + Gap;
-            if (hasAccount) Ui.Button(column, new Rect(x, y, half, 96f), "Réglages", Ui.Panel, () => new SettingsPanel(root), Ui.Body);
-            else Ui.Button(column, new Rect(x, y, half, 96f), "J'ai un compte", Ui.Panel, onRecover, Ui.Body);
-            if (hasAccount) Ui.Button(column, new Rect(x + half + Gap, y, half, 96f), "Crédits", Ui.Panel, () => new CreditsPanel(root), Ui.Body);
-            else
-            {
-                float quarter = (half - Gap) / 2f;
-                Ui.Button(column, new Rect(x + half + Gap, y, quarter, 96f), "Réglages", Ui.Panel, () => new SettingsPanel(root), Ui.Small);
-                Ui.Button(column, new Rect(x + half + 2f * Gap + quarter, y, quarter, 96f), "Crédits", Ui.Panel, () => new CreditsPanel(root), Ui.Small);
-            }
+            float quarter = (half - Gap) / 2f;
+            Ui.Button(column, new Rect(x, y, half, 96f), hasAccount ? "Autre compte" : "J'ai un compte", Ui.Panel, onRecover, Ui.Body);
+            Ui.Button(column, new Rect(x + half + Gap, y, quarter, 96f), "Réglages", Ui.Panel, () => new SettingsPanel(root), Ui.Small);
+            Ui.Button(column, new Rect(x + half + 2f * Gap + quarter, y, quarter, 96f), "Crédits", Ui.Panel, () => new CreditsPanel(root), Ui.Small);
         }
 
         public void Dispose() => UnityEngine.Object.Destroy(root.gameObject);
