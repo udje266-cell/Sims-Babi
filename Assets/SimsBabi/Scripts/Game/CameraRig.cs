@@ -161,7 +161,7 @@ namespace SimsBabi.Game
             }
             else if (!gestures.Held || !gestures.Started)
             {
-                float ease = 1f - Mathf.Exp(-3.5f * Time.deltaTime);
+                float ease = 1f - Mathf.Exp(-5.5f * Time.deltaTime);
                 yaw = Mathf.LerpAngle(yaw, heading, ease);
                 pitch = Mathf.Lerp(pitch, rest, ease);
             }

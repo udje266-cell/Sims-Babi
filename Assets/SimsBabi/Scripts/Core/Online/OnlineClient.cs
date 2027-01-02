@@ -729,7 +729,7 @@ namespace SimsBabi.Core.Online
                     shown.IsTrunkOpen = (doors & 2) != 0;
                     int step = packet.Int();
                     // Une couleur ou un prêt changés en route ne doivent pas arrêter celui qui conduit.
-                    shown.Show(step, packet.Long(), packet.Car(), StreetMap.Of(StreetCommuneId), !isKnown || step == 0);
+                    shown.Show(step, packet.Long(), packet.Car(), StreetMap.Of(StreetCommuneId), !isKnown || step == 0, Now);
                     if (!isKnown && step > 0 && driven != null && driven != shown && driven.Id == owner && driven.Model == shown.Model && IsDriving && shown == MyCar) shown.Follow(driven, step, StreetMap.Of(StreetCommuneId));
                     SyncDriver();
                     break;
@@ -738,7 +738,7 @@ namespace SimsBabi.Core.Online
                     break;
                 case ServerMessage.CarMoves:
                     if (cars.TryGetValue(packet.Text(), out RemoteCar rolling))
-                        rolling.Show(packet.Int(), packet.Long(), packet.Car(), StreetMap.Of(StreetCommuneId), false);
+                        rolling.Show(packet.Int(), packet.Long(), packet.Car(), StreetMap.Of(StreetCommuneId), false, Now);
                     break;
                 case ServerMessage.Trip:
                     IsWorking = packet.Byte() == 1;

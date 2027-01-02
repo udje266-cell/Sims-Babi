@@ -42,18 +42,21 @@ namespace SimsBabi.Core.Online
         public const int StepMilliseconds = 50;
         const float StepSeconds = StepMilliseconds / 1000f;
 
-        const float Brake = 9f, EmergencyBrake = 14f, Coasting = 1.6f, ReverseSpeed = 3.5f, OffRoadSpeed = 4f, DirtSpeed = 6f;
+        const float Brake = 9f, EmergencyBrake = 14f, Coasting = 1.6f, ReverseSpeed = 5f, OffRoadSpeed = 6f, DirtSpeed = 8f;
+
+        /// <summary>Une roue hors de la route ralentit la voiture ; elle ne la plante plus sur place.</summary>
+        const float SoftBrake = 5f;
         const float WheelBase = 2.5f, MaxWheelAngle = 34f, CalmWheelAngle = 9f;
-        const float RubbingLoss = 0.8f;
+        const float RubbingLoss = 0.95f;
 
         /// <summary>Course du volant en un pas : tourner à fond prend un cinquième de seconde, revenir au milieu un peu moins.</summary>
         const float TurnStep = 25f, BackStep = 34f;
 
         /// <summary>Ce que les pneus tiennent dans un virage, en mètres par seconde carrée. Au-delà, la voiture élargit.</summary>
-        const float TarmacGrip = 7.5f, DirtGrip = 5f, SoftGrip = 4f;
+        const float TarmacGrip = 10f, DirtGrip = 7f, SoftGrip = 5.5f;
 
         /// <summary>Écart de part et d'autre de la voiture où un piéton la fait freiner.</summary>
-        const float PersonSide = 0.7f, PersonAhead = 1.2f, SameWayDegrees = 50f, BumperMeters = 0.8f;
+        const float PersonSide = 0.4f, PersonAhead = 1.2f, SameWayDegrees = 50f, BumperMeters = 0.8f;
 
         /// <summary>Avance d'un pas.</summary>
         /// <param name="mustBrake">Quelqu'un est devant : la voiture s'arrête seule.</param>
@@ -110,7 +113,7 @@ namespace SimsBabi.Core.Online
             if (mustBrake && pedals > 0f) pedals = 0f;
             Ground ground = roads.GroundAt(car.X, car.Y);
             float top = ground == Ground.Tarmac ? model.TopSpeed : ground == Ground.Laterite ? DirtSpeed : OffRoadSpeed;
-            if (speed > top) return Math.Max(top, speed - Brake * StepSeconds);
+            if (speed > top) return Math.Max(top, speed - (pedals < 0f ? Brake : SoftBrake) * StepSeconds);
             if (pedals > 0f)
                 return speed < 0f ? Math.Min(0f, speed + Brake * StepSeconds)
                     // L'accélération s'essouffle en approchant de la vitesse maximale.

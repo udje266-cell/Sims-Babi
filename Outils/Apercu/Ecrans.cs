@@ -319,11 +319,14 @@ static class Ecrans
             for (int step = 0; step < 2; step++)
             {
                 Set(client, "MyShift", new ShiftState { IsOn = true, WearsUniform = true, Mission = mission, Done = (byte)step, Task = mission.Steps[step].Task });
-                hud.Tick(true, null, 1f);
+                hud.Tick(true, false, null, 1f);
                 Shot($"travail_{step + 1}_mission");
+                Set(hud, "openUntil", 0f);
+                hud.Tick(true, false, null, 1f);
+                Shot($"travail_{step + 1}b_range");
             }
             Set(client, "MyShift", new ShiftState { IsOn = true, WearsUniform = true, Mission = mission, Done = 3, Task = mission.Steps[3].Task, IsAsked = true });
-            hud.Tick(true, null, 1f);
+            hud.Tick(true, false, null, 1f);
             Shot("travail_3_question");
             Set(client, "MyShift", new ShiftState());
             Set(client, "StreetCommuneId", "");
