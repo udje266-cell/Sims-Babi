@@ -2363,8 +2363,8 @@ namespace SimsBabi.Core.Tests
             MapPoint? grass = null;
             Online.StreetMap map = Online.StreetMap.Of("cocody");
             for (float x = 2f; x < map.Width - 2f && grass == null; x += 1f)
-                for (float y = 2f; y < map.Height - 2f && grass == null; y += 1f)
-                    if (roads.GroundAt(x, y) != Online.Ground.Tarmac && roads.GroundAt(x, y) != Online.Ground.Laterite && roads.IsClear(new Online.CarState { X = x, Y = y }, 2f, 2.5f)) grass = new MapPoint(x, y);
+                for (float y = 2f; y < map.Depth - 2f && grass == null; y += 1f)
+                    if (roads.GroundAt(x, y) != Online.Ground.Tarmac && roads.GroundAt(x, y) != Online.Ground.Laterite && roads.IsClear(new Online.CarState { X = x, Y = y }, 2f, 3.5f)) grass = new MapPoint(x, y);
             Assert.IsNotNull(grass);
             car = new Online.CarState { X = grass.Value.X, Y = grass.Value.Y, Speed = 12f };
             Online.Drive.Advance(ref car, new Online.CarInput { Pedals = 100 }, model, roads, false);
