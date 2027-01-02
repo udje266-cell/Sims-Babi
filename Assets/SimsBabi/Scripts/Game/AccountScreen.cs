@@ -17,29 +17,39 @@ namespace SimsBabi.Game
         const string PendingKey = "compte_demande";
 
         AccountLink link;
-        readonly Action<string> done;
+        Action<string> done;
+
+        /// <summary>Reçoit le secret de l'autre personnage quand ce compte Google en garde déjà un ; null si l'on ne peut pas changer ici.</summary>
+        Action<string> changed;
+        string gameAddress;
         readonly GameObject root;
         readonly RectTransform panel;
-        readonly bool isRecovery;
+        bool isRecovery;
         Text status;
         bool isBusy;
 
         /// <param name="token">Secret du compte à lier ; vide pour en retrouver un.</param>
         /// <param name="onDone">Reçoit le secret du compte retrouvé, ou un texte vide après une liaison.</param>
-        public AccountScreen(RectTransform parent, string gameAddress, string token, bool isLinked, Action<string> onDone) : this(parent, onDone, token.Length == 0)
+        /// <param name="onChanged">Pour une liaison : reçoit le secret de l'autre personnage, si le joueur préfère l'ouvrir.</param>
+        /// <param name="isReplacing">Un personnage vit déjà sur ce téléphone : on prévient avant d'en ouvrir un autre.</param>
+        public AccountScreen(RectTransform parent, string gameAddress, string token, bool isLinked, Action<string> onDone, Action<string> onChanged = null, bool isReplacing = false)
+            : this(parent, onDone, token.Length == 0)
         {
+            this.gameAddress = gameAddress;
+            changed = onChanged;
             link = new AccountLink(gameAddress, token);
             if (isLinked)
             {
                 Build("Ton compte est protégé", "Il est lié à Google. Sur un nouveau téléphone, choisis « J'ai un compte » au démarrage.");
                 return;
             }
-            Build(isRecovery ? "On ouvre Google" : "Protéger mon compte", isRecovery
+            if (isReplacing) Build("Changer de personnage", "Choisis le compte Google de ton autre personnage. Celui d'ici t'attendra s'il est lié à Google ; sinon, tu ne pourras plus y revenir.");
+            else Build(isRecovery ? "On ouvre Google" : "Protéger mon compte", isRecovery
                 ? "Choisis le compte Google lié à ton personnage. Il s'ouvrira ici, et l'ancien téléphone sera déconnecté."
                 : "Si tu perds ce téléphone, tu perds ton personnage. Lie-le à Google pour le retrouver partout. Le jeu ne voit ni ton adresse ni tes contacts.");
-            Ui.Button(panel, new Rect(36f, 384f, 848f, 100f), "Continuer avec Google", Ui.Accent, () => Run(OpenBrowser), 32, "cadenas");
+            OfferGoogle("Continuer avec Google");
             // Il vient de dire qu'il a un compte : rien à relire, rien à toucher de plus.
-            if (isRecovery) Run(OpenBrowser);
+            if (isRecovery && !isReplacing) Run(OpenBrowser);
         }
 
         AccountScreen(RectTransform parent, Action<string> onDone, bool isRecovery)
@@ -80,9 +90,10 @@ namespace SimsBabi.Game
             {
                 if (isRecovery) onRecovered(found);
                 else onLinked();
-            }, isRecovery) { link = AccountLink.Resume(gameAddress, pending[0], isRecovery ? "" : token) };
+            }, isRecovery) { link = AccountLink.Resume(gameAddress, pending[0], isRecovery ? "" : token), gameAddress = gameAddress, changed = onRecovered };
 #if UNITY_WEBGL && !UNITY_EDITOR
             screen.Build(isRecovery ? "On retrouve ton personnage" : "On lie ton compte", "Un instant, le serveur vérifie.");
+            screen.OfferGoogle("Recommencer avec Google");
 #else
             screen.AskCode(code);
 #endif
@@ -114,6 +125,24 @@ namespace SimsBabi.Game
             });
             Ui.Label(panel, new Rect(36f, 122f, 848f, 180f), text, 29, Ui.Muted, TextAnchor.UpperLeft);
             status = Ui.Label(panel, new Rect(36f, 312f, 848f, 60f), "", 26, Ui.Warning);
+        }
+
+        void OfferGoogle(string label) => Ui.Button(panel, new Rect(36f, 384f, 848f, 100f), label, Ui.Accent, () => Run(OpenBrowser), 32, "cadenas");
+
+        /// <summary>Ce compte Google garde déjà un personnage, souvent celui d'un autre appareil : sans ce choix, le joueur ne pourrait ni lier celui d'ici ni retrouver l'autre.</summary>
+        void OfferOther()
+        {
+            Forget();
+            Application.deepLinkActivated -= ComeBack;
+            Build("Tu as déjà un personnage", "Ce compte Google garde un autre personnage. Tu peux l'ouvrir ici. Celui de cet appareil n'est pas lié à Google : tu ne pourras plus y revenir.");
+            Ui.Button(panel, new Rect(36f, 384f, 848f, 100f), "Ouvrir mon autre personnage", Ui.Accent, () =>
+            {
+                if (isBusy) return;
+                isRecovery = true;
+                done = changed;
+                link = new AccountLink(gameAddress, "");
+                Run(OpenBrowser);
+            }, 32, "cadenas");
         }
 
         async Task OpenBrowser()
@@ -178,7 +207,9 @@ namespace SimsBabi.Game
             try { await step(); }
             catch (AccountException error)
             {
-                if (root != null) status.text = error.Message;
+                if (root == null) return;
+                if (!isRecovery && changed != null && error.Message == AccountLink.TakenWords) OfferOther();
+                else status.text = error.Message;
             }
             finally { isBusy = false; }
         }
