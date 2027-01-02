@@ -23,7 +23,7 @@ namespace SimsBabi.Server
         void HireColleagues(Instance instance, StreetMap plan, Workplace place)
         {
             StreetPlace[] spots = WorkSpots(plan);
-            if (spots.Length == 0) return;
+            if (spots.Length == 0 || place.IsVenue) return;
             List<Job> jobs = Job.All.Where(job => Workplace.Of(job) == place).ToList();
             int count = Math.Clamp(spots.Length / 3, FewestColleagues, MostColleagues);
             for (int number = 1; number <= count; number++)

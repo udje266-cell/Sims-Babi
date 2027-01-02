@@ -395,6 +395,11 @@ namespace SimsBabi.Core.Online
         public StarsView Stars { get; private set; }
         public StarCard Star { get; private set; }
         public int StarsVersion { get; private set; }
+
+        /// <summary>Sa prestation en cours ou son résultat, ou null. ShowVersion change à chaque moment.</summary>
+        public ShowState Show { get; private set; }
+        public int ShowVersion { get; private set; }
+        public void CloseShow() => Show = null;
         public byte StreetWorks { get; private set; }
 
         /// <summary>Distributeurs hors service dans la rue où l'on est, et son propre braquage.</summary>
@@ -796,6 +801,7 @@ namespace SimsBabi.Core.Online
                 case ServerMessage.Sims:
                     bool outside = packet.Byte() == 1;
                     (HostHome ?? World).ShowPoses(outside, packet.Poses());
+                    (HostHome ?? World).Meals.Show(packet.Plates());
                     break;
                 case ServerMessage.Place:
                     InstanceName = packet.Text();
@@ -902,6 +908,10 @@ namespace SimsBabi.Core.Online
                 case ServerMessage.Stars:
                     Stars = StarsView.Read(packet);
                     StarsVersion++;
+                    break;
+                case ServerMessage.Show:
+                    Show = ShowState.Read(packet);
+                    ShowVersion++;
                     break;
                 case ServerMessage.StarCard:
                     Star = StarCard.Read(packet);

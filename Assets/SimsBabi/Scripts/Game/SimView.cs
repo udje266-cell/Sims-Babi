@@ -599,10 +599,44 @@ namespace SimsBabi.Game
         /// <summary>Le geste de la recette que joue le joueur ; None quand le personnage cuisine tout seul.</summary>
         public Habit Recipe { private get; set; }
 
+        /// <summary>Les assiettes de la maison, pour celui à qui elles sont ; et vrai s'il fait la vaisselle à un évier.</summary>
+        public Meals Meals { private get; set; }
+        public bool IsAtSink { private get; set; }
+        bool hasPlate;
+
+        /// <summary>Ce que font ses mains quand il sert, porte ou lave une assiette ; None les mains libres.</summary>
+        Habit PlateHabit()
+        {
+            if (Sim.State == SimState.Busy)
+                switch (Sim.Current?.Activity?.Id)
+                {
+                    case "plat_servir": return Habit.Serve;
+                    case "plat_laver":
+                    case "vaisselle": return Habit.Scrub;
+                    case "plat_poser": return Habit.Carry;
+                    case "plat_prendre": return Habit.Tidy;
+                }
+            return Meals?.Held != null && (Sim.State == SimState.Idle || Sim.State == SimState.Walking) ? Habit.Carry : Habit.None;
+        }
+
+        void ShowPlate(Habit habit)
+        {
+            hasPlate = true;
+            Show(habit);
+            Plate held = Meals?.Held;
+            tools.Dish = held != null ? "repas_" + held.recipe : null;
+            tools.IsDirty = held == null || held.isDirty;
+            tools.Count = Meals?.HeldCount ?? 1;
+            tools.Left = held != null ? PlateView.SizeOf(held.eaten) : 1f;
+            tools.Done = Mathf.Max(0f, Sim.Progress(now));
+            tools.IsAtSink = IsAtSink || Sim.Current?.Activity?.Id == "vaisselle";
+        }
+
         /// <summary>Les ustensiles du geste en cours.</summary>
         void Show(Habit habit)
         {
             if (tools == null) tools = CookTools.Add(player.Body, transform, shapes);
+            tools.HasOwnPlate = way != null && way.IsPlate;
             tools.Show(habit, item);
         }
 
@@ -641,6 +675,14 @@ namespace SimsBabi.Game
             Habit habit = act.Habit == Habit.Cook ? CookTools.Now(Recipe, Time.time) : act.Habit;
             player.Do(habit);
             if (act.Habit == Habit.Cook || act.HasTools) Show(habit);
+            if (habit == Habit.Scrub)
+            {
+                // À l'évier de sa cuisine, sans bassine.
+                tools.IsAtSink = true;
+                tools.Dish = null;
+                tools.Count = 1;
+                tools.Done = 0f;
+            }
             if (act.Sound != null) Sounds.Hear(act.Sound, act.Volume);
             if (act.IsHumming) Sounds.Murmur(look, 0.8f);
             if (Time.time < nextNow) return;
@@ -676,9 +718,15 @@ namespace SimsBabi.Game
                 }
                 return;
             }
-            bool isWashing = Sim.State == SimState.Busy && Sim.Current?.Activity?.Id == "vaisselle";
-            player.Do(isWashing || IsDoing(Activity.TakeParcel) || IsDoing(Activity.StoreParcel) ? Habit.Handle : Habit.None);
-            if (isWashing) Sounds.Hear("vie_douche", 0.25f);
+            Habit plate = PlateHabit();
+            if (plate != Habit.None) ShowPlate(plate);
+            else if (hasPlate)
+            {
+                hasPlate = false;
+                tools.Show(Habit.None, null);
+            }
+            player.Do(plate != Habit.None ? plate : IsDoing(Activity.TakeParcel) || IsDoing(Activity.StoreParcel) ? Habit.Handle : Habit.None);
+            if (plate == Habit.Scrub) Sounds.Hear("vie_douche", 0.25f);
             player.Play(Sim.IsMoving ? "Walk" : "Idle", Sim.IsOnStairs ? 0.8f : Sim.IsMoving ? 1.25f : 1f);
         }
 

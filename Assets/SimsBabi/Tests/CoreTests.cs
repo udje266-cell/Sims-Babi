@@ -475,8 +475,8 @@ namespace SimsBabi.Core.Tests
             }
             Assert.IsNull(world.WhyCannotTake(cook));
             for (int i = 0; i < Skills.Count; i++)
-                // L'écrivain et le peintre vivent de leurs œuvres, sans patron.
-                Assert.IsTrue((Skill)i == Skill.Writing || (Skill)i == Skill.Painting || Exists(job => job.Craft == (Skill)i), $"{Skills.NameOf((Skill)i)} n'ouvre aucun métier");
+                // Les artistes vivent de leurs œuvres et de leurs cachets, sans patron.
+                Assert.IsTrue((Skill)i >= Skill.Writing || Exists(job => job.Craft == (Skill)i), $"{Skills.NameOf((Skill)i)} n'ouvre aucun métier");
         }
 
         static bool Exists(Predicate<Job> match)

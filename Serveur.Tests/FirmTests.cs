@@ -480,6 +480,9 @@ namespace SimsBabi.Server.Tests
         {
             Phone aya = Founder(), koffi = Backer("Koffi"), awa = Backer("Awa"), yao = Backer("Yao");
             Hire(aya, koffi);
+            // Il ne reste qu'une place : les autres sont tenues par des PNJ.
+            Company company = FirmWith(aya).Company;
+            company.HelperCount = company.Stage.Seats - 3;
             string first = Hire(aya, awa, isSigned: false).Id, second = Hire(aya, yao, isSigned: false).Id;
             Do(awa, ActionKind.AnswerCompany, first, 1);
             FirmRefuses(yao, ActionKind.AnswerCompany, second, 1, "complète");

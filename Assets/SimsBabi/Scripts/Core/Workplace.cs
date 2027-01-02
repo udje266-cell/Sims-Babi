@@ -226,6 +226,11 @@ namespace SimsBabi.Core
             Of("jardin_recolter", "Récolter", "plante", "Un panier bien plein."),
             Of("jardin_compost", "Nourrir le compost", "plante", "Ça sent la terre, c'est bon signe."),
             Of("jardin_vendre", "Vendre sa récolte", "argent", "Cueilli ce matin, vendu ce matin."),
+
+            // Lieux de spectacle du 2 janvier 2027 : là où l'on se tient pendant sa prestation (ShowKind.Mark).
+            Of("act_chant", "Chanter", "micro", ""), Of("act_rire", "Faire rire", "humeur", ""), Of("act_podium", "Défiler", "vetement", ""), Of("act_danse", "Danser", "bouger", ""),
+            Of("act_cabine", "Enregistrer", "micro", ""), Of("act_realiser", "Réaliser", "tele", ""), Of("act_jouer", "Jouer la scène", "tele", ""), Of("act_direct", "Passer à l'antenne", "tele", ""),
+            Of("act_manette", "Jouer la finale", "trophee", ""), Of("act_ballon", "Jouer le match", "trophee", ""), Of("act_fauteuil", "Regarder le film", "tele", ""),
         };
 
         public static WorkTask Find(string id)
@@ -266,6 +271,11 @@ namespace SimsBabi.Core
         public static string HotelAt(int level) => level > SmallHotelLevels ? Palace : Hotel;
         public bool IsHotel => Id == Hotel || Id == Palace;
 
+        /// <summary>Un lieu de spectacle : personne n'y a son poste, on y vient jouer ou regarder (voir ShowKind). Il n'y en a qu'un, dans la commune Home.</summary>
+        public bool IsVenue => Home.Length > 0;
+        public string Home = "";
+        public string HomePlan => PlanIn(Home);
+
         public string Id, Name, Icon;
 
         /// <summary>Pour écrire « Va à l'hôpital ».</summary>
@@ -293,6 +303,13 @@ namespace SimsBabi.Core
             new Workplace { Id = "caserne", Name = "Caserne", Icon = "eau", At = "à la caserne" },
             new Workplace { Id = "depot", Name = "Gare et dépôt", Icon = "voiture", At = "au dépôt" },
             new Workplace { Id = "pepiniere", Name = "Pépinière", Icon = "plante", At = "à la pépinière" },
+
+            // Lieux de spectacle du 2 janvier 2027.
+            new Workplace { Id = "scene", Name = "Palais de la Kulture", Icon = "micro", At = "sur scène", Home = "treichville" },
+            new Workplace { Id = "stade", Name = "Grand stade", Icon = "trophee", At = "au stade", Home = "abobo" },
+            new Workplace { Id = "disques", Name = "Studio d'enregistrement", Icon = "micro", At = "au studio", Home = "marcory" },
+            new Workplace { Id = "plateau_tv", Name = "Plateau de tournage", Icon = "tele", At = "sur le plateau", Home = "bingerville" },
+            new Workplace { Id = "cinema", Name = "Cinéma Le Majestueux", Icon = "tele", At = "au cinéma", Home = "plateau" },
 
             // L'intérieur des hôtels des joueurs, jusqu'au niveau 4 puis au-dessus : on y entre par la porte de l'hôtel. Personne n'y a son poste.
             new Workplace { Id = Hotel, Name = "Hôtel", Icon = "lit", At = "à l'hôtel" },

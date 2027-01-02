@@ -31,6 +31,12 @@ namespace SimsBabi.Core.Online
         /// <summary>Recette au plus par journée de jeu avec les clients du jeu, personnes dans l'équipe, en service en même temps, puis PNJ.</summary>
         public int DayLimit, MaxTeam, MaxOnShift, MaxHelpers;
 
+        /// <summary>
+        /// Les places de l'équipe, patron compris. Demandé par le créateur le 2 janvier 2027 : aucun quota, on les remplit de joueurs, de PNJ ou des deux.
+        /// MaxTeam et MaxHelpers ne servent plus qu'à les compter, et à régler ce que vend un PNJ.
+        /// </summary>
+        public int Seats => MaxTeam + MaxHelpers;
+
         /// <summary>Le prix de la carte à ce niveau, en pour cent de celui du départ : la clientèle monte en gamme.</summary>
         public int PricePercent = 100;
 

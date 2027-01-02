@@ -331,6 +331,7 @@ namespace SimsBabi.Server
 
         void Leave(Player player)
         {
+            EndStage(player);
             LeavePost(player, "");
             StopShift(player, "Tu t'éloignes : service terminé.");
             DropDuties(player);
@@ -411,12 +412,12 @@ namespace SimsBabi.Server
                     break;
                 case ClientMessage.Move:
                     var goal = new MapPoint(packet.Float(), packet.Float());
-                    if (MayMove(player)) Move(player, goal);
+                    if (player.Stage == null && MayMove(player)) Move(player, goal);
                     break;
                 case ClientMessage.Stroll:
                     var told = new MapPoint(packet.Float(), packet.Float());
                     int heading = packet.Short(), pace = packet.Byte();
-                    if (pace == 0 || MayMove(player)) Stroll(player, told, heading, pace);
+                    if (player.Stage == null && (pace == 0 || MayMove(player))) Stroll(player, told, heading, pace);
                     break;
                 case ClientMessage.Drive: DriveCar(player, packet); break;
                 case ClientMessage.Action:
@@ -439,7 +440,7 @@ namespace SimsBabi.Server
         }
 
         static bool IsLight(ActionKind kind) => kind == ActionKind.Say || kind == ActionKind.DoAct || kind == ActionKind.SayPhrase || kind == ActionKind.WalkHome || kind == ActionKind.UseFurniture
-            || kind == ActionKind.TalkTo || kind == ActionKind.CancelOrders || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.SayInCall || kind == ActionKind.AskVoice || kind == ActionKind.ReportVoice
+            || kind == ActionKind.TalkTo || kind == ActionKind.CancelOrders || kind == ActionKind.CancelOrder || kind == ActionKind.Sit || kind == ActionKind.StandUp || kind == ActionKind.SayInCall || kind == ActionKind.AskVoice || kind == ActionKind.ReportVoice
             || kind == ActionKind.Board || kind == ActionKind.LeaveCar || kind == ActionKind.Honk || kind == ActionKind.MakeGesture || kind == ActionKind.TakeLift || kind == ActionKind.ReadNews
             || kind == ActionKind.SearchPlayers || kind == ActionKind.SeePlayer || kind == ActionKind.SeeFriends || kind == ActionKind.SeeCivic
             || kind == ActionKind.AskProperties || kind == ActionKind.AskMarket || kind == ActionKind.AskFestivals || kind == ActionKind.AskGang || kind == ActionKind.AskInquiries || kind == ActionKind.AskTownHall || kind == ActionKind.AskStars || kind == ActionKind.SeeStar
@@ -747,6 +748,7 @@ namespace SimsBabi.Server
                     break;
                 case ActionKind.TalkTo: TalkTo(player, action.Text); break;
                 case ActionKind.CancelOrders: BodyOf(player)?.CancelAll(); break;
+                case ActionKind.CancelOrder: BodyOf(player)?.Cancel(action.Value); break;
                 case ActionKind.StayWithFamily:
                     if (world.CanStayWithFamily) world.StayWithFamily();
                     else if (!world.HasHome) player.Notify("Tu as encore de quoi payer un loyer.");
@@ -1071,7 +1073,7 @@ namespace SimsBabi.Server
             var poses = house.Poses(Now);
             var packet = new PacketWriter(ServerMessage.Sims).Add((byte)(house.IsOutside ? 1 : 0)).Add((byte)poses.Count);
             foreach (SimPose pose in poses) packet.Add(pose);
-            player.Send(packet);
+            player.Send(packet.AddPlates(house.Meals.Plates));
         }
 
         /// <summary>À appeler plusieurs fois par seconde.</summary>
@@ -1100,6 +1102,7 @@ namespace SimsBabi.Server
             TickPapers(now);
             TickDuties(now);
             TickWork(now);
+            TickStages(now);
             TickAtms(now);
             TickCivic(now);
             TickProperties(now);

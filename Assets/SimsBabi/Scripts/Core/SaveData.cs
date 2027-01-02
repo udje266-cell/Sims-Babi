@@ -279,6 +279,9 @@ namespace SimsBabi.Core
         public List<OnlineOrder> parcels = new List<OnlineOrder>();
         public bool holdsParcel;
 
+        /// <summary>Ses assiettes, pleines ou sales (voir Meals).</summary>
+        public List<Plate> plates = new List<Plate>();
+
         /// <summary>Niveau (Education) dans chaque filière, puis la filière en cours, ou -1.</summary>
         public int[] diplomas = new int[StudyField.All.Count];
         public int studyField = -1, lessonsDone;

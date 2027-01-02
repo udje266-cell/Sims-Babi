@@ -201,7 +201,7 @@ namespace SimsBabi.Server
         /// <summary>Ce qui empêche ce joueur d'entrer dans l'équipe, dit à celui qui propose, ou null.</summary>
         string WhyCannotJoin(Firm firm, Account other) =>
             FirmOf(other.Id) != null ? $"{other.Name} a déjà une entreprise"
-            : firm.Company.Team.Count >= firm.Company.Stage.MaxTeam ? $"L'équipe est complète : {firm.Company.Stage.MaxTeam} personnes au plus"
+            : firm.Company.IsFull ? $"L'équipe est complète : {firm.Company.Stage.Seats} personnes à ce niveau"
             : firm.Boss.Id != other.Id && Reachable(other, firm.Boss.Id) == null ? $"{other.Name} ne peut pas rejoindre cette équipe" : null;
 
         string OfferJob(Player player, Firm firm, CompanyMember mine, string text, int pay)
@@ -227,7 +227,7 @@ namespace SimsBabi.Server
             if (member?.Role != CompanyRole.Partner && one.Team.Count(other => other.Role == CompanyRole.Partner) >= Company.MaxPartners) return $"{Company.MaxPartners} associés au plus";
             if (member != null) return null;
             if (FirmOf(id) != null) return "Une seule entreprise par personne";
-            return one.Team.Count >= one.Stage.MaxTeam ? $"L'équipe est complète : {one.Stage.MaxTeam} personnes au plus" : null;
+            return one.IsFull ? $"L'équipe est complète : {one.Stage.Seats} personnes à ce niveau" : null;
         }
 
         string OfferShares(Player player, Firm firm, CompanyMember mine, string text, int price)

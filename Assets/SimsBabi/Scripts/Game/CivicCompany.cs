@@ -101,7 +101,7 @@ namespace SimsBabi.Game
                 // Une journée pleine, marchandises payées : ce qu'il reste au plus pour l'équipe et le patron.
                 Line($"Au plus {Ui.Money(kind.DayLimit - Company.StockCost(kind.DayLimit))}", Ui.Small, Ui.Gain, 34f);
                 Line("par jour de jeu", Ui.Small, Ui.Muted, 32f);
-                Line($"{kind.MaxTeam} personnes", Ui.Small, Ui.Muted, 32f);
+                Line($"{kind.At(1).Seats} personnes", Ui.Small, Ui.Muted, 32f);
             }
             y += tall + 14f;
             Way(Pad, false, "Seul", Company.SoloFee);

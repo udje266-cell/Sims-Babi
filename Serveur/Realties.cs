@@ -109,6 +109,23 @@ namespace SimsBabi.Server
 
         string WhyTooMany(Account account) => CountOf(account) >= Realty.Limit ? $"{Realty.Limit} biens au plus : vends-en un d'abord" : null;
 
+        // ---------------------------------------------------------------- Une seule maison par habitant
+
+        /// <summary>
+        /// Une maison par habitant (demandé le 2 janvier 2027), contrairement aux business : ni immeuble, ni hôtel, ni terrain nu ne comptent. Ceux qui en avaient déjà plusieurs les gardent.
+        /// Changer de maison reste permis : l'ancienne est revendue au passage.
+        /// </summary>
+        bool HasHouseToLet(Account account) => HoldingsOf(account.Id).Any(holding => holding.Property.Kind is { IsHouse: true })
+            || account.Orders.Any(order => order.Kind is OrderKind.Permit or OrderKind.Purchase && IsWaiting(account, order.Kind, order.PropertyId) && (order.Kind == OrderKind.Permit ? BuildingKind.Find(order.Text) : HoldingOf(order.PropertyId)?.Property.Kind) is { IsHouse: true });
+
+        const string OneHouseText = "Une seule maison par habitant : vends d'abord la tienne";
+
+        /// <summary>Une maison de plus dans ses biens.</summary>
+        string WhyNoMoreHouse(Account account) => OwnsHome(account.World) || account.World.HasSite || HasHouseToLet(account) ? OneHouseText : null;
+
+        /// <summary>Un logement à lui, alors qu'il n'en a pas : sa maison est peut-être dans ses biens.</summary>
+        string WhyNoHome(Account account) => WhyTooMany(account) ?? (HasHouseToLet(account) ? OneHouseText : null);
+
         /// <summary>Ce qui empêche ce joueur de prendre un bien de plus, à ce prix, ou null.</summary>
         string WhyCannotOwn(Account account, int price) => !account.World.Wave.IsOpen ? "Ouvre d'abord un compte La Vague" : WhyTooMany(account) ?? account.World.WhyCannotPayClean(price);
 
@@ -146,6 +163,7 @@ namespace SimsBabi.Server
             if (one.Stage != BuildStage.Land || one.IsBuilding) return "Le chantier a déjà commencé";
             if (kind.Size != one.Size) return $"{kind.Name} : il faut un terrain de {kind.Size} m²";
             if (one.KindId == kind.Id && one.Look == look) return "Tu as déjà ce permis";
+            if (kind.IsHouse && one.Kind is not { IsHouse: true } && WhyNoMoreHouse(me) is { } tooMany) return tooMany;
             int price = (int)((long)kind.WorksPrice * Realty.PermitPercent / 100);
             if (me.World.WhyCannotPayClean(price) is { } problem) return problem;
             me.World.PayClean(price, $"{PermitText}, {CommuneName(one.CommuneId)}");
@@ -222,7 +240,7 @@ namespace SimsBabi.Server
 
         /// <summary>Un locataire qui l'a bloqué, ou qu'il a bloqué, ne change pas de propriétaire sans le vouloir. On ne dit pas pourquoi.</summary>
         string WhyCannotBuy(Account me, Holding holding) => holding.OwnerId == me.Id ? "C'est déjà à toi" : holding.Property.Units.Exists(unit => unit.IsPlayer && unit.TenantId != me.Id && Reachable(me, unit.TenantId) == null) ? "Vente impossible pour le moment" : tenants.GetValueOrDefault(me.Id) == holding ? "Tu en es locataire : quitte d'abord ce logement"
-            : WhyCannotOwn(me, holding.Property.SalePrice);
+            : (holding.Property.Kind is { IsHouse: true } ? WhyNoMoreHouse(me) : null) ?? WhyCannotOwn(me, holding.Property.SalePrice);
 
         string BuyProperty(Player player, string id, int price)
         {

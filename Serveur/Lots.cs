@@ -97,7 +97,7 @@ namespace SimsBabi.Server
             if (!isThere && (!world.Phone.HasSim || !world.Phone.UseApp())) return;
             if (OwnedBy(lot.Id, player.Account.Id) != null) player.Notify("Cette adresse est déjà à toi.");
             else if (lot.Block > SalesOf(lot.Area).Blocks) player.Notify("Cette tranche n'est pas encore ouverte.");
-            else if ((lot.IsLand ? !world.HasSite : !OwnsHome(world)) && WhyTooMany(player.Account) is { } tooMany) player.Notify(tooMany + ".");
+            else if ((lot.IsLand ? !world.HasSite : !OwnsHome(world)) && WhyNoHome(player.Account) is { } tooMany) player.Notify(tooMany + ".");
             else
             {
                 Commune commune = lot.Area.Parent;

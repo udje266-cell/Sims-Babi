@@ -120,6 +120,9 @@ namespace SimsBabi.Game
         /// <param name="openBusiness">Ouvre un de ses commerces sur le téléphone.</param>
         /// <param name="openBuilding">Ouvre les annonces de l'immeuble d'un joueur : sa commune, puis sa façade.</param>
         /// <param name="openCompany">Ouvre « Mon entreprise » sur le téléphone.</param>
+        /// <summary>Sa prestation en cours (voir ShowHud).</summary>
+        readonly ShowHud show;
+
         public StreetHud(RectTransform parent, OnlineClient client, Shapes shapes, VoiceLine voice, Action onPhone, Action openRides, Action<string> openBusiness, Action<string, Facade> openBuilding, Action openCompany, Texture face)
         {
             this.client = client;
@@ -233,6 +236,7 @@ namespace SimsBabi.Game
             // La porte de son entreprise doit savoir tout de suite que l'on y travaille.
             client.Do(ActionKind.AskCompany);
             Places = new PlaceMenu(outside, client, shapes);
+            show = new ShowHud(root, client);
             Strollers = new StrollMenu(root, client);
             Doors.OnKnock = Strollers.Knock;
             Vacant = new VacantMenu(outside, client);
@@ -647,6 +651,7 @@ namespace SimsBabi.Game
 
             Social.Tick();
             bag.Tick();
+            show.Tick();
             trunk.Tick();
             roleplay.Tick();
             together.Tick();

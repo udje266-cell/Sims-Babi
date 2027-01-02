@@ -54,7 +54,7 @@ namespace SimsBabi.Server.Tests
         [Test]
         public void Work_ColleaguesAreThere_AndLeaveRoomForThePlayer()
         {
-            foreach (Workplace place in Workplace.All.Where(place => !place.IsHotel))
+            foreach (Workplace place in Workplace.All.Where(place => !place.IsHotel && !place.IsVenue))
             {
                 Job job = Job.All.First(one => Workplace.Of(one) == place);
                 StreetMap plan = StreetMap.Of(Workplace.PlanOf(job));
@@ -189,7 +189,7 @@ namespace SimsBabi.Server.Tests
             foreach (Workplace place in Workplace.All)
             {
                 StreetMap plan = StreetMap.Of(place.PlanIn("cocody"));
-                Assert.That(plan.Places.Count(spot => spot.Use == PlaceUse.Post), Is.EqualTo(place.IsHotel ? 0 : 1), place.Id);
+                Assert.That(plan.Places.Count(spot => spot.Use == PlaceUse.Post), Is.EqualTo(place.IsHotel || place.IsVenue ? 0 : 1), place.Id);
                 Assert.That(plan.Places.Where(spot => plan.FindPath(plan.Spawn, spot.Entrance) == null).Select(spot => spot.Name), Is.Empty, place.Id);
                 foreach (Job job in Job.All.Where(job => Workplace.Of(job) == place))
                     Assert.That(plan.Places.Count(spot => spot.Task != null && spot.Task.IsFor(job)), Is.GreaterThanOrEqualTo(2), job.Id);

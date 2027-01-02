@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace SimsBabi.Game
 {
     /// <summary>
-    /// Ses livres sur l'ordinateur, ses toiles au chevalet, et sa boîte aux lettres devant la maison.
+    /// Ses œuvres là où il les fait : livres, films et sketchs sur l'ordinateur, toiles au chevalet, chansons et instrus au petit studio, vidéos devant l'anneau lumineux ; et sa boîte aux lettres devant la maison. Tous les mots viennent de ArtKind.
     /// On choisit un nom et une description, rien d'autre à rédiger ; le personnage fait le reste, et le public décide.
     /// </summary>
     public sealed class ArtScreen
@@ -30,6 +30,10 @@ namespace SimsBabi.Game
         int seat;
         int chosen, style, size, idea;
         string title = "", about = "", drawn = "", said = "";
+
+        /// <summary>Le rythme posé sur les pads, puis l'instru choisie pour la chanson (0 : un rythme tout fait).</summary>
+        int groove, beat;
+        readonly GroovePlayer player;
         bool isSureToDrop;
         RectTransform list;
 
@@ -40,6 +44,7 @@ namespace SimsBabi.Game
             this.client = client;
             world = client.World;
             panel = Ui.Anchored(parent, new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(Width, Height), Ui.Window, "Atelier");
+            player = panel.gameObject.AddComponent<GroovePlayer>();
             panel.gameObject.SetActive(false);
         }
 
@@ -72,7 +77,11 @@ namespace SimsBabi.Game
             Draw();
         }
 
-        public void Close() => panel.gameObject.SetActive(false);
+        public void Close()
+        {
+            player.Stop();
+            panel.gameObject.SetActive(false);
+        }
 
         /// <summary>La plus récente d'abord.</summary>
         List<Work> Mine()
@@ -97,6 +106,7 @@ namespace SimsBabi.Game
         void Go(Page next)
         {
             page = next;
+            player.Stop();
             said = "";
             isSureToDrop = false;
             Draw();
@@ -110,9 +120,9 @@ namespace SimsBabi.Game
             float at = list != null ? list.anchoredPosition.y : 0f;
             list = null;
             Ui.Clear(panel);
-            Ui.Icon(panel, new Rect(26f, 20f, 50f, 50f), isMail ? "message" : art == Art.Book ? "crayon" : "etoile", Ui.Accent);
+            Ui.Icon(panel, new Rect(26f, 20f, 50f, 50f), isMail ? "message" : Kind.Icon, Ui.Accent);
             int stars = world.Arts.Fame.Stars, level = world.Skills.Level(Kind.Skill);
-            string head = isMail ? "Ma boîte aux lettres" : page == Page.New ? art == Art.Book ? "Un nouveau livre" : "Une nouvelle toile" : page == Page.Send ? "Où l'envoyer ?" : art == Art.Book ? "Mes livres" : "Mes toiles";
+            string head = isMail ? "Ma boîte aux lettres" : page == Page.New ? Kind.NewTitle : page == Page.Send ? "Où l'envoyer ?" : Kind.Mine;
             Ui.Label(panel, new Rect(92f, 0f, 560f, Head), head, Ui.Heading);
             PaperCard.Shrink(Ui.Label(panel, new Rect(560f, 0f, Width - 560f - Ui.Touch - 30f, Head), $"{Kind.Trade} niveau {level}  ·  {Fame.TitleOf(stars)}", Ui.Small, Ui.Muted, TextAnchor.MiddleRight));
             Ui.CloseButton(panel, Width, Close);
@@ -149,12 +159,12 @@ namespace SimsBabi.Game
                 });
                 y += Row;
             }
-            if (y == 0f) Ui.Label(list, new Rect(10f, 10f, Side - 20f, 120f), isMail ? "Rien pour l'instant." : art == Art.Book ? "Aucun livre encore." : "Aucune toile encore.", Ui.Body, Ui.Muted, TextAnchor.UpperLeft);
+            if (y == 0f) Ui.Label(list, new Rect(10f, 10f, Side - 20f, 120f), isMail ? "Rien pour l'instant." : Kind.None, Ui.Body, Ui.Muted, TextAnchor.UpperLeft);
             list.sizeDelta = new Vector2(Side, Mathf.Max(y, 100f));
             list.anchoredPosition = new Vector2(0f, Mathf.Clamp(at, 0f, Mathf.Max(0f, y - (Height - Head - 16f - foot))));
             if (isMail) return;
             Work making = world.Arts.Making(art);
-            Ui.Button(panel, new Rect(Pad, Height - Ui.Touch - Pad, Side, Ui.Touch), art == Art.Book ? "Nouveau livre" : "Nouvelle toile", making == null ? Ui.Accent : Ui.Disabled, () =>
+            Ui.Button(panel, new Rect(Pad, Height - Ui.Touch - Pad, Side, Ui.Touch), Kind.New, making == null ? Ui.Accent : Ui.Disabled, () =>
             {
                 if (making != null)
                 {
@@ -165,6 +175,8 @@ namespace SimsBabi.Game
                 title = about = "";
                 style = 0;
                 size = art == Art.Book ? 1 : 0;
+                groove = Groove.Of(0);
+                beat = 0;
                 Go(Page.New);
             }, Ui.Body, "crayon");
         }
@@ -174,12 +186,14 @@ namespace SimsBabi.Game
             switch (work.stage)
             {
                 case WorkStage.Making: return $"En cours, {(int)(100f * work.done / work.Kind.SizeOf(work).Minutes)} %";
-                case WorkStage.Ready: return work.refusedBy.Count > 0 ? "À renvoyer ailleurs" : work.art == Art.Book ? "Fini, à envoyer" : "Finie, à vendre";
+                case WorkStage.Ready:
+                    return work.isBought ? $"De {work.maker}" : work.refusedBy.Count > 0 ? "À proposer ailleurs" : work.art == Art.Film && !work.isShot ? "Scénario fini, à tourner" : work.Kind.IsStaged ? $"À jouer, {Arts.MostPlays - work.plays} soirs" : work.Kind.IsReleased ? "Prêt à sortir" : "À vendre";
                 case WorkStage.Printed: return "Imprimé, à poster";
                 case WorkStage.Sent: return "Attend une réponse";
-                case WorkStage.Accepted: return work.art == Art.Book ? "Accepté, à l'imprimerie" : "Attend le vernissage";
-                case WorkStage.Out: return work.art == Art.Book ? $"En librairie, {work.sold} vendus" : "Au bord de la route";
-                default: return work.art == Art.Book ? $"{work.sold} vendus, {Arts.NameOf(work.reception)}" : $"Vendue, {Ui.Money(work.earned)}";
+                case WorkStage.Accepted: return work.Kind.IsReleased ? "Accepté, sort demain" : "Attend le vernissage";
+                case WorkStage.Out: return work.Kind.IsReleased ? $"{work.Kind.OutWord}, {Arts.Count(work.sold)} {work.Kind.Unit}" : work.Kind.OutWord;
+                default:
+                    return work.Kind.IsReleased ? $"{Arts.Count(work.sold)} {work.Kind.Unit}, {Arts.NameOf(work.reception)}" : work.earned > 0 ? $"{(work.Kind.IsStaged ? "Joué" : "Vendue")}, {Ui.Money(work.earned)}" : "Utilisée";
             }
         }
 
@@ -187,8 +201,7 @@ namespace SimsBabi.Game
         {
             Ui.Label(panel, new Rect(Right, Head + 40f, Inside, 300f), isMail
                 ? "Un livre imprimé chez toi se poste ici, et les réponses des éditeurs y arrivent.\n\nImprime ton livre avec une imprimante, puis reviens."
-                : art == Art.Book ? "Choisis un titre et une description : ton personnage écrit le livre.\n\nEnsuite, relis-le, envoie-le à un éditeur, et attends le verdict des lecteurs."
-                : "Choisis un nom et une description : ton personnage peint la toile.\n\nEnsuite, vends-la au bord de la route, ou confie-la à la galerie.", Ui.Body, Ui.Muted, TextAnchor.UpperLeft);
+                : Kind.Hint, Ui.Body, Ui.Muted, TextAnchor.UpperLeft);
         }
 
         float Words(float y, string words, int letters, Color? color = null, float room = Inside)
@@ -213,7 +226,10 @@ namespace SimsBabi.Game
             y = Words(y, work.title, Ui.Title) + 4f;
             y = Words(y, $"{kind.SizeOf(work).Name}, {kind.StyleOf(work).ToLowerInvariant()}", Ui.Small, Ui.Muted) + 14f;
             if (work.about.Length > 0) y = Words(y, work.about, Ui.Small) + 16f;
-            if (work.stage > WorkStage.Making) y = Words(y, $"Ton avis : {Arts.QualityOf(work)}{(work.isReread ? work.art == Art.Book ? ", relu" : ", retouchée" : "")}.", Ui.Small, Ui.Muted) + 14f;
+            if (work.stage > WorkStage.Making) y = Words(y, $"Ton avis : {Arts.QualityOf(work)}{(work.isReread && !work.isBought ? ", " + kind.Polished : "")}.", Ui.Small, Ui.Muted) + 14f;
+            if (work.beat.Length > 0) y = Words(y, $"Sur l'instru « {work.beat} »{(work.maker.Length > 0 ? $" de {work.maker}, qui touche {Arts.BeatPercent} %" : "")}.", Ui.Small, Ui.Muted) + 10f;
+            if (work.art == Art.Film && work.partners.Count > 0) y = Words(y, "Avec " + string.Join(", ", work.partners.ConvertAll(one => one.name)) + ".", Ui.Small, Ui.Muted) + 10f;
+            if (work.word.Length > 0 && work.Outlet == null) y = Words(y, work.word, Ui.Small, Ui.GoldEdge) + 14f;
             if (work.word.Length > 0 && work.Outlet != null) y = Words(y, $"{work.Outlet.Name} : « {work.word} »", Ui.Small, Ui.GoldEdge) + 14f;
 
             switch (work.stage)
@@ -222,7 +238,7 @@ namespace SimsBabi.Game
                     float minutes = kind.SizeOf(work).Minutes;
                     Ui.Bar(panel, new Rect(Right, y + 6f, Inside, 24f), work.done / minutes, Ui.Accent);
                     Words(y + 44f, $"Encore {RealMinutes(minutes - work.done)}. Si tu t'arrêtes, ce qui est fait reste fait.", Ui.Small, Ui.Muted);
-                    Foots(Act(work.art == Art.Book ? "Écrire" : "Peindre", work.art == Art.Book ? Craft.Write : Craft.Paint), DropButton(work));
+                    Foots(Act(kind.MakeWord, kind.Make), DropButton(work));
                     break;
                 case WorkStage.Ready:
                 case WorkStage.Printed:
@@ -232,17 +248,22 @@ namespace SimsBabi.Game
                         break;
                     }
                     if (work.art == Art.Book && work.stage == WorkStage.Printed) y = Words(y, "Ton manuscrit est prêt : poste-le dans ta boîte aux lettres, devant ta maison. Les éditeurs le lisent mieux sur papier.", Ui.Small) + 10f;
-                    var buttons = new List<(string Label, bool IsMain, Action Do)> { (work.art == Art.Book ? "Envoyer par mail" : "Vendre", true, () => Go(Page.Send)) };
-                    if (!work.isReread && work.stage == WorkStage.Ready) buttons.Add(Act(work.art == Art.Book ? "Relire" : "Retoucher", work.art == Art.Book ? Craft.Reread : Craft.Retouch, false));
+                    var buttons = new List<(string Label, bool IsMain, Action Do)>();
+                    if (work.art == Art.Film && !work.isShot) y = Words(y, $"Le tournage coûte {Ui.Money(kind.SizeOf(work).ShootCost)}. Sur ton téléphone : UriStar, onglet Scène, « Tourner mon film ». Tes amis peuvent y jouer.", Ui.Small) + 10f;
+                    else if (kind.IsStaged) y = Words(y, "Sur ton téléphone : UriStar, onglet Scène. Une soirée au maquis suffit pour commencer.", Ui.Small) + 10f;
+                    else if (work.isBought) y = Words(y, "Choisis-la en commençant une chanson.", Ui.Small) + 10f;
+                    else buttons.Add((kind.SendWord, true, () => Go(Page.Send)));
+                    if (work.groove != 0) buttons.Add((player.IsOn ? "Arrêter" : "Écouter", false, () => Listen(work.style, work.groove)));
+                    if (!work.isReread && !work.isBought && work.stage == WorkStage.Ready && (work.art != Art.Film || work.isShot)) buttons.Add(Act(kind.PolishWord, kind.Polish, buttons.Count == 0));
                     if (work.art == Art.Book && work.stage == WorkStage.Ready) buttons.Add(("Imprimer", false, () => Print()));
                     buttons.Add(DropButton(work));
                     Foots(buttons.ToArray());
                     break;
                 case WorkStage.Sent:
-                    Words(y, $"{work.Outlet?.Name} {(work.art == Art.Book ? "le lit" : "la regarde")}. Réponse dans {Left(work.due)} environ.", Ui.Small);
+                    Words(y, $"{work.Outlet?.Name} {(work.art == Art.Book ? "le lit" : work.art == Art.Song ? "l'écoute" : "regarde")}. Réponse dans {Left(work.due)} environ.", Ui.Small);
                     break;
                 case WorkStage.Accepted:
-                    Words(y, work.art == Art.Book ? $"Sortie dans {Left(work.due)}." : world.Arts.OpensAt >= 0 ? $"Vernissage dans {Left(world.Arts.OpensAt)}." : "Le vernissage a lieu dès que la galerie a trois de tes toiles.", Ui.Small);
+                    Words(y, kind.IsReleased ? $"Sortie dans {Left(work.due)}." : world.Arts.OpensAt >= 0 ? $"Vernissage dans {Left(world.Arts.OpensAt)}." : "Le vernissage a lieu dès que la galerie a trois de tes toiles.", Ui.Small);
                     break;
                 default:
                     DrawSales(work, y);
@@ -258,9 +279,15 @@ namespace SimsBabi.Game
 
         void DrawSales(Work work, float y)
         {
-            if (work.art == Art.Painting)
+            if (!work.Kind.IsReleased)
             {
-                Words(y, work.stage == WorkStage.Done ? $"Vendue, {Ui.Money(work.earned)} pour toi." : $"Exposée au bord de la route, à {Ui.Money(work.price)}. Un passant finit toujours par s'arrêter.", Ui.Body);
+                if (work.stage == WorkStage.Out && work.art == Art.Beat)
+                {
+                    Words(y, work.outlet == Outlet.PlayersMarket ? $"Proposée aux joueurs, à {Ui.Money(work.price)} : ils la voient dans UriStar. Tu peux la retirer." : $"En vente, à {Ui.Money(work.price)}. Un artiste finit toujours par la prendre.", Ui.Body);
+                    if (work.outlet == Outlet.PlayersMarket) Foots((player.IsOn ? "Arrêter" : "Écouter", false, () => Listen(work.style, work.groove)), DropButton(work));
+                    return;
+                }
+                Words(y, work.stage == WorkStage.Done ? work.Kind.IsStaged ? $"Ce sketch t'a rapporté {Ui.Money(work.earned)}." : work.earned > 0 ? $"Vendue, {Ui.Money(work.earned)} pour toi." : work.word.Length > 0 ? "" : "Elle a déjà servi." : $"Exposée au bord de la route, à {Ui.Money(work.price)}. Un passant finit toujours par s'arrêter.", Ui.Body);
                 return;
             }
             float third = (Inside - 24f) / 3f;
@@ -270,13 +297,13 @@ namespace SimsBabi.Game
                 Ui.Fit(Ui.Label(box, new Rect(16f, 8f, third - 32f, 36f), label, Ui.Small, Ui.Muted));
                 PaperCard.Shrink(Ui.Label(box, new Rect(16f, 46f, third - 32f, 54f), value, Ui.Heading, color));
             }
-            Tile(0, "Vendus", $"{work.sold}");
-            Tile(1, "Tes droits", Ui.Money(work.earned), Ui.GoldEdge);
+            Tile(0, char.ToUpperInvariant(work.Kind.Unit[0]) + work.Kind.Unit.Substring(1), Arts.Count(work.sold));
+            Tile(1, "Pour toi", Ui.Money(work.earned), Ui.GoldEdge);
             Tile(2, "Le public", work.Seen == Reception.Unknown ? "Hésite encore" : Verdict(work.Seen), work.Seen >= Reception.Good ? Ui.Gain : work.Seen == Reception.Flop ? Ui.Warning : (Color?)null);
             y += 130f;
-            Ui.Bar(panel, new Rect(Right, y, Inside, 20f), work.stage == WorkStage.Done ? 1f : work.day / (float)Arts.SellDays, Ui.Accent);
-            Words(y + 34f, work.stage == WorkStage.Done ? "Le livre a fait son chemin. Tu peux en sortir un autre."
-                : work.Seen == Reception.Unknown ? $"Le verdict tombe dans {Left(work.outAt + Arts.VerdictDay * GameClock.MinutesPerDay)}, avec tes premiers droits." : "Les ventes continuent encore un peu, puis tu touches le reste.", Ui.Small, Ui.Muted);
+            Ui.Bar(panel, new Rect(Right, y, Inside, 20f), work.stage == WorkStage.Done ? 1f : work.day / (float)work.Kind.Days, Ui.Accent);
+            Words(y + 34f, work.stage == WorkStage.Done ? work.Kind.EndWord
+                : work.Seen == Reception.Unknown ? $"Le verdict tombe dans {Left(work.outAt + work.Kind.Verdict * GameClock.MinutesPerDay)}, avec ton premier argent." : "Cela continue encore un peu, puis tu touches le reste.", Ui.Small, Ui.Muted);
         }
 
         static string Verdict(Reception reception)
@@ -306,7 +333,7 @@ namespace SimsBabi.Game
         {
             Furniture item = world.FurnitureAt(Protocol.DecodeCell(seat));
             int rank = item == null ? -1 : RankOf(item.Definition, craft);
-            string problem = rank < 0 ? "Il n'est plus là." : world.WhyCannotUse(item, null, FurnitureUse.At(item.Definition, rank));
+            string problem = rank < 0 ? craft == Craft.Sing ? "Il te faut un petit studio chez toi, ou une séance au studio : UriStar, onglet Scène." : "Il n'est plus là." : world.WhyCannotUse(item, null, FurnitureUse.At(item.Definition, rank));
             if (problem == null)
             {
                 client.Do(ActionKind.UseFurniture, rank.ToString(), seat);
@@ -381,20 +408,32 @@ namespace SimsBabi.Game
             const float half = (Width - 3f * Pad) / 2f;
             bool isFree = client.MayWrite;
             float y = Head + 18f;
-            Ui.Label(panel, new Rect(Pad, y, half, 40f), art == Art.Book ? "Le titre" : "Son nom", Ui.Small, Ui.Muted);
-            Ui.Label(panel, new Rect(2f * Pad + half, y, half, 40f), "Sa description, pour les autres joueurs", Ui.Small, Ui.Muted);
+            Ui.Label(panel, new Rect(Pad, y, half, 40f), Kind.NameIt.Contains("titre") ? "Le titre" : "Son nom", Ui.Small, Ui.Muted);
+            Ui.Label(panel, new Rect(2f * Pad + half, y, half, 40f), art == Art.Beat ? "Ton rythme : touche les pads" : "Sa description, pour les autres joueurs", Ui.Small, Ui.Muted);
             y += 42f;
-            InputField name = Field(new Rect(Pad, y, half - 190f, Ui.Touch), title, art == Art.Book ? "Écris son titre" : "Écris son nom", Arts.MaxTitle, false, text => title = text);
+            InputField name = Field(new Rect(Pad, y, half - 190f, Ui.Touch), title, Kind.NameIt, Arts.MaxTitle, false, text => title = text);
             name.interactable = isFree;
             Ui.Button(panel, new Rect(Pad + half - 178f, y, 178f, Ui.Touch), "Une idée", Ui.Card, () =>
             {
                 title = Kind.Titles[(idea++ + world.Arts.Works.Count * 3) % Kind.Titles.Length];
                 Draw();
             }, Ui.Body);
-            InputField words = Field(new Rect(2f * Pad + half, y, half, 2f * Ui.Touch + 50f), about, isFree ? "De quoi ça parle ?" : "", Arts.MaxAbout, true, text => about = text);
-            words.interactable = isFree;
+            if (art == Art.Beat) DrawPads(2f * Pad + half, y, half);
+            else
+            {
+                InputField words = Field(new Rect(2f * Pad + half, y, half, 2f * Ui.Touch + 50f), about, isFree ? "De quoi ça parle ?" : "", Arts.MaxAbout, true, text => about = text);
+                words.interactable = isFree;
+            }
             y += Ui.Touch + 12f;
-            if (!isFree) Ui.Label(panel, new Rect(Pad, y, half, 40f), "Touche « Une idée » pour changer de titre.", Ui.Small, Ui.Muted);
+            if (art == Art.Beat)
+            {
+                Ui.Button(panel, new Rect(Pad, y, half - 190f, Ui.Touch), player.IsOn ? "Arrêter" : "Écouter", Ui.Card, () => Listen(style, groove), Ui.Body, player.IsOn ? "pause" : "lecture");
+                Ui.Button(panel, new Rect(Pad + half - 178f, y, 178f, Ui.Touch), "Modèle", Ui.Card, () => SetGroove(Groove.Of(style)), Ui.Body);
+                float score = Groove.ScoreOf(style, groove);
+                Ui.Label(panel, new Rect(Pad, y + Ui.Touch + 4f, half, 40f), Groove.WordOf(score) + ".", Ui.Small, score >= 0.6f ? Ui.Gain : Ui.Muted);
+            }
+            else if (art == Art.Song) Ui.Button(panel, new Rect(Pad, y, half, Ui.Touch), BeatLabel, Ui.Card, NextBeat, Ui.Body, "radio");
+            else if (!isFree) Ui.Label(panel, new Rect(Pad, y, half, 40f), "Touche « Une idée » pour changer de titre.", Ui.Small, Ui.Muted);
 
             y = Head + 18f + 42f + 2f * Ui.Touch + 64f;
             float each = (Width - 2f * Pad - 3f * 10f) / 4f;
@@ -404,6 +443,7 @@ namespace SimsBabi.Game
                 Ui.Tab(panel, new Rect(Pad + i % 4 * (each + 10f), y + i / 4 * 82f, each, 76f), Kind.Styles[i], style == i, () =>
                 {
                     style = rank;
+                    if (art == Art.Beat) SetGroove(Groove.Of(rank));
                     Draw();
                 });
             }
@@ -416,7 +456,7 @@ namespace SimsBabi.Game
                 Image card = Ui.Box(panel, new Rect(Pad + i * (each + 10f), y, each, 96f), size == i ? Ui.Selected : Ui.Card);
                 Color ink = size == i ? Ui.Ink : Color.white;
                 Ui.Fit(Ui.Label(card.transform, new Rect(18f, 6f, each - 36f, 42f), one.Name, Ui.Body, ink));
-                Ui.Fit(Ui.Label(card.transform, new Rect(18f, 48f, each - 36f, 38f), $"{RealMinutes(one.Minutes)} de travail, {(art == Art.Book ? $"vendu {Ui.Money(one.Price)}" : $"toile à {Ui.Money(one.Cost)}")}", Ui.Small, size == i ? Ui.Ink : Ui.Muted));
+                Ui.Fit(Ui.Label(card.transform, new Rect(18f, 48f, each - 36f, 38f), $"{RealMinutes(one.Minutes)}{DetailOf(one)}", Ui.Small, size == i ? Ui.Ink : Ui.Muted));
                 Ui.MakeClickable(card, () =>
                 {
                     size = rank;
@@ -434,10 +474,77 @@ namespace SimsBabi.Game
                     Draw();
                     return;
                 }
-                client.Do(ActionKind.StartWork, $"{name2}\n{about.Trim()}", Protocol.EncodeWork(art, style, size));
+                client.Do(ActionKind.StartWork, $"{name2}\n{(art == Art.Beat ? groove : beat)}\n{about.Trim()}", Protocol.EncodeWork(art, style, size));
                 chosen = -1;
                 Go(Page.Works);
             }, Ui.Body);
+        }
+
+        string DetailOf(WorkSize one)
+        {
+            switch (art)
+            {
+                case Art.Book: return $" de travail, vendu {Ui.Money(one.Price)}";
+                case Art.Painting: return $" de travail, toile à {Ui.Money(one.Cost)}";
+                case Art.Film: return $", puis tournage à {Ui.Money(one.ShootCost)}";
+                case Art.Clip: return one.Stars == 0 ? " de tournage" : world.Arts.Fame.Stars == 0 ? ", dès une étoile" : $", payée {Ui.Money(world.Arts.BrandFee(one))}";
+                default: return " de travail";
+            }
+        }
+
+        // ---------------------------------------------------------------- Les pads et l'instru
+
+        static readonly Color[] PadColors = { new Color(0.93f, 0.36f, 0.3f), new Color(0.96f, 0.73f, 0.2f), new Color(0.3f, 0.78f, 0.86f), new Color(0.62f, 0.45f, 0.93f) };
+
+        void DrawPads(float x, float y, float width)
+        {
+            const float name = 100f, tall = 54f, gap = 6f;
+            float each = (width - name) / Groove.Steps;
+            for (int track = 0; track < Groove.Tracks; track++)
+            {
+                Ui.Fit(Ui.Label(panel, new Rect(x, y + track * (tall + gap), name - 8f, tall), Groove.Names[track], Ui.Small, Ui.Muted));
+                for (int step = 0; step < Groove.Steps; step++)
+                {
+                    int line = track, column = step;
+                    bool isOn = Groove.IsOn(groove, track, step);
+                    Image pad = Ui.Box(panel, new Rect(x + name + step * each, y + track * (tall + gap), each - gap, tall), isOn ? PadColors[track] : step % 4 == 0 ? Ui.Selected * new Color(1f, 1f, 1f, 0.28f) : Ui.Card);
+                    Ui.MakeClickable(pad, () => SetGroove(Groove.Toggle(groove, line, column)));
+                }
+            }
+        }
+
+        void SetGroove(int wanted)
+        {
+            groove = wanted;
+            if (player.IsOn) player.Play(style, groove);
+            Draw();
+        }
+
+        void Listen(int rhythm, int pattern)
+        {
+            if (player.IsOn) player.Stop();
+            else player.Play(rhythm, pattern);
+            Draw();
+        }
+
+        string BeatLabel
+        {
+            get
+            {
+                Work one = beat == 0 ? null : world.Arts.Find(beat);
+                return one != null ? $"Instru : {one.title}" : world.Arts.Beats.Count > 0 ? "Instru : rythme tout fait" : "Rythme tout fait (compose ou achète une instru)";
+            }
+        }
+
+        /// <summary>L'instru suivante, et on l'entend.</summary>
+        void NextBeat()
+        {
+            List<Work> beats = world.Arts.Beats;
+            int at = beats.FindIndex(one => one.id == beat) + 1;
+            beat = at < beats.Count ? beats[at].id : 0;
+            Work chosenBeat = beat == 0 ? null : beats[at];
+            if (beats.Count > 0) player.Play(chosenBeat?.style ?? style, chosenBeat?.groove ?? Groove.Of(style));
+            Draw();
         }
 
         InputField Field(Rect area, string typed, string invitation, int limit, bool isLong, Action<string> onType)

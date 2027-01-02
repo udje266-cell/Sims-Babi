@@ -74,6 +74,8 @@ namespace SimsBabi.Game
         readonly Text visitors;
         readonly GameObject visitorPill, heard, parcelPill;
         readonly Text parcelText;
+        readonly RectTransform mealPill;
+        readonly Text mealText;
         readonly GameObject unread, placing;
         readonly Image confirm;
         readonly Image undo, redo;
@@ -113,7 +115,7 @@ namespace SimsBabi.Game
             {
                 CloseAll();
                 Social.Toggle();
-            }, ShowCharacter, Stop);
+            }, ShowCharacter, Stop, ticket => client.Do(ActionKind.CancelOrder, "", ticket));
             // Au-dessus de l'occupation, de la vessie et de l'émotion ; la première sortie de la liste est un garba.
             hunger = new HungerPill(live, Vector2.zero, new Vector2(Ui.Margin, life.FreeRow), sheet.ShowActivities);
             purse = new Purse(live, sheet.ShowBudget, () => OnBills?.Invoke());
@@ -167,6 +169,12 @@ namespace SimsBabi.Game
             Ui.Icon(arrived, new Rect(24f, 18f, 40f, 40f), "colis", Ui.GoldEdge);
             parcelText = Ui.Label(arrived, new Rect(80f, 0f, 296f, 76f), "", Ui.Body);
             Ui.MakeClickable(Ui.Box(arrived, new Rect(0f, -8f, 390f, Ui.Touch), Color.clear), () => client.Do(world.Orders.IsInHands ? ActionKind.StoreParcel : ActionKind.TakeParcel));
+
+            // Son plat, puis son assiette sale : le même bouton le mène à table, débarrasse, puis lave.
+            mealPill = Ui.Capsule(live, new Vector2(0.5f, 1f), new Vector2(0f, -112f), new Vector2(390f, 76f), "Repas");
+            Ui.Icon(mealPill, new Rect(24f, 18f, 40f, 40f), "repas", Ui.GoldEdge);
+            mealText = Ui.Label(mealPill, new Rect(80f, 0f, 296f, 76f), "", Ui.Body);
+            Ui.MakeClickable(Ui.Box(mealPill, new Rect(0f, -8f, 390f, Ui.Touch), Color.clear), () => client.Do(world.Meals.HoldsDirty ? ActionKind.WashPlate : world.Meals.HoldsMeal || HasMealOut ? ActionKind.EatPlate : ActionKind.ClearTable));
 
             paperCard = new PaperCard(live, client, shapes);
             papers = new PaperPanel(live, client, shapes, paperCard);
@@ -253,7 +261,8 @@ namespace SimsBabi.Game
         {
             if (!world.IsAtWork)
             {
-                client.Do(ActionKind.CancelOrders);
+                // La suite de la file garde sa place.
+                client.Do(ActionKind.CancelOrder);
                 return;
             }
             choices.Open("Payé pour les heures faites", new List<ChoiceMenu.Choice>
@@ -428,13 +437,24 @@ namespace SimsBabi.Game
             {
                 // Chez soi, son livre et sa toile ont leur propre fenêtre (voir ArtScreen).
                 if (uses[i].Craft.HasValue && house == client.World) continue;
+                if (uses[i].IsPlate && (house != client.World || !house.Meals.CanEatAt(item))) continue;
+                // Un plat l'attend : il le mange, sans toucher aux provisions.
+                if (uses[i].UsesProvision && house == client.World && house.Meals.CanEatAt(item)) continue;
                 string rank = i.ToString();
                 string why = problem ?? (house == client.World && uses[i].UsesProvision && house.Provisions == 0 ? "Plus de provisions" : house == client.World ? house.WhyCannotUse(item, null, uses[i]) : null);
                 list.Add(new ChoiceMenu.Choice
                 {
                     Label = uses[i].Label, Icon = uses[i].Icon, Problem = why, Do = () => client.Do(ActionKind.UseFurniture, rank, Protocol.Encode(item.Origin))
                 });
+                // Son plat attend : c'est la première chose à faire de cette table.
+                if (uses[i].IsPlate && list.Count > 1)
+                {
+                    list.Insert(0, list[list.Count - 1]);
+                    list.RemoveAt(list.Count - 1);
+                }
             }
+            if (house == client.World && house.Meals.DirtyOn(item) > 0)
+                list.Insert(0, new ChoiceMenu.Choice { Label = house.Meals.DirtyOn(item) > 1 ? "Prendre les assiettes" : "Prendre l'assiette sale", Icon = "menage", Do = () => client.Do(ActionKind.ClearTable, "", Protocol.Encode(item.Origin)) });
             if (item.HasSwitch)
                 list.Add(new ChoiceMenu.Choice
                 {
@@ -442,6 +462,20 @@ namespace SimsBabi.Game
                     Do = () => client.Do(ActionKind.SwitchScreen, item.IsOn ? "" : "1", Protocol.Encode(item.Origin))
                 });
             return list;
+        }
+
+        static string CreateWord(Art art)
+        {
+            switch (art)
+            {
+                case Art.Book: return "Écrire un livre";
+                case Art.Painting: return "Peindre une toile";
+                case Art.Song: return "Faire une chanson";
+                case Art.Beat: return "Composer une instru";
+                case Art.Film: return "Écrire un film";
+                case Art.Skit: return "Écrire un sketch";
+                default: return "Filmer une vidéo";
+            }
         }
 
         /// <param name="finger">Où il l'a touché, en pixels.</param>
@@ -454,14 +488,20 @@ namespace SimsBabi.Game
                 list.Clear();
                 list.Add(new ChoiceMenu.Choice { Label = "Cuisiner", Icon = "cuisine", Do = () => cooking.Open(Protocol.Encode(item.Origin)) });
             }
-            else if (item.Definition.Id == Garden.FurnitureId) list.Add(new ChoiceMenu.Choice { Label = "Jardiner", Icon = "plante", Do = garden.Open });
+            if (world.Meals.HoldsDirty && Meals.IsWashPlace(item.Definition)) list.Insert(0, new ChoiceMenu.Choice { Label = world.Meals.HeldCount > 1 ? "Laver les assiettes" : "Laver l'assiette", Icon = "menage", Do = () => client.Do(ActionKind.WashPlate) });
+            if (item.Definition.Id == Garden.FurnitureId) list.Add(new ChoiceMenu.Choice { Label = "Jardiner", Icon = "plante", Do = garden.Open });
             if (!item.IsBroken)
+            {
+                // Ce que l'on peut y créer : un seul art se propose tout de suite, plusieurs s'ouvrent à côté.
+                var making = new List<ChoiceMenu.Choice>();
                 foreach (FurnitureUse use in FurnitureUse.Of(item.Definition))
-                    if (use.Craft == Craft.Write || use.Craft == Craft.Paint)
-                    {
-                        Art art = use.Craft == Craft.Write ? Art.Book : Art.Painting;
-                        list.Insert(art == Art.Book ? Mathf.Min(1, list.Count) : 0, new ChoiceMenu.Choice { Label = art == Art.Book ? "Écrire un livre" : "Peindre une toile", Icon = "crayon", Do = () => arts.Open(art, item) });
-                    }
+                    if (use.Craft.HasValue && use.Craft != Craft.Print && Arts.IsMaking(use.Craft.Value)) making.Add(Make(Arts.ArtOf(use.Craft.Value)));
+                // Une chanson s'écrit aussi sur l'ordinateur ; elle s'enregistre au studio.
+                if (making.Count > 1 && making.TrueForAll(one => one.Label != CreateWord(Art.Song))) making.Add(Make(Art.Song));
+                if (making.Count == 1) list.Insert(0, making[0]);
+                else if (making.Count > 1) list.Insert(Mathf.Min(1, list.Count), new ChoiceMenu.Choice { Label = "Créer", Icon = "crayon", Do = () => choices.Open("Créer", making, finger) });
+            }
+            ChoiceMenu.Choice Make(Art art) => new ChoiceMenu.Choice { Label = CreateWord(art), Icon = ArtKind.Of(art).Icon, Do = () => arts.Open(art, item) };
             // Déplacer, pivoter et vendre : seulement dans « Meubler ».
             if (list.Count == 0) return;
             CloseAll();
@@ -667,6 +707,15 @@ namespace SimsBabi.Game
             Show(unread, client.Unread + client.UnreadTownNotes > 0);
 
             Show(parcelPill, isFree && !dream.IsOpen && !character.IsOpen && !neighbour.IsOpen && !household.IsOpen && world.Orders.WhyCannotHandle() == null && !PhoneScreen.IsOut && !Social.IsOpen);
+            bool hasMeal = world.Meals.Plates.Count > 0 && world.Player.State != SimState.Away && !world.IsOutside && !IsAtMeal;
+            Show(mealPill.gameObject, hasMeal && isFree && !dream.IsOpen && !character.IsOpen && !neighbour.IsOpen && !household.IsOpen && !cooking.IsOpen && !PhoneScreen.IsOut && !Social.IsOpen);
+            if (hasMeal)
+            {
+                mealPill.anchoredPosition = new Vector2(0f, parcelPill.activeSelf ? -198f : -112f);
+                int dirty = world.Meals.DirtyOn();
+                mealText.text = world.Meals.HoldsDirty ? world.Meals.HeldCount > 1 ? "Laver les assiettes" : "Laver l'assiette" : world.Meals.HoldsMeal ? "Manger à table"
+                    : HasMealOut ? "Finir mon plat" : dirty > 1 ? "Prendre les assiettes" : "Prendre l'assiette";
+            }
             if (parcelPill.activeSelf) parcelText.text = IsHandling ? "Il s'en occupe…" : world.Orders.IsInHands ? "Ranger le colis" : "Ramasser le colis";
 
             int company = world.VisitorCount;
@@ -707,6 +756,28 @@ namespace SimsBabi.Game
 
         /// <summary>Il y va, ou il a les mains dedans.</summary>
         bool IsHandling => world.Player.State == SimState.Busy && (world.Player.Current?.Activity?.Id == Activity.TakeParcel.Id || world.Player.Current?.Activity?.Id == Activity.StoreParcel.Id);
+
+        /// <summary>Un plat attend sur une table, entier ou entamé.</summary>
+        bool HasMealOut
+        {
+            get
+            {
+                foreach (Plate plate in world.Meals.Plates)
+                    if (!plate.isHeld && !plate.isDirty) return true;
+                return false;
+            }
+        }
+
+        /// <summary>Il mange, sert ou lave déjà : rien à lui demander.</summary>
+        bool IsAtMeal
+        {
+            get
+            {
+                SimOrder order = world.Player.Current;
+                if (world.Player.State == SimState.Using) return order?.Furniture != null && order.Way.IsPlate;
+                return world.Player.State == SimState.Busy && order?.Activity?.Id.StartsWith("plat_") == true;
+            }
+        }
 
         /// <summary>L'écran de la maison disparaît : le micro se coupe avec lui.</summary>
         public void Hide()

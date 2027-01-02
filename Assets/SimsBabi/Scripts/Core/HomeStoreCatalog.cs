@@ -225,6 +225,8 @@ namespace SimsBabi.Core
                 NeedsPower = true, Dye = "chene", Palette = Shade.Woods },
             new FurnitureDefinition { Id = "easel", Name = "Chevalet", Price = 45000, Department = Department.Office, Group = "Rangements", Brand = "Kpakpato",
                 Decor = 1, Dye = "chene", Palette = Shade.Woods },
+            new FurnitureDefinition { Id = "ring_light", Name = "Anneau lumineux", Price = 35000, Department = Department.Office, Group = "Rangements", Brand = "Kpakpato",
+                NeedsPower = true, Dye = "noir", Palette = Shade.Metals },
 
             // Décoration
             new FurnitureDefinition { Id = "art_wax", Name = "Cadres en pagne", Price = 30000, Department = Department.Decor, Group = "Tableaux", Brand = "Galerie Bassam",
@@ -347,6 +349,8 @@ namespace SimsBabi.Core
                 Decor = 2, ActionLabel = "Joue du djembé", Need = NeedType.Fun, GainPerHour = 36f, Dye = "acajou", Palette = Shade.Woods },
             new FurnitureDefinition { Id = "guitar_stand", Name = "Guitare", Price = 75000, Department = Department.Leisure, Group = "Musique", Brand = "Gbonhi",
                 Decor = 2, ActionLabel = "Joue de la guitare", Need = NeedType.Fun, GainPerHour = 38f, Dye = "orange", Palette = Shade.Colors },
+            new FurnitureDefinition { Id = "home_studio", Name = "Petit studio", Price = 280000, Department = Department.Leisure, Group = "Musique", Brand = "Gbonhi",
+                Width = 2, Decor = 2, NeedsPower = true, Dye = "chene", Palette = Shade.Woods },
 
             // Jardin
             new FurnitureDefinition { Id = "hammock", Name = "Hamac", Price = 45000, Department = Department.Garden, Group = "Détente", Brand = "La Grande Cour",

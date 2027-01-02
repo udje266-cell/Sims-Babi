@@ -81,7 +81,7 @@ namespace SimsBabi.Server
             }
             if (change != 1) return "Choisis un PNJ";
             CompanyStage stage = one.Stage;
-            if (one.HelperCount >= stage.MaxHelpers) return $"{stage.MaxHelpers} PNJ au plus à ce niveau. Agrandis {one.Name} pour en prendre d'autres";
+            if (one.IsFull) return $"L'équipe est complète : {stage.Seats} personnes à ce niveau. Agrandis {one.Name} pour en prendre d'autres";
             int cost = Helpers.HireCost(one.Kind, stage);
             if (WhyCannotTake(firm, cost) is { } problem) return problem;
             one.Till -= cost;
@@ -98,7 +98,7 @@ namespace SimsBabi.Server
         {
             Company one = firm.Company;
             if (one.HelperCount == 0 || days <= 0) return;
-            long wanted = (long)Helpers.SalesOfOne(one.Kind, one.Stage) * Math.Min(one.HelperCount, one.Stage.MaxHelpers) * days;
+            long wanted = (long)Helpers.SalesOfOne(one.Kind, one.Stage) * one.HelperCount * days;
             int sales = (int)Math.Min(wanted, one.Stock);
             if (sales <= 0 || !firm.HasRoom(sales)) return;
             int net = sales - Helpers.PayOf(sales);

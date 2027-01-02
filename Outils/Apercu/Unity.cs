@@ -26,6 +26,7 @@ namespace UnityEngine
         public static float DeltaAngle(float a, float b) => ((b - a + 180f) % 360f + 360f) % 360f - 180f;
         public static float InverseLerp(float a, float b, float v) => Clamp01((v - a) / (b - a));
         public static float Exp(float v) => MathF.Exp(v);
+        public static float Pow(float a, float b) => MathF.Pow(a, b);
         public static float Ceil(float v) => MathF.Ceiling(v);
         public static float Floor(float v) => MathF.Floor(v);
         public static float Round(float v) => MathF.Round(v);
