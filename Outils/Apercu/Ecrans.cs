@@ -145,6 +145,53 @@ static class Ecrans
 
         // ---------------------------------------------------------------- UriEx
 
+        // ---------------------------------------------------------------- Sur un ordinateur
+        if (Desk.IsOn)
+        {
+            var screens = Get<RectTransform>(manager, "screens");
+            var messages = Get<RectTransform>(manager, "messages");
+            Try("pc", () =>
+            {
+                Shot("pc_1_maison");
+                KeysPanel.Open(messages);
+                Shot("pc_2_touches");
+                KeysPanel.Close();
+                new SettingsPanel(messages, () => { }, () => { }, true);
+                Shot("pc_3_reglages");
+                SettingsPanel.TryClose();
+                phone.Toggle();
+                Shot("pc_4_telephone");
+                phone.Close();
+            });
+            Try("pc rue", () =>
+            {
+                home.Root.SetActive(false);
+                Set(client, "InstanceName", "Yopougon 1");
+                Set(client, "StreetCommuneId", "yopougon");
+                var street = Get<StreetHud>(manager, "streetHud");
+                street.Root.SetActive(true);
+                var now = world.Clock;
+                street.Tick(now);
+                Shot("pc_5_rue");
+                street.ShowMenu(true);
+                street.Tick(now);
+                Shot("pc_6_menu");
+                street.Root.SetActive(false);
+            });
+            Try("pc volant", () =>
+            {
+                RectTransform layer = Ui.Fill(screens, "Essai");
+                var hud = new DriveHud(layer, client, new AreaMenu(layer, client), new DutyGoal(client));
+                Get<GameObject>(hud, "driver").SetActive(true);
+                Get<GameObject>(hud, "door").SetActive(false);
+                Get<Text>(hud, "speed").text = "46";
+                Shot("pc_7_volant");
+                Call(hud, "ShowMenu", true);
+                Shot("pc_8_volant_menu");
+            });
+            return;
+        }
+
         Try("uriex", () =>
         {
             Restart();

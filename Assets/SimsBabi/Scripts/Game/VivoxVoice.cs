@@ -15,10 +15,10 @@ namespace SimsBabi.Game
     /// </summary>
     public sealed class VivoxVoice : IVivoxTokenProvider
     {
-        const int PassMilliseconds = 8000;
+        const float PassSeconds = 8f;
 
-        /// <summary>À moins d'un mètre, la voix a toute sa force.</summary>
-        const int FullMeters = 1;
+        /// <summary>Au-delà, l'étape a échoué : sans limite, une réponse perdue laissait « Connexion de la voix… » à l'écran pour toujours.</summary>
+        const float StartSeconds = 15f, LoginSeconds = 20f, JoinSeconds = 15f, LeaveSeconds = 6f, SoundSeconds = 8f;
 
         static bool isStarted;
 
@@ -26,8 +26,11 @@ namespace SimsBabi.Game
         readonly Dictionary<int, TaskCompletionSource<string>> waiting = new Dictionary<int, TaskCompletionSource<string>>();
         readonly Dictionary<string, VivoxParticipant> people = new Dictionary<string, VivoxParticipant>();
         readonly HashSet<string> silent = new HashSet<string>();
+        readonly Dictionary<string, int> volumes = new Dictionary<string, int>();
+        VivoxParticipant self;
+        string joined = "";
         int lastTicket;
-        bool isListening, isAround;
+        bool isListening;
 
         /// <summary>Salon où l'on est vraiment, ou vide.</summary>
         public string Room { get; private set; } = "";
@@ -40,38 +43,40 @@ namespace SimsBabi.Game
 
         public IEnumerable<string> People => people.Keys;
 
+        /// <summary>Le micro entend le joueur, en ce moment.</summary>
+        public bool IsHeard => self != null && self.SpeechDetected;
+
         public VivoxVoice(OnlineClient client)
         {
             this.client = client;
             client.VoicePassReceived += ReceivePass;
         }
 
-        public async Task Enter(string room, int meters)
+        public async Task Enter(string room)
         {
             await Start();
+            Step = VoiceStep.Room;
             await Leave();
             // Le micro s'ouvre ensuite, si le joueur le veut.
-            VivoxService.Instance.MuteInputDevice();
-            isAround = meters > 0;
-            Step = VoiceStep.Room;
-            if (isAround) await VivoxService.Instance.JoinPositionalChannelAsync(room, ChatCapability.AudioOnly, new Channel3DProperties(meters, FullMeters, 1f, AudioFadeModel.LinearByDistance));
-            else await VivoxService.Instance.JoinGroupChannelAsync(room, ChatCapability.AudioOnly);
+            OpenMic(false);
+            // Un salon simple, le seul que connaissent les navigateurs : au téléphone et dans la rue, l'application et la page s'entendent.
+            await Within(VivoxService.Instance.JoinGroupChannelAsync(room, ChatCapability.AudioOnly), JoinSeconds);
+            // La demande est partie ; le son arrive un peu après. Sans nouvelle, on entre quand même : un navigateur peut ne rien en dire.
+            for (float waited = 0f; joined != room && waited < SoundSeconds; waited += 0.1f) await Wait(0.1f);
             Room = room;
         }
 
         public async Task Leave()
         {
-            people.Clear();
-            silent.Clear();
-            Room = "";
-            if (isStarted && VivoxService.Instance.IsLoggedIn) await VivoxService.Instance.LeaveAllChannelsAsync();
+            Forget();
+            if (isStarted && VivoxService.Instance.IsLoggedIn) await Within(VivoxService.Instance.LeaveAllChannelsAsync(), LeaveSeconds);
         }
 
         /// <summary>Se déconnecte de Vivox, qui se paie au nombre de joueurs connectés en même temps.</summary>
         public async Task Stop()
         {
             await Leave();
-            if (isStarted && VivoxService.Instance.IsLoggedIn) await VivoxService.Instance.LogoutAsync();
+            if (isStarted && VivoxService.Instance.IsLoggedIn) await Within(VivoxService.Instance.LogoutAsync(), LeaveSeconds);
         }
 
         async Task Start()
@@ -81,9 +86,9 @@ namespace SimsBabi.Game
             {
                 var options = new InitializationOptions();
                 options.SetVivoxCredentials(client.VoiceServer, client.VoiceDomain, client.VoiceIssuer);
-                await UnityServices.InitializeAsync(options);
+                await Within(UnityServices.InitializeAsync(options), StartSeconds);
                 VivoxService.Instance.SetTokenProvider(this);
-                await VivoxService.Instance.InitializeAsync();
+                await Within(VivoxService.Instance.InitializeAsync(), StartSeconds);
                 isStarted = true;
             }
             if (!isListening)
@@ -93,29 +98,58 @@ namespace SimsBabi.Game
                 VivoxService.Instance.ParticipantAddedToChannel += Meet;
                 VivoxService.Instance.ParticipantRemovedFromChannel += Lose;
                 VivoxService.Instance.ConnectionFailedToRecover += Forget;
+                VivoxService.Instance.ChannelJoined += Join;
             }
             Step = VoiceStep.Login;
             // Le compte a changé sur ce téléphone.
-            if (VivoxService.Instance.IsLoggedIn && VivoxService.Instance.SignedInPlayerId != client.PlayerId) await VivoxService.Instance.LogoutAsync();
+            if (VivoxService.Instance.IsLoggedIn && VivoxService.Instance.SignedInPlayerId != client.PlayerId) await Within(VivoxService.Instance.LogoutAsync(), LeaveSeconds);
             if (VivoxService.Instance.IsLoggedIn) return;
             // Vivox ne reçoit que l'identifiant du joueur, jamais son prénom.
-            await VivoxService.Instance.LoginAsync(new LoginOptions { PlayerId = client.PlayerId, DisplayName = client.PlayerId });
+            try { await Within(VivoxService.Instance.LoginAsync(new LoginOptions { PlayerId = client.PlayerId, DisplayName = client.PlayerId }), LoginSeconds); }
+            // Dans un navigateur, la connexion se fait, puis un réglage que Vivox n'y a pas encore écrit échoue. L'état, juste après, dit la vérité.
+            catch (NotImplementedException) { }
             // Le paquet écrit certaines erreurs dans son journal au lieu de les lever. Son état, lui, peut suivre de peu.
-            for (int i = 0; i < 30 && !VivoxService.Instance.IsLoggedIn; i++) await UnityEngine.Awaitable.WaitForSecondsAsync(0.1f);
+            for (int i = 0; i < 30 && !VivoxService.Instance.IsLoggedIn; i++) await Wait(0.1f);
             if (!VivoxService.Instance.IsLoggedIn) throw new InvalidOperationException("La connexion n'a pas abouti.");
         }
 
         public void OpenMic(bool isOpen)
         {
+            // Dans un navigateur, couper le micro par Vivox ne coupe pas toujours le son : la page le coupe elle-même, à la source.
+            BrowserMic.Open(isOpen);
             if (!isStarted || !VivoxService.Instance.IsLoggedIn) return;
-            if (isOpen) VivoxService.Instance.UnmuteInputDevice();
-            else VivoxService.Instance.MuteInputDevice();
+            Quietly(() =>
+            {
+                if (isOpen || BrowserMic.IsUsed) VivoxService.Instance.UnmuteInputDevice();
+                else VivoxService.Instance.MuteInputDevice();
+            });
         }
 
-        /// <summary>À appeler quelques fois par seconde : d'où l'on parle et d'où l'on entend.</summary>
-        public void Place(Vector3 head, Vector3 forward)
+        /// <summary>Plus la personne est loin, plus sa voix est basse.</summary>
+        /// <param name="part">1 tout près, 0 à la limite.</param>
+        public void SetVolume(string playerId, float part)
         {
-            if (isAround && Room.Length > 0) VivoxService.Instance.Set3DPosition(head, head, forward, Vector3.up, Room);
+            // Une voix à -30 s'entend encore à peine.
+            int volume = Mathf.RoundToInt(Mathf.Lerp(-30f, 0f, part) / 3f) * 3;
+            if (!people.TryGetValue(playerId, out VivoxParticipant person) || volumes.TryGetValue(playerId, out int last) && last == volume) return;
+            volumes[playerId] = volume;
+            Quietly(() => person.SetLocalVolume(volume));
+        }
+
+        /// <summary>Ce qu'un navigateur ne sait pas faire ne doit pas arrêter le reste.</summary>
+        static void Quietly(Action act)
+        {
+            try { act(); }
+            catch (Exception error) { Debug.LogWarning($"Voix : {error.Message}"); }
+        }
+
+        static async Task Wait(float seconds) => await UnityEngine.Awaitable.WaitForSecondsAsync(seconds);
+
+        /// <summary>Un navigateur n'a pas de minuterie en arrière-plan : Task.Delay n'y finirait jamais.</summary>
+        static async Task Within(Task work, float seconds)
+        {
+            if (await Task.WhenAny(work, Wait(seconds)) != work) throw new TimeoutException($"Pas de réponse en {seconds:0} secondes.");
+            await work;
         }
 
         public bool IsTalking(string playerId) => people.TryGetValue(playerId, out VivoxParticipant person) && person.SpeechDetected && !silent.Contains(playerId);
@@ -127,12 +161,12 @@ namespace SimsBabi.Game
             if (isSilent)
             {
                 silent.Add(playerId);
-                person.MutePlayerLocally();
+                Quietly(person.MutePlayerLocally);
             }
             else
             {
                 silent.Remove(playerId);
-                person.UnmutePlayerLocally();
+                Quietly(person.UnmutePlayerLocally);
             }
         }
 
@@ -144,6 +178,7 @@ namespace SimsBabi.Game
                 VivoxService.Instance.ParticipantAddedToChannel -= Meet;
                 VivoxService.Instance.ParticipantRemovedFromChannel -= Lose;
                 VivoxService.Instance.ConnectionFailedToRecover -= Forget;
+                VivoxService.Instance.ChannelJoined -= Join;
             }
             _ = Quit();
         }
@@ -156,26 +191,30 @@ namespace SimsBabi.Game
 
         void Meet(VivoxParticipant person)
         {
-            if (!person.IsSelf) people[person.PlayerId] = person;
+            if (person.IsSelf) self = person;
+            else people[person.PlayerId] = person;
         }
+
+        void Join(string room) => joined = room;
 
         void Lose(VivoxParticipant person)
         {
             people.Remove(person.PlayerId);
             silent.Remove(person.PlayerId);
+            volumes.Remove(person.PlayerId);
         }
 
         void Forget()
         {
             people.Clear();
             silent.Clear();
+            volumes.Clear();
+            self = null;
+            joined = "";
             Room = "";
         }
 
         // ---------------------------------------------------------------- Laissez-passer
-
-        /// <summary>Un navigateur n'a pas de minuterie en arrière-plan : Task.Delay n'y finirait jamais.</summary>
-        static async Task Pause() => await UnityEngine.Awaitable.WaitForSecondsAsync(PassMilliseconds / 1000f);
 
         public async Task<string> GetTokenAsync(string issuer = null, TimeSpan? expiration = null, string targetUserUri = null, string action = null,
             string channelUri = null, string fromUserUri = null, string realm = null)
@@ -184,7 +223,7 @@ namespace SimsBabi.Game
             var answer = new TaskCompletionSource<string>();
             waiting[ticket] = answer;
             client.Do(ActionKind.AskVoice, $"{action} {fromUserUri} {channelUri}", ticket);
-            await Task.WhenAny(answer.Task, Pause());
+            await Task.WhenAny(answer.Task, Wait(PassSeconds));
             waiting.Remove(ticket);
             if (answer.Task.IsCompleted && answer.Task.Result.Length > 0) return answer.Task.Result;
             throw new InvalidOperationException("Le serveur n'a pas donné de laissez-passer.");
@@ -201,7 +240,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using SimsBabi.Core.Online;
-using UnityEngine;
 
 namespace SimsBabi.Game
 {
@@ -215,11 +253,12 @@ namespace SimsBabi.Game
 
         public VivoxVoice(OnlineClient client) { }
 
-        public Task Enter(string room, int meters) => Task.CompletedTask;
+        public Task Enter(string room) => Task.CompletedTask;
         public Task Leave() => Task.CompletedTask;
         public Task Stop() => Task.CompletedTask;
         public void OpenMic(bool isOpen) { }
-        public void Place(Vector3 head, Vector3 forward) { }
+        public bool IsHeard => false;
+        public void SetVolume(string playerId, float part) { }
         public bool IsTalking(string playerId) => false;
         public void SetSilent(string playerId, bool isSilent) { }
         public void Dispose() { }

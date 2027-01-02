@@ -10,7 +10,8 @@ namespace SimsBabi.Game
     /// <summary>Briques de l'interface. Les coordonnées partent du coin haut gauche du parent.</summary>
     public static class Ui
     {
-        public const float Height = 900f;
+        /// <summary>Hauteur de l'écran en unités : 900 sur un téléphone, davantage sur un ordinateur, où tout peut être plus petit.</summary>
+        public static float Height => Desk.IsOn ? Desk.Tall : 900f;
 
         // Un téléphone tenu en paysage fait environ 390 dp de haut : 1 dp vaut à peu près 2,3 unités.
         /// <summary>Côté minimal d'une zone à toucher.</summary>
@@ -52,20 +53,20 @@ namespace SimsBabi.Game
         public static Vector2 Float(Vector3 screen, float scale, float width)
         {
             float x = Mathf.Clamp(screen.x * scale, Margin + width / 2f, Width - Margin - width / 2f);
-            float lowest = x - width / 2f < Joystick.Reach ? Joystick.Reach : 160f;
+            float lowest = !Desk.IsOn && x - width / 2f < Joystick.Reach ? Joystick.Reach : 160f;
             return new Vector2(x, Mathf.Clamp(screen.y * scale, lowest, Height - 220f));
         }
 
         public static string Money(long amount) => Core.Francs.Of(amount);
 
-        /// <summary>Canevas en paysage : la hauteur vaut toujours 900 unités, la largeur suit l'écran.</summary>
+        /// <summary>Canevas en paysage : la hauteur vaut toujours Height unités, la largeur suit l'écran.</summary>
         public static RectTransform CreateRoot(GameObject host)
         {
             var canvas = host.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = host.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1600f, Height);
+            scaler.referenceResolution = new Vector2(Height * 16f / 9f, Height);
             scaler.matchWidthOrHeight = 1f;
             host.AddComponent<GraphicRaycaster>();
 
@@ -240,7 +241,7 @@ namespace SimsBabi.Game
             Anchored(parent, new Vector2(anchorX, 0f), new Vector2(x, 16f), new Vector2(DockWidth(count), DockHeight), Panel, "Menus");
 
         /// <summary>Renvoie la zone du bouton, pour y poser une pastille.</summary>
-        public static Transform DockButton(RectTransform dock, int index, string label, string icon, Action onClick)
+        public static Transform DockButton(RectTransform dock, int index, string label, string icon, Action onClick, string key = null)
         {
             Image area = Box(dock, new Rect(12f + index * DockStep, 0f, DockStep, DockHeight), Color.clear);
             Image picture = Icon(area.transform, new Rect((DockStep - 48f) / 2f, 15f, 48f, 48f), icon);
@@ -248,6 +249,7 @@ namespace SimsBabi.Game
             MakeClickable(area, onClick);
             // La zone est invisible : c'est l'icône qui réagit au doigt.
             area.GetComponent<Button>().targetGraphic = picture;
+            if (key != null) Desk.Hint(area.transform, key);
             return area.transform;
         }
 

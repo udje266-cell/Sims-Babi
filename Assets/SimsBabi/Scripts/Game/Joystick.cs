@@ -81,6 +81,18 @@ namespace SimsBabi.Game
             Rest();
         }
 
+        /// <summary>Sur un ordinateur, les touches le poussent, et il ne se voit pas.</summary>
+        void Update()
+        {
+            if (!Desk.IsOn) return;
+            if (disc.gameObject.activeSelf)
+            {
+                disc.gameObject.SetActive(false);
+                zone.GetComponent<Image>().raycastTarget = false;
+            }
+            Set(Vector2.ClampMagnitude(Desk.Way, 1f) * (Desk.IsRunning ? 1f : 0.6f));
+        }
+
         void OnDisable()
         {
             if (knob != null) Rest();

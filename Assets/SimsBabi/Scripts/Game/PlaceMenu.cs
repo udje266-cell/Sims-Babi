@@ -49,6 +49,7 @@ namespace SimsBabi.Game
             Ui.MakeClickable(zone, Use);
             touch = zone.rectTransform;
             hint.gameObject.SetActive(false);
+            Desk.Pin(hint);
         }
 
         public void Tick(Camera view, float labelScale)

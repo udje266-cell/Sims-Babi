@@ -193,6 +193,10 @@ namespace SimsBabi.Server
         /// <summary>Salon annoncé à son téléphone, ou null juste après la connexion.</summary>
         public string VoiceRoom;
 
+        /// <summary>Le cercle de voix de la rue où il se tient, et cette rue.</summary>
+        public string Circle;
+        public Instance CircleStreet;
+
         /// <summary>Combien de fois ce téléphone a dit si la voix marche, depuis son arrivée.</summary>
         public int VoiceReports;
 

@@ -82,6 +82,7 @@ namespace SimsBabi.Game
             label = PaperCard.Shrink(Ui.Label(pill, new Rect(78f, 0f, width - 94f, Ui.Touch), "", Ui.Small));
             Ui.MakeClickable(pill.GetComponent<Graphic>(), onClick);
             pill.gameObject.SetActive(false);
+            Desk.Pin(pill);
             return pill;
         }
 

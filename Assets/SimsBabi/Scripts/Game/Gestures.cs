@@ -36,10 +36,13 @@ namespace SimsBabi.Game
         /// <summary>Rotation en degrés.</summary>
         public float Twist { get; private set; }
 
+        /// <summary>De combien la souris a glissé, bouton droit tenu : on regarde autour.</summary>
+        public Vector2 Look { get; private set; }
+
         public void Tick()
         {
             Tapped = Started = Dragging = false;
-            Drag = Vector2.zero;
+            Drag = Look = Vector2.zero;
             Pinch = 1f;
             Twist = 0f;
             ReadPointers();
@@ -101,7 +104,7 @@ namespace SimsBabi.Game
             if (IsOverUi(mouse.position.ReadValue())) return;
             float scroll = mouse.scroll.ReadValue().y;
             if (scroll != 0f) Pinch = scroll > 0f ? 1.1f : 0.9f;
-            if (mouse.rightButton.isPressed) Twist = mouse.delta.ReadValue().x * -0.25f;
+            if (mouse.rightButton.isPressed) Look = mouse.delta.ReadValue();
         }
 
         static bool IsOnStick(Vector2 start) => Joystick.HeldFrom is Vector2 held && (held - start).sqrMagnitude < 9f;

@@ -42,6 +42,7 @@ namespace SimsBabi.Game
             label = Ui.Label(hint, new Rect(76f, 0f, 164f, 72f), "", Ui.Small);
             Ui.MakeClickable(Ui.Box(hint, new Rect(0f, -10f, 250f, Ui.Touch), Color.clear), () => Open(near, Spot.Street));
             hint.gameObject.SetActive(false);
+            Desk.Pin(hint);
         }
 
         /// <summary>On l'a touché du doigt : on va vers lui, et la discussion s'ouvre en arrivant.</summary>

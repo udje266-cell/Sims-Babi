@@ -70,12 +70,14 @@ namespace SimsBabi.Game
         string Describe(bool isOpen)
         {
             if (!voice.HearsAround) return "Parle aux gens à côté de toi";
+            if (voice.State == VoiceState.Asking) return "Autorise le micro";
             if (voice.State == VoiceState.Connecting) return "Connexion de la voix…";
             if (voice.State == VoiceState.Failed) return $"Voix indisponible {voice.FailedStep}";
             if (voice.State == VoiceState.NoMicrophone) return "Le micro n'est pas autorisé";
             if (voice.State == VoiceState.Off) return "Personne à côté";
             if (voice.Speaker.Length > 0) return $"{voice.NameOf(voice.Speaker)} parle";
-            return isOpen ? $"On t'entend à {Protocol.VoiceMeters} mètres" : "Micro coupé";
+            string near = voice.Listeners == 0 ? "Personne n'a encore activé sa voix" : voice.Listeners == 1 ? "1 personne t'entend" : $"{voice.Listeners} personnes t'entendent";
+            return !isOpen ? "Micro coupé" : voice.IsHeard ? "On t'entend" : near;
         }
     }
 }

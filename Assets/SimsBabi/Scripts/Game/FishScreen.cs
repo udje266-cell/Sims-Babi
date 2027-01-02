@@ -43,6 +43,7 @@ namespace SimsBabi.Game
             pillText = Ui.Label(pill, new Rect(74f, 0f, PillWidth - 86f, PillHeight), "", Ui.Small);
             Ui.MakeClickable(Ui.Box(pill, new Rect(0f, -10f, PillWidth, Ui.Touch), Color.clear), Touch);
             pill.gameObject.SetActive(false);
+            Desk.Pin(pill);
             panel = Ui.Anchored(parent, new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(Width, Height), Ui.Window, "Ligne");
             panel.gameObject.SetActive(false);
         }

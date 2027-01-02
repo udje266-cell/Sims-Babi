@@ -43,7 +43,9 @@ namespace SimsBabi.Game
 
         /// <summary>Le moment où l'on est monté en voiture, ou 0 à pied.</summary>
         float boardedAt;
-        float clip, look, shake, shakeEnd;
+        float clip, look, shake, shakeEnd, lookedAt = -LookSeconds;
+        /// <summary>À la souris, la vue reste un moment là où on l'a tournée avant de revenir derrière la voiture.</summary>
+        const float LookSeconds = 1.2f;
         const float AsideDegrees = 48f;
         float yaw = 12f, pitch = 22f, distance = 8.5f;
         Vector3 target;
@@ -96,7 +98,7 @@ namespace SimsBabi.Game
         void Sit(Transform seat, CarView car, Gestures gestures, bool isRough)
         {
             IsInside = true;
-            look = gestures.Dragging ? Mathf.Clamp(look + gestures.Drag.x / Screen.height * DegreesPerScreen, -SideLook, SideLook)
+            look = gestures.Dragging || gestures.Look.sqrMagnitude > 0f ? Mathf.Clamp(look + (gestures.Drag.x + gestures.Look.x) / Screen.height * DegreesPerScreen, -SideLook, SideLook)
                 : gestures.Held && gestures.Started ? look : Mathf.Lerp(look, 0f, 1f - Mathf.Exp(-5f * Time.deltaTime));
             Quaternion facing = car.Frame;
             // On regarde un peu dans le virage, comme un vrai conducteur.
@@ -126,8 +128,9 @@ namespace SimsBabi.Game
             if (!gestures.Dragging) yaw += aside * AsideDegrees * Time.deltaTime;
             // Un autre étage : on y est d'un coup, sans traverser le vide entre les deux.
             target = (newTarget - target).magnitude > JumpMeters ? newTarget : Vector3.Lerp(target, newTarget, 1f - Mathf.Exp(-8f * Time.deltaTime));
-            yaw += gestures.Drag.x / Screen.height * DegreesPerScreen + gestures.Twist;
-            pitch = Mathf.Clamp(pitch - gestures.Drag.y / Screen.height * DegreesPerScreen * 0.5f, MinPitch, MaxPitch);
+            Vector2 drag = gestures.Drag + gestures.Look;
+            yaw += drag.x / Screen.height * DegreesPerScreen + gestures.Twist;
+            pitch = Mathf.Clamp(pitch - drag.y / Screen.height * DegreesPerScreen * 0.5f, MinPitch, MaxPitch);
             distance = Mathf.Clamp(distance / gestures.Pinch, MinDistance, MaxDistance);
             Apply();
         }
@@ -162,12 +165,14 @@ namespace SimsBabi.Game
             if (boardedAt == 0f) boardedAt = Time.time;
             bool isCaught = Time.time > boardedAt + CatchSeconds || (newTarget - target).magnitude > JumpMeters;
             target = isCaught ? newTarget : Vector3.Lerp(target, newTarget, 1f - Mathf.Exp(-14f * Time.deltaTime));
-            if (gestures.Dragging)
+            if (gestures.Look.sqrMagnitude > 0f) lookedAt = Time.time;
+            if (gestures.Dragging || gestures.Look.sqrMagnitude > 0f)
             {
-                yaw += gestures.Drag.x / Screen.height * DegreesPerScreen;
-                pitch = Mathf.Clamp(pitch - gestures.Drag.y / Screen.height * DegreesPerScreen * 0.5f, MinPitch, MaxPitch);
+                Vector2 drag = gestures.Drag + gestures.Look;
+                yaw += drag.x / Screen.height * DegreesPerScreen;
+                pitch = Mathf.Clamp(pitch - drag.y / Screen.height * DegreesPerScreen * 0.5f, MinPitch, MaxPitch);
             }
-            else if (!gestures.Held || !gestures.Started)
+            else if ((!gestures.Held || !gestures.Started) && Time.time > lookedAt + LookSeconds)
             {
                 float ease = 1f - Mathf.Exp(-5.5f * Time.deltaTime);
                 yaw = Mathf.LerpAngle(yaw, heading, ease);
@@ -188,9 +193,12 @@ namespace SimsBabi.Game
                 float metersPerPixel = 2f * distance * Mathf.Tan(lens.fieldOfView * 0.5f * Mathf.Deg2Rad) / Screen.height;
                 var move = new Vector3(-gestures.Drag.x, 0f, -gestures.Drag.y / Mathf.Sin(pitch * Mathf.Deg2Rad));
                 target += Quaternion.Euler(0f, yaw, 0f) * move * metersPerPixel;
+                // Au clavier, la vue glisse, plus vite de loin.
+                Vector2 keys = Desk.Way;
+                target += Quaternion.Euler(0f, yaw, 0f) * new Vector3(keys.x, 0f, keys.y) * (distance * 0.9f * Time.deltaTime);
             }
             target = new Vector3(Mathf.Clamp(target.x, -1f, limits.x + 1f), 0f, Mathf.Clamp(target.z, -3f, limits.y + 1f));
-            yaw += gestures.Twist;
+            yaw += gestures.Twist - gestures.Look.x * 0.25f;
             distance = Mathf.Clamp(distance / gestures.Pinch, HomeMinDistance, HomeMaxDistance);
             pitch = Mathf.Lerp(HomeMinPitch, HomeMaxPitch, Mathf.InverseLerp(HomeMinDistance, HomeMaxDistance * 0.8f, distance));
             Apply();

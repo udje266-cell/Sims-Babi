@@ -44,6 +44,7 @@ namespace SimsBabi.Game
             pinText = Ui.Label(pin, new Rect(72f, 0f, PinWidth - 84f, PinHeight), "", Ui.Small);
             Ui.MakeClickable(Ui.Box(pin, new Rect(0f, -10f, PinWidth, Ui.Touch), Color.clear), Open);
             pin.gameObject.SetActive(false);
+            Desk.Pin(pin);
         }
 
         bool IsOnJob => client.MyHeist.Step != HeistStep.None;

@@ -260,6 +260,7 @@ Un message n'est entendu qu'à 15 mètres. Le blocage vaut dans les deux sens, j
 « Le téléphone », dans ce document, désigne le jeu du joueur : l'application Android ou la page.
 
 - Pour les joueurs sur iPhone, depuis le 31 décembre 2026 (PWA) : même serveur, mêmes parties que l'APK. La page se fabrique avec `WebBuild.Run`, se range dans `Telechargement/page.tar` (Git LFS) avec son empreinte `page.sha256`, et le `Dockerfile` la prend là. `service.js` garde les fichiers sur le téléphone.
+- Sur ordinateur, depuis le 2 janvier 2027 : la page le reconnaît (`window.babiIsDesk`), l'interface passe à 1180 unités de haut (`Ui.Height`), le joystick s'efface et les touches de `Game/Desk.cs` agissent. Trois niveaux d'image : « Plateau ordinateur », « Plateau », « Plateau léger » (`PremiumLight.cs`).
 - Une seule adresse : le serveur sert la page (`Serveur/WebPage.cs`) et la partie (`/jeu`). Le jeu déduit l'adresse de la page.
 - Un navigateur n'a ni `ClientWebSocket`, ni `Task.Run`, ni `Task.Delay`. `OnlineClient` y passe par `IWire`, interrogée à chaque image (`WebWire.cs` et `Plugins/Web/Liaison.jslib`) ; les longs calculs passent par `Background.Run`.
 - Les modèles 3D se téléchargent un par un, quand on en a besoin (`ModelStore.cs`). `Editor/WebModels.cs` en fait des paquets compressés, avec des points deux fois plus légers. `Shapes.AddModel` rend tout de suite un objet, et le modèle s'y pose à son arrivée : ce qui doit fouiller le modèle passe par `placed`.
@@ -337,7 +338,9 @@ Prix : photonengine.com/fusion/pricing, costsignal.org/providers/hetzner/pricing
 Vivox transporte le son ; notre serveur décide qui parle à qui (`Serveur/Voices.cs`).
 
 - Au téléphone : un salon par appel, au nom impossible à deviner. La distance ne compte pas.
-- Face à face : un salon par rue et par maison où il y a de la visite. La voix porte à 5 mètres (`Protocol.VoiceMeters`), de moins en moins fort. La portée est inscrite dans l'adresse du salon, donc dans le laissez-passer.
+- Face à face : ceux qui sont proches forment un cercle, et un salon par cercle (`GatherCircles`) : on y entre à moins de 8 mètres de quelqu'un, on en sort à plus de 12. On ne peut donc pas écouter toute la rue. Dans une maison, un salon par maison où il y a de la visite. Le téléphone baisse chaque voix avec la distance (`VoiceLine.cs`), jusqu'à `Protocol.VoiceMeters`.
+- Toujours un salon de groupe (« g »), jamais positionnel (« d ») : un navigateur ne sait tenir qu'un salon, sans position. Le serveur accepte encore « d » pour les versions d'avant la 0.6.2. Un nom de salon ne contient pas « _ ».
+- Chaque étape de la connexion a une limite de temps (`VivoxVoice.Within`) et laisse une ligne « Voix : … » dans les journaux. Le micro du navigateur passe par la page (`window.babiMic`), celui d'Android s'attend en regardant l'autorisation.
 - On n'est que dans un salon à la fois : pendant un appel, les gens autour n'entendent rien.
 - Le serveur annonce le salon permis (message `Voice`). Le téléphone demande un laissez-passer par action (`AskVoice`, puis `VoicePass`), valable 90 secondes et signé avec une clé qui ne quitte pas le serveur.
 - Rien ne démarre sans l'accord du joueur, et le micro se coupe à chaque nouvelle rue ou quand le jeu passe derrière. Vivox ne reçoit que l'identifiant du joueur.
