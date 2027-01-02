@@ -176,12 +176,12 @@
   }
 
   let isStopped = false;
-  function halt(reason, isMemory) {
+  function halt(reason, isMemory, isCut) {
     if (isStopped) return;
     isStopped = true;
     tell('arrêt', reason);
     if (isMemory) try { localStorage.setItem(LIGHT, VERSION); } catch (error) { }
-    by('raison').textContent = !isMemory ? "Le jeu s'est arrêté. Ta partie est gardée."
+    by('raison').textContent = isCut ? "Le téléchargement s'est coupé. Vérifie ta connexion, puis relance." : !isMemory ? "Le jeu s'est arrêté. Ta partie est gardée."
       : isLight ? "Il manque de la mémoire à ce navigateur. Ferme tes autres onglets et applications, puis relance. Ta partie est gardée."
       : "Il manque de la mémoire à ce navigateur. Relance : le jeu sera plus léger. Ta partie est gardée.";
     by('relancer').onclick = () => location.reload();
@@ -209,6 +209,8 @@
     .catch(error => {
       console.error(error);
       const text = String(error && error.message || error);
+      // Le réseau a lâché pendant le téléchargement : le jeu reçoit un fichier vide. Ce n'est pas la mémoire, et rien n'est à alléger.
+      if (/subarray|Failed to fetch|NetworkError|Load failed|Unable to (load|parse)/i.test(text)) { halt('téléchargement coupé : ' + text, false, true); return; }
       if (isShort(text) || isPhone && !isLight && !/WebGL|WebAssembly/.test(text)) { halt('démarrage : ' + text, true); return; }
       tell('démarrage impossible', text);
       by('barre').hidden = true;
