@@ -20,7 +20,7 @@ namespace SimsBabi.Core.Tests
             new World(Abidjan.City, "Aya", seed, start: new StartPoint { Money = money, Education = education });
 
         [Test]
-        public void Clock_MonthLastsFourRealDays()
+        public void Clock_MonthLastsTwoRealDays()
         {
             var clock = new GameClock();
             Assert.AreEqual("Lun · Janvier 09:00", clock.ToString());
@@ -29,9 +29,9 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual(1, clock.DaysToMonthEnd);
             clock.Advance(GameClock.MinutesPerDay);
             Assert.AreEqual("Sam · Février 09:00", clock.ToString());
-            Assert.AreEqual("23 h", GameClock.RealTime(23));
-            Assert.AreEqual("1 j 2 h", GameClock.RealTime(26));
-            Assert.AreEqual("4 j", GameClock.RealTime(clock.DaysToMonthEnd));
+            Assert.AreEqual("11 h 30", GameClock.RealTime(23));
+            Assert.AreEqual("1 j 2 h", GameClock.RealTime(52));
+            Assert.AreEqual("2 j", GameClock.RealTime(clock.DaysToMonthEnd));
             clock.Advance(4 * GameClock.DaysPerMonth * GameClock.MinutesPerDay);
             Assert.IsTrue(clock.IsRainySeason, "juin");
         }
@@ -1219,7 +1219,7 @@ namespace SimsBabi.Core.Tests
         }
 
         [Test]
-        public void IllegalDeposit_OverTheLimit_BlocksAboutOneInThree_ForTwoDays([Values] bool isMachine)
+        public void IllegalDeposit_OverTheLimit_BlocksAboutOneInThree_ForTwoHours([Values] bool isMachine)
         {
             int blocked = 0;
             for (int seed = 0; seed < 300; seed++)
@@ -1229,7 +1229,7 @@ namespace SimsBabi.Core.Tests
                 if (!world.Wave.IsBlocked) continue;
                 blocked++;
                 Assert.AreEqual(!isMachine, world.Wave.IsAsked);
-                Assert.AreEqual(world.Clock.TotalMinutes + 2 * Day, world.Save().wave.blockedUntil, 0.01);
+                Assert.AreEqual(world.Clock.TotalMinutes + 120 * SharedTime.GameMinutesPerMinute, world.Save().wave.blockedUntil, 0.01);
             }
             Assert.That(blocked, Is.InRange(70, 140));
         }
@@ -1274,7 +1274,7 @@ namespace SimsBabi.Core.Tests
                 Assert.IsTrue(world.Wave.IsBlocked);
                 Assert.AreEqual(Million, world.Money);
             }
-            asked.totalMinutes += 2 * Day + 1;
+            asked.totalMinutes += 120 * SharedTime.GameMinutesPerMinute + 1;
             world = World.Load(Abidjan.City, asked, 5);
             Assert.IsFalse(world.Wave.IsAsked, "deux heures plus tard, c'est oublié");
             Assert.IsFalse(world.Wave.IsBlocked);
@@ -2732,7 +2732,7 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual(Business.StockGiven, business.stock);
             Assert.IsTrue(world.Businesses.Restock(business, Business.StockLimit));
             Assert.IsFalse(world.Businesses.Restock(business, Business.StockLimit), "déjà pleine");
-            NextDay(world, 40);
+            NextDay(world, Business.AloneDays + 16);
             Assert.AreEqual(Business.StockLimit - Business.AloneDays, business.stock, "un jour réel sans patron, puis fermé");
             int till = business.till, before = world.Wave.Balance;
             Assert.Greater(till, 0);
@@ -2741,7 +2741,7 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual(0, business.till);
 
             world.Businesses.SetManager(business, true);
-            NextDay(world, 100);
+            NextDay(world, Business.StockLimit - Business.AloneDays + 4);
             Assert.AreEqual(0, business.stock, "le gérant tient jusqu'au bout de la réserve");
             Assert.IsNotNull(business.WhyClosed(world.Clock.Day));
             Business copy = World.Load(Abidjan.City, world.Save(), 1).Businesses.Find("lavage");
