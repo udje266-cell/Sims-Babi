@@ -162,7 +162,7 @@ void Save(string file, bool withScene = true)
         string photo = (go.GetComponent<Graphic>() as RawImage)?.texture?.name;
         bool isEmoji = photo == "emojis_planche";
         if (isEmoji) photo = $"emoji|{Mathf.RoundToInt(((RawImage)go.GetComponent<Graphic>()).uvRect.x * 2048f / 40f) + 51 * (Mathf.RoundToInt((1f - ((RawImage)go.GetComponent<Graphic>()).uvRect.y) * 2048f / 40f) - 1)}";
-        if (go.GetComponent<Graphic>() is not { } graphic || graphic is RawImage && photo?.Contains('|') != true) continue;
+        if (go.GetComponent<Graphic>() is not { } graphic || graphic is EmojiLayer || graphic is RawImage && photo?.Contains('|') != true) continue;
         if (photo != null && !isEmoji) Ecrans.Photos.Add(photo);
         UnityEngine.Rect r = graphic.rectTransform.World;
         var image = graphic as Image;

@@ -66,6 +66,7 @@ namespace SimsBabi.Game
             while (top.parent is RectTransform) top = top.parent;
             RectTransform root = Ui.Fill(top, "Émojis");
             root.SetAsLastSibling();
+            root.gameObject.AddComponent<Daylight>();
             open = root.gameObject;
             Ui.MakeClickable(Ui.Box(root, new Rect(-200f, -200f, Ui.Width + 800f, Ui.Height + 400f), Color.clear), Close);
             RectTransform panel = Ui.Anchored(root, new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(Width, 2f * Pad + Step + 8f + Visible), Ui.Window, "Émojis");
