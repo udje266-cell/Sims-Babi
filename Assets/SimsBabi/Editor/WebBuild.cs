@@ -31,6 +31,10 @@ namespace SimsBabi.EditorTools
             PlayerSettings.WebGL.initialMemorySize = 256;
             // Le navigateur réserve d'avance la place du maximum : à 2 Go, beaucoup de téléphones refusaient, puis manquaient de mémoire en route.
             PlayerSettings.WebGL.maximumMemorySize = 1024;
+            // Les effets d'image existent en milliers de variantes : sans limite, leur texte occupait à lui seul 40 Mo.
+            PlayerSettings.SetOverrideShaderChunkSettingsForPlatform(BuildTarget.WebGL, true);
+            PlayerSettings.SetShaderChunkSizeInMBForPlatform(BuildTarget.WebGL, 1);
+            PlayerSettings.SetShaderChunkCountForPlatform(BuildTarget.WebGL, 1);
             PlayerSettings.SetManagedStrippingLevel(web, ManagedStrippingLevel.Low);
             PlayerSettings.SetIl2CppCodeGeneration(web, Il2CppCodeGeneration.OptimizeSize);
             // Les textures des téléphones ; un ordinateur les décompresse.
