@@ -162,7 +162,7 @@ namespace SimsBabi.Core
             int lost;
             if (customer.IsDeposit)
             {
-                world.Earn(customer.RealSum);
+                world.Earn(customer.RealSum, CashOrigin.Work);
                 Move(-customer.Amount);
                 lost = customer.Amount - customer.RealSum;
                 if (lost > 0) world.Notify(customer.Fake >= 0 ? $"Un billet était faux : {Francs.Of(lost)} pour ta poche." : $"Il manquait {Francs.Of(lost)} sur le comptoir. C'est pour ta poche.");

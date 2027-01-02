@@ -143,7 +143,7 @@ namespace SimsBabi.Core
             Fish fish = Catch;
             Catch = null;
             if (fish == null) return;
-            if (sell) world.Earn(fish.Price);
+            if (sell) world.Earn(fish.Price, CashOrigin.Sale);
             else world.AddProvisions(fish.Meals);
             world.Notify(sell ? $"{fish.Name} : vendu {Francs.Of(fish.Price)}." : $"{fish.Name} : {fish.Meals} repas de provisions.");
         }

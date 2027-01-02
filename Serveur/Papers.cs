@@ -354,7 +354,7 @@ namespace SimsBabi.Server
                 With(to, world =>
                 {
                     to.Collected.Add(due.Id);
-                    if (due.IsCash) world.Earn(due.Amount);
+                    if (due.IsCash) world.Earn(due.Amount, CashOrigin.Person);
                     else world.Wave.ReceiveShare(due.Amount, due.Label);
                     if (due.DealId.Length > 0 && to.Deals.Find(deal => deal.Terms.Id == due.DealId) is { } loan) Start(loan, GameClock.DaysPerMonth);
                     return true;

@@ -164,6 +164,11 @@ namespace SimsBabi.Game
                 Ui.Label(panel, new Rect(60f, 230f, Width - 120f, 200f), "Achète d'abord un téléphone et une puce en agence.\nTon compte La Vague s'ouvre tout seul.", Ui.Body, Ui.Muted, TextAnchor.UpperCenter);
                 return;
             }
+            if (wave.IsAsked && !open.IsAtm)
+            {
+                ShowQuestion();
+                return;
+            }
             float half = (Inside - 12f) / 2f;
             void Balance(float x, string label, long amount)
             {
@@ -189,9 +194,29 @@ namespace SimsBabi.Game
             Amount(Amounts.Length, limit, "Tout");
             Ui.Label(panel, new Rect(Pad + 8f, Header + 444f, Inside - 16f, 140f), isDeposit
                 ? $"Gratuit, et sans plafond. Garde de la place : au-delà de {Ui.Money(World.CashLimit)} en espèces, ce que tu reçois est perdu."
-                    + (world.DirtyMoney > 0 ? $"\nTu ne peux pas justifier {Ui.Money(world.DirtyMoney)} : au-delà de {Ui.Money(Wave.SmallDeposit)} par jour, {(open.IsAtm ? "la machine le signale" : "l'agent pose des questions")}." : "")
+                    + (world.DirtyMoney > 0 ? $"\nTu ne peux pas justifier {Ui.Money(world.DirtyMoney)} : au-delà de {Ui.Money(Wave.SmallDeposit)} par jour, {(open.IsAtm ? "la machine refuse et le signale" : "l'agent refuse et se méfie")}."
+                        : !open.IsAtm && world.Law.IsOpen ? $"\nAu-delà de {Ui.Money(Wave.SmallDeposit)} par jour, l'agent peut demander d'où vient ton argent." : "")
                 : $"Gratuit. Pas plus de {Ui.Money(World.CashLimit)} en espèces sur toi.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
             if (!open.IsAtm) Ui.Button(panel, new Rect(Pad, Height - Ui.Touch - 16f, Inside, Ui.Touch), "Travailler ici", Ui.Card, () => Choose(DeskTab), Ui.Body, "travail");
+        }
+
+        /// <summary>Dans l'ordre de CashOrigin.</summary>
+        static readonly (string Icon, string Label)[] Answers =
+        {
+            ("travail", "De mon travail : salaire, courses, services"), ("vendre", "D'une vente ou d'un remboursement"), ("crabe", "D'un retrait sur La Vague"),
+            ("social", "D'un autre joueur, qui m'a payé"), ("alerte", "Je préfère être franc : ce n'est pas légal")
+        };
+
+        /// <summary>L'agent demande d'où vient l'argent : une réponse, pas deux. Le serveur compare avec ce que le joueur a vraiment gagné.</summary>
+        void ShowQuestion()
+        {
+            Ui.Label(panel, new Rect(Pad + 8f, Header + 2f, Inside - 16f, 52f), $"D'où viennent ces {Ui.Money(world.Wave.AskedAmount)} ?", Ui.Heading);
+            Ui.Label(panel, new Rect(Pad + 8f, Header + 54f, Inside - 16f, 78f), "Une seule réponse. Honnête et vraie, ton dépôt passe. Sinon, ou si tu pars, ton compte reste bloqué deux heures.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
+            for (int i = 0; i < Answers.Length; i++)
+            {
+                int index = i;
+                Ui.Button(panel, new Rect(Pad, Header + 142f + i * (Ui.Touch + 8f), Inside, Ui.Touch), Answers[i].Label, Ui.Card, () => client.Do(ActionKind.AnswerAgent, "", index), Ui.Small, Answers[i].Icon);
+            }
         }
 
         void ShowBroken() => Ui.Label(panel, new Rect(60f, 230f, Width - 120f, 200f), "Hors service.\nQuelqu'un a voulu la forcer : elle est réparée en une heure au plus.", Ui.Body, Ui.Muted, TextAnchor.UpperCenter);
