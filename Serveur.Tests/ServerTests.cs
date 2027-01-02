@@ -2282,6 +2282,32 @@ namespace SimsBabi.Server.Tests
             Assert.That(aya.Player.OwnCar, Is.Null, "plus rien à sortir");
         }
 
+        /// <summary>Demandé le 2 janvier 2027 : sans garage, la dernière voiture conduite attend devant la maison, et les voisins la voient.</summary>
+        [Test]
+        public void LastCar_WaitsInFrontOfTheHouse_EvenWhenHeIsHome()
+        {
+            Phone aya = JoinStreet("Aya"), koffi = JoinStreet("Koffi");
+            GetCar(aya);
+            Do(aya, ActionKind.GoHome);
+            Car parked = aya.Player.OwnCar;
+            Assert.That(parked, Is.Not.Null, "elle reste dehors");
+            Assert.That(parked.IsAtHome);
+            Assert.That(koffi.Client.Cars.ContainsKey(aya.Id), "le voisin la voit");
+            MapPoint door = Plots.Of(StreetMap.Of(aya.Player.StreetCommune.Id))[aya.Player.Plot].Door;
+            Assert.That(StreetMap.Distance(parked.State.Place, door), Is.LessThan(25f), "devant chez elle");
+
+            // Une deuxième voiture : elle la prend en sortant, et la première laisse la place.
+            aya.World.EarnSale(6000000, "Test");
+            Do(aya, ActionKind.BuyCar, "desire", CarLoan.Encode(2, true, 0, 0));
+            Assert.That(aya.World.Garage.Count, Is.EqualTo(2), LastNotice(aya));
+            Assert.That(aya.World.Garage.Car.Id, Is.EqualTo("desire"));
+            Do(aya, ActionKind.UseCar, "", 0);
+            Assert.That(aya.Player.Instance, Is.Not.Null, "elle est sortie");
+            Assert.That(aya.Player.OwnCar.Model.Id, Is.EqualTo("expresso"));
+            Assert.That(aya.Client.World.Garage.Others.Single().car, Is.EqualTo("desire"), "son téléphone le sait");
+            Assert.That(aya.Player.Instance.Cars.Count(car => car.Owner == aya.Player), Is.EqualTo(1), "une seule dans la rue");
+        }
+
         /// <summary>Un téléphone et une puce : les grosses sommes sont payées sur La Vague.</summary>
         static void BuyPhone(Phone phone)
         {

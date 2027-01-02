@@ -450,6 +450,29 @@ static class Ecrans
             foreach (GameObject one in shown) one.SetActive(true);
         });
 
+        // ---------------------------------------------------------------- Ses voitures
+
+        Try("voitures", () =>
+        {
+            SaveData.GarageState garage = world.Save().garage;
+            SaveData.CarState Car(string id, int color, float fuel, int loan = 0) => new SaveData.CarState { car = id, color = color, fuel = fuel, wear = 20f, loanLeft = loan * 90000, loanMonths = loan, loanPayment = loan > 0 ? 90000 : 0 };
+            world.Garage.ShowTo(new List<SaveData.CarState> { Car("karite", 3, 31f), Car("expresso", 0, 12f), Car("desire", 4, 20f, 24), Car("cryptonne", 1, 3f) });
+            Set(world.Garage, "HasLicence", true);
+            RectTransform layer = Ui.Fill(Get<StreetHud>(manager, "streetHud").Root.parent, "Essai des voitures");
+            var shown = new List<GameObject>();
+            foreach (Transform other in layer.parent)
+                if (other != layer && other.gameObject.activeSelf) { shown.Add(other.gameObject); other.gameObject.SetActive(false); }
+            var menu = new CarMenu(layer, client, (id, name) => { });
+            menu.Toggle();
+            Shot("voitures_1_la_sienne");
+            Call(menu, "Open", Enum.Parse(typeof(CarMenu).GetNestedType("Page", Any), "Cars"));
+            Shot("voitures_2_toutes");
+            UnityEngine.Object.Destroy(layer.gameObject);
+            foreach (GameObject one in shown) one.SetActive(true);
+            world.Garage.ShowTo(new List<SaveData.CarState>());
+            Set(world.Garage, "HasLicence", garage.hasLicence);
+        });
+
         // ---------------------------------------------------------------- Le cours
 
         Try("cours", () =>

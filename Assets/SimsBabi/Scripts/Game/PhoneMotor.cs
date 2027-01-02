@@ -40,9 +40,17 @@ namespace SimsBabi.Game
                 float left = wide + 14f, column = Column - left - 10f;
                 Ui.Label(row.transform, new Rect(left, 4f, column, 34f), about.Brand, Ui.Small, Ui.Muted);
                 Ui.Fit(Ui.Label(row.transform, new Rect(left, 36f, column, 42f), about.Name, Ui.Body));
-                bool isMine = world.Garage.Car == model;
-                Ui.Label(row.transform, new Rect(left, 80f, column, 38f), isMine ? world.Garage.IsRented ? "Louée" : "À toi" : Ui.Money(model.Price), Ui.Small, isMine ? Ui.Gain : Ui.GoldEdge);
+                bool isMine = world.Garage.Car == model, isOther = !isMine && OwnsAside(model);
+                Ui.Label(row.transform, new Rect(left, 80f, column, 38f), isMine && world.Garage.IsRented ? "Louée" : isMine || isOther ? "À toi" : Ui.Money(model.Price), Ui.Small, isMine || isOther ? Ui.Gain : Ui.GoldEdge);
             }
+        }
+
+        /// <summary>Elle fait partie de ses autres voitures.</summary>
+        bool OwnsAside(CarModel model)
+        {
+            foreach (SaveData.CarState car in world.Garage.Others)
+                if (car.car == model.Id) return true;
+            return false;
         }
 
         void ShowLuxury()
@@ -84,7 +92,7 @@ namespace SimsBabi.Game
             int deal = CarLoan.Encode(luxuryColor, false, 0, 0);
             string noRent = garage.WhyCannotRent(luxury), noSale = garage.WhyCannotBuy(luxury, deal);
             // La raison qui bloque l'achat, sauf si c'est sa voiture.
-            string note = isMine ? garage.IsRented ? "Louée. Un jour de plus ?" : "Elle est à toi." : noSale;
+            string note = !isMine && OwnsAside(luxury) ? "Elle est à toi." : isMine ? garage.IsRented ? "Louée. Un jour de plus ?" : "Elle est à toi." : noSale;
             if (note != null) Ui.Label(page, new Rect(Pad + 6f, y, Column - 12f, bottom - y - 4f), note, Ui.Small, isMine ? Ui.Gain : Ui.Warning, TextAnchor.UpperLeft);
             Ui.Button(page, new Rect(Pad, bottom, half, Ui.Touch), "Louer", noRent == null ? Ui.Card : Ui.Disabled, noRent == null ? () => Go(ShowLuxuryRent) : (System.Action)null, Ui.Body);
             Ui.Button(page, new Rect(Pad + half + 10f, bottom, half, Ui.Touch), "Acheter", noSale == null ? Ui.Accent : Ui.Disabled, noSale == null ? () => Go(ShowLuxurySale) : (System.Action)null, Ui.Body);

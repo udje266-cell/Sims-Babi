@@ -479,7 +479,8 @@ namespace SimsBabi.Game
             if (world.Household.Contribution > 0) Line("Part de ta maisonnée", "- " + Ui.Money(world.Household.Contribution), Ui.Gain);
             // Payé à part, sur La Vague : hors du total.
             if (client.FlatmateId.Length > 0) Line(client.IsFlatHost ? "Loyer partagé, reçu à part" : "Loyer partagé, payé à part", Ui.Money(client.FlatShare), client.IsFlatHost ? Ui.Gain : (Color?)null);
-            if (world.Garage.LoanPayment > 0) Line($"Crédit auto, encore {world.Garage.LoanMonths} mois", Ui.Money(world.Garage.LoanPayment));
+            foreach (SaveData.CarState car in world.Garage.All())
+                if (car.loanPayment > 0) Line($"Crédit auto, encore {car.loanMonths} mois", Ui.Money(car.loanPayment));
             if (world.Tontine.IsActive) Line($"Tontine, tour {world.Tontine.RoundsDone + 1} sur {Tontine.Members}", Ui.Money(Tontine.Contribution));
             Hospital hospital = world.Hospital;
             if (hospital.Debt > 0) Line("Hôpital, ce mois-ci", Ui.Money(hospital.Instalment));

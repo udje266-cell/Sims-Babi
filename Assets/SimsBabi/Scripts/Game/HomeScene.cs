@@ -46,6 +46,7 @@ namespace SimsBabi.Game
         Parcels parcels;
         PlateView plates;
         Neighbourhood neighbourhood;
+        HomeCars cars;
 
         public World World => world;
         public SimAgent Me => world.Player;
@@ -102,7 +103,11 @@ namespace SimsBabi.Game
             neighbourhood = null;
             if (!world.HasHome) return;
             neighbourhood = CreateChild<Neighbourhood>("Quartier");
-            neighbourhood.Initialize(world.Commune, shapes, HomeTemplate.LotWidthOf(world.Housing));
+            neighbourhood.Initialize(world.Commune, shapes, HomeTemplate.LotWidthOf(world.Housing), HomeCars.WidthOf(world.Housing));
+            // Avec le quartier : il descend comme lui quand on regarde l'étage.
+            cars = new GameObject("Garage").AddComponent<HomeCars>();
+            cars.transform.SetParent(neighbourhood.transform, false);
+            cars.Initialize(world, shapes);
             house = CreateChild<HouseView>("Murs et meubles");
             house.Initialize(world, shapes);
             parcels = CreateChild<Parcels>("Colis");
@@ -185,7 +190,7 @@ namespace SimsBabi.Game
             if (Build.Active) Build.Tick(gestures, view.ScreenPointToRay(gestures.Position), point, house);
             if (gestures.Dragging || Build.Active || Desk.Way.sqrMagnitude > 0f) isFollowing = false;
             if (isFollowing) cameraRig.GlideTo(MyPlace);
-            cameraRig.Pan(gestures, new Vector2(HomeTemplate.LotWidthOf(world.Housing) - 1, HomeTemplate.LotHeight - 1), !Build.IsMovingPreview);
+            cameraRig.Pan(gestures, new Vector2(HomeTemplate.LotWidthOf(world.Housing) - 1, HomeTemplate.LotHeight - 1), !Build.IsMovingPreview, HomeCars.WidthOf(world.Housing));
             if (!Build.Active && !IsTour && gestures.Tapped)
             {
                 LastTouch = gestures.Position;
@@ -197,6 +202,7 @@ namespace SimsBabi.Game
             foreach (SimView sim in simViews)
                 if (!sim.IsBaby) sim.Tick(client.Now, house);
             TickChildren();
+            cars.Tick();
             parcels.Tick();
             plates.Tick(client.Now);
         }

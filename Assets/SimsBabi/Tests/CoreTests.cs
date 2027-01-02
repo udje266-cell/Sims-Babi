@@ -2011,6 +2011,84 @@ namespace SimsBabi.Core.Tests
             Assert.IsNull(world.Garage.Car);
         }
 
+        /// <summary>Demandé le 2 janvier 2027 : cinq voitures au plus, et la dernière conduite est la sienne.</summary>
+        [Test]
+        public void Garage_HoldsFiveCars_EachKeepsItsOwnState()
+        {
+            World world = Rich(60000000);
+            PassExam(world);
+            CarModel[] models = { CarModel.Find("expresso"), CarModel.Find("desire"), CarModel.Find("karite"), CarModel.Find("cryptonne") };
+            foreach (CarModel model in models) Assert.IsTrue(world.Garage.Buy(model, Used), model.Name);
+            Assert.AreEqual("cryptonne", world.Garage.Car.Id, "la dernière achetée");
+            Assert.AreEqual(4, world.Garage.Count);
+            Assert.IsTrue(world.Garage.Rent(models[0]));
+            Assert.IsTrue(world.Garage.IsRented);
+            Assert.IsFalse(world.Garage.Rent(models[1]), "une seule location");
+            StringAssert.Contains("vends-en un", world.Garage.WhyCannotBuy(models[0], Used));
+
+            int turn = world.Garage.Turn;
+            Assert.IsTrue(world.Garage.Use(3));
+            Assert.AreEqual("expresso", world.Garage.Car.Id);
+            Assert.IsFalse(world.Garage.IsRented, "la sienne, pas la louée");
+            Assert.AreNotEqual(turn, world.Garage.Turn);
+            world.Garage.Roll(4000f, 0f);
+            float fuel = world.Garage.Fuel;
+            Assert.IsTrue(world.Garage.Use(1));
+            Assert.AreEqual("cryptonne", world.Garage.Car.Id);
+            World again = World.Load(Abidjan.City, world.Save(), 1);
+            Assert.AreEqual(5, again.Garage.Count);
+            Assert.IsTrue(again.Garage.Use(0));
+            Assert.AreEqual("expresso", again.Garage.Car.Id);
+            Assert.AreEqual(fuel, again.Garage.Fuel, 0.001f);
+            Assert.IsFalse(again.Garage.Use(9));
+
+            // La location se termine toute seule, et vendre laisse la place à la suivante.
+            NextDay(again, 2);
+            again.Garage.ReturnOverRentals();
+            Assert.AreEqual(4, again.Garage.Count);
+            Assert.IsTrue(again.Garage.Sell());
+            Assert.AreEqual("cryptonne", again.Garage.Car.Id);
+            Assert.AreEqual(3, again.Garage.Count);
+        }
+
+        [Test]
+        public void Garage_EveryCarPaysItsOwnLoan_AndOnlyTheUnpaidOneLeaves()
+        {
+            World world = Rich(20000000);
+            PassExam(world);
+            SaveData data = world.Save();
+            SaveData.CarState Car(string id, int left) => new SaveData.CarState { car = id, fuel = 5f, loanLeft = left, loanPayment = 50000, loanMonths = 10 };
+            data.garage.car = "karite";
+            data.garage.others = new List<SaveData.CarState> { Car("expresso", 450000), Car("desire", 450000) };
+            world = World.Load(Abidjan.City, data, 1);
+            Assert.AreEqual(100000, world.Garage.AllPayments);
+            int before = world.Funds;
+            world.Garage.CloseMonth(true);
+            Assert.AreEqual(before - 100000, world.Funds);
+            Assert.AreEqual("karite", world.Garage.Car.Id);
+            CollectionAssert.AreEqual(new[] { "expresso", "desire" }, world.Garage.Others.Select(car => car.car).ToArray());
+            Assert.AreEqual(9, world.Garage.Others[0].loanMonths);
+
+            data = world.Save();
+            data.money = data.wave.balance = 0;
+            data.garage.others[1].loanMissed = Garage.MaxMissed - 1;
+            world = World.Load(Abidjan.City, data, 1);
+            int turn = world.Garage.Turn;
+            world.Garage.CloseMonth(true);
+            Assert.AreEqual("karite", world.Garage.Car.Id, "celle qui est payée reste");
+            Assert.AreEqual(turn, world.Garage.Turn);
+            CollectionAssert.AreEqual(new[] { "expresso" }, world.Garage.Others.Select(car => car.car).ToArray());
+        }
+
+        [Test]
+        public void Garage_OfABigHouse_HoldsThemAll()
+        {
+            Assert.AreEqual(0, Mansions.GarageOf(HousingType.Villa));
+            Assert.AreEqual(2, Mansions.GarageOf(HousingType.LowVilla));
+            Assert.AreEqual(Garage.MaxCars, Mansions.GarageOf(HousingType.TriplexPool));
+            Assert.AreEqual(Garage.MaxCars, Mansions.GarageOf(HousingType.VillaPatio));
+        }
+
         [Test]
         public void UriMotor_OpensAtAHundredMillion_AndStaysOpen()
         {
@@ -2050,7 +2128,6 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual(funds - next.RentPrice, again.Funds);
             Assert.AreEqual(5, again.Garage.Color);
             Assert.AreEqual(0f, again.Garage.Wear);
-            Assert.IsNotNull(again.Garage.WhyCannotBuy(cheapest, cash), "il faut d'abord la rendre");
         }
 
         [Test]
@@ -2373,7 +2450,7 @@ namespace SimsBabi.Core.Tests
             Assert.IsFalse(world.Garage.Rent(moto), "il faut le permis");
             PassExam(world);
             Assert.IsTrue(world.Garage.Rent(moto));
-            Assert.IsFalse(world.Garage.Rent(CarModel.Find("desire")), "un seul véhicule à la fois");
+            Assert.IsFalse(world.Garage.Rent(CarModel.Find("desire")), "une seule location à la fois");
             world.Garage.AddDelivery();
             world = World.Load(Abidjan.City, world.Save(), 1);
             Assert.AreEqual(1, world.Garage.Deliveries);
