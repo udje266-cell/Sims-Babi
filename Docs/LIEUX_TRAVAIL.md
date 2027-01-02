@@ -30,7 +30,7 @@ Demandé par le créateur le 30 décembre 2026 : « faire des Hôpitaux, Commiss
 
 Dix-huit tenues, pour femme et homme : policier, gardien, infirmier, médecin, aide-soignant, ambulancier, pharmacien, état civil, avocat, magistrat, bureau, enseignant, caisse, cuisine, atelier, jardin, livreur, coiffure.
 
-- Mises d'office au poste et en service. Ailleurs, le bouton « Mettre ma tenue ». Elles ne se vendent pas et ne sont pas dans la création.
+- Mises d'office au poste et en service. Ailleurs, le bouton « Mettre ma tenue », rangé dans le menu de la rue depuis le 2 janvier 2027 (il gênait en marchant). Elles ne se vendent pas et ne sont pas dans la création.
 - Le visage, le corps et les cheveux du joueur ne changent pas. `Refinement.IsOn` reste faux.
 - Dessinées par `Outils/Uma/metiers.py`, à partir des coupes déjà faites pour les habits. Liste : `Resources/Personnage/tenues_metier.txt`.
 - Aucun vrai écusson, grade ni logo. Pas de croix rouge, qui est un emblème protégé.

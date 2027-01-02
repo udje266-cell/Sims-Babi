@@ -1617,7 +1617,7 @@ namespace SimsBabi.Core
         {
             long known = 0;
             foreach (int one in cashOrigins) known += one;
-            if (known <= CleanMoney) return;
+            if (known == 0 || known <= CleanMoney) return;
             for (int i = 0; i < cashOrigins.Length; i++) cashOrigins[i] = (int)(cashOrigins[i] * (long)Math.Max(0, CleanMoney) / known);
         }
 
