@@ -27,7 +27,7 @@ namespace Unity.Services.Vivox
     }
     public class VivoxParticipant
     {
-        public string PlayerId => ""; public bool IsSelf => false; public bool SpeechDetected => false;
+        public string PlayerId => ""; public string ChannelName => ""; public bool IsSelf => false; public bool SpeechDetected => false;
         public void MutePlayerLocally() { }
         public void UnmutePlayerLocally() { }
         public void SetLocalVolume(int volume) { }
