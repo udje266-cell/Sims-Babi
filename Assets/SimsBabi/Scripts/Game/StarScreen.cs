@@ -233,7 +233,7 @@ namespace SimsBabi.Game
             float room = width - 96f - badge - 20f;
             PaperCard.Shrink(Ui.Label(box.transform, new Rect(96f, 8f, room, 42f), work.Title, Ui.Body));
             Ui.Fit(Ui.Label(box.transform, new Rect(96f, 48f, room, 32f), $"{work.Kind} de {work.StarName}", 23));
-            Ui.Fit(Ui.Label(box.transform, new Rect(96f, 80f, room, 30f), isComing ? work.Style : work.Count.Length > 0 ? work.Count : "Premiers chiffres bientôt", 21, Ui.Muted));
+            Ui.Fit(Ui.Label(box.transform, new Rect(96f, 80f, room, 30f), isComing ? work.Style : work.Count.Length > 0 ? work.Count : work.Kind == "Toile" || work.Reception != Reception.Unknown ? work.Style : "Premiers chiffres bientôt", 21, Ui.Muted));
             Ui.Label(box.transform, new Rect(width - badge - 14f, 14f, badge, 36f), When(work.At), 22, Ui.Muted, TextAnchor.MiddleRight);
             if (word.Length > 0) Ui.Fit(Ui.Label(box.transform, new Rect(width - badge - 14f, 58f, badge, 40f), word, Ui.Small, work.Reception >= Reception.Good ? Yes : No, TextAnchor.MiddleRight));
             Ui.MakeClickable(box, () => Choose(id));
