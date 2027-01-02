@@ -23,6 +23,7 @@ namespace SimsBabi.Core.Tests
             Work work = world.Arts.Making(art);
             work.stage = stage;
             work.quality = quality;
+            if (stage == WorkStage.Out) work.outlet = Outlet.All.First(one => one.Art == art).Id;
             return work;
         }
 

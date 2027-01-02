@@ -720,10 +720,10 @@ static class Ecrans
             world.Player.CancelAll();
             world.Player.Command(SimOrder.Use(Of("shower")));
             Wait(() => world.Player.State == SimState.Using);
-            world.Player.Command(SimOrder.Use(Of("tv"), false, 2));
-            world.Player.Command(SimOrder.Use(Of("fridge")));
-            Shot("repas_1_file");
             world.Player.Command(SimOrder.Use(Of("toilet")));
+            world.Player.Command(SimOrder.Use(world.Furniture.First(one => Meals.RankOf(one.Definition) >= 0), false, 2));
+            Shot("repas_1_file");
+            world.Player.Command(SimOrder.Use(world.Furniture.First(one => one.Definition.Need == NeedType.Energy)));
             world.Player.Command(SimOrder.Do(Activity.Find("garba")));
             Shot("repas_2_file_longue");
             world.Player.CancelAll();

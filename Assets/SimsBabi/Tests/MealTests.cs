@@ -122,6 +122,7 @@ namespace SimsBabi.Core.Tests
         {
             World world = Home();
             Furniture Of(string kind) => world.Furniture.First(one => one.Definition.Kind == kind);
+            if (!world.Owns("fridge")) Buy(world, "fridge");
             SimAgent player = world.Player;
             player.CancelAll();
             foreach (string kind in new[] { "shower", "toilet", "fridge" }) Assert.IsTrue(player.Command(SimOrder.Use(Of(kind))));
