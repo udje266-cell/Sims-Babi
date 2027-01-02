@@ -558,13 +558,15 @@ namespace SimsBabi.Server.Tests
             Phone aya = Wealthy("Aya"), koffi = Wealthy("Koffi"), awa = Wealthy("Awa");
             Property one = Give(aya, "villa", change: made => made.DepositMonths = 2);
             long before = OnWave(koffi), awaBefore = OnWave(awa);
+            int back = koffi.World.Deposit, cash = koffi.World.Money;
             Rent(koffi, one);
+            Assert.That(koffi.World.Money, Is.EqualTo(cash), "l'ancienne caution revient sur La Vague, pas en liquide");
             Rent(awa, one);
             Assert.That(LastNotice(awa), Does.Contain("Plus de logement libre"));
             Do(koffi, ActionKind.RentUnit, RentText(one), one.Ask, number: koffi.Actions);
             Rent(koffi, one);
             Assert.That(LastNotice(koffi), Does.Contain("habites déjà là"));
-            Assert.That((before - OnWave(koffi), awaBefore - OnWave(awa)), Is.EqualTo((3L * one.Ask, 0L)));
+            Assert.That((before - OnWave(koffi), awaBefore - OnWave(awa)), Is.EqualTo((3L * one.Ask - back, 0L)));
             Assert.That((one.Till, one.Units[0].Deposit, koffi.World.Deposit), Is.EqualTo((one.Ask, 2 * one.Ask, 2 * one.Ask)), "la caution n'est pas au propriétaire");
             Do(aya, ActionKind.LiveInProperty, one.Id);
             Assert.That(one.IsLivedIn, Is.False, "quelqu'un y habite");
@@ -747,9 +749,10 @@ namespace SimsBabi.Server.Tests
             Assert.That(LastNotice(koffi), Does.Contain($"Il manque {Francs.Of(1)}"));
             koffi.World.Wave.ReceivePot(Rich, "Test");
             long before = OnWave(koffi);
+            int back = koffi.World.Deposit;
             Rent(koffi, one);
             Do(koffi, ActionKind.RentUnit, RentText(one), one.Ask, number: koffi.Actions);
-            Assert.That((before - OnWave(koffi), one.Till), Is.EqualTo(((long)first + rent, first)));
+            Assert.That((before - OnWave(koffi), one.Till), Is.EqualTo(((long)first + rent - back, first)));
             Assert.That((one.Units.Single(unit => unit.IsPlayer).Rent, koffi.World.Rent), Is.EqualTo((rent, rent)), "le loyer du bail reste entier");
             Do(aya, ActionKind.SetAsk, one.Id, 0);
             Quit(koffi);

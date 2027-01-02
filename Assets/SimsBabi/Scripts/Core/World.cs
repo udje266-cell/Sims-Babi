@@ -542,7 +542,8 @@ namespace SimsBabi.Core
             Notify("Un parent t'héberge le temps de te relancer.");
         }
 
-        void LeaveHome()
+        /// <param name="isMovingIn">Vrai si un logement à lui l'attend : ce qu'on lui rend va alors sur La Vague, comme pour un achat ou une location.</param>
+        void LeaveHome(bool isMovingIn = false)
         {
             if (!HasHome) return;
             bool wasInDeal = isInDeal;
@@ -559,7 +560,7 @@ namespace SimsBabi.Core
                 HomeVersion++;
             }
             // Sur La Vague si elle marche : acheter avec elle ne doit pas remplir les poches de liquide.
-            if (Wave.CanPay(0) && back > 0) Wave.ReceivePot(back, "Ancien logement");
+            if ((wasInDeal || isMovingIn) && Wave.CanPay(0) && back > 0) Wave.ReceivePot(back, "Ancien logement");
             else Earn(back);
             Debt = Deposit = UnpaidMonths = Rent = HomePrice = 0;
             ForgetBills();
