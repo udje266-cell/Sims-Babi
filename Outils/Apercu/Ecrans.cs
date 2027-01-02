@@ -677,7 +677,7 @@ static class Ecrans
             layer = Ui.Fill(screens, "Essai");
             var show = new ShowHud(layer, client);
             ShowKind maquis = ShowKind.Find("maquis");
-            var run = new ShowRun(maquis, new Random(3));
+            var run = new ShowRun(maquis, new System.Random(3));
             run.Play(0);
             Set(client, "Show", new ShowState { KindId = "maquis", Title = "Babi ne dort pas", Text = run.Text, Answers = new[] { run.AnswerAt(0), run.AnswerAt(1), run.AnswerAt(2) }, Step = 1, Count = ShowRun.Moments, Seconds = ShowRun.Seconds, Mood = 72, Last = 2 });
             Set(client, "ShowVersion", client.ShowVersion + 1);
