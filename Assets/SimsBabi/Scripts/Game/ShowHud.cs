@@ -96,12 +96,12 @@ namespace SimsBabi.Game
                 }, Ui.Body);
                 return;
             }
-            Ui.Button(panel, new Rect(Width - Ui.Touch - 8f, -2f, Ui.Touch, Ui.Touch), null, Color.clear, () => client.Do(ActionKind.PlayShow, "", -1), Ui.Body, "sortie");
+            Ui.Button(panel, new Rect(Width - Ui.Touch - 8f, -2f, Ui.Touch, Ui.Touch), null, Color.clear, () => client.Do(ActionKind.PlayShow, "", -1), Ui.Body, "fermer");
             clock = Ui.Box(panel, new Rect(Pad, Head, Width - 2f * Pad, 8f), Ui.Accent);
             string before = show.Last > ShowRun.BestAnswer ? "" : (kind?.Genre == ShowGenre.Cinema ? CinemaReactions : Reactions)[show.Last] + " ";
             Text words = Ui.Label(panel, new Rect(Pad, Head + 14f, Width - 2f * Pad - 90f, 96f), before + show.Text, Ui.Body, null, TextAnchor.MiddleLeft);
             Ui.Fit(words);
-            Ui.Label(panel, new Rect(Width - Pad - 80f, Head + 14f, 80f, 96f), $"{show.Step + 1} sur {show.Count}", Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
+            Ui.Label(panel, new Rect(Width - Pad - 130f, Head + 14f, 130f, 96f), $"{show.Step + 1} sur {show.Count}", Ui.Small, Ui.Muted, TextAnchor.MiddleRight);
             float each = (Width - 2f * Pad - 24f) / 3f, top = Head + 118f;
             for (int i = 0; i < show.Answers.Length; i++)
             {
