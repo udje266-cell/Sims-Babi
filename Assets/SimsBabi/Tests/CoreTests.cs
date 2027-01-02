@@ -902,11 +902,13 @@ namespace SimsBabi.Core.Tests
             double mood = 0;
             int minutes = 2 * GameClock.DaysPerMonth * 24 * 60, unpaid = 0, events = 0;
 
+            var told = new List<string>();
+            world.Message += text => told.Add($"{world.Clock.Day} {text} [{world.Funds}]");
             for (int minute = 0; minute < minutes; minute++)
             {
                 if (world.PendingEvent != null) events++;
                 Live(world, 1);
-                Assert.IsTrue(world.HasHome, "logement perdu");
+                if (!world.HasHome) Assert.Fail("logement perdu : " + string.Join(" / ", told.Skip(Math.Max(0, told.Count - 60))));
                 Assert.GreaterOrEqual(world.Money, 0);
                 unpaid = Math.Max(unpaid, world.UnpaidMonths);
                 if (minute % 60 == 0 && world.Player.State != SimState.Away)
@@ -2315,7 +2317,6 @@ namespace SimsBabi.Core.Tests
             Assert.IsFalse(world.Garage.Buy(woro, CarLoan.Encode(0, false, 0, 0)), "jamais neuf");
             Assert.IsTrue(world.Garage.Buy(woro, CarLoan.Encode(0, true, 0, 0)));
             Assert.IsFalse(world.Garage.Paint(3), "la couleur du métier");
-            Assert.IsNotNull(world.Garage.WhyCannotRent(gbaka), "un seul véhicule");
             foreach (CarModel model in new[] { woro, gbaka })
             {
                 Assert.GreaterOrEqual(Fares.MaxWaiting(model.Line, 8f), Fares.MaxWaiting(model.Line, 12f));

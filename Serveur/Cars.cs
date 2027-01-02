@@ -68,6 +68,9 @@ namespace SimsBabi.Server
         /// <summary>Garée devant chez son propriétaire, et pas encore reprise : elle y reste quand il rentre.</summary>
         public bool IsAtHome;
 
+        /// <summary>Posée au pied de la maison, loin de la chaussée : en prenant le volant, on part de la place la plus proche.</summary>
+        public bool IsOffRoad;
+
         /// <summary>Garage.Turn au moment où elle est sortie : s'il change, son propriétaire en conduit une autre.</summary>
         public int Turn;
         public bool CanRun => IsService || Garage.CanRun;
@@ -141,7 +144,8 @@ namespace SimsBabi.Server
                 case ActionKind.StoreCar:
                     if (player.OwnCar == null) return true;
                     PutAway(player.OwnCar, $"{player.Account.Name} a repris sa voiture.");
-                    if (player.Instance != null) ParkAtHome(player, player.Instance, player.District);
+                    // Louée à un joueur, il peut la garder pour lui : elle ne retourne pas dans la rue.
+                    if (player.Instance != null && !IsCarTaken(player)) ParkAtHome(player, player.Instance, player.District);
                     return true;
                 case ActionKind.Board:
                     player.HasTriedAgain = false;
@@ -275,8 +279,34 @@ namespace SimsBabi.Server
             if (player.OwnCar != null || player.ServiceCar != null || garage.Car == null || garage.IsRentOver || world.KeepsCarsInside || IsTowed(player)) return;
             if (garage.LineCommuneId.Length > 0 && garage.LineCommuneId != Area.ParentId(district.Commune.Id)) return;
             StreetMap street = StreetMap.Of(district.Commune.Id);
-            MapPoint door = player.Street == instance ? Plots.Of(street)[player.Plot].Door : Doors.HomeOf(world, player.Account.Id);
-            Park(player, instance, district, door).IsAtHome = true;
+            Plot plot = player.Street == instance ? Plots.Of(street)[player.Plot] : world.StreetLot != null ? Plots.Of(street)[world.StreetLot.Number - 1] : null;
+            Car car = Park(player, instance, district, plot?.Door ?? Doors.HomeOf(world, player.Account.Id));
+            car.IsAtHome = true;
+            if (plot == null || StreetMap.Distance(car.State.Place, plot.Door) <= RoadsideMeters || !(BesideDoor(street, plot, car.Model) is { } beside)) return;
+            car.State = beside;
+            car.IsOffRoad = true;
+            ShowCar(car);
+        }
+
+        /// <summary>Une vraie place au bord de la route, si elle est à moins de tant de mètres de la porte.</summary>
+        internal const float RoadsideMeters = 12f;
+
+        /// <summary>Le long de la façade, à côté de la porte, là où l'on marche ; null si rien n'est libre.</summary>
+        internal static CarState? BesideDoor(StreetMap street, Plot plot, CarModel model)
+        {
+            MapPoint along = CarState.Direction(plot.Yaw + 90f), ahead = CarState.Direction(plot.Yaw);
+            foreach (float shift in new[] { 3.6f, -3.6f, 4.6f, -4.6f, 6f, -6f, 8f, -8f })
+            {
+                bool isFree = true;
+                for (float l = -1f; l <= 1f && isFree; l += 0.5f)
+                    foreach (float w in new[] { -0.6f, 0.6f })
+                    {
+                        float a = shift + l * model.HalfLength;
+                        isFree &= street.IsFree(new MapPoint(plot.Door.X + along.X * a + ahead.X * w, plot.Door.Y + along.Y * a + ahead.Y * w));
+                    }
+                if (isFree) return new CarState { X = plot.Door.X + along.X * shift, Y = plot.Door.Y + along.Y * shift, Heading = plot.Yaw + 90f };
+            }
+            return null;
         }
 
         CarState ParkingFor(Player player, CarModel model) => ParkingNear(player.Instance, player.District, PlaceOf(player.Walk), model);
@@ -410,8 +440,13 @@ namespace SimsBabi.Server
             player.Seat = RemotePlayer.NoSeat;
             player.Dish = 0;
             player.Walk = Walk.Standing(car.State.Place, Now);
+            if (seat == 0 && car.IsOffRoad)
+            {
+                car.State = ParkingNear(car.Instance, car.District, car.State.Place, car.Model);
+                player.Walk = Walk.Standing(car.State.Place, Now);
+            }
+            if (seat == 0) car.IsAtHome = car.IsOffRoad = false;
             if (seat == 0) RestartDriving(car);
-            if (seat == 0) car.IsAtHome = false;
             ShowToAll(player);
             if (seat == 0 && !car.CanRun) player.Notify(car.Garage.IsBroken ? "Elle est en panne. Il faut la réparer." : "Le réservoir est vide.");
         }

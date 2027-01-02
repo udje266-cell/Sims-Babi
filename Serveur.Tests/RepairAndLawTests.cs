@@ -338,7 +338,7 @@ namespace SimsBabi.Server.Tests
             else if (why == "maison") Do(aya, ActionKind.GoHome);
             long mine = Wealth(aya.World);
             CallBreakdown(aya);
-            string expected = why == "usure" ? "roule encore bien" : why == "roule" ? "Arrête d'abord" : why == "loin" ? "Approche-toi" : why == "argent" ? "Ce dépannage coûte" : why == "maison" ? "dans la rue" : "n'est pas dans cette rue";
+            string expected = why == "usure" ? "roule encore bien" : why == "roule" ? "Arrête d'abord" : why == "loin" || why == "rangée" ? "Approche-toi" : why == "argent" ? "Ce dépannage coûte" : why == "maison" ? "dans la rue" : "n'est pas dans cette rue";
             Assert.That(LastNotice(aya), Does.Contain(expected));
             Assert.That((aya.Player.Help, koffi.Player.Proposed, Wealth(aya.World)), Is.EqualTo(((Rescue)null, (Rescue)null, mine)));
         }

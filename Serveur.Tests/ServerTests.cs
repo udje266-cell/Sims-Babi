@@ -2293,8 +2293,6 @@ namespace SimsBabi.Server.Tests
             Assert.That(parked, Is.Not.Null, "elle reste dehors");
             Assert.That(parked.IsAtHome);
             Assert.That(koffi.All(ServerMessage.CarHere).Last().Text(), Is.EqualTo(aya.Id), "le voisin la voit");
-            MapPoint door = Plots.Of(StreetMap.Of(aya.Player.StreetCommune.Id))[aya.Player.Plot].Door;
-            Assert.That(StreetMap.Distance(parked.State.Place, door), Is.LessThan(25f), "devant chez elle");
 
             // Une deuxième voiture : elle la prend en sortant, et la première laisse la place.
             aya.World.EarnSale(6000000, "Test");
@@ -2307,6 +2305,24 @@ namespace SimsBabi.Server.Tests
             Wait(2);
             Assert.That(aya.All(ServerMessage.Life).Last().Life().garage.others.Single().car, Is.EqualTo("desire"), "son téléphone le sait");
             Assert.That(aya.Player.Instance.Cars.Count(car => car.Owner == aya.Player), Is.EqualTo(1), "une seule dans la rue");
+        }
+
+        [Test]
+        public void LastCar_IsReallyInFrontOfTheDoor()
+        {
+            int all = 0, far = 0;
+            CarModel model = CarModel.Find("karite");
+            foreach (Commune commune in Abidjan.City.Communes)
+            {
+                StreetMap street = StreetMap.Of(commune.Id);
+                foreach (Plot plot in Plots.Of(street))
+                {
+                    all++;
+                    if (StreetMap.Distance(Roads.Of(commune.Id).ParkNear(plot.Door, model).Place, plot.Door) > GameServer.RoadsideMeters && GameServer.BesideDoor(street, plot, model) == null) far++;
+                }
+            }
+            TestContext.Out.WriteLine($"{far} maisons sur {all} sans place devant");
+            Assert.That(far, Is.LessThan(all / 10), $"{far} sur {all}");
         }
 
         /// <summary>Un téléphone et une puce : les grosses sommes sont payées sur La Vague.</summary>
