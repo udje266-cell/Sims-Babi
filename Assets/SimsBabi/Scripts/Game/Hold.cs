@@ -34,12 +34,15 @@ namespace SimsBabi.Game
         }
     }
 
-    /// <summary>Le volant : une barre où le pouce glisse, et qui revient au milieu quand on la lâche.</summary>
+    /// <summary>Le volant : une barre où le pouce glisse, et qui revient au milieu quand on la lâche. Là où le pouce se pose au milieu, c'est tout droit : il n'a pas besoin de viser. Posé au bout, il tourne déjà.</summary>
     public sealed class SteeringPad : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
     {
         const float Knob = 116f;
         /// <summary>Course du pouce jusqu'au bout, en part de la demi-largeur.</summary>
-        const float Reach = 0.8f, DeadZone = 0.06f;
+        const float Reach = 0.62f, DeadZone = 0.04f, Middle = 0.55f, FirstTurn = 0.6f;
+
+        /// <summary>Où le pouce va tout droit, en unités de la barre.</summary>
+        float straight;
 
         RectTransform zone, knob;
         Image icon;
@@ -67,6 +70,11 @@ namespace SimsBabi.Game
         public void OnPointerDown(PointerEventData finger)
         {
             IsHeld = true;
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(zone, finger.position, finger.pressEventCamera, out Vector2 local))
+            {
+                float half = zone.rect.width / 2f, part = (local.x - zone.rect.center.x) / half;
+                straight = Mathf.Abs(part) < Middle ? local.x : local.x - Mathf.Sign(part) * FirstTurn * half * Reach;
+            }
             Follow(finger);
         }
 
@@ -84,7 +92,7 @@ namespace SimsBabi.Game
         void Follow(PointerEventData finger)
         {
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(zone, finger.position, finger.pressEventCamera, out Vector2 local)) return;
-            float part = Mathf.Clamp((local.x - zone.rect.center.x) / (zone.rect.width / 2f * Reach), -1f, 1f);
+            float part = Mathf.Clamp((local.x - straight) / (zone.rect.width / 2f * Reach), -1f, 1f);
             Set(Mathf.Abs(part) < DeadZone ? 0f : part);
         }
 

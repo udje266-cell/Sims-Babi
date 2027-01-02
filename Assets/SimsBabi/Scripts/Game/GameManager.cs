@@ -765,6 +765,7 @@ namespace SimsBabi.Game
             }
 
             client.Poll();
+            client.BeginFrame(Time.unscaledDeltaTime);
             overlay.Tick();
             if (client.MovedTo is Town town && Time.unscaledTime >= nextMove)
             {
@@ -903,7 +904,7 @@ namespace SimsBabi.Game
                 if (avatar.Player.CarSeat == 0 && CarOf(avatar) is CarView driven && driven != null) driven.HasDriver = true;
             foreach (CarView car in cars.Values)
             {
-                car.Tick(client.Now, IsDark(clock.HourOfDay), roads, cameraRig.IsInside, gameCamera.transform.position);
+                car.Tick(client.Exact, IsDark(clock.HourOfDay), roads, cameraRig.IsInside, gameCamera.transform.position);
                 dust.Follow(car, car.Under, car.TyreLoad);
             }
             Vector3 follow = avatars.TryGetValue(client.PlayerId, out AvatarView me) ? me.transform.position : cameraRig.Target;

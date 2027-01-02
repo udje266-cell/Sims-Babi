@@ -11,7 +11,10 @@ namespace SimsBabi.Game
     public sealed class DriveHud
     {
         const float PadWidth = 440f, PadHeight = 172f, PedalWidth = 176f, PedalHeight = 208f, Bottom = 16f, Gap = 14f, ExitWidth = 210f;
-        const float DialWidth = 204f, DialHeight = 128f, BarWidth = 116f, SwitchWidth = 212f;
+        const float DialWidth = 204f, DialHeight = 128f, BarWidth = 116f, SwitchWidth = 212f, SlideWidth = 132f;
+
+        /// <summary>Le milieu de l'espace libre entre le volant et les pédales, compté depuis le milieu de l'écran.</summary>
+        const float Middle = (PadWidth - 2f * PedalWidth - SlideWidth - 2f * Gap) / 2f;
         const float SignMeters = 32f, MovedMeters = 2f;
         static readonly Color Green = new Color(0.14f, 0.65f, 0.35f);
         const string HelpKey = "aide_conduite";
@@ -21,7 +24,7 @@ namespace SimsBabi.Game
         readonly Image menuIcon;
         bool isMenuOpen;
         readonly SteeringPad wheel;
-        readonly Hold gas, brake;
+        readonly Hold gas, brake, slide;
         readonly Text speed, signText, help, autoText, lightText;
         readonly Image fuel, lightLamp;
         readonly Graphic autoButton;
@@ -77,6 +80,10 @@ namespace SimsBabi.Game
             gas = Pedal(0f, PedalHeight, "Accélérer", "rapide", Ui.Accent);
             brake = Pedal(PedalWidth + Gap, PedalHeight * 0.8f, "Freiner", "pause", Ui.Red);
 
+            RectTransform lever = Ui.Anchored(root, corner, new Vector2(-Ui.Margin - 2f * (PedalWidth + Gap), Bottom), new Vector2(SlideWidth, PedalHeight * 0.62f), Ui.Panel, "Frein à main");
+            Ui.Label(lever, new Rect(0f, 0f, SlideWidth, PedalHeight * 0.62f), "Frein\nà main", Ui.Small, Color.white, TextAnchor.MiddleCenter);
+            slide = Hold.Add(lever.GetComponent<Graphic>());
+
             // Le reste se range derrière « Menu » : on n'y touche presque jamais en roulant.
             float above = Bottom + PedalHeight + Gap;
             RectTransform opener = Ui.Anchored(root, corner, new Vector2(-Ui.Margin, above), new Vector2(Ui.Touch, Ui.Touch), Ui.Panel, "Menu");
@@ -93,7 +100,7 @@ namespace SimsBabi.Game
             AddExit(exit, new Vector2(-Ui.Margin - Ui.Touch - PedalWidth - 2f * Gap, above));
 
             // Au milieu de l'espace entre le volant et les pédales.
-            RectTransform dial = Ui.Anchored(root, new Vector2(0.5f, 0f), new Vector2((PadWidth - 2f * PedalWidth - Gap) / 2f, Bottom), new Vector2(DialWidth, DialHeight), Ui.Panel, "Compteur");
+            RectTransform dial = Ui.Anchored(root, new Vector2(0.5f, 0f), new Vector2(Middle, Bottom), new Vector2(DialWidth, DialHeight), Ui.Panel, "Compteur");
             speed = Ui.Label(dial, new Rect(14f, 6f, 104f, 78f), "0", 58, Color.white, TextAnchor.MiddleCenter);
             Ui.Label(dial, new Rect(112f, 30f, 80f, 40f), "km/h", Ui.Small, Ui.Muted, TextAnchor.MiddleCenter);
             Ui.Icon(dial, new Rect(28f, 96f, 26f, 26f), "gaz", Ui.Muted);
@@ -109,13 +116,13 @@ namespace SimsBabi.Game
             pump = new PumpPanel(root, client);
 
             // Le rapport et le compte-tours, pour ceux qui aiment les voir.
-            RectTransform engine = Ui.Anchored(more, new Vector2(0.5f, 0f), new Vector2((PadWidth - 2f * PedalWidth - Gap) / 2f, Bottom + DialHeight + Gap), new Vector2(DialWidth, 56f), Ui.Panel, "Moteur");
+            RectTransform engine = Ui.Anchored(more, new Vector2(0.5f, 0f), new Vector2(Middle, Bottom + DialHeight + Gap), new Vector2(DialWidth, 56f), Ui.Panel, "Moteur");
             gearText = Ui.Label(engine, new Rect(12f, 0f, 42f, 56f), "N", Ui.Body, Color.white, TextAnchor.MiddleCenter);
             var turns = new Rect(62f, 23f, BarWidth, 10f);
             Ui.Box(engine, turns, new Color(1f, 1f, 1f, 0.2f), "_rond");
             revs = Ui.Box(engine, turns, Color.white, "_rond");
 
-            RectTransform lamp = Ui.Capsule(root, new Vector2(0.5f, 0f), new Vector2((PadWidth - 2f * PedalWidth - Gap) / 2f, Bottom + DialHeight + 56f + 2f * Gap), new Vector2(230f, 60f), "Feu");
+            RectTransform lamp = Ui.Capsule(root, new Vector2(0.5f, 0f), new Vector2(Middle, Bottom + DialHeight + 56f + 2f * Gap), new Vector2(230f, 60f), "Feu");
             light = lamp.gameObject;
             lightLamp = Ui.Box(lamp, new Rect(20f, 15f, 30f, 30f), Color.white, "_rond");
             lightText = Ui.Label(lamp, new Rect(64f, 0f, 156f, 60f), "", Ui.Small);
@@ -237,13 +244,15 @@ namespace SimsBabi.Game
             CarState state = car.At(client.Now);
             Roads roads = Roads.Of(client.StreetCommuneId);
             // Un doigt sur le volant ou une pédale, ou l'arrivée, et le joueur reprend la main.
-            if (isAuto && (wheel.IsHeld || gas.IsHeld || brake.IsHeld || gps.IsArrived)) SetAuto(false);
+            if (isAuto && (wheel.IsHeld || gas.IsHeld || brake.IsHeld || slide.IsHeld || gps.IsArrived)) SetAuto(false);
             float turn = wheel.Value;
             CarInput input = isAuto ? Steer(state, car.Model, roads, canRun) : new CarInput
             {
                 Pedals = (sbyte)(brake.IsHeld ? -100 : gas.IsHeld ? 100 : 0),
                 // Au milieu du volant, le geste est plus fin qu'aux bouts.
-                Wheel = isHelped && !wheel.IsHeld ? Drive.Help(state, car.Model, roads) : (sbyte)Mathf.RoundToInt(turn * (0.55f + 0.45f * Mathf.Abs(turn)) * 100f)
+                IsByHand = true,
+                IsSliding = slide.IsHeld,
+                Wheel = isHelped && !wheel.IsHeld ? Drive.Help(state, car.Model, roads, true) : (sbyte)Mathf.RoundToInt(turn * (0.55f + 0.45f * Mathf.Abs(turn)) * 100f)
             };
             if (!isAuto) KeepDistance(ref input, state);
             pump.Tick(garage, state);
