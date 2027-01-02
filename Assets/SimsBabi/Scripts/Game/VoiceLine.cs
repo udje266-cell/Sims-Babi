@@ -74,9 +74,8 @@ namespace SimsBabi.Game
             if (room != wanted)
             {
                 // Au téléphone, on parle tout de suite. Dans la rue, il faut le vouloir : un nouveau lieu, la fin d'un appel ou plus personne, et le micro se coupe. Un cercle qui s'agrandit, non.
-                string here = IsCall ? "appel" : client.IsInStreet ? client.InstanceName + client.StreetBlock : "maison" + client.HostId;
-                if (here != place || room.Length == 0) isMicOpen = IsCall;
-                place = here;
+                if (Here != place || room.Length == 0) isMicOpen = IsCall;
+                place = Here;
                 wanted = room;
                 retryAt = 0f;
             }
@@ -104,6 +103,8 @@ namespace SimsBabi.Game
             checkAt = 0f;
             Report(VoiceStep.Ready, $"{Kind}, {people.Count} autre(s), micro {(!isMicOpen ? "coupé" : wasHeard ? "entendu" : "muet")}");
         }
+
+        string Here => IsCall ? "appel" : client.IsInStreet ? client.InstanceName + client.StreetBlock : "maison" + client.HostId;
 
         /// <summary>Le salon où l'on devrait être. Seul dans la rue, on ne se connecte à rien.</summary>
         string Choose(float now)
@@ -206,6 +207,7 @@ namespace SimsBabi.Game
                 SetAround(true);
                 // Il vient de demander à parler : si quelqu'un est là, son micro s'ouvre avec la connexion.
                 isMicOpen = HasCompany();
+                place = Here;
                 say($"On s'entend à moins de {Protocol.VoiceMeters} mètres. L'autre doit aussi toucher « Activer la voix ».");
                 _ = Prepare();
                 return;
