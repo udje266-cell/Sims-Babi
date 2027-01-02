@@ -1045,7 +1045,7 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual(World.CashLimit, world.Money);
             Assert.AreEqual(before, world.Wave.Balance, "rien ne part tout seul sur La Vague");
             StringAssert.Contains("perdus", message);
-            Assert.IsTrue(world.Wave.Deposit(World.CashLimit), "en agence, le dépôt fait de la place");
+            Assert.IsTrue(world.Wave.Deposit(World.CashLimit, true), "le dépôt fait de la place");
             world.Earn(World.CashLimit);
             Assert.AreEqual(before + 2 * World.CashLimit, world.Money + world.Wave.Balance);
             world.EarnSale(150000000, "Vente");
@@ -1099,8 +1099,153 @@ namespace SimsBabi.Core.Tests
             int clean = world.Money - world.DirtyMoney;
             if (clean > 0) Assert.IsTrue(world.Wave.Deposit(clean), "l'argent honnête passe d'abord");
             Assert.AreEqual(clues, world.Law.Clues);
-            Assert.IsFalse(world.Wave.Deposit(Wave.SmallDeposit + 1000), "l'agent demande d'où vient l'argent");
+            Assert.IsTrue(world.Wave.Deposit(world.DirtyMoney), "sous la limite du jour, sans question");
             Assert.Greater(world.Law.Clues, clues);
+        }
+
+        /// <summary>Du liquide en poche, dont une part illégale, et rien d'autre de changé.</summary>
+        static World WithCash(int money, int dirty, int seed, params int[] origins)
+        {
+            SaveData data = WithPhone().Save();
+            data.money = money;
+            data.dirtyMoney = dirty;
+            data.cashOrigins = origins.Length > 0 ? origins : new int[4];
+            return World.Load(Abidjan.City, data, seed);
+        }
+
+        /// <summary>La première graine où l'agent pose sa question pour ce dépôt.</summary>
+        static World Asked(int amount, int dirty, params int[] origins)
+        {
+            for (int seed = 0; seed < 100; seed++)
+            {
+                World world = WithCash(World.CashLimit, dirty, seed, origins);
+                if (!world.Wave.Deposit(amount) && world.Wave.IsAsked) return world;
+            }
+            Assert.Fail("jamais de question");
+            return null;
+        }
+
+        [Test]
+        public void IllegalDeposit_TakesHalfAMillionADay_AndNotOneFrancMore([Values] bool isMachine, [Values(1, 2, 5)] int times)
+        {
+            Assert.AreEqual(500000, Wave.SmallDeposit);
+            for (int seed = 0; seed < 20; seed++)
+            {
+                World world = WithCash(World.CashLimit, World.CashLimit, seed);
+                float clues = world.Law.Clues;
+                int before = world.Wave.Balance;
+                for (int i = 0; i < times; i++) Assert.IsTrue(world.Wave.Deposit(500000 / times, isMachine));
+                Assert.AreEqual(before + 500000, world.Wave.Balance);
+                Assert.AreEqual(500000, world.DirtyMoney);
+                Assert.AreEqual(clues + 8f, world.Law.Clues, 0.01f, "huit indices pour toute la limite");
+                Assert.IsFalse(world.Wave.IsBlocked, "sans question");
+
+                Assert.IsFalse(world.Wave.Deposit(1, isMachine), "un franc de plus");
+                Assert.AreEqual(before + 500000, world.Wave.Balance);
+                Assert.AreEqual(500000, world.Money, "il repart avec");
+                Assert.AreEqual(clues + 20f, world.Law.Clues, 0.01f);
+                if (isMachine) Assert.IsFalse(world.Wave.IsAsked, "une machine ne demande rien");
+            }
+        }
+
+        [Test]
+        public void IllegalDeposit_OverTheLimit_BlocksAboutOneInThree_ForTwoDays([Values] bool isMachine)
+        {
+            int blocked = 0;
+            for (int seed = 0; seed < 300; seed++)
+            {
+                World world = WithCash(World.CashLimit, World.CashLimit, seed);
+                Assert.IsFalse(world.Wave.Deposit(500001, isMachine));
+                if (!world.Wave.IsBlocked) continue;
+                blocked++;
+                Assert.AreEqual(!isMachine, world.Wave.IsAsked);
+                Assert.AreEqual(world.Clock.TotalMinutes + 2 * Day, world.Save().wave.blockedUntil, 0.01);
+            }
+            Assert.That(blocked, Is.InRange(70, 140));
+        }
+
+        [Test]
+        public void IllegalDeposit_StartsAgainTheNextDay([Values] bool isMachine)
+        {
+            World world = WithCash(World.CashLimit, World.CashLimit, 3);
+            Assert.IsTrue(world.Wave.Deposit(500000, isMachine));
+            SaveData data = world.Save();
+            data.totalMinutes += Day;
+            world = World.Load(Abidjan.City, data, 3);
+            Assert.IsTrue(world.Wave.Deposit(500000, isMachine));
+            Assert.AreEqual(0, world.Money);
+        }
+
+        [Test]
+        public void Agent_LetsTheTruthPass_AndBlocksALie()
+        {
+            World world = Asked(700000, 0, 0, 900000, 0, 0);
+            int before = (int)world.Wave.Total;
+            Assert.AreEqual(700000, world.Wave.AskedAmount);
+            Assert.AreEqual(World.CashLimit, world.Money, "rien n'est pris avant la réponse");
+            Assert.AreEqual(0f, world.Law.Clues, "l'honnête homme n'y gagne aucun indice");
+            SaveData asked = world.Save();
+            Assert.AreEqual(700000, world.Wave.Answer(CashOrigin.Sale));
+            Assert.IsFalse(world.Wave.IsBlocked);
+            Assert.AreEqual(before + 700000, world.Wave.Total);
+            Assert.AreEqual(World.CashLimit - 700000, world.Money);
+            Assert.IsTrue(world.Wave.Deposit(300000), "une seule question par jour");
+
+            foreach (CashOrigin lie in new[] { CashOrigin.Work, CashOrigin.Withdrawal, CashOrigin.Person, CashOrigin.Illegal })
+            {
+                // La question survit à une coupure du serveur, et se taire ne débloque rien.
+                world = World.Load(Abidjan.City, asked, 5);
+                Assert.IsTrue(world.Wave.IsAsked);
+                Assert.IsFalse(world.Wave.Deposit(1000));
+                Assert.AreEqual(0, world.Wave.Answer(lie));
+                Assert.IsTrue(world.Wave.IsBlocked);
+                Assert.IsFalse(world.Wave.IsAsked);
+                Assert.AreEqual(0, world.Wave.Answer(CashOrigin.Sale), "une seule réponse");
+                Assert.IsTrue(world.Wave.IsBlocked);
+                Assert.AreEqual(World.CashLimit, world.Money);
+            }
+            asked.totalMinutes += 2 * Day + 1;
+            world = World.Load(Abidjan.City, asked, 5);
+            Assert.IsFalse(world.Wave.IsAsked, "deux heures plus tard, c'est oublié");
+            Assert.IsFalse(world.Wave.IsBlocked);
+        }
+
+        [Test]
+        public void Agent_BlocksIllegalMoney_WhateverTheAnswer([Values] CashOrigin origin)
+        {
+            World world = Asked(600000, 600000, 100000, 100000, 100000, 100000);
+            Assert.AreEqual(0, world.Wave.Answer(origin));
+            Assert.IsTrue(world.Wave.IsBlocked);
+            Assert.AreEqual(World.CashLimit, world.Money);
+        }
+
+        [Test]
+        public void Agent_BelievesASaveFromBefore_AndKnowsWhereNewCashComesFrom()
+        {
+            World old = Asked(600000, 0);
+            Assert.AreEqual(600000, old.Wave.Answer(CashOrigin.Person), "on n'en sait rien : on le croit");
+
+            World world = WithCash(0, 0, 1);
+            world.Earn(500000, CashOrigin.Work);
+            world.EarnSale(100000, "Vente");
+            world.Earn(5000, CashOrigin.Person);
+            Assert.AreEqual(new[] { 500000, 100000, 0, 5000 }, world.Save().cashOrigins);
+            Assert.IsTrue(world.TrySpend(605000));
+            Assert.AreEqual(new int[4], world.Save().cashOrigins, "dépensé, oublié");
+            world = World.Load(Abidjan.City, WithCash(0, 0, 1).Save(), 1);
+            world.Earn(1000);
+            Assert.AreEqual(new int[4], world.Save().cashOrigins);
+        }
+
+        [Test]
+        public void Agent_NeverAsksBelowTheLimit_NorAMachine()
+        {
+            for (int seed = 0; seed < 60; seed++)
+            {
+                World world = WithCash(World.CashLimit, 0, seed);
+                Assert.IsTrue(world.Wave.Deposit(500000));
+                Assert.IsTrue(WithCash(World.CashLimit, 0, seed).Wave.Deposit(World.CashLimit, true));
+            }
         }
 
         [Test]

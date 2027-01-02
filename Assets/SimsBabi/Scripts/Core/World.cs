@@ -1550,9 +1550,11 @@ namespace SimsBabi.Core
         const double LossNoticeMinutes = 60;
 
         /// <summary>Des espèces honnêtes. Ce qui dépasse la limite est perdu : il faut déposer avant, dans une agence La Vague.</summary>
-        public void Earn(int amount)
+        /// <param name="origin">Sans elle, l'agent La Vague croira le joueur sur parole.</param>
+        public void Earn(int amount, CashOrigin? origin = null)
         {
             int kept = Math.Min(amount, CashRoom);
+            Note(kept, origin);
             Money += kept;
             if (kept == amount) return;
             lostCash += amount - kept;
@@ -1565,7 +1567,7 @@ namespace SimsBabi.Core
         /// <summary>Une vente ou un remboursement : en espèces si elles tiennent sur soi, sinon payé en entier sur La Vague.</summary>
         public void EarnSale(int amount, string label)
         {
-            if (amount <= CashRoom) Earn(amount);
+            if (amount <= CashRoom) Earn(amount, CashOrigin.Sale);
             else if (Wave.IsOpen) Wave.ReceivePot(amount, label);
             else Hold(amount);
         }
@@ -1573,6 +1575,7 @@ namespace SimsBabi.Core
         void Hold(int amount)
         {
             int kept = Math.Min(amount, CashRoom);
+            Note(kept, CashOrigin.Sale);
             Money += kept;
             if (waitingCash == 0) Notify($"Tu portes déjà {Francs.Of(CashLimit)}. Le reste de la vente t'attend : ouvre un compte La Vague.");
             waitingCash += amount - kept;
@@ -1600,6 +1603,33 @@ namespace SimsBabi.Core
         /// <summary>Liquide dont on connaît l'origine : le seul qu'une facture accepte.</summary>
         public int CleanMoney => Money - DirtyMoney;
 
+        /// <summary>Ce que l'on sait du liquide honnête, par CashOrigin. Le reste est d'origine inconnue.</summary>
+        int[] cashOrigins = new int[(int)CashOrigin.Illegal];
+
+        /// <summary>À appeler avant que l'argent n'arrive. Ce qui a été dépensé depuis l'est à parts égales.</summary>
+        void Note(int amount, CashOrigin? origin)
+        {
+            TrimOrigins();
+            if (origin.HasValue && amount > 0) cashOrigins[(int)origin.Value] += amount;
+        }
+
+        void TrimOrigins()
+        {
+            long known = 0;
+            foreach (int one in cashOrigins) known += one;
+            if (known <= CleanMoney) return;
+            for (int i = 0; i < cashOrigins.Length; i++) cashOrigins[i] = (int)(cashOrigins[i] * (long)Math.Max(0, CleanMoney) / known);
+        }
+
+        /// <summary>Vrai si une part d'au moins un sur trueShare du liquide honnête vient de là, ou si l'on ignore d'où vient plus d'un sur unknownShare.</summary>
+        internal bool ComesFrom(CashOrigin origin, int trueShare, int unknownShare)
+        {
+            TrimOrigins();
+            long known = 0;
+            foreach (int one in cashOrigins) known += one;
+            return (CleanMoney - known) * unknownShare >= CleanMoney || (long)cashOrigins[(int)origin] * trueShare >= CleanMoney;
+        }
+
         /// <summary>Reprend l'argent en attente dès qu'il y a de la place ou un compte.</summary>
         internal void ClaimWaiting()
         {
@@ -1623,7 +1653,7 @@ namespace SimsBabi.Core
         void ReceivePay(int amount)
         {
             if (Wave.GetsSalary) Wave.PaySalary(amount);
-            else Earn(amount);
+            else Earn(amount, CashOrigin.Work);
         }
 
         /// <summary>Retire du liquide, dont une part illégale connue.</summary>
@@ -1671,7 +1701,7 @@ namespace SimsBabi.Core
         public void EarnRide(int amount, bool withWave, string label)
         {
             if (withWave && Wave.CanPay(0)) Wave.EarnRide(amount, label);
-            else Earn(amount);
+            else Earn(amount, CashOrigin.Work);
         }
 
         /// <summary>Une amende : payée si possible, sinon ajoutée aux factures en retard.</summary>
@@ -1734,6 +1764,8 @@ namespace SimsBabi.Core
             data.workBonus = workBonus;
             data.tasksDone = TasksDone;
             data.dirtyMoney = DirtyMoney;
+            TrimOrigins();
+            data.cashOrigins = (int[])cashOrigins.Clone();
             data.waitingCash = waitingCash;
             data.homeOpen = IsHomeOpen;
             data.lendsBedAndShower = LendsBedAndShower;
@@ -1802,6 +1834,8 @@ namespace SimsBabi.Core
             Clock = new GameClock(data.totalMinutes);
             Money = data.money;
             DirtyMoney = data.dirtyMoney;
+            // Une partie d'avant la question de l'agent n'en sait rien.
+            for (int i = 0; i < cashOrigins.Length; i++) cashOrigins[i] = data.cashOrigins != null && i < data.cashOrigins.Length ? data.cashOrigins[i] : 0;
             SetAccess(data.homeOpen, data.lendsBedAndShower);
             IsOwner = data.isOwner;
             HomePrice = data.homePrice;
