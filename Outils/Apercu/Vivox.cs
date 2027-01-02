@@ -36,9 +36,9 @@ namespace Unity.Services.Vivox
     {
         bool IsLoggedIn { get; }
         string SignedInPlayerId { get; }
-        event Action<string> ChannelJoined;
+        event Action<string> ChannelJoined, ChannelLeft;
         event Action<VivoxParticipant> ParticipantAddedToChannel, ParticipantRemovedFromChannel;
-        event Action ConnectionFailedToRecover;
+        event Action ConnectionFailedToRecover, LoggedOut;
         Task InitializeAsync(object options = null);
         Task LoginAsync(LoginOptions options = null);
         Task LogoutAsync();
