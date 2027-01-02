@@ -113,8 +113,8 @@ namespace SimsBabi.Core
             if (Debt == 0) SettleLate();
             // Sans applications, rien pour payer un retard : il se règle dès que l'argent est là.
             else if (isOnline && !Phone.IsSmart && Funds >= Debt) PayDebt();
-            // En son absence, rien ne grossit.
-            if (isOnline)
+            // En son absence, rien ne grossit ; le jour où le mois se ferme ne compte pas encore.
+            if (isOnline && Clock.DayOfMonth > 0)
                 foreach (HomeBill bill in bills)
                     if (bill.state == BillState.Late) Debt += bill.GrowOlder();
             if (Clock.DayOfMonth < BillDay || !HasHome || !IssueBills(MonthIndex) || !isOnline) return;
