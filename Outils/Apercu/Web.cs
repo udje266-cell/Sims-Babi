@@ -6,6 +6,8 @@ using System.Text;
 namespace UnityEngine
 {
     public enum AudioType { MPEG }
+    public enum RuntimeInitializeLoadType { AfterSceneLoad, BeforeSceneLoad }
+    public sealed class RuntimeInitializeOnLoadMethodAttribute : Attribute { public RuntimeInitializeOnLoadMethodAttribute(RuntimeInitializeLoadType when) { } }
     public class AsyncOperation { public event Action<AsyncOperation> completed { add { } remove { } } }
     public class AssetBundle : Object
     {
