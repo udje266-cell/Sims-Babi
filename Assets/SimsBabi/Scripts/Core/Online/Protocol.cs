@@ -560,6 +560,9 @@ namespace SimsBabi.Core.Online
         DropWork, SendWork, PostWork,
         /// <summary>UriStar, en lecture seule : la une et le classement, puis la fiche d'une star (Text = qui).</summary>
         AskStars, SeeStar,
+
+        /// <summary>Paie une facture avant la fin du mois, ou en retard (Value = genre + 4 fois son mois).</summary>
+        PayBill,
     }
 
     /// <summary>Un geste du corps. Les gestes tendres demandent l'accord de l'autre ; tous les autres sont libres.</summary>
@@ -915,6 +918,8 @@ namespace SimsBabi.Core.Online
             Add((byte)data.extension);
             writer.Write(data.extensionUntil);
             Add(data.main.communeId).Add((byte)data.main.housing).Add(data.main.bill).Add((byte)data.main.parts);
+            Add((byte)data.bills.Count);
+            foreach (HomeBill bill in data.bills) Add((byte)((int)bill.kind * 4 + (int)bill.state)).Add(bill.amount).Add(bill.month).Add(bill.interest);
             Add(data.jobId).Add(data.jobLevel).Add(data.daysWorked);
             Add((byte)data.wanted).Add((byte)data.arrests).Add(data.recordUntilDay).Add(data.clues).Add(data.stolen).Add(data.complaintDay);
             writer.Write(data.jailUntil);
@@ -1302,6 +1307,17 @@ namespace SimsBabi.Core.Online
             };
         }
 
+        List<HomeBill> Bills()
+        {
+            var bills = new List<HomeBill>();
+            for (int left = Byte(); left > 0; left--)
+            {
+                int mark = Byte();
+                bills.Add(new HomeBill { kind = (BillKind)(mark / 4), state = (BillState)(mark % 4), amount = Int(), month = Int(), interest = Int() });
+            }
+            return bills;
+        }
+
         public SaveData Life()
         {
             double minutes = reader.ReadDouble();
@@ -1313,7 +1329,7 @@ namespace SimsBabi.Core.Online
                 isOwner = Byte() == 1, homePrice = Int(), homeLot = Text(), homePlot = Short(), stayUntil = reader.ReadDouble(),
                 siteCommuneId = Text(), siteHousing = Byte(), siteStage = Byte(), siteLot = Text(), worksUntil = reader.ReadDouble(),
                 extension = Byte(), extensionUntil = reader.ReadDouble(),
-                main = new SaveData.Place { communeId = Text(), housing = Byte(), bill = Int(), parts = Byte() }, jobId = Text(), jobLevel = Int(), daysWorked = Int(),
+                main = new SaveData.Place { communeId = Text(), housing = Byte(), bill = Int(), parts = Byte() }, bills = Bills(), jobId = Text(), jobLevel = Int(), daysWorked = Int(),
                 wanted = Byte(), arrests = Byte(), recordUntilDay = Int(), clues = Float(), stolen = Int(), complaintDay = Int(), jailUntil = reader.ReadDouble(),
                 tontine = new Tontine { IsActive = Byte() == 1, RoundsDone = Byte() },
                 persona = Text(), pendingEventId = Text(), blackoutDay = reader.ReadInt32(), garage = Garage()

@@ -209,7 +209,7 @@ namespace SimsBabi.Game
         /// <summary>Ce qui fait refaire la page. Une conversation ne refait que ses lignes, pour garder ce que l'on tape.</summary>
         string State => $"{Phone.Version} {client.FriendsVersion} {client.DetailsVersion} {world.Quarter.Unread} {client.CircleVersion} {world.Tontine.IsActive} {world.Tontine.RoundsDone} {world.Money} {world.DirtyMoney} {world.StayUntil} {world.Debt} {world.IsOwner} {world.Commune?.Id} "
             + $"{client.TripVersion} {client.StreetCommuneId} {client.IsDriving} {world.Garage.HasLicence} {world.Garage.HasMotor} {world.Garage.IsRented} {world.Garage.Color} {world.Garage.Car?.Id} {world.Garage.Rides} {world.Garage.Deliveries} {kitchens?.IsCompleted} "
-            + $"{world.SiteCommune?.Id} {world.SiteStage} {world.WorksUntil} {world.Extension} {world.MainParts} {world.Wave.Best} {BusinessState} {NeighbourState} {client.SalesVersion} {RealtyState} {CompanyState} {GangState} {FestivalState} {StoreState} {client.TownHallVersion}";
+            + $"{world.SiteCommune?.Id} {world.SiteStage} {world.WorksUntil} {world.Extension} {world.MainParts} {world.Wave.Best} {BusinessState} {NeighbourState} {client.SalesVersion} {RealtyState} {CompanyState} {GangState} {FestivalState} {StoreState} {client.TownHallVersion} {BillsState}";
 
         public void Tick(GameClock now)
         {
@@ -345,7 +345,7 @@ namespace SimsBabi.Game
             float top = hasSim || hasFourRows ? 208f : 236f, step = hasFourRows ? 146f : 164f;
             // Au-delà de douze applications, l'accueil défile : une rangée dépasse, pour qu'on le voie.
             bool hasGangs = hasSim && GangWords.IsOpen(client);
-            int all = 14 + (hasGangs ? 1 : 0) + (world.Garage.HasMotor ? 1 : 0), count = 0;
+            int all = 15 + (hasGangs ? 1 : 0) + (world.Garage.HasMotor ? 1 : 0), count = 0;
             RectTransform grid = page;
             if (hasSim && all > 12)
             {
@@ -378,6 +378,7 @@ namespace SimsBabi.Game
             App("UriGo", "voiture", new Color(0.06f, 0.463f, 0.43f), ShowRides, true, client.Trip != null && client.Trip.Service == Service.UriGo ? 1 : 0);
             App("UriDeliver", "colis", new Color(0.851f, 0.467f, 0.024f), ShowMeals, true, client.Trip != null && client.Trip.IsDelivery ? 1 : 0);
             App("Immo", "maison", new Color(0.486f, 0.227f, 0.929f), ShowEstate, true);
+            App("Factures", "papier", BillsColor, ShowBills, true, BillsToPay);
             App("Réseau", "reseau", ColorOf(Phone.Sim?.operatorId), ShowNetwork);
             App("Quartier", "social", new Color(0.859f, 0.153f, 0.467f), ShowQuarter, false, world.Quarter.Unread);
             if (!hasSim) return;

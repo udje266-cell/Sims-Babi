@@ -54,7 +54,11 @@ namespace SimsBabi.Core.Online
     /// </summary>
     public sealed partial class Premises
     {
-        public static readonly string[] Styles = { "Moderne", "Colonial", "Sahel", "Verre", "Cubes", "Jardin", "Brique", "Art déco" };
+        public static readonly string[] Styles = { "Moderne", "Colonial", "Sahel", "Verre", "Cubes", "Jardin", "Brique", "Art déco", "Techno" };
+
+        /// <summary>L'architecture des business d'informatique, ouverte à tous. Les huit premières seules se tirent au sort : une entreprise d'avant garde la sienne.</summary>
+        public const int Techno = 8;
+        const int Drawn = 8;
         public static readonly string[] WallNames = { "Blanc", "Crème", "Sable", "Ocre", "Terre cuite", "Rose", "Vert d'eau", "Bleu ciel", "Gris", "Anthracite" };
         public static readonly int[] Walls = { 0xF0EEE8, 0xEBDFC2, 0xD9C29A, 0xD39A57, 0xB9603D, 0xE3A99D, 0xA9CDB9, 0xA9C6DC, 0xA9ABAE, 0x4C5158 };
 
@@ -71,7 +75,7 @@ namespace SimsBabi.Core.Online
         public static byte PaintOf(string companyId)
         {
             uint seed = SeedOf(companyId);
-            return Encode((int)(seed % (uint)Styles.Length), (int)(seed / 31 % (uint)Walls.Length));
+            return Encode((int)(seed % (uint)Drawn), (int)(seed / 31 % (uint)Walls.Length));
         }
 
         const int White = 0xF3F1EC, Lit = 0xF6DE9A, Slab = 0xB4B1AA, Dark = 0x33373D, Wood = 0x7A4B28, LightWood = 0xB98A55, Gold = 0xD9B45A, Brick = 0xA24E33;
@@ -79,6 +83,7 @@ namespace SimsBabi.Core.Online
         readonly List<Piece> pieces = new List<Piece>();
         readonly int wall, accent, style, level, trim;
         readonly string kind;
+        readonly bool isTech;
         readonly CompanyStage stage;
         uint dice;
 
@@ -105,6 +110,7 @@ namespace SimsBabi.Core.Online
             Logo = logo;
             Tint = 0xFFFFFF;
             this.kind = kind.Id;
+            isTech = kind.IsTech;
             this.level = Math.Max(1, Math.Min(level, kind.Stages.Length));
             stage = kind.At(this.level);
             style = StyleOf(paint);
@@ -157,7 +163,7 @@ namespace SimsBabi.Core.Online
         /// <summary>Une pièce modelée dans Blender. Ses mesures de référence sont dans Sizes.</summary>
         void Part(string name, float x, float y, float z, int color, float sx = 1f, float sy = 1f, float sz = 1f, int yaw = 0, bool isLit = false)
         {
-            P3 size = Sizes[name.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7')];
+            P3 size = Sizes[name.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8')];
             bool isSideways = Math.Abs(yaw) == 90;
             pieces.Add(Piece.Model(name, color, new P3(x, y, z), new P3(sx, sy, sz), new P3(isSideways ? size.Z * sz : size.X * sx, size.Y * sy, isSideways ? size.X * sx : size.Z * sz), yaw, isLit));
         }
@@ -173,7 +179,10 @@ namespace SimsBabi.Core.Online
             ["climatiseurs"] = new P3(2.3f, 1f, 0.8f), ["antennes"] = new P3(1.2f, 2.4f, 0.9f), ["piscine"] = new P3(6f, 1.1f, 3.8f), ["cheminee"] = new P3(1f, 2f, 0.6f),
             ["plante"] = new P3(1f, 2.1f, 1f), ["table"] = new P3(1.8f, 0.9f, 0.8f), ["parasol"] = new P3(1.9f, 2.4f, 1.9f), ["fourneau"] = new P3(0.9f, 1f, 0.9f), ["cornet"] = new P3(0.9f, 2.1f, 0.9f), ["barbier"] = new P3(0.4f, 1.6f, 0.4f),
             ["pains"] = new P3(0.9f, 1.1f, 0.5f), ["portant"] = new P3(1.3f, 1.45f, 0.6f), ["cageots"] = new P3(1.75f, 1f, 0.5f), ["velo"] = new P3(1.75f, 1f, 0.5f), ["chariot"] = new P3(1.1f, 1.7f, 0.6f), ["drapeau"] = new P3(0.4f, 4.4f, 0.3f),
-            ["totem"] = new P3(2.3f, 2.7f, 0.4f), ["bordure"] = new P3(0.95f, 0.8f, 0.4f), ["etal"] = new P3(4.4f, 3.5f, 3.6f)
+            ["totem"] = new P3(2.3f, 2.7f, 0.4f), ["bordure"] = new P3(0.95f, 0.8f, 0.4f), ["etal"] = new P3(4.4f, 3.5f, 3.6f),
+            // Le matériel d'informatique (kit_numerique.py).
+            ["poste"] = new P3(1.9f, 1.25f, 1.2f), ["totem_ecran"] = new P3(0.9f, 2.2f, 0.46f), ["etabli"] = new P3(1.6f, 1.5f, 0.75f), ["presentoir"] = new P3(1.65f, 1.45f, 0.8f), ["balise"] = new P3(1.6f, 1.75f, 0.6f),
+            ["arcade"] = new P3(0.8f, 1.85f, 0.8f), ["baie"] = new P3(1.45f, 2.2f, 0.75f), ["groupe"] = new P3(2.3f, 1.6f, 1f), ["parabole"] = new P3(2f, 2.5f, 1.9f), ["pylone"] = new P3(1.1f, 5.2f, 1.1f), ["froid"] = new P3(3.4f, 1.45f, 1.5f)
         };
 
         /// <summary>Une travée de façade, un étage et un rez-de-chaussée de référence, puis l'épaisseur d'un mur.</summary>

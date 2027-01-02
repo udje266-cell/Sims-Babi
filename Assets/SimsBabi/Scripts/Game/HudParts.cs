@@ -109,7 +109,8 @@ namespace SimsBabi.Game
         readonly Image sky;
 
         /// <param name="onClick">Ouvre le budget ; null dans la rue.</param>
-        public Purse(Transform parent, Action onClick = null)
+        /// <param name="openBills">Ouvre les factures, d'un appui sur la pastille rouge.</param>
+        public Purse(Transform parent, Action onClick = null, Action openBills = null)
         {
             RectTransform cash = Ui.Capsule(parent, new Vector2(0f, 1f), new Vector2(Ui.Margin + (onClick != null ? SettingsButton.Space : 0f), -16f), new Vector2(Width, Height), "Argent");
             if (onClick != null) SettingsButton.Add(parent, Height);
@@ -121,6 +122,7 @@ namespace SimsBabi.Game
             RectTransform due = Ui.Anchored(parent, new Vector2(0f, 1f), new Vector2(Ui.Margin, -90f), new Vector2(360f, 54f), Ui.Red, "À payer");
             billPanel = due.gameObject;
             bill = Ui.Label(due, new Rect(24f, 0f, 326f, 54f), "", Ui.Small);
+            if (openBills != null) Ui.MakeClickable(Ui.Box(due, new Rect(0f, -10f, 360f, 74f), Color.clear), openBills);
 
             RectTransform clock = Ui.Capsule(parent, Vector2.one, new Vector2(-Ui.Margin, -16f), new Vector2(ClockWidth, Height), "Heure");
             clock.gameObject.AddComponent<UnderPhone>();
@@ -140,10 +142,10 @@ namespace SimsBabi.Game
             if (world == null) return;
             money.text = Ui.Money(world.Money);
             money.fontSize = world.Money >= 10000000 ? Ui.Small : Ui.Body + 2;
-            // La somme à payer ne se montre que quand elle presse : les trois dernières heures du mois, ou en retard.
-            bool isLate = world.Debt > 0, isTomorrow = world.HasHome && world.MonthlyCharges > 0 && now.DaysToMonthEnd <= 3;
-            if (billPanel.activeSelf != (isLate || isTomorrow)) billPanel.SetActive(isLate || isTomorrow);
-            bill.text = $"{(isLate ? "En retard" : "Bientôt")} : {Ui.Money(isLate ? world.Debt : world.MonthlyCharges)}";
+            // Les factures arrivées, ou en retard ; sinon, ce qui se paie dans les trois dernières heures du mois.
+            bool isLate = world.Debt > 0, isHere = world.OpenBills > 0, isTomorrow = world.HasHome && world.MonthlyCharges > 0 && now.DaysToMonthEnd <= 3;
+            if (billPanel.activeSelf != (isLate || isHere || isTomorrow)) billPanel.SetActive(isLate || isHere || isTomorrow);
+            bill.text = isLate ? $"En retard : {Ui.Money(world.Debt)}" : isHere ? $"Factures : {Ui.Money(world.OpenBills)}" : $"Bientôt : {Ui.Money(world.MonthlyCharges)}";
         }
     }
 }

@@ -29,6 +29,15 @@ static class Ecrans
             CompanyKind kind = CompanyKind.All[style % 9];
             foreach (int level in new[] { 1, 3, 5 }) Photos.Add($"{kind.Id}|{level}|{paint}|{logo}|e{style * 11 + level}|");
         }
+        // L'informatique : chaque genre du premier au dernier niveau, en Techno, puis dans une autre architecture.
+        int tech = 0;
+        foreach (CompanyKind one in CompanyKind.All)
+            if (one.IsTech)
+            {
+                for (int level = 1; level <= 5; level++) Photos.Add($"{one.Id}|{level}|{Premises.Encode(Premises.Techno, (tech * 3 + 8) % Premises.Walls.Length)}|{tech * 3 % Company.LogoColors}|t{tech * 5 + level}|");
+                Photos.Add($"{one.Id}|4|{Premises.Encode(tech, tech)}|{tech}|u{tech}|");
+                tech++;
+            }
         // Le même choix chez quatre patrons : les détails changent quand même.
         for (int i = 0; i < 4; i++) Photos.Add($"hotel|4|{Premises.Encode(0, 1)}|0|patron{i}|");
         // Le même hôtel, de l'auberge à la tour palace.
@@ -431,6 +440,15 @@ static class Ecrans
             Shot("biz_02_accueil");
             Tap("Créer mon business");
             Shot("biz_03_genres");
+            // L'informatique est plus bas : on fait défiler.
+            var list = (RectTransform)typeof(PhoneScreen).GetField("sheet", Any).GetValue(phone);
+            list.anchoredPosition += new Vector2(0f, 1310f);
+            Shot("biz_03b_informatique");
+            Tap("Jeux vidéo");
+            Shot("biz_03c_jeux");
+            Tap("Choisir ce business");
+            Shot("biz_03d_batiment");
+            Open("ShowKinds");
             Tap("Hôtel");
             Shot("biz_04_hotel");
             Tap("Choisir ce business");
@@ -528,6 +546,46 @@ static class Ecrans
             Call(phone, "Go", Delegate.CreateDelegate(typeof(Action), phone, typeof(PhoneScreen).GetMethod("ShowTownNotes", Any)));
             Shot("mairie_8_brique_sms");
         });
+        // ---------------------------------------------------------------- Factures
+
+        Try("bills", () =>
+        {
+            phone.Close();
+            world.Phone.BuyHandset(Handset.Find("occasion"));
+            SaveData rented = world.Save();
+            int month = (world.Clock.Day - 1) / GameClock.DaysPerMonth;
+            (int rent, int debt) = (rented.rent, rented.debt);
+            rented.rent = 45000;
+            void Write(int when, BillState state) => rented.bills.AddRange(new[] { (BillKind.Power, 24000), (BillKind.Water, 5000), (BillKind.Rent, 45000) }.Select(one => new HomeBill { kind = one.Item1, amount = one.Item2, month = when, state = state }));
+            rented.bills = new List<HomeBill>();
+            Write(month - 1, BillState.Paid);
+            Write(month, BillState.Open);
+            rented.bills[4].state = BillState.Paid;
+            world.ShowLife(rented);
+            Call(phone, "Open", (Action)Delegate.CreateDelegate(typeof(Action), phone, typeof(PhoneScreen).GetMethod("ShowHome", Any)));
+            Shot("bills_0_telephone");
+            Call(phone, "Go", (Action)Delegate.CreateDelegate(typeof(Action), phone, typeof(PhoneScreen).GetMethod("ShowBills", Any)));
+            Shot("bills_1_arrivees");
+            rented.bills = new List<HomeBill>();
+            Write(month - 2, BillState.Paid);
+            Write(month - 1, BillState.Late);
+            rented.bills[5].state = BillState.Paid;
+            rented.bills[3].interest = 960;
+            rented.bills[4].interest = 200;
+            rented.debt = 30160;
+            world.ShowLife(rented);
+            Call(phone, "Draw");
+            Shot("bills_2_retard");
+            rented.bills = new List<HomeBill>();
+            rented.debt = 0;
+            world.ShowLife(rented);
+            Call(phone, "Draw");
+            Shot("bills_3_prevues");
+            (rented.rent, rented.debt) = (rent, debt);
+            world.ShowLife(rented);
+            phone.Close();
+        });
+
         // ---------------------------------------------------------------- Écrivain, peintre et UriStar
 
         Try("art", () =>

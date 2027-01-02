@@ -92,6 +92,9 @@ namespace SimsBabi.Game
 
         public GameObject Root { get; }
 
+        /// <summary>Ouvre l'appli Factures, d'un appui sur la pastille rouge.</summary>
+        public Action OnBills;
+
         /// <param name="face">Photo du visage, pour le portrait.</param>
         /// <param name="onPhone">Sort ou range le téléphone.</param>
         /// <param name="onReaction">Montre la réaction d'un voisin.</param>
@@ -113,7 +116,7 @@ namespace SimsBabi.Game
             }, ShowCharacter, Stop);
             // Au-dessus de l'occupation, de la vessie et de l'émotion ; la première sortie de la liste est un garba.
             hunger = new HungerPill(live, Vector2.zero, new Vector2(Ui.Margin, life.FreeRow), sheet.ShowActivities);
-            purse = new Purse(live, sheet.ShowBudget);
+            purse = new Purse(live, sheet.ShowBudget, () => OnBills?.Invoke());
             stars = new WantedStars(live, new Vector2(0.5f, 1f), new Vector2(0f, -16f));
             wishes = new WishList(live, world, id => client.Do(ActionKind.DropWish, id), ShowDream);
 

@@ -334,6 +334,9 @@ namespace SimsBabi.Core
         /// <summary>Ses œuvres et sa notoriété (voir Arts).</summary>
         public ArtsState arts = new ArtsState();
 
+        /// <summary>Loyer, électricité et eau des derniers mois.</summary>
+        public List<HomeBill> bills = new List<HomeBill>();
+
         /// <summary>Bac potager (voir Garden).</summary>
         public string cropId = "";
         public int cropDays, cropCare, wateredDay = -1;

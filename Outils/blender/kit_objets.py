@@ -312,7 +312,7 @@ def shelf(m, z=1.28, w=3.2):
                     m.block(GOODS[(i + j) % 7], x, y + .05 + j * .13, z, .22, .12, .2, .01)
 
 
-def counter(m, paint='Accent', top='LightWood', z=-.85, w=3.3):
+def counter(m, paint='Accent', top='LightWood', z=-.85, w=3.3, fruits=True):
     m.block(paint, 0, .1, z, w, .84, .5, .015)
     for i in range(6):
         m.block('Trim', -w / 2 + w * (i + .5) / 6, .2, z - .25, w / 6 - .1, .62, .025, .01)
@@ -322,7 +322,7 @@ def counter(m, paint='Accent', top='LightWood', z=-.85, w=3.3):
     m.box('Steel', (.95, 1.24, z + .12), (.3, .16, .03), turn=(0, -20, 0))
     m.lathe('Guard', (-1.1, 1.01, z), [(.1, 0), (.11, .05), (.11, .22), (.07, .26)], 10)
     m.lathe('Red', (-1.1, 1.27, z), [(.08, 0), (.08, .04)], 10)
-    for i in range(5):
+    for i in range(5 if fruits else 0):
         m.bush(-.55 + i * .2, 1.08, z - .05, .085, GOODS[i % 3], 1, 1.)
 
 

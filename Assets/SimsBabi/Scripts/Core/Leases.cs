@@ -107,7 +107,7 @@ namespace SimsBabi.Core
             int clean = Math.Min(due, rent);
             if (due > Funds || clean > CleanFunds) return false;
             PayClean(clean, "Loyer");
-            return TryPay(due - clean, "Factures");
+            return TryPay(due - clean, "Électricité et eau");
         }
 
         // ---------------------------------------------------------------- Hôtel

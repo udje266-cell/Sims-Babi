@@ -19,7 +19,8 @@ namespace SimsBabi.Game
         readonly GameObject billPanel;
         string shown = "";
 
-        public StreetBar(Transform parent)
+        /// <param name="openBills">Ouvre les factures, d'un appui sur la pastille rouge.</param>
+        public StreetBar(Transform parent, Action openBills)
         {
             cash = Ui.Capsule(parent, new Vector2(0f, 1f), new Vector2(Ui.Margin + SettingsButton.Space, -16f), new Vector2(300f, Height), "Argent");
             SettingsButton.Add(parent, Height);
@@ -42,6 +43,7 @@ namespace SimsBabi.Game
             RectTransform due = Ui.Anchored(parent, new Vector2(0f, 1f), new Vector2(Ui.Margin, -98f), new Vector2(360f, 54f), Ui.Red, "À payer");
             billPanel = due.gameObject;
             bill = Ui.Label(due, new Rect(24f, 0f, 326f, 54f), "", Ui.Small);
+            Ui.MakeClickable(Ui.Box(due, new Rect(0f, -10f, 360f, 74f), Color.clear), openBills);
         }
 
         static RectTransform Line(Transform parent) => Ui.Box(parent, new Rect(0f, 20f, 2f, Height - 40f), Daylight.Track, "_rond").rectTransform;
@@ -73,10 +75,10 @@ namespace SimsBabi.Game
             money.text = Ui.Money(world.Money);
             bool isOpen = isFull && world.Wave.IsOpen;
             if (isOpen) saved.text = Ui.Money(world.Wave.Total);
-            // La somme à payer ne se montre que quand elle presse : les trois dernières heures du mois, ou en retard.
-            bool isLate = world.Debt > 0, isTomorrow = world.HasHome && world.MonthlyCharges > 0 && now.DaysToMonthEnd <= 3;
-            if (billPanel.activeSelf != (isLate || isTomorrow)) billPanel.SetActive(isLate || isTomorrow);
-            bill.text = $"{(isLate ? "En retard" : "Bientôt")} : {Ui.Money(isLate ? world.Debt : world.MonthlyCharges)}";
+            // Les factures arrivées, ou en retard ; sinon, ce qui se paie dans les trois dernières heures du mois.
+            bool isLate = world.Debt > 0, isHere = world.OpenBills > 0, isTomorrow = world.HasHome && world.MonthlyCharges > 0 && now.DaysToMonthEnd <= 3;
+            if (billPanel.activeSelf != (isLate || isHere || isTomorrow)) billPanel.SetActive(isLate || isHere || isTomorrow);
+            bill.text = isLate ? $"En retard : {Ui.Money(world.Debt)}" : isHere ? $"Factures : {Ui.Money(world.OpenBills)}" : $"Bientôt : {Ui.Money(world.MonthlyCharges)}";
 
             // Les pastilles épousent leur texte ; on ne les remesure que quand il change.
             string state = money.text + saved.text + isOpen + withPlace + place.text;
