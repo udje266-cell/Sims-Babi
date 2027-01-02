@@ -236,13 +236,13 @@ namespace SimsBabi.Server.Tests
                     {
                         string[] role = WorkPeople.RoleOf(plan, prop);
                         Assert.That(role, Is.Not.Null, $"{plan} {prop.Model} {prop.X} {prop.Y}");
-                        Neighbour person = Citizens.Of(plan, prop);
+                        Neighbour person = SimsBabi.Core.Online.Citizens.Of(plan, prop);
                         Assert.That((person.Trade, person.News[0]), Is.EqualTo((person.IsWoman ? role[1] : role[0], role[2])), plan);
-                        Assert.That(Citizens.Find(plan, person.Id).Person, Is.SameAs(Citizens.Person(person.Id)), "le même partout");
+                        Assert.That(SimsBabi.Core.Online.Citizens.Find(plan, person.Id).Person, Is.SameAs(SimsBabi.Core.Online.Citizens.Person(person.Id)), "le même partout");
                     }
                 }
             StreetProp boss = StreetMap.Of("bureaux-plateau").Props.Single(prop => StreetModels.IsPerson(prop.Model) && prop.X > 25f);
-            Assert.That(Citizens.Of("bureaux-plateau", boss).Trade, Is.EqualTo("directrice"));
+            Assert.That(SimsBabi.Core.Online.Citizens.Of("bureaux-plateau", boss).Trade, Is.EqualTo("directrice"));
         }
 
         [Test]
