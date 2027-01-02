@@ -198,6 +198,7 @@ namespace SimsBabi.Core
                 return false;
             }
             Debt = UnpaidMonths = 0;
+            SettleLate();
             if (owed > 0)
             {
                 OnRentPaid?.Invoke(HomeProperty, owed);

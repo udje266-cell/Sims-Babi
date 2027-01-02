@@ -12,12 +12,12 @@ namespace SimsBabi.Core.Online
         int LastDetailed => stage.Floors > 5 ? 3 : 4;
 
         /// <summary>La couleur des murs, selon l'architecture : la brique garde sa teinte, le verre est sombre.</summary>
-        int Shell => style == 6 ? Mix(Brick, wall, 0.35f) : style == 3 ? Mix(Dark, wall, 0.45f) : style == 5 ? Mix(LightWood, wall, 0.25f) : wall;
+        int Shell => style == 6 ? Mix(Brick, wall, 0.35f) : style == 3 ? Mix(Dark, wall, 0.45f) : style == 5 ? Mix(LightWood, wall, 0.25f) : style == Techno ? Mix(wall, 0x2B3442, 0.3f) : wall;
 
         // ---------------------------------------------------------------- Le premier niveau : un étal à soi
 
         /// <summary>Où l'enseigne s'accroche, par architecture : hauteur et avancée.</summary>
-        static readonly (float Bottom, float Z)[] StallSigns = { (2.62f, -1.84f), (2.62f, -1.95f), (2.62f, -2.02f), (2.62f, -1.95f), (2.78f, -2.1f), (2.62f, -2.12f), (2.62f, -1.95f), (2.62f, -1.95f) };
+        static readonly (float Bottom, float Z)[] StallSigns = { (2.62f, -1.84f), (2.62f, -1.95f), (2.62f, -2.02f), (2.62f, -1.95f), (2.78f, -2.1f), (2.62f, -2.12f), (2.62f, -1.95f), (2.62f, -1.95f), (2.62f, -1.95f) };
 
         void Stall()
         {
@@ -28,7 +28,7 @@ namespace SimsBabi.Core.Online
             int side = door == 0 ? (plants % 2 == 0 ? 1 : -1) : -door;
             Shrub(-side * (w / 2f - 0.1f), 0.1f, front + 0.05f, 0.62f);
             // Ce que chacun pose sur son toit ou devant son comptoir.
-            if (style == 0 || style == 3 || style == 4 || style == 7)
+            if (style == 0 || style == 3 || style == 4 || style >= 7)
                 switch (roof)
                 {
                     case 0: Part("solaire", 0.8f, 2.66f, 0.5f, White); break;
@@ -119,7 +119,7 @@ namespace SimsBabi.Core.Online
             int floors = stage.Floors;
             Block(style == 5 ? LightWood : Slab, 0f, 0f, 0f, stage.Width, 0.1f, d);
             float at = Entrance(w, body, middle, ground, PaintAt(0), door);
-            string cover = "store_" + (style == 5 ? "chaume" : style == 1 && awning == 3 || style == 2 && awning == 1 ? "tuile" : awning == 1 || style == 3 ? "plat" : awning == 2 ? "capote" : "raye");
+            string cover = "store_" + (style == 5 ? "chaume" : style == 1 && awning == 3 || style == 2 && awning == 1 ? "tuile" : awning == 1 || style == 3 || style == Techno ? "plat" : awning == 2 ? "capote" : "raye");
             int spans = BaysOf(w);
             for (int i = 0; i < spans; i++) Part(cover, -w / 2f + w / spans * (i + 0.5f), 2.98f, front - 0.02f, wall, w / spans / Bay, 1f, style == 1 ? 1.1f : 0.95f);
             Block(accent, 0f, 2.98f, front - 0.04f, w, ground - 2.98f + 0.16f, 0.1f);
@@ -133,6 +133,7 @@ namespace SimsBabi.Core.Online
             float y = ground;
             for (int floor = 1; floor < floors; floor++, y += storey) Floor(w, body, middle, style == 4 ? (Roll(3) - 1) * 0.3f : 0f, y, floor, PaintAt(floor));
             Cover(w, body, middle, y, floors < 4);
+            if (isTech) TechRoof(w, body, middle, y);
             Props(w, front);
         }
 
@@ -183,7 +184,36 @@ namespace SimsBabi.Core.Online
                     Edge(w, body, middle, y);
                     break;
             }
-            RoofTop(0f, y + 0.12f, middle, w, body);
+            if (!isTech) RoofTop(0f, y + 0.12f, middle, w, body);
+        }
+
+        /// <summary>Le toit d'un business d'informatique : ses antennes, sa parabole, et de quoi refroidir les machines. Sur un toit en pente, le pylône passe derrière.</summary>
+        void TechRoof(float w, float body, float middle, float y)
+        {
+            bool isFlat = style != 1 && style != 5 && !(style == 6 && roof < 2), isCentre = kind == "donnees";
+            float side = plants % 2 == 0 ? 1f : -1f, top = y + 0.12f;
+            if (!isFlat)
+            {
+                if (level > 2) Part("pylone", side * (w / 2f - 0.7f), 0.1f, middle + body / 2f - 0.1f, White, 0.8f, (y + 3.2f) / 5.2f, 0.8f);
+                return;
+            }
+            if (style == 6)
+            {
+                Part("parabole", -side * w * 0.05f, top, middle - body * 0.1f, White, 0.7f, 0.7f, 0.7f);
+                return;
+            }
+            float fit = Math.Min(1f, w / 9f);
+            if (isCentre)
+            {
+                int rows = level > 3 ? 2 : 1;
+                for (int i = 0; i < rows; i++) Part("froid", -side * w * 0.16f, top, middle + (i - (rows - 1) / 2f) * 1.9f, White, fit, fit, fit);
+                Part(level > 2 ? "pylone" : "parabole", side * (w / 2f - 1.1f), top, middle + body * 0.1f, White, level > 2 ? 0.9f : 0.8f, level > 2 ? 0.5f + 0.12f * level : 0.8f, level > 2 ? 0.9f : 0.8f);
+                return;
+            }
+            Part("parabole", side * w * 0.24f, top, middle + body * 0.05f, White, 0.55f + 0.1f * level, 0.55f + 0.1f * level, 0.55f + 0.1f * level);
+            if (roof % 2 == 0) Part("climatiseurs", -side * w * 0.18f, top, middle + body * 0.15f, White);
+            else Part("solaire", -side * w * 0.2f, top, middle - body * 0.05f, White);
+            if (level > 3) Part("pylone", -side * (w / 2f - 0.8f), top, middle + body * 0.25f, White, 0.8f, 0.7f, 0.8f);
         }
 
         /// <summary>Ce que l'on voit sur un toit plat : réservoir, panneaux solaires, pergola, jardin ou parasols.</summary>
@@ -297,6 +327,12 @@ namespace SimsBabi.Core.Online
         {
             int side = door == 0 ? (plants % 2 == 0 ? 1 : -1) : -door;
             float x = side * (w / 2f - 0.8f), z = front - 0.78f;
+            // Un business d'informatique pose son matériel d'un côté, et de l'autre sa borne lumineuse dès qu'il a des murs.
+            void Tech(string name, float size)
+            {
+                Part(name, x - side * 0.1f, 0.1f, z, White, size, size, size);
+                if (level > 1 && !(kind == "donnees" && level > 3)) Part("totem_ecran", -side * (w / 2f - 0.5f), 0.1f, z - 0.05f, White, 0.85f, 0.9f, 0.85f);
+            }
             switch (kind)
             {
                 case "garba":
@@ -314,6 +350,18 @@ namespace SimsBabi.Core.Online
                 case "boutique": Part("portant", x, 0.1f, z, White); break;
                 case "superette": Part("cageots", x - side * 0.15f, 0.1f, z, White); break;
                 case "sport": Part("velo", x - side * 0.15f, 0.1f, z, White); break;
+                case "cyber": Tech("poste", 0.9f); break;
+                case "depannage": Tech("etabli", 0.95f); break;
+                case "informatique": Tech("presentoir", 0.95f); break;
+                case "web": Tech("balise", 0.85f); break;
+                case "jeux":
+                    Tech("arcade", 0.95f);
+                    if (level > 2) Part("arcade", x - side * 1f, 0.1f, z, White, 0.95f, 0.95f, 0.95f);
+                    break;
+                case "donnees":
+                    Tech("baie", 0.85f);
+                    if (level > 3) Part("groupe", -x + side * 0.7f, 0.1f, z, White, 0.75f, 0.75f, 0.75f);
+                    break;
             }
         }
 

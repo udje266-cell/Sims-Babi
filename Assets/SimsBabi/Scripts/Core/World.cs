@@ -74,6 +74,9 @@ namespace SimsBabi.Core
 
         /// <summary>Ce qu'il a commandé sur UriEx.</summary>
         public OnlineOrders Orders { get; }
+
+        /// <summary>Ses livres, ses toiles et sa notoriété.</summary>
+        public Arts Arts { get; }
         public int GasPercent => (int)Math.Ceiling(gas * 100f);
 
         /// <summary>Le plus haut diplôme, toutes filières confondues.</summary>
@@ -192,7 +195,7 @@ namespace SimsBabi.Core
         public bool IsBlackout => HasHome && PowerGrid.IsCut(Commune, Clock.TotalMinutes);
 
         /// <summary>On n'expulse pas un propriétaire : on lui coupe le courant jusqu'au paiement.</summary>
-        public bool IsPowerCutForDebt => IsOwner && !IsStaying && UnpaidMonths >= MaxUnpaidMonths;
+        public bool IsPowerCutForDebt => !IsStaying && (IsOwner && UnpaidMonths >= MaxUnpaidMonths || LateMonths(BillKind.Power) >= MaxUnpaidMonths);
         public IReadOnlyList<Furniture> Furniture => furniture;
         public IReadOnlyList<SimAgent> Sims => sims;
 
@@ -223,6 +226,7 @@ namespace SimsBabi.Core
             Wave = new Wave(this);
             Bag = new Bag(this);
             Orders = new OnlineOrders(this);
+            Arts = new Arts(this);
             Money = start.Money;
             for (int i = 0; i < levels.Length; i++) levels[i] = start.Education;
             Grid = new HouseGrid(HomeTemplate.LotWidth, HomeTemplate.LotHeight);
@@ -277,6 +281,7 @@ namespace SimsBabi.Core
                 }
                 Hospital.Tick(step, isOnline);
                 Orders.Tick();
+                Arts.Tick();
             }
         }
 
@@ -302,10 +307,12 @@ namespace SimsBabi.Core
                 Household.NewDay(isOnline);
                 Love.NewDay(isOnline);
                 Family.NewDay(isOnline);
+                Arts.NewDay();
                 if (Garden.Crop != null && !Owns(Garden.FurnitureId)) Garden.Clear();
                 // Le salaire d'abord : il aide à payer le loyer du même jour.
                 if (Clock.IsPayday) ReceiveSalary();
                 if (Clock.DayOfMonth == 0) CloseMonth();
+                UpdateBills();
                 if (UnpaidMonths > 0) Inspire("factures");
             }
             if (isOnline) Quarter.TellAbsence();
@@ -547,6 +554,7 @@ namespace SimsBabi.Core
             }
             Earn(Math.Max(0, Deposit - Debt) + HomeResale);
             Debt = Deposit = UnpaidMonths = Rent = HomePrice = 0;
+            ForgetBills();
             IsOwner = false;
             ForgetExtension();
             HomeLot = null;
@@ -660,7 +668,7 @@ namespace SimsBabi.Core
         // ---------------------------------------------------------------- Fin de mois
 
         /// <summary>Total estimé des charges de fin de mois, hors dettes.</summary>
-        public int MonthlyCharges => Rent + UtilityBill - Household.Contribution + Family.DueNow + Garage.LoanPayment + Hospital.Instalment + (Tontine.IsActive ? Tontine.Contribution : 0);
+        public int MonthlyCharges => Rent + UtilityBill - PaidEarly - Household.Contribution + Family.DueNow + Garage.LoanPayment + Hospital.Instalment + (Tontine.IsActive ? Tontine.Contribution : 0);
 
         /// <summary>Salaire d'un mois plein ; 0 sans travail déclaré.</summary>
         public int Salary => Job == null || Job.IsIllegal ? 0 : PayFor(Job, JobLevel);
@@ -692,39 +700,17 @@ namespace SimsBabi.Core
 
         void CloseMonth()
         {
-            int due = Rent + UtilityBill + Debt;
-            // En l'absence du joueur, la dette s'arrête à la limite : l'expulsion attend son retour.
-            if (!isOnline && UnpaidMonths >= MaxUnpaidMonths) due = Debt;
-            else due -= Household.Collect(isOnline);
-            // Ce que reçoit le joueur qui loue ce logement, retards compris.
-            int owed = IsTenant ? OwedRent + Rent : 0;
-            if (owed > 0 ? TryPayLease(due, owed) : TryPay(due, "Loyer et factures"))
-            {
-                if (owed > 0) OnRentPaid?.Invoke(HomeProperty, owed);
-                if (Rent > 0)
-                {
-                    MonthsPaid++;
-                    Report(Wish.Deeds.RentPaid);
-                }
-                Debt = UnpaidMonths = 0;
-                if (due > 0) Notify($"Loyer et factures payés : {due} F");
-            }
-            else
-            {
-                // La caution paie d'abord : le mois qu'elle couvre n'est pas un impayé pour le propriétaire.
-                // Un loyer entier ou rien : le propriétaire ne doit jamais toucher deux fois le même bout de loyer.
-                int covered = Math.Min(due, IsTenant ? Rent : 0);
-                if (covered > Deposit) covered = 0;
-                // Les colocataires ont payé le reste : le propriétaire reçoit tout.
-                int received = covered == due ? owed : covered;
-                Deposit -= covered;
-                Debt = due - covered;
-                if (covered > 0) OnRentPaid?.Invoke(HomeProperty, received);
-                if (Debt == 0) UnpaidMonths = 0;
-                else if (covered == 0 || received < Rent) UnpaidMonths = Math.Min(UnpaidMonths + 1, MaxUnpaidMonths);
-                Notify(covered > 0 ? $"Loyer impayé : {Francs.Of(covered)} pris sur ta caution. Il t'en reste {Francs.Of(Deposit)}." : owed > 0 && due <= Funds ? "Ton propriétaire refuse l'argent sans origine connue : loyer impayé." : !IsOwner ? $"Impayé : {due} F. Le propriétaire s'impatiente."
-                    : IsPowerCutForDebt ? $"Impayé : {due} F. Le courant est coupé jusqu'au paiement." : $"Impayé : {due} F. Le mois prochain, le courant sera coupé.");
-            }
+            int month = MonthIndex - 1;
+            IssueBills(month);
+            // En l'absence du joueur, la dette s'arrête à la limite : la suite attend son retour.
+            if (!isOnline && UnpaidMonths >= MaxUnpaidMonths) bills.RemoveAll(bill => bill.state == BillState.Open);
+            List<HomeBill> open = bills.FindAll(bill => bill.state == BillState.Open);
+            // Un bail a pu changer de prix depuis le courrier.
+            foreach (HomeBill bill in open)
+                if (bill.kind == BillKind.Rent) bill.amount = Rent;
+            int help = open.Count > 0 ? Household.Collect(isOnline) : 0;
+            if (!IsTenant) PayMonth(open, help);
+            else CloseLease(open, Sum(BillState.Open) + Debt - help);
 
             if (IsTenant) OnLeaseChanged?.Invoke();
 
@@ -736,12 +722,43 @@ namespace SimsBabi.Core
 
             // Même en son absence : un joueur attend ce loyer. Il garde un toit.
             if (IsTenant && UnpaidMonths >= MaxUnpaidMonths) EndLease("Deux mois impayés : ton bail est fini.");
-            else if (isOnline && !IsOwner && UnpaidMonths >= MaxUnpaidMonths)
+            else if (isOnline && !IsTenant && !IsOwner && LateMonths(BillKind.Rent) >= MaxUnpaidMonths)
             {
                 LeaveHome();
                 Notify(IsStaying ? "Le propriétaire a repris ton logement. Tu gardes ta résidence jusqu'à la fin du séjour." : "Le propriétaire a repris le logement. Il faut en trouver un autre.");
                 if (!IsStaying) HomeChanged?.Invoke();
             }
+        }
+
+        /// <summary>Le mois d'un locataire chez un joueur : le propriétaire touche un loyer entier, ou rien.</summary>
+        void CloseLease(List<HomeBill> open, int due)
+        {
+            // Ce que reçoit le joueur qui loue ce logement, retards compris.
+            int owed = OwedRent + Rent;
+            due = Math.Max(0, due);
+            if (TryPayLease(due, Math.Min(owed, due)))
+            {
+                OnRentPaid?.Invoke(HomeProperty, owed);
+                if (Rent > 0) OnOwnRentPaid();
+                Debt = UnpaidMonths = 0;
+                foreach (HomeBill bill in open) bill.state = BillState.Paid;
+                SettleLate();
+                if (due > 0) Notify($"Loyer et factures payés : {Francs.Of(due)}");
+                return;
+            }
+            // La caution paie d'abord : le mois qu'elle couvre n'est pas un impayé pour le propriétaire.
+            // Un loyer entier ou rien : le propriétaire ne doit jamais toucher deux fois le même bout de loyer.
+            int covered = Math.Min(due, Rent);
+            if (covered > Deposit) covered = 0;
+            // Les colocataires ont payé le reste : le propriétaire reçoit tout.
+            int received = covered == due ? owed : covered;
+            Deposit -= covered;
+            Debt = due - covered;
+            foreach (HomeBill bill in open) bill.state = Debt == 0 || bill.kind == BillKind.Rent && covered > 0 ? BillState.Paid : BillState.Late;
+            if (covered > 0) OnRentPaid?.Invoke(HomeProperty, received);
+            if (Debt == 0) UnpaidMonths = 0;
+            else if (covered == 0 || received < Rent) UnpaidMonths = Math.Min(UnpaidMonths + 1, MaxUnpaidMonths);
+            Notify(covered > 0 ? $"Loyer impayé : {Francs.Of(covered)} pris sur ta caution. Il t'en reste {Francs.Of(Deposit)}." : due <= Funds ? "Ton propriétaire refuse l'argent sans origine connue : loyer impayé." : $"Impayé : {Francs.Of(due)}. Le propriétaire s'impatiente.");
         }
 
         /// <summary>La tontine du quartier : cinq voisins gérés par le jeu, payée avec La Vague quand le solde le permet.</summary>
@@ -1108,9 +1125,11 @@ namespace SimsBabi.Core
             if (FurnitureUse.Of(definition).Count == 0) return $"{definition.Name} : c'est pour l'ambiance.";
             bool isHousemate = visitor != null && (visitor.IsHousemate || visitor.IsChild);
             if (visitor != null && !isHousemate && definition.IsPrivate && !LendsBedAndShower && visitor.Id != Household.FlatmateId) return $"{Player.Name} n'a pas prêté son lit ni sa douche.";
+            if (IsWaterCut && definition.Need == NeedType.Hygiene) return "L'eau est coupée : paie ta facture d'eau.";
             if (definition.NeedsPower && !HasPower) return IsBlackout ? $"Délestage : le courant revient vers {new GameClock(PowerGrid.EndOfCut(Commune, Clock.TotalMinutes)).TimeLabel}." : "Pas de courant.";
             // Ceux qui habitent ici mangent ce qu'ils achètent eux-mêmes.
             if (usesProvision && visitor != null && !isHousemate && visitor.Own.Funds < IngredientPrice) return $"Il faut {Francs.Of(IngredientPrice)} pour les ingrédients.";
+            if (way != null && way.Craft.HasValue) return visitor != null && visitor.Own == null ? "Ce n'est pas son métier." : (visitor?.Own ?? this).Arts.WhyCannotPractice(way.Craft.Value);
             if (usesProvision && visitor == null && Provisions == 0) return "Plus de provisions : direction le marché.";
             if (definition.UsesGas && GasPercent < GasLowPercent) return "La bouteille de gaz est vide.";
             return null;
@@ -1730,7 +1749,7 @@ namespace SimsBabi.Core
                 cityId = City.Id, playerName = Player.Name, totalMinutes = Clock.TotalMinutes,
                 money = Money, provisions = Provisions, gas = gas, studyField = Study != null ? StudyField.Index : -1, lessonsDone = LessonsDone,
                 communeId = HasHome ? Commune.Id : "", housing = (int)Housing, homeParts = (int)Parts, rent = Rent, deposit = Deposit,
-                debt = Debt, unpaidMonths = UnpaidMonths, monthsPaid = MonthsPaid,
+                debt = Debt, unpaidMonths = UnpaidMonths, monthsPaid = MonthsPaid, bills = new List<HomeBill>(bills),
                 jobId = Job != null ? Job.Id : "", jobLevel = JobLevel, daysWorked = DaysWorked, unpaidPay = unpaidPay,
                 tontine = Tontine, persona = Persona.Id,
                 lastEventId = lastEventId ?? "", nextEventAt = nextEventAt, blackoutDay = blackoutDay,
@@ -1745,6 +1764,7 @@ namespace SimsBabi.Core
             Wave.SaveTo(data);
             Bag.SaveTo(data);
             Orders.SaveTo(data);
+            Arts.SaveTo(data);
             Closet.SaveTo(data);
             Quiz.SaveTo(data);
             Garage.SaveTo(data);
@@ -1818,6 +1838,7 @@ namespace SimsBabi.Core
             world.TasksDone = data.tasksDone;
             world.ShowBag(data);
             world.ShowOrders(data);
+            world.ShowArts(data);
             world.ShowHome(data);
             world.ForgetEdits();
             world.lastDay = world.Clock.Day;
@@ -1860,6 +1881,8 @@ namespace SimsBabi.Core
             Deposit = data.deposit;
             Debt = data.debt;
             UnpaidMonths = data.unpaidMonths;
+            bills.Clear();
+            if (data.bills != null) bills.AddRange(data.bills);
             Job = Job.Find(data.jobId);
             JobLevel = data.jobLevel;
             Tontine = data.tontine ?? new Tontine();
@@ -1909,6 +1932,9 @@ namespace SimsBabi.Core
 
         /// <summary>Reprend les commandes UriEx et les cartons.</summary>
         public void ShowOrders(SaveData data) => Orders.LoadFrom(data);
+
+        /// <summary>Reprend ses œuvres et sa notoriété envoyées par le serveur.</summary>
+        public void ShowArts(SaveData data) => Arts.LoadFrom(data);
 
         /// <summary>Reprend le sac, les reçus et la garde-robe.</summary>
         public void ShowBag(SaveData data)

@@ -597,6 +597,7 @@ namespace SimsBabi.Game
             SettingsButton.Open = () => new SettingsPanel(messages, LeaveToMenu, LinkAccount, client.IsLinked);
             homeHud = new HomeHud(screens, client, shapes, home.Build, voice, sheet, face, LinkAccount, SettingsButton.Open, phone.Toggle, home.Perform);
             phone.OnUnbox = homeHud.OpenBoxes;
+            homeHud.OnBills = streetHud.OnBills = phone.OpenBills;
             homeHud.Social.OnOpen = streetHud.Social.OnOpen = phone.Close;
             homeHud.Social.OnWrite = streetHud.Social.OnWrite = phone.Write;
             floors = new FloorPicker(screens, () =>
@@ -978,6 +979,8 @@ namespace SimsBabi.Game
             streetHud.Doors.Tick(gameCamera, labelScale);
             streetHud.Lots.Tick(gameCamera, labelScale);
             streetHud.Vacant.Tick(gameCamera, labelScale);
+            streetHud.Mailbox.Tick(gameCamera, labelScale);
+            streetHud.Fans.Tick(stage.Crowd, streetHud.IsStrolling, gameCamera, labelScale);
             streetHud.Cars.Tick(gameCamera, labelScale);
             streetHud.Trips.Tick(gameCamera, labelScale);
             streetHud.Duty.TickPin(gameCamera, labelScale);

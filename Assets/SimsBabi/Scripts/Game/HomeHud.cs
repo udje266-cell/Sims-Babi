@@ -70,6 +70,7 @@ namespace SimsBabi.Game
         public Habit CookGesture => cooking.Gesture;
         readonly RepairScreen repair;
         readonly GardenScreen garden;
+        readonly ArtScreen arts;
         readonly Text visitors;
         readonly GameObject visitorPill, heard, parcelPill;
         readonly Text parcelText;
@@ -90,6 +91,9 @@ namespace SimsBabi.Game
         public Action<Gesture> OnGesture;
 
         public GameObject Root { get; }
+
+        /// <summary>Ouvre l'appli Factures, d'un appui sur la pastille rouge.</summary>
+        public Action OnBills;
 
         /// <param name="face">Photo du visage, pour le portrait.</param>
         /// <param name="onPhone">Sort ou range le téléphone.</param>
@@ -112,7 +116,7 @@ namespace SimsBabi.Game
             }, ShowCharacter, Stop);
             // Au-dessus de l'occupation, de la vessie et de l'émotion ; la première sortie de la liste est un garba.
             hunger = new HungerPill(live, Vector2.zero, new Vector2(Ui.Margin, life.FreeRow), sheet.ShowActivities);
-            purse = new Purse(live, sheet.ShowBudget);
+            purse = new Purse(live, sheet.ShowBudget, () => OnBills?.Invoke());
             stars = new WantedStars(live, new Vector2(0.5f, 1f), new Vector2(0f, -16f));
             wishes = new WishList(live, world, id => client.Do(ActionKind.DropWish, id), ShowDream);
 
@@ -180,6 +184,7 @@ namespace SimsBabi.Game
             sheet.OnLesson = lesson.Open;
             repair = new RepairScreen(live, client);
             garden = new GardenScreen(live, client);
+            arts = new ArtScreen(live, client);
             character = new CharacterPanel(live, client);
             dream = new DreamPanel(live, client);
             neighbour = new NeighbourPanel(live, client, shapes, onReaction);
@@ -330,6 +335,7 @@ namespace SimsBabi.Game
             door.Close();
             together.Close();
             choices.Close();
+            arts.Close();
             chat.Root.SetActive(false);
         }
 
@@ -420,6 +426,8 @@ namespace SimsBabi.Game
             if (problem == null && item.IsFull) problem = "Déjà occupé";
             for (int i = 0; i < uses.Count; i++)
             {
+                // Chez soi, son livre et sa toile ont leur propre fenêtre (voir ArtScreen).
+                if (uses[i].Craft.HasValue && house == client.World) continue;
                 string rank = i.ToString();
                 string why = problem ?? (house == client.World && uses[i].UsesProvision && house.Provisions == 0 ? "Plus de provisions" : house == client.World ? house.WhyCannotUse(item, null, uses[i]) : null);
                 list.Add(new ChoiceMenu.Choice
@@ -447,6 +455,13 @@ namespace SimsBabi.Game
                 list.Add(new ChoiceMenu.Choice { Label = "Cuisiner", Icon = "cuisine", Do = () => cooking.Open(Protocol.Encode(item.Origin)) });
             }
             else if (item.Definition.Id == Garden.FurnitureId) list.Add(new ChoiceMenu.Choice { Label = "Jardiner", Icon = "plante", Do = garden.Open });
+            if (!item.IsBroken)
+                foreach (FurnitureUse use in FurnitureUse.Of(item.Definition))
+                    if (use.Craft == Craft.Write || use.Craft == Craft.Paint)
+                    {
+                        Art art = use.Craft == Craft.Write ? Art.Book : Art.Painting;
+                        list.Insert(art == Art.Book ? Mathf.Min(1, list.Count) : 0, new ChoiceMenu.Choice { Label = art == Art.Book ? "Écrire un livre" : "Peindre une toile", Icon = "crayon", Do = () => arts.Open(art, item) });
+                    }
             // Déplacer, pivoter et vendre : seulement dans « Meubler ».
             if (list.Count == 0) return;
             CloseAll();
@@ -648,6 +663,7 @@ namespace SimsBabi.Game
             lesson.Tick(isFree && !cooking.IsOpen && !Social.IsOpen && !PhoneScreen.IsOut);
             repair.Tick();
             garden.Tick();
+            arts.Tick();
             Show(unread, client.Unread + client.UnreadTownNotes > 0);
 
             Show(parcelPill, isFree && !dream.IsOpen && !character.IsOpen && !neighbour.IsOpen && !household.IsOpen && world.Orders.WhyCannotHandle() == null && !PhoneScreen.IsOut && !Social.IsOpen);

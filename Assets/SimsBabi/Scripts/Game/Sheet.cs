@@ -22,11 +22,12 @@ namespace SimsBabi.Game
             { "cireur", "h_chaussures_2" }, { "menuisier", "farm_table" }, { "soudeur", "outils" }, { "vendeur_marche", "marche" }, { "moniteur", "travail" },
         };
         /// <summary>Image de chaque compétence, puis comment la faire monter.</summary>
-        static readonly string[] SkillPictures = { "plat_kedjenou", "poisson_capitaine", "outils", "culture_tomate" };
+        static readonly string[] SkillPictures = { "plat_kedjenou", "poisson_capitaine", "outils", "culture_tomate", "printer_stand", "easel" };
         static readonly string[] SkillAdvice =
         {
             "Touche ta cuisinière et cuisine toi-même.", "Va au bord de l'eau et lance ta ligne.",
-            "Répare toi-même tes appareils en panne.", "Pose un bac potager chez toi et arrose-le chaque jour."
+            "Répare toi-même tes appareils en panne.", "Pose un bac potager chez toi et arrose-le chaque jour.",
+            "Écris un livre sur ton ordinateur, chez toi.", "Pose un chevalet chez toi et peins une toile."
         };
         static readonly Dictionary<string, string> EventIcons = new Dictionary<string, string>
         {
@@ -471,7 +472,8 @@ namespace SimsBabi.Game
                 y += 52f;
             }
             Line("Loyer", world.Rent > 0 ? Ui.Money(world.Rent) : "Hébergé");
-            Line("Eau et électricité", Ui.Money(world.UtilityBill));
+            Line("Électricité", Ui.Money(world.PowerCharge));
+            Line("Eau", Ui.Money(world.WaterCharge));
             if (world.Household.Contribution > 0) Line("Part de ta maisonnée", "- " + Ui.Money(world.Household.Contribution), Ui.Gain);
             // Payé à part, sur La Vague : hors du total.
             if (client.FlatmateId.Length > 0) Line(client.IsFlatHost ? "Loyer partagé, reçu à part" : "Loyer partagé, payé à part", Ui.Money(client.FlatShare), client.IsFlatHost ? Ui.Gain : (Color?)null);

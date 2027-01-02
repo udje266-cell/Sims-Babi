@@ -67,6 +67,13 @@ namespace SimsBabi.Game
         public KioskMenu Kiosks { get; }
         public DoorMenu Doors { get; }
         public LotMenu Lots { get; }
+
+        /// <summary>Devant chez soi : poster un manuscrit, lire les réponses.</summary>
+        public MailboxMenu Mailbox { get; }
+        public FanBubble Fans { get; }
+
+        /// <summary>Ouvre l'appli Factures, d'un appui sur la pastille rouge.</summary>
+        public Action OnBills;
         public CarMenu Cars { get; }
         public TripHud Trips { get; }
 
@@ -128,7 +135,7 @@ namespace SimsBabi.Game
                 Social.Close();
                 bag.Toggle();
             });
-            bar = new StreetBar(root);
+            bar = new StreetBar(root, () => OnBills?.Invoke());
             life = new NeedCard(root, face, isNarrow);
             write = Ui.Anchored(root, Vector2.zero, Vector2.zero, new Vector2(WriteWidth, Ui.Touch), Ui.Panel, "Écrire");
             Ui.Button(write, new Rect(0f, 0f, Ui.Touch, Ui.Touch), null, Color.clear, () => isWriting = !isWriting, Ui.Body, "message");
@@ -230,6 +237,8 @@ namespace SimsBabi.Game
             Doors.OnKnock = Strollers.Knock;
             Vacant = new VacantMenu(outside, client);
             Lots = new LotMenu(outside, client);
+            Mailbox = new MailboxMenu(outside, client);
+            Fans = new FanBubble(Labels, client);
             Cars = new CarMenu(outside, client, ShowControl);
             areas = new AreaMenu(outside, client);
             driving = new DriveHud(outside, client, areas, goal);

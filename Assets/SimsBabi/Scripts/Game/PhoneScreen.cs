@@ -32,6 +32,9 @@ namespace SimsBabi.Game
         readonly GameObject shop;
         /// <summary>UriMairie, sur le téléphone tourné : à sa place, le temps qu'elle est ouverte.</summary>
         readonly TownHallScreen townHall;
+
+        /// <summary>UriStar, sur le téléphone tourné lui aussi.</summary>
+        readonly StarScreen starApp;
         /// <summary>Pages traversées pour arriver ici ; la dernière est affichée.</summary>
         readonly List<Action> path = new List<Action>();
         RectTransform lines;
@@ -60,6 +63,7 @@ namespace SimsBabi.Game
             frame = Ui.Anchored(parent, new Vector2(1f, 0.5f), new Vector2(-Ui.Margin, 0f), new Vector2(Width, Height), new Color(0.05f, 0.05f, 0.07f), "Téléphone");
             frame.gameObject.SetActive(false);
             townHall = new TownHallScreen(parent, client, shapes);
+            starApp = new StarScreen(parent, client, shapes);
             alert = new CallAlert(parent, client, ShowCall);
             shop = AddShop(parent);
             shop.SetActive(false);
@@ -91,7 +95,7 @@ namespace SimsBabi.Game
         /// <summary>Ouvre ou range le téléphone.</summary>
         public void Toggle()
         {
-            if (IsOpen || townHall.IsOpen) Close();
+            if (IsOpen || townHall.IsOpen || starApp.IsOpen) Close();
             else if (Phone.Handset == null) shop.SetActive(!shop.activeSelf);
             else Open(ShowHome);
         }
@@ -118,9 +122,16 @@ namespace SimsBabi.Game
             townHall.Open();
         }
 
+        void OpenStars()
+        {
+            Close();
+            starApp.Open();
+        }
+
         void Open(Action first)
         {
             townHall.Close();
+            starApp.Close();
             path.Clear();
             spots.Clear();
             held = null;
@@ -140,6 +151,7 @@ namespace SimsBabi.Game
             frame.gameObject.SetActive(false);
             shop.SetActive(false);
             townHall.Close();
+            starApp.Close();
         }
 
         /// <summary>Rend la mémoire des photos.</summary>
@@ -149,6 +161,7 @@ namespace SimsBabi.Game
             cars.Release();
             faces.Clear();
             townHall.Close();
+            starApp.Close();
         }
 
         void Go(Action next)
@@ -196,7 +209,7 @@ namespace SimsBabi.Game
         /// <summary>Ce qui fait refaire la page. Une conversation ne refait que ses lignes, pour garder ce que l'on tape.</summary>
         string State => $"{Phone.Version} {client.FriendsVersion} {client.DetailsVersion} {world.Quarter.Unread} {client.CircleVersion} {world.Tontine.IsActive} {world.Tontine.RoundsDone} {world.Money} {world.DirtyMoney} {world.StayUntil} {world.Debt} {world.IsOwner} {world.Commune?.Id} "
             + $"{client.TripVersion} {client.StreetCommuneId} {client.IsDriving} {world.Garage.HasLicence} {world.Garage.HasMotor} {world.Garage.IsRented} {world.Garage.Color} {world.Garage.Car?.Id} {world.Garage.Rides} {world.Garage.Deliveries} {kitchens?.IsCompleted} "
-            + $"{world.SiteCommune?.Id} {world.SiteStage} {world.WorksUntil} {world.Extension} {world.MainParts} {world.Wave.Best} {BusinessState} {NeighbourState} {client.SalesVersion} {RealtyState} {CompanyState} {GangState} {FestivalState} {StoreState} {client.TownHallVersion}";
+            + $"{world.SiteCommune?.Id} {world.SiteStage} {world.WorksUntil} {world.Extension} {world.MainParts} {world.Wave.Best} {BusinessState} {NeighbourState} {client.SalesVersion} {RealtyState} {CompanyState} {GangState} {FestivalState} {StoreState} {client.TownHallVersion} {BillsState}";
 
         public void Tick(GameClock now)
         {
@@ -206,9 +219,10 @@ namespace SimsBabi.Game
                 if (lastCall == CallState.Calling || lastCall == CallState.Talking) ShowCall();
                 else if (IsOpen && path[path.Count - 1] == ShowCallPage) Open(ShowHome);
             }
-            IsOut = IsOpen || townHall.IsOpen;
+            IsOut = IsOpen || townHall.IsOpen || starApp.IsOpen;
             alert.Tick();
             townHall.Tick();
+            starApp.Tick();
             if (!IsOpen) return;
             time.text = now.TimeLabel;
             SimCard sim = Phone.Sim;
@@ -331,7 +345,7 @@ namespace SimsBabi.Game
             float top = hasSim || hasFourRows ? 208f : 236f, step = hasFourRows ? 146f : 164f;
             // Au-delà de douze applications, l'accueil défile : une rangée dépasse, pour qu'on le voie.
             bool hasGangs = hasSim && GangWords.IsOpen(client);
-            int all = 14 + (hasGangs ? 1 : 0) + (world.Garage.HasMotor ? 1 : 0), count = 0;
+            int all = 15 + (hasGangs ? 1 : 0) + (world.Garage.HasMotor ? 1 : 0), count = 0;
             RectTransform grid = page;
             if (hasSim && all > 12)
             {
@@ -364,6 +378,7 @@ namespace SimsBabi.Game
             App("UriGo", "voiture", new Color(0.06f, 0.463f, 0.43f), ShowRides, true, client.Trip != null && client.Trip.Service == Service.UriGo ? 1 : 0);
             App("UriDeliver", "colis", new Color(0.851f, 0.467f, 0.024f), ShowMeals, true, client.Trip != null && client.Trip.IsDelivery ? 1 : 0);
             App("Immo", "maison", new Color(0.486f, 0.227f, 0.929f), ShowEstate, true);
+            App("Factures", "papier", BillsColor, ShowBills, true, BillsToPay);
             App("Réseau", "reseau", ColorOf(Phone.Sim?.operatorId), ShowNetwork);
             App("Quartier", "social", new Color(0.859f, 0.153f, 0.467f), ShowQuarter, false, world.Quarter.Unread);
             if (!hasSim) return;
@@ -371,6 +386,7 @@ namespace SimsBabi.Game
             App("MyBusiness", "mybusiness", MyBusinessColor, ShowBusinesses, true, Troubled() + client.CompanyOffers.Count, true);
             App("UriEx", "courses", StoreColor, ShowStore, true, world.Orders.Boxes.Count);
             App("Sorties", "fete", FestivalColor, ShowFestivals, true);
+            App("UriStar", "etoile", StarScreen.Rose, OpenStars, true);
             App("UriMairie", "urimairie", TownHallScreen.Violet, OpenTownHall, true, client.UnreadTownNotes, true, true);
             if (hasGangs) App("Le Cercle", "groupe", GangColor, ShowGang, true, GangWords.HasGang(client) ? 0 : client.GangInvites.Count);
             if (world.Garage.HasMotor) App("UriMotor", "voiture", MotorColor, ShowMotor, true);

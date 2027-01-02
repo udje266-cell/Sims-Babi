@@ -657,6 +657,7 @@ namespace SimsBabi.Core
                             return;
                         }
                         world.Consume(Current.Furniture.Definition, Visitor, Current.Way);
+                        if (Current.Way.Craft.HasValue) (Own ?? world).Arts.Begin();
                         useMinutes = MinutesToUse();
                         if (Current.Furniture.HasSwitch) world.Switch(Current.Furniture, true);
                     }
@@ -780,6 +781,15 @@ namespace SimsBabi.Core
             activityMinutes += minutes;
 
             FurnitureUse way = Current.Way;
+            if (way.Craft.HasValue)
+            {
+                // Chez un ami, c'est son propre livre qui avance. Trop fatigué, il s'arrête ; ce qui est écrit reste écrit.
+                bool isFinished = (Own ?? world).Arts.Practice(way.Craft.Value, definition, minutes);
+                if (!isFinished && Needs[Needs.Lowest] >= 12f) return;
+                StopCurrent();
+                if (isFinished) way.Finish(Needs);
+                return;
+            }
             if (!way.Need.HasValue) unpaidIncome += definition.IncomePerHour * minutes / 60f;
             int payable = (int)unpaidIncome;
             if (payable > 0)
@@ -814,6 +824,7 @@ namespace SimsBabi.Core
         {
             FurnitureDefinition definition = Current.Furniture.Definition;
             FurnitureUse way = Current.Way;
+            if (way.Craft.HasValue) return (Own ?? world).Arts.MinutesLeft(way.Craft.Value);
             NeedType? need = way.NeedOf(definition);
             if (!need.HasValue) return DeskShiftMinutes;
             float rate = way.RateOf(definition) * (need == NeedType.Energy && definition.Pose == UsePose.Lie && world.HasPower && world.HasWorking("fan") ? FanSleepBonus : 1f);

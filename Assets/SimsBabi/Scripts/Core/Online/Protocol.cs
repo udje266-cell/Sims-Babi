@@ -8,13 +8,16 @@ namespace SimsBabi.Core.Online
     public static class Protocol
     {
         /// <summary>À augmenter à chaque changement incompatible : le serveur refuse les anciennes versions.</summary>
-        public const int Version = 61;
+        public const int Version = 62;
 
         /// <summary>
         /// Ce que ce jeu sait faire en plus, sans gêner ceux d'avant : il le dit à la fin de son salut, et le serveur s'y adapte. Un jeu de la 0.5.0 ne dit rien (0).
         /// 1 : ramasse et range ses colis.
         /// </summary>
         public const byte Edition = 1;
+        public static int EncodeWork(Art art, int style, int size) => ((int)art << 8) | (style << 4) | size;
+        public static (Art Art, int Style, int Size) DecodeWork(int value) => ((Art)Math.Min(ArtKind.Count - 1, (value >> 8) & 255), (value >> 4) & 15, value & 15);
+
         /// <summary>Code public d'un joueur : six signes sans voyelle ni signe qui se confond avec un autre, écrits « BABI-7K3M9Q ».</summary>
         public const string CodePrefix = "BABI-", CodeSigns = "23456789BCDFGHJKMNPQRSTVWXZ";
         public const int CodeLength = 6;
@@ -550,6 +553,16 @@ namespace SimsBabi.Core.Online
 
         /// <summary>Répondre à l'agent La Vague qui demande d'où vient l'argent. Value = CashOrigin.</summary>
         AnswerAgent,
+
+        /// <summary>Commence une œuvre. Value = art, genre et format (voir Protocol.EncodeWork), Text = titre, retour à la ligne, description.</summary>
+        StartWork,
+        /// <summary>Jette une œuvre, puis l'envoie : Value = son numéro, Text = où (Outlet.Id) ; PostWork la met dans la boîte aux lettres, devant chez soi.</summary>
+        DropWork, SendWork, PostWork,
+        /// <summary>UriStar, en lecture seule : la une et le classement, puis la fiche d'une star (Text = qui).</summary>
+        AskStars, SeeStar,
+
+        /// <summary>Paie une facture avant la fin du mois, ou en retard (Value = genre + 4 fois son mois).</summary>
+        PayBill,
     }
 
     /// <summary>Un geste du corps. Les gestes tendres demandent l'accord de l'autre ; tous les autres sont libres.</summary>
@@ -630,7 +643,9 @@ namespace SimsBabi.Core.Online
         /// <summary>Ses colis UriEx en route et ses cartons pas encore ouverts (OnlineOrders). Envoyé seulement à qui a commandé.</summary>
         Orders,
         /// <summary>Sa mairie vue du téléphone (TownView), puis les annonces reçues (nombre, puis TownNote).</summary>
-        TownHall, TownNotes }
+        TownHall, TownNotes,
+        /// <summary>Ses œuvres et sa notoriété, puis UriStar (StarsView) et la fiche d'une star (StarCard).</summary>
+        Arts, Stars, StarCard }
 
     public enum PastimeKind : byte { None, Cooking, Fishing, Catch, Repair }
 
@@ -903,6 +918,8 @@ namespace SimsBabi.Core.Online
             Add((byte)data.extension);
             writer.Write(data.extensionUntil);
             Add(data.main.communeId).Add((byte)data.main.housing).Add(data.main.bill).Add((byte)data.main.parts);
+            Add((byte)data.bills.Count);
+            foreach (HomeBill bill in data.bills) Add((byte)((int)bill.kind * 4 + (int)bill.state)).Add(bill.amount).Add(bill.month).Add(bill.interest);
             Add(data.jobId).Add(data.jobLevel).Add(data.daysWorked);
             Add((byte)data.wanted).Add((byte)data.arrests).Add(data.recordUntilDay).Add(data.clues).Add(data.stolen).Add(data.complaintDay);
             writer.Write(data.jailUntil);
@@ -1046,6 +1063,23 @@ namespace SimsBabi.Core.Online
         }
 
         /// <summary>Commandes UriEx, pour World.ShowOrders.</summary>
+        /// <summary>Ses œuvres et sa notoriété. L'accueil du public reste secret tant qu'il n'a pas tranché.</summary>
+        public PacketWriter AddArts(SaveData data)
+        {
+            ArtsState arts = data.arts;
+            Add((byte)arts.works.Count);
+            foreach (Work work in arts.works)
+            {
+                Add(work.id).Add((byte)work.art).Add(work.title).Add(work.about).Add((byte)work.style).Add((byte)work.size).Add((byte)work.stage).Add(work.done).Add(work.quality);
+                Add((byte)((work.isReread ? 1 : 0) | (work.isByPost ? 2 : 0) | (work.isKnown ? 4 : 0))).Add(work.outlet).Add(work.word).Add((byte)work.refusedBy.Count);
+                foreach (string one in work.refusedBy) Add(one);
+                Add((long)work.due).Add((long)work.outAt).Add((byte)work.Seen).Add(work.sold).Add(work.price).Add(work.earned).Add((byte)work.day);
+            }
+            Add((long)arts.opensAt).Add(arts.fame).Add(arts.image).Add(arts.best).Add((byte)arts.notes.Count);
+            foreach (FameNote note in arts.notes) Add((long)note.at).Add(note.text).Add(note.change);
+            return this;
+        }
+
         public PacketWriter AddOrders(SaveData data)
         {
             Add((byte)data.orders.Count);
@@ -1273,6 +1307,17 @@ namespace SimsBabi.Core.Online
             };
         }
 
+        List<HomeBill> Bills()
+        {
+            var bills = new List<HomeBill>();
+            for (int left = Byte(); left > 0; left--)
+            {
+                int mark = Byte();
+                bills.Add(new HomeBill { kind = (BillKind)(mark / 4), state = (BillState)(mark % 4), amount = Int(), month = Int(), interest = Int() });
+            }
+            return bills;
+        }
+
         public SaveData Life()
         {
             double minutes = reader.ReadDouble();
@@ -1284,7 +1329,7 @@ namespace SimsBabi.Core.Online
                 isOwner = Byte() == 1, homePrice = Int(), homeLot = Text(), homePlot = Short(), stayUntil = reader.ReadDouble(),
                 siteCommuneId = Text(), siteHousing = Byte(), siteStage = Byte(), siteLot = Text(), worksUntil = reader.ReadDouble(),
                 extension = Byte(), extensionUntil = reader.ReadDouble(),
-                main = new SaveData.Place { communeId = Text(), housing = Byte(), bill = Int(), parts = Byte() }, jobId = Text(), jobLevel = Int(), daysWorked = Int(),
+                main = new SaveData.Place { communeId = Text(), housing = Byte(), bill = Int(), parts = Byte() }, bills = Bills(), jobId = Text(), jobLevel = Int(), daysWorked = Int(),
                 wanted = Byte(), arrests = Byte(), recordUntilDay = Int(), clues = Float(), stolen = Int(), complaintDay = Int(), jailUntil = reader.ReadDouble(),
                 tontine = new Tontine { IsActive = Byte() == 1, RoundsDone = Byte() },
                 persona = Text(), pendingEventId = Text(), blackoutDay = reader.ReadInt32(), garage = Garage()
@@ -1487,6 +1532,39 @@ namespace SimsBabi.Core.Online
             }
             for (int count = Byte(); count > 0; count--) data.closet.Add(Text());
             return data;
+        }
+
+        public SaveData Arts()
+        {
+            var arts = new ArtsState();
+            for (int count = Byte(); count > 0; count--)
+            {
+                var work = new Work
+                {
+                    id = Int(), art = (Art)Byte(), title = Text(), about = Text(), style = Byte(), size = Byte(), stage = (WorkStage)Byte(), done = Float(), quality = Float()
+                };
+                byte flags = Byte();
+                work.isReread = (flags & 1) != 0;
+                work.isByPost = (flags & 2) != 0;
+                work.isKnown = (flags & 4) != 0;
+                work.outlet = Text();
+                work.word = Text();
+                for (int left = Byte(); left > 0; left--) work.refusedBy.Add(Text());
+                work.due = Long();
+                work.outAt = Long();
+                work.reception = (Reception)Byte();
+                work.sold = Int();
+                work.price = Int();
+                work.earned = Int();
+                work.day = Byte();
+                arts.works.Add(work);
+            }
+            arts.opensAt = Long();
+            arts.fame = Float();
+            arts.image = Float();
+            arts.best = Float();
+            for (int count = Byte(); count > 0; count--) arts.notes.Add(new FameNote { at = Long(), text = Text(), change = Float() });
+            return new SaveData { arts = arts };
         }
 
         public SaveData Orders()

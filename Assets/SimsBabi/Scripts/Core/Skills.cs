@@ -2,13 +2,13 @@ using System;
 
 namespace SimsBabi.Core
 {
-    public enum Skill : byte { Cooking, Fishing, Repair, Gardening }
+    public enum Skill : byte { Cooking, Fishing, Repair, Gardening, Writing, Painting }
 
     /// <summary>Compétences du personnage, de 0 à 10. Elles montent en pratiquant, plus vite quand on réussit.</summary>
     public sealed class Skills
     {
-        public const int Count = 4, MaxLevel = 10;
-        static readonly string[] Names = { "Cuisine", "Pêche", "Réparation", "Jardinage" };
+        public const int Count = 6, MaxLevel = 10;
+        static readonly string[] Names = { "Cuisine", "Pêche", "Réparation", "Jardinage", "Écriture", "Peinture" };
 
         readonly World world;
         readonly int[] points = new int[Count];

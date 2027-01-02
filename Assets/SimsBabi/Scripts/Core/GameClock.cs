@@ -44,6 +44,9 @@ namespace SimsBabi.Core
         /// <summary>1 = janvier, 12 = décembre.</summary>
         public int Month => (Day - 1) / DaysPerMonth % 12 + 1;
 
+        /// <summary>Le nom du mois de ce rang, le premier du jeu étant 0.</summary>
+        public static string NameOfMonth(int month) => MonthNames[(month % 12 + 12) % 12];
+
         public bool IsWorkDay => DayOfWeek < Job.WorkDaysPerWeek;
 
         /// <summary>Heure décimale, de 0 à 24 (ex. 13,5 = 13h30).</summary>

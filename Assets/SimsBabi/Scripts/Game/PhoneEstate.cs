@@ -344,7 +344,7 @@ namespace SimsBabi.Game
             if (world.IsOwner) PriceLine(ref y, "Valeur", Ui.Money(world.HomeResale), Ui.GoldEdge);
             else if (client.MyProperties.Lease != null) PriceLine(ref y, "Loyer", $"{Ui.Money(client.MyProperties.Lease.Rent)} / 4 j réels");
             else PriceLine(ref y, "Loyer", Ui.Money(world.Rent));
-            PriceLine(ref y, "Eau et courant", Ui.Money(world.UtilityBill));
+            PriceLine(ref y, "Électricité et eau", Ui.Money(world.UtilityBill));
             PriceLine(ref y, "À payer dans", GameClock.RealTime(world.Clock.DaysToMonthEnd));
             // Avec un séjour, un bail et un chantier, la page est pleine : l'explication laisse sa place.
             if (y < FootY - Ui.Touch)
