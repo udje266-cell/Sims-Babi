@@ -141,7 +141,7 @@ namespace SimsBabi.Core.Online
                 Id = "jeux", IsTech = true, Name = "Studio de jeux vidéo", Icon = "loisirs", StockName = "licences et ordinateurs", Story = "Une idée, une équipe, et un jour tout Babi joue à ton jeu.", Stake = 6000000, MaxTeam = 7, MaxOnShift = 3, DayLimit = 130000, HelperPercent = 22,
                 Items = new[] { new CompanyItem("Jeu de mots", 3000) { Fun = 14 }, new CompanyItem("Jeu de ludo", 5000) { Fun = 20 }, new CompanyItem("Jeu de course", 9000) { Fun = 30 }, new CompanyItem("Jeu d'aventure", 14000) { Fun = 40 } },
                 Extras = new[] { "pour téléphone", "pour ordinateur", "à deux" }
-            }, 3, "Deux développeurs", "Petit studio", "Studio de jeux", "Grand studio", "Géant du jeu vidéo"),
+            }, 3, "Deux amis", "Petit studio", "Studio de jeux", "Grand studio", "Géant du jeu vidéo"),
             Make(new CompanyKind
             {
                 Id = "donnees", IsTech = true, Name = "Centre de données", Icon = "energie", StockName = "serveurs, disques et courant", Story = "Des machines qui ne dorment jamais, et un groupe pour les jours de délestage.", Stake = 10000000, MaxTeam = 7, MaxOnShift = 3, DayLimit = 190000, HelperPercent = 24,
