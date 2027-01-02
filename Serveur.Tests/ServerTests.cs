@@ -1078,8 +1078,8 @@ namespace SimsBabi.Server.Tests
             Do(aya, ActionKind.ReportVoice, $"Android 0.5.3 Panne : {AddressOf(aya)}\nligne {pass}", 1);
             Assert.That(log.Last(), Does.StartWith("Voix : échec à l'étape 1, Android 0.5.3 Panne"));
             Assert.That(log.Last(), Does.Not.Contain(aya.Id).And.Not.Contain(pass).And.Not.Contain("\n"));
-            for (int i = 0; i < 30; i++) Do(aya, ActionKind.ReportVoice, "Android", 2);
-            Assert.That(log.Count, Is.EqualTo(11), "un téléphone ne remplit pas le journal");
+            for (int i = 0; i < 60; i++) Do(aya, ActionKind.ReportVoice, "Android", 2);
+            Assert.That(log.Count, Is.EqualTo(41), "un téléphone ne remplit pas le journal");
         }
 
         static Microsoft.Extensions.Configuration.IConfiguration Settings(Dictionary<string, string> values)

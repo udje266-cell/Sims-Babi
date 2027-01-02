@@ -22,7 +22,7 @@ namespace SimsBabi.Game
     public sealed class VoiceLine
     {
         const string AroundKey = "voix";
-        const float CompanyMeters = 7.5f, CompanySeconds = 20f, IdleSeconds = 60f, RetrySeconds = 15f, PlaceSeconds = 0.3f, CheckSeconds = 8f, AnswerSeconds = 30f;
+        const float CompanyMeters = 7.5f, CompanySeconds = 20f, IdleSeconds = 60f, RetrySeconds = 15f, LostSeconds = 2f, PlaceSeconds = 0.3f, CheckSeconds = 8f, AnswerSeconds = 30f;
 
         /// <summary>Tout près, la voix a toute sa force ; un peu après la portée, elle se tait.</summary>
         const float FullMeters = 1.2f, SilentMeters = Protocol.VoiceMeters + 1f;
@@ -80,6 +80,12 @@ namespace SimsBabi.Game
                 retryAt = 0f;
             }
             if (service.Room.Length > 0) idleSince = now;
+            else if (!isBusy && State == VoiceState.On && wanted.Length > 0)
+            {
+                // Le salon s'est fermé tout seul : on y retourne, sans s'acharner.
+                State = VoiceState.Connecting;
+                retryAt = now + LostSeconds;
+            }
             if (!isBusy && now >= retryAt && (service.Room != wanted || isConnected && wanted.Length == 0 && now - idleSince > IdleSeconds)) _ = Change();
             if (State != VoiceState.On || now < nextPlace) return;
             nextPlace = now + PlaceSeconds;

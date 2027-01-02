@@ -1416,6 +1416,19 @@ namespace SimsBabi.Core
             return false;
         }
 
+        /// <summary>Le meuble où faire ce geste : celui-ci s'il convient, sinon un autre de la maison, de préférence un qui marche. Null s'il n'y en a pas.</summary>
+        public Furniture ToolFor(Craft craft, Furniture near = null)
+        {
+            Furniture found = null;
+            foreach (Furniture item in furniture)
+            {
+                if (FurnitureUse.RankOf(item.Definition, craft) < 0) continue;
+                if (found == null || Worth(item) > Worth(found)) found = item;
+            }
+            return found;
+            int Worth(Furniture item) => (WhyCannotUse(item) == null ? 2 : 0) + (item == near ? 1 : 0);
+        }
+
         /// <summary>Allume ou éteint un écran. L'éteindre fait lever ceux qui le regardaient.</summary>
         /// <returns>Pourquoi c'est impossible, ou null.</returns>
         public string Switch(Furniture item, bool isOn)

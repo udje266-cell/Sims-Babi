@@ -63,6 +63,62 @@ mergeInto(LibraryManager.library, {
   BabiMicAsk: function () { window.babiMic.ask(); },
   BabiMicState: function () { return window.babiMic.state; },
   BabiMicOpen: function (isOpen) { window.babiMic.open(isOpen !== 0); },
+
+  // Le kit de la voix (16.12.1) se coupe lui-même du jeu dans un navigateur : en quittant un salon, il oublie à qui répondre, et après une coupure
+  // il croit être encore connecté. Le premier salon marchait, puis plus rien. À appeler avant la première connexion.
+  BabiVoiceMend__deps: ['$Vivox'],
+  BabiVoiceMend: function () {
+    if (Vivox.isMended) return;
+    Vivox.isMended = true;
+    // Le kit vient de demander le micro : le lui redemander tout de suite couperait, sur iPhone, celui qui arrive.
+    Vivox.micAskedAt = Date.now();
+    Vivox.onSessionTerminated = function (session) {
+      // Un ancien salon qui finit de se fermer ne dit rien du nouveau.
+      if (Vivox.channelSession && Vivox.channelSession !== session) return;
+      var calls = Vivox.callbacks.channelSessionCallbacks;
+      Vivox.channelSession = null;
+      if (calls && calls.onSessionTerminated) Vivox.callbackInteger(calls.onSessionTerminated, false);
+    };
+    Vivox.onDisconnected = function (session) {
+      if (Vivox.loginSession && Vivox.loginSession !== session) return;
+      var calls = Vivox.callbacks.loginSessionCallbacks;
+      Vivox.channelSession = null;
+      Vivox.loginSession = undefined;
+      Vivox.voiceMeter.disable();
+      if (calls && calls.onDisconnected) Vivox.callbackInteger(calls.onDisconnected, false);
+    };
+    // Quitter un salon où l'on n'était pas encore entré levait une erreur, et le salon restait.
+    var room = Vivox5.ChannelSession.prototype, leave = room.disconnect;
+    room.disconnect = function () {
+      if (this.isEstablished) return leave.call(this);
+      this.onChannelSessionTerminatedInternal();
+      return true;
+    };
+  },
+
+  // Le micro que prend le kit : sans lui, on n'entre dans aucun salon. Un téléphone le coupe parfois, après un vrai appel par exemple : on le redemande.
+  BabiVoiceHasMic__deps: ['$Vivox'],
+  BabiVoiceHasMic: function () {
+    var stream = Vivox.streamLocal;
+    if (stream && stream.getAudioTracks().some(function (track) { return track.readyState === 'live'; })) return 1;
+    if (stream) { Vivox.streamLocal = null; Vivox.voiceMeter.disable(); Vivox.micAskedAt = 0; }
+    if (Date.now() - Vivox.micAskedAt > 4000) { Vivox.micAskedAt = Date.now(); Vivox.initUserMedia(); }
+    return 0;
+  },
+
+  // Le kit n'a pas répondu : le jeu et la page se remettent d'accord, hors du salon, ou déconnectés.
+  BabiVoiceDrop__deps: ['$Vivox'],
+  BabiVoiceDrop: function (isLogin) {
+    var room = Vivox.channelSession, login = Vivox.loginSession, rooms = Vivox.callbacks.channelSessionCallbacks, logins = Vivox.callbacks.loginSessionCallbacks;
+    Vivox.channelSession = null;
+    try { if (room) room.disconnect(); } catch (error) { }
+    if (rooms && rooms.onSessionTerminated) Vivox.callbackInteger(rooms.onSessionTerminated, false);
+    if (!isLogin) return;
+    Vivox.loginSession = undefined;
+    try { if (login) login.logout(); } catch (error) { }
+    if (logins && logins.onDisconnected) Vivox.callbackInteger(logins.onDisconnected, false);
+  },
+
   BabiIsDesk: function () { return window.babiIsDesk ? 1 : 0; },
   BabiIsSpare: function () { return window.babiIsSpare ? 1 : 0; },
 

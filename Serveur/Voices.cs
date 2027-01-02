@@ -185,10 +185,10 @@ namespace SimsBabi.Server
             player.Send(new PacketWriter(ServerMessage.VoicePass).Add(ticket).Add(pass));
         }
 
-        /// <summary>Un téléphone dit si la voix marche. Le texte vient de lui : il est raccourci et nettoyé avant d'aller au journal, dix fois par joueur au plus.</summary>
+        /// <summary>Un téléphone dit si la voix marche. Le texte vient de lui : il est raccourci et nettoyé avant d'aller au journal, quarante fois par joueur au plus.</summary>
         void HearReport(Player player, string text, int step)
         {
-            if (Voice == null || ++player.VoiceReports > 10) return;
+            if (Voice == null || ++player.VoiceReports > 40) return;
             text = Regex.Replace(text, "sip:[^ ]*|[0-9A-Za-z_.@+/=-]{40,}", "…");
             text = Regex.Replace(text, @"[^\p{L}\p{N} .,:;()'’…_/-]+", " ");
             if (text.Length > Protocol.MaxVoiceReport) text = text.Substring(0, Protocol.MaxVoiceReport);
