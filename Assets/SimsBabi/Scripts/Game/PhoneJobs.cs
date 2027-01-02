@@ -84,7 +84,7 @@ namespace SimsBabi.Game
             y += 56f;
             int pay = PayOf(job), fare = 2 * world.City.Fare(world.Commune.Id, job.CommuneId);
             PriceLine(ref y, "Par mois", Ui.Money(pay), Ui.Gain, Ui.Body);
-            PriceLine(ref y, "Soit, par jour réel", Ui.Money(pay / 2));
+            PriceLine(ref y, "Soit, par jour réel", Ui.Money(pay * GameClock.DaysPerRealDay / GameClock.DaysPerMonth));
             PriceLine(ref y, "Payé", job.PaidDaily ? "Chaque soir" : $"Toutes les {GameClock.PaydayLength}");
             PriceLine(ref y, "Lieu", world.City.Find(job.CommuneId).Name);
             PriceLine(ref y, "Horaires", $"{job.StartHour}h-{job.EndHour}h");

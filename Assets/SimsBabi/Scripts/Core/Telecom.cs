@@ -80,7 +80,7 @@ namespace SimsBabi.Core
         }
     }
 
-    /// <summary>Forfait vendu par un opérateur. Un mois de jeu dure deux jours réels.</summary>
+    /// <summary>Forfait vendu par un opérateur. Un mois de jeu dure trois jours réels.</summary>
     public sealed class Plan
     {
         public string Id, Name;

@@ -279,7 +279,7 @@ namespace SimsBabi.Game
                     TextAnchor.MiddleRight);
                 y += Row;
             }
-            if (isRent) Ui.Label(list, new Rect(8f, y + 4f, Width - 2f * Pad - 16f, note), "Une journée de jeu dure 30 minutes, et l'essence est à ta charge. Avec un gbaka ou un woro-woro, tu gardes tout ce qui dépasse la location. Un woro-woro ne sort pas de sa commune.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
+            if (isRent) Ui.Label(list, new Rect(8f, y + 4f, Width - 2f * Pad - 16f, note), "Une journée de jeu dure 48 minutes, et l'essence est à ta charge. Avec un gbaka ou un woro-woro, tu gardes tout ce qui dépasse la location. Un woro-woro ne sort pas de sa commune.", Ui.Small, Ui.Muted, TextAnchor.UpperLeft);
         }
 
         /// <summary>La commune où un woro-woro pris maintenant travaillera : la même règle que sur le serveur.</summary>

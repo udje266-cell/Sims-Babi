@@ -20,7 +20,7 @@ namespace SimsBabi.Core.Tests
             new World(Abidjan.City, "Aya", seed, start: new StartPoint { Money = money, Education = education });
 
         [Test]
-        public void Clock_MonthLastsTwoRealDays()
+        public void Clock_MonthLastsThreeRealDays()
         {
             var clock = new GameClock();
             Assert.AreEqual("Lun · Janvier 09:00", clock.ToString());
@@ -29,9 +29,9 @@ namespace SimsBabi.Core.Tests
             Assert.AreEqual(1, clock.DaysToMonthEnd);
             clock.Advance(GameClock.MinutesPerDay);
             Assert.AreEqual("Sam · Février 09:00", clock.ToString());
-            Assert.AreEqual("11 h 30", GameClock.RealTime(23));
-            Assert.AreEqual("1 j 2 h", GameClock.RealTime(52));
-            Assert.AreEqual("2 j", GameClock.RealTime(clock.DaysToMonthEnd));
+            Assert.AreEqual("18 h 24", GameClock.RealTime(23));
+            Assert.AreEqual("1 j 2 h", GameClock.RealTime(33));
+            Assert.AreEqual("3 j", GameClock.RealTime(clock.DaysToMonthEnd));
             clock.Advance(4 * GameClock.DaysPerMonth * GameClock.MinutesPerDay);
             Assert.IsTrue(clock.IsRainySeason, "juin");
         }
@@ -779,20 +779,20 @@ namespace SimsBabi.Core.Tests
             DateTime start = SharedTime.Epoch.AddDays(200);
             Assert.AreEqual(GameClock.MinutesPerDay, SharedTime.At(start.AddHours(1)) - SharedTime.At(start), 0.001, "une heure, avant le 2 janvier 2027");
             start = SharedTime.Faster.AddDays(3);
-            Assert.AreEqual(GameClock.MinutesPerDay, SharedTime.At(start.AddMinutes(30)) - SharedTime.At(start), 0.001, "trente minutes depuis");
+            Assert.AreEqual(GameClock.MinutesPerDay, SharedTime.At(start.AddMinutes(48)) - SharedTime.At(start), 0.001, "quarante-huit minutes depuis");
             Assert.AreEqual(SharedTime.At(SharedTime.Faster), SharedTime.At(SharedTime.Faster.AddTicks(1)), 0.001, "personne ne saute de journée");
         }
 
-        [TestCase(1, "30 min")]
-        [TestCase(3, "1 h 30")]
-        [TestCase(24, "12 h")]
-        [TestCase(48, "1 j")]
-        [TestCase(96, "2 j")]
+        [TestCase(1, "48 min")]
+        [TestCase(3, "2 h 24")]
+        [TestCase(5, "4 h")]
+        [TestCase(30, "1 j")]
+        [TestCase(60, "2 j")]
+        [TestCase(96, "3 j")]
         public void RealTime_SpeaksInRealTime(int days, string words)
         {
             Assert.AreEqual(words, GameClock.RealTime(days));
-            Assert.AreEqual("2 jours réels", GameClock.MonthLength);
-            Assert.AreEqual(GameClock.DaysPerMonth, 2 * GameClock.DaysPerRealDay);
+            Assert.AreEqual($"{GameClock.DaysPerMonth / GameClock.DaysPerRealDay} jours réels", GameClock.MonthLength);
         }
 
         [Test]

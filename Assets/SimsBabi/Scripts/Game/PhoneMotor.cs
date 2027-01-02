@@ -95,7 +95,7 @@ namespace SimsBabi.Game
         void ShowLuxurySale() => Confirm("Acheter cette voiture ?", LuxuryLabel, luxury.Price, "Elle se paie en une fois. Elle t'attend ensuite dans la rue, avec un demi-plein.", "Acheter",
             () => client.Do(ActionKind.BuyCar, luxury.Id, CarLoan.Encode(luxuryColor, false, 0, 0)), ShowMotor);
 
-        void ShowLuxuryRent() => Confirm("Louer cette voiture ?", LuxuryLabel, luxury.RentPrice, "Pour une journée de jeu, soit 30 minutes. L'essence est à ta charge.", "Louer",
+        void ShowLuxuryRent() => Confirm("Louer cette voiture ?", LuxuryLabel, luxury.RentPrice, "Pour une journée de jeu, soit 48 minutes. L'essence est à ta charge.", "Louer",
             () => client.Do(ActionKind.RentCar, luxury.Id, luxuryColor), ShowMotor);
     }
 }

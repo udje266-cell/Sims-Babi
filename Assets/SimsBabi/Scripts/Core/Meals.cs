@@ -31,7 +31,7 @@ namespace SimsBabi.Core
         /// <summary>Assiettes au plus dans la maison ; au-delà, la plus vieille assiette sale laisse sa place.</summary>
         public const int MaxPlates = 8;
 
-        /// <summary>Un repas assis, en minutes de jeu : une vingtaine de secondes.</summary>
+        /// <summary>Un repas assis, en minutes de jeu : un peu plus d'une demi-minute.</summary>
         public const float EatMinutes = 18f;
 
         /// <summary>Son plat en main et rien à faire : au bout de ce temps, il va manger ou laver de lui-même.</summary>

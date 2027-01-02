@@ -483,7 +483,7 @@ namespace SimsBabi.Server.Tests
             Wait(60);
             Assert.That(Yopougon.Instances, Is.Empty);
 
-            now = now.AddHours(13);
+            now = now.AddSeconds(26 * GameDay);
             GameServer restarted = NewServer();
             Phone back = JoinStreet("", aya.Token, restarted);
             Assert.That(back.Player.Account.Name, Is.EqualTo("Aya"));
@@ -1593,8 +1593,8 @@ namespace SimsBabi.Server.Tests
             Do(aya, ActionKind.Extend, "", (int)HomeParts.Storey);
             Assert.That(aya.World.Extension, Is.EqualTo(HomeParts.Storey));
 
-            // Quatre jours de jeu, soit deux heures.
-            now = now.AddHours(2.05);
+            // Quatre jours de jeu, soit un peu plus de trois heures.
+            now = now.AddSeconds(4.1 * GameDay);
             Wait(1);
             Assert.That(aya.World.Parts, Is.EqualTo(HomeParts.Storey));
             World shown = Mirror(aya);
@@ -1615,7 +1615,7 @@ namespace SimsBabi.Server.Tests
             Do(koffi, ActionKind.Visit, aya.Id);
             Assert.That(koffi.Player.HostCommune.Id, Is.EqualTo("cocody"));
 
-            // Une nuit dure trente minutes réelles. Aya quitte le jeu avant la fin.
+            // Une nuit dure quarante-huit minutes réelles. Aya quitte le jeu avant la fin.
             Do(aya, ActionKind.EndStay);
             Wait(1);
             Assert.That(koffi.Player.Host, Is.Null);
@@ -1624,7 +1624,7 @@ namespace SimsBabi.Server.Tests
             Do(aya, ActionKind.BookStay, "cocody", Offer(HousingType.Studio, 1));
             server.Disconnect(aya.Player, aya);
             Wait(600);
-            now = now.AddHours(1);
+            now = now.AddSeconds(2 * GameDay);
             Phone back = Join("", aya.Token);
             Assert.That(back.World.IsStaying, Is.False);
             Assert.That(back.World.Commune.Id, Is.EqualTo("yopougon"));

@@ -3,7 +3,7 @@ using System;
 namespace SimsBabi.Core
 {
     /// <summary>
-    /// Horloge du jeu. Une journée dure trente minutes réelles (voir SharedTime), une semaine sept journées, et un mois quatre-vingt-seize, soit deux jours réels :
+    /// Horloge du jeu. Une journée dure quarante-huit minutes réelles (voir SharedTime), une semaine sept journées, et un mois quatre-vingt-seize, soit trois jours réels et des poussières :
     /// loyers, salaires et bénéfices sont mensuels, les dépenses courantes restent à leur prix réel.
     /// </summary>
     public sealed class GameClock
@@ -11,14 +11,14 @@ namespace SimsBabi.Core
         public const double MinutesPerDay = 24 * 60;
         public const int DaysPerWeek = 7, DaysPerMonth = 96;
 
-        /// <summary>Le salaire et les recettes tombent quatre fois par mois : toutes les douze heures réelles.</summary>
+        /// <summary>Le salaire et les recettes tombent quatre fois par mois : toutes les dix-neuf heures réelles.</summary>
         public const int DaysPerPayday = 24;
 
         /// <summary>Journées de jeu dans un vrai jour : pour ce qui laisse au joueur le temps de revenir.</summary>
         public const int DaysPerRealDay = 24 * 60 / SharedTime.RealMinutesPerDay;
 
         /// <summary>Un mois et une paie, dits en temps réel.</summary>
-        public const string MonthLength = "2 jours réels", PaydayLength = "12 h";
+        public const string MonthLength = "3 jours réels", PaydayLength = "19 h";
 
         static readonly string[] DayNames = { "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim" };
         static readonly string[] MonthNames =

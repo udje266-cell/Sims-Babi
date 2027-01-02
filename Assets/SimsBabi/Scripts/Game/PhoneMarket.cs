@@ -205,7 +205,7 @@ namespace SimsBabi.Game
         {
             SheetStars("Étoiles", one.Stars);
             SheetLine("Chambres libres", one.Free.ToString());
-            SheetStep(Plural(hotelNights, "nuit", "nuits"), "30 min réelles / nuit", hotelNights > 1 ? () => hotelNights-- : (Action)null, hotelNights < Realty.MaxNights ? () => hotelNights++ : (Action)null);
+            SheetStep(Plural(hotelNights, "nuit", "nuits"), "48 min réelles / nuit", hotelNights > 1 ? () => hotelNights-- : (Action)null, hotelNights < Realty.MaxNights ? () => hotelNights++ : (Action)null);
             int full = one.Price * hotelNights, total = DueToday(one);
             SheetLine("Prix d'une nuit", Ui.Money(one.Price));
             if (full > total) SheetLine($"Remise {Estate.Discount(hotelNights)} %", "−" + Ui.Money(full - total), Ui.Gain);

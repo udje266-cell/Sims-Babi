@@ -243,7 +243,7 @@ namespace SimsBabi.Core
     /// </summary>
     public sealed class OnlineOrders
     {
-        /// <summary>Livraison : un prix par commande, et deux heures de jeu, soit deux minutes et demie pour de vrai.</summary>
+        /// <summary>Livraison : un prix par commande, et deux heures de jeu, soit quatre minutes pour de vrai.</summary>
         public const int Fee = 1500, DeliveryMinutes = 120;
         /// <summary>MaxItems : tout ce qui est payé et pas rangé tient dans un seul message au téléphone.</summary>
         public const int MaxOrders = 5, MaxBoxes = 60, MaxItems = 300, DoorMinutes = (int)GameClock.MinutesPerDay;

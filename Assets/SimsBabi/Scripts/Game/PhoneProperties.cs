@@ -17,7 +17,7 @@ namespace SimsBabi.Game
         const long RealtyRefresh = 20000;
         const int AskStep = 5, NoDraft = -1;
 
-        /// <summary>La recette d'un mois d'hôtel est celle de sept nuits au prix demandé. Le mois, lui, dure deux jours réels.</summary>
+        /// <summary>La recette d'un mois d'hôtel est celle de sept nuits au prix demandé. Le mois, lui, dure trois jours réels.</summary>
         internal const string PerMonth = "Par mois (" + GameClock.MonthLength + ")";
         static readonly ActionKind[] RealtyActions =
         {

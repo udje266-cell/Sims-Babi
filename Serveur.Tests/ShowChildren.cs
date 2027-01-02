@@ -9,7 +9,7 @@ public class ShowChildrenOnServer
     public void Show()
     {
         Family.IsShown = true;
-        // Les parties des tests commencent ce jour-là : elles vivent toutes dans des journées de trente minutes.
+        // Les parties des tests commencent ce jour-là : elles vivent toutes dans des journées de quarante-huit minutes.
         SharedTime.Faster = SharedTime.Epoch.AddDays(100);
     }
 }
