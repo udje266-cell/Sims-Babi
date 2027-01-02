@@ -34,7 +34,7 @@ namespace SimsBabi.Game
         readonly TownHallScreen townHall;
 
         /// <summary>UriStar, sur le téléphone tourné lui aussi.</summary>
-        readonly StarScreen stars;
+        readonly StarScreen starApp;
         /// <summary>Pages traversées pour arriver ici ; la dernière est affichée.</summary>
         readonly List<Action> path = new List<Action>();
         RectTransform lines;
@@ -63,7 +63,7 @@ namespace SimsBabi.Game
             frame = Ui.Anchored(parent, new Vector2(1f, 0.5f), new Vector2(-Ui.Margin, 0f), new Vector2(Width, Height), new Color(0.05f, 0.05f, 0.07f), "Téléphone");
             frame.gameObject.SetActive(false);
             townHall = new TownHallScreen(parent, client, shapes);
-            stars = new StarScreen(parent, client, shapes);
+            starApp = new StarScreen(parent, client, shapes);
             alert = new CallAlert(parent, client, ShowCall);
             shop = AddShop(parent);
             shop.SetActive(false);
@@ -95,7 +95,7 @@ namespace SimsBabi.Game
         /// <summary>Ouvre ou range le téléphone.</summary>
         public void Toggle()
         {
-            if (IsOpen || townHall.IsOpen || stars.IsOpen) Close();
+            if (IsOpen || townHall.IsOpen || starApp.IsOpen) Close();
             else if (Phone.Handset == null) shop.SetActive(!shop.activeSelf);
             else Open(ShowHome);
         }
@@ -125,13 +125,13 @@ namespace SimsBabi.Game
         void OpenStars()
         {
             Close();
-            stars.Open();
+            starApp.Open();
         }
 
         void Open(Action first)
         {
             townHall.Close();
-            stars.Close();
+            starApp.Close();
             path.Clear();
             spots.Clear();
             held = null;
@@ -151,7 +151,7 @@ namespace SimsBabi.Game
             frame.gameObject.SetActive(false);
             shop.SetActive(false);
             townHall.Close();
-            stars.Close();
+            starApp.Close();
         }
 
         /// <summary>Rend la mémoire des photos.</summary>
@@ -161,7 +161,7 @@ namespace SimsBabi.Game
             cars.Release();
             faces.Clear();
             townHall.Close();
-            stars.Close();
+            starApp.Close();
         }
 
         void Go(Action next)
@@ -219,10 +219,10 @@ namespace SimsBabi.Game
                 if (lastCall == CallState.Calling || lastCall == CallState.Talking) ShowCall();
                 else if (IsOpen && path[path.Count - 1] == ShowCallPage) Open(ShowHome);
             }
-            IsOut = IsOpen || townHall.IsOpen || stars.IsOpen;
+            IsOut = IsOpen || townHall.IsOpen || starApp.IsOpen;
             alert.Tick();
             townHall.Tick();
-            stars.Tick();
+            starApp.Tick();
             if (!IsOpen) return;
             time.text = now.TimeLabel;
             SimCard sim = Phone.Sim;

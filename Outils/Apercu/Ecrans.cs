@@ -576,7 +576,7 @@ static class Ecrans
             phone.Toggle();
             Shot("art_6_telephone");
             Call(phone, "OpenStars");
-            var stars = Get<StarScreen>(phone, "stars");
+            var stars = Get<StarScreen>(phone, "starApp");
             Shot("art_7_une");
             Set(stars, "tab", 1);
             stars.Tick();
